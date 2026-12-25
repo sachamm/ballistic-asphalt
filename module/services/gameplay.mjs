@@ -57,8 +57,8 @@ import {changeArmorType,changeTireType,installArmor,purchaseAccessory,purchaseAr
 import {clearStuckTransfer,sellInventory} from "./inventory-service.mjs";
 import {settleDrowning,settleDrowningOutside,clearDrowned,dryOutPlants} from "./drowning.mjs";
 import {plantDrowned} from "../rules/drowning.mjs";
-import {fuelTankItem,motiveSupply} from "../rules/gasoline.mjs";
-import {gasEndTurn,gasHitPaths,settleGasoline} from "./gasoline.mjs";
+import {fuelTankItem,motiveSupply,engineAccelerationRefusal} from "../rules/gasoline.mjs";
+import {gasEndTurn,gasHitPaths,settleGasoline,faultedPerformance} from "./gasoline.mjs";
 import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
@@ -99,7 +99,8 @@ import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,orphanedEn
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,throwOutGrenade,pickUpGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
-import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
+import {assertMayUseWeapons,weaponUser,WEAPON_ACTIONS} from "../rules/weapon-use.mjs";
+import {controllerId,substituteOf,barredPassenger,barredSidecarRider,substituteManeuverRefusal,substituteSpeedRefusal,substituteWeaponRefusal,substituteDifficulty,substituteCoasts,controlsUsedMark,substituteSeat} from "../rules/substitute-driver.mjs";
 import {grenadeFlightCounters,grenadePhaseStatus} from "../rules/grenades.mjs";
 import {interiorComponents,interiorComponentDamage} from "../rules/grenade-interior.mjs";
 import {grenadePickupRefusal} from "../rules/grenade-pickup.mjs";
@@ -220,8 +221,9 @@ const occupants=(actor,state)=>[...new Set([...actor.system.crew.map(member=>mem
 function driverBlind(actor,state,driver=vehicleDriver(actor,state)) {
   return Boolean(driver)&&(crewBlinded(state,actor.uuid)||personalImpairment(driver.system).blind);
 }
+// The person at the controls, if able: the assigned driver, or the substitute who took over (Classic p. 30).
 function vehicleDriver(actor,state) {
-  const person=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
+  const person=game.actors.get(controllerId(actor.system));
   return person&&controlsAvailable(person.system)&&!outsideCrew(person,state)&&!operationBlocksDriving(person.system)&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
 }
 // Drivers with a pending personal operation, once each by UUID.
@@ -242,6 +244,7 @@ function crewActor(actor, id, role, {driving=false}={}) {
   if(person.system.boarding?.encounter)throw new Error("This crew member is busy with a door or seat action.");
   if(driving?operationBlocksDriving(person.system):person.system.personalOperation?.encounter)throw new Error("This crew member is busy with personal equipment.");
   if(resting(person.system.pedestrian??{}))throw new Error("This crew member must finish resting.");
+  const steering=driving?null:substituteWeaponRefusal(actor.system,person.id,encounter());if(steering)throw new Error(steering);
   return person;
 }
 // Classic Crash Table 1 (p. 17): a crashing vehicle carries on in the
@@ -279,8 +282,10 @@ function prepareSpeedChange(actor,payload,state) {
   const pushing=vehicleFamily(actor.system.design.body)==="cycle"&&cyclePushTarget(payload.speed)<0;
   if(wheelDisabled(actor))throw new Error("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.");
   if(state.movementStarted)throw new Error("Change speed before movement starts in this phase.");
-  crewActor(actor,null,"driver",{driving:true});
+  const controller=crewActor(actor,controllerId(actor.system)||null,"driver",{driving:true}),substitute=substituteSpeedRefusal(actor.system,controller.system,state);
+  if(substitute)throw new Error(substitute);
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&(!installedWorking(actor.items.contents,"plant")||motiveSupply(actor.system,actor.items.contents)<=0||actor.system.ignition?.running===false))throw new Error("Acceleration requires a running operational power unit with fuel remaining.");
+  if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&engineAccelerationRefusal(actor.items.contents))throw new Error(engineAccelerationRefusal(actor.items.contents));
   // A push is limited by the 2.5 mph rule, not by the engine: reverse travel is
   // capped at one fifth of the top speed passed here.
   const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:pushing?CYCLE_PUSH_SPEED:actor.system.acceleration,topSpeed:pushing?CYCLE_PUSH_SPEED*5:actor.system.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1});
@@ -1084,7 +1089,7 @@ function ownMovementInputs(actor,state) {
   if(!savedLocal||typeof savedLocal!=="object"||Array.isArray(savedLocal))throw new MovementDataRejection();
   const local=savedLocal.phase===phaseKey(state)?savedLocal:{...savedLocal,phase:phaseKey(state),spent:0,maneuvered:false,maneuver:0};
   const driver=vehicleDriver(actor,state);
-  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),local,conditions:actor.system.conditions,items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),wheelDisabled:wheelDisabled(actor)});
+  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),local,conditions:actor.system.conditions,items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor)});
 }
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
@@ -1170,7 +1175,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   }
   const own=ownMovementInputs(actor,orderState),local=own.local,ownInputReadSet={state:orderState,expected:copyMovementData(own)};
   const sceneInputs=movementSceneInputs(token,geometry,orderState),sceneInputReadSet={state:orderState,expected:copyMovementData(sceneInputs)};
-  const snapshot={speed:own.speed,body:own.body,reversed:own.reversed,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,driverBlinded:own.driverBlinded,wheelDisabled:own.wheelDisabled,...sceneInputs};
+  const snapshot={speed:own.speed,body:own.body,reversed:own.reversed,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,driverBlinded:own.driverBlinded,substituteRefusal:own.substituteRefusal,substituteDifficulty:own.substituteDifficulty,wheelDisabled:own.wheelDisabled,...sceneInputs};
   snapshot.positionProjection=positionProjection;
   return {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet};
 }
@@ -1424,7 +1429,7 @@ function vehicleHitPlan(inputs,hit,rolls) {
   // Facing and open-door eligibility come from the hit, never the inputs, so a record naming another facing never matches.
   const amount=finite(hit.amount,"Damage",{min:0,integer:true}),side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
   if(inputs.side!==side||(inputs.open&&(amount===0||hit.collision)))throw new Error("The hit's inputs do not match the hit.");
-  const rules={laser:hit.laser,reflective:inputs.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(inputs.metalFinish),collision:hit.collision,dice:hit.dice??[],burst:hit.burst};
+  const rules={laser:hit.laser,reflective:inputs.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(inputs.metalFinish),collision:hit.collision,dice:hit.dice??[],burst:hit.burst,metalLossFrom:hit.metalLossFrom??0};
   const exposure=openDoorDamage(amount,{open:inputs.open,area:hit.burst,dice:rolls.door??6});
   const armor=penetrateArmor({amount:exposure.armor,plastic:inputs.faces[side].plastic,metal:inputs.faces[side].metal,...rules,fireproofLess:fireproofLessFor(hit,inputs.armorType)});
   armor.remaining+=exposure.direct;
@@ -1835,7 +1840,7 @@ async function buildVehicle(actor,state) {
   // The sidecar's original armor is recorded the same way, once a sidecar is part of the build.
   const originalSidecar=actor.system.design.sidecar&&!(actor.system.initialized&&actor.system.originalSidecarArmor?.recorded)?{"system.originalSidecarArmor":sidecarArmorPlan(actor.system.design,builtSidecarArmor,{legacy:!fresh})}:{};
   const wasInitialized=Boolean(actor.system.initialized);
-  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.installedPlant":installedPlant,"system.armorTypes":armorTypes,"system.installedTires":installedTires,"system.installedArmor":installedArmor,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar});
+  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.installedPlant":installedPlant,"system.armorTypes":armorTypes,"system.installedTires":installedTires,"system.installedArmor":installedArmor,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
   else {
@@ -1857,7 +1862,7 @@ async function refreshInstalledPerformance(actor) {
   if(!actor.system.initialized)return;
   const items=operationalItems(actor),driverPenalty=actor.system.turnState?.driverPenalty??0;
   const stats=designFor(actor),handlingClass=stats.handlingClass-driverPenalty-tireCondition(actor.system.tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
-  await actor.update({"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.turnState.driverPenalty":driverPenalty,"system.equipmentHandling":equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(items,"activeSuspension")});
+  await actor.update({"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.turnState.driverPenalty":driverPenalty,"system.equipmentHandling":equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(items,"activeSuspension")});
 }
 
 async function startEncounter(user) {
@@ -2142,7 +2147,7 @@ async function advancePhase(user,payload) {
     // Classic p. 30: one roll for a power plant, flamethrower or flaming oil jet damaged this turn.
     const fireChance=actor.system.burning?0:componentFireDue(actor.system.turnState.componentFire,turnKey(state)),fireDie=fireChance?(await roll("1d6")).total:null,componentIgnited=fireChance>0&&componentIgnites(fireChance,fireDie);
     // A combustion engine adds its own fire checks, weakens the suppressant and can explode (Compendium 1990 p. 32; #28).
-    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(item=>item.type==="weapon"&&item.system.explosive&&ammunitionSupply(item.system).ammunition.value>0),update:gasUpdate});
+    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(item=>item.type==="weapon"&&item.system.explosive&&ammunitionSupply(item.system).ammunition.value>0),update:gasUpdate,airborne:actor.system.turnState?.airborne!=null,alight:componentIgnited});
     summaries.push(...gas.reports);
     const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:gas.extinguisher,extinguisherRoll:(await roll("1d6")).total,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll:(await roll("1d6")).total});
     if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
@@ -2160,7 +2165,7 @@ async function advancePhase(user,payload) {
     if(state.explosionPending?.[actor.uuid]&&mark===stamp&&actor.system.destroyed===true)await confirmExplosion();
     const newExplosion=fire.exploded&&!state.exploded?.[actor.uuid]&&!mark.startsWith(`${state.id}:`);
     if(newExplosion){state.explosionPending={...(state.explosionPending??{}),[actor.uuid]:actor.name};await saveEncounter(state);}
-    const update={"system.handling":edgeHandlingCap(actor,recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill,reflex:driver?.system.health.value>=2?actor.system.reflex:0})),"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0,...gasUpdate};
+    const update={"system.handling":edgeHandlingCap(actor,recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill,reflex:driver?.system.health.value>=2&&!substituteOf(actor.system)?actor.system.reflex:0})),"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0,...gasUpdate};
     if(newExplosion)update["system.turnState.explosion"]=stamp;
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
@@ -2174,9 +2179,12 @@ async function advancePhase(user,payload) {
     const riderPush=vehicleFamily(actor.system.design.body)==="cycle"&&actor.system.speed===-CYCLE_PUSH_SPEED;
     const engineOut=!plant || plant.system.durability.value<=0 || plantDrowned(plant) || motiveSupply(actor.system,actor.items.contents)<=0||actor.system.ignition?.running===false;
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
-    else if(!driver || driver.system.health.value<2 || (engineOut&&!riderPush)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
+    else if(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state) || (engineOut&&!riderPush)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     // Classic pp. 15-16: a vehicle in flight cannot decelerate; it keeps its
     // takeoff speed until the GM resolves the landing.
+    // An engine fault's forced slowing, and its own item change, go into the same update (#28).
+    if(gas.speed)update["system.speed"]=gas.speed(update["system.speed"]??actor.system.speed);
+    if(gas.items.length)update.items=[...(update.items??[]),...gas.items];
     if(actor.system.turnState?.airborne!=null)delete update["system.speed"];
     await actor.update(update);
     // An explosion whose wreck update did not land (refused without an error)
@@ -2226,10 +2234,11 @@ async function advancePhase(user,payload) {
   summaries.push(...await finishRecordedObstacleOperations(state,{tokenPose,people:withObstacleMirrors([...game.actors,...participants])}));
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
-    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=(scene=>scene?linkedFoot(actor,scene):undefined)(encounterScene(state));if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
+    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,seatDriver,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=(scene=>scene?linkedFoot(actor,scene):undefined)(encounterScene(state));if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
     if(actor){const ignition=await finishIgnition(actor,state);if(ignition)summaries.push(ignition);}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
+    if(actor?.type==="vehicle")summaries.push(...await returnControl(actor,state));
     if(scheduled&&actor.system.turnState?.airborne==null&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
   }
   if(state.phase===1)for(const uuid of state.participants) {
@@ -2319,6 +2328,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   for(const uuid of [payload.destinationUuid,payload.targetUuid,...(Array.isArray(payload.targetUuids)?payload.targetUuids:[])].filter(Boolean)){const target=await fromUuid(uuid);if(target)assertSupportedRecord(target.actor??target);}
   // One guard for every weapon command, before any of them runs.
   assertMayUseWeapons(actor,action,payload,{actors:game.actors});
+  assertNotSteering(actor,action,payload,encounter());
   if(action==="selectSweepCasualties")return selectSweepCasualties(actor,payload,encounter(),user,{saveEncounter});
   if(["applyPersonalExposure","elapsePersonalEffects"].includes(action))return personalEffectAction(actor,action,payload,encounter(),user,roll);
   if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
@@ -2346,7 +2356,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
-  if(["door","board","disembark","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});
+  if(["door","board","disembark","changeDriver","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});
   if(["pickUpObstacle","putDownObstacle","cancelObstaclePickUp","adoptCarriedObstacle","reconcileObstaclePutDown"].includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
   if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
@@ -2399,7 +2409,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
       if(encounterInputs(current)!==expectedEncounter)throw new Error("The encounter changed while preparing this action; refresh and try again.");
       requireEncounter(actor,current);assertSupportedRecord(actor);assertSupportedRecord(person);
       if(crewActor(actor,payload.person,"driver")!==person)throw new Error("The selected crew member changed; refresh and try again.");
-      if(actor.system.crew.find(member=>member.actorId===person.id)?.role==="passenger")throw new Error("Passengers cannot operate vehicle weapon controls.");
+      if(barredPassenger(actor.system,person.id))throw new Error("Passengers cannot operate vehicle weapon controls.");
       const plan=prepareLinkedDeployment(actor,payload,current,person,{stamped});
       for(const dependency of plan.dependencies)assertSupportedRecord(actor.items.get(dependency.id));
       return plan;
@@ -2435,7 +2445,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return configureMagazines(actor,payload,state);
   }
   if(action==="loadGrenadeLauncher")return loadGrenadeLauncher(actor,payload,state,user,{designFor:items=>designFor(actor,items),recalculate:()=>refreshInstalledPerformance(actor)});
-  if(action==="fireGrenadeLauncher")return fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,aimingBonus,recalculate:async()=>{const stats=designFor(actor);await actor.update({"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed});},saveEncounter});
+  if(action==="fireGrenadeLauncher")return fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,aimingBonus,recalculate:async()=>{const stats=designFor(actor);await actor.update({"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed});},saveEncounter});
   if(action==="areaSweep")return areaSweep(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,requireWeaponPower,aimingBonus,ammoUpdate,validateRollFormula,roll,saveEncounter});
   if(action==="jettisonSidecar")return jettisonSidecarAction(actor,payload,state,user,{crewActor,occupants,assertMovementComplete,applyControl,refreshInstalledPerformance,saveEncounter});
   if(action==="cycleBladePass")return cycleBladePassAction(actor,payload,state,user,{tokenFor,tokenPose,localState,assertMovementComplete,roll,applyControl,saveEncounter});
@@ -2468,7 +2478,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret","takeControl"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -2477,6 +2487,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="obstacleCollision") return collideFixedObstacle(actor,payload,state,user);
   if(action==="ditchFall") return collideFixedObstacle(actor,payload,state,user,"ditch");
   if(action==="rubbleCollision") return collideFixedObstacle(actor,payload,state,user,"rubble");
+  if(action==="takeControl") return takeControl(actor,payload,state,user);
   if(action==="detonateMines") return detonateMines(actor,payload,state,user);
   if(action==="evenOut") return evenOut(actor,payload,state,user,{tokenFor,tokenPose,localState,roadZones,phaseKey,refresh:refreshHandlingEquipment});
   // Legacy vaults consult design weight at landing. Admit that existing input
@@ -2517,16 +2528,16 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   const local=action==="move"?null:localState(actor,state);
   if(["deployGuardPair","deployTurret"].includes(action)) {
     const person=crewActor(actor,payload.person,"driver");
-    if(actor.system.crew.find(member=>member.actorId===person.id)?.role==="passenger")throw new Error("Passengers cannot operate vehicle weapon controls.");
+    if(barredPassenger(actor.system,person.id))throw new Error("Passengers cannot operate vehicle weapon controls.");
     return action==="deployGuardPair"?deployGuardPair(actor,payload,state,person):deployTurret(actor,payload,state,person);
   }
   if(action==="speed") {
     const {local,speed}=prepareSpeedChange(actor,payload,state);
     let summary="";
     // Classic p. 59: a blinded driver's deceleration maneuver is at +D3.
-    const blind=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:speed.difficulty>0});
-    if(speed.difficulty)summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${await applyControl(actor,speed.difficulty+blind,1,state,headingOfTravel(actor,local.heading),{braking:true})}`;
-    await actor.update({"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false});
+    const blind=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:speed.difficulty>0}),substitute=substituteDifficulty(actor.system,speed.difficulty>0);
+    if(speed.difficulty)summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${substitute?`substitute driver, +D${substitute}; `:""}${await applyControl(actor,speed.difficulty+blind+substitute,1,state,headingOfTravel(actor,local.heading),{braking:true})}`;
+    await actor.update({"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false,...(substituteOf(actor.system)?{"system.turnState.controlsUsed":replace(controlsUsedMark(actor.system,state))}:{})});
     await refreshHandlingEquipment(actor);
     if(speed.tireDamage!=="0"&&!installedWorking(actor.items.contents,"brakeControl"))await damageTires(actor,speed.tireDamage);
     return `${actor.name}: speed ${speed.speed} mph. ${summary}`;
@@ -2580,7 +2591,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     verifyNativeTokenMovement(token,tokenPatch);
     // A flight is flown by the counter it took off with.
     requireFlightCounter(actor,token);
-    const nextTurnState={...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{})};
+    const nextTurnState={...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{}),...(substituteOf(actor.system)&&payload.kind!=="straight"?{controlsUsed:controlsUsedMark(actor.system,state)}:{})};
     if(airborne) {
       // Flight progress and the counter must agree: each write is confirmed,
       // and a counter that does not move restores the previous progress.
@@ -2844,6 +2855,56 @@ export async function lostCycleDrivers(state,summaries) {
   }
 }
 
+// Whether the assigned driver is out of it (killed, unconscious, stunned) or gone, not just busy.
+function driverOut(actor,state) {
+  const driver=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
+  return !driver||driver.system.health.value<2||!controlsAvailable(driver.system)||outsideCrew(driver,state)||Boolean(driver.system.seatedVehicle&&driver.system.seatedVehicle!==actor.uuid);
+}
+// The handling change when someone else takes the controls: only the unskilled driver penalty moves; status keeps its distance from the class.
+function controlsUpdate(actor,person) {
+  const penalty=person?driverAbility(actor,person).penalty:0,change=(actor.system.turnState.driverPenalty??0)-penalty;
+  return {"system.turnState.driverPenalty":penalty,...(change?{"system.handlingClass":actor.system.handlingClass+change,"system.handling":edgeHandlingCap(actor,Math.max(-6,actor.system.handling+change))}:{})};
+}
+// Classic p. 30: a sidecar passenger, or a gunner or passenger in the front seat, takes over from a driver who is out.
+async function takeControl(actor,payload,state,user) {
+  if(actor.type!=="vehicle")throw new Error("Choose a vehicle to take control of.");
+  if(!driverOut(actor,state))throw new Error("The driver can still drive.");
+  if(actor.system.speed===0)throw new Error("The vehicle has stopped: a new driver must take the driver's seat before it can move again.");
+  const person=crewActor(actor,payload.person||"none","driver",{driving:true}),held=substituteOf(actor.system);
+  if(held?.person===person.id)throw new Error(`${person.name} already has the controls.`);
+  // The GM may correct who sits in front.
+  const {seat,refusal}=substituteSeat({vehicle:held&&user.isGM?{crew:actor.system.crew}:actor.system,family:vehicleFamily(actor.system.design.body),id:person.id,sidecarRider:sidecarRiderId(actor)});
+  if(refusal)throw new Error(refusal);
+  await actor.update({...controlsUpdate(actor,person),"system.turnState.substitute":replace({person:person.id,seat})});
+  return `${person.name} takes control of ${actor.name}: ${seat==="sidecar"?"steering only, with no brakes or accelerator; weapons only in a turn without steering":"every maneuver at +D2; vehicle controls or weapons, not both in one turn"}.`;
+}
+// The two swap places (Classic p. 30): the old driver keeps a reserved place aboard. Their reflex bonus goes with them.
+async function seatDriver(actor,person) {
+  const old=actor.system.crew.find(member=>member.role==="driver"),mine=actor.system.crew.find(member=>member.actorId===person.id),fromSidecar=!mine&&actor.system.sidecar?.passengerId===person.id;
+  const crew=actor.system.crew.map(member=>({...member.toObject?.()??member})).filter(member=>member.actorId!==person.id&&member.actorId!==old?.actorId);
+  if(old?.actorId&&mine)crew.push({actorId:old.actorId,role:mine.role});
+  crew.push({actorId:person.id,role:"driver"});
+  await actor.update({...controlsUpdate(actor,person),"system.crew":crew,...(fromSidecar?{"system.sidecar.passengerId":old?.actorId??""}:{}),"system.reflex":0,"system.turnState.substitute":null,"system.turnState.driverLost":null});
+}
+// A driver who is able again takes the controls back when the phase ends.
+async function returnControl(actor,state) {
+  // A record whose sidecar came off is cleared too, with its handling penalty, even while the driver is out.
+  if(!actor.system.turnState.substitute)return [];
+  const out=driverOut(actor,state);if(out&&substituteOf(actor.system))return [];
+  const driver=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
+  await actor.update({...controlsUpdate(actor,driver),"system.turnState.substitute":null});
+  return out?[]:[`${driver.name} has the controls of ${actor.name} again`];
+}
+// One guard for every weapon command: a substitute who used the controls this turn fires nothing, hand weapons included.
+function assertNotSteering(actor,action,payload,state) {
+  if(!state.active||!WEAPON_ACTIONS.includes(action))return;
+  const person=weaponUser(actor,payload,game.actors);if(!person)return;
+  for(const uuid of state.participants) {
+    const vehicle=foundry.utils.fromUuidSync(uuid),refusal=vehicle?.type==="vehicle"?substituteWeaponRefusal(vehicle.system,person.id,state):null;
+    if(refusal)throw new Error(refusal);
+  }
+}
+
 async function beginSpecial(actor,operation,state,heading) {
   const reports=[],tiresBefore=actor.system.tires.filter(tire=>tire.value>0).length;
   if(operation.kind==="bootlegger")reports.push(...await damageTires(actor,"1"));
@@ -3075,8 +3136,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before firing them.");
   validateRollFormula(data.damage);
   finite(data.toHit,"To hit",{min:2,integer:true});finite(data.maxRange??1000,"Maximum range",{min:0});
-  if(gunner&&actor.system.crew.find(member=>member.actorId===gunner.id)?.role==="passenger")throw new Error("Passengers cannot fire vehicle weapons.");
-  if(gunner&&gunner.id===actor.system.sidecar?.passengerId&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
+  if(gunner&&barredPassenger(actor.system,gunner.id))throw new Error("Passengers cannot fire vehicle weapons.");
+  if(gunner&&barredSidecarRider(actor.system,gunner.id)&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
@@ -3229,7 +3290,7 @@ async function strike(shot,count,state) {
     if(sidecarSplit) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
     }
-    hits.push({actorUuid:targetActor,weapon:true,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,travelHeading});
+    hits.push({actorUuid:targetActor,weapon:true,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:data.metalLossFrom??0,travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
@@ -3370,7 +3431,7 @@ async function detonateMines(actor,payload,state,user) {
   await assertMovementComplete(state);
   const gunner=crewActor(actor,payload.person,"driver");
   if(!gunner)throw new Error("Choose a crew member to set off the mines.");
-  if(actor.system.crew.find(member=>member.actorId===gunner.id)?.role==="passenger")throw new Error("Passengers cannot use vehicle weapon controls.");
+  if(barredPassenger(actor.system,gunner.id))throw new Error("Passengers cannot use vehicle weapon controls.");
   if(!controlsAvailable(gunner.system))throw new Error("This crew member cannot operate weapon controls.");
   if(gunner.system.lastFired===turnKey(state))throw new Error("This crew member has already used this turn's firing action.");
   const source=await tokenFor(actor,payload.tokenUuid,user),scene=source.parent,{scale}=tokenPose(source);

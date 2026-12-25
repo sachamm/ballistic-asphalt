@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud,cloudSteps,headingsApproaching} from "../rules/combat.mjs";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
@@ -18,6 +19,37 @@ import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {operationalItems} from "./equipment.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
 import {wallStance} from "../rules/arena-walls.mjs";
+import {recordCrewAction,saveVehicle} from "./linked-deployments.mjs";
+import {amendError,failureText} from "./gm-notice.mjs";
+
+// The sweep's expenditure as ordinary fire saves it (#35): the weapon's ammunition and stamp and the vehicle's power in one vehicle update,
+// read back. A refused update fires nothing; one saved in part is reported for the GM and marked `committed`.
+async function spendSweep(actor, weapon, patch, cost) {
+  const item = {_id: weapon.id};
+  for (const [path, value] of Object.entries(patch)) {
+    const keys = path.split(".");
+    let target = item;
+    for (const key of keys.slice(0, -1)) target = target[key] ??= {};
+    target[keys.at(-1)] = value;
+  }
+  const power = cost ? actor.system.power.value - cost : null;
+  await saveVehicle(actor, {...(cost ? {"system.power.value": power} : {}), items: [item]}, [{
+    id: weapon.id,
+    rows: [...(cost ? [[null, "system.power.value", power]] : []), ...Object.entries(patch).map(([path, value]) => [weapon.id, path, value])],
+    key: ([id, path]) => id === null || /^system\.(ammunition|magazines)(\.|$)/.test(path),
+    done: "fired",
+    undone: "did not fire; do not deduct its ammunition"
+  }]);
+}
+// The shot is spent; a queue save that fails is reported with what to apply by hand, never as a sweep that did nothing.
+async function queueSweep(actor, state, saveEncounter, byHand) {
+  try {
+    await saveEncounter(state);
+  } catch (error) {
+    const text = reason => `${actor.name}: the area sweep was fired, but its result was not saved (${reason}). Do not fire it again; the GM applies it by hand: ${byHand}.`;
+    throw Object.assign(new Error(text(failureText(error)), {cause: error}), {publicMessage: text("the GM has the reason"), committed: true});
+  }
+}
 
 const facing = (source, target) => {
   const angle = targetBearing(source, target);
@@ -61,10 +93,10 @@ export async function areaSweep(actor, payload, state, user, {
   requireWeaponMount(actor.items.contents, data);
   const gunner = crewActor(actor, payload.person, "driver");
   if (!gunner) throw new Error("Choose an eligible crew member.");
-  if (actor.system.crew.find(member => member.actorId === gunner.id)?.role === "passenger") {
+  if (barredPassenger(actor.system,gunner.id)) {
     throw new Error("Passengers cannot fire vehicle weapons.");
   }
-  if (gunner.id === actor.system.sidecar?.passengerId && !data.onSidecar) {
+  if (barredSidecarRider(actor.system,gunner.id) && !data.onSidecar) {
     throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   }
   if (!controlsAvailable(gunner.system)) throw new Error("This crew member cannot operate weapon controls.");
@@ -181,17 +213,28 @@ export async function areaSweep(actor, payload, state, user, {
     attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range: entry.range, maxRange: data.maxRange}));
   }
 
-  const key = `${state.id}:${state.turn}`;
-  await weapon.update({...(energy ? {} : ammoUpdate(data)), "system.lastFired": key, "system.lastTarget": "", "system.sustained": 0});
-  if (energy) await actor.update({"system.power.value": actor.system.power.value - data.energyCost});
-  await gunner.update({"system.lastFired": key});
-
+  // Every die is rolled before anything is written (#35).
   const hits = attacks.filter(a => a.hit).length;
+  const damage = hits ? await roll(data.damage) : null;
+  // As for ordinary fire: the crew stamp first, then one vehicle update. No await between this check and the stamp.
+  const key = `${state.id}:${state.turn}`;
+  if (gunner.system.lastFired === key || actor.items.get(weapon.id)?.system.lastFired === key) throw new Error("This weapon or crew member has already fired this turn.");
+  try {
+    await recordCrewAction(gunner, state);
+  } catch (error) {
+    throw amendError(error, text => `${text.replace(/\.$/, "")}; nothing was fired.`);
+  }
+  try {
+    await spendSweep(actor, weapon, {...(energy ? {} : ammoUpdate(data)), "system.lastFired": key, "system.lastTarget": "", "system.sustained": 0}, energy ? data.energyCost : 0);
+  } catch (error) {
+    if (error?.committed) throw error;
+    throw amendError(error, text => `${text.replace(/\.$/, "")}. Nothing was fired; this firing action is used.`);
+  }
+
   if (!hits) {
     return `${actor.name}, ${weapon.name} area sweep (${cluster.length} targets): 0 hits.`;
   }
 
-  const damage = await roll(data.damage);
   const damageFor = entry => {
     const rolledAmount = energy ? beamThroughCloud({distance: entry.obscured, infrared: data.infrared, damage: damage.total, dice: damage.dice.length}).damage : damage.total;
     return areaSweepDamage(rolledAmount, {flamethrower: data.kind === "flame"});
@@ -217,7 +260,7 @@ export async function areaSweep(actor, payload, state, user, {
         queued = true;
       }
     }
-    if (queued) await saveEncounter(state);
+    if (queued) await queueSweep(actor, state, saveEncounter, targetRecords.filter(entry => victimDamage[entry.id] > 0).map(entry => `${victimDamage[entry.id]} to ${entry.name}`).join(", "));
     const damageSummary = uniformDamage !== null ? `${uniformDamage} damage queued to all ${cluster.length} targets` : `per-target damage [${amounts.join(", ")}] queued to ${cluster.length} targets`;
     return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total}; ${damageSummary} for phase end.`;
   }
@@ -236,10 +279,12 @@ export async function areaSweep(actor, payload, state, user, {
     flamethrower: data.kind === "flame",
     contestedAuthorized: false,
     targets: cluster,
-    actors: Object.fromEntries(targetRecords.map(entry => [entry.id, entry.actorUuid]))
+    actors: Object.fromEntries(targetRecords.map(entry => [entry.id, entry.actorUuid])),
+    // For the sheet's casualty choice (#36): the counters' names as the attacker's report gave them.
+    names: Object.fromEntries(targetRecords.map(entry => [entry.id, entry.name]))
   };
   state.pendingSweeps = [...(state.pendingSweeps ?? []), pendingSweep];
-  await saveEncounter(state);
+  await queueSweep(actor, state, saveEncounter, `${hits} adjacent ${hits === 1 ? "victim" : "victims"} of the defender's choice among ${targetRecords.map(entry => `${entry.name} (${victimDamage[entry.id]})`).join(", ")}`);
   const pendingSummary = uniformDamage !== null ? `${uniformDamage} damage each` : `per-target damage [${amounts.join(", ")}]`;
   return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total} (${pendingSummary}); awaiting defender casualty selection (sweep ${sweepId}).`;
 }

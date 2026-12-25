@@ -10,6 +10,8 @@ const NOT_WEAPON_USE=new Set(["adjudicateMedical","clearStuckTransfer","adjustSe
 // The GM buys a replacement power unit (#23).
 NOT_WEAPON_USE.add("purchasePlant");
 NOT_WEAPON_USE.add("changeTireType");
+// Someone takes over from a driver who is out (Classic p. 30).
+NOT_WEAPON_USE.add("takeControl");NOT_WEAPON_USE.add("changeDriver");
 NOT_WEAPON_USE.add("purchaseSidecar");
 NOT_WEAPON_USE.add("purchaseSuspension");
 // The GM takes a sidecar off its cycle into the parts inventory (#23).

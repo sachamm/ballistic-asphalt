@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- In a stopped vehicle whose driver is out, someone else aboard can take the
+  driver's seat in five turns (Classic p. 30). The driver is put out beside the
+  vehicle.
+- Someone else can take over a moving vehicle whose driver is out (Classic
+  p. 30). A gunner or passenger in the front seat gets full control, with every
+  maneuver at +D2. A sidecar passenger can only steer. Neither can drive and
+  fire in the same turn.
 - A moving motorcycle without a sidecar now goes out of control when its driver
   is killed or knocked out (Classic p. 30): straight to Crash Table 1 at +4.
 - An exploding vehicle now damages those around it (Classic p. 31): one die to
@@ -38,6 +45,9 @@
   fuel. Each is listed as its own entry under the weapon's name.
 - Two Compendium one-shot beam tubes for people on foot, three-die and
   two-die. Each fires once, needs no power pack and cannot be recharged.
+- Compendium squash-head shells (p. 81) for the recoilless launcher, the
+  anti-armor gun and the heavy cannon: same damage, but metal armor loses a
+  point on every die of 4 or more.
 - Compendium incendiary loads (p. 81): incendiary rounds for the three
   kinetic guns, and incendiary warheads for the four single rockets and both
   rocket launchers. They add a fire modifier, and fireproof armor takes less
@@ -64,6 +74,12 @@
   as raised, concealed or retracted only once that was saved. If the save is
   refused, the report says it is still moving and the next phase end finishes
   it. Setting their starting positions is checked the same way.
+- When an area sweep hits only some of a group, the sheet now shows who must
+  choose the casualties: tick the pedestrians hit and confirm. Before, this
+  could only be done by a typed command, yet it stopped the phase from ending.
+  The GM can also cancel the sweep or let the attacker choose.
+- An area sweep or a melee attack whose save is refused no longer reports a
+  result: nothing is fired or struck, and the message says what was used.
 - Raising or concealing a pop-up turret, or moving a wheelguard pair, now
   starts only if both the mechanism and the crew member's action were saved.
   If either is refused, the request says so and leaves both as they were,

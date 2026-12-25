@@ -22,6 +22,7 @@ const partStatsLocked=(document,user)=>document.documentName==="Item"&&!user?.is
 import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,offEncounterScene,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {movementAvailabilityContext} from "./movement-availability.mjs";
+import {controllerId,takeControlView} from "../rules/substitute-driver.mjs";
 import {maneuverCommandContext} from "./maneuver-availability.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
 import {ATTACK_NUMBERS,attackNumberGroup,attackNumberKeys,attackNumberError,grenadeActionLabels,PERSONAL_INJURY_DEFAULT,PERSONAL_INJURY_KINDS,personalInjuryKindView} from "./attack-inputs.mjs";
@@ -44,6 +45,7 @@ import {sidecarRemovalRefusal} from "../rules/sidecar-removal.mjs";
 import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "./purchase-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
 import {gmEncounterHelpContext,gmEncounterControlText} from "./gm-encounter-availability.mjs";
+import {sweepCasualtyViews,sweepCasualtyPayload} from "./sweep-casualties.mjs";
 import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
@@ -170,6 +172,7 @@ const groupsByType = {
       ["fireModifier","Ignition modifier","number",0,1],
       ["burnDuration","Ignition duration (turns)","number",0,1],
       ["fireproofLess","Damage lost against fireproof armor","number",0,1],
+      ["metalLossFrom","Die that costs metal armor a point (0 = usual)","number",0,1],
       ["link","Linked fire group","text"]
     ] },
     { label: "BA.Ammunition", rows: resourceRows("ammunition") }
@@ -288,6 +291,14 @@ function recordSheet(Base) {
         adjudicateMedical: function() {return this._command("adjudicateMedical",{outcome:this._input("medicalOutcome"),note:this._input("medicalReason")});},
         endResponsiveness: function() {return this._command("endResponsiveness");},
         pedestrianPace: function() {return this._command("pedestrianPace",{pace:this._input("pedestrianPace")});},
+        // Area-sweep casualty choice (#36): the boxes ticked in that sweep's panel, sent as the service expects them.
+        selectSweepCasualties: function(event,target) {
+          const view=this._sweepCasualtyViews().find(entry=>entry.id===target.dataset.sweepId);if(!view?.choose)return ui.notifications.error("This area sweep no longer waits on a choice here.");
+          const selected=[...this.element.querySelectorAll("[data-sweep] input[data-sweep-target]")].filter(input=>input.closest("[data-sweep]").dataset.sweep===view.id&&input.checked).map(input=>input.dataset.sweepTarget);
+          return this._command("selectSweepCasualties",sweepCasualtyPayload(view,selected));
+        },
+        authorizeSweepAttacker: function(event,target) {return this._command("selectSweepCasualties",{sweepId:target.dataset.sweepId,authorizeContested:true});},
+        cancelSweep: function(event,target) {return this._command("selectSweepCasualties",{sweepId:target.dataset.sweepId,cancel:true});},
         movePedestrian: function(event,target) {return this._command("movePedestrian",{dx:Number(target.dataset.dx),dy:Number(target.dataset.dy)});},
         finishPedestrianMove: function() {return this._command("finishPedestrianMove");},
         dropProne: function() {return this._command("dropProne");},
@@ -346,11 +357,13 @@ function recordSheet(Base) {
         closeDoor: function() {return this._command("door",{...this._boardingInput(),open:false});},
         board: function() {return this._command("board",this._boardingInput());},
         disembark: function() {return this._command("disembark",this._boardingInput());},
+        changeDriver: function() {return this._command("changeDriver",this._boardingInput());},
         jumpFromVehicle: function() {return this._command("jumpFromVehicle",this._boardingInput());},
         startVehicle: function() {return this._command("startVehicle",this._boardingInput());},
         stopVehicle: function() {return this._command("stopVehicle",this._boardingInput());},
         campaignTransaction: function() {return this._command("campaignTransaction",{kind:this._input("transactionKind"),amount:this._input("transactionAmount",true),personalUse:this.element.querySelector('[data-input="personalUse"]').checked});},
         speed: function() {return this._command("speed",{speed:this._input("speed",true)});},
+        takeControl: function() {return this._command("takeControl",{person:this._input("substitute")});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
         jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:jumpAngleValue(this.element.querySelector(`[data-input="jumpAngle"]`)),tokenUuid:this._tokenUuid()||undefined});},
         smallTreeHazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true),smallTree:true});},
@@ -1246,7 +1259,7 @@ function recordSheet(Base) {
     // movement explanations, so re-render when an update changes them.
     // Malformed crew data yields no driver; the service reports it when a command is sent.
     _assignedDriver() {
-      try{const crew=this.document?.system?.crew,member=Array.isArray(crew)?crew.find(entry=>entry?.role==="driver"):undefined;return member?.actorId?game.actors?.get(member.actorId)??null:null;}
+      try{const id=controllerId(this.document?.system);return id?game.actors?.get(id)??null:null;}
       catch{return null;}
     }
     // Water Regions under this vehicle's counter, for the water-maneuver note.
@@ -1567,10 +1580,14 @@ function recordSheet(Base) {
       if(selected.length)return selected.length===1?selected[0].uuid:undefined;
       return counters.length===1?counters[0].uuid:undefined;
     }
+    _sweepCasualtyViews(state=encounter()) {
+      if(!["vehicle","driver"].includes(this.document?.type)||this._rulesSupported===false||!this.isEditable)return [];
+      return sweepCasualtyViews({state,actorUuid:this.document.uuid,user:game.user,owns:uuid=>foundry.utils.fromUuidSync(uuid)?.testUserPermission?.(game.user,"OWNER")===true,nameOf:uuid=>foundry.utils.fromUuidSync(uuid)?.name,prefix:`${this.id}-sweep`});
+    }
     _moveInput() {const kind=this._input("maneuver");return movementInputPayload(kind,Object.fromEntries(movementNumberKeys(kind).map(key=>[key,this._input(key,true)])));}
     _boardingInput() {return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked};}
     _usesSceneTarget(action,payload) {
-      if(["meleeAttack","personalAttack","usePortableExtinguisher","collision","door","board","disembark","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
+      if(["meleeAttack","personalAttack","usePortableExtinguisher","collision","door","board","disembark","changeDriver","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
       if(action!=="attack"||payload.targetType==="ground")return false;
       const selected=this.document.items?.get(payload.itemId);
       // A mixed link (Classic p. 57) is read with its mechanisms, as the service reads it;
@@ -1673,7 +1690,7 @@ function recordSheet(Base) {
         personalInjuryKinds:injuryKind.options,personalInjuryKindSummary:injuryKind.summary,
         actionStatusHeadingId:`${this.id}-action-status-heading`,
         actionStatusText:this._actionFeedbackView().text,
-        maxFallInches:MAX_FALL_INCHES,attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),
+        sweepCasualties:this._sweepCasualtyViews(state),maxFallInches:MAX_FALL_INCHES,attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),
         movementInputs:movementInputView(this._controlValues?.get("maneuver"),{writable:this._actionControlsWritable()}),
         ...this._movementAvailabilityView(state),
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
@@ -1764,7 +1781,7 @@ function recordSheet(Base) {
         medicalStatus:document.type==="driver"?medicalStatus(document.system.health.value,document.system.medical):null,
         medicalLog:document.system.medical?.log??[],
         medicalResponsive:document.system.medical?.responsive??false,
-        boardingPending:document.system.boarding?.encounter?`${document.system.boarding.action}: ${state.active?Math.max(0,document.system.boarding.at-phaseStamp(state))+" phases remaining":"unfinished; a new encounter cancels the action"}`:null,
+        boardingPending:document.system.boarding?.encounter?`${document.system.boarding.action==="changeDriver"?"Taking the driver's seat":document.system.boarding.action}: ${state.active?Math.max(0,document.system.boarding.at-phaseStamp(state))+" phases remaining":"unfinished; a new encounter cancels the action"}`:null,
         ignitionStatus:vehicle?(document.system.ignition.operation?.encounter?"Starting":document.system.ignition.running?"Running":"Switched off"):null,
         plantDrowned:vehicle?drownedText(document.items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo")?.system,game.time?.worldTime,secondsPerHour()):"",
         openDoors:vehicle?["left","right"].filter(side=>document.system.doors[side]).join(", "):null,
@@ -1797,6 +1814,7 @@ function recordSheet(Base) {
         edgeCorner:vehicle?edgeCornerSummary(document.system.turnState.edgeCorner):null,
         edgeLanding:vehicle?edgeLandingSummary(document.system.turnState):null,
         stats:stat, tires:vehicle?document.system.tires.map((tire,index)=>({index,label:tire.label,value:tire.value,max:tire.max,missing:tire.missing,wheelLost:tire.wheelLost})):[],
+        takeControl:vehicle?takeControlView(document.system,id=>game.actors.get(id),{gm:game.user.isGM,uuid:document.uuid}):null,
         crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
         // Players run refit on their own cars (Sacha, 2026-12-24): the owner sees the service and purchase controls, with
         // their own characters as mechanics; the GM sees every character and the GM-only corrections.

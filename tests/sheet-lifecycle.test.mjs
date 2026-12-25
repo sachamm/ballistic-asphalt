@@ -1560,3 +1560,25 @@ test("the phase summary is replaced in place when another participant updates, a
     assert.equal(replaced,1,"a closed sheet ignores a late update");
   }finally{globalThis.Hooks=previous.Hooks;game.settings=previous.settings;game.user=previous.user;foundry.utils.fromUuidSync=previous.fromUuidSync;}
 });
+
+test("the area-sweep casualty buttons send the boxes ticked in their own panel, and the GM's extras their own requests (#36)",async()=>{
+  const {actions}=BallisticActorSheet.DEFAULT_OPTIONS,calls=[],errors=[];
+  const box=(sweep,target,checked)=>({checked,dataset:{sweepTarget:target},closest:()=>({dataset:{sweep}})});
+  const views=[{id:"s1",choose:true,mode:"defender"},{id:"s2",choose:true,mode:"attacker"},{id:"s3",choose:false,mode:""}];
+  const sheet={_sweepCasualtyViews:()=>views,_command:(...args)=>calls.push(args),element:{querySelectorAll:()=>[box("s1","t.1",true),box("s1","t.2",false),box("s1","t.3",true),box("s2","t.8",true)]}};
+  const notifications=globalThis.ui;globalThis.ui={notifications:{error:text=>errors.push(text)}};
+  try {
+    await actions.selectSweepCasualties.call(sheet,null,{dataset:{sweepId:"s1"}});
+    await actions.selectSweepCasualties.call(sheet,null,{dataset:{sweepId:"s2"}});
+    await actions.selectSweepCasualties.call(sheet,null,{dataset:{sweepId:"s3"}});
+    await actions.selectSweepCasualties.call(sheet,null,{dataset:{sweepId:"gone"}});
+    await actions.authorizeSweepAttacker.call(sheet,null,{dataset:{sweepId:"s1"}});
+    await actions.cancelSweep.call(sheet,null,{dataset:{sweepId:"s1"}});
+  } finally {globalThis.ui=notifications;}
+  assert.deepEqual(calls,[
+    ["selectSweepCasualties",{sweepId:"s1",selectedTargetUuids:["t.1","t.3"]}],
+    ["selectSweepCasualties",{sweepId:"s2",selectedTargetUuids:["t.8"],contested:true}],
+    ["selectSweepCasualties",{sweepId:"s1",authorizeContested:true}],
+    ["selectSweepCasualties",{sweepId:"s1",cancel:true}]]);
+  assert.equal(errors.length,2);assert.match(errors[0],/no longer waits on a choice here/);
+});
