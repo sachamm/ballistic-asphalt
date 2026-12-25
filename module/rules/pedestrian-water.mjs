@@ -42,8 +42,8 @@ export const NO_HALF_STEP_LEFT="In water over 1½ ft deep a pedestrian moves at 
 export function waterStepEffect(from,to) {
   if(to.depthFeet>WATER_NO_ENTRY_FEET&&from.depthFeet<=WATER_NO_ENTRY_FEET)
     return {refusal:`A pedestrian can't enter water over 3 ft deep (house rule). Water: ${listed(to.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET),"depthFeet")}.`,halved:false,water:to.water};
-  if(from.depthFeet>WATER_NO_ENTRY_FEET)return {refusal:null,halved:true,water:from.water};
-  if(to.depthFeet>WATER_HALF_SPEED_FEET)return {refusal:null,halved:true,water:to.water};
+  if(from.depthFeet>WATER_NO_ENTRY_FEET)return {refusal:null,halved:true,water:from.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET)};
+  if(to.depthFeet>WATER_HALF_SPEED_FEET)return {refusal:null,halved:true,water:to.water.filter(region=>region.depthFeet>WATER_HALF_SPEED_FEET)};
   return {refusal:null,halved:false,water:[]};
 }
 

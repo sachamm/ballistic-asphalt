@@ -109,7 +109,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   // A rubble step is the whole turn's movement (p. 37): the turn's budget is
   // recorded as used up, so turn-wide limits such as melee's see a full move.
   const turnMoved=(sameTurn?data.turnMoved??0:0)+0.25;
-  await actor.update({"system.pedestrian":replace({...data,...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]})});
+  await actor.update({"system.pedestrian":replace({...data,...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,steppedPhase:pedestrianPhase(state),phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]})});
   await updatePose(token,preview,geometry.scale);
   const terrainNotes=[...(halved?[`${HALF_SPEED_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(ditchesLeft(from,to).length?[`climbed out of ${ditchesLeft(from,to).map(ditch=>ditch.name).join(", ")}`]:[])];
   const reports=[...terrainNotes,...notes,...await afterMove(actor,token,path,state)];

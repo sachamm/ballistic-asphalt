@@ -128,13 +128,18 @@ test("the climb blocks movement for five phases, then the next step from that sq
   const {p,t,x0,step}=await walker();
   ahead(t,{kind:"ditch",widthFeet:3},"Culvert",{width:50});
   await step(1);
+  // The phase of a step doesn't count toward the five.
+  await assert.rejects(command("climbDitch",p),/stepped this phase; start climbing out of the ditch in a phase without a step/);
+  await finishTo(p,2);
   assert.match(await command("climbDitch",p),/climbing out of Culvert; can step out in five phases/);
   await assert.rejects(command("climbDitch",p),/climbing out of a ditch and can step out in 5 phases/);
-  await toPhase(2);
+  for(const action of ["standUp","dropProne"])await assert.rejects(command(action,p),/climbing out of a ditch/);
+  await assert.rejects(command("pedestrianPace",p,{pace:"sprint"}),/climbing out of a ditch/);
+  await toPhase(3);
   await assert.rejects(step(-1),/climbing out of a ditch and can step out in 4 phases/);
-  // Five phases later, in the next turn's phase 1.
+  // Five phases later, in the next turn's phase 2.
   await command("next");await command("next");await command("next");await command("next");
-  assert.equal(saved.phase,1);
+  assert.deepEqual([saved.turn,saved.phase],[2,2]);
   assert.match(await command("climbDitch",p).catch(error=>error.message),/already climbed out/);
   assert.match(await step(-1),/climbed out of Culvert/);
   assert.equal(t.x,x0);
@@ -143,11 +148,23 @@ test("the climb blocks movement for five phases, then the next step from that sq
 test("moving along the ditch after a climb needs a new climb to leave",async()=>{
   const {p,t,x0,step}=await walker();
   ahead(t,{kind:"ditch",widthFeet:2},"Trench",{width:50});
-  await step(1);await command("climbDitch",p);
+  await step(1);await finishTo(p,2);await command("climbDitch",p);
   for(let i=0;i<5;i++)await command("next");
   await step(1);assert.equal(t.x,x0+50);
-  await toPhase(2);
+  await finishTo(p,3);
   await assert.rejects(step(1),/takes a full turn/);
+});
+
+test("a climb waits for the end of resting or standing up",async()=>{
+  const {p,t}=await walker({pedestrian:{prone:true,pace:"stationary"}});
+  terrainRegion("Culvert",{kind:"ditch",widthFeet:3},[rect(t.x-100,t.y-100,200,300)]);
+  await command("standUp",p);
+  await assert.rejects(command("climbDitch",p),/Finish standing up before climbing out of a ditch/);
+});
+
+test("the half-speed report names only the water over 1½ ft",()=>{
+  const to={depthFeet:2,water:[{name:"Puddle",depthFeet:1},{name:"Pond",depthFeet:2}],ditches:[]};
+  assert.deepEqual(waterStepEffect({depthFeet:0,water:[],ditches:[]},to).water.map(region=>region.name),["Pond"]);
 });
 
 test("ditches under 2 ft, and climbing from dry ground, do nothing",async()=>{
@@ -166,6 +183,8 @@ test("the sheet names the water or ditch under the pedestrian and explains the c
   assert.equal(context().pedestrianHelp.climb.text,"There is no ditch 2 ft wide or more under this pedestrian to climb out of.");
   await step(1);
   assert.match(context().pedestrianTerrain,/^In Culvert \(3 ft wide\): climbing out takes a full turn/);
+  assert.match(context().pedestrianHelp.climb.text,/stepped this phase/);
+  await finishTo(p,2);
   assert.equal(context().pedestrianHelp.climb.text,"");
   await command("climbDitch",p);
   assert.equal(context().pedestrianTerrain,"This pedestrian is climbing out of a ditch and can step out in 5 phases.");

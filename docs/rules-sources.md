@@ -6421,7 +6421,11 @@ off-road ground still do nothing.
   action, **Climb out of the ditch**. It stops movement for five phases. After
   that, the next step from the same square may leave the ditch. Any step ends
   the climb, so moving along the ditch afterwards needs a new climb. The climb
-  belongs to the current encounter.
+  belongs to the current encounter. It starts only in a phase without a step,
+  so the phase of a step never counts toward the five, and not while resting
+  or standing up. While it lasts, standing up, dropping prone and pace changes
+  are refused too, as for the other five-phase commitments. A GM move during
+  the climb doesn't end it.
 - **Rubble first.** A step into rubble uses the rubble rule (one square per
   turn, phase 1) and is not halved again.
 - **The phase gate** still counts the ordinary allowance, because a step onto

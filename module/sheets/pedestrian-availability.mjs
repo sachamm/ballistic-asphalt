@@ -26,9 +26,9 @@ const CONTROLS={pace:"Set pace",step:"Steps",finish:"Finish movement here",prone
 export function pedestrianTerrainNote(system,state,here) {
   if(!here||!state?.active)return "";
   const lines=[];
-  const depths=here.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ");
-  if(here.depthFeet>WATER_NO_ENTRY_FEET)lines.push(`In water over 3 ft deep (${depths}): every step is at half speed, including out of it (house rule).`);
-  else if(here.depthFeet>WATER_HALF_SPEED_FEET)lines.push(`In water over 1½ ft deep (${depths}): steps into such water are at half speed, and water over 3 ft can't be entered (house rule).`);
+  const over=limit=>here.water.filter(region=>region.depthFeet>limit).map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ");
+  if(here.depthFeet>WATER_NO_ENTRY_FEET)lines.push(`In water over 3 ft deep (${over(WATER_NO_ENTRY_FEET)}): every step is at half speed, including out of it (house rule).`);
+  else if(here.depthFeet>WATER_HALF_SPEED_FEET)lines.push(`In water over 1½ ft deep (${over(WATER_HALF_SPEED_FEET)}): steps into such water are at half speed, and water over 3 ft can't be entered (house rule).`);
   if(here.ditches.length) {
     const climb=system.pedestrian?.ditchClimb,now=phaseStamp(state);
     const context={encounter:state.id,now,pose:here.pose};
