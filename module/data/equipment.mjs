@@ -176,6 +176,9 @@ Object.assign(PRESETS, {
   // Flame clouds (p. 79; fire table p. 31): the cloud lights a phase after it is laid and burns two turns.
   // Chaff dispensers (pp. 79-80): a cloud of foil that spoils radar-directed fire for one second (rules/chaff.mjs).
   chaff: compendiumWeapon(79,"Chaff dispenser",7,"0",300,25,1,2,10,10,2,{kind: "chaff",mount: "rear"}),
+  // p. 77: aimed bags of oil or paint that lay a field where they hit (rules/field-guns.mjs).
+  oilGun: compendiumWeapon(77,"Oil bag launcher",5,"0",1000,250,3,3,10,25,5,{groundField: "oil"}),
+  paintGun: compendiumWeapon(77,"Paint bag launcher",5,"0",1000,250,3,3,10,25,5,{groundField: "paint"}),
   // p. 79: one shot; a heavy smoke cloud that bursts two phases later if its roll succeeds (rules/cloud-bombs.mjs).
   cloudBomb: compendiumWeapon(79,"Bursting smoke bomb",6,"0",1000,100,1,1,1,0,0,{kind: "smoke",mount: "rear",heavyField: true,cloudBomb: true}),
   heavyChaff: compendiumWeapon(80,"Heavy-duty chaff dispenser",7,"0",600,50,2,2,10,40,8,{kind: "chaff",mount: "rear",heavyField: true}),
@@ -415,6 +418,16 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   if (spec.fireModifier) data.fireModifier = (data.fireModifier ?? 0) + spec.fireModifier;
   if (spec.burnDuration !== undefined) data.burnDuration = spec.burnDuration;
   PRESETS[ammunitionVariantKey(weaponKey, variant)] = preset;
+}
+
+// Rounds for the oil bag launcher (Compendium 1990 pp. 80-81): igniting oil at $90 a bag, ice at $40, 5 lb each.
+// Each is a weapon entry of its own: the launcher sold loaded with that round.
+for (const [key, label, page, groundField, ammoCost] of [["oilGunFlaming", "igniting oil bags", 80, "burningOil", 90], ["oilGunIce", "ice bags", 81, "ice", 40]]) {
+  const preset = structuredClone(PRESETS.oilGun);
+  preset.name = `${preset.name}, ${label}`;
+  preset.flags["ballistic-asphalt"] = {source: {publication: COMPENDIUM, page}};
+  Object.assign(preset.system, {groundField, ammoCost});
+  PRESETS[key] = preset;
 }
 
 export const INSTALLABLE_PRESETS = {...PRESETS, ...CYCLE_ACCESSORIES};

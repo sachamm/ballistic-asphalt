@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
+import {paintPenalty} from "../rules/field-guns.mjs";
 import {turretGunnerBonus,turretGunnerRefusal} from "../rules/turrets.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {jammerOn} from "./radar-jammer.mjs";
@@ -217,7 +218,7 @@ export async function areaSweep(actor, payload, state, user, {
       sustained: 0,
       target: "pedestrian",
       visibility: sightPenalty(gunner.system, lit.blinded) + lit.night + vision.paint - cloudSteps(entry.obscured),
-      other: extraMod + entry.posture.modifier + (local.firePenalty ?? 0) + airborneFireModifier(local) + (local.paintedUntil >= state.turn ? -2 : 0) + spikePenalty
+      other: extraMod + entry.posture.modifier + (local.firePenalty ?? 0) + airborneFireModifier(local) + paintPenalty(local, state.turn) + spikePenalty
     });
     if (entry.height) modifiers.height = entry.height;
     if (surface) modifiers.surface = surface;

@@ -78,6 +78,7 @@ import {capacitorsFitted,capacitorsCounted,plantDpChange} from "../rules/capacit
 import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
 import {surgeProtectedAtHit} from "../rules/surge-protector.mjs";
 import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
+import {groundFieldOf,FIELD_GUN_VEHICLE_PENALTY,GROUND_FIELD_SIZE,UNDER_FIELD,coatFor,underFieldKind,paintPenalty} from "../rules/field-guns.mjs";
 import {CLOUD_BOMB_TO_HIT,CLOUD_BOMB_FUSE,CLOUD_BOMB_DAMAGE,CLOUD_BOMB_BURST_RADIUS,isCloudBomb,cloudBombMixes,cloudBombRecord,cloudBombDue} from "../rules/cloud-bombs.mjs";
 import {heavyShocksFitted,shockedHazard} from "../rules/heavy-shocks.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
@@ -1137,7 +1138,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   if(effect.engulf&&!detonation)summaries.push(...await engulfVehicle(actor,effect,state,{control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),at,onLoss}));
   const fieldHazard=slickFieldHazard(Boolean(actor.system.design?.slick),zone.data.kind,effect.hazard);
   if(fieldHazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,fieldHazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
-  if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3,...(effect.glowing?{"system.turnState.glowing":true}:{})});summaries.push(`${actor.name}: ${effect.glowing?"glow paint":"paint"} coating recorded`);}
+  if(effect.painted){await actor.update({"system.turnState.paintedUntil":Math.max(actor.system.turnState?.paintedUntil??0,state.turn+3),...(effect.glowing?{"system.turnState.glowing":true}:{})});summaries.push(`${actor.name}: ${effect.glowing?"glow paint":"paint"} coating recorded`);}
   if(effect.consumed){
     // Spikes that went off are recorded like a mine field, so a counter that cannot be removed stays spent.
     if(!mine)state.detonatedMines=[...(state.detonatedMines??[]),mineFieldKey(token.parent,zone.drawing)];
@@ -1952,6 +1953,15 @@ async function applyEffectHit(person,hit,progress) {
   await stepUpdate(person,progress,"effects",update,`${person.name}'s ${hit.cause} effects`);
   return report;
 }
+// A bag of oil or paint on a vehicle (Compendium 1990 p. 77), as one marked update: it spoils the aim of those inside
+// as paint does, through the later of this coat and any it already has. A paint bag on the front doubles the penalty.
+async function applyCoatHit(vehicle,hit,progress) {
+  if(vehicle.type!=="vehicle")throw new Error(`${vehicle.name} is not a vehicle, so it cannot be coated; nothing was applied. ${RECONCILE}`);
+  if(stepDone(vehicle,progress,"coat")!==undefined)return `${vehicle.name}: this bag's coat already applied`;
+  const local=vehicle.system.turnState??{},until=hit.coat.until,longer=Number.isFinite(until)&&until>(local.paintedUntil??0),double=hit.coat.double===true&&Number.isFinite(until)&&until>(local.paintedDouble??0);
+  await stepUpdate(vehicle,progress,"coat",{...(longer?{"system.turnState.paintedUntil":until}:{}),...(double?{"system.turnState.paintedDouble":until}:{})},`${vehicle.name}'s coat`);
+  return `${vehicle.name}: ${hit.cause??"bag"}; ${longer||double?`${hit.coat.double===true?"-4":"-2"} to hit through turn ${until}`:"already coated at least as long"}.`;
+}
 // A foam grenade's effect on one vehicle (Classic pp. 33, 36), as one marked
 // update: its fire put out, its windows foamed, or both. Foamed windows use
 // the paint record; the later of the two ends it, so the -2 is never doubled.
@@ -1982,7 +1992,7 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       if(state.hitStarted!==key){state.hitStarted=key;await saveEncounter(state);}
       const poseOf=()=>{const activeTokens=target.getActiveTokens(false,true),token=recordedEncounterScene(state)?linkedFoot(target,encounterScene(state)):activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];if(!token)return null;const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};};
       const targetPose=target.type==="driver"?poseOf():null;
-      summaries.push(hit.foam?await applyFoamHit(target,hit,progress):hit.gas||hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));}
+      summaries.push(hit.coat?await applyCoatHit(target,hit,progress):hit.foam?await applyFoamHit(target,hit,progress):hit.gas||hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));}
     } catch(error) {
       // A stop leaves its note; an entry-guard failure or a GM no longer active leaves the queue to the active GM.
       if(error.guard||!primaryGM()){error.publicMessage??=handoffMessage(key);throw error;}
@@ -3600,7 +3610,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const lineCounters=smokeLineLength(data);
   // A flare round fired at a ground point lights the area around it (Compendium 1990, p. 81).
   const lightShot=ground&&data.flare===true;
-  if(ground&&data.kind!=="projectedSpikes"&&!lineCounters&&!lightShot)throw new Error("This weapon has no supported ground effect.");
+  if(ground&&data.kind!=="projectedSpikes"&&!groundFieldOf(data)&&!lineCounters&&!lightShot)throw new Error("This weapon has no supported ground effect.");
   if(lineCounters&&!ground)throw new Error(`Choose a ground point: a ${cloudStreamer(data)?"cloud streamer":"smoke rocket"} lays its line from the vehicle's side toward that point.`);
   // A spike counter must lie on the scene; a smoke line's point gives only a direction and may be any point.
   const point=!ground?null:lineCounters?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y"),rotation:0}:lightShot?{x:finite(payload.groundX,"Ground X",{min:0,max:source.parent.width?source.parent.width/tokenPose(source).scale:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0,max:source.parent.height?source.parent.height/tokenPose(source).scale:Infinity}),rotation:0}:{x:finite(payload.groundX,"Ground X",{min:0.25,max:source.parent.width?source.parent.width/tokenPose(source).scale-0.25:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0.25,max:source.parent.height?source.parent.height/tokenPose(source).scale-0.25:Infinity}),rotation:0};
@@ -3624,6 +3634,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(!pedestrian&&payload.targetType==="pedestrian")throw new Error("Select an on-foot pedestrian target.");
   const radius=burstSpecification(data).radius;
   if(data.burst&&!radius&&exposedPedestrians(source.parent,state).length)throw new Error("Set this custom weapon's verified burst radius before firing around pedestrians.");
+  if(groundFieldOf(data)&&!ground&&(pedestrian||(payload.targetType??"body")!=="body"))throw new Error("Aim this weapon at a ground square or at a vehicle's body.");
   if(data.kind==="projectedSpikes"&&!ground&&!pedestrian&&payload.targetType!=="tire")throw new Error("Aim projected spikes at a tire, pedestrian or ground square.");
   if(guidance&&(ground||pedestrian||(payload.targetType??"body")!=="body"))throw new Error("A guided missile is fired at a vehicle, not at a part of it, a pedestrian or the ground.");
   const first=missile?{...tokenPose(source).pose,x:missile.pose.x,y:missile.pose.y}:tokenPose(source).pose,second=ground?point:automaticSolution?.pose??tokenPose(target).pose,impact=automaticSolution?.point??second;
@@ -3693,7 +3704,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const slopeFace=ground||pedestrian||targetingSidecar?null:target.actor.system.armor?.[payload.targetType==="turret"?"top":side];
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body",sidecar:targetingSidecar});
-  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)+slope});
+  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope});
   if(waterTire)modifiers.water=waterTire;
   // The gunner inside a gunner's turret aims its weapons at +1 (Compendium 1990 p. 82).
   const turretSeat=gunner?turretGunnerBonus(actor.items.contents,actor.system.crew,gunner.id,weapon):0;
@@ -3729,7 +3740,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
 // or null when the rule doesn't cover the weapon. Only one further target is tried.
 function planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}) {
   requireBuildingScenario(state);
-  if(ground||data.kind==="projectedSpikes")return null;
+  // A bag that misses has burst on the way: it goes no further.
+  if(ground||data.kind==="projectedSpikes"||groundFieldOf(data))return null;
   const {carryMiss,tire,searchlight,searchlightId,...rest}=payload;
   return planNextTarget({source,target,ray:firingRay,range,maxRange:data.maxRange??Infinity,state,own:[actor.uuid],poseOf:token=>obstructionPose(token,shared)},({token,pose,range,point,ray})=>
     aimShot(actor,{...rest,targetUuid:token.uuid,targetType:"body",side:token.actor.type==="driver"?"front":facing(pose,first)},state,user,{sharedCrew:true,computerOverride,automaticSolution:{pose,range,point,ray},shared,passed:target.id},{source,target:token}));
@@ -3784,6 +3796,12 @@ async function strike(shot,count,state,{beam=false}={}) {
   if(data.targetingLaser===true&&!ground)return {attacks,hits,damage,burstReports,lit:attacks.some(attack=>attack.hit)};
   // A training round's hit rolls and queues nothing.
   if(trainingRound(data)&&!ground)return {attacks,hits,damage,burstReports,training:attacks.some(attack=>attack.hit)};
+  // A bag of oil or paint that hits a vehicle does no damage: it coats the facing it strikes (Compendium 1990 p. 77).
+  if(groundFieldOf(data)&&!ground) {
+    const struck=attacks.some(attack=>attack.hit),coat=struck?coatFor(groundFieldOf(data),side,state.turn):null;
+    if(coat)hits.push({actorUuid:targetActor,amount:0,coat:{...coat,field:groundFieldOf(data)},cause:groundFieldOf(data)==="paint"?"paint bag":"oil bag"});
+    return {attacks,hits,damage,burstReports,bag:struck};
+  }
   // A shot aimed at a pod: a hit strikes the pod, a miss by one or two strikes that side (Compendium 1990 p. 83).
   const podAim=payload.targetType==="pod"&&!ground;
   if(podAim)for(const attack of attacks)attack.pod=guided?(attack.hit?"pod":"miss"):podAimOutcome(attack,arc&&range<=(data.maxRange??Infinity));
@@ -3833,9 +3851,17 @@ function resolveShot(actor,shot,rolled,state) {
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields,report:({placed})=>`${actor.name}, ${weapon.name}: ${name} line of ${fields.length} ${fields.length===1?"counter":"counters"} from its side${placed?" placed":"; not every counter could be placed"}.`};
   }
   const {attacks,damage,burstReports,training=false,lit,carried=null}=rolled,own=rolled.hits,hits=[...own,...(carried?.hits??[])],{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;
-  const fields=ground&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:"spike counter",at:point,data:{x:(point.x-0.25)*scale,y:(point.y-0.25)*scale,rotation:0,shape:{type:"r",width:scale/2,height:scale/2},fillType:1,fillColor:"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:"spikes",created:state.turn,checked:[]}}}}}]:[];
+  const bagField=groundFieldOf(data),bagHit=attacks.some(attack=>attack.hit);
+  if(bagField&&bagHit) {
+    // On the ground: a square field centred on the point. On a vehicle: the usual counter under it, along its length.
+    const kind=ground?bagField:underFieldKind(bagField),under=ground?null:shot.second,at=ground?point:{x:under.x,y:under.y},long=(ground?GROUND_FIELD_SIZE:UNDER_FIELD.length)*scale,wide=(ground?GROUND_FIELD_SIZE:UNDER_FIELD.width)*scale,name=roadNames[kind];
+    const fields=[{scene:source.parent,name:`${name} field`,at,data:{x:at.x*scale-wide/2,y:at.y*scale-long/2,rotation:ground?0:under.rotation,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:{paint:"#c9a34b",oil:"#292535",burningOil:"#292535",ice:"#bfe3f2"}[kind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(ground?source:target)),flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:[]},state)}}}}];
+    const coat=own.find(hit=>hit.coat)?.coat;
+    return {weapon,patch:{...spent,"system.lastTarget":automatic||ground?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${ground?`a ${GROUND_FIELD_SIZE} by ${GROUND_FIELD_SIZE} inch ${name} field ${placed?"placed":"could not be placed"}.`:`${coat?`it is coated${coat.double?", heavily,":""} through turn ${coat.until} (${queueStatus(own,queued)}); `:""}a ${name} field ${placed?"is left":"could not be left"} under it.`}`};
+  }
+  const fields=ground&&!bagField&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:"spike counter",at:point,data:{x:(point.x-0.25)*scale,y:(point.y-0.25)*scale,rotation:0,shape:{type:"r",width:scale/2,height:scale/2},fillType:1,fillColor:"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:"spikes",created:state.turn,checked:[]}}}}}]:[];
   // A missile reaching its target was paid for when it left: nothing more is spent and its launcher's turn is not used.
-  return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):damageText({damage,hits:own,burstReports,training,harmless:rolled.harmless??0},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}`};
+  return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):bagField?"the bag bursts on the way; nothing is laid":"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):bagField?"the bag bursts on the way; nothing is laid.":damageText({damage,hits:own,burstReports,training,harmless:rolled.harmless??0},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}`};
 }
 const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`guided, 2d6 ${attack.dice} vs ${attack.required} with no modifiers: ${attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.pod==="pod"?"the pod is hit":attack.pod==="side"?"the pod is missed and the side is struck":attack.hit?"hit":"miss"}`).join("; ");
 const damageText=({damage,hits,burstReports,training,harmless=0},queued)=>training?"training round: the hit is marked and does nothing.":harmless&&!hits.length?`no damage: ${SOFT_NOTHING}.`:`${damage} damage ${queueStatus(hits.filter(hit=>!hit.personalBurst),queued)}.${burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:""}`;

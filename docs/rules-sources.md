@@ -9030,7 +9030,7 @@ allows the Compendium and are declared with the dropped liquids, where the page 
 - The page also melts a patch hit by a flamethrower or by a napalm mine going off. A flamethrower cannot be aimed
   at a field yet and napalm mines are not entered, so the GM removes the patch by hand in those cases.
 - An ice patch dropped in water is laid as on a road. The pages give a land vehicle no rule for ice laid in water.
-- Ice rounds for the oil gun (p. 81) wait for the oil gun.
+- (Ice rounds for the oil gun, p. 81, are entered with the oil bag launcher; see its section.)
 
 Saved worlds are unchanged: `ice` is a new field kind and nothing existing uses it.
 
@@ -10001,6 +10001,37 @@ Source: Compendium, second edition (1990), p. 92, and p. 88 for software. Each n
 - For software, the protector counts if it is working when the power plant is hit. When one hit damages both, the
   protector counts unless the hit destroyed it before reaching the power plant.
 - A saved part packed as cargo is no longer wired in: it loses its mark and stays at 0 DP.
+
+## Oil and paint bag launchers, December 25, 2026 (Issue #27)
+
+Source: Compendium, second edition (1990), p. 77 for the two weapons, p. 80 for flaming oil ammo and p. 81 for ice
+ammo. Each number was read from the page images. Our names: "Oil bag launcher" (`oilGun`), "Paint bag launcher"
+(`paintGun`), and the oil launcher sold with "igniting oil bags" (`oilGunFlaming`) or "ice bags" (`oilGunIce`).
+
+- Both weapons: to hit 5, no damage, 3 DP, $1,000, 250 lb, 3 spaces, 10 shots at $25 and 5 lb each ($1,250 and
+  300 lb loaded). Igniting oil bags are $90 and ice bags $40, 5 lb each.
+- Aimed at a ground square: a hit lays a 1 by 1 inch field centred on the point; a miss lays nothing.
+- Aimed at a vehicle: 2 less to hit. A hit coats the vehicle with the same effect as paint and leaves a slick of
+  the usual size (1 by 1/2 inch) under it.
+- A paint bag that strikes a car's front gives the paint-cloud penalty doubled, and it takes ten seconds to clear.
+- An igniting oil slick lights one phase after it is laid and is then a burning slick like the igniting oil
+  dispenser's. Fired at a car it acts as a plain oil bag.
+- An ice bag lays a 1 by 1 inch ice patch; on a vehicle it leaves a 1/2 by 1 inch patch under it and does nothing else.
+
+**Decisions, for Sacha to confirm.**
+- The coat is the lasting paint penalty the game already has: 2 off the fire of those inside through the third
+  turn after the hit. A paint bag on the front makes it 4 off through the tenth turn after. A paint bag on any
+  other facing coats as oil does.
+- The paint launcher leaves a paint field where the oil launcher leaves oil: 1 by 1 inch on the ground, the usual
+  counter under a vehicle. The page calls it "essentially identical".
+- The field under a vehicle is centred on its counter and lies along it.
+- Only a vehicle's body or a ground square can be aimed at. A person on foot, a tire, a turret or a pod cannot.
+- A miss goes no further: the bag has burst.
+- The page's weapon list puts both under large-bore projectile weapons, and they are declared so.
+- When a vehicle that is coated for longer drives through paint, it keeps the longer coat. Before this change the
+  paint cloud's three turns replaced whatever was there.
+- Not entered: glow paint for the paint launcher (p. 80 allows it in any paint weapon), mixed loads in one magazine
+  (left for Sacha), and the oil launcher on a tripod (it has three spaces).
 
 ## Bursting smoke bomb, December 25, 2026 (Issue #27)
 
