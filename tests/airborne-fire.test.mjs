@@ -69,7 +69,7 @@ async function dropper(preset,airborne) {
   return {p,a,counter,weapon,ammunition:weapon.system.ammunition.value};
 }
 
-const droppedPresets=["mine","improvedMine","remoteMine","dualMine","remoteImprovedMine","dualImprovedMine","spikes","oil","burningOil","smoke","paint"];
+const droppedPresets=["mine","improvedMine","remoteMine","dualMine","remoteImprovedMine","dualImprovedMine","spikes","oil","burningOil","smoke","tearGasSmoke","paint"];
 for(const preset of droppedPresets)test(`a ${preset} dropped from the airborne vehicle spends its shot and places nothing; grounded it places a field`,async()=>{
   const air=await dropper(preset,true);
   const report=await command("attack",air.a,{tokenUuid:air.counter.uuid,itemId:air.weapon.id,person:air.p.id});

@@ -719,12 +719,12 @@ export function waterDroppedWeaponEffect(kind, { touches = false, covered = fals
 // Reading (the coordinator's): water past the vehicle's depth limit (1.5 ft, or
 // 3 ft with off-road suspension) is not drivable, so the drop is refused there.
 export const DRIVABLE_WATER_DROPS = ["smoke", "paint"];
-export function deepWaterDropRefusal(kind, depthFeet, suspension = "standard") {
+export function deepWaterDropRefusal(kind, depthFeet, suspension = "standard", name = kind) {
   if (!DRIVABLE_WATER_DROPS.includes(kind)) return null;
   nonnegative(depthFeet, "Water depth");
   if (depthFeet <= 0) return null;
   const { stalled, maxDepthFeet } = waterTravelResult({ depthFeet, suspension });
-  return stalled ? `${kind === "smoke" ? "Smoke" : "Paint"} works only in water the vehicle can drive in; this vehicle is in ${depthFeet} ft of water (its limit is ${maxDepthFeet} ft).` : null;
+  return stalled ? `${name[0].toUpperCase()}${name.slice(1)} works only in water the vehicle can drive in; this vehicle is in ${depthFeet} ft of water (its limit is ${maxDepthFeet} ft).` : null;
 }
 
 export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "standard", debrisTriggeredThisPhase = false } = {}) {

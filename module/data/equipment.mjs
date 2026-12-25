@@ -95,6 +95,13 @@ for (const key of ["mine", "improvedMine"]) {
   PRESETS[`dual${suffix}`] = dual;
 }
 
+// Tear gas can be loaded in a smokescreen (Classic p. 33): $50 and 1 lb per
+// shot instead of smoke's price. The dispenser itself is unchanged.
+PRESETS.tearGasSmoke = structuredClone(PRESETS.smoke);
+PRESETS.tearGasSmoke.name = "Smoke dispenser loaded with tear gas";
+PRESETS.tearGasSmoke.flags["ballistic-asphalt"].source.page = 33;
+Object.assign(PRESETS.tearGasSmoke.system, {gasLoad: true,ammoCost: 50,ammoWeight: 1});
+
 // A universal turret (Classic p. 58) adds $1,000 to any turret, with no
 // extra weight or space, and lifts the ordinary 45-degree elevation limit.
 for(const key of ["turret1","turret2","turret3","popup1","popup2","popup3"]) {

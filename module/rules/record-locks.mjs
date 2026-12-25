@@ -60,7 +60,7 @@ export const VEHICLE_RECORD_FIELDS=["initialized","originalConstruction","instal
 // or selling): GM-only after the first build. Its notes stay open.
 export const ITEM_STAT_FIELDS=["weight","cost","spaces","quantity","mount","location","kind","repairClass","capacity","durability.value","durability.max",
   "damage","toHit","maxRange","ammoCost","ammoWeight","energyCost","burstRadius","rockets","fireModifier","burnDuration","link","ammunition.value","ammunition.max",
-  "automatic","explosive","burst","disposable","infrared","rocketPod","armorType","aeroMetal"];
+  "automatic","explosive","burst","disposable","infrared","rocketPod","gasLoad","armorType","aeroMetal"];
 
 // Dotted system paths an update touches (both {"system.a.b":1} and {system:{a:{b:1}}} forms), "" for the whole of
 // system. Foundry's "==" (replace) and "-=" (delete) key prefixes change the whole subtree at their segment, so that
