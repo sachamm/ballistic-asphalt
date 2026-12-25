@@ -193,6 +193,8 @@ export const AMMUNITION_VARIANTS = Object.freeze({
   incendiary: {label: "incendiary rounds", page: 81, weapons: ["gun", "rotary", "cannon"], perDie: 0, costFactor: 1.5, weightFactor: 1, fireModifier: 2, burnDuration: 1, fireproofLess: 1},
   // Double damage to people on foot, normal to everything else; five times the price, same weight (p. 80).
   antipersonnel: {label: "antipersonnel rounds", page: 80, weapons: ["gun", "rotary"], perDie: 0, costFactor: 5, weightFactor: 1, antipersonnel: true},
+  // Sustained fire can reach +3 on the third turn; every die does 1 less. Same price and weight (p. 81).
+  tracer: {label: "tracer rounds", page: 81, weapons: ["gun", "rotary", "cannon"], perDie: -1, costFactor: 1, weightFactor: 1, tracer: true},
   // Same damage; metal armor loses a point on each die of 4 or more, not only 5 or more (p. 81).
   squashHead: {label: "squash-head shells", page: 81, weapons: ["recoilless", "antiArmor", "heavyCannon"], perDie: 0, costFactor: 1.5, weightFactor: 1, metalLossFrom: 4},
   // +1 a die that fireproof armor does not take (p. 81). A single rocket doubles in price and weighs half again, and
@@ -231,6 +233,7 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   else { data.cost *= spec.costFactor; data.weight *= spec.weightFactor; }
   if (spec.metalLossFrom) data.metalLossFrom = spec.metalLossFrom;
   if (spec.antipersonnel) data.antipersonnel = true;
+  if (spec.tracer) data.tracer = true;
   if (spec.fireproofLess) data.fireproofLess = spec.fireproofLess === "bonus" ? diceIn(base.system.damage) * spec.perDie : spec.fireproofLess;
   if (spec.noBurst) { data.burst = false; delete data.burstRadius; }
   if (spec.fireModifier) data.fireModifier = (data.fireModifier ?? 0) + spec.fireModifier;
