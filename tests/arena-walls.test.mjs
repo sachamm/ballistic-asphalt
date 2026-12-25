@@ -352,8 +352,9 @@ test("a scene with no arena wall is settled before any Region is copied or outli
 });
 
 test("the low-wall shield reads the pedestrian's own level and the caller's scale when given, and never covers a peeker or a passenger",()=>{
-  wall("low",rect(-300,400,900,20));canvas.scene=scene;
+  const low=wall("low",rect(-300,400,900,20));canvas.scene=scene;
   const origin={x:1,y:3},pose={x:1,y:5},prone={pedestrian:{prone:true}};
+  assert.equal(lowWallShields(null,[],origin,pose,{pedestrian:{prone:false}}),false,"settled before the scene is read");
   assert.equal(tabletopScale(scene),100);
   assert.equal(lowWallShields(scene,[],origin,pose,prone),true);
   assert.equal(lowWallShields(scene,[],origin,pose,prone,{where:{scene,level:null,elevation:null},scale:100}),true);
@@ -361,6 +362,10 @@ test("the low-wall shield reads the pedestrian's own level and the caller's scal
   assert.equal(lowWallShields(scene,[],origin,pose,{pedestrian:{prone:true,cover:"peeking"}}),false);
   assert.equal(lowWallShields(scene,[],origin,pose,{onFoot:false,pedestrian:{prone:true}}),false);
   assert.equal(lowWallShields(scene,[],origin,pose,{pedestrian:{prone:false}}),false);
+  // A wall on another elevation isn't between them.
+  low.source.elevation={bottom:10,top:20};
+  assert.equal(lowWallShields(scene,[],origin,pose,prone,{where:{scene,level:null,elevation:15},scale:100}),true);
+  assert.equal(lowWallShields(scene,[],origin,pose,prone,{where:{scene,level:null,elevation:0},scale:100}),false);
 });
 
 test("a grenade blast replayed against a breached arena wall reports the breach to the GM once",async()=>{

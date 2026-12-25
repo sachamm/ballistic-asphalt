@@ -56,8 +56,9 @@ export function arenaWallFireRefusal(where,origin,destination,shot={}) {
 // blast to them (tabletop inches) crosses the wall. `levels` are the blast's; `where` instead names the pedestrian's
 // own level and elevation (wallsAt). The coordinator's reading: the wall is then solid cover, so it also gives the
 // concussion +5 and leaves no line to a flash.
-export function lowWallShields(scene,levels,origin,pose,system,{where={scene,levels},scale=tabletopScale(scene)}={}) {
+export function lowWallShields(scene,levels,origin,pose,system,{where={scene,levels},scale=null}={}) {
   if(system?.onFoot===false||system?.pedestrian?.prone!==true||system.pedestrian.cover==="peeking")return false;
+  scale??=tabletopScale(scene);
   return lowWallBlastCover({low:arenaWallsBetween(where,{x:origin.x*scale,y:origin.y*scale},{x:pose.x*scale,y:pose.y*scale}).low,prone:true});
 }
 // Heavy-wall outlines as wall segments in tabletop inches, {id, a, b}, for line checks that work on segments.

@@ -7098,6 +7098,9 @@ check that the formula reproduces the 16 printed damage rows),
   fail with the reason.
 - A peeking pedestrian is already covered from vehicle bursts by the existing
   cover rule, so the low wall changes nothing for them there.
+- The exception for a line leaving a heavy wall is strict: a line through a
+  corner of the nearest face, or out of a neighbouring short edge of a curved
+  or many-sided wall, stays blocked.
 - Grenade flight and blast lines still stop at the outline of a heavy wall
   the grenade starts inside. Only lines of fire and sight get the exception
   above.
