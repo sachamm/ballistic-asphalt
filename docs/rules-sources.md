@@ -8052,3 +8052,38 @@ Rules: `construction` in `module/rules/construction.mjs`, `fuelTankPart` and
 `beamBatteryPart` in `module/rules/gasoline.mjs`. Service: the `fuelTank` and
 `beamBattery` commands and `buildVehicle` in `module/services/gameplay.mjs`.
 Tests: `tests/gasoline-design.test.mjs`.
+
+## Bunks and the field radio, December 25, 2026 (Issue #27, step 2)
+
+Source: Compendium, second edition (1990), pp. 90 and 47. Hidden in a world until its GM allows the publication.
+Each number was read from the entry on its page; names and descriptions are ours. These are two of the four rows
+that the carried-gear section above left out because each needed a rule.
+
+| Key | Page | Cost | Weight or bulk | Spaces | Damage points | Rule |
+|---|---|---|---|---|---|---|
+| `bunk` | 90 | $500 | 100 lb | 2 | 1 | One for each passenger; only in a van or larger body; may use cargo space |
+| `fieldRadio` | 47 | $500 | 3 GE | n/a | 1 | Worn on the back; struck first on a 1 when its wearer is hit |
+
+**Bunks.** A design that holds a bunk, installed or in cargo space, is refused unless its body is a van, the
+largest body built so far. The larger bodies of #28 join `BUNK_BODIES` as they arrive. The book prints no damage
+points for a bunk; it holds 1 like the other carried gear. It has no other effect in play.
+
+**Field radio.** The book gives it the worn medical kit's rule (Classic p. 46) in the same words, so it uses the
+same code: when a weapon hit injures the wearer, one die is rolled, and on a 1 the radio takes the damage first, up
+to its 1 damage point, and the rest goes on to the wearer. Falls, collisions and fire exposure are not such hits. A
+destroyed radio is no longer rolled for.
+
+Choices made here:
+
+- The radio and the portable medical kit are both worn like a backpack, so a person wears one of them at a time.
+  The book states no limit; this keeps one worn back unit and one die for it. A carried one is unaffected.
+- Putting the radio on or taking it off uses the kit's two-second change. The book gives the radio no time of its
+  own.
+- The radio is 3 GE worn or carried; the book prints one figure.
+- Its 25-mile range and what can be said over it are for the referee, as with the vehicle radio.
+
+Rules: `module/rules/personal-gear.mjs`, `module/rules/construction.mjs`. Data: `module/data/equipment.mjs`,
+`module/data/personal-equipment.mjs`. Tests: `tests/compendium-bunks-field-radio.test.mjs`.
+
+Still left out of step 2: the satellite station (p. 90), which needs set-up time, exposure while set up and a roof
+limit. Training paint rounds (p. 90) belong with the ammunition variants of step 3.

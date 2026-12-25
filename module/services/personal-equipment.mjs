@@ -53,11 +53,12 @@ export async function personalEquipment(actor,action,payload,state,user) {
     if(item.id===actor.system.wornFireSuit)throw new Error("Take off this fire suit before removing its loadout record.");
     if(item.system.personalVision&&item.system.wearMode==="worn")throw new Error("Remove this face equipment before removing its loadout record.");
     if(item.system.kind==="personalPortableMedikit"&&item.system.wearMode==="worn")throw new Error("Take off this portable medical kit before removing its loadout record.");
+    if(item.system.kind==="personalFieldRadio"&&item.system.wearMode==="worn")throw new Error("Take off this field radio before removing its loadout record.");
     await actor.deleteEmbeddedDocuments("Item",[item.id]);return `${actor.name}: ${item.name} removed from the loadout; no sale proceeds credited.`;
   }
   const preset=foundry.utils.deepClone(requireAllowedPreset(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")],worldPublications()));
   if(preset.system.kind==="personalGrenade") {const config=grenadeFuseConfig({fuse:payload.impactFuse===true?"impact":"timer",delay:payload.grenadeDelay??1,baseCost:preset.system.cost});preset.system.grenadeDelay=config.delay;preset.system.grenadeFuse=config.fuse;preset.system.cost=config.totalCost;}
-  if(["personalBackpack","personalVest","personalPortableMedikit"].includes(preset.system.kind)&&payload.initialMode==="worn") {
+  if(["personalBackpack","personalVest","personalPortableMedikit","personalFieldRadio"].includes(preset.system.kind)&&payload.initialMode==="worn") {
     if(actor.items.some(item=>item.system.kind===preset.system.kind&&item.system.wearMode==="worn"))throw new Error("This profile permits one worn item of this kind.");
     if(preset.system.vestArmored&&!armoredVestCompatible(actor.system))throw new Error("An armored vest cannot be worn over heavy or impact body armor.");
     preset.system.wearMode="worn";preset.system.ge=preset.system.kind==="personalBackpack"?0:3;

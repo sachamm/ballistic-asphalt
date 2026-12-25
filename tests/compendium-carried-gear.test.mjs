@@ -74,7 +74,7 @@ test("the two video cameras for people on foot: $400 and 1 GE in hand, $600 and 
     assert.deepEqual(sourceOf(preset),{publication:BOOK,page:47},key);
     assert.deepEqual([preset.type,data.kind,data.personal,data.cost,data.ge,data.personalProfile],["component","personalCamera",true,cost,ge,key],key);
   }
-  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>PERSONAL_PRESETS[key].type==="component"&&sourceOf(PERSONAL_PRESETS[key]).publication===BOOK).sort(),["helmetCamera","portableCamera"]);
+  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>PERSONAL_PRESETS[key].type==="component"&&sourceOf(PERSONAL_PRESETS[key]).publication===BOOK).sort(),["fieldRadio","helmetCamera","portableCamera"]);// The field radio: tests/compendium-bunks-field-radio.test.mjs.
   const person=driver("Reporter");game.actors.push(person);
   await assert.rejects(command("setupPersonal",person,{preset:"portableCamera"}),/which this world does not allow/);
   allow();

@@ -82,6 +82,10 @@
   a long-range radio, a loudspeaker system, a tow bar, two vehicle video
   cameras, and a hand-held and a helmet camera for people on foot. They can be
   bought, carried and damaged; what they do in play is the referee's call.
+- Compendium passenger bunks (p. 90), which fit only a van, and a long-range
+  field radio for people on foot (p. 47). Worn on the back, the radio is
+  struck first on a roll of 1 when its wearer is hit, like the worn medical
+  kit; a person wears one of the two at a time.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off
   within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
   vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2

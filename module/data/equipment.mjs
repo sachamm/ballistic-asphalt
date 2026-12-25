@@ -174,6 +174,10 @@ Object.assign(PRESETS, {
   vehicleCamera: carriedGear(92, "Vehicle video camera", 1500, 25, 0.5),
   largeVehicleCamera: carriedGear(92, "Ten-cube vehicle video camera", 1700, 25, 1)
 });
+// Compendium p. 90: a bunk for one passenger, bought once for each. It fits only a van or a larger body
+// (construction.mjs) and may go in cargo space. No game effect beyond that.
+PRESETS.bunk = carriedGear(90, "Convertible passenger bunk", 500, 100, 2);
+PRESETS.bunk.system.kind = "bunk";
 
 // Ammunition variants (Compendium pp. 80-81, #27 step 3). A variant is the same
 // weapon sold loaded with another round: it changes the damage by a fixed
