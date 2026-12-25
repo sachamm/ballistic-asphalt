@@ -80,8 +80,9 @@ In this order, because each step unlocks more entries than the next. Page refere
 6. **Laser guidance:** the targeting laser, guidance tuning and guided rockets are entered (pp. 78, 83).
 7. **Flame clouds:** the two dispensers, the streamer and the discharger are entered (pp. 31, 79, 85). Not built:
    the cloud bomb (p. 79) and mines set off by a burning cloud.
-8. **External mounts:** rocket platforms in three sizes, with the universal option, are entered (pp. 82, 84).
-   Still to do: weapon pods, rocket pods, rocket magazines, manned turrets (pp. 82–84).
+8. **External mounts:** rocket platforms in three sizes, with the universal option, and rocket magazines for the
+   four single rockets are entered (pp. 82, 84). Still to do: weapon pods, rocket pods, manned turrets (pp. 82–84);
+   magazines of rockets with other loads.
 9. **Construction options:** plant boosters, streamlining, sloped armor, lightweight frame (pp. 50–51), new tires (p. 54),
    heavy-duty brakes, overdrive and transmission (pp. 89–90).
 10. **Radar and night sight** (pp. 89–90), then guided missiles (p. 77), automatic targeting and computer gunners

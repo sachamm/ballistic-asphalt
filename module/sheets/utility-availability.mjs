@@ -16,7 +16,7 @@ export function feedSelectHelp({sheetId,items=[],vehicle,vehicleUuid,state}) {
   const help={};
   if(!state?.active||!state.participants?.includes(vehicleUuid))return help;
   for(const weapon of items) {
-    if(weapon?.type!=="weapon"||!weapon.system||weapon.system.kind==="laser"||weapon.system.disposable)continue;
+    if(weapon?.type!=="weapon"||!weapon.system||weapon.system.kind==="laser"||weapon.system.disposable||weapon.system.rocketMagazine)continue;
     const id=weapon.id??weapon._id,result=quietly(()=>otherFeedBlocker({weapon,vehicle}));
     if(result)help[id]={selectUnavailable:sentence(result),selectHelpId:`${sheetId}-feed-select-unavailable-${id}`,selectAll:Boolean(result.all)};
   }

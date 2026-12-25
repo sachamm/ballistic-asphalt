@@ -47,7 +47,7 @@ export function selectMagazine(data,id,{encounterActive=false}={}) {
 }
 
 export function extraMagazine(data,id) {
-  if(data.kind==="laser"||data.disposable)throw new Error("This weapon cannot use an extra ammunition magazine.");
+  if(data.kind==="laser"||data.disposable||data.rocketMagazine)throw new Error("This weapon cannot use an extra ammunition magazine.");
   finite(data.ammunition.max,"Magazine capacity",{min:1,integer:true});
   if(!id||magazineFeeds(data).some(feed=>feed.id===id))throw new Error("Choose a new magazine identifier.");
   return {id,ammunition:{value:0,max:data.ammunition.max},...(data.kind==="grenadeLauncher"?{grenadeRounds:[]}:{})};

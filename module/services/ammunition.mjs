@@ -7,7 +7,7 @@ export async function configureMagazines(actor,payload,state) {
   if(weapon?.type!=="weapon")throw new Error("Choose an installed weapon.");
   const data=weapon.system;
   if(data.durability.value<=0)throw new Error("The weapon is destroyed.");
-  if(data.kind==="laser"||data.disposable)throw new Error("This weapon does not support magazine hardware.");
+  if(data.kind==="laser"||data.disposable||data.rocketMagazine)throw new Error("This weapon does not support magazine hardware.");
   const operation=choice(payload.operation,["add","selector","select","queue"],"magazine operation");
   if(operation==="select") {
     const id=selectMagazine(data,payload.magazineId,{encounterActive:Boolean(state.active)});
