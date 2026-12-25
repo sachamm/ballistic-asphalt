@@ -41,12 +41,12 @@ export function assertOwnedMechanic(person,user) {
 // it" (Sacha, 2026-12-24, issue #23). Anyone who may ask for the job may choose it; every job done with garage tools
 // says so in its report, whoever chose them. The mechanic's own kit and a portable shop case are still checked by the
 // existing tool rules.
-// The commands that put a mechanic to work with the chosen tools (a stock transfer, a recharge and a trip use no mechanic).
+// The commands that put a mechanic to work with the chosen tools (a stock transfer, a recharge, a refuel and a trip use no mechanic).
 export const GARAGE_TOOL_ACTIONS=Object.freeze(new Set(["service","purchaseWeapon","purchaseAccessory","purchaseSidecar","purchaseSuspension","purchaseMagazine","purchasePlant","purchaseArmor","installArmor","changeArmorType","changeTireType"]));
 // The line a garage job's report ends with, or null; the dispatcher adds it once the job's mechanic roll is made.
 // Garage is never swapped for other tools, so the request names it.
 export function garageToolsNote({action,payload}={},user) {
   if(payload?.tools!=="garage"||!GARAGE_TOOL_ACTIONS.has(action))return null;
-  if(action==="service"&&["transferStock","recharge","trip"].includes(payload.operation))return null;
+  if(action==="service"&&["transferStock","recharge","trip","refuel"].includes(payload.operation))return null;
   return `Garage tools were used (+2 to the mechanic's roll), chosen by ${user?.name||"the requester"}.`;
 }
