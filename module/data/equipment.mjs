@@ -191,6 +191,8 @@ export const AMMUNITION_VARIANTS = Object.freeze({
   highTemperature: {label: "high-temperature fuel", page: 81, weapons: ["flame", "heavyFlame", "lightFlame"], perDie: 2, costFactor: 4, weightFactor: 1.5, fireModifier: 1, burnDuration: 1},
   // Normal damage, but 1 point less to fireproof armor; fire modifier 2 for one turn (p. 81).
   incendiary: {label: "incendiary rounds", page: 81, weapons: ["gun", "rotary", "cannon"], perDie: 0, costFactor: 1.5, weightFactor: 1, fireModifier: 2, burnDuration: 1, fireproofLess: 1},
+  // Same damage; metal armor loses a point on each die of 4 or more, not only 5 or more (p. 81).
+  squashHead: {label: "squash-head shells", page: 81, weapons: ["recoilless", "antiArmor", "heavyCannon"], perDie: 0, costFactor: 1.5, weightFactor: 1, metalLossFrom: 4},
   // +1 a die that fireproof armor does not take (p. 81). A single rocket doubles in price and weighs half again, and
   // its fire numbers go by its size; each launcher's round has its own printed price, weight and fire numbers.
   incendiaryWarhead: {label: "incendiary warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "microLauncher", "launcher"], perDie: 1, costFactor: 2, weightFactor: 1.5, fireproofLess: "bonus",
@@ -211,7 +213,7 @@ export function damageWithDieBonus(formula, perDie = 0) {
 }
 export const ammunitionVariantKey = (weapon, variant) => `${weapon}${variant[0].toUpperCase()}${variant.slice(1)}`;
 for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const weaponKey of general.weapons) {
-  const spec = {...general, ...general.byWeapon?.[weaponKey]};
+  const {byWeapon, ...shared} = general, spec = {...shared, ...byWeapon?.[weaponKey]};
   const base = PRESETS[weaponKey], preset = structuredClone(base), data = preset.system;
   preset.name = `${base.name}, ${spec.label}`;
   // A round with no burst drops the weapon's supplemental burst-radius source.
@@ -225,6 +227,7 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   if (spec.ammoCost !== undefined) { data.ammoCost = spec.ammoCost; data.ammoWeight = spec.ammoWeight; }
   else if (data.ammoCost > 0) { data.ammoCost *= spec.costFactor; data.ammoWeight *= spec.weightFactor; }
   else { data.cost *= spec.costFactor; data.weight *= spec.weightFactor; }
+  if (spec.metalLossFrom) data.metalLossFrom = spec.metalLossFrom;
   if (spec.fireproofLess) data.fireproofLess = spec.fireproofLess === "bonus" ? diceIn(base.system.damage) * spec.perDie : spec.fireproofLess;
   if (spec.noBurst) { data.burst = false; delete data.burstRadius; }
   if (spec.fireModifier) data.fireModifier = (data.fireModifier ?? 0) + spec.fireModifier;

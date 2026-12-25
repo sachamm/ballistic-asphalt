@@ -394,6 +394,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
           fireModifier: data.fireModifier ?? 0,
           burnDuration: data.burnDuration ?? 0,
           fireproofLess: data.fireproofLess ?? 0,
+          metalLossFrom: data.metalLossFrom ?? 0,
           vehicleEffect: "full",
           travelHeading
         });

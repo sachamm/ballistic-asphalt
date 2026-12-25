@@ -74,8 +74,11 @@ export function spendShot({ ammunition, lastFired = "", crewLastFired = "", turn
 // armor is a fireproof kind, nothing otherwise.
 export const fireproofLessFor = (hit, armorType) => String(armorType ?? "").toLowerCase().includes("fireproof") ? hit?.fireproofLess ?? 0 : 0;
 
-export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, reflective = false, metalReflective = false, collision = false, dice = [], burst = false, fireproofLess = 0 }) {
+// A die at or above `metalLossFrom` costs metal armor a point; 0 leaves the usual 6, or 5 for a burst weapon
+// (Classic p. 50). Squash-head shells set 4 (Compendium 1990, p. 81).
+export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, reflective = false, metalReflective = false, collision = false, dice = [], burst = false, fireproofLess = 0, metalLossFrom = 0 }) {
   [amount, plastic, metal, fireproofLess].forEach(value => finite(value, "Damage/armor", { min: 0, integer: true }));
+  finite(metalLossFrom, "Metal armor loss threshold", { min: 0, max: 6, integer: true });
   if (dice.some(value => !Number.isInteger(value) || value < 1 || value > 6)) throw new Error("Damage dice must be d6 results.");
   const initial = amount;
   // Sacha, 2026-12-23 (#23, p. 49): a laser-reflective finish on metal halves a laser (rounded down) before it
@@ -84,7 +87,7 @@ export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, 
   const metalHalved = laser && metalReflective && metal > 0;
   if (metalHalved) amount = Math.floor(amount / 2);
   const stoppedByMetal = Math.min(amount, metal * (collision ? 3 : 1));
-  const metalLoss = collision ? Math.min(Math.ceil(metal / 2), Math.ceil(stoppedByMetal / 3)) : Math.min(metal, dice.filter(value => value >= (burst ? 5 : 6)).length);
+  const metalLoss = collision ? Math.min(Math.ceil(metal / 2), Math.ceil(stoppedByMetal / 3)) : Math.min(metal, dice.filter(value => value >= (metalLossFrom || (burst ? 5 : 6))).length);
   amount -= stoppedByMetal;
   // The reflective flag describes the plastic layer, behind the metal. An absent
   // reflective layer cannot protect exposed internals.
