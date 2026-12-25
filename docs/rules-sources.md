@@ -6406,7 +6406,7 @@ to the roll; a doorway, a window or breached armor between adds 3. Code:
 `concussionOutcome`, using the reviewed `concussionEffects` table) and
 `concussion` in `module/services/grenades.mjs`. The concussion charge preset
 ($40, 1 GE) and the grenade launcher now accept it; flash, tear gas and foam
-stay gated.
+stay gated. Cover follows Sacha's December 24 rulings below.
 
 Applied automatically:
 - **People on foot** within 2" of the blast, measured to their quarter-inch
@@ -6414,23 +6414,62 @@ Applied automatically:
   between (the same line check as blast shielding, from the bounce point after
   a bounce) or the GM's "safe" cover is a solid object: +5 to the roll and no
   1-point injury (p. 28's covered pedestrians). The grenade's holder has no
-  cover against it.
+  cover against it, whatever the GM marked.
 - **Exposed cycle riders** (the same rider records as #110's flechette rule),
   measured to the cycle's counter, with the same line check.
 - **Occupants of other vehicles**: safe when the vehicle's armor on the side
-  facing the blast (the side blast damage takes) has points left.
+  facing the blast (the side blast damage takes) has points left; +3 to the
+  roll and no 1-point injury when it is down to 0.
+- **An attached sidecar's passenger**: as an occupant, behind the sidecar's own
+  armor on that side.
+- **Openings and the GM's marks**: +3 when the line to the blast crosses an
+  open door or a window, or the GM has marked the person "peeking"; nothing
+  for "rubble".
 - **A concussion grenade going off inside a vehicle** (p. 35's natural 2 or 3,
   Sacha's ruling of December 23, 2026): every occupant takes its personal damage,
   1 point (body armor counts), and rolls with no cover.
 
-Reported for the GM instead (never treated as immunity), pending Sacha's
-answers to Q1 and Q2 on #19:
-- an occupant whose armor facing the blast is breached (no points left), or
-  can't be read;
-- a sidecar passenger;
-- a person whose line to the blast crosses an open door or a see-through wall
-  (a wall that stops movement but not sight), or who has the GM's "peeking"
-  or "rubble" cover.
+Reported for the GM instead (never treated as immunity):
+- an occupant whose armor on the side the blast hits can't be read;
+- a cycle occupant who is neither a rider nor the attached sidecar's
+  passenger (no current crew record produces one; the guard stays so an
+  unexpected record is never treated as safe).
+
+Sacha's rulings, December 24, 2026 (Q1 and Q2 on #19, follow-up slice):
+- **Q1, "side facing the blast, sidecar armor protects":** the armor on the
+  side the blast hits is what counts, breached when it is down to 0 (+3 to the
+  roll). A sidecar passenger is treated the same way, using the sidecar's own
+  armor.
+- **Q2, "+3 for doors, windows and peeking, nothing for rubble":** an open door
+  on the map between the person and the blast, a window (a map wall that
+  blocks movement but can be seen through), or the GM's "peeking" mark gives
+  +3; the GM's "rubble" mark gives nothing.
+- Unchanged: a solid wall or vehicle between, or the GM's "safe" mark, gives +5.
+
+The coordinator's readings (not Sacha's rulings):
+- Bonuses don't add up; the best single one applies. A solid object anywhere on
+  the line gives +5 even if an open door or window is on it too.
+- "Nothing for rubble" means the rubble mark, or standing in a rubble Region,
+  gives +0. A wall or door on the line still counts for that person.
+- Armor that can't be read stays reported to the GM.
+
+Implementation choices for the follow-up slice (open for review):
+- **Whether +3 cover stops the 1-point injury** is not settled by the ruling.
+  The book gives the 1 point to "pedestrians and exposed cyclists in a 1-inch
+  burst radius" and applies the modifiers to the effect roll. The code keeps
+  the recorded burst-shielding readings: an occupant behind breached armor is
+  not an exposed pedestrian or cyclist, so no injury; a window is a wall that
+  stops movement and shields bursts like any other wall line (p. 28), so no
+  injury; the GM's "peeking" mark is covered for bursts (p. 28's covered
+  pedestrians), so no injury; an open door shields nothing, so a person within
+  1" through a doorway takes the 1 point.
+- **Which map walls are windows** (Foundry 14.371's wall sense types): a wall
+  that blocks movement is a window when its sight is None or Limited, or
+  Proximity or Distance with a sight threshold set (sight passes inside or
+  beyond that distance). It is solid when its sight is Normal, or Proximity or
+  Distance with no threshold (Foundry then blocks sight as Normal). An open
+  door is an opening; a closed door is solid unless its sight is see-through
+  as above.
 
 Implementation choices:
 - Each exposed person rolls their own die ("Victim" on the table).

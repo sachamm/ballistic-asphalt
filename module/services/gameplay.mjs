@@ -1610,17 +1610,17 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   return {control,injuryReports};
 }
 
-// Resolves the queue head as recorded steps, then shifts it in one save. `context` adds a contact mine's movement callbacks (never saved).
 // A queued temporary-effect hit (a concussion's clocks, #19): its die was
 // rolled when it was queued, and it is written in one marked update, so a
 // retried phase end never applies it twice.
 async function applyEffectHit(person,hit,progress) {
   if(person.type!=="driver")throw new Error(`${person.name} is not a person, so temporary effects cannot be applied; nothing was applied. ${RECONCILE}`);
   if(stepDone(person,progress,"effects")!==undefined)return `${person.name}: ${hit.cause} effects from this hit already applied`;
-  const {update,report}=afflictionUpdate(person,hit.personalEffects,{cause:`${hit.cause}, effect 1d6 ${hit.effectRoll}${hit.effectBonus?` +${hit.effectBonus} for solid cover`:""}`,phaseOffset:hit.phaseOffset??0});
+  const {update,report}=afflictionUpdate(person,hit.personalEffects,{cause:`${hit.cause}, effect 1d6 ${hit.effectRoll}${hit.effectBonus?` +${hit.effectBonus} for cover`:""}`,phaseOffset:hit.phaseOffset??0});
   await stepUpdate(person,progress,"effects",update,`${person.name}'s ${hit.cause} effects`);
   return report;
 }
+// Resolves the queue head as recorded steps, then shifts it in one save. `context` adds a contact mine's movement callbacks (never saved).
 async function resolveQueueHead(state,summaries,context=()=>({})) {
     const hit = state.pending[0], key = pendingHitKey(state);let target=null;
     try {
