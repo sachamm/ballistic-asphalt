@@ -1837,7 +1837,7 @@ function recordSheet(Base) {
           ...(document.system.design.sidecar?[{name:"sidecarMetalFinish",label:"Sidecar metal armor finish",locked:Boolean(document.system.initialized),options:choiceOptions(["plain","reflective"],document.system.design.sidecarMetalFinish||"plain")}]:[])
         ]:[],
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
-        gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:Object.keys(ENGINE_MODS).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:(document.system.design.engineMods??[]).includes(value)}))}:null,
+        gasDesign:vehicle&&(isGasEngine(document.system.design.plant)||(document.system.design.engineMods??[]).length)?{locked:Boolean(document.system.initialized),mods:Object.keys(ENGINE_MODS).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:(document.system.design.engineMods??[]).includes(value)}))}:null,
         fuelTankTypes:vehicle&&gasAllowed?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof","reversed"].map(name=>({name,label:name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),
         design:vehicle?document.system.design:null,

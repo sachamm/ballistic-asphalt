@@ -1809,6 +1809,8 @@ async function buildVehicle(actor,state) {
   if (!stats.valid) throw new Error(stats.errors.join(" "));
   const plant = actor.items.find(item=>item.system.kind==="plant");
   const fresh=!actor.system.initialized&&!plant;
+  // A built engine keeps its modifications: no paid service changes them yet (#28).
+  if(!fresh&&stats.engine&&plant&&Array.isArray(plant.system.gas?.mods)&&JSON.stringify([...plant.system.gas.mods].sort())!==JSON.stringify([...stats.engine.mods].sort()))throw new Error("Engine modifications are fixed once the vehicle is built; set the design's modifications back to the installed ones.");
   const armor = clone(actor.system.armor);
   for (const face of FACINGS) {armor[face].value=fresh?armor[face].max:Math.min(armor[face].value,armor[face].max);armor[face].metal=fresh?armor[face].metalMax:Math.min(armor[face].metal,armor[face].metalMax);}
   const corners = wheelPositions(actor.system.design,stats.wheels);
