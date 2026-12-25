@@ -45,6 +45,9 @@
   fuel. Each is listed as its own entry under the weapon's name.
 - Two Compendium one-shot beam tubes for people on foot, three-die and
   two-die. Each fires once, needs no power pack and cannot be recharged.
+- Compendium tracer rounds (p. 81) for the standard gun, rotary gun and
+  automatic cannon: sustained fire gives +3 from the third turn, and every
+  die does 1 less.
 - Compendium antipersonnel rounds (p. 80) for the standard and rotary guns:
   double damage to a person on foot, and full instead of half damage to each
   person in an area sweep. Not yet available for hand weapons.

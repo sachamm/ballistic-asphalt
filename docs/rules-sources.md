@@ -7569,7 +7569,7 @@ weapon in `flags["ballistic-asphalt"].ammunition`. The Classic weapon's own entr
 - Changing a weapon's kind of round means selling it and buying the other entry. There is no reload into another kind.
 
 **Not entered: each needs a rule first.** Antipersonnel (entered later for the vehicle guns, see "Antipersonnel rounds" below), explosive (a half-die burst),
-incendiary rounds and rockets (entered later, see "Incendiary rounds and warheads" below), tracer (a third sustained-fire step), squash-head
+incendiary rounds and rockets (entered later, see "Incendiary rounds and warheads" below), tracer (entered later, see "Tracer rounds" below), squash-head
 (entered later, see "Squash-head shells" below), high-temperature fuel for burning oil (the book's burn time for it is unclear), flare,
 smoke and tear gas rockets, every mine load and fuse, glowing paint and explosive spikes.
 
@@ -7896,5 +7896,30 @@ where a plain round does half (`areaSweepDamage` in `module/rules/area-sweeps.mj
 **Limit: hand weapons are not entered.** The book also sells these rounds for pistols, rifles, the submachine gun
 and the machine pistol. Hand weapons have no variant mechanism yet (their clips and spare loads are priced
 separately), so those entries wait for one.
+
+Tests: `tests/ammunition-variants.test.mjs`.
+
+## Tracer rounds, December 25, 2026 (Issue #27, step 3)
+
+Source: Compendium, second edition (1990), p. 81; sustained fire is Classic's. Hidden in a world until its GM allows
+the publication. Name ours.
+
+| Weapons | Damage | Price of a shot | Weight of a shot | Effect |
+|---|---|---|---|---|
+| Standard gun, rotary gun, automatic cannon | 1 less on every die | same | same | Sustained fire gives +3 on the third turn |
+
+**The rule.** A weapon marked `tracer` earns +1 on its second consecutive turn at the same target and +3 from the
+third, where a plain weapon earns +2 (`sustainedLimit` and `nextSustained` in `module/rules/combat.mjs`).
+
+**Decisions.**
+- The book says a third-turn bonus of +3 "is possible". We read that as: the third turn's +2 becomes +3. The other
+  reading, a fourth turn at +3 after a third at +2, is not what is built.
+- The damage loss is part of the entry's formula: one die less one, two dice less two, three dice less three. A
+  hit on a person on foot still does at least 1, as for any weapon.
+- It applies to these guns in a vehicle and on a tripod.
+- The field is new and off for every saved weapon. It is not on the item sheet.
+
+**Limit.** The book mixes tracers into whatever the gun is already loaded with, at that load's price and weight.
+A weapon holds one kind of round here, so tracers are entered only with plain rounds.
 
 Tests: `tests/ammunition-variants.test.mjs`.
