@@ -31,7 +31,9 @@ const directionLimit=(speed,topSpeed)=>speed<0?nonnegative(topSpeed,"Top speed")
 // under it. Returns the new speed, or null when nothing is due.
 export function overdriveSlowing({speed,topSpeed}) {
   const size=Math.abs(finite(speed,"Speed"));
-  return size>directionLimit(speed,topSpeed)?Math.sign(speed)*Math.max(0,size-OVERDRIVE.slowing):null;
+  if(size<=directionLimit(speed,topSpeed))return null;
+  const next=Math.max(0,size-OVERDRIVE.slowing);
+  return next?Math.sign(speed)*next:0;
 }
 // Why overdrive cannot be switched now, or "".
 export function overdriveRefusal({fitted:has,engaged,on}) {

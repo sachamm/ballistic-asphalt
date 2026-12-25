@@ -102,7 +102,8 @@ import {RACING_BODY_NAMES,RACING_SOURCE,isRacingBody} from "../rules/vehicles.mj
 import {GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FUEL_TANK_NAMES,GAS_SOURCE,engineModSource,gasEngineSize,isGasEngine} from "../rules/gasoline.mjs";
 import {RACING_SOURCE as PIT_SOURCE,pitView} from "../rules/racing.mjs";
 import {overdriveEngaged,overdriveFitted,overdriveLimits,overdriveSlowingDue} from "../rules/overdrive.mjs";
-import {BOOST_REFILL,boostBottleItem,bottleSpent,boostPhase,boostTurnsLeft,fullBottles} from "../rules/engine-boost.mjs";
+import {BOOST_REFILL,boostBottleItem,bottleSpent,boostPhase,boostTurnsLeft,directionLimit,fullBottles} from "../rules/engine-boost.mjs";
+import {ownLimits} from "../services/engine-boost.mjs";
 import {conscious,personalImpairment,effectDurations} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {vestSlot,containerItem,containerBulk} from "../rules/personal-storage.mjs";
@@ -2091,8 +2092,9 @@ function engineModOptions(chosen) {
 function overdriveView(actor,state) {
   if(!state?.active||!overdriveFitted(actor.items.contents))return null;
   const engaged=overdriveEngaged(actor.system.turnState?.overdrive,state.id),slowing=overdriveSlowingDue(actor.system.turnState?.overdrive,state.id);
-  const with_=overdriveLimits({acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed});
-  return {engaged,slowing,topSpeed:with_.topSpeed,acceleration:with_.acceleration,ownTopSpeed:actor.system.topSpeed};
+  // This turn's figures without overdrive: a heavy-duty transmission and an open boost bottle are counted.
+  const own=ownLimits(actor,state),with_=overdriveLimits(own);
+  return {engaged,slowing,topSpeed:with_.topSpeed,acceleration:with_.acceleration,ownTopSpeed:directionLimit(actor.system.speed,own.topSpeed),reverse:actor.system.speed<0};
 }
 // A vehicle's boost bottles: how many are full, whether one is open, and the refill on offer. Null without one.
 function boostBottleView(actor,state) {

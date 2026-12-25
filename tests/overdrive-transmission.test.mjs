@@ -10,7 +10,7 @@ import {validSource} from "../module/rules/publications.mjs";
 import {OVERDRIVE,OVERDRIVE_KIND,OVERDRIVE_SOURCE,overdriveCost,overdriveEngaged,overdriveFitted,overdriveLimits,overdriveRefusal,overdriveSlowing,overdriveSlowingDue,
   TRANSMISSION,TRANSMISSION_KIND,TRANSMISSION_SOURCE,transmissionAcceleration,transmissionCost,transmissionFitted,transmissionLimit,transmissionRefusal} from "../module/rules/overdrive.mjs";
 import {overdriveEndTurn} from "../module/services/overdrive.mjs";
-import {speedLimits} from "../module/services/engine-boost.mjs";
+import {speedLimits,ownLimits,boostEndTurn} from "../module/services/engine-boost.mjs";
 beforeEach(resetGameplay);
 
 const base={body:"midsize",chassis:"heavy",suspension:"heavy",plant:"car3",tire:"standard",armor:{front:10,rear:10,left:10,right:10,top:5,underbody:5}};
@@ -209,6 +209,8 @@ test("with the transmission a plant moves twice the load, at 2.5 mph a turn belo
   // A design too heavy for its plant is buildable with one: a small plant in a loaded van.
   const heavy={...base,plant:"car1",armor:{front:30,rear:30,left:30,right:30,top:30,underbody:30}};
   const without=construction(heavy),geared=construction({...heavy,items:[part("heavyTransmission")]});
+  // Too heavy to move without it; with it the top speed is the usual figure for its power and weight.
+  assert.ok(geared.topSpeed>0);assert.equal(geared.topSpeed,performance(geared.power,geared.weight,{loadFactor:TRANSMISSION.powerFactor*3}).topSpeed);
   assert.ok(without.errors.includes("Insufficient power to move the loaded vehicle."),String(without.weight));
   assert.equal(geared.errors.includes("Insufficient power to move the loaded vehicle."),false,String(geared.weight));
   assert.equal(geared.acceleration,5);assert.equal(geared.valid,true,geared.errors.join(" "));
@@ -234,4 +236,56 @@ test("in play a car with the transmission gains 2.5 mph a turn until 25 mph, the
   await assert.rejects(command("speed",record,{speed:105}),/Acceleration limit exceeded/);
   await command("speed",record,{speed:102.5});
   assert.equal(record.system.speed,102.5);
+});
+
+// A combustion car with a boost bottle open on turn 1 of its encounter.
+async function boostedCar(...presets) {
+  const made=await car(...presets),record=made.car;
+  const plant=record.items.find(item=>item.system.kind==="plant");
+  await plant.update({"system.gas":{engine:"gas250",mods:["turbo"],faults:[]}});
+  await command("start");
+  const id=record.system.turnState?.overdrive?.encounter??(await command("switchOverdrive",record,{person:made.person.id,on:true}).then(()=>record.system.turnState.overdrive.encounter,()=>null));
+  return {...made,id};
+}
+test("a boost bottle's and a turbocharger's gain in play come on top of the transmission's 2.5 mph below 25 mph",async()=>{
+  const {car:record,id}=await boostedCar("heavyTransmission","overdrive");
+  record.system.acceleration=5;record.system.turnState.overdrive=null;
+  record.system.turnState.boost={encounter:id,opened:1};
+  const slow=speedLimits(record,{id,turn:2});
+  assert.equal(slow.acceleration,2.5+10);assert.equal(slow.topSpeed,150);
+  record.system.turnState.turbo={encounter:id,turn:1};
+  assert.equal(speedLimits(record,{id,turn:2}).acceleration,2.5+5+10);
+  record.system.speed=25;
+  assert.equal(speedLimits(record,{id,turn:2}).acceleration,5+5+10);
+});
+test("switched off while a boost bottle is open, overdrive brings the car down only to the bottle's top speed",async()=>{
+  const {car:record,person,id}=await boostedCar("overdrive");
+  assert.ok(id);
+  record.system.turnState.boost={encounter:id,opened:1};
+  assert.equal(ownLimits(record,{id,turn:1}).topSpeed,150);assert.equal(speedLimits(record,{id,turn:1}).topSpeed,170);
+  // At 140 mph, under the bottle's 150: nothing is due.
+  record.system.speed=140;person.system.lastFired="";
+  await command("skipMovement",record);
+  await command("switchOverdrive",record,{person:person.id,on:false});
+  assert.equal(record.system.turnState.overdrive,null);
+  // At 165 mph the car comes down 15 mph to 150 and the record is cleared.
+  record.system.turnState.overdrive={encounter:id,on:false};record.system.speed=165;
+  const update={};
+  assert.match(overdriveEndTurn(record,{id,turn:1},update).join(" "),/slows to 150 mph, toward its top speed of 150 mph/);
+  assert.equal(update["system.speed"],150);assert.equal(update["system.turnState.overdrive"],null);
+  // On the bottle's last turn the top speed to come is the car's own again.
+  const last={};overdriveEndTurn(record,{id,turn:5},last);
+  assert.equal(last["system.speed"],150);assert.deepEqual(last["system.turnState.overdrive"],{encounter:id,on:false});
+});
+test("when a boost bottle runs out with overdrive still engaged, the car slows only to overdrive's top speed",async()=>{
+  const {car:record,id}=await boostedCar("overdrive");
+  record.system.turnState.boost={encounter:id,opened:1};record.system.turnState.overdrive={encounter:id,on:true};record.system.speed=125;
+  const update={};
+  assert.match(boostEndTurn(record,{id,turn:5},update).join(" "),/slows to 115 mph, toward its top speed of 120 mph/);
+  assert.equal(update["system.turnState.boost"],null);
+});
+test("a short reverse stop gives plain zero, and a racing body takes the transmission",()=>{
+  assert.ok(Object.is(overdriveSlowing({speed:-15,topSpeed:55}),0));
+  const racer=construction({...base,body:"canAm",chassis:"heavy",plant:"car3",items:[part("heavyTransmission")]});
+  assert.ok(!racer.errors.some(error=>/transmission/i.test(error)),racer.errors.join(" "));
 });
