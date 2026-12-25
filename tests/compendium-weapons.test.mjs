@@ -142,3 +142,29 @@ test("at 12 inches the heavy flame projector hits and the light one, past its 5 
   assert.match(long,/: hit;/);
   assert.equal(heavy.system.ammunition.value,9);
 });
+
+test("a tripod around a Compendium weapon needs the publication allowed",async()=>{
+  const person=driver("Tripod gunner");game.actors.push(person);
+  await assert.rejects(command("setupTripod",person,{preset:"lightFlame"}),/Light flame projector comes from Compendium, second edition \(1990\), which this world does not allow/);
+  assert.equal(person.items.length,0);
+  allow();
+  await command("setupTripod",person,{preset:"lightFlame"});
+  assert.deepEqual(person.items.at(-1).flags["ballistic-asphalt"].source,{publication:BOOK,page:78});
+});
+
+test("the scatter gun does a flat 2 points and an X-ray beam draws 4 power units",async()=>{
+  const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Gun car",p),b=vehicle("Target car",q);
+  game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
+  allow();
+  await command("preset",a,{preset:"scatterGun"});const scatter=a.items.at(-1);
+  await command("preset",a,{preset:"xrayLaser"});const beam=a.items.at(-1);
+  await command("build",a);
+  await command("start");
+  const shot=item=>command("attack",a,{itemId:item.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:20});
+  assert.match(await shot(scatter),/: hit; .*\b2 damage queued/);
+  assert.equal(scatter.system.ammunition.value,9);
+  await phases(5);
+  const power=a.system.power.value;
+  assert.match(await shot(beam),/: hit;/);
+  assert.equal(a.system.power.value,power-4);
+});
