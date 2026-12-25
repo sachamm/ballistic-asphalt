@@ -134,3 +134,14 @@ test("construction prices the loaded variant, and the high-density gun rolls 1d6
   assert.equal(dense,await queued(plain)+1);
   assert.equal(gun.system.ammunition.value,19);
 });
+
+test("reloading a high-density gun bills the variant's price for each missing round",async()=>{
+  const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
+  allow();
+  await command("preset",car,{preset:"gunHighDensity"});const gun=car.items.at(-1);
+  gun.system.ammunition.value=14;
+  car.system.service={fundsBase:1000,ledger:{},ledgerVersion:1,minutes:0,log:[],salvaged:[]};
+  await command("service",car,{operation:"reload",target:gun.id,person:person.id,tools:"basic"});
+  assert.equal(gun.system.ammunition.value,20);
+  assert.equal(car.system.service.log[0].cost,6*50);
+});

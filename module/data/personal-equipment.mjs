@@ -58,4 +58,16 @@ for(const [key,values] of Object.entries({
   PERSONAL_PRESETS[key]=weapon(...values);
   PERSONAL_PRESETS[key].flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:48};
 }
+// Compendium p. 48 list: two one-shot beam tubes. Each holds a single internal shot, takes no power pack and cannot
+// be recharged; like the other disposable tubes it is replaced once fired. Full damage to vehicles.
+for(const [key,values] of Object.entries({
+  beamTube:["Disposable three-die beam tube",3,"3d6",6,2000,0,0,"full"],
+  lightBeamTube:["Disposable two-die beam tube",2,"2d6",6,1500,0,0,"full"]
+})) {
+  PERSONAL_PRESETS[key]=weapon(...values,{personalBeam:true,disposable:true,personalPower:{value:1,max:1}});
+  PERSONAL_PRESETS[key].flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:48};
+}
+// Compendium p. 47: a video camera to carry (1 GE) or, for $200 more, mount on a helmet (no bulk). The book gives it
+// no game effect; its use is the referee's to judge.
+for(const [key,name,cost,ge] of [["portableCamera","Hand-held video camera",400,1],["helmetCamera","Helmet-mounted video camera",600,0]])PERSONAL_PRESETS[key]={name,type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalCamera",cost,ge,wearMode:"carried",durability:{value:1,max:1}}};
 for(const [key,preset] of Object.entries(PERSONAL_PRESETS))preset.system.personalProfile=key;

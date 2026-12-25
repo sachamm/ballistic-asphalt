@@ -40,6 +40,13 @@
   with shaped-charge shells, the anti-armor gun with sabot shells, rockets
   with armor-piercing warheads, and flame projectors with high-temperature
   fuel. Each is listed as its own entry under the weapon's name.
+- Two Compendium one-shot beam tubes for people on foot, three-die and
+  two-die. Each fires once, needs no power pack and cannot be recharged.
+- Compendium gear with a price, weight and size but no game effect (pp. 47,
+  88-92): a map navigation unit, camouflage net, two crew mannequins, a galley,
+  a long-range radio, a loudspeaker system, a tow bar, two vehicle video
+  cameras, and a hand-held and a helmet camera for people on foot. They can be
+  bought, carried and damaged; what they do in play is the referee's call.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off
   within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
   vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2

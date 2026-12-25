@@ -154,6 +154,27 @@ Object.assign(PRESETS, {
 });
 PRESETS.heavyCannon.flags["ballistic-asphalt"].supplementalSources = [{publication: COMPENDIUM,page: 34,fields: ["burstRadius"]}];
 
+// Compendium pp. 88-92: gear the book gives a price, weight and size but no
+// game effect (#27 step 2). Each is a part to buy, carry and lose; what it does
+// in play is the referee's to judge. Where the book prints no damage points the
+// entry has 1, the least a part can have.
+const carriedGear = (page, name, cost, weight, spaces, dp = 1, extras = {}) => ({
+  name, type: "component", flags: {"ballistic-asphalt": {source: {publication: COMPENDIUM, page}}},
+  system: {kind: "carriedGear", cost, weight, spaces, durability: {value: dp, max: dp}, ...extras}
+});
+Object.assign(PRESETS, {
+  navigationUnit: carriedGear(88, "Map navigation unit", 500, 0, 0, 1, {repairClass: "computer"}),
+  camouflageNet: carriedGear(88, "Camouflage net, one-inch square", 35, 20, 0.5),
+  mannequin: carriedGear(89, "Posable crew mannequin", 50, 25, 1),
+  movingMannequin: carriedGear(89, "Motorized crew mannequin", 150, 25, 1),
+  galley: carriedGear(89, "Compact galley", 750, 150, 2),
+  longRangeRadio: carriedGear(90, "Long-range vehicle radio", 600, 0, 0, 1, {repairClass: "radio"}),
+  soundSystem: carriedGear(91, "Loudspeaker system", 1000, 100, 1, 2),
+  towBar: carriedGear(92, "Tow bar", 500, 25, 1, 2),
+  vehicleCamera: carriedGear(92, "Vehicle video camera", 1500, 25, 0.5),
+  largeVehicleCamera: carriedGear(92, "Ten-cube vehicle video camera", 1700, 25, 1)
+});
+
 // Ammunition variants (Compendium pp. 80-81, #27 step 3). A variant is the same
 // weapon sold loaded with another round: it changes the damage by a fixed
 // amount for each die, the price and weight of a shot, and sometimes the burst
@@ -182,12 +203,14 @@ for (const [variant, spec] of Object.entries(AMMUNITION_VARIANTS)) for (const we
   preset.name = `${base.name}, ${spec.label}`;
   // A round with no burst drops the weapon's supplemental burst-radius source.
   const supplemental = structuredClone(base.flags["ballistic-asphalt"].supplementalSources ?? []).filter(entry => !spec.noBurst || !entry.fields?.includes("burstRadius"));
-  preset.flags["ballistic-asphalt"] = {source: {publication: COMPENDIUM, page: spec.page}, ammunition: {variant, weapon: weaponKey}, ...(supplemental.length ? {supplementalSources: supplemental} : {})};
+  const {supplementalSources: _dropped, ...kept} = preset.flags["ballistic-asphalt"];
+  preset.flags["ballistic-asphalt"] = {...kept, source: {publication: COMPENDIUM, page: spec.page}, ammunition: {variant, weapon: weaponKey}, ...(supplemental.length ? {supplementalSources: supplemental} : {})};
   data.damage = damageWithDieBonus(data.damage, spec.perDie);
+  if (spec.perDie && data.damage === base.system.damage) throw new Error(`${weaponKey} has no dice for ${variant} to add to.`);
   if (data.ammoCost > 0) { data.ammoCost *= spec.costFactor; data.ammoWeight *= spec.weightFactor; }
   else { data.cost *= spec.costFactor; data.weight *= spec.weightFactor; }
   if (spec.noBurst) { data.burst = false; delete data.burstRadius; }
-  if (spec.fireModifier) data.fireModifier += spec.fireModifier;
+  if (spec.fireModifier) data.fireModifier = (data.fireModifier ?? 0) + spec.fireModifier;
   if (spec.burnDuration !== undefined) data.burnDuration = spec.burnDuration;
   PRESETS[ammunitionVariantKey(weaponKey, variant)] = preset;
 }

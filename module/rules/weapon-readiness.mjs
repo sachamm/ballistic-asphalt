@@ -7,7 +7,7 @@
 import {spendShot,rocketPodSize} from "./combat.mjs";
 import {ammunitionSupply} from "./ammunition.mjs";
 import {requireWeaponMount} from "./turrets.mjs";
-import {installedWorking,DROPPED_KINDS} from "./equipment.mjs";
+import {installedWorking,beamPowerWorking,beamPowerRefusal,DROPPED_KINDS} from "./equipment.mjs";
 
 // One shot per weapon per turn is keyed to the encounter and turn.
 export const fireTurnKey=state=>`${state.id}:${state.turn}`;
@@ -27,7 +27,7 @@ export function vehicleWeaponFireBlocker({weapon,items=[],vehicle,state}) {
   if(data.onSidecar&&(!vehicle.design?.sidecar||!vehicle.sidecar?.attached))return blocker("Vehicular weapons on a detached sidecar cannot be fired.","Only weapons on an attached sidecar can fire.");
   if(data.automatic)return blocker("This weapon fires automatically at its scheduled time.","Choose Stop auto to aim and fire it by hand.");
   const energy=data.kind==="laser";
-  if(energy&&!installedWorking(items,"plant"))return blocker("Beam fire requires an operational installed power unit.","Repair or install a power unit between encounters.");
+  if(energy&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items));
   try{requireWeaponMount(items,data);}
   catch(error){return blocker(error.message,/^Raise/.test(error.message)?"":"Repair or install a turret between encounters.");}
   if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))return blocker("This pod has no live rockets; replace it.");

@@ -7420,8 +7420,11 @@ ammunition, price plus shots times cost per shot equals the list's loaded cost, 
 - **Tripods.** A tripod takes up to two spaces of weapons (Classic p. 46), so the scatter gun and light flame
   projector qualify. Such a tripod carries the weapon's own publication label and needs that publication allowed.
 
-**Left out of this step.** The two one-shot beam tubes on p. 48 are not entered. A hand beam here draws on an internal
-charge or a power pack, and a tube with one shot and no recharge needs its own small rule first.
+**One-shot beam tubes (p. 48), added later the same day.** `beamTube` (Disposable three-die beam tube) and
+`lightBeamTube` (Disposable two-die beam tube) take their row from the p. 48 list. The list gives one shot and no
+cost per shot, so each holds a single internal shot, draws on no power pack, and cannot be recharged or refilled; it
+is replaced once fired, like Classic's disposable tubes. As a beam it is stopped by smoke, paint and gas clouds and
+counts as laser fire against the target.
 
 Data: `module/data/equipment.mjs`, `module/data/personal-equipment.mjs`. Tests: `tests/compendium-weapons.test.mjs`.
 
@@ -7456,6 +7459,83 @@ bought, improved and rolled like any other. Labels are ours.
 stealth, swimming) and the four vehicle skills need rules first and stay on the work list.
 
 Rules: `module/rules/characters.mjs`. Tests: `tests/referee-skills.test.mjs`.
+
+## Combustion engines and fuel tanks in play, December 25, 2026 (Issue #28, step 2)
+
+**Source.** Compendium, second edition (1990): fire, suppressants and explosions
+p. 32; tanks p. 52; the beam battery p. 83; internal locations p. 30.
+
+**Still dormant.** The designer cannot build a combustion engine yet, so these
+rules run only in tests. They are here first so the engines appear only once
+their rules work. The engine fault table (p. 53) is the next step.
+
+**What happens in play.**
+- A combustion-engined vehicle moves on the fuel in its installed tanks, not on
+  power units. With no fuel it cannot accelerate or start. A destroyed tank's
+  fuel and a tank stowed as cargo do not count.
+- An installed tank is hit with the cargo, and a blast inside the body reaches
+  it.
+- The damage that strikes an engine or tank records the hit on that part in the
+  same write. At the end of each phase the recorded hits and any tank left at
+  0 DP are settled.
+- A tank at 0 DP for the first time is breached: one die for the leak, then half
+  its original DP. At 0 DP again it is destroyed with its remaining fuel.
+- Each engine hit adds 2 to the vehicle's fire modifier and a breach adds 3.
+- At the end of the turn the vehicle rolls the engine's fire check for that
+  turn's damage and one check for each tank breached that turn.
+- A fitted suppressant works on one less in six. A hand-held one always meets
+  the harder fire (1 in 6). A burning vehicle explodes on a 1, or on a 1–2 if
+  it also carries volatile weapons with ammunition.
+- Beam weapons need a working beam battery as well as the engine.
+
+**How it is saved.** `system.gas` on the engine and tank items is new and
+additive, and is locked with a part's other stats after the first build. The
+settlement rolls first, reads the vehicle again, and applies everything in one
+update that also clears the recorded hits. A refused update applies nothing and
+the next attempt rolls again. Recorded hits and the turn's fire record carry
+their encounter's id. Hits left from another encounter are dropped unsettled,
+and nothing is recorded outside an encounter. A retried end of turn whose fire
+step was already saved skips the settlement, so a tank the fire has just burned
+to 0 DP is breached at the next phase end, in the turn its fire check belongs to.
+
+**Our readings, for Sacha to confirm or change** (numbered on from step 1).
+11. *The +2 and +3 are fire modifiers in their own right, for that turn only.*
+    They add to any weapon's modifier still burning. With no weapon modifier, an
+    engine hit alone starts a fire on a 2 on two dice.
+12. *The fire checks are rolled only if the vehicle is not already burning*, one
+    die for each cause.
+13. *The fuel tank is hit with the cargo.* Page 30 gives three internal
+    locations and puts everything that is not crew or power plant with the cargo.
+14. *The beam battery is lost when the engine is lost* and has no hit location of
+    its own. The page says it is destroyed after the power plant.
+15. *A vehicle "contains a gas engine" for the explosion roll whenever one is
+    installed*, working or not, with or without fuel.
+16. *A hot hit is one from a beam, a flame weapon or anything with a fire
+    modifier.* The tank's check uses the hit that breached it.
+17. *A tank destroyed by its second loss of DP gets no new fire check.* The page
+    gives one for a breach only.
+
+**Limits.**
+- Driving does not use fuel during an encounter. At 10 mpg and 100 mph a turn
+  uses under 0.003 gallons. Fuel use over a journey is not built.
+- Fire's own damage to the engine each turn records no hit, so it earns no
+  further fire check. A tank burned down to 0 DP is still breached at the next
+  phase end.
+- On a cycle the side-hit table has no tank row, so a cycle's tank is reached
+  only by a blast inside or by fire.
+- Several hits on the engine in one phase are each recorded, but they are
+  settled together at that phase end.
+
+**With the damaged power plant fire check (Classic p. 30, #37).** A combustion
+engine rolls its own printed chance (Compendium p. 32) in place of the power
+plant's 2 or 4 in 6: the two are not both rolled for one engine. A damaged
+flamethrower or flaming oil jet on the same vehicle still rolls its check.
+Hits that a phase 5 explosion deals after the fire step are recorded on the
+engine or tank and settled at the next phase end.
+
+Rules: `module/rules/gasoline.mjs` (in-play readers), `beamPowerWorking` in
+`module/rules/equipment.mjs`, `fireEndTurn` in `module/rules/combat.mjs`.
+Service: `module/services/gasoline.mjs`. Tests: `tests/gasoline-play.test.mjs`.
 
 ## Ammunition variants that change only numbers, December 25, 2026 (Issue #27, step 3)
 
@@ -7563,6 +7643,50 @@ saved with the crash, so a repeated phase end doesn't roll again. It clears when
 the driver comes round.
 
 Tests: `tests/lost-driver.test.mjs`.
+
+## Compendium gear with no game effect, December 25, 2026 (Issue #27, step 2)
+
+Source: Compendium, second edition (1990), pp. 47 and 88-92. Each number was read from the entry on its page. These
+parts have a price, a weight and a size, and the book gives them nothing that changes a roll, a move or a shot. They
+are entered so a vehicle or person can buy, carry and lose them; what they achieve in play is for the referee.
+Their names and descriptions are ours.
+
+| Key | Page | Cost | Weight | Spaces | Damage points |
+|---|---|---|---|---|---|
+| `navigationUnit` | 88 | $500 | none | none | 1 |
+| `camouflageNet` (covers one square inch of counter) | 88 | $35 | 20 lb | 1/2 | 1 |
+| `mannequin` | 89 | $50 | 25 lb | 1 | 1 |
+| `movingMannequin` | 89 | $150 | 25 lb | 1 | 1 |
+| `galley` | 89 | $750 | 150 lb | 2 | 1 |
+| `longRangeRadio` | 90 | $600 | none | none | 1 |
+| `soundSystem` | 91 | $1,000 | 100 lb | 1 | 2 |
+| `towBar` | 92 | $500 | 25 lb | 1 | 2 |
+| `vehicleCamera` | 92 | $1,500 | 25 lb | 1/2 | 1 |
+| `largeVehicleCamera` | 92 | $1,700 | 25 lb | 1 | 1 |
+
+For people on foot (p. 47): `portableCamera`, $400 and 1 grenade equivalent; `helmetCamera`, $600 and no bulk.
+
+Choices made here:
+
+- The book prints damage points for the mannequin (1), the loudspeaker system (2) and the tow bar (2). The others
+  hold 1, the least a part that can be hit may have.
+- Vehicle parts are of kind `carriedGear`. The equipment gate gives them one action, `carried`, which says plainly
+  that the part has no built effect. Nothing reads them during movement or combat.
+- The tow bar is only the part. Towing another vehicle belongs with the vehicle families of #28.
+- The vehicle cameras are entered as carried parts. Mounting one in a weapon position is not built.
+- A net is bought per square inch of counter; a vehicle carries as many as it needs.
+
+Left out, because each needs a rule and would otherwise look like working equipment:
+
+- Bunks (p. 90): bought per passenger and limited to vans and larger bodies; that limit is not built.
+- Satellite station (p. 90): takes two turns to set up, is easier to hit and unarmored while set up, and cannot
+  share a roof with a turret or similar roof mount.
+- Long-range field radio for people on foot (p. 47): a hit on the wearer strikes the radio first on a 1 in 6.
+- Training paint rounds (p. 90): ammunition that marks instead of damaging, so it belongs with the ammunition
+  variants of step 3.
+
+Data: `module/data/equipment.mjs`, `module/data/personal-equipment.mjs`. Gate: `module/rules/equipment-gating.mjs`.
+Tests: `tests/compendium-carried-gear.test.mjs`.
 
 ## Taking over from a driver who is out (Classic p. 30)
 
