@@ -2,9 +2,14 @@
 import {wornVision,builtinMask} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {visionItemRefusal,visionPositionRefusal} from "../rules/gear-readiness.mjs";
+import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
 export async function markPersonalPaint(actor) {
   const items=[...wornVision(actor),...(builtinMask(actor)?[actor.items.get(actor.system.wornArmor)].filter(Boolean):[])].filter(item=>!item.system.painted);
-  for(const item of items)await item.update({"system.painted":true});
+  // Every coated item in one update of the character, read back (#35).
+  if(items.length) {
+    const unsaved=await tryPerson(actor,{items:items.map(item=>itemPatch(item,{"system.painted":true}))},()=>items.every(item=>item.system.painted===true));
+    if(unsaved)return `${actor.name}: paint on worn face equipment ${unsaved}; the GM records it by hand.`;
+  }
   return items.length?`${actor.name}: paint recorded on worn face equipment; night enhancement lost while coated.`:"";
 }
 export async function personalVisionAction(actor,action,payload,state,user,deps) {
@@ -20,11 +25,12 @@ export async function personalVisionAction(actor,action,payload,state,user,deps)
   if(itemRefusal)throw new Error(itemRefusal);
   if(action==="cleanPersonalVision") {
     if(!user.isGM||state.active||!String(payload.note??"").trim())throw new Error("The GM records cleaning between encounters with a reason.");
-    await item.update({"system.painted":false});await actor.update({"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"faceEquipmentCleaned",name:item.name,note:payload.note}]});return `${actor.name}: ${item.name} cleaning recorded: ${payload.note}.`;
+    const log=[...(actor.system.campaign?.log??[]),{kind:"faceEquipmentCleaned",name:item.name,note:payload.note}];
+    await savePerson(actor,{"system.campaign.log":log,items:[itemPatch(item,{"system.painted":false})]},()=>item.system.painted===false&&(actor.system.campaign?.log?.length??0)===log.length,`the cleaning of ${item.name}`);return `${actor.name}: ${item.name} cleaning recorded: ${payload.note}.`;
   }
   const pose=await personalEquipmentContext(actor,payload,state,user,deps,true,true);
   const refusal=visionPositionRefusal(actor,item,payload.mode);if(refusal)throw new Error(refusal);
-  await item.update({"system.wearMode":payload.mode});
-  if(state.active)await actor.update({"system.lastFired":`${state.id}:${state.turn}`,...(pose.scene?{"system.pedestrian.pace":"stationary"}:{})});
+  const key=`${state.id}:${state.turn}`;
+  await savePerson(actor,{...(state.active?{"system.lastFired":key,...(pose.scene?{"system.pedestrian.pace":"stationary"}:{})}:{}),items:[itemPatch(item,{"system.wearMode":payload.mode})]},()=>item.system.wearMode===payload.mode&&(!state.active||actor.system.lastFired===key),`${item.name}'s new position`);
   return `${actor.name}: ${item.name} now ${payload.mode}; paint state retained${state.active?"; firing action used":""}.`;
 }
