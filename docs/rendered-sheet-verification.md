@@ -1,0 +1,125 @@
+# Rendered record-sheet verification
+
+This check (#36) renders the real record-sheet template with the real stylesheet in a
+headless browser and measures what a source check cannot: computed contrast,
+forced-colors rendering, reflow at 320 CSS px and at 200% zoom, and the Tab order
+with its focus indicator.
+
+**It is not a live Foundry check.** The window around the sheet, the fonts and the
+core color variables are a plain stand-in, not Foundry's stylesheet, and every record
+is synthetic. No screen reader, real High Contrast theme or person was involved.
+
+## How to run it
+
+```sh
+# once, outside the repository
+npm install --prefix <tools-dir> handlebars@4.7.8
+# from the repository root
+node scripts/check-rendered-sheet.mjs --handlebars <tools-dir> --report <file.json> --screenshots <dir>
+```
+
+- It needs Node 22 or later and a local Chrome, Chromium or Edge. Set `BA_BROWSER` to
+  choose the executable.
+- Handlebars is not a repository dependency, so the script takes its location.
+- The browser runs headless with a throwaway profile, which is removed on exit. It
+  loads no network resource.
+- The exit code is 1 when any measurement fails. The script is not part of
+  `scripts/check.mjs` or CI, which have no browser.
+
+`tests/rendered-sheet-tools.test.mjs` runs in CI. It tests the check's color
+arithmetic and every pass/fail rule against inputs built to fail.
+
+## What it renders
+
+Six synthetic contexts in `scripts/rendered-sheet/fixtures.mjs`, each with as many
+template branches switched on as it can hold, including refusal explanations, field
+errors, disabled controls and long text:
+
+- a vehicle in an encounter, as GM, as player and as a read-only observer;
+- a vehicle between encounters, as GM (designer, campaign service, purchases);
+- a character on foot in an encounter, as GM and as player.
+
+Every `<details>` is opened before measuring, so closed sections are covered.
+
+## What it measures
+
+| Check | Runs | Rule |
+| --- | ---: | --- |
+| Contrast | 12 (6 contexts × dark, light) | Text the system colors on a surface the system colors reaches 4.5:1, or 3:1 when large. This includes disabled controls. Button edges and custom check marks reach 3:1. |
+| Forced colors | 12 | With `forced-colors: active` emulated: no element opts out, every button keeps an edge, disabled buttons are dashed and differ in color, invalid fields have a 3px double edge, warnings keep a 3px inline-start edge, the banner keeps a frame, no box-shadow remains, and text reaches 4.5:1 in the forced palette. |
+| Layout | 30 (6 contexts × 5 views) | No sideways scrolling, nothing outside the viewport, no clipped text, the window ends inside the viewport with its title bar visible and its content scrolling, and every control is at least 24 CSS px each way. |
+| Keyboard | 18 | Real Tab and Shift+Tab presses reach every enabled control once, in document order and in reverse. Each stop is scrolled into view, has an outline of at least 2px, has two contrasting bands, and its ring is not clipped. |
+| Forced-colors focus | 6 | The same walk in forced colors: each stop has a solid outline. |
+| Native keys | 1 | Enter and Space toggle a `<summary>`, and each clicks a `<button>`. |
+
+The five views are 1280 × 720 at 100%, the same at 200% zoom (640 × 360 CSS px), 1280 ×
+1024 at 400% zoom (320 × 256 CSS px), 320 × 480 at 100%, and 1280 × 720 with text alone
+at 200%.
+
+**Host-dependent pairs.** Where the system sets only one side of a text pair and the
+window behind it sets the other, the check does not pass or fail the pair. It reports
+the color the system fixed and how dark or light Foundry's side must be for the pair to
+reach its ratio.
+
+## Results on December 25, 2026
+
+Chrome 159.0.8154.113 on Windows 11, 79 runs.
+
+| | Before this slice | After |
+| --- | ---: | ---: |
+| Failures | 148 | 0 |
+| Host-dependent pairs | 2 | 0 |
+
+The three causes, each fixed in `styles/ballistic-asphalt.css`:
+
+1. **Disclosure summaries were under 24 px tall** (110 measurements). Every `<summary>`
+   on a record now has the same 2.75rem minimum height as the buttons beside it.
+2. **A long option made a select wider than the sheet at 320 px** (30 layout and 8
+   keyboard measurements). The record body then scrolled sideways, a focused select
+   could sit out of view, and focus rings at the right edge were clipped. Selects,
+   inputs and text areas on a record now have `max-width: 100%`.
+3. **Warning text depended on the window's color.** `#e26755` warnings reached 4.5:1
+   only on a surface of `#262626` or darker, and `#a02a21` only on `#cbcbcb` or lighter.
+   Warning paragraphs now sit on the opaque surface that practice and review alerts
+   already used: `#ffb4a8` on `#202936` (8.62:1) dark, `#a02a21` on `#faf2de` (6.61:1)
+   light. Inline field errors are unchanged and keep the surrounding text color.
+
+`tests/stylesheet-accessibility.test.mjs` gains three source tests for these rules.
+They fail on the previous stylesheet.
+
+One note remains and is not a failure: tabbing to the multi-line notes field scrolls far
+enough to show its first line and caret, not always the whole box. That is the browser's
+own behavior for text fields.
+
+## Keyboard and pointer reach the same commands
+
+The system adds no pointer-only path, so there is nothing for a keyboard user to miss:
+
+- All 164 command controls in the four templates are native `<button type="button">`
+  elements. Foundry dispatches their `data-action` on click, and a browser clicks a
+  button on Enter or Space.
+- The system registers no canvas click, drag or drop workflow. Its only pointer listener
+  (`pointerenter` on the GM encounter buttons) refreshes help text and has a `focus`
+  twin on the same control.
+- Targets, the acting counter, ground squares, grenade landing points and exit squares
+  are chosen with selects and number fields. A pointer user has no map shortcut for
+  them.
+
+`tests/rendered-sheet-tools.test.mjs` guards this at source level. It is not evidence
+that a command succeeds in Foundry, and it does not cover Foundry's own canvas tools.
+
+## What this does not establish
+
+- **Foundry's own chrome.** Text and surfaces that Foundry colors (plain paragraphs,
+  labels, ordinary inputs and selects, panel borders) were counted but not judged. They
+  need a licensed runtime, tracked under #186.
+- **Real forced colors.** Chrome's emulation applies the mode with its default palette.
+  Windows contrast themes and other browsers were not run.
+- **Browser zoom itself.** 200% and 400% were emulated by viewport size and device
+  scale, which is what zoom does to layout. No one pressed Ctrl and +.
+- **Scene authoring.** Drawing Regions, Walls and counters on the map uses Foundry's
+  canvas tools, which are outside this system.
+- **Other windows.** The practice dialog, campaign review and terrain-region form were
+  not rendered.
+- **Screen readers and people.** Names, roles, announcements and task success need
+  assistive-technology and human sessions.

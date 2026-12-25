@@ -142,13 +142,16 @@ application. #96 is a practice fixture and stays outside the install.
   sheet and canvas, targeting without the canvas, draft conflicts, focus
   restoration, forced-colors and reflow styling, and a phase summary on both
   sheets: who moves next, what is still due, what blocks the phase, and the
-  interrupted results waiting for the GM.
+  interrupted results waiting for the GM. A [headless-browser
+  check](../rendered-sheet-verification.md) of the record sheet measures contrast,
+  forced colors, 200% zoom, 320 px reflow and the Tab order on synthetic pages, and
+  every command is a native button with no pointer-only path.
 - **Left:**
   - a sheet control for area-sweep casualty selection, which blocks the phase and
     today has only its command;
-  - the same legal choices and results by keyboard as by pointer, including ground
-    points;
-  - rendered contrast, forced colors, 200% text zoom and 320 px reflow;
+  - the same measurements inside Foundry, where its own chrome supplies the colors
+    of ordinary text and fields, and on the practice, review and Region windows;
+  - the same results by keyboard as by pointer in a live encounter;
   - screen-reader and human sessions.
 - **Accept when** the original two-car practice encounter passes, with a GM and a
   player on separate clients:
