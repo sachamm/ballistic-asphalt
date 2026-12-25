@@ -97,6 +97,11 @@ import {jumpAngleValue} from "./jump-angle.mjs";
 import {weaponDeclaration} from "../rules/weapon-declaration.mjs";
 import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "./weapon-concealment.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
+// Metal facings and an attached sidecar's facings with armor installed, offered for repair (#275).
+const repairableArmorTargets=system=>[
+  ...FACINGS.filter(side=>(system.armor?.[side]?.metalMax??0)>0).map(side=>({value:`armor:${side}:metal`,label:`${side} metal armor`})),
+  ...(system.design?.sidecar&&system.sidecar?.attached!==false?FACINGS.flatMap(side=>[["plastic","max",""],["metal","metalMax",":metal"]].filter(([,key])=>(system.sidecarArmor?.[side]?.[key]??0)>0).map(([layer,,suffix])=>({value:`sidecar:${side}${suffix}`,label:`sidecar ${side} ${layer==="metal"?"metal ":""}armor`}))):[])
+];
 // The derived ledger balance; a malformed ledger is shown, not hidden.
 const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){return `unavailable (${error.message})`;}};
 // Whether an obstacle choice offers any obstacle (beyond its empty option).
@@ -1762,7 +1767,7 @@ function recordSheet(Base) {
         sidecarRemoval:vehicle&&document.system.initialized?sidecarRemovalOffer(document):null,sidecarRemovalHelpId:`${this.id}-sidecar-removal-unavailable`,
         sidecarFrame:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")&&!document.system.design.sidecar&&!(document.system.service?.salvaged??[]).some(entry=>entry?.removing)?sidecarFrameOffer(document):null,
         purchaseCorners:vehicle?[...new Set((document.system.tires??[]).map(tire=>tire.corner))]:[],
-        serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${part.name}`}))]:[],
+        serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...repairableArmorTargets(document.system),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${part.name}`}))]:[],
         facings:FACINGS.map(value=>({value,label:value})),
         designChoices:vehicle?[
           {name:"body",label:"Body",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(Object.keys(BODIES),document.system.design.body)},

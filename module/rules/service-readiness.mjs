@@ -11,6 +11,7 @@
 import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {conscious} from "./personal-effects.mjs";
 import {mechanicRefusal,refitRefusal} from "./refit-access.mjs";
+import {facingArmorRepair,isFacingArmorTarget} from "./armor-repair.mjs";
 import {choice,finite} from "./validation.mjs";
 import {maintenanceRequirements,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
 import {FACINGS,PLANTS} from "./construction.mjs";
@@ -115,8 +116,9 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
 function componentChecks({action,target,items,system,mechanic,tools}) {
   const guardTarget=target?.startsWith("guard:")?target.split(":"):null;
   if(guardTarget&&guardTarget.length!==3)refuse("Choose a wheelguard armor layer.");
-  const facingArmor=target?.startsWith("armor:"),armor=Boolean(facingArmor||guardTarget);
-  const side=facingArmor?choice(target.slice(6),FACINGS,"armor facing"):null;
+  const facingArmor=isFacingArmorTarget(target),armor=Boolean(facingArmor||guardTarget);
+  if(facingArmor&&action!=="repair")refuse("Armor supports repair only.");
+  const facing=facingArmor?facingArmorRepair(system,target):null;
   const itemId=guardTarget?guardTarget[1]:target;
   const item=facingArmor?null:items.find(item=>(item.id??item._id)===itemId);
   if(!armor&&!item)refuse("Choose an installed component or armor facing.");
@@ -124,7 +126,7 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
   if(guardTarget&&(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"))refuse("Choose installed wheelguard armor.");
   if(armor&&action!=="repair")refuse("Armor supports repair only.");
   const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";
-  const resource=guardTarget?item.system[guardResource]:facingArmor?system.armor[side]:item.system.durability;
+  const resource=guardTarget?item.system[guardResource]:facingArmor?facing.resource:item.system.durability;
   const fundsRecord=system.service;
   const pending=(system.service?.replacements??[]).find(replacement=>replacement.itemId===(item?.id??item?._id));
   if(pending&&action!=="replaceDisposable")refuse("Finish the pending launcher installation first.");
@@ -153,7 +155,7 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
     if(item&&(item.system.quantity??1)!==1)refuse("Split grouped components into individual records before repairing them.");
     const originalCost=armor?0:item.system.kind==="plant"?PLANTS[system.design.plant][0]:item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
     const armorType=guardTarget?item.system.armorType:system.design.armorType;
-    const armorMultiplier=guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
+    const armorMultiplier=facing?facing.multiplier:guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
     const cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
     requireFunds(fundsRecord,cost,`Repair parts require $${cost} from the vehicle's service funds.`);
   }
