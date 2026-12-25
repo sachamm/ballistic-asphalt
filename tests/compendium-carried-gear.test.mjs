@@ -36,7 +36,7 @@ test("each part carries its entry's price, weight, size and damage points",()=>{
     assert.deepEqual(sourceOf(preset),{publication:BOOK,page},key);
     assert.deepEqual([preset.type,data.kind,data.cost,data.weight,data.spaces,data.durability],["component","carriedGear",cost,weight,spaces,{value:dp,max:dp}],key);
   }
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.kind==="carriedGear").sort(),Object.keys(GEAR).sort());
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.kind==="carriedGear"&&sourceOf(PRESETS[key]).publication===BOOK).sort(),Object.keys(GEAR).sort());
   assert.deepEqual([PRESETS.navigationUnit.system.repairClass,PRESETS.longRangeRadio.system.repairClass],["computer","radio"]);
   assert.equal(PRESETS.movingMannequin.system.cost-PRESETS.mannequin.system.cost,100,"movement adds $100 (p. 89)");
   assert.equal(PRESETS.largeVehicleCamera.system.cost-PRESETS.vehicleCamera.system.cost,200,"the one-space camera adds $200 (p. 92)");

@@ -8138,3 +8138,38 @@ hand weapons (p. 16) belong to its low-tech setting, with half-die damage and re
 
 Rules: `module/rules/personal-blades.mjs`, `module/rules/personal-equipment.mjs`. Service:
 `module/services/melee.mjs`. Data: `module/data/personal-equipment.mjs`. Tests: `tests/catalog-hand-weapons.test.mjs`.
+
+## Catalogue vehicle weapons and gear that need only numbers, December 25, 2026 (Issue #27, step 2)
+
+Source: Catalog from Hell (1992), pp. 19-20, 22, 23, 67 and 72, with the weapon table on pp. 200-202 as a second
+reading of each weapon's row. Hidden in a world until its GM allows the publication. Names are ours.
+
+| Key | Page | To hit | Damage | DP | Cost | Weight | Spaces | Shots | A shot | Effect |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `lightGun` | 19 | 7 | 1 die - 1 | 2 | $850 | 100 lb | 1 | 20 | $20, 2.5 lb | Area effect |
+| `heavyGun` | 19 | 7 | 2 dice - 2 | 4 | $1,500 | 250 lb | 1 | 20 | $50, 5 lb | Area effect |
+| `heavyRecoilless` | 22 | 7 | 7 dice | 9 | $9,000 | 1,000 lb | 8 | 10 | $150, 15 lb | 2-inch burst |
+| `superRocket` | 23 | 9 | 9 dice | 2 | $15,000 | 150 lb | 1 | 1 | none | 2-inch burst, one shot |
+
+Carried gear with no game effect, entered like the Compendium's: `compactTelevision` (p. 67, $700, no weight or
+space) and `deluxeGalley` (p. 72, $2,000, 500 lb, 8 spaces). Each holds 1 damage point, since the book prints none.
+
+Choices made here:
+
+- The rocket's burst radius is the table's (p. 202); its own entry says only that it bursts. It is volatile like
+  the other rockets, so it counts among the weapons that can make a burning vehicle explode.
+- For declaring weapons, the machine guns are small-bore and the launcher is large-bore, as the table groups them.
+- The book marks the launcher and the rocket as military equipment and bars them from sanctioned duels (p. 6).
+  That is a matter for the event's organizer; no rule reads it.
+- The eight-space launcher fits one facing only on a van, where a third of the body is 8 spaces.
+
+Not entered:
+
+- Ammunition variants for these weapons. The book lets machine guns and the launcher take several special rounds;
+  the variant lists here still name the Compendium's weapons only.
+- Cargo racks for a pickup (p. 79): they add cargo space, can be shot at as a target of their own, and drop their
+  cargo when destroyed. None of that is built.
+- The heavy rotary machine gun (p. 20), which is a handling hazard to fire and has a mounting limit.
+
+Data: `module/data/equipment.mjs`. Headings: `module/rules/weapon-declaration.mjs`.
+Tests: `tests/catalog-vehicle-gear.test.mjs`.

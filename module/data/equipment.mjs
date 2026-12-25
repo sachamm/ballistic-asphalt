@@ -179,6 +179,25 @@ Object.assign(PRESETS, {
 PRESETS.bunk = carriedGear(90, "Convertible passenger bunk", 500, 100, 2);
 PRESETS.bunk.system.kind = "bunk";
 
+// Catalog from Hell (1992): vehicle weapons and gear the present rules run from their numbers alone (#27 step 2).
+// Each line was read from the weapon's own entry and checked against the pp. 201-202 table, which also gives the
+// burst radii. The book marks the recoilless launcher and the rocket as military equipment (p. 6); that mark has no
+// rule here. Hidden in a world until its GM allows the publication.
+const HELL = "catalog-from-hell-1992";
+const hellSource = (preset, page) => { preset.flags["ballistic-asphalt"].source = {publication: HELL, page}; return preset; };
+Object.assign(PRESETS, {
+  lightGun: hellSource(weapon(19,"Light kinetic gun",7,"1d6-1",850,100,1,2,20,20,2.5,{areaEffect: true}), 19),
+  heavyGun: hellSource(weapon(19,"Heavy kinetic gun",7,"2d6-2",1500,250,1,4,20,50,5,{areaEffect: true}), 19),
+  heavyRecoilless: hellSource(weapon(22,"Seven-die recoilless launcher",7,"7d6",9000,1000,8,9,10,150,15,{burst: true,burstRadius: 2}), 22),
+  superRocket: hellSource(weapon(23,"Single nine-die rocket",9,"9d6",15000,150,1,2,1,0,0,{burst: true,burstRadius: 2,explosive: true,repairClass: "rocket",disposable: true}), 23),
+  // No game effect: a part to buy, carry and lose, like the Compendium's carried gear.
+  compactTelevision: hellSource(carriedGear(67, "Compact television set", 700, 0, 0), 67),
+  deluxeGalley: hellSource(carriedGear(72, "Full-size galley", 2000, 500, 8), 72)
+});
+// The burst radii are the table's (pp. 201-202); the rocket's own entry prints none.
+PRESETS.heavyRecoilless.flags["ballistic-asphalt"].supplementalSources = [{publication: HELL,page: 201,fields: ["burstRadius"]}];
+PRESETS.superRocket.flags["ballistic-asphalt"].supplementalSources = [{publication: HELL,page: 202,fields: ["burstRadius"]}];
+
 // Ammunition variants (Compendium pp. 80-81, #27 step 3). A variant is the same
 // weapon sold loaded with another round: it changes the damage by a fixed
 // amount for each die, the price and weight of a shot, and sometimes the burst
