@@ -387,10 +387,10 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
     // window +3; the best single bonus applies.
     const all=obstacles(scene,deps.tokenPose,null,levels),gaps=openings(scene,levels),gapIds=new Set(gaps.map(gap=>gap.id)),solid=all.filter(segment=>!gapIds.has(segment.id)),aboard=aboardUuids(scene,state);
     const own=(segments,token)=>segments.filter(segment=>segment.id!==token.uuid);
-    const lineBonus=(token,pose)=>grenadeFirstImpact(origin,pose,own(solid,token))?5:grenadeFirstImpact(origin,pose,gaps)?3:0;
+    const lineBonus=(token,pose)=>grenadeFirstImpact(origin,pose,own(solid,token))||lowWallShields(scene,levels,origin,pose,token.actor.system)?5:grenadeFirstImpact(origin,pose,gaps)?3:0;
     // walls() leaves open doors out, so an open door shields nothing: a person
     // within 1" through a doorway takes the 1 point (a window, a wall line, shields).
-    const shieldedFrom=(token,pose)=>Boolean(grenadeFirstImpact(origin,pose,own(all,token)));
+    const shieldedFrom=(token,pose)=>Boolean(grenadeFirstImpact(origin,pose,own(all,token)))||lowWallShields(scene,levels,origin,pose,token.actor.system);
     for(const token of scene.tokens.contents) {
       const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token)))continue;
       const shape=deps.tokenPose(token);
@@ -462,7 +462,7 @@ async function flash(grenade,scene,state,deps,{inside=null}={}) {
     // the eyes: 5 ft above their counter for a person on foot, the body height
     // for people aboard a vehicle.
     const lineOf=(token,pose,pedestrian)=>{
-      if(grenadeFirstImpact(origin,pose,solid.filter(segment=>segment.id!==token.uuid)))return "blocked";
+      if(grenadeFirstImpact(origin,pose,solid.filter(segment=>segment.id!==token.uuid))||pedestrian&&lowWallShields(scene,levels,origin,pose,token.actor.system))return "blocked";
       return clouds.length&&cloudLineDistance({...point,z:levelFloor(scene,grenade.level)},{x:pose.x,y:pose.y,z:counterElevation(token)+firingHeight({pedestrian})},clouds)>1e-9?"blocked":"clear";
     };
     for(const token of scene.tokens.contents) {

@@ -6817,6 +6817,9 @@ check that the formula reproduces the 16 printed damage rows),
   the wall option keep lowering their DP.
 - A heavy wall blocks every line a Foundry wall blocks, grenade bounces,
   blasts, the concussion +5 and flash included.
+- For someone lying down with a low wall between them and a grenade, the wall
+  is solid cover in full: no blast damage, the concussion +5, and no line to a
+  flash. Peeking cancels all of it; a peeker has the usual peeking cover.
 - The GM's cover control brings a pedestrian back from a bunker.
 
 **Our choices.**
@@ -6850,8 +6853,6 @@ check that the formula reproduces the 16 printed damage rows),
 **Limits.**
 - A breach isn't drawn or stored. The system has no building-breach record, so
   the GM marks it and decides what passes through.
-- Someone lying down behind a low wall gets no concussion bonus and no flash
-  protection from it; only blast damage is stopped.
 - A bunker stops the pedestrian's movement, stance and weapon commands. Other
   commands, such as boarding or medical aid, aren't refused.
 - A wall Region whose shape can't be read is ignored for lines, as movement

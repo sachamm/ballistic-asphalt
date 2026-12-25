@@ -41,10 +41,11 @@ export function arenaWallFireRefusal(where,origin,destination,shot={}) {
   const walls=arenaWallsBetween(where,origin,destination);
   return heavyWallRefusal(walls.heavy)??lowWallFireRefusal({low:walls.low,...shot});
 }
-// Whether a low arena wall shields a pedestrian from a blast: they are lying down and the line from the blast to
-// them (tabletop inches) crosses the wall. `levels` are the blast's.
+// Whether a low arena wall shields a pedestrian from a blast: they are lying down, not peeking, and the line from the
+// blast to them (tabletop inches) crosses the wall. `levels` are the blast's. The coordinator's reading: the wall is
+// then solid cover, so it also gives the concussion +5 and leaves no line to a flash.
 export function lowWallShields(scene,levels,origin,pose,system) {
-  if(system?.pedestrian?.prone!==true)return false;
+  if(system?.pedestrian?.prone!==true||system.pedestrian.cover==="peeking")return false;
   const scale=scene.grid.size*15/scene.grid.distance;
   return lowWallBlastCover({low:arenaWallsBetween({scene,levels},{x:origin.x*scale,y:origin.y*scale},{x:pose.x*scale,y:pose.y*scale}).low,prone:true});
 }

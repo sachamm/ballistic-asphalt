@@ -237,6 +237,18 @@ test("a low wall shields only someone lying down from a grenade's blast",async()
   resetGameplay();assert.match((await blast("blastGrenade",{near:{prone:true}})).report,/Near: \d+ personal damage queued/,"lying down with no wall: hit");
 });
 
+// The coordinator's reading: the low wall is solid cover in full for someone lying down, unless they are peeking.
+test("lying down behind a low wall: the concussion +5 and no line to a flash; peeking cancels both",async()=>{
+  const prone={prone:true},peeking={prone:true,cover:"peeking"};
+  assert.match((await blast("concussionGrenade",{kind:"low",near:prone})).report,/Near: effect 1d6 \[3\] = 3 \+5 for solid cover: no effect/);
+  resetGameplay();assert.match((await blast("concussionGrenade",{kind:"low"})).report,/Near: effect 1d6 \[3\] = 3: unconscious/,"standing: no bonus");
+  resetGameplay();assert.match((await blast("concussionGrenade",{kind:"low",near:peeking})).report,/Near: effect 1d6 \[3\] = 3 \+3 for an opening, peeking cover or breached armor/,"peeking: the peeking +3 only");
+  resetGameplay();assert.doesNotMatch((await blast("flashGrenade",{kind:"low",near:prone,night:true})).report,/Near/);
+  resetGameplay();assert.match((await blast("flashGrenade",{kind:"low",night:true})).report,/Near: blinded/,"standing: sees it");
+  resetGameplay();assert.match((await blast("flashGrenade",{kind:"low",near:peeking,night:true})).report,/Near: blinded/,"peeking: sees it");
+  resetGameplay();assert.match((await blast("flashGrenade",{near:prone,night:true})).report,/Near: blinded/,"lying down with no wall: sees it");
+});
+
 // The grenadier stands at (0.125, 4.125) in and throws up the scene at (0.375, 2.5).
 for(const [label,shape] of [["a thin heavy wall across the flight",rect(-100,340,300,10)],["a heavy wall whose area holds the target",rect(-100,200,300,150)]])
   for(const fuse of ["timer","impact"])test(`a ${fuse} grenade meets ${label}: it bursts or bounces at the wall's face`,async()=>{
