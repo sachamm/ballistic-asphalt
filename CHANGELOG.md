@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Satellite station (Compendium, 1990, p. 90), for worlds that allow it:
+  $700, 150 lb, 2 spaces, 1 damage point. A crew member sets it up in two
+  turns. Set up, it is a target of its own at -2, outside the top armor.
+  It cannot share the roof with a turret, rocket platform, car-top
+  carrier or top pod.
 - Three hand-to-hand weapons from Dueltrack (1986, p. 16), for worlds that
   allow it: a bat, a heavy chain and a cycle chain. They strike people and
   tires.

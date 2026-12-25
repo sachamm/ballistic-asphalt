@@ -136,6 +136,7 @@ import {BODY_OPTIONS_SOURCE,LIGHT_FRAME_SOURCE} from "../rules/body-options.mjs"
 import {PLANT_BOOSTER_SOURCE,HIGH_OUTPUT_SOURCE} from "../rules/plant-boosters.mjs";
 import {POD_SOURCE,POD_ARMOR_MAX,bodyPodCapacity,podRows,podded} from "../rules/weapon-pods.mjs";
 import {rackPanel} from "../rules/cargo-racks.mjs";
+import {stationPanel} from "../rules/earth-station.mjs";
 import {CARRIER_SOURCE,carrierPanel,fittedCarrier} from "../rules/car-top-carrier.mjs";
 import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
 import {jammerFitted,jammerRecordOn,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
@@ -518,6 +519,7 @@ function recordSheet(Base) {
         configureTurret: function(event,target) {return this._command("configureTurret",{itemId:target.dataset.itemId,raised:target.closest("li").querySelector('[data-turret-initial]')?.checked});},
         detonateMines: function() {return this._command("detonateMines",{fieldId:this._input("mineField"),person:this._input("firer")});},
         operateSearchlight: function(event,target) {return this._command("operateSearchlight",{itemId:target.dataset.itemId,mode:target.dataset.mode,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,modifier:this._input("modifier",true)});},
+        deployStation: function(event,target) {return this._command("deployStation",{itemId:target.dataset.itemId,person:this._input("firer"),setUp:target.dataset.setUp==="true"});},
         deployTurret: function(event,target) {return this._command("deployTurret",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
         configureLink: function(event,target) {return this._command("configureLink",{itemId:target.dataset.itemId,aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,members:[...target.closest("li").querySelectorAll('[data-link-member]:checked')].map(input=>input.value)});},
         deployEquipmentLink: function(event,target) {return this._command("deployEquipmentLink",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
@@ -1884,6 +1886,7 @@ function recordSheet(Base) {
         componentArmor:vehicle&&inspector?(rows=>vehicleFamily(document.system.design.body)==="cycle"?rows.filter(row=>row.fitted):rows.some(row=>row.fitted)||worldPublications().has(COMPONENT_ARMOR_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar&&componentArmorFits(item)).map(item=>({id:item.id,name:item.name,fitted:componentArmorFitted(item.system),left:componentArmorLeft(item.system),max:COMPONENT_ARMOR_MAX,set:(count=>count>1?count:0)(componentArmorSet(document.items.contents,item).length)}))):[],
         // Weapon pods (Compendium 1990 p. 83): the pair on the sides, and each weapon that can go in one.
         cargoRack:vehicle&&inspector?rackPanel(document.items.contents):null,
+        satelliteStation:vehicle&&inspector?stationPanel(document.items.contents,encounter()):null,
         // The carrier's panel: on a vehicle that has one, or on a car in a world that allows its book.
         carTopCarrier:vehicle&&inspector?(panel=>panel.fitted||panel.carried.length||(panel.max&&worldPublications().has(CARRIER_SOURCE.publication))?{...panel,editable:mayAddEquipment(document,game.user)}:null)(carrierPanel(document.items.contents,{body:document.system.design.body,spaces:BODIES[document.system.design.body]?.[3]??0})):null,
         weaponPods:vehicle&&inspector?(pods=>pods.length||(worldPublications().has(POD_SOURCE.publication)&&bodyPodCapacity(document.system.design.body))?{pods,max:bodyPodCapacity(document.system.design.body),armorMax:POD_ARMOR_MAX,...((pair,top)=>({size:pair[0]?.size??1,armor:pair[0]?.armorMax??0,rocketOnly:pair[0]?.rocketOnly??false,ejection:pair[0]?.ejector??false,hasPair:pair.length>0,ejectable:pair.some(pod=>pod.ejector&&!pod.gone),

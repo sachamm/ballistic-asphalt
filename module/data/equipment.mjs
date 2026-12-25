@@ -206,6 +206,9 @@ const carriedGear = (page, name, cost, weight, spaces, dp = 1, extras = {}) => (
   name, type: "component", flags: {"ballistic-asphalt": {source: {publication: COMPENDIUM, page}}},
   system: {kind: "carriedGear", cost, weight, spaces, durability: {value: dp, max: dp}, ...extras}
 });
+// Satellite station (p. 90): stowed under the roof, set up in two turns, a target of its own at -2 while set up
+// (module/rules/earth-station.mjs).
+PRESETS.earthStation={name:"Roof satellite station",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"earthStation",cost:700,weight:150,spaces:2,durability:{value:1,max:1}}};
 // Rocket platforms (p. 84; body limits p. 82): a top mount that takes no space and holds one, two or three spaces
 // of single rockets.
 for(const [key,name,cost,weight,capacity] of [["rocketPlatform1","One-space rocket platform",75,50,1],["rocketPlatform2","Two-space rocket platform",100,100,2],["rocketPlatform3","Three-space rocket platform",150,200,3]])

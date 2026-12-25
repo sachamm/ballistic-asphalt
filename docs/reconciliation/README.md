@@ -58,7 +58,7 @@ In this order, because each step unlocks more entries than the next. Page refere
    cameras (pp. 88–92) and the two cameras for people on foot (p. 47). Four rows marked *Data* turned out to need a
    rule. Two are entered with theirs: bunks (a van or larger body) and the field radio (struck first on a 1 when
    its wearer is hit). Training paint rounds are entered with theirs (a hit does nothing). The satellite station
-   is not entered yet ([reasons](../rules-sources.md)).
+   is entered with its rule (two turns to set up, a target of its own at -2 while set up).
 3. **Ammunition variants** (pp. 80–81). The mechanism is built, and the five variants that change only numbers are
    entered: high-density, shaped-charge, sabot, armor-piercing rockets and high-temperature fuel. Incendiary rounds
    and warheads are entered with their rule (less damage to fireproof armor), squash-head shells with theirs
