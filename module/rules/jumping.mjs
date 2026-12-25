@@ -203,7 +203,7 @@ export function fallProfile(heightInches) {
   return {
     heightInches,
     tableHeightInches: entry.heightInches,
-    scaled: heightInches > 4,
+    scaled: entry.heightInches > 4,
     phases: entry.phases,
     damage: entry.damage,
     turns: Math.floor(entry.phases / PHASES),

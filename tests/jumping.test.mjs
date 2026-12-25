@@ -181,6 +181,9 @@ test("falls over 4 inches round up to a quarter inch and continue the table's cu
   }
   assert.equal(MAX_FALL_INCHES, 100);
   assert.equal(fallLandingSpeed(100), 220);
+  assert.equal(fallProfile(4 + 1e-12).scaled, false, "a rounding error over 4 inches stays on the printed row");
+  assert.equal(planAirborneEvent({ speed: 0, dropHeightInches: 5 }).fall.damage, "4d6");
+  assert.throws(() => planAirborneEvent({ speed: 0, dropHeightInches: 101 }), RangeError);
 });
 
 test("fallPlan tracks elapsed phases, forward distance, impact assessment phase, and airborne limits", () => {

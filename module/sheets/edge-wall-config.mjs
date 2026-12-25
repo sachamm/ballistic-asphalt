@@ -4,6 +4,7 @@
 // field (null) means the Wall is not an edge. Saves are checked before they
 // are made, from any client, and the movement engine checks every edge again.
 import {edgeWallRefusal,EDGE_FLAG} from "../rules/edges.mjs";
+import {MAX_FALL_INCHES} from "../rules/jumping.mjs";
 
 const ID="ballistic-asphalt",NAME=`flags.${ID}.${EDGE_FLAG}`,MARK="data-ba-edge";
 
@@ -12,8 +13,8 @@ const escape=value=>String(value).replace(/[&<>"']/g,character=>`&#${character.c
 export function edgeFieldsetHTML(height) {
   return `<fieldset ${MARK}><legend>Ballistic Asphalt edge</legend>`
     +`<div class="form-group"><label>Drop height (inches)</label><div class="form-fields">`
-    +`<input type="number" name="${NAME}" min="0" max="100" step="any" value="${height==null?"":escape(height)}" placeholder="not an edge"></div>`
-    +`<p class="hint">Leave empty for an ordinary wall. An edge drops more than 0 and up to 100 inches. A height between the fall table's rows uses the next row up; over 4 inches the table's curve continues. Give it a one-way direction whose arrow points to the drop side, and set every restriction to none.</p></div></fieldset>`;
+    +`<input type="number" name="${NAME}" min="0" max="${MAX_FALL_INCHES}" step="any" value="${height==null?"":escape(height)}" placeholder="not an edge"></div>`
+    +`<p class="hint">Leave empty for an ordinary wall. An edge drops more than 0 and up to ${MAX_FALL_INCHES} inches. A height between the fall table's rows uses the next row up; over 4 inches the table's curve continues. Give it a one-way direction whose arrow points to the drop side, and set every restriction to none.</p></div></fieldset>`;
 }
 
 // renderWallConfig: adds the fieldset (once) at the end of the form's body
