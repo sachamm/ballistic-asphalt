@@ -214,6 +214,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   let usedSpaces = plantSpaces + crew * 2 + tripodOperators - (mannedTurret && gunners > 0 ? GUNNER_TURRET.gunnerSpaces : 0);
   const mountSpaces = Object.fromEntries([...FACINGS, "turret"].map(mount => [mount,0]));
   let cargoUsed = 0;
+  const armoredMounts = new Set();
   // Cargo that fell off with a destroyed cargo rack is no longer on the vehicle (Catalog from Hell p. 79).
   items = items.filter(item => !droppedCargo(item));
   const guardErrors=[],guardCorners=[];
@@ -297,8 +298,12 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     if (componentArmorFitted(data) && data.location !== "cargo") {
       const shell = componentArmorBuild(componentArmorFitted(data), data.kind === "plant" ? plantSpaces + plantAttached : nonnegative(data.spaces ?? 0, "Equipment space") + magazines.length);
       weight += shell.weight; cost += shell.cost;
-      // A turret weapon's armor rides in the turret with it; any other takes room in the body.
-      if (data.mount === "turret") mountSpaces.turret += shell.space; else usedSpaces += shell.space;
+      // A turret weapon's armor rides in the turret with it; any other takes room in the body. A linked set of
+      // identical weapons on one mount shares one armor, so its space is counted once.
+      const shared = item.type === "weapon" && armoredMounts.has(data.mount ?? "front");
+      if (item.type === "weapon") armoredMounts.add(data.mount ?? "front");
+      if (shared) { /* the set's one space is already counted */ }
+      else if (data.mount === "turret") mountSpaces.turret += shell.space; else usedSpaces += shell.space;
     }
     // Fire insulation (Compendium 1990 p. 86): priced by the space of the part it protects, and one space of its own.
     if (fireInsulated(data) && data.location !== "cargo") {
