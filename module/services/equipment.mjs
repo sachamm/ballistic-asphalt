@@ -10,6 +10,7 @@ import {ARMOR} from "../rules/construction.mjs";
 import {finite} from "../rules/validation.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits,componentArmorLeft} from "../rules/component-armor.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationErrors,fireInsulationFits} from "../rules/fire-insulation.mjs";
+import {HUB_KIND,HUB_SOURCE,hubConstruction,installedHubs} from "../rules/armored-hubs.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 
@@ -129,4 +130,27 @@ export async function configureFireInsulation(actor,payload,state,{allowed=true}
   if(payload.insulated&&errors.length)throw new Error(errors[0]);
   await item.update({"system.fireInsulated":payload.insulated});
   return payload.insulated?`${item.name}: fire insulation fitted.`:`${item.name}: fire insulation removed.`;
+}
+
+// Fits, changes or removes the armored hub on one wheel (Compendium 1990 p. 85), between encounters. Its price and
+// weight are counted by construction. A new hub is whole; a hub refitted keeps no more armor than it had left.
+// After the vehicle's first build only the GM changes it.
+export const HUB_AFTER_BUILD="After the vehicle's first build only the GM can fit, change or remove an armored hub.";
+export async function configureWheelHub(actor,payload,state,{allowed=true}={}) {
+  if(state.active)throw new Error("Fit armored hubs between encounters.");
+  if(!allowed)throw new Error(HUB_AFTER_BUILD);
+  const design=actor.system.design,corner=payload.corner,points=finite(payload.points,"Hub armor points",{min:0,integer:true});
+  const hub=installedHubs(actor.items.contents).find(item=>item.system.guardCorner===corner&&!item.system.onSidecar);
+  if(!points) {
+    if(!hub)throw new Error("This wheel has no armored hub.");
+    await actor.deleteEmbeddedDocuments("Item",[hub.id]);
+    if(actor.items.get(hub.id))throw new Error(`${hub.name} could not be removed from ${actor.name}; nothing changed.`);
+    return `${actor.name}: armored hub removed from ${corner}.`;
+  }
+  if(!hub)requireAllowedSource("An armored hub",HUB_SOURCE,worldPublications());
+  const system={kind:HUB_KIND,location:"equipment",guardCorner:corner,armorType:design.armorType,guardConfigured:true,guardArmor:{value:hub?Math.min(hub.system.guardArmor.value,points):points,max:points}};
+  hubConstruction(design,system,ARMOR[design.armorType]);
+  if(hub)await hub.update({"system.armorType":system.armorType,"system.guardArmor":system.guardArmor,"system.durability.value":system.guardArmor.value>0?1:0});
+  else await actor.createEmbeddedDocuments("Item",[{name:`Armored hub (${corner})`,type:"component",flags:{"ballistic-asphalt":{source:{...HUB_SOURCE}}},system:{...system,weight:0,cost:0,spaces:0,quantity:1,durability:{value:1,max:1}}}]);
+  return `${actor.name}: armored hub on ${corner}, ${points} ${points===1?"point":"points"}${system.guardArmor.value<points?` (${system.guardArmor.value} left)`:""}.`;
 }

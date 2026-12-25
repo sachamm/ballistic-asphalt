@@ -75,7 +75,8 @@ In this order, because each step unlocks more entries than the next. Page refere
    one-shot dischargers are entered with their per-facing limit and their loss when the facing is hit (p. 85).
    Left for step 7: the flame cloud streamer and discharger. Not entered: the flechette and point-defense charges.
 5. **Protection of single parts:** component armor (p. 85) and fire insulation (p. 86) are entered for weapons and the
-   power plant, and insulation for fuel tanks too. Still to do: armored hubs (p. 85).
+   power plant, insulation for fuel tanks too, and armored hubs (p. 85) for wheels that face a side. Not built:
+   hubs on cycles and metal hubs.
 6. **Laser guidance:** targeting laser, guidance link, guided rockets (pp. 78, 83).
 7. **Flame clouds** (p. 79), after step 4.
 8. **External mounts:** weapon pods, rocket racks, rocket magazines, manned turrets (pp. 82–84).

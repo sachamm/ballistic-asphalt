@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Armored hubs (Compendium, second edition, 1990, p. 85), for worlds that
+  allow it: armor on the outside of a wheel, in the vehicle's armor type, at
+  $10 and 4 lb a point up to 40 lb. A shot at the tire from that side meets
+  the hub first on a roll of 1 to 4, after any wheel shroud. Fitted on the
+  vehicle sheet between encounters.
 - Fire insulation (Compendium, second edition, 1990, p. 86), for worlds that
   allow it: a jacket around a weapon, an electric power plant or a fuel tank,
   at $150 and 25 lb for each space of the part, plus one space. The part
