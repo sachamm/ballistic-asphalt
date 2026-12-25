@@ -79,7 +79,7 @@ import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {ejectPods} from "./pod-ejection.mjs";
 import {linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
-import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal} from "../rules/computer-gunner.mjs";
+import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,sharedSetRefusal} from "../rules/computer-gunner.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
@@ -3965,7 +3965,6 @@ function setPatch(object,path,value) {
   target[keys.at(-1)]=value;
 }
 
-// After its dice a scheduled shot is planned again, with no await before its commit; a refused shot spends nothing.
 // A computer gunner's shot at the target it was given (Compendium 1990 p. 88): a gunner of skill 0 with no targeting
 // computer. No crew member's firing action is used; each weapon still fires once a turn. Its weapons fire one after
 // another, each planned, rolled and saved as an automatic weapon's shot is.
@@ -3976,17 +3975,19 @@ async function computerGunnerFire(actor,payload,state,user) {
   if(!gunner)throw new Error("Choose a working computer gunner.");
   const order=gunnerOrder(actor.system.turnState?.gunnerOrders,gunner.id,state.id),refusal=gunnerFireRefusal({order,turn:state.turn,phase:state.phase});
   if(refusal)throw new Error(refusal);
+  const shared=sharedSetRefusal(actor.items.contents,gunner);if(shared)throw new Error(shared);
   const weapons=gunnerWeapons(actor.items.contents,gunner).filter(weapon=>weapon.system.durability.value>0&&weapon.system.lastFired!==turnKey(state));
   if(!weapons.length)throw new Error(`${gunner.name}: its ${gunnerWeapons(actor.items.contents,gunner).length?"weapons have fired this turn or are destroyed":"weapon is gone"}.`);
   const aim=weapon=>aimShot(actor,{itemId:weapon.id,tokenUuid:payload.tokenUuid,targetUuid:order.target,targetType:"body",modifier:0},state,user,{automatic:true,computerOverride:0});
   // A weapon of the set that cannot fire at the target (empty, out of arc) is left out and the rest fire. When
   // none can, the first one's reason is the refusal and nothing is fired.
-  let refusal0=null;const ready=weapons.filter(weapon=>{try{aim(weapon);return true;}catch(error){refusal0??=error;return false;}});
+  let refusal0=null;const ready=weapons.filter(weapon=>{try{supportedTarget(aim(weapon));return true;}catch(error){refusal0??=error instanceof Error?error:new Error(rejectionText(error));return false;}});
   if(!ready.length)throw refusal0;
   const reports=[];
   for(const weapon of ready)reports.push(...(await fireScheduled(actor,weapon,async()=>aim(weapon),()=>aim(weapon),state)).map(text=>text.replace("automatic fire not resolved","the computer gunner's shot was not resolved").replace("automatic fire stopped","the computer gunner's fire stopped")));
   return `${gunner.name} fires. ${reports.join(" ")}`;
 }
+// After its dice a scheduled shot is planned again, with no await before its commit; a refused shot spends nothing.
 async function fireScheduled(actor,weapon,first,plan,state) {
   const fail=error=>error instanceof Error?error:new Error(rejectionText(error));let shot,again;try{shot=supportedTarget(await first());}catch(error){again=fail(error);}
   const rolled=again?null:await rollShot(shot,state);

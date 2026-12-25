@@ -9758,7 +9758,10 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
   blinds the crew does not blind it. The page says only "a gunner with skill 0".
 - With a linked set, each weapon is planned, rolled and saved in turn. A weapon of the set that cannot fire at
   the target (it is empty, or the target is out of its arc) is left out and the others fire. If none can, the
-  shot is refused. One linked set is fired by one computer gunner only.
+  shot is refused. One linked set is fired by one computer gunner only: a second cannot be joined to it, and if a
+  link made later puts two gunners on one set, neither takes an order or fires until one is freed.
+- When its weapon is removed or stowed, the join is dead. The owner can then strike it and its $50 off, after the
+  first build as well.
 - The $50 goes on the gunner's own price while it is joined to a weapon and comes off when it is freed.
 - Anyone in the crew who can act can give the order, passengers included: it is speech, not a control.
 

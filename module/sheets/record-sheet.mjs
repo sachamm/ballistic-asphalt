@@ -133,7 +133,7 @@ import {BODY_OPTIONS_SOURCE,LIGHT_FRAME_SOURCE} from "../rules/body-options.mjs"
 import {PLANT_BOOSTER_SOURCE} from "../rules/plant-boosters.mjs";
 import {POD_SOURCE,POD_ARMOR_MAX,bodyPodCapacity,podRows,podded} from "../rules/weapon-pods.mjs";
 import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
-import {isComputerGunner,gunnerWeapon,joinedWeapon,gunnerWeapons,gunnerOrder,gunnerFireRefusal} from "../rules/computer-gunner.mjs";
+import {isComputerGunner,gunnerWeapon,joinedWeapon,gunnerWeapons,gunnerOrder,gunnerFireRefusal,sharedSetRefusal} from "../rules/computer-gunner.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
 const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){return `unavailable (${error.message})`;}};
 // Whether an obstacle choice offers any obstacle (beyond its empty option).
@@ -2107,7 +2107,7 @@ function computerGunnerRows(actor,state) {
   const items=actor.items.contents,weapons=items.filter(gunnerWeapon);
   return items.filter(item=>isComputerGunner(item)&&item.system.location!=="cargo").map(item=>{
     const joined=joinedWeapon(items,item),order=state?.active?gunnerOrder(actor.system.turnState?.gunnerOrders,item.id,state.id):null,target=order?foundry.utils.fromUuidSync(order.target):null;
-    return {id:item.id,name:item.name,working:item.system.durability.value>0,joined:joined?.name??"No weapon",fires:gunnerWeapons(items,item).map(weapon=>weapon.name).join(", "),
+    return {id:item.id,name:item.name,working:item.system.durability.value>0,joined:joined?.name??(item.system.assignedWeapon?"a weapon that is no longer fitted; save \"No weapon\" to take its $50 off":"No weapon"),shared:sharedSetRefusal(items,item),fires:gunnerWeapons(items,item).map(weapon=>weapon.name).join(", "),
       target:order?(target?.name||target?.actor?.name||"a counter that is gone"):"",canFire:Boolean(order)&&!gunnerFireRefusal({order,turn:state.turn,phase:state.phase}),
       weapons:[{value:"",label:"No weapon",selected:!joined},...weapons.map(weapon=>({value:weapon.id,label:weapon.name,selected:weapon.id===joined?.id}))]};
   });

@@ -26,11 +26,18 @@ export function gunnerWeapons(items,gunner) {
   if(!link)return [weapon];
   return data(link).linkMembers.map(member=>items.find(item=>id(item)===member&&gunnerWeapon(item))).filter(Boolean);
 }
+// Another fitted computer gunner that fires any of these weapons, or undefined.
+const rival=(items,gunner,weapons)=>items.find(other=>isComputerGunner(other)&&id(other)!==id(gunner)&&data(other).location!=="cargo"&&gunnerWeapons(items,other).some(fired=>weapons.some(weapon=>id(weapon)===id(fired))));
+// Why this gunner may not be given a target or fire: a link made after two gunners were joined can leave both
+// firing the same set, and one set is fired by one gunner. "" when it stands alone.
+export function sharedSetRefusal(items,gunner) {
+  return rival(items,gunner,gunnerWeapons(items,gunner))?"Two computer gunners are joined to the same linked set. Free one of them between encounters.":"";
+}
 // Why this weapon cannot be joined to this gunner, or "".
 export function joinRefusal(items,gunner,weapon) {
   if(!gunner||!isComputerGunner(gunner)||data(gunner).location==="cargo")return "Choose an installed computer gunner.";
   if(!weapon||!gunnerWeapon(weapon))return "Choose an installed vehicle weapon for the computer gunner.";
-  if(items.some(other=>isComputerGunner(other)&&id(other)!==id(gunner)&&data(other).location!=="cargo"&&gunnerWeapons(items,other).some(fired=>id(fired)===id(weapon))))return "Another computer gunner already fires this weapon.";
+  if(rival(items,gunner,gunnerWeapons(items,{id:id(gunner),system:{...data(gunner),assignedWeapon:id(weapon)}})))return "Another computer gunner already fires this weapon.";
   return "";
 }
 // The order a gunner holds in this encounter, or null. `orders`: the vehicle's saved orders by gunner id.

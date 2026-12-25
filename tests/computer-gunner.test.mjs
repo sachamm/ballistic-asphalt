@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {scene,driver,vehicle,token,gun,command,phases,resetGameplay,owner} from "./support/gameplay-fixture.mjs";
 import {execute} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
-import {COMPUTER_GUNNER,COMPUTER_GUNNER_SOURCE,computerGunners,gunnerWeapons,joinRefusal,gunnerOrder,gunnerFireRefusal} from "../module/rules/computer-gunner.mjs";
+import {COMPUTER_GUNNER,COMPUTER_GUNNER_SOURCE,computerGunners,gunnerWeapons,joinRefusal,gunnerOrder,gunnerFireRefusal,sharedSetRefusal} from "../module/rules/computer-gunner.mjs";
 import {GUNNER_AFTER_BUILD} from "../module/services/computer-gunner.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
@@ -39,6 +39,11 @@ test("what a computer gunner fires: its weapon, or the whole working link that h
   assert.equal(joinRefusal([gunner,a,b],gunner,b),"");
   assert.match(joinRefusal([gunner,a,part("d",{kind:"computerGunner",assignedWeapon:"b"}),b],gunner,b),/Another computer gunner/);
   assert.match(joinRefusal([gunner,a,b,part("d",{kind:"computerGunner",assignedWeapon:"a"}),part("l",{kind:"weaponLink",linkMembers:["a","b"]})],gunner,b),/Another computer gunner/,"one linked set, one gunner");
+  // A link made after both were joined: neither stands alone.
+  const late=[gunner,a,b,part("d",{kind:"computerGunner",assignedWeapon:"b"})];
+  assert.equal(sharedSetRefusal(late,gunner),"");
+  assert.match(sharedSetRefusal([...late,part("l",{kind:"weaponLink",linkMembers:["a","b"]})],gunner),/same linked set/);
+  assert.match(joinRefusal([part("c",{kind:"computerGunner"}),a,b,part("d",{kind:"computerGunner",assignedWeapon:"b"}),part("l",{kind:"weaponLink",linkMembers:["a","b"]})],gunner,a),/Another computer gunner/);
   assert.match(joinRefusal([gunner,a],gunner,weapon("p",{personal:true})),/installed vehicle weapon/);
   assert.match(joinRefusal([gunner,a],a,a),/installed computer gunner/);
 });
@@ -78,6 +83,12 @@ test("in play a computer gunner is joined to a weapon for $50 between encounters
   await command("linkComputerGunner",f.a,{itemId:f.gunner.id,weaponId:f.weapon.id});
   await command("start");
   await assert.rejects(command("linkComputerGunner",f.a,{itemId:f.gunner.id,weaponId:""}),/between encounters/);
+  await command("end");
+  // Its weapon is stowed: the owner strikes the dead join and the $50 off, though the vehicle is built.
+  await assert.rejects(execute({action:"linkComputerGunner",actorUuid:f.a.uuid,payload:{itemId:f.gunner.id,weaponId:""}},owner),error=>error.message===GUNNER_AFTER_BUILD);
+  f.weapon.system.location="cargo";
+  await execute({action:"linkComputerGunner",actorUuid:f.a.uuid,payload:{itemId:f.gunner.id,weaponId:""}},owner);
+  assert.deepEqual([f.gunner.system.assignedWeapon,f.gunner.system.cost],["",6000]);
 });
 
 test("in play a spoken order uses no firing action; the gunner fires at skill 0 with no computer, once a turn",async()=>{

@@ -2,7 +2,7 @@
 // The computer gunner in play (issue #27; Compendium 1990 p. 88). Joining it to its weapon is done between
 // encounters. Giving it a target, or telling it to stop, is a spoken order: no firing action, one update of the
 // vehicle, read back. Its shots are fired by the dispatcher, which holds the aiming and commit code.
-import {COMPUTER_GUNNER,COMPUTER_GUNNER_SOURCE,computerGunners,gunnerOrder,gunnerWeapons,isComputerGunner,joinRefusal,joinedWeapon} from "../rules/computer-gunner.mjs";
+import {COMPUTER_GUNNER,COMPUTER_GUNNER_SOURCE,computerGunners,gunnerOrder,gunnerWeapons,isComputerGunner,joinRefusal,joinedWeapon,sharedSetRefusal} from "../rules/computer-gunner.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
@@ -12,10 +12,11 @@ export const GUNNER_AFTER_BUILD="After the vehicle's first build only the GM can
 // gunner's own price and comes off again.
 export async function linkComputerGunner(actor,payload,state,{allowed=true}={}) {
   if(state.active)throw new Error("Join a computer gunner to its weapon between encounters.");
-  if(!allowed)throw new Error(GUNNER_AFTER_BUILD);
   const gunner=actor.items.get(payload.itemId);
   if(!gunner||!isComputerGunner(gunner)||gunner.system.location==="cargo")throw new Error("Choose an installed computer gunner.");
   const wanted=payload.weaponId??"",current=gunner.system.assignedWeapon??"",joined=Boolean(joinedWeapon(actor.items.contents,gunner));
+  // Its weapon was removed or stowed: the owner may always strike the dead join and its $50 off.
+  if(!allowed&&!(wanted===""&&current!==""&&!joined))throw new Error(GUNNER_AFTER_BUILD);
   if(wanted===current&&(wanted===""||joined))return `${gunner.name}: ${wanted?"already joined to that weapon":"not joined to a weapon"}.`;
   let weapon=null;
   if(wanted) {
@@ -44,11 +45,12 @@ export async function orderComputerGunner(actor,payload,state,{crewActor,rejecti
   let report;
   if(payload.stop!==true) {
     if(!gunnerWeapons(actor.items.contents,gunner).length)throw new Error(`${gunner.name} is not joined to a weapon.`);
+    const shared=sharedSetRefusal(actor.items.contents,gunner);if(shared)throw new Error(shared);
     const target=typeof payload.targetUuid==="string"&&payload.targetUuid?foundry.utils.fromUuidSync(payload.targetUuid):null;
     if(!target||target.documentName!=="Token"||!target.actor)throw new Error("Target a counter on the scene for the computer gunner.");
     if(target.actor.uuid===actor.uuid)throw new Error("The computer gunner is not turned on its own vehicle.");
     orders[gunner.id]={encounter:state.id,target:target.uuid,turn:state.turn,phase:state.phase};
-    report=`${actor.name}: ${person.name} tells ${gunner.name} to fire at ${target.name??target.actor.name}. It fires now, and as each later turn starts, until it is told to stop.`;
+    report=`${actor.name}: ${person.name} tells ${gunner.name} to fire at ${target.name||target.actor.name}. It fires now, and as each later turn starts, until it is told to stop.`;
   } else {
     if(!held)return `${gunner.name} has no target.`;
     delete orders[gunner.id];
