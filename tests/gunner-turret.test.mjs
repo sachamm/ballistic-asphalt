@@ -3,13 +3,14 @@
 // read from the page image.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,token,command,gun,saved} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,gun,saved,scene as fixtureScene} from "./support/gameplay-fixture.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {validSource} from "../module/rules/publications.mjs";
 import {GUNNER_TURRET,GUNNER_TURRET_SOURCE,gunnerTurret,planTurretGunner,turretGunnerBonus,turretGunnerId,turretGunnerRefusal} from "../module/rules/turrets.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 beforeEach(resetGameplay);
+const CREW=[{actorId:"d",role:"driver"},{actorId:"g",role:"gunner"}];
 
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key==="publication-compendium-2e-1990"?true:get(scope,key);};
 const van={body:"van",chassis:"heavy",suspension:"heavy",plant:"car4",tire:"standard",armor:{front:10,rear:10,left:10,right:10,top:5,underbody:5},crew:2,gunners:1};
@@ -53,17 +54,17 @@ test("the gunner inside aims the turret's weapons at +1 and fires nothing else u
   const inTurret={id:"w1",...weapon(1)},front={id:"w2",...weapon(1,{mount:"front"})},side={id:"w3",...weapon(1,{mount:"left"})};
   const link={id:"l",type:"component",system:{kind:"smartLink",location:"equipment",durability:{value:1,max:1},linkMembers:["w1","w2"]}};
   const items=[turret,inTurret,front,side,link];
-  assert.equal(turretGunnerId(items),"g");
-  assert.deepEqual([turretGunnerBonus(items,"g",inTurret),turretGunnerBonus(items,"g",front),turretGunnerBonus(items,"d",inTurret),turretGunnerBonus(items,"",inTurret)],[1,0,0,0]);
-  assert.equal(turretGunnerRefusal(items,"g",inTurret),"");assert.equal(turretGunnerRefusal(items,"g",front),"");
-  assert.match(turretGunnerRefusal(items,"g",side),/fires only its weapons/);
-  assert.equal(turretGunnerRefusal(items,"d",side),"");
+  assert.equal(turretGunnerId(items,CREW),"g");
+  assert.deepEqual([turretGunnerBonus(items,CREW,"g",inTurret),turretGunnerBonus(items,CREW,"g",front),turretGunnerBonus(items,CREW,"d",inTurret),turretGunnerBonus(items,CREW,"",inTurret)],[1,0,0,0]);
+  assert.equal(turretGunnerRefusal(items,CREW,"g",inTurret),"");assert.equal(turretGunnerRefusal(items,CREW,"g",front),"");
+  assert.match(turretGunnerRefusal(items,CREW,"g",side),/fires only its weapons/);
+  assert.equal(turretGunnerRefusal(items,CREW,"d",side),"");
   // A broken link joins nothing; an ordinary link is not a smart link.
-  link.system.durability.value=0;assert.match(turretGunnerRefusal(items,"g",front),/fires only its weapons/);
-  link.system.durability.value=1;link.system.kind="weaponLink";assert.match(turretGunnerRefusal(items,"g",front),/fires only its weapons/);
+  link.system.durability.value=0;assert.match(turretGunnerRefusal(items,CREW,"g",front),/fires only its weapons/);
+  link.system.durability.value=1;link.system.kind="weaponLink";assert.match(turretGunnerRefusal(items,CREW,"g",front),/fires only its weapons/);
   // A destroyed turret has nobody aiming from it; an ordinary turret never has.
-  turret.system.durability.value=0;assert.equal(turretGunnerId(items),"");assert.equal(turretGunnerBonus(items,"g",inTurret),0);
-  assert.equal(turretGunnerId([{id:"t",type:"component",system:{...PRESETS.turret3.system,assignedCrew:"g"}}]),"");
+  turret.system.durability.value=0;assert.equal(turretGunnerId(items,CREW),"");assert.equal(turretGunnerBonus(items,CREW,"g",inTurret),0);
+  assert.equal(turretGunnerId([{id:"t",type:"component",system:{...PRESETS.turret3.system,assignedCrew:"g"}}],CREW),"");
   // Seating: one of the vehicle's gunners, or nobody.
   turret.system.durability.value=1;
   const crew=[{actorId:"d",role:"driver"},{actorId:"g",role:"gunner"},{actorId:"p",role:"passenger"}];
@@ -135,4 +136,54 @@ test("in play fire through the top armor strikes the turret's gunner before its 
   g.system.health.value=3;
   await command("damage",a,{side:"top",amount:1,collision:true});
   assert.equal(saved.pending?.length??0,0);
+});
+
+test("someone who is no longer one of the vehicle's gunners is not in the turret; a broken smart link joins nothing",()=>{
+  const turret={id:"t",type:"component",system:{...structuredClone(PRESETS.gunnerTurret3.system),assignedCrew:"g"}};
+  const inTurret={id:"w",type:"weapon",system:{...structuredClone(PRESETS.gun.system),mount:"turret"}},front={id:"f",type:"weapon",system:{...structuredClone(PRESETS.gun.system),mount:"front"}};
+  const link={id:"l",type:"component",system:{kind:"smartLink",location:"equipment",durability:{value:1,max:1},linkMembers:["w","f"]}};
+  const items=[turret,inTurret,front,link];
+  assert.equal(turretGunnerId(items,CREW),"g");
+  assert.equal(turretGunnerId(items,[{actorId:"d",role:"driver"},{actorId:"g",role:"driver"}]),"","now a driver");
+  assert.equal(turretGunnerId(items,[{actorId:"d",role:"driver"}]),"","no longer aboard");
+  assert.equal(turretGunnerId(items,undefined),"");
+  assert.equal(turretGunnerRefusal(items,[{actorId:"g",role:"driver"}],"g",front),"");
+  assert.equal(turretGunnerBonus(items,[{actorId:"g",role:"driver"}],"g",inTurret),0);
+  assert.equal(turretGunnerRefusal(items,CREW,"g",front),"");
+  link.system.linkBroken=true;
+  assert.match(turretGunnerRefusal(items,CREW,"g",front),/fires only its weapons/);
+});
+
+test("a gunner's turret is not built as a universal turret",()=>{
+  const turret={type:"component",system:{...structuredClone(PRESETS.gunnerTurret3.system),universal:true}};
+  assert.ok(construction({body:"van",items:[turret]}).errors.includes("A gunner's turret cannot be built as a universal turret."));
+  turret.system.universal=false;
+  assert.ok(!construction({body:"van",items:[turret]}).errors.some(error=>/universal/.test(error)));
+});
+
+test("in play the gunner in the turret cannot fire a grenade launcher outside it, and has +1 with one in it",async()=>{
+  const {encounter}=await import("../module/services/gameplay.mjs");
+  const {g,a,turret,front}=await scene();
+  // Room for the launcher's load.
+  await a.deleteEmbeddedDocuments("Item",[front.id]);a.system.design.suspension="heavy";a.system.design.chassis="extraHeavy";
+  await a.createEmbeddedDocuments("Item",[structuredClone(PRESETS.grenadeLauncher)]);
+  const launcher=a.items.find(item=>item.system.kind==="grenadeLauncher");
+  canvas.scene=fixtureScene;
+  await command("loadGrenadeLauncher",a,{itemId:launcher.id,rounds:["fragmentation","fragmentation"]});
+  await command("assignTurretGunner",a,{itemId:turret.id,person:g.id});
+  await command("start");
+  await assert.rejects(command("fireGrenadeLauncher",a,{itemId:launcher.id,person:g.id,x:0.25,y:2}),/fires only its weapons/);
+  launcher.system.mount="turret";
+  await command("fireGrenadeLauncher",a,{itemId:launcher.id,person:g.id,x:0.25,y:2});
+  assert.equal(encounter().grenades.at(-1).modifiers.gunnerTurret,1);
+});
+
+test("in play a gunner moved to another role between encounters fires the front gun with no turret bonus",async()=>{
+  const {p,g,a,target,turret,front}=await scene();
+  await command("assignTurretGunner",a,{itemId:turret.id,person:g.id});
+  // The two swap seats: the turret's record still names the old gunner.
+  a.system.crew.find(entry=>entry.actorId===g.id).role="driver";a.system.crew.find(entry=>entry.actorId===p.id).role="gunner";
+  await command("start");
+  assert.equal(turret.system.assignedCrew,g.id);
+  assert.doesNotMatch(String(await command("attack",a,{itemId:front.id,targetUuid:target.uuid,person:g.id,modifier:0})),/gunnerTurret/);
 });

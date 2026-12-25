@@ -1528,7 +1528,7 @@ function hitInputs(actor,hit,state,exteriorBarrier=false) {
   if(!cargo.length&&designFor(actor).usedSpaces<designFor(actor).spaces)cargo.push({id:"empty:cargo",value:0});
   // The gunner in a gunner's turret is struck before its weapons when fire breaks through the top armor (Compendium
   // 1990 p. 82): a layer of their own ahead of the turret, and not among the crew inside for that hit.
-  const seated=!hit.collision&&(side==="top"||hit.turret)?turretGunnerId(installed):"",seatedIndex=seated?crew.findIndex(entry=>entry.id===`crew:${seated}`):-1;
+  const seated=!hit.collision&&(side==="top"||hit.turret)?turretGunnerId(installed,actor.system.crew):"",seatedIndex=seated?crew.findIndex(entry=>entry.id===`crew:${seated}`):-1;
   const cupola=seatedIndex<0?null:crew.splice(seatedIndex,1);
   const internals=[plants,crew,cargo,rearPlants].filter(group=>group.length);
   const face=f=>({plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax});
@@ -3475,7 +3475,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(gunner&&barredPassenger(actor.system,gunner.id))throw new Error("Passengers cannot fire vehicle weapons.");
   if(gunner&&barredSidecarRider(actor.system,gunner.id)&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   // The gunner in a gunner's turret fires its weapons only (Compendium 1990 p. 82).
-  if(gunner){const refusal=turretGunnerRefusal(actor.items.contents,gunner.id,weapon);if(refusal)throw new Error(refusal);}
+  if(gunner){const refusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,gunner.id,weapon);if(refusal)throw new Error(refusal);}
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
@@ -3576,7 +3576,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)+slope});
   if(waterTire)modifiers.water=waterTire;
   // The gunner inside a gunner's turret aims its weapons at +1 (Compendium 1990 p. 82).
-  const turretSeat=gunner?turretGunnerBonus(actor.items.contents,gunner.id,weapon):0;
+  const turretSeat=gunner?turretGunnerBonus(actor.items.contents,actor.system.crew,gunner.id,weapon):0;
   if(turretSeat)modifiers.gunnerTurret=turretSeat;
   if(height)modifiers.height=height;
   const surface=firingSurface(actor,source,{state,tokenPose,roadZones});

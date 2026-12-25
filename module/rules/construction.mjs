@@ -418,6 +418,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   }
   else if (installedTurret > turretCapacity || mountSpaces.turret > installedTurret - (mannedTurret ? GUNNER_TURRET.gunnerSpaces : 0)) errors.push(mannedTurret && installedTurret <= turretCapacity ? "Turret capacity exceeded: the gunner takes two of the turret's spaces." : "Turret capacity exceeded or no suitable turret is installed.");
   if (mannedTurret && (rocketPlatform(mannedTurret) || installedTurret < GUNNER_TURRET.least)) errors.push("A gunner's turret is a turret of three spaces or more.");
+  if (mannedTurret && (mannedTurret.system ?? mannedTurret).universal === true) errors.push("A gunner's turret cannot be built as a universal turret.");
   const totalWeight = weight + (sidecarAttached ? (sidecarResult?.weight ?? 0) : 0);
   // A combustion engine's top speed uses its own formula (p. 55). A supercharger's acceleration always applies;
   // a plain turbocharger's waits for turbo lag in play and is not part of the design's figure.

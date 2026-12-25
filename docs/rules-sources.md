@@ -9420,6 +9420,11 @@ read from the page image. "Gunner's turret" is our name for the page's turret th
   In a roll or a collision the gunner is treated as the rest of the crew is.
 - Hits from the sides, front, rear and underneath treat the gunner as one of the crew inside.
 - It cannot be built as a universal turret; the page prices none.
+- The seat is kept on the turret's record. Someone who is no longer one of the vehicle's gunners is not in the
+  turret, whatever that record says.
+- The limit and the +1 apply to every way a vehicle weapon is fired: an aimed shot, an area sweep and the grenade
+  launcher. Hand weapons and thrown grenades, and devices that are not weapons (overdrive, a searchlight, setting
+  off mines), are not limited. The page speaks only of the turret's weapon.
 
 **Not built.**
 - The four-space gunner's turret ($5,500, 500 lb, 2 spaces; concealed $6,500, 750 lb, 6 spaces): no body here takes

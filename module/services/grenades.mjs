@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
+import {turretGunnerBonus,turretGunnerRefusal} from "../rules/turrets.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {grenadeSkill,grenadeRangeModifier,vehicleGrenadeThrow,grenadeTimerSetting,grenadeSchedule,grenadePhaseStatus,grenadeDeviation,grenadeDirection,grenadeSquares,grenadePlacement,grenadeLanding,grenadeBounce,grenadeClampBehindThrower,grenadeFirstImpact} from "../rules/grenades.mjs";
@@ -719,6 +720,8 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const gunner=crewActor(actor,payload.person,"driver");
   if(!gunner||barredPassenger(actor.system,gunner.id))throw new Error("Passengers cannot fire vehicle weapons.");
   if(barredSidecarRider(actor.system,gunner.id)&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
+  // The gunner in a gunner's turret fires its weapons only, at +1 (Compendium 1990 p. 82).
+  const turretRefusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,gunner.id,weapon);if(turretRefusal)throw new Error(turretRefusal);
   if(!controlsAvailable(gunner.system))throw new Error("This crew member cannot operate weapon controls.");
   const local=localState(actor,state);
   if(local.specialAimBlocked&&actor.system.speed!==0)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
@@ -750,6 +753,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   };
   const surface=firingSurface(actor,source,{state,tokenPose,roadZones});
   if(surface)modifiers.surface=surface;
+  const turretSeat=turretGunnerBonus(actor.items.contents,actor.system.crew,gunner.id,weapon);if(turretSeat)modifiers.gunnerTurret=turretSeat;
   const schedule=grenadeSchedule(state,{delay,fuse,placed:false});
   const grenade={
     id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:${foundry.utils.randomID()}`,

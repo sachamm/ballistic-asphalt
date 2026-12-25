@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
+import {turretGunnerBonus,turretGunnerRefusal} from "../rules/turrets.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud,cloudSteps,headingsApproaching,trainingRound} from "../rules/combat.mjs";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
@@ -99,6 +100,10 @@ export async function areaSweep(actor, payload, state, user, {
   if (barredSidecarRider(actor.system,gunner.id) && !data.onSidecar) {
     throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   }
+  // The gunner in a gunner's turret fires its weapons only, at +1 (Compendium 1990 p. 82).
+  const turretRefusal = turretGunnerRefusal(actor.items.contents, actor.system.crew, gunner.id, weapon);
+  if (turretRefusal) throw new Error(turretRefusal);
+  const turretSeat = turretGunnerBonus(actor.items.contents, actor.system.crew, gunner.id, weapon);
   if (!controlsAvailable(gunner.system)) throw new Error("This crew member cannot operate weapon controls.");
   const local = localState(actor, state);
   if (local.specialAimBlocked && actor.system.speed !== 0) throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
@@ -210,6 +215,7 @@ export async function areaSweep(actor, payload, state, user, {
     });
     if (entry.height) modifiers.height = entry.height;
     if (surface) modifiers.surface = surface;
+    if (turretSeat) modifiers.gunnerTurret = turretSeat;
     attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range: entry.range, maxRange: data.maxRange}));
   }
 

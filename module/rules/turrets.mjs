@@ -71,19 +71,21 @@ export const platformRocket=item=>{const data=item?.system??item;return item?.ty
 export const GUNNER_TURRET_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:82});
 export const GUNNER_TURRET=Object.freeze({gunnerSpaces:2,least:3,toHit:1});
 export const gunnerTurret=items=>{const turret=installedTurret(items);return turret&&turret.system.manned===true?turret:null;};
-// Who is in a working gunner's turret, or "".
-export function turretGunnerId(items) {
+// Who is in a working gunner's turret, or "". `crew`: the vehicle's crew list; someone who is no longer one of its
+// gunners is not in the turret, whatever the turret's record says.
+export function turretGunnerId(items,crew) {
   const turret=gunnerTurret(items);
-  return turret&&turret.system.durability.value>0&&typeof turret.system.assignedCrew==="string"?turret.system.assignedCrew:"";
+  const seated=turret&&turret.system.durability.value>0&&typeof turret.system.assignedCrew==="string"?turret.system.assignedCrew:"";
+  return seated&&(crew??[]).some(entry=>entry.actorId===seated&&entry.role==="gunner")?seated:"";
 }
 const id=item=>item.id??item._id;
 // The gunner inside aims the turret's weapons at +1.
-export const turretGunnerBonus=(items,personId,weapon)=>personId&&turretGunnerId(items)===personId&&(weapon.system??weapon).mount==="turret"?GUNNER_TURRET.toHit:0;
+export const turretGunnerBonus=(items,crew,personId,weapon)=>personId&&turretGunnerId(items,crew)===personId&&(weapon.system??weapon).mount==="turret"?GUNNER_TURRET.toHit:0;
 // The gunner inside fires only the turret's weapons, and a weapon joined to one of them by a smart link.
-export function turretGunnerRefusal(items,personId,weapon) {
-  if(!personId||turretGunnerId(items)!==personId||(weapon.system??weapon).mount==="turret")return "";
+export function turretGunnerRefusal(items,crew,personId,weapon) {
+  if(!personId||turretGunnerId(items,crew)!==personId||(weapon.system??weapon).mount==="turret")return "";
   const turretWeapons=new Set(items.filter(item=>item.type==="weapon"&&item.system.mount==="turret"&&item.system.location!=="cargo").map(id));
-  const joined=items.some(item=>item.system.kind==="smartLink"&&item.system.location!=="cargo"&&item.system.durability.value>0&&(item.system.linkMembers??[]).includes(id(weapon))&&(item.system.linkMembers??[]).some(member=>turretWeapons.has(member)));
+  const joined=items.some(item=>item.system.kind==="smartLink"&&item.system.location!=="cargo"&&item.system.durability.value>0&&item.system.linkBroken!==true&&(item.system.linkMembers??[]).includes(id(weapon))&&(item.system.linkMembers??[]).some(member=>turretWeapons.has(member)));
   return joined?"":"The gunner in the turret fires only its weapons, or a weapon smart-linked to one of them.";
 }
 // Putting a gunner in the turret, or taking them out (person ""). Returns the turret and its update.
