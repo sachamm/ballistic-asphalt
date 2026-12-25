@@ -15,6 +15,7 @@ import { controlRequirement,controlCheck, crashResult, LOST_DRIVER_DIFFICULTY,LO
 import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
+import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS } from "../rules/flares.mjs";
 import { smokeLine, smokeLineLength, smokeLineKind, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, onFootDamage, trainingRound, sustainedLimit, nextSustained, interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction,installedPlantType } from "../rules/construction.mjs";
@@ -2317,6 +2318,8 @@ async function advancePhase(user,payload) {
   const phaseScene=encounterScene(state);
   if(phaseScene) {
     const expired=phaseScene.drawings.filter(drawing=>{const hazard=drawing.getFlag(ID,"hazard");return hazard&&!hazardState(hazard,state);});
+    // A flare's marker goes with its light (Compendium 1990, p. 81).
+    expired.push(...phaseScene.drawings.filter(drawing=>{const flare=drawing.getFlag(ID,"flare");return flare&&!flareBurning(flare,state);}));
     if(expired.length)await phaseScene.deleteEmbeddedDocuments("Drawing",expired.map(drawing=>drawing.id));
     for(const drawing of phaseScene.drawings) {
       const hazard=drawing.getFlag(ID,"hazard");if(!hazard)continue;
@@ -3318,10 +3321,17 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
   const source=ownedToken(actor,docs.source,user),ground=payload.targetType==="ground";
   const lineCounters=smokeLineLength(data);
-  if(ground&&data.kind!=="projectedSpikes"&&!lineCounters)throw new Error("This weapon has no supported ground effect.");
+  // A flare round fired at a ground point lights the area around it (Compendium 1990, p. 81).
+  const lightShot=ground&&data.flare===true;
+  if(ground&&data.kind!=="projectedSpikes"&&!lineCounters&&!lightShot)throw new Error("This weapon has no supported ground effect.");
   if(lineCounters&&!ground)throw new Error("Choose a ground point: a smoke rocket lays its line from the vehicle's side toward that point.");
   // A spike counter must lie on the scene; a smoke line's point gives only a direction and may be any point.
-  const point=!ground?null:lineCounters?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y"),rotation:0}:{x:finite(payload.groundX,"Ground X",{min:0.25,max:source.parent.width?source.parent.width/tokenPose(source).scale-0.25:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0.25,max:source.parent.height?source.parent.height/tokenPose(source).scale-0.25:Infinity}),rotation:0};
+  const point=!ground?null:lineCounters?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y"),rotation:0}:lightShot?{x:finite(payload.groundX,"Ground X",{min:0,max:source.parent.width?source.parent.width/tokenPose(source).scale:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0,max:source.parent.height?source.parent.height/tokenPose(source).scale:Infinity}),rotation:0}:{x:finite(payload.groundX,"Ground X",{min:0.25,max:source.parent.width?source.parent.width/tokenPose(source).scale-0.25:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0.25,max:source.parent.height?source.parent.height/tokenPose(source).scale-0.25:Infinity}),rotation:0};
+  if(lightShot) {
+    // No target, no arc and no to-hit roll: the center lies within reach of the firer.
+    const counter=tokenPose(source);flareCenter(counter.pose,point);
+    return keyed({type:"flare",weapon,payload,automatic,source,scale:counter.scale,point:{x:point.x,y:point.y}});
+  }
   if(lineCounters) {
     // No target and no to-hit roll: the direction must lie in the weapon's arc (Catalog from Hell 1992, p. 33).
     const counter=tokenPose(source),laid=smokeLine(counter,point,lineCounters);
@@ -3389,7 +3399,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const computer=computerOverride??aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
   const vision=personalVision(gunner,{night:state.nightCombat,automatic});
   // Classic p. 59: a searchlight-tracked target draws no darkness penalty; a blinded crew fires at -10.
-  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic});
+  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic,targetToken:ground?null:target});
   const sizeMod=ground||pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body",sidecar:targetingSidecar});
   const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(waterTire)modifiers.water=waterTire;
@@ -3439,7 +3449,7 @@ function obstructionPose(token,shared) {
 
 // Every die a shot needs, rolled before anything is written.
 async function rollShot(shot,state) {
-  if(shot.type==="fixed"||shot.type==="line")return {};
+  if(["fixed","line","flare"].includes(shot.type))return {};
   if(shot.type==="drop") {
     if(!shot.inWater)return {port:"",portDamage:0};
     const die=(await roll("1d6")).total;
@@ -3480,6 +3490,12 @@ function resolveShot(actor,shot,rolled,state) {
   if(shot.type==="drop")return resolveDrop(actor,shot,rolled,state);
   const energy=data.kind==="laser",spent={...(energy?{}:ammoUpdate(data)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=energy?data.energyCost:0;
   if(shot.type==="fixed")return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields:[],report:()=>`${actor.name}, ${weapon.name}: unaimed shot spent; ${shot.reason}.`};
+  if(shot.type==="flare") {
+    // A marker circle that carries the flare's record; it is removed when the flare goes out.
+    const {source,scale,point}=shot,size=FLARE_RADIUS*2*scale;
+    const fields=[{scene:source.parent,name:"flare light",at:point,data:{x:point.x*scale-size/2,y:point.y*scale-size/2,rotation:0,shape:{type:"e",width:size,height:size},fillType:1,fillColor:"#f5e7a1",fillAlpha:0.1,strokeWidth:2,strokeColor:"#f5e7a1",...fieldLevelData(levelOf(source)),flags:{[ID]:{flare:flareRecord(point,state)}}}}];
+    return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields,report:({placed})=>`${actor.name}, ${weapon.name}: flare fired for light at (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))}); ${placed?`it lights ${FLARE_RADIUS} inches around that point for five turns`:"its light could not be marked on the scene, so it lights nothing"}.`};
+  }
   if(shot.type==="line") {
     // One ordinary smoke or tear gas field for each counter of the line, end to end from the vehicle's side.
     const {source,scale,laid,fieldKind}=shot,name=roadNames[fieldKind],wide=SMOKE_COUNTER_WIDTH*scale,long=SMOKE_COUNTER_LENGTH*scale;

@@ -6,6 +6,7 @@
 // whose own fire takes -10 for as long as the light stays on them.
 import {attackResult} from "./combat.mjs";
 import {choice,finite} from "./validation.mjs";
+import {flareNight} from "./flares.mjs";
 
 export const SEARCHLIGHT_KIND="searchlight";
 export const SEARCHLIGHT_MODES=Object.freeze(["track","blind"]);
@@ -98,9 +99,11 @@ export function searchlightEffects(lights,{turn,targetActorUuid="",firerVehicleU
 // `glowing`: the target is coated in glow paint (Compendium 1990, p. 80), which cuts the night entry to -1,
 // or to nothing for a firer whose night optics had already reduced it.
 export const glowNight=night=>finite(night,"Night modifier")<-1?-1:0;
-export function searchlightVisibility({night=0,tracked=false,blinded=false,automatic=false,glowing=false}={}) {
+// `flareLit`: the target is in a burning flare's light (Compendium 1990, p. 81), which cuts the entry to -1.
+// A target with more than one of these takes the mildest entry.
+export function searchlightVisibility({night=0,tracked=false,blinded=false,automatic=false,glowing=false,flareLit=false}={}) {
   finite(night,"Night modifier");
-  return {night:tracked?0:glowing?glowNight(night):night,blinded:blinded&&!automatic?SEARCHLIGHT_BLINDED_PENALTY:0};
+  return {night:tracked?0:Math.max(glowing?glowNight(night):night,flareLit?flareNight(night):night),blinded:blinded&&!automatic?SEARCHLIGHT_BLINDED_PENALTY:0};
 }
 
 // Shooting the light: its DP takes the damage. p. 59 does not route excess

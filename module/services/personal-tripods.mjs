@@ -318,7 +318,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       const vision = personalVision(actor, {night: state.nightCombat});
       // Classic p. 59: a tracked target takes no darkness penalty; a tripod gunner
       // inside a blinded vehicle fires at -10. Blinding reaches vehicle occupants only.
-      const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: target.actor.uuid, firerVehicleUuid: carrier?.uuid ?? ""});
+      const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: target.actor.uuid, firerVehicleUuid: carrier?.uuid ?? "", targetToken: target});
       const modifiers = attackModifiers({
         range,
         firerSpeed: speed,

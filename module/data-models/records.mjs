@@ -187,6 +187,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       gasLoad:flag(),
       // A rocket that lays this many smoke counters in a line and does no damage (module/rules/smoke-rockets.mjs).
       smokeLine:count(),
+      // A round that can be fired at a ground point to light an area at night (module/rules/flares.mjs).
+      flare:flag(),
       // What a mine, spike or burning-oil layer holds in place of its plain round (module/rules/hazards.mjs).
       fieldLoad:text(),
       // A heavy-duty dispenser, whose counter is twice as long and wide (module/rules/equipment.mjs).

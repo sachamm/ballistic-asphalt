@@ -267,6 +267,9 @@ Object.assign(AMMUNITION_VARIANTS, {
   smokeRocket: {label: "smoke warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 1, weightFactor: 1, noBurst: true, smokeLine: true},
   tearGasRocket: {label: "tear gas warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 2, weightFactor: 1, noBurst: true, smokeLine: true, gasLoad: true}
 });
+// Flare rounds for the twin-die rocket launcher (p. 81): $20 and 5 lb a round. Fired at a target: to hit 10, one
+// die less two, fire modifier 2 with no burn duration. Fired at a ground point: light (module/rules/flares.mjs).
+AMMUNITION_VARIANTS.flare = {label: "flare rounds", page: 81, weapons: ["launcher"], perDie: 0, damage: "1d6-2", toHit: 10, ammoCost: 20, ammoWeight: 5, fireModifier: 2, burnDuration: 0, noBurst: true, flare: true};
 const HELL_ROUNDS = {
   antipersonnel: {page: 27, weapons: ["lightGun", "heavyGun"]},
   highDensity: {page: 29, weapons: ["lightGun", "heavyGun"]},
@@ -312,6 +315,8 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   if (spec.training) data.training = true;
   if (spec.smokeLine) data.smokeLine = smokeLineCounters(base.system.damage);
   if (spec.gasLoad) data.gasLoad = true;
+  if (spec.flare) data.flare = true;
+  if (spec.toHit) data.toHit = spec.toHit;
   if (spec.fireproofLess) data.fireproofLess = spec.fireproofLess === "bonus" ? diceIn(base.system.damage) * spec.perDie : spec.fireproofLess;
   if (spec.noBurst) { data.burst = false; delete data.burstRadius; }
   if (spec.fireModifier) data.fireModifier = (data.fireModifier ?? 0) + spec.fireModifier;

@@ -194,7 +194,7 @@ export async function areaSweep(actor, payload, state, user, {
     });
     // Classic p. 59: a tracked target takes no darkness penalty, and a gunner
     // whose vehicle's occupants are blinded fires at -10 (sweeps are never automatic).
-    const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: entry.actorUuid, firerVehicleUuid: actor.uuid});
+    const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: entry.actorUuid, firerVehicleUuid: actor.uuid, targetToken: foundry.utils.fromUuidSync(entry.id)});
     const modifiers = attackModifiers({
       range: entry.range,
       firerSpeed: Math.abs(actor.system.speed),

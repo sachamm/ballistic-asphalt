@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Flare rounds for the twin-die rocket launcher (Compendium 1990, p. 81). Fired for light, a flare lights a
+// circle of 20 inches radius for five seconds, centered anywhere within 15 inches of the firer. At night a target
+// in the lit circle is fired at with a night entry of -1 where it would be worse. Fired at a target, the round is
+// an ordinary weak shot with its own to-hit number, damage and fire modifier.
+import {phaseStamp} from "./hazards.mjs";
+import {finite} from "./validation.mjs";
+
+export const FLARE_RADIUS=20;
+export const FLARE_REACH=15;
+// Five one-second turns of five phases each.
+export const FLARE_PHASES=25;
+
+// The record a flare leaves on its marker: where it is, in inches, and the phase stamp at which it goes out.
+export function flareRecord(point,state) {
+  return {x:finite(point.x,"Flare X"),y:finite(point.y,"Flare Y"),radius:FLARE_RADIUS,expiresPhase:phaseStamp(state)+FLARE_PHASES};
+}
+const valid=record=>Boolean(record)&&[record.x,record.y,record.radius,record.expiresPhase].every(Number.isFinite)&&record.radius>0;
+// Whether a flare is still burning.
+export const flareBurning=(record,state)=>valid(record)&&phaseStamp(state)<record.expiresPhase;
+// Whether a point lies in any burning flare's light.
+export function flareLit(records,point,state) {
+  return (records??[]).some(record=>flareBurning(record,state)&&Math.hypot(point.x-record.x,point.y-record.y)<=record.radius+1e-9);
+}
+// The night entry for a target in a flare's light: no worse than -1.
+export const flareNight=night=>Math.max(finite(night,"Night modifier"),-1);
+// Refuses a center the firer cannot reach.
+export function flareCenter(firer,point) {
+  const distance=Math.hypot(point.x-firer.x,point.y-firer.y);
+  if(distance>FLARE_REACH+1e-9)throw new Error(`A flare's light is centered within ${FLARE_REACH} inches of the firer; that point is ${Number(distance.toFixed(2))} inches away.`);
+  return distance;
+}

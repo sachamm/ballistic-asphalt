@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Flare rounds for the twin-die rocket launcher (Compendium, second edition,
+  1990, p. 81), for worlds that allow it. Fired at a ground point within 15
+  inches, a flare lights 20 inches around it for five turns; at night,
+  targets in the light are fired at with -1 where the entry would be worse.
 - Smoke and tear gas rockets (Compendium, second edition, 1990, p. 81), for
   worlds that allow it. Fired at a ground point, a rocket lays a line of
   smoke or tear gas counters from the vehicle's side toward that point: two
