@@ -171,6 +171,8 @@ test("the sheet's rows give tripod gear the tripod controls and none of the hand
   assert.deepEqual([row.tripod,row.weapon,row.reloadable,row.clipsOffered,row.refillable],[true,false,false,false,false]);
   assert.equal(row.personalFireUnavailable,undefined);assert.equal(row.tripodFireUnavailable,"");assert.equal(row.tripodReloads,true);
   assert.equal(mags.length,2);
+  // A magazine's row shows its rounds, as a spare clip's does.
+  for(const mag of mags)assert.equal(mag.resource,"20 / 20 rounds");assert.equal(row.resource,"10 / 20 rounds");
   for(const mag of mags)assert.deepEqual([mag.weapon,mag.reloadable,mag.clipsOffered,mag.refillable],[false,false,false,false]);
   // Two magazines with the same name are told apart in the list and on their buttons.
   assert.equal(new Set(row.tripodMagazines.map(option=>option.label)).size,2);

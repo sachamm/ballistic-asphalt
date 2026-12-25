@@ -1430,6 +1430,32 @@ missing or foreign counter, the sheet's preview refresh and shared selection,
 and the template wiring. No live Foundry render, screen-reader announcement
 or human/AT check was done.
 
+## Sidecar jettison and blade checks
+
+Issue #36. Two vehicle commands had no control and could only be typed:
+`jettisonSidecar` and `cycleBladePass` (which also resolves a car's or
+trike's body blades).
+
+During an encounter the vehicle is in, its sheet now shows:
+
+- **Sidecar jettison**, for a cycle with a sidecar attached and a jettison
+  joining fitted. **Jettison sidecar** sends the crew member chosen under
+  Firer.
+- **Cycle blades** or **Body blades**, when the matching blades are fitted.
+  The button checks the blades against the targeted pedestrian. It uses the
+  chosen source counter and the map target, as a collision does.
+
+Each is a labelled region with a native button. A sentence above the button
+says why the service would refuse and what would help; the button stays
+enabled. With one crew member, that member's readiness is explained. With
+several, the Firer choice is checked when sent. A passenger still on the
+sidecar, the target, adjacency and other counters' unfinished movement are
+also checked only when sent.
+
+Automated: `tests/cycle-controls.test.mjs` compares the explanations with
+the services' refusals, and the rendered check measures both panels. Not
+checked in live Foundry.
+
 ## Phase summary panel
 
 This slice (#36) adds a read-only **This phase** panel to vehicle and character
