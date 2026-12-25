@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The computer gunner (Compendium, second edition, 1990, p. 88), for worlds
+  that allow it: $6,000, joined to one weapon or linked set for $50. In an
+  encounter someone in the vehicle gives it a target by word of mouth, with
+  no firing action, and it fires at skill 0 in that turn and as each later
+  turn starts.
+
 - The infrared sight, radar and long-range radar (Compendium, second
   edition, 1990, pp. 89 and 90), for worlds that allow it. With the sight a
   vehicle's weapons take no night modifier; radar takes one off a penalty

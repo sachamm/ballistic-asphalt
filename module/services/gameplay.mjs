@@ -78,6 +78,8 @@ import {capacitorsFitted,capacitorsCounted,plantDpChange} from "../rules/capacit
 import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {ejectPods} from "./pod-ejection.mjs";
+import {linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
+import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal} from "../rules/computer-gunner.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
@@ -2610,6 +2612,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="assignAiming")return assignAiming(actor,payload,state);
   if(action==="configureSeat")return configureSeat(actor,payload,state);
   if(action==="assignTurretGunner")return assignTurretGunner(actor,payload,state);
+  if(action==="linkComputerGunner")return linkComputerGunner(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureWheelguard")return configureWheelguard(actor,payload,state);
   if(action==="configureComponentArmor")return configureComponentArmor(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureLaserGuidance")return configureLaserGuidance(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
@@ -2718,7 +2721,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret","takeControl","recoverSpin","openBoostBottle","switchOverdrive","ejectPods","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret","takeControl","recoverSpin","openBoostBottle","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -2737,6 +2740,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   // Opening a boost bottle is a firing action (Compendium 1990 p. 53; #28).
   if(action==="openBoostBottle"){await assertMovementComplete(state);return openBoostBottle(actor,payload,state,{crewActor,barredPassenger,turnKey,roll,rejectionText});}
   // Switching overdrive is a firing action too (Compendium 1990 p. 90; #27).
+  // A computer gunner is given its target by word of mouth and fires for itself (Compendium 1990 p. 88; #27).
+  if(action==="orderComputerGunner")return orderComputerGunner(actor,payload,state,{crewActor,rejectionText});
+  if(action==="computerGunnerFire"){await assertMovementComplete(state);return computerGunnerFire(actor,payload,state,user);}
   if(action==="ejectPods"){await assertMovementComplete(state);return ejectPods(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText,refresh:refreshInstalledPerformance});}
   if(action==="switchOverdrive"){await assertMovementComplete(state);return switchOverdrive(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
   if(action==="evenOut") return evenOut(actor,payload,state,user,{tokenFor,tokenPose,localState,roadZones,phaseKey,refresh:refreshHandlingEquipment});
@@ -3960,6 +3966,25 @@ function setPatch(object,path,value) {
 }
 
 // After its dice a scheduled shot is planned again, with no await before its commit; a refused shot spends nothing.
+// A computer gunner's shot at the target it was given (Compendium 1990 p. 88): a gunner of skill 0 with no targeting
+// computer. No crew member's firing action is used; each weapon still fires once a turn. Its weapons fire one after
+// another, each planned, rolled and saved as an automatic weapon's shot is.
+async function computerGunnerFire(actor,payload,state,user) {
+  if(actor.type!=="vehicle")throw new Error("A computer gunner fires from its vehicle.");
+  if(actor.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
+  const gunner=computerGunners(actor.items.contents).find(item=>item.id===payload.itemId);
+  if(!gunner)throw new Error("Choose a working computer gunner.");
+  const order=gunnerOrder(actor.system.turnState?.gunnerOrders,gunner.id,state.id),refusal=gunnerFireRefusal({order,turn:state.turn,phase:state.phase});
+  if(refusal)throw new Error(refusal);
+  const weapons=gunnerWeapons(actor.items.contents,gunner).filter(weapon=>weapon.system.durability.value>0&&weapon.system.lastFired!==turnKey(state));
+  if(!weapons.length)throw new Error(`${gunner.name}: its ${gunnerWeapons(actor.items.contents,gunner).length?"weapons have fired this turn or are destroyed":"weapon is gone"}.`);
+  const aim=weapon=>aimShot(actor,{itemId:weapon.id,tokenUuid:payload.tokenUuid,targetUuid:order.target,targetType:"body",modifier:0},state,user,{automatic:true,computerOverride:0});
+  // The first weapon's refusal is the order's: out of arc, out of sight or off the map, nothing is fired.
+  aim(weapons[0]);
+  const reports=[];
+  for(const weapon of weapons)reports.push(...(await fireScheduled(actor,weapon,async()=>aim(weapon),()=>aim(weapon),state)).map(text=>text.replace("automatic fire not resolved","the computer gunner's shot was not resolved").replace("automatic fire stopped","the computer gunner's fire stopped")));
+  return `${gunner.name} fires. ${reports.join(" ")}`;
+}
 async function fireScheduled(actor,weapon,first,plan,state) {
   const fail=error=>error instanceof Error?error:new Error(rejectionText(error));let shot,again;try{shot=supportedTarget(await first());}catch(error){again=fail(error);}
   const rolled=again?null:await rollShot(shot,state);

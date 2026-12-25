@@ -9733,3 +9733,37 @@ page images.
 - The radar detector and the radar jammer (p. 90): both act on radar-guided weapons and automatic targeting,
   which come next.
 - The sight's "not revealing its position": nothing here tracks whether a vehicle's lights are on.
+
+## The computer gunner, December 25, 2026 (Issue #27, step 10)
+
+Source: Compendium, second edition (1990), p. 88. Each number was read from the page image.
+
+- A computer gunner is $6,000 and 10 lb and takes no space. It is lost with the power unit. Joining it to one
+  weapon, or to the linked set that holds that weapon, costs $50 (`module/rules/computer-gunner.mjs`).
+- It fires as a gunner of skill 0 and uses no targeting computer.
+- It never chooses a target. Someone in the vehicle gives it one by word of mouth, which is not a firing action.
+  It fires when told, and then as each later turn starts, until it is told to stop.
+- Its weapon fires once a turn, whoever fires it: after the computer's shot a crew member cannot fire it that turn,
+  and the other way round.
+
+**Decisions, for Sacha to confirm.**
+- "As each turn starts" is phase 1 of the turn. The owner presses "Computer gunner fires" then; it is not fired by
+  the system on its own. In the turn of the order it may fire in any phase.
+- The order is kept until someone cancels it or the encounter ends. The page ends it when the target leaves the
+  weapon's arc, its line of sight or the map. Here such a shot is refused and nothing is fired, but the order is
+  not struck out, so the gunner fires again without a new order if the target comes back. The other reading
+  needs the order cancelled by hand.
+- A target can also be given by firing the gunner's weapon at it. Only the spoken order is built.
+- Its shot is worked as an automatic weapon's is: skill 0, no sustained-fire bonus, and a searchlight that
+  blinds the crew does not blind it. The page says only "a gunner with skill 0".
+- With a linked set, each weapon is planned, rolled and saved in turn. If the first cannot fire at the target,
+  none does.
+- The $50 goes on the gunner's own price while it is joined to a weapon and comes off when it is freed.
+- Anyone in the crew who can act can give the order, passengers included: it is speech, not a control.
+
+**Not built.**
+- The roll of two dice for a confused or mistaken order (8 or more, it asks again and that is the turn's firing
+  action; 7, it does the wrong thing). The GM rules on unclear orders.
+- Ordering a part of the target ("the turret"): the gunner fires at the target's body.
+- The gunner and autopilot software package ($2,500, +1 to hit or to handling) on the same page.
+- Automatic targeting (p. 87) and the friend-or-foe identifier (p. 89).

@@ -242,6 +242,9 @@ PRESETS.gunnerPopup3 = {name:"Concealed three-space gunner's turret",type:"compo
 PRESETS.irSight = {name:"Infrared sight",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"irSight",cost:4000,weight:100,spaces:1,durability:{value:1,max:1}}};
 PRESETS.radar = {name:"Radar set",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radar",cost:2500,weight:0,spaces:0,durability:{value:1,max:1}}};
 PRESETS.longRadar = {name:"Long-range radar set",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"longRadar",cost:10000,weight:100,spaces:1,durability:{value:1,max:1}}};
+// Compendium p. 88: the computer gunner, which fires one weapon or linked set at a target it is given
+// (rules/computer-gunner.mjs). It is lost with the power unit.
+PRESETS.computerGunner = {name:"Computer gunner",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:88}}},system:{kind:"computerGunner",cost:6000,weight:10,spaces:0,repairClass:"computer",requiresPlant:true,durability:{value:1,max:1}}};
 // Compendium p. 51: the surge capacitor, a burst of acceleration and top speed for an electric vehicle (rules/capacitor.mjs).
 PRESETS.capacitor = {name:"Surge capacitor",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:51}}},system:{kind:"capacitor",cost:500,weight:75,spaces:1,durability:{value:1,max:1}}};
 PRESETS.heavyTransmission = {name:"Heavy-duty transmission",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"heavyTransmission",cost:0,weight:300,spaces:2,durability:{value:1,max:1}}};

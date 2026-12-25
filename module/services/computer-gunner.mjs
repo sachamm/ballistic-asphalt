@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The computer gunner in play (issue #27; Compendium 1990 p. 88). Joining it to its weapon is done between
+// encounters. Giving it a target, or telling it to stop, is a spoken order: no firing action, one update of the
+// vehicle, read back. Its shots are fired by the dispatcher, which holds the aiming and commit code.
+import {COMPUTER_GUNNER,COMPUTER_GUNNER_SOURCE,computerGunners,gunnerOrder,gunnerWeapons,isComputerGunner,joinRefusal,joinedWeapon} from "../rules/computer-gunner.mjs";
+import {requireAllowedSource} from "../rules/publications.mjs";
+import {worldPublications} from "./publications.mjs";
+import {confirmedWrite} from "./evening-out.mjs";
+
+export const GUNNER_AFTER_BUILD="After the vehicle's first build only the GM can join a computer gunner to a weapon or free it.";
+// Joins a computer gunner to one weapon for $50, or frees it (weapon ""), between encounters. The $50 goes on the
+// gunner's own price and comes off again.
+export async function linkComputerGunner(actor,payload,state,{allowed=true}={}) {
+  if(state.active)throw new Error("Join a computer gunner to its weapon between encounters.");
+  if(!allowed)throw new Error(GUNNER_AFTER_BUILD);
+  const gunner=actor.items.get(payload.itemId);
+  if(!gunner||!isComputerGunner(gunner)||gunner.system.location==="cargo")throw new Error("Choose an installed computer gunner.");
+  const wanted=payload.weaponId??"",current=gunner.system.assignedWeapon??"",joined=Boolean(joinedWeapon(actor.items.contents,gunner));
+  if(wanted===current&&(wanted===""||joined))return `${gunner.name}: ${wanted?"already joined to that weapon":"not joined to a weapon"}.`;
+  let weapon=null;
+  if(wanted) {
+    requireAllowedSource("A computer gunner",COMPUTER_GUNNER_SOURCE,worldPublications());
+    weapon=actor.items.get(wanted);
+    const refusal=joinRefusal(actor.items.contents,gunner,weapon);if(refusal)throw new Error(refusal);
+  }
+  // The link's $50 is on the price only while the gunner's record names a weapon.
+  const paid=current!=="",cost=(gunner.system.cost??COMPUTER_GUNNER.cost)+(wanted&&!paid?COMPUTER_GUNNER.link:!wanted&&paid?-COMPUTER_GUNNER.link:0);
+  const saved=await confirmedWrite(()=>gunner.update({"system.assignedWeapon":wanted,"system.cost":cost}),()=>(gunner.system.assignedWeapon??"")===wanted&&gunner.system.cost===cost);
+  if(!saved.saved)throw new Error(`${gunner.name}: the change was not saved; check its weapon and its price.`);
+  return wanted?`${gunner.name}: joined to ${weapon.name} ($${COMPUTER_GUNNER.link}).`:`${gunner.name}: freed from its weapon.`;
+}
+
+// A spoken order from someone in the vehicle: fire at this target, or stop (no target). `deps`: crewActor,
+// rejectionText from the dispatcher.
+export async function orderComputerGunner(actor,payload,state,{crewActor,rejectionText}) {
+  if(actor.type!=="vehicle")throw new Error("Give a computer gunner its orders from its vehicle.");
+  if(actor.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
+  const gunner=computerGunners(actor.items.contents).find(item=>item.id===payload.itemId);
+  if(!gunner)throw new Error("Choose a working computer gunner.");
+  const person=crewActor(actor,payload.person,"driver");
+  if(!person)throw new Error("Choose who gives the computer gunner its order.");
+  const orders={...(actor.system.turnState?.gunnerOrders??{})},held=gunnerOrder(orders,gunner.id,state.id);
+  let report;
+  if(payload.targetUuid) {
+    if(!gunnerWeapons(actor.items.contents,gunner).length)throw new Error(`${gunner.name} is not joined to a weapon.`);
+    const target=foundry.utils.fromUuidSync(payload.targetUuid);
+    if(!target||target.documentName!=="Token"||!target.actor)throw new Error("Target a counter on the scene for the computer gunner.");
+    if(target.actor.uuid===actor.uuid)throw new Error("The computer gunner is not turned on its own vehicle.");
+    orders[gunner.id]={encounter:state.id,target:target.uuid,turn:state.turn,phase:state.phase};
+    report=`${actor.name}: ${person.name} tells ${gunner.name} to fire at ${target.name??target.actor.name}. It fires now, and as each later turn starts, until it is told to stop.`;
+  } else {
+    if(!held)return `${gunner.name} has no target.`;
+    delete orders[gunner.id];
+    report=`${actor.name}: ${person.name} tells ${gunner.name} to stop firing.`;
+  }
+  const wanted=orders[gunner.id]??null,same=()=>{const saved=actor.system.turnState?.gunnerOrders?.[gunner.id]??null;return wanted===null?saved===null:saved?.encounter===wanted.encounter&&saved.target===wanted.target&&saved.turn===wanted.turn;};
+  const saved=await confirmedWrite(()=>actor.update({"system.turnState.gunnerOrders":new foundry.data.operators.ForcedReplacement(orders)}),same);
+  if(!saved.saved)throw Object.assign(new Error(`${actor.name}: the order to ${gunner.name} was not saved${saved.error?` (${rejectionText(saved.error)})`:""}; nothing changed.`),{publicMessage:`${actor.name}: the order to ${gunner.name} was not saved; nothing changed. The GM has the reason.`});
+  return report;
+}
