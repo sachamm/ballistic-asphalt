@@ -9392,6 +9392,45 @@ by body). Each number was read from the page images.
 - Pods on a cycle (the table gives a cycle a one-space pod).
 - A lone pod can only come about by the GM deleting one; nothing in play removes one yet.
 
+## The gunner's turret, December 25, 2026 (Issue #27, step 8)
+
+Source: Compendium, second edition (1990), p. 82 (the item and the table of turret sizes by body). Each number was
+read from the page image. "Gunner's turret" is our name for the page's turret that carries its gunner.
+
+- A three-space gunner's turret is $3,500, 400 lb and 2 spaces of the body; the concealed one is $4,500, 600 lb
+  and 5 spaces. It holds its gunner and one space of weapons (`module/data/equipment.mjs`,
+  `module/rules/turrets.mjs`).
+- The gunner inside aims the turret's weapons at +1, and fires no other weapon unless it is smart-linked to one of
+  them.
+- When the top armor is broken through, the gunner takes the damage before the turret's weapons do
+  (`module/services/gameplay.mjs`).
+- The concealed one is raised and lowered like any concealed turret.
+
+**Decisions, for Sacha to confirm.**
+- The gunner takes two of the turret's three spaces, as a crew member does anywhere, and so takes no room in the
+  body: a vehicle with a gunner and this turret is given those two spaces back. With no gunner in the crew
+  nothing is given back.
+- Only a body that takes a three-space turret takes it: here, the van.
+- The gunner is one of the vehicle's gunners, seated in the turret from the vehicle sheet between encounters.
+  Changing seats during an encounter is not offered.
+- Other crew can still fire the turret's weapons, without the +1.
+- The smart link that frees the gunner to fire another weapon must hold that weapon and one of the turret's
+  directly.
+- "Before the weapon" applies to enemy fire that breaks through the top armor and to a shot aimed at the turret.
+  In a roll or a collision the gunner is treated as the rest of the crew is.
+- Hits from the sides, front, rear and underneath treat the gunner as one of the crew inside.
+- It cannot be built as a universal turret; the page prices none.
+- The seat is kept on the turret's record. Someone who is no longer one of the vehicle's gunners is not in the
+  turret, whatever that record says.
+- The limit and the +1 apply to every way a vehicle weapon is fired: an aimed shot, an area sweep and the grenade
+  launcher. Hand weapons and thrown grenades, and devices that are not weapons (overdrive, a searchlight, setting
+  off mines), are not limited. The page speaks only of the turret's weapon.
+
+**Not built.**
+- The four-space gunner's turret ($5,500, 500 lb, 2 spaces; concealed $6,500, 750 lb, 6 spaces): no body here takes
+  a four-space turret. It waits for the large vehicles (#28).
+- Whether it is entered from inside or from outside the vehicle: nothing here tracks where a crew member climbs.
+
 ## Streamlining and sloped armor, December 25, 2026 (Issue #27, step 9)
 
 Source: Compendium, second edition (1990), p. 51 (both options) and p. 50 (rounding). Each number was read from

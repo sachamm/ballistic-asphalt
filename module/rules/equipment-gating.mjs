@@ -24,6 +24,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   assignAiming: "Aiming hardware crew and weapon assignment",
   configureLink: "Explicit ordinary or smart weapon trigger link configuration",
   configureSeat: "Restrained impact seat occupant and harness configuration",
+  assignTurretGunner: "Gunner's turret occupant assignment",
   jettisonSidecar: "Cycle sidecar jettison release",
   operateSearchlight: "Night searchlight tracking or blinding roll by a crew member",
   switchOverdrive: "Overdrive engaged or disengaged by a crew member as a firing action",
@@ -104,7 +105,7 @@ function classifyPreset(presetId, preset) {
     } else if (kind === "guardActuator") {
       readyActions = ["toggleWheelguardPair"];
     } else if (kind === "turret") {
-      readyActions = preset.system.popUp ? ["toggleConcealedTurret", "passive"] : ["passive"];
+      readyActions = [...(preset.system.manned ? ["assignTurretGunner"] : []), ...(preset.system.popUp ? ["toggleConcealedTurret"] : []), "passive"];
     } else if (["aimingComputer", "singleComputer", "neuralAim"].includes(kind)) {
       readyActions = ["assignAiming"];
     } else if (kind === "vehicleComputer") {

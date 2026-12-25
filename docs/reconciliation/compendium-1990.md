@@ -143,7 +143,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Targeting, single-weapon and general vehicle computers | Same | – | Yes | 84–85 |
 | Turrets of one to three spaces, fixed and pop-up; high-angle option | Same | – | Yes | 84 |
 | Four-space turrets; weightless-laser turret | New | Larger bodies (#28); targeting laser | No | 84–85 |
-| Manned turrets, two sizes, fixed and pop-up | New | Crew position inside a turret, exposed after top armor | No | 82 |
+| Manned turrets, two sizes, fixed and pop-up | New | Crew position inside a turret, exposed after top armor | Part: the three-space size; the four-space waits for large vehicles | 82 |
 | Magazine shared by two weapons | New | Linked pair drawing on one supply | No | 83 |
 | Rocket magazines; free-choice magazine | New | Several single-shot rockets feeding one mount; ammunition choice per shot | Part: rocket magazines | 84 |
 | External weapon pods, four sizes, and the rocket version | New | Own armor, a hit roll by pod size, paired mounting, ejection, speed penalty | Part: side pairs; no top pod, ejection or aimed shots | 82–84 |
