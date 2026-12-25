@@ -23,6 +23,18 @@ test("the v1 discovery baseline reconciles without admitting any procedure", () 
   }]);
 });
 
+test("a conflict marked ruled needs its recorded ruling", () => {
+  const copy = reopenCurbConflict(data);
+  const worksheet = JSON.parse(copy.files["docs/classic-procedures.json"]);
+  worksheet.sourceConflicts[0].status = "ruled";
+  const text = JSON.stringify(worksheet);
+  const pilot = JSON.parse(copy.files["docs/classic-unit-pilot.json"]);
+  pilot.inventorySha256 = createHash("sha256").update(text).digest("hex");
+  copy.files["docs/classic-procedures.json"] = text;
+  copy.files["docs/classic-unit-pilot.json"] = JSON.stringify(pilot);
+  assert.throws(() => reconcile(copy), /Ruling missing/);
+});
+
 test("an unresolved conflict blocks its owners and everything downstream", () => {
   assert.deepEqual(reconcile(reopenCurbConflict(data)).conflicts, [{
     id: "classic.curb-hazard", status: "unresolved", direct: ["classify-hazard", "curb-contact"],
