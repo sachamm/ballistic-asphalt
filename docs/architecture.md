@@ -292,6 +292,20 @@ aliased `set` function would pass it.
   write, or arrive after the read-back, and one of the two writes can then be
   lost without being detected. As for funds, keep one responding GM client.
 
+## Timed crew operation writes (issue #35)
+
+Raising or concealing a pop-up turret (`deployTurret`) and moving a
+retractable wheelguard pair (`deployGuardPair`) save two documents: the
+mechanism's operation (an Item on the vehicle) and the crew member's action
+for the turn (their Actor). `startCrewOperation`
+(`module/services/crew-operation.mjs`) judges each write by reading it back,
+whether or not the call threw. The operation is written first. If it is not
+saved, nothing changed and no action was spent. If the action then cannot be
+recorded, the operation is cancelled again and the request can be repeated.
+Only when that cancel also fails is the error marked `partial`: the
+operation is started, the action is unrecorded, and the GM reviews both.
+Nothing is replayed.
+
 ## Ordinary move writes (issue #98)
 
 An ordinary ground move saves three things in three documents: the vehicle's
