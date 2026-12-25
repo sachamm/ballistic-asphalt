@@ -2,6 +2,7 @@
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {turretGunnerBonus,turretGunnerRefusal} from "../rules/turrets.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
+import {jammerOn} from "./radar-jammer.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud,cloudSteps,headingsApproaching,trainingRound} from "../rules/combat.mjs";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
@@ -182,7 +183,7 @@ export async function areaSweep(actor, payload, state, user, {
   const cluster = validateSweepCluster(targetRecords);
   const vision = personalVision(gunner, {night: state.nightCombat});
   // The vehicle's infrared sight takes away the night entry; its radar takes one off bad sight (Compendium 1990 pp. 89-90).
-  const sensors = vehicleSensors(actor.items.contents);
+  const sensors = vehicleSensors(actor.items.contents, {jamming: jammerOn(actor, state)});
   vision.night = sensedNight(vision.night, sensors);
   const computer = aimingBonus({items: operationalItems(actor), crew: actor.system.crew, personId: gunner.id, weapon, legacy: gunner.system.computer ?? 0});
   const extraMod = finite(payload.modifier ?? 0, "Other modifier", {min: -30, max: 30});

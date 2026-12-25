@@ -25,6 +25,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   configureLink: "Explicit ordinary or smart weapon trigger link configuration",
   configureSeat: "Restrained impact seat occupant and harness configuration",
   assignTurretGunner: "Gunner's turret occupant assignment",
+  switchJammer: "Radar jammer switched on or off as a firing action",
   computerGunner: "Computer gunner joined to a weapon, given a target by word of mouth, and fired as a gunner of skill 0",
   jettisonSidecar: "Cycle sidecar jettison release",
   operateSearchlight: "Night searchlight tracking or blinding roll by a crew member",
@@ -63,6 +64,7 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "heavyBrakes",
   "heavyTransmission",
   "irSight",
+  "radarDetector",
   "radar",
   "longRadar",
   "activeSuspension",
@@ -123,6 +125,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["operateSearchlight"];
     } else if (kind === "computerGunner") {
       readyActions = ["computerGunner"];
+    } else if (kind === "radarJammer") {
+      readyActions = ["switchJammer"];
     } else if (kind === "overdrive") {
       readyActions = ["switchOverdrive"];
     } else if (kind === "capacitor") {

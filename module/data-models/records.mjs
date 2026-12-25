@@ -163,6 +163,8 @@ function equipmentFields() {
     // Laser guidance (module/rules/laser-guidance.mjs): a beam that does no damage, a laser tuned to guide, a rocket
     // built to be guided, and what the tuning or building added to the item's price.
     targetingLaser: flag(), guidanceLink: flag(), laserGuided: flag(), guidanceCost: number({min: 0,initial: 0}),
+    // A guided missile (module/rules/guided-missiles.mjs): "radar" or "wire"; blank for every other weapon.
+    missileGuidance: text(),
     // Component armor fitted around this part (module/rules/component-armor.mjs): points installed and points left.
     componentArmor: resource(),
     // A fire-resistant jacket around this part (module/rules/fire-insulation.mjs).

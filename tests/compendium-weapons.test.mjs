@@ -27,7 +27,10 @@ const VEHICLE={
   xrayLaser:[78,7,"4d6",3,15000,750,3,0,0,0,15000,750],
   heavyXrayLaser:[78,7,"5d6",3,20000,1500,5,0,0,0,20000,1500],
   heavyFlame:[78,6,"2d6",3,1250,650,3,10,50,10,1750,750],
-  lightFlame:[78,6,"1d6-2",1,350,250,1,10,15,3,500,280]
+  lightFlame:[78,6,"1d6-2",1,350,250,1,10,15,3,500,280],
+  // The two guided missiles (p. 77): one shot each, nothing more to load. Their flight is in tests/guided-missiles.test.mjs.
+  radarMissile:[77,7,"3d6",1,3000,100,1,1,0,0,3000,100],
+  wireMissile:[77,6,"3d6",2,2000,100,1,1,0,0,2000,100]
 };
 
 test("each vehicle weapon carries its entry's numbers and totals to the list's loaded cost and weight",()=>{
@@ -62,7 +65,7 @@ test("effects, power, fire values and ranges follow pp. 31, 34-35 and 78",()=>{
 });
 
 test("each is declared under its heading, fires as a direct weapon and is priced by construction",()=>{
-  const classes={scatterGun:"smallBore",heavyCannon:"largeBore",xrayLaser:"laser",heavyXrayLaser:"laser",heavyFlame:"flamethrower",lightFlame:"flamethrower"};
+  const classes={scatterGun:"smallBore",heavyCannon:"largeBore",xrayLaser:"laser",heavyXrayLaser:"laser",heavyFlame:"flamethrower",lightFlame:"flamethrower",radarMissile:"rocket",wireMissile:"rocket"};
   const empty=construction({body:"luxury"});
   for(const [key,[,,,,cost,weight,spaces,shots,perShot,shotWeight]] of Object.entries(VEHICLE)) {
     assert.equal(weaponDeclarationClass(PRESETS[key].system),classes[key],key);

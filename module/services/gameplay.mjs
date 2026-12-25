@@ -81,6 +81,8 @@ import {ejectPods} from "./pod-ejection.mjs";
 import {linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
 import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,sharedSetRefusal} from "../rules/computer-gunner.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
+import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,detectorFitted,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
+import {switchJammer,jammerOn} from "./radar-jammer.mjs";
 import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {pitCrewAction,pitStop,pitRefusal} from "./racing.mjs";
@@ -2285,6 +2287,8 @@ async function advancePhase(user,payload) {
     delete state.legacyGrenadeHold;
   }
   const summaries=await automaticFire(state);
+  // Guided missiles in flight move on, and those that arrive are rolled for (Compendium 1990 p. 77).
+  summaries.push(...await missileFlight(state));
   summaries.push(...await resolveGrenades(state,{tokenPose,roll,roadZones},{endPhase:true}));
   // Tear gas on the encounter's scene: each exposed person's one roll this turn, saved below with its queued hit.
   summaries.push(...await tearGasExposures(state,{roll,tokenPose,roadZones,scenes:()=>[encounterScene(state)].filter(Boolean)}));
@@ -2721,7 +2725,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret","takeControl","recoverSpin","openBoostBottle","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret","takeControl","recoverSpin","openBoostBottle","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -2742,6 +2746,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   // A computer gunner is given its target by word of mouth and fires for itself (Compendium 1990 p. 88; #27).
   if(action==="orderComputerGunner")return orderComputerGunner(actor,payload,state,{crewActor,rejectionText});
   if(action==="computerGunnerFire"){await assertMovementComplete(state);return computerGunnerFire(actor,payload,state,user);}
+  // Switching the radar jammer is a firing action (Compendium 1990 p. 90; #27).
+  if(action==="switchJammer"){await assertMovementComplete(state);return switchJammer(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
   // Switching overdrive is a firing action too (Compendium 1990 p. 90; #27).
   if(action==="ejectPods"){await assertMovementComplete(state);return ejectPods(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText,refresh:refreshInstalledPerformance});}
   if(action==="switchOverdrive"){await assertMovementComplete(state);return switchOverdrive(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
@@ -3480,7 +3486,8 @@ async function resolveCrash(actor,payload,state,user) {
 // One shot's aim, read synchronously; `key` is compared before the dice and before the commit.
 // `shared`: one synchronous volley plan's reads, the same for each of its shots: its gunner
 // (already admitted by the plan), settled movement once confirmed, the scene's clouds and obstruction counters.
-function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,computerOverride,automaticSolution,shared,passed=null}={},docs=sceneDocs(actor,payload)) {
+function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,computerOverride,automaticSolution,shared,passed=null,missile=null}={},docs=sceneDocs(actor,payload)) {
+  // `missile`: a guided missile in flight, planned from where it is now; its launcher's own state no longer counts.
   const weapon=actor.items.get(payload.itemId);if(!weapon||weapon.type!=="weapon")throw new Error("Choose an installed weapon.");
   if(weapon.system.personal)throw new Error("Fire hand weapons from their character's personal loadout.");
   if(weapon.system.location==="cargo")throw new Error("Install this weapon before firing it.");
@@ -3494,14 +3501,16 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // The gunner in a gunner's turret fires its weapons only (Compendium 1990 p. 82).
   if(gunner){const refusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,gunner.id,weapon);if(refusal)throw new Error(refusal);}
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
-  if(data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
+  if(!missile&&data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
-  requireWeaponPower(actor,data);
-  requireWeaponMount(actor.items.contents,data);
+  if(!missile){requireWeaponPower(actor,data);requireWeaponMount(actor.items.contents,data);}
+  const guidance=missile?null:guidedMissile(data);
+  if(guidance&&automatic)throw new Error("A guided missile is fired by a crew member, not on automatic.");
+  if(guidance===RADAR_GUIDED&&jammerOn(actor,state))throw new Error("A radar-guided missile cannot be fired while this vehicle's radar jammer is on.");
   const shotCount=data.rocketPod?rocketPodSize(data.durability.value,data.rockets):1;
   if(!shotCount)throw new Error("This pod has no live rockets; replace it.");
-  spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
+  if(!missile)spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
   if(DROPPED_KINDS.includes(data.kind))return aimDrop(actor,weapon,payload,state,user,docs);
   if(local.specialAimBlocked&&actor.system.speed!==0&&!automatic)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
@@ -3534,7 +3543,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const radius=burstSpecification(data).radius;
   if(data.burst&&!radius&&exposedPedestrians(source.parent,state).length)throw new Error("Set this custom weapon's verified burst radius before firing around pedestrians.");
   if(data.kind==="projectedSpikes"&&!ground&&!pedestrian&&payload.targetType!=="tire")throw new Error("Aim projected spikes at a tire, pedestrian or ground square.");
-  const first=tokenPose(source).pose,second=ground?point:automaticSolution?.pose??tokenPose(target).pose,impact=automaticSolution?.point??second;
+  if(guidance&&(ground||pedestrian||(payload.targetType??"body")!=="body"))throw new Error("A guided missile is fired at a vehicle, not at a part of it, a pedestrian or the ground.");
+  const first=missile?{...tokenPose(source).pose,x:missile.pose.x,y:missile.pose.y}:tokenPose(source).pose,second=ground?point:automaticSolution?.pose??tokenPose(target).pose,impact=automaticSolution?.point??second;
   // Issue #225: the line of fire is traced in 3D from the weapon's height to the target point's.
   const clouds=sceneClouds(source.parent,tokenPose(source).scale,shared);
   const firerHeight=counterElevation(source)+firingHeight({mount:data.mount});
@@ -3542,10 +3552,11 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const obscured=cloudLineDistance({...first,z:firerHeight},{...impact,z:aimedHeight},clouds);
   if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
   const range=automaticSolution?.range??Math.hypot(second.x-first.x,second.y-first.y);
-  const arc=vehicleArc(first,impact,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"});
+  const arc=missile?true:vehicleArc(first,impact,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"});
   if(!arc)throw new Error("The target is outside the weapon's firing arc.");
   // Classic pp. 37, 58: a higher target is harder to hit, and a steep one is out of reach without a universal turret.
-  const height=ground?0:shotHeightModifier(source,target,{range,mount:data.mount,items:actor.items.contents});
+  // A missile in flight is not held to its launcher's mount: no height entry and no steep-shot refusal.
+  const height=ground||missile?0:shotHeightModifier(source,target,{range,mount:data.mount,items:actor.items.contents});
   const scale=tokenPose(source).scale,origin={x:first.x*scale,y:first.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
   // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at and someone lying down can't be hit.
   const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part:payload.targetType??"body",target:pedestrian?wallStance(targetActor.system):{}});
@@ -3592,7 +3603,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const computer=computerOverride??aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
   const vision=personalVision(gunner,{night:state.nightCombat,automatic});
   // The vehicle's infrared sight takes away the night entry; its radar takes one off bad sight (Compendium 1990 pp. 89-90).
-  const sensors=vehicleSensors(actor.items.contents);vision.night=sensedNight(vision.night,sensors);
+  const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)});vision.night=sensedNight(vision.night,sensors);
   // Classic p. 59: a searchlight-tracked target draws no darkness penalty; a blinded crew fires at -10.
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic,targetToken:ground?null:target});
   lit.night=radarSight(lit.night,sensors);
@@ -3606,7 +3617,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const turretSeat=gunner?turretGunnerBonus(actor.items.contents,actor.system.crew,gunner.id,weapon):0;
   if(turretSeat)modifiers.gunnerTurret=turretSeat;
   if(height)modifiers.height=height;
-  const surface=firingSurface(actor,source,{state,tokenPose,roadZones});
+  const surface=missile?0:firingSurface(actor,source,{state,tokenPose,roadZones});
   if(surface)modifiers.surface=surface;
   if(passed!==null)modifiers.missedShot=MISSED_SHOT_MODIFIER;
   // Everything the dice and damage routing read is taken here, so the key holds it.
@@ -3618,8 +3629,12 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
     if(!pedestrian&&passed===null){const ray={...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI},distance=rayIntersection(ray,counterCorners(second,tokenPose(target).length,tokenPose(target).width));if(Number.isFinite(distance))burstPoint=movementPreview(ray,{distance});}
     bystanders=burstVictims(source.parent,burstPoint,radius,state,pedestrian?{primary:targetActor?.uuid,pose:second}:{});
   }
-  const carry=payload.carryMiss&&!automatic&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
-  return keyed({carry,burstPoint,bystanders,type:"aimed",weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,modifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  // A guided missile (Compendium 1990 p. 77). In flight, its roll is the one worked out here from where it is. At
+  // firing, nothing is rolled: what its roll will need is noted for the flight.
+  const rollModifiers=missile?missileModifiers(modifiers,{kind:missile.kind,penalty:missile.penalty,bonus:missile.bonus}):modifiers;
+  const launch=guidance?{kind:guidance,penalty:closePenalty(range),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:first.x,y:first.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
+  const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
+  return keyed({launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -3652,6 +3667,8 @@ function obstructionPose(token,shared) {
 // Every die a shot needs, rolled before anything is written.
 async function rollShot(shot,state,{beam=false}={}) {
   if(["fixed","line","flare"].includes(shot.type))return {};
+  // A guided missile is not rolled for at firing. A jammer on its target has its die now (Compendium 1990 p. 90).
+  if(shot.launch)return {jam:shot.launch.jammed?(await roll("1d6")).total:null};
   if(shot.type==="drop") {
     if(!shot.inWater)return {port:"",portDamage:0};
     const die=(await roll("1d6")).total;
@@ -3698,7 +3715,17 @@ async function strike(shot,count,state,{beam=false}={}) {
 function resolveShot(actor,shot,rolled,state) {
   const weapon=shot.weapon,data=weapon.system;
   if(shot.type==="drop")return resolveDrop(actor,shot,rolled,state);
-  const energy=data.kind==="laser",spent={...(energy?{}:ammoUpdate(data)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=energy?data.energyCost:0;
+  // A missile in flight left its launcher when it was fired: nothing is taken from the weapon when it arrives.
+  const energy=data.kind==="laser",spent=shot.missile?{}:{...(energy?{}:ammoUpdate(data)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=energy?data.energyCost:0;
+  if(shot.launch) {
+    const {target,launch}=shot,name=target.name??target.actor.name,blocked=rolled.jam!==null&&jammerBlocks(rolled.jam);
+    const jam=rolled.jam===null?"":` ${name}'s radar jammer: 1d6 ${rolled.jam}, ${blocked?"the missile's radar finds nothing":"the radar holds"}.`;
+    // Blocked, the missile stays on its launcher; the attempt is this turn's shot for the weapon and its firer.
+    if(blocked)return {weapon,patch:{"system.lastFired":turnKey(state)},cost:0,hits:[],fields:[],report:()=>`${actor.name}, ${weapon.name} → ${name}:${jam} It is not fired; the firing action is used.`};
+    const flight={id:foundry.utils.randomID(),actor:actor.uuid,weapon:weapon.id,name:weapon.name,kind:launch.kind,target:target.uuid,source:shot.source.uuid,pose:launch.pose,firer:launch.firer,penalty:launch.penalty,bonus:launch.bonus,radius:launch.radius,flown:0,launched:{turn:state.turn,phase:state.phase}};
+    const heard=launch.detector?` ${name}'s radar detector sounds: a missile's homing radar, ${Number(shot.range.toFixed(2))} inches away.`:"";
+    return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost:0,hits:[],fields:[],flight,report:()=>`${actor.name}, ${weapon.name} → ${name}: the missile is away.${jam} It flies ${MISSILE_SPEED} inches at the end of each phase and is rolled for when it reaches its target${launch.penalty?` (${launch.penalty} for a target this near)`:""}.${heard}`};
+  }
   if(shot.type==="fixed")return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields:[],report:()=>`${actor.name}, ${weapon.name}: unaimed shot spent; ${shot.reason}.`};
   if(shot.type==="flare") {
     // A marker circle that carries the flare's record; it is removed when the flare goes out.
@@ -3714,7 +3741,8 @@ function resolveShot(actor,shot,rolled,state) {
   }
   const {attacks,damage,burstReports,training=false,lit,carried=null}=rolled,own=rolled.hits,hits=[...own,...(carried?.hits??[])],{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;
   const fields=ground&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:"spike counter",at:point,data:{x:(point.x-0.25)*scale,y:(point.y-0.25)*scale,rotation:0,shape:{type:"r",width:scale/2,height:scale/2},fillType:1,fillColor:"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:"spikes",created:state.turn,checked:[]}}}}}]:[];
-  return {weapon,patch:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):damageText({damage,hits:own,burstReports,training},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}`};
+  // A missile reaching its target was paid for when it left: nothing more is spent and its launcher's turn is not used.
+  return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):damageText({damage,hits:own,burstReports,training},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}`};
 }
 const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`guided, 2d6 ${attack.dice} vs ${attack.required} with no modifiers: ${attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.pod==="pod"?"the pod is hit":attack.pod==="side"?"the pod is missed and the side is struck":attack.hit?"hit":"miss"}`).join("; ");
 const damageText=({damage,hits,burstReports,training},queued)=>training?"training round: the hit is marked and does nothing.":`${damage} damage ${queueStatus(hits.filter(hit=>!hit.personalBurst),queued)}.${burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:""}`;
@@ -3920,6 +3948,16 @@ async function followUps(actor,results,state,note) {
     if(lost.length&&reason)gmNotice(`${actor.name}: the damage queue save failed (${reason}).`);
     if(lost.length)missed.push(`the damage could not be confirmed queued (${failure}); check the queue for ${lost.map(damageNote).join(", ")} before applying it by hand`);
   }
+  // A missile that has left is recorded in the encounter, read back; one that is not recorded is the GM's to fly.
+  const flights=results.map(result=>result.flight).filter(Boolean);
+  if(flights.length) {
+    const prior=state.missiles,recorded=encounterHolds(state)?await confirmedWrite(()=>{state.missiles=[...(prior??[]),...flights];return saveEncounter(state);},()=>{try{const ids=new Set((encounter().missiles??[]).map(entry=>entry.id));return flights.every(flight=>ids.has(flight.id));}catch{return false;}}):null;
+    if(!recorded?.saved) {
+      state.missiles=prior;
+      if(recorded?.error)gmNotice(`${actor.name}: a missile's flight could not be recorded (${rejectionText(recorded.error)}).`);
+      missed.push("the missile's flight could not be recorded (the GM has the reason); the GM moves it and rolls for it by hand");
+    }
+  }
   for(const field of results.flatMap(result=>result.fields)) {
     let placed,failure="its creation was cancelled",unsure=false;if(!encounterHolds(state))failure="the encounter moved on";else{const placement=field.data.flags[ID].placement=`${state.id}:${Math.random().toString(36).slice(2)}`;try{placed=await field.scene.createEmbeddedDocuments("Drawing",[field.data]);}catch(error){
       // A rejected creation may have saved: its placement id in the scene confirms it; none found is unconfirmed.
@@ -3996,6 +4034,53 @@ async function fireScheduled(actor,weapon,first,plan,state) {
   if(!again)try{assertSupportedRecord(actor);again=supportedTarget(plan());}catch(error){again=fail(error);}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
   return commitShots(actor,[{shot,rolled}],state);
+}
+// The end of a phase for the guided missiles in flight (Compendium 1990 p. 77): each flies on toward its target, and
+// one that reaches it is rolled for. One that has lost its sight of the target, its fuel or (wire-guided) its firer
+// comes down where it is and bursts. A missile is taken off the list before anything it does is written.
+async function missileFlight(state) {
+  const reports=[];
+  for(const missile of [...(state.missiles??[])]) {
+    const actor=await fromUuid(missile.actor),weapon=actor?.items?.get(missile.weapon),source=foundry.utils.fromUuidSync(missile.source),target=foundry.utils.fromUuidSync(missile.target);
+    const label=`${actor?.name??"A vehicle"}'s ${missile.name}`,at=point=>`(${Number(point.x.toFixed(2))}, ${Number(point.y.toFixed(2))})`;
+    const drop=()=>{state.missiles=(state.missiles??[]).filter(entry=>entry.id!==missile.id);};
+    // The burst on the ground: the exposed pedestrians it reaches, queued with the phase's other hits.
+    const burstAt=async point=>{
+      const ground=source?.parent??target?.parent??encounterScene(state);
+      if(!missile.radius||!ground)return "";
+      try{const burst=await burstHits(ground,point,missile.radius,state);state.pending.push(...burst.hits);return burst.reports.length?`. ${burst.reports.join("; ")}`:"";}
+      catch(error){gmNotice(`${label}: its burst on the ground could not be worked out (${rejectionText(error)}).`);return ". Its burst could not be worked out; the GM decides who it reaches";}
+    };
+    const lost=async why=>{drop();reports.push(`${label} ${why}; it comes down at ${at(missile.pose)} and bursts${await burstAt(missile.pose)}`);};
+    if(!actor||!weapon||!source||!target?.actor){await lost("has lost its launcher or its target");continue;}
+    // A wire-guided missile's firer must see it: checked where it starts the phase and again where its flight ends.
+    const unseen=(point=missile.pose)=>{if(missile.kind!==WIRE_GUIDED)return false;const {pose:now,scale}=tokenPose(source);return wallBlocksSight(wallsAt(source),{x:now.x*scale,y:now.y*scale},{x:point.x*scale,y:point.y*scale});};
+    if(missile.kind===WIRE_GUIDED&&firerMoved(missile.firer,tokenPose(source).pose)){await lost("is lost, because its firer moved");continue;}
+    if(unseen()){await lost("is lost, because its firer can no longer see it");continue;}
+    const aim=()=>supportedTarget(aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,targetType:"body",modifier:0},state,game.user,{automatic:true,computerOverride:0,missile}));
+    let shot;try{assertSupportedRecord(actor);shot=aim();}catch(error){await lost(`loses its target (${rejectionText(error)})`);continue;}
+    const name=target.name??target.actor.name,step=missileStep(missile.pose,shot.second);
+    if(!step.arrived) {
+      missile.pose={x:step.x,y:step.y};missile.flown+=1;
+      if(missileSpent(missile.flown)){await lost("is out of fuel");continue;}
+      if(unseen()){await lost("is lost, because its firer can no longer see it");continue;}
+      reports.push(`${label} flies on: ${Number((step.distance-MISSILE_SPEED).toFixed(2))} inches from ${name}`);
+      continue;
+    }
+    // Its last stretch ends at the target: the firer must see it there too.
+    if(unseen(shot.second)){await lost("is lost, because its firer can no longer see it");continue;}
+    const rolled=await rollShot(shot,state);
+    if(!encounterHolds(state))throw new Error(`${label}: the encounter moved on as it arrived; nothing was written.`);
+    let again;try{assertSupportedRecord(actor);again=aim();}catch(error){again=error instanceof Error?error:new Error(rejectionText(error));}
+    if(again instanceof Error||!sameValue(again.key,shot.key)){await lost("could not be rolled for as it arrived, because its target changed while its dice were rolled");continue;}
+    drop();
+    const hit=rolled.attacks.some(attack=>attack.hit),ground=hit?"":` It hits the ground and bursts${await burstAt({x:shot.second.x,y:shot.second.y})}`;
+    // The missile is off the list whatever happens to this write, so a phase end tried again never rolls it twice.
+    let text;try{text=(await commitShots(actor,[{shot,rolled}],state)).join(" ");}
+    catch(error){gmNotice(`${label}: its arrival was not written in full (${rejectionText(error)}).`);text=error?.publicMessage??`its arrival could not be written in full; the GM has the reason and applies it by hand`;}
+    reports.push(`${label} reaches ${name}. ${text.replace(/\.$/,"")}${ground?`.${ground}`:""}`);
+  }
+  return reports;
 }
 async function automaticFire(state) {
   const reports=[];

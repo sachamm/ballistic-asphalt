@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Guided missiles (Compendium, second edition, 1990, p. 77), for worlds that
+  allow them: the radar-guided and the wire-guided missile. A missile is not
+  rolled for when fired. It flies 4 inches at the end of each phase and is
+  rolled for when it reaches its target; one that loses its target, its fuel
+  or (wire-guided) its firer comes down and bursts. Its vehicle's sheet shows
+  where each one is.
+- The radar jammer and the radar detector (p. 90). The jammer is switched as a
+  firing action and blocks a radar-guided missile on a roll of 1 to 4; the
+  detector reports a missile's radar.
+
 - The computer gunner (Compendium, second edition, 1990, p. 88), for worlds
   that allow it: $6,000, joined to one weapon or linked set for $50. In an
   encounter someone in the vehicle gives it a target by word of mouth, with
