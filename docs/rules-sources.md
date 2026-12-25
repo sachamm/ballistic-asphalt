@@ -1212,7 +1212,8 @@ onto the grid" control apply it:
   move on each axis is under one square. An axis already on the grid takes no
   direction.
 - There is no control roll. Speed, handling and the phase's movement are
-  unchanged.
+  unchanged by evening-out itself; only a resulting road-surface change
+  alters handling, as after an ordinary move (ruling below).
 
 **Sacha's ruling, 2026-12-24 (recorded on #12), option a.** Items 1 to 3
 below (When, Grid, and Contact apart from road surfaces) are confirmed as
