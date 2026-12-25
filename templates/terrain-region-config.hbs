@@ -47,6 +47,13 @@
       <label for="{{ids.steep}}"><input id="{{ids.steep}}" type="checkbox" name="steep"{{#if view.values.steep}} checked{{/if}}{{#unless view.show.banked}} disabled{{/unless}}> Steep bank</label>
       <p class="hint" id="{{ids.bankHint}}">The bank applies to a maneuver that begins with the vehicle's centre in this Region. A vehicle facing within 45 degrees of this direction, or of its opposite, counts as level. Mark a curved bank with several Regions, each with its own direction.</p>
     </div>
+    <div class="form-group" data-terrain-field="slope"{{#unless view.show.slope}} hidden{{/unless}}>
+      <label for="{{ids.downhill}}">Downhill direction (degrees clockwise: 0 up the map, 90 right, 180 down, 270 left)</label>
+      <input id="{{ids.downhill}}" type="number" name="downhill" min="0" max="360" step="any" value="{{view.values.downhill}}" aria-describedby="{{ids.problem}} {{ids.slopeHint}}"{{#unless view.show.slope}} disabled{{/unless}}>
+      <label for="{{ids.slopeMph}}">Speed change each turn (mph; leave empty for 5)</label>
+      <input id="{{ids.slopeMph}}" type="number" name="slopeMph" min="5" max="30" step="5" value="{{view.values.slopeMph}}" aria-describedby="{{ids.problem}} {{ids.slopeHint}}"{{#unless view.show.slope}} disabled{{/unless}}>
+      <p class="hint" id="{{ids.slopeHint}}">At the end of each turn a moving vehicle whose centre is in this Region loses this much speed if it is travelling within 45 degrees of uphill, and gains it within 45 degrees of downhill. A vehicle crossing the slope, stopped or in flight is unaffected. Needs Dueltrack (1986) allowed in the system settings.</p>
+    </div>
     <button type="submit" data-terrain-save aria-describedby="{{ids.problem}} {{ids.error}}"{{#if pending}} disabled{{/if}}>Save terrain</button>
     <button type="button" data-action="clear" aria-describedby="{{ids.error}}"{{#if pending}} disabled{{/if}}>Remove terrain tag</button>
   </div>

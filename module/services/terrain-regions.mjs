@@ -7,6 +7,9 @@ import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainM
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {slickDamage} from "../rules/racing-slicks.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
+import {slopeAtPoint,SLOPE_SOURCE} from "../rules/slope.mjs";
+import {requireAllowedSource} from "../rules/publications.mjs";
+import {worldPublications} from "./publications.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
 import {pedestrianTarget} from "../rules/pedestrians.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
@@ -335,6 +338,13 @@ async function saveStraddling(actor,value,note) {
   return Boolean(actor.system.straddling)===value?note:[...note,`${actor.name}: whether it straddles surfaces was not confirmed saved; the next maneuver still works it out from its path`];
 }
 
+// The steep road under the saved counter's centre (slopeAtPoint): null when there is none.
+export function vehicleSlope(token,{tokenPose}) {
+  const geometry=tokenPose(token);
+  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  return slopeAtPoint(regions,geometry.pose);
+}
+
 // Water Regions the saved counter is in.
 export function vehicleWater(token,{tokenPose}) {
   const geometry=tokenPose(token);
@@ -504,6 +514,8 @@ async function writeTerrainRegion(region,data,{before,confirm,operation,also}) {
     // A RangeError, as terrainRegionData has always thrown for invalid data.
     if(admission.problem)throw new RangeError(terrainTagRefusal(admission.problem));
     terrain=admission.terrain;
+    // A steep road comes from a publication the world may hide (#28). A saved tag stays; only a new save is refused.
+    if(terrain.kind==="slope")requireAllowedSource("A steep road",SLOPE_SOURCE,worldPublications());
   }
   if(terrainTagRecord(region)!==before)throw new Error(TERRAIN_CHANGED);
   // Replace the whole flag: a merging update would keep another kind's values.

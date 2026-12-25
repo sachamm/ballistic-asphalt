@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Steep roads from Dueltrack (1986, p. 35), for worlds that allow it: the GM
+  can mark a Region as a steep road with its downhill direction. At the end
+  of each turn a vehicle climbing it loses 5 mph and one descending it gains
+  5 mph. Existing scenes are unchanged.
 - Racing from Dueltrack (1986, pp. 29-30), for worlds that allow it: hire a
   pit crew, take timed pit stops for fuel and tires during an encounter, and
   record a race result's prize, prestige and skill points on a character.

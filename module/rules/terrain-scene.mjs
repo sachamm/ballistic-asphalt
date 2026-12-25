@@ -4,6 +4,7 @@
 import {TERRAIN_REGION_KINDS,ditchCrossingResult,waterTravelResult,pointInPolygon,polygonsOverlapInterior} from "./terrain.mjs";
 import {choice,finite} from "./validation.mjs";
 import {launchAngleProblem} from "./jumping.mjs";
+import {slopeMph} from "./slope.mjs";
 import {sweptPoses,normalizeAngle,counterCorners,counterPoint} from "./geometry.mjs";
 
 const positive=(value,name)=>{if(!Number.isFinite(value)||value<=0)throw new RangeError(`${name} must be a positive number.`);return value;};
@@ -40,6 +41,13 @@ export function terrainRegionData(raw) {
     if(raw.steep!==undefined&&typeof raw.steep!=="boolean")throw new RangeError("Steep bank must be true or false.");
     const direction=finite(raw.direction,"Bank direction (degrees)",{min:0,max:360});
     return {kind,direction:direction===360?0:direction,steep:raw.steep===true};
+  }
+  // A steep road (#28, Dueltrack 1986 p. 35): the map direction that runs downhill, clockwise degrees with 0 up
+  // the map, and the mph a turn it takes from a climbing vehicle and gives a descending one (the printed 5 when
+  // none is given).
+  if(kind==="slope") {
+    const direction=finite(raw.direction,"Downhill direction (degrees)",{min:0,max:360});
+    return {kind,direction:direction===360?0:direction,mph:slopeMph(raw.mph)};
   }
   return {kind};
 }
