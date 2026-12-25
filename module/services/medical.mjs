@@ -9,7 +9,7 @@ import {protectedPersonalInjury} from "../rules/personal-armor.mjs";
 import {fireSuitExposure,wornFireSuit} from "../rules/fire-suits.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
-import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
+import {wornArmoredVest,wornFlakJacket,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit,fieldRadioItem,packBatteryItem,backUnitStrikeOn,batteryFireChecks} from "../rules/personal-gear.mjs";
 import {activeTripodShield,tripodShieldInterception} from "../rules/personal-tripods.mjs";
 import {stepDone,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
@@ -18,7 +18,7 @@ const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
 
-export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,vehicleEffect="full",kitInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,pose=null,progress=null,inputs=null}={}) {
+export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,vehicleEffect="full",kitInterceptionDie,jacketInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,pose=null,progress=null,inputs=null}={}) {
   finite(amount,"Injury",{min:0,integer:true});
   // The person as the injury is worked out from, before any wait (stepBase).
   const base=progress?stepBase(person,target=>[inputs?.(target)??null,target.system.onFoot??null,target.system.pedestrian?.encounter??null]):null;
@@ -26,7 +26,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   const step=`injury-${person.id}`;
   if(stepDone(person,progress,step)!==undefined)return `${person.name}: the injury from this hit was already applied.`;
   const gear=new Map(),change=(item,paths)=>gear.set(item.id,{...gear.get(item.id),...paths});
-  const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null;let shieldReport="",suitReport="",kitReport="",vestReport="";
+  const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null;let shieldReport="",suitReport="",kitReport="",jacketReport="",vestReport="";
   const shield=!bypassArmor&&weaponHit&&amount>0?activeTripodShield(person,pose):null;
   if(shield) {
     const die=finite(tripodShieldInterceptionDie??(await new Roll("1d6").evaluate()).total,"Tripod gunshield interception die",{min:1,max:6,integer:true});
@@ -45,6 +45,13 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
     // A struck pack battery may catch fire (2035 Catalog p. 33): the check is counted here and rolled at the turn's end.
     if(absorbed)change(kit,{"system.durability.value":kit.system.durability.value-absorbed,...(packBatteryItem(kit)&&state.active&&kit.system.packBurning!==true?{"system.fireChecks":batteryFireChecks(kit,`${state.id}:${state.turn}`)+1,"system.fireTurn":`${state.id}:${state.turn}`}:{})});amount-=absorbed;
     kitReport=`${packBatteryItem(kit)?"pack battery":fieldRadioItem(kit)?"field radio":"portable kit"} 1d6 ${die}, ${absorbed} damage intercepted`;
+  }
+  // A flak jacket (2038 Catalog p. 31) is the outer layer: its own die, before the armored vest.
+  const jacket=!bypassArmor&&weaponHit&&amount>0?wornFlakJacket(person):null;
+  if(jacket) {
+    const die=finite(jacketInterceptionDie??(await new Roll("1d6").evaluate()).total,"Flak jacket interception die",{min:1,max:6,integer:true}),absorbed=personalInterception({amount,jacketDP:jacket.system.durability.value,jacketDie:die}).jacket;
+    if(absorbed)change(jacket,{"system.durability.value":jacket.system.durability.value-absorbed});amount-=absorbed;
+    jacketReport=`flak jacket 1d6 ${die}, ${absorbed} damage intercepted`;
   }
   const vest=!bypassArmor&&weaponHit&&amount>0?wornArmoredVest(person):null;
   if(vest) {
@@ -70,12 +77,12 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
     if(person.system.health.value>0&&result.health<=0)Object.assign(medical,{injury:state.active?{encounter:state.id,at:phaseStamp(state)}:null,attempted:false,stable:false});
     if(result.health<0||fatal)medical.dead=true;
   }
-  if(result.loss>0||result.absorbed>0||fatal||protectionRoll!==null||shieldReport||suitReport||kitReport||vestReport)medical.log=[...(medical.log??[]),{action:"injury",cause,amount:incoming,applied:protectedHit.amount,protectionRoll,shieldReport,suitReport,kitReport,vestReport,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state)}];
+  if(result.loss>0||result.absorbed>0||fatal||protectionRoll!==null||shieldReport||suitReport||kitReport||jacketReport||vestReport)medical.log=[...(medical.log??[]),{action:"injury",cause,amount:incoming,applied:protectedHit.amount,protectionRoll,shieldReport,suitReport,kitReport,...(jacketReport?{jacketReport}:{}),vestReport,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state)}];
   const down=result.health<2&&person.system.onFoot!==false&&person.system.pedestrian?.encounter;
   const worn=person.items.get(person.system.wornArmor);
   if(worn?.system.kind==="personalArmor")change(worn,{"system.durability.value":result.armor});
   await stepUpdate(person,progress,step,{"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(down?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{}),...(gear.size?{items:[...gear].map(([id,paths])=>itemChange(id,paths))}:{})},`${person.name}: the injury`,undefined,base);
-  return `${person.name}: ${shieldReport?`${shieldReport}; `:""}${kitReport?`${kitReport}; `:""}${vestReport?`${vestReport}; `:""}${suitReport?`${suitReport}; `:""}${physicalImpact&&person.system.bodyArmorType==="impact"&&!bypassArmor?`impact-adjusted injury ${protectedHit.amount}; `:""}${protectionRoll!==null?`armor fire protection 1d6 ${protectionRoll}, ${protectedHit.amount?"exposed":"protected"}; `:""}${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.`;
+  return `${person.name}: ${shieldReport?`${shieldReport}; `:""}${kitReport?`${kitReport}; `:""}${jacketReport?`${jacketReport}; `:""}${vestReport?`${vestReport}; `:""}${suitReport?`${suitReport}; `:""}${physicalImpact&&person.system.bodyArmorType==="impact"&&!bypassArmor?`impact-adjusted injury ${protectedHit.amount}; `:""}${protectionRoll!==null?`armor fire protection 1d6 ${protectionRoll}, ${protectedHit.amount?"exposed":"protected"}; `:""}${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.`;
 }
 
 export async function expireMedical(state) {

@@ -18,8 +18,8 @@ test("worn vests use fixed three GE, separate typed slots, and do not expose sto
   vest.system.wearMode="carried";assert.equal(personalLoad([vest,pistol]),6);assert.throws(()=>storageMove([vest,pistol],pistol.id,""),/Wear the vest/);
 });
 test("armored vest interception follows the actual die and the remaining hit after an outer kit",()=>{
-  assert.deepEqual(personalInterception({amount:7,kitDP:2,kitDie:1,vestDP:3,vestDie:4}),{kit:2,vest:3,total:5});
-  assert.deepEqual(personalInterception({amount:1,kitDP:2,kitDie:1,vestDP:3,vestDie:1}),{kit:1,vest:0,total:1});
+  assert.deepEqual(personalInterception({amount:7,kitDP:2,kitDie:1,vestDP:3,vestDie:4}),{kit:2,jacket:0,vest:3,total:5});
+  assert.deepEqual(personalInterception({amount:1,kitDP:2,kitDie:1,vestDP:3,vestDie:1}),{kit:1,jacket:0,vest:0,total:1});
   assert.equal(personalInterception({amount:7,vestDP:3,vestDie:5}).total,0);
   assert.equal(armoredVestCompatible({bodyArmorType:"standard"}),true);
   for(const bodyArmorType of ["improved","impact","blendedImproved"])assert.equal(armoredVestCompatible({bodyArmorType}),false);
