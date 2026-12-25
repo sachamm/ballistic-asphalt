@@ -6,7 +6,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";
 import {parseColor,composite,luminance,contrast,ratioOf,partnerRange,grayAt,hex} from "../scripts/rendered-sheet/color.mjs";
-import {evaluateRun,summarize,NEED} from "../scripts/rendered-sheet/verdicts.mjs";
+import {evaluateRun,summarize,walkStops,NEED} from "../scripts/rendered-sheet/verdicts.mjs";
 import {FIXTURES} from "../scripts/rendered-sheet/fixtures.mjs";
 
 const rgb=text=>parseColor(text);
@@ -175,4 +175,15 @@ test("every command control is a native button, and no listener is pointer-only"
   for(const file of files)for(const [index,line] of readFileSync(file,"utf8").split("\n").entries())for(const [match] of line.matchAll(pointer))found.push({file:file.pathname.split("/module/").at(-1),line:index+1,match,paired:/addEventListener\("focus"/.test(line)});
   assert.deepEqual(found.map(entry=>[entry.file,entry.match,entry.paired]),[["sheets/record-sheet.mjs",'addEventListener("pointerenter"',true]],"the one pointer listener refreshes help text and has a focus twin on the same control");
   for(const file of files)assert.doesNotMatch(readFileSync(file,"utf8"),/canvas\.(stage|app\.stage)\.on\(|_onClickLeft|_onDragLeft/,`${file.pathname}: no canvas pointer workflow`);
+});
+
+// A browser may let focus leave the page after the last control or cycle back to
+// the first. Either way the walk ends with each control listed once.
+test("a Tab walk ends when focus leaves the page or wraps to its first stop",async()=>{
+  const feed=indices=>{let at=0;return async()=>indices[at++]===undefined?null:{index:indices[at-1]};};
+  assert.deepEqual((await walkStops(feed([0,1,2]),8)).map(stop=>stop.index),[0,1,2]);
+  assert.deepEqual((await walkStops(feed([2,1,0,2,1,0,2,1]),8)).map(stop=>stop.index),[2,1,0]);
+  assert.deepEqual((await walkStops(feed([0,0]),8)).map(stop=>stop.index),[0]);
+  // A walk that never ends is cut off at the limit, so the comparison still fails it.
+  assert.equal((await walkStops(feed([0,1,2,3,4,5,6,7,8,9]),4)).length,4);
 });

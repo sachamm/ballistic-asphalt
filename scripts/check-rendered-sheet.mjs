@@ -18,7 +18,7 @@ import {dirname,join,resolve} from "node:path";
 import {launch} from "./rendered-sheet/cdp.mjs";
 import {FIXTURES} from "./rendered-sheet/fixtures.mjs";
 import {sheetPages} from "./rendered-sheet/page.mjs";
-import {evaluateRun,summarize} from "./rendered-sheet/verdicts.mjs";
+import {evaluateRun,summarize,walkStops} from "./rendered-sheet/verdicts.mjs";
 
 const argument=name=>{const index=process.argv.indexOf(`--${name}`);return index<0?null:process.argv[index+1];};
 const handlebarsDir=argument("handlebars"),reportPath=argument("report"),shots=argument("screenshots");
@@ -60,10 +60,9 @@ try{
   const tabWalk=async()=>{
     const expected=await browser.evaluate("baTabbables()"),forward=[],limit=expected.length+5;
     await browser.evaluate("document.activeElement?.blur?.();window.scrollTo(0,0);true");
-    for(let presses=0;presses<limit;presses++){await browser.key("Tab");const stop=await focused();if(!stop||(forward.length&&stop.index===forward[0].index))break;forward.push(stop);}
-    const backward=[];
+    forward.push(...await walkStops(async()=>{await browser.key("Tab");return focused();},limit));
     await browser.evaluate("document.activeElement?.blur?.();true");
-    for(let presses=0;presses<limit;presses++){await browser.key("Tab",{shift:true});const stop=await focused();if(!stop||(backward.length&&stop.index===backward[0].index))break;backward.push(stop.index);}
+    const backward=(await walkStops(async()=>{await browser.key("Tab",{shift:true});return focused();},limit)).map(stop=>stop.index);
     return {expected,forward,backward};
   };
   for(const fixture of Object.keys(FIXTURES)) {
