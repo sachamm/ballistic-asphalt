@@ -64,7 +64,7 @@ directory stops packaging until it is listed. `release-content.mjs` rejects rule
 and scan files, Foundry worlds and settings, credentials and test output, by name
 and by content, and checks that every file the manifest, imports and templates
 name is in the ZIP. It cannot recognize copied prose: run `check-originality.mjs`
-with the external reference text for that.
+with [every owned book's text](release-checklist.md#copied-prose-texts) for that.
 Packaging fixes Git's line-ending configuration so Windows settings do not alter
 the source archive. Existing version tags and incomplete branch commits are refused.
 

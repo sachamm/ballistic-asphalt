@@ -38,7 +38,7 @@ step is required.
 ```powershell
 node --test tests/*.test.mjs
 node scripts/check.mjs
-node scripts/check-originality.mjs <external-reference-text>
+node scripts/check-originality.mjs <external-reference-text-or-folder>
 node scripts/check-foundry.mjs <installed-foundry-app-directory>
 node scripts/package.mjs
 ```

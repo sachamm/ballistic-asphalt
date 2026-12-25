@@ -16,8 +16,8 @@ export const turretElevationLimit=data=>(data?.system??data)?.universal===true?9
 
 // Classic p. 37: building levels are ten feet high. A street-level vehicle
 // weapon cannot hit a target on a third-story rooftop or the fourth floor and
-// above (30 ft or higher) unless the vehicle is farther away horizontally than
-// the target is high. Universal turrets and hand weapons are exempt. Lower
+// above (30 ft or higher) unless its horizontal distance exceeds the target's
+// height. Hand weapons and universal turrets ignore this limit. Lower
 // targets carry no elevation restriction. aimHeight below measures an elevated
 // firer's targets from the firer's own elevation.
 export const ELEVATED_TARGET_FEET=30;
