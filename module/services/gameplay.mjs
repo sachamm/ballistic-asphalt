@@ -16,7 +16,7 @@ import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptP
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
 import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS } from "../rules/flares.mjs";
-import { smokeLine, smokeLineLength, smokeLineKind, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
+import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, onFootDamage, trainingRound, sustainedLimit, nextSustained, interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction,installedPlantType } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
@@ -2677,6 +2677,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
     if(weapon.system.mount==="turret"&&!weapon.system.automatic)throw new Error("A rotating mount cannot use automatic fire.");
+    // Compendium 1990, p. 79: a streamer on automatic fires at once and then each turn in that same phase. That timing is not built.
+    if(cloudStreamer(weapon.system)&&!weapon.system.automatic)throw new Error("A cloud streamer's automatic fire is not supported yet; fire it by hand.");
     const groundRange=weapon.system.kind==="projectedSpikes"&&!weapon.system.automatic?finite(payload.groundRange,"Automatic ground distance",{min:0.25,max:weapon.system.maxRange??1000}):undefined;
     const person=crewActor(actor,payload.person,"driver");if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already acted this turn.");
     // The weapon (an Item of the vehicle) and the crew member's action are two documents: each is read back, the weapon first, and it is
@@ -3342,7 +3344,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // A flare round fired at a ground point lights the area around it (Compendium 1990, p. 81).
   const lightShot=ground&&data.flare===true;
   if(ground&&data.kind!=="projectedSpikes"&&!lineCounters&&!lightShot)throw new Error("This weapon has no supported ground effect.");
-  if(lineCounters&&!ground)throw new Error("Choose a ground point: a smoke rocket lays its line from the vehicle's side toward that point.");
+  if(lineCounters&&!ground)throw new Error(`Choose a ground point: a ${cloudStreamer(data)?"cloud streamer":"smoke rocket"} lays its line from the vehicle's side toward that point.`);
   // A spike counter must lie on the scene; a smoke line's point gives only a direction and may be any point.
   const point=!ground?null:lineCounters?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y"),rotation:0}:lightShot?{x:finite(payload.groundX,"Ground X",{min:0,max:source.parent.width?source.parent.width/tokenPose(source).scale:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0,max:source.parent.height?source.parent.height/tokenPose(source).scale:Infinity}),rotation:0}:{x:finite(payload.groundX,"Ground X",{min:0.25,max:source.parent.width?source.parent.width/tokenPose(source).scale-0.25:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0.25,max:source.parent.height?source.parent.height/tokenPose(source).scale-0.25:Infinity}),rotation:0};
   if(lightShot) {
@@ -3515,9 +3517,9 @@ function resolveShot(actor,shot,rolled,state) {
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields,report:({placed})=>`${actor.name}, ${weapon.name}: flare fired for light at (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))}); ${placed?`it lights ${FLARE_RADIUS} inches around that point for five turns`:"its light could not be marked on the scene, so it lights nothing"}.`};
   }
   if(shot.type==="line") {
-    // One ordinary smoke or tear gas field for each counter of the line, end to end from the vehicle's side.
+    // One ordinary smoke, tear gas or paint field for each counter of the line, end to end from the vehicle's side.
     const {source,scale,laid,fieldKind}=shot,name=roadNames[fieldKind],wide=SMOKE_COUNTER_WIDTH*scale,long=SMOKE_COUNTER_LENGTH*scale;
-    const fields=laid.counters.map(center=>({scene:source.parent,name:`${name} field`,at:center,data:{x:center.x*scale-wide/2,y:center.y*scale-long/2,rotation:laid.bearing,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:fieldKind==="irritant"?"#9aa86b":"#737b89",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...hazardTiming(fieldKind,state),created:state.turn,checked:[]},state)}}}}));
+    const fields=laid.counters.map(center=>({scene:source.parent,name:`${name} field`,at:center,data:{x:center.x*scale-wide/2,y:center.y*scale-long/2,rotation:laid.bearing,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:{irritant:"#9aa86b",paint:"#c9a34b"}[fieldKind]??"#737b89",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...hazardTiming(fieldKind,state),created:state.turn,checked:[]},state)}}}}));
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields,report:({placed})=>`${actor.name}, ${weapon.name}: ${name} line of ${fields.length} ${fields.length===1?"counter":"counters"} from its side${placed?" placed":"; not every counter could be placed"}.`};
   }
   const {attacks,damage,burstReports,training=false,carried=null}=rolled,own=rolled.hits,hits=[...own,...(carried?.hits??[])],{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;

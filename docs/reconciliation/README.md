@@ -71,8 +71,8 @@ In this order, because each step unlocks more entries than the next. Page refere
    high-temperature fuel for the igniting oil dispenser, and glow paint for the paint dispenser. The others each
    need a rule ([list](../rules-sources.md)). Mixed loads and free choice of round (p. 84) follow from it.
 4. **Larger and longer counters:** the heavy-duty smoke, paint, oil and igniting oil dispensers are entered with
-   their 2 by 1 inch counter, and the two ice dispensers with their ice patch (p. 79). Still to do: gas streamers
-   (p. 79), then one-shot dischargers (p. 85).
+   their 2 by 1 inch counter, the two ice dispensers with their ice patch, and the gas streamer with its three loads (p. 79). Still to do:
+   one-shot dischargers (p. 85).
 5. **Protection of single parts:** component armor, armored hubs, fire insulation (pp. 85–86).
 6. **Laser guidance:** targeting laser, guidance link, guided rockets (pp. 78, 83).
 7. **Flame clouds** (p. 79), after step 4.

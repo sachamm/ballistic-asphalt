@@ -38,7 +38,7 @@ test("each rocket weapon is sold with smoke at the plain price and with tear gas
   }
   assert.deepEqual([...AMMUNITION_VARIANTS.smokeRocket.weapons].sort(),Object.keys(ROCKETS).sort());
   assert.deepEqual([...AMMUNITION_VARIANTS.tearGasRocket.weapons].sort(),Object.keys(ROCKETS).sort());
-  assert.equal(Object.values(PRESETS).filter(preset=>preset.system.smokeLine).length,14);
+  assert.equal(Object.values(PRESETS).filter(preset=>preset.system.smokeLine&&!preset.system.lineKind).length,14);
   const weapons=Object.values(PRESETS).filter(preset=>preset.type==="weapon");
   assert.equal(new Set(weapons.map(preset=>weaponType(preset.system))).size,weapons.length,"every weapon entry stays distinguishable");
   assert.equal(auditEquipmentPresets().ok,true);

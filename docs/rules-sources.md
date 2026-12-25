@@ -8124,8 +8124,9 @@ fields are unchanged: the mark is new and off.
 - High-temperature fuel and glow paint are sold for the heavy igniting oil and paint dispensers too, since their
   pages offer them for any such weapon.
 
-**Not entered from this page yet.** The gas streamers (aimed side clouds five inches long), the cloud bomb and the
-flame cloud weapons (step 7). The two ice dispensers were entered later; see "Ice dispensers and ice patches".
+**Not entered from this page yet.** The cloud bomb and the flame cloud weapons, with the flame cloud streamer
+(step 7). The two ice dispensers and the gas streamer were entered later; see "Ice dispensers and ice patches"
+and "Cloud streamers".
 
 Tests: `tests/heavy-droppers.test.mjs`.
 
@@ -9014,3 +9015,37 @@ allows the Compendium and are declared with the dropped liquids, where the page 
 Saved worlds are unchanged: `ice` is a new field kind and nothing existing uses it.
 
 Tests: `tests/ice-droppers.test.mjs`.
+
+## Cloud streamers, December 25, 2026 (Issue #27, step 4)
+
+Source: Compendium, second edition (1990), p. 79. Each number was read from the page image. Names are ours.
+
+The weapon: 1 DP, $100, 50 lb, 1 space, 2 shots. It is sold with one of three loads; both shots are the same load.
+
+| Entry | A shot | Loaded | Its line is |
+|---|---|---|---|
+| Cloud streamer, smoke | $50, 25 lb | $200, 100 lb | Smoke |
+| Cloud streamer, tear gas | $100, 25 lb | $300, 100 lb | Tear gas |
+| Cloud streamer, paint | $50, 10 lb | $200, 70 lb | Paint |
+
+**The rule.** A shot lays a straight cloud 5 inches long and ½ inch wide out from the side the weapon is mounted
+on. It is built from five ordinary 1 by ½ inch cloud counters laid end to end, using the smoke rocket's line
+(`module/rules/smoke-rockets.mjs`, weapon fields `smokeLine` and the new `lineKind`). The firer picks a ground point
+to give the direction, which must lie in the mount's firing arc; there is no to-hit roll. Each counter then works
+and clears exactly as a dropped smoke, tear gas or paint cloud does. The weapon is declared with the dropped
+gases, where the page lists it.
+
+**Decisions, for Sacha to confirm.**
+- "Aimed like regular weapons" is read as: any direction inside the mount's arc, with the line still starting at
+  the vehicle's side. A turret mount may lay it in any direction.
+- The page prices no glow paint load for the streamer, so none is sold.
+
+**Not built.**
+- Automatic fire. The page has a streamer on automatic fire at once and then once a turn in that same phase, which
+  is not how automatic fire is timed here. The command refuses it for a streamer and says so.
+- Corner mounts (p. 55 allows them for streamers) wait for corner mounts in general.
+- The flame cloud streamer waits for flame clouds (step 7).
+
+Saved worlds are unchanged: `lineKind` is a new weapon field and is blank on every existing weapon.
+
+Tests: `tests/cloud-streamers.test.mjs`.
