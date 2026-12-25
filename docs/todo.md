@@ -182,8 +182,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   The status payloads are done (#19).
 - [x] Add fragmentation, needle, thermal and smoke/fire grenade blast profiles,
   shared actual payload dice, physical cover, nearby tires, phase-end injury and fire.
-- [ ] Finish concussion/flash/irritant/foam payloads, exposed riders and grenade
-  interactions with buildings and other destructible scene objects.
+- [ ] Finish exposed riders and grenade interactions with buildings and other
+  destructible scene objects.
   Flechette blasts now reach exposed cycle riders (#18), and structural blasts
   damage DP-rated fixed-obstacle Regions; explosive/thermal/white-phosphorus
   rider exposure, open-top crews and buildings remain. Concussion, flash, tear gas
