@@ -4,11 +4,13 @@
 import {readFile,writeFile,mkdir} from "node:fs/promises";
 import {resolve,dirname} from "node:path";
 import {createHash} from "node:crypto";
+import {execFileSync} from "node:child_process";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {releaseLinks} from "./release-plan.mjs";
 
 /** Semantic-version order: negative when a comes before b. */
 export function compareVersions(a,b) {
+  for(const version of [a,b])if(!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version??""))throw new Error(`Cannot compare version ${version}.`);
   const split=version=>{const at=version.indexOf("-");return at<0?[version.split("."),[]]:[version.slice(0,at).split("."),version.slice(at+1).split(".")];};
   const [coreA,preA]=split(a),[coreB,preB]=split(b);
   for(let i=0;i<3;i++)if(coreA[i]!==coreB[i])return Number(coreA[i])-Number(coreB[i]);
@@ -42,6 +44,8 @@ export async function checkPublicArchive(plan,sha256,request=fetch) {
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   if(!process.argv[2])throw new Error("Supply the published candidate's directory.");
   const directory=resolve(process.argv[2]),root=fileURLToPath(new URL("../",import.meta.url));
+  // Complete evidence and notes, and a manifest identical to the one in the archive.
+  execFileSync(process.execPath,[fileURLToPath(new URL("check-publishable.mjs",import.meta.url)),directory],{stdio:["ignore","ignore","inherit"]});
   const bytes=await readFile(resolve(directory,"system.json")),manifest=JSON.parse(bytes),evidence=JSON.parse(await readFile(resolve(directory,"verification-required.json"),"utf8"));
   const {path}=channelTarget(manifest,evidence.stage),target=resolve(root,path);
   let current;

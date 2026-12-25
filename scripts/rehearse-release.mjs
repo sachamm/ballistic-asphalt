@@ -21,7 +21,7 @@ try {
   const run=(name,...args)=>execFileSync(process.execPath,[join(clone,"scripts",name),...args],{cwd:clone,stdio:"inherit"});
   run("configure-release.mjs",repository,channel,version,stage);
   git(clone,"add","--all");
-  git(clone,"-c","user.name=Release rehearsal","-c","user.email=rehearsal@example.invalid","-c","commit.gpgsign=false","commit","--quiet","-m",`Rehearse ${version}`);
+  git(clone,"-c","user.name=Release rehearsal","-c","user.email=rehearsal@example.invalid","-c","commit.gpgsign=false","commit","--quiet","--allow-empty","-m",`Rehearse ${version}`);
   run("prepare-candidate.mjs",destination);
   console.log(`Rehearsal only: built from ${commit} plus a throwaway version commit. Do not publish these files.`);
 } finally {

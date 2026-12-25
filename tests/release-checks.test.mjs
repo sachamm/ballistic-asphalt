@@ -81,6 +81,7 @@ test("release notes need every policy field, both checksums and any skipped chec
 test("a channel only moves forward to its own version",()=>{
   const order=["0.2.0-alpha.1","0.2.0-alpha.2","0.2.0-alpha.10","0.2.0-beta.1","0.2.0","0.10.0","1.0.0-rc.1","1.0.0"];
   for(let i=1;i<order.length;i++){assert(compareVersions(order[i-1],order[i])<0,order[i]);assert(compareVersions(order[i],order[i-1])>0,order[i]);}
+  assert.throws(()=>compareVersions("0.2.0","0.2"),/Cannot compare/);
   const next=manifestFor("0.2.0-alpha.2","testing","alpha");
   assert.equal(channelTarget(next,"alpha",{version:"0.2.0-alpha.1"}).path,"channels/testing/system.json");
   for(const version of ["0.2.0-alpha.2","0.2.0"])assert.throws(()=>channelTarget(next,"alpha",{version}),/already offers/);

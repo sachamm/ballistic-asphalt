@@ -85,6 +85,7 @@ assets and completed notes. Verify the attachment hashes, then deliberately
 publish the release. Only after the release is available should the selected
 channel's root manifest be copied into its channel path and committed. Preserve
 the other channel. `node scripts/promote-channel.mjs <candidate-directory>` makes that
-edit in the worktree after downloading the public archive and matching its checksum.
+edit in the worktree. It first repeats `check-publishable.mjs`, then downloads the
+public archive and matches its checksum.
 It refuses an older or equal version. Keep prior public release assets immutable. Remote hosting,
 draft creation, public publication and channel promotion remain deliberate actions.

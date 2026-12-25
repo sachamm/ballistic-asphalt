@@ -45,6 +45,6 @@ export function releaseNoteProblems(notes,{version,commit,packageSha256,sourceSh
   if(!notes.split(/\r?\n/,1)[0].includes(version))problems.push("Release notes: the title does not name this version");
   for(const [label,value]of [["source commit",commit],["install archive checksum",packageSha256],["source archive checksum",sourceSha256]])if(!notes.includes(value))problems.push(`Release notes: missing the ${label}`);
   if(foundryBuild&&!noteSection(notes,"Tested Foundry build")?.includes(foundryBuild))problems.push(`Release notes: "Tested Foundry build" does not name ${foundryBuild}`);
-  for(const id of exceptions)if(!noteSection(notes,"Skipped or failed checks")?.includes(id))problems.push(`Release notes: "Skipped or failed checks" does not name ${id}`);
+  for(const id of exceptions)if(!noteSection(notes,"Skipped or failed checks")?.toLowerCase().includes(id))problems.push(`Release notes: "Skipped or failed checks" does not name ${id}`);
   return problems;
 }

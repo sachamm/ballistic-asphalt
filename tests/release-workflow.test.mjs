@@ -12,7 +12,7 @@ test("candidate preparation audits real archives, retains matching source and re
   const root=await mkdtemp(join(tmpdir(),"ba-candidate-")),project=fileURLToPath(new URL("../",import.meta.url));
   t.after(async()=>{assert(resolve(root).startsWith(resolve(tmpdir())+sep+"ba-candidate-"));await rm(root,{recursive:true,force:true});});
   for(const path of ["scripts","docs","module","templates","styles","lang","assets"])await mkdir(join(root,path));
-  for(const name of ["package.mjs","release-plan.mjs","configure-release.mjs","prepare-candidate.mjs","archive.mjs","check-release.mjs","check.mjs","release-files.mjs","release-content.mjs","release-evidence.mjs","release-notes.mjs","check-publishable.mjs"])await copyFile(join(project,"scripts",name),join(root,"scripts",name));
+  for(const name of ["package.mjs","release-plan.mjs","configure-release.mjs","prepare-candidate.mjs","archive.mjs","check-release.mjs","check.mjs","release-files.mjs","release-content.mjs","release-evidence.mjs","release-notes.mjs","check-publishable.mjs","promote-channel.mjs","rehearse-release.mjs"])await copyFile(join(project,"scripts",name),join(root,"scripts",name));
   await copyFile(join(project,"LICENSE"),join(root,"LICENSE"));
   for(const name of ["README.md","CHANGELOG.md","docs/licensing.md","docs/quick-start.md","docs/trip-mass.md","ballistic-asphalt.mjs"])await writeFile(join(root,name),"Original release-workflow fixture.\n");
   await writeFile(join(root,"system.json"),JSON.stringify({id:"ballistic-asphalt",version:"0.1.0"}));
@@ -22,6 +22,11 @@ test("candidate preparation audits real archives, retains matching source and re
   const run=(name,...args)=>execFileSync(process.execPath,[join(root,"scripts",name),...args],{cwd:root,encoding:"utf8",stdio:"pipe"});
   const commit=()=>git("-c","user.name=Release fixture","-c","user.email=fixture@example.invalid","commit","-m","Original fixture");
   git("init","--initial-branch=main");
+  git("add",".");commit();
+  const plan=["example/project","testing","0.2.0-alpha.1","alpha"],unconfigured=git("rev-parse","HEAD");
+  run("rehearse-release.mjs",...plan,join(root,"dist/rehearsal"));
+  assert.equal(JSON.parse(await readFile(join(root,"dist/rehearsal/system.json"),"utf8")).version,"0.2.0-alpha.1");
+  assert.equal(git("rev-parse","HEAD"),unconfigured);assert.equal(git("status","--porcelain"),"","A rehearsal must leave the repository alone");
   run("configure-release.mjs","example/project","testing","0.2.0-alpha.1","alpha");git("add",".");commit();
   const sha=git("rev-parse","HEAD");run("prepare-candidate.mjs");
   const output=join(root,"dist/candidate"),archive=join(output,"ballistic-asphalt-0.2.0-alpha.1.zip");
@@ -31,6 +36,8 @@ test("candidate preparation audits real archives, retains matching source and re
   assert.match(await readFile(join(output,"SHA256SUMS"),"utf8"),new RegExp(build.package.sha256));
   const evidence=JSON.parse(await readFile(join(output,"verification-required.json"),"utf8"));assert.equal(evidence.status,"awaiting archive verification");
   assert.throws(()=>run("prepare-candidate.mjs"),/empty candidate directory/);
+  run("rehearse-release.mjs",...plan,join(root,"dist/configured"));
+  assert.throws(()=>run("promote-channel.mjs",output),/Not ready to publish[\s\S]*install is pending/);
   assert.throws(()=>run("check-publishable.mjs",output),/install is pending[\s\S]*"Known limitations" is not finished/);
   for(const check of evidence.checks)Object.assign(check,{result:"passed",evidence:"Original fixture evidence."});
   evidence.foundryBuild="14.370";await writeFile(join(output,"verification-required.json"),JSON.stringify(evidence));
@@ -42,6 +49,9 @@ test("candidate preparation audits real archives, retains matching source and re
   assert.throws(()=>run("check-release.mjs",archive),/checksum mismatch/);
   git("tag","v0.2.0-alpha.1");assert.throws(()=>run("prepare-candidate.mjs"),/version tag already exists/);
   git("tag","-d","v0.2.0-alpha.1");
+  const link=execFileSync("git",["hash-object","-w","--stdin"],{cwd:root,input:"../secret.mjs",encoding:"utf8"}).trim();
+  git("update-index","--add","--cacheinfo",`120000,${link},module/link.mjs`);commit();git("checkout","--","module/link.mjs");
+  assert.throws(()=>run("package.mjs"),/symbolic link: .*module\/link\.mjs/);git("rm","-q","module/link.mjs");commit();
   git("checkout","-b","codex/incomplete");await writeFile(join(root,"unfinished.md"),"Unfinished work.\n");git("add",".");commit();
   assert.throws(()=>run("prepare-candidate.mjs"),/Integrate.*main/);
 });
