@@ -9259,7 +9259,7 @@ discharger). Each number was read from the page images.
 - One roll for each of the six armor facings and one for each tire. Each facing's roll is applied as a weapon
   hit on that facing, so damage past the armor goes inside in the usual order; the damage itself causes no
   further control roll, as with burning oil.
-- The fire modifier is applied once for each burning, on the facing with the least armor left. The 2038
+- The fire modifier is applied once for each burning, on the damaged facing with the least armor left. The 2038
   catalogue (p. 13) says once however many parts are damaged; the Compendium's table does not say.
 - Dischargers on a burned facing are checked for loss like on any weapon hit there. A fire suit protects the
   crew as it does from a flamethrower, and fire insulation halves the damage to an insulated part.

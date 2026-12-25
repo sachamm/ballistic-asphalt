@@ -172,3 +172,27 @@ test("in play the flame streamer lays five counters from its side, and the disch
   assert.match(once.report,/placed flame cloud field/);
   assert.deepEqual([once.flag().kind,once.item.system.ammunition.value],[FLAME_MIST,0]);
 });
+
+test("in play the cloud's fire modifier goes on the weakest facing that is burned, once",async()=>{
+  const {a}=await car();a.system.armor.left.value=5;a.system.handling=20;
+  // The tire's roll, then front, rear, left, right, top, underbody: the weakest facing (left) rolls 1 and takes nothing.
+  const rolls=[3,4,4,1,4,4,4];let next=0;
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const flame=this.formula==="1d6-1",one=flame?rolls[next++]??4:1;this.total=flame?one-1:/^\d+$/.test(this.formula)?Number(this.formula):this.formula==="2d6"?12:one;this.dice=/d/.test(this.formula)?[{results:[{result:one,active:true}]}]:[];return this;}};
+  cloud();
+  await command("move",a,{kind:"straight",distance:1});
+  assert.deepEqual(armorOf(a),{front:17,rear:17,left:5,right:17,top:17,underbody:17});
+  const effects=a.system.turnState.fireEffects??[];
+  assert.equal(effects.length,1,"one fire modifier for the burning, though its weakest facing took nothing");
+  assert.equal(effects[0].modifier,3);
+});
+
+test("in play a shroud that stops all the flame is the only cover named",async()=>{
+  const {a}=await car();
+  await a.createEmbeddedDocuments("Item",[
+    {name:"Shroud",type:"component",system:{kind:"wheelguard",location:"equipment",guardCorner:"front-left",armorType:"plastic",guardConfigured:true,guardRaised:true,guardArmor:{value:6,max:6},guardMetal:{value:0,max:0},durability:{value:1,max:1}}},
+    {name:"Hub",type:"component",system:{kind:"wheelHub",location:"equipment",guardCorner:"front-left",armorType:"plastic",guardConfigured:true,guardArmor:{value:2,max:2},durability:{value:1,max:1}}}]);
+  cloud();dice(4);a.system.handling=20;
+  const report=String(await command("move",a,{kind:"straight",distance:1}));
+  assert.match(report,/tire 1: flame 1d6-1[^;]*, 3 stopped by its shroud; 0 damage/);
+  assert.deepEqual([a.items.at(-2).system.guardArmor.value,a.items.at(-1).system.guardArmor.value,a.system.tires[0].value],[3,2,9]);
+});

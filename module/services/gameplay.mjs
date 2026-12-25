@@ -1021,15 +1021,17 @@ async function engulfVehicle(actor,effect,state,{control,heading,inherit,at,onLo
     const result=await roll(effect.engulf),amount=Math.max(0,result.total);
     const shroud=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===tire.corner),hub=hubForTire(actor.items.contents,actor.system.tires,index),covers=[shroud,hub].filter(Boolean);
     const through=throughWheelArmor(amount,covers.map(layer));
-    covers.forEach((item,place)=>{const before=layer(item),after=through.layers[place];if(after.plastic!==before.plastic||after.metal!==before.metal){armorLeft.set(item.id,after);changed.add(item.id);}});
+    const stopped=[];
+    covers.forEach((item,place)=>{const before=layer(item),after=through.layers[place];if(after.plastic!==before.plastic||after.metal!==before.metal){armorLeft.set(item.id,after);changed.add(item.id);stopped.push(item.system.kind==="wheelguard"?"shroud":"hub");}});
     const before=tire.value;tire.value=Math.max(0,before-through.tire);
-    reports.push(`${actor.name}, tire ${index+1}: flame ${rollReport(effect.engulf,result)}${amount-through.tire?`, ${amount-through.tire} stopped by its ${covers.map(item=>item.system.kind==="wheelguard"?"shroud":"hub").join(" and ")}`:""}; ${before-tire.value} damage`);
+    reports.push(`${actor.name}, tire ${index+1}: flame ${rollReport(effect.engulf,result)}${amount-through.tire?`, ${amount-through.tire} stopped by its ${stopped.join(" and ")}`:""}; ${before-tire.value} damage`);
   }
   const items=[...changed].map(id=>{const item=actor.items.get(id),left=armorLeft.get(id);return itemChange(id,{"system.guardArmor.value":left.plastic,...(item.system.kind==="wheelguard"?{"system.guardMetal.value":left.metal}:{}),"system.durability.value":left.plastic+left.metal>0?1:0});});
   reports.push(...await updateTires(actor,tires,state,heading,{control,onLoss,inherit,hit:{progress:null,items,value:{}}}));
-  const fireFace=weakestFacing(actor.system.armor,FACINGS);
-  for(const side of FACINGS) {
-    const result=await roll(effect.engulf),amount=Math.max(0,result.total);
+  // Every facing is rolled first: the fire modifier goes on the weakest facing that takes damage.
+  const burns=[];for(const side of FACINGS){const result=await roll(effect.engulf);burns.push({side,result,amount:Math.max(0,result.total)});}
+  const burned=burns.filter(burn=>burn.amount>0).map(burn=>burn.side),fireFace=burned.length?weakestFacing(actor.system.armor,burned):null;
+  for(const {side,result,amount} of burns) {
     if(!amount){reports.push(`${side} flame ${rollReport(effect.engulf,result)}: no damage`);continue;}
     reports.push(`${side} flame ${rollReport(effect.engulf,result)}`,await damageVehicle(actor,{side,amount,weapon:true,flameCloud:true,controlAmount:0,...(side===fireFace?{fireModifier:effect.fireModifier,burnDuration:effect.burnDuration}:{}),travelHeading:heading,inherit,controlAt:at,onLoss},state));
   }
