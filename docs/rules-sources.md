@@ -8987,7 +8987,7 @@ area sweeps, and grenades aimed at a lit point.
 **Limits.**
 - Line of sight to the lit target is not affected: a flare changes the night entry only.
 - The light reaches every level of a scene the marker is on.
-- The hand flare launcher (2038, p. 33) is still not entered; a person on foot has no ground-point shot yet.
+- The hand flare launcher (2038, p. 33) was added later: see "Hand flare launcher" below.
 
 Tests: `tests/flare-rounds.test.mjs`.
 
@@ -10607,3 +10607,31 @@ as the component `earthStation`: $700, 150 lb, 2 spaces, 1 DP. Each number was r
 
 Saved worlds are unchanged: the set-up record is a new field, empty on every existing item. Tests:
 `tests/earth-station.test.mjs`.
+
+## Hand flare launcher (#27)
+
+Source: 2038 Catalog Update (1988), p. 33. Hidden in a world until its GM allows the publication. Entered as the
+hand weapon `flareLauncher`: $300 empty, 1 GE, five flares at $10 each ($350 loaded). Each number was read from
+the page image.
+
+**The rule.**
+- Fired at a target it is an ordinary hand weapon: to hit 10, one die less 2, full damage to vehicles, fire
+  modifier 2, burn duration 0. A hand weapon's hit now carries its fire modifier to the vehicle's fire check
+  (`module/services/personal-combat.mjs`).
+- Fired for light it rolls nothing. It lights 20 inches around a point within 15 inches of the firer for five
+  turns, exactly as the rocket launcher's flare round does (`module/rules/flares.mjs`): at night a target in the
+  circle is fired at with a night entry no worse than -1. The action is `personalFlare`
+  (`module/services/personal-flare.mjs`), with its point and button on the launcher's row of the character sheet.
+- Either use spends one flare and the person's firing action for the turn. Firing on foot stops movement, as any
+  hand weapon does.
+
+**Decisions, for Sacha to confirm.**
+- A person in a vehicle measures the 15 inches from the vehicle's counter.
+- The light lasts the five turns the Compendium gives the launcher's flare round (p. 81); the catalogue page gives
+  no time and sends the reader to that rule.
+- Spare flares are bought as a standard clip of five by Classic's clip rule. The page prices only the flares.
+
+**Not built.**
+- A check on what the firer can see: a flare can be centered behind a wall. The rocket launcher's is the same.
+
+Saved worlds are unchanged. Tests: `tests/hand-flare-launcher.test.mjs`.
