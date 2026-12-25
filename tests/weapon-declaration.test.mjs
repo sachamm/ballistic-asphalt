@@ -19,7 +19,7 @@ test("every catalogue vehicle weapon falls under its heading (Classic pp. 55-56,
     flamethrower:["flame","heavyFlame","lightFlame"],
     droppedSolid:["mine","improvedMine","remoteMine","dualMine","remoteImprovedMine","dualImprovedMine","spikes","chaff","heavyChaff"],
     droppedLiquid:["oil","burningOil","heavyOil","heavyBurningOil","iceDropper","heavyIceDropper","oilDischarger","burningOilDischarger","iceDischarger"],
-    droppedGas:["paint","smoke","tearGasSmoke","heavyPaint","heavySmoke","smokeStreamer","tearGasStreamer","paintStreamer","flameCloud","heavyFlameCloud","flameStreamer","flameCloudDischarger","paintDischarger","glowPaintDischarger","smokeDischarger","tearGasDischarger"]
+    droppedGas:["paint","smoke","tearGasSmoke","heavyPaint","heavySmoke","cloudBomb","smokeStreamer","tearGasStreamer","paintStreamer","flameCloud","heavyFlameCloud","flameStreamer","flameCloudDischarger","paintDischarger","glowPaintDischarger","smokeDischarger","tearGasDischarger"]
   };
   // A weapon loaded with an ammunition variant is checked against its own weapon below.
   const variantOf=key=>PRESETS[key].flags["ballistic-asphalt"].ammunition?.weapon;

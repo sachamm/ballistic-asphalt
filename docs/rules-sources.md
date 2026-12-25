@@ -9321,7 +9321,7 @@ discharger). Each number was read from the page images.
 - A flame cloud does not melt ice: the page lists flamethrowers, burning oil and napalm mines.
 
 **Not built.**
-- The cloud bomb (p. 79), and mines set off by a burning cloud or burning oil.
+- Mines set off by a burning cloud or burning oil. (The cloud bomb has its own section below.)
 - The parts the page lists for large vehicles (fifth wheels, trailer hitches).
 
 Saved worlds are unchanged: the new field kinds appear only when a flame cloud weapon is fired.
@@ -10001,6 +10001,33 @@ Source: Compendium, second edition (1990), p. 92, and p. 88 for software. Each n
 - For software, the protector counts if it is working when the power plant is hit. When one hit damages both, the
   protector counts unless the hit destroyed it before reaching the power plant.
 - A saved part packed as cargo is no longer wired in: it loses its mark and stays at 0 DP.
+
+## Bursting smoke bomb, December 25, 2026 (Issue #27)
+
+Source: Compendium, second edition (1990), p. 79. Each number was read from the page image. "Bursting smoke bomb" is
+our name for the page's cloud bomb (key `cloudBomb`).
+
+- To hit 6, 1 DP, $1,000, 100 lb, 1 space, one shot. Point-blank bonuses do not apply.
+- It lays a heavy-duty smoke cloud (1 by 2 inches).
+- After two phases the cloud goes off: two dice to everything in or touching it, as a flame cloud harms what is in
+  it, and one die in a 2-inch burst radius, which does not harm vehicle parts.
+- If the roll is missed the cloud is ordinary smoke.
+
+**Decisions, for Sacha to confirm.**
+- The page lists it with the dropped gases and gives no target, so it is dropped as the heavy-duty smoke dispenser
+  drops its cloud, and the roll is two dice with nothing added: 6 or more and the charge mixes. The other reading
+  is an aimed shot with the firer's bonuses.
+- "After two phases": laid in phase 1, it bursts at the end of phase 3.
+- "Like a flame cloud": two dice are rolled once for each armor facing and once for each tire of every vehicle whose
+  counter is in or touching the cloud, with wheel shrouds and hubs taking tire damage first, exactly as a flame
+  cloud's damage is applied. The vehicle that dropped it is not spared if it is still touching the cloud.
+- People on foot in or touching the cloud take two dice each, whatever stands between them and its centre.
+- The 2-inch burst is measured from the cloud's centre. It gives one die to each person on foot within it who is not
+  already in the cloud, with cover worked out as for any burst. Vehicles take nothing from it.
+- The burst starts no fire: the page gives no fire values for it.
+- The smoke stays for its usual minute after the burst.
+- A cloud left from an earlier encounter does not burst.
+- One shot with no reload price: the page gives none, so it cannot be reloaded from the price list.
 
 ## Dart-stream gun, December 25, 2026 (Issue #27)
 

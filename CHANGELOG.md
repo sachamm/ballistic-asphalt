@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Bursting smoke bomb (Compendium, second edition, 1990, p. 79), for worlds
+  that allow it: one shot, $1,000. It lays a heavy-duty smoke cloud. On a
+  roll of 6 or more the cloud bursts two phases later: two dice to every
+  armor facing and tire of a vehicle in or touching it and to people in it,
+  one die to people within 2 inches. Otherwise it is plain smoke.
+
 - Armored hubs on cycles (Compendium, second edition, 1990, p. 85): each
   wheel takes two, one on each side. The hub on the side shot at meets the
   hit first.
