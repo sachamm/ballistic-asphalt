@@ -47,7 +47,8 @@ import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,deepWaterDropRefusal,wate
 import {SURFACES,BANKS,roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect,offroadTireWear,weatherDifficulty} from "../rules/conditions.mjs";
 import {SLICK_SOURCE,slickDamage,slickFieldHazard,slickSlip} from "../rules/racing-slicks.mjs";
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,droppedFieldKind,droppedFieldSize,linkedWeapons,installedWorking,beamPowerWorking,beamPowerRefusal,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
-import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
+import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
+import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
 import {workingWheelguards,wheelguardIntercept} from "../rules/wheelguards.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment,mayRemoveEquipment,REMOVE_AFTER_BUILD,mayAddEquipment,ADD_AFTER_BUILD} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehicle,mechanismUnits} from "./linked-deployments.mjs";
@@ -1465,7 +1466,8 @@ const injureQueued=(person,amount,state,{progress=null,...options}={})=>protecte
 function hitInputs(actor,hit,state,exteriorBarrier=false) {
   const data=actor.system,side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
   const installed=actor.items.contents.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar),items={};
-  const component=item=>{items[item.id]={pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0};return {id:`item:${item.id}`,value:item.system.durability.value};};
+  // Component armor counts as more DP of the part it is around (Compendium 1990 p. 85); a part without any reads as it always did.
+  const component=item=>{const armor=componentArmorShield(item.system);items[item.id]={pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0,...(armor?{armor}:{})};return {id:`item:${item.id}`,value:item.system.durability.value+armor};};
   // A discharger is outside the armor (Compendium 1990 p. 85): it is never a component a penetrating hit reaches.
   const weapons=mount=>installed.filter(item=>item.type==="weapon"&&item.system.mount===mount&&!isDischarger(item.system)).map(component);
   const people=occupants(actor,state).filter(person=>person.id!==sidecarRiderId(actor)),gear={};
@@ -1501,10 +1503,11 @@ function vehicleHitPlan(inputs,hit,rolls) {
   if(Object.keys(shields).length)result=interior(shields);
   const far=!hit.turret&&result.remaining?penetrateArmor({amount:result.remaining,plastic:inputs.faces[opposite].plastic,metal:inputs.faces[opposite].metal,...rules}):null;
   const items=[],crew=[];
-  const record=(id,value)=>{const info=inputs.items[id],rockets=info?.pod?{rockets:info.rockets}:{};const from={durability:value,...rockets};return {id,from,to:{durability:value,...rockets}};};
+  // `value` is the part's DP with its component armor; the armor is lost first.
+  const record=(id,value)=>{const info=inputs.items[id],rockets=info?.pod?{rockets:info.rockets}:{},armor=Number.isSafeInteger(info?.armor)&&info.armor>0?Math.min(info.armor,value):0,from={durability:value-armor,...rockets,...(armor?{armor}:{})};return {id,from,to:{...from}};};
   for(const change of result.changes) {
     const [kind,id]=change.id.split(":"),event=result.events.find(event=>event.id===change.id);
-    if(kind==="item"){const entry=record(id,[...inputs.near,...inputs.center.flat(),...inputs.far,...inputs.turret].find(entry=>entry.id===change.id).value);entry.to.durability=change.value;if(entry.from.rockets!==undefined)entry.to.rockets=Math.max(0,entry.from.rockets-2*Math.max(0,entry.from.durability-change.value));items.push(entry);}
+    if(kind==="item"){const entry=record(id,[...inputs.near,...inputs.center.flat(),...inputs.far,...inputs.turret].find(entry=>entry.id===change.id).value);const left=componentArmorSplit(entry.from.durability,entry.from.armor??0,change.value);entry.to.durability=left.durability;if(entry.from.armor!==undefined)entry.to.armor=left.armor;if(entry.from.rockets!==undefined)entry.to.rockets=Math.max(0,entry.from.rockets-2*Math.max(0,entry.from.durability-left.durability));items.push(entry);}
     if(kind==="crew")crew.push({id,received:event?.received??0,kit:personal[id]?.kit??null,vest:personal[id]?.vest??null});
   }
   const fire=hit.fireModifier&&(!inputs.armorType.toLowerCase().includes("fireproof")||armor.remaining>0)?{modifier:hit.fireModifier,expires:inputs.turn+(hit.burnDuration??0)}:null;
@@ -1599,9 +1602,9 @@ async function damageInterior(actor,hit,progress) {
   }
   const plan=interiorComponentDamage(interiorComponents(actor.items.contents),amount);
   const gasPaths=gasHitPaths(actor,plan.map(entry=>({id:entry.id,loss:entry.from.durability-entry.to.durability})),hit,encounter());
-  const paths=entry=>({"system.durability.value":entry.to.durability,...(entry.to.rockets!==undefined?{"system.rockets":entry.to.rockets}:{}),...gasPaths.get(entry.id)});
+  const paths=entry=>({"system.durability.value":entry.to.durability,...(entry.to.rockets!==undefined?{"system.rockets":entry.to.rockets}:{}),...(entry.to.armor!==undefined?{"system.componentArmor.value":entry.to.armor}:{}),...gasPaths.get(entry.id)});
   // Its inputs are the components it reaches and their DP and rockets, read again before the write.
-  const reached=target=>interiorComponents(target.items.contents).map(item=>[item.id,item.system.durability.value,item.system.rockets??0]);
+  const reached=target=>interiorComponents(target.items.contents).map(item=>[item.id,item.system.durability.value,item.system.rockets??0,...(componentArmorShield(item.system)?[componentArmorShield(item.system)]:[])]);
   await stepUpdate(actor,progress,"interior",plan.length?{items:plan.map(entry=>itemChange(entry.id,paths(entry)))}:{},`${actor.name}: the interior blast damage`,{items:plan.map(({id,from,to})=>({id,from,to}))},progress?stepBase(actor,reached):null);
   await refreshHandlingEquipment(actor);
   const parts=plan.map(entry=>`${entry.name} DP ${entry.from.durability} → ${entry.to.durability}${entry.to.durability?"":" (destroyed)"}`);
@@ -1730,7 +1733,7 @@ function storedPlan(actor,hit,record) {
 // The fields an item write sets.
 // What a hit's plan read: its inputs but the turn.
 const hitFacts=({turn,...facts})=>facts;
-const ITEM_PATHS={durability:"system.durability.value",rockets:"system.rockets"};
+const ITEM_PATHS={durability:"system.durability.value",rockets:"system.rockets",armor:"system.componentArmor.value"};
 // A vehicle hit's steps, each once when queued: damage (armor, fire, items in one update), each crew injury, airfoils and hazard; dependents and handling equipment are worked out again from what is saved.
 async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   const record=plan.record;
@@ -1743,7 +1746,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     for(const {id,received} of record.crew??[])if(!game.actors.get(id))throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing was applied. ${RECONCILE}`);};
     if(progress)crewCheck();
     // So do its item values: a weapon destroyed or reloaded meanwhile is never restored.
-    if(progress)for(const entry of plan.items){const item=actor.items.get(entry.id),now={durability:item?.system.durability.value,rockets:item?.system.rockets??0};if(!item||Object.keys(entry.from).some(field=>now[field]!==entry.from[field]))throw new Error(`${actor.name}: ${item?.name??"an item"} this hit damages changed since it struck or is gone; nothing was applied. Restore it to retry. ${RECONCILE}`);}
+    if(progress)for(const entry of plan.items){const item=actor.items.get(entry.id),now={durability:item?.system.durability.value,rockets:item?.system.rockets??0,armor:item?.system.componentArmor?.value??0};if(!item||Object.keys(entry.from).some(field=>now[field]!==entry.from[field]))throw new Error(`${actor.name}: ${item?.name??"an item"} this hit damages changed since it struck or is gone; nothing was applied. Restore it to retry. ${RECONCILE}`);}
     // Every other fact the plan read (each item's place, mount, pod and rockets, the cage, doors and crew) must be as it was read.
     if(progress&&!sameFacts(hitFacts(inputs),hitFacts(hitInputs(actor,hit,state))))throw new Error(`${actor.name}: an item or crew member this hit's damage was worked out from was moved, reconfigured, added or removed since it struck; nothing was applied. Restore it to retry. ${RECONCILE}`);
     const update={};
@@ -2504,6 +2507,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="assignAiming")return assignAiming(actor,payload,state);
   if(action==="configureSeat")return configureSeat(actor,payload,state);
   if(action==="configureWheelguard")return configureWheelguard(actor,payload,state);
+  if(action==="configureComponentArmor")return configureComponentArmor(actor,payload,state);
   if(action==="configureGuardPair")return configureGuardPair(actor,payload,state);
   if(action==="configureTurret")return configureTurret(actor,payload,state);
   if(action==="removeEquipment"){if(!mayRemoveEquipment(actor,user))throw new Error(REMOVE_AFTER_BUILD);return removeEquipment(actor,payload.itemId,state);}

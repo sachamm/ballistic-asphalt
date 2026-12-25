@@ -118,6 +118,7 @@ import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weapo
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {repairableArmorTargets} from "../rules/armor-repair.mjs";
 import {MAX_FALL_INCHES} from "../rules/jumping.mjs";
+import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorFits,componentArmorFitted,componentArmorLeft} from "../rules/component-armor.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
 const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){return `unavailable (${error.message})`;}};
 // Whether an obstacle choice offers any obstacle (beyond its empty option).
@@ -456,6 +457,7 @@ function recordSheet(Base) {
         installArmor: function(event,target) {return this._command("installArmor",{stock:target.dataset.stock,person:this._input("mechanic"),tools:this._input("serviceTools")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
         configureSeat: function(event,target) {const row=target.closest("li");return this._command("configureSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-seat-person]')?.value,harness:row.querySelector('[data-seat-harness]')?.checked});},
+        configureComponentArmor: function(event,target) {return this._command("configureComponentArmor",{itemId:target.dataset.itemId,points:Number(target.closest("li").querySelector('[data-component-armor]')?.value)});},
         configureWheelguard: function(event,target) {const row=target.closest("li");return this._command("configureWheelguard",{itemId:target.dataset.itemId,corner:row.querySelector('[data-guard-corner]')?.value,plastic:Number(row.querySelector('[data-guard-plastic]')?.value),metal:Number(row.querySelector('[data-guard-metal]')?.value)});},
         configureGuardPair: function(event,target) {const row=target.closest("li");return this._command("configureGuardPair",{itemId:target.dataset.itemId,members:[...row.querySelectorAll('[data-guard-member]:checked')].map(input=>input.value),raised:row.querySelector('[data-guard-initial]')?.checked});},
         deployGuardPair: function(event,target) {return this._command("deployGuardPair",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
@@ -1778,6 +1780,8 @@ function recordSheet(Base) {
         hasEquipment: document.documentName === "Actor" && document.type === "vehicle",
         linkCommandHelp:vehicle&&inspector?linkCommandHelp({sheetId:this.id,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state,labels:linkLabels}):{},
         automaticGroundProfiles:vehicle&&inspector?document.items.filter(item=>item.system.kind==="projectedSpikes"&&item.system.location!=="cargo").map(item=>({name:item.name,distance:item.system.automaticGroundRange,configured:item.system.automaticGroundRange>=0.25,automatic:item.system.automatic})):[],
+        // Component armor (Compendium 1990 p. 85): shown when the world allows the book, or when a part already carries some.
+        componentArmor:vehicle&&vehicleFamily(document.system.design.body)!=="cycle"?(rows=>rows.some(row=>row.fitted)||worldPublications().has(COMPONENT_ARMOR_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar&&componentArmorFits(item)).map(item=>({id:item.id,name:item.name,fitted:componentArmorFitted(item.system),left:componentArmorLeft(item.system),max:COMPONENT_ARMOR_MAX}))):[],
         wheelguards:vehicle?document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,corner:item.system.guardCorner||"Unassigned",plastic:item.system.guardArmor?.max??0,metal:item.system.guardMetal?.max??0,remaining:`${item.system.guardArmor?.value??0} armor + ${item.system.guardMetal?.value??0} metal`,positions:[...new Set(wheelPositions(document.system.design,document.system.design.wheels))].map(value=>({value,label:value,selected:value===item.system.guardCorner}))})):[],
         remoteMineFields:vehicle&&state.active?remoteMineFields(document,state):[],
         searchlights:vehicle?installedLights(document).map((item,index)=>({id:item.id,number:index+1,name:item.name,condition:`${item.system.durability.value} / ${item.system.durability.max} DP`,last:searchlightStatus(item.system.searchlightState,{active:state.active,turn:`${state.id}:${state.turn}`})})):[],

@@ -6,6 +6,7 @@
 // every interior component takes the full damage roll.
 import {GRENADE_BLASTS} from "./grenade-payloads.mjs";
 import {die} from "./validation.mjs";
+import {componentArmorShield,componentArmorSplit} from "./component-armor.mjs";
 
 // Whether a payload does blast damage (the GRENADE_BLASTS payloads). Smoke,
 // paint, burning oil and the inert device do none, so no interior damage.
@@ -25,7 +26,8 @@ export function interiorComponents(items) {
 export function interiorComponentDamage(components,roll) {
   die(roll);
   return components.filter(item=>item.system.durability.value>0).map(item=>{
-    const before=item.system.durability.value,after=Math.max(0,before-roll),pod=Boolean(item.system.rocketPod),rockets=item.system.rockets??0;
-    return {id:item.id,name:item.name,from:{durability:before,...(pod?{rockets}:{})},to:{durability:after,...(pod?{rockets:Math.max(0,rockets-2*(before-after))}:{})}};
+    // Component armor stops the blast before the part (Compendium 1990 p. 85).
+    const before=item.system.durability.value,armor=componentArmorShield(item.system),left=componentArmorSplit(before,armor,before+armor-roll),after=left.durability,pod=Boolean(item.system.rocketPod),rockets=item.system.rockets??0;
+    return {id:item.id,name:item.name,from:{durability:before,...(pod?{rockets}:{}),...(armor?{armor}:{})},to:{durability:after,...(pod?{rockets:Math.max(0,rockets-2*(before-after))}:{}),...(armor?{armor:left.armor}:{})}};
   });
 }

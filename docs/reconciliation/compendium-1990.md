@@ -153,7 +153,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Radar-seeking rockets | New | Radar rules | No | 83 |
 | Laser battery | New | Second power store beside the plant | No | 83 |
 | Bomb rack | New | Aircraft (#28) | No | 82 |
-| Component armor | New | Armor around one internal component | No | 85 |
+| Component armor | New | Armor around one internal component | Part | 85 |
 | Fire insulation for components | New | Fire and flame damage by component | No | 86 |
 | Armored wheel hubs | New | A second guard roll after the wheelguard, from the side only | No | 85 |
 | Fake wheelguards and hubs | New | Look real but stop no damage; lost to the first hit | No | 86 |

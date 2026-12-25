@@ -8,6 +8,9 @@ import {tireCondition} from "../rules/tires.mjs";
 import {wheelguardConstruction} from "../rules/wheelguards.mjs";
 import {ARMOR} from "../rules/construction.mjs";
 import {finite} from "../rules/validation.mjs";
+import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits} from "../rules/component-armor.mjs";
+import {requireAllowedSource} from "../rules/publications.mjs";
+import {worldPublications} from "./publications.mjs";
 
 export function operationalItems(actor) {
   const detachedSidecar = !actor.system.design?.sidecar || actor.system.sidecar?.attached === false;
@@ -38,6 +41,23 @@ export async function configureWheelguard(actor,payload,state) {
   await item.update({"system.guardCorner":payload.corner,"system.armorType":proposed.armorType,"system.guardConfigured":true,"system.guardArmor":{value:item.system.guardConfigured?Math.min(item.system.guardArmor.value,plastic):plastic,max:plastic},"system.guardMetal":{value:item.system.guardConfigured?Math.min(item.system.guardMetal.value,metal):metal,max:metal}});
   await refreshHandlingEquipment(actor);
   return `${item.name}: assigned to ${payload.corner}; ${plastic} armor and ${metal} metal points installed.`;
+}
+
+// Fits, changes or removes the component armor around one installed part (Compendium 1990 p. 85), between
+// encounters. Its price, weight and space are counted by construction. New armor is whole; armor refitted to fewer
+// points keeps no more than it had left.
+export async function configureComponentArmor(actor,payload,state) {
+  if(state.active)throw new Error("Fit component armor between encounters.");
+  const item=actor.items.get(payload.itemId);
+  if(!item||item.system.location==="cargo"||!componentArmorFits(item))throw new Error("Choose an installed weapon or the power plant.");
+  const fitted=finite(payload.points,"Component armor points",{min:0,max:COMPONENT_ARMOR_MAX,integer:true}),before=componentArmorFitted(item.system);
+  if(fitted)requireAllowedSource("Component armor",COMPONENT_ARMOR_SOURCE,worldPublications());
+  const proposed=actor.items.contents.map(other=>({type:other.type,system:other.id===item.id?{...other.system,componentArmor:{value:fitted,max:fitted}}:other.system}));
+  const errors=componentArmorErrors(proposed,{cycle:vehicleFamily(actor.system.design.body)==="cycle"});
+  if(fitted&&errors.length)throw new Error(errors[0]);
+  const left=before?Math.min(item.system.componentArmor.value,fitted):fitted;
+  await item.update({"system.componentArmor":{value:left,max:fitted}});
+  return fitted?`${item.name}: ${fitted} ${fitted===1?"point":"points"} of component armor fitted${left<fitted?` (${left} left)`:""}.`:`${item.name}: component armor removed.`;
 }
 
 export async function settleAerodynamics(actor,side,amount) {
