@@ -12,6 +12,7 @@ import {DUELTRACK_REPAIR_SOURCE,engineUpkeep} from "../rules/engine-repair.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {isRacingBody} from "../rules/vehicles.mjs";
 import {worldPublications} from "./publications.mjs";
+import {BOOST_REFILL,boostBottleItem,bottleSpent} from "../rules/engine-boost.mjs";
 
 const gallonsText=value=>`${value} gallon${value===1?"":"s"}`;
 // Whether every changed tank reads back at its planned fuel.
@@ -44,6 +45,17 @@ export async function fuelService(actor,payload) {
     const result=await applyFundsTransaction(actor,{delta:-cost,kind:"service-upkeep",label,insufficient:`${months===1?"A month":`${months} months`} of engine upkeep requires $${cost} from the vehicle's service funds.`},{"system.service":service});
     if(result?.cancelled||actor.system.service?.log?.length!==service.log.length||actor.system.service.log.at(-1)?.operation!=="upkeep")throw new Error(`${actor.name}: the upkeep was not confirmed saved; check its funds before trying again.`);
     return `${actor.name}: paid $${cost} for ${label} (${racing?"racing":"duelling"} vehicle, $${cost/months} a month).`;
+  }
+  if(payload.operation==="refillBoost") {
+    // Dueltrack (1986) p. 7: a used boost bottle is refilled for $200. Its publication must be allowed.
+    requireAllowedSource("A boost bottle refill",BOOST_REFILL.source,worldPublications());
+    const spent=items.filter(item=>boostBottleItem(item)&&item.system.location!=="cargo"&&!item.system.onSidecar&&item.system.durability.value>0&&bottleSpent(item));
+    if(!spent.length)throw new Error("This vehicle has no used boost bottle to refill.");
+    const bottles=spent.length===1?"1 boost bottle":spent.length+" boost bottles",cost=BOOST_REFILL.cost*spent.length,label="refill of "+bottles;
+    service.log.push({operation:"refillBoost",target:label,cost,minutes:0,success:true});
+    const result=await applyFundsTransaction(actor,{delta:-cost,kind:"service-refillBoost",label,insufficient:"Refilling "+bottles+" requires $"+cost+" from the vehicle's service funds."},{"system.service":service,items:spent.map(item=>itemPatch(item,{"system.gas.spent":false}))});
+    if(result?.cancelled||spent.some(item=>bottleSpent(actor.items.get(item.id))))throw new Error(actor.name+": the refill was not confirmed saved; check its bottles and funds before trying again.");
+    return actor.name+": refilled "+bottles+" for $"+cost+".";
   }
   const tanks=usableTanks(items);
   if(!tanks.length)throw new Error("This vehicle has no usable fuel tank.");

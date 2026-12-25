@@ -26,7 +26,7 @@ export const FUEL_PRICE=40;
 export const GAS_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:52});
 // Our own names for the four tank types and the engine modifications.
 export const FUEL_TANK_NAMES=Object.freeze({light:"Light",reinforced:"Reinforced",baffled:"Baffled",armored:"Armored"});
-export const ENGINE_MOD_NAMES=Object.freeze({carburetor:"Single carburetor",multibarrel:"Multi-barrel carburetor",headers:"Tuned exhaust",blueprinting:"Hand-balanced build",turbo:"Turbocharger",variableTurbo:"Variable turbocharger",supercharger:"Supercharger"});
+export const ENGINE_MOD_NAMES=Object.freeze({carburetor:"Single carburetor",multibarrel:"Multi-barrel carburetor",headers:"Tuned exhaust",blueprinting:"Hand-balanced build",turbo:"Turbocharger",variableTurbo:"Variable turbocharger",supercharger:"Supercharger",turboSupercharger:"Combined turbocharger and supercharger"});
 // A new, full tank's item data.
 export function fuelTankPart(type,gallons) {
   const tank=fuelTank(type,gallons);
@@ -62,8 +62,13 @@ export const ENGINE_MODS=Object.freeze({
   blueprinting:{power:10,price:0.5},
   turbo:{power:25,flat:1000,perFactor:1,acceleration:5,lag:true},
   variableTurbo:{power:25,flat:2000,perFactor:1},
-  supercharger:{power:40,flat:3000,perFactor:1,acceleration:5,mpg:-1,engineWeight:0.2,spaces:1,minimumSize:150}
+  supercharger:{power:40,flat:3000,perFactor:1,acceleration:5,mpg:-1,engineWeight:0.2,spaces:1,minimumSize:150},
+  // 2036 Catalog Update (1986), p. 37: one unit doing both jobs. It adds no power factors: 5 mph of acceleration at
+  // any speed, 5 more from 40 mph, and 20 mph of top speed. It replaces the other three, and has its own publication.
+  turboSupercharger:{power:0,flat:3500,acceleration:5,fastAcceleration:5,fastFrom:40,topSpeed:20,engineWeight:0.25,spaces:2,source:Object.freeze({publication:"catalog-2036-1986",page:37})}
 });
+// The publication a modification needs besides the engine's own, or null.
+export const engineModSource=mod=>ENGINE_MODS[mod]?.source??null;
 // The boost bottle: a separate one-space part, not a change to the engine (p. 53).
 export const NITROUS=Object.freeze({cost:500,weight:20,spaces:1,acceleration:10,topSpeedFactor:1.5,turns:5,fuel:1,faultModifier:-3,slowing:10});
 // A gasoline vehicle needs this to fire beam weapons or run power-hungry electronics (p. 83).
@@ -80,7 +85,8 @@ export function gasEngine(key,mods=[]) {
   if(mods.includes("carburetor")&&mods.includes("multibarrel"))errors.push("Fit one carburetor system, not both.");
   if(mods.includes("turbo")&&mods.includes("variableTurbo"))errors.push("Fit only one turbocharger system.");
   if(mods.includes("supercharger")&&gasEngineSize(key)<ENGINE_MODS.supercharger.minimumSize)errors.push("A supercharger needs an engine of at least 150 cubic inches.");
-  let percent=0,price=cost,extraWeight=0,extraSpaces=0,mileage=mpg,acceleration=0,laggedAcceleration=0;
+  if(mods.includes("turboSupercharger")&&["turbo","variableTurbo","supercharger"].some(mod=>mods.includes(mod)))errors.push("The combined turbocharger and supercharger replaces a turbocharger or a supercharger; fit it alone.");
+  let percent=0,price=cost,extraWeight=0,extraSpaces=0,mileage=mpg,acceleration=0,laggedAcceleration=0,topSpeed=0;
   for(const mod of mods) {
     const part=ENGINE_MODS[mod];
     percent+=part.power;
@@ -89,9 +95,10 @@ export function gasEngine(key,mods=[]) {
     // The single carburetor costs only 1 mpg on an engine whose base mileage is under 10 (p. 52).
     mileage+=mod==="carburetor"&&mpg<10?-1:part.mpg??0;
     if(part.lag)laggedAcceleration+=part.acceleration;else acceleration+=part.acceleration??0;
+    topSpeed+=part.topSpeed??0;
   }
   return {key,mods:[...mods],cost:price,weight:weight+extraWeight,spaces:spaces+extraSpaces,dp,basePower:power,power:power*(100+percent)/100,
-    mpg:Math.max(0,mileage),acceleration,laggedAcceleration,errors};
+    mpg:Math.max(0,mileage),acceleration,laggedAcceleration,topSpeed,errors};
 }
 
 // Acceleration uses the same power-to-weight steps as an electric plant; top speed uses 240 in place of 360 (p. 55).

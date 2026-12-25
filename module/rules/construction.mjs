@@ -208,6 +208,11 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const errors = [...guardErrors,...tankErrors,...(engine?.errors??[])];
   if(gas&&!tanks)errors.push("A combustion engine needs an installed fuel tank.");
   if(mainItems.some(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location==="cargo"))errors.push("Install a beam battery in the vehicle, not in cargo.");
+  // A boost bottle feeds a combustion engine (Compendium 1990 p. 53).
+  if(items.some(item=>(item.system??item).kind==="boostBottle")) {
+    if(!gas)errors.push("A boost bottle needs a combustion engine.");
+    if(items.some(item=>(item.system??item).kind==="boostBottle"&&((item.system??item).location==="cargo"||(item.system??item).onSidecar)))errors.push("Install a boost bottle in the main vehicle, not in cargo or on a sidecar.");
+  }
   let sidecarResult = null;
   if (sidecar) {
     choice(sidecarArmorType, Object.keys(ARMOR), "sidecar armor type");
@@ -301,7 +306,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // a plain turbocharger's waits for turbo lag in play and is not part of the design's figure.
   const stats = gas ? gasPerformance(power, totalWeight) : performance(power, totalWeight);
   if (!stats.acceleration) errors.push("Insufficient power to move the loaded vehicle.");
-  else if (engine) stats.acceleration += engine.acceleration;
+  else if (engine) { stats.acceleration += engine.acceleration; stats.topSpeed += engine.topSpeed; }
   const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);
   return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, power, powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : small ? plantDP * 25 : plantSpaces * 50, ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
 }

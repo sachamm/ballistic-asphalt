@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Turbo lag and the boost bottle (Compendium, second edition, 1990,
+  pp. 52-53): a turbocharger's extra acceleration now waits for a turn at
+  full acceleration, and a boost bottle gives five turns of extra
+  acceleration and top speed for a firing action, a gallon of fuel and a
+  fault roll. A new publication switch, 2036 Catalog Update (1986), adds the
+  combined turbocharger and supercharger (p. 37).
 - A combustion engine's faults can now be repaired as a service job
   (Compendium, second edition, 1990, p. 53). A new publication switch,
   Dueltrack (1986), adds the cooling and fuel fault repairs, fuel tank repair

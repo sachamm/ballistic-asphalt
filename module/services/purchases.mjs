@@ -7,7 +7,8 @@ import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType} from "../rules/construction.mjs";
-import {ENGINE_MODS,GAS_SOURCE,beamBatteryPart,fuelTankPart,isGasEngine} from "../rules/gasoline.mjs";
+import {ENGINE_MODS,ENGINE_MOD_NAMES,GAS_SOURCE,beamBatteryPart,engineModSource,fuelTankPart,isGasEngine} from "../rules/gasoline.mjs";
+import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,originalEnginePlan,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
 import {builtTires,removedTireEntry,tireRecord,tireTypeChange} from "../rules/tire-change.mjs";
@@ -217,7 +218,10 @@ export function plantPurchaseRequest(actor,payload={}) {
   requireAllowedSource("A combustion engine",GAS_SOURCE,worldPublications());
   // Its tank must already be in the vehicle, and a tank is fitted only beside a combustion engine.
   if(!isGasEngine(design.plant))throw new Error("An electric vehicle cannot be changed to a combustion engine through the paid services: its fuel tank cannot be fitted first. The GM rebuilds the vehicle instead.");
-  return quoted(actor,purchasedPlantPart(design,plant,engineModList(payload.mods,plant===design.plant?design.engineMods??[]:[])));
+  const mods=engineModList(payload.mods,plant===design.plant?design.engineMods??[]:[]);
+  // A modification from another book needs that book too, unless the design already carries it.
+  for(const mod of mods)if(engineModSource(mod)&&!(design.engineMods??[]).includes(mod))requireAllowedSource(ENGINE_MOD_NAMES[mod],engineModSource(mod),worldPublications());
+  return quoted(actor,purchasedPlantPart(design,plant,mods));
 }
 const quoted=(actor,part)=>({part,quote:accessoryPurchaseQuote(actor,part)});
 // The modifications named for a bought engine: a list, or names separated by commas; none named gives `fallback`.
@@ -230,10 +234,10 @@ export function engineModList(mods,fallback=[]) {
 // A fuel tank or a beam battery for a combustion-engined vehicle (Compendium 1990 pp. 52 and 83; issue #28), bought
 // and installed like any accessory. A tank is priced empty and arrives empty; fuel is bought by the gallon.
 export function enginePartRequest(actor,payload={}) {
-  if(!isGasEngine(actor.system.design.plant))throw new Error("Fuel tanks and beam batteries are fitted only to a combustion-engined vehicle.");
-  const kind=choice(payload.part,["fuelTank","beamBattery"],"engine part");
-  const part=kind==="fuelTank"?fuelTankPart(payload.tank,finite(Number(payload.gallons),"Tank capacity",{min:1,integer:true})):beamBatteryPart();
-  requireAllowedSource(kind==="fuelTank"?"A fuel tank":"A beam battery",part.flags["ballistic-asphalt"].source,worldPublications());
+  if(!isGasEngine(actor.system.design.plant))throw new Error("Fuel tanks, beam batteries and boost bottles are fitted only to a combustion-engined vehicle.");
+  const kind=choice(payload.part,["fuelTank","beamBattery","boostBottle"],"engine part");
+  const part=kind==="fuelTank"?fuelTankPart(payload.tank,finite(Number(payload.gallons),"Tank capacity",{min:1,integer:true})):kind==="boostBottle"?boostBottlePart():beamBatteryPart();
+  requireAllowedSource(kind==="fuelTank"?"A fuel tank":kind==="boostBottle"?"A boost bottle":"A beam battery",part.flags["ballistic-asphalt"].source,worldPublications());
   if(kind==="fuelTank")part.system.gas.fuel=0;
   return quoted(actor,part);
 }
