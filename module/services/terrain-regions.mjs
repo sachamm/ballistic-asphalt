@@ -13,7 +13,7 @@ import {drownPlant} from "./drowning.mjs";
 import {wheelPoint,knownWheelPosition,footprintSurface,surfaceRulesApply,unmarkedGroundSetting,UNMARKED_GROUND_FLAG,DEFAULT_UNMARKED_GROUND} from "../rules/surface-footprint.mjs";
 
 const ID="ballistic-asphalt";
-const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
+const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle",curb:"curb",crashBarrier:"crash barrier"};
 
 // Classic p. 37: whether a pedestrian token's quarter-inch square overlaps a
 // rubble Region's interior (on its level and elevation), as rubble movement
@@ -74,7 +74,7 @@ function noteText(step) {
   case "ditch-jump-required":return `${label}: ramp present; resolve the crossing as a jump`;
   case "rubble-blocked":return `${label}: vehicles cannot enter rubble; the GM resolves the contact with the rubble collision control in the GM adjudication panel, or repositions the vehicle`;
   case "after-stop":return `${label}: also touched after ${step.after}; not applied, GM applies it only if the vehicle got this far`;
-  case "fixed-obstacle":return `${label}: contact with a fixed obstacle${step.dp?` (${step.dp} DP)`:""}; resolve it with the collision tools`;
+  case "fixed-obstacle":return step.unbreakable?`${label}: contact with a crash barrier, which does not break; resolve it with the collision tools`:`${label}: contact with a fixed obstacle${step.dp?` (${step.dp} DP)`:""}; resolve it with the collision tools`;
   default:throw new Error(`Unknown terrain note: ${step.code}`);
   }
 }

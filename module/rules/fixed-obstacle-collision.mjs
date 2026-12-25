@@ -59,7 +59,7 @@ export function fixedObstacleChoices(sources) {
   for (const source of tagged) {
     const [problem] = sceneTerrainRegions([source], 1).unsupported;
     if (problem) unsupported.push(`${problem.name}: ${problem.reason}`);
-    else options.push({ value: source.id, label: `${source.name || source.id} (${source.terrain.kind === "crashBarrier" ? "crash barrier, does not break" : `${source.terrain.dp} DP`})`, unbreakable: source.terrain.kind === "crashBarrier" });
+    else options.push({ value: source.id, label: `${source.name || source.id} (${source.terrain.kind === "crashBarrier" ? "crash barrier, does not break" : `${source.terrain.dp} DP`})`, ...(source.terrain.kind === "crashBarrier" ? { unbreakable: true } : {}) });
   }
   if (!options.length && unsupported.length) return { options, unsupported, tagged: true, available: false, status: UNSUPPORTED_OBSTACLES };
   // Same name and DP would be indistinguishable: add the Region id to those labels.

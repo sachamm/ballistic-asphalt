@@ -304,11 +304,11 @@ export function terrainEventCandidates(contacts,regions=null,{waterControlLoss=f
   const raw=[];
   contacts.forEach((contact,position)=>{
     const scene=Array.isArray(regions)?regions.indexOf(contact.region):-1,order=scene>=0?scene:position;
-    if(["rubble","fixedObstacle"].includes(contact.kind)) {
+    if(["rubble","fixedObstacle","crashBarrier"].includes(contact.kind)) {
       const entry=contact.persistedFromStart===false?contact.entryPoints?.[0]:null;
       if(entry)raw.push({contact,order,index:entry.index,pose:entry.pose,first:true});
       else if(contact.entered||contact.contactAfterStart)raw.push({contact,order,index:contact.firstContactIndex,pose:contact.firstContactPose,first:true});
-    } else if(["debris","obstacle","water","ditch"].includes(contact.kind)) {
+    } else if(["debris","obstacle","water","ditch","curb"].includes(contact.kind)) {
       if(waterControlLoss&&contact.kind==="water"&&contact.startedInside)raw.push({contact,order,index:0,pose:contact.firstContactPose,first:false,atStart:true});
       for(const event of entryEvents(contact))raw.push({contact,order,...event});
     }
