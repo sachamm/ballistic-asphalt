@@ -33,6 +33,9 @@ export function fuelTankPart(type,gallons) {
   return {name:`${FUEL_TANK_NAMES[type]} fuel tank, ${gallons} gal`,type:"component",flags:{"ballistic-asphalt":{source:{...GAS_SOURCE}}},
     system:{kind:"fuelTank",location:"equipment",cost:0,weight:0,spaces:0,durability:{value:tank.dp,max:tank.dp},gas:{tank:type,gallons,fuel:gallons,breached:false}}};
 }
+// An installed tank's own price, empty: what its repair is priced from. Its item carries no price of its own,
+// because the design prices it from its type and size.
+export const fuelTankPrice=item=>fuelTank(dataOf(item).gas?.tank,dataOf(item).gas?.gallons).cost;
 // The battery a combustion-engined vehicle needs for beam weapons (p. 83), as a new item.
 export const beamBatteryPart=()=>({name:"Beam battery",type:"component",flags:{"ballistic-asphalt":{source:{publication:GAS_SOURCE.publication,page:83}}},
   system:{kind:"laserBattery",location:"equipment",cost:LASER_BATTERY.cost,weight:LASER_BATTERY.weight,spaces:LASER_BATTERY.spaces,durability:{value:LASER_BATTERY.dp,max:LASER_BATTERY.dp}}});

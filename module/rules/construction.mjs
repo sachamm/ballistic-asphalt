@@ -90,6 +90,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   finite(wheels, "Wheels", { min: 2, max: 6, integer: true }); nonnegative(budget, "Budget");
   const [baseCost, baseWeight, load, spaces, cargoSpaces, armorCost, armorWeight] = BODIES[body];
   // A combustion engine carries its modifications in its own price, weight, spaces and power (Compendium 1990 pp. 52-53).
+  // An electric plant has none: modifications left in a design from an engine it no longer names are not read.
   const gas=isGasEngine(plant),engine=gas?gasEngine(plant,engineMods):null;
   const [plantCost, plantWeight, plantSpaces, plantDP, power] = engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:PLANTS[plant];
   const [loadMultiplier, chassisCost] = {light:[0.9,-0.2],standard:[1,0],heavy:[1.1,0.5],extraHeavy:[1.2,1]}[chassis];
@@ -182,7 +183,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     if((data.quantity??1)!==1)tankErrors.push("Record each fuel tank as a separate item.");
     const tank=fuelTank(record.tank,record.gallons);
     weight+=tank.weight+tank.fuelWeight;cost+=tank.cost+tank.fuelCost;
-    if(data.location!=="cargo"){tankGallons+=record.gallons;tanks++;}
+    if(data.location==="cargo")tankErrors.push("Install a fuel tank in the vehicle, not in cargo.");
+    else{tankGallons+=record.gallons;tanks++;}
   }
   usedSpaces+=tankSpaces(tankGallons);
   if (body === "van" || (body === "pickup" && weight > 5500)) handlingClass--;
@@ -191,7 +193,6 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   const errors = [...guardErrors,...tankErrors,...(engine?.errors??[])];
   if(gas&&!tanks)errors.push("A combustion engine needs an installed fuel tank.");
-  if(!gas&&engineMods.length)errors.push("Engine modifications fit only a combustion engine.");
   if(mainItems.some(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location==="cargo"))errors.push("Install a beam battery in the vehicle, not in cargo.");
   let sidecarResult = null;
   if (sidecar) {

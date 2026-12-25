@@ -7905,8 +7905,14 @@ every existing vehicle, so no migration is needed.
     supercharger's 5 mph always applies.
 30. *A cycle or trike may take any engine that fits its spaces and load*: the
     book says cycles can use these engines and prints no size limit.
-31. *An electric plant cannot take engine modifications*, and a combustion
-    engine must have at least one installed tank.
+31. *A combustion engine must have at least one installed tank.* A tank is
+    installed in the vehicle, never carried as cargo: the page gives tanks no
+    cargo size.
+32. *Tanks and beam batteries are added only to a design with a combustion
+    engine.* An electric plant reads no engine modifications; fitting one in
+    place of an engine clears them from the design.
+33. *A tank's repair is priced from the empty tank's price*, an engine's from
+    the engine's price with its modifications.
 
 **Limits.**
 - Engines, tanks and batteries go in before the first build only. Buying,

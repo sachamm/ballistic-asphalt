@@ -57,8 +57,10 @@ test("engine modifications change the engine's price, power and acceleration in 
 test("the design refuses what the engine rules refuse",()=>{
   const errors=design=>construction({...base,...design}).errors;
   assert.deepEqual(errors({plant:"gas200"}),["A combustion engine needs an installed fuel tank."]);
-  assert.deepEqual(errors({plant:"gas200",items:[tank("light",15,{location:"cargo"})]}),["A combustion engine needs an installed fuel tank."]);
-  assert.deepEqual(errors({plant:"car3",engineMods:["headers"]}),["Engine modifications fit only a combustion engine."]);
+  assert.deepEqual(errors({plant:"gas200",items:[tank("light",15,{location:"cargo"})]}),["Install a fuel tank in the vehicle, not in cargo.","A combustion engine needs an installed fuel tank."]);
+  assert.deepEqual(errors({plant:"car3",items:[tank("light",100,{location:"cargo"})]}),["Install a fuel tank in the vehicle, not in cargo."]);
+  // An electric plant reads no modifications: a list left from an engine the design no longer names changes nothing.
+  assert.deepEqual(construction({...base,plant:"car3",engineMods:["headers"]}),construction({...base,plant:"car3"}));
   assert.ok(errors({plant:"gas100",engineMods:["supercharger"],items:[tank()]}).includes("A supercharger needs an engine of at least 150 cubic inches."));
   assert.ok(errors({plant:"gas200",engineMods:["turbo","variableTurbo"],items:[tank()]}).includes("Fit only one turbocharger system."));
   assert.ok(errors({plant:"gas200",items:[{...tank(),system:{...tank().system,gas:{tank:"light"}}}]}).includes("A fuel tank needs a type and a whole number of gallons."));
@@ -82,6 +84,10 @@ test("a combustion-engined car is designed and built only where the GM allows th
   const person=driver("Driver"),car=vehicle("Gas car",person);game.actors.push(person,car);
   car.system.initialized=false;car.system.design.plant="gas200";car.system.design.engineMods=["headers"];
   for(const item of [...car.items])car.items.splice(car.items.indexOf(item),1);
+  car.system.design.plant="car3";allow(true);
+  await assert.rejects(command("fuelTank",car,{tank:"light",gallons:15}),/Choose a combustion engine as the design's power unit first/);
+  await assert.rejects(command("beamBattery",car),/Choose a combustion engine/);
+  car.system.design.plant="gas200";allow(false);
   await assert.rejects(command("fuelTank",car,{tank:"light",gallons:15}),/which this world does not allow/);
   await assert.rejects(command("beamBattery",car),/which this world does not allow/);
   await assert.rejects(command("build",car),/A combustion engine comes from Compendium, second edition \(1990\), which this world does not allow/);
@@ -116,4 +122,23 @@ test("a built engine keeps its modifications, and the paid services do not sell 
   // With the engine out, a replacement combustion engine is refused in plain words.
   const engine=gasEngineOf(car.items.contents);car.items.splice(car.items.indexOf(engine),1);
   assert.throws(()=>plantPurchaseRequest(car),/A combustion engine cannot be bought through the paid services yet/);
+});
+
+test("a damaged tank's repair is priced from the tank, and an engine's from the engine with its modifications",async()=>{
+  const {fuelTankPrice}=await import("../module/rules/gasoline.mjs");
+  // An armored 10-gallon tank costs $250 empty; its item carries no price of its own.
+  const part=fuelTankPart("armored",10);
+  assert.equal(part.system.cost,0);assert.equal(fuelTankPrice(part),250);
+  assert.throws(()=>fuelTankPrice({system:{kind:"fuelTank",gas:{}}}),/fuel tank/);
+  // Both repair paths read these prices rather than the item's empty cost field.
+  const {readFileSync}=await import("node:fs");
+  for(const file of ["../module/rules/service-readiness.mjs","../module/services/maintenance.mjs"]) {
+    const source=readFileSync(new URL(file,import.meta.url),"utf8");
+    assert.match(source,/fuelTankItem\(item\)\?fuelTankPrice\(item\)/,file);assert.match(source,/plantPrice\([a-z.]*system\.design\.plant,/,file);
+  }
+});
+
+test("fitting an electric power unit clears the engine's modifications from the design",async()=>{
+  const {readFileSync}=await import("node:fs");
+  assert.match(readFileSync(new URL("../module/services/inventory-service.mjs",import.meta.url),"utf8"),/plantType\?\{"system\.design\.engineMods":\[\],"system\.design\.plant":plantType/);
 });

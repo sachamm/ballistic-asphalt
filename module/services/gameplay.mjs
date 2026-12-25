@@ -2459,8 +2459,10 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="fuelTank"||action==="beamBattery") {
     if(state.active)throw new Error("Install equipment between encounters.");
     if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);
-    requireAllowedSource(action==="fuelTank"?"A fuel tank":"A beam battery",GAS_SOURCE,worldPublications());
+    // Both belong to a combustion engine: an electric plant powers its own beam weapons and burns no fuel.
+    if(!isGasEngine(actor.system.design.plant))throw new Error("Choose a combustion engine as the design's power unit first.");
     const part=action==="fuelTank"?fuelTankPart(payload.tank,payload.gallons):beamBatteryPart();
+    requireAllowedSource(action==="fuelTank"?"A fuel tank":"A beam battery",part.flags["ballistic-asphalt"].source,worldPublications());
     await actor.createEmbeddedDocuments("Item",[part]);
     return `${part.name} installed on ${actor.name}${action==="fuelTank"?", full":""}.`;
   }
