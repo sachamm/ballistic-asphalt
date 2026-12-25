@@ -9985,3 +9985,23 @@ Source: Compendium, second edition (1990), p. 92, and p. 88 for software. Each n
 - The protector is a part with 1 DP. Destroyed or packed as cargo, it saves nothing. It is not itself lost with the
   power plant.
 - While it has no power, a saved part takes no damage: a hit passes it by as it would a destroyed part.
+
+## High-output cells for cycles and trikes, December 25, 2026 (Issue #27)
+
+Source: 2036 Catalog Update (1986), p. 22. Each number was read from the page image. Offered in worlds that allow
+that publication.
+
+- For the electric power plant of a cycle or a trike only.
+- Twice the plant's price, 25 lb and 1 DP more. Spaces and power factors do not change.
+- The top speed is 50 mph higher.
+- A recharge takes twice as long. Its price does not change.
+
+**Decisions, for Sacha to confirm.**
+- "Twice the cost of the plant" is read as the price of the cells: a plant with them costs three times the plant
+  alone. The other reading is that the plant's price doubles.
+- The price is twice the plant's own list price, before platinum catalysts, superconductors or extra power cells.
+- The 50 mph is added to the top speed the plant gives at the vehicle's weight, before streamlining or weapon pods
+  change it. The cells' 25 lb count in that weight.
+- With extra power cells too, the recharge time is doubled twice.
+- They are chosen at the first build and cannot be added or removed afterward, as the other plant options are.
+  A replacement plant for a vehicle built with them is priced and weighed with them.

@@ -13,7 +13,7 @@ import {choice,finite,nonnegative} from "./validation.mjs";
 import {extraMagazine} from "./ammunition.mjs";
 import {bodyPlatformCapacity,rocketPlatform} from "./turrets.mjs";
 import {SLOPE_ARMOR_COST,LIGHT_FRAME_COST} from "./body-options.mjs";
-import {boostedPlantCost,cellsPlant} from "./plant-boosters.mjs";
+import {boostedPlantCost,cellsPlant,highOutputPlant} from "./plant-boosters.mjs";
 import {GAS_SOURCE,fuelTank,gasEngine,gasEngineSize,isGasEngine} from "./gasoline.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
@@ -535,8 +535,10 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
       if(small!==plantKey.startsWith("cycle"))throw new Error("The power plant does not match the vehicle family.");
       const [plantCost,plantWeight]=PLANTS[plantKey];
       // A vehicle built with platinum catalysts, superconductors or extra power cells has them on its replacement plant too (Compendium 1990 p. 51).
-      base=roundCurrency(boostedPlantCost(plantCost,design));
-      weight=roundCurrency(cellsPlant({weight:plantWeight,spaces:0,dp:0},design).weight);
+      // High-output cells (2036 Catalog p. 22) come with the replacement plant of a cycle or trike built with them.
+      const highOutput=highOutputPlant(plantCost,{highOutputCells:small&&design?.highOutputCells});
+      base=roundCurrency(boostedPlantCost(plantCost,design)+highOutput.cost);
+      weight=roundCurrency(cellsPlant({weight:plantWeight,spaces:0,dp:0},design).weight+highOutput.weight);
     }
   } else if(kind==="fuelTank") {
     // Priced empty from its type and size; its item carries no price of its own (Compendium 1990 p. 52).
@@ -625,7 +627,7 @@ export function purchasedPlantPart(design,plant=design?.plant,engineMods=[]) {
     if(engine.errors.length)throw new Error(engine.errors.join(" "));
     return {name:`Engine (${gasEngineSize(plant)} cu in)`,type:"component",arrivesCharged:true,flags:{"ballistic-asphalt":{source:{...GAS_SOURCE}}},system:{kind:"plant",plant,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:engine.dp,max:engine.dp},gas:{engine:plant,mods:[...engine.mods]}}};
   }
-  const plantKey=choice(plant,Object.keys(PLANTS),"power plant"),plantDP=cellsPlant({weight:0,spaces:0,dp:PLANTS[plantKey][3]},design).dp;
+  const plantKey=choice(plant,Object.keys(PLANTS),"power plant"),plantDP=cellsPlant({weight:0,spaces:0,dp:PLANTS[plantKey][3]},design).dp+highOutputPlant(0,{highOutputCells:plantKey.startsWith("cycle")&&design?.highOutputCells}).dp;
   return {name:plantKey===design?.plant?"Power unit":`Power unit (${plantKey})`,type:"component",arrivesCharged:true,system:{kind:"plant",plant:plantKey,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:plantDP,max:plantDP}}};
 }
 

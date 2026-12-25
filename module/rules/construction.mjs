@@ -4,7 +4,7 @@ import {equipmentHandling,AERO_KINDS,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET} from "./turrets.mjs";
-import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED} from "./plant-boosters.mjs";
+import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED,builtHighOutput,highOutputPlant,HIGH_OUTPUT_FAMILY,HIGH_OUTPUT_LOCKED} from "./plant-boosters.mjs";
 import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtShape,SHAPE_LOCKED,LIGHT_FRAME_COST,LIGHT_FRAME_WEIGHT,builtFrame,FRAME_LOCKED} from "./body-options.mjs";
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,workingPods} from "./weapon-pods.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
@@ -106,6 +106,11 @@ export function originalConstruction(design,record={},legacy=false) {
       if(now.extraCells!==Boolean(record.extraCells))throw new Error(CELLS_LOCKED);
       if(!record.cellsRecorded)next={...next,cellsRecorded:true,...now};
     }
+    {
+      const now=builtHighOutput(design);
+      if(now.highOutputCells!==Boolean(record.highOutputCells))throw new Error(HIGH_OUTPUT_LOCKED);
+      if(!record.highOutputRecorded)next={...next,highOutputRecorded:true,...now};
+    }
     if(!record.bodyRecorded)next={...next,bodyRecorded:true,...builtBody(design)};
     else {
       const now=builtBody(design);
@@ -113,7 +118,7 @@ export function originalConstruction(design,record={},legacy=false) {
     }
     return next;
   }
-  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),cellsRecorded:true,...builtCells(design),frameRecorded:true,...builtFrame(design)};
+  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),cellsRecorded:true,...builtCells(design),highOutputRecorded:true,...builtHighOutput(design),frameRecorded:true,...builtFrame(design)};
 }
 
 // Sacha, 2026-12-23: once a vehicle is built, its power unit type changes only by
@@ -131,7 +136,7 @@ export function performance(power, weight) {
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
 }
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body"); if(!isPlantKey(plant))choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
@@ -154,10 +159,13 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // They do nothing for a combustion engine, which has its own list: a vehicle built with them and later given an engine keeps working.
   // Extra power cells (same page) add to an electric plant's price, weight, spaces, damage points and power units.
   const boosters = gas ? {} : {platinumCatalysts, superconductors, extraCells};
-  const {weight: plantWeight, spaces: plantSpaces, dp: plantOwnDP} = cellsPlant({weight:ownPlantWeight,spaces:ownPlantSpaces,dp:ownPlantDP},boosters);
+  // High-output cells (2036 Catalog p. 22) are for a cycle's or a trike's electric plant only.
+  const highOutput = highOutputPlant(barePlantCost, {highOutputCells: highOutputCells && !gas && small});
+  const celled = cellsPlant({weight:ownPlantWeight,spaces:ownPlantSpaces,dp:ownPlantDP},boosters);
+  const plantWeight = celled.weight + highOutput.weight, plantSpaces = celled.spaces, plantOwnDP = celled.dp + highOutput.dp;
   // Each surge capacitor in an electric vehicle adds a damage point to its plant (p. 51).
   const capacitors = capacitorsFitted(items), plantDP = plantOwnDP + (gas ? 0 : capacitors * CAPACITOR.plantDp);
-  const plantCost = boostedPlantCost(barePlantCost, boosters), power = boostedPower(barePower, boosters);
+  const plantCost = boostedPlantCost(barePlantCost, boosters) + highOutput.cost, power = boostedPower(barePower, boosters);
   const [loadMultiplier, chassisCost] = {light:[0.9,-0.2],standard:[1,0],heavy:[1.1,0.5],extraHeavy:[1.2,1]}[chassis];
   const suspensionIndex = ["light", "improved", "heavy", "offroad"].indexOf(suspension);
   // A racing body's own suspension sets its handling class and is in its price. The design's suspension stays at
@@ -438,6 +446,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (geared) stats.acceleration = transmissionAcceleration(power, totalWeight);
   if (!stats.acceleration) errors.push("Insufficient power to move the loaded vehicle.");
   else if (engine) { if (!geared) stats.acceleration += engine.acceleration; stats.topSpeed += engine.topSpeed; }
+  // High-output cells add 50 mph to the plant's top speed, before streamlining or pods change it.
+  if (stats.acceleration) stats.topSpeed += highOutput.topSpeed;
+  if (highOutputCells && (gas || !small)) errors.push(HIGH_OUTPUT_FAMILY);
   // Streamlining adds a tenth to the top speed (p. 51), kept to the 2.5 mph steps top speeds use.
   if (streamlined) stats.topSpeed = streamlinedTopSpeed(stats.topSpeed);
   // Any pod costs a tenth of the top speed (p. 83), kept to the 2.5 mph steps top speeds use.

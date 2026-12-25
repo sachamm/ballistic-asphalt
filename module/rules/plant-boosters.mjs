@@ -35,4 +35,15 @@ export const CELLS_RECHARGE=2;
 export const boostedPlantCost=(cost,design)=>builtCells(design).extraCells?raised(cost,plantBoost(design).cost+EXTRA_CELLS.cost):scaled(cost,plantBoost(design).cost);
 export const CELLS_LOCKED="After the first build, extra power cells cannot be added to or taken out of this vehicle here; they are part of the original design.";
 export const boostedPower=(power,design)=>scaled(power,plantBoost(design).power);
+// High-output cells for a cycle's or a trike's electric plant (2036 Catalog Update, 1986, p. 22; issue #27): twice the
+// plant's price, 25 lb and 1 damage point more, 50 mph on the top speed, and a recharge that takes twice as long.
+// Spaces, power factors and the price of a recharge do not change.
+export const HIGH_OUTPUT_SOURCE=Object.freeze({publication:"catalog-2036-1986",page:22});
+export const HIGH_OUTPUT=Object.freeze({cost:2,weight:25,dp:1,topSpeed:50,recharge:2});
+export const HIGH_OUTPUT_NAME="High-output cells";
+export const builtHighOutput=design=>({highOutputCells:Boolean(design?.highOutputCells)});
+// What the cells add to a plant whose own price is `cost`: nothing when they are not fitted.
+export const highOutputPlant=(cost,design)=>builtHighOutput(design).highOutputCells?{cost:cost*HIGH_OUTPUT.cost,weight:HIGH_OUTPUT.weight,dp:HIGH_OUTPUT.dp,topSpeed:HIGH_OUTPUT.topSpeed}:{cost:0,weight:0,dp:0,topSpeed:0};
+export const HIGH_OUTPUT_FAMILY="High-output cells fit only the electric power plant of a cycle or a trike.";
+export const HIGH_OUTPUT_LOCKED="After the first build, high-output cells cannot be added to or taken out of this vehicle here; they are part of the original design.";
 export const BOOSTERS_LOCKED="After the first build, platinum catalysts and superconductors cannot be added to or taken off this vehicle; they are part of the original design.";

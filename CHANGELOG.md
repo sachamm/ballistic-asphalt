@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- High-output cells for a cycle's or a trike's electric plant (2036 Catalog
+  Update, 1986, p. 22), for worlds that allow them: twice the plant's price,
+  25 lb and 1 DP more, 50 mph on the top speed, and a recharge that takes
+  twice as long. Chosen at the first build.
+
 - Surge protector (Compendium, second edition, 1990, p. 92), for worlds that
   allow it: $250. When the power plant is destroyed, the parts otherwise lost
   with it are saved; they have no power until a plant works again. A hit on
