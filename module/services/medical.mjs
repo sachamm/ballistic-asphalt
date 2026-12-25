@@ -10,7 +10,7 @@ import {fireSuitExposure,wornFireSuit} from "../rules/fire-suits.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
-import {wornPortableKit} from "../rules/personal-gear.mjs";
+import {wornPortableKit,fieldRadioItem} from "../rules/personal-gear.mjs";
 import {activeTripodShield,tripodShieldInterception} from "../rules/personal-tripods.mjs";
 import {stepDone,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 const copy=value=>foundry.utils.deepClone(value??{});
@@ -42,7 +42,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   if(kit) {
     const die=finite(kitInterceptionDie??(await new Roll("1d6").evaluate()).total,"Portable kit interception die",{min:1,max:6,integer:true}),absorbed=die===1?Math.min(kit.system.durability.value,amount):0;
     if(absorbed)change(kit,{"system.durability.value":kit.system.durability.value-absorbed});amount-=absorbed;
-    kitReport=`portable kit 1d6 ${die}, ${absorbed} damage intercepted`;
+    kitReport=`${fieldRadioItem(kit)?"field radio":"portable kit"} 1d6 ${die}, ${absorbed} damage intercepted`;
   }
   const vest=!bypassArmor&&weaponHit&&amount>0?wornArmoredVest(person):null;
   if(vest) {
