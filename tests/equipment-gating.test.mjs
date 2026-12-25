@@ -81,15 +81,16 @@ test("special-action readiness allows implemented equipment actions and fails cl
   assert.equal(isSpecialActionAllowed("gun", "ejectionSeat").allowed, false);
 });
 
-test("grenade payload exposure permits the eight supported payloads and blocks all #19 status payloads", () => {
+test("grenade payload exposure permits the nine supported payloads (concussion included) and blocks the other #19 status payloads", () => {
   const supported = Object.keys(SUPPORTED_LAUNCHER_GRENADES);
-  assert.equal(supported.length, 8);
+  assert.equal(supported.length, 9);
+  assert.ok(supported.includes("concussion"));
   for (const payload of supported) {
     assert.equal(isGrenadePayloadExposed(payload, {context: "launcher"}).exposed, true, `launcher:${payload}`);
     assert.equal(isGrenadePayloadExposed(payload, {context: "personal"}).exposed, true, `personal:${payload}`);
   }
 
-  assert.deepEqual(BLOCKED_STATUS_GRENADES, ["concussion", "flash", "irritant", "foam"]);
+  assert.deepEqual(BLOCKED_STATUS_GRENADES, ["flash", "irritant", "foam"]);
   for (const payload of BLOCKED_STATUS_GRENADES) {
     for (const context of ["launcher", "personal"]) {
       const verdict = isGrenadePayloadExposed(payload, {context});
@@ -127,15 +128,16 @@ test("auditEquipmentPresets catches unclassified accessories, missing source pag
 
   const withBlockedGrenade = {
     ...PERSONAL_PRESETS,
-    concussionGrenade: {
-      name: "Concussion charge",
+    flashGrenade: {
+      name: "Flash charge",
       type: "component",
-      system: {personal: true, kind: "personalGrenade", grenadeType: "concussion", charges: {value: 1, max: 1}, durability: {value: 1, max: 1}}
+      system: {personal: true, kind: "personalGrenade", grenadeType: "flash", charges: {value: 1, max: 1}, durability: {value: 1, max: 1}}
     }
   };
   const grenadeAudit = auditEquipmentPresets(INSTALLABLE_PRESETS, withBlockedGrenade);
   assert.equal(grenadeAudit.ok, false);
-  assert.deepEqual(grenadeAudit.exposedBlockedGrenades, ["personal:concussionGrenade"]);
+  assert.deepEqual(grenadeAudit.exposedBlockedGrenades, ["personal:flashGrenade"]);
+  assert.equal(auditEquipmentPresets(INSTALLABLE_PRESETS, PERSONAL_PRESETS).ok, true, "the concussion preset is exposed with its effects");
 });
 
 test("searchReadyEquipment filters installable equipment by ready special actions and never exposes gated actions", () => {

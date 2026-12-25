@@ -1740,7 +1740,8 @@ as follows. Tests: `tests/grenade-rider-blasts.test.mjs`.
   general burst effect, name pedestrians only. Fragmentation, thermal and
   smoke/fire blasts are therefore **not** extended to riders. That remains a
   source gap, as does open-top crew exposure, which the selected source does not
-  define. Concussion also names exposed cyclists, but it stays gated by #19.
+  define. Concussion also names exposed cyclists; it is applied to them since #19
+  slice 1 (see Concussion grenades below).
 - Each blast's hits are planned in full before any is queued. A cloud-producing
   blast queues its hits only after exactly one Drawing has been created; a
   rejected or hook-vetoed creation (no document returned) counts as a failed
@@ -6089,3 +6090,58 @@ Tests: `tests/refit-followups.test.mjs`. It includes a test of the owner's
 prepared sheet context (`_prepareContext`) under the gameplay fixture.
 Handlebars isn't a project dependency, so the template itself is still checked
 by pattern rather than rendered.
+
+## Concussion grenades, December 24, 2026 (Issue #19, slice 1)
+
+Classic (2014) p. 35. A concussion grenade does 1 point of damage to
+pedestrians and exposed cyclists within 1", and every person within 2" rolls
+1d6 on its effect table: unconsciousness of 10 minutes, 1 minute or 10
+seconds, and stunning (no vehicle or weapon controls) for 2 more minutes, 30
+seconds or 10 seconds; 7 or more has no effect. Occupants behind intact
+vehicle armor are safe. A building, wall or other solid object between adds 5
+to the roll; a doorway, a window or breached armor between adds 3. Code:
+`module/rules/concussion-grenade.mjs` (`concussionExposure`,
+`concussionOutcome`, using the reviewed `concussionEffects` table) and
+`concussion` in `module/services/grenades.mjs`. The concussion charge preset
+($40, 1 GE) and the grenade launcher now accept it; flash, tear gas and foam
+stay gated.
+
+Applied automatically:
+- **People on foot** within 2" of the blast, measured to their quarter-inch
+  square on the blast's level, as for other grenades. A wall or vehicle counter
+  between (the same line check as blast shielding, from the bounce point after
+  a bounce) or the GM's "safe" cover is a solid object: +5 to the roll and no
+  1-point injury (p. 28's covered pedestrians). The grenade's holder has no
+  cover against it.
+- **Exposed cycle riders** (the same rider records as #110's flechette rule),
+  measured to the cycle's counter, with the same line check.
+- **Occupants of other vehicles**: safe when the vehicle's armor on the side
+  facing the blast (the side blast damage takes) has points left.
+- **A concussion grenade going off inside a vehicle** (p. 35's natural 2 or 3,
+  Sacha's ruling of December 23, 2026): every occupant takes its personal damage,
+  1 point (body armor counts), and rolls with no cover.
+
+Reported for the GM instead (never treated as immunity), pending Sacha's
+answers to Q1 and Q2 on #19:
+- an occupant whose armor facing the blast is breached (no points left), or
+  can't be read;
+- a sidecar passenger;
+- a person whose line to the blast crosses an open door or a see-through wall
+  (a wall that stops movement but not sight), or who has the GM's "peeking"
+  or "rubble" cover.
+
+Implementation choices:
+- Each exposed person rolls their own die ("Victim" on the table).
+- The roll is made when the grenade goes off, and saved with the queued hits.
+  The 1 point is an ordinary personal hit. The effect clocks are a separate
+  queued hit, written by the active GM in one update carrying the hit's marker,
+  so a retried phase end never applies them twice. Clocks combine with any
+  already running by keeping the longer.
+- Grenade hits are always resolved before the phase end's clock tick, so the
+  clocks get one extra phase (`phaseOffset` 1) and run their full length from
+  the next phase. An impact grenade that goes off at the start of a phase is
+  resolved at that phase's end, like the other hits of that phase.
+- Clocks that outlast the encounter are elapsed by the GM between encounters,
+  as for manually applied effects.
+
+Tests: `tests/concussion-grenade.test.mjs`.

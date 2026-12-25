@@ -92,7 +92,7 @@ import {interiorComponents,interiorComponentDamage} from "../rules/grenade-inter
 import {grenadePickupRefusal} from "../rules/grenade-pickup.mjs";
 import {operationBlocksDriving} from "../rules/grenade-readiness.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
-import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
+import {advanceWorldEffects,personalEffectAction,afflictionUpdate} from "./personal-effects.mjs";
 import {createCommandGate} from "./command-lock.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite,levelOf} from "./evening-out.mjs";
@@ -1516,6 +1516,16 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
 }
 
 // Resolves the queue head as recorded steps, then shifts it in one save. `context` adds a contact mine's movement callbacks (never saved).
+// A queued temporary-effect hit (a concussion's clocks, #19): its die was
+// rolled when it was queued, and it is written in one marked update, so a
+// retried phase end never applies it twice.
+async function applyEffectHit(person,hit,progress) {
+  if(person.type!=="driver")throw new Error(`${person.name} is not a person, so temporary effects cannot be applied; nothing was applied. ${RECONCILE}`);
+  if(stepDone(person,progress,"effects")!==undefined)return `${person.name}: ${hit.cause} effects from this hit already applied`;
+  const {update,report}=afflictionUpdate(person,hit.personalEffects,{cause:`${hit.cause}, effect 1d6 ${hit.effectRoll}`,phaseOffset:hit.phaseOffset??0});
+  await stepUpdate(person,progress,"effects",update,`${person.name}'s ${hit.cause} effects`);
+  return report;
+}
 async function resolveQueueHead(state,summaries,context=()=>({})) {
     const hit = state.pending[0], key = pendingHitKey(state);let target=null;
     try {
@@ -1533,7 +1543,7 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       if(state.hitStarted!==key){state.hitStarted=key;await saveEncounter(state);}
       const poseOf=()=>{const activeTokens=target.getActiveTokens(false,true),token=recordedEncounterScene(state)?linkedFoot(target,encounterScene(state)):activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];if(!token)return null;const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};};
       const targetPose=target.type==="driver"?poseOf():null;
-      summaries.push(target.type==="driver"?await protectedInjury(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));}
+      summaries.push(hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));}
     } catch(error) {
       // A stop leaves its note; an entry-guard failure or a GM no longer active leaves the queue to the active GM.
       if(error.guard||!primaryGM()){error.publicMessage??=handoffMessage(key);throw error;}

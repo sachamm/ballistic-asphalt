@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Concussion grenades work: a concussion charge (or launcher round) knocks out
+  or stuns people within 2 inches on the Classic table and does 1 point to
+  those on foot or on a cycle within 1 inch. Occupants behind intact armor
+  are safe, a wall between helps, and cases the rules leave open are reported
+  for the GM. Flash, tear gas and foam grenades are still unavailable.
 - An exploding car now scatters its five debris counters automatically at the
   phase end: each lands at a random spot around the wreck (most often about
   1 in out, widely spread), lined up with the quarter-inch grid, and is
