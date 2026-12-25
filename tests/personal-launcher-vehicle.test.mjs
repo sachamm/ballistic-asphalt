@@ -63,7 +63,7 @@ test("a natural 2 launched from a vehicle is a bad miss outside it, and its own 
 });
 
 test("a vehicle whose speed or counter changes while the shot is saved records no grenade and restores the round",async()=>{
-  for(const change of [({a})=>{a.system.speed=20;},({counter})=>{counter.x+=100;},({p})=>{p.system.seatedVehicle="";p.system.onFoot=true;}]) {
+  for(const change of [({a})=>{a.system.speed=20;},({counter})=>{counter.x+=100;},({counter})=>{counter.rotation=45;},({p})=>{p.system.seatedVehicle="";p.system.onFoot=true;}]) {
     resetGameplay();const made=await seated(),{p,item}=made,update=item.update.bind(item);let done=false;
     item.update=async changes=>{const result=await update(changes);if(!done){done=true;change(made);}return result;};
     await assert.rejects(fire(p,item),/changed/);
@@ -77,6 +77,8 @@ test("crashes, special maneuvers, a destroyed vehicle and a stale phase refuse t
   assert.equal(help(),"");
   await assert.rejects(fire(p,item,{phase:"old"}),/current encounter phase/);
   a.system.turnState={...a.system.turnState,phase,firePenalty:null};await assert.rejects(fire(p,item),/crash prevents/);assert.match(help(),/crash prevents/);
+  a.system.turnState={phase,firePenalty:0,specialAimBlocked:true};a.system.speed=10;assert.match(help(),/prevents aimed fire/);
+  await assert.rejects(fire(p,item),/prevents aimed fire/);a.system.speed=0;
   a.system.turnState={phase,firePenalty:0};a.system.destroyed=true;await assert.rejects(fire(p,item),/destroyed vehicle/);assert.match(help(),/destroyed vehicle/);
   assert.equal(item.system.ammunition.value,2);assert.equal(p.system.lastFired,"");
 });
