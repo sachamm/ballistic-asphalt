@@ -81,8 +81,10 @@ In this order, because each step unlocks more entries than the next. Page refere
 7. **Flame clouds:** the two dispensers, the streamer and the discharger are entered (pp. 31, 79, 85). Not built:
    the cloud bomb (p. 79) and mines set off by a burning cloud.
 8. **External mounts:** rocket platforms in three sizes, with the universal option, and rocket magazines for the
-   four single rockets are entered (pp. 82, 84). Still to do: weapon pods, rocket pods, manned turrets (pp. 82–84);
-   magazines of rockets with other loads.
+   four single rockets are entered (pp. 82, 84), and so are paired side weapon pods and rocket pods with their
+   armor, hit die, speed loss and lone-pod handling loss (pp. 82–84). Still to do: a pod on top, pod ejection,
+   aiming at a pod, pods in a roll or a collision, pods on cycles, manned turrets, magazines of rockets with
+   other loads.
 9. **Construction options:** plant boosters, streamlining, sloped armor, lightweight frame (pp. 50–51), new tires (p. 54),
    heavy-duty brakes, overdrive and transmission (pp. 89–90).
 10. **Radar and night sight** (pp. 89–90), then guided missiles (p. 77), automatic targeting and computer gunners

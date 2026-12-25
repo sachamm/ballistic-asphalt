@@ -9352,3 +9352,42 @@ Source: Compendium, second edition (1990), p. 84. Each number was read from the 
   damage points of one rocket.
 - Magazines of the 1992 catalogue's rocket, and of rockets with other loads (armor-piercing, incendiary,
   smoke, tear gas, training).
+
+## Weapon pods, December 25, 2026 (Issue #27, step 8)
+
+Source: Compendium, second edition (1990), p. 83 (the pod), p. 84 (the rocket pod) and p. 82 (the table of sizes
+by body). Each number was read from the page images.
+
+- A pod holds one to four spaces of weapons: $500 and 150 lb, $1,000 and 250 lb, $2,000 and 400 lb, $3,000 and
+  600 lb. On the sides pods come as a matched pair of one size. Their weapons fire to the front or to the rear,
+  all the same way, with the arc of a front or rear weapon (`module/rules/weapon-pods.mjs`).
+- Pod armor is $10 and 4 lb a point, up to 40 lb, so ten points; it need not match the vehicle's armor.
+- A rocket pod is half the price and weight, carries no armor and holds only rockets that are fired once.
+- Largest pod by body: one space on a subcompact, a compact and the light, medium and heavy trikes; two on the
+  mid-sized car, sedan, luxury car, pickup, station wagon and extra-heavy trike; three on a van or camper.
+- Enemy fire on a side that carries a pod rolls one die. On the pod's number of spaces or less the pod is struck:
+  its armor takes the damage first, then its weapons, then the side armor as usual. On a higher roll the pod is
+  missed and the side takes the hit (`module/services/gameplay.mjs`).
+- A vehicle with any pod loses a tenth of its top speed. With only one pod of a pair its handling class is three
+  lower.
+
+**Decisions, for Sacha to confirm.**
+- The page lets the owner say which pod weapon is outermost. Here the weapons are struck in the order they are
+  listed on the vehicle.
+- Pod weapons are outside the armor: damage that breaks through the side never reaches them from inside, and a
+  hit on the front or rear never does either.
+- Pod armor is entered as plain armor points only. The page allows other armor types within the weight limit.
+- The reduced top speed is kept to the 2.5 mph steps other top speeds use, rounded down.
+- The die is rolled for every hit by enemy fire on that side, a burning cloud included, and not for a collision.
+- An empty pod can still be struck; its armor takes the damage and the rest goes on to the side.
+- The pair is fitted, changed and removed as one from the vehicle sheet. After the first build only the GM does
+  it, and the price is settled by hand, as for component armor.
+- Racing bodies are not in the table and take no pods.
+
+**Not built.**
+- A single pod on top in place of a turret, and the four-space pod's bodies (none of the bodies here take one).
+- Pod ejection ($250), and the obstacle it leaves.
+- Aiming at a pod from the side (-2, and a near miss striking the side).
+- A roll tearing off the pods on the side that lands, and pod armor taking a collision first.
+- Pods on a cycle (the table gives a cycle a one-space pod).
+- A lone pod can only come about by the GM deleting one; nothing in play removes one yet.

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Weapon pods (Compendium, second edition, 1990, pp. 82 to 84), for worlds
+  that allow it: a matched pair of pods on the sides, or rocket pods at half
+  the price, fitted from the vehicle sheet. Pod weapons take no room inside.
+  Enemy fire on a side with a pod rolls one die; on the pod's spaces or less
+  the pod's armor, then its weapons, take the damage before the side armor.
+  Any pod takes a tenth off the top speed.
 - Rocket magazines (Compendium, second edition, 1990, p. 84), for worlds
   that allow it: one, two or three spaces of heavy, medium, light or compact
   single rockets behind one mount, at $50 and 15 lb a space. A magazine fires

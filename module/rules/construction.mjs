@@ -4,6 +4,7 @@ import {equipmentHandling,AERO_KINDS,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket} from "./turrets.mjs";
+import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,installedPods} from "./weapon-pods.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody} from "./vehicles.mjs";
@@ -186,6 +187,10 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     if(data.kind===HUB_KIND&&data.location!=="cargo") {
       try{const hub=hubConstruction({body,reversed,wheels,armorType},data,ARMOR[armorType]);guard={weight:guard.weight+hub.weight,cost:guard.cost+hub.cost};}catch(error){guardErrors.push(error.message);}
     }
+    // A weapon pod (Compendium 1990 p. 83) is priced and weighed by its size and its own armor.
+    if(data.kind===POD_KIND&&data.location!=="cargo") {
+      try{const pod=podConstruction(data);guard={weight:guard.weight+pod.weight,cost:guard.cost+pod.cost};}catch{/* reported with the other pod errors */}
+    }
     const aero=AERO_KINDS.includes(data.kind),aeroFactors=aero?ARMOR[choice(data.armorType??"plastic",Object.keys(ARMOR),"Aerodynamic material")]:[0,0];
     const aeroCost=25*armorCost*aeroFactors[0]*(data.aeroMetal?metalCost:1),aeroWeight=10*armorWeight*aeroFactors[1]*(data.aeroMetal?5:1);
     const primaryRounds = launcher ? (launcherFeeds?.find(feed => feed.id === "")?.rounds ?? []) : null;
@@ -195,8 +200,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") cargoUsed += space;
-    else if (data.mount !== "turret") usedSpaces += space;
-    if (item.type === "weapon" && data.location !== "cargo") mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
+    // A weapon in a pod is outside the body: it takes no interior space and none of a facing's share.
+    else if (data.mount !== "turret" && !podded(item)) usedSpaces += space;
+    if (item.type === "weapon" && data.location !== "cargo" && !podded(item)) mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
     // Component armor (Compendium 1990 p. 85): priced by the space of the part it protects, a weapon with its extra
     // magazines or the plant with what is fixed to it, and one space of its own.
     if (componentArmorFitted(data) && data.location !== "cargo") {
@@ -306,6 +312,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // Compendium 1990 p. 85: one discharger for each 7.5 feet of the facing it is fixed to.
   errors.push(...dischargerErrors(items,body));
   errors.push(...hubErrors(items));
+  errors.push(...podErrors(items,body));
+  // One pod of a pair unbalances the vehicle (p. 83).
+  handlingClass-=podHandlingLoss(items);
   errors.push(...componentArmorErrors(items,{cycle}));
   errors.push(...fireInsulationErrors(items,{cycle}));
   // Classic p. 59: a portable shop is four separately recorded 2-DP cases.
@@ -344,6 +353,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const stats = gas ? gasPerformance(power, totalWeight) : performance(power, totalWeight);
   if (!stats.acceleration) errors.push("Insufficient power to move the loaded vehicle.");
   else if (engine) { stats.acceleration += engine.acceleration; stats.topSpeed += engine.topSpeed; }
+  // Any pod costs a tenth of the top speed (p. 83), kept to the 2.5 mph steps top speeds use.
+  if (installedPods(items).length) stats.topSpeed = podTopSpeed(stats.topSpeed);
   const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);
   return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, power, powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : small ? plantDP * 25 : plantSpaces * 50, ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
 }
