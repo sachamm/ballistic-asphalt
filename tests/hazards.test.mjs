@@ -63,7 +63,7 @@ test("an oil field with a dry record covers only its dry cells; other fields cov
   assert.deepEqual(zonePolygons(oil),[counterCorners({x:0.875,y:0.625,rotation:0},0.25,0.25)]);
   assert.deepEqual(zonePolygons({...oil,kind:"burningOil"}),zonePolygons(oil));
   // Smoke after burnout, mines, and fields with no record keep the whole rectangle.
-  for(const zone of [{...oil,kind:"smoke"},{...oil,kind:"mines"},{kind:"oil",pose,length:1,width:0.5}])assert.deepEqual(zonePolygons(zone),[counterCorners(pose,1,0.5)]);
+  for(const zone of [{...oil,kind:"smoke"},{...oil,kind:"mine"},{kind:"oil",pose,length:1,width:0.5}])assert.deepEqual(zonePolygons(zone),[counterCorners(pose,1,0.5)]);
   // The data shape read from a hazard flag works the same way.
   assert.deepEqual(zonePolygons({data:{kind:"oil",dry},pose,length:1,width:0.5}),zonePolygons(oil));
   // An empty dry record covers nothing.
