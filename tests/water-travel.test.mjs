@@ -373,6 +373,21 @@ test("water added on a pending bootlegger's path after it began is flagged for t
   assert.equal(car.system.speed,0);assert.equal(car.system.turnState.special,null);
 });
 
+test("water covers a field only when every part of it is inside some water Region",async()=>{
+  const {waterCovers}=await import("../module/rules/terrain-scene.mjs");
+  const box=(id,kind,x,y,w,h)=>({id,name:id,kind,depthFeet:1,points:[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}]});
+  const field={x:1,y:1,rotation:0},shape={length:1,width:0.5};
+  assert.equal(waterCovers([box("pond","water",0,0,2,2)],field,shape),true);
+  // Exactly the field's area still covers it; two touching Regions together cover it too.
+  assert.equal(waterCovers([box("pond","water",0.75,0.5,0.5,1)],field,shape),true);
+  assert.equal(waterCovers([box("north","water",0.75,0.5,0.5,0.5),box("south","water",0.75,1,0.5,0.5)],field,shape),true);
+  assert.equal(waterCovers([box("north","water",0.75,0.5,0.5,0.5)],field,shape),false);
+  assert.equal(waterCovers([box("mud","offroad",0,0,2,2)],field,shape),false);
+  // Turned a quarter: the field lies across, x 0.5-1.5.
+  assert.equal(waterCovers([box("strip","water",0.5,0.75,1,0.5)],{...field,rotation:90},shape),true);
+  assert.equal(waterCovers([box("strip","water",0.5,0.75,1,0.5)],field,shape),false);
+});
+
 test("the water at a point is every water Region containing it",async()=>{
   const {waterAtPoint}=await import("../module/rules/terrain-scene.mjs");
   const square=(id,kind,depthFeet,x,y)=>({id,name:id,kind,depthFeet,points:[{x,y},{x:x+1,y},{x:x+1,y:y+1},{x,y:y+1}]});
@@ -381,4 +396,21 @@ test("the water at a point is every water Region containing it",async()=>{
   assert.deepEqual(waterAtPoint(regions,{x:0.25,y:0.5}).map(region=>region.id),["pond"]);
   assert.deepEqual(waterAtPoint(regions,{x:3,y:3}),[]);
   assert.throws(()=>waterAtPoint(null,{x:0,y:0}),RangeError);
+});
+
+test("the dry cells of a field are the quarter-inch cells with no part in water",async()=>{
+  const {dryCells,counterPoint}=await Promise.all([import("../module/rules/terrain-scene.mjs"),import("../module/rules/geometry.mjs")]).then(([scene,geometry])=>({...scene,...geometry}));
+  const box=(id,kind,x,y,w,h)=>({id,name:id,kind,depthFeet:1,points:[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}]});
+  const field={x:1,y:1,rotation:0},shape={length:1,width:0.5};
+  // Water over the south half (y 1-1.5): the two northern rows of cells stay dry.
+  const cells=dryCells([box("pond","water",0,1,2,1)],field,shape);
+  assert.equal(cells.length,4);
+  for(const cell of cells) {
+    assert.equal(cell.length,0.25);assert.equal(cell.width,0.25);
+    assert.ok(counterPoint(field,cell.forward,cell.right).y<1);
+  }
+  // Water only touching the field's edge leaves every cell dry; water reaching into a cell makes it wet.
+  assert.equal(dryCells([box("pond","water",0,1.5,2,1)],field,shape).length,8);
+  assert.equal(dryCells([box("pond","water",0,1.45,2,1)],field,shape).length,6);
+  assert.equal(dryCells([box("mud","offroad",0,0,2,2)],field,shape).length,8);
 });
