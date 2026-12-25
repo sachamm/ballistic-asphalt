@@ -129,7 +129,8 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   try{await moveOnGround({name:actor.name,subject:"pedestrian",readTurn:()=>actor.system.pedestrian??{},turnState:nextRecord,saveTurn:()=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(nextRecord))}),restoreTurn:()=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(priorRecord))}),moveToken:()=>updatePose(token,preview,geometry.scale),readToken:()=>tokenPose(token).pose,original:geometry.pose,intended:preview,samePosition:near,where:inches});}
   catch(error) {
     // The counter moved, though not where planned: movement has begun this phase.
-    if(error.adjusted){state.movementStarted=true;try{await saveEncounter(state);}catch{throw amendError(error,text=>`${text} The encounter's record that movement has begun was not saved either.`);}}
+    // The record already holds what the intended square gave (cover, a bunker, rubble, a ditch left), so the GM checks that too.
+    if(error.adjusted){error=amendError(error,text=>`${text} The pedestrian's cover, rubble and ditch records are those of the intended square: check them as well.`);state.movementStarted=true;try{await saveEncounter(state);}catch{throw amendError(error,text=>`${text} The encounter's record that movement has begun was not saved either.`);}}
     throw error;
   }
   const terrainNotes=[...(halved?[`${HALF_SPEED_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(ditchesLeft(from,to).length?[`climbed out of ${ditchesLeft(from,to).map(ditch=>ditch.name).join(", ")}`]:[]),...(bunker.length?[`entered the pedestrian bunker ${bunker.join(", ")}: safe, but out of the event until the GM changes their cover`]:[])];

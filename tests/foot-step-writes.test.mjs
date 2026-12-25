@@ -77,16 +77,26 @@ test("a counter saved somewhere else keeps the step spent, records movement as b
   const {walker,counter,step}=await fixture(),update=counter.update;
   counter.update=async function(patch,...rest){return update.call(this,{...patch,x:patch.x+40},...rest);};
   const error=await failure(step());
-  assert.match(error.message,/Walker: the counter was saved at [\d.]+ in, [\d.]+ in instead of [\d.]+ in, [\d.]+ in \(.*\)\. The whole move is spent.*Do not repeat the move: the GM reconciles the counter's position first\./);
+  assert.match(error.message,/Walker: the counter was saved at [\d.]+ in, [\d.]+ in instead of [\d.]+ in, [\d.]+ in \(.*\)\. The whole move is spent.*Do not repeat the move: the GM reconciles the counter's position first\. The pedestrian's cover, rubble and ditch records are those of the intended square: check them as well\./);
+  assert.match(error.publicMessage,/check them as well/);
   assert.equal(error.adjusted,true);assert.equal(walker.system.pedestrian.spent,0.25);assert.equal(saved.movementStarted,true);
   await assert.rejects(step(),/movement|step/i);
+});
+
+test("an adjusted step whose encounter save fails says that too",async()=>{
+  const {counter,step}=await fixture(),update=counter.update,set=game.settings.set;
+  counter.update=async function(patch,...rest){return update.call(this,{...patch,x:patch.x+40},...rest);};
+  game.settings.set=async()=>{throw new Error("setting rejected");};
+  let error;try{error=await failure(step());}finally{game.settings.set=set;}
+  assert.match(error.message,/check them as well\. The encounter's record that movement has begun was not saved either\./);
 });
 
 test("a counter saved within the Token's pixel rounding of the step counts as moved",async()=>{
   const {walker,counter,step}=await fixture(),update=counter.update;
   // Foundry keeps whole pixels: the saved position may differ from the patch by under a pixel.
-  counter.update=async function(patch,...rest){return update.call(this,{...patch,x:Math.round(patch.x+0.4),y:Math.round(patch.y-0.4)},...rest);};
+  let intended;counter.update=async function(patch,...rest){intended=patch;const result=await update.call(this,patch,...rest);this.x=patch.x+0.45;this.y=patch.y-0.45;return result;};
   assert.match(await step(),/moved one quarter-inch square/);
+  assert.notEqual(counter.x,intended.x);assert.notEqual(counter.y,intended.y);
   assert.equal(walker.system.pedestrian.spent,0.25);
 });
 
