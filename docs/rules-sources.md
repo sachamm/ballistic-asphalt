@@ -8077,6 +8077,37 @@ read with the searchlight conditions, so it applies to vehicle weapons, hand wea
 
 Tests: `tests/glow-paint.test.mjs`.
 
+## Heavy-duty dispensers and their larger counter, December 25, 2026 (Issue #27, step 4)
+
+Source: Compendium, second edition (1990), p. 79. Hidden in a world until its GM allows the publication. Names ours.
+
+| Entry | DP | Price | Weight | Spaces | Shots | A shot | Lays |
+|---|---|---|---|---|---|---|---|
+| Heavy-duty smoke dispenser | 4 | $500 | 50 lb | 2 | 10 | $40, 20 lb | Smoke |
+| Heavy-duty paint dispenser | 3 | $800 | 50 lb | 2 | 10 | $40, 8 lb | Paint |
+| Heavy-duty oil dispenser | 4 | $500 | 50 lb | 3 | 10 | $40, 8 lb | Oil |
+| Heavy-duty igniting oil dispenser | 4 | $550 | 60 lb | 3 | 10 | $140, 8 lb | Burning oil |
+
+**The rule.** A dispenser marked `heavyField` lays a counter 2 inches long and 1 inch wide, where the plain one lays
+1 inch by ½ inch (`droppedFieldSize` in `module/rules/equipment.mjs`). Everything a field does is read from the
+counter's own outline, so the cloud or slick works as the plain one does over the larger area. Saved weapons and
+fields are unchanged: the mark is new and off.
+
+**Decisions.**
+- The page prints the size as "1 × 2" for three of these and "2 × 1" for the fourth. We read all four as the same
+  counter, laid with its long side along the vehicle's path: twice the plain counter's length and twice its width.
+  This is our reading and is a question for Sacha.
+- From a side mount the counter lies against that side, as the plain one does.
+- The heavy igniting oil dispenser keeps the plain one's damage, fire modifier and burn time; the page changes
+  only the size.
+- High-temperature fuel and glow paint are sold for the heavy igniting oil and paint dispensers too, since their
+  pages offer them for any such weapon.
+
+**Not entered from this page yet.** The two ice droppers (ice is a new kind of field), the gas streamers (aimed
+side clouds five inches long), the cloud bomb and the flame cloud weapons (step 7).
+
+Tests: `tests/heavy-droppers.test.mjs`.
+
 ## Designing a vehicle with a combustion engine, December 25, 2026 (Issue #28, step 4)
 
 **Source.** Compendium, second edition (1990), pp. 52–53 (engines, tanks and

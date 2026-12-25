@@ -44,7 +44,7 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,deepWaterDropRefusal,waterPortFlooded,WATER_PORT_DAMAGE,offroadRollDamage} from "../rules/terrain.mjs";
 import {SURFACES,BANKS,roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect,offroadTireWear,weatherDifficulty} from "../rules/conditions.mjs";
 import {SLICK_SOURCE,slickDamage,slickFieldHazard,slickSlip} from "../rules/racing-slicks.mjs";
-import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,droppedFieldKind,linkedWeapons,installedWorking,beamPowerWorking,beamPowerRefusal,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
+import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,droppedFieldKind,droppedFieldSize,linkedWeapons,installedWorking,beamPowerWorking,beamPowerRefusal,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {workingWheelguards,wheelguardIntercept} from "../rules/wheelguards.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment,mayRemoveEquipment,REMOVE_AFTER_BUILD,mayAddEquipment,ADD_AFTER_BUILD} from "./wheelguards.mjs";
@@ -4212,16 +4212,16 @@ async function settleContacts(state,contactTokens) {
 function aimDrop(actor,weapon,payload,state,user,docs) {
   if(weapon.system.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
   const token=ownedToken(actor,docs.source,user),{scale,pose,length,width}=tokenPose(token),kind=weapon.system.kind;
-  const zoneLength=["mine","improvedMine","spikes"].includes(kind)?0.5:1;
+  const {length:zoneLength,width:zoneWidth}=droppedFieldSize(weapon.system);
   let mount=weapon.system.automatic?"rear":weapon.system.mount;
   if(mount==="turret")mount=choice(payload.dropMount??"rear",["front","rear","left","right","top","underbody"],"drop direction");
   if(actor.system.speed<0)mount=mount==="front"?"rear":mount==="rear"?"front":mount;
   const stationary=actor.system.speed===0;
   const forward=mount==="rear"?-(length/2+zoneLength/2):mount==="front"?length/2+(stationary?zoneLength/2:-zoneLength/2):stationary?0:-zoneLength/2;
-  const lateral=["left","right"].includes(mount)?(mount==="right"?1:-1)*(stationary?width/2+0.25:0.5):0;
+  const lateral=["left","right"].includes(mount)?(mount==="right"?1:-1)*(stationary?width/2+zoneWidth/2:0.25+zoneWidth/2):0;
   const center=movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
   // Dropped from a vehicle in flight: nothing lands, and the port is clear of the water below.
-  if(airborneDropWasted(localState(actor,state)))return keyed({type:"drop",weapon,token,scale,pose,center,zoneLength,kind,mount,effect:null,inWater:false,waterNames:"",airborne:true});
+  if(airborneDropWasted(localState(actor,state)))return keyed({type:"drop",weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,mount,effect:null,inWater:false,waterNames:"",airborne:true});
   // Classic p. 24, with Sacha's rulings of 2026-12-24: smoke and paint work in
   // water the vehicle can drive in, and are refused past its depth limit before
   // anything is spent. Every other effect follows the field's own area: oil
@@ -4229,7 +4229,7 @@ function aimDrop(actor,weapon,payload,state,user,docs) {
   // and only a field that touches water risks it backing up through the port.
   const carWater=vehicleWater(token,{tokenPose});
   if(carWater.length){const refusal=deepWaterDropRefusal(kind,Math.max(...carWater.map(region=>region.depthFeet)),actor.system.design?.suspension==="offroad"?"offroad":"standard",roadNames[droppedFieldKind(weapon.system)]);if(refusal)throw new Error(refusal);}
-  const field=droppedFieldWater(token,{tokenPose},{x:center.x,y:center.y,rotation:pose.rotation},{length:zoneLength,width:0.5});
+  const field=droppedFieldWater(token,{tokenPose},{x:center.x,y:center.y,rotation:pose.rotation},{length:zoneLength,width:zoneWidth});
   const inWater=field.touches,waterNames=field.water.map(region=>region.name).join(", ");
   // Oil and burning oil work only on the field's dry cells: with none, the
   // field has no effect; with some, only they are kept (zonePolygons).
@@ -4237,12 +4237,12 @@ function aimDrop(actor,weapon,payload,state,user,docs) {
   // other kind (and the report's "in water") keeps the no-dry-cell reading.
   const oily=["oil","burningOil"].includes(kind),dry=inWater&&oily?field.dry:null,covered=["mine","improvedMine","spikes"].includes(kind)?field.submerged:field.covered;
   const effect=inWater&&WATER_DROPPED_WEAPONS.includes(kind)?waterDroppedWeaponEffect(kind,{touches:field.touches,covered}):null;
-  return keyed({type:"drop",weapon,token,scale,pose,center,zoneLength,kind,mount,effect,inWater,covered,waterNames,dry});
+  return keyed({type:"drop",weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,mount,effect,inWater,covered,waterNames,dry});
 }
 function resolveDrop(actor,shot,{port,portDamage},state) {
-  const {weapon,token,scale,pose,center,zoneLength,kind,effect,inWater,covered,waterNames,dry}=shot,fieldKind=droppedFieldKind(weapon.system);
+  const {weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,effect,inWater,covered,waterNames,dry}=shot,fieldKind=droppedFieldKind(weapon.system);
   const patch={...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[fieldKind]} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};
   if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[fieldKind]} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[fieldKind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,weapon.system.fieldLoad)?{load:fieldLoad(fieldKind,weapon.system.fieldLoad)}:{}),...hazardTiming(fieldKind,state,weapon.system.fieldLoad),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[],...remoteMineRecord(actor,weapon)},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${roadNames[fieldKind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}; ammunition ${weapon.system.ammunition.value}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[fieldKind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,weapon.system.fieldLoad)?{load:fieldLoad(fieldKind,weapon.system.fieldLoad)}:{}),...hazardTiming(fieldKind,state,weapon.system.fieldLoad),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[],...remoteMineRecord(actor,weapon)},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${roadNames[fieldKind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}; ammunition ${weapon.system.ammunition.value}.`};
 }

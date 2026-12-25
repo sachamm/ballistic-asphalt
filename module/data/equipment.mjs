@@ -142,6 +142,11 @@ const compendiumWeapon = (...values) => {
   return preset;
 };
 Object.assign(PRESETS, {
+  // Heavy-duty dispensers (p. 79): the same cloud or slick on a counter twice as long and twice as wide.
+  heavySmoke: compendiumWeapon(79,"Heavy-duty smoke dispenser",7,"0",500,50,2,4,10,40,20,{kind: "smoke",mount: "rear",heavyField: true}),
+  heavyPaint: compendiumWeapon(79,"Heavy-duty paint dispenser",7,"0",800,50,2,3,10,40,8,{kind: "paint",mount: "rear",heavyField: true}),
+  heavyOil: compendiumWeapon(79,"Heavy-duty oil dispenser",7,"0",500,50,3,4,10,40,8,{kind: "oil",mount: "rear",heavyField: true}),
+  heavyBurningOil: compendiumWeapon(79,"Heavy-duty igniting oil dispenser",7,"1d6-2",550,60,3,4,10,140,8,{kind: "burningOil",mount: "rear",explosive: true,fireModifier: 3,burnDuration: 2,heavyField: true}),
   scatterGun: compendiumWeapon(76,"Two-point scatter gun",6,"2",950,90,1,2,10,5,1,{areaEffect: true}),
   heavyCannon: compendiumWeapon(76,"Four-die heavy cannon",7,"4d6",4500,500,4,5,10,100,10,{burst: true,burstRadius: 2}),
   // The fire table on p. 31 has no row for either X-ray beam, so neither has a
@@ -212,8 +217,8 @@ export const AMMUNITION_VARIANTS = {
   armorPiercing: {label: "armor-piercing warhead", page: 80, weapons: ["rocket", "lightRocket", "mediumRocket", "miniRocket", "rocketPod", "microLauncher", "launcher"], perDie: 1, costFactor: 1.5, weightFactor: 1, noBurst: true},
   // Fire modifier one higher and a burn duration of 1 (pp. 31 and 81).
   // The igniting oil dispenser takes the same fuel; its slick then burns for two turns (the `highTemperature` field load).
-  highTemperature: {label: "high-temperature fuel", page: 81, weapons: ["flame", "heavyFlame", "lightFlame", "burningOil"], perDie: 2, costFactor: 4, weightFactor: 1.5, fireModifier: 1, burnDuration: 1,
-    byWeapon: {burningOil: {fieldLoad: "highTemperature"}}},
+  highTemperature: {label: "high-temperature fuel", page: 81, weapons: ["flame", "heavyFlame", "lightFlame", "burningOil", "heavyBurningOil"], perDie: 2, costFactor: 4, weightFactor: 1.5, fireModifier: 1, burnDuration: 1,
+    byWeapon: {burningOil: {fieldLoad: "highTemperature"}, heavyBurningOil: {fieldLoad: "highTemperature"}}},
   // Normal damage, but 1 point less to fireproof armor; fire modifier 2 for one turn (p. 81).
   incendiary: {label: "incendiary rounds", page: 81, weapons: ["gun", "rotary", "cannon"], perDie: 0, costFactor: 1.5, weightFactor: 1, fireModifier: 2, burnDuration: 1, fireproofLess: 1},
   // Double damage to people on foot, normal to everything else; five times the price, same weight (p. 80).
@@ -246,7 +251,7 @@ Object.assign(AMMUNITION_VARIANTS, {
   // 1d+3 to tires, 1d-2 to the underbody.
   flatChargeMines: {label: "flat-charge mines", page: 81, weapons: ["improvedMine"], perDie: 0, ammoCost: 100, ammoWeight: 10, damage: "1d6-2", fieldLoad: "flatCharge"},
   // Four times the price of a shot, same weight; a vehicle coated by it is easier to see at night.
-  glowPaint: {label: "glow paint", page: 80, weapons: ["paint"], perDie: 0, costFactor: 4, weightFactor: 1, fieldLoad: "glow"}
+  glowPaint: {label: "glow paint", page: 80, weapons: ["paint", "heavyPaint"], perDie: 0, costFactor: 4, weightFactor: 1, fieldLoad: "glow"}
 });
 Object.freeze(AMMUNITION_VARIANTS);
 const diceIn = formula => Number(/^(\d{1,3})d6/.exec(formula)?.[1] ?? 0);

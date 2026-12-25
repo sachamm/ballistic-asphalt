@@ -60,7 +60,7 @@ export const VEHICLE_RECORD_FIELDS=["initialized","originalConstruction","instal
 // or selling): GM-only after the first build. Its notes stay open.
 export const ITEM_STAT_FIELDS=["weight","cost","spaces","quantity","mount","location","kind","repairClass","capacity","durability.value","durability.max",
   "damage","toHit","maxRange","ammoCost","ammoWeight","energyCost","burstRadius","rockets","fireModifier","burnDuration","link","ammunition.value","ammunition.max",
-  "automatic","explosive","burst","disposable","infrared","rocketPod","gasLoad","fieldLoad","armorType","aeroMetal",
+  "automatic","explosive","burst","disposable","infrared","rocketPod","gasLoad","fieldLoad","heavyField","armorType","aeroMetal",
   // A combustion engine's or fuel tank's own state, fuel included (issue #28).
   "gas"];
 
