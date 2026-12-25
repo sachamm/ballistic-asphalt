@@ -5,7 +5,7 @@ import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mj
 import {choice,finite} from "../rules/validation.mjs";
 import {maintenanceAttempt,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "../rules/maintenance.mjs";
 import {plantPrice} from "../rules/construction.mjs";
-import {fuelTankItem,fuelTankPrice} from "../rules/gasoline.mjs";
+import {LASER_BATTERY,fuelTankItem,fuelTankPrice,isGasEngine} from "../rules/gasoline.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {inventoryService,transferInventory} from "./inventory-service.mjs";
 import {POWER_OPERATIONS,powerService} from "./power-supply.mjs";
@@ -120,6 +120,11 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
       const saved=item.toObject();delete saved._id;delete saved.id;saved.inventoryId=`${foundry.utils.randomID()}-${service.log.length}`;
       service.salvaged.push(saved);entry.itemId=item.id;
       remove=true;
+      // A beam battery takes its capacity with it (Compendium 1990 p. 83; issue #28).
+      if(item.system.kind==="laserBattery"&&item.system.location!=="cargo"&&isGasEngine(actor.system.design.plant)) {
+        const max=Math.max(0,(actor.system.power?.max??0)-LASER_BATTERY.powerUnits*(item.system.quantity??1));
+        actorEffects["system.power.max"]=max;actorEffects["system.power.value"]=Math.min(actor.system.power?.value??0,max);
+      }
     } else {
       const result=restoreDurability({...restoration,success:true});
       if(guardTarget)patches.push(itemPatch(item,{[`system.${guardResource}.value`]:result.value,"system.durability.value":result.value+item.system[guardLayer==="metal"?"guardArmor":"guardMetal"].value>0?1:0}));

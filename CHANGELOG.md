@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A combustion-engined vehicle can now buy a replacement or different
+  combustion engine with chosen modifications, more fuel tanks and a beam
+  battery through the paid services, in worlds that allow the Compendium,
+  second edition (1990).
 - Combustion-engined vehicles now burn fuel on trips between encounters, buy
   fuel at $40 a gallon and recharge a beam battery for $10 (Compendium, second
   edition, 1990, pp. 52 and 83). All three are under Campaign service on the

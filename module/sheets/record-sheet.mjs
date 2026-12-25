@@ -409,7 +409,9 @@ function recordSheet(Base) {
         clearDrowned: function() {return this._command("clearDrowned");},
         changeArmorType: function() {return this._command("changeArmorType",{section:this._input("armorChangeSection")||"body",armorType:this._input("armorChangeType"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         changeMetalFinish: function() {return this._command("changeArmorType",{section:this._input("metalChangeSection")||"body",layer:"metal",armorType:this._input("metalChangeFinish"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
-        purchasePlant: function() {return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType")});},
+        purchasePlant: function() {const mods=this.element.querySelector('[data-input="purchasePlantMods"]');return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType"),...(mods?{mods:[...mods.selectedOptions].map(option=>option.value)}:{})});},
+        purchaseFuelTank: function() {return this._command("purchaseEnginePart",{person:this._input("mechanic"),tools:this._input("serviceTools"),part:"fuelTank",tank:this._input("purchaseTankType"),gallons:this._input("purchaseTankGallons",true)});},
+        purchaseBeamBattery: function() {return this._command("purchaseEnginePart",{person:this._input("mechanic"),tools:this._input("serviceTools"),part:"beamBattery"});},
         changeTireType: function() {return this._command("changeTireType",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._tireChangeRequest()});},
         rechargePower: function() {return this._command("service",{operation:"recharge"});},
         refuelTanks: function() {return this._command("service",{operation:"refuel",gallons:this._input("refuelGallons")});},
@@ -1847,6 +1849,7 @@ function recordSheet(Base) {
         purchaseHelpIds:{weapon:`${this.id}-purchase-weapon-unavailable`,accessory:`${this.id}-purchase-accessory-unavailable`},plantPurchaseHelpId:`${this.id}-purchase-plant-unavailable`,
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],
         plantPurchase:vehicle&&document.system.initialized?plantPurchaseOffer(document):null,
+        enginePartPurchase:vehicle&&document.system.initialized&&gasAllowed&&isGasEngine(document.system.design.plant)?{tanks:Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]}))}:null,
         armorTypeChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?armorTypeChangeOffer(document):null,
         metalFinishChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?metalFinishChangeOffer(document):null,
         tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[],{slickAllowed}):null,
@@ -1946,11 +1949,14 @@ function plantPurchaseOffer(actor) {
   try{
     installedPlantType(actor.system.design,actor.system.installedPlant);
     const {quote}=plantPurchaseRequest(actor),small=/^(cycle|trike)/.test(actor.system.design.body);
-    const types=Object.keys(PLANTS).filter(key=>key.startsWith("cycle")===small).flatMap(key=>{
-      try{const {quote:price}=plantPurchaseRequest(actor,{plant:key});return [{value:key,selected:key===actor.system.design.plant,label:`${key}${key===actor.system.design.plant?" (same type)":""}: $${price.total} ($${price.surcharge} retrofit surcharge)`}];}
+    // A combustion-engined vehicle may also buy another combustion engine, priced here without modifications.
+    const gas=isGasEngine(actor.system.design.plant),own=actor.system.design.plant;
+    const types=[...Object.keys(PLANTS).filter(key=>key.startsWith("cycle")===small),...(gas?Object.keys(GAS_ENGINES):[])].flatMap(key=>{
+      try{const {quote:price}=plantPurchaseRequest(actor,{plant:key,...(isGasEngine(key)?{mods:[]}:{})}),name=isGasEngine(key)?`combustion engine, ${gasEngineSize(key)} cu in`:key;return [{value:key,selected:key===own,label:`${name}${key===own?" (same type)":""}: $${price.total}${isGasEngine(key)?" before modifications":` ($${price.surcharge} retrofit surcharge)`}`}];}
       catch{return [];}
     });
-    return {available:true,total:quote.total,surcharge:quote.surcharge,types};
+    const mods=gas?Object.keys(ENGINE_MODS).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:(actor.system.design.engineMods??[]).includes(value)})):null;
+    return {available:true,total:quote.total,surcharge:quote.surcharge,types,mods};
   }
   catch(error){return {available:false,reason:error.message};}
 }
