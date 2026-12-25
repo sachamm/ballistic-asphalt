@@ -7921,7 +7921,8 @@ into the existing end-of-turn update with the vehicle's other fields.
 - Repairing a fault came later: see "Repairing engine faults and fuel tanks,
   and engine upkeep" below.
 - Fire's own damage to the engine each turn rolls no fault.
-- The boost bottle's fault roll at -3 comes with the bottle.
+- The boost bottle came later: see "Turbo lag, the boost bottle and the
+  combined unit" below.
 
 Rules: the fault functions in `module/rules/gasoline.mjs`. Service:
 `module/services/gasoline.mjs`. Tests: `tests/gasoline-faults.test.mjs`.
@@ -8135,8 +8136,9 @@ every existing vehicle, so no migration is needed.
 28. *Installed tanks share their space.* The 5 free gallons are counted once
     for the vehicle, not once for each tank.
 29. *A plain turbocharger's acceleration is not in the design's figure.* It
-    applies only after turbo lag, which is not built in play yet. A
-    supercharger's 5 mph always applies.
+    applies only after turbo lag (built later; see "Turbo lag, the boost
+    bottle and the combined unit" below). A supercharger's 5 mph always
+    applies.
 30. *A cycle or trike may take any engine that fits its spaces and load*: the
     book says cycles can use these engines and prints no size limit.
 31. *A combustion engine must have at least one installed tank.* A tank is
@@ -8154,7 +8156,8 @@ every existing vehicle, so no migration is needed.
   engines, tanks and beam batteries").
 - Fuel use on trips, refuelling and the beam battery's recharge came later;
   see "Fuel use, refuelling and the beam battery's recharge" below.
-- The boost bottle is not offered.
+- The boost bottle came later; see "Turbo lag, the boost bottle and the
+  combined unit" below.
 - No live Foundry check was possible; the sheet controls are listed on #186.
 
 Rules: `construction` in `module/rules/construction.mjs`, `fuelTankPart` and
@@ -8542,3 +8545,82 @@ Rules: `module/rules/engine-repair.mjs`, `serviceDifficulty` in
 the tank branch of `performService` in `module/services/maintenance.mjs`,
 the upkeep branch of `fuelService` in `module/services/fuel-supply.mjs`.
 Tests: `tests/engine-repair.test.mjs`.
+
+## Turbo lag, the boost bottle and the combined unit, December 25, 2026 (Issue #28)
+
+**Source.** Compendium, second edition (1990), pp. 52-53, for turbo lag and
+the boost bottle. Dueltrack (1986), p. 7, for the bottle's refill.
+2036 Catalog Update (1986), p. 37, for the combined turbocharger and
+supercharger; it is a new publication switch (`catalog-2036-1986`), off
+until the world's GM allows it.
+
+**What it does.**
+- *Turbo lag.* A plain turbocharger adds its 5 mph of acceleration only on
+  the turn after one spent at full acceleration. Any turn that gains less,
+  holds speed or slows loses it until another full turn.
+- *The boost bottle* is a one-space part ($500, 20 lb) for a combustion
+  engine. It is added to a design, or bought through the paid services.
+  - Opening one is a crew member's firing action for the turn.
+  - For five turns, the one it is opened in included, the engine has 10 mph
+    more acceleration and half again its top speed.
+  - It burns one gallon of fuel and rolls once on the fault table at -3, at
+    once.
+  - Only one bottle works at a time.
+  - From the end of the fifth turn, a vehicle above its own top speed loses
+    10 mph a turn until it is back at or under it. This is not braking and
+    has no hazard.
+  - With Dueltrack allowed, a used bottle is refilled for $200.
+- *The combined turbocharger and supercharger* is an engine modification:
+  $3,500, a quarter of the engine's weight, 2 spaces. It adds 5 mph of
+  acceleration at any speed, 5 more from 40 mph, and 20 mph of top speed. It
+  adds no power factors and does not change mileage. It replaces a
+  turbocharger, a variable turbocharger and a supercharger.
+
+**How it is saved.** `system.turnState.turbo` ({encounter, turn}: the last
+turn at full acceleration) is written with the speed change.
+`system.turnState.boost` ({encounter, opened}) is written when a bottle is
+opened, in one update of the vehicle with the bottle (`system.gas.spent`),
+the fuel and any fault. The crew member's firing action is recorded first and
+read back, and is given back if the vehicle's update does not land. The
+slowing is part of the existing end-of-turn update. Both records are new
+optional fields; existing worlds need no migration.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+63. *A turn at full acceleration is one that gains all the engine allows*,
+    counting a turbocharger bonus already earned. The last, smaller step up
+    to top speed counts.
+64. *Lag applies in reverse as it does forward.*
+65. *The boost's five seconds are five turns: the one the bottle is opened in
+    and the next four.* Opened after that turn's speed change, the first of
+    the five gives nothing.
+66. *The boost needs a running engine and a whole gallon of fuel*; without
+    them the bottle is not opened.
+67. *The slowing stops once the vehicle is at or under its own top speed.*
+    The last step may leave it under. Dueltrack says "back below".
+68. *The boost's slowing is not added to another slowing in the same turn*
+    (coasting, a breakdown): the greater one applies.
+69. *A vehicle in flight does not slow*; the slowing starts when it lands.
+70. *An engine whose acceleration has fallen to 0 gains none from a
+    turbocharger, the combined unit or a bottle.* The bottle still raises its
+    top speed.
+71. *The combined unit uses its catalogue's own speed rule* (5 mph more from
+    40 mph) and not the Compendium's turbo lag, and it has no minimum engine
+    size, because its entry names none.
+72. *The combined unit's 20 mph is added to the top speed the engine's power
+    gives.* The catalogue predates power factors and gives the part no power.
+73. *A bought or refilled bottle is full; a bottle taken out keeps its
+    state.*
+
+**Limits.**
+- The dragster version of the combined unit is not offered (#293).
+- The rule that a vehicle may be driven past its top speed at the risk of
+  engine damage (p. 53) is not built; only a bottle lifts the limit.
+- Fitting a modification to an installed engine one part at a time is still
+  not built, so the combined unit comes with a new design or a bought engine.
+- No live Foundry check was possible; the sheet controls are listed on #186.
+
+Rules: `module/rules/engine-boost.mjs`, `ENGINE_MODS` in
+`module/rules/gasoline.mjs`. Service: `module/services/engine-boost.mjs`,
+the speed change and end of turn in `module/services/gameplay.mjs`, the
+refill in `module/services/fuel-supply.mjs`. Tests:
+`tests/engine-boost.test.mjs`.

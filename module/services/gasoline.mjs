@@ -33,6 +33,7 @@ const FAULT_TEXT={smoke:"smoke from the engine bay, no other effect",wearHour:"m
 const hasTurbo=engine=>Array.isArray(engine.system.gas?.mods)&&engine.system.gas.mods.some(mod=>mod==="turbo"||mod==="variableTurbo");
 // One roll on the fault table with its follow-up dice (a grinding result's second roll, a fuel fault's stopping
 // die), all rolled here before anything is applied. `faults`: the engine's faults so far, this batch included.
+export const rollEngineFault=(roll,faults,modifier,why)=>rollFault(roll,faults,modifier,why);
 async function rollFault(roll,faults,modifier,why) {
   const total=(await roll("2d6")).total;let result=engineFault(total,{modifier}),reroll=null,stopDie=null;
   if(result.needsReroll){reroll=(await roll("2d6")).total;result=engineFault(total,{modifier,reroll});}
@@ -111,7 +112,7 @@ export async function settleGasoline(actor,state,{roll}) {
 }
 
 // Whether the engine is turning: working, dry, switched on, fed and not stopped by a fault.
-const engineRunning=(actor,engine)=>engine.system.durability.value>0&&!plantDrowned(engine)&&actor.system.ignition?.running!==false&&!engineStalled(engine)&&!engineRuined(engine)&&fuelAvailable(actor.items.contents)>0;
+export const engineRunning=(actor,engine)=>engine.system.durability.value>0&&!plantDrowned(engine)&&actor.system.ignition?.running!==false&&!engineStalled(engine)&&!engineRuined(engine)&&fuelAvailable(actor.items.contents)>0;
 
 // One turn of the engine's faults (p. 53), for the end-of-turn update. The dice are rolled here, before anything is
 // applied; the engine's change is returned in `items` and the vehicle's fields are put in `update`.

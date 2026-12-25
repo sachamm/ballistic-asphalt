@@ -95,7 +95,8 @@ import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.m
 import {worldPublications} from "../services/publications.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {RACING_BODY_NAMES,RACING_SOURCE,isRacingBody} from "../rules/vehicles.mjs";
-import {GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FUEL_TANK_NAMES,GAS_SOURCE,gasEngineSize,isGasEngine} from "../rules/gasoline.mjs";
+import {GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FUEL_TANK_NAMES,GAS_SOURCE,engineModSource,gasEngineSize,isGasEngine} from "../rules/gasoline.mjs";
+import {BOOST_REFILL,boostBottleItem,bottleSpent,boostPhase,boostTurnsLeft,fullBottles} from "../rules/engine-boost.mjs";
 import {conscious,personalImpairment,effectDurations} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {vestSlot,containerItem,containerBulk} from "../rules/personal-storage.mjs";
@@ -416,6 +417,10 @@ function recordSheet(Base) {
         clearPreview: function() {this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;clearPreview("Preview cleared. No movement committed.",{status:"cleared"});this._refreshMovementPreview();},
         install: function() {return this._command("preset",{preset:this._input("preset")});},
         addBeamBattery: function() {return this._command("beamBattery");},
+        addBoostBottle: function() {return this._command("boostBottle");},
+        purchaseBoostBottle: function() {return this._command("purchaseEnginePart",{person:this._input("mechanic"),tools:this._input("serviceTools"),part:"boostBottle"});},
+        openBoostBottle: function() {return this._command("openBoostBottle",{person:this._input("firer")});},
+        refillBoostBottles: function() {return this._command("service",{operation:"refillBoost"});},
         addFuelTank: function() {return this._command("fuelTank",{tank:this._input("fuelTankType"),gallons:this._input("fuelTankGallons",true)});},
         purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),sidecar:this._checked("purchaseSidecar"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseAccessory: function() {return this._command("purchaseAccessory",{preset:this._input("preset"),corner:this._input("purchaseCorner"),sidecar:this._checked("purchaseSidecar"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
@@ -1888,7 +1893,7 @@ function recordSheet(Base) {
           ...(document.system.design.sidecar?[{name:"sidecarMetalFinish",label:"Sidecar metal armor finish",locked:Boolean(document.system.initialized),options:choiceOptions(["plain","reflective"],document.system.design.sidecarMetalFinish||"plain")}]:[])
         ]:[],
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
-        gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:Object.keys(ENGINE_MODS).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:(document.system.design.engineMods??[]).includes(value)}))}:null,
+        gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[]),bottle:gasAllowed&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,
         fuelTankTypes:vehicle&&gasAllowed&&isGasEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof",...(slickAllowed||document.system.design.slick?["slick"]:[]),"reversed"].map(name=>({name,label:name==="slick"?"racing slick":name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),
         design:vehicle?document.system.design:null,
@@ -1986,12 +1991,25 @@ function plantPurchaseOffer(actor) {
     });
     if(!types.length)throw refused??new Error("No power unit can be bought for this vehicle.");
     // Modifications are offered only while a combustion engine is: a hidden publication sells none.
-    const mods=gas&&types.some(type=>isGasEngine(type.value))?Object.keys(ENGINE_MODS).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:(actor.system.design.engineMods??[]).includes(value)})):null;
+    const mods=gas&&types.some(type=>isGasEngine(type.value))?engineModOptions(actor.system.design.engineMods??[]):null;
     return {available:true,quoted:Boolean(quote),total:quote?.total,surcharge:quote?.surcharge,types,mods};
   }
   catch(error){return {available:false,reason:error.message};}
 }
 
+// The engine modifications on offer: one from another book only while that book is allowed, or already chosen.
+function engineModOptions(chosen) {
+  const allowed=worldPublications();
+  return Object.keys(ENGINE_MODS).filter(value=>chosen.includes(value)||!engineModSource(value)||allowed.has(engineModSource(value).publication)).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:chosen.includes(value)}));
+}
+// A vehicle's boost bottles: how many are full, whether one is open, and the refill on offer. Null without one.
+function boostBottleView(actor,state) {
+  const bottles=actor.items.contents.filter(item=>boostBottleItem(item)&&item.system.location!=="cargo");
+  if(!bottles.length||!gasEngineOf(actor.items.contents))return null;
+  const full=fullBottles(actor.items.contents).length,spent=bottles.filter(item=>item.system.durability.value>0&&bottleSpent(item)).length;
+  const record=actor.system.turnState?.boost,open=state?.active&&boostPhase(record,{encounter:state.id,turn:state.turn})==="active"?boostTurnsLeft(record,{turn:state.turn}):0;
+  return {total:bottles.length,full,spent,open,openText:open===1?"1 more turn":`${open} more turns`,inPlay:Boolean(state?.active),canOpen:Boolean(state?.active)&&full>0&&!open,refill:spent&&worldPublications().has(BOOST_REFILL.source.publication)?BOOST_REFILL.cost*spent:0};
+}
 // A skill's list label: its name, and its publication when that is not the base one.
 const skillLabel=key=>presetListLabel({name:SKILLS[key],flags:{"ballistic-asphalt":{source:skillSource(key)}}});
 export class BallisticActorSheet extends recordSheet(ActorSheetV2) {}

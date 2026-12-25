@@ -31,7 +31,7 @@ test("tanks: DP, weight and price by the gallon, and shared spaces",()=>{
 });
 
 test("an unmodified engine keeps its table values",()=>{
-  assert.deepEqual(gasEngine("gas250"),{key:"gas250",mods:[],cost:6500,weight:715,spaces:5,dp:14,basePower:3200,power:3200,mpg:28,acceleration:0,laggedAcceleration:0,errors:[]});
+  assert.deepEqual(gasEngine("gas250"),{key:"gas250",mods:[],cost:6500,weight:715,spaces:5,dp:14,basePower:3200,power:3200,mpg:28,acceleration:0,laggedAcceleration:0,topSpeed:0,errors:[]});
 });
 
 test("modifications add their power changes together and price by engine cost or added power",()=>{
@@ -69,7 +69,7 @@ test("modification limits are reported",()=>{
   assert.throws(()=>gasEngine("gas100",["turbo","turbo"]),/once/);
   assert.throws(()=>gasEngine("gas100",["warp"]),/engine modification/);
   assert.throws(()=>gasEngine("car3"),/combustion engine/);
-  assert.deepEqual(Object.keys(ENGINE_MODS),["carburetor","multibarrel","headers","blueprinting","turbo","variableTurbo","supercharger"]);
+  assert.deepEqual(Object.keys(ENGINE_MODS),["carburetor","multibarrel","headers","blueprinting","turbo","variableTurbo","supercharger","turboSupercharger"]);
 });
 
 test("acceleration follows the electric steps and top speed uses 240",()=>{
