@@ -5,7 +5,8 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {PRESETS,CYCLE_ACCESSORIES} from "../module/data/equipment.mjs";
-import {aimingBonus,planAimingAssignment,sidecarSpanningLinks,brokenLink,weaponType,BROKEN_LINK_MESSAGE} from "../module/rules/equipment.mjs";
+import {aimingBonus,planAimingAssignment,sidecarSpanningLinks,sidecarLossUpdates,brokenLink,weaponType,BROKEN_LINK_MESSAGE} from "../module/rules/equipment.mjs";
+import {serviceBlocker} from "../module/rules/service-readiness.mjs";
 import {fireLinkBlocker} from "../module/rules/link-readiness.mjs";
 import {scene,saved,driver,vehicle,token,command,resetGameplay} from "./support/gameplay-fixture.mjs";
 
@@ -53,7 +54,7 @@ test("jettisoning breaks the spanning link in the vehicle update that drops the 
   assert.equal(cycle.system.sidecar.attached,true);
   await assert.rejects(command("configureLink",cycle,{itemId:spanning.id,members:[own1.id,side.id]}),{message:BROKEN_LINK_MESSAGE});
   rider.system.skills={...rider.system.skills,mechanic:3};
-  await assert.rejects(command("service",cycle,{operation:"repair",target:spanning.id,person:rider.id,tools:"garage"}),/no supported repair/);
+  await assert.rejects(command("service",cycle,{operation:"repair",target:spanning.id,person:rider.id,tools:"garage"}),{message:BROKEN_LINK_MESSAGE});
   await assert.rejects(command("service",cycle,{operation:"juryRig",target:spanning.id,person:rider.id,tools:"garage"}),{message:BROKEN_LINK_MESSAGE});
   assert.equal(spanning.system.durability.value,0);
 });
@@ -69,9 +70,15 @@ test("a cancelled detachment leaves the link whole",async()=>{
 });
 
 test("the sheet explains a broken link by its replacement, and an ordinary disabled link as before",()=>{
-  const vehicle={destroyed:false,power:{value:10}},broken=link("x",[]);broken.system.durability.value=0;
+  const vehicle={destroyed:false,power:{value:10}},broken=link("x",[]);Object.assign(broken.system,{linkBroken:true});broken.system.durability.value=0;
   const disabled=link("y",["a","b"]);disabled.system.durability.value=0;
   assert.equal(fireLinkBlocker({link:broken,items:[broken],vehicle,state:{}}).remedy,BROKEN_LINK_MESSAGE);
+  // Damage to a link that never had members, or lost them, doesn't mark it broken.
+  const empty=link("z",[]);empty.system.durability.value=0;
+  assert.equal(brokenLink(empty),false);
+  const service=(item)=>serviceBlocker({vehicle:{isOwner:true,testUserPermission:()=>true},user:{isGM:true},active:false,operation:"juryRig",target:item.id,tools:"garage",items:[item],system:{service:{}},mechanic:{type:"driver",system:{health:{value:3,max:3},skills:{mechanic:3}},items:[]}});
+  assert.equal(service(broken)?.reason,BROKEN_LINK_MESSAGE);
+  assert.notEqual(service(empty)?.reason,BROKEN_LINK_MESSAGE);
   assert.match(fireLinkBlocker({link:disabled,items:[disabled],vehicle,state:{}}).remedy,/Repair the link/);
 });
 
@@ -91,6 +98,9 @@ test("a type-limited aid set to a cycle mount doesn't aid the same weapon on the
   const legacy={...aid,system:{...aid.system,aimingPosition:"driver",assignedCrew:"r",assignedWeapon:"side",aimingWeaponType:weaponType(side.system),aimingMount:"front"}};
   assert.equal(bonus([legacy,body,side],side),1);
   assert.equal(bonus([legacy,body,side],body),0);
+  // Losing the sidecar saves that position, so the aid doesn't move to the cycle's gun.
+  assert.deepEqual(sidecarLossUpdates([legacy,body,side]),[{_id:"aid",system:{aimingMount:"sidecar front"}}]);
+  assert.equal(bonus([{...legacy,system:{...legacy.system,aimingMount:"sidecar front"}},body],body),0);
 });
 
 // Classic p. 58 aids work for their crew position; one mounted on a sidecar goes with it.

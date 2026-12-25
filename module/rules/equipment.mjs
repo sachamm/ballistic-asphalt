@@ -70,7 +70,7 @@ export const weaponPosition=data=>`${data.onSidecar?"sidecar ":""}${data.mount??
 // The position a type-limited aid was set to at installation (p. 58). One saved
 // before sidecar positions were told apart holds a bare mount; the weapon it was
 // set up with, while still aboard, says whether that was on the sidecar.
-function aidPosition(items,data) {
+export function aidPosition(items,data) {
   const saved=data.aimingMount??"",chosen=data.assignedWeapon&&items.find(item=>itemId(item)===data.assignedWeapon);
   return chosen&&chosen.system.onSidecar&&!saved.startsWith("sidecar ")?`sidecar ${saved}`:saved;
 }
@@ -141,10 +141,17 @@ export function sidecarSpanningLinks(items) {
     return found.some(weapon=>weapon.system.onSidecar)&&found.some(weapon=>!weapon.system.onSidecar);
   });
 }
-// A link broken that way is destroyed with no members left, which tells it from
-// one destroyed by damage. It can't be restored, only replaced.
+// A link broken that way is marked, which tells it from one destroyed by damage.
+// It can't be restored, only replaced.
 export const BROKEN_LINK_MESSAGE="This link is broken; replace it with a new link.";
-export const brokenLink=item=>LINK_KINDS.includes(item?.system?.kind)&&item.system.durability.value<=0&&!(item.system.linkMembers?.length);
+export const brokenLink=item=>LINK_KINDS.includes(item?.system?.kind)&&item.system.linkBroken===true;
+// What losing the sidecar does to the vehicle's items: spanning links break, and
+// a type-limited aid saved with a bare mount records that it was the sidecar's,
+// since the weapon that told so is no longer among the working items.
+export function sidecarLossUpdates(items) {
+  return [...sidecarSpanningLinks(items).map(id=>({_id:id,system:{linkMembers:[],linkAimedWeapon:"",linkBroken:true,durability:{value:0}}})),
+    ...items.filter(item=>item.system.kind==="singleComputer"&&aidPosition(items,item.system)!==(item.system.aimingMount??"")).map(item=>({_id:itemId(item),system:{aimingMount:aidPosition(items,item.system)}}))];
+}
 
 // A raise/lower mechanism a link can start (Classic p. 58): a retractable
 // wheelguard actuator or a concealed turret.

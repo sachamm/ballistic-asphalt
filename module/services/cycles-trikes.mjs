@@ -2,7 +2,7 @@
 import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {penetrateArmor} from "../rules/combat.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
-import {installedWorking, sidecarSpanningLinks, armorLossFlags} from "../rules/equipment.mjs";
+import {installedWorking, sidecarLossUpdates, armorLossFlags} from "../rules/equipment.mjs";
 import {
   SIDECAR_FRAMES, isCycleBody, cycleFrontRearLocation, cycleSideLocation,
   sidecarPassThrough, cycleBladeOutcome
@@ -326,7 +326,7 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
   if (assertMovementComplete) await assertMovementComplete(state);
 
   // Classic p. 53: links joining cycle and sidecar weapons break and must be replaced.
-  const brokenLinks = sidecarSpanningLinks(actor.items.contents).map(id => ({_id: id, system: {linkMembers: [], linkAimedWeapon: "", durability: {value: 0}}}));
+  const lost = sidecarLossUpdates(actor.items.contents);
 
   const detached = {
     id: foundry.utils.randomID(),
@@ -339,7 +339,7 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
   await actor.update({
     "system.sidecar.attached": false,
     "system.sidecar.detachedSpeed": detached.speed,
-    ...(brokenLinks.length ? {items: brokenLinks} : {})
+    ...(lost.length ? {items: lost} : {})
   });
   await refreshInstalledPerformance(actor);
   state.detachedSidecars = [...(state.detachedSidecars ?? []), detached];

@@ -2759,8 +2759,8 @@ Decoy ram faces implement the fake ramplate on rendered Classic pp. 57–58. Eac
 costs and weighs five points of the vehicle's front armor, using the vehicle's
 plastic material multipliers. A front facing carrying only metal armor uses
 metal's 2.5 cost and five weight factors instead; a mixed metal/plastic front
-uses the plastic material, as an explicit interpretation because the page does
-not address layered fronts. A decoy has no collision effect and uses no space.
+uses the plastic material. The page does not address layered fronts; Sacha
+confirmed this reading on 2026-12-23 with the campaign pricing (#23). A decoy has no collision effect and uses no space.
 Like a real face it mounts only at the front (construction and campaign
 retrofits refuse any other mount for both; p. 57 sets no per-vehicle count, so
 none is enforced), and front-armor depletion destroys
