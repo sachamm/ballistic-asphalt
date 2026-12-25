@@ -7341,12 +7341,17 @@ any hit.
 - Buildings aren't modelled. A Foundry wall that blocks sight, a heavy arena
   wall, or a cloud that stops a beam ends the shot. It does no damage to them.
 - Automatic and unaimed linked shots don't carry on, nor do projected spikes.
-- Hand and tripod weapons don't carry on yet (#37).
+- Hand weapons and tripods follow the same rule, up to their own maximum range.
+  A shot from inside a vehicle stays within the chosen side's arc. The sheet has
+  no tripod firing button yet, so for a tripod the choice is a field of the
+  `fireTripod` command.
+- An automatic point-blank hit can't miss, so nothing carries on.
 
 **Open question.** Whether a second miss carries on to a third target, and with
 the same -2 or a growing one; and whether automatic fire carries on too.
 
-Pure rules: `module/rules/missed-shots.mjs`. Tests: `tests/missed-shots.test.mjs`.
+Pure rules: `module/rules/missed-shots.mjs`. Scene side:
+`module/services/missed-shots.mjs`. Tests: `tests/missed-shots.test.mjs`.
 
 ## What blocks and hinders a shot (Classic pp. 25, 27-28)
 
