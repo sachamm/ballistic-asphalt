@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
-import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,headingsApproaching,onFootDamage,sustainedLimit,nextSustained} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,headingsApproaching,onFootDamage,sustainedLimit,nextSustained,trainingRound} from "../rules/combat.mjs";
 import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {beamPowerWorking} from "../rules/equipment.mjs";
@@ -371,6 +371,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   const planned = plan(state);
   const planKey = ({shot, carry}) => JSON.stringify([shot, carry].map(entry => entry && {...entry, target: entry.target?.uuid}));
   // Every die for `count` attacks on one target, rolled before anything is written.
+  const training = trainingRound(data);
   const strike = async ({target, person, part, side, tire, second, range, crossedCloud, modifiers, burstPoint, sidecarSplit, travelHeading}, count) => {
     const attacks = [];
     for (let i = 0; i < count; i++) {
@@ -381,7 +382,8 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     const burstReports = [];
     const damageRolls = [];
     for (const attack of attacks) {
-      if (!attack.hit) continue;
+      // A training round's hit rolls and queues nothing.
+      if (!attack.hit || training) continue;
       const damage = await roll(data.damage);
       const rolledAmount = energy ? beamThroughCloud({distance: crossedCloud, infrared: data.infrared, damage: damage.total, dice: damage.dice.length}).damage : damage.total;
       const amount = person ? onFootDamage(Math.max(1, rolledAmount), data) : rolledAmount;
@@ -421,7 +423,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       direct.forEach((hit, index) => {hit.controlAmount = index === direct.length - 1 ? totalDamage : 0;});
     }
     const summary = attacks.map(a => `2d6 ${a.dice}, total ${a.total} vs ${a.required}: ${a.hit ? "hit" : "miss"}`).join("; ");
-    return {hits, missed: attacks.filter(attack => !attack.hit).length, report: `${summary}; modifiers ${JSON.stringify(modifiers)}; ${damageRolls.length ? `${damageRolls.join("; ")}; ` : ""}${totalDamage} damage queued for phase end${burstReports.length ? `; ${burstReports.join("; ")}` : ""}.`};
+    return {hits, missed: attacks.filter(attack => !attack.hit).length, report: `${summary}; modifiers ${JSON.stringify(modifiers)}; ${training && attacks.some(a => a.hit) ? "training round: the hit is marked and does nothing" : `${damageRolls.length ? `${damageRolls.join("; ")}; ` : ""}${totalDamage} damage queued for phase end${burstReports.length ? `; ${burstReports.join("; ")}` : ""}`}.`};
   };
   const {shot, carry} = planned;
   const {sustained} = shot;

@@ -81,6 +81,10 @@ export function spendShot({ ammunition, lastFired = "", crewLastFired = "", turn
 // People inside a vehicle, and everything else, take the amount rolled.
 export const onFootDamage = (amount, data) => data?.antipersonnel ? amount * 2 : amount;
 
+// Training paint rounds (Compendium 1990, p. 90): a hit marks its target and does nothing else. No damage is
+// rolled, nothing bursts and nothing is queued.
+export const trainingRound = data => data?.training === true;
+
 // What an incendiary hit loses against this armor (Compendium 1990, p. 81): its `fireproofLess` points when the
 // armor is a fireproof kind, nothing otherwise.
 export const fireproofLessFor = (hit, armorType) => String(armorType ?? "").toLowerCase().includes("fireproof") ? hit?.fireproofLess ?? 0 : 0;

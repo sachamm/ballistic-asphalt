@@ -7701,7 +7701,7 @@ Left out, because each needs a rule and would otherwise look like working equipm
   share a roof with a turret or similar roof mount.
 - Long-range field radio for people on foot (p. 47): a hit on the wearer strikes the radio first on a 1 in 6.
 - Training paint rounds (p. 90): ammunition that marks instead of damaging, so it belongs with the ammunition
-  variants of step 3.
+  variants of step 3 (entered later, see "Training paint rounds" below).
 
 Data: `module/data/equipment.mjs`, `module/data/personal-equipment.mjs`. Gate: `module/rules/equipment-gating.mjs`.
 Tests: `tests/compendium-carried-gear.test.mjs`.
@@ -8089,7 +8089,7 @@ read with the searchlight conditions, so it applies to vehicle weapons, hand wea
 - Flare rounds: they light an area for one turn, and no area lighting exists yet.
 - Smoke and tear gas rockets: they lay a line of clouds, and the page does not say where the line lies.
 - Training paint rounds (p. 90): a hit must do nothing at all, and the firing code gives a person on foot at least
-  1 point from any hit. That needs changes in each firing path.
+  1 point from any hit. That needs changes in each firing path (entered later, see "Training paint rounds" below).
 - Burning-oil and ice rounds: their weapon is not in the catalogue yet (step 4).
 
 Tests: `tests/glow-paint.test.mjs`.
@@ -8816,3 +8816,39 @@ Rules: `module/rules/slope.mjs`, the `slope` tag in
 `module/rules/terrain-scene.mjs`. Service: `slopeEndTurn` in
 `module/services/gameplay.mjs`, `vehicleSlope` in
 `module/services/terrain-regions.mjs`. Tests: `tests/slope.test.mjs`.
+
+## Training paint rounds, December 25, 2026 (Issue #27, step 3)
+
+Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.
+
+| Weapons | A round | Weight | Effect of a hit |
+|---|---|---|---|
+| Standard gun, rotary gun, automatic cannon, recoilless launcher, anti-armor gun, scatter gun, four-die heavy cannon, both rocket launchers | $1 | the plain round's | None |
+| The four single rockets and the six-rocket pod | half the plain price | the same | None |
+
+**The rule.** A weapon marked `training` hits as any weapon does, and its hit does nothing: no damage is rolled,
+nothing bursts and nothing is queued (`trainingRound` in `module/rules/combat.mjs`). The round is still spent and
+the firing action is still used. It holds for aimed fire, a missed shot that carries on, an area sweep, unaimed
+automatic fire and these weapons on a tripod.
+
+**Decisions.**
+- The page excludes four kinds of weapon by name; two of them are not in the catalogue, and beams and flame
+  projectors are left out as it says. It offers the round to every other weapon that takes ordinary ammunition. We
+  enter it for the aimed weapons of Classic and the Compendium. Dropped weapons, the spike projector and the grenade
+  launcher are left out: what they lay or launch is not a round that could mark a target. This is our reading.
+- The six-rocket pod is priced as a single rocket is, as for its other warheads: half its price.
+- The page says the round also has none of the paint dispenser's effect, so a hit leaves no coating.
+- A person on foot takes nothing. The usual least of 1 point from any hit does not apply.
+- The entry shows a damage of 0 and has no burst. Rockets stay volatile, as with every other load.
+- The field is new and off for every saved weapon. It is not on the item sheet.
+
+**Limits.**
+- The page lets a training rocket be laser guided. Laser guidance is step 6.
+- Hand weapons are not given the round; the page sits among vehicle accessories and does not name them.
+- The 2039 catalogue prices training rockets at a quarter (p. 29). The Compendium's half is what is entered.
+
+**Explosive spikes: follow-up.** Spikes that went off are held spent by a mark on their counter. If the mark and
+the counter's removal both fail, only the encounter's record holds them spent; that record is now saved at once,
+where before it waited for the movement command's own save.
+
+Tests: `tests/training-rounds.test.mjs`.
