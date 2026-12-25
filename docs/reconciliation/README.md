@@ -59,7 +59,8 @@ In this order, because each step unlocks more entries than the next. Page refere
 
 ### Found only in the catalogues
 
-The Compendium has no rules for these; at most it gives a weight (p. 49). Add each one with the step it belongs to.
+The Compendium has no rules for these. For a few carried items it does list a weight (p. 49), as their own pages say. Add
+each one with the step it belongs to.
 
 | Entries | Step | Source |
 | --- | --- | --- |
