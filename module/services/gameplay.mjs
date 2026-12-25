@@ -626,20 +626,30 @@ function burstCovered(scene,point,target,state,pose,vehiclePoses,ignoreOriginVeh
   return wallBlocksSight(wallsAt(target),{x:point.x*shape.scale,y:point.y*shape.scale},{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale});
 }
 // The exposed pedestrians a burst reaches, uncovered, from the scene as it is. With `levels` (a road field's), only counters on those levels (#204).
-function burstVictims(scene,point,radius,state,{primary,pose,vehiclePoses,ignoreOriginVehicle=false,levels=null}={}) {
+// `unchecked`, when given, collects the pedestrians whose cover could not be checked (their walls can't be read, #218)
+// instead of throwing, so a burst resolved during phase end or movement carries on and leaves them to the GM.
+function burstVictims(scene,point,radius,state,{primary,pose,vehiclePoses,ignoreOriginVehicle=false,levels=null,unchecked=null}={}) {
   const victims=[],seen=new Set();
   for(const token of exposedPedestrians(scene,state)) {
     if(seen.has(token.actor.uuid)||levels&&!fieldReachesLevel(levels,levelOf(token)))continue;
     const shape=tokenPose(token);if(token.actor.uuid===primary&&pose)shape.pose=pose;
-    if(zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25})>radius+1e-8||burstCovered(scene,point,token,state,shape.pose,vehiclePoses,ignoreOriginVehicle,levels))continue;
+    if(zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25})>radius+1e-8)continue;
+    let covered;
+    try{covered=burstCovered(scene,point,token,state,shape.pose,vehiclePoses,ignoreOriginVehicle,levels);}
+    catch(error){if(!unchecked)throw error;unchecked.push({name:token.actor.name,reason:error?.message??String(error)});seen.add(token.actor.uuid);continue;}
+    if(covered)continue;
     seen.add(token.actor.uuid);victims.push({token,actor:token.actor.uuid,name:token.actor.name});
   }
   return victims;
 }
 // `victims`: those a shot's plan picked, so its key compares them.
 async function burstHits(scene,point,radius,state,options={}) {
-  const hits=[],reports=[];
-  for(const {actor,name} of options.victims??burstVictims(scene,point,radius,state,options)) {
+  const hits=[],reports=[],unchecked=[];
+  // A pedestrian whose cover can't be checked is not hit automatically: the burst still resolves for the others, the
+  // public report says the GM decides, and the GM gets the reason. Cover is worked out before anything is written.
+  const victims=options.victims??burstVictims(scene,point,radius,state,{...options,unchecked});
+  for(const {name,reason} of unchecked){reports.push(`${name}: the burst's cover could not be checked; the GM decides whether it hits`);gmNotice(`${name}: the burst's cover could not be checked (${reason}).`);}
+  for(const {actor,name} of victims) {
     const damage=await roll("1d6");
     hits.push({actorUuid:actor,amount:damage.total,dice:damage.dice,personalBurst:true});reports.push(`${name}: burst ${rollReport("1d6",damage)}`);
   }

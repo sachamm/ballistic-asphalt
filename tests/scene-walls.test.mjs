@@ -2,9 +2,9 @@
 // Issue #218: wall checks and counter lookups read the encounter's own scene (and the counter's level), not the scene
 // the resolving GM's canvas shows. Commands still refuse while the GM views another scene (#215): native movement
 // needs the canvas Token placeable, which exists only for the viewed scene.
-import {test,beforeEach} from "node:test";
+import {test,beforeEach,afterEach} from "node:test";
 import assert from "node:assert/strict";
-import {scene,driver,vehicle,token,gun,command,resetGameplay} from "./support/gameplay-fixture.mjs";
+import {scene,driver,vehicle,token,gun,command,resetGameplay,saved} from "./support/gameplay-fixture.mjs";
 import {wallBlocksSight,wallsAt} from "../module/services/scene-walls.mjs";
 import {countersOn,encounterCounters} from "../module/services/encounter-scene.mjs";
 import {encounter} from "../module/services/gameplay.mjs";
@@ -14,6 +14,9 @@ beforeEach(()=>{
   resetGameplay();calls=[];
   CONFIG.Canvas.polygonBackends.sight.testCollision=(origin,destination,options)=>{calls.push({origin,destination,options});return false;};
 });
+// resetGameplay rebuilds everything these tests patch (canvas, CONFIG, game, the scene, ui, Roll); run it after each
+// test too, so nothing patched here outlives the test.
+afterEach(resetGameplay);
 // Another scene with its own level, standing for the one the GM's canvas shows.
 const elsewhere=()=>({id:"other",name:"Other scene",levels:new Map([["otherLevel",{id:"otherLevel"}]]),tokens:{get:()=>undefined}});
 
@@ -40,6 +43,38 @@ test("with no level to read, a wall check uses the viewed level only on the view
   assert.throws(()=>wallBlocksSight({scene,level:null},{x:0,y:0},{x:1,y:0}),/can't be read for a counter with no scene level while the GM views another scene/);
   assert.throws(()=>wallBlocksSight({scene:"gone",level:"defaultLevel0000"},{x:0,y:0},{x:1,y:0}),/scene can't be found/);
   assert.equal(calls.length,1);
+});
+
+test("a level that is named but missing is refused, on the viewed scene too, rather than reading the viewed level",()=>{
+  canvas.scene=scene;
+  assert.throws(()=>wallBlocksSight({scene,level:"deletedLevel0000"},{x:0,y:0},{x:1,y:0}),/The counter's level can't be found on .*, so its walls can't be checked\./);
+  assert.equal(calls.length,0);
+});
+
+test("a burst whose cover can't be checked for one pedestrian resolves for the rest and leaves that one to the GM",async()=>{
+  // A contact mine laid behind a car, then crossed by another (as in the road-field tests); the walls can't be read
+  // between the burst and one of the two bystanders. The same burst code runs at phase end (processZones).
+  const p=driver("Layer driver"),a=vehicle("Layer",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+  await command("build",a);await command("preset",a,{preset:"mine"});
+  const layer=a.items.find(item=>item.system.kind==="mine"||item.system.mineTrigger);
+  await command("start");
+  await command("attack",a,{tokenUuid:t.uuid,itemId:layer.id,person:p.id});t.y=0;
+  const q=driver("Crosser driver"),b=vehicle("Crosser",q);game.actors.push(q,b);const u=token(b,0,600,0);saved.participants.push(b.uuid);b.system.speed=10;
+  const walkers={};
+  for(const [name,x] of [["Clear walker",60],["Unchecked walker",-60]]){const w=driver(name);w.system.pedestrian={pace:"stationary"};game.actors.push(w);token(w,x,520,0);saved.participants.push(w.uuid);walkers[name]=w;}
+  CONFIG.Canvas.polygonBackends.sight.testCollision=(origin,destination)=>{if(destination.x<0)throw new Error("the walls could not be read");return false;};
+  const notices=[];ui.notifications.warn=text=>notices.push(text);
+  saved.turn+=1;saved.phase=1;
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice[0].results[0].result=1;}return this;}};
+  const report=await command("move",b,{tokenUuid:u.uuid,kind:"straight",distance:1});
+  assert.match(report,/detonated/);
+  assert.match(report,/Crosser: 6 damage to underbody/);
+  assert.match(report,/Unchecked walker: the burst's cover could not be checked; the GM decides whether it hits/);
+  assert.doesNotMatch(report,/walls could not be read/,"the reason stays out of the public report");
+  assert.match(report,/Clear walker: burst 1d6 \[1\] = 1/);
+  assert.match(report,/mine field removed/);
+  assert.deepEqual(notices,["Unchecked walker: the burst's cover could not be checked (the walls could not be read)."]);
+  assert.equal(walkers["Unchecked walker"].system.health.value,3);
 });
 
 test("a counter lookup reads the encounter's recorded scene even when Foundry's canvas read finds nothing",()=>{

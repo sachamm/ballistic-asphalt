@@ -18,6 +18,7 @@ export function wallBlocksSight({scene,level},origin,destination) {
   const where=typeof scene==="string"?sceneById(scene):scene;
   if(!where)throw new Error("The counter's scene can't be found, so its walls can't be checked.");
   const levelDocument=level?where.levels?.get?.(level):null;
+  if(level&&!levelDocument)throw new Error(`The counter's level can't be found on ${where.name??"its scene"}, so its walls can't be checked.`);
   const viewed=globalThis.canvas?.scene===where;
   if(!levelDocument&&!viewed)throw new Error(`The walls on ${where.name??"the counter's scene"} can't be read for a counter with no scene level while the GM views another scene.`);
   // A no-op once the scene's edges are built (Scene#initializeEdges returns at once when initialized).

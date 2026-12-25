@@ -300,7 +300,10 @@ checked in the installed 14.371 source:
   scene bounds, for any scene, and the Wall documents keep them current after
   that. `PointSourcePolygon.testCollision` takes the Level to test in and
   falls back to `canvas.level` (the level the client views) only when none is
-  given.
+  given. The sweep then reads sizes from that Level's own scene
+  (`level.parent.dimensions`: its ray length, scene rectangle and edge
+  quadtree bounds); it touches the canvas only to draw debug output when its
+  `debug` option is set, which these checks never set.
 - **Counters.** Yes. `Actor#getDependentTokens({scenes})` lists an actor's
   tokens on any scene. `Actor#getActiveTokens` is that list filtered to the
   scene on the canvas, so it finds nothing elsewhere.
@@ -318,7 +321,11 @@ Since #218:
   searchlights, extinguishers, reload help, backpack and tripod reach, and a
   burst's cover. On a scene with several levels this also stops a check from
   reading the level the GM happens to view. A check that can't name a level on
-  an unviewed scene is refused with the reason.
+  an unviewed scene, or names one the scene doesn't have, is refused with the
+  reason. A burst resolved during movement or at phase end (a mine) doesn't
+  stop for that: the pedestrians whose cover can't be checked aren't hit
+  automatically, the public report says the GM decides, and the GM gets the
+  reason. The burst's cover is worked out before anything is written.
 - Counter lookups in phase processing and in the vehicle rules that name no
   counter (`encounterCounters` in `module/services/encounter-scene.mjs`) read
   the encounter's recorded scene: automatic fire, burning oil under a
