@@ -2101,7 +2101,7 @@ async function advancePhase(user,payload) {
     const effects=(actor.system.turnState.fireEffects??[]).filter(effect=>effect.expires>=state.turn);
     const extinguisher=actor.items.find(item=>item.system.kind==="extinguisher"&&item.system.location!=="cargo"&&item.system.durability.value>0);
     // A combustion engine adds its own fire checks, weakens the suppressant and can explode (Compendium 1990 p. 32; #28).
-    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(item=>item.type==="weapon"&&item.system.explosive&&ammunitionSupply(item.system).ammunition.value>0),update:gasUpdate});
+    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(item=>item.type==="weapon"&&item.system.explosive&&ammunitionSupply(item.system).ammunition.value>0),update:gasUpdate,airborne:actor.system.turnState?.airborne!=null});
     summaries.push(...gas.reports);
     const fire=fireEndTurn({burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:gas.extinguisher,extinguisherRoll:(await roll("1d6")).total,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll:(await roll("1d6")).total});
     // A vehicle's first explosion in the encounter is recorded in steps.

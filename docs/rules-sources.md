@@ -7571,7 +7571,16 @@ into the existing end-of-turn update with the vehicle's other fields.
 22. *The oil slick is due once*: when the gauge drops at 5 seconds, or when the
     engine seizes before that.
 23. *A cooling fault's turbocharger does not matter.* Only the oil row names it.
-24. *A breakdown met at 20 mph or less keeps its speed* for the 5 seconds.
+24. *A breakdown met at 20 mph or less keeps its speed* for the 5 seconds, and
+    the turn it is met is the first of them. A turn spent slowing to 20 mph is
+    not one of the five.
+25. *One turn ends an engine once.* A breakdown is settled before the other
+    faults. When it kills the engine, no seize or fuel check is made that turn.
+    When the engine seizes instead, the breakdown says nothing more and forces
+    no speed. A transmission fault counts the turn either way.
+26. *A breakdown cannot slow a vehicle in flight.* While it is still slowing
+    it waits for the landing: no turn is counted and nothing is reported. The
+    last 5 seconds, once begun, run on in the air.
 
 **Limits.**
 - The oil slick and the patch of burning fuel are reported for the GM to place.

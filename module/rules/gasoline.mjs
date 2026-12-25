@@ -282,26 +282,35 @@ export function addEngineFault(faults,key,{stopDie=null}={}) {
 export const needsStopDie=(faults,key)=>key==="fuel"&&!faults.some(fault=>fault.key==="fuel");
 // One second of a running engine's wear, cooling, oil and fuel faults, and one turn of a transmission fault or a
 // breakdown. `dice` supplies each die as it is asked for: dice.seize(key), dice.fire(). Returns the new faults and
-// the events of the second; rechecks due are returned for the caller to roll on the fault table.
-export function faultsSecond(faults,{running,speed,turbo=false,burning=false,dice}) {
+// the events of the second; rechecks due are returned for the caller to roll on the fault table. A breakdown is
+// taken first, whatever its place in the list: once it has killed the engine no engine fault runs on, so one turn never
+// ends the engine twice. A vehicle in flight cannot be slowed, so a breakdown that is still slowing waits.
+export function faultsSecond(faults,{running,speed,turbo=false,burning=false,airborne=false,dice}) {
   nonnegative(speed,"Speed");
   const next=[],events={rechecks:[],seized:null,stalled:false,fire:false,fireCheck:null,slick:false,breakdownSpeed:null,engineDead:false,transmission:false};
+  const breakdown=faults.find(fault=>fault.key==="breakdown");
+  let broken=breakdown?{...breakdown}:null;
+  if(broken) {
+    const table=ENGINE_FAULTS.breakdown;
+    if(broken.last===null) {
+      if(!airborne) {
+        events.breakdownSpeed=speed>table.floorSpeed?Math.max(table.floorSpeed,speed-table.slowing):speed;
+        // A turn begun at the floor speed is the first of the last seconds; a turn spent slowing to it is not.
+        if(speed<=table.floorSpeed)broken.last=table.lastSeconds-1;
+        else if(events.breakdownSpeed<=table.floorSpeed)broken.last=table.lastSeconds;
+      }
+    } else {
+      events.breakdownSpeed=Math.min(speed,table.floorSpeed);
+      broken.last=Math.max(0,broken.last-1);
+    }
+    // The engine is dead: the breakdown is over and its record goes, so it can never count on.
+    if(broken.last===0){events.engineDead=true;broken=null;}
+  }
   for(const saved of faults) {
     const fault={...saved},table=ENGINE_FAULTS[fault.key];
+    if(fault.key==="breakdown"){if(broken)next.push(broken);continue;}
     if(fault.key==="transmission"){fault.turns+=1;events.transmission=true;next.push(fault);continue;}
-    if(fault.key==="breakdown") {
-      if(fault.last===null) {
-        events.breakdownSpeed=speed>table.floorSpeed?Math.max(table.floorSpeed,speed-table.slowing):speed;
-        if(events.breakdownSpeed<=table.floorSpeed)fault.last=table.lastSeconds;
-      } else {
-        events.breakdownSpeed=Math.min(speed,table.floorSpeed);
-        fault.last=Math.max(0,fault.last-1);
-        // The engine is dead: the breakdown is over and its record goes, so it can never count on.
-        if(fault.last===0){events.engineDead=true;continue;}
-      }
-      next.push(fault);continue;
-    }
-    if(!running||events.seized){next.push(fault);continue;}
+    if(!running||events.seized||events.engineDead){next.push(fault);continue;}
     fault.ran+=1;
     if(table.recheck){if(fault.ran>=table.recheck.seconds){fault.ran=0;events.rechecks.push({key:fault.key,modifier:table.recheck.modifier});}}
     else if(fault.key==="fuel") {

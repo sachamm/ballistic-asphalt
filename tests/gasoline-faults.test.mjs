@@ -120,7 +120,24 @@ test("a transmission fault counts every turn; a breakdown slows to 20 mph, holds
   assert.deepEqual(faultsSecond([{key:"breakdown",last:0}],{running:false,speed:0,dice:noDice}).faults,[]);
   // Already slower than 20 mph: it keeps its speed for the 5 seconds. Switching off does not help.
   const slow=faultsSecond([{key:"breakdown",last:null}],{running:false,speed:10,dice:noDice});
-  assert.equal(slow.events.breakdownSpeed,10);assert.deepEqual(slow.faults,[{key:"breakdown",last:5}]);
+  assert.equal(slow.events.breakdownSpeed,10);assert.deepEqual(slow.faults,[{key:"breakdown",last:4}]);
+  // Met at or below 20 mph, the turn it is met is the first of the five: the engine dies on the fifth turn.
+  let low=[{key:"breakdown",last:null}],turns=0,over=false;
+  while(!over&&turns<12){const state=faultsSecond(low,{running:true,speed:20,dice:noDice});low=state.faults;over=state.events.engineDead;turns++;}
+  assert.equal(turns,5);
+  // In flight nothing can slow the vehicle, so a breakdown that is still slowing waits; a countdown runs on.
+  const flying=faultsSecond([{key:"breakdown",last:null}],{running:true,speed:60,airborne:true,dice:noDice});
+  assert.equal(flying.events.breakdownSpeed,null);assert.deepEqual(flying.faults,[{key:"breakdown",last:null}]);
+  assert.deepEqual(faultsSecond([{key:"breakdown",last:3}],{running:true,speed:20,airborne:true,dice:noDice}).faults,[{key:"breakdown",last:2}]);
+});
+
+test("one turn never ends the engine twice: a breakdown that kills it stops the engine's other faults, in any order",()=>{
+  for(const faults of [[{key:"cooling",ran:9},{key:"breakdown",last:1},{key:"transmission",turns:2}],[{key:"breakdown",last:1},{key:"cooling",ran:9},{key:"transmission",turns:2}]]) {
+    const state=faultsSecond(faults,{running:true,speed:20,dice:{seize:()=>{throw new Error("no seize die for a dead engine");},fire:()=>6}});
+    assert.equal(state.events.engineDead,true);assert.equal(state.events.seized,null);
+    // The gearbox is not the engine: its fault counts the turn all the same.
+    assert.deepEqual(state.faults,[{key:"cooling",ran:9},{key:"transmission",turns:3}]);
+  }
 });
 
 test("each engine hit rolls on the fault table at the phase end, with +1 for each full 5 points",async()=>{
@@ -323,4 +340,24 @@ test("a second breakdown with fire says the fire is new",async()=>{
   dice({"2d6":[12]});
   assert.match(await command("next"),/breakdown and fire.*\(the breakdown was already running; the fire is new\)/);
   assert.equal(car.system.burning,true);
+});
+
+test("an engine that seizes while breaking down reports the seizure alone and forces no speed",async()=>{
+  const {car,engine}=await gasCar({faults:[{key:"breakdown",last:3},{key:"cooling",ran:10}]});
+  await command("start");
+  car.system.speed=20;
+  const turn=await endTurn(car,{"1d6":[6]});
+  const text=turn.reports.join("\n");
+  assert.match(text,/seize check 1d6 6: the engine seizes/);assert.doesNotMatch(text,/breaking down|dies for good/);
+  assert.equal(turn.speed,null);
+  assert.equal(turn.items[0]._id,engine.id);assert.equal(turn.items[0].system.gas.ruined,true);
+});
+
+test("a breakdown cannot slow a vehicle in flight: nothing is counted or reported until it lands",async()=>{
+  const {car}=await gasCar({faults:[{key:"breakdown",last:null}]});
+  await command("start");
+  car.system.speed=50;
+  const update={},turn=await gasEndTurn(car,{id:"duel",turn:1},{roll:roller({}),extinguisher:0,volatileWeapons:false,update,airborne:true});
+  assert.equal(turn.speed,null);assert.doesNotMatch(turn.reports.join("\n"),/breaking down/);
+  assert.deepEqual(turn.items[0].system.gas.faults,[{key:"breakdown",last:null}]);
 });
