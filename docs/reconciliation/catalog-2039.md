@@ -71,8 +71,8 @@ The Compendium page lists what each of these needs.
 | --- | --- | --- | --- |
 | Floating torpedo decoy | Boats and homing torpedoes (#28) | No | 9 |
 | Foils for trucks, buses and trailers | Large vehicles (#28); the easier maneuvers at 60 mph that Classic's spoiler and airdam give together | No | 28 |
-| Life jacket | Drowning rolls. The Compendium gives only its weight (p. 49) | No | 30 |
-| Diving gear, plain or armored | Breathing under water; a tank that may burst. The Compendium gives only its weight (p. 49) | No | 31 |
+| Life jacket | Drowning rolls (#28). The Compendium gives only its weight (p. 49) | No | 30 |
+| Diving gear, plain or armored | Breathing under water (#28); a tank that may burst. The Compendium gives only its weight (p. 49) | No | 31 |
 | Radio trigger for a grenade | The radio detonator | No | 32 |
 | Derringer | Nothing new. The Compendium gives only its weight (p. 49) | Data | 38 |
 
