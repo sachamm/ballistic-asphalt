@@ -2,7 +2,7 @@
 import {attachedRifle} from "./personal-blades.mjs";
 import {portableKitItem,portableKitBulk,validatePortableKits} from "./personal-gear.mjs";
 import {validatePersonalStorage,containerItem,containerBulk} from "./personal-storage.mjs";
-import {tripodItem,tripodMagazineItem,tripodCarryBulk} from "./personal-tripods.mjs";
+import {tripodGearItem,tripodCarryBulk} from "./personal-tripods.mjs";
 import {finite,choice} from "./validation.mjs";
 import {validateGrenadeRounds} from "./grenade-launcher.mjs";
 import {PERSONAL_LAUNCHER_CAPACITY,personalLauncherClipCost} from "./personal-grenade-launcher.mjs";
@@ -40,7 +40,7 @@ export function personalLoad(items,capacity=6) {
   finite(capacity,"Carrying capacity",{min:0});
   validatePersonalStorage(items);validatePortableKits(items);for(const item of items)attachedRifle(item,items);
   const derringers=items.filter(item=>item.system.personal&&!item.system.storedIn&&item.system.personalProfile==="derringer").reduce((sum,item)=>sum+finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
-  return Math.max(0,derringers-1)*DERRINGER_EXTRA_BULK+items.filter(item=>item.system.personal&&!item.system.storedIn&&!item.system.attachedTo).reduce((sum,item)=>sum+(containerItem(item)?containerBulk(item):portableKitItem(item)?portableKitBulk(item.system.wearMode??"carried"):tripodItem(item)||tripodMagazineItem(item)?tripodCarryBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
+  return Math.max(0,derringers-1)*DERRINGER_EXTRA_BULK+items.filter(item=>item.system.personal&&!item.system.storedIn&&!item.system.attachedTo).reduce((sum,item)=>sum+(containerItem(item)?containerBulk(item):portableKitItem(item)?portableKitBulk(item.system.wearMode??"carried"):tripodGearItem(item)?tripodCarryBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
 }
 export function personalGunnery(system) {
   const level=characterSkill(system,"handgunner");return (level<0?-2:level)-(system.health.value===2?2:0);

@@ -5201,9 +5201,26 @@ Tripod firing uses Gunner skill with its p. 40 untrained −2 penalty and wounde
 −2 penalty. Optional gunshields add one GE, cost $10 and four pounds per armor
 point up to forty pounds (ten points), intercept incoming weapon hits on 1–4 as
 a vehicular component before personal interception/armor, and apply hand-weapon
-vehicular damage reductions (`none`/`half`/`full`). Classic does not print a
-separate standalone tripod-battery price or capacity table, so battery records
-remain explicit rather than fabricated. `tests/personal-tripods.test.mjs` covers
+vehicular damage reductions (`none`/`half`/`full`). Classic asks for a battery
+(p. 47) and prints no price, bulk or capacity for one.
+
+The 2035 Catalog (1985), p. 33, does, so its battery is offered in worlds that
+allow that publication (`catalog-2035-1985`, Issue #36): $1,000, 3 GE, 2 DP and
+twelve shots of the tripod-mounted light laser. It is held as twelve power
+units, one light-laser shot each. It can be carried or set on the ground beside
+the tripod (no bulk while there). Recharging ($10, five minutes) is recorded by
+the GM, as for the hand-weapon power pack.
+
+- **Our reading, for Sacha to confirm or change.** The page has only the light
+  laser. A larger beam draws its own power units a shot from the same twelve.
+- **Open.** A world with Classic alone still has no battery. The nearest
+  Classic entry is the hand-weapon power pack, which has the same price and
+  bulk but is written for three hand weapons, so it is not accepted here.
+- **Not built.** Wearing the battery on the back: on a 2 in 6 a hit on the
+  wearer strikes it instead, and it may catch fire. It cannot be worn, only
+  carried by hand or set down.
+
+`tests/tripod-battery.test.mjs` covers the battery. `tests/personal-tripods.test.mjs` covers
 pure rules, construction accounting and saved encounter workflows; sheet UI and
 live Foundry verification remain separate.
 

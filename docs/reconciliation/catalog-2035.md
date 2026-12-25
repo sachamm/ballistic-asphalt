@@ -65,7 +65,7 @@ The Compendium page lists what each of these needs.
 
 | Entry | Needs | Support | Page |
 | --- | --- | --- | --- |
-| Battery worn on the back for a tripod laser | A shot store for one carried weapon, which may be hit and catch fire | No | 33 |
+| Battery worn on the back for a tripod laser | A shot store for one carried weapon, which may be hit and catch fire | Yes, carried or set down; wearing it is not built | 33 |
 | Camper shell for a pickup | A refit that gives the camper body's spaces and armor prices, which Classic already has as a body (p. 48) | Data | 26 |
 | Fitting a high-angle mount to an existing turret | A separate, higher refit price | Data | 24 |
 

@@ -8,7 +8,7 @@
 // authoritative; this never permits or blocks a command.
 import {conscious,controlsAvailable} from "./personal-effects.mjs";
 import {spendShot,rocketPodSize} from "./combat.mjs";
-import {tripodItem,tripodMagazineItem,tripodBatteryItem} from "./personal-tripods.mjs";
+import {tripodItem,tripodMagazineItem,tripodGearItem,chargedTripodBatteries} from "./personal-tripods.mjs";
 import {beamPowerWorking} from "./equipment.mjs";
 import {personalLoad,personalClip} from "./personal-equipment.mjs";
 import {personalLauncherItem,personalLauncherRounds} from "./personal-grenade-launcher.mjs";
@@ -175,9 +175,9 @@ export function tripodFireBlocker({person,weapon,items=[],state,actors=[]}) {
   const energy=(data.energyCost??0)>0;
   let supply;
   if(energy&&foot) {
-    const charges=items.filter(item=>tripodBatteryItem(item)&&item.system.durability.value>0).map(item=>item.system.power.value);
-    if(!charges.some(charge=>charge>=data.energyCost))return blocker("Powered tripod weapons require an operational battery with sufficient power.","Carry or deploy a charged tripod battery.");
-    supply=Math.floor(Math.max(...charges)/data.energyCost);
+    const batteries=chargedTripodBatteries(items,data.energyCost);
+    if(!batteries.length)return blocker("Powered tripod weapons require an operational battery with sufficient power.","Carry or deploy a charged tripod battery.");
+    supply=Math.floor(batteries[0].system.power.value/data.energyCost);
   } else if(energy) {
     if(!beamPowerWorking(itemsOf(carrier))||carrier.system.power.value<data.energyCost)return blocker("Insufficient vehicle power for this tripod beam weapon.","The vehicle needs working beam power with enough charge.");
     supply=Math.floor(carrier.system.power.value/data.energyCost);
@@ -201,12 +201,12 @@ function tripodHandlingBlocker(person,state) {
   return null;
 }
 
-// Returns null or {reason, remedy} for moving a tripod weapon or tripod
-// magazine to `mode` ("laidDown" deploys it, "carried" picks it up).
+// Returns null or {reason, remedy} for moving a tripod weapon, magazine
+// or battery to `mode` ("laidDown" deploys it, "carried" picks it up).
 export function tripodChangeBlocker({person,item,mode,items=[],state}) {
   const handling=state?.active?tripodHandlingBlocker(person,state):null;
   if(handling)return handling;
-  if(!(tripodItem(item)||tripodMagazineItem(item))||(item.system.quantity??1)!==1||!(item.system.durability?.value>0))return blocker("Choose an available individual tripod weapon or tripod magazine.",item.system.durability?.value<=0?"This equipment is destroyed.":"");
+  if(!tripodGearItem(item)||(item.system.quantity??1)!==1||!(item.system.durability?.value>0))return blocker("Choose an available individual tripod weapon, magazine or battery.",item.system.durability?.value<=0?"This equipment is destroyed.":"");
   if(item.system.wearMode===mode)return blocker("This tripod equipment is already in that position.");
   const id=item.id??item._id;
   return tripodLoadBlocker(person.system,items.map(entry=>(entry.id??entry._id)===id?{id,type:entry.type,system:{...entry.system,wearMode:mode}}:entry));
