@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An exploding vehicle now damages those around it (Classic p. 31): one die to
+  every vehicle and pedestrian within 2 inches, on the side toward it.
 - A vehicle can catch fire when its power plant or a flame weapon is damaged
   (Classic p. 30): 2 in 6 at the end of the turn, or 4 in 6 if a laser, a
   flamethrower or flaming oil did it.
