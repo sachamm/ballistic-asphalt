@@ -432,3 +432,14 @@ test("with no counter on the scene the GM is told to place the slick by hand",as
   assert.match(await command("next"),/its oil could not be placed \(it has no single counter on a scene\); the GM places a 1 by 1\/2 inch oil field behind it by hand/);
   assert.equal(scene.drawings.length,0);
 });
+
+test("a reversing car leaves its slick beyond its front",async()=>{
+  const {car}=await gasCar({faults:[{key:"oil",ran:4,slick:false}]});
+  await command("start");
+  await phases(4);
+  car.system.speed=-10;
+  dice({"1d6":[4,6,6],"2d6":[12]});
+  assert.match(await command("next"),/oil field placed behind it/);
+  // The mirror of the forward case: the field lies on the other side of the counter.
+  assert.deepEqual([scene.drawings[0].x,scene.drawings[0].y],[400,300]);
+});

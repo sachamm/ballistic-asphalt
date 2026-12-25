@@ -4276,9 +4276,9 @@ async function placeEngineSpills(actor,spills,state) {
   const reports=[];
   for(const kind of spills) {
     const name=roadNames[kind],byHand=why=>`${actor.name}: its ${name} could not be placed (${why}); the GM places a 1 by 1/2 inch ${name} field behind it by hand`;
+    if(actor.system.turnState?.airborne!=null){reports.push(`${actor.name}: its ${name} falls from the vehicle in flight and has no effect`);continue;}
     let token=null;try{token=encounterCounter(actor);}catch{}
     if(!token?.parent){reports.push(byHand("it has no single counter on a scene"));continue;}
-    if(actor.system.turnState?.airborne!=null){reports.push(`${actor.name}: its ${name} falls from the vehicle in flight and has no effect`);continue;}
     const {scale,pose,length}=tokenPose(token),{length:zoneLength,width:zoneWidth}=droppedFieldSize({kind});
     const center=movementPreview(pose,{kind:"drift",distance:length/2+zoneLength/2,reverse:actor.system.speed>=0,drift:0});
     const field=droppedFieldWater(token,{tokenPose},{x:center.x,y:center.y,rotation:pose.rotation},{length:zoneLength,width:zoneWidth});
