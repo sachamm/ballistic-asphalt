@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Height counts in attacks: firing at a target on a higher level is at -1 for
+  every ten feet (saved token elevations), and vehicle and tripod weapons
+  cannot reach a target 30 ft or more up unless it is farther away than it is
+  high. Universal turrets and hand weapons have no such limit.
 - Flash grenades work: at night, a flash charge (or launcher round) blinds
   everyone within 2 inches who can see it for a second, or two with night
   goggles, people inside cars included. Walls, vehicles and smoke or paint
