@@ -16,7 +16,7 @@ import {mechanicRefusal,refitRefusal} from "./refit-access.mjs";
 import {facingArmorRepair,isFacingArmorTarget} from "./armor-repair.mjs";
 import {choice,finite} from "./validation.mjs";
 import {maintenanceRequirements,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
-import {FACINGS,PLANTS} from "./construction.mjs";
+import {FACINGS,plantPrice} from "./construction.mjs";
 import {magazineFeeds} from "./ammunition.mjs";
 import {mechanicToolChoice} from "./personal-tools.mjs";
 import {portableShopCases} from "./portable-shop.mjs";
@@ -156,7 +156,7 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
   if(!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});
   if(action==="repair") {
     if(item&&(item.system.quantity??1)!==1)refuse("Split grouped components into individual records before repairing them.");
-    const originalCost=armor?0:item.system.kind==="plant"?PLANTS[system.design.plant][0]:item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
+    const originalCost=armor?0:item.system.kind==="plant"?plantPrice(system.design.plant,system.design.engineMods??[]):item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
     const armorType=guardTarget?item.system.armorType:system.design.armorType;
     const armorMultiplier=facing?facing.multiplier:guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
     const cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;

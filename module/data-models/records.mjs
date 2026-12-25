@@ -93,6 +93,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         suspension: new StringField({initial: "heavy"}),
         plant: new StringField({initial: "car3"}),
         tire: new StringField({initial: "resistant"}),
+        // A combustion engine's modifications (Compendium 1990 pp. 52-53); empty for an electric plant.
+        engineMods: new ArrayField(new StringField()),
         armorType: new StringField({initial: "plastic"}),
         metalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]}),
         wheels: number({integer: true,min: 2,max: 6,initial: 4}),

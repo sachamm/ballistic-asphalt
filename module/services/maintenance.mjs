@@ -4,7 +4,7 @@ import {conscious} from "../rules/personal-effects.mjs";
 import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {maintenanceAttempt,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "../rules/maintenance.mjs";
-import {PLANTS} from "../rules/construction.mjs";
+import {plantPrice} from "../rules/construction.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {inventoryService,transferInventory} from "./inventory-service.mjs";
 import {removeSidecar} from "./sidecar-removal.mjs";
@@ -81,7 +81,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});
   if(action==="repair") {
     if(item&&(item.system.quantity??1)!==1)throw new Error("Split grouped components into individual records before repairing them.");
-    const originalCost=armor?0:item.system.kind==="plant"?PLANTS[actor.system.design.plant][0]:item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
+    const originalCost=armor?0:item.system.kind==="plant"?plantPrice(actor.system.design.plant,actor.system.design.engineMods??[]):item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
     const armorType=guardTarget?item.system.armorType:actor.system.design.armorType;
     const armorMultiplier=facing?facing.multiplier:guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(actor.system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
     cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
