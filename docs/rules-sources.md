@@ -608,9 +608,22 @@ How the code applies them:
   is wholly in water when sample points over it (corners, edge midpoints and
   quarter points, and the centre) all lie in water Regions, so two touching
   Regions can cover it together.
-- A drawing cannot be clipped, so an oil or burning-oil field partly in water
-  is placed whole. Its report names the water and says the part in water has
-  no effect, which the GM applies if a vehicle meets the field there.
+- An oil or burning-oil field partly in water is placed whole as a drawing,
+  and its hazard record keeps the dry part as a list of quarter-inch cells
+  (`dryCells` in `module/rules/terrain-scene.mjs`, saved as `dry`). Every
+  reader of the field's area goes through `zonePolygons`
+  (`module/rules/hazards.mjs`): contact for vehicles (the oil difficulty and
+  the oil roll), pedestrians, starting on oil, cloud lines and evening out. So
+  a vehicle or pedestrian meeting only the wet part is unaffected, and one
+  meeting the dry part is affected as usual, with no GM step. The report names
+  the water and says only the dry part works.
+- A cell that is itself partly in water is not dry; only cells with no part in
+  water count (the implementer's choice).
+- When burning oil burns out, its smoke covers the whole field, not only the
+  dry part (the implementer's choice, the simpler one): the record limits only
+  oil and burning oil.
+- A field with no `dry` record (every field dropped on dry ground, and fields
+  placed before this change) covers its whole rectangle, as before.
 - The depth limit for smoke and paint uses the deepest water under the
   dropping vehicle's counter, as the drown-out rule does.
 

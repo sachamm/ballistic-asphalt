@@ -295,7 +295,9 @@ Regions in the order they are touched:
   in over a foot of water cannot be targeted. Each tire is judged by the water
   at its own wheel position on the counter.
 - A dropped weapon is affected by water only where its field lands in it.
-  Oil (and burning oil) wholly in water has no effect; mines and spikes wholly
+  Oil (and burning oil) works only on its dry part: wholly in water it is not
+  placed, and partly in water it affects only what meets it on dry ground (the
+  field records its dry part). Mines and spikes wholly
   in water are placed hidden from players. A field that touches water rolls a
   die for the open port; on 1 or 2 the weapon takes 1d-3 damage. Smoke and
   paint can't be dropped from water deeper than the vehicle can drive in.

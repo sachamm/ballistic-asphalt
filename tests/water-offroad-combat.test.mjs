@@ -6,7 +6,8 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {submergedTireRefusal,waterPortFlooded,offroadRollDamage} from "../module/rules/terrain.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,gun,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gun,RegionDocument,roadDrawing} from "./support/gameplay-fixture.mjs";
+import {phaseKey} from "../module/services/gameplay.mjs";
 
 beforeEach(resetGameplay);
 
@@ -237,11 +238,75 @@ test("a field dropped into water from a vehicle on dry ground is affected, and t
   assert.equal(scene.drawings.length,0);assert.equal(weapon.system.ammunition.value,ammunition-1);
 });
 
-test("oil partly in water is placed and works on its dry part; the report names the water",async()=>{
+test("oil partly in water is placed with only its dry quarter-inch cells kept",async()=>{
   const {drop}=await dropper("oil");
+  // The field is y 5-6 in; the water starts at y 5.5 in, so the front half (towards the car) is dry.
   water("Pond",1,rect(0,550,100,100));
-  assert.match(await drop(),/^A: placed oil field, partly in water \(Pond\); it has no effect on the part in water, which the GM applies if a vehicle meets it there; port roll 3: no water backs up; ammunition/);
+  assert.match(await drop(),/^A: placed oil field, partly in water \(Pond\); only its dry part works; port roll 3: no water backs up; ammunition/);
   assert.equal(scene.drawings.length,1);assert.equal(scene.drawings[0].hidden,undefined);
+  const dry=scene.drawings[0].flags["ballistic-asphalt"].hazard.dry;
+  assert.deepEqual(dry.map(cell=>[cell.forward,cell.right,cell.length,cell.width]),[[0.375,-0.125,0.25,0.25],[0.375,0.125,0.25,0.25],[0.125,-0.125,0.25,0.25],[0.125,0.125,0.25,0.25]]);
+  // A cell with any part in water is not dry.
+  resetGameplay();
+  const again=await dropper("oil");water("Pond",1,rect(0,540,100,100));
+  await again.drop();
+  assert.deepEqual(scene.drawings[0].flags["ballistic-asphalt"].hazard.dry.map(cell=>cell.forward),[0.375,0.375]);
+});
+
+// A car on the move crosses a 1 in by 0.5 in oil Drawing whose dry cells are
+// given: the car's counter runs x 1.5-2 in, from y 5-6 in to y 4-5 in.
+const CELL=0.25,cellAt=(forward,right)=>({forward,right,length:CELL,width:CELL});
+async function crossing(field,payload={}) {
+  const p=driver("Pilot"),car=vehicle("Car",p);game.actors.push(p,car);car.system.speed=10;
+  const counter=token(car,150,500,0);canvas.scene=scene;await command("start");
+  roadDrawing({...field,flags:{"ballistic-asphalt":{hazard:{kind:"oil",checked:[],...(field.dry?{dry:field.dry}:{})}}}});
+  return command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved),...payload});
+}
+// Field x 0.9-1.9 in, y 4.5-5 in, facing north: its right half (x 1.4-1.9 in) is under the car's path,
+// its left half (x 0.9-1.4 in) clear of it (counters that only share an edge count as touching).
+const ACROSS={x:90,y:450,rotation:0,shape:{width:100,height:50}};
+const LEFT_HALF_DRY=[cellAt(0.125,-0.375),cellAt(0.125,-0.125),cellAt(-0.125,-0.375),cellAt(-0.125,-0.125)];
+const RIGHT_HALF_DRY=[cellAt(0.125,0.125),cellAt(0.125,0.375),cellAt(-0.125,0.125),cellAt(-0.125,0.375)];
+
+test("a car crossing only the wet part of a partly wet oil field is unaffected",async()=>{
+  assert.doesNotMatch(await crossing({...ACROSS,dry:LEFT_HALF_DRY}),/oil/);
+  // A bend over the wet part takes no oil +D2: D1 from handling 3 leaves 2.
+  resetGameplay();
+  const bend=await crossing({...ACROSS,dry:LEFT_HALF_DRY},{kind:"bend",angle:15});
+  assert.match(bend,/handling 2;/);assert.doesNotMatch(bend,/oil/);
+});
+
+test("a car crossing only the dry part of a partly wet oil field meets the oil",async()=>{
+  assert.match(await crossing({...ACROSS,dry:RIGHT_HALF_DRY}),/Car, oil: direct contact/);
+  // A bend over the dry part takes the oil +D2: D3 from handling 3 leaves 0.
+  resetGameplay();
+  assert.match(await crossing({...ACROSS,dry:RIGHT_HALF_DRY},{kind:"bend",angle:15}),/handling 0;/);
+});
+
+test("a car crossing both parts meets the oil, and a field saved without dry cells covers its whole rectangle",async()=>{
+  // Field x 1.25-2.25 in: the car covers its cells either side of the centre line.
+  assert.match(await crossing({...ACROSS,x:125,dry:[cellAt(0.125,0.125),cellAt(-0.125,0.125)]}),/Car, oil: direct contact/);
+  resetGameplay();
+  assert.match(await crossing(ACROSS),/Car, oil: direct contact/);
+});
+
+test("the dry cells turn with a rotated field",async()=>{
+  // Facing east, centred at (1.8, 4.75) in: forward is +x, so the cells run x 1.3-2.3 in and the last (x 2.05-2.3 in) misses the car.
+  const EAST={x:155,y:425,rotation:90,shape:{width:50,height:100}};
+  assert.doesNotMatch(await crossing({...EAST,dry:[cellAt(0.375,-0.125),cellAt(0.375,0.125)]}),/oil/);
+  resetGameplay();
+  assert.match(await crossing({...EAST,dry:[cellAt(0.125,-0.125),cellAt(0.125,0.125)]}),/Car, oil: direct contact/);
+});
+
+test("a pedestrian checks oil only on a partly wet field's dry cells",async()=>{
+  const p=driver("Walker");game.actors.push(p);const t=token(p,100,400,0);canvas.scene=scene;await command("start");
+  // Three squares east of the walker; only the middle one is dry.
+  roadDrawing({x:t.x+25,y:t.y,rotation:0,shape:{width:75,height:25},flags:{"ballistic-asphalt":{hazard:{kind:"oil",dry:[cellAt(0,0)]}}}});
+  assert.doesNotMatch(await command("movePedestrian",p,{dx:1,dy:0}),/oil|target/);
+  assert.equal(p.system.pedestrian.oilSteps??0,0);
+  await command("next");
+  assert.match(await command("movePedestrian",p,{dx:1,dy:0}),/target 5; remained/);
+  assert.equal(p.system.pedestrian.oilSteps,1);
 });
 
 test("mines are hidden only when the whole field is in water",async()=>{

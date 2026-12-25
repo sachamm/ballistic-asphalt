@@ -3,7 +3,7 @@
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {wheelPositions} from "../rules/vehicles.mjs";
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,waterCovers,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,waterCovers,dryCells,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
@@ -252,12 +252,13 @@ export function vehicleWater(token,{tokenPose}) {
 // The water under a dropped weapon's field on the dropping counter's scene and
 // level (Sacha's ruling, 2026-12-24: the field's own area decides). `pose` is
 // the field's centre and heading in inches; `shape` its {length, width}.
-// Returns {water, touches, covered}.
+// Returns {water, touches, covered, dry}: `dry` lists the field's dry cells
+// (dryCells) when it touches water, for oil and burning oil.
 export function droppedFieldWater(token,{tokenPose},pose,shape) {
   const geometry=tokenPose(token);
   const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
-  const water=waterUnder(regions,[pose],shape);
-  return {water,touches:water.length>0,covered:water.length>0&&waterCovers(regions,pose,shape)};
+  const water=waterUnder(regions,[pose],shape),touches=water.length>0;
+  return {water,touches,covered:touches&&waterCovers(regions,pose,shape),dry:touches?dryCells(regions,pose,shape):null};
 }
 
 // Classic p. 24: the to-hit modifier for targeting tire `tire` (its index in

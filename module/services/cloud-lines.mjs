@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Issue #225: the scene reads behind a 3D line-of-fire check through clouds. The geometry is in rules/cloud-lines.mjs.
 import {cloudLineDistance,cloudVolumes,targetHeight} from "../rules/cloud-lines.mjs";
-import {counterCorners} from "../rules/geometry.mjs";
+import {zonePolygons} from "../rules/hazards.mjs";
 
 const CLOUD_KINDS=["smoke","paint","burningOil"];
 
@@ -13,7 +13,7 @@ export function sceneCloudVolumes(scene,scale,roadZones,{state,kinds=CLOUD_KINDS
   // iterates its values, so the id and level pairs are read through entries().
   const floors=new Map();
   for(const [id,level] of scene.levels instanceof Map?scene.levels.entries():[]){const bottom=level?.elevation?.bottom;floors.set(id,Number.isFinite(bottom)?bottom:0);}
-  const zones=roadZones(scene,scale,state).filter(zone=>kinds.includes(zone.data.kind)).map(zone=>({polygon:counterCorners(zone.pose,zone.length,zone.width),levels:zone.levels}));
+  const zones=roadZones(scene,scale,state).filter(zone=>kinds.includes(zone.data.kind)).flatMap(zone=>zonePolygons(zone).map(polygon=>({polygon,levels:zone.levels})));
   return cloudVolumes(zones,floors);
 }
 

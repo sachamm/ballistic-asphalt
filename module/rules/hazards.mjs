@@ -1,4 +1,4 @@
-import { counterCorners, overlaps, sweptPoses } from "./geometry.mjs";
+import { counterCorners, counterPoint, overlaps, sweptPoses } from "./geometry.mjs";
 import { choice, die, finite } from "./validation.mjs";
 
 export function phaseStamp({turn, phase}) {
@@ -35,10 +35,24 @@ export function zoneDistance(point,zone) {
   const x=dx*Math.cos(angle)+dy*Math.sin(angle),y=-dx*Math.sin(angle)+dy*Math.cos(angle);
   return Math.hypot(Math.max(0,Math.abs(x)-zone.width/2),Math.max(0,Math.abs(y)-zone.length/2));
 }
+// The ground a road field covers: its whole rectangle, or, for an oil or
+// burning-oil field dropped partly in water, only its dry cells (Sacha's
+// ruling, 2026-12-24: a dropped weapon is affected only where its result
+// touches water). The cells are kept in the hazard flag as `dry`, in the
+// field's own coordinates ({forward, right, length, width} in inches from its
+// centre). Once burning oil has burned out to smoke, the smoke covers the
+// whole field. A field saved without `dry` covers its whole rectangle.
+// `zone` is a road zone ({pose, length, width, kind} or {..., data}).
+export const WATER_LIMITED_ZONES=["oil","burningOil"];
+export function zonePolygons(zone,padding=0) {
+  const kind=zone.kind??zone.data?.kind,dry=zone.dry??zone.data?.dry;
+  if(Array.isArray(dry)&&WATER_LIMITED_ZONES.includes(kind))return dry.map(cell=>counterCorners({...counterPoint(zone.pose,cell.forward,cell.right),rotation:zone.pose.rotation},cell.length+padding*2,cell.width+padding*2));
+  return [counterCorners(zone.pose,zone.length+padding*2,zone.width+padding*2)];
+}
 export function zoneContact(path,length,width,zone,padding=0) {
-  const polygon=counterCorners(zone.pose,zone.length+padding*2,zone.width+padding*2);
+  const polygons=zonePolygons(zone,padding);
   const samples=path.flatMap((pose,index)=>index?sweptPoses(path[index-1],pose):[pose]);
-  return samples.some(pose=>overlaps(counterCorners(pose,length,width),polygon));
+  return samples.some(pose=>{const corners=counterCorners(pose,length,width);return polygons.some(polygon=>overlaps(corners,polygon));});
 }
 export function zoneEffect(kind,{roll=6,adjacent=false,solid=false}={}) {
   choice(kind,ZONE_KINDS,"road zone");die(roll);

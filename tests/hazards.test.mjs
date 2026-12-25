@@ -55,3 +55,20 @@ test("visibility uses cloud length and does not double-count overlapping clouds"
   assert.equal(cloudDistance({x:-2,y:0},{x:2,y:0},[first,second]),1.25);
   assert.equal(rayIntersection({x:0,y:3,rotation:0},first),2.5);
 });
+
+test("an oil field with a dry record covers only its dry cells; other fields cover their rectangle",async()=>{
+  const {zonePolygons}=await import("../module/rules/hazards.mjs");
+  const pose={x:1,y:1,rotation:0},dry=[{forward:0.375,right:-0.125,length:0.25,width:0.25}];
+  const oil={kind:"oil",pose,length:1,width:0.5,dry};
+  assert.deepEqual(zonePolygons(oil),[counterCorners({x:0.875,y:0.625,rotation:0},0.25,0.25)]);
+  assert.deepEqual(zonePolygons({...oil,kind:"burningOil"}),zonePolygons(oil));
+  // Smoke after burnout, mines, and fields with no record keep the whole rectangle.
+  for(const zone of [{...oil,kind:"smoke"},{...oil,kind:"mines"},{kind:"oil",pose,length:1,width:0.5}])assert.deepEqual(zonePolygons(zone),[counterCorners(pose,1,0.5)]);
+  // The data shape read from a hazard flag works the same way.
+  assert.deepEqual(zonePolygons({data:{kind:"oil",dry},pose,length:1,width:0.5}),zonePolygons(oil));
+  // An empty dry record covers nothing.
+  assert.deepEqual(zonePolygons({...oil,dry:[]}),[]);
+  assert.equal(zoneContact([{x:1,y:1.25,rotation:0}],0.2,0.2,oil),false);
+  assert.equal(zoneContact([{x:0.875,y:0.625,rotation:0}],0.1,0.1,oil),true);
+  assert.equal(zoneContact([{x:1,y:1.25,rotation:0}],0.2,0.2,{...oil,dry:undefined}),true);
+});
