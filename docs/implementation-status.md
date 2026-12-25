@@ -11,6 +11,11 @@ Sacha authorized committing, pushing and integrating completed slices, and asked
 for an experience suitable for all ages and abilities. This does not supply human
 playtest observations or waive source, privacy, recovery or release requirements.
 
+The [system implementation plan](planning/system-implementation.md) gives the current
+order and decisions, and what `main` had delivered per package on December 24, 2026.
+Where it differs from the table below, which keeps the original wording, the plan is
+the newer record.
+
 | Package | State | Evidence / next gate |
 | --- | --- | --- |
 | P0 Baseline and architecture | In progress | [Spike and decisions](architecture-spike.md), shared movement planner, [12/100 and 48/400 browser measurements](browser-movement-benchmark.md), actual GM/player draft/render checks and [client-delivery evidence](data-visibility.md); complete performance/rendering matrices, projection and independent oracle gates remain. |

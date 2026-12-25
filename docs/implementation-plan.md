@@ -1,5 +1,11 @@
 # Car Wars rules and Foundry experience implementation plan
 
+> **Superseded in part.** The [system implementation plan](planning/system-implementation.md)
+> gives the current order, decisions and acceptance per package, and wins where the
+> two differ. In particular, private journal storage, the general action journal with
+> archive and replay, and the separate GM console and campaign workspace below are no
+> longer planned. The test protocols, budgets and accessibility criteria still apply.
+
 Ballistic Asphalt will reproduce classic Car Wars mechanics in independently
 written code for Foundry VTT v14, with an interface that makes tactical choices,
 legal actions and their consequences understandable. Complete and verify Classic
