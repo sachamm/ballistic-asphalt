@@ -83,6 +83,24 @@ describe("through the real commands",()=>{
     await command("next");
     assert.equal(blindClock(near),4);
   });
+  test("clouds on the line: paint and smoke block, burning oil does not; the trace starts at the grenade's own elevation",async()=>{
+    const {g,item}=await grenadier();
+    const painted=walker("Painted",100,500),oiled=walker("Oiled",100,150),sooty=walker("Sooty",0,150),raised=walker("Raised",250,300);
+    // Raised stands 12 ft up, above a ground cloud's 10 ft top; the blast is on the ground.
+    scene.tokens.at(-1).elevation=12;
+    await command("setNightCombat",null,{enabled:true});await command("start");
+    const field=(x,y,width,height,hazard)=>roadDrawing({x,y,rotation:0,levels:["defaultLevel0000"],shape:{width,height},flags:{"ballistic-asphalt":{hazard:{created:1,checked:[],...hazard}}}});
+    field(130,535,15,10,{kind:"paint"});
+    field(130,260,10,10,{kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:99999});
+    // The smoke a burnt-out oil fire leaves; a smokeFire grenade's cloud is this same smoke kind.
+    field(75,290,15,10,{kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:0});
+    field(160,360,10,20,{kind:"smoke"});
+    const report=await throwIt(g,item());
+    assert.match(report,/Oiled: blinded 1 s/,"burning oil does not block the line");
+    for(const name of ["Painted","Sooty","Raised"])assert.doesNotMatch(report,new RegExp(name),name);
+    await command("next");
+    assert.deepEqual([painted,oiled,sooty,raised].map(blindClock),[0,5,0,0]);
+  });
   test("in daylight a flash grenade has no effect, and the report says so",async()=>{
     const {g,item}=await grenadier();walker("Near",100,400);
     await command("start");

@@ -17,7 +17,7 @@ import {personalEquipmentContext} from "./personal-storage.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {phaseStamp,hazardTiming,hazardState,zoneDistance,tirePoint} from "../rules/hazards.mjs";
 import {firingHeight,cloudLineDistance} from "../rules/cloud-lines.mjs";
-import {groundTargetCloudDistance,sceneCloudVolumes,counterElevation} from "./cloud-lines.mjs";
+import {groundTargetCloudDistance,sceneCloudVolumes,counterElevation,levelFloor} from "./cloud-lines.mjs";
 import {counterCorners,targetBearing,inArc} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
@@ -456,12 +456,12 @@ async function flash(grenade,scene,state,deps,{inside=null}={}) {
     const solid=obstacles(scene,deps.tokenPose,null,levels).filter(segment=>!gaps.has(segment.id)),aboard=aboardUuids(scene,state);
     // Every command and phase-end path passes roadZones; only isolated resolver tests omit it.
     const clouds=deps.roadZones?sceneCloudVolumes(scene,scale,deps.roadZones,{state,kinds:["smoke","paint"]}):[];
-    // The line runs from the blast on the ground to the eyes: 5 ft for a person
-    // on foot, the body height for people aboard a vehicle.
+    // The line runs from the blast, on the floor of the grenade's own level, to
+    // the eyes: 5 ft above their counter for a person on foot, the body height
+    // for people aboard a vehicle.
     const lineOf=(token,pose,pedestrian)=>{
       if(grenadeFirstImpact(origin,pose,solid.filter(segment=>segment.id!==token.uuid)))return "blocked";
-      const floor=counterElevation(token);
-      return clouds.length&&cloudLineDistance({...point,z:floor},{x:pose.x,y:pose.y,z:floor+firingHeight({pedestrian})},clouds)>1e-9?"blocked":"clear";
+      return clouds.length&&cloudLineDistance({...point,z:levelFloor(scene,grenade.level)},{x:pose.x,y:pose.y,z:counterElevation(token)+firingHeight({pedestrian})},clouds)>1e-9?"blocked":"clear";
     };
     for(const token of scene.tokens.contents) {
       const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token)))continue;

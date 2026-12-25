@@ -6530,9 +6530,13 @@ The coordinator's readings (not Sacha's rulings):
 Implementation choices:
 - Walls are classified as for concussion: see-through when sight is None or
   Limited, or Proximity or Distance with a sight threshold; solid otherwise.
-- The cloud check traces from the blast on the ground to a person's eyes: 5 ft
-  for someone on foot, the vehicle body height for people aboard. Any length of
-  smoke or paint on that line blocks it; burning oil does not.
+- The cloud check traces from the blast, on the floor of the grenade's own
+  level, to a person's eyes: 5 ft above their counter for someone on foot, the
+  vehicle body height for people aboard. Any length of smoke or paint on that
+  line blocks it, the smoke a burnt-out oil fire leaves included; burning oil
+  does not.
+- Automatic fire keeps exactly what the searchlight rules give it (no blinded
+  penalty), whatever the gunner's own blindness.
 - The holder of a live flash grenade always has a line to it.
 - "Light-intensifier goggles" are the worn night-enhancement goggles, alone or
   combined with a filter mask, as the GM's manual exposure already reads them.
