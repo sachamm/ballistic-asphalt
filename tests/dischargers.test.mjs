@@ -58,6 +58,7 @@ test("a design with too many on a facing, one in a turret, on a sidecar or group
   assert.deepEqual(dischargerErrors([at("rear"),at("rear",{location:"cargo"})],"midsize"),[],"a spare in cargo is not mounted");
   assert.deepEqual(dischargerErrors([at("turret")],"midsize"),["A discharger is fixed to one facing: front, rear, left, right, top or underbody."]);
   assert.deepEqual(dischargerErrors([at("rear",{onSidecar:true})],"cycleMedium"),["Mount dischargers on the main vehicle, not a sidecar."]);
+  assert.deepEqual(dischargerErrors([at("rear"),at("rear",{onSidecar:true}),at("left",{onSidecar:true})],"cycleMedium"),["Mount dischargers on the main vehicle, not a sidecar."],"sidecar ones are not counted against the cycle");
   assert.deepEqual(dischargerErrors([at("rear",{quantity:2})],"midsize"),["Record each discharger as a separate item."]);
   assert.deepEqual(dischargerErrors([at("top")],"cycleMedium"),["This vehicle cannot mount a discharger on its top."]);
   // Other weapons on the facing do not count.
@@ -144,11 +145,42 @@ test("in play a collision destroys every discharger on the facing it strikes",as
   const charge=(name,mount)=>({...structuredClone(PRESETS.smokeDischarger),name,system:{...structuredClone(PRESETS.smokeDischarger.system),mount,location:"equipment"}});
   await b.createEmbeddedDocuments("Item",[charge("Front charge","front"),charge("Left one","left"),charge("Left two","left")]);
   const [front,one,two]=b.items.filter(item=>item.system.discharger);
-  const source=token(a,400,400,0),target=token(b,400,400,180);canvas.scene=scene;
+  const source=token(a,400,400,0),target=token(b,400,400,90);canvas.scene=scene;
   await command("start");
   a.system.speed=20;b.system.speed=0;
   dice(4);
-  const report=await command("collision",a,{tokenUuid:source.uuid,targetUuid:target.uuid,type:"head-on",sideA:"front",sideB:"front"});
-  assert.deepEqual([front.system.durability.value,one.system.durability.value,two.system.durability.value],[0,1,1]);
-  assert.equal(typeof report,"string");
+  const report=await command("collision",a,{tokenUuid:source.uuid,targetUuid:target.uuid,type:"t-bone",sideA:"front",sideB:"left"});
+  assert.deepEqual([front.system.durability.value,one.system.durability.value,two.system.durability.value],[1,0,0],String(report));
+});
+
+test("in play a fired discharger is left out: the live one beside it is the one a 1 knocks off, and spent ones need no check",async()=>{
+  const p=driver("Gunner"),q=driver("Target pilot"),a=vehicle("Shooter",p),b=vehicle("Target",q);game.actors.push(p,q,a,b);
+  const weapon=await gun(a);weapon.system.damage="2";
+  b.system.armor.right.value=30;
+  const charge=name=>({...structuredClone(PRESETS.smokeDischarger),name,system:{...structuredClone(PRESETS.smokeDischarger.system),mount:"right",location:"equipment"}});
+  await b.createEmbeddedDocuments("Item",[charge("Fired charge"),charge("Live charge")]);
+  const [fired,live]=b.items.filter(item=>item.system.discharger);
+  fired.system.ammunition.value=0;
+  // The target faces right across the scene, so its right side faces the shooter below it.
+  const source=token(a,400,1200,0),target=token(b,400,800,90);canvas.scene=scene;await command("start");
+  const fire=()=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"right",modifier:5});
+  dice(1);await fire();
+  assert.match(await turn(),/discharger check on the right 1d6 \[1\] = 1: Live charge destroyed/);
+  assert.deepEqual([fired.system.durability.value,live.system.durability.value],[1,0]);
+  dice(1);await fire();
+  assert.doesNotMatch(await turn(),/discharger check/);
+  assert.equal(fired.system.durability.value,1);
+});
+
+test("in play a hit on a cycle's front checks the discharger there",async()=>{
+  const p=driver("Gunner"),q=driver("Rider"),a=vehicle("Shooter",p),b=vehicle("Cycle",q);game.actors.push(p,q,a,b);
+  const weapon=await gun(a);weapon.system.damage="2";
+  b.system.design.body="cycleMedium";b.system.design.wheels=2;b.system.tires=["front","rear"].map(corner=>({label:corner,corner,value:9,max:9}));
+  b.system.armor.front.value=20;
+  await b.createEmbeddedDocuments("Item",[{...structuredClone(PRESETS.smokeDischarger),name:"Front charge",system:{...structuredClone(PRESETS.smokeDischarger.system),mount:"front",location:"equipment"}}]);
+  const front=b.items.find(item=>item.system.discharger);
+  const source=token(a,400,1200,0),target=token(b,400,800,180);canvas.scene=scene;await command("start");
+  dice(1);await command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:5});
+  assert.match(await turn(),/discharger check on the front 1d6 \[1\] = 1: Front charge destroyed/);
+  assert.equal(front.system.durability.value,0);
 });

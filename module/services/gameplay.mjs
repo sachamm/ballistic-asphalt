@@ -1792,7 +1792,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
 
 // Compendium 1990 p. 85: a hit on a facing that carries dischargers knocks one off on a 1 on one die; a collision or
 // roll destroys every one there. Once for a queued hit: its die is kept with the step and the loss is one marked update.
-const workingDischargers=(target,side)=>target.items.contents.filter(item=>item.type==="weapon"&&isDischarger(item.system)&&item.system.mount===side&&item.system.location!=="cargo"&&!item.system.onSidecar&&item.system.durability.value>0).map(item=>item.id);
+// Only a discharger still holding its charge counts: a fired one is an empty shell with nothing left to lose.
+const workingDischargers=(target,side)=>target.items.contents.filter(item=>item.type==="weapon"&&isDischarger(item.system)&&item.system.mount===side&&item.system.location!=="cargo"&&!item.system.onSidecar&&item.system.durability.value>0&&(item.system.ammunition?.value??0)>0).map(item=>item.id);
 async function dischargerLoss(actor,hit,side,progress=null) {
   if(progress&&stepDone(actor,progress,"dischargers")!==undefined)return "";
   const began=progress&&["dice:dischargers","plan:dischargers","base:dischargers"].some(name=>stepResult(progress,name)!==undefined);
@@ -1804,6 +1805,7 @@ async function dischargerLoss(actor,hit,side,progress=null) {
   const names=lost.map(id=>actor.items.get(id)?.name??"a discharger");
   if(progress)await stepUpdate(actor,progress,"dischargers",lost.length?{items:lost.map(id=>itemChange(id,{"system.durability.value":0}))}:{},`${actor.name}: the discharger loss`,undefined,base);
   else if(lost.length)await actor.updateEmbeddedDocuments("Item",lost.map(id=>({_id:id,"system.durability.value":0})));
+  if(!ids.length)return "";
   if(hit.collision)return `${names.join(", ")} on the ${side} destroyed by the impact`;
   return `discharger check on the ${side} ${rollReport("1d6",die)}: ${lost.length?`${names[0]} destroyed`:"none lost"}`;
 }

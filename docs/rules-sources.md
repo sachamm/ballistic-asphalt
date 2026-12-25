@@ -9052,6 +9052,7 @@ A discharger is a single charge fixed to the outside of one facing: 5 lb, no spa
 - A facing holds one discharger for each 7.5 feet of its length: one on the front and one on the rear, two on each
   side, the top and the underbody (`dischargerCapacity` in `module/rules/dischargers.mjs`). A design with more is
   refused by construction. A cycle has front and rear mounts only, so it holds one on each.
+- Only a discharger that still holds its charge can be lost; a fired one is left out of the check.
 - When a weapon hit strikes a facing that carries working dischargers, one die is rolled; on a 1 one of them is
   destroyed. A collision or a roll that damages the facing destroys every discharger on it. For a queued hit the
   die and the loss are one recorded step, applied once.

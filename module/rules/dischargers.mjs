@@ -29,7 +29,7 @@ export function dischargerErrors(items,body) {
   if(mounted.some(data=>(data.quantity??1)!==1))errors.push("Record each discharger as a separate item.");
   const capacity=dischargerCapacity(body);
   for(const facing of DISCHARGER_FACINGS) {
-    const count=mounted.filter(data=>data.mount===facing).length;
+    const count=mounted.filter(data=>data.mount===facing&&!data.onSidecar).length;
     if(count>capacity[facing])errors.push(capacity[facing]?`The ${facing} holds ${capacity[facing]} ${capacity[facing]===1?"discharger":"dischargers"}; ${count} are mounted there.`:`This vehicle cannot mount a discharger on its ${facing}.`);
   }
   return errors;
