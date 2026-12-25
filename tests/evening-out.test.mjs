@@ -7,6 +7,7 @@ import {parallelToGrid,gridOffsets,evenOutPose} from "../module/rules/evening-ou
 import {evenOutRefusal,poseSnapshot} from "../module/services/evening-out.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,roadDrawing,owner,RegionDocument,gmNotices} from "./support/gameplay-fixture.mjs";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
+import {conditionsChange} from "../module/rules/conditions.mjs";
 
 beforeEach(resetGameplay);
 
@@ -300,22 +301,97 @@ test("ending edge to edge with a road field is not contact",async()=>{
   assert.equal(t.x,450);
 });
 
-test("evening-out may not move the counter's centre onto a different road surface",async()=>{
-  const {a,t}=await drifted();
-  // The car already overlaps the gravel (from 470 px); its centre would move from 460 to 475.
-  terrainRegion("Gravel verge",{x:470,y:0,width:300,height:1000},{terrain:{kind:"gravel"}});
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0}),/centre over a different road surface \(Gravel verge\)/);
-  assert.equal(t.x,435);
-  // Moving left keeps the centre off the gravel.
-  await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
+// Sacha's ruling, 2026-12-24: the shift may put the car on a different road
+// surface, which is then settled for the whole counter as after an ordinary
+// move (#245). `surface` is the recorded surface the car comes out of the
+// maneuver with; the surface Regions are added afterwards.
+async function driftedOn(surface,{straddling=false}={}) {
+  const out=await drifted(),{a}=out;
+  a.system.conditions={surface,weather:"dry",bank:"flat"};a.system.handlingClass=3;a.system.handling=2;a.system.straddling=straddling;
+  return out;
+}
+const expectedHandling=(a,surface)=>conditionsChange(a.system.design,a.system,{surface});
+
+test("evening-out onto a gravel shoulder records gravel and the straddle it starts, with no control roll",async()=>{
+  const {a,t}=await driftedOn("paved");
+  // The car spans x 435-485 px; moving right to 450-500 puts its right side on the gravel.
+  terrainRegion("Shoulder",{x:490,y:0,width:300,height:1000},{terrain:{kind:"gravel"}});
+  const expected=expectedHandling(a,"gravel"),speed=a.system.speed;
+  const report=await command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0});
+  assert.equal(t.x,450);
+  assert.match(report,/evened out onto the grid lines \(0\.150 inch, D0; no control roll, speed unchanged\)/);
+  assert.match(report,new RegExp(`Drifter, Shoulder, unmarked ground \\(road\\): road surface Paved to Gravel; handling class ${expected.handlingClass}`));
+  assert.match(report,/Drifter straddles Paved and Gravel: its maneuvers take \+D1 while it does/);
+  assert.equal(a.system.conditions.surface,"gravel");assert.equal(a.system.straddling,true);
+  assert.equal(a.system.handlingClass,expected.handlingClass);assert.equal(a.system.handling,expected.handling);
+  assert.equal(a.system.speed,speed);
+  assert.doesNotMatch(report.replace("no control roll",""),/control|hazard|crash/i);assert.equal(a.system.turnState.crash,undefined);
 });
 
-test("a surface strip the centre would cross refuses evening-out even when both ends are clear of it",async()=>{
-  const {a,t}=await drifted();
-  // The car (435-485 px) already overlaps the strip; its centre would cross it from 460 to 475.
-  terrainRegion("Gravel strip",{x:465,y:0,width:5,height:1000},{terrain:{kind:"gravel"}});
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0}),/centre over a different road surface \(Gravel strip\)/);
-  assert.equal(t.x,435);
+test("evening-out off a gravel shoulder returns the car to paved road and ends its straddle",async()=>{
+  const {a,t}=await driftedOn("gravel",{straddling:true});
+  // The car's left side (435-440 px) is on the shoulder; moving right to 450-500 clears it.
+  terrainRegion("Shoulder",{x:0,y:0,width:440,height:1000},{terrain:{kind:"gravel"}});
+  const expected=expectedHandling(a,"paved");
+  const report=await command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0});
+  assert.equal(t.x,450);
+  assert.match(report,/Drifter, unmarked ground \(road\): road surface Gravel to Paved/);
+  assert.doesNotMatch(report,/straddles/);
+  assert.equal(a.system.conditions.surface,"paved");assert.equal(a.system.straddling,false);
+  assert.equal(a.system.handlingClass,expected.handlingClass);
+});
+
+test("evening-out wholly within the shoulder ends a straddle without changing the surface",async()=>{
+  const {a,t}=await driftedOn("gravel",{straddling:true});
+  // Paved road up to 440 px under the car's left side; moving right to 450-500 leaves it all on gravel.
+  terrainRegion("Road",{x:0,y:0,width:440,height:1000},{terrain:{kind:"paved"}});
+  terrainRegion("Shoulder",{x:440,y:0,width:400,height:1000},{terrain:{kind:"gravel"}});
+  const report=await command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0});
+  assert.doesNotMatch(report,/road surface|straddles/);
+  assert.equal(a.system.conditions.surface,"gravel");assert.equal(a.system.straddling,false);assert.equal(a.system.handlingClass,3);
+});
+
+test("unmarked ground takes the scene's setting after evening-out, in both settings",async()=>{
+  for(const [setting,from,to,name] of [["offroad","paved","offroad","Paved to Open country"],["road","offroad","paved","Open country to Paved"]]) {
+    resetGameplay();
+    const {a,t}=await driftedOn(from);
+    scene.flags={"ballistic-asphalt":{unmarkedGround:setting}};
+    const report=await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});
+    assert.equal(t.x,425);
+    assert.match(report,new RegExp(`Drifter, unmarked ground \\(${setting==="offroad"?"off-road":"road"}\\): road surface ${name}`));
+    assert.equal(a.system.conditions.surface,to);assert.ok(!a.system.straddling);
+  }
+});
+
+test("a surface write that does not save is reported, the shift stands, and a retry cannot settle it again",async()=>{
+  const {a,t}=await driftedOn("paved");
+  terrainRegion("Shoulder",{x:490,y:0,width:300,height:1000},{terrain:{kind:"gravel"}});
+  const update=a.update;let surfaceWrites=0;
+  a.update=async function(patch,...rest){if(Object.hasOwn(patch,"system.conditions")){surfaceWrites++;return undefined;}return update.call(this,patch,...rest);};
+  const report=await command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0});
+  assert.equal(t.x,450);assert.equal(a.system.turnState.evenedOut,phaseKey(saved));
+  assert.match(report,/Drifter, Shoulder, unmarked ground \(road\): road surface not changed to Gravel/);
+  assert.doesNotMatch(report,/straddles/);
+  assert.equal(a.system.conditions.surface,"paved");assert.ok(!a.system.straddling);assert.equal(surfaceWrites,1);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:0,dy:0}),/already evened out this phase/);
+  assert.equal(surfaceWrites,1);
+});
+
+test("a gravel shoulder no longer blocks the shift, but debris, oil and a counter on it still do",async()=>{
+  const blockers=[
+    ["debris",()=>terrainRegion("Wreckage",{x:490,y:320,width:20,height:20},{terrain:{kind:"debris"}}),/contact with Wreckage/],
+    ["oil",()=>roadDrawing({x:490,y:300,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"oil",checked:[]}}}}),/contact with oil/],
+    ["a counter",()=>{const q=driver("Walker");game.actors.push(q);token(q,490,300,0);},/contact with Walker/],
+  ];
+  for(const [label,place,refusal] of blockers) {
+    resetGameplay();
+    const {a,t}=await driftedOn("paved");
+    terrainRegion("Shoulder",{x:490,y:0,width:300,height:1000},{terrain:{kind:"gravel"}});
+    place();
+    await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0}),refusal,label);
+    assert.equal(t.x,435,label);assert.equal(a.system.conditions.surface,"paved",label);
+    assert.equal(a.system.turnState.evenedOut,undefined,label);
+  }
 });
 
 test("a redirected counter update is reported for GM review and spends evening-out",async()=>{

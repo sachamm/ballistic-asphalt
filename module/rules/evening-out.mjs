@@ -72,27 +72,3 @@ export function convexHull(points) {
   const half=list=>{const out=[];for(const point of list){while(out.length>=2&&cross(out.at(-2),out.at(-1),point)<=0)out.pop();out.push(point);}out.pop();return out;};
   return [...half(sorted),...half(sorted.reverse())];
 }
-
-// Points along the straight segment from `from` to `to` at which the effective
-// surface must be read: both ends, and the midpoint of every stretch between
-// successive crossings of a polygon edge. Within such a stretch the point is
-// inside or outside each polygon throughout, so these samples see every
-// surface the segment passes over.
-export function segmentSamples(from,to,polygons) {
-  const dx=to.x-from.x,dy=to.y-from.y,cuts=[0,1];
-  for(const polygon of polygons)for(let i=0;i<polygon.length;i++) {
-    const a=polygon[i],b=polygon[(i+1)%polygon.length],ex=b.x-a.x,ey=b.y-a.y,denominator=dx*ey-dy*ex;
-    if(Math.abs(denominator)<1e-12) {
-      // Parallel edges: their endpoints, projected onto the segment, bound the stretches.
-      const length=dx*dx+dy*dy;
-      if(length>0)for(const point of [a,b]){const t=((point.x-from.x)*dx+(point.y-from.y)*dy)/length;if(t>0&&t<1)cuts.push(t);}
-      continue;
-    }
-    const t=((a.x-from.x)*ey-(a.y-from.y)*ex)/denominator,u=((a.x-from.x)*dy-(a.y-from.y)*dx)/denominator;
-    if(t>0&&t<1&&u>=-1e-9&&u<=1+1e-9)cuts.push(t);
-  }
-  const sorted=[...new Set(cuts)].sort((x,y)=>x-y),at=t=>({x:from.x+dx*t,y:from.y+dy*t});
-  const samples=sorted.map(at);
-  for(let i=1;i<sorted.length;i++)samples.push(at((sorted[i-1]+sorted[i])/2));
-  return samples;
-}
