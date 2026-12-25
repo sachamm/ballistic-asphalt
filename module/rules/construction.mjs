@@ -20,7 +20,7 @@ import {CAPACITOR,CAPACITOR_KIND,capacitorsFitted} from "./capacitor.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal,transmissionAcceleration} from "./overdrive.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
 import {ATAD_KIND,atadSensorCost} from "./automatic-targeting.mjs";
-import {componentArmorBuild,componentArmorErrors,componentArmorFitted} from "./component-armor.mjs";
+import {componentArmorBuild,componentArmorErrors,componentArmorFitted,componentArmorShared} from "./component-armor.mjs";
 import {fireInsulated,fireInsulationBuild,fireInsulationCovered,fireInsulationErrors} from "./fire-insulation.mjs";
 import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,tankSpaces} from "./gasoline.mjs";
 
@@ -215,7 +215,6 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   let usedSpaces = plantSpaces + crew * 2 + tripodOperators - (mannedTurret && gunners > 0 ? GUNNER_TURRET.gunnerSpaces : 0);
   const mountSpaces = Object.fromEntries([...FACINGS, "turret"].map(mount => [mount,0]));
   let cargoUsed = 0;
-  const armoredMounts = new Set();
   // Cargo that fell off with a destroyed cargo rack is no longer on the vehicle (Catalog from Hell p. 79).
   items = items.filter(item => !droppedCargo(item));
   const guardErrors=[],guardCorners=[];
@@ -301,14 +300,15 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     // Component armor (Compendium 1990 p. 85): priced by the space of the part it protects, a weapon with its extra
     // magazines or the plant with what is fixed to it, and one space of its own.
     if (componentArmorFitted(data) && data.location !== "cargo") {
-      const shell = componentArmorBuild(componentArmorFitted(data), data.kind === "plant" ? plantSpaces + plantAttached : nonnegative(data.spaces ?? 0, "Equipment space") + magazines.length);
-      weight += shell.weight; cost += shell.cost;
-      // A turret weapon's armor rides in the turret with it; any other takes room in the body. A linked set of
-      // identical weapons on one mount shares one armor, so its space is counted once.
-      const shared = item.type === "weapon" && armoredMounts.has(data.mount ?? "front");
-      if (item.type === "weapon") armoredMounts.add(data.mount ?? "front");
-      if (shared) { /* the set's one space is already counted */ }
-      else if (data.mount === "turret") mountSpaces.turret += shell.space; else usedSpaces += shell.space;
+      // A linked set of identical weapons on one mount shares one armor: it is priced once, with the first weapon
+      // of the set, by the set's total space, and takes one space.
+      const set = componentArmorShared(items, item), own = entry => nonnegative((entry.system ?? entry).spaces ?? 0, "Equipment space") + ((entry.system ?? entry).magazines ?? []).length;
+      if (!set || (set[0].id ?? set[0]._id) === (item.id ?? item._id)) {
+        const shell = componentArmorBuild(componentArmorFitted(data), data.kind === "plant" ? plantSpaces + plantAttached : set ? set.reduce((total, entry) => total + own(entry), 0) : own(item));
+        weight += shell.weight; cost += shell.cost;
+        // A turret weapon's armor rides in the turret with it; any other takes room in the body.
+        if (data.mount === "turret") mountSpaces.turret += shell.space; else usedSpaces += shell.space;
+      }
     }
     // Fire insulation (Compendium 1990 p. 86): priced by the space of the part it protects, and one space of its own.
     if (fireInsulated(data) && data.location !== "cargo") {

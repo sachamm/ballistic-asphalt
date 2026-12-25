@@ -10523,20 +10523,20 @@ in place of the one weapon a facing may protect, priced by the set's total space
 
 - A set is two or more identical weapons installed on one mount that one saved link joins directly. Identical
   means the same weapon in every number, with the same count of extra magazines.
-- Every weapon of the set carries the same points. The price and weight are each weapon's own, so the set's total
-  is the page's figure: the points times the set's total space.
+- Every weapon of the set carries the same points. The set is priced once, by its total space: three rockets of a
+  third of a space each are one space of armor.
 - The set's armor takes one space, in the turret for a turret set.
 - The Component armor panel shows a second button on a weapon that has such partners, which armors the whole set
   in one write. A later change to one armored weapon of a set is made to the others too.
 
 **Decisions, for Sacha to confirm.**
 - The armor is read as the same points around each weapon of the set, not one pool the set shares: the page says
-  the armor adds to the DP of the part, and the price by total space is exactly the price of that. Each weapon's
+  the armor adds to the DP of the part. Each weapon's
   armor wears down with that weapon. The other reading, one pool that any weapon of the set draws on, would
   need the hit records to change.
 - One space for the whole set, since it is one armor in place of one weapon's.
-- The link must join the weapons directly; a link of links does not make a set. One weapon of a linked pair can
-  still be armored alone.
+- The link must join the weapons directly; a link of links does not make a set, and neither do two links that
+  share a weapon. One weapon of a linked pair can still be armored alone.
 - The 10-point limit holds for each weapon, as 20 lb a space does for the set.
 
 Saved worlds are unchanged: no field is new, and a design with one armored weapon on a mount is priced as before.

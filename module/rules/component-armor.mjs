@@ -23,18 +23,36 @@ export const componentArmorShield=data=>(data?.durability?.value??0)>0?component
 export const componentArmorFits=item=>{const data=item.system??item;return (item.type==="weapon"||data.kind==="plant")&&data.discharger!==true&&data.personal!==true;};
 
 const identity=item=>item.id??item._id;
-// The weapons that may share armor with `item` as a linked set (p. 85): `item` first, then every identical weapon
-// installed on the same mount that one saved link joins to it directly. A weapon with no such partner is alone.
+const record=item=>item.system??item;
+const mountOf=item=>record(item).mount??"front";
+// A weapon that can be one of a set: installed on the vehicle itself, one to an item, and known by an id.
+const setWeapon=item=>item.type==="weapon"&&record(item).location!=="cargo"&&!record(item).onSidecar&&(record(item).quantity??1)===1&&identity(item)!==undefined&&identity(item)!==null;
+// Identical: the same weapon in every number, with the same count of extra magazines.
+const alike=(one,other)=>weaponType(record(one))===weaponType(record(other))&&(record(one).magazines??[]).length===(record(other).magazines??[]).length;
+const savedLinks=items=>items.filter(item=>item.type==="component"&&LINK_KINDS.includes(record(item).kind)&&record(item).location!=="cargo"&&Array.isArray(record(item).linkMembers));
+// Whether `weapons` are a linked set (p. 85): two or more identical weapons on one mount, all joined directly by
+// one saved link. The answer does not depend on the order of the items.
+export function componentArmorJoined(items,weapons) {
+  if(weapons.length<2||!weapons.every(weapon=>setWeapon(weapon)&&mountOf(weapon)===mountOf(weapons[0])&&alike(weapon,weapons[0])))return false;
+  return savedLinks(items).some(link=>weapons.every(weapon=>record(link).linkMembers.includes(identity(weapon))));
+}
+// The weapons that may share armor with `item`: `item` first, then the identical weapons on its mount that one
+// saved link joins to it. Where it is in more than one link, the link whose weapons already carry the most armor is
+// taken, then the one that joins the most. A weapon with no such partner is alone.
 export function componentArmorSet(items,item) {
-  const record=item.system??item,id=identity(item);
-  if(item.type!=="weapon"||id===undefined||id===null)return [item];
-  const links=items.filter(other=>{const link=other.system??other;return other.type==="component"&&LINK_KINDS.includes(link.kind)&&link.location!=="cargo"&&Array.isArray(link.linkMembers)&&link.linkMembers.includes(id);});
-  const type=weaponType(record),feeds=(record.magazines??[]).length;
-  return [item,...items.filter(other=>{
-    const data=other.system??other,otherId=identity(other);
-    return other!==item&&otherId!==id&&other.type==="weapon"&&data.location!=="cargo"&&!data.onSidecar&&!record.onSidecar&&(data.mount??"front")===(record.mount??"front")
-      &&(data.quantity??1)===1&&weaponType(data)===type&&(data.magazines??[]).length===feeds&&links.some(link=>(link.system??link).linkMembers.includes(otherId));
-  })];
+  if(!setWeapon(item))return [item];
+  const id=identity(item),partners=items.filter(other=>other!==item&&setWeapon(other)&&identity(other)!==id&&mountOf(other)===mountOf(item)&&alike(other,item));
+  const sets=savedLinks(items).filter(link=>record(link).linkMembers.includes(id)).map(link=>partners.filter(other=>record(link).linkMembers.includes(identity(other)))).filter(set=>set.length);
+  if(!sets.length)return [item];
+  const armored=set=>set.filter(other=>componentArmorFitted(record(other))>0).length;
+  return [item,...sets.sort((one,other)=>armored(other)-armored(one)||other.length-one.length)[0]];
+}
+// The armored weapons that share one armor with `item`, in the order listed, when they are a linked set with the
+// same points each; null for a weapon armored alone or for a design the set rule refuses.
+export function componentArmorShared(items,item) {
+  if(item.type!=="weapon"||!componentArmorFitted(record(item))||record(item).location==="cargo"||record(item).onSidecar)return null;
+  const here=items.filter(other=>other.type==="weapon"&&record(other).location!=="cargo"&&!record(other).onSidecar&&mountOf(other)===mountOf(item)&&componentArmorFitted(record(other))>0);
+  return here.length>1&&componentArmorJoined(items,here)&&here.every(other=>componentArmorFitted(record(other))===componentArmorFitted(record(item)))?here:null;
 }
 
 // The price, weight and room of `armor` points around a part of `spaces` spaces. A part smaller than one space
@@ -68,8 +86,8 @@ export function componentArmorErrors(items,{cycle=false}={}) {
   // More than one only as a linked set of identical weapons, each with the same points (p. 85).
   for(const [mount,count] of mounts) {
     if(count<2)continue;
-    const here=armored.filter(item=>item.type==="weapon"&&data(item).location!=="cargo"&&!data(item).onSidecar&&(data(item).mount??"front")===mount),set=componentArmorSet(items,here[0]);
-    if(!here.every(item=>set.includes(item)))errors.push(`Only one weapon on the ${mount} mount can carry component armor.`);
+    const here=armored.filter(item=>item.type==="weapon"&&data(item).location!=="cargo"&&!data(item).onSidecar&&(data(item).mount??"front")===mount);
+    if(!componentArmorJoined(items,here))errors.push(`Only one weapon on the ${mount} mount can carry component armor.`);
     else if(new Set(here.map(item=>componentArmorFitted(data(item)))).size>1)errors.push(`Linked weapons that share component armor on the ${mount} mount carry the same points.`);
   }
   return errors;

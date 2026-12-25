@@ -61,7 +61,7 @@ export async function configureComponentArmor(actor,payload,state,{allowed=true}
   if(!allowed)throw new Error(COMPONENT_ARMOR_AFTER_BUILD);
   const item=actor.items.get(payload.itemId);
   if(!item||item.system.location==="cargo"||!componentArmorFits(item))throw new Error("Choose an installed weapon or the power plant.");
-  const fitted=finite(payload.points,"Component armor points",{min:0,max:COMPONENT_ARMOR_MAX,integer:true}),before=componentArmorFitted(item.system);
+  const fitted=finite(payload.points,"Component armor points",{min:0,max:COMPONENT_ARMOR_MAX,integer:true});
   if(fitted)requireAllowedSource("Component armor",COMPONENT_ARMOR_SOURCE,worldPublications());
   // A linked set of identical weapons on one mount shares its armor (p. 85): `linked` armors the whole set, and a
   // change to one weapon of a set already armored is made to the others too, so their points stay the same.

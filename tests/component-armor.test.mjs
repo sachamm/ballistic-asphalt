@@ -4,7 +4,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {construction} from "../module/rules/construction.mjs";
-import {COMPONENT_ARMOR_COST,COMPONENT_ARMOR_WEIGHT,COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SPACE,COMPONENT_ARMOR_SOURCE,componentArmorBuild,componentArmorSplit,componentArmorShield,componentArmorFitted,componentArmorLeft,componentArmorFits,componentArmorErrors,componentArmorSet} from "../module/rules/component-armor.mjs";
+import {COMPONENT_ARMOR_COST,COMPONENT_ARMOR_WEIGHT,COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SPACE,COMPONENT_ARMOR_SOURCE,componentArmorBuild,componentArmorSplit,componentArmorShield,componentArmorFitted,componentArmorLeft,componentArmorFits,componentArmorErrors,componentArmorSet,componentArmorJoined,componentArmorShared} from "../module/rules/component-armor.mjs";
 import {interiorComponentDamage} from "../module/rules/grenade-interior.mjs";
 import {ITEM_STAT_FIELDS} from "../module/rules/record-locks.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
@@ -210,6 +210,13 @@ test("a set is priced by the total space of its weapons and its armor takes one 
   const turret=mount=>({mount});
   const up=construction({body:"midsize",items:[linkedGun("a",0,turret("turret")),linkedGun("b",0,turret("turret")),linkOf("a","b")]}),upSet=construction({body:"midsize",items:[linkedGun("a",4,turret("turret")),linkedGun("b",4,turret("turret")),linkOf("a","b")]});
   assert.deepEqual([upSet.cost-up.cost,upSet.weight-up.weight,upSet.usedSpaces-up.usedSpaces],[40,16,0]);
+  // Three rockets of a third of a space each are one space of armor, not three.
+  const rocket=(id,points)=>({id,type:"weapon",system:{...structuredClone(PRESETS.miniRocket.system),mount:"front",location:"equipment",quantity:1,componentArmor:{value:points,max:points}}});
+  const rack=points=>construction({body:"midsize",items:[rocket("a",points),rocket("b",points),rocket("c",points),linkOf("a","b","c")]});
+  assert.deepEqual([rack(2).cost-rack(0).cost,rack(2).weight-rack(0).weight,Math.round((rack(2).usedSpaces-rack(0).usedSpaces)*1e6)/1e6],[10,4,1]);
+  // Armored weapons no link joins are refused, and each is still counted with its own armor and space.
+  const loose=construction({body:"midsize",items:[linkedGun("a",4),linkedGun("b",4)]}),looseBare=construction({body:"midsize",items:[linkedGun("a",0),linkedGun("b",0)]});
+  assert.deepEqual([loose.cost-looseBare.cost,loose.usedSpaces-looseBare.usedSpaces],[40,2]);
   // Armored weapons on different mounts each bring their own space.
   const apart=construction({body:"midsize",items:[linkedGun("a",4),linkedGun("b",4,{mount:"rear"})]}),apartBare=construction({body:"midsize",items:[linkedGun("a",0),linkedGun("b",0,{mount:"rear"})]});
   assert.equal(apart.usedSpaces-apartBare.usedSpaces,2);
@@ -234,4 +241,30 @@ test("in play a linked set is armored together, wears weapon by weapon, and stay
   assert.deepEqual([first.system.componentArmor.max,second.system.componentArmor.max],[6,0]);
   assert.match(await command("configureComponentArmor",a,{itemId:second.id,points:0,linked:true}),/and 1 linked with it: component armor removed/);
   assert.deepEqual([first.system.componentArmor.max,second.system.componentArmor.max],[0,0]);
+});
+
+test("a set is one link's weapons whatever the order of the items",()=>{
+  const a=linkedGun("a",5),b=linkedGun("b",5),c=linkedGun("c",5);
+  const one={...linkOf("a","b"),id:"l1"},two={...linkOf("a","c"),id:"l2"};
+  // Two links that share a weapon do not make a set of three.
+  for(const order of [[a,b,c,one,two],[b,a,c,one,two],[c,one,b,two,a]]) {
+    assert.equal(componentArmorJoined(order,[a,b,c]),false);
+    assert.deepEqual(componentArmorErrors(order),["Only one weapon on the front mount can carry component armor."]);
+    assert.equal(componentArmorShared(order,a),null);
+  }
+  assert.equal(componentArmorJoined([a,b,c,one,two],[a,b]),true);assert.equal(componentArmorJoined([a,b,c,one,two],[b,c]),false);
+  // The shared weapon's set is one link's: the one whose weapons already carry armor.
+  const bare=linkedGun("b",0);
+  assert.deepEqual(componentArmorSet([a,bare,c,one,two],a),[a,c]);assert.deepEqual(componentArmorSet([a,bare,c,two,one],a),[a,c]);
+  assert.deepEqual(componentArmorSet([a,b,linkedGun("c",0),one,two],a),[a,b]);
+  // A stack of weapons on one item, or one packed as cargo, is in no set from either side.
+  const stack=linkedGun("a",5,{quantity:2}),packed=linkedGun("a",5,{location:"cargo"});
+  for(const odd of [stack,packed]) {
+    assert.deepEqual(componentArmorSet([odd,b,linkOf("a","b")],odd),[odd]);assert.deepEqual(componentArmorSet([odd,b,linkOf("a","b")],b),[b]);
+    assert.equal(componentArmorJoined([odd,b,linkOf("a","b")],[odd,b]),false);assert.equal(componentArmorJoined([b,odd,linkOf("a","b")],[b,odd]),false);
+  }
+  assert.ok(componentArmorErrors([stack,b,linkOf("a","b")]).includes("Only one weapon on the front mount can carry component armor."));
+  assert.ok(componentArmorErrors([b,stack,linkOf("a","b")]).includes("Only one weapon on the front mount can carry component armor."));
+  assert.deepEqual(componentArmorShared([a,b,linkOf("a","b")],b),[a,b]);
+  assert.equal(componentArmorShared([a,linkedGun("b",4),linkOf("a","b")],a),null);
 });
