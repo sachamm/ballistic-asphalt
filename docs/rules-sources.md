@@ -6375,3 +6375,63 @@ Implementation choices:
   as for manually applied effects.
 
 Tests: `tests/concussion-grenade.test.mjs`.
+
+## Pedestrians in water and ditches (house rule), December 24, 2026 (Issue #278)
+
+Classic gives pedestrians no water or ditch movement rules. This section is a
+house rule, kept apart from the printed vehicle rules in the Terrain and Water
+travel sections.
+
+**Sacha's ruling (2026-12-24, house rule).** A pedestrian moves at half speed
+in water over 1½ feet deep, can't enter water over 3 feet deep, and spends a
+full turn climbing out of a ditch 2 feet wide or more. Debris, obstacles and
+off-road ground still do nothing.
+
+**The coordinator's readings.**
+- The destination quarter-inch square decides, by interior overlap, with the
+  same level and elevation checks as rubble. A clipped corner is an ordinary
+  move. The deepest water Region under the square applies.
+- Exactly 1½ ft is not slowed; exactly 3 ft can be entered.
+- Half speed halves the current pace on the ordinary movement chart, and a
+  slowed pedestrian must never be left unable to move at all.
+- "Can't enter" refuses a step from shallower ground into water over 3 ft. A
+  pedestrian already in such water moves at half speed, including out of it.
+- Entering a ditch is an ordinary step. Leaving one needs one full turn (five
+  phases) spent in the ditch without moving first. Moving along inside is
+  ordinary. Ditches under 2 ft do nothing.
+- Leaving a vehicle, boarding and stairs are not refused.
+
+**Our choices.**
+- **Rounding.** The chart works in 2.5 mph steps, so a halved speed rounds
+  down to the next 2.5 mph step, never below 2.5 mph
+  (`halvedPedestrianSpeed`). The phases with a square at half speed are then:
+  - running at 12.5 mph (every phase) becomes 5 mph: phases 1 and 3;
+  - sprinting at 17.5 mph becomes 7.5 mph: phases 1, 3 and 5;
+  - running at 25 mph becomes 12.5 mph: every phase;
+  - 2.5 mph stays 2.5 mph: phase 1;
+  - crawling (phases 2 and 4) becomes phase 2 only; the irritant crawl
+    (7.5 mph) becomes 2.5 mph, phase 1.
+  A halved phase never has more squares than the ordinary one.
+- **Which steps are slowed.** A step is at half speed when its destination
+  is in water over 1½ ft, or when it starts in water over 3 ft. A step from
+  shallow water onto dry ground is ordinary, by the destination reading.
+- **Climbing out.** A full turn without moving can't be read back reliably
+  from movement alone, because a pedestrian can reach a ditch by leaving a
+  vehicle or by a GM move. So, as with standing up, the climb is an explicit
+  action, **Climb out of the ditch**. It stops movement for five phases. After
+  that, the next step from the same square may leave the ditch. Any step ends
+  the climb, so moving along the ditch afterwards needs a new climb. The climb
+  belongs to the current encounter.
+- **Rubble first.** A step into rubble uses the rubble rule (one square per
+  turn, phase 1) and is not halved again.
+- **The phase gate** still counts the ordinary allowance, because a step onto
+  dry ground isn't slowed. A pedestrian with no half-speed step left declines
+  the rest with Finish movement here.
+- **Melee.** Half speed doesn't change the melee turn budget.
+
+Pure rules: `module/rules/pedestrian-water.mjs` and `pedestrianAllowance` in
+`module/rules/pedestrians.mjs`. The step and the climb run on the active GM
+through the pedestrian command queue. The record sheet names the water or
+ditch under the pedestrian and explains a refused step or climb.
+
+Tests: `tests/pedestrian-water.test.mjs`.

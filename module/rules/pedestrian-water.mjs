@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Pedestrians in water and ditches (issue #278). Classic has no rule for this; Sacha chose a house rule on
+// 2026-12-24: "a pedestrian moves at half speed in water over 1½ feet deep, can't enter water over 3 feet deep, and
+// spends a full turn climbing out of a ditch 2 feet wide or more. Debris, obstacles and off-road ground still do
+// nothing."
+// The coordinator's readings (not Sacha's), following the rubble rulings where they fit:
+// - The destination quarter-inch square decides, by interior overlap, on the pedestrian's level and elevation; a
+//   clipped corner is an ordinary move. The deepest water Region under a square applies.
+// - Exactly 1.5 ft is not slowed; exactly 3 ft can be entered.
+// - "Can't enter" refuses a step from shallower ground into water over 3 ft. A pedestrian already in such water moves
+//   at half speed, including out of it.
+// - Leaving a ditch is a step from a ditch square to a square outside that ditch. It needs one full turn (five phases)
+//   spent in the ditch without moving first. Entering and moving along inside are ordinary. Ditches under 2 ft do
+//   nothing.
+// Pure helpers only; no Foundry globals.
+import {counterCorners} from "./geometry.mjs";
+import {polygonsOverlapInterior} from "./terrain.mjs";
+
+export const WATER_HALF_SPEED_FEET=1.5;
+export const WATER_NO_ENTRY_FEET=3;
+export const DITCH_CLIMB_FEET=2;
+export const DITCH_CLIMB_PHASES=5;
+const SQUARE=0.25;
+
+// Water and ditches whose interior a pedestrian's square at `pose` overlaps: {depthFeet, water, ditches}. depthFeet is
+// the deepest water there (0 when none); ditches lists only those 2 ft wide or more.
+export function pedestrianTerrainAt(regions,pose) {
+  if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
+  const square=counterCorners({x:pose.x,y:pose.y,rotation:0},SQUARE,SQUARE);
+  const under=regions.filter(region=>["water","ditch"].includes(region.kind)&&polygonsOverlapInterior(square,region.points));
+  const water=under.filter(region=>region.kind==="water").map(({id,name,depthFeet})=>({id,name,depthFeet}));
+  const ditches=under.filter(region=>region.kind==="ditch"&&region.widthFeet>=DITCH_CLIMB_FEET).map(({id,name,widthFeet})=>({id,name,widthFeet}));
+  return {depthFeet:Math.max(0,...water.map(region=>region.depthFeet)),water,ditches};
+}
+
+const listed=(entries,key)=>entries.map(entry=>`${entry.name} (${entry[key]} ft)`).join(", ");
+export const HALF_SPEED_NOTE="half speed in water over 1½ ft deep (house rule)";
+export const NO_HALF_STEP_LEFT="In water over 1½ ft deep a pedestrian moves at half speed (house rule), and no half-speed step remains this phase.";
+
+// A step's water effect from the squares it leaves and enters: {refusal, halved, water}. `water` names the Regions
+// that decided it, for reports.
+export function waterStepEffect(from,to) {
+  if(to.depthFeet>WATER_NO_ENTRY_FEET&&from.depthFeet<=WATER_NO_ENTRY_FEET)
+    return {refusal:`A pedestrian can't enter water over 3 ft deep (house rule). Water: ${listed(to.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET),"depthFeet")}.`,halved:false,water:to.water};
+  if(from.depthFeet>WATER_NO_ENTRY_FEET)return {refusal:null,halved:true,water:from.water};
+  if(to.depthFeet>WATER_HALF_SPEED_FEET)return {refusal:null,halved:true,water:to.water};
+  return {refusal:null,halved:false,water:[]};
+}
+
+// The ditches a step leaves: those under the square it starts from and not under the one it ends on.
+export const ditchesLeft=(from,to)=>from.ditches.filter(ditch=>!to.ditches.some(other=>other.id===ditch.id));
+
+// A finished climb lets the next step from the square it was made in leave the ditch. `climb` is the saved
+// {encounter, until, x, y}; `now` the phase stamp.
+export const climbedHere=(climb,{encounter,now,pose})=>Boolean(climb)&&climb.encounter===encounter&&climb.until<=now&&Math.abs(climb.x-pose.x)<1e-6&&Math.abs(climb.y-pose.y)<1e-6;
+export const climbing=(climb,{encounter,now})=>Boolean(climb)&&climb.encounter===encounter&&climb.until>now;
+
+export function ditchStepRefusal(left,climb,context) {
+  if(!left.length||climbedHere(climb,context))return null;
+  return `Climbing out of a ditch 2 ft wide or more takes a full turn (house rule): use Climb out of the ditch, spend five phases there without moving, then step out. Ditch: ${listed(left,"widthFeet")}.`;
+}
+export const climbingRefusal=(climb,now)=>`This pedestrian is climbing out of a ditch and can step out in ${climb.until-now} phase${climb.until-now===1?"":"s"}.`;
+
+// Why a climb can't start here, or null. `here` is pedestrianTerrainAt for the pedestrian's square.
+export function climbStartRefusal(here,climb,context) {
+  if(!here.ditches.length)return "There is no ditch 2 ft wide or more under this pedestrian to climb out of.";
+  if(climbing(climb,context))return climbingRefusal(climb,context.now);
+  if(climbedHere(climb,context))return "This pedestrian has already climbed out and can step out of the ditch.";
+  return null;
+}
