@@ -96,7 +96,8 @@ import {operationBlocksDriving} from "../rules/grenade-readiness.mjs";
 import {conscious,controlsAvailable,personalImpairment,sightPenalty} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction,afflictionUpdate,tearGasUpdate} from "./personal-effects.mjs";
 import {tearGasExposures} from "./tear-gas.mjs";
-import {createCommandGate} from "./command-lock.mjs";
+import {createCommandGate,withCommandLock} from "./command-lock.mjs";
+import {stopStrandedCommands,strandedNotice} from "./stranded-commands.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite,levelOf} from "./evening-out.mjs";
 import {fieldReachesLevel,fieldLevelData} from "../rules/field-levels.mjs";
@@ -489,6 +490,20 @@ export function registerGameplay() {
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
   if(CONFIG.queries){CONFIG.queries[GM_QUERY]=resolveGmQuery;CONFIG.queries[TERRAIN_QUERY]=resolveTerrainQuery;}
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
+  // Requests this page's queue holds. After a reload, a crash or a GM's disconnection, the active GM stops the ones no page holds any more (#35):
+  // they are never resumed. The scan takes its turn on the queue and holds the command lock, so no command of this browser runs during it.
+  const queuedCommands=new Set();
+  const otherGMs=()=>(game.users?.contents??[]).filter(user=>user?.active&&user.isGM&&user.id!==game.user.id).map(user=>user.id);
+  const stopStranded=()=>{
+    if(!primaryGM())return;
+    serialGM(()=>withCommandLock({locks:globalThis.navigator?.locks,world:game.world?.id??"world",user:game.user.id},async()=>{
+      const report=await stopStrandedCommands(game.messages?.contents??[],{queued:queuedCommands,escape,context:()=>({active:primaryGM(),me:game.user.id,otherGMs:otherGMs()})});
+      const notice=strandedNotice(report);
+      if(notice)ui.notifications.warn(notice,{permanent:true});
+    })).catch(error=>{ui.notifications.error(error.message);console.error("Ballistic Asphalt unfinished requests",error);});
+  };
+  Hooks.on("ready",stopStranded);
+  Hooks.on("userConnected",(user,connected)=>{if(!connected&&user?.isGM)stopStranded();});
   // Open sheets re-render when the encounter or its phase-end record changes
   // (the GM's recovery controls follow the record).
   const refreshSheets=()=>{
@@ -618,9 +633,11 @@ export function registerGameplay() {
   });
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
+    queuedCommands.add(message.id);
     serialGM(()=>commandGate(message.id,async () => {
       if (message.getFlag(ID,"status") !== "pending") return;
-      await message.setFlag(ID,"status","running");
+      // The card names its resolver, so another GM's client can tell a request this one is still resolving from one it left behind. A refused mark starts nothing.
+      if(await message.update({[`flags.${ID}.status`]:"running",[`flags.${ID}.resolver`]:game.user.id})===undefined)throw new Error("This request's card could not be marked as running (a hook or the server refused the update); the request was not started.");
       try {
         const requester=game.users.get(userId);
         if(!requester)throw new Error("The authenticated requesting user is unavailable.");
@@ -633,7 +650,7 @@ export function registerGameplay() {
         await message.update({content: `<div class="ballistic-asphalt"><p class="ba-error">${escape(error.publicMessage??error.message)}</p></div>`,[`flags.${ID}.status`]: decision?"blocked":"failed",...(decision?{[`flags.${ID}.decision`]:{version:1,code:error.code,...clone(error.details)}}:{})});
         ui.notifications.error(error.message);
       }
-    })).catch(error => {ui.notifications.error(error.message);console.error("Ballistic Asphalt command processing",error);});
+    })).catch(error => {ui.notifications.error(error.message);console.error("Ballistic Asphalt command processing",error);}).finally(()=>queuedCommands.delete(message.id));
   });
 }
 

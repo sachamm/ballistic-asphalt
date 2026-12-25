@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Web Locks serialize same-origin GM tabs; only message IDs are retained locally.
+const lockKey=(world,user)=>`ballistic-asphalt:commands:${world}:${user}`;
+// Runs task while no other same-origin tab of this GM user resolves a command (the gate below holds the same lock). Without Web Locks it just runs.
+export function withCommandLock({locks,world,user},task) {
+  return locks?.request?locks.request(lockKey(world,user),()=>task()):task();
+}
 export function createCommandGate({locks,storage,world,user}) {
-  const key=`ballistic-asphalt:commands:${world}:${user}`;
+  const key=lockKey(world,user);
   return async (messageId,task)=>{
     // Foundry also works on insecure LAN origins, where Web Locks may be absent.
     // Those origins retain the documented single-GM-client requirement.

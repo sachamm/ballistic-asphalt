@@ -111,6 +111,38 @@ the same rules as before. With no active GM the request is refused. Operations
 that write several documents keep a minimal marker so an interrupted run can be
 recovered.
 
+## Unfinished requests
+
+A shared command waits, and runs, in the resolving GM's page. A reload, a crash
+or a lost connection therefore strands it: no page will finish it, and its chat
+card would read "awaiting GM resolution" for good (issue #35).
+`module/services/stranded-commands.mjs` closes such cards. Nothing is resumed
+or replayed.
+
+- **When.** On the active GM's client, when it becomes ready and whenever a GM
+  user disconnects. The scan takes its turn on the GM queue and holds the
+  command lock, so no command of that browser is running during it.
+- **Interrupted.** A card marked `running` names the GM user resolving it
+  (`flags.ballistic-asphalt.resolver`). If that user is gone, or is the
+  scanning user in an earlier page load, the card becomes `failed` and says
+  that part of the request may have been saved and that it is not repeated.
+  The GM is told to check the report and the records. The marked steps
+  described below (hits, funds, collisions, pick-ups) still refuse or finish a
+  repeat on their own.
+- **Never started.** A card still `pending` that the scanning page has not
+  queued becomes `failed` and says it was not started and can be sent again. A
+  request is started only after its card is saved as `running`; if that save
+  is refused, nothing runs. A late run would act on a game that has moved on.
+- **One update per card**, checked by its return value. The decision is read
+  from the card and the connected users immediately before the update.
+- **Limits.** While another GM user is connected, their running cards and all
+  pending cards are left alone, since their page may hold them; they are closed
+  when that user disconnects or by that user's next page load. A second browser
+  profile or device signed in as the same GM user is not seen by the command
+  lock: keep one responding client per GM user, as above. Cards deleted from
+  Chat are not found. The scan reads the card only; it does not work out what
+  an interrupted request saved.
+
 ## Keyed funds ledger
 
 Vehicle service funds (`system.service`) and character campaign funds
