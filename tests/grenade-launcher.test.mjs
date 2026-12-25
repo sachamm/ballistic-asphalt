@@ -21,8 +21,10 @@ test("grenade launcher rules validate payloads, exact FIFO order, and per-round 
   assert.equal(grenadeRoundsWeight(tenMixed), 10 * GRENADE_LAUNCHER_ROUND_WEIGHT);
   assert.equal(grenadeRoundsCost(tenMixed), 20 + 20 + 75 + 5 + 25 + 20 + 100 + 75 + 20 + 25);
 
-  assert.throws(() => validateGrenadeRounds(["concussion"]), /grenade payload/);
   assert.throws(() => validateGrenadeRounds(["flash"]), /grenade payload/);
+  assert.throws(() => validateGrenadeRounds(["irritant"]), /grenade payload/);
+  assert.deepEqual(validateGrenadeRounds(["concussion"]), ["concussion"]);
+  assert.equal(grenadeRoundsCost(["concussion"]), 40);
   assert.throws(() => validateGrenadeRounds(Array(11).fill("smoke")), /at most 10/);
   assert.ok(!eligibleTripodPresets().includes("grenadeLauncher"));
 

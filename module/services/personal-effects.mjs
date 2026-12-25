@@ -4,14 +4,21 @@ import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision
 import {finite,choice} from "../rules/validation.mjs";
 const names={unconscious:"Unconsciousness",stunned:"Controls disabled",blind:"Blindness",gasSevere:"Severe gas",gasMild:"Mild gas"};
 const log=(person,entry)=>[...(person.system.personalEffectLog??[]),entry].slice(-100);
-export async function afflictPerson(person,addition,{cause="exposure",phaseOffset=0}={}) {
+// The one update that adds temporary effects to a person, and its report.
+// Clocks combine by maximum; an unconscious person on foot falls prone and
+// stops, and one in severe gas can only crawl.
+export function afflictionUpdate(person,addition,{cause="exposure",phaseOffset=0}={}) {
   const previous=effectDurations(person.system.personalEffects),next=addPersonalEffects(previous,addition,{phaseOffset}),onFoot=person.system.onFoot!==false;
   const update={"system.personalEffects":next,"system.personalEffectLog":log(person,{kind:"exposure",cause,added:effectDurations(addition)})};
   if(onFoot&&next.unconscious>0)Object.assign(update,{"system.pedestrian.prone":true,"system.pedestrian.pace":"stationary","system.pedestrian.standingUntil":null});
   else if(onFoot&&next.gasSevere>0)Object.assign(update,{"system.pedestrian.prone":true,"system.pedestrian.pace":"crawl","system.pedestrian.standingUntil":null});
-  await person.update(update);
   const effects=PERSONAL_EFFECTS.filter(key=>addition[key]>0).map(key=>`${names[key]} ${addition[key]/5} seconds`);
-  return `${person.name}: ${cause}; ${effects.join(", ")||"no temporary effect"}; health DP unchanged.`;
+  return {update,report:`${person.name}: ${cause}; ${effects.join(", ")||"no temporary effect"}; health DP unchanged.`};
+}
+export async function afflictPerson(person,addition,options={}) {
+  const {update,report}=afflictionUpdate(person,addition,options);
+  await person.update(update);
+  return report;
 }
 export async function advancePersonalEffects(person,phases,{note=""}={}) {
   const previous=effectDurations(person.system.personalEffects);if(!Object.values(previous).some(value=>value>0))return "";
