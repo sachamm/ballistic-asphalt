@@ -20,6 +20,7 @@ export function wallBlocksSight({scene,level},origin,destination) {
   const levelDocument=level?where.levels?.get?.(level):null;
   const viewed=globalThis.canvas?.scene===where;
   if(!levelDocument&&!viewed)throw new Error(`The walls on ${where.name??"the counter's scene"} can't be read for a counter with no scene level while the GM views another scene.`);
+  // A no-op once the scene's edges are built (Scene#initializeEdges returns at once when initialized).
   where.initializeEdges?.();
   return CONFIG.Canvas.polygonBackends.sight.testCollision(origin,destination,{type:"sight",mode:"any",...(levelDocument?{level:levelDocument}:{})});
 }
