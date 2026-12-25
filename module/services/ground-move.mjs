@@ -69,7 +69,7 @@ export const poseText=at=>`${thousandth(at.x)} in, ${thousandth(at.y)} in, headi
 // A forced move whose record depends on effects resolved after it (crash movement on the ground, #35). Only the counter is judged here, and before
 // anything else is written: unless it is saved where intended, nothing of the move is applied and `pending` (what is being resolved) stays pending.
 // An error marked `adjusted` left the counter somewhere else for the GM to put right.
-export async function moveCounter({name,pending,moveToken,readToken,original,intended,samePosition=sameSnapshot,where=poseText}) {
+export async function moveCounter({name,pending,moveToken,readToken,original,intended,samePosition=sameSnapshot,where=at=>`x ${at.x}, y ${at.y}, rotation ${at.rotation}`}) {
   let failure=null;
   try{await moveToken();}catch(error){failure=error??new Error("unknown error");}
   const at=readToken();

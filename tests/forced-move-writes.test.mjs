@@ -106,3 +106,19 @@ test("the counter check allows pixel rounding and a full turn of heading, and a 
   await moveCounter({name:"Car",pending:"the skid",moveToken:async()=>{calls++;return undefined;},readToken:()=>at,original:at,intended:{...at},samePosition:same});
   assert.equal(calls,1);
 });
+
+test("an adjusted reversal whose final speed is refused says so",async()=>{
+  const {car,counter,stage}=await staged("bootlegger"),update=counter.update,save=car.update,speed=car.system.speed;
+  counter.update=async function(patch,...rest){return update.call(this,{...patch,x:patch.x+40},...rest);};
+  // The stage's own save passes; the later speed-only update is refused without an error.
+  car.update=async function(patch,...rest){if(!turnWrite(patch)&&Object.hasOwn(patch,"system.speed"))return undefined;return save.call(this,patch,...rest);};
+  const error=await failure(stage());
+  assert.match(error.message,/the GM reconciles the counter's position first\. The speed the stage ends at was not saved either\./);
+  assert.equal(car.system.speed,speed);
+});
+
+test("a counter saved with the wrong heading alone is caught",async()=>{
+  const {counter,stage}=await staged("bootlegger"),update=counter.update;
+  counter.update=async function(patch,...rest){return update.call(this,{...patch,rotation:(patch.rotation+45)%360},...rest);};
+  assert.equal((await failure(stage())).adjusted,true);
+});

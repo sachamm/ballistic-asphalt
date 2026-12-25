@@ -2801,7 +2801,8 @@ async function continueSpecial(actor,payload,state,user) {
     if(!error.adjusted)throw error;
     // The counter moved, though not where planned: the stage is spent and movement has begun this phase. A reversal's deferred speed is still set.
     let failure=error;
-    try{await finish();}catch{failure=amendError(failure,text=>`${text} The speed the stage ends at was not saved either.`);}
+    let ended=true;try{await finish();ended=!deferred||Boolean(actor.system.turnState.crash)||actor.system.speed===step.speed;}catch{ended=false;}
+    if(!ended)failure=amendError(failure,text=>`${text} The speed the stage ends at was not saved either.`);
     state.movementStarted=true;
     try{await saveEncounter(state);}catch{failure=amendError(failure,text=>`${text} The encounter's record that movement has begun was not saved either.`);}
     throw failure;
@@ -2878,7 +2879,7 @@ async function resolveCrash(actor,payload,state,user) {
     catch(error){if(error.adjusted){state.movementStarted=true;await saveEncounter(state);clearPreview();}throw error;}
   } else {
     // On the ground the counter moves before the crash's effects (#35): one that is not saved where intended applies none of them, and the crash stays pending.
-    try{await moveCounter({name:actor.name,pending:`the ${crash.kind}`,moveToken:()=>updatePose(token,result,geometry.scale),readToken:()=>tokenPose(token).pose,original:geometry.pose,intended:result,samePosition:nearPose(savedPositionTolerance(geometry.scale))});}
+    try{await moveCounter({name:actor.name,pending:`the ${crash.kind}`,moveToken:()=>updatePose(token,result,geometry.scale),readToken:()=>tokenPose(token).pose,original:geometry.pose,intended:result,samePosition:nearPose(savedPositionTolerance(geometry.scale)),where:poseText});}
     catch(error) {
       clearPreview();
       // The counter moved, though not where planned: movement has begun this phase.
