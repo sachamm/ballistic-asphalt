@@ -12,7 +12,9 @@ own words and grouped by the mechanics they need. A page reference shows where t
 | --- | --- |
 | [Compendium, second edition (1990)](compendium-1990.md) | Reconciled |
 | [2035 Catalog (1985)](catalog-2035.md) | Reconciled |
-| 2036, 2038 and 2039 Catalog Updates | Not started |
+| [2036 Catalog Update (1986)](catalog-2036.md) | Reconciled |
+| [2038 Catalog Update (1988)](catalog-2038.md) | Reconciled |
+| [2039 Catalog Update (1989)](catalog-2039.md) | Reconciled |
 | Other owned supplements | Not started |
 
 Books we have only as a publisher's preview cannot be reconciled. They are listed on
@@ -40,8 +42,9 @@ In this order, because each step unlocks more entries than the next. Page refere
 1. **Source label on items.** Done: every preset names its publication and page, and a GM setting allows or hides
    each publication other than Classic in a world ([how it works](../sourcebooks.md#publication-labels)).
 2. **Items that need only data:** vehicle shotgun and blast cannon (p. 76), X-ray lasers and the light and heavy-duty
-   flamethrowers (p. 78), portable rocket and micromissile launchers and one-shot laser tubes (p. 48).
-   Then the accessories, carried gear and referee skills marked *Data* in the Compendium tables.
+   flamethrowers (p. 78), portable rocket and micromissile launchers (p. 48): entered. The one-shot laser tubes (p. 48)
+   wait for a one-shot beam rule. The fourteen referee skills (pp. 40–42) are entered. Still to do: the accessories and
+   carried gear marked *Data* in the Compendium tables.
 3. **Ammunition variants** (pp. 80–81). One mechanism, a variant that changes damage, burst, fire values, price and
    weight, covers most of that table. Mixed loads and free choice of round (p. 84) follow from it.
 4. **Larger and longer counters:** heavy-duty smoke, paint and oil, ice, gas streamers (p. 79), then one-shot
@@ -55,6 +58,23 @@ In this order, because each step unlocks more entries than the next. Page refere
 10. **Radar and night sight** (pp. 89–90), then guided missiles (p. 77), automatic targeting and computer gunners
     (pp. 87–88), which depend on them.
 
+### Found only in the catalogues
+
+The Compendium has no rules for these. For a few carried items it does list a weight (p. 49), as their own pages say. Add
+each one with the step it belongs to.
+
+| Entries | Step | Source |
+| --- | --- | --- |
+| Camper shell refit, refit price for a high-angle mount | 2 | 2035, pp. 24, 26 |
+| Flak jacket; hand flare launcher as a weapon (its lit area comes with the flare rounds in step 3) | 2 | 2038, pp. 31, 33 |
+| Derringer | 2 | 2039, p. 38 |
+| Rocket launcher smoke rounds that burst at a set distance; vehicle-piercing hand-weapon ammunition | 3 | 2036, pp. 14, 17 |
+| Fire version of the adhesive mine | 3, after the adhesive mine itself | 2036, p. 33 |
+| High-output cells for cycle and trike plants | 9 | 2036, p. 22 |
+| Chaff rounds | 10 | 2036, p. 15 |
+| Homing beacon, wire-guided missile on a tripod | 10, with guided missiles | 2036, p. 33; 2038, p. 37 |
+| Backpack battery for a tripod laser, silencer, drag chute, damage sensor, deadman switch and radio trigger for a grenade | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38; 2038, p. 14; 2039, p. 32 |
+
 ## Work list for #28
 
 1. **Gasoline engines** (pp. 52–53). They fit the cars we already have, and racing needs them.
@@ -65,3 +85,7 @@ In this order, because each step unlocks more entries than the next. Page refere
 6. **Boats** (pp. 23–26, 65–68), then torpedoes and underwater lasers (p. 78).
 7. **Hovercraft** (pp. 19–23, 69–71): facing separate from travel direction.
 8. **Helicopters** (pp. 26–27, 38, 72–74): altitude. Bombs and anti-aircraft missiles follow.
+
+Found only in the catalogues: a turbocharger and supercharger in one (2036, p. 37) belongs with step 1.
+Foils for large vehicles (2039, p. 28) belong with steps 3 and 4. A torpedo decoy, life jacket and diving gear (2039,
+pp. 9, 30, 31) belong with step 6.

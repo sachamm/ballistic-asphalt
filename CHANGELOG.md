@@ -14,8 +14,16 @@
   its page, and item sheets show both. A world always has Classic (2014). The
   GM allows each other publication in the system settings; until then its
   equipment is not listed, installed or sold. Items already on a vehicle or
-  character stay and keep working. No equipment from another publication is
-  included yet.
+  character stay and keep working.
+- First equipment from the Compendium, second edition (1990), for worlds that
+  allow it: a two-point scatter gun, a four-die heavy cannon, four-die and
+  five-die X-ray beams, heavy and light flame projectors with 15-inch and
+  5-inch ranges, and for people on foot a four-shot rocket launcher and an
+  eight-shot micro-rocket launcher.
+- Fourteen Compendium skills that the referee judges, from Animal handling to
+  Theft, for worlds that allow that book. They are learned, improved and
+  rolled like any other skill; Engineering needs Mechanic first. A character
+  keeps and can still roll such a skill if the book is later hidden.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off
   within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
   vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2
@@ -38,6 +46,11 @@
   clouds block it, and in daylight it does nothing. A blinded driver's
   maneuvers are harder, and someone blinded by both a flash and a searchlight
   takes the -10 only once.
+- A gameplay request that was cut short by the GM's page reloading or crashing
+  partway no longer sits in Chat as "awaiting GM resolution" for good. When
+  that GM's page next loads, it closes the request, says that part of it may
+  have been saved, and asks the GM to check before it is sent again. Nothing
+  is re-run automatically.
 - Dropping a sidecar breaks any link between its weapons and the cycle's for
   good: the link must be replaced, not just set up again. A single-weapon aiming
   computer now treats the sidecar's mounts as different positions from the
