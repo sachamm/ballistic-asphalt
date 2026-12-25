@@ -135,6 +135,11 @@ test("keyboard verdicts: every control in document order, both ways, with a visi
 test("native key verdicts and totals",()=>{
   assert.deepEqual(failuresOf({check:"native-keys",summary:[false,true,false],buttonClicks:2}),[]);
   assert.equal(failuresOf({check:"native-keys",summary:[false,false,false],buttonClicks:1}).length,2);
+  const step=(errors,linked,focus,spaces="13 / 12 spaces")=>({status:`${errors.length} design problems.`,errors,linked,focus,spaces});
+  const both=["A racing body cannot be streamlined.","Budget exceeded."],fields=["streamlined","budget"];
+  const steps=[step(both,fields,"system.design.budget"),step(both,fields,"system.design.streamlined"),step(["Budget exceeded."],["budget"],"system.design.streamlined","13 / 14 spaces"),step(["Budget exceeded."],["budget"],"preset"),step(["Budget exceeded."],["budget"],"equipmentSearch")];
+  assert.deepEqual(failuresOf({check:"designer",steps,searchCleared:true}),[]);
+  assert.equal(failuresOf({check:"designer",steps:steps.map(entry=>({...entry,focus:"",linked:[],spaces:""})),searchCleared:false}).length,6);
   assert.throws(()=>evaluateRun({check:"other"}),/Unknown check/);
   const results=[{check:"layout",layout:layout()},{check:"layout",layout:layout({titleVisible:false})}].map(run=>({...evaluateRun(run),run}));
   const summary=summarize(results);
