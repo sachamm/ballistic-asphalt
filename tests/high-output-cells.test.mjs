@@ -7,6 +7,7 @@ import {construction,originalConstruction,PLANTS} from "../module/rules/construc
 import {HIGH_OUTPUT,HIGH_OUTPUT_SOURCE,HIGH_OUTPUT_NAME,HIGH_OUTPUT_FAMILY,HIGH_OUTPUT_LOCKED,builtHighOutput,highOutputPlant} from "../module/rules/plant-boosters.mjs";
 import {rechargeMinutes,rechargeCost,RECHARGE_MINUTES} from "../module/rules/power-supply.mjs";
 import {partPurchaseQuote,originalVehicleProfile} from "../module/rules/purchases.mjs";
+import {GAS_ENGINES} from "../module/rules/gasoline.mjs";
 import {publicationSettingKey,validSource} from "../module/rules/publications.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
 
@@ -48,12 +49,18 @@ test("they are not for a car, nor for a combustion engine",()=>{
   assert.deepEqual([fitted.cost,fitted.weight,fitted.plantDP,fitted.topSpeed],[plain.cost,plain.weight,plain.plantDP,plain.topSpeed],"a car gets nothing from the flag");
   assert.equal(construction(cycle).errors.includes(HIGH_OUTPUT_FAMILY),false);
   assert.equal(construction({...cycle,highOutputCells:true}).errors.includes(HIGH_OUTPUT_FAMILY),false);
+  // On a combustion engine they do nothing and are no error, so a cycle built with them and later given an engine
+  // keeps working.
+  const engine=Object.keys(GAS_ENGINES)[0];
+  const gasPlain=construction({...cycle,plant:engine}),gasFitted=construction({...cycle,plant:engine,highOutputCells:true});
+  assert.deepEqual([gasFitted.cost,gasFitted.weight,gasFitted.plantDP,gasFitted.topSpeed,gasFitted.errors],[gasPlain.cost,gasPlain.weight,gasPlain.plantDP,gasPlain.topSpeed,gasPlain.errors]);
 });
 
 test("a vehicle too heavy to move gets no top speed from them",()=>{
   const heavy={...cycle,plant:"cycle1",items:[{type:"component",system:{kind:"cargo",location:"cargo",weight:5000,cost:0,spaces:0,durability:{value:1,max:1}}}]};
   const stuck=construction({...heavy,highOutputCells:true});
-  if(!stuck.acceleration)assert.equal(stuck.topSpeed,construction(heavy).topSpeed);
+  assert.equal(stuck.acceleration,0);
+  assert.equal(stuck.topSpeed,construction({...heavy,items:[...heavy.items,{type:"component",system:{kind:"cargo",location:"cargo",weight:25,cost:0,spaces:0,durability:{value:1,max:1}}}]}).topSpeed);
 });
 
 test("a replacement plant for a vehicle built with them is priced and weighed with them",()=>{
@@ -97,4 +104,7 @@ test("in play the first build needs the book and applies them; a built vehicle c
   assert.equal(b.items.find(item=>item.system.kind==="plant").system.durability.max-a.items.find(item=>item.system.kind==="plant").system.durability.max,1);
   a.system.design.highOutputCells=true;
   await assert.rejects(command("build",a),error=>error.message===HIGH_OUTPUT_LOCKED);
+  // Given a combustion engine later, the vehicle still recalculates: the cells do nothing.
+  b.system.design.plant=Object.keys(GAS_ENGINES)[0];
+  assert.equal(construction({...b.system.design,items:[]}).errors.includes(HIGH_OUTPUT_FAMILY),false);
 });

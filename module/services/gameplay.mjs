@@ -54,7 +54,7 @@ import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mj
 import {throughWheelArmor,weakestFacing} from "../rules/flame-clouds.mjs";
 import {hubForTire} from "../rules/armored-hubs.mjs";
 import {BODY_OPTIONS_SOURCE,slopeModifier,LIGHT_FRAME_SOURCE,frameDamage} from "../rules/body-options.mjs";
-import {PLANT_BOOSTER_SOURCE,BOOSTER_NAMES,EXTRA_CELLS_NAME,HIGH_OUTPUT_NAME,HIGH_OUTPUT_SOURCE} from "../rules/plant-boosters.mjs";
+import {PLANT_BOOSTER_SOURCE,BOOSTER_NAMES,EXTRA_CELLS_NAME,HIGH_OUTPUT_NAME,HIGH_OUTPUT_SOURCE,HIGH_OUTPUT_FAMILY} from "../rules/plant-boosters.mjs";
 import {POD_MOUNTS,POD_TOP,workingPodOn,podWeapons,podded,podIntercept,podDamage,podAimOutcome,podAimRefusal,podsTornOff} from "../rules/weapon-pods.mjs";
 import {configureWeaponPods,podWeapon} from "./equipment.mjs";
 import {fireInsulated,flameHit,insulatedValue,insulatedDurability} from "../rules/fire-insulation.mjs";
@@ -2015,7 +2015,7 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&actor.system.design.lightFrame)requireAllowedSource("A lightweight frame",LIGHT_FRAME_SOURCE,worldPublications());
   for(const [key,name] of Object.entries({...BOOSTER_NAMES,extraCells:EXTRA_CELLS_NAME}))if(!actor.system.initialized&&actor.system.design[key])requireAllowedSource(name,PLANT_BOOSTER_SOURCE,worldPublications());
   // High-output cells are from the 2036 Catalog Update (p. 22).
-  if(!actor.system.initialized&&actor.system.design.highOutputCells)requireAllowedSource(HIGH_OUTPUT_NAME,HIGH_OUTPUT_SOURCE,worldPublications());
+  if(!actor.system.initialized&&actor.system.design.highOutputCells){requireAllowedSource(HIGH_OUTPUT_NAME,HIGH_OUTPUT_SOURCE,worldPublications());if(isGasEngine(actor.system.design.plant))throw new Error(HIGH_OUTPUT_FAMILY);}
   const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||actor.items.some(item=>item.system.kind==="plant"));
   // A built vehicle keeps its power unit type unless a paid purchase changes it.
   const installedPlant=actor.system.initialized?installedPlantType(actor.system.design,actor.system.installedPlant):actor.system.design.plant;

@@ -10005,3 +10005,5 @@ that publication.
 - With extra power cells too, the recharge time is doubled twice.
 - They are chosen at the first build and cannot be added or removed afterward, as the other plant options are.
   A replacement plant for a vehicle built with them is priced and weighed with them.
+- A first build with a combustion engine is refused. A cycle built with them and later given a combustion engine
+  keeps working: the cells then do nothing, as the other plant options do.

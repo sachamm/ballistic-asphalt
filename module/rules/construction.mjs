@@ -448,7 +448,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   else if (engine) { if (!geared) stats.acceleration += engine.acceleration; stats.topSpeed += engine.topSpeed; }
   // High-output cells add 50 mph to the plant's top speed, before streamlining or pods change it.
   if (stats.acceleration) stats.topSpeed += highOutput.topSpeed;
-  if (highOutputCells && (gas || !small)) errors.push(HIGH_OUTPUT_FAMILY);
+  // On a combustion engine they do nothing, as the other plant options do: a cycle built with them and later given
+  // an engine keeps working. A first build with an engine is refused where it is built.
+  if (highOutputCells && !small) errors.push(HIGH_OUTPUT_FAMILY);
   // Streamlining adds a tenth to the top speed (p. 51), kept to the 2.5 mph steps top speeds use.
   if (streamlined) stats.topSpeed = streamlinedTopSpeed(stats.topSpeed);
   // Any pod costs a tenth of the top speed (p. 83), kept to the 2.5 mph steps top speeds use.
