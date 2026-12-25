@@ -6,7 +6,7 @@ import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET} from "./turrets.mjs";
 import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED} from "./plant-boosters.mjs";
 import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtShape,SHAPE_LOCKED,LIGHT_FRAME_COST,LIGHT_FRAME_WEIGHT,builtFrame,FRAME_LOCKED} from "./body-options.mjs";
-import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,installedPods} from "./weapon-pods.mjs";
+import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,workingPods} from "./weapon-pods.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
@@ -431,7 +431,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // Streamlining adds a tenth to the top speed (p. 51), kept to the 2.5 mph steps top speeds use.
   if (streamlined) stats.topSpeed = streamlinedTopSpeed(stats.topSpeed);
   // Any pod costs a tenth of the top speed (p. 83), kept to the 2.5 mph steps top speeds use.
-  if (installedPods(items).length) stats.topSpeed = podTopSpeed(stats.topSpeed);
+  if (workingPods(items).length) stats.topSpeed = podTopSpeed(stats.topSpeed);
   const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);
   return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
 }

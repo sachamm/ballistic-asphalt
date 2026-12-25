@@ -4,12 +4,12 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {construction,BODIES} from "../module/rules/construction.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
-import {POD_SOURCE,POD_KIND,POD_SIZES,POD_ARMOR_COST,POD_ARMOR_WEIGHT,POD_ARMOR_MAX,LONE_POD_HANDLING,bodyPodCapacity,podConstruction,podIntercept,podDamage,podTopSpeed,podErrors,podRows} from "../module/rules/weapon-pods.mjs";
+import {POD_SOURCE,POD_KIND,POD_SIZES,POD_ARMOR_COST,POD_ARMOR_WEIGHT,POD_ARMOR_MAX,LONE_POD_HANDLING,bodyPodCapacity,podConstruction,podIntercept,podDamage,podTopSpeed,podErrors,podRows,podsTornOff,workingPodOn,workingPods,podHandlingLoss,POD_AIM_MODIFIER,POD_NEAR_MISS,podAimOutcome,podAimRefusal,POD_EJECTOR_COST,podEjectors,podEjectionRefusal,podsEjected,podEjectionGroup,POD_MOUNTS} from "../module/rules/weapon-pods.mjs";
 import {ITEM_STAT_FIELDS} from "../module/rules/record-locks.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {execute} from "../module/services/gameplay.mjs";
 import {POD_AFTER_BUILD} from "../module/services/equipment.mjs";
-import {resetGameplay,scene,driver,vehicle,token,command,owner,gm,saved} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,scene,driver,vehicle,token,command,owner,gm,saved,gun} from "./support/gameplay-fixture.mjs";
 
 const BOOK="compendium-2e-1990";
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
@@ -83,7 +83,7 @@ test("what a design's pods may not be",()=>{
   assert.ok(errors([pod("left",1),pod("right",2)]).includes("The two weapon pods of a pair must be the same size and kind."));
   assert.ok(errors([pod("left",1),pod("right",1,0,{rocketOnly:true})]).includes("The two weapon pods of a pair must be the same size and kind."));
   assert.ok(errors([pod("left",1),pod("left",1)]).includes("Install only one weapon pod on each side."));
-  assert.ok(errors([pod("front",1)]).includes("Mount a weapon pod on the left or the right side."));
+  assert.ok(errors([pod("front",1)]).includes("Mount a weapon pod on the left side, the right side or the top."));
   assert.ok(errors(pair(2,11)).includes("Pod armor exceeds its 40 lb limit."));
   assert.ok(errors([...pair(1),weapon("gun","left"),weapon("gun","left")]).includes("Weapon pod capacity exceeded."));
   assert.ok(errors([weapon("gun","left")]).includes("A weapon is recorded in a pod the vehicle does not have."));
@@ -98,7 +98,7 @@ test("what a design's pods may not be",()=>{
   // A weapon stowed as cargo is not in a pod.
   const stowed=weapon("gun","left");stowed.system.location="cargo";
   assert.deepEqual(errors([stowed]),[]);
-  assert.deepEqual(podRows([...pair(2,4),weapon("gun","left")]),[{side:"left",id:"pod-left",size:2,rocketOnly:false,armor:4,armorMax:4,used:1},{side:"right",id:"pod-right",size:2,rocketOnly:false,armor:4,armorMax:4,used:0}]);
+  assert.deepEqual(podRows([...pair(2,4),weapon("gun","left")]),[{side:"left",id:"pod-left",size:2,rocketOnly:false,armor:4,armorMax:4,gone:false,ejector:false,used:1},{side:"right",id:"pod-right",size:2,rocketOnly:false,armor:4,armorMax:4,gone:false,ejector:false,used:0}]);
 });
 
 const dice=one=>{globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){this.total=this.formula==="2d6"?12:/^\d+$/.test(this.formula)?Number(this.formula):this.formula==="1d6"?one:1;this.dice=/d/.test(this.formula)?[{results:[{result:this.total,active:true}]}]:[];return this;}};};
@@ -121,7 +121,7 @@ test("in play a pair of pods is fitted, changed and removed between encounters; 
   assert.match(await put(owner,first,"left"),/in the left pod \(1 there\)/);
   await put(owner,second,"left");
   await assert.rejects(put(owner,third,"left"),/capacity exceeded/);
-  await assert.rejects(put(owner,third,"top"),/left pod, the right pod or the inside/);
+  await assert.rejects(put(owner,third,"front"),/left pod, the right pod, the top pod or the inside/);
   third.system.mount="left";
   await assert.rejects(put(owner,third,"right"),/fires to the front or to the rear/);
   third.system.mount="rear";
@@ -164,15 +164,16 @@ test("in play a pair of pods is fitted, changed and removed between encounters; 
 });
 
 // A car with a pair of two-space pods, three points of armor each, and one machine gun in the left pod.
-async function target() {
-  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);canvas.scene=scene;allow();
+async function target(before) {
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);const mark=token(b,0,0,0);canvas.scene=scene;allow();
   await command("configureWeaponPods",b,{size:2,armor:3});
   const inside=await added(b,"gun"),outside=await added(b,"gun");
   inside.system.mount="left";
   await command("podWeapon",b,{itemId:outside.id,side:"left"});
+  await before?.(b);
   await command("start");
   const hit=(side,amount)=>saved.pending.push({actorUuid:b.uuid,weapon:true,side,amount,travelHeading:0});
-  return {b,inside,outside,left:()=>podsOf(b).find(item=>item.system.mount==="left"),right:()=>podsOf(b).find(item=>item.system.mount==="right"),hit};
+  return {b,token:mark,inside,outside,left:()=>podsOf(b).find(item=>item.system.mount==="left"),right:()=>podsOf(b).find(item=>item.system.mount==="right"),hit};
 }
 
 test("in play a side hit rolls for the pod: struck, its armor then its weapon take the damage before the side",async()=>{
@@ -235,4 +236,231 @@ test("in play a pod changed after the hit's record was saved stops the retry",as
   f.left().system.guardArmor.value=1;
   await assert.rejects(command("next"),/changed since it struck|moved, reconfigured/);
   assert.equal(f.b.system.armor.left.value,20);
+});
+
+// Compendium 1990 p. 83: pods in collisions, in rolls, and as a target.
+const twoDice=(two,one=1)=>{globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){this.total=this.formula==="2d6"?two:/^\d+$/.test(this.formula)?Number(this.formula):this.formula==="1d6"?one:1;this.dice=/d/.test(this.formula)?[{results:[{result:this.total,active:true}]}]:[];return this;}};};
+
+test("a torn-off pod no longer counts: no handling loss for the pair's survivor rule, no pod on that side",()=>{
+  const items=[...pair(2,3),{id:"g",...weapon("gun","left")}];
+  assert.deepEqual(podsTornOff(items,"left"),["pod-left","g"]);
+  assert.deepEqual(podsTornOff(items,"top"),[]);
+  items[0].system.durability.value=0;
+  assert.deepEqual(podsTornOff(items,"left"),[],"already gone");
+  assert.equal(workingPodOn(items,"left"),null);
+  assert.equal(workingPods(items).length,1);
+  assert.equal(podHandlingLoss(items),LONE_POD_HANDLING,"the one pod left is a lone pod");
+  assert.deepEqual(podRows(items).map(row=>row.gone),[true,false]);
+});
+
+test("aiming at a pod: -2 from its own side; a miss by one or two strikes the side",()=>{
+  assert.deepEqual([POD_AIM_MODIFIER,POD_NEAR_MISS],[-2,2]);
+  assert.equal(podAimOutcome({hit:true,dice:7,total:7,required:7}),"pod");
+  assert.equal(podAimOutcome({hit:false,dice:6,total:6,required:7}),"side");
+  assert.equal(podAimOutcome({hit:false,dice:5,total:5,required:7}),"side");
+  assert.equal(podAimOutcome({hit:false,dice:4,total:4,required:7}),"miss");
+  assert.equal(podAimOutcome({hit:false,dice:2,total:6,required:7}),"miss","a natural 2 misses everything");
+  assert.equal(podAimOutcome({hit:false,dice:6,total:6,required:7},false),"miss","a shot that could not hit strikes nothing");
+  const items=pair(2,3);
+  assert.equal(podAimRefusal(items,"left","left"),"");
+  assert.match(podAimRefusal(items,"left","front"),/from its own side/);
+  assert.match(podAimRefusal(items,"front","front"),/left or right/);
+  assert.match(podAimRefusal([],"left","left"),/no weapon pod/);
+  items[0].system.durability.value=0;
+  assert.match(podAimRefusal(items,"left","left"),/no weapon pod/);
+});
+
+test("in play a collision on a pod's side always strikes the pod first, with no die",async()=>{
+  const f=await target();dice(6);
+  const report=String(await command("damage",f.b,{side:"left",amount:8,collision:true}));
+  assert.doesNotMatch(report,/pod die/);
+  assert.match(report,/the left pod is struck, its armor takes 3, 2 goes on to the side/);
+  assert.deepEqual([f.left().system.guardArmor.value,f.outside.system.durability.value,f.b.system.armor.left.value],[0,0,18]);
+});
+
+test("in play a roll tears off the pod on the side that lands, with its weapon; the side takes the roll's damage",async()=>{
+  const f=await target();dice(1);const t=f.token;
+  f.b.system.speed=10;
+  f.b.system.turnState.crash={kind:"roll",total:11,direction:-1,travelHeading:0,damage:"1d6",firePenalty:null};
+  await command("crash",f.b,{tokenUuid:t.uuid});
+  assert.deepEqual([f.left().system.durability.value,f.outside.system.durability.value],[0,0]);
+  assert.deepEqual([f.right().system.durability.value,f.inside.system.durability.value],[1,3]);
+  assert.equal(f.left().system.guardArmor.value,3,"the pod's armor absorbed nothing: the pod is gone");
+  assert.equal(f.b.system.armor.left.value,19);
+  // A later hit on that side meets no pod.
+  dice(1);f.hit("left",2);
+  assert.doesNotMatch(String(await command("next")),/pod/);
+});
+
+async function duel(x,y,r) {
+  let q,a,from,shot;
+  const f=await target(async()=>{q=driver("Shooter");a=vehicle("Shooter car",q);game.actors.push(q,a);from=token(a,x,y,r);await gun(a);shot=a.items.at(-1);});
+  return {...f,a,q,from,shot};
+}
+const aim=(f,extra={})=>command("attack",f.a,{itemId:f.shot.id,targetUuid:f.token.uuid,person:f.q.id,modifier:0,targetType:"pod",...extra});
+
+test("in play a shot aimed at a pod is at -2 and, when it hits, strikes the pod with no die",async()=>{
+  const f=await duel(-400,0,90);twoDice(8,6);
+  const report=String(await aim(f));
+  assert.match(report,/2d6 8, total 7 vs 7: the pod is hit/);assert.match(report,/"location":-2/);
+  const end=String(await command("next"));
+  assert.doesNotMatch(end,/pod die/);
+  assert.match(end,/the left pod is struck, its armor takes 3, 0 goes on to the side/);
+  assert.deepEqual([f.left().system.guardArmor.value,f.outside.system.durability.value,f.b.system.armor.left.value],[0,0,20]);
+});
+
+test("in play a shot aimed at a pod that misses by one or two strikes that side as an ordinary hit",async()=>{
+  for(const two of [7,6]) {
+    resetGameplay();const f=await duel(-400,0,90);twoDice(two,6);
+    assert.match(String(await aim(f)),/the pod is missed and the side is struck/);
+    // The side hit rolls for the pod like any other: a 6 misses a two-space pod.
+    assert.match(String(await command("next")),/pod die 6: the pod is missed/);
+    assert.deepEqual([f.left().system.guardArmor.value,f.b.system.armor.left.value],[3,14]);
+  }
+  resetGameplay();const f=await duel(-400,0,90);twoDice(5,6);
+  assert.match(String(await aim(f)),/total 4 vs 7: miss/);
+  assert.equal(saved.pending.length,0);
+});
+
+test("in play a pod is aimed at only from its own side, and only while it is on the vehicle",async()=>{
+  const f=await duel(-400,0,90);twoDice(12,6);
+  f.left().system.durability.value=0;
+  await assert.rejects(aim(f),/no weapon pod on its left side/);
+  resetGameplay();const g=await duel(0,400,0);twoDice(12,6);
+  await assert.rejects(aim(g),/left or right side/);
+  await assert.rejects(aim(g,{side:"left"}),/from its own side/);
+});
+
+// Compendium 1990 p. 83: the ejection system.
+test("an ejection system is $250 a pod, fitted to both pods of a pair or to neither",()=>{
+  assert.equal(POD_EJECTOR_COST,250);
+  assert.deepEqual(podConstruction(pod("left",2,3,{ejector:true})),{cost:1280,weight:262});
+  assert.deepEqual(podConstruction(pod("left",2,0,{rocketOnly:true,ejector:true})),{cost:750,weight:125});
+  const items=[...pair(2,3,{ejector:true}),{id:"g",...weapon("gun","left")}];
+  assert.deepEqual(podErrors(items,"midsize"),[]);
+  assert.deepEqual(podsEjected(items),["pod-left","g","pod-right"]);
+  assert.equal(podEjectionRefusal(items),"");
+  assert.match(podEjectionRefusal(pair(2,3)),/no weapon pod with an ejection system/);
+  items[1].system.ejector=false;
+  assert.ok(podErrors(items,"midsize").some(error=>/or neither does/.test(error)));
+  items[1].system.ejector=true;items[0].system.durability.value=0;
+  assert.deepEqual(podEjectors(items).map(item=>item.id),["pod-right"],"a pod torn off is not ejected again");
+  items[1].system.durability.value=0;
+  assert.match(podEjectionRefusal(items),/already off the vehicle/);
+  const built=construction({body:"midsize",items:pair(2,3,{ejector:true})}),plain=construction({body:"midsize",items:pair(2,3)});
+  assert.equal(built.cost-plain.cost,500);assert.equal(built.weight,plain.weight);
+});
+
+test("in play the pair is fitted with ejection systems and ejected as one firing action, with its weapons",async()=>{
+  const f=await target(async b=>{await command("configureWeaponPods",b,{size:2,armor:3,ejection:true});await command("build",b);});
+  const p=game.actors.find(actor=>actor.name==="Driver");
+  assert.deepEqual(podsOf(f.b).map(item=>item.system.ejector),[true,true]);
+  const before=f.b.system.topSpeed;
+  const report=String(await command("ejectPods",f.b,{person:p.id}));
+  assert.match(report,/Driver ejects both weapon pods \(firing action\), with the weapons in them\. GM: place 2 obstacle counters beside the vehicle/);
+  assert.deepEqual([f.left().system.durability.value,f.right().system.durability.value,f.outside.system.durability.value,f.inside.system.durability.value],[0,0,0,3]);
+  assert.equal(podTopSpeed(f.b.system.topSpeed),before,"the tenth of top speed comes back");
+  await assert.rejects(command("ejectPods",f.b,{person:p.id}),/already used this turn's firing action/);
+  p.system.lastFired=null;
+  await assert.rejects(command("ejectPods",f.b,{person:p.id}),/already off the vehicle/);
+  // A later hit on a side meets no pod.
+  dice(1);f.hit("left",2);
+  assert.doesNotMatch(String(await command("next")),/pod/);
+});
+
+test("in play pods without an ejection system are not ejected, and a failed write gives the firing action back",async()=>{
+  const plain=await target();const p=game.actors.find(actor=>actor.name==="Driver");
+  await assert.rejects(command("ejectPods",plain.b,{person:p.id}),/no weapon pod with an ejection system/);
+  assert.equal(p.system.lastFired||null,null);
+  resetGameplay();
+  const f=await target(b=>command("configureWeaponPods",b,{size:2,armor:3,ejection:true})),q=game.actors.find(actor=>actor.name==="Driver");
+  const original=f.b.updateEmbeddedDocuments.bind(f.b);
+  f.b.updateEmbeddedDocuments=async()=>{throw new Error("refused");};
+  await assert.rejects(command("ejectPods",f.b,{person:q.id}),/was not saved/);
+  f.b.updateEmbeddedDocuments=original;
+  assert.equal(q.system.lastFired||null,null,"the firing action is still available");
+  assert.deepEqual([f.left().system.durability.value,f.right().system.durability.value],[1,1]);
+  await command("ejectPods",f.b,{person:q.id});
+  assert.deepEqual([f.left().system.durability.value,f.right().system.durability.value],[0,0]);
+});
+
+// Compendium 1990 p. 83: one pod on top in place of a turret.
+const topPod=(size,armor=0,extra={})=>pod("top",size,armor,extra);
+
+test("a pod on top takes the place of a turret, costs the tenth of top speed and no handling",()=>{
+  assert.deepEqual(POD_MOUNTS,["left","right","top"]);
+  const items=[topPod(2,3),{id:"g",...weapon("gun","top")}];
+  assert.deepEqual(podErrors(items,"midsize"),[]);
+  assert.equal(podHandlingLoss(items),0,"the lone-pod loss is for a side pod without its match");
+  assert.equal(podHandlingLoss([...items,pod("left",2)]),LONE_POD_HANDLING);
+  assert.ok(podErrors([...items,{type:"component",system:structuredClone(PRESETS.turret2.system)}],"midsize").some(error=>/takes the place of a turret/.test(error)));
+  assert.ok(podErrors([topPod(3)],"midsize").includes("Weapon pod size exceeded for this body."));
+  assert.ok(podErrors([topPod(2),topPod(2)],"midsize").includes("Install only one weapon pod on each side."));
+  // The top pod's weapons fire one way; the side pods' weapons another, if the owner likes.
+  const mixed=[topPod(2),...pair(2),{id:"a",...weapon("gun","top","rear")},{id:"b",...weapon("gun","left","front")}];
+  assert.deepEqual(podErrors(mixed,"midsize"),[]);
+  assert.ok(podErrors([topPod(2),{id:"a",...weapon("gun","top","rear")},{id:"b",...weapon("gun","top","front")}],"van").some(error=>/top pod all fire the same way/.test(error)));
+  const bare=construction({body:"midsize",items:[]}),fitted=construction({body:"midsize",items:[topPod(2,3)]});
+  const sides=construction({body:"midsize",items:[pod("left",2,3)]});
+  assert.deepEqual([fitted.cost-bare.cost,fitted.weight-bare.weight,fitted.topSpeed,fitted.handlingClass],[1030,262,sides.topSpeed,bare.handlingClass]);
+  assert.ok(fitted.topSpeed<bare.topSpeed);assert.equal(sides.handlingClass,bare.handlingClass-LONE_POD_HANDLING);
+  assert.deepEqual(fitted.errors,[]);
+  // In a roll onto the top the pod is torn off; ejection groups keep the sides and the top apart.
+  assert.deepEqual(podsTornOff(items,"top"),["pod-top","g"]);
+  const both=[topPod(2,0,{ejector:true}),...pair(2,0,{ejector:true})];
+  assert.equal(podEjectionGroup(both),"sides");assert.equal(podEjectionGroup([topPod(2,0,{ejector:true})]),"top");
+  assert.deepEqual(podsEjected(both,"sides"),["pod-left","pod-right"]);assert.deepEqual(podsEjected(both,"top"),["pod-top"]);
+  assert.match(podEjectionRefusal(pair(2,0,{ejector:true}),"top"),/no top weapon pod/);
+});
+
+async function topTarget(before) {
+  let q,a,shot;
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);const mark=token(b,0,0,0);canvas.scene=scene;allow();
+  await command("configureWeaponPods",b,{mount:"top",size:2,armor:3,ejection:true});
+  const inside=await added(b,"gun"),outside=await added(b,"gun");
+  await command("podWeapon",b,{itemId:outside.id,side:"top"});
+  q=driver("Shooter");a=vehicle("Shooter car",q);game.actors.push(q,a);token(a,-400,0,90);await gun(a);shot=a.items.at(-1);
+  await before?.(b);
+  await command("start");
+  return {b,p,q,a,shot,token:mark,inside,outside,top:()=>podsOf(b).find(item=>item.system.mount==="top")};
+}
+
+test("in play a top pod is fitted and removed on its own, and not beside a turret",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;allow();
+  assert.match(String(await command("configureWeaponPods",a,{mount:"top",size:2,armor:3})),/a 2-space weapon pod on top, 3 points of armor/);
+  await command("configureWeaponPods",a,{size:2});
+  assert.deepEqual(podsOf(a).map(item=>item.system.mount).sort(),["left","right","top"]);
+  const g=await added(a,"gun");await command("podWeapon",a,{itemId:g.id,side:"top"});
+  // Taking the side pair off leaves the top pod and its weapon alone.
+  await command("configureWeaponPods",a,{size:0});
+  assert.deepEqual([podsOf(a).map(item=>item.system.mount),g.system.podSide],[["top"],"top"]);
+  await assert.rejects(command("preset",a,{preset:"turret2"}).then(()=>command("build",a)),/takes the place of a turret/);
+  await a.deleteEmbeddedDocuments("Item",a.items.filter(item=>item.system.kind==="turret").map(item=>item.id));
+  assert.match(String(await command("configureWeaponPods",a,{mount:"top",size:0})),/top weapon pod removed/);
+  assert.deepEqual([podsOf(a).length,g.system.podSide],[0,""]);
+  await assert.rejects(command("configureWeaponPods",a,{mount:"top",size:0}),/no weapon pod on top/);
+  await assert.rejects(command("configureWeaponPods",a,{mount:"front",size:1}),/on the sides or on top/);
+});
+
+test("in play a top pod is aimed at as a turret is: a hit strikes the pod, then the top armor",async()=>{
+  const f=await topTarget();twoDice(8,6);
+  const report=String(await command("attack",f.a,{itemId:f.shot.id,targetUuid:f.token.uuid,person:f.q.id,modifier:0,targetType:"turret"}));
+  assert.match(report,/"location":-2/);
+  const end=String(await command("next"));
+  assert.doesNotMatch(end,/pod die/);
+  assert.match(end,/the top pod is struck, its armor takes 3, 0 goes on to the top/);
+  assert.deepEqual([f.top().system.guardArmor.value,f.outside.system.durability.value,f.inside.system.durability.value],[0,0,3]);
+});
+
+test("in play other fire on the top passes a top pod; a collision there goes through it; it is ejected on its own",async()=>{
+  const f=await topTarget(),top=f.b.system.armor.top.value;
+  dice(1);saved.pending.push({actorUuid:f.b.uuid,weapon:true,side:"top",amount:1,travelHeading:0});
+  assert.doesNotMatch(String(await command("next")),/pod/);
+  assert.deepEqual([f.top().system.guardArmor.value,f.b.system.armor.top.value],[3,top-1]);
+  assert.match(String(await command("damage",f.b,{side:"top",amount:2,collision:true})),/the top pod is struck, its armor takes 2, 0 goes on to the top/);
+  assert.equal(f.top().system.guardArmor.value,1);
+  assert.match(String(await command("ejectPods",f.b,{person:f.p.id})),/ejects the top weapon pod \(firing action\), with the weapons in it\. GM: place an obstacle counter behind the vehicle/);
+  assert.deepEqual([f.top().system.durability.value,f.outside.system.durability.value],[0,0]);
+  f.q.system.lastFired=null;
+  await assert.rejects(command("attack",f.a,{itemId:f.shot.id,targetUuid:f.token.uuid,person:f.q.id,modifier:0,targetType:"turret"}),/no exposed installed turret/);
 });

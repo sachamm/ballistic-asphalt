@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Weapon pods in collisions, rolls and as a target (Compendium, second
+  edition, 1990, p. 83). A collision on a pod's side strikes the pod first.
+  A roll tears off the pod on the side that lands, with its weapons. A side
+  pod can be aimed at from its own side at -2; a miss by one or two strikes
+  that side. One pod can sit on top in place of a turret and is aimed at as
+  a turret is. An ejection system is $250 a pod: a crew member drops the
+  side pods together, or the top pod, as a firing action, and the GM places
+  the obstacle each leaves.
+
 - The gunner's turret (Compendium, second edition, 1990, p. 82), for worlds
   that allow it: a three-space turret on a van that carries its gunner and
   one space of weapons, plain or concealed. The gunner inside aims its

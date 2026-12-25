@@ -9,6 +9,9 @@ import {platformRocket} from "./turrets.mjs";
 export const POD_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:83});
 export const POD_KIND="weaponPod";
 export const POD_SIDES=Object.freeze(["left","right"]);
+// One pod may sit on top in place of a turret (p. 83).
+export const POD_TOP="top";
+export const POD_MOUNTS=Object.freeze([...POD_SIDES,POD_TOP]);
 // Price and weight of one pod by the spaces of weapons it holds.
 export const POD_SIZES=Object.freeze({1:Object.freeze({cost:500,weight:150}),2:Object.freeze({cost:1000,weight:250}),3:Object.freeze({cost:2000,weight:400}),4:Object.freeze({cost:3000,weight:600})});
 // Pod armor, a point; and the most one pod's armor may weigh.
@@ -25,7 +28,41 @@ const data=item=>item.system??item;
 export const isPod=item=>data(item).kind===POD_KIND;
 export const installedPods=items=>items.filter(item=>isPod(item)&&data(item).location!=="cargo"&&!data(item).onSidecar);
 export const podOn=(items,side)=>installedPods(items).find(item=>data(item).mount===side)??null;
-export const podded=item=>item.type==="weapon"&&POD_SIDES.includes(data(item).podSide)&&data(item).location!=="cargo";
+// A pod torn off in a roll (p. 83) stays on the record with no damage points left: it is gone from the vehicle.
+export const podWorking=item=>(data(item).durability?.value??1)>0;
+export const workingPods=items=>installedPods(items).filter(podWorking);
+export const workingPodOn=(items,side)=>{const pod=podOn(items,side);return pod&&podWorking(pod)?pod:null;};
+// A roll tears off the pods on the side that lands, with the weapons in them (p. 83): the ids to mark destroyed.
+export function podsTornOff(items,side) {
+  const pod=POD_MOUNTS.includes(side)?workingPodOn(items,side):null;
+  if(!pod)return [];
+  return [pod,...podWeapons(items,side).filter(item=>(data(item).durability?.value??0)>0)].map(item=>item.id??item._id);
+}
+// Aiming at a side pod from its side is at -2; a miss by this much or less still strikes that side (p. 83).
+export const POD_AIM_MODIFIER=-2;
+export const POD_NEAR_MISS=2;
+// What a shot aimed at a pod does: "pod" on a hit, "side" on a miss by one or two, otherwise "miss". `attack` is the
+// attack's result; `clear` is whether the shot could have hit at all (in arc, in range, a clear line).
+export function podAimOutcome(attack,clear=true) {
+  if(attack.hit)return "pod";
+  return clear&&attack.dice!==2&&attack.total>=attack.required-POD_NEAR_MISS?"side":"miss";
+}
+// Why a pod cannot be aimed at, or "". `side`: the facing asked for; `seen`: the target's facing toward the firer.
+export function podAimRefusal(items,side,seen) {
+  if(!POD_SIDES.includes(side))return "A weapon pod is aimed at on the target's left or right side.";
+  if(side!==seen)return "A weapon pod is aimed at from its own side of the target.";
+  return workingPodOn(items,side)?"":`The target has no weapon pod on its ${side} side.`;
+}
+// An ejection system is $250 a pod (p. 83). Every pod that has one goes at once, with the weapons in it.
+export const POD_EJECTOR_COST=250;
+// Side pods are linked and go together; a pod on top goes on its own. `group`: "sides" or "top".
+export const POD_GROUPS=Object.freeze(["sides","top"]);
+const inGroup=(pod,group)=>group===POD_TOP?data(pod).mount===POD_TOP:POD_SIDES.includes(data(pod).mount);
+export const podEjectors=(items,group="sides")=>workingPods(items).filter(pod=>data(pod).ejector===true&&inGroup(pod,group));
+export const podEjectionGroup=items=>podEjectors(items,"sides").length||!podEjectors(items,POD_TOP).length?"sides":POD_TOP;
+export const podEjectionRefusal=(items,group="sides")=>podEjectors(items,group).length?"":installedPods(items).some(pod=>data(pod).ejector===true&&inGroup(pod,group))?(group===POD_TOP?"The top weapon pod is already off the vehicle.":"The weapon pods are already off the vehicle."):(group===POD_TOP?"This vehicle has no top weapon pod with an ejection system.":"This vehicle has no weapon pod with an ejection system.");
+export const podsEjected=(items,group="sides")=>podEjectors(items,group).flatMap(pod=>[pod,...podWeapons(items,data(pod).mount).filter(item=>(data(item).durability?.value??0)>0)]).map(item=>item.id??item._id);
+export const podded=item=>item.type==="weapon"&&POD_MOUNTS.includes(data(item).podSide)&&data(item).location!=="cargo";
 export const podWeapons=(items,side)=>items.filter(item=>podded(item)&&data(item).podSide===side);
 // The largest pod a body carries (p. 82's table): one space on a subcompact, a compact and the light, medium and
 // heavy trikes; two on the other cars, the pickup, the station wagon and the extra-heavy trike; three on a van or
@@ -43,7 +80,7 @@ export function podConstruction(item) {
   if(points>POD_ARMOR_MAX)throw new Error(`Pod armor exceeds its ${POD_ARMOR_WEIGHT_LIMIT} lb limit.`);
   if(record.rocketOnly&&points)throw new Error("A rocket pod carries no armor.");
   const share=record.rocketOnly?0.5:1;
-  return {cost:size.cost*share+POD_ARMOR_COST*points,weight:size.weight*share+POD_ARMOR_WEIGHT*points};
+  return {cost:size.cost*share+POD_ARMOR_COST*points+(record.ejector?POD_EJECTOR_COST:0),weight:size.weight*share+POD_ARMOR_WEIGHT*points};
 }
 // The pod is struck in place of the side when the die shows its spaces or less.
 export function podIntercept(die,capacity) {
@@ -65,7 +102,7 @@ export function podDamage(amount,{armor=0,weapons=[]}={}) {
 }
 export const podTopSpeed=speed=>Math.floor(speed*POD_SPEED_FACTOR/2.5+1e-8)*2.5;
 // Handling lost to an unmatched pod.
-export const podHandlingLoss=items=>installedPods(items).length===1?LONE_POD_HANDLING:0;
+export const podHandlingLoss=items=>workingPods(items).filter(pod=>POD_SIDES.includes(data(pod).mount)).length===1?LONE_POD_HANDLING:0;
 
 // What is wrong with a design's pods; an empty list when nothing is.
 export function podErrors(items,body) {
@@ -75,12 +112,15 @@ export function podErrors(items,body) {
   if(items.some(item=>isPod(item)&&data(item).onSidecar))errors.push("Weapon pods on a sidecar are not allowed.");
   if(!pods.length)return errors;
   if(pods.some(item=>(data(item).quantity??1)!==1))errors.push("Record each weapon pod as a separate item.");
-  if(pods.some(item=>!POD_SIDES.includes(data(item).mount)))errors.push("Mount a weapon pod on the left or the right side.");
-  if(POD_SIDES.some(side=>pods.filter(item=>data(item).mount===side).length>1))errors.push("Install only one weapon pod on each side.");
+  if(pods.some(item=>!POD_MOUNTS.includes(data(item).mount)))errors.push("Mount a weapon pod on the left side, the right side or the top.");
+  if(pods.some(item=>data(item).mount===POD_TOP)&&items.some(item=>data(item).kind==="turret"&&data(item).location!=="cargo"))errors.push("A weapon pod on top takes the place of a turret; the vehicle has one or the other.");
+  if(POD_MOUNTS.some(side=>pods.filter(item=>data(item).mount===side).length>1))errors.push("Install only one weapon pod on each side.");
   const limit=bodyPodCapacity(body);
   if(!limit)errors.push("This body cannot carry weapon pods.");
   else if(pods.some(item=>(data(item).capacity??0)>limit))errors.push("Weapon pod size exceeded for this body.");
-  if(pods.length===2&&(data(pods[0]).capacity!==data(pods[1]).capacity||Boolean(data(pods[0]).rocketOnly)!==Boolean(data(pods[1]).rocketOnly)))errors.push("The two weapon pods of a pair must be the same size and kind.");
+  const sides=pods.filter(item=>POD_SIDES.includes(data(item).mount));
+  if(sides.length===2&&(data(sides[0]).capacity!==data(sides[1]).capacity||Boolean(data(sides[0]).rocketOnly)!==Boolean(data(sides[1]).rocketOnly)))errors.push("The two weapon pods of a pair must be the same size and kind.");
+  if(sides.length===2&&Boolean(data(sides[0]).ejector)!==Boolean(data(sides[1]).ejector))errors.push("Both weapon pods of a pair carry an ejection system, or neither does.");
   for(const pod of pods)try{podConstruction(pod);}catch(error){if(!errors.includes(error.message))errors.push(error.message);}
   const carried=items.filter(item=>podded(item)&&podOn(items,data(item).podSide));
   for(const pod of pods) {
@@ -89,11 +129,13 @@ export function podErrors(items,body) {
     if(data(pod).rocketOnly&&inside.some(item=>!platformRocket(item))&&!errors.includes("A rocket pod holds only rockets that are fired once."))errors.push("A rocket pod holds only rockets that are fired once.");
   }
   if(carried.some(item=>!["front","rear"].includes(data(item).mount??"front")))errors.push("A weapon in a pod fires to the front or to the rear.");
-  if(new Set(carried.map(item=>data(item).mount??"front")).size>1)errors.push("All pod weapons on a vehicle fire the same way.");
+  const ways=group=>new Set(carried.filter(item=>(data(item).podSide===POD_TOP)===group).map(item=>data(item).mount??"front")).size;
+  if(ways(false)>1)errors.push("All pod weapons on a vehicle fire the same way.");
+  if(ways(true)>1)errors.push("The weapons in the top pod all fire the same way.");
   return errors;
 }
 // The sheet's rows.
 export function podRows(items) {
-  return POD_SIDES.map(side=>{const pod=podOn(items,side);return pod?{side,id:pod.id??pod._id,size:data(pod).capacity,rocketOnly:Boolean(data(pod).rocketOnly),armor:data(pod).guardArmor?.value??0,armorMax:data(pod).guardArmor?.max??0,
-    used:podWeapons(items,side).reduce((total,item)=>total+(data(item).spaces??0)*(data(item).quantity??1),0)}:null;}).filter(Boolean);
+  return POD_MOUNTS.map(side=>{const pod=podOn(items,side);return pod?{side,id:pod.id??pod._id,size:data(pod).capacity,rocketOnly:Boolean(data(pod).rocketOnly),armor:data(pod).guardArmor?.value??0,armorMax:data(pod).guardArmor?.max??0,
+    gone:!podWorking(pod),ejector:Boolean(data(pod).ejector),used:podWeapons(items,side).reduce((total,item)=>total+(data(item).spaces??0)*(data(item).quantity??1),0)}:null;}).filter(Boolean);
 }
