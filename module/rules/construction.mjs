@@ -5,7 +5,7 @@ import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket} from "./turrets.mjs";
 import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED} from "./plant-boosters.mjs";
-import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtShape,SHAPE_LOCKED} from "./body-options.mjs";
+import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtShape,SHAPE_LOCKED,LIGHT_FRAME_COST,LIGHT_FRAME_WEIGHT,builtFrame,FRAME_LOCKED} from "./body-options.mjs";
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,installedPods} from "./weapon-pods.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
@@ -78,6 +78,11 @@ export function originalConstruction(design,record={},legacy=false) {
       if(!record.shapeRecorded)next={...next,shapeRecorded:true,...now};
     }
     {
+      const now=builtFrame(design);
+      if(now.lightFrame!==Boolean(record.lightFrame))throw new Error(FRAME_LOCKED);
+      if(!record.frameRecorded)next={...next,frameRecorded:true,...now};
+    }
+    {
       const now=builtBoosters(design);
       if(now.platinumCatalysts!==Boolean(record.platinumCatalysts)||now.superconductors!==Boolean(record.superconductors))throw new Error(BOOSTERS_LOCKED);
       if(!record.boostersRecorded)next={...next,boostersRecorded:true,...now};
@@ -89,7 +94,7 @@ export function originalConstruction(design,record={},legacy=false) {
     }
     return next;
   }
-  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design)};
+  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),frameRecorded:true,...builtFrame(design)};
 }
 
 // Sacha, 2026-12-23: once a vehicle is built, its power unit type changes only by
@@ -107,7 +112,7 @@ export function performance(power, weight) {
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
 }
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, platinumCatalysts = false, superconductors = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body"); if(!isPlantKey(plant))choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
@@ -120,6 +125,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const spaces = shapedSpaces(bodySpaces, {streamlined, sloped}), cargoSpaces = shapedSpaces(bodyCargo, {streamlined, sloped});
   // Sloping adds a tenth to the price of all armor, a reinforced ram face included; streamlining costs half the body's price.
   const slopeCost = sloped ? SLOPE_ARMOR_COST : 1;
+  // A lightweight frame (p. 50) is taken first: the chassis and suspension prices are worked out from the dearer body.
+  const frameCost = baseCost * (lightFrame ? LIGHT_FRAME_COST : 1), frameWeight = baseWeight * (lightFrame ? LIGHT_FRAME_WEIGHT : 1);
   // A combustion engine carries its modifications in its own price, weight, spaces and power (Compendium 1990 pp. 52-53).
   // An electric plant has none: modifications left in a design from an engine it no longer names are not read.
   const gas=isGasEngine(plant),engine=gas?gasEngine(plant,engineMods):null;
@@ -149,8 +156,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (slick) { tireCost *= SLICK.cost; tireWeight *= SLICK.weight; tireDP += SLICK.dp; handlingClass += SLICK.handling; }
   if (tireFireproof) tireCost *= 2;
   if(trike&&reversed)handlingClass=Math.min(3,handlingClass);
-  let weight = baseWeight + plantWeight + wheels * tireWeight + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * (crew + passengers);
-  let cost = baseCost * (1 + chassisCost + suspensionCost + (reversed && trike ? 0.5 : 0)) + plantCost + wheels * tireCost + (armorPoints * armorCost * costFactor + metalPoints * armorCost * metalCost) * slopeCost + (streamlined ? baseCost * STREAMLINE_COST : 0) + (wheels === 6 ? 100 : 0);
+  let weight = frameWeight + plantWeight + wheels * tireWeight + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * (crew + passengers);
+  let cost = frameCost * (1 + chassisCost + suspensionCost + (reversed && trike ? 0.5 : 0)) + plantCost + wheels * tireCost + (armorPoints * armorCost * costFactor + metalPoints * armorCost * metalCost) * slopeCost + (streamlined ? baseCost * STREAMLINE_COST : 0) + (wheels === 6 ? 100 : 0);
   let usedSpaces = plantSpaces + crew * 2 + tripodOperators + passengers;
   const mountSpaces = Object.fromEntries([...FACINGS, "turret"].map(mount => [mount,0]));
   let cargoUsed = 0;
@@ -335,6 +342,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   errors.push(...hubErrors(items));
   errors.push(...podErrors(items,body));
   if(streamlined&&racing)errors.push("A racing body cannot be streamlined.");
+  if(lightFrame&&racing)errors.push("A racing body cannot take a lightweight frame.");
   // One pod of a pair unbalances the vehicle (p. 83).
   handlingClass-=podHandlingLoss(items);
   errors.push(...componentArmorErrors(items,{cycle}));

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Lightweight frame (Compendium, second edition, 1990, p. 50), for worlds
+  that allow it: a choice on a new vehicle's design. The body costs four
+  times as much and weighs half, and the vehicle takes double damage in
+  rams, rolls and collisions. It is fixed at the first build.
 - Platinum catalysts and superconductors (Compendium, second edition, 1990,
   p. 51), for worlds that allow it: two choices on a new electric vehicle's
   design. They add 5% or 10% to the plant's power factors for 20% or 50% of
