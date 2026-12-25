@@ -1474,6 +1474,41 @@ any typed value; those stay with their own explanations and the command. The
 summary reads the encounter setting, which every client receives, so it adds no
 new disclosure. No live Foundry render, screen reader or human check was done.
 
+## Tripod weapon controls
+
+Issue #36. Before this, a tripod weapon's row on a character sheet showed
+**Fire personal weapon**, which the service always refuses for a tripod, and
+nothing on the sheet could deploy it, pick it up or reload it. Those three
+commands were reachable only by typing them.
+
+A tripod weapon's row now has:
+
+- **Fire tripod weapon**, during an encounter. It uses the map target and the
+  same target part, facing, tire, vehicle side and modifier inputs as hand
+  weapons. A searchlight is not a valid part for a tripod and is refused when
+  sent.
+- **Deploy tripod** or **Pick up tripod**, whichever applies.
+- **External magazine** (a labelled list of loaded magazines for that weapon)
+  and **Reload tripod weapon**, for weapons that take a magazine.
+
+A tripod magazine's row has **Deploy tripod magazine** or **Pick up tripod
+magazine**.
+
+Each button is a native button. When the character, the gear or the encounter
+would make the service refuse, a sentence under the button says why and what
+would help, tied to the button with `aria-describedby`. The buttons stay
+enabled; the service decides. Reach to a deployed tripod, the target, the
+firing arc and unfinished movement are checked only when the command is sent.
+
+Automated: `tests/tripod-controls.test.mjs` compares every explanation with
+the service's own refusal for the same state, and the rendered check measures
+both rows.
+
+Not covered here: buying or setting up a tripod, a magazine or a battery
+(`setupTripod`, `buyTripod`, `setupTripodMagazine`, `buyTripodMagazine`)
+still has no sheet control, and a battery cannot be chosen by hand; the first
+charged one is used. Not checked in live Foundry.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,

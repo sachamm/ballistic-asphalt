@@ -7,7 +7,9 @@
 // unfinished movement are checked when the command is sent. The services stay
 // authoritative; this never permits or blocks a command.
 import {conscious,controlsAvailable} from "./personal-effects.mjs";
-import {spendShot} from "./combat.mjs";
+import {spendShot,rocketPodSize} from "./combat.mjs";
+import {tripodItem,tripodMagazineItem,tripodBatteryItem} from "./personal-tripods.mjs";
+import {beamPowerWorking} from "./equipment.mjs";
 import {personalLoad,personalClip} from "./personal-equipment.mjs";
 import {personalLauncherItem,personalLauncherRounds} from "./personal-grenade-launcher.mjs";
 import {personalCarryLimit} from "./personal-armor.mjs";
@@ -128,5 +130,104 @@ export function personalSkillCheckBlocker({person,state}) {
   const {standing,resting:rest}=busy(system,state);
   if(state.active&&state.participants.includes(person.uuid)&&(rest||standing))return blocker("Finish resting or standing before attempting another action.","Skill checks are possible once that action completes.");
   if(!conscious(system))return blocker("An unconscious character cannot attempt this check.","The character must regain consciousness first.");
+  return null;
+}
+
+// Tripod-mounted weapons (Classic pp. 46-47). These follow the tripod
+// services' checks in order for everything the character, its items, the
+// encounter and the recorded seats decide. Reach to a deployed tripod, the
+// target, the firing arc and unfinished movement are checked when sent.
+const tripodLoadBlocker=(system,items)=>{
+  const limit=personalCarryLimit(system);
+  let load;
+  try{load=personalLoad(items,limit);}catch(error){return blocker(error.message);}
+  return load>limit?blocker(`This loadout exceeds the ${limit}-GE carrying limit.`,"Remove or drop carried equipment until the load fits."):null;
+};
+const itemsOf=actor=>{const items=actor?.items?.contents??actor?.items??[];return Array.isArray(items)?items:[...items];};
+
+// Returns null or {reason, remedy} for Fire tripod weapon.
+export function tripodFireBlocker({person,weapon,items=[],state,actors=[]}) {
+  const system=person.system;
+  if(weaponUseRefusal(system))return blocker(weaponUseRefusal(system),carryingObstacle(system)?"Put the obstacle down (one turn) to use weapons again.":"Resolve this before using weapons.");
+  if(!controlsAvailable(system))return blocker("This character cannot act.","The character must be conscious and not stunned.");
+  if(system.personalOperation?.encounter)return blocker("Finish the pending personal equipment action before firing.","Firing is possible once the pending action completes.");
+  const {ped,boarding,standing,resting:rest}=busy(system,state);
+  if(boarding||standing||rest)return blocker("Finish boarding, standing or resting before firing.","Firing is possible once that action completes.");
+  const foot=representedOnFoot(system,state.participants.includes(person.uuid));
+  let carrier=null;
+  if(foot) {
+    if(!state.participants.includes(person.uuid))return blocker("Include this pedestrian in the encounter first.","Ask the GM to add this character to the encounter.");
+    if(["sprint","crawl"].includes(ped.pace))return blocker("Sprinting or crawling characters cannot fire.","Choose a pace other than sprinting or crawling.");
+    const load=tripodLoadBlocker(system,items);if(load)return load;
+  } else {
+    const vehicles=personalReloadVehicles(person,state,actors);
+    if(vehicles.length!==1)return blocker("Record this character's occupied vehicle before firing a tripod weapon from it.",seatRemedy);
+    carrier=vehicles[0];
+    if(carrier.system.crew.find(member=>member.actorId===person.id)?.role!=="tripodGunner")return blocker("A normal passenger cannot operate a tripod weapon in a vehicle; assign a dedicated three-space tripod gunner.","Ask the GM to record this character as the vehicle's tripod gunner between encounters.");
+    if(carrier.system.destroyed)return blocker("Resolve escape from the destroyed vehicle first.");
+  }
+  const data=weapon.system;
+  if(!tripodItem(weapon))return blocker("Choose a tripod-mounted vehicular weapon.");
+  if((data.quantity??1)!==1)return blocker("Use individual tripod weapon records.","Split grouped weapons into one record each.");
+  if(foot&&data.wearMode!=="laidDown")return blocker("Deploy the tripod weapon before firing.","Use Deploy tripod; it takes this turn's firing action.");
+  if(!foot&&(data.wearMode!=="carried"||data.storagePose?.scene))return blocker("Pick up this ground-deployed tripod before operating it from a vehicle.","Pick it up on foot, then board.");
+  if(!/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(data.damage))return blocker("Use a whole number or Nd6 damage formula.","Correct the weapon's damage on its item sheet.");
+  const energy=(data.energyCost??0)>0;
+  let supply;
+  if(energy&&foot) {
+    const charges=items.filter(item=>tripodBatteryItem(item)&&item.system.durability.value>0).map(item=>item.system.power.value);
+    if(!charges.some(charge=>charge>=data.energyCost))return blocker("Powered tripod weapons require an operational battery with sufficient power.","Carry or deploy a charged tripod battery.");
+    supply=Math.floor(Math.max(...charges)/data.energyCost);
+  } else if(energy) {
+    if(!beamPowerWorking(itemsOf(carrier))||carrier.system.power.value<data.energyCost)return blocker("Insufficient vehicle power for this tripod beam weapon.","The vehicle needs working beam power with enough charge.");
+    supply=Math.floor(carrier.system.power.value/data.energyCost);
+  } else if(data.rocketPod) {
+    supply=rocketPodSize(data.durability.value,data.rockets);
+    if(!supply)return blocker("This pod has no live rockets; replace it.","Replace the pod between encounters.");
+  } else supply=data.ammunition.value;
+  try{
+    spendShot({ammunition:supply,lastFired:data.lastFired,crewLastFired:system.lastFired,turnKey:personalTurnKey(state),durability:data.durability.value});
+  }catch(error){return blocker(error.message,/empty/.test(error.message)?"Reload it from an external tripod magazine.":shotRemedy(error.message,data));}
+  return null;
+}
+
+// The on-foot checks shared by deploying, picking up and reloading tripod gear during an encounter.
+function tripodHandlingBlocker(person,state) {
+  const system=person.system,{ped,boarding,standing,resting:rest}=busy(system,state);
+  if(!conscious(system)||boarding||system.personalOperation?.encounter||rest||standing||["sprint","crawl"].includes(ped.pace))return blocker("Finish the pending action, sprint, crawl, standing or rest before changing tripod equipment.","This is possible once that action completes, at a pace other than sprinting or crawling.");
+  if(system.lastFired===personalTurnKey(state))return blocker("This character has already used this turn's firing action.","Handle tripod gear next turn.");
+  if(!representedOnFoot(system,state.participants.includes(person.uuid)))return blocker("Deploy or pick up tripod gear while on foot; arrange vehicle cargo between encounters.");
+  if(!state.participants.includes(person.uuid))return blocker("Include this pedestrian in the encounter.","Ask the GM to add this character to the encounter.");
+  return null;
+}
+
+// Returns null or {reason, remedy} for moving a tripod weapon or tripod
+// magazine to `mode` ("laidDown" deploys it, "carried" picks it up).
+export function tripodChangeBlocker({person,item,mode,items=[],state}) {
+  const handling=state?.active?tripodHandlingBlocker(person,state):null;
+  if(handling)return handling;
+  if(!(tripodItem(item)||tripodMagazineItem(item))||(item.system.quantity??1)!==1||item.system.durability.value<=0)return blocker("Choose an available individual tripod weapon or tripod magazine.",item.system.durability?.value<=0?"This equipment is destroyed.":"");
+  if(item.system.wearMode===mode)return blocker("This tripod equipment is already in that position.");
+  const id=item.id??item._id;
+  return tripodLoadBlocker(person.system,items.map(entry=>(entry.id??entry._id)===id?{id,type:entry.type,system:{...entry.system,wearMode:mode}}:entry));
+}
+
+// The owned external magazines that can feed this tripod weapon.
+export const tripodReloadMagazines=(weapon,items)=>items.filter(item=>tripodMagazineItem(item)&&item.system.durability.value>0&&item.system.personalProfile===weapon.system.personalProfile&&(item.system.ammunition?.value??0)>0);
+
+// Whether a tripod weapon takes ammunition from an external magazine at all.
+export const tripodReloadable=weapon=>tripodItem(weapon)&&!weapon.system.disposable&&!((weapon.system.energyCost??0)>0)&&weapon.system.ammunition?.max>0;
+
+// Returns null or {reason, remedy} for Reload tripod weapon. The chosen magazine is checked when sent.
+export function tripodReloadBlocker({person,weapon,items=[],state}) {
+  const data=weapon.system;
+  if(!tripodItem(weapon)||data.durability.value<=0)return blocker("Choose an operational tripod weapon.","This weapon is destroyed. Repair or replace it between encounters.");
+  if(!tripodReloadable(weapon))return blocker("This tripod weapon cannot be reloaded from an external magazine.");
+  if(data.ammunition.max-data.ammunition.value<=0)return blocker("This tripod weapon is already full.");
+  if(!tripodReloadMagazines(weapon,items).length)return blocker("Choose an available external tripod magazine.","Carry or deploy a loaded magazine for this weapon.");
+  if(!state?.active)return null;
+  const handling=tripodHandlingBlocker(person,state);
+  if(handling)return handling;
+  if(data.wearMode!=="laidDown")return blocker("Deploy the tripod weapon before reloading from an external magazine.","Use Deploy tripod first; each takes a turn's firing action.");
   return null;
 }
