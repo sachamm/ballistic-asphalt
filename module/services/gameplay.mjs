@@ -92,7 +92,7 @@ import {grenadeFlightCounters,grenadePhaseStatus} from "../rules/grenades.mjs";
 import {interiorComponents,interiorComponentDamage} from "../rules/grenade-interior.mjs";
 import {grenadePickupRefusal} from "../rules/grenade-pickup.mjs";
 import {operationBlocksDriving} from "../rules/grenade-readiness.mjs";
-import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
+import {conscious,controlsAvailable,personalImpairment,sightPenalty} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction,afflictionUpdate} from "./personal-effects.mjs";
 import {createCommandGate} from "./command-lock.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
@@ -199,6 +199,11 @@ function liveActionAdmission(actor,payload,state,user) {
 const outsideCrew=(person,state)=>representedOnFoot(person.system,state.participants?.includes(person.uuid));
 const sidecarRiderId=actor=>(sidecarAttached(actor)&&actor.system.sidecar?.passengerId)||"";
 const occupants=(actor,state)=>[...new Set([...actor.system.crew.map(member=>member.actorId),sidecarRiderId(actor)].filter(Boolean))].map(id=>game.actors.get(id)).filter(person=>person&&!outsideCrew(person,state)&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid));
+// A blinded driver (Classic p. 59): a searchlight on the vehicle's occupants
+// or the driver's own blindness, such as a flash (Sacha, 2026-12-24, Q3).
+function driverBlind(actor,state,driver=vehicleDriver(actor,state)) {
+  return Boolean(driver)&&(crewBlinded(state,actor.uuid)||personalImpairment(driver.system).blind);
+}
 function vehicleDriver(actor,state) {
   const person=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
   return person&&controlsAvailable(person.system)&&!outsideCrew(person,state)&&!operationBlocksDriving(person.system)&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
@@ -982,7 +987,7 @@ function ownMovementInputs(actor,state) {
   if(!savedLocal||typeof savedLocal!=="object"||Array.isArray(savedLocal))throw new MovementDataRejection();
   const local=savedLocal.phase===phaseKey(state)?savedLocal:{...savedLocal,phase:phaseKey(state),spent:0,maneuvered:false,maneuver:0};
   const driver=vehicleDriver(actor,state);
-  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),local,conditions:actor.system.conditions,items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:Boolean(driver)&&crewBlinded(state,actor.uuid),wheelDisabled:wheelDisabled(actor)});
+  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),local,conditions:actor.system.conditions,items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),wheelDisabled:wheelDisabled(actor)});
 }
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
@@ -1616,7 +1621,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
 async function applyEffectHit(person,hit,progress) {
   if(person.type!=="driver")throw new Error(`${person.name} is not a person, so temporary effects cannot be applied; nothing was applied. ${RECONCILE}`);
   if(stepDone(person,progress,"effects")!==undefined)return `${person.name}: ${hit.cause} effects from this hit already applied`;
-  const {update,report}=afflictionUpdate(person,hit.personalEffects,{cause:`${hit.cause}, effect 1d6 ${hit.effectRoll}${hit.effectBonus?` +${hit.effectBonus} for cover`:""}`,phaseOffset:hit.phaseOffset??0});
+  const {update,report}=afflictionUpdate(person,hit.personalEffects,{cause:hit.effectRoll==null?hit.cause:`${hit.cause}, effect 1d6 ${hit.effectRoll}${hit.effectBonus?` +${hit.effectBonus} for cover`:""}`,phaseOffset:hit.phaseOffset??0});
   await stepUpdate(person,progress,"effects",update,`${person.name}'s ${hit.cause} effects`);
   return report;
 }
@@ -1961,7 +1966,7 @@ async function advancePhase(user,payload) {
     delete state.legacyGrenadeHold;
   }
   const summaries=await automaticFire(state);
-  summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
+  summaries.push(...await resolveGrenades(state,{tokenPose,roll,roadZones},{endPhase:true}));
   // What those resolved (grenade landings, detonations, queued hits) is saved before any hit's record or write: a stopped hit is discardable and a retry never rerolls the landing.
   if(JSON.stringify(state)!==generated)await saveEncounter(state);
   // Queued hits need the GM-only store, made before any hit; one lost with hits queued stops the head with its note.
@@ -2076,7 +2081,7 @@ async function advancePhase(user,payload) {
   summaries.push(...await phaseEndDebris(state,{scenes:()=>game.scenes?.contents??[],counter:encounterCounter,tokenPose,participants:(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)}));
   Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
   summaries.push(...await advanceWorldEffects());
-  summaries.push(...await resolveGrenades(state,{tokenPose,roll}));
+  summaries.push(...await resolveGrenades(state,{tokenPose,roll,roadZones}));
   summaries.push(...await expireMedical(state));
   // Participants include unlinked (token) pedestrians, which game.actors omits.
   const participants=(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean);
@@ -2382,7 +2387,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const {local,speed}=prepareSpeedChange(actor,payload,state);
     let summary="";
     // Classic p. 59: a blinded driver's deceleration maneuver is at +D3.
-    const blind=blindedManeuverDifficulty({blinded:crewBlinded(state,actor.uuid),maneuver:speed.difficulty>0});
+    const blind=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:speed.difficulty>0});
     if(speed.difficulty)summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${await applyControl(actor,speed.difficulty+blind,1,state,headingOfTravel(actor,local.heading),{braking:true})}`;
     await actor.update({"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false});
     await refreshHandlingEquipment(actor);
@@ -2928,7 +2933,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // Classic p. 59: a searchlight-tracked target draws no darkness penalty; a blinded crew fires at -10.
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic});
   const sizeMod=ground||pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body",sidecar:targetingSidecar});
-  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?0:personalImpairment(gunner.system).penalty)+lit.night+lit.blinded+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
+  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?0:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(waterTire)modifiers.water=waterTire;
   // Everything the dice and damage routing read is taken here, so the key holds it.
   const sidecarSplit=!targetingSidecar&&targetIsCycle&&Boolean(target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached)&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));

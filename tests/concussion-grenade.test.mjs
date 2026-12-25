@@ -45,6 +45,7 @@ test("the rule: the p. 35 effect table in phases, with +3 and +5",()=>{
   assert.deepEqual(seconds(concussionOutcome(at(5),2)),{},"7 or more: no effect");
   assert.throws(()=>concussionOutcome({status:"gm",reason:"unknown armor"},3),RangeError);
   assert.throws(()=>concussionOutcome(at(0),7),RangeError);
+  for(const bonus of [4,-3,"5",undefined,8])assert.throws(()=>concussionOutcome({status:"exposed",injury:0,bonus},3),RangeError,`bonus ${bonus}`);
 });
 
 test("the concussion charge is a Classic p. 35 preset at $40",()=>{
@@ -210,6 +211,26 @@ test("an exposed cycle rider takes the 1 point and the roll; sidecar armor prote
   const [shielded]=await resolveGrenades(walled.state,walled.deps);
   assert.deepEqual(walled.state.pending,[],"4 + 5 = 9: no effect and no injury");
   assert.match(shielded,/Rider: effect 1d6 \[4\] = 4 \+5 for solid cover: no effect/);
+});
+
+test("sidecar armor is read from the vehicle data model's own sidecarArmor sides",async()=>{
+  const prevFoundry=globalThis.foundry;
+  class Field{constructor(opts={}){this.opts=opts;}}
+  class SchemaField extends Field{constructor(fields,opts={}){super(opts);this.fields=fields;}}
+  class ArrayField extends Field{constructor(element,opts={}){super(opts);this.element=element;}}
+  globalThis.foundry={...(prevFoundry??{}),abstract:{TypeDataModel:class{}},data:{...(prevFoundry?.data??{}),fields:{NumberField:Field,StringField:Field,SchemaField,ArrayField,BooleanField:Field,ObjectField:Field,AnyField:Field,HTMLField:Field,DocumentUUIDField:Field,FilePathField:Field}}};
+  let sides;
+  try {
+    const {VehicleData}=await import("../module/data-models/records.mjs");
+    const model=VehicleData.defineSchema().sidecarArmor;
+    assert.ok(model instanceof SchemaField);
+    sides=Object.keys(model.fields);
+    for(const side of ["front","right","rear","left"])assert.ok("value" in model.fields[side].fields&&"metal" in model.fields[side].fields,side);
+  } finally {globalThis.foundry=prevFoundry;}
+  // A sidecar built from the model's own sides, worn down to 0 on every one.
+  const {state,deps}=riderScene({sidecarArmor:Object.fromEntries(sides.map(side=>[side,{value:0,max:4,metal:0,metalMax:0}]))});
+  const [report]=await resolveGrenades(state,deps);
+  assert.match(report,/Passenger: effect 1d6 \[4\] = 4 \+3 for an opening, peeking cover or breached armor: no effect/);
 });
 
 test("an open door gives +3 and keeps the 1 point; a window, limited or threshold wall gives +3 and shields the burst",async()=>{

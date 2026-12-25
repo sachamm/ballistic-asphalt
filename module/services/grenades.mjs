@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {airborneFireModifier} from "../rules/airborne.mjs";
-import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
+import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {grenadeSkill,grenadeRangeModifier,vehicleGrenadeThrow,grenadeTimerSetting,grenadeSchedule,grenadePhaseStatus,grenadeDeviation,grenadeDirection,grenadeSquares,grenadePlacement,grenadeLanding,grenadeBounce,grenadeClampBehindThrower,grenadeFirstImpact} from "../rules/grenades.mjs";
 import {GRENADE_BLASTS,grenadeBlastDamage} from "../rules/grenade-payloads.mjs";
 import {interiorBlastPayload} from "../rules/grenade-interior.mjs";
 import {grenadePickupRefusal,timerEndsWhileHeld} from "../rules/grenade-pickup.mjs";
 import {cycleRiderBlastPlan} from "../rules/grenade-interactions.mjs";
 import {concussionExposure,concussionOutcome} from "../rules/concussion-grenade.mjs";
+import {flashExposure} from "../rules/flash-grenade.mjs";
 import {PERSONAL_EFFECTS} from "../rules/personal-effects.mjs";
 import {loadGrenadeFeed,consumeGrenadeRound} from "../rules/grenade-launcher.mjs";
 import {cloudSteps,spendShot} from "../rules/combat.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
-import {personalVision} from "../rules/personal-vision.mjs";
+import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {phaseStamp,hazardTiming,hazardState,zoneDistance,tirePoint} from "../rules/hazards.mjs";
-import {firingHeight} from "../rules/cloud-lines.mjs";
-import {groundTargetCloudDistance} from "./cloud-lines.mjs";
+import {firingHeight,cloudLineDistance} from "../rules/cloud-lines.mjs";
+import {groundTargetCloudDistance,sceneCloudVolumes,counterElevation} from "./cloud-lines.mjs";
 import {counterCorners,targetBearing,inArc} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
@@ -93,7 +94,7 @@ async function aimOnFoot(actor,payload,state,user,deps,check) {
   if(placed&&grenadeFirstImpact(origin,target,obstacles(scene,deps.tokenPose,null,blastLevels(levelOf(token)))))throw new Error("A solid object blocks placement into that adjacent square.");
   // Issue #229: the throw line is traced in 3D from a pedestrian's 5 ft.
   const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,height:firingHeight({pedestrian:true})});
-  const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose}),modifiers={range:rangeModifier,skill:grenadeSkill(actor.system),visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
+  const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose}),modifiers={range:rangeModifier,skill:grenadeSkill(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
   return {checked,token,scene,origin,target,placed,modifiers,lit};
 }
 export async function throwGrenade(actor,payload,state,user,deps) {
@@ -163,7 +164,7 @@ async function aimFromVehicle(actor,payload,state,user,deps,check) {
   // Issue #229: thrown from inside the vehicle, from its body height (3 ft).
   const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,height:firingHeight({})});
   const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:carrier.uuid,tokenPose:deps.tokenPose});
-  const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,skill:grenadeSkill(actor.system),maneuver:-(local.maneuver??0)||0,visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
+  const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,skill:grenadeSkill(actor.system),maneuver:-(local.maneuver??0)||0,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
   // Thrown from a vehicle in flight: -2, as for its own weapons.
   const airborne=airborneFireModifier(local);if(airborne)modifiers.airborne=airborne;
   return {checked,carrier,token,scene,origin,target,plan,modifiers,airborne,lit};
@@ -385,6 +386,8 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
     const all=obstacles(scene,deps.tokenPose,null,levels),gaps=openings(scene,levels),gapIds=new Set(gaps.map(gap=>gap.id)),solid=all.filter(segment=>!gapIds.has(segment.id)),aboard=aboardUuids(scene,state);
     const own=(segments,token)=>segments.filter(segment=>segment.id!==token.uuid);
     const lineBonus=(token,pose)=>grenadeFirstImpact(origin,pose,own(solid,token))?5:grenadeFirstImpact(origin,pose,gaps)?3:0;
+    // walls() leaves open doors out, so an open door shields nothing: a person
+    // within 1" through a doorway takes the 1 point (a window, a wall line, shields).
     const shieldedFrom=(token,pose)=>Boolean(grenadeFirstImpact(origin,pose,own(all,token)));
     for(const token of scene.tokens.contents) {
       const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token)))continue;
@@ -425,6 +428,63 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
   if(gm.length)reports.push(`GM resolves (p. 35, 1d6 each, the 1 point within 1"): ${gm.join(", ")}`);
   return {hits,report:`concussion grenade${inside?` went off inside ${inside.actor.name}`:""}: ${reports.length?reports.join("; "):"no one in its reach"}.`};
 }
+/**
+ * Flash (Classic p. 36; Sacha, 2026-12-24, Q3): at night every person within
+ * 2" with a clear line to the blast is blinded, 1 second or 2 with
+ * light-intensifier goggles. Solid walls and vehicle counters block the line;
+ * open doors and windows do not; smoke and paint clouds do. The GM's "safe"
+ * mark has no line. People aboard a vehicle share its counter's distance and
+ * line (the coordinator's reading). Blindness is a queued effect hit, written
+ * by the active GM in one marked update; there is no roll. In daylight it has
+ * no effect. `inside`: the vehicle token it went off inside, whose occupants
+ * are all blinded and nobody outside.
+ */
+async function flash(grenade,scene,state,deps,{inside=null}={}) {
+  const where=inside?` went off inside ${inside.actor.name}`:"";
+  if(state.nightCombat!==true)return {hits:[],report:`flash grenade${where}: daylight, no effect (night only).`};
+  const point=grenade.position,origin=grenade.coverOrigin??point,levels=blastLevels(grenade.level),hits=[],reports=[],seen=new Set(),cause="flash grenade";
+  const blind=(person,exposure,extra={})=>{
+    if(exposure.status!=="blinded")return;
+    hits.push({actorUuid:person.uuid,personalEffects:exposure.effects,phaseOffset:1,cause,...extra});
+    reports.push(`${person.name}: blinded ${exposure.effects.blind/5} s${exposure.effects.blind>5?" (light-intensifier goggles)":""}`);
+  };
+  const goggles=person=>wornVision(person).some(item=>visionFeatures(item.system.personalVision).goggles);
+  if(inside) {
+    for(const person of vehicleOccupants(inside.actor,inside,state))blind(person,flashExposure({distance:0,night:true,goggles:goggles(person)}),{inside:inside.actor.uuid});
+  } else {
+    const scale=scene.grid.size*15/scene.grid.distance,gaps=new Set(openings(scene,levels).map(gap=>gap.id));
+    const solid=obstacles(scene,deps.tokenPose,null,levels).filter(segment=>!gaps.has(segment.id)),aboard=aboardUuids(scene,state);
+    const clouds=deps.roadZones?sceneCloudVolumes(scene,scale,deps.roadZones,{state,kinds:["smoke","paint"]}):[];
+    // The line runs from the blast on the ground to the eyes: 5 ft for a person
+    // on foot, the body height for people aboard a vehicle.
+    const lineOf=(token,pose,pedestrian)=>{
+      if(grenadeFirstImpact(origin,pose,solid.filter(segment=>segment.id!==token.uuid)))return "blocked";
+      const floor=counterElevation(token);
+      return clouds.length&&cloudLineDistance({...point,z:floor},{x:pose.x,y:pose.y,z:floor+firingHeight({pedestrian})},clouds)>1e-9?"blocked":"clear";
+    };
+    for(const token of scene.tokens.contents) {
+      const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token)))continue;
+      const shape=deps.tokenPose(token);
+      if(actor.type==="driver") {
+        if(actor.system.onFoot===false||aboard.has(actor.uuid)||seen.has(actor.uuid))continue;
+        const distance=zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25});
+        if(distance>2+1e-8)continue;
+        seen.add(actor.uuid);
+        // The holder has nothing between them and the flash.
+        const line=grenade.heldBy===actor.uuid?"clear":actor.system.pedestrian?.cover==="safe"?"blocked":lineOf(token,shape.pose,true);
+        blind(actor,flashExposure({distance,night:true,line,goggles:goggles(actor)}));
+        continue;
+      }
+      const distance=zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width});
+      if(distance>2+1e-8)continue;
+      const people=[...cycleRiders(actor,token,state).map(person=>[person,{rider:actor.uuid}]),...vehicleOccupants(actor,token,state).map(person=>[person,{}])].filter(([person])=>!seen.has(person.uuid));
+      if(!people.length)continue;
+      const line=lineOf(token,shape.pose,false);
+      for(const [person,extra] of people){if(seen.has(person.uuid))continue;seen.add(person.uuid);blind(person,flashExposure({distance,night:true,line,goggles:goggles(person)}),extra);}
+    }
+  }
+  return {hits,report:`flash grenade${where}: ${reports.length?reports.join("; "):"no one blinded"}.`};
+}
 // Inside the vehicle (Sacha, 2026-12-23): one 1d6 roll. Each occupant takes the
 // payload's personal damage as a personal hit, so the vehicle's armor gives no
 // protection and their own body armor and gear still do; for blast-damage
@@ -434,7 +494,7 @@ async function detonateInside(grenade,scene,state,deps) {
   const token=scene.tokens.contents.find(token=>token.actor?.uuid===grenade.insideVehicle),carrier=token?.actor;
   if(!carrier)return `${grenade.type} grenade went off inside a vehicle that is no longer on its scene; GM resolves its effects.`;
   const pose=deps.tokenPose(token).pose;grenade.position={x:pose.x,y:pose.y};
-  if(grenade.type==="concussion"){const planned=await concussion(grenade,scene,state,deps,{inside:token});state.pending.push(...planned.hits);return planned.report;}
+  if(grenade.type==="concussion"||grenade.type==="flash"){const planned=await (grenade.type==="flash"?flash:concussion)(grenade,scene,state,deps,{inside:token});state.pending.push(...planned.hits);return planned.report;}
   if(!interiorBlastPayload(grenade.type))return `${grenade.type} grenade went off inside ${carrier.name}; it does no blast damage, so nothing is damaged; GM resolves any other effect inside (no automatic cloud).`;
   const damage=await deps.roll("1d6"),cause="grenade blast inside the vehicle",hits=[],reports=[];
   for(const person of vehicleOccupants(carrier,token,state)) {
@@ -451,7 +511,7 @@ async function detonate(grenade,scene,state,deps) {
   if(grenade.insideVehicle)return detonateInside(grenade,scene,state,deps);
   const scale=scene.grid.size*15/scene.grid.distance,point=grenade.position,size=grenade.type==="burningOil"?0.5:1,profile=GRENADE_BLASTS[grenade.type];
   if(point.x<0||point.y<0||scene.width&&point.x*scale>scene.width||scene.height&&point.y*scale>scene.height)return `${grenade.type} grenade detonated outside the scene; GM resolves off-scene effects.`;
-  if(grenade.type==="concussion"){const planned=await concussion(grenade,scene,state,deps);state.pending.push(...planned.hits);return planned.report;}
+  if(grenade.type==="concussion"||grenade.type==="flash"){const planned=await (grenade.type==="flash"?flash:concussion)(grenade,scene,state,deps);state.pending.push(...planned.hits);return planned.report;}
   const planned=profile?await blast(grenade,scene,state,deps):null,report=planned?.report??"";
   const commit=()=>{if(planned){state.pending.push(...planned.hits);grenade.blastRoll=planned.roll;}};
   if(profile&&!profile.cloud){commit();return report;}
@@ -567,7 +627,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
     skill:vehicleGunnery(gunner.system),
     computer,
     maneuver:-(local.maneuver??0),
-    visibility:personalImpairment(gunner.system).penalty+lit.night+lit.blinded+vision.paint-cloudSteps(crossed),
+    visibility:sightPenalty(gunner.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),
     // A vehicle weapon: airborne -2.
     other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+airborneFireModifier(local)+(local.paintedUntil>=state.turn?-2:0)
   };

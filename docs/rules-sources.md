@@ -1800,8 +1800,11 @@ integration, or world writes (respecting the #19 admission gate):
   `construction.cycle-armor`)**: `cycle` and `openTop` riders are treated as
   exposed to pedestrian blast/needle radii and status clouds unless shielded by
   explicit external solid cover, gas protection, or flash obstruction.
-  `enclosedIntact` occupants are shielded from pedestrian blasts, concussion,
-  flash, and irritant gas. As a bounded interpretation, `enclosedBreached`
+  `enclosedIntact` occupants are shielded from pedestrian blasts, concussion
+  and irritant gas; they see a night flash when sight and smoke/paint are clear
+  (corrected for Sacha's ruling of December 24, 2026, Q3 on #19: people inside
+  cars are blinded by a flash). The irritant-gas readings here are revisited
+  with the tear gas slice. As a bounded interpretation, `enclosedBreached`
   occupants receive the `+3` opening/breached-armor concussion modifier, take no
   direct 1-inch concussion injury, and are exposed to irritant gas (unless
   masked) and night flash when sight and smoke/paint are clear; direct
@@ -6449,8 +6452,10 @@ Sacha's rulings, December 24, 2026 (Q1 and Q2 on #19, follow-up slice):
 The coordinator's readings (not Sacha's rulings):
 - Bonuses don't add up; the best single one applies. A solid object anywhere on
   the line gives +5 even if an open door or window is on it too.
-- "Nothing for rubble" means the rubble mark, or standing in a rubble Region,
-  gives +0. A wall or door on the line still counts for that person.
+- "Nothing for rubble" means the GM's rubble mark gives +0. A wall or door on
+  the line still counts for that person. (The coordinator also read standing in
+  a rubble Region as +0; the concussion code reads no Regions for cover, so
+  that needs no code.)
 - Armor that can't be read stays reported to the GM.
 
 Implementation choices for the follow-up slice (open for review):
@@ -6486,3 +6491,58 @@ Implementation choices:
   as for manually applied effects.
 
 Tests: `tests/concussion-grenade.test.mjs`.
+
+## Flash grenades, December 24, 2026 (Issue #19, slice 2)
+
+Classic (2014) p. 36, with the searchlight blindness of p. 59. At night, a flash
+grenade blinds every person within 2" who has a line of sight to it, for 1
+second, or 2 with light-intensifier goggles. People with no line of sight are
+immune, and smoke and paint block the line. A flash does nothing in daylight.
+Code: `module/rules/flash-grenade.mjs` (`flashExposure`, using the reviewed
+`flashEffects` durations), `flash` in `module/services/grenades.mjs` and
+`sightPenalty` in `module/rules/personal-effects.mjs`. The flash charge
+preset ($150, 1 GE) and the grenade launcher now accept it; tear gas and foam
+stay gated.
+
+Sacha's ruling, December 24, 2026 (Q3 on #19): "people inside cars are affected
+too, works like a searchlight". As put to Sacha: anyone in a car with a clear
+line to the grenade is blinded through the windows, at -10 to fire, and a
+blinded driver's maneuvers are D3 harder.
+
+The coordinator's readings (not Sacha's rulings):
+- Everyone within 2" is covered: pedestrians, exposed riders, sidecar
+  passengers and enclosed occupants. People aboard a vehicle are measured and
+  traced to its counter, as for concussion, and share its line: one counter
+  cannot tell one seat from another.
+- A see-through wall or an open door does not block the line; solid walls and
+  vehicle counters do. The GM's "safe" mark has no line; "peeking" and rubble
+  have one unless a wall blocks it.
+- Unlike a searchlight, a flash also blinds people on foot, so the -10 applies to
+  their hand weapons, tripod weapons and throws too. A person blinded both by a
+  flash and by a searchlight takes the -10 once.
+- A flash going off inside a vehicle blinds everyone in it at night and nobody
+  outside.
+- "Night" is the encounter's night combat setting, the one the darkness penalty
+  uses.
+
+Implementation choices:
+- Walls are classified as for concussion: see-through when sight is None or
+  Limited, or Proximity or Distance with a sight threshold; solid otherwise.
+- The cloud check traces from the blast on the ground to a person's eyes: 5 ft
+  for someone on foot, the vehicle body height for people aboard. Any length of
+  smoke or paint on that line blocks it; burning oil does not.
+- The holder of a live flash grenade always has a line to it.
+- "Light-intensifier goggles" are the worn night-enhancement goggles, alone or
+  combined with a filter mask, as the GM's manual exposure already reads them.
+- Blindness is the personal `blind` clock, which already gives the -10 for
+  every attack by that person (automatic fire excepted). It is a queued hit with
+  no roll, written by the active GM in one update carrying the hit's marker, and
+  combines with a running clock by keeping the longer. Like concussion clocks
+  it gets one extra phase (`phaseOffset` 1), because grenade hits resolve before
+  the phase end's clock tick.
+- A driver who is personally blind, from a flash or the GM's manual exposure,
+  now maneuvers at +D3 as a searchlight-blinded driver does. The -10 from a
+  searchlight is no longer added on top of a person's own blindness, in every
+  attack that takes both.
+
+Tests: `tests/flash-grenade.test.mjs`.

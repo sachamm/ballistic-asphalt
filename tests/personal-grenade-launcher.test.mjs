@@ -28,7 +28,7 @@ test("launcher loading keeps exact order, enforces five rounds and charges only 
   assert.deepEqual(paid.nextRounds,["smoke","fragmentation:impact","thermal","paint:impact"]);assert.equal(paid.addedCost,100+20+50);
   assert.throws(()=>planPersonalLauncherLoad(loaded(paid.nextRounds),{rounds:["smoke","smoke"],paid:true}),/5-round capacity/);
   assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:Array(6).fill("smoke")}),/at most 5/);
-  assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:["flash"]}),/grenade payload/);
+  assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:["foam"]}),/grenade payload/);
   assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:[],paid:true}),/at least one/);
   assert.throws(()=>personalLauncherRounds({...empty(),ammunition:{value:1,max:5}}),/exact grenade load order/);
   assert.throws(()=>personalLauncherRounds({...empty(),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),/single five-round load/);
@@ -301,7 +301,7 @@ test("the sheet readout separates invalid launcher records from repairable load 
   const {personalLauncherSummary}=await import("../module/rules/personal-grenade-launcher.mjs");
   assert.match(personalLauncherSummary({...empty(),ammunition:{value:0,max:6}}),/^Invalid launcher record \(Launcher capacity must be/);
   assert.match(personalLauncherSummary({...empty(),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),/^Invalid launcher record \(Hand-held grenade launchers use a single five-round load\.\)/);
-  assert.equal(personalLauncherSummary({...empty(),ammunition:{value:1,max:5},grenadeRounds:["flash"]}),"Load order needs repair: replace it during setup");
+  assert.equal(personalLauncherSummary({...empty(),ammunition:{value:1,max:5},grenadeRounds:["foam"]}),"Load order needs repair: replace it during setup");
 });
 
 const ledgerKey=changes=>Object.keys(changes).some(key=>key.startsWith("system.campaign.ledger."));

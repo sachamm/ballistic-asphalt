@@ -147,7 +147,8 @@ export function riderExposureProfile(riderKind, {
       concussionCover: "intactVehicle",
       concussionInjuryExposed: false,
       gasExposed: false,
-      flashExposed: false,
+      // Sacha (2026-12-24, Q3): a flash blinds people inside cars through the windows.
+      flashExposed: lineOfSight === "clear" && smokeOrPaint === "clear",
       goggles
     };
   }

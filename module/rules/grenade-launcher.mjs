@@ -11,6 +11,7 @@ export const IMPACT_FUSE_COST = 50;
 // status grenades (flash/irritant/foam) stay excluded.
 export const SUPPORTED_LAUNCHER_GRENADES = Object.freeze({
   concussion: 40,
+  flash: 150,
   smoke: 20,
   paint: 20,
   burningOil: 75,
