@@ -21,6 +21,9 @@ export const backUnitStrikeOn=item=>packBatteryItem(item)?PACK_BATTERY.strikeOn:
 // tripod gear can be moved.
 export const takingOffBattery=(item,mode)=>packBatteryItem(item)&&item.system.wearMode==="worn"&&mode!=="worn";
 // The fire checks a battery has waiting for this turn's end. Checks counted in another turn or encounter are stale.
+// Moving a battery between the hands and the back touches nothing on the ground, so someone aboard a vehicle can do
+// it during an encounter. Setting it down or picking it up is done on foot.
+export const batteryBackSwap=(item,mode)=>packBatteryItem(item)&&["worn","carried"].includes(item.system.wearMode??"carried")&&["worn","carried"].includes(mode);
 export const batteryFireChecks=(item,turn)=>item.system.fireTurn===turn?item.system.fireChecks??0:0;
 export const batteryIgnites=die=>{if(!Number.isSafeInteger(die)||die<1||die>6)throw new Error("Battery fire die must be 1 to 6.");return die<=PACK_BATTERY.fireOn;};
 export const backUnitBulk=(item,mode)=>fieldRadioItem(item)?(choice(mode,["carried","worn"],"field radio mode"),FIELD_RADIO_BULK):portableKitBulk(mode);

@@ -133,6 +133,24 @@ test("in play a battery worn by someone aboard a vehicle is checked and burns to
   const health=p.system.health.value;
   assert.match(String(await phases(5)),/worn and on fire/);
   assert.equal(p.system.health.value,health-1);
+  // Aboard, the battery comes off the back into the hands as a firing action; it is not set down on the ground.
+  assert.equal(tripodChangeBlocker({person:p,item:cell,mode:"carried",items:p.items,state:encounter()}),null);
+  assert.match(tripodChangeBlocker({person:p,item:cell,mode:"laidDown",items:p.items,state:encounter()}).reason,/while on foot/);
+  await assert.rejects(command("changeTripod",p,{itemId:cell.id,mode:"laidDown"}),/while on foot/);
+  assert.match(String(await command("changeTripod",p,{itemId:cell.id,mode:"carried"})),/now carried; firing action used/);
+  assert.equal(p.system.lastFired,`${encounter().id}:${encounter().turn}`);
+  assert.notEqual(p.system.pedestrian?.pace,"stationary","no on-foot pace is written for someone aboard");
+  await phases(5);
+  assert.equal(p.system.health.value,health-1);
+});
+
+test("in play a battery already alight is not rolled for again",async()=>{
+  const f=await wearer();await f.change("worn");await command("start");
+  await injurePerson(f.p,1,encounter(),{weaponHit:true,kitInterceptionDie:1});
+  f.cell.system.packBurning=true;f.cell.system.fireChecks=1;f.cell.system.fireTurn=`${encounter().id}:${encounter().turn}`;
+  const report=String(await phases(5));
+  assert.doesNotMatch(report,/was struck this turn/);
+  assert.deepEqual([f.cell.system.fireChecks,f.cell.system.packBurning],[0,true]);
 });
 
 test("in play a destroyed battery can still be taken off, which stops the burning and frees the back",async()=>{

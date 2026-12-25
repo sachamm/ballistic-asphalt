@@ -1414,7 +1414,9 @@ async function packBatteryTurn(person,state) {
     // Checks left from another turn or encounter are cleared without a roll.
     const due=batteryFireChecks(battery,turnKey(state));
     if(!due){await confirmedWrite(()=>battery.update({"system.fireChecks":0,"system.fireTurn":""}),()=>(battery.system.fireChecks??0)===0);continue;}
-    const dice=[];let alight=battery.system.packBurning===true;
+    // One already alight has nothing to roll for.
+    if(battery.system.packBurning===true){await confirmedWrite(()=>battery.update({"system.fireChecks":0,"system.fireTurn":""}),()=>(battery.system.fireChecks??0)===0);continue;}
+    const dice=[];let alight=false;
     for(let check=0;check<due&&!alight;check++){const die=(await roll("1d6")).total;dice.push(die);alight=batteryIgnites(die);}
     const patch={"system.fireChecks":0,"system.fireTurn":"",...(alight?{"system.packBurning":true}:{})};
     const saved=await confirmedWrite(()=>battery.update(patch),()=>(battery.system.fireChecks??0)===0&&(!alight||battery.system.packBurning===true));

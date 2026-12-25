@@ -5230,10 +5230,14 @@ the GM, as for the hand-weapon power pack.
   - Putting it on or taking it off is the tripod position change, and uses the
     turn's firing action, as picking it up does. Worn, it is 3 GE and powers
     the tripod as a carried battery does.
+    Someone aboard a vehicle can move it between the hands and the back in an
+    encounter; setting it down or picking it up is still done on foot. A
+    destroyed battery can be taken off but not put on.
   - One thing is worn on the back: a medical kit, a field radio or a battery.
   - The burn is 1 point of ordinary damage, so body armor takes it first.
   - The page gives no way to put the fire out. Taking the battery off stops
     the damage; the GM puts the fire out with a button on the sheet.
+  - A fire check not rolled because the encounter ended is dropped.
   - A hit outside an encounter makes no fire check. A battery destroyed while
     alight still burns its wearer until it is taken off.
 

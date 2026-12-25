@@ -9,7 +9,7 @@
 import {conscious,controlsAvailable} from "./personal-effects.mjs";
 import {spendShot,rocketPodSize} from "./combat.mjs";
 import {tripodItem,tripodMagazineItem,tripodGearItem,chargedTripodBatteries} from "./personal-tripods.mjs";
-import {takingOffBattery} from "./personal-gear.mjs";
+import {takingOffBattery,batteryBackSwap} from "./personal-gear.mjs";
 import {beamPowerWorking} from "./equipment.mjs";
 import {personalLoad,personalClip} from "./personal-equipment.mjs";
 import {personalLauncherItem,personalLauncherRounds} from "./personal-grenade-launcher.mjs";
@@ -193,11 +193,12 @@ export function tripodFireBlocker({person,weapon,items=[],state,actors=[]}) {
 }
 
 // The on-foot checks shared by deploying, picking up and reloading tripod gear during an encounter.
-function tripodHandlingBlocker(person,state) {
+// aboardOk: the change needs no place on the ground (a battery between the hands and the back).
+function tripodHandlingBlocker(person,state,aboardOk=false) {
   const system=person.system,{ped,boarding,standing,resting:rest}=busy(system,state);
   if(!conscious(system)||boarding||system.personalOperation?.encounter||rest||standing||["sprint","crawl"].includes(ped.pace))return blocker("Finish the pending action, sprint, crawl, standing or rest before changing tripod equipment.","This is possible once that action completes, at a pace other than sprinting or crawling.");
   if(system.lastFired===personalTurnKey(state))return blocker("This character has already used this turn's firing action.","Handle tripod gear next turn.");
-  if(!representedOnFoot(system,state.participants.includes(person.uuid)))return blocker("Deploy or pick up tripod gear while on foot; arrange vehicle cargo between encounters.");
+  if(!representedOnFoot(system,state.participants.includes(person.uuid)))return aboardOk?null:blocker("Deploy or pick up tripod gear while on foot; arrange vehicle cargo between encounters.");
   if(!state.participants.includes(person.uuid))return blocker("Include this pedestrian in the encounter.","Ask the GM to add this character to the encounter.");
   return null;
 }
@@ -205,7 +206,7 @@ function tripodHandlingBlocker(person,state) {
 // Returns null or {reason, remedy} for moving a tripod weapon, magazine
 // or battery to `mode` ("laidDown" deploys it, "carried" picks it up).
 export function tripodChangeBlocker({person,item,mode,items=[],state}) {
-  const handling=state?.active?tripodHandlingBlocker(person,state):null;
+  const handling=state?.active?tripodHandlingBlocker(person,state,batteryBackSwap(item,mode)):null;
   if(handling)return handling;
   if(!tripodGearItem(item)||(item.system.quantity??1)!==1||(!(item.system.durability?.value>0)&&!takingOffBattery(item,mode)))return blocker("Choose an available individual tripod weapon, magazine or battery.",item.system.durability?.value<=0?"This equipment is destroyed.":"");
   if(item.system.wearMode===mode)return blocker("This tripod equipment is already in that position.");

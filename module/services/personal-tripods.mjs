@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {takingOffBattery} from "../rules/personal-gear.mjs";
+import {takingOffBattery,batteryBackSwap} from "../rules/personal-gear.mjs";
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,headingsApproaching,onFootDamage,sustainedLimit,nextSustained,trainingRound} from "../rules/combat.mjs";
@@ -109,7 +109,8 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
   throw new Error("Unsupported tripod equipment action.");
 }
 
-async function onFootPose(actor, payload, state, user, {tokenFor, tokenPose, assertMovementComplete}) {
+// aboardOk: this change needs no place on the ground, so a person aboard a vehicle may make it (no pose is returned).
+async function onFootPose(actor, payload, state, user, {tokenFor, tokenPose, assertMovementComplete}, aboardOk = false) {
   if (actor?.type !== "driver" || !actor.testUserPermission(user, "OWNER")) {
     throw new Error("Own this character to change tripod equipment.");
   }
@@ -126,6 +127,7 @@ async function onFootPose(actor, payload, state, user, {tokenFor, tokenPose, ass
     throw new Error("Finish the pending action, sprint, crawl, standing or rest before changing tripod equipment.");
   }
   if (actor.system.lastFired === `${state.id}:${state.turn}`) throw new Error("This character has already used this turn's firing action.");
+  if (!foot && aboardOk) return {aboard: true};
   if (!foot) throw new Error("Deploy or pick up tripod gear while on foot; arrange vehicle cargo between encounters.");
   if (!state.participants.includes(actor.uuid)) throw new Error("Include this pedestrian in the encounter.");
   await assertMovementComplete(state);
@@ -135,8 +137,8 @@ async function onFootPose(actor, payload, state, user, {tokenFor, tokenPose, ass
 }
 
 export async function changeTripod(actor, payload, state, user, deps) {
-  const pose = await onFootPose(actor, payload, state, user, deps);
   const item = actor.items.get(payload.itemId);
+  const pose = await onFootPose(actor, payload, state, user, deps, batteryBackSwap(item, payload.mode));
   if (!tripodGearItem(item) || (item.system.quantity ?? 1) !== 1 || (item.system.durability.value <= 0 && !takingOffBattery(item, payload.mode))) {
     throw new Error("Choose an available individual tripod weapon, magazine or battery.");
   }
@@ -151,7 +153,7 @@ export async function changeTripod(actor, payload, state, user, deps) {
   // The position and the firing action it uses in one update of the character, read back (#35).
   const key = `${state.id}:${state.turn}`;
   await savePerson(actor, {
-    ...(state.active ? {"system.lastFired": key, "system.pedestrian.pace": "stationary"} : {}),
+    ...(state.active ? {"system.lastFired": key, ...(pose.aboard ? {} : {"system.pedestrian.pace": "stationary"})} : {}),
     items: [itemPatch(item, {"system.wearMode": mode, "system.ge": nextGe, "system.storagePose": replace(mode === "laidDown" ? pose : {})})]
   }, () => item.system.wearMode === mode && (!state.active || actor.system.lastFired === key), `the new position of ${item.name}`);
   return `${actor.name}: ${item.name} now ${mode === "laidDown" ? "deployed" : mode === "worn" ? "worn on the back" : "carried"}${state.active ? "; firing action used" : ""}.`;
