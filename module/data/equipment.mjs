@@ -427,6 +427,14 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   PRESETS[ammunitionVariantKey(weaponKey, variant)] = preset;
 }
 
+// Glow paint bags for the paint bag launcher (Compendium 1990 p. 80): four times the price of a bag, the same weight.
+{
+  const preset = structuredClone(PRESETS.paintGun);
+  preset.name = `${preset.name}, glow paint bags`;
+  preset.flags["ballistic-asphalt"] = {source: {publication: COMPENDIUM, page: 80}};
+  Object.assign(preset.system, {fieldLoad: "glow", ammoCost: preset.system.ammoCost * 4});
+  PRESETS.paintGunGlow = preset;
+}
 // Rounds for the oil bag launcher (Compendium 1990 pp. 80-81): igniting oil at $90 a bag, ice at $40, 5 lb each.
 // Each is a weapon entry of its own: the launcher sold loaded with that round.
 for (const [key, label, page, groundField, ammoCost] of [["oilGunFlaming", "igniting oil bags", 80, "burningOil", 90], ["oilGunIce", "ice bags", 81, "ice", 40]]) {

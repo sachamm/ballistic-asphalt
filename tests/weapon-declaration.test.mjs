@@ -12,7 +12,7 @@ const texts=items=>weaponDeclaration(items).map(entry=>entry.text);
 test("every catalogue vehicle weapon falls under its heading (Classic pp. 55-56, Compendium pp. 76 and 78, 1992 catalogue pp. 200-202)",()=>{
   const expected={
     smallBore:["gun","rotary","cannon","recoilless","scatterGun","dartGun","lightGun","heavyGun"],
-    largeBore:["antiArmor","grenadeLauncher","spikeProjector","heavyCannon","heavyRecoilless","oilGun","paintGun","oilGunFlaming","oilGunIce"],
+    largeBore:["antiArmor","grenadeLauncher","spikeProjector","heavyCannon","heavyRecoilless","oilGun","paintGun","paintGunGlow","oilGunFlaming","oilGunIce"],
     rocket:["rocket","lightRocket","mediumRocket","miniRocket","rocketPod","microLauncher","launcher","superRocket","radarMissile","wireMissile",
       ...["rocket","mediumRocket","lightRocket","miniRocket"].flatMap(key=>[1,2,3].map(size=>`${key}Magazine${size}`))],
     laser:["lightLaser","mediumLaser","laser","heavyLaser","infraredLightLaser","infraredMediumLaser","infraredLaser","infraredHeavyLaser","xrayLaser","heavyXrayLaser","targetingLaser"],

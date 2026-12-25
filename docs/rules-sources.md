@@ -8105,7 +8105,8 @@ read with the searchlight conditions, so it applies to vehicle weapons, hand wea
 - A searchlight on the target still removes the whole night entry.
 - Only vehicles are marked, as the page speaks of a vehicle. A person on foot who walks through the cloud is not.
 - Grenades are aimed at a point, not at a vehicle, and get no benefit.
-- The page offers this paint for any paint weapon. Only the dispenser is entered; the pigment capsule is not.
+- The page offers this paint for any paint weapon. The dispenser is entered here; the paint bag launcher's glow
+  bags came later (see "Glow paint bags for the paint bag launcher"). The pigment capsule is not entered.
 
 **Still not entered from pp. 80–81 and 90, each for want of a rule.**
 - Flare rounds: they light an area, and no area lighting exists yet (entered later, see "Flare rounds" below).
@@ -10186,3 +10187,17 @@ within 2 inches, nothing else. The same cover applies: a vehicle or wall between
   no burst here damages vehicle parts by halves. Left for Sacha's reading.
 
 Tests: `tests/dart-discharger.test.mjs`.
+
+## Glow paint bags for the paint bag launcher, December 25, 2026 (Issue #27)
+
+Source: Compendium, second edition (1990), p. 80; the launcher, p. 77. Hidden in a world until its GM allows the
+publication. Entered as the paint bag launcher sold with glow paint bags (`paintGunGlow`): $100 a bag, four times
+the plain bag's $25, and the same 5 lb.
+
+- A bag that hits a vehicle coats it as a paint bag does and also marks it as glowing for the rest of the
+  encounter, as glow paint from the dispenser does.
+- The field it leaves, on the ground or under a vehicle, is glow paint: a vehicle that drives through it is coated
+  and marked.
+- A missed bag marks nothing.
+
+Tests: `tests/field-guns.test.mjs`.

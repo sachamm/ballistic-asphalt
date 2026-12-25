@@ -79,7 +79,7 @@ import {capacitorsFitted,capacitorsCounted,plantDpChange} from "../rules/capacit
 import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
 import {surgeProtectedAtHit} from "../rules/surge-protector.mjs";
 import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
-import {groundFieldOf,FIELD_GUN_VEHICLE_PENALTY,GROUND_FIELD_SIZE,UNDER_FIELD,coatFor,underFieldKind,paintPenalty} from "../rules/field-guns.mjs";
+import {groundFieldOf,glowBag,FIELD_GUN_VEHICLE_PENALTY,GROUND_FIELD_SIZE,UNDER_FIELD,coatFor,underFieldKind,paintPenalty} from "../rules/field-guns.mjs";
 import {CLOUD_BOMB_TO_HIT,CLOUD_BOMB_FUSE,CLOUD_BOMB_DAMAGE,CLOUD_BOMB_BURST_RADIUS,isCloudBomb,cloudBombMixes,cloudBombRecord,cloudBombDue} from "../rules/cloud-bombs.mjs";
 import {heavyShocksFitted,shockedHazard} from "../rules/heavy-shocks.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
@@ -1960,9 +1960,9 @@ async function applyEffectHit(person,hit,progress) {
 async function applyCoatHit(vehicle,hit,progress) {
   if(vehicle.type!=="vehicle")throw new Error(`${vehicle.name} is not a vehicle, so it cannot be coated; nothing was applied. ${RECONCILE}`);
   if(stepDone(vehicle,progress,"coat")!==undefined)return `${vehicle.name}: this bag's coat already applied`;
-  const local=vehicle.system.turnState??{},until=hit.coat.until,longer=Number.isFinite(until)&&until>(local.paintedUntil??0),double=hit.coat.double===true&&Number.isFinite(until)&&until>(local.paintedDouble??0);
-  await stepUpdate(vehicle,progress,"coat",{...(longer?{"system.turnState.paintedUntil":until}:{}),...(double?{"system.turnState.paintedDouble":until}:{})},`${vehicle.name}'s coat`);
-  return `${vehicle.name}: ${hit.cause??"bag"}; ${longer||double?`${hit.coat.double===true?"-4":"-2"} to hit through turn ${until}`:"already coated at least as long"}.`;
+  const local=vehicle.system.turnState??{},until=hit.coat.until,longer=Number.isFinite(until)&&until>(local.paintedUntil??0),double=hit.coat.double===true&&Number.isFinite(until)&&until>(local.paintedDouble??0),glow=hit.coat.glow===true&&local.glowing!==true;
+  await stepUpdate(vehicle,progress,"coat",{...(glow?{"system.turnState.glowing":true}:{}),...(longer?{"system.turnState.paintedUntil":until}:{}),...(double?{"system.turnState.paintedDouble":until}:{})},`${vehicle.name}'s coat`);
+  return `${vehicle.name}: ${hit.cause??"bag"}; ${longer||double?`${hit.coat.double===true?"-4":"-2"} to hit through turn ${until}`:"already coated at least as long"}${hit.coat.glow===true?"; it glows for the rest of the encounter":""}.`;
 }
 // A foam grenade's effect on one vehicle (Classic pp. 33, 36), as one marked
 // update: its fire put out, its windows foamed, or both. Foamed windows use
@@ -3803,7 +3803,7 @@ async function strike(shot,count,state,{beam=false}={}) {
   // A bag of oil or paint that hits a vehicle does no damage: it coats the facing it strikes (Compendium 1990 p. 77).
   if(groundFieldOf(data)&&!ground) {
     const struck=attacks.some(attack=>attack.hit),coat=struck?coatFor(groundFieldOf(data),side,state.turn):null;
-    if(coat)hits.push({actorUuid:targetActor,amount:0,coat:{...coat,field:groundFieldOf(data)},cause:groundFieldOf(data)==="paint"?"paint bag":"oil bag"});
+    if(coat)hits.push({actorUuid:targetActor,amount:0,coat:{...coat,field:groundFieldOf(data),...(glowBag(data)?{glow:true}:{})},cause:groundFieldOf(data)==="paint"?"paint bag":"oil bag"});
     return {attacks,hits,damage,burstReports,bag:struck};
   }
   // A shot aimed at a pod: a hit strikes the pod, a miss by one or two strikes that side (Compendium 1990 p. 83).
@@ -3859,7 +3859,7 @@ function resolveShot(actor,shot,rolled,state) {
   if(bagField&&bagHit) {
     // On the ground: a square field centred on the point. On a vehicle: the usual counter under it, along its length.
     const kind=ground?bagField:underFieldKind(bagField),under=ground?null:shot.second,at=ground?point:{x:under.x,y:under.y},long=(ground?GROUND_FIELD_SIZE:UNDER_FIELD.length)*scale,wide=(ground?GROUND_FIELD_SIZE:UNDER_FIELD.width)*scale,name=roadNames[kind];
-    const fields=[{scene:source.parent,name:`${name} field`,at,data:{x:at.x*scale-wide/2,y:at.y*scale-long/2,rotation:ground?0:under.rotation,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:{paint:"#c9a34b",oil:"#292535",burningOil:"#292535",ice:"#bfe3f2"}[kind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(ground?source:target)),flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:[]},state)}}}}];
+    const fields=[{scene:source.parent,name:`${name} field`,at,data:{x:at.x*scale-wide/2,y:at.y*scale-long/2,rotation:ground?0:under.rotation,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:{paint:"#c9a34b",oil:"#292535",burningOil:"#292535",ice:"#bfe3f2"}[kind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(ground?source:target)),flags:{[ID]:{hazard:hazardState({kind,...(glowBag(data)?{load:"glow"}:{}),...hazardTiming(kind,state),created:state.turn,checked:[]},state)}}}}];
     const coat=own.find(hit=>hit.coat)?.coat;
     return {weapon,patch:{...spent,"system.lastTarget":automatic||ground?"":target.uuid,"system.sustained":automatic||ground?0:nextSustained(shot.sustained,weapon.system)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${ground?`a ${GROUND_FIELD_SIZE} by ${GROUND_FIELD_SIZE} inch ${name} field ${placed?"placed":"could not be placed"}.`:`${coat?`it is coated${coat.double?", heavily,":""} through turn ${coat.until} (${queueStatus(own,queued)}); `:""}a ${name} field ${placed?"is left":"could not be left"} under it.`}`};
   }
