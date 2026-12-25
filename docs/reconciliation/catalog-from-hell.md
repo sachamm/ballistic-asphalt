@@ -79,7 +79,8 @@ These need no missing book.
 | Weapon stabilizer for the vehicle's own maneuvers | Halves the fire modifier from maneuvers | No | 77 |
 | Extended cab for a pickup | Extra spaces and a changed armor price | Part | 71 |
 | Snow tires | A tire that lowers ice and snow hazards | Yes | 85 |
-| Compact television, large galley, cargo racks | Description, cost and weight; racks have their own DP | Data | 67, 72, 79 |
+| Compact television, large galley | Description, cost and weight | Yes | 67, 72 |
+| Cargo rack for a pickup | Eight cargo spaces outside the body; a target of its own; cargo lost with it | Yes | 79 |
 | Poison-gas and radiation detector | Toxic gas rules | No | 73, 140 |
 | Laser communication set | Radio rules | No | 76 |
 | Bayonet use, axe, hatchet, chainsaw, machete, spear | Hand-weapon data; the chainsaw can break | Part | 133 |

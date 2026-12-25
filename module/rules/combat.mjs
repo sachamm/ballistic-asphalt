@@ -50,14 +50,14 @@ export function attackModifiers({ range, firerSpeed = 0, targetSpeed = 0, effect
   [range, firerSpeed, targetSpeed, effectiveSpeed, maneuver].forEach(value => nonnegative(value, "Attack input"));
   [skill, computer, sustained, size, visibility, other].forEach(value => finite(value, "Modifier"));
   finite(sustainedMax, "Sustained fire limit", { min: 2, max: 3, integer: true });
-  choice(target, ["body", "tire", "turret", "ground", "pedestrian", "searchlight", "pod"], "target location");
+  choice(target, ["body", "tire", "turret", "ground", "pedestrian", "searchlight", "pod", "rack"], "target location");
   return {
     range: range < 1 ? 4 : -Math.floor(range / 4),
     stationaryFirer: firerSpeed === 0 ? 1 : 0,
     stationaryTarget: targetSpeed === 0 ? 1 : 0,
     speed: effectiveSpeed < 30 ? 0 : -Math.min(6, Math.floor((effectiveSpeed - 20) / 10)),
     skill, computer, maneuver: -maneuver, sustained: Math.min(sustainedMax, Math.max(0, sustained)),
-    location: {body: 0,tire: -3,turret: -2,ground: 4,pedestrian: -3,searchlight: -3,pod: -2}[target],
+    location: {body: 0,tire: -3,turret: -2,ground: 4,pedestrian: -3,searchlight: -3,pod: -2,rack: -4}[target],
     size, visibility, other
   };
 }

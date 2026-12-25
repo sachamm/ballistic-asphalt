@@ -329,6 +329,9 @@ export const VEHICLE_ENTRIES=[
   {publication:"catalog-from-hell-1992",page:72,rows:{
     deluxeGalley:[2000,500,8,1]
   }},
+  {publication:"catalog-from-hell-1992",page:79,rows:{
+    cargoRack:[150,25,0,3]
+  }},
   {publication:"catalog-from-hell-1992",page:89,rows:{
     tireChains:[0,0,0,1]
   }}
