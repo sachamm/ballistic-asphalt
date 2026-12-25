@@ -167,7 +167,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Add the p. 47 hand-held grenade launcher: ordered five-round loads, paid
   rounds, spare five-round clips with the one-turn reload (p. 45), on-foot
   firing through the shared grenade flight/landing/fuse lifecycle
-  (firing from inside a vehicle and live verification remain open).
+  and firing from a vehicle at the p. 34 hand-weapon penalties (live
+  verification remains open).
 - [x] Add the p. 47 walkie-talkie as carried gear with its price, bulk and range;
   Classic gives it no action or procedure to automate.
 - [x] Verify deterministic grenade flight/timer clocks, natural-roll deviation,

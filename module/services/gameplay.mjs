@@ -2230,7 +2230,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="pickUpGrenade")return pickUpGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(action==="throwOutGrenade")return throwOutGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,saveEncounter});
   if(action==="loadPersonalGrenadeLauncher")return loadPersonalGrenadeLauncher(actor,payload,encounter(),user,{readEncounter:encounter});
-  if(action==="firePersonalGrenadeLauncher")return firePersonalGrenadeLauncher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,saveEncounter,readEncounter:encounter});
+  if(action==="firePersonalGrenadeLauncher")return firePersonalGrenadeLauncher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,saveEncounter,readEncounter:encounter});
   if(action==="setGrenadeTimer")return setGrenadeTimer(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(["wearPersonalVision","recordPersonalPaint","cleanPersonalVision"].includes(action))return personalVisionAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="wearPersonalArmor")return wearPersonalArmor(actor,payload,encounter(),user);

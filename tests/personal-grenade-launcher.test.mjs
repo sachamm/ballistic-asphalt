@@ -94,7 +94,7 @@ test("launcher purchases and firing reject unsafe or unsupported states without 
   await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:30}),/twenty|20 inches/);
   assert.equal(item.system.ammunition.value,1);
   p.system.onFoot=false;
-  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/on-foot/);
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/Record this character's occupied vehicle/);
   assert.deepEqual(item.system.grenadeRounds,["thermal"]);
 });
 
@@ -457,7 +457,7 @@ test("the sheet shows the launcher's effective to-hit number and range from the 
   assert.throws(()=>planPersonalLauncherShot({...loaded(["smoke"]),maxRange:12},{origin:{x:0,y:0},target:{x:0,y:13}}),/12 inches/);
   const {readFileSync}=await import("node:fs");
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/On foot only: \{\{launcherRange\}\}-inch maximum, landing roll against \{\{launcherToHit\}\}/);
+  assert.match(template,/<p>\{\{launcherRange\}\}-inch maximum, landing roll against \{\{launcherToHit\}\}/);
   assert.doesNotMatch(template,/twenty-inch maximum, landing roll against 7/);
 });
 
@@ -567,7 +567,7 @@ test("a character who boards during the token lookup cannot fire the launcher",a
   const {p,item}=await launcherInEncounter();
   const active=p.getActiveTokens.bind(p);let calls=0;
   p.getActiveTokens=(...args)=>{if(++calls===1)p.system.onFoot=false;return active(...args);};
-  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/on-foot participant/);
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/changed position/);
   assert.equal(calls,1);assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(p.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
 });
 
@@ -659,7 +659,7 @@ test("the setup control is labelled as replacing the load",async()=>{
 });
 
 test("a character who boards or a launcher destroyed during the shot's writes records no grenade",async()=>{
-  for(const [change] of [[(p)=>{p.system.onFoot=false;},/on-foot participants/],[(p,item)=>{item.system.durability.value=0;},/destroyed/],[(p,item)=>{item.system.storedIn="pack";},/Retrieve this launcher|Repair the invalid backpack/],[(p,item)=>{item.system.magazines=[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}];},/single five-round load/],[(p,item)=>{item.system.ge=40;},/Reduce this loadout/]]) {
+  for(const [change] of [[(p)=>{p.system.onFoot=false;},/changed position/],[(p,item)=>{item.system.durability.value=0;},/destroyed/],[(p,item)=>{item.system.storedIn="pack";},/Retrieve this launcher|Repair the invalid backpack/],[(p,item)=>{item.system.magazines=[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}];},/single five-round load/],[(p,item)=>{item.system.ge=40;},/Reduce this loadout/]]) {
     resetGameplay();
     const {p,item}=await launcherInEncounter();
     const update=p.update.bind(p);let armed=true;

@@ -55,12 +55,20 @@ export function occupiedVehicleRefusal(person,state,actors,purpose) {
 
 // Throwing from an occupied vehicle (Classic p. 35), up to the chosen grenade.
 // `local` is the carrier's turn state.
-export function vehicleThrowRefusal(person,state,actors,localOf=carrier=>carrier.system.turnState??{}) {
+export function vehicleThrowRefusal(person,state,actors,localOf) {
+  return vehicleAimRefusal(person,state,actors,localOf,"throwing a grenade");
+}
+// Firing a hand-held launcher from an occupied vehicle (Classic p. 34), up to
+// the launcher itself. `checkAction` is false once the shot has spent the action.
+export function vehicleLauncherRefusal(person,state,actors,localOf,{checkAction=true}={}) {
+  return vehicleAimRefusal(person,state,actors,localOf,"firing a grenade launcher",checkAction);
+}
+function vehicleAimRefusal(person,state,actors,localOf=carrier=>carrier.system.turnState??{},act,checkAction=true) {
   const system=person.system;
   if(!controlsAvailable(system))return "This character cannot operate weapon controls.";
-  if(system.personalOperation?.encounter||system.boarding?.encounter)return "Finish the pending action before throwing a grenade.";
-  if(system.lastFired===turnKey(state))return "This character has already used this turn's firing action.";
-  const {refusal,carrier}=occupiedVehicleRefusal(person,state,actors,"throwing a grenade from it");
+  if(system.personalOperation?.encounter||system.boarding?.encounter)return `Finish the pending action before ${act}.`;
+  if(checkAction&&system.lastFired===turnKey(state))return "This character has already used this turn's firing action.";
+  const {refusal,carrier}=occupiedVehicleRefusal(person,state,actors,`${act} from it`);
   if(refusal)return refusal;
   const local=localOf(carrier)??{};
   if(local.specialAimBlocked&&carrier.system.speed!==0)return "This maneuver prevents aimed fire until the vehicle stops.";
@@ -78,7 +86,6 @@ export function vehicleTimerRefusal(person,state,actors) {
   return occupiedVehicleRefusal(person,state,actors,"setting a grenade timer in it").refusal;
 }
 
-export const LAUNCHER_ON_FOOT="Hand-held grenade launchers currently fire only from on-foot participants.";
 // A hand-held grenade launcher item that can be loaded or fired.
 export function launcherItemRefusal(item) {
   if(!personalLauncherItem(item)||item.type!=="weapon")return "Choose a hand-held grenade launcher.";
@@ -97,7 +104,6 @@ function launcherRecordRefusal(item,noun) {
 // The launcher's own firing checks after the encounter checks. A load that
 // cannot be read and the record limits and rounds checks throw their own errors.
 export function launcherFiringRefusal(system,items,item) {
-  if(system.onFoot===false)return LAUNCHER_ON_FOOT;
   if(!controlsAvailable(system))return "This character cannot operate weapon controls.";
   const limit=personalCarryLimit(system);
   if(personalLoad(items,limit)>limit)return `Reduce this loadout to ${limit} GE before firing.`;

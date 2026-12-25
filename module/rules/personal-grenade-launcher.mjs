@@ -48,9 +48,17 @@ export function personalLauncherLimits(data) {
     maxRange:Math.min(PERSONAL_LAUNCHER_MAX_RANGE,finite(data.maxRange??PERSONAL_LAUNCHER_MAX_RANGE,"Launcher maximum range",{min:0}))
   };
 }
+// Firing from a vehicle: p. 34 takes 3 from the driver of a moving vehicle and 1
+// from anyone else aboard, with any hand weapon. The -2 and the natural 2 or 3
+// mishap on p. 35 are for thrown grenades. The vehicle's maneuver, crash and
+// airborne penalties apply as they do to its other hand weapons.
+export function vehicleLauncherModifiers({speed=0,role="passenger",maneuver=0,firePenalty=0,airborne=0}={}) {
+  [speed,maneuver,firePenalty,airborne].forEach(value=>finite(value,"Vehicle firing modifier"));
+  return {vehicle:speed===0?0:role==="driver"?-3:-1,maneuver:-maneuver||0,...(firePenalty?{crash:firePenalty}:{}),...(airborne?{airborne}:{})};
+}
 // Pops the next round in load order and builds the landing-roll modifiers. Launched
 // grenades activate on firing (p. 34); range penalties follow the hand-weapon table.
-export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=0,other=0,delay=1,fuse}={}) {
+export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=0,other=0,delay=1,fuse,aboard={}}={}) {
   const {rounds}=personalLauncherRounds(data);
   if(!rounds.length)throw new Error("The grenade launcher is empty.");
   const range=Math.hypot(finite(target?.x,"Grenade target X")-finite(origin?.x,"Launcher X"),finite(target?.y,"Grenade target Y")-finite(origin?.y,"Launcher Y"));
@@ -64,7 +72,7 @@ export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=
     round:next.type,fuse:next.fuse,delay:timer,range,required,
     remainingRounds:rounds.slice(1),
     ammunition:{...data.ammunition,value:rounds.length-1},
-    modifiers:{range:range<1?4:-Math.floor(range/4)||0,skill,visibility,other}
+    modifiers:{range:range<1?4:-Math.floor(range/4)||0,skill,visibility,other,...aboard}
   };
 }
 

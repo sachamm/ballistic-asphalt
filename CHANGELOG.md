@@ -54,6 +54,10 @@
   takes its personal damage with no vehicle armor between (body armor still
   counts), and a blast payload damages every interior component by the full
   roll.
+- A hand-held grenade launcher can be fired from inside a vehicle, through the
+  side you choose (cycle drivers any way). While the vehicle moves, the driver
+  takes -3 and anyone else aboard -1. It can't be dropped inside like a thrown
+  grenade.
 - A ramp marker can be saved only with an angle that can launch a jump (15–45
   degrees). The vehicle sheet's takeoff angle starts with the marker's angle
   under the counter, and the GM can change it.
