@@ -28,9 +28,11 @@ export function hubPositions(design) {
   return family==="cycle"?[...CYCLE_HUB_POSITIONS]:[...new Set(wheelPositions(design,wheels))].filter(corner=>hubSide(corner));
 }
 // The tire a hub at `corner` covers: the first tire at that position, or on a cycle the centre-line wheel at that end.
+// Only a vehicle whose wheels are all on the centre line is read as a cycle here: a trike's single wheel takes no hub.
 export function hubTireIndex(tires,corner) {
   const own=tires.findIndex(tire=>tire.corner===corner);
-  return own>=0||!hubSide(corner)?own:tires.findIndex(tire=>tire.corner===corner.replace(/-(left|right)$/,""));
+  if(own>=0||!hubSide(corner)||tires.some(tire=>hubSide(tire.corner)))return own;
+  return tires.findIndex(tire=>tire.corner===corner.replace(/-(left|right)$/,""));
 }
 // The most points one hub can carry in an armor type with weight factor `weightFactor`.
 export const hubMaxPoints=(weightFactor=1)=>Math.floor(HUB_WEIGHT_LIMIT/(HUB_WEIGHT*weightFactor)+1e-8);
@@ -78,7 +80,7 @@ export function hubRows(design,items,weightFactor=1) {
 export function hubErrors(items,design) {
   const hubs=installedHubs(items),errors=[];
   // A cycle's wheel takes two hubs, one for each side (p. 85).
-  if(isCycle(design)&&["front","rear"].some(end=>hubs.filter(item=>!data(item).onSidecar&&[`${end}-left`,`${end}-right`].includes(data(item).guardCorner)).length===1))errors.push("A cycle's wheel needs an armored hub on each side: fit the other side or take this one off.");
+  if(isCycle(design)&&["front","rear"].some(end=>new Set(hubs.filter(item=>!data(item).onSidecar&&[`${end}-left`,`${end}-right`].includes(data(item).guardCorner)).map(item=>data(item).guardCorner)).size===1))errors.push("A cycle's wheel needs an armored hub on each side: fit the other side or take this one off.");
   if(hubs.some(item=>(data(item).quantity??1)!==1))errors.push("Record each armored hub as a separate item.");
   if(hubs.some(item=>data(item).onSidecar))errors.push("Armored hubs on a sidecar are not supported yet.");
   const corners=hubs.map(item=>data(item).guardCorner);

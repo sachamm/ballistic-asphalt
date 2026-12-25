@@ -54,6 +54,10 @@ test("a hub goes on an outside wheel that faces a side",()=>{
   // The wheel a cycle's hub covers, and the hub that faces a shot.
   const wheels=[{corner:"front"},{corner:"rear"}],pair=[hub("front-left",2),hub("front-right",3)];
   assert.deepEqual([hubTireIndex(wheels,"front-left"),hubTireIndex(wheels,"rear-right"),hubTireIndex(wheels,"front"),hubTireIndex([{corner:"front-left"}],"front-left")],[0,1,0,0]);
+  // A hub left on a trike never covers its single wheel.
+  const trike=[{corner:"front"},{corner:"rear-left"},{corner:"rear-right"}],reversed=[{corner:"front-left"},{corner:"front-right"},{corner:"rear"}];
+  assert.deepEqual([hubTireIndex(trike,"front-left"),hubForTire([hub("front-left",2)],trike,0,"left"),hubForTire([hub("front-left",2)],trike,0),hubTireIndex(reversed,"rear-left"),hubForTire([hub("rear-left",2)],reversed,2,"left")],[-1,null,null,-1,null]);
+  assert.equal(hubErrors([hub("front-left",2),hub("front-left",3)],cycle).length,2,"two on one side: a duplicate and a missing partner");
   assert.deepEqual([hubForTire(pair,wheels,0,"left")?.id,hubForTire(pair,wheels,0,"right")?.id,hubForTire(pair,wheels,0,"front"),hubForTire(pair,wheels,1,"left"),hubForTire(pair,wheels,0)?.id],["hub-front-left","hub-front-right",null,null,"hub-front-left"]);
   assert.deepEqual(hubErrors([hub("front-left",2),hub("front-right",2)]),[]);
   assert.deepEqual(hubErrors([hub("front-left",2),hub("front-left",3)]),["Install only one armored hub at each wheel position."]);
