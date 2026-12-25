@@ -23,4 +23,4 @@ export function coatFor(field,side,turn) {
 // The field left under a vehicle that was hit. Flaming oil is too thinly spread to light: it leaves plain oil.
 export const underFieldKind=field=>field==="burningOil"?"oil":groundFieldOf({groundField:field});
 // What a coat takes from the fire of those inside (turnState: paintedUntil, paintedDouble).
-export const paintPenalty=(local,turn)=>(local?.paintedUntil??0)>=turn?((local?.paintedDouble??0)>=turn?-4:-2):0;
+export const paintPenalty=(local,turn)=>(local?.paintedUntil??0)>0&&local.paintedUntil>=turn?((local?.paintedDouble??0)>=turn?-4:-2):0;

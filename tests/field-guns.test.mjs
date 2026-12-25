@@ -39,7 +39,7 @@ test("what a bag does to a vehicle, and what it leaves under it",()=>{
   assert.deepEqual(coatFor("paint","front",4),{until:14,double:true},"a paint bag on the front: doubled, for ten turns");
   assert.equal(coatFor("ice","front",4),null);assert.equal(coatFor("smoke","front",4),null);
   assert.deepEqual(["oil","burningOil","paint","ice"].map(underFieldKind),["oil","oil","paint","ice"]);
-  assert.deepEqual([paintPenalty({},3),paintPenalty({paintedUntil:3},3),paintPenalty({paintedUntil:3},4),paintPenalty({paintedUntil:9,paintedDouble:9},3),paintPenalty({paintedUntil:9,paintedDouble:2},3),paintPenalty(undefined,1)],[0,-2,0,-4,-2,0]);
+  assert.deepEqual([paintPenalty({},3),paintPenalty({paintedUntil:3},3),paintPenalty({paintedUntil:3},4),paintPenalty({paintedUntil:9,paintedDouble:9},3),paintPenalty({paintedUntil:9,paintedDouble:2},3),paintPenalty(undefined,1),paintPenalty({},0)],[0,-2,0,-4,-2,0,0]);
 });
 
 // The gunner's car at x 400, y 1200 px (100 px an inch) faces up the scene; the target car, 4 inches ahead, faces it.
@@ -50,7 +50,7 @@ async function range(preset) {
   const source=token(a,400,1200,0),target=token(b,400,800,180);canvas.scene=scene;await command("start");
   const fieldsOf=()=>[...scene.drawings].map(drawing=>({kind:drawing.getFlag("ballistic-asphalt","hazard")?.kind,box:[drawing.x,drawing.y,drawing.shape.width,drawing.shape.height]})).filter(field=>field.kind);
   return {a,b,p,weapon,fieldsOf,
-    ground:modifier=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,person:p.id,targetType:"ground",groundX:4.25,groundY:9,modifier}),
+    ground:(modifier,x=4.25)=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,person:p.id,targetType:"ground",groundX:x,groundY:9,modifier}),
     car:(modifier,extra={})=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier,...extra})};
 }
 
@@ -64,6 +64,14 @@ test("in play a bag that hits a ground square lays a 1 by 1 inch field centred o
     assert.match(String(await f.ground(20)),new RegExp(`a 1 by 1 inch .* field placed`));
     assert.deepEqual(f.fieldsOf(),[{kind,box:[375,850,100,100]}],preset);
   }
+});
+
+test("in play a bag's square field must lie on the scene, and a missed shot at a car lays and coats nothing",async()=>{
+  const f=await range("oilGun");
+  await assert.rejects(f.ground(20,0.3),/Ground X/);
+  assert.match(String(await f.car(-20)),/the bag bursts on the way; nothing is laid/);
+  await phases(5);
+  assert.deepEqual(f.fieldsOf(),[]);assert.equal(f.b.system.turnState.paintedUntil??0,0);
 });
 
 test("in play an igniting oil bag's slick lights a phase after it is laid",async()=>{
