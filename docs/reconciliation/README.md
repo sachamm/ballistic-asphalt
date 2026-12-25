@@ -15,7 +15,9 @@ own words and grouped by the mechanics they need. A page reference shows where t
 | [2036 Catalog Update (1986)](catalog-2036.md) | Reconciled |
 | [2038 Catalog Update (1988)](catalog-2038.md) | Reconciled |
 | [2039 Catalog Update (1989)](catalog-2039.md) | Reconciled |
-| Other owned supplements | Not started |
+| [Dueltrack (1986)](dueltrack.md) | Reconciled |
+| Truck Stop (1983), Deluxe Edition (1985), Sunday Drivers (1982), Classic rules (1990), Catalog from Hell (1992) | Not started |
+| Vehicle guides, Combat Showcase, road atlases | See the [guide and road atlas audit](../guide-atlas-audit.md) (#29) |
 
 Books we have only as a publisher's preview cannot be reconciled. They are listed on
 [#24](https://github.com/sachamm/ballistic-asphalt/issues/24).
@@ -57,7 +59,7 @@ In this order, because each step unlocks more entries than the next. Page refere
 10. **Radar and night sight** (pp. 89–90), then guided missiles (p. 77), automatic targeting and computer gunners
     (pp. 87–88), which depend on them.
 
-### Found only in the catalogues
+### Found only in the other books
 
 The Compendium has no rules for these. For a few carried items it does list a weight (p. 49), as their own pages say. Add
 each one with the step it belongs to.
@@ -67,12 +69,14 @@ each one with the step it belongs to.
 | Camper shell refit, refit price for a high-angle mount | 2 | 2035, pp. 24, 26 |
 | Flak jacket; hand flare launcher as a weapon (its lit area comes with the flare rounds in step 3) | 2 | 2038, pp. 31, 33 |
 | Derringer | 2 | 2039, p. 38 |
+| Bows, crossbows, chains, bat, thrown bricks; the pike and fire bomb need a small rule each | 2 | Dueltrack, p. 16 |
 | Rocket launcher smoke rounds that burst at a set distance; vehicle-piercing hand-weapon ammunition | 3 | 2036, pp. 14, 17 |
 | Fire version of the adhesive mine | 3, after the adhesive mine itself | 2036, p. 33 |
 | High-output cells for cycle and trike plants | 9 | 2036, p. 22 |
 | Chaff rounds | 10 | 2036, p. 15 |
 | Homing beacon, wire-guided missile on a tripod | 10, with guided missiles | 2036, p. 33; 2038, p. 37 |
 | Backpack battery for a tripod laser, silencer, drag chute, damage sensor, deadman switch and radio trigger for a grenade | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38; 2038, p. 14; 2039, p. 32 |
+| Reuse and patching of metal armor; low-tech campaign setting with its two gun mounts | After the list | Dueltrack, pp. 12, 14–17 |
 
 ## Work list for #28
 
@@ -85,6 +89,8 @@ each one with the step it belongs to.
 7. **Hovercraft** (pp. 19–23, 69–71): facing separate from travel direction.
 8. **Helicopters** (pp. 26–27, 38, 72–74): altitude. Bombs and anti-aircraft missiles follow.
 
-Found only in the catalogues: a turbocharger and supercharger in one (2036, p. 37) belongs with step 1.
+Found only in the other books: a turbocharger and supercharger in one (2036, p. 37) belongs with step 1, and so do
+engine upkeep and salvage (Dueltrack, p. 9). Control table columns for handling classes 8 and 9 (Dueltrack, back cover)
+and race starts, laps, pit stops and crews (Dueltrack, pp. 28–30) belong with step 2.
 Foils for large vehicles (2039, p. 28) belong with steps 3 and 4. A torpedo decoy, life jacket and diving gear (2039,
 pp. 9, 30, 31) belong with step 6.
