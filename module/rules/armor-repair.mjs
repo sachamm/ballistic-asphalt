@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Repairing a vehicle's facing armor (issue #275; Classic 2014 pp. 41, 48, 49 and 52, in our words):
+// - "Reweld or patch armor" is a Medium job, and each successful roll restores 3 points (p. 41). Patching is plastic,
+//   rewelding is metal; each layer is its own job, as for wheelguards.
+// - A repaired point costs $50 times the armor's cost modifier, and a third comes off when the vehicle's own mechanic
+//   does the work (p. 52). Plastic uses its repair multiplier (p. 48); metal uses the metal repair multiplier and its
+//   section's finish (module/rules/metal-finish.mjs, #246).
+// - Metal armor loses points as it takes damage (p. 49): current points (`metal`) drop, installed points (`metalMax`)
+//   stay. A repair restores current points up to the installed points, and never past what the armor record shows was
+//   built or bought (installedArmor, #256). A vehicle with no armor record yet can't show that for its metal, so its
+//   metal repair is refused with a reason.
+// Targets: "armor:<facing>" (body plastic, as before), "armor:<facing>:metal", "sidecar:<facing>" and
+// "sidecar:<facing>:metal". Pure: the vehicle's system data is passed in.
+import {choice} from "./validation.mjs";
+import {ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
+import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
+import {ARMOR_EXCEEDS_RECORD} from "./record-locks.mjs";
+
+const FACINGS=["front","rear","left","right","top","underbody"];
+export const METAL_RECORD_MISSING="This vehicle has no record yet of the armor it was built with and bought, so its metal armor can't be repaired. Rebuild it or start an encounter to take the record, then try again.";
+
+export const isFacingArmorTarget=target=>typeof target==="string"&&(target.startsWith("armor:")||target.startsWith("sidecar:"));
+
+// The facing armor a target names, checked for repair: {section, facing, layer, resource:{value,max}, multiplier,
+// label, path}. Throws a refusal the player can act on.
+export function facingArmorRepair(system,target) {
+  const parts=String(target).split(":");
+  if(parts.length<2||parts.length>3)throw new Error("Choose an armor facing.");
+  const section=parts[0]==="sidecar"?"sidecar":"body";
+  const facing=choice(parts[1],FACINGS,"armor facing");
+  const layer=parts[2]===undefined?"plastic":choice(parts[2],["metal"],"armor layer");
+  const design=system?.design??{};
+  if(section==="sidecar") {
+    if(!design.sidecar)throw new Error("This vehicle has no sidecar.");
+    if(system?.sidecar?.attached===false)throw new Error("The sidecar is detached; repair its armor once it is attached again.");
+  }
+  const field=section==="sidecar"?"sidecarArmor":"armor";
+  const armor=system?.[field]?.[facing]??{};
+  const metal=layer==="metal";
+  const value=Number(metal?armor.metal:armor.value)||0,max=Number(metal?armor.metalMax:armor.max)||0;
+  const where=`${section==="sidecar"?"sidecar ":""}${facing}`;
+  if(max<=0)throw new Error(`The ${where} facing has no ${layer} armor to repair.`);
+  // The record bounds what a repair may restore.
+  const record=system?.installedArmor;
+  if(metal&&!record?.recorded)throw new Error(METAL_RECORD_MISSING);
+  if(record?.recorded&&max>(Number(record[section]?.[facing]?.[layer])||0))throw new Error(ARMOR_EXCEEDS_RECORD);
+  const multiplier=metal?metalRepairMultiplier(sectionMetalFinish(design,section)):ARMOR_REPAIR_MULTIPLIERS[section==="sidecar"?(design.sidecarArmorType??"plastic"):(design.armorType??"plastic")];
+  if(!multiplier)throw new Error("This armor type has no repair price.");
+  return {section,facing,layer,resource:{value,max},multiplier,label:`${where}${metal?" metal":""} armor`,path:`system.${field}.${facing}.${metal?"metal":"value"}`};
+}

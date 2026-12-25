@@ -5709,8 +5709,8 @@ My implementation readings, not confirmed by Sacha:
   purchase quotes. Metal wheelguard armor also halves lasers when the finish
   is LR.
 - Finished metal worn to 0 points halves nothing, as with absent LR plastic.
-- Only wheelguard metal can be repaired at present (facing metal has no
-  repair job yet), so the repair price change applies there.
+- The repair price change applies to wheelguard metal and, since #275, to
+  metal on the body's and the sidecar's facings.
 
 Code: `module/rules/metal-finish.mjs`, `penetrateArmor` in
 `module/rules/combat.mjs`, and the `layer: "metal"` path of
@@ -6262,6 +6262,56 @@ live (see [live verification](live-verification.md)). Nothing since then has bee
 - the first-build locks in a real client;
 - clearing the service record on new copies and imports;
 - the garage option and its chat line.
+
+## Repairing facing metal and sidecar armor, December 24, 2026 (Issue #275)
+
+The #23 close-out audit found that metal on a vehicle's facings had no repair
+job, and neither layer of a sidecar's armor did. Classic 2014, in our words:
+- **Job (p. 41).** Rewelding or patching armor is Medium. Each successful roll
+  restores 3 armor points, and each attempt takes the mechanic's usual time
+  (an hour, or 30 minutes at Mechanic +3).
+- **Price (p. 52).** Armor damage is repaired at $50 a point times the
+  armor's cost modifier. A third comes off the price when the vehicle's own
+  mechanic does the work, as every service repair here assumes.
+- **Modifiers.** Plastic uses its repair multiplier (p. 48): fireproof and
+  laser-reflective twice, the combined type four times. Metal uses the
+  existing metal repair multiplier of 2.5 (the reading recorded for wheelguard
+  metal), doubled for a laser-reflective finish (Sacha, 2026-12-23, #246),
+  using the finish of the section the metal is on.
+- **What a repair restores (p. 49).** Metal loses a point for each 6 on the
+  damage dice, so its current points drop while its installed points stay.
+  A repair raises current points toward the installed points and never above
+  them.
+
+How it works:
+- **Targets.** `armor:<facing>:metal` for body metal, and
+  `sidecar:<facing>` and `sidecar:<facing>:metal` for an attached sidecar.
+  Body plastic keeps `armor:<facing>`. Each layer is its own job, as for
+  wheelguards. The sheet's service list offers each layer that has armor
+  installed. The pure check is `facingArmorRepair` in
+  `module/rules/armor-repair.mjs`. The service and the readiness explanation
+  both use it.
+- **The armor record bounds a repair** (`installedArmor`, #256). A repair
+  is refused while a facing's installed points are above the record, for
+  either layer and either section. Metal also needs the record itself. A
+  vehicle with no record yet, because it was never built or was built before
+  the record existed, can't show its metal was built or bought, so its metal
+  repair is refused. The message says to rebuild or start an encounter, which
+  takes the record. Plastic repair keeps working without a record, as it did
+  before.
+- **Everything else is the existing armor repair.** The funds are checked
+  before the roll, a failed roll records time without charging, and a
+  success saves the points, the log and the payment in one update on the
+  GM's queue. Owners and the GM may ask (#259), and any tools may be used,
+  garage tools included (#273). A detached sidecar's armor is refused until
+  the sidecar is attached again.
+
+Readings, not rulings:
+- Metal worn to 0 points can be rewelded, as plastic at 0 can be patched.
+- The sidecar's repair price is the same flat $50 a point as the body's. Page
+  52 gives a flat price per hit, not one tied to the frame's armor cost.
+
+Tests: `tests/armor-repair.test.mjs`. Not yet checked in live Foundry.
 
 ## Concussion grenades, December 24, 2026 (Issue #19, slice 1)
 
