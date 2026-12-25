@@ -20,7 +20,7 @@ import {STORED_ARMOR_KIND} from "../rules/armor-type-change.mjs";
 import {assertRefitRequester} from "../rules/refit-access.mjs";
 import {installStoredArmor} from "./armor-removal.mjs";
 import {REMOVAL_PENDING,refitPartIds} from "../rules/sidecar-removal.mjs";
-import {builtTires} from "../rules/tire-change.mjs";
+import {builtTires,sameTireSpec} from "../rules/tire-change.mjs";
 import {armorRecord,assertArmorWithinRecord,sectionRecord} from "../rules/record-locks.mjs";
 // The vehicle's armor record, or its current armor for a vehicle not yet recorded.
 const installedArmorOf=actor=>actor.system.installedArmor?.recorded?foundry.utils.deepClone(actor.system.installedArmor):armorRecord(actor.system);
@@ -241,7 +241,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
       const target=finite(payload.tire,"Destination tire",{min:0,max:tires.length-1,integer:true});tire=tires[target];
       if(tire.wheelLost)throw new Error("The GM must adjudicate and record wheel replacement before fitting a tire.");
       if(!tire.missing)throw new Error("Salvage the installed tire before replacing it.");
-      if(Object.entries(tireSpec()).some(([key,value])=>stock.tireSpec?.[key]!==value))throw new Error("The salvaged tire must match the vehicle's tire specification.");
+      if(!sameTireSpec(stock.tireSpec,tireSpec()))throw new Error("The salvaged tire must match the vehicle's tire specification.");
     }
     // Classic p. 41: installing a part uses the same roll as repairing it.
     else difficulty=installationProcedure(stock).difficulty;

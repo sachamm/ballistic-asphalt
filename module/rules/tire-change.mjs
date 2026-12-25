@@ -61,6 +61,9 @@ export function tireTypeChange(design,tires,request={}) {
 
 // The record sheet's offer: the tire types and options with the vehicle's own
 // selected, and the quote (or the reason it is refused) for a selection.
+// Whether a stored tire's specification is the vehicle's. A tire stored before slicks existed has no slick entry
+// and is not one.
+export const sameTireSpec=(stored,current)=>Object.entries(current).every(([key,value])=>(stored?.[key]??(key==="slick"?false:undefined))===value);
 export const TIRE_OPTION_LABELS={steelbelt:"Steelbelted",radial:"Radial",offroad:"Off-road",tireFireproof:"Fireproof",slick:"Racing slick"};
 export function tireChangeQuote(design,tires,request) {
   try {
@@ -68,11 +71,13 @@ export function tireChangeQuote(design,tires,request) {
     return `$${plan.total}: ${plan.count} tires at $${plan.unit.cost} each (${plan.unit.dp} DP), no retrofit charge; Trivial installation. ${stored} old tire${stored===1?" goes":"s go"} to the parts inventory with ${stored===1?"its":"their"} damage.`;
   } catch(error) {return error.message;}
 }
-export function tireChangeOffer(design,tires) {
+// `slickAllowed`: whether this world allows the slicks' publication. Hidden slicks are offered only to a vehicle
+// already on them, so they can be taken off.
+export function tireChangeOffer(design,tires,{slickAllowed=true}={}) {
   const current=currentTireSpec(design);
   return {
     types:Object.keys(TIRES).map(value=>({value,label:value,selected:value===current.tire})),
-    options:FLAGS.map(key=>({key,label:TIRE_OPTION_LABELS[key],checked:current[key]})),
+    options:FLAGS.filter(key=>key!=="slick"||slickAllowed||current.slick).map(key=>({key,label:TIRE_OPTION_LABELS[key],checked:current[key]})),
     quote:tireChangeQuote(design,tires,current)
   };
 }

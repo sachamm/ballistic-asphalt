@@ -65,7 +65,9 @@ export function tireUnitProfile(design,spec={}) {
   const radial=Boolean(spec.radial??design.radial);
   const offroad=Boolean(spec.offroad??design.offroad);
   const tireFireproof=Boolean(spec.tireFireproof??design.tireFireproof);
-  const slick=Boolean(spec.slick??design.slick);
+  // A specification that names a tire describes that tire in full: one stored before slicks existed is not a
+  // slick, whatever the vehicle now wears. Only an empty specification means the design's own tires.
+  const slick=Boolean(spec.slick??(spec.tire===undefined?design.slick:false));
   if(radial&&offroad)throw new Error("Radial and off-road tire options cannot be combined.");
   if(slick&&(radial||offroad))throw new Error(SLICK_ALONE);
   const small=isCycle||body.startsWith("trike");

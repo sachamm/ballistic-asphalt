@@ -8004,6 +8004,8 @@ when the tire is a slick, so tires stored before this change still match.
     on top: oil's D2 becomes D4, and ice, already D4, is unchanged.
 35. *"Hitting" oil is driving into an oil field.* Rain, snow, ice and water
     are conditions the GM sets, so their D3 on arrival is the GM's to apply.
+    The same goes for driving into a water region on the map: the D4 and the
+    D3 are not applied there automatically.
 36. *Double damage covers spike fields, debris, obstacles and open-country
     wear.* Mines, weapons and crash results are not doubled.
 37. *A design fits slicks to every wheel.* The one-class bonus for slicks at

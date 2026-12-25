@@ -102,3 +102,28 @@ test("in play open country takes two points from a slick where it takes one from
     assert.match(report,slick?/two points of wear/:/one point wear/);
   }
 });
+
+test("a tire stored before slicks existed is still an ordinary tire on a vehicle that now wears slicks",async()=>{
+  const {sameTireSpec,tireChangeOffer}=await import("../module/rules/tire-change.mjs");
+  const onSlicks={...base,slick:true};
+  // Its saved specification has no slick entry: it prices as what it is, and a radial is not refused.
+  const plain={tire:"standard",steelbelt:false,radial:false,offroad:false,tireFireproof:false,cycle:false};
+  assert.equal(tireUnitProfile(onSlicks,plain).cost,50);assert.equal(tireUnitProfile(onSlicks,plain).spec.slick,false);
+  assert.equal(tireUnitProfile(onSlicks,{...plain,radial:true}).cost,125);
+  assert.equal(tireUnitProfile(onSlicks,{...plain,offroad:true}).cost,60);
+  assert.equal(tireKey(tireUnitProfile(onSlicks,plain).spec),tireSpecKey(base));
+  // An empty specification still means the vehicle's own tires.
+  assert.equal(tireUnitProfile(onSlicks,{}).cost,200);
+  // It fits a vehicle with the same tires and no slicks, and does not fit one on slicks.
+  const current=design=>({tire:design.tire,steelbelt:false,radial:false,offroad:false,tireFireproof:false,slick:Boolean(design.slick),cycle:false});
+  assert.equal(sameTireSpec(plain,current(base)),true);
+  assert.equal(sameTireSpec(plain,current(onSlicks)),false);
+  assert.equal(sameTireSpec({...plain,slick:true},current(onSlicks)),true);
+  assert.equal(sameTireSpec({...plain,tire:"solid"},current(base)),false);
+  assert.equal(sameTireSpec(undefined,current(base)),false);
+  // A world that hides the publication offers slicks only to a vehicle already on them.
+  const keys=offer=>offer.options.map(option=>option.key);
+  assert.equal(keys(tireChangeOffer(base,[{value:4,max:4}],{slickAllowed:false})).includes("slick"),false);
+  assert.equal(keys(tireChangeOffer(base,[{value:4,max:4}],{slickAllowed:true})).includes("slick"),true);
+  assert.equal(keys(tireChangeOffer(onSlicks,[{value:5,max:5}],{slickAllowed:false})).includes("slick"),true);
+});
