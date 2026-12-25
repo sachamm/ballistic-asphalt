@@ -269,8 +269,11 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   and reject changed choices on rebuild or encounter start; identify legacy snapshots.
 - [x] Buy supported campaign weapon presets with a separate quote, original-slot
   matching, retrofit surcharge and paid stock retained across failed installation.
-- [ ] Extend paid modifications to remaining accessories, armor and other part
+- [x] Extend paid modifications to remaining accessories, armor and other part
   categories after verifying their installation procedures and original profiles.
+  Built under #23. See "Paid modifications close-out audit" in
+  [rules sources](rules-sources.md) for the PRs, rulings, house rule, limits and
+  the live Foundry checks still to do.
 
 ## All classic sourcebooks
 

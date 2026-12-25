@@ -6152,6 +6152,117 @@ prepared sheet context (`_prepareContext`) under the gameplay fixture.
 Handlebars isn't a project dependency, so the template itself is still checked
 by pattern rather than rendered.
 
+**Limit: a copied car can feed its parts to the original.** This came up in
+#261's review and is not closed. Clearing a new copy's service record keeps
+the rest of the vehicle, including its fitted parts and armor. So a player
+who may create actors can copy a car they own, take the copy's parts off
+through the ordinary refit services and transfer them to the original car, or
+sell them to build up the copy's funds. Each step still takes the GM's rolls and the
+normal service time, and a sale credits only the copy's own funds, but the
+parts themselves are duplicated. By default only Assistant GMs and GMs may
+create actors (Foundry's "Create New Actors" permission, `ACTOR_CREATE` in
+Foundry's `common/constants.mjs`). A GM who grants it to players should watch
+for this. A complete fix would need a record of which vehicle each part was
+built or bought on. No such record exists, and none is planned in #23.
+
+## Paid modifications close-out audit, December 24, 2026 (Issue #23)
+
+Issue #23 extends paid campaign modifications beyond weapons to the other
+part categories, after checking each one's installation roll (Classic p. 41)
+and how its original fitting is recorded. This section is the completion
+record. The sections it points to hold the rules and readings.
+
+**Built, with the merged PRs.**
+- **Rules for quotes and installation** (#88): checks against the original
+  profile, armor and part quotes, installation procedures, and paid stock
+  kept after a failed installation.
+- **Accessories** (#100, #220, #224): verified installation rolls, the
+  original accessory record and the retrofit charge waiver. Sacha's
+  salvage-difficulty rule covers parts with no repair difficulty, and
+  computers install at Medium. Smart links install at Easy, as weapon links.
+  Integral roll frames stay refused, because they can't be retrofitted.
+- **Armor** (#112, #222): body and sidecar armor points, priced by facing and
+  layer, installed three points per Medium roll, with the original armor
+  record.
+- **Resumable writes on the GM queue** (#202): part installation and
+  inventory transfers, with purchase receipts.
+- **Other paid parts**:
+  - bumper spikes and decoy ram faces (#226);
+  - a replacement power unit (#227) and a unit of another type (#237);
+  - extra magazines and the magazine selector (#233);
+  - weapons and accessories mounted on the sidecar (#234).
+- **Paid changes to built choices**:
+  - plastic armor type (#241) and metal finish (#246, #250);
+  - a sidecar frame bought and fitted (#242), removed into the parts
+    inventory and refitted (#248), and sold whole (#249);
+  - cycle and sidecar suspension (#244, a house rule);
+  - tire type (#240 under #236).
+- **Locks after the first build**, so changes go through the paid services:
+  - tire type and options, and Add to design (#252);
+  - body, wheel count and reversed-trike layout (#254);
+  - armor points, part stats, movement and power fields, and the sidecar
+    side (#256);
+  - Remove (#243 under #236).
+- **Taking armor off** into the parts inventory and reinstalling it (#257).
+- **Who runs refit**: players run refit on their own cars (#259), with the
+  follow-ups for new copies and imports (#261), and choose garage tools
+  themselves (#273).
+
+**Sacha's rulings** (dated in the sections above): installation at the
+salvage difficulty and computers at Medium; smart links at Easy; spike and
+decoy pricing; power units arriving fully charged, of the same or another
+type; the plastic armor type change; the laser-reflective finish answers; the
+sidecar frame, its removal and its lock; the original armor record taken from
+installed armor; the four first-build lock rulings; the body, wheel and trike
+lock; taking armor off; players running refit; and garage work.
+
+**House rule.** Cycle and sidecar suspension upgrades depart from Classic
+p. 52 by Sacha's approval (2026-12-23). Car and trike suspensions stay as
+built.
+
+**Readings and choices Sacha has not ruled on.** Each is listed where it is
+used:
+- the sidecar frame's price, original-fitting comparison and sale;
+- the sidecar removal readings (jettison joining, links, list price, the empty
+  frame's sale), and the stored sidecar's sale as the sum of its pieces;
+- the metal finish readings (armored accessories, worn finished metal);
+- the tire type change readings (a lost wheel blocks it; radial and off-road
+  don't combine);
+- where the record locks are enforced;
+- how armor comes off and goes back on;
+- the player refit defaults (the mechanic is the player's own, both cars in a
+  transfer are theirs, service records aren't hand-edited);
+- the follow-ups for new copies, imports and the removal check;
+- the garage line's wording and its tie to the mechanic's roll.
+
+**Limits.**
+- The copied-car limit above.
+- The pre-save locks run on the editing client. Foundry runs no system code
+  on its server, so a modified client can skip them. The GM's commands stay
+  authoritative.
+- An item created and then deleted by native edits before its installation
+  entry is released is created again on resume. One receipt can back entries
+  duplicated by native edits or imports (#202).
+- Metal armor on a facing has no repair job yet. Only wheelguard metal can be
+  repaired. This is repair work rather than a paid modification.
+- The template is checked by pattern, not rendered, because Handlebars isn't
+  a project dependency.
+
+**Checks.** The repository checks and the full test suite passed on every
+merged PR. Results are in each PR.
+
+**Not checked in live Foundry.** Only the December 3 weapon purchase was run
+live (see [live verification](live-verification.md)). Nothing since then has been:
+- the GM query round trip and its report card;
+- the purchase, change, removal, sale and installation sheet controls for
+  accessories, armor, magazines, power units, sidecars, suspension, tires, armor
+  type and metal finish;
+- the stuck-transfer button;
+- an owner running refit with a connected GM, and the no-GM notice;
+- the first-build locks in a real client;
+- clearing the service record on new copies and imports;
+- the garage option and its chat line.
+
 ## Concussion grenades, December 24, 2026 (Issue #19, slice 1)
 
 Classic (2014) p. 35. A concussion grenade does 1 point of damage to
