@@ -15,6 +15,7 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
+import {operationalItems} from "./equipment.mjs";
 import {phaseStamp,hazardTiming,hazardState,zoneDistance,zoneContact,tirePoint} from "../rules/hazards.mjs";
 import {firingHeight,cloudLineDistance} from "../rules/cloud-lines.mjs";
 import {groundTargetCloudDistance,sceneCloudVolumes,counterElevation,levelFloor} from "./cloud-lines.mjs";
@@ -705,7 +706,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   // Issue #229: launched from the weapon's mount height (3 ft, or 5 ft from a turret).
   const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount})});
   const vision=personalVision(gunner,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:actor.uuid,tokenPose});
-  const computer=aimingBonus({items:actor.items.contents,crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0});
+  const computer=aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0});
   const modifiers={
     range:range<1?4:-Math.floor(range/4),
     skill:vehicleGunnery(gunner.system),

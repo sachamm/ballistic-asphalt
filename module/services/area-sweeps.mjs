@@ -14,6 +14,7 @@ import {finite} from "../rules/validation.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {areaEffectWeapon,areaSweepDamage,validateSweepCluster,validateCasualtySelection} from "../rules/area-sweeps.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
+import {operationalItems} from "./equipment.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
 import {wallStance} from "../rules/arena-walls.mjs";
 
@@ -144,7 +145,7 @@ export async function areaSweep(actor, payload, state, user, {
   }
   const cluster = validateSweepCluster(targetRecords);
   const vision = personalVision(gunner, {night: state.nightCombat});
-  const computer = aimingBonus({items: actor.items.contents, crew: actor.system.crew, personId: gunner.id, weapon, legacy: gunner.system.computer ?? 0});
+  const computer = aimingBonus({items: operationalItems(actor), crew: actor.system.crew, personId: gunner.id, weapon, legacy: gunner.system.computer ?? 0});
   const extraMod = finite(payload.modifier ?? 0, "Other modifier", {min: -30, max: 30});
   const spikePenalty = data.kind === "projectedSpikes" ? -4 : 0;
 
