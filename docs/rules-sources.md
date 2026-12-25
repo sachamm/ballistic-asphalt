@@ -7044,6 +7044,8 @@ check that the formula reproduces the 16 printed damage rows),
   is solid cover in full: no blast damage, the concussion +5, and no line to a
   flash. Peeking cancels all of it; a peeker has the usual peeking cover.
 - The GM's cover control brings a pedestrian back from a bunker.
+- The ruling on lying down behind a low wall is about firing. Someone lying
+  down may still throw a grenade over the wall.
 
 **Our choices.**
 - **Marking.** A wall is a fixed-obstacle Region with the Arena wall option
@@ -7053,7 +7055,12 @@ check that the formula reproduces the 16 printed damage rows),
 - **Crossing.** A line crosses a wall when it cuts through the Region's
   outline. A low wall counts only when neither end of the line is on it, so a
   pedestrian standing on a low wall is not behind it. A heavy wall counts
-  whenever the line meets it.
+  whenever the line meets it, with one exception: a line with one end inside
+  a heavy wall may leave through the face nearest that end
+  (`lineLeavesWall`). A car resting against a wall after a crash can overlap
+  it a little, and this keeps it from being walled in on every side. A line
+  through the wall's body to another face stays blocked, and so does a line
+  with both ends inside.
 - **Heavy walls** are checked in the shared wall helper
   (`module/services/scene-walls.mjs`), so every line that a Foundry wall
   blocks stops at them: fire, melee reach, searchlights, bursts and grenades.
@@ -7067,7 +7074,13 @@ check that the formula reproduces the 16 printed damage rows),
   an arena wall, since the command never breaks through one. The vehicle stops
   even on a break-through, and the GM adjudicates the rest.
 - **Grenade damage** to a wall isn't tracked. A blast doing the wall's DP or
-  more in one hit is reported to the GM as a breach.
+  more in one hit is reported to the GM as a breach. The blast is recorded on
+  the Region like any applied blast, with the wall's tag unchanged, so a
+  replayed grenade doesn't report the breach again.
+- **Stepping out.** Only a step that newly enters a heavy wall is refused. A
+  pedestrian whose square already overlaps one can step out or move on.
+- **Aboard a vehicle.** Lying down and peeking count only for people on
+  foot. A posture left on the record of someone aboard is ignored.
 - **Bunkers.** Stepping into the notch sets safe cover and records the
   bunker. While it is recorded, the pedestrian's movement, stance and weapon
   commands are refused. Setting any cover with the GM's control clears it, and
@@ -7080,6 +7093,14 @@ check that the formula reproduces the 16 printed damage rows),
   commands, such as boarding or medical aid, aren't refused.
 - A wall Region whose shape can't be read is ignored for lines, as movement
   ignores it. The Region form says so.
+- An error while reading the scene's wall Regions is treated like unreadable
+  Foundry walls: a burst leaves that pedestrian to the GM, and other checks
+  fail with the reason.
+- A peeking pedestrian is already covered from vehicle bursts by the existing
+  cover rule, so the low wall changes nothing for them there.
+- Grenade flight and blast lines still stop at the outline of a heavy wall
+  the grenade starts inside. Only lines of fire and sight get the exception
+  above.
 
 Pure rules: `module/rules/arena-walls.mjs`, and the wall branch of
 `fixedObstacleCollision`. Tests: `tests/arena-walls.test.mjs`.

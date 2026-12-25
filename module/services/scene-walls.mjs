@@ -11,6 +11,8 @@ import {sceneTerrainRegions,regionElevationIncludes} from "../rules/terrain-scen
 import {isArenaWall,wallsOnLine,heavyWallRefusal,lowWallFireRefusal,lowWallBlastCover} from "../rules/arena-walls.mjs";
 
 const ID="ballistic-asphalt";
+// Scene pixels per tabletop inch (15 ft), as token poses are scaled.
+export const tabletopScale=scene=>scene.grid.size*15/scene.grid.distance;
 
 const levelId=token=>token?.toObject?.(true)?.level??token?.level??null;
 // Where a counter's walls are: its scene and level, and its elevation for arena-wall Regions.
@@ -21,7 +23,10 @@ export const wallsAt=token=>({scene:token?.parent??null,level:levelId(token),ele
 // as movement leaves it out; the Region form tells the GM.
 export function arenaWallRegions({scene,level=null,elevation=null,levels=[]}) {
   const where=typeof scene==="string"?sceneById(scene):scene;
-  const sources=(where?.regions?.contents??[]).flatMap(region=>{
+  // Most scenes have no arena wall: stop before any Region is copied or outlined.
+  const tagged=(where?.regions?.contents??[]).filter(region=>isArenaWall((region.flags??region.toObject(true).flags)?.[ID]?.terrain));
+  if(!tagged.length)return [];
+  const sources=tagged.flatMap(region=>{
     const source=region.toObject(true),terrain=source.flags?.[ID]?.terrain;
     if(!isArenaWall(terrain))return [];
     if(level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(level))return [];
@@ -34,7 +39,13 @@ export function arenaWallRegions({scene,level=null,elevation=null,levels=[]}) {
   return sceneTerrainRegions(sources,1).regions;
 }
 // The arena walls a line (scene pixels) crosses there: {low, heavy} lists of {id, name}.
-export const arenaWallsBetween=(where,origin,destination)=>wallsOnLine(arenaWallRegions(where),origin,destination);
+// An error while reading the Regions is marked `wallsUnreadable`, like unreadable Foundry walls (below).
+export function arenaWallsBetween(where,origin,destination) {
+  let regions;
+  try{regions=arenaWallRegions(where);}
+  catch(error){throw unreadable(`The arena walls on the counter's scene can't be read: ${error?.message??error}.`);}
+  return wallsOnLine(regions,origin,destination);
+}
 // Why arena walls refuse a shot along a line (scene pixels), naming the wall, or null. `shot` is {part, target, firer}
 // (lowWallFireRefusal); a heavy wall blocks whatever the shot.
 export function arenaWallFireRefusal(where,origin,destination,shot={}) {
@@ -42,12 +53,12 @@ export function arenaWallFireRefusal(where,origin,destination,shot={}) {
   return heavyWallRefusal(walls.heavy)??lowWallFireRefusal({low:walls.low,...shot});
 }
 // Whether a low arena wall shields a pedestrian from a blast: they are lying down, not peeking, and the line from the
-// blast to them (tabletop inches) crosses the wall. `levels` are the blast's. The coordinator's reading: the wall is
-// then solid cover, so it also gives the concussion +5 and leaves no line to a flash.
-export function lowWallShields(scene,levels,origin,pose,system) {
-  if(system?.pedestrian?.prone!==true||system.pedestrian.cover==="peeking")return false;
-  const scale=scene.grid.size*15/scene.grid.distance;
-  return lowWallBlastCover({low:arenaWallsBetween({scene,levels},{x:origin.x*scale,y:origin.y*scale},{x:pose.x*scale,y:pose.y*scale}).low,prone:true});
+// blast to them (tabletop inches) crosses the wall. `levels` are the blast's; `where` instead names the pedestrian's
+// own level and elevation (wallsAt). The coordinator's reading: the wall is then solid cover, so it also gives the
+// concussion +5 and leaves no line to a flash.
+export function lowWallShields(scene,levels,origin,pose,system,{where={scene,levels},scale=tabletopScale(scene)}={}) {
+  if(system?.onFoot===false||system?.pedestrian?.prone!==true||system.pedestrian.cover==="peeking")return false;
+  return lowWallBlastCover({low:arenaWallsBetween(where,{x:origin.x*scale,y:origin.y*scale},{x:pose.x*scale,y:pose.y*scale}).low,prone:true});
 }
 // Heavy-wall outlines as wall segments in tabletop inches, {id, a, b}, for line checks that work on segments.
 export function arenaWallSegments(where,scale,{wall="heavy"}={}) {
