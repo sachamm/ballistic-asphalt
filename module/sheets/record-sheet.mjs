@@ -3,6 +3,7 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",throwOutGrenade:"grenade-input",pickUpGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
 import {powerSupplyRefusal,rechargeCost} from "../rules/power-supply.mjs";
+import {fuelSupplyView} from "../rules/fuel-supply.mjs";
 import {METAL_FINISHES} from "../rules/metal-finish.mjs";
 import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
 import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, pedestrianTerrainHere, liveGrenadeChoices, vehicleWaterNames, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
@@ -411,6 +412,7 @@ function recordSheet(Base) {
         purchasePlant: function() {return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType")});},
         changeTireType: function() {return this._command("changeTireType",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._tireChangeRequest()});},
         rechargePower: function() {return this._command("service",{operation:"recharge"});},
+        refuelTanks: function() {return this._command("service",{operation:"refuel",gallons:this._input("refuelGallons")});},
         recordTrip: function() {return this._command("service",{operation:"trip",miles:this._input("tripMiles",true),speed:this._input("tripSpeed",true)});},
         removeSidecar: function() {return this._command("service",{operation:"removeSidecar",person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseSidecar: function() {return this._command("purchaseSidecar",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._sidecarFrameRequest()});},
@@ -1840,6 +1842,7 @@ function recordSheet(Base) {
         presets:searchEquipment("","",{allowed:worldPublications()}),
         service:vehicle?{...document.system.service,salvaged:inventoryRows(document,{sell:refitRefusal(document,game.user)===null&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
         powerSupply:vehicle&&document.system.initialized&&!powerSupplyRefusal(document.system,document.items.contents)?{full:document.system.power.value>=document.system.power.max,cost:rechargeCost(document.system.power),speed:document.system.topSpeed}:null,
+        fuelSupply:vehicle&&document.system.initialized?fuelSupplyView(document.system,document.items.contents):null,
         serviceHelpId:`${this.id}-service-unavailable`,
         purchaseHelpIds:{weapon:`${this.id}-purchase-weapon-unavailable`,accessory:`${this.id}-purchase-accessory-unavailable`},plantPurchaseHelpId:`${this.id}-purchase-plant-unavailable`,
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],

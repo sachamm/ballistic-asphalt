@@ -7517,7 +7517,8 @@ to 0 DP is breached at the next phase end, in the turn its fire check belongs to
 
 **Limits.**
 - Driving does not use fuel during an encounter. At 10 mpg and 100 mph a turn
-  uses under 0.003 gallons. Fuel use over a journey is not built.
+  uses under 0.003 gallons. Fuel use over a journey came later (see "Fuel
+  use, refuelling and the beam battery's recharge").
 - Fire's own damage to the engine each turn records no hit, so it earns no
   further fire check. A tank burned down to 0 DP is still breached at the next
   phase end.
@@ -8052,8 +8053,8 @@ every existing vehicle, so no migration is needed.
 - Engines, tanks and batteries go in before the first build only. Buying,
   replacing or refitting them through the paid services is not built; the
   power unit purchase refuses a combustion engine.
-- Fuel is not used up by driving, and refuelling and recharging the beam
-  battery are not built. A GM edits the tank's fuel.
+- Fuel use on trips, refuelling and the beam battery's recharge came later;
+  see "Fuel use, refuelling and the beam battery's recharge" below.
 - The boost bottle is not offered.
 - No live Foundry check was possible; the sheet controls are listed on #186.
 
@@ -8258,3 +8259,51 @@ change speed (#29 audit) are not built either.
 
 Rules: `RACING_BODIES` in `module/rules/vehicles.mjs`, `construction` in
 `module/rules/construction.mjs`. Tests: `tests/racing-bodies.test.mjs`.
+
+## Fuel use, refuelling and the beam battery's recharge, December 25, 2026 (Issue #28)
+
+**Source.** Compendium, second edition (1990), p. 52 (mileage and the price of
+fuel) and p. 83 (the beam battery); each number read from the page image.
+Classic's own trip and recharge rule (p. 50) is unchanged for electric plants.
+
+**What it does.** Three actions under Campaign service on the sheet of a
+combustion-engined vehicle, all between encounters:
+- *Record trip.* The miles and a steady speed give the fuel burned: miles over
+  the mileage at that speed. The base mileage is the engine's with its
+  modifications and holds at 60% of top speed. A trip the fuel cannot cover is
+  refused, with the miles it can.
+- *Buy fuel.* $40 a gallon from the vehicle's service funds, to fill the tanks
+  or for a stated number of gallons.
+- *Recharge beam battery.* $10 and two minutes; it always fills the battery.
+
+**How it is saved.** A tank's `system.gas.fuel`, the service record and the
+payment's ledger entry are one update of the vehicle, read back before the
+result is reported. Nothing new is stored, so no migration is needed.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+43. *Fuel is kept to a hundredth of a gallon*, and a trip's use is rounded up
+    to one. The page gives miles per gallon and no smallest measure.
+44. *Tanks are drawn on and filled in the order the vehicle lists them.* The
+    page treats several tanks as one capacity.
+45. *A breached tank that still has DP can be filled and drawn on.* The page
+    has it leak once and carry on "still holding fuel". A destroyed tank and
+    one stowed as cargo are neither filled nor drawn on.
+46. *The recharge is $10 and two minutes for each working battery*, whatever
+    charge is left. The page gives one price for "a recharge".
+47. *Buying fuel takes no recorded time.* The page gives none; the electric
+    recharge's ten minutes are not borrowed.
+48. *A trip needs a working engine that a fault has not stopped.* A stopped or
+    ruined engine can still have its tanks filled.
+
+**Limits.**
+- Where fuel is sold, and for how much more or less than $40, is the GM's to
+  decide; the page says prices vary by region.
+- Driving during an encounter still burns nothing: a turn uses a few
+  thousandths of a gallon.
+- A trip does not advance an engine's wear faults. Their rechecks between
+  encounters stay with the GM.
+- No live Foundry check was possible; the sheet controls are listed on #186.
+
+Rules: `module/rules/fuel-supply.mjs`. Service:
+`module/services/fuel-supply.mjs`, reached through `powerService`. Tests:
+`tests/fuel-supply.test.mjs`.

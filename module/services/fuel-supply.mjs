@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Between encounters on a combustion engine (issue #28; Compendium 1990 pp. 52 and 83): fuel burned on a trip, a
+// paid refuel and a paid beam battery recharge. performService has checked the requester. The tanks, the service
+// record and the payment are one update of the vehicle, read back before anything is reported.
+import {finite} from "../rules/validation.mjs";
+import {gasEngineOf,engineStalled,engineRuined} from "../rules/gasoline.mjs";
+import {engineMileage,tripFuel,fuelRange,usableTanks,drawFuel,refuel,batteryRecharge,workingBatteries} from "../rules/fuel-supply.mjs";
+import {applyFundsTransaction} from "./funds.mjs";
+import {itemPatch} from "./person-update.mjs";
+import {assertSupportedRecord} from "./rule-admission.mjs";
+
+const gallonsText=value=>`${value} gallon${value===1?"":"s"}`;
+// Whether every changed tank reads back at its planned fuel.
+const tanksSaved=(actor,changes)=>changes.every(change=>actor.items.get(change.id)?.system.gas?.fuel===change.fuel);
+const tankPatches=(actor,changes)=>changes.map(change=>itemPatch(actor.items.get(change.id),{"system.gas.fuel":change.fuel}));
+
+export async function fuelService(actor,payload) {
+  assertSupportedRecord(actor);
+  const items=actor.items.contents,engine=gasEngineOf(items);
+  if(!engine)throw new Error("This vehicle has no combustion engine.");
+  const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
+  service.log??=[];
+  if(payload.operation==="recharge") {
+    const batteries=workingBatteries(items),{value,max}=actor.system.power;
+    if(!batteries||!(max>0))throw new Error("This vehicle has no working beam battery.");
+    if(value>=max)throw new Error("The beam battery is fully charged.");
+    const {cost,minutes}=batteryRecharge(batteries),units=max-value;
+    service.minutes=(service.minutes??0)+minutes;
+    service.log.push({operation:"recharge",target:`beam battery, ${units} power units`,cost,minutes,success:true});
+    await applyFundsTransaction(actor,{delta:-cost,kind:"service-recharge",label:`beam battery, ${units} power units`,insufficient:`A beam battery recharge requires $${cost} from the vehicle's service funds.`},{"system.service":service,"system.power.value":max});
+    if(actor.system.power.value!==max)throw new Error(`${actor.name}: the recharge was not confirmed saved; check its charge and funds before trying again.`);
+    return `${actor.name}: recharged the beam battery (${units} power units) for $${cost} in ${minutes} minutes.`;
+  }
+  const tanks=usableTanks(items);
+  if(!tanks.length)throw new Error("This vehicle has no usable fuel tank.");
+  const capacity=tanks.reduce((sum,tank)=>sum+tank.gallons,0),held=()=>Math.round(usableTanks(actor.items.contents).reduce((sum,tank)=>sum+tank.fuel,0)*100)/100;
+  if(payload.operation==="refuel") {
+    const asked=payload.gallons===undefined||payload.gallons===null||payload.gallons===""?null:finite(Number(payload.gallons),"Gallons");
+    const {changes,gallons,cost}=refuel(tanks,asked),label=gallonsText(gallons);
+    service.log.push({operation:"refuel",target:label,cost,minutes:0,success:true});
+    await applyFundsTransaction(actor,{delta:-cost,kind:"service-refuel",label,insufficient:`${label} of fuel require $${cost} from the vehicle's service funds.`},{"system.service":service,items:tankPatches(actor,changes)});
+    if(!tanksSaved(actor,changes))throw new Error(`${actor.name}: the refuel was not confirmed saved; check its tanks and funds before trying again.`);
+    return `${actor.name}: bought ${label} of fuel for $${cost}; ${held()} of ${capacity} gallons aboard.`;
+  }
+  if(engine.system.durability.value<=0||engineRuined(engine))throw new Error("This vehicle has no working engine.");
+  if(engineStalled(engine))throw new Error("The engine has stopped and will not start until it is repaired.");
+  const speed=finite(payload.speed,"Speed"),miles=finite(payload.miles,"Miles"),{topSpeed}=actor.system,mpg=engineMileage(engine);
+  const used=tripFuel({mpg,topSpeed,speed,miles}),fuel=held();
+  if(used.gallons>fuel)throw new Error(`This trip needs ${gallonsText(used.gallons)} and ${fuel} are left: about ${fuelRange({fuel,mpg,topSpeed,speed})} miles at ${speed} mph.`);
+  const changes=drawFuel(tanks,used.gallons),minutes=Math.round(miles/speed*60),trip=`${miles} miles at ${speed} mph, ${gallonsText(used.gallons)} at ${used.mpg} mpg`;
+  // Travel isn't service time, so only the log line has its minutes.
+  service.log.push({operation:"trip",target:trip,cost:0,minutes,success:true});
+  await applyFundsTransaction(actor,{delta:0,kind:"service-trip",label:trip},{"system.service":service,items:tankPatches(actor,changes)});
+  if(!tanksSaved(actor,changes))throw new Error(`${actor.name}: the trip was not confirmed saved; check its fuel before trying again.`);
+  return `${actor.name}: drove ${trip}; ${held()} of ${capacity} gallons left, ${minutes} minutes.`;
+}

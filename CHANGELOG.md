@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Combustion-engined vehicles now burn fuel on trips between encounters, buy
+  fuel at $40 a gallon and recharge a beam battery for $10 (Compendium, second
+  edition, 1990, pp. 52 and 83). All three are under Campaign service on the
+  vehicle sheet.
 - Three racing bodies from the Compendium, second edition (1990, p. 75), for
   worlds that allow it: an open-wheel racer, a two-seat sports racer and a
   short-track racer, with handling class 5 or 6 before tires.
