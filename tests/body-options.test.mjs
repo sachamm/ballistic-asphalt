@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {construction,originalConstruction,BODIES} from "../module/rules/construction.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {BODY_OPTIONS_SOURCE,STREAMLINE_MILEAGE,shapedMileage,STREAMLINE_COST,STREAMLINE_SPEED,SLOPE_ARMOR_COST,SLOPE_TO_HIT,SHAPE_LOCKED,spaceLossShare,shapedSpaces,streamlinedTopSpeed,slopeModifier} from "../module/rules/body-options.mjs";
-import {armorPurchaseQuote} from "../module/rules/purchases.mjs";
+import {armorPurchaseQuote,partPurchaseQuote} from "../module/rules/purchases.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {resetGameplay,scene,driver,vehicle,token,gun,command} from "./support/gameplay-fixture.mjs";
 
@@ -22,7 +22,7 @@ test("the page's figures",()=>{
 
 test("a streamlined vehicle gets a tenth more miles to the gallon",()=>{
   assert.equal(STREAMLINE_MILEAGE,1.1);
-  assert.ok(Math.abs(shapedMileage(30,true)-33)<1e-9);
+  assert.deepEqual([shapedMileage(30,true),shapedMileage(7,true),shapedMileage(14,true)],[33,7.7,15.4]);
   assert.equal(shapedMileage(30,false),30);
 });
 
@@ -97,6 +97,10 @@ test("buying armor for a sloped vehicle costs a tenth more a point",()=>{
   const plain=quote({}),sloped=quote({sloped:true});
   assert.ok(Math.abs(sloped.base-plain.base*1.1)<0.011,`${plain.base} -> ${sloped.base}`);
   assert.equal(sloped.weight,plain.weight);
+  // A ram face bought later is priced from the sloped armor too: one and a half times ten points at $16, then a tenth more.
+  const ram={type:"component",system:structuredClone(PRESETS.ramplate.system)},face={front:{value:10,max:10,metal:0,metalMax:0}};
+  const bought=extra=>partPurchaseQuote(ram,{design:{...design,...extra},armor:face});
+  assert.deepEqual([bought({}).base,bought({sloped:true}).base],[240,264]);
 });
 
 test("the options are part of the original design: recorded at the first build and locked after it",()=>{
@@ -115,19 +119,25 @@ test("the options are part of the original design: recorded at the first build a
 const turn=async()=>{for(let i=0;i<5;i++)await command("next");};
 
 test("in play the first build needs the book, records the options and applies them; a later build cannot change them",async()=>{
-  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
-  const before=a.system.topSpeed;
-  a.system.design.streamlined=true;a.system.design.sloped=true;
-  await assert.rejects(command("build",a),/Streamlining|Compendium|publication/i);
+  const p=driver("Pilot");let a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  await command("build",a);const before=a.system.topSpeed;
+  const b=vehicle("B",driver("Other")),c=vehicle("C",driver("Third"));game.actors.push(b,c);token(b,0,800,0);token(c,0,1200,0);
+  b.system.design.streamlined=true;b.system.design.sloped=true;c.system.design.sloped=true;
+  await assert.rejects(command("build",b),/Streamlining/);
+  await assert.rejects(command("build",c),/Sloped armor/);
   allow();
-  await command("build",a);
+  await command("build",b);
+  assert.equal(b.system.topSpeed,streamlinedTopSpeed(before));
+  a.system.design.streamlined=true;
+  await assert.rejects(command("build",a),error=>error.message===SHAPE_LOCKED,"a vehicle already built cannot gain it");
+  a.system.design.streamlined=false;
+  a=b;
   assert.deepEqual([a.system.originalConstruction.shapeRecorded,a.system.originalConstruction.streamlined,a.system.originalConstruction.sloped],[true,true,true]);
   assert.ok(a.system.topSpeed>0);
   a.system.design.streamlined=false;
   await assert.rejects(command("build",a),error=>error.message===SHAPE_LOCKED);
   a.system.design.streamlined=true;
   await command("build",a);
-  void before;
 });
 
 test("in play a shot at a sloped vehicle's body is at -1, a shot at its tire is not",async()=>{

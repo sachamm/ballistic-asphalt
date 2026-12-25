@@ -21,6 +21,6 @@ export function slopeModifier({sloped=false,targetType="body",facingArmor=0}={})
 }
 // A streamlined vehicle goes a tenth farther on its fuel.
 export const STREAMLINE_MILEAGE=1.1;
-export const shapedMileage=(mpg,streamlined)=>streamlined?mpg*STREAMLINE_MILEAGE:mpg;
+export const shapedMileage=(mpg,streamlined)=>streamlined?Math.round(mpg*STREAMLINE_MILEAGE*100)/100:mpg;
 export const builtShape=design=>({streamlined:Boolean(design.streamlined),sloped:Boolean(design.sloped)});
 export const SHAPE_LOCKED="After the first build, streamlining and sloped armor cannot be added to or taken off this vehicle; they are part of the original design.";
