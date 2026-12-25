@@ -26,7 +26,8 @@ export async function damageStation(actor,hit,progress=null) {
   if(!station||!isStation(station)||station.system.location==="cargo")throw new Error("The targeted satellite station is no longer on the vehicle.");
   const amount=finite(hit.amount,"Damage",{min:0,integer:true});
   const result=stationDamage({durability:station.system.durability.value,amount});
-  const changes=result.absorbed?[itemChange(station.id,{"system.durability.value":result.value})]:[];
+  // A station destroyed is no longer set up: repaired later, it has to be set up again.
+  const changes=result.absorbed?[itemChange(station.id,{"system.durability.value":result.value,...(result.destroyed?{"system.stationSetUp.encounter":""}:{})})]:[];
   const seen=a=>{const now=a.items.get(station.id);return [now?.system.kind??null,now?.system.durability.value??null];};
   await stepUpdate(actor,progress,"station",changes.length?{items:changes}:{},`${actor.name}: ${station.name} damage`,{id:station.id,before:station.system.durability.value,durability:result.value},progress?stepBase(actor,seen):null);
   return `${actor.name}: ${station.name} took ${result.absorbed} of ${amount} damage${result.destroyed?" and is destroyed":""}${result.excess?`; ${result.excess} excess not applied`:""}.`;

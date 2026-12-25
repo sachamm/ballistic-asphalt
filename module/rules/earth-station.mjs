@@ -59,5 +59,5 @@ export function stationPanel(items,state) {
   if(!station)return null;
   const working=(data(station).durability?.value??0)>0,status=working?stationStatus(station,state):"stowed";
   const left=working?stationPhasesLeft(station,state):0;
-  return {id:station.id??station._id,name:station.name,working,status,stowed:status==="stowed",settingUp:status==="settingUp",setUp:status==="setUp",phasesLeft:left,readyIn:left===1?"1 phase":`${left} phases`,active:Boolean(state?.active)};
+  return {id:station.id??station._id,name:station.name,working,status,stowed:status==="stowed",settingUp:status==="settingUp",setUp:status==="setUp",phasesLeft:left,readyIn:left===1?"1 phase":`${left} phases`};
 }

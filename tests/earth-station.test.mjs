@@ -59,7 +59,7 @@ test("set-up takes ten phases in the encounter it was started in; anything else 
   assert.deepEqual(stationDamage({durability:0,amount:4}),{value:0,absorbed:0,excess:4,destroyed:false});
   assert.equal(stationPanel([],at(1,1)),null);
   const panel=stationPanel([dish],at(4,2));
-  assert.deepEqual([panel.status,panel.settingUp,panel.readyIn,panel.active,panel.working],["settingUp",true,"1 phase",true,true]);
+  assert.deepEqual([panel.status,panel.settingUp,panel.readyIn,panel.working],["settingUp",true,"1 phase",true]);
   assert.deepEqual([stationPanel([station({durability:{value:0,max:1}})],at(1,1)).working,stationPanel([station()],{active:false}).stowed],[false,true]);
 });
 
@@ -108,13 +108,15 @@ test("stowed or still being set up it cannot be aimed at; set up it is hit at -2
   assert.match(resolved,/took 1 of \d+ damage and is destroyed; \d+ excess not applied/);
   assert.equal(dish.system.durability.value,0);
   assert.deepEqual([b.system.armor.top.value,b.system.armor.front.value],[top,front]);
+  // Repaired in the same encounter, it is stowed and has to be set up again.
+  dish.system.durability.value=1;assert.equal(stationStatus(dish,saved),"stowed");dish.system.durability.value=0;
   // Destroyed, it is no longer a target, and cannot be set up or stowed.
   await phases(5);
   await assert.rejects(command("attack",a,shot(weapon,target)),/no working satellite station/);
   await assert.rejects(command("deployStation",b,{person:q.id,setUp:false}),/no working satellite station/);
 });
 
-test("a vehicle without one, the ground and a person on foot are refused; a hand weapon can strike it too",async()=>{
+test("a hand weapon cannot aim at a station that is missing or stowed, and strikes one that is set up",async()=>{
   allow();
   const p=driver("Walker"),q=driver("Operator"),b=vehicle("Relay van",q);p.system.pedestrian={pace:"stationary"};game.actors.push(p,q,b);
   token(p,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
