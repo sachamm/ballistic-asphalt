@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Racing slick tires from the Compendium, second edition (1990, p. 54), for
+  worlds that allow it: two more handling classes on the road, none off it,
+  double damage from spikes, debris and obstacles, and much harder going on
+  oil, rain, snow and ice.
 - Electric vehicles now use charge on trips between encounters, and can be
   recharged for $1 per five power units (Classic p. 50). Both are under Campaign
   service on the vehicle sheet. Before, a drained power unit couldn't be

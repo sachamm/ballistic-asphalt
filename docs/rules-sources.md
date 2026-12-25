@@ -8087,3 +8087,44 @@ Rules: `module/rules/personal-gear.mjs`, `module/rules/construction.mjs`. Data: 
 
 Still left out of step 2: the satellite station (p. 90), which needs set-up time, exposure while set up and a roof
 limit. Training paint rounds (p. 90) belong with the ammunition variants of step 3.
+
+## Racing slick tires, December 25, 2026 (Issue #28, racing step 1)
+
+**Source.** Compendium, second edition (1990), p. 54 (the tire option) and
+p. 15 (off-road). Hidden until the world's GM allows the publication; a
+vehicle already on slicks keeps them.
+
+**What it does.**
+- A tire option beside steelbelted, radial, off-road and fireproof: four times
+  the tire's price, twice its weight, one more DP and two handling classes.
+  It cannot be combined with radial or off-road.
+- Off-road the two handling classes do not count, and open country wears a
+  slick two points where it wears another tire one.
+- On oil, or in rain, snow or ice, a maneuver or hazard is D4 harder in all.
+- Driving into an oil field is a D3 hazard.
+- Tire spikes, debris and obstacles do double damage to slicks.
+
+**How it is saved.** `system.design.slick` and `system.installedTires.slick`,
+both off on every existing vehicle. A stored tire's key gains a marker only
+when the tire is a slick, so tires stored before this change still match.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+34. *The D4 replaces what the slippery surface already adds*, it is not added
+    on top: oil's D2 becomes D4, and ice, already D4, is unchanged.
+35. *"Hitting" oil is driving into an oil field.* Rain, snow, ice and water
+    are conditions the GM sets, so their D3 on arrival is the GM's to apply.
+    The same goes for driving into a water region on the map: the D4 and the
+    D3 are not applied there automatically.
+36. *Double damage covers spike fields, debris, obstacles and open-country
+    wear.* Mines, weapons and crash results are not doubled.
+37. *A design fits slicks to every wheel.* The one-class bonus for slicks at
+    one end only is not offered; it comes with the dragster and funny car.
+38. *A handling class above 7 is always safe.* The control table's highest
+    column, 7, is safe at every speed, so a higher class needs no new column.
+
+**Limits.** The one point of wear for each ten minutes on an open road is the
+GM's to apply. No live Foundry check was possible.
+
+Rules: `SLICK` in `module/rules/construction.mjs`,
+`module/rules/racing-slicks.mjs`, `terrainHandling` and `offroadTireWear` in
+`module/rules/conditions.mjs`. Tests: `tests/racing-slicks.test.mjs`.

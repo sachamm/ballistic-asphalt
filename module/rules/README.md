@@ -24,7 +24,8 @@ persistence remain in module/services and module/sheets.
 - link-readiness.mjs: read-side reasons and remedies for refused Fire link, Fire linked group and linked-deployment commands.
 - jumping.mjs: ramp launch distances, landing hazards/tire checks, fall timing/damage and edge-drop outcomes.
 - airborne.mjs: saved jump-flight records, flight timing, in-flight movement limits and the -2 fire modifier.
-- gasoline.mjs: combustion engines, fuel tanks, engine modifications, mileage, tank leaks, fire odds and the engine fault table (Compendium 1990). Play settles tank breaches and fire; the designer does not offer the engines yet.
+- gasoline.mjs: combustion engines, fuel tanks, engine modifications, mileage, tank leaks, fire odds and the engine fault table (Compendium 1990). Play settles tank breaches, fire and engine faults; the designer offers the engines where the publication is allowed.
+- racing-slicks.mjs: racing slick tires in play (Compendium 1990 pp. 15, 54): slippery-surface difficulty, the oil hazard and double tire damage.
 - funds-ledger.mjs: keyed funds ledger bookkeeping (derived balance, transaction planning, version-gated migration); not a game rule.
 
 Source references are in docs/rules-sources.md. Tests check numerical outcomes,

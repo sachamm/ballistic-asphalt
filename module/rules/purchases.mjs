@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {metalFactors,metalFinish,sectionMetalFinish} from "./metal-finish.mjs";
 import {AERO_KINDS,weaponType} from "./equipment.mjs";
-import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,originalConstruction} from "./construction.mjs";
+import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,SLICK,SLICK_ALONE,originalConstruction} from "./construction.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS,sidecarAllowedForBody} from "./cycles-trikes.mjs";
@@ -65,15 +65,20 @@ export function tireUnitProfile(design,spec={}) {
   const radial=Boolean(spec.radial??design.radial);
   const offroad=Boolean(spec.offroad??design.offroad);
   const tireFireproof=Boolean(spec.tireFireproof??design.tireFireproof);
+  // A specification that names a tire describes that tire in full: one stored before slicks existed is not a
+  // slick, whatever the vehicle now wears. Only an empty specification means the design's own tires.
+  const slick=Boolean(spec.slick??(spec.tire===undefined?design.slick:false));
   if(radial&&offroad)throw new Error("Radial and off-road tire options cannot be combined.");
+  if(slick&&(radial||offroad))throw new Error(SLICK_ALONE);
   const small=isCycle||body.startsWith("trike");
   let [cost,weight,dp]=TIRES[tire];
   if(small)weight/=2;
   if(steelbelt){cost*=1.5;weight*=1.5;dp=Math.floor(dp*1.25);}
   if(radial){cost*=2.5;weight*=1.2;dp--;}
   if(offroad){cost*=1.2;weight+=small?2.5:5;}
+  if(slick){cost*=SLICK.cost;weight*=SLICK.weight;dp+=SLICK.dp;}
   if(tireFireproof)cost*=2;
-  return {cost:roundCurrency(cost),weight:roundCurrency(weight),dp,spec:{tire,steelbelt,radial,offroad,tireFireproof,cycle:isCycle}};
+  return {cost:roundCurrency(cost),weight:roundCurrency(weight),dp,spec:{tire,steelbelt,radial,offroad,tireFireproof,slick,cycle:isCycle}};
 }
 
 function weaponFeedsProfile(data) {
@@ -240,9 +245,10 @@ export function armorPlan(design,armor={},{metal=null,legacy=false}={}) {
   return {recorded:true,origin:legacy?"legacy-current":"first-build",body,armorType,metalFinish:sectionMetalFinish(design,"body"),facings};
 }
 
+// A slick marker is appended only when set, so keys recorded before slicks existed stay the same.
+export const tireKey=spec=>JSON.stringify([spec.tire,spec.steelbelt,spec.radial,spec.offroad,spec.tireFireproof,spec.cycle,...(spec.slick?["slick"]:[])]);
 export function tireSpecKey(design) {
-  const {spec}=tireUnitProfile(design);
-  return JSON.stringify([spec.tire,spec.steelbelt,spec.radial,spec.offroad,spec.tireFireproof,spec.cycle]);
+  return tireKey(tireUnitProfile(design).spec);
 }
 
 export function originalVehicleProfile({design,armor={},metal=null,items=[]},{legacy=false}={}) {
@@ -487,7 +493,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     const tireProfile=tireUnitProfile(design,item.tireSpec??data.tireSpec??{});
     base=tireProfile.cost;
     weight=tireProfile.weight;
-    const key=JSON.stringify([tireProfile.spec.tire,tireProfile.spec.steelbelt,tireProfile.spec.radial,tireProfile.spec.offroad,tireProfile.spec.tireFireproof,tireProfile.spec.cycle]);
+    const key=tireKey(tireProfile.spec);
     originalMatch=Boolean(profile?.tireSpec&&profile.tireSpec===key);
   } else if(kind==="ammunition") {
     const ammoTotal=roundCurrency(finite(data.cost,"Ammunition purchase price",{min:Number.EPSILON}));
