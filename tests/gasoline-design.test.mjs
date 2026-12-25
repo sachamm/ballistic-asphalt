@@ -142,6 +142,6 @@ test("a damaged tank's repair is priced from the tank, and an engine's from the 
 test("fitting a power unit sets the design's engine modifications to that unit's: none for an electric one",async()=>{
   const {readFileSync}=await import("node:fs");
   const source=readFileSync(new URL("../module/services/inventory-service.mjs",import.meta.url),"utf8");
-  assert.match(source,/plantType\?\{"system\.design\.engineMods":plantMods\(stock\),"system\.design\.plant":plantType/);
+  assert.match(source,/plantType\?\{\.\.\.originalEngineRecord\(actor\),"system\.design\.engineMods":plantMods\(stock\),"system\.design\.plant":plantType/);
   assert.match(source,/const plantMods=stock=>isGasEngine\(plantTypeOf\(stock\)\)&&/);
 });

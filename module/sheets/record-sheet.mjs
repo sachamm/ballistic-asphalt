@@ -1959,7 +1959,8 @@ function plantPurchaseOffer(actor) {
       catch{return [];}
     });
     if(!types.length)throw refused??new Error("No power unit can be bought for this vehicle.");
-    const mods=gas?Object.keys(ENGINE_MODS).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:(actor.system.design.engineMods??[]).includes(value)})):null;
+    // Modifications are offered only while a combustion engine is: a hidden publication sells none.
+    const mods=gas&&types.some(type=>isGasEngine(type.value))?Object.keys(ENGINE_MODS).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:(actor.system.design.engineMods??[]).includes(value)})):null;
     return {available:true,quoted:Boolean(quote),total:quote?.total,surcharge:quote?.surcharge,types,mods};
   }
   catch(error){return {available:false,reason:error.message};}

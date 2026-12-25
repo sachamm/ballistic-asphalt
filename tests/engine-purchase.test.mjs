@@ -94,6 +94,28 @@ test("the same size with other modifications never becomes the original engine",
   assert.equal(plantPurchaseRequest(f.a,{mods:["headers"]}).quote.surcharge,0);
 });
 
+test("an engine moved in from another vehicle before any purchase does not become the original",async()=>{
+  for(const [engine,mods,installed,back] of [["gas200",["blueprinting"],825,0],["gas300",[],780,0]]) {
+    resetGameplay();
+    const f=await gasCar();await f.engineOut();
+    // Another vehicle's taken-out engine, arriving as unpaid stock with its own modifications.
+    const other=purchasedPlantPart(f.a.system.design,engine,mods);delete other.arrivesCharged;delete other.system.plant;
+    f.a.system.service.salvaged.push({...other,inventoryId:"moved-engine"});
+    assert.match(await command("service",f.a,{operation:"installPart",target:"stock:moved-engine",...f.garage}),/succeeded/);
+    assert.deepEqual(f.a.system.design.engineMods,mods);assert.equal(f.a.system.design.plant,engine);assert.equal(f.a.system.originalPlant,"gas200");
+    assert.ok(f.a.system.originalAccessories.slots.some(slot=>slot.key===JSON.stringify(["plant","gas200","headers"])),"the original engine is recorded with the installation");
+    await f.engineOut();
+    assert.equal(plantPurchaseRequest(f.a,{plant:engine,mods}).quote.surcharge,installed);
+    assert.equal(plantPurchaseRequest(f.a,{plant:"gas200",mods:["headers"]}).quote.surcharge,back);
+  }
+});
+
+test("an engine too heavy for the vehicle is refused before any money moves",async()=>{
+  const f=await gasCar();await f.engineOut();const before=f.left();
+  await assert.rejects(command("purchasePlant",f.a,{...f.garage,plant:"gas700",mods:["supercharger"]}),/space|load|weight|power/i);
+  assert.equal(f.left(),before);assert.equal(stocked(f.a,"plant").filter(entry=>entry.arrivesCharged===true).length,0);
+});
+
 test("a smaller engine without the old one's modifications passes the design check",async()=>{
   const f=await gasCar();await f.engineOut();
   // The design still lists the tuned exhaust; the new engine is checked with its own modifications (none).

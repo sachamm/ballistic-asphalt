@@ -509,11 +509,11 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
       base=roundCurrency(engine.cost);
       weight=roundCurrency(engine.weight);
     } else {
-    const plantKey=choice(named,Object.keys(PLANTS),"power plant");
-    if(small!==plantKey.startsWith("cycle"))throw new Error("The power plant does not match the vehicle family.");
-    const [plantCost,plantWeight]=PLANTS[plantKey];
-    base=roundCurrency(plantCost);
-    weight=roundCurrency(plantWeight);
+      const plantKey=choice(named,Object.keys(PLANTS),"power plant");
+      if(small!==plantKey.startsWith("cycle"))throw new Error("The power plant does not match the vehicle family.");
+      const [plantCost,plantWeight]=PLANTS[plantKey];
+      base=roundCurrency(plantCost);
+      weight=roundCurrency(plantWeight);
     }
   } else if(kind==="fuelTank") {
     // Priced empty from its type and size; its item carries no price of its own (Compendium 1990 p. 52).

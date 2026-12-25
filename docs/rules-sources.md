@@ -8336,9 +8336,10 @@ writes `system.design.plant` and `system.design.engineMods` in the same
 update. A fitted battery adds 100 to `system.power.max` in that update, and a
 battery taken out removes them with the salvage. The original engine and its
 modifications are written into the original accessory plan
-(`system.originalAccessories`) by the first purchase made for the vehicle,
-before any paid change can alter the design's modifications, so the original
-engine is still known after a change. No new field is stored and no migration
+(`system.originalAccessories`) by the first purchase made for the vehicle, or
+by the release of the first power unit fitted to it, whichever comes first.
+Either happens before the design's modifications can change, so the original
+engine is still known afterwards. No new field is stored and no migration
 is needed.
 
 **Our readings, for Sacha to confirm or change** (numbered on).
