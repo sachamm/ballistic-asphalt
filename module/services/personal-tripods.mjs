@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
-import {controlsAvailable,conscious,personalImpairment} from "../rules/personal-effects.mjs";
+import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,headingsApproaching} from "../rules/combat.mjs";
 import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
@@ -312,7 +312,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     sustained,
     target: person ? "pedestrian" : part,
     size: person ? 0 : cycleTrikeSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
-    visibility: personalImpairment(actor.system).penalty + lit.night + lit.blinded + vision.paint - cloudMeasures,
+    visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint - cloudMeasures,
     other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" && !inArc(second, first, side) ? -2 : 0) + (projectedSpikes ? -4 : 0)
   });
   if (waterTire) modifiers.water = waterTire;

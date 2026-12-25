@@ -14,8 +14,8 @@ import {personalCarryLimit} from "./personal-armor.mjs";
 import {personalLauncherItem,personalLauncherLimits,personalLauncherRounds} from "./personal-grenade-launcher.mjs";
 import {personalFiringVehicles} from "./personal-readiness.mjs";
 
-// Concussion (#19 slice 1) is applied automatically; flash, tear gas and foam stay gated.
-export const GRENADE_PAYLOADS=Object.freeze(["smoke","paint","burningOil","inert",...Object.keys(GRENADE_BLASTS),"concussion"]);
+// Concussion and flash (#19 slices 1 and 2) are applied automatically; tear gas and foam stay gated.
+export const GRENADE_PAYLOADS=Object.freeze(["smoke","paint","burningOil","inert",...Object.keys(GRENADE_BLASTS),"concussion","flash"]);
 const turnKey=state=>`${state.id}:${state.turn}`;
 
 // The encounter checks shared by on-foot personal equipment actions

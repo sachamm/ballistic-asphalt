@@ -17,6 +17,12 @@ export function sceneCloudVolumes(scene,scale,roadZones,{state,kinds=CLOUD_KINDS
   return cloudVolumes(zones,floors);
 }
 
+// The floor elevation in feet of a scene level, 0 for none or one the scene no longer has.
+export function levelFloor(scene,levelId) {
+  const bottom=levelId!=null&&scene.levels instanceof Map?scene.levels.get(levelId)?.elevation?.bottom:undefined;
+  return Number.isFinite(bottom)?bottom:0;
+}
+
 // A counter's persisted elevation in feet, 0 when it records none; the GM's elevation edits are read as they are.
 export function counterElevation(token) {
   const value=token?.toObject?.(true)?.elevation??token?.elevation;
