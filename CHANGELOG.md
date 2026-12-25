@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Mine thrower (Compendium, 1990, p. 77), for worlds that allow it: $2,250,
+  275 lb, 3 spaces, 3 damage points, 5 shots, with ordinary or reinforced
+  mines. Aimed at a ground square up to 2 inches away, a hit lays a mine
+  counter there. Throwing mines at a vehicle is not built yet.
 - Hand flare launcher (2038 Catalog Update, 1988, p. 33), for worlds that
   allow it: $300, five flares at $10. A person fires it for light, which
   lights 20 inches around a point within 15, or at a target as a weak

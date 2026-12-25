@@ -10268,7 +10268,7 @@ Helpers are in `module/rules/proximity-fuses.mjs`; `zoneEffect` takes `fused`.
 - Wide-trigger mines keep their half inch; a fuse does not shorten it.
 - Mines set off by remote control or by fire are not held back by an unarmed fuse.
 
-**Not built.**
+- The mine thrower takes no fused mines: none is sold for it (see its section below).
 - The mine thrower's refusal of fused mines: that weapon is not entered.
 - Fuses on the remote-control layers and on layers holding another load: only the two plain layers are sold fused.
 
@@ -10635,3 +10635,38 @@ the page image.
 - A check on what the firer can see: a flare can be centered behind a wall. The rocket launcher's is the same.
 
 Saved worlds are unchanged. Tests: `tests/hand-flare-launcher.test.mjs`.
+
+## Mine thrower (Compendium, second edition, 1990, p. 77; issue #27)
+
+Entered as two weapons, `mineThrower` and `mineThrowerImproved`: to hit 5, 3 DP, $2,250, 275 lb, 3 spaces, 5 shots.
+Each number was read from the page image. The page gives the damage and the mines' cost and weight "as per mine
+type", so those come from Classic's two mines: $50 and 5 lb for an ordinary mine, $100 and 10 lb for a reinforced one.
+
+**The rule.** Helpers are in `module/rules/mine-thrower.mjs`; the shot goes through the ordinary attack.
+
+- The weapon is aimed at a ground square up to 2 inches away. A farther square is refused before anything is rolled
+  or spent.
+- Point-blank range gives no bonus.
+- A hit lays a half-inch mine counter centred on the square. It then acts as any dropped mine counter does.
+- A miss lays nothing: the mines land too far apart to matter. The shot is still spent.
+
+**Decisions, for Sacha to confirm.**
+- A hit puts the counter on the chosen square with no scatter roll. The page points to the grenade scatter rule
+  "to determine where the mines land" and also says a miss does nothing, so scatter has nothing left to place. If
+  Sacha reads it the other way, a miss would lay the counter on a scattered square.
+- The counter is centred on the square. The page lets the firer put any part of it there; the difference is at most
+  a quarter inch.
+- The firer's own vehicle is not exempt from the counter it throws, unlike a mine layer's own drop: the counter lands
+  ahead of it, not behind.
+- Other ground-shot modifiers apply as they do to the spike launcher's ground shot.
+- Only ordinary and reinforced mines are entered. The page bars proximity fuses, and two mine types that are not
+  in the system. Napalm, beacon, dummy and the other mine loads are not sold for it: the page does not price them here.
+- It is declared with the large-bore projectile weapons, as the bag launchers on the same page are.
+
+**Not built.**
+- Mines thrown at a vehicle (to hit 9, the mines going off on a 1 or 2 on one die). The page does not say which part
+  of the vehicle they damage. The attack refuses a vehicle target and says so.
+- The other mine loads, and a mixed magazine.
+
+Saved worlds are unchanged: `thrownField` is a new field, empty on every existing item. Tests:
+`tests/mine-thrower.test.mjs`.
