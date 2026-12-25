@@ -64,6 +64,7 @@ import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
+import {startCrewOperation} from "./crew-operation.mjs";
 import {componentFireDue,componentFireMark,componentIgnites} from "../rules/component-fire.mjs";
 import {EXPLOSION_DAMAGE,inExplosion,sideToward} from "../rules/explosion-blast.mjs";
 import {FIRING_WEATHER,firingWeather} from "../rules/shot-conditions.mjs";
@@ -1948,6 +1949,8 @@ async function startEncounter(user) {
     // the saved encounter are checked again before this encounter's phase key is written.
     stillStarting();
     await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...Object.fromEntries(["edgeCorner","upsideDown","edgeSlide","rolledTo"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
+    // Read back (#35): an encounter never starts with a participant still carrying an earlier encounter's turn state.
+    if(actor.system.turnState?.phase!==phaseKey(state))throw new Error(`${actor.name}: its record could not be reset for the new encounter (a hook or the server refused the update); the encounter was not started. Start it again.`);
   }
   // Each vehicle's damage points as the first phase begins (debris production).
   state.damageBaseline=damageBaselines(actors,{counter:encounterCounter});
@@ -2602,9 +2605,16 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(weapon.system.mount==="turret"&&!weapon.system.automatic)throw new Error("A rotating mount cannot use automatic fire.");
     const groundRange=weapon.system.kind==="projectedSpikes"&&!weapon.system.automatic?finite(payload.groundRange,"Automatic ground distance",{min:0.25,max:weapon.system.maxRange??1000}):undefined;
     const person=crewActor(actor,payload.person,"driver");if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already acted this turn.");
-    await weapon.update({"system.automatic":!weapon.system.automatic,"system.sustained":0,"system.lastTarget":"",...(groundRange===undefined?{}:{"system.automaticGroundRange":groundRange})});
-    await person.update({"system.lastFired":turnKey(state)});
-    return `${weapon.name}: automatic fire ${weapon.system.automatic?"enabled":"disabled"}.`;
+    // The weapon (an Item of the vehicle) and the crew member's action are two documents: each is read back, the weapon first, and it is
+    // switched back if the action cannot be recorded (#35), as for a turret or wheelguard operation.
+    const before={automatic:weapon.system.automatic===true,sustained:weapon.system.sustained??0,lastTarget:weapon.system.lastTarget??"",range:weapon.system.automaticGroundRange},next=!before.automatic,key=turnKey(state);
+    await startCrewOperation({name:`${weapon.name} (automatic fire)`,
+      start:()=>weapon.update({"system.automatic":next,"system.sustained":0,"system.lastTarget":"",...(groundRange===undefined?{}:{"system.automaticGroundRange":groundRange})}),
+      started:()=>weapon.system.automatic===next&&(groundRange===undefined||weapon.system.automaticGroundRange===groundRange),
+      cancel:()=>weapon.update({"system.automatic":before.automatic,"system.sustained":before.sustained,"system.lastTarget":before.lastTarget,...(groundRange===undefined||before.range===undefined?{}:{"system.automaticGroundRange":before.range})}),
+      idle:()=>weapon.system.automatic===before.automatic,
+      spend:()=>person.update({"system.lastFired":key}),spent:()=>person.system.lastFired===key});
+    return `${weapon.name}: automatic fire ${next?"enabled":"disabled"}.`;
   }
   if(action==="skipMovement") {requireGM(user);await actor.update({"system.turnState":replace({...local,spent:movementSchedule(actor.system.speed)[state.phase-1]})});return `${actor.name}: remaining movement waived by GM.`;}
   if(action==="continueSpecial")return continueSpecial(actor,payload,state,user);
