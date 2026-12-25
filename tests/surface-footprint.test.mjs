@@ -167,3 +167,87 @@ test("a named wheel position is a point a hair inside the counter, turned with i
   assert.throws(()=>wheelPoint({x:0,y:0,rotation:0},shape,"middle"),/Unknown wheel position/);
   assert.throws(()=>wheelPoint({x:0,y:0,rotation:0},shape,"constructor"),/Unknown wheel position/);
 });
+
+// Hazards met during a move use the worst surface under the car where they happen (#245 reading 4, Sacha's choice
+// "option a", 2026-12-24): gravel adds +D1 to a hazard, off-road adds none but brings its handling difference and
+// crash modifier, and the straddle +D1 never applies to a hazard.
+test("debris on gravel the car has just reached is a hazard one level harder than on the recorded road",async()=>{
+  const {car,move}=await moving({handlingClass:3});
+  terrainRegion("Lot",{kind:"gravel"},[rect(0,0,600,480)]);
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,440,30,10)]);
+  // At the debris the front is on the gravel and the rear on the road: D1 debris plus D1 gravel, and no straddle level.
+  const report=await move();
+  assert.match(report,/Car, Scrap \(debris\): D1 hazard; handling 1; /);
+  assert.ok(report.indexOf("Scrap (debris): D1 hazard")<report.indexOf("road surface Paved to Gravel"),report);
+  assert.equal(car.system.handling,1);assert.equal(car.system.conditions.surface,"gravel");
+});
+
+test("debris on the road after leaving recorded gravel is an ordinary D1 hazard",async()=>{
+  const {car,move}=await moving({surface:"gravel",handlingClass:3});
+  terrainRegion("Verge",{kind:"gravel"},[rect(0,560,600,100)]);
+  terrainRegion("Highway",{kind:"paved"},[rect(0,0,600,560)]);
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,440,30,10)]);
+  // When the front reaches the debris the whole counter is on the road, though the move began on gravel.
+  assert.match(await move(),/Car, Scrap \(debris\): D1 hazard; handling 2; /);
+  assert.equal(car.system.handling,2);assert.equal(car.system.conditions.surface,"paved");
+});
+
+test("debris off-road adds no level, and the off-road handling difference counts once, with or without off-road suspension",async()=>{
+  for(const [suspension,shift] of [["standard",-3],["offroad",0]]) {
+    resetGameplay();
+    const {car,move}=await moving({surface:"offroad",handlingClass:3});
+    car.system.design={...car.system.design,suspension};
+    // The recorded class already carries the difference (as the conditions change sets it).
+    car.system.handlingClass=3+shift;car.system.handling=3+shift;
+    terrainRegion("Field",{kind:"offroad"},[rect(0,0,600,800)]);
+    terrainRegion("Scrap",{kind:"debris"},[rect(160,440,30,10)]);
+    const report=await move();
+    assert.match(report,new RegExp(`Car, Scrap \\(debris\\): D1 hazard; handling ${2+shift}; `),`${suspension}: ${report}`);
+    assert.equal(car.system.handling,2+shift,suspension);assert.equal(car.system.handlingClass,3+shift,suspension);
+  }
+});
+
+test("debris in a field the car has just entered uses the off-road handling difference once, with or without off-road suspension",async()=>{
+  for(const [suspension,shift] of [["standard",-3],["offroad",0]]) {
+    resetGameplay();
+    const {car,move}=await moving({handlingClass:3});
+    car.system.design={...car.system.design,suspension};
+    terrainRegion("Field",{kind:"offroad"},[rect(0,0,600,480)]);
+    terrainRegion("Scrap",{kind:"debris"},[rect(160,440,30,10)]);
+    // The check is made at handling 3 + shift; the move's end then moves the class by the same difference.
+    const report=await move();
+    assert.match(report,new RegExp(`Car, Scrap \\(debris\\): D1 hazard; handling ${2+shift}; `),`${suspension}: ${report}`);
+    assert.equal(car.system.handling,2+shift,suspension);assert.equal(car.system.handlingClass,3+shift,suspension);
+    assert.equal(car.system.conditions.surface,"offroad");
+  }
+});
+
+test("debris on the road after a field at handling -6 still costs its level once the surface settles (pre-review)",async()=>{
+  // Recorded off-road (class 3 - 3 = 0) at handling -6, its rear on the field; the debris is on the road.
+  const {car,move}=await moving({surface:"offroad",handlingClass:0});
+  car.system.handling=-6;
+  terrainRegion("Field",{kind:"offroad"},[rect(0,598,600,200)]);
+  terrainRegion("Highway",{kind:"paved"},[rect(0,0,600,598)]);
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,440,30,10)]);
+  // The record moves to the road at the debris (-6 + 3 = -3), and the D1 debris leaves -4; ending on the road keeps it.
+  const report=await move();
+  assert.match(report,/Car, Scrap \(debris\): D1 hazard; road surface Open country to Paved here, handling class 3; handling -4; /,report);
+  assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);assert.equal(car.system.handling,-4);
+});
+
+test("a hazard on a road strip between two fields never leaves handling below -6 (pre-review)",async()=>{
+  // The car starts with its rear on the near field and ends with its front on the far field; the debris is on the road.
+  const {car,move}=await moving({surface:"offroad",handlingClass:0});
+  car.system.handling=-6;
+  terrainRegion("Near field",{kind:"offroad"},[rect(0,598,600,200)]);
+  terrainRegion("Far field",{kind:"offroad"},[rect(0,0,600,420)]);
+  terrainRegion("Highway",{kind:"paved"},[rect(0,420,600,178)]);
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,440,30,10)]);
+  const seen=[];const update=car.update;car.update=async function(patch,...rest){const result=await update.call(this,patch,...rest);seen.push(car.system.handling);return result;};
+  const report=await move();
+  assert.match(report,/D1 hazard; road surface Open country to Paved here, handling class 3; handling -4; /,report);
+  assert.match(report,/road surface Paved to Open country; handling class 0/,report);
+  // -4 on the road, less the off-road difference, floored at -6 once back on the field.
+  assert.equal(car.system.conditions.surface,"offroad");assert.equal(car.system.handling,-6);assert.equal(car.system.handlingClass,0);
+  assert.ok(seen.every(value=>value>=-6),JSON.stringify(seen));
+});
