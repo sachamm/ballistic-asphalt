@@ -6,18 +6,65 @@
 // client views) when none is given. Edges that only canvas placeables add, such as darkness sources, are not part of
 // these checks.
 import {sceneById} from "./encounter-scene.mjs";
+import {regionOutline} from "./terrain-regions.mjs";
+import {sceneTerrainRegions,regionElevationIncludes} from "../rules/terrain-scene.mjs";
+import {isArenaWall,wallsOnLine,heavyWallRefusal,lowWallFireRefusal,lowWallBlastCover} from "../rules/arena-walls.mjs";
+
+const ID="ballistic-asphalt";
 
 const levelId=token=>token?.toObject?.(true)?.level??token?.level??null;
-// Where a counter's walls are: its scene and level.
-export const wallsAt=token=>({scene:token?.parent??null,level:levelId(token)});
+// Where a counter's walls are: its scene and level, and its elevation for arena-wall Regions.
+export const wallsAt=token=>({scene:token?.parent??null,level:levelId(token),elevation:token?.toObject?.(true)?.elevation??null});
 
-// Whether a wall that blocks sight lies between two points (in scene pixels) on this scene and level.
+// Arena-wall Regions (#12: fixed obstacles with the low or heavy wall option) on a scene, in scene pixels, for a
+// level and elevation as terrain is read (terrainRegionSources). A Region whose shape can't be read is left out,
+// as movement leaves it out; the Region form tells the GM.
+export function arenaWallRegions({scene,level=null,elevation=null,levels=[]}) {
+  const where=typeof scene==="string"?sceneById(scene):scene;
+  const sources=(where?.regions?.contents??[]).flatMap(region=>{
+    const source=region.toObject(true),terrain=source.flags?.[ID]?.terrain;
+    if(!isArenaWall(terrain))return [];
+    if(level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(level))return [];
+    // `levels` (a blast's levels): a Region on none of them is left out, as walls on other levels are.
+    if(levels?.length&&typeof region.includedInLevel==="function"&&!levels.some(entry=>region.includedInLevel(entry)))return [];
+    if(elevation!=null&&!regionElevationIncludes(source.elevation,elevation))return [];
+    const outline=regionOutline(region);
+    return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain,...(outline?{outline}:{})}];
+  });
+  return sceneTerrainRegions(sources,1).regions;
+}
+// The arena walls a line (scene pixels) crosses there: {low, heavy} lists of {id, name}.
+export const arenaWallsBetween=(where,origin,destination)=>wallsOnLine(arenaWallRegions(where),origin,destination);
+// Why arena walls refuse a shot along a line (scene pixels), naming the wall, or null. `shot` is {part, target, firer}
+// (lowWallFireRefusal); a heavy wall blocks whatever the shot.
+export function arenaWallFireRefusal(where,origin,destination,shot={}) {
+  const walls=arenaWallsBetween(where,origin,destination);
+  return heavyWallRefusal(walls.heavy)??lowWallFireRefusal({low:walls.low,...shot});
+}
+// Whether a low arena wall shields a pedestrian from a blast: they are lying down and the line from the blast to
+// them (tabletop inches) crosses the wall. `levels` are the blast's.
+export function lowWallShields(scene,levels,origin,pose,system) {
+  if(system?.pedestrian?.prone!==true)return false;
+  const scale=scene.grid.size*15/scene.grid.distance;
+  return lowWallBlastCover({low:arenaWallsBetween({scene,levels},{x:origin.x*scale,y:origin.y*scale},{x:pose.x*scale,y:pose.y*scale}).low,prone:true});
+}
+// Heavy-wall outlines as wall segments in tabletop inches, {id, a, b}, for line checks that work on segments.
+export function arenaWallSegments(where,scale,{wall="heavy"}={}) {
+  return arenaWallRegions(where).filter(region=>region.wall===wall).flatMap(region=>region.points.map((point,index,points)=>{
+    const next=points[(index+1)%points.length];
+    return {id:`${region.id}:${index}`,region:region.id,name:region.name,a:{x:point.x/scale,y:point.y/scale},b:{x:next.x/scale,y:next.y/scale}};
+  }));
+}
+
+// Whether a wall that blocks sight lies between two points (in scene pixels) on this scene and level. A heavy arena
+// wall (Classic p. 5) blocks like a Foundry wall; a low wall never does.
 // `scene` is a Scene or its id; `level` a Level id. Throws when the walls can't be read rather than reading
 // another scene's.
 // A refusal because the walls can't be read is marked `wallsUnreadable`, so a burst can leave that pedestrian to the GM
 // while any other error still fails loudly.
 const unreadable=message=>Object.assign(new Error(message),{wallsUnreadable:true});
-export function wallBlocksSight({scene,level},origin,destination) {
+export function wallBlocksSight({scene,level,elevation=null},origin,destination) {
+  if(arenaWallsBetween({scene,level,elevation},origin,destination).heavy.length)return true;
   const where=typeof scene==="string"?sceneById(scene):scene;
   if(!where)throw unreadable("The counter's scene can't be found, so its walls can't be checked.");
   const levelDocument=level?where.levels?.get?.(level):null;

@@ -22,6 +22,7 @@
 // obstacle's DP at that moment, so a GM edit saved meanwhile is damaged rather
 // than overwritten. Failure reasons go to the GM's notice only.
 import {destructibleObjectGrenadeDamage,STRUCTURAL_BLAST_PAYLOADS} from "../rules/grenade-interactions.mjs";
+import {arenaWallHit} from "../rules/arena-walls.mjs";
 import {fixedObstacleBlastReach} from "../rules/grenade-obstacles.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {terrainRegionSources,configureTerrainRegion,TERRAIN_CHANGED} from "./terrain-regions.mjs";
@@ -108,6 +109,8 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
       if(current?.kind!=="fixedObstacle"||!(current.dp>0)){skip="untagged";return undefined;}
       outcome=destructibleObjectGrenadeDamage({payload:grenade.type,distance:target.distance,dp:current.dp,roll});
       if(outcome.status!=="resolved"||!outcome.damage){skip="unharmed";return undefined;}
+      // An arena wall (#12; Classic p. 36): damage under its DP isn't tracked, and its DP or more is a breach for the GM.
+      if(current.wall){skip=arenaWallHit({damage:outcome.damage,dp:current.dp}).breach?"breach":"wall";return undefined;}
       result=describe(outcome,current.dp);
       return outcome.destroyed?null:{...current,dp:outcome.remainingDp};
     };
@@ -119,6 +122,8 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
       await configureTerrainRegion(region,revise,user,{snapshot,also:latest=>skip?{}:record(latest)});
       if(skip==="applied"){reports.push(`${target.name}: this blast was already applied`);continue;}
       if(skip==="untagged"){reports.push(`${target.name}: no longer a fixed obstacle with DP, so the blast leaves it alone`);continue;}
+      if(skip==="wall"){reports.push(`${target.name}: an arena wall, unharmed (damage under its DP has no effect and isn't tracked)`);continue;}
+      if(skip==="breach"){gmNotice(`${target.name}: the ${grenade.type} grenade blast did ${outcome.damage} structural damage in one hit, at least the arena wall's DP: a breach at that spot (Classic p. 36). Mark the breach; the wall's Region is unchanged.`);reports.push(`${target.name}: an arena wall, breached at that spot (the GM marks the breach)`);continue;}
       if(skip)continue;
       if(!recordOf(region,grenade.id))throw new Error("its blast record did not read back as written");
       reports.push(`${target.name}: ${result}`);

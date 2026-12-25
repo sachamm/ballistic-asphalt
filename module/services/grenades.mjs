@@ -30,6 +30,7 @@ import {blastFixedObstacles,recordedBlastRoll,recordedBlastPosition} from "./gre
 import {grenadeItemRefusal,occupiedVehicleRefusal,vehicleThrowRefusal,vehicleTimerRefusal} from "../rules/grenade-readiness.mjs";
 import {fieldReachesLevel,fieldLevelData,blastLevels,levelsMeet} from "../rules/field-levels.mjs";
 import {levelOf} from "./evening-out.mjs";
+import {arenaWallSegments,lowWallShields} from "./scene-walls.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function ready(actor,itemId) {
   const item=actor.items.get(itemId),refusal=grenadeItemRefusal(item);
@@ -45,7 +46,8 @@ function walls(scene,levels=[]) {
     if(wall.move===0||wall.door&&wall.ds===1||!levelsMeet(levels,wall.levels))continue;
     const c=wall.c;segments.push({id:wall.id,a:{x:c[0]/scale,y:c[1]/scale},b:{x:c[2]/scale,y:c[3]/scale}});
   }
-  return segments;
+  // Heavy arena walls (#12) are solid like a Foundry wall.
+  return [...segments,...arenaWallSegments({scene,levels},scale)];
 }
 // Foundry 14.371 edge sense types (CONST.EDGE_SENSE_TYPES).
 const SENSE={NONE:0,LIMITED:10,NORMAL:20,PROXIMITY:30,DISTANCE:40};
@@ -335,7 +337,7 @@ async function blast(grenade,scene,state,deps) {
       if(struck.has(actor.uuid))continue;
     }
     if(!radius||zoneDistance(point,{pose:shape.pose,length:person?0.25:shape.length,width:person?0.25:shape.width})>radius+1e-8||person&&grenade.heldBy!==actor.uuid&&["safe","peeking"].includes(actor.system.pedestrian?.cover))continue;
-    if(grenadeFirstImpact(origin,shape.pose,others))continue;
+    if(grenadeFirstImpact(origin,shape.pose,others)||person&&lowWallShields(scene,levels,origin,shape.pose,actor.system))continue;
     const amount=grenadeBlastDamage(grenade.type,damage.total,person?"person":"vehicle");
     struck.add(actor.uuid);
     if(person){hits.push({actorUuid:actor.uuid,amount,dice:damage.dice,personalBurst:true,cause:"grenade blast"});reports.push(`${actor.name}: ${amount} personal damage queued`);continue;}

@@ -8,6 +8,7 @@ import {personalSpeedPenalty} from "./personal-armor.mjs";
 import {stairsBlockingFloor} from "./pedestrian-stairs.mjs";
 import {carryingObstacle,carriedAllowance,OBSTACLE_CARRY_SPEED} from "./obstacle-carrying.mjs";
 import {climbing,climbingRefusal} from "./pedestrian-water.mjs";
+import {inBunker,BUNKER_REFUSAL} from "./arena-walls.mjs";
 
 export const PEDESTRIAN_PACES=["run","sprint","stationary","crawl","rest"];
 export const pedestrianPhase=state=>`${state.id}:${state.turn}:${state.phase}`;
@@ -115,6 +116,7 @@ export function pedestrianSize(gridDistance=15) {
 export function pedestrianActionRefusal(system,action,state,{participant}) {
   if(!state?.active||!participant||system.onFoot===false)return "Start an encounter including this pedestrian first.";
   if(!conscious(system))return "This character cannot act.";
+  if(inBunker(system))return BUNKER_REFUSAL;
   if(system.boarding?.encounter)return "Finish the pending door or boarding action first.";
   if(system.personalOperation?.encounter)return "Finish the pending personal equipment action first.";
   const data=system.pedestrian??{};

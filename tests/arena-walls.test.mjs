@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Arena walls and pedestrian bunkers (Classic pp. 5, 22, 36; issue #12). Sacha's ruling of 2026-12-24 ("option b")
+// covers low walls; the readings on crossing lines, blasts, peeking and wall damage are the coordinator's.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {lineCrossesPolygon,wallsOnLine,lowWallFireRefusal,heavyWallRefusal,lowWallBlastCover,arenaWallCrash,arenaWallHit,isArenaWall,inBunker,BUNKER_REFUSAL,ARENA_WALL_DP} from "../module/rules/arena-walls.mjs";
+import {terrainRegionData} from "../module/rules/terrain-scene.mjs";
+import {fixedObstacleCollision,selectFixedObstacleCollision,fixedObstacleChoices} from "../module/rules/fixed-obstacle-collision.mjs";
+import {weaponUseRefusal} from "../module/rules/weapon-use.mjs";
+import {terrainFormData,describeTerrain,terrainFormValues} from "../module/sheets/terrain-region-form.mjs";
+import {phaseKey} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument,mergePath,gmNotices} from "./support/gameplay-fixture.mjs";
+
+beforeEach(resetGameplay);
+
+const box=(x,y,w,h)=>[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}];
+const wallRegion=(wall,points,name=`${wall} wall`)=>({id:name,name,kind:"fixedObstacle",dp:80,wall,points});
+
+test("a fixed obstacle can be a low or heavy arena wall, and a bunker is its own Region kind",()=>{
+  assert.deepEqual(terrainRegionData({kind:"fixedObstacle",dp:80,wall:"low"}),{kind:"fixedObstacle",dp:80,wall:"low"});
+  assert.deepEqual(terrainRegionData({kind:"fixedObstacle",dp:20,wall:""}),{kind:"fixedObstacle",dp:20});
+  assert.throws(()=>terrainRegionData({kind:"fixedObstacle",dp:80,wall:"tall"}),/arena wall type/);
+  assert.deepEqual(terrainRegionData({kind:"bunker"}),{kind:"bunker"});
+  assert.equal(isArenaWall({kind:"fixedObstacle",dp:80,wall:"heavy"}),true);
+  assert.equal(isArenaWall({kind:"fixedObstacle",dp:80}),false);
+  // The form gives a wall the printed 80 DP when none is entered, and keeps an entered value.
+  assert.equal(ARENA_WALL_DP,80);
+  assert.deepEqual(terrainFormData({kind:"fixedObstacle",dp:"",wall:"heavy"}),{kind:"fixedObstacle",dp:80,wall:"heavy"});
+  assert.deepEqual(terrainFormData({kind:"fixedObstacle",dp:"40",wall:"low"}),{kind:"fixedObstacle",dp:40,wall:"low"});
+  assert.deepEqual(terrainFormData({kind:"fixedObstacle",dp:"",wall:""}),{kind:"fixedObstacle",dp:undefined});
+  assert.equal(terrainFormValues({kind:"fixedObstacle",dp:80,wall:"low"}).wall,"low");
+  assert.equal(describeTerrain({kind:"fixedObstacle",dp:80,wall:"low"}),"Arena low wall, 80 DP");
+  assert.equal(describeTerrain({kind:"bunker"}),"Pedestrian bunker (the notch)");
+  assert.match(fixedObstacleChoices([{id:"r",name:"North wall",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,rotation:0,hole:false}],terrain:{kind:"fixedObstacle",dp:80,wall:"heavy"}}]).options[0].label,/North wall \(heavy wall, 80 DP\)/);
+});
+
+test("a line crosses a wall when it cuts through it, not when it stops short or runs beside it",()=>{
+  const wall=box(0,2,4,0.25);
+  assert.equal(lineCrossesPolygon({x:1,y:0},{x:1,y:4},wall),true);
+  assert.equal(lineCrossesPolygon({x:1,y:0},{x:1,y:1.9},wall),false,"stops short");
+  assert.equal(lineCrossesPolygon({x:5,y:0},{x:5,y:4},wall),false,"passes beside");
+  assert.equal(lineCrossesPolygon({x:0,y:0},{x:4,y:4.5},wall),true,"a slanted line through it");
+  assert.equal(lineCrossesPolygon({x:-1,y:1},{x:1,y:3},box(0,2,1,1)),true,"through a corner into the inside");
+  assert.equal(lineCrossesPolygon({x:-1,y:3},{x:1,y:1},box(0,2,1,1)),false,"touching only a corner");
+});
+
+test("a low wall counts only between the two ends; a heavy wall counts whenever the line meets it",()=>{
+  const low=wallRegion("low",box(0,2,4,0.25)),heavy=wallRegion("heavy",box(0,3,4,0.25)),tree={id:"t",name:"Tree",kind:"fixedObstacle",dp:20,points:box(0,1,4,0.25)};
+  assert.deepEqual(wallsOnLine([low,heavy,tree],{x:1,y:0},{x:1,y:4}),{low:[{id:"low wall",name:"low wall"}],heavy:[{id:"heavy wall",name:"heavy wall"}]});
+  // Someone crossing the low wall is on it, not behind it.
+  assert.deepEqual(wallsOnLine([low],{x:1,y:2.125},{x:1,y:4}).low,[]);
+  assert.deepEqual(wallsOnLine([low],{x:1,y:0},{x:1,y:1}).low,[]);
+  assert.equal(heavyWallRefusal(wallsOnLine([heavy],{x:1,y:0},{x:1,y:4}).heavy),"The line of fire is blocked by the heavy wall heavy wall.");
+  assert.equal(heavyWallRefusal([]),null);
+});
+
+test("across a low wall: no tire shots, no hitting or firing while lying down unless peeking, no other cover",()=>{
+  const low=[{id:"w",name:"Pit wall"}],prone={pedestrian:true,prone:true,peeking:false},peeking={...prone,peeking:true},standing={pedestrian:true,prone:false,peeking:false};
+  assert.equal(lowWallFireRefusal({low:[],part:"tire",target:prone,firer:prone}),null,"no wall on the line");
+  assert.equal(lowWallFireRefusal({low,part:"tire"}),"Tires can't be targeted across the low wall Pit wall (house rule).");
+  assert.equal(lowWallFireRefusal({low,part:"body"}),null,"cars get no cover");
+  assert.equal(lowWallFireRefusal({low,part:"pedestrian",target:standing}),null,"standing pedestrians get no cover");
+  assert.match(lowWallFireRefusal({low,part:"pedestrian",target:prone}),/lying down behind the low wall Pit wall and can't be hit/);
+  assert.equal(lowWallFireRefusal({low,part:"pedestrian",target:peeking}),null,"peeking: can be hit, at the peeking -2");
+  assert.match(lowWallFireRefusal({low,part:"body",firer:prone}),/lying down behind the low wall Pit wall can't fire over it/);
+  assert.equal(lowWallFireRefusal({low,part:"body",firer:peeking}),null);
+  assert.equal(lowWallFireRefusal({low,part:"body",firer:standing}),null);
+  assert.equal(lowWallBlastCover({low,prone:true}),true);assert.equal(lowWallBlastCover({low,prone:false}),false);assert.equal(lowWallBlastCover({low:[],prone:true}),false);
+});
+
+test("a crash doesn't lower an arena wall's DP: one hit of its DP is a breach, twice its DP a break-through",()=>{
+  assert.deepEqual(arenaWallCrash({damageGiven:30,dp:80}),{vehicleDamage:30,breach:false,breakThrough:false});
+  assert.deepEqual(arenaWallCrash({damageGiven:80,dp:80}),{vehicleDamage:80,breach:true,breakThrough:false});
+  assert.deepEqual(arenaWallCrash({damageGiven:200,dp:80}),{vehicleDamage:80,breach:true,breakThrough:true});
+  assert.deepEqual(arenaWallHit({damage:79,dp:80}),{breach:false});assert.deepEqual(arenaWallHit({damage:80,dp:80}),{breach:true});
+  // No obstacle DM is needed: this command never breaks through a wall.
+  assert.equal(selectFixedObstacleCollision({type:"head-on"},{speed:40,wall:"heavy"}).obstacleDm,null);
+  assert.throws(()=>selectFixedObstacleCollision({type:"head-on"},{speed:40}),/damage modifier/);
+  const headOn=fixedObstacleCollision({type:"head-on",speed:40,weight:6000,dp:80,wall:"heavy",damageRoll:10});
+  assert.deepEqual([headOn.vehicleDamage,headOn.objectDamage,headOn.remainingDp,headOn.destroyed,headOn.stopped,headOn.finalSpeed,headOn.breach],[10,0,80,false,true,0,false]);
+  const hard=fixedObstacleCollision({type:"head-on",speed:40,weight:6000,dp:80,wall:"low",damageRoll:170});
+  assert.deepEqual([hard.vehicleDamage,hard.remainingDp,hard.destroyed,hard.stopped,hard.breach,hard.breakThrough],[80,80,false,true,true,true]);
+  const swipe=fixedObstacleCollision({type:"sideswipe",speed:40,weight:6000,dp:80,wall:"heavy",damageRoll:4});
+  assert.deepEqual([swipe.slides,swipe.finalSpeed,swipe.remainingDp],[true,40,80]);
+});
+
+// ---- Command path. 100 px per tabletop inch; every die rolls 3. ----
+const rect=(x,y,width,height)=>({type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false});
+function region(name,terrain,shape) {
+  const document=new RegionDocument();
+  document.name=name;document.documentName="Region";document.uuid=`Scene.scene.Region.${document.id}`;
+  Object.assign(document.source,{name,shapes:[shape],flags:{"ballistic-asphalt":{terrain}}});
+  document.update=async update=>{for(const [path,value]of Object.entries(update))mergePath(document.source,path,value);return document;};
+  document.unsetFlag=async(scope,key)=>{delete document.source.flags?.[scope]?.[key];return document;};
+  scene.regions.push(document);return document;
+}
+const wall=(kind,shape,name=`${kind==="low"?"Pit":"Outer"} wall`,dp=80)=>region(name,{kind:"fixedObstacle",dp,wall:kind},shape);
+const terrainOf=document=>document.source.flags["ballistic-asphalt"].terrain;
+// Two cars facing each other up the scene, with room for a wall across y = 2 in.
+async function duel() {
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const ta=token(a,0,400,0),tb=token(b,0,0,180);canvas.scene=scene;await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];
+  const fire=(extra={})=>command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front",modifier:10,...extra});
+  return {a,b,ta,tb,weapon,fire};
+}
+const across=rect(-200,200,800,25);
+
+test("vehicle fire: a heavy wall blocks the line by name; a low wall only protects tires",async()=>{
+  let {fire,weapon}=await duel();wall("heavy",across);await command("start");
+  await assert.rejects(fire({targetType:"tire",tire:0}),{message:"The line of fire is blocked by the heavy wall Outer wall."});
+  assert.equal(weapon.system.ammunition.value,10,"no shot spent");
+  resetGameplay();({fire,weapon}=await duel());wall("low",across);await command("start");
+  await assert.rejects(fire({targetType:"tire",tire:0}),{message:"Tires can't be targeted across the low wall Pit wall (house rule)."});
+  assert.equal(weapon.system.ammunition.value,10);
+  // Without the wall the same tire shot is taken.
+  resetGameplay();({fire,weapon}=await duel());await command("start");
+  await fire({targetType:"tire",tire:0});assert.equal(weapon.system.ammunition.value,9);
+});
+
+// A shooter on foot at (0.125, 4.125) in and a target on foot at (0.125, 0.125) in.
+async function footDuel({shooter={},target={}}={}) {
+  const p=driver("Shooter"),q=driver("Target");p.system.pedestrian={pace:"stationary",...shooter};q.system.pedestrian={pace:"stationary",...target};game.actors.push(p,q);
+  token(p,0,400,0);const there=token(q,0,0,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"heavyPistol"});const weapon=p.items.at(-1);
+  const shoot=()=>command("personalAttack",p,{itemId:weapon.id,targetUuid:there.uuid,modifier:10});
+  return {p,q,weapon,shoot};
+}
+test("personal fire across a low wall: standing people get no cover; lying down, neither hit nor fire unless peeking",async()=>{
+  let f=await footDuel();wall("low",across);await command("start");
+  await f.shoot();assert.equal(f.weapon.system.ammunition.value<f.weapon.system.ammunition.max,true,"standing target: the shot is taken");
+  resetGameplay();f=await footDuel({target:{prone:true}});wall("low",across);await command("start");
+  await assert.rejects(f.shoot(),/The target is lying down behind the low wall Pit wall and can't be hit from this side\./);
+  resetGameplay();f=await footDuel({target:{prone:true,cover:"peeking"}});wall("low",across);await command("start");
+  assert.match(await f.shoot(),/Target/,"peeking: can be hit");
+  resetGameplay();f=await footDuel({shooter:{prone:true}});wall("low",across);await command("start");
+  await assert.rejects(f.shoot(),/lying down behind the low wall Pit wall can't fire over it\. The GM sets peeking cover/);
+  resetGameplay();f=await footDuel({shooter:{prone:true,cover:"peeking"}});wall("low",across);await command("start");
+  await f.shoot();
+  resetGameplay();f=await footDuel();wall("heavy",across);await command("start");
+  await assert.rejects(f.shoot(),{message:"The line of fire is blocked by the heavy wall Outer wall."});
+});
+
+// A walker whose square is 25 px; a Region starting at its right edge touches without holding it.
+async function walker() {
+  const p=driver("Walker");p.system.pedestrian={pace:"run"};game.actors.push(p);const t=token(p,100,400,0);canvas.scene=scene;await command("start");
+  return {p,t,x0:t.x,step:(dx,dy=0)=>command("movePedestrian",p,{dx,dy})};
+}
+const toPhase=async(p,phase)=>{do{await command("finishPedestrianMove",p);await command("next");}while(saved.phase!==phase);};
+
+test("pedestrians cross a low wall without stopping and can't climb a heavy wall",async()=>{
+  let {p,t,x0,step}=await walker();wall("low",rect(t.x+25,t.y-100,25,300));
+  await step(1);await toPhase(p,2);await step(1);
+  assert.equal(t.x,x0+50,"onto and over the low wall at the ordinary rate");
+  resetGameplay();({p,t,x0,step}=await walker());wall("heavy",rect(t.x+25,t.y-100,25,300));
+  await assert.rejects(step(1),{message:"A pedestrian can't climb the heavy wall Outer wall."});
+  assert.equal(t.x,x0);
+});
+
+test("entering a bunker's notch makes a pedestrian safe but out of the event until the GM changes their cover",async()=>{
+  const {p,t,x0,step}=await walker();region("Bunker B",{kind:"bunker"},rect(t.x+25,t.y-100,50,300));
+  assert.match(await step(1),/entered the pedestrian bunker Bunker B: safe, but out of the event/);
+  assert.equal(t.x,x0+25);assert.equal(p.system.pedestrian.cover,"safe");assert.equal(p.system.pedestrian.bunker,"Bunker B");
+  assert.equal(inBunker(p.system),true);
+  assert.equal(weaponUseRefusal(p.system),BUNKER_REFUSAL);
+  await command("next");
+  await assert.rejects(step(1),{message:BUNKER_REFUSAL});
+  for(const action of ["dropProne","finishPedestrianMove"])await assert.rejects(command(action,p),{message:BUNKER_REFUSAL});
+  assert.match(await command("personalCover",p,{cover:"open"}),/open cover recorded; back in the event from the pedestrian bunker Bunker B/);
+  assert.equal(p.system.pedestrian.bunker,null);assert.equal(weaponUseRefusal(p.system),null);
+  await step(1);assert.equal(t.x,x0+50);
+});
+
+// The counter's front edge is at y = 500 px; the wall sits flush against it.
+async function crash({speed=40,dp=80,kind="heavy"}={}) {
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
+  const counter=token(car,150,500,0),barrier=wall(kind,rect(100,480,200,20),"Outer wall",dp);
+  canvas.scene=scene;await command("start");car.system.speed=speed;car.system.handling=6;
+  const collide=payload=>command("obstacleCollision",car,{tokenUuid:counter.uuid,regionId:barrier.id,phase:phaseKey(saved),...payload});
+  return {car,barrier,collide};
+}
+test("a crash into an arena wall stops the car, damages it and leaves the wall's Region and DP alone",async()=>{
+  const {car,barrier,collide}=await crash(),front=car.system.armor.front.value;
+  const report=await collide({type:"head-on"});
+  assert.match(report,/head-on with Outer wall \(heavy wall\)/);
+  assert.match(report,/The heavy wall Outer wall is unharmed: damage under its 80 DP has no effect and isn't tracked \(Classic p\. 36\)\. The vehicle stops\. Final speed 0 mph/);
+  assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:80,wall:"heavy"});
+  assert.equal(car.system.speed,0);
+  await command("next");assert.ok(car.system.armor.front.value<front,"the car takes the damage it gave");
+});
+
+test("a crash doing the wall's DP is reported as a breach, and twice its DP as a break-through; the wall stays",async()=>{
+  let {barrier,collide}=await crash({dp:6}),report=await collide({type:"head-on"});
+  assert.match(report,/takes 6 or more in one hit: a breach at that spot \(Classic p\. 36\)\. The GM marks the breach/);
+  assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:6,wall:"heavy"});
+  resetGameplay();({barrier,collide}=await crash({dp:3,kind:"low"}));report=await collide({type:"head-on"});
+  assert.match(report,/The low wall Outer wall takes 6 or more in one crash, enough for the two breaches a vehicle needs to break through \(Classic pp\. 22, 36\)\. The GM adjudicates/);
+  assert.match(report,/The vehicle stops/);
+  assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:3,wall:"low"});
+});
+
+// ---- Grenades. A grenadier (counter centre 1.25, 3.5 in) throws an impact grenade into the next square, at
+// (1.25, 3.75), where it goes off. A wall across y = 4.0 to 4.2 in stands between the blast and Near. ----
+function onFoot(name,x,y,pedestrian={}) {
+  const person=driver(name);person.system.pedestrian={pace:"stationary",...pedestrian};game.actors.push(person);token(person,x,y,0);return person;
+}
+async function blast(preset,{kind=null,near={},night=false}={}) {
+  const g=onFoot("Grenadier",100,300);g.system.bodyArmor={value:100,max:100};canvas.scene=scene;
+  const victim=onFoot("Near",100,450,near);
+  if(kind)wall(kind,rect(-300,400,900,20));
+  await command("setupPersonal",g,{preset,impactFuse:true});
+  if(night)await command("setNightCombat",null,{enabled:true});
+  await command("start");
+  const report=await command("throwGrenade",g,{itemId:g.items.find(entry=>entry.system.kind==="personalGrenade").id,x:1.25,y:3.75});
+  return {report,victim};
+}
+test("a heavy wall shields from a grenade's blast, gives +5 against a concussion and blocks a flash",async()=>{
+  assert.match((await blast("blastGrenade")).report,/Near: \d+ personal damage queued/,"no wall: hit");
+  resetGameplay();assert.doesNotMatch((await blast("blastGrenade",{kind:"heavy"})).report,/Near/);
+  resetGameplay();assert.match((await blast("concussionGrenade")).report,/Near: effect 1d6 \[3\] = 3: unconscious/);
+  resetGameplay();assert.match((await blast("concussionGrenade",{kind:"heavy"})).report,/Near: effect 1d6 \[3\] = 3 \+5 for solid cover: no effect/);
+  resetGameplay();assert.match((await blast("flashGrenade",{night:true})).report,/Near: blinded/);
+  resetGameplay();assert.doesNotMatch((await blast("flashGrenade",{kind:"heavy",night:true})).report,/Near/);
+});
+
+test("a low wall shields only someone lying down from a grenade's blast",async()=>{
+  assert.match((await blast("blastGrenade",{kind:"low"})).report,/Near: \d+ personal damage queued/,"standing: no cover");
+  resetGameplay();assert.doesNotMatch((await blast("blastGrenade",{kind:"low",near:{prone:true}})).report,/Near/);
+  resetGameplay();assert.match((await blast("blastGrenade",{near:{prone:true}})).report,/Near: \d+ personal damage queued/,"lying down with no wall: hit");
+});
+
+// The grenadier stands at (0.125, 4.125) in and throws up the scene at (0.375, 2.5).
+for(const [label,shape] of [["a thin heavy wall across the flight",rect(-100,340,300,10)],["a heavy wall whose area holds the target",rect(-100,200,300,150)]])
+  for(const fuse of ["timer","impact"])test(`a ${fuse} grenade meets ${label}: it bursts or bounces at the wall's face`,async()=>{
+    const p=onFoot("Wall grenadier",0,400);canvas.scene=scene;wall("heavy",shape);
+    await command("setupPersonal",p,{preset:"smokeGrenade",impactFuse:fuse==="impact"});const item=p.items.at(-1);await command("start");
+    await command("throwGrenade",p,{itemId:item.id,x:0.375,y:2.5});
+    for(let i=0;i<(fuse==="impact"?5:10);i++)await command("next");
+    const record=saved.grenadeHistory[0];
+    assert.match(record.landingReport,fuse==="impact"?/solid-object impact/:/bounce/);
+    assert.ok(record.position.y>=3.5-1e-9,`ends on the thrower's side of the wall (y ${record.position.y})`);
+  });
+
+// A rocket bursts on car B's front; a pedestrian stands beside it at (1.125, 3.625) in, with a wall strip between.
+for(const [label,kind,prone,hit] of [["no wall",null,false,true],["a low wall and a standing pedestrian","low",false,true],["a low wall and a pedestrian lying down","low",true,false],["a heavy wall","heavy",false,false]])
+  test(`a weapon burst with ${label} ${hit?"reaches":"does not reach"} the pedestrian`,async()=>{
+    const p=driver("A"),q=driver("B"),r=driver("Nearby pedestrian"),a=vehicle("A",p),b=vehicle("B",q);r.system.pedestrian={pace:"stationary",prone};game.actors.push(p,q,r,a,b);
+    token(a,0,600,0);const target=token(b,0,200,180);token(r,100,350,0);canvas.scene=scene;
+    if(kind)wall(kind,rect(60,250,20,300));
+    await command("preset",a,{preset:"rocket"});const weapon=a.items.at(-1);await command("build",a);await command("start");
+    await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:10});
+    assert.equal(saved.pending.filter(entry=>entry.personalBurst).length,hit?1:0);
+  });
+
+test("a grenade blast leaves an arena wall's DP alone; a hit of its DP or more is reported to the GM as a breach",async()=>{
+  const thrown=async dp=>{
+    const g=onFoot("Grenadier",100,300);g.system.bodyArmor={value:100,max:100};canvas.scene=scene;
+    const barrier=wall("low",rect(100,350,75,75),"Pit wall",dp);
+    await command("setupPersonal",g,{preset:"blastGrenade",impactFuse:true});await command("start");
+    return {barrier,report:await command("throwGrenade",g,{itemId:g.items.find(entry=>entry.system.kind==="personalGrenade").id,x:1.25,y:3.75})};
+  };
+  let {barrier,report}=await thrown(80);
+  assert.match(report,/Pit wall: an arena wall, unharmed \(damage under its DP has no effect and isn't tracked\)/);
+  assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:80,wall:"low"});
+  resetGameplay();const notices=gmNotices();({barrier,report}=await thrown(3));
+  assert.match(report,/Pit wall: an arena wall, breached at that spot \(the GM marks the breach\)/);
+  assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:3,wall:"low"});
+  assert.ok(notices.some(text=>/Pit wall: the \w+ grenade blast did 3 structural damage in one hit.*a breach at that spot/.test(text)),notices.join(" | "));
+});
