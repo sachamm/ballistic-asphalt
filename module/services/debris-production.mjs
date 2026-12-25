@@ -578,7 +578,7 @@ async function scatterExplosions(state,{counter,tokenPose,scenes,uniform=uniform
     const plan=plans[wreck.uuid];
     if(!plan){summaries.push(`${explosionDebrisNote(wreck.name)} (it could not be scattered automatically: ${wreck.failure})`);continue;}
     const sources=scatterSources(state,wreck.uuid),scene=all.find(candidate=>candidate?.id===plan.sceneId)??wreck.found?.token?.parent;
-    const went=[],dropped=[],kept=[],gone=[],unchecked=[],unconfirmed=[],checks=[];
+    const went=[],dropped=[],kept=[],extra=[],gone=[],unchecked=[],unconfirmed=[],checks=[];
     for(let index=0;index<sources.length;index++) {
       const source=sources[index],at=plan.counters?.[index],placed=earlier.found.get(source),label=`counter ${index+1}`;
       let request=null;
@@ -588,13 +588,13 @@ async function scatterExplosions(state,{counter,tokenPose,scenes,uniform=uniform
         try{matches=Boolean(request)&&placed.scene?.id===plan.sceneId&&matchesRequest(placed.data,request);}catch{matches=false;}
         if(matches){went.push(`${label} ${bearing(plan.blast,at)}`);checks.push({sceneId:plan.sceneId,regionId:placed.id,request});}
         else kept.push(label);
-        if(placed.others)kept.push(`${placed.others} more Region${placed.others===1?"":"s"} recording ${label} (keep one)`);
+        if(placed.others)extra.push(label);
         continue;
       }
       // A saved plan is used even when the scenes could not all be checked, but
       // nothing is created that might duplicate a Region on them.
-      if(earlier.problem){unchecked.push(label);continue;}
       if(at===null){dropped.push(label);continue;}
+      if(earlier.problem){unchecked.push(label);continue;}
       if(at==="kept"){gone.push(label);continue;}
       if(!request){unconfirmed.push(label);continue;}
       let created=null;
@@ -608,11 +608,12 @@ async function scatterExplosions(state,{counter,tokenPose,scenes,uniform=uniform
     const parts=[`${wreck.name} exploded: its five debris counters were scattered around the wreck${went.length?` (from its middle: ${went.join(", ")})`:kept.length||gone.length?"":", but none could be placed automatically"}`];
     if(dropped.length)parts.push(`${dropped.join(", ")} could not be placed after ${SCATTER_MAX_DROPS} drops each (off the board or on another counter): drop ${dropped.length===1?"it":"them"} by hand from a foot above the wreck and mark where ${dropped.length===1?"it lands":"they land"} as debris`);
     if(kept.length)parts.push(`a Region was already placed for ${kept.join(", ")} by an earlier attempt and was kept: check ${kept.length===1?"it":"them"}`);
+    if(extra.length)parts.push(`more than one Region records ${extra.join(", ")}: keep one of each and remove the others by hand`);
     if(gone.length)parts.push(`a Region placed for ${gone.join(", ")} by an earlier attempt is no longer there: drop ${gone.length===1?"it":"them"} by hand if still wanted`);
     if(unchecked.length)parts.push(`${unchecked.join(", ")} ${unchecked.length===1?"was":"were"} not placed because the scenes' Regions could not all be checked (${earlier.problem}): check them and drop any missing by hand`);
-    if(unconfirmed.length)parts.push(`${unconfirmed.join(", ")} could not be confirmed placed (the GM has the reason): check the scene and drop ${unconfirmed.length===1?"it":"them"} by hand if missing`);
+    if(unconfirmed.length)parts.push(`${unconfirmed.join(", ")} could not be confirmed placed: check the scene and drop ${unconfirmed.length===1?"it":"them"} by hand if missing`);
     if(plan.unread)parts.push(`${plan.unread} debris or obstacle Region${plan.unread===1?"":"s"} on that floor could not be read and ${plan.unread===1?"was":"were"} not avoided`);
-    const note=`${wreck.name} exploded and its debris counters were scattered, but they could not all be found as placed when this report was repeated; check the debris around the wreck`;
+    const note=`${wreck.name} exploded and its debris counters were scattered, but they could not all be found as placed when this report was repeated; check the debris around the wreck${dropped.length?`; ${dropped.join(", ")} could not be placed automatically and ${dropped.length===1?"is":"are"} to be dropped by hand`:""}`;
     for(const check of checks)placements.push({index:summaries.length,...check,note});
     summaries.push(parts.join("; "));
   }
