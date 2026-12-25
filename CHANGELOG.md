@@ -90,6 +90,13 @@
   field radio for people on foot (p. 47). Worn on the back, the radio is
   struck first on a roll of 1 when its wearer is hit, like the worn medical
   kit; a person wears one of the two at a time.
+- Seven hand-to-hand weapons from the 1992 catalogue (p. 133): an axe, a
+  hatchet, a chain saw, a small knife, a machete, a spear and a sword. The
+  axe and hatchet also damage vehicle armor, and the chain saw breaks on a
+  to-hit roll of 2. A two-shot derringer from the 2039 catalogue (p. 38): the
+  first one carried has no bulk.
+- Any blade, the Classic bayonet knife included, can now strike a chosen tire
+  of an adjacent vehicle, rolling to hit at -3.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off
   within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
   vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2

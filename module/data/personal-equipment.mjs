@@ -73,4 +73,23 @@ for(const [key,name,cost,ge] of [["portableCamera","Hand-held video camera",400,
 // Compendium p. 47: a long-range radio for people on foot, $500, 3 GE, 1 DP. Worn on the back, it is struck first on a
 // roll of 1 when its wearer is hit (module/rules/personal-gear.mjs). Its 25-mile range has no rule of its own.
 PERSONAL_PRESETS.fieldRadio={name:"Long-range field radio",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalFieldRadio",repairClass:"radio",cost:500,ge:3,wearMode:"carried",durability:{value:1,max:1}}};
+// 2039 Catalog Update (1989), p. 38: a two-shot pocket pistol, $30 and $1 a shot ($32 loaded). The first one carried
+// has no bulk; each further one is 1/4 GE (personalLoad).
+PERSONAL_PRESETS.derringer=weapon("Two-shot pocket derringer",0,"2",8,30,2,1);
+PERSONAL_PRESETS.derringer.flags["ballistic-asphalt"].source={publication:"catalog-2039-1989",page:38};
+// Catalog from Hell (1992), p. 133: hand-to-hand weapons. Each line is GE, damage, to hit and price from its entry.
+// All damage people and tires; the axe and hatchet also damage vehicle armor, and the chain saw breaks on a to-hit
+// roll of 2 (module/rules/personal-blades.mjs). The same page's bayonet knife is Classic's `blade`.
+for(const [key,name,ge,damage,toHit,cost] of [
+  ["axe","Felling axe",3,"1d6",9,50],
+  ["hatchet","Hand hatchet",1,"1d6-2",8,25],
+  ["chainsaw","Motor chain saw",4,"1d6+1",9,150],
+  ["knife","Small utility knife",1,"1d6-4",5,25],
+  ["machete","Machete or short sword",2,"1d6-3",7,75],
+  ["spear","Replica spear",3,"1d6-2",7,50],
+  ["sword","Replica long sword",2,"1d6-1",7,200]
+]) {
+  PERSONAL_PRESETS[key]=weapon(name,ge,damage,toHit,cost,0,0,"none",{personalMelee:true});
+  PERSONAL_PRESETS[key].flags["ballistic-asphalt"].source={publication:"catalog-from-hell-1992",page:133};
+}
 for(const [key,preset] of Object.entries(PERSONAL_PRESETS))preset.system.personalProfile=key;
