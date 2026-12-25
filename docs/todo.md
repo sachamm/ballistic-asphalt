@@ -104,7 +104,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Add concealed turret construction and timed crew deployment, prevent hidden
   turret fire/targeting, reject unavailable mounts and stop legacy automatic mounts.
 - [x] Add universal turret variants (+$1,000, no weight or space) and the street-level
-  elevated-target check they bypass; apply it to attacks once scenes model elevation.
+  elevated-target check they bypass, applied to attacks from the counters' saved
+  elevations together with the −1 per ten feet to a higher target (p. 37).
 - [x] Add searchable equipment selection with combined text/kind queries, weapon
   and component filters, match counts and an empty-result installation guard.
 
@@ -298,6 +299,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   `C:\Users\sacha\Projects\references\ballistic-asphalt`; update internal paths and indexes.
 - [ ] Audit acquired scans for completeness and printed/PDF page mappings;
   verify numeric data and filtering decisions against rendered pages before implementation.
+  Classic (2014), the Compendium and the four annual catalogues are done; the
+  [scan audit](scan-audit.md) has the results and the sources that remain.
 - [ ] Reconcile the owned Compendium and 2035/2036/2038/2039 catalogues first, then
   audit the other owned supplements for additional mechanics and equipment. Keep
   differing editions in explicit profiles rather than replacing Classic (2014).

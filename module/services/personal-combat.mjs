@@ -8,6 +8,7 @@ import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/p
 import {phaseStamp} from "../rules/hazards.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {shotHeightModifier} from "./aim-height.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {inArc,targetBearing,rayIntersection,counterCorners} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
@@ -18,7 +19,8 @@ import {searchlightConditions,targetSearchlight} from "./searchlights.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {personalFiringVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
-import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
+import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
+import {wallStance} from "../rules/arena-walls.mjs";
 const facing=(source,target)=>{const angle=targetBearing(source,target);return angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";};
 export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire a personal weapon.");
@@ -68,6 +70,9 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   if(range>Math.min(20,data.maxRange??20))throw new Error("Hand weapons have a maximum range of twenty inches.");
   if(carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(first,second,choice(payload.firingSide??"left",["left","right"],"firing side")))throw new Error("Fire through the selected vehicle side arc.");
   const origin={x:first.x*tokenPose(source).scale,y:first.y*tokenPose(source).scale},destination={x:second.x*tokenPose(source).scale,y:second.y*tokenPose(source).scale};
+  // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at, and someone lying down can neither be hit nor fire unless peeking.
+  const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part,target:person?wallStance(target.actor.system):{},firer:carrier?{}:wallStance(actor.system)});
+  if(wallRefusal)throw new Error(wallRefusal);
   if(wallBlocksSight(wallsAt(source),origin,destination))throw new Error("A wall blocks the line of fire.");
   const ray={...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
   for(const other of source.parent.tokens.contents)if(other.id!==source.id&&other.id!==target.id&&other.actor?.type==="vehicle") {
@@ -97,6 +102,9 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const sizeMod=person?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:part});
   const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,sustained,target:person?"pedestrian":part,size:sizeMod,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&!component&&!inArc(second,first,side)?-2:0)});
   if(waterTire)modifiers.water=waterTire;
+  // Classic p. 37: a higher target is harder to hit; hand weapons have no elevation limit.
+  const height=shotHeightModifier(source,target,{range,handWeapon:true});
+  if(height)modifiers.height=height;
   // Fired from aboard a vehicle in flight: -2, as for its own weapons.
   const airborne=carrier?airborneFireModifier(local):0;
   if(airborne)modifiers.airborne=airborne;

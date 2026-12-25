@@ -30,6 +30,7 @@ import {blastFixedObstacles,recordedBlastRoll,recordedBlastPosition} from "./gre
 import {grenadeItemRefusal,occupiedVehicleRefusal,vehicleThrowRefusal,vehicleTimerRefusal} from "../rules/grenade-readiness.mjs";
 import {fieldReachesLevel,fieldLevelData,blastLevels,levelsMeet} from "../rules/field-levels.mjs";
 import {levelOf} from "./evening-out.mjs";
+import {arenaWallSegments,lowWallShields} from "./scene-walls.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function ready(actor,itemId) {
   const item=actor.items.get(itemId),refusal=grenadeItemRefusal(item);
@@ -45,7 +46,8 @@ function walls(scene,levels=[]) {
     if(wall.move===0||wall.door&&wall.ds===1||!levelsMeet(levels,wall.levels))continue;
     const c=wall.c;segments.push({id:wall.id,a:{x:c[0]/scale,y:c[1]/scale},b:{x:c[2]/scale,y:c[3]/scale}});
   }
-  return segments;
+  // Heavy arena walls (#12) are solid like a Foundry wall.
+  return [...segments,...arenaWallSegments({scene,levels},scale)];
 }
 // Foundry 14.371 edge sense types (CONST.EDGE_SENSE_TYPES).
 const SENSE={NONE:0,LIMITED:10,NORMAL:20,PROXIMITY:30,DISTANCE:40};
@@ -335,7 +337,7 @@ async function blast(grenade,scene,state,deps) {
       if(struck.has(actor.uuid))continue;
     }
     if(!radius||zoneDistance(point,{pose:shape.pose,length:person?0.25:shape.length,width:person?0.25:shape.width})>radius+1e-8||person&&grenade.heldBy!==actor.uuid&&["safe","peeking"].includes(actor.system.pedestrian?.cover))continue;
-    if(grenadeFirstImpact(origin,shape.pose,others))continue;
+    if(grenadeFirstImpact(origin,shape.pose,others)||person&&lowWallShields(scene,levels,origin,shape.pose,actor.system))continue;
     const amount=grenadeBlastDamage(grenade.type,damage.total,person?"person":"vehicle");
     struck.add(actor.uuid);
     if(person){hits.push({actorUuid:actor.uuid,amount,dice:damage.dice,personalBurst:true,cause:"grenade blast"});reports.push(`${actor.name}: ${amount} personal damage queued`);continue;}
@@ -385,10 +387,10 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
     // window +3; the best single bonus applies.
     const all=obstacles(scene,deps.tokenPose,null,levels),gaps=openings(scene,levels),gapIds=new Set(gaps.map(gap=>gap.id)),solid=all.filter(segment=>!gapIds.has(segment.id)),aboard=aboardUuids(scene,state);
     const own=(segments,token)=>segments.filter(segment=>segment.id!==token.uuid);
-    const lineBonus=(token,pose)=>grenadeFirstImpact(origin,pose,own(solid,token))?5:grenadeFirstImpact(origin,pose,gaps)?3:0;
+    const lineBonus=(token,pose)=>grenadeFirstImpact(origin,pose,own(solid,token))||lowWallShields(scene,levels,origin,pose,token.actor.system)?5:grenadeFirstImpact(origin,pose,gaps)?3:0;
     // An open door never shields: walls() leaves it out, so someone within 1"
     // through a doorway takes the 1 point. A window is a wall line and shields.
-    const shieldedFrom=(token,pose)=>Boolean(grenadeFirstImpact(origin,pose,own(all,token)));
+    const shieldedFrom=(token,pose)=>Boolean(grenadeFirstImpact(origin,pose,own(all,token)))||lowWallShields(scene,levels,origin,pose,token.actor.system);
     for(const token of scene.tokens.contents) {
       const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token)))continue;
       const shape=deps.tokenPose(token);
@@ -461,7 +463,7 @@ async function flash(grenade,scene,state,deps,{inside=null}={}) {
     // has one), to the eyes: 5 ft above their counter for a person on foot, the body height
     // for people aboard a vehicle.
     const lineOf=(token,pose,pedestrian)=>{
-      if(grenadeFirstImpact(origin,pose,solid.filter(segment=>segment.id!==token.uuid)))return "blocked";
+      if(grenadeFirstImpact(origin,pose,solid.filter(segment=>segment.id!==token.uuid))||pedestrian&&lowWallShields(scene,levels,origin,pose,token.actor.system))return "blocked";
       return clouds.length&&cloudLineDistance({...point,z:levelFloor(scene,grenade.level)},{x:pose.x,y:pose.y,z:counterElevation(token)+firingHeight({pedestrian})},clouds)>1e-9?"blocked":"clear";
     };
     for(const token of scene.tokens.contents) {

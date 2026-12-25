@@ -1,5 +1,15 @@
 # Rule sources and provenance
 
+## Weapons that make a burning vehicle explode
+
+Classic (2014) p. 30 names them: any flamethrower, flaming oil jet, rocket or missile weapon, or anti-tank gun. The
+presets in `module/data/equipment.mjs` now follow that list. The mine layers (with their remote and dual-trigger
+variants) and the vehicle grenade launcher were marked `explosive` before and no longer are; p. 31 and the weapon
+entries on pp. 55–56 do not add them. Found by the [scan audit](scan-audit.md) (#25, 2026-12-24).
+
+This changes newly installed weapons only. A weapon already on a vehicle keeps its saved flag until a GM clears
+the **explosive** box on its Item sheet. `tests/equipment.test.mjs` checks the full list.
+
 ## Terrain-region detection and water/ditch/debris/obstacle rules, December 14, 2026
 
 A bounded pure-rules slice in `module/rules/terrain.mjs` (tested in
@@ -1533,9 +1543,12 @@ Implementation policies and open obligations (distinct from source approval):
   flooring slope-modified landing difficulty at `0`, skipping already-destroyed
   or missing tires during jump landing checks, applying the literal Classic
   p. 16 landing-facing settle rule (`front` -> `top`, `back` -> `tires`) for
-  both front and rear end drops were implementation policies. Sacha confirmed
-  the first three on 2026-12-24 and replaced the refusal of other fall heights;
-  see Fall heights between and beyond the printed rows below.
+  both front and rear end drops were implementation policies. On 2026-12-24
+  Sacha confirmed three of them: the takeoff scaling, the landing difficulty
+  floored at 0, and the tipping rule for end drops. Skipping destroyed or
+  missing tires stays an implementation policy. The same ruling replaced the
+  refusal of other fall heights; see Fall heights between and beyond the
+  printed rows below.
 - The `docs/classic-procedures.json` worksheet entries remain unfrozen;
   independent source-review signoff of the 16-row fall oracle, complete
   contracts, Foundry service/scene persistence and live Foundry verification
@@ -3875,10 +3888,33 @@ rooftop, fourth floor or higher" as 30 ft or more and "farther away" as strictly
 greater horizontal distance. Exactly equal distance (a 45-degree line) is refused
 because p. 37 states the specific test; p. 58's general "no higher than 45°" would
 admit it, so this boundary is an interpretation to confirm. The item sheet shows
-each turret's elevation reach. Not implemented: scenes have no building or target
-elevation, so the check is not yet applied to attack commands and the elevation
-limit is informational in play. Elevated firers, the p. 37 −1 per ten feet of
-height difference for thrown weapons, and searchlights stay open.
+each turret's elevation reach.
+
+Attacks apply both height rules (December 24, 2026, Issue #9). Heights are the
+saved elevations of the two counters, in feet, and one tabletop inch is 15 ft.
+
+- **Penalty.** Firing at a target on a higher level is at −1 for every full ten
+  feet of difference (p. 37). Firing down costs nothing. This covers vehicle
+  weapons (aimed, linked and automatic), area sweeps, tripods and hand weapons.
+  Searchlights take it too, because p. 59 gives them the normal modifiers.
+- **Limit.** A vehicular weapon is refused a target 30 ft or more above it
+  unless the target is farther away than it is high, before anything is rolled
+  or spent. A weapon in an installed universal turret is exempt; other weapons on
+  the same car are not. Hand weapons are exempt. An automatic weapon whose fixed
+  line meets such a target spends its shot, as it does when a wall is in the way.
+
+Interpretations to confirm:
+
+- Height is measured from the firer's own elevation, not from the street. Page
+  37 speaks of weapons at street level; p. 58 states the limit as an angle.
+- A tripod's weapon keeps the limit, because p. 37 names universal turrets and
+  hand weapons as the only exceptions and tripods carry vehicular weapons (p. 46).
+- A searchlight has no elevation limit, since it is not a weapon.
+
+Not implemented: the p. 37 penalty for throwing things down (a grenade is aimed
+at a square on the thrower's own level), and where a missed shot at a building
+goes. `aimHeight` in `module/rules/turrets.mjs` holds the rule, and
+`tests/aim-height.test.mjs` covers every attack path above.
 
 Weapon declaration implements the rendered Classic p. 55 rule: a vehicle's
 description to other players gives only the class and location of each weapon's
@@ -6859,3 +6895,84 @@ Pure rules: `fallProfile`, `fallLandingSpeed`, `fallPhases` and `fallDamage`
 in `module/rules/jumping.mjs`. Tests: `tests/jumping.test.mjs` (including the
 check that the formula reproduces the 16 printed damage rows),
 `tests/falls.test.mjs` and `tests/edges.test.mjs`.
+
+## Arena walls and pedestrian bunkers, December 24, 2026 (Issue #12)
+
+**Printed (Classic 2014, in our words).**
+- p. 5: heavy arena walls have 80 DP, and cars can't see or shoot through
+  them. Vehicles shoot over a low wall but can't cross it, and a crash into
+  one is a crash into a regular wall. A pedestrian crosses a low wall without
+  stopping, and one lying down behind it can't be hit from the other side. A
+  pedestrian who enters a bunker's notch is safe but out of the event.
+- p. 22: a vehicle ramming a building or wall must make two breaches to break
+  through, and the wall returns damage up to its DP.
+- p. 36: one hit of at least a building's DP makes a breach at that spot.
+  Smaller damage has no effect and isn't tracked.
+
+**Sacha's ruling (2026-12-24, "option b") for low walls.**
+- A low wall has 80 DP, like a regular arena wall.
+- It gives cars and standing pedestrians no cover, except that tires can't be
+  targeted across a low wall (house rule).
+- Someone lying down behind it can't fire over it. To shoot, they peek out and
+  can be hit at -2.
+
+**The coordinator's readings.**
+- "Behind" a low wall means the line of fire crosses it, at any distance.
+- A low wall is solid blast cover only for someone lying down with the wall
+  between them and the blast. It is none for anyone standing.
+- The tire rule covers aimed shots at a tire. Mines, spikes and random hits
+  are unchanged.
+- Peeking is the GM's existing cover choice. Someone lying behind a low wall
+  can fire, and be hit at -2, only while the GM has it set.
+- Pedestrians can't climb a heavy wall.
+- Wall damage follows pp. 22 and 36. A crash doesn't lower a wall's DP: the
+  car takes the damage it gives, up to the wall's DP, and stops or slides as
+  with any fixed obstacle. A hit of the wall's DP or more is reported to the GM
+  as a breach at that spot, and the Region stays. A crash doing twice the DP
+  would break through, and is reported to the GM too. Fixed obstacles without
+  the wall option keep lowering their DP.
+- A heavy wall blocks every line a Foundry wall blocks, grenade bounces,
+  blasts, the concussion +5 and flash included.
+- For someone lying down with a low wall between them and a grenade, the wall
+  is solid cover in full: no blast damage, the concussion +5, and no line to a
+  flash. Peeking cancels all of it; a peeker has the usual peeking cover.
+- The GM's cover control brings a pedestrian back from a bunker.
+
+**Our choices.**
+- **Marking.** A wall is a fixed-obstacle Region with the Arena wall option
+  (low or heavy); the form fills in 80 DP when none is entered. A bunker's
+  notch is a Region of the new kind "bunker". Nothing needs a Foundry Wall. The
+  GM may draw one over a heavy wall so the map's vision matches.
+- **Crossing.** A line crosses a wall when it cuts through the Region's
+  outline. A low wall counts only when neither end of the line is on it, so a
+  pedestrian standing on a low wall is not behind it. A heavy wall counts
+  whenever the line meets it.
+- **Heavy walls** are checked in the shared wall helper
+  (`module/services/scene-walls.mjs`), so every line that a Foundry wall
+  blocks stops at them: fire, melee reach, searchlights, bursts and grenades.
+  Vehicle and personal fire, tripod weapons and area sweeps name the wall.
+- **Low walls** refuse an aimed tire shot across them, a shot at someone
+  lying down behind one, and a shot by someone lying down behind one, unless
+  that person has peeking cover. A hand or tripod weapon fired from a vehicle
+  isn't fired lying down. A vehicle burst and a grenade blast don't reach
+  someone lying down behind a low wall.
+- **Crashes.** The fixed-obstacle collision command needs no obstacle DM for
+  an arena wall, since the command never breaks through one. The vehicle stops
+  even on a break-through, and the GM adjudicates the rest.
+- **Grenade damage** to a wall isn't tracked. A blast doing the wall's DP or
+  more in one hit is reported to the GM as a breach.
+- **Bunkers.** Stepping into the notch sets safe cover and records the
+  bunker. While it is recorded, the pedestrian's movement, stance and weapon
+  commands are refused. Setting any cover with the GM's control clears it, and
+  so does the next encounter's start.
+
+**Limits.**
+- A breach isn't drawn or stored. The system has no building-breach record, so
+  the GM marks it and decides what passes through.
+- A bunker stops the pedestrian's movement, stance and weapon commands. Other
+  commands, such as boarding or medical aid, aren't refused.
+- A wall Region whose shape can't be read is ignored for lines, as movement
+  ignores it. The Region form says so.
+
+Pure rules: `module/rules/arena-walls.mjs`, and the wall branch of
+`fixedObstacleCollision`. Tests: `tests/arena-walls.test.mjs`.

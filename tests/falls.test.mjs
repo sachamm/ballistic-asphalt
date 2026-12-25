@@ -3,6 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {fallRemainderCount,fallRow,fallStartRecord,fallTireSplit,readFalling} from "../module/rules/falls.mjs";
+import {fallPlan} from "../module/rules/jumping.mjs";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,setSaved,gmNotices} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
@@ -153,4 +154,22 @@ test("the GM records in-between and taller falls with the entered height",async(
   resetGameplay();({car}=await faller());
   assert.match(await command("fallStart",car,{height:5}),/falls 5" \(4d6 on impact\), landing in turn 3, phase 2/);
   assert.equal(car.system.turnState.falling.heightInches,5);
+});
+
+// #282 review follow-ups.
+test("a fall record saved before in-between and taller heights still loads",()=>{
+  // The record never held the profile's tableHeightInches or scaled, so an older one is unchanged.
+  const old={kind:"fall",id:"old",heightInches:1.5,speed:40,damage:"1d6",departure:{turn:1,phase:1},landing:{turn:2,phase:2},impactAt:{turn:2,phase:2}};
+  assert.deepEqual(readFalling(structuredClone(old)),old);
+  assert.deepEqual(fallStartRecord({heightInches:1.5,speed:40,at:{turn:1,phase:1},id:"old"}),old);
+});
+
+test("a 100-inch fall goes through the plan and the GM's command; 100.25 is refused",async()=>{
+  const plan=fallPlan({heightInches:100,speed:300,departure:{turn:1,phase:1}});
+  assert.deepEqual(plan.landing,{turn:10,phase:4});
+  const {car}=await faller();
+  assert.match(await command("fallStart",car,{height:100}),/falls 100" \(39d6 on impact\), landing in turn 10, phase 4/);
+  assert.deepEqual(readFalling(structuredClone(car.system.turnState.falling)),car.system.turnState.falling);
+  resetGameplay();const again=await faller();
+  await assert.rejects(command("fallStart",again.car,{height:100.25}),/more than 0 and at most 100 inches/);
 });

@@ -120,8 +120,9 @@ Audit each remaining multi-write operation and give it the first row that fits:
   compare-and-set, and only one responding GM client. Automatic takeover by another
   GM is not promised.
 
-The #35 replay, archive and handoff experiments are lab evidence. Keep only what
-the audit needs. The paused campaign command modules have only a read-only
+The #35 replay and reservation rehearsals are on `main` as
+[lab evidence](../recovery-v2.md), outside the install. Its filesystem archive and
+handoff experiments were not landed; that page says why. The paused campaign command modules have only a read-only
 review in the interface. Retiring or adopting them is part of closing P2.
 
 ### P3 · Accessible play, #36

@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>North Loop · Ballistic Asphalt practice</title>
+<link rel="stylesheet" href="./practice.css">
+<script type="module" src="./practice.mjs"></script>
+</head>
+<body>
+<header>
+  <strong><span aria-hidden="true" class="stripe"></span> Ballistic Asphalt</strong>
+  <span>Practice only · No world connected</span>
+</header>
+<main>
+  <section class="top" aria-labelledby="title">
+    <div><p class="eyebrow">Two-car drill &nbsp; / &nbsp; 01</p><h1 id="title">North Loop</h1></div>
+    <div class="tools">
+      <label>Test view<select id="role" aria-describedby="practice-trust"><option value="driver">Driver</option><option value="gm">GM</option><option value="observer">Observer</option></select></label>
+      <label>Layout<select id="mode"><option value="guided">Guided</option><option value="compact">Compact</option></select></label>
+      <button id="reconnect">Reopen view</button>
+      <button id="reset">Reset drill</button>
+    </div>
+  </section>
+  <p id="practice-trust">Public drill for trusted players. Test views change what you see. Anyone can inspect the drill data in their browser.</p>
+  <div class="layout">
+    <section class="map" aria-labelledby="map-name">
+      <div class="ribbon"><h2 id="map-name">Practice track</h2><span id="phase"></span></div>
+      <svg viewBox="0 0 600 500" aria-hidden="true" focusable="false">
+        <defs>
+          <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
+            <path d="M50 0H0V50" fill="none" stroke="#51606b" stroke-width="1"/>
+          </pattern>
+          <pattern id="kerb" width="24" height="64" patternUnits="userSpaceOnUse">
+            <rect width="24" height="32" fill="#dc7049"/><rect y="32" width="24" height="32" fill="#d3d5ca"/>
+          </pattern>
+        </defs>
+        <rect width="600" height="500" fill="#18232b"/>
+        <path d="M77 0H523V500H77Z" fill="#25323c"/>
+        <rect width="600" height="500" fill="url(#grid)"/>
+        <path d="M67 0V500M533 0V500" stroke="url(#kerb)" stroke-width="14"/>
+        <path d="M91 0V500M509 0V500" stroke="#a5b0b7" stroke-width="2"/>
+        <path d="M300 0V500" stroke="#82939e" stroke-width="3" stroke-dasharray="24 26"/>
+        <path d="M28 55V20M18 30L28 20L38 30" stroke="#faf5e6" stroke-width="3" fill="none"/>
+        <text x="20" y="80" fill="#faf5e6">N</text>
+        <g id="ghost"><rect x="-27" y="-51" width="54" height="102" rx="9" fill="#364737" stroke="#cbff8f" stroke-width="4" stroke-dasharray="7 5"/></g>
+        <g id="ember"><image href="/assets/vehicle.svg" x="-25" y="-50" width="50" height="100"/><text fill="#ffd698" x="40" y="7">01</text></g>
+        <g id="slate"><image href="/assets/vehicle.svg" x="-25" y="-50" width="50" height="100" transform="rotate(180)"/><text fill="#acf0ff" x="40" y="7">02</text></g>
+      </svg>
+      <div class="caption"><p id="positions"></p><p id="path"></p></div>
+    </section>
+    <div class="stack">
+      <section class="panel" aria-labelledby="next">
+        <p class="eyebrow" id="step"></p>
+        <h2 id="next" tabindex="-1"></h2>
+        <p id="explanation"></p>
+        <p id="guidance">Public fixture with assigned drivers. Movement uses the alpha planner. The two declarations and receipts are scripted. Reopening discards previews and keeps the current session.</p>
+        <label id="choice">Straight movement<select id="distance" aria-describedby="balance"></select></label>
+        <p id="balance"></p>
+        <p id="summary"></p>
+        <div id="actions"></div>
+        <p id="feedback" role="status" aria-atomic="true"></p>
+      </section>
+      <section class="panel" aria-labelledby="history"><h2 id="history">Phase log</h2><ol id="entries"></ol></section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

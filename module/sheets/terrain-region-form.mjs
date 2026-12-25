@@ -5,14 +5,15 @@
 // (terrainTagAdmission), so the form never accepts a tag the engine ignores.
 import {sceneTerrainRegions,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {TERRAIN_GM_ONLY} from "../services/terrain-regions.mjs";
+import {ARENA_WALL_DP,ARENA_WALL_LABELS} from "../rules/arena-walls.mjs";
 
 const ID="ballistic-asphalt";
 export const TERRAIN_KIND_LABELS=Object.freeze({
   "":"No terrain",debris:"Debris",obstacle:"Obstacle",rubble:"Rubble",water:"Water",ditch:"Ditch",
-  fixedObstacle:"Fixed obstacle",paved:"Paved surface",gravel:"Gravel surface",offroad:"Open country (off-road surface)",ramp:"Ramp"
+  fixedObstacle:"Fixed obstacle",paved:"Paved surface",gravel:"Gravel surface",offroad:"Open country (off-road surface)",ramp:"Ramp",bunker:"Pedestrian bunker (the notch)"
 });
 // The extra inputs each kind reads; every other input is hidden and disabled.
-export const TERRAIN_FIELDS=Object.freeze({water:["depthFeet"],ditch:["widthFeet","hasRamp"],obstacle:["immovable"],fixedObstacle:["dp"],ramp:["angle"]});
+export const TERRAIN_FIELDS=Object.freeze({water:["depthFeet"],ditch:["widthFeet","hasRamp"],obstacle:["immovable"],fixedObstacle:["dp","wall"],ramp:["angle"]});
 const checked=value=>value===true||value==="on"||value==="true";
 
 // Form values (input strings, a checkbox boolean) to the data the service
@@ -26,14 +27,15 @@ export function terrainFormData(values={}) {
   if(kind==="water")data.depthFeet=number(values.depthFeet);
   if(kind==="ditch"){data.widthFeet=number(values.widthFeet);data.hasRamp=checked(values.hasRamp);}
   if(kind==="obstacle"&&checked(values.immovable))data.immovable=true;
-  if(kind==="fixedObstacle")data.dp=number(values.dp);
+  // An arena wall with no DP entered gets the printed 80 DP (Classic p. 5).
+  if(kind==="fixedObstacle"){const wall=String(values.wall??"");data.dp=number(values.dp)??(wall?ARENA_WALL_DP:undefined);if(wall)data.wall=wall;}
   if(kind==="ramp")data.angle=number(values.angle);
   return data;
 }
 
 // The form values that show a saved tag.
 export function terrainFormValues(terrain) {
-  return {kind:terrain?.kind??"",depthFeet:terrain?.depthFeet??"",widthFeet:terrain?.widthFeet??"",hasRamp:terrain?.hasRamp===true,immovable:terrain?.immovable===true,dp:terrain?.dp??"",angle:terrain?.angle??""};
+  return {kind:terrain?.kind??"",depthFeet:terrain?.depthFeet??"",widthFeet:terrain?.widthFeet??"",hasRamp:terrain?.hasRamp===true,immovable:terrain?.immovable===true,dp:terrain?.dp??"",wall:terrain?.wall??"",angle:terrain?.angle??""};
 }
 
 export function describeTerrain(terrain) {
@@ -41,7 +43,7 @@ export function describeTerrain(terrain) {
   const label=TERRAIN_KIND_LABELS[terrain.kind]??String(terrain.kind);
   if(terrain.kind==="water")return `${label}, ${terrain.depthFeet} ft deep`;
   if(terrain.kind==="ditch")return `${label}, ${terrain.widthFeet} ft wide${terrain.hasRamp?", with a ramp":""}`;
-  if(terrain.kind==="fixedObstacle")return `${label}, ${terrain.dp} DP`;
+  if(terrain.kind==="fixedObstacle")return `${terrain.wall?`Arena ${ARENA_WALL_LABELS[terrain.wall]??terrain.wall}`:label}, ${terrain.dp} DP`;
   if(terrain.kind==="ramp")return `${label}, ${terrain.angle} degree incline`;
   if(terrain.kind==="obstacle"&&terrain.immovable)return `${label}, cannot be carried`;
   return label;
@@ -73,7 +75,7 @@ export function terrainRegionFormView({source,isGM,values=null}) {
     saved:saved?`Saved: ${describeTerrain(saved)}.`:"No terrain tag is saved on this Region.",
     ignored,problem,
     options,
-    values:{depthFeet:current.depthFeet??"",widthFeet:current.widthFeet??"",hasRamp:checked(current.hasRamp),immovable:checked(current.immovable),dp:current.dp??"",angle:current.angle??""},
+    values:{depthFeet:current.depthFeet??"",widthFeet:current.widthFeet??"",hasRamp:checked(current.hasRamp),immovable:checked(current.immovable),dp:current.dp??"",wall:String(current.wall??""),wallOptions:[["","Not an arena wall"],["low","Low wall"],["heavy","Heavy wall"]].map(([value,label])=>({value,label,selected:value===String(current.wall??"")})),angle:current.angle??""},
     show:{water:kind==="water",ditch:kind==="ditch",obstacle:kind==="obstacle",fixedObstacle:kind==="fixedObstacle",ramp:kind==="ramp"}
   };
 }
@@ -81,13 +83,13 @@ export function terrainRegionFormView({source,isGM,values=null}) {
 // Reads the draft from the form's own controls.
 export function readTerrainForm(root) {
   const field=name=>root.querySelector(`[name="${name}"]`);
-  return {kind:field("kind")?.value??"",depthFeet:field("depthFeet")?.value??"",widthFeet:field("widthFeet")?.value??"",hasRamp:field("hasRamp")?.checked===true,immovable:field("immovable")?.checked===true,dp:field("dp")?.value??"",angle:field("angle")?.value??""};
+  return {kind:field("kind")?.value??"",depthFeet:field("depthFeet")?.value??"",widthFeet:field("widthFeet")?.value??"",hasRamp:field("hasRamp")?.checked===true,immovable:field("immovable")?.checked===true,dp:field("dp")?.value??"",wall:field("wall")?.value??"",angle:field("angle")?.value??""};
 }
 
 // Puts a draft back into the form's controls (after a re-render).
 export function writeTerrainForm(root,values) {
   const field=name=>root.querySelector(`[name="${name}"]`);
-  for(const name of ["kind","depthFeet","widthFeet","dp","angle"]){const input=field(name);if(input)input.value=String(values?.[name]??"");}
+  for(const name of ["kind","depthFeet","widthFeet","dp","wall","angle"]){const input=field(name);if(input)input.value=String(values?.[name]??"");}
   for(const name of ["hasRamp","immovable"]){const input=field(name);if(input)input.checked=values?.[name]===true;}
 }
 
@@ -100,7 +102,7 @@ export function applyTerrainFormView(root,view) {
   for(const group of root.querySelectorAll("[data-terrain-field]")) {
     const shown=view.show[group.dataset.terrainField]===true;
     group.hidden=!shown;
-    for(const input of group.querySelectorAll("input"))input.disabled=!shown;
+    for(const input of group.querySelectorAll("input, select"))input.disabled=!shown;
   }
 }
 
