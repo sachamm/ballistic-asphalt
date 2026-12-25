@@ -94,6 +94,18 @@ for(const [name,setup,reason] of [
   assert.match(report,/The miss goes no further/);assert.match(report,reason);assert.equal(rolled.left(),0);assert.equal(saved.pending.length,0);assert.equal(f.weapon.system.ammunition.value,19);
 });
 
+test("a miss passes under a raised vehicle between the two cars, and one on the ground is the next target",async()=>{
+  for(const [elevation,struck] of [[10,/carries on to Second/],[0,/carries on to Between/]]) {
+    resetGameplay();const f=await range({setup:f=>{const pilot=driver("Between pilot"),between=vehicle("Between",pilot);game.actors.push(pilot,between);token(between,400,600,0).elevation=elevation;}});
+    dice(2,12,1);assert.match(await command("attack",f.a,f.payload),struck);assert.equal(saved.pending.length,1);
+  }
+});
+
+test("a second counter of the aimed car ends the miss without refusing the shot",async()=>{
+  const f=await range({setup:f=>{token(f.b,400,600,0);}});dice(2);
+  assert.match(await command("attack",f.a,f.payload),/The miss goes no further: it can't reach Second: Target blocks the firing line\./);assert.equal(f.weapon.system.ammunition.value,19);
+});
+
 test("a cloud past the target stops a beam's miss",async()=>{
   const f=await range({setup:async f=>{Object.assign(f.weapon.system,{kind:"laser",energyCost:1});await f.a.createEmbeddedDocuments("Item",[{name:"Plant",type:"component",system:{kind:"plant",durability:{value:10,max:10}}}]);
     roadDrawing({x:350,y:650,rotation:0,shape:{type:"r",width:150,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"smoke",created:1,checked:[]}}}});}});
