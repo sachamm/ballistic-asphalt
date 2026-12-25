@@ -3,6 +3,7 @@
 // requester. The charge, the service record and the payment are one actor update.
 import {finite} from "../rules/validation.mjs";
 import {rechargeMinutes,rechargeCost,tripPower,powerRange,powerSupplyRefusal} from "../rules/power-supply.mjs";
+import {SENSORS,sensorTripPower} from "../rules/vehicle-sensors.mjs";
 import {rechargeCapacitors} from "./capacitor.mjs";
 import {builtCells,ownCapacity} from "../rules/plant-boosters.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
@@ -35,9 +36,11 @@ export async function powerService(actor,payload) {
     return `${actor.name}: recharged ${units} power units for $${cost} in ${RECHARGE_MINUTES} minutes.`;
   }
   const speed=finite(payload.speed,"Speed"),miles=finite(payload.miles,"Miles"),{topSpeed}=actor.system;
-  const used=tripPower({max:own,topSpeed,speed,miles});
+  // An infrared sight or a radar set left on draws power by the hour (Compendium 1990 pp. 89-90).
+  const sensors=payload.sensors??[],sensorUnits=sensors.length?sensorTripPower(actor.items.contents,sensors,miles/speed):0;
+  const used=tripPower({max:own,topSpeed,speed,miles})+sensorUnits;
   if(used>value)throw new Error(`This trip needs ${used} power units and ${value} are left: about ${powerRange({value,max:own,topSpeed,speed})} miles at ${speed} mph.`);
-  const minutes=Math.round(miles/speed*60),left=value-used,trip=`${miles} miles at ${speed} mph, ${used} power units`;
+  const minutes=Math.round(miles/speed*60),left=value-used,trip=`${miles} miles at ${speed} mph, ${used} power units${sensorUnits?` (${sensorUnits} for ${sensors.map(kind=>SENSORS[kind].label).join(" and ")})`:""}`;
   // Travel isn't service time, so only the log line has its minutes.
   service.log.push({operation:"trip",target:trip,cost:0,minutes,success:true});
   await applyFundsTransaction(actor,{delta:0,kind:"service-trip",label:trip},{"system.service":service,"system.power.value":left});

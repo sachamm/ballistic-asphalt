@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {turretGunnerBonus,turretGunnerRefusal} from "../rules/turrets.mjs";
+import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud,cloudSteps,headingsApproaching,trainingRound} from "../rules/combat.mjs";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
@@ -180,6 +181,9 @@ export async function areaSweep(actor, payload, state, user, {
   }
   const cluster = validateSweepCluster(targetRecords);
   const vision = personalVision(gunner, {night: state.nightCombat});
+  // The vehicle's infrared sight takes away the night entry; its radar takes one off bad sight (Compendium 1990 pp. 89-90).
+  const sensors = vehicleSensors(actor.items.contents);
+  vision.night = sensedNight(vision.night, sensors);
   const computer = aimingBonus({items: operationalItems(actor), crew: actor.system.crew, personId: gunner.id, weapon, legacy: gunner.system.computer ?? 0});
   const extraMod = finite(payload.modifier ?? 0, "Other modifier", {min: -30, max: 30});
   const spikePenalty = data.kind === "projectedSpikes" ? -4 : 0;
@@ -200,6 +204,7 @@ export async function areaSweep(actor, payload, state, user, {
     // Classic p. 59: a tracked target takes no darkness penalty, and a gunner
     // whose vehicle's occupants are blinded fires at -10 (sweeps are never automatic).
     const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: entry.actorUuid, firerVehicleUuid: actor.uuid, targetToken: foundry.utils.fromUuidSync(entry.id)});
+    lit.night = radarSight(lit.night, sensors);
     const modifiers = attackModifiers({
       range: entry.range,
       firerSpeed: Math.abs(actor.system.speed),

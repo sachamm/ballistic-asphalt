@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {turretGunnerBonus,turretGunnerRefusal} from "../rules/turrets.mjs";
+import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {grenadeSkill,grenadeRangeModifier,vehicleGrenadeThrow,grenadeTimerSetting,grenadeSchedule,grenadePhaseStatus,grenadeDeviation,grenadeDirection,grenadeSquares,grenadePlacement,grenadeLanding,grenadeBounce,grenadeClampBehindThrower,grenadeFirstImpact} from "../rules/grenades.mjs";
@@ -740,7 +741,9 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const delay=finite(payload.delay??1,"Grenade delay",{min:1,max:5,integer:true});
   // Issue #229: launched from the weapon's mount height (3 ft, or 5 ft from a turret).
   const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount})});
-  const vision=personalVision(gunner,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:actor.uuid,tokenPose});
+  // The vehicle's infrared sight and radar help its launcher as they do its other weapons (Compendium 1990 pp. 89-90).
+  const sensors=vehicleSensors(actor.items.contents),vision=personalVision(gunner,{night:state.nightCombat});vision.night=sensedNight(vision.night,sensors);
+  const lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:actor.uuid,tokenPose});lit.night=radarSight(lit.night,sensors);
   const computer=aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0});
   const modifiers={
     range:range<1?4:-Math.floor(range/4),

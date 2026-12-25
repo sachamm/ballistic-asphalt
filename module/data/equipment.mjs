@@ -237,6 +237,11 @@ PRESETS.overdrive = {name:"Overdrive gearing",type:"component",flags:{"ballistic
 // Compendium p. 82: a turret that carries its gunner (rules/turrets.mjs). The gunner takes two of its three spaces.
 PRESETS.gunnerTurret3 = {name:"Three-space gunner's turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:82}}},system:{kind:"turret",manned:true,cost:3500,weight:400,spaces:2,capacity:3,durability:{value:1,max:1}}};
 PRESETS.gunnerPopup3 = {name:"Concealed three-space gunner's turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:82}}},system:{kind:"turret",manned:true,popUp:true,turretRaised:false,cost:4500,weight:600,spaces:5,capacity:3,durability:{value:1,max:1}}};
+// Compendium pp. 89-90: the infrared sight (no night modifier for the vehicle's weapons) and the two radar sets (one
+// off a penalty for bad sight). Each runs off the power unit (rules/vehicle-sensors.mjs).
+PRESETS.irSight = {name:"Infrared sight",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"irSight",cost:4000,weight:100,spaces:1,durability:{value:1,max:1}}};
+PRESETS.radar = {name:"Radar set",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radar",cost:2500,weight:0,spaces:0,durability:{value:1,max:1}}};
+PRESETS.longRadar = {name:"Long-range radar set",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"longRadar",cost:10000,weight:100,spaces:1,durability:{value:1,max:1}}};
 // Compendium p. 51: the surge capacitor, a burst of acceleration and top speed for an electric vehicle (rules/capacitor.mjs).
 PRESETS.capacitor = {name:"Surge capacitor",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:51}}},system:{kind:"capacitor",cost:500,weight:75,spaces:1,durability:{value:1,max:1}}};
 PRESETS.heavyTransmission = {name:"Heavy-duty transmission",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"heavyTransmission",cost:0,weight:300,spaces:2,durability:{value:1,max:1}}};
