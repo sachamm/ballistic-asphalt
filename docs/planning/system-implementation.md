@@ -1,7 +1,7 @@
 # System implementation plan
 
 The order of the remaining work, what each package depends on and what closes it,
-for issues #33 to #41. It is checked against `main` at `ef30131a` (December 24, 2026).
+for issues #33 to #41. It is checked against `main` at `44286c05` (December 24, 2026).
 
 - The [reviewed design](../implementation-plan.md) keeps the detailed test
   protocols, budgets and matrices. Where it conflicts with this plan, this plan wins.
@@ -16,7 +16,7 @@ for issues #33 to #41. It is checked against `main` at `ef30131a` (December 24, 
 | Decision | Consequence |
 | --- | --- |
 | **Trusted players, standard Foundry permissions** (Sacha, December 15) | No private store, encryption or custody service. Foundry sends every world document to every client, so GM-only records are hidden from view and never confidential. The interface still redacts them. |
-| **Foundry facilities before custom recovery** (Sacha, December 22) | Roll first, validate synchronously, then make one atomic document update that carries an idempotency marker. Trust its return value. A general journal, archive or replay service is not planned. |
+| **Foundry facilities before custom recovery** (Sacha, December 22) | Roll first, validate synchronously, then make one atomic document update that carries an idempotency marker. Trust its return value, except for a Token's position: core can shorten a move, so compare the saved position too. A general journal, archive or replay service is not planned. |
 | **One writer** (Sacha, December 22) | Writes that must not interleave run on the active GM, one at a time, through chat commands or user queries. With no active GM they are refused or wait. |
 | **Hooks, modules and world scripts are trusted** (Sacha, December 22) | Detect a canceled write from its return value. Do not defend against a hook rewriting data. |
 | **An encounter is bound to its scene** (Sacha, December 23) | Commands use counters on the recorded scene. A command through a counter also needs the GM to be viewing it. |
@@ -40,8 +40,8 @@ cannot prevent, and say when the extra code can be removed.
 ## Order and dependencies
 
 ```text
-P0 #33 ─┬─> P1 #34 ─┬─> P2 #35 ──> P3 #36 ─┐
-        └───────────┴─> P4 #37 and P5 #38 ─┴─> P6 #39 ──> P7 #40
+P0 #33 ──> P1 #34 ──> P2 #35 ─┬─> P3 #36 ──> P4 #37 ─┬─> P6 #39 ──> P7 #40
+                              └─> P5 #38 ────────────┘
 P8 #41 checks each release scope, at any stage
 ```
 
@@ -154,10 +154,10 @@ application. #96 is a practice fixture and stays outside the install.
 
 | Stream | Issues | Remaining order |
 | --- | --- | --- |
-| Movement and terrain | #12, #13 | Arena walls and bunkers, then curbs, crash barriers and banked turns. #13 has its last rules changes in review (#284). |
+| Movement and terrain | #12, #13 | Arena walls and bunkers, then curbs, crash barriers and banked turns. #13's own rules are merged and need only the live check. |
 | Collisions | #22 | Corner-pivot conforming, then collisions of three or more vehicles and a second impact during contact. |
 | Equipment | #9, #11 | Residual audit only. Communications have no Classic rules. |
-| Grenades | #19, then #18, #17 | Flash (#283), tear gas, foam. Then buildings, which need scene geometry. |
+| Grenades | #19, then #18, #17 | Tear gas, then foam. Then buildings, which need scene geometry. |
 | People and gear | #15, #16 | Open interpretations, and firing the hand-held launcher from inside a vehicle. |
 
 - **Each rule needs:** a source reference or recorded ruling, expected results
