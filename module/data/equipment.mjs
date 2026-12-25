@@ -185,6 +185,8 @@ Object.assign(PRESETS, {
   flameCloud: compendiumWeapon(79,"Flame cloud dispenser",7,"0",500,50,2,2,10,60,5,{kind: "flameCloud",mount: "rear"}),
   heavyFlameCloud: compendiumWeapon(79,"Heavy-duty flame cloud dispenser",7,"0",1000,100,3,2,10,240,20,{kind: "flameCloud",mount: "rear",heavyField: true}),
   flameStreamer: compendiumWeapon(79,"Cloud streamer, flame",7,"0",200,100,2,1,2,300,25,{smokeLine: STREAMER_COUNTERS,lineKind: "flameCloud"}),
+  // 1d to people on foot and exposed cycle riders within 2 inches; nothing to tires or vehicle parts (p. 85).
+  dartDischarger: compendiumWeapon(85,"Dart-burst discharger",7,"1d6",50,5,0,1,1,0,0,{kind: "smoke",mount: "rear",disposable: true,discharger: true,burstCharge: "needles"}),
   flameCloudDischarger: compendiumWeapon(85,"Flame cloud discharger",7,"0",150,5,0,1,1,0,0,{kind: "flameCloud",mount: "rear",disposable: true,discharger: true}),
   // A beam that does no damage and draws no power; with a guidance link it guides rockets (pp. 78, 83).
   targetingLaser: compendiumWeapon(78,"Targeting beam",6,"0",1000,50,0,1,0,0,0,{kind: "laser",energyCost: 0,targetingLaser: true}),

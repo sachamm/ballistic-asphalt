@@ -211,6 +211,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       heavyField:flag(), cloudBomb:flag(), groundField:text(),
       // A one-shot discharger fixed to the outside of its facing (module/rules/dischargers.mjs).
       discharger:flag(),
+      // A discharger that bursts where it sits: the grenade payload it bursts as (module/rules/dischargers.mjs).
+      burstCharge:text(),
       burstRadius:number({min:0}),
       tripodShield:resource(),
       link: text(), lastFired: text(), lastTarget: text(), sustained: count()

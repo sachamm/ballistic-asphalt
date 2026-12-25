@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Dart-burst discharger (Compendium, second edition, 1990, p. 85), for
+  worlds that allow it. Its charge bursts at its facing at the end of the
+  phase it is fired in: one die to each person on foot and each exposed
+  cycle rider within 2 inches, and nothing to tires or vehicle parts.
 - Napalm mines for the two mine layers (Compendium, second edition, 1990,
   p. 81), for worlds that allow them. They leave a fire modifier of 4 for
   three turns on the vehicle over them, unless it has fireproof armor and

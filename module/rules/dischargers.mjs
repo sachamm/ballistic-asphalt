@@ -12,6 +12,23 @@ export const DISCHARGER_LOSS_ROLL=1;
 export const DISCHARGER_FACINGS=Object.freeze(["front","rear","left","right","top","underbody"]);
 
 export const isDischarger=data=>data?.discharger===true;
+// A discharger whose charge bursts where it sits and lays no field (p. 85). `burstCharge` names the grenade
+// payload it bursts as (module/rules/grenade-payloads.mjs): needles reach people on foot and exposed cycle riders
+// within 2 inches and harm no tire or vehicle part.
+export const BURST_CHARGES=Object.freeze(["needles"]);
+export const burstChargeOf=data=>isDischarger(data)&&BURST_CHARGES.includes(data?.burstCharge)?data.burstCharge:"";
+// The charge sits just outside its facing: this far from the counter's edge, in inches.
+export const CHARGE_STANDOFF=0.125;
+// Where a charge bursts, in inches forward and to the right of the counter's centre: just outside the middle of a
+// side facing, or at the centre for one on the top or underbody.
+export function burstChargeOffset(mount,length,width) {
+  if(!DISCHARGER_FACINGS.includes(mount))throw new Error("A discharger is fixed to one facing: front, rear, left, right, top or underbody.");
+  if(mount==="front"||mount==="rear")return {forward:(mount==="front"?1:-1)*(length/2+CHARGE_STANDOFF),right:0};
+  if(mount==="left"||mount==="right")return {forward:0,right:(mount==="right"?1:-1)*(width/2+CHARGE_STANDOFF)};
+  return {forward:0,right:0};
+}
+// A charge on the top or underbody bursts over or under its own vehicle, which then shields no one from it.
+export const chargeClearsOwnVehicle=mount=>mount==="top"||mount==="underbody";
 
 // How many dischargers each facing holds: the facing's length over 7.5 feet. The front and rear are as wide as the
 // counter, the sides, top and underbody as long. A cycle has front and rear mounts only.

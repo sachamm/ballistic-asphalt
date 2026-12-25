@@ -12,7 +12,7 @@ import {copyMovementData,copyMovementItemData,sameMovementData,MovementDataRejec
 import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRules,validateCommandVersion} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import { controlRequirement,controlCheck, crashResult, LOST_DRIVER_DIFFICULTY,LOST_DRIVER_CRASH_MODIFIER, isPlainSkid, damageHazard, recoverHandling, reflexResult } from "../rules/handling.mjs";
-import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
+import { movementPreview, counterCorners, counterPoint, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
 import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS } from "../rules/flares.mjs";
@@ -154,7 +154,7 @@ import {moveOnGround,moveCounter,nearPose,poseText} from "./ground-move.mjs";
 import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite,levelOf} from "./evening-out.mjs";
 import {fieldReachesLevel,fieldLevelData,levelsMeet} from "../rules/field-levels.mjs";
 import {ICE_DIFFICULTY,meltedIce} from "../rules/ice.mjs";
-import {isDischarger,dischargersLost} from "../rules/dischargers.mjs";
+import {isDischarger,dischargersLost,burstChargeOf,burstChargeOffset,chargeClearsOwnVehicle} from "../rules/dischargers.mjs";
 import {settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
@@ -4088,6 +4088,16 @@ async function followUps(actor,results,state,note) {
       missed.push("the missile's flight could not be recorded (the GM has the reason); the GM moves it and rolls for it by hand");
     }
   }
+  // A discharger's bursting charge is recorded with the encounter's grenades, read back; one that is not recorded is the GM's to resolve.
+  const charges=results.map(result=>result.grenade).filter(Boolean).filter(charge=>!(state.grenades??[]).some(entry=>entry.id===charge.id));
+  if(charges.length) {
+    const prior=state.grenades,recorded=encounterHolds(state)?await confirmedWrite(()=>{state.grenades=[...(prior??[]),...charges];return saveEncounter(state);},()=>{try{const ids=new Set((encounter().grenades??[]).map(entry=>entry.id));return charges.every(charge=>ids.has(charge.id));}catch{return false;}}):null;
+    if(!recorded?.saved) {
+      state.grenades=prior;
+      if(recorded?.error)gmNotice(`${actor.name}: a discharger charge's burst could not be recorded (${rejectionText(recorded.error)}).`);
+      missed.push(`the charge's burst could not be recorded (${recorded?"the GM has the reason":"the encounter moved on"}); the GM resolves it by hand: one die to each person on foot and exposed cycle rider within 2 inches`);
+    }
+  }
   for(const field of results.flatMap(result=>result.fields)) {
     let placed,failure="its creation was cancelled",unsure=false;if(!encounterHolds(state))failure="the encounter moved on";else{const placement=field.data.flags[ID].placement=`${state.id}:${Math.random().toString(36).slice(2)}`;try{placed=await field.scene.createEmbeddedDocuments("Drawing",[field.data]);}catch(error){
       // A rejected creation may have saved: its placement id in the scene confirms it; none found is unconfirmed.
@@ -4822,6 +4832,9 @@ async function settleContacts(state,contactTokens) {
 function aimDrop(actor,weapon,payload,state,user,docs) {
   if(weapon.system.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
   const token=ownedToken(actor,docs.source,user),{scale,pose,length,width}=tokenPose(token),kind=weapon.system.kind;
+  // A discharger that bursts where it sits lays no field (Compendium 1990 p. 85): only its burst point is planned.
+  const charge=burstChargeOf(weapon.system);
+  if(charge){const offset=burstChargeOffset(weapon.system.mount,length,width),at=counterPoint(pose,offset.forward,offset.right);return keyed({type:"drop",weapon,token,scale,pose,center:{x:at.x,y:at.y},zoneLength:0,zoneWidth:0,kind,mount:weapon.system.mount,effect:null,inWater:false,waterNames:"",charge});}
   const {length:zoneLength,width:zoneWidth}=droppedFieldSize(weapon.system);
   let mount=weapon.system.automatic?"rear":weapon.system.mount;
   if(mount==="turret")mount=choice(payload.dropMount??"rear",["front","rear","left","right","top","underbody"],"drop direction");
@@ -4882,6 +4895,13 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   const live=mix!==null&&cloudBombMixes(mix),mixText=mix===null?"":`; 2d6 ${mix} vs ${CLOUD_BOMB_TO_HIT}: ${live?`the charge mixes and the cloud bursts at the end of the ${CLOUD_BOMB_FUSE===2?"second":`${CLOUD_BOMB_FUSE}th`} phase from now`:"the charge does not mix; the cloud is plain smoke"}`;
   const {weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,effect,inWater,covered,waterNames,dry}=shot,fieldKind=droppedFieldKind(weapon.system);
   const patch={...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
+  // A bursting charge becomes a grenade of its payload lying at its burst point, due at the end of this phase, so
+  // its blast is rolled and queued once with the other grenades. Its id holds no random part: a retry adds nothing.
+  if(shot.charge) {
+    const stamp=phaseStamp(state),level=levelOf(token);
+    const grenade={id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:charge`,actor:actor.uuid,scene:token.parent.id,...(level==null?{}:{level}),type:shot.charge,fuse:"timer",status:"landed",placed:true,activatedAt:stamp,landsAt:stamp,detonatesAt:stamp,position:{x:center.x,y:center.y},charge:weapon.id,...(chargeClearsOwnVehicle(shot.mount)?{clearOf:token.uuid}:{})};
+    return {weapon,patch,cost:0,hits:[],fields:[],grenade,report:()=>`${actor.name}, ${weapon.name}: the charge on the ${shot.mount} goes off; its burst resolves at the end of this phase; ammunition ${weapon.system.ammunition.value}.`};
+  }
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[fieldKind]} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};
   if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[fieldKind]} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
   return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[fieldKind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,weapon.system.fieldLoad)?{load:fieldLoad(fieldKind,weapon.system.fieldLoad)}:{}),...hazardTiming(fieldKind,state,weapon.system.fieldLoad),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${roadNames[fieldKind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ammunition ${weapon.system.ammunition.value}.`};

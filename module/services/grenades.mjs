@@ -343,6 +343,8 @@ export function aboardUuids(scene,state) {
 // Exposure is evaluated per token; an actor is marked struck only once a hit
 // is planned, so an out-of-reach or covered token of the same actor (or a
 // rider's cycle) never suppresses an exposed one met later.
+// A discharger's bursting charge (Compendium 1990 p. 85) is recorded as a grenade of its payload with `charge` set.
+const grenadeLabel=grenade=>grenade.charge?"discharger charge":`${grenade.type} grenade`;
 async function blast(grenade,scene,state,deps) {
   // A blast already recorded on an obstacle (a phase end resolved again after a
   // failed save) keeps its roll for every target.
@@ -350,7 +352,7 @@ async function blast(grenade,scene,state,deps) {
   // Only counters on the blast's level are reached (#206); a cycle's exposed riders go with its counter.
   for(const token of scene.tokens.contents) {
     const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token))||actor.type==="driver"&&(actor.system.onFoot===false||struck.has(actor.uuid)||aboard.has(actor.uuid)))continue;
-    const person=actor.type==="driver",shape=deps.tokenPose(token),radius=person?profile.personRadius:profile.vehicleRadius,others=segments.filter(segment=>segment.id!==token.uuid);
+    const person=actor.type==="driver",shape=deps.tokenPose(token),radius=person?profile.personRadius:profile.vehicleRadius,others=segments.filter(segment=>segment.id!==token.uuid&&(!grenade.clearOf||segment.id!==grenade.clearOf));
     if(!person) {
       const riders=cycleRiders(actor,token,state).filter(rider=>!struck.has(rider.uuid));
       if(riders.length) {
@@ -377,7 +379,7 @@ async function blast(grenade,scene,state,deps) {
   // DP-rated fixed obstacles in reach take structural damage now (issue #18). It is a world write before any hit is
   // queued; a retry finds the blast recorded on the obstacle and keeps its roll.
   reports.push(...await blastFixedObstacles(grenade,scene,damage.total,{dice:damage.dice,segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.grenades??[]).map(entry=>entry.id))}));
-  return {roll:damage.total,hits,report:`${grenade.type} grenade: 1d6 [${damage.dice.join(", ")}] = ${damage.total}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
+  return {roll:damage.total,hits,report:`${grenadeLabel(grenade)}: 1d6 [${damage.dice.join(", ")}] = ${damage.total}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
 }
 const EFFECT_NAMES={unconscious:"unconscious",stunned:"stunned",blind:"blind",gasSevere:"severe gas",gasMild:"mild gas"};
 const effectText=effects=>PERSONAL_EFFECTS.filter(key=>effects[key]>0).map(key=>`${EFFECT_NAMES[key]} ${effects[key]/5} s`).join(", ")||"no effect";
@@ -624,7 +626,7 @@ async function detonate(grenade,scene,state,deps) {
   if(grenade.type==="inert")return "Inert practice device timer ended; no payload effect.";
   if(grenade.insideVehicle)return detonateInside(grenade,scene,state,deps);
   const scale=scene.grid.size*15/scene.grid.distance,point=grenade.position,size=grenade.type==="burningOil"?0.5:1,profile=GRENADE_BLASTS[grenade.type];
-  if(point.x<0||point.y<0||scene.width&&point.x*scale>scene.width||scene.height&&point.y*scale>scene.height)return `${grenade.type} grenade detonated outside the scene; GM resolves off-scene effects.`;
+  if(point.x<0||point.y<0||scene.width&&point.x*scale>scene.width||scene.height&&point.y*scale>scene.height)return `${grenadeLabel(grenade)} detonated outside the scene; GM resolves off-scene effects.`;
   if(STATUS_BURSTS[grenade.type]){const planned=await STATUS_BURSTS[grenade.type](grenade,scene,state,deps);state.pending.push(...planned.hits);return planned.report;}
   const planned=profile?await blast(grenade,scene,state,deps):null,report=planned?.report??"";
   const commit=()=>{if(planned){state.pending.push(...planned.hits);grenade.blastRoll=planned.roll;}};
