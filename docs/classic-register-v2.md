@@ -87,7 +87,8 @@ at `ece9572f` and was never on `main`.
 
 Revision 3 follows the worksheet corrections from the
 [page reread](classic-inventory.md#page-reread) of 2026-12-24 and refreshes the
-pins. Counts, owners, links and variants match revision 2, which is on `main`
+pins. It also restores two open questions the curb ruling left unsettled, on
+`terrain.high-curb-contact` and `handling.hazard-classification`. Counts, owners, links and variants match revision 2, which is on `main`
 at `cc2850f`.
 
 Revision identity hashes the parsed register serialized with JSON.stringify
