@@ -8,7 +8,9 @@ const SCOPE="ballistic-asphalt";
 export const BASE_PUBLICATION="classic-2014";
 export const PUBLICATIONS=Object.freeze({
   "classic-2014":Object.freeze({label:"Classic (2014)",short:"Classic"}),
-  "compendium-2e-1990":Object.freeze({label:"Compendium, second edition (1990)",short:"Compendium 1990"})
+  "compendium-2e-1990":Object.freeze({label:"Compendium, second edition (1990)",short:"Compendium 1990"}),
+  "catalog-2039-1989":Object.freeze({label:"2039 Catalog Update (1989)",short:"2039 Catalog"}),
+  "catalog-from-hell-1992":Object.freeze({label:"Catalog from Hell (1992)",short:"Catalog from Hell"})
 });
 export const OPTIONAL_PUBLICATIONS=Object.freeze(Object.keys(PUBLICATIONS).filter(id=>id!==BASE_PUBLICATION));
 // The world-setting key that allows one optional publication.

@@ -318,7 +318,7 @@ function recordSheet(Base) {
         standUp: function() {return this._command("standUp");},
         climbDitch: function() {return this._command("climbDitch");},
         personalCover: function() {return this._command("personalCover",{cover:this._input("personalCover")});},
-        meleeAttack: function() {return this._command("meleeAttack",{targetUuid:game.user.targets.first()?.document.uuid,mode:this._input("meleeMode"),itemId:this._input("meleeWeapon"),modifier:this._input("meleeModifier",true),objectAvailable:this.element.querySelector('[data-input="meleeObjectAvailable"]')?.checked});},
+        meleeAttack: function() {return this._command("meleeAttack",{targetUuid:game.user.targets.first()?.document.uuid,mode:this._input("meleeMode"),itemId:this._input("meleeWeapon"),...(this._input("meleeTarget")==="tire"?{tire:this._input("meleeTire",true)-1}:{}),modifier:this._input("meleeModifier",true),objectAvailable:this.element.querySelector('[data-input="meleeObjectAvailable"]')?.checked});},
         setupPersonal: function() {return this._command("setupPersonal",{preset:this._input("personalPreset"),initialMode:this._input("personalInitialMode"),grenadeDelay:this._input("grenadeDelay",true),impactFuse:this.element.querySelector('[data-input="grenadeImpactFuse"]')?.checked});},
         buyPersonal: function() {return this._command("buyPersonal",{preset:this._input("personalPreset"),initialMode:this._input("personalInitialMode"),grenadeDelay:this._input("grenadeDelay",true),impactFuse:this.element.querySelector('[data-input="grenadeImpactFuse"]')?.checked});},
         removePersonal: function(event,target) {return this._command("removePersonal",{itemId:target.dataset.itemId});},

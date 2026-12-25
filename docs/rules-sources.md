@@ -8087,3 +8087,53 @@ Rules: `module/rules/personal-gear.mjs`, `module/rules/construction.mjs`. Data: 
 
 Still left out of step 2: the satellite station (p. 90), which needs set-up time, exposure while set up and a roof
 limit. Training paint rounds (p. 90) belong with the ammunition variants of step 3.
+
+## Hand-to-hand weapons and the derringer, December 25, 2026 (Issue #27, step 2)
+
+Sources: Catalog from Hell (1992), p. 133, and the 2039 Catalog Update (1989), p. 38. Each book is its own
+publication (`catalog-from-hell-1992`, `catalog-2039-1989`), hidden in a world until its GM allows it. Each number
+was read from the page image; names and descriptions are ours.
+
+| Key | Bulk | To hit | Damage | Price | Also |
+|---|---|---|---|---|---|
+| `axe` | 3 GE | 9 | 1 die | $50 | Damages vehicle armor |
+| `hatchet` | 1 GE | 8 | 1 die - 2 | $25 | Damages vehicle armor |
+| `chainsaw` | 4 GE | 9 | 1 die + 1 | $150 | Breaks on a to-hit roll of 2 |
+| `knife` | 1 GE | 5 | 1 die - 4 | $25 | |
+| `machete` | 2 GE | 7 | 1 die - 3 | $75 | |
+| `spear` | 3 GE | 7 | 1 die - 2 | $50 | |
+| `sword` | 2 GE | 7 | 1 die - 1 | $200 | |
+| `derringer` | none | 8 | 2 points | $30, $1 a shot, 2 shots | First one has no bulk; each further one 1/4 GE |
+
+The page's bayonet knife has Classic's numbers and stays Classic's `blade`. The knife's to-hit number of 5 is as
+printed.
+
+**Rules built for these entries.**
+
+- *Own damage.* A blade's strike rolls one die with that weapon's modifier. A person who is hit takes at least 1
+  (Classic p. 45), with Martial Arts and armor spikes added as before.
+- *Tires.* Every entry on the page, like Classic's knife (p. 47), damages people and tires. A blade may now strike a
+  chosen tire of an adjacent vehicle: it rolls to hit with the tire's -3, and the tire takes the bare result, which
+  can be 0. This applies to Classic's bayonet knife too, which could not strike a tire before.
+- *Vehicle armor.* Only the axe and hatchet say "vehicles". They roll to hit against the facing they stand beside
+  and damage it. This is a weapon attack: it does not ruin the weapon and is not the one improvised strike a turn.
+  Other blades are refused against armor.
+- *Chain saw.* If its to-hit roll is a natural 2 it breaks (0 DP) in the same update as the attack, and a roll of 2
+  always misses. The book calls the repair an easy job for a mechanic; no repair action for hand weapons exists, so
+  a GM restores its damage point.
+- *Derringer bulk.* `personalLoad` counts no bulk for the first derringer carried and 1/4 GE for each one after.
+  It fits a vest's pistol slot.
+
+Choices made here:
+
+- Only the bayonet knife fits a rifle. Only it and the small knife fit a vest's knife slot.
+- Which tire a person on foot can reach is not checked; the player names the tire and the GM judges the position,
+  as for other melee strikes.
+- The catalogue marks nothing on this page as barred from sanctioned duels.
+
+Not entered from the same rows of the work list: the flak jacket (2038, p. 31) needs a second worn layer with its
+own die in the hit records; the hand flare launcher (2038, p. 33) waits for the flare rules of step 3; the Dueltrack
+hand weapons (p. 16) belong to its low-tech setting, with half-die damage and reload times of their own.
+
+Rules: `module/rules/personal-blades.mjs`, `module/rules/personal-equipment.mjs`. Service:
+`module/services/melee.mjs`. Data: `module/data/personal-equipment.mjs`. Tests: `tests/catalog-hand-weapons.test.mjs`.

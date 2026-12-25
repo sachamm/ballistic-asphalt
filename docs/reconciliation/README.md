@@ -86,8 +86,8 @@ each one with the step it belongs to.
 | Camper shell refit, refit price for a high-angle mount | 2 | 2035, pp. 24, 26 |
 | Flak jacket; hand flare launcher as a weapon (its lit area comes with the flare rounds in step 3) | 2 | 2038, pp. 31, 33 |
 | Light and heavy machine guns, heavy recoilless rifle, super rocket, compact television, large galley, cargo racks | 2 | Catalog from Hell, pp. 19, 22, 23, 67, 72, 79 |
-| Axe, hatchet, chainsaw, machete, spear, bayonet use | 2 | Catalog from Hell, p. 133 |
-| Derringer | 2 | 2039, p. 38 |
+| Axe, hatchet, chainsaw, machete, spear, bayonet use: entered, with the page's knife and sword | 2 | Catalog from Hell, p. 133 |
+| Derringer: entered | 2 | 2039, p. 38 |
 | Bows, crossbows, chains, bat, thrown bricks; the pike and fire bomb need a small rule each | 2 | Dueltrack, p. 16 |
 | Rocket launcher smoke rounds that burst at a set distance; vehicle-piercing hand-weapon ammunition | 3 | 2036, pp. 14, 17 |
 | Fire version of the adhesive mine | 3, after the adhesive mine itself | 2036, p. 33 |

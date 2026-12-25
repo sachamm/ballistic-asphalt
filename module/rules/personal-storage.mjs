@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite,choice} from "./validation.mjs";
+import {HAND_TO_HAND_ONLY} from "./personal-blades.mjs";
 export const backpackItem=item=>item.system.personal&&item.system.kind==="personalBackpack";
 export const vestItem=item=>item.system.personal&&item.system.kind==="personalVest";
 export const containerItem=item=>backpackItem(item)||vestItem(item);
 export const packable=item=>item.system.personal&&((item.type==="weapon"&&item.system.kind!=="tripodWeapon")||["personalClip","personalShell","personalGrenade"].includes(item.system.kind));
 export function vestSlot(item) {
   if(!item.system.personal)return null;
-  if(["heavyPistol","lightPistol","machinePistol","gaussPistol"].includes(item.system.personalProfile)&&item.type==="weapon")return "pistol";
+  if(["heavyPistol","lightPistol","machinePistol","gaussPistol","derringer"].includes(item.system.personalProfile)&&item.type==="weapon")return "pistol";
   if(["personalGrenade","personalMiniTools"].includes(item.system.kind))return "grenade";
   if(item.system.kind==="personalClip")return "magazine";
-  if(item.system.personalMelee&&!item.system.attachedTo)return "knife";
+  // The bayonet knife and the small knife; an axe or a sword is no knife.
+  if(item.system.personalMelee&&!item.system.attachedTo&&(!HAND_TO_HAND_ONLY.includes(item.system.personalProfile)||item.system.personalProfile==="knife"))return "knife";
   return null;
 }
 export const VEST_SLOTS={pistol:1,grenade:2,magazine:2,knife:1};
