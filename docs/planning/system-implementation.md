@@ -144,7 +144,7 @@ application. #96 is a practice fixture and stays outside the install.
   restoration, forced-colors and reflow styling, and a phase summary on both
   sheets: who moves next, what is still due, what blocks the phase, and the
   interrupted results waiting for the GM. A [headless-browser
-  check](../rendered-sheet-verification.md) of the record sheet measures contrast,
+  check](../rendered-sheet-verification.md) measures contrast,
   forced colors, 200% zoom, 320 px reflow and the Tab order on synthetic pages, for
   the record sheet, item sheets, the practice, review and Region windows and the
   chat cards. Every command control is a native button with no pointer-only path.

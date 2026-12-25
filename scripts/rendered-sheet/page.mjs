@@ -46,7 +46,7 @@ export function sheetPages(handlebarsDir) {
   // A name is a record-sheet context (fixtures.mjs) or another window (window-fixtures.mjs).
   const render=(name,options)=>{
     if(Object.hasOwn(FIXTURES,name))return page(template("record-sheet.hbs")(FIXTURES[name]()),options);
-    const entry=WINDOWS[name];if(!entry)throw new Error(`Unknown fixture: ${name}`);
+    const entry=Object.hasOwn(WINDOWS,name)?WINDOWS[name]:null;if(!entry)throw new Error(`Unknown fixture: ${name}`);
     return page(entry.html?entry.html():template(entry.template)(entry.context()),options,entry);
   };
   return {pageScript,render};

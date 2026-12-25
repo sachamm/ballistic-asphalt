@@ -93,7 +93,7 @@
     const selector="button,input,select,textarea,summary,a[href],[tabindex]";
     // Browsers make a scroll container a Tab stop when nothing inside it can take focus, so that it can be scrolled by keyboard.
     const scroller=element=>{const style=getComputedStyle(element);return ["auto","scroll"].includes(style.overflowY)&&element.scrollHeight>element.clientHeight+1||["auto","scroll"].includes(style.overflowX)&&element.scrollWidth>element.clientWidth+1;};
-    const list=[...document.querySelectorAll("*")].filter(element=>element.matches(selector)?focusable(element):!element.matches("html,body")&&shown(element)&&scroller(element)&&![...element.querySelectorAll(selector)].some(focusable));
+    const list=[...document.querySelectorAll("*")].filter(element=>element.matches(selector)?focusable(element):!element.matches("html,body")&&shown(element)&&!element.closest("[inert]")&&scroller(element)&&![...element.querySelectorAll(selector)].some(focusable));
     list.forEach((element,index)=>{element.dataset.baTab=String(index);});
     return list.map(name);
   };
