@@ -2823,8 +2823,8 @@ export async function lostCycleDrivers(state,summaries) {
     const driver=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId),mark=actor.system.turnState.driverLost??null;
     if(driver?.type!=="driver")continue;
     if(conscious(driver.system)){if(mark)await actor.update({"system.turnState.driverLost":null});continue;}
-    // In flight, the check waits for the landing.
-    if(mark===driver.id||sidecarAttached(actor)||!actor.system.speed||actor.system.turnState.airborne!=null||!occupants(actor,state).includes(driver))continue;
+    // In flight, the check waits for the landing. A rider pushing the cycle (p. 14) isn't riding it: losing them only stops it.
+    if(mark===driver.id||sidecarAttached(actor)||!actor.system.speed||actor.system.speed===-CYCLE_PUSH_SPEED||actor.system.turnState.airborne!=null||!occupants(actor,state).includes(driver))continue;
     const {update,crashRoll,crash,saved}=await directCrash(controlFacts(state)(actor),state,roll,{difficulty:LOST_DRIVER_DIFFICULTY,skill:0,modifier:LOST_DRIVER_CRASH_MODIFIER});
     await actor.update({...update,"system.turnState.driverLost":driver.id});
     summaries.push(`${actor.name}: its driver is out, so it goes to Crash Table 1 at +${LOST_DRIVER_CRASH_MODIFIER}, ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${saved?crash.kind:`${actor.system.turnState.crash.kind} retained over ${crash.kind}`}. Any passenger may jump first.`);

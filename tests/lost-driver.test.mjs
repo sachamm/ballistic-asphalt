@@ -31,13 +31,15 @@ for(const [name,wound] of [["killed",p=>{p.system.health.value=0;}],["knocked un
     assert.equal(a.system.turnState.driverLost,p.id);assert.equal(crash.notBefore,2);assert.equal(crash.travelHeading,90);
     // The fixture's 2d6 is 6: +4, and the speed modifier.
     assert.equal(crash.total,crashResult({table:1,dice:6,speed:10,difficulty:3,modifier:4}).total);
-    a.system.speed=0;await phases(1);a.system.speed=10;
-    assert.deepEqual(a.system.turnState.crash,crash);
+    // Still moving, on into the next turn: the same loss is not rolled again.
+    assert.doesNotMatch(await phases(1),report);assert.doesNotMatch(await phases(1),report);assert.doesNotMatch(await phases(1),report);
+    assert.equal(saved.turn,2);assert.equal(a.system.speed,5);assert.equal(a.system.turnState.driverLost,p.id);assert.deepEqual(a.system.turnState.crash,crash);
   });
 
 for(const [name,options,wound] of [
   ["a car",{body:"midsize"},p=>{p.system.health.value=0;}],
   ["a stopped cycle",{speed:0},p=>{p.system.health.value=0;}],
+  ["a cycle being pushed backward",{speed:-2.5},p=>{p.system.health.value=0;}],
   ["a cycle with a stunned driver",{},p=>{p.system.personalEffects={stunned:50};}],
   ["a cycle with a wounded driver",{},p=>{p.system.health.value=2;}],
   ["a cycle in flight",{},(p,a)=>{p.system.health.value=0;a.system.turnState.airborne={distance:1};}]
@@ -67,4 +69,10 @@ test("a driver who comes round and is lost again is rolled for again",async()=>{
   a.system.turnState.crash=null;a.system.speed=0;p.system.health.value=3;await phases(1);assert.equal(a.system.turnState.driverLost,null);
   p.system.health.value=1;a.system.speed=10;
   const list=[];await lostCycleDrivers(saved,list);assert.match(list.join(),report);
+});
+
+test("a driver knocked out by the end-of-turn fire is rolled for at that phase end",async()=>{
+  const {p,a}=await ride();await phases(3);assert.equal(saved.phase,5);
+  p.system.health.value=2;a.system.burning=true;
+  assert.match(await phases(1),report);assert.equal(p.system.health.value,1);assert.equal(a.system.turnState.driverLost,p.id);assert.equal(saved.phase,1);
 });

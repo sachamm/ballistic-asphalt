@@ -7553,6 +7553,8 @@ a sidecar included, goes straight and slows by 5 mph a turn, as before.
 - A worse crash already pending stays (p. 17).
 - A stunned driver doesn't count: the page names only death and unconsciousness.
 - A cycle in flight is checked after it lands.
+- A cycle being pushed backward at 2.5 mph (p. 14) only stops at the end of the
+  turn, as before. *Our reading:* its rider is walking it, not riding.
 - After a mild result the cycle keeps going straight and slows by 5 mph a turn,
   like other driverless vehicles. *Our reading.*
 
