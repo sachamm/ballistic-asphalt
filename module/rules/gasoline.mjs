@@ -22,6 +22,24 @@ export const FUEL_TANKS=Object.freeze({light:[2,1,2,20],reinforced:[4,2,5,20],ba
 export const FUEL_WEIGHT=6;
 export const FUEL_PRICE=40;
 
+// Where the engines, tanks and modifications are printed, for the publication a world may hide (#27).
+export const GAS_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:52});
+// Our own names for the four tank types and the engine modifications.
+export const FUEL_TANK_NAMES=Object.freeze({light:"Light",reinforced:"Reinforced",baffled:"Baffled",armored:"Armored"});
+export const ENGINE_MOD_NAMES=Object.freeze({carburetor:"Single carburetor",multibarrel:"Multi-barrel carburetor",headers:"Tuned exhaust",blueprinting:"Hand-balanced build",turbo:"Turbocharger",variableTurbo:"Variable turbocharger",supercharger:"Supercharger"});
+// A new, full tank's item data.
+export function fuelTankPart(type,gallons) {
+  const tank=fuelTank(type,gallons);
+  return {name:`${FUEL_TANK_NAMES[type]} fuel tank, ${gallons} gal`,type:"component",flags:{"ballistic-asphalt":{source:{...GAS_SOURCE}}},
+    system:{kind:"fuelTank",location:"equipment",cost:0,weight:0,spaces:0,durability:{value:tank.dp,max:tank.dp},gas:{tank:type,gallons,fuel:gallons,breached:false}}};
+}
+// An installed tank's own price, empty: what its repair is priced from. Its item carries no price of its own,
+// because the design prices it from its type and size.
+export const fuelTankPrice=item=>fuelTank(dataOf(item).gas?.tank,dataOf(item).gas?.gallons).cost;
+// The battery a combustion-engined vehicle needs for beam weapons (p. 83), as a new item.
+export const beamBatteryPart=()=>({name:"Beam battery",type:"component",flags:{"ballistic-asphalt":{source:{publication:GAS_SOURCE.publication,page:83}}},
+  system:{kind:"laserBattery",location:"equipment",cost:LASER_BATTERY.cost,weight:LASER_BATTERY.weight,spaces:LASER_BATTERY.spaces,durability:{value:LASER_BATTERY.dp,max:LASER_BATTERY.dp}}});
+
 // Spaces for all of a vehicle's tanks together: none up to 5 gallons, then one for each 10 gallons or part (p. 52).
 export function tankSpaces(gallons) {
   finite(gallons,"Tank capacity",{min:0,integer:true});

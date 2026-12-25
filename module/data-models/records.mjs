@@ -93,6 +93,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         suspension: new StringField({initial: "heavy"}),
         plant: new StringField({initial: "car3"}),
         tire: new StringField({initial: "resistant"}),
+        // A combustion engine's modifications (Compendium 1990 pp. 52-53); empty for an electric plant.
+        engineMods: new ArrayField(new StringField()),
         armorType: new StringField({initial: "plastic"}),
         metalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]}),
         wheels: number({integer: true,min: 2,max: 6,initial: 4}),
@@ -178,7 +180,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       ammoCost: number({min: 0}), ammoWeight: number({min: 0}),
       maxRange: number({min: 0,initial: 1000}),
       energyCost: count(), fireModifier: count(), burnDuration: count(), fireproofLess: count(), metalLossFrom: number({min: 0, max: 6, integer: true}), rockets: count(),
-      automatic: flag(), explosive: flag(), burst: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(),
+      automatic: flag(), explosive: flag(), burst: flag(), antipersonnel: flag(), tracer: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(),
       automaticGroundRange:number({min:0}),
       mineTrigger:new StringField({initial:"contact",choices:["contact","remote","dual"]}),
       // A smoke dispenser loaded with tear gas (Classic p. 33).

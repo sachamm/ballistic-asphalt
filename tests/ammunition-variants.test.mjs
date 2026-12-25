@@ -10,7 +10,8 @@ import {weaponType} from "../module/rules/equipment.mjs";
 import {equipmentGateFor,auditEquipmentPresets} from "../module/rules/equipment-gating.mjs";
 import {burstSpecification} from "../module/rules/weapon-effects.mjs";
 import {construction} from "../module/rules/construction.mjs";
-import {penetrateArmor,fireproofLessFor} from "../module/rules/combat.mjs";
+import {penetrateArmor,fireproofLessFor,onFootDamage,sustainedLimit,nextSustained,attackModifiers} from "../module/rules/combat.mjs";
+import {areaSweepDamage} from "../module/rules/area-sweeps.mjs";
 import {tripodWeapon} from "../module/rules/personal-tripods.mjs";
 import {allowedPublications,publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
@@ -69,6 +70,21 @@ const SQUASH_HEAD={
   heavyCannonSquashHead:["4d6",150,10]
 };
 
+// Antipersonnel rounds (p. 80): five times the price of a round, same weight and damage.
+// key: [damage, cost per shot, weight per shot]
+const ANTIPERSONNEL={
+  gunAntipersonnel:["1d6",125,2.5],
+  rotaryAntipersonnel:["2d6",175,5]
+};
+
+// Tracer rounds (p. 81): same price and weight, 1 less on every die.
+// key: [damage, cost per shot, weight per shot]
+const TRACER={
+  gunTracer:["1d6-1",25,2.5],
+  rotaryTracer:["2d6-2",35,5],
+  cannonTracer:["3d6-3",75,10]
+};
+
 test("a bonus for each die is added to the formula's modifier",()=>{
   assert.equal(damageWithDieBonus("1d6",1),"1d6+1");
   assert.equal(damageWithDieBonus("3d6",2),"3d6+6");
@@ -100,8 +116,8 @@ test("armor-piercing rockets cost half again, weigh the same and add one point a
 });
 
 test("exactly these weapon and variant pairs exist, and nothing else about the weapon changes",()=>{
-  assert.deepEqual(variants.map(([key])=>key).sort(),[...Object.keys(LISTED),...Object.keys(ARMOR_PIERCING),...Object.keys(INCENDIARY),...Object.keys(SQUASH_HEAD)].sort());
-  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","fireModifier","burnDuration","fireproofLess","metalLossFrom"];
+  assert.deepEqual(variants.map(([key])=>key).sort(),[...Object.keys(LISTED),...Object.keys(ARMOR_PIERCING),...Object.keys(INCENDIARY),...Object.keys(SQUASH_HEAD),...Object.keys(ANTIPERSONNEL),...Object.keys(TRACER)].sort());
+  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","fireModifier","burnDuration","fireproofLess","metalLossFrom","antipersonnel","tracer"];
   for(const [key,preset] of variants) {
     const {variant,weapon}=preset.flags["ballistic-asphalt"].ammunition,base=PRESETS[weapon],spec=AMMUNITION_VARIANTS[variant];
     assert.equal(key,ammunitionVariantKey(weapon,variant));
@@ -274,4 +290,84 @@ test("a squash-head shell strips metal on a rolled 4 where the plain shell does 
   };
   assert.deepEqual(await shoot(plain),[0,3],"2d6 = 8: metal stops 5 and keeps its points, plastic takes 3");
   assert.deepEqual(await shoot(squash),[2,3],"the same 8, and both 4s cost the metal a point");
+});
+
+test("antipersonnel rounds carry the p. 80 numbers",()=>{
+  for(const [key,[damage,perShot,shotWeight]] of Object.entries(ANTIPERSONNEL)) {
+    const preset=PRESETS[key],data=preset.system,base=PRESETS[preset.flags["ballistic-asphalt"].ammunition.weapon].system;
+    assert.deepEqual(sourceOf(preset),{publication:BOOK,page:80},key);
+    assert.deepEqual([data.damage,data.ammoCost,data.ammoWeight,data.antipersonnel],[damage,perShot,shotWeight,true],key);
+    assert.deepEqual([data.cost,data.weight,data.areaEffect],[base.cost,base.weight,true],key);
+  }
+  assert.equal(tripodWeapon("gunAntipersonnel").system.antipersonnel,true,"a tripod keeps the round");
+  assert.equal(Object.values(PRESETS).some(preset=>preset.system.antipersonnel&&preset.flags["ballistic-asphalt"].ammunition?.variant!=="antipersonnel"),false);
+});
+
+test("antipersonnel damage doubles on a person on foot and is not halved in a sweep",()=>{
+  assert.equal(onFootDamage(3,{antipersonnel:true}),6);
+  assert.equal(onFootDamage(3,{}),3);
+  assert.equal(onFootDamage(3,undefined),3);
+  assert.equal(areaSweepDamage(3),2,"a sweep halves, rounding up");
+  assert.equal(areaSweepDamage(3,{antipersonnel:true}),3,"full damage to everyone in the area");
+  assert.equal(areaSweepDamage(0,{antipersonnel:true}),0);
+});
+
+test("an antipersonnel gun does double damage to a person on foot, full damage in a sweep and normal damage to a car",async()=>{
+  allow();
+  const p=driver("Gunner"),q=driver("Target driver"),w1=driver("Walker A"),w2=driver("Walker B"),a=vehicle("Gun car",p),b=vehicle("Target car",q);
+  for(const walker of [w1,w2]){walker.system.pedestrian={pace:"stationary"};walker.system.bodyArmor={value:40,max:40};}
+  game.actors.push(p,q,w1,w2,a,b);
+  token(a,0,500,0);const car=token(b,300,200,180),t1=token(w1,0,200,0),t2=token(w2,40,200,0);canvas.scene=scene;
+  await command("preset",a,{preset:"gunAntipersonnel"});const hot=a.items.at(-1);
+  await command("preset",a,{preset:"gun"});const plain=a.items.at(-1);
+  await command("build",a);await command("start");
+  const armor=()=>[w1.system.bodyArmor.value,w2.system.bodyArmor.value];
+  const after=async act=>{const before=armor();await act();await phases(5);return armor().map((value,index)=>before[index]-value);};
+  const aimed=item=>()=>command("attack",a,{itemId:item.id,person:p.id,targetUuid:t1.uuid,targetType:"pedestrian",modifier:20});
+  const sweep=item=>()=>command("areaSweep",a,{itemId:item.id,person:p.id,targetUuids:[t1.uuid,t2.uuid],modifier:20});
+  // The fixture's die is always 3.
+  assert.deepEqual(await after(aimed(plain)),[3,0]);
+  assert.deepEqual(await after(aimed(hot)),[6,0],"double on a person on foot");
+  assert.deepEqual(await after(sweep(plain)),[2,2],"a plain sweep halves, rounding up");
+  assert.deepEqual(await after(sweep(hot)),[3,3],"an antipersonnel sweep does full damage to each");
+  const total=()=>Object.values(b.system.armor).reduce((sum,face)=>sum+face.value,0),beforeCar=total();
+  await command("attack",a,{itemId:hot.id,person:p.id,targetUuid:car.uuid,modifier:20});await phases(5);
+  assert.equal(beforeCar-total(),3,"normal damage to a vehicle");
+});
+
+test("tracer rounds carry the p. 81 numbers",()=>{
+  for(const [key,[damage,perShot,shotWeight]] of Object.entries(TRACER)) {
+    const preset=PRESETS[key],data=preset.system,base=PRESETS[preset.flags["ballistic-asphalt"].ammunition.weapon].system;
+    assert.deepEqual(sourceOf(preset),{publication:BOOK,page:81},key);
+    assert.deepEqual([data.damage,data.ammoCost,data.ammoWeight,data.tracer],[damage,perShot,shotWeight,true],key);
+    assert.deepEqual([data.cost,data.weight],[base.cost,base.weight],key);
+  }
+  assert.equal(tripodWeapon("gunTracer").system.tracer,true,"a tripod keeps the round");
+  assert.equal(Object.values(PRESETS).some(preset=>preset.system.tracer&&preset.flags["ballistic-asphalt"].ammunition?.variant!=="tracer"),false);
+});
+
+test("sustained fire reaches +3 on the third turn only with tracer rounds",()=>{
+  const plain={},tracer={tracer:true};
+  assert.deepEqual([sustainedLimit(plain),sustainedLimit(tracer),sustainedLimit(undefined)],[2,3,2]);
+  // Stored after each turn's shot, for the next turn: second turn +1, third turn +2 or +3, and it stays there.
+  assert.deepEqual([0,1,2].map(current=>nextSustained(current,plain)),[1,2,2]);
+  assert.deepEqual([0,1,3].map(current=>nextSustained(current,tracer)),[1,3,3]);
+  const bonus=input=>attackModifiers({range:5,...input}).sustained;
+  assert.equal(bonus({sustained:3}),2,"a plain weapon never gets more than +2");
+  assert.equal(bonus({sustained:3,sustainedMax:3}),3);
+  assert.throws(()=>attackModifiers({range:5,sustainedMax:4}),/Sustained fire limit/);
+});
+
+test("a tracer gun earns +1 then +3 on the same target and rolls one less a die",async()=>{
+  allow();
+  const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Gun car",p),b=vehicle("Target car",q);
+  game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
+  await command("preset",a,{preset:"gunTracer"});const hot=a.items.at(-1);
+  await command("preset",a,{preset:"gun"});const plain=a.items.at(-1);
+  await command("build",a);await command("start");
+  const fire=async item=>{const report=await command("attack",a,{itemId:item.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:20});await phases(5);return {used:Number(/"sustained":(\d)/.exec(report)[1]),stored:item.system.sustained,damage:Number(/(\d+) damage queued/.exec(report)[1])};};
+  assert.deepEqual(await fire(hot),{used:0,stored:1,damage:2},"the fixture's 3, less 1");
+  assert.deepEqual(await fire(hot),{used:1,stored:3,damage:2});
+  assert.deepEqual(await fire(hot),{used:3,stored:3,damage:2},"the third turn's shot is rolled at +3");
+  assert.deepEqual(await fire(plain),{used:0,stored:1,damage:3});
 });
