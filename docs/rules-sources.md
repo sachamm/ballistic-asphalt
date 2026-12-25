@@ -9916,7 +9916,8 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
 - The +1 or -2 is shown in the roll's "other" modifier.
 
 **Not built.**
-- The surge protector that prevents the roll: no such part is priced in this book's accessory list.
+- (The surge protector that prevents the roll is on p. 92 and has its own section below. An earlier note here said
+  the book did not price one; that was wrong.)
 - The autopilot (p. 87) and so the package's handling bonus.
 - The personalities a package may be bought with: they have no effect in play.
 
@@ -9964,3 +9965,45 @@ Source: Compendium, second edition (1990), p. 86. Each number was read from the 
 - A check where control is already lost, or where a lost tire forces a crash result, is not skipped.
 - A sidecar's wheel is not counted: the price follows the vehicle's own wheels, as the brake set's does.
 - The set is one part with 1 DP, as the brake set is. Destroyed, it does nothing.
+
+## Surge protector, December 25, 2026 (Issue #27)
+
+Source: Compendium, second edition (1990), p. 92, and p. 88 for software. Each number was read from the page image.
+
+- $250, with no weight or space.
+- When the power plant is destroyed, the fire extinguisher, computers and other fragile hardware are cut off and
+  saved. They do not work without power, and need no replacing.
+- With a protector, a hit on the power plant makes no roll to scramble computer gunner software (p. 88).
+
+**Decisions, for Sacha to confirm.**
+- The hardware saved is exactly what is otherwise lost with the power plant: the extinguisher, a beam battery,
+  and every part marked as needing the plant.
+- A saved part shows 0 DP while it has no power, so nothing treats it as working. The DP it had are kept on its
+  record. It gets them back when a fitted power plant works again; that is looked at when an encounter starts and
+  at the end of each turn. The sheet lists saved parts.
+- A saved part cannot be repaired or replaced through the repair list; there is nothing wrong with it.
+- The protector is a part with 1 DP. Destroyed or packed as cargo, it saves nothing. It is not itself lost with the
+  power plant.
+- While it has no power, a saved part takes no damage: a hit passes it by as it would a destroyed part.
+
+## High-output cells for cycles and trikes, December 25, 2026 (Issue #27)
+
+Source: 2036 Catalog Update (1986), p. 22. Each number was read from the page image. Offered in worlds that allow
+that publication.
+
+- For the electric power plant of a cycle or a trike only.
+- Twice the plant's price, 25 lb and 1 DP more. Spaces and power factors do not change.
+- The top speed is 50 mph higher.
+- A recharge takes twice as long. Its price does not change.
+
+**Decisions, for Sacha to confirm.**
+- "Twice the cost of the plant" is read as the price of the cells: a plant with them costs three times the plant
+  alone. The other reading is that the plant's price doubles.
+- The price is twice the plant's own list price, before platinum catalysts, superconductors or extra power cells.
+- The 50 mph is added to the top speed the plant gives at the vehicle's weight, before streamlining or weapon pods
+  change it. The cells' 25 lb count in that weight.
+- With extra power cells too, the recharge time is doubled twice.
+- They are chosen at the first build and cannot be added or removed afterward, as the other plant options are.
+  A replacement plant for a vehicle built with them is priced and weighed with them.
+- A first build with a combustion engine is refused. A cycle built with them and later given a combustion engine
+  keeps working: the cells then do nothing, as the other plant options do.

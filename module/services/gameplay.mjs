@@ -54,7 +54,7 @@ import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mj
 import {throughWheelArmor,weakestFacing} from "../rules/flame-clouds.mjs";
 import {hubForTire} from "../rules/armored-hubs.mjs";
 import {BODY_OPTIONS_SOURCE,slopeModifier,LIGHT_FRAME_SOURCE,frameDamage} from "../rules/body-options.mjs";
-import {PLANT_BOOSTER_SOURCE,BOOSTER_NAMES,EXTRA_CELLS_NAME} from "../rules/plant-boosters.mjs";
+import {PLANT_BOOSTER_SOURCE,BOOSTER_NAMES,EXTRA_CELLS_NAME,HIGH_OUTPUT_NAME,HIGH_OUTPUT_SOURCE,HIGH_OUTPUT_FAMILY} from "../rules/plant-boosters.mjs";
 import {POD_MOUNTS,POD_TOP,workingPodOn,podWeapons,podded,podIntercept,podDamage,podAimOutcome,podAimRefusal,podsTornOff} from "../rules/weapon-pods.mjs";
 import {configureWeaponPods,podWeapon} from "./equipment.mjs";
 import {fireInsulated,flameHit,insulatedValue,insulatedDurability} from "../rules/fire-insulation.mjs";
@@ -76,6 +76,7 @@ import {speedLimits,turboUpdate,boostEndTurn,openBoostBottle,surgeEndTurn} from 
 import {triggerCapacitors} from "./capacitor.mjs";
 import {capacitorsFitted,capacitorsCounted,plantDpChange} from "../rules/capacitor.mjs";
 import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
+import {surgeProtected} from "../rules/surge-protector.mjs";
 import {heavyShocksFitted,shockedHazard} from "../rules/heavy-shocks.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {ejectPods} from "./pod-ejection.mjs";
@@ -2013,6 +2014,8 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.lightFrame)requireAllowedSource("A lightweight frame",LIGHT_FRAME_SOURCE,worldPublications());
   for(const [key,name] of Object.entries({...BOOSTER_NAMES,extraCells:EXTRA_CELLS_NAME}))if(!actor.system.initialized&&actor.system.design[key])requireAllowedSource(name,PLANT_BOOSTER_SOURCE,worldPublications());
+  // High-output cells are from the 2036 Catalog Update (p. 22).
+  if(!actor.system.initialized&&actor.system.design.highOutputCells){requireAllowedSource(HIGH_OUTPUT_NAME,HIGH_OUTPUT_SOURCE,worldPublications());if(isGasEngine(actor.system.design.plant))throw new Error(HIGH_OUTPUT_FAMILY);}
   const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||actor.items.some(item=>item.system.kind==="plant"));
   // A built vehicle keeps its power unit type unless a paid purchase changes it.
   const installedPlant=actor.system.initialized?installedPlantType(actor.system.design,actor.system.installedPlant):actor.system.design.plant;
@@ -2391,7 +2394,8 @@ async function advancePhase(user,payload) {
     const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:gas.extinguisher,extinguisherRoll:(await roll("1d6")).total,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll:(await roll("1d6")).total});
     if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
     // Compendium 1990 p. 88: the power plant was hit this turn, so each working package has its 1 chance in 6.
-    if(softwareSurgeDue(actor.system.turnState.plantHit,turnKey(state)))for(const pack of softwarePackages(actor.items.contents).filter(item=>item.system.scrambled!==true)) {
+    // With a surge protector there is no roll (p. 88).
+    if(softwareSurgeDue(actor.system.turnState.plantHit,turnKey(state))&&!surgeProtected(actor.items.contents))for(const pack of softwarePackages(actor.items.contents).filter(item=>item.system.scrambled!==true)) {
       const die=(await roll("1d6")).total,gone=softwareScrambles(die);
       const saved=gone?await confirmedWrite(()=>pack.update({"system.scrambled":true}),()=>pack.system.scrambled===true):{saved:true};
       summaries.push(`${actor.name}: the power plant was hit this turn; ${pack.name}, 1d6 = ${die}: ${gone?saved.saved?"scrambled, and its +1 to hit is now -2":"scrambled, but that could not be saved; the GM marks it":"it holds"}.`);

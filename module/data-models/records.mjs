@@ -59,7 +59,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),
-      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),frameRecorded:flag(),lightFrame:flag()}),
+      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),lightFrame:flag()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
       // The plastic armor types (body, sidecar) and metal finishes (bodyMetal, sidecarMetal) the vehicle was built or
@@ -99,7 +99,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         metalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]}),
         wheels: number({integer: true,min: 2,max: 6,initial: 4}),
         budget: number({min: 0}),
-        steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), reversed: flag(), streamlined: flag(), sloped: flag(), lightFrame: flag(), platinumCatalysts: flag(), superconductors: flag(), extraCells: flag(),
+        steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), reversed: flag(), streamlined: flag(), sloped: flag(), lightFrame: flag(), platinumCatalysts: flag(), superconductors: flag(), extraCells: flag(), highOutputCells: flag(),
         sidecar: new StringField({initial: "", blank: true}),
         sidecarSide: new StringField({initial: "right", choices: ["left", "right"]}),
         sidecarSuspension: new StringField({initial: "light", choices: ["light", "improved", "heavy", "offroad"]}),
@@ -221,7 +221,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
 export class ComponentData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     // grenadeRounds: the load order of a hand-held launcher's spare clip.
-    return {...equipmentFields(),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false})),requiresPlant:flag(),manned:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),sensor:text(),passcode:text(),scrambled:flag(),packBurning:flag(),fireChecks:number({min:0,max:99,initial:0}),fireTurn:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),guardCorner:text(),guardArmor:resource(),guardMetal:resource(),guardRaised:new BooleanField({initial:true}),guardConfigured:flag(),guardMembers:new ArrayField(new StringField({blank:false})),guardOperation:state(),popUp:flag(),universal:flag(),rocketPlatform:flag(),rocketOnly:flag(),ejector:flag(),turretRaised:new BooleanField({initial:true}),turretOperation:state(),searchlightState:state(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text(),linkBroken:flag(),
+    return {...equipmentFields(),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false})),requiresPlant:flag(),manned:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),sensor:text(),passcode:text(),scrambled:flag(),surgeHeld:number({min:0,max:999,initial:0}),packBurning:flag(),fireChecks:number({min:0,max:99,initial:0}),fireTurn:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),guardCorner:text(),guardArmor:resource(),guardMetal:resource(),guardRaised:new BooleanField({initial:true}),guardConfigured:flag(),guardMembers:new ArrayField(new StringField({blank:false})),guardOperation:state(),popUp:flag(),universal:flag(),rocketPlatform:flag(),rocketOnly:flag(),ejector:flag(),turretRaised:new BooleanField({initial:true}),turretOperation:state(),searchlightState:state(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text(),linkBroken:flag(),
       // A combustion engine's or fuel tank's own state (issue #28; module/rules/gasoline.mjs): engine {engine, hits},
       // tank {tank, gallons, fuel, breached, hits}. Empty on every other component.
       gas:state(),

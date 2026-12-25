@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {LINK_KINDS,brokenLink,BROKEN_LINK_MESSAGE,dependentDestructions,installedWorking,equipmentHandling,aerodynamicDamage,planAimingAssignment,planSeatAssignment} from "../rules/equipment.mjs";
+import {surgeLosses,surgeRestorations} from "../rules/surge-protector.mjs";
+import {LINK_KINDS,brokenLink,BROKEN_LINK_MESSAGE,dependentDestructions,plantDependentLosses,installedWorking,equipmentHandling,aerodynamicDamage,planAimingAssignment,planSeatAssignment} from "../rules/equipment.mjs";
 import {cycleSidecarLinkAllowed} from "../rules/cycles-trikes.mjs";
 import {planTurretGunner} from "../rules/turrets.mjs";
 import {inspectEquipmentLink} from "../rules/linked-deployments.mjs";
@@ -95,8 +96,14 @@ export async function assignTurretGunner(actor,payload,state) {
 }
 
 export async function settleDependents(actor,options) {
-  const ids=dependentDestructions(actor.items.contents,options);
-  if(ids.length)await actor.updateEmbeddedDocuments("Item",ids.map(_id=>({_id,"system.durability.value":0})));
+  const items=actor.items.contents,ids=dependentDestructions(items,options);
+  // Parts lost with the power plant keep their DP on record when a surge protector is fitted (Compendium 1990 p. 92);
+  // a part lost with its armor facing is lost either way.
+  const plantIds=plantDependentLosses(items),held=new Map(surgeLosses(items,plantIds.filter(id=>ids.includes(id))).map(update=>[update._id,update]));
+  if(ids.length)await actor.updateEmbeddedDocuments("Item",ids.map(_id=>held.get(_id)??{_id,"system.durability.value":0}));
+  // Saved parts come back when a power plant works again.
+  const back=surgeRestorations(actor.items.contents);
+  if(back.length)await actor.updateEmbeddedDocuments("Item",back);
 }
 
 export async function configureSeat(actor,payload,state) {

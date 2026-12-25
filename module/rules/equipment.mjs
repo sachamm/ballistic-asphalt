@@ -133,6 +133,12 @@ export function planSeatAssignment(items,crew,design,{itemId:seatId,person,harne
   return {seat,update:{"system.assignedCrew":person,"system.seatHarness":harness}};
 }
 
+// The working parts lost because every fitted power plant is destroyed (a surge protector saves them: surge-protector.mjs).
+export function plantDependentLosses(items) {
+  const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>item.system.kind==="plant");
+  if(!plants.length||!plants.every(item=>item.system.durability.value<=0))return [];
+  return installed.filter(item=>item.system.durability.value>0&&(item.system.requiresPlant||item.system.kind==="extinguisher"||item.system.kind==="laserBattery")).map(item=>itemId(item));
+}
 export function dependentDestructions(items,{frontArmorLost=false,rearArmorLost=false}={}) {
   const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>item.system.kind==="plant");
   const plantLost=plants.length>0&&plants.every(item=>item.system.durability.value<=0);

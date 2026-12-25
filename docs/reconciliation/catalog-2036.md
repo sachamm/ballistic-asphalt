@@ -64,7 +64,7 @@ The Compendium page lists what each of these needs.
 | Smoke rounds that burst at a set distance, for both rocket launchers | A distance fixed before combat for each round | Part | 14 |
 | Chaff rounds for both rocket launchers | The same, and radar-guided fire | No | 15 |
 | Vehicle-piercing ammunition for five hand weapons | An ammunition variant that does full damage to vehicles | No | 17 |
-| High-output cells for cycle and trike plants | Price, weight, DP and top-speed changes on a plant | No | 22 |
+| High-output cells for cycle and trike plants | Price, weight, DP and top-speed changes on a plant | Yes | 22 |
 | Silencer for guns | Hearing and seeing a shot by distance. The Compendium gives only its weight (p. 49) | No | 32 |
 | Homing beacon stuck on a vehicle | Bonus to guided weapons, and a chance to divert them. The Compendium gives only its weight (p. 49) | No | 33 |
 | Fire version of the adhesive mine | The adhesive mine, with fire values | No | 33 |

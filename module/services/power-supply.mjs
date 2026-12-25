@@ -5,7 +5,7 @@ import {finite} from "../rules/validation.mjs";
 import {rechargeMinutes,rechargeCost,tripPower,powerRange,powerSupplyRefusal} from "../rules/power-supply.mjs";
 import {SENSORS,sensorDrain,sensorTripPower} from "../rules/vehicle-sensors.mjs";
 import {rechargeCapacitors} from "./capacitor.mjs";
-import {builtCells,ownCapacity} from "../rules/plant-boosters.mjs";
+import {builtCells,ownCapacity,builtHighOutput} from "../rules/plant-boosters.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {gasEngineOf} from "../rules/gasoline.mjs";
@@ -25,7 +25,7 @@ export async function powerService(actor,payload) {
   const {value,max}=actor.system.power,service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.log??=[];
   // Extra power cells (Compendium 1990 p. 51): a dearer, longer recharge, and trips worked from the plant's own units.
-  const cells=builtCells(actor.system.design).extraCells,RECHARGE_MINUTES=rechargeMinutes(cells),own=ownCapacity(max,actor.system.design);
+  const cells=builtCells(actor.system.design).extraCells,RECHARGE_MINUTES=rechargeMinutes(cells,builtHighOutput(actor.system.design).highOutputCells),own=ownCapacity(max,actor.system.design);
   if(payload.operation==="recharge") {
     if(value>=max)throw new Error("The power unit is fully charged.");
     const cost=rechargeCost({value,max,cells}),units=max-value;

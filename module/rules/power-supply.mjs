@@ -3,11 +3,12 @@
 import {finite} from "./validation.mjs";
 import {gasEngineOf} from "./gasoline.mjs";
 import {installedWorking} from "./equipment.mjs";
-import {CELLS_RECHARGE,EXTRA_CELLS} from "./plant-boosters.mjs";
+import {CELLS_RECHARGE,EXTRA_CELLS,HIGH_OUTPUT} from "./plant-boosters.mjs";
 
 export const RECHARGE_MINUTES=10;
 // With extra power cells (Compendium 1990 p. 51) the set of cells takes as long again as the plant.
-export const rechargeMinutes=(cells=false)=>RECHARGE_MINUTES*(cells?CELLS_RECHARGE:1);
+// High-output cells (2036 Catalog p. 22) double the time again; the price of a recharge is not changed by them.
+export const rechargeMinutes=(cells=false,highOutput=false)=>RECHARGE_MINUTES*(cells?CELLS_RECHARGE:1)*(highOutput?HIGH_OUTPUT.recharge:1);
 // $1 for every five units, to the cent. With extra power cells a full recharge costs twice the plant's own for
 // half as many units again, so each unit costs a third more.
 export function rechargeCost({value,max,cells=false}) {
