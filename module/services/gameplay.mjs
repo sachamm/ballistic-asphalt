@@ -3540,7 +3540,7 @@ async function rollShot(shot,state,{beam=false}={}) {
   }
   const rolled=await strike(shot,shot.shotCount,state,{beam}),missed=rolled.attacks.filter(attack=>!attack.hit).length;
   // A guided rocket that misses is lost: it is too inaccurate to hit anything else.
-  return missed&&shot.carry?.type==="aimed"&&!guidedRocket(shot.key.weapon.system)?{...rolled,carried:await strike(shot.carry,missed,state)}:rolled;
+  return missed&&shot.carry?.type==="aimed"&&!guidedRocket(shot.key.weapon.system)&&shot.key.weapon.system.targetingLaser!==true?{...rolled,carried:await strike(shot.carry,missed,state)}:rolled;
 }
 
 // `count` attacks on one target, with their damage.
@@ -3590,7 +3590,7 @@ function resolveShot(actor,shot,rolled,state) {
   }
   const {attacks,damage,burstReports,training=false,lit,carried=null}=rolled,own=rolled.hits,hits=[...own,...(carried?.hits??[])],{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;
   const fields=ground&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:"spike counter",at:point,data:{x:(point.x-0.25)*scale,y:(point.y-0.25)*scale,rotation:0,shape:{type:"r",width:scale/2,height:scale/2},fillType:1,fillColor:"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:"spikes",created:state.turn,checked:[]}}}}}]:[];
-  return {weapon,patch:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):damageText({damage,hits:own,burstReports,training},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}`};
+  return {weapon,patch:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):damageText({damage,hits:own,burstReports,training},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}`};
 }
 const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`guided, 2d6 ${attack.dice} vs ${attack.required} with no modifiers: ${attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.hit?"hit":"miss"}`).join("; ");
 const damageText=({damage,hits,burstReports,training},queued)=>training?"training round: the hit is marked and does nothing.":`${damage} damage ${queueStatus(hits.filter(hit=>!hit.personalBurst),queued)}.${burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:""}`;

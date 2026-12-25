@@ -108,6 +108,7 @@ test("in play the beam hits, then each guided rocket hits on 4 or more with no m
   assert.match(report,/Targeting beam[^\n]*the target is lit; no damage/);
   assert.match(report,/guided, 2d6 4 vs 4 with no modifiers: hit/);
   assert.match(report,/guided, 2d6 3 vs 4 with no modifiers: miss/);
+  assert.equal((report.match(/modifiers \{/g)??[]).length,1,"only the laser's aim lists modifiers");
   await turn();
   assert.equal(f.b.system.armor.front.value,17,"one rocket's damage (its 2d6 also shows 3) and nothing from the beam");
   assert.deepEqual([f.first.system.ammunition.value,f.second.system.ammunition.value],[0,0]);
