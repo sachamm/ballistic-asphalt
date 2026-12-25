@@ -84,7 +84,7 @@ the table, so these are gaps in the digital library, not necessarily books to bu
 | Road Atlas 7: Mountain West | Preview, 7 PDF pages | Medium. Mini-scenarios; the rest is mostly setting and GURPS. |
 | Expansion Set 7: Off-Road Duelling | Preview, 4 PDF pages | Can wait. Maps, counters and scenarios; the off-road rules are in the Deluxe and Compendium scans. |
 | Expansion Set 8: Chopper Challenge | Preview, 4 PDF pages | Can wait. Maps, counters and scenarios; the helicopter rules are in the Deluxe and Compendium scans. |
-| Crash City, second edition | Preview, 6 PDF pages, and the full Sunday Drivers rulebook | Can be dropped. Only the maps are missing. |
+| Crash City, second edition | Preview, 6 PDF pages, and the full Sunday Drivers rulebook | Can be dropped. Only the maps appear to be missing. |
 | Compendium, first edition (1989) | Different edition: the full second edition (1990) | Can be dropped. The second edition replaces it. |
 | Original Pocket Box rules (1981) | Different edition: the full Fourth Edition (1990) and Classic (2014) | Can be dropped unless a rules history is wanted. |
 
