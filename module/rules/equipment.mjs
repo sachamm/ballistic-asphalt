@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {workingWheelguards,wheelguardProfile} from "./wheelguards.mjs";
+import {tireChainsFitted,TIRE_CHAINS_HANDLING_LOSS} from "./tire-chains.mjs";
+import {tireHandlingBonus} from "./conditions.mjs";
 import {cycleSidecarLinkAllowed} from "./cycles-trikes.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
 import {plantDrowned} from "./drowning.mjs";
@@ -39,7 +41,7 @@ export const itemConcealedFrom=(item,user)=>item?.documentName==="Item"&&item.pa
 export const BUMPER_SPIKE_FACINGS=["front","rear"];
 // Cycle blades (p. 53) and car/trike body blades (p. 57) share the pass and roll rules.
 export const BLADE_KINDS=["cycleBlades","bodyBlades"];
-export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalRadio","personalGrenade","rollCage","safetySeat","brakeControl","heavyBrakes","heavyShocks","overdrive","heavyTransmission","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","brushcutter","wheelguard","wheelHub","weaponPod","guardActuator","jettisonJoining","cycleBlades","bodyBlades","fakeBlades"];
+export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalRadio","personalGrenade","rollCage","safetySeat","brakeControl","heavyBrakes","heavyShocks","tireChains","overdrive","heavyTransmission","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","brushcutter","wheelguard","wheelHub","weaponPod","guardActuator","jettisonJoining","cycleBlades","bodyBlades","fakeBlades"];
 // A drowned power unit (Classic p. 24) is undamaged but gives no power, so it
 // does not count as working.
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0&&!plantDrowned(item));
@@ -55,7 +57,13 @@ export const brushcutterClearsSmallTree=items=>installedWorking(items.filter(ite
 export const bumperSpikesAtContact=(items,side)=>BUMPER_SPIKE_FACINGS.includes(side)&&installedWorking(items.filter(item=>item.system.mount===side),"bumperSpikes");
 // A facing has lost all its armor when neither plastic nor metal points remain.
 export const armorLossFlags=armor=>({frontArmorLost:armor.front.value+armor.front.metal===0,rearArmorLost:armor.rear.value+armor.rear.metal===0});
-export function equipmentHandling(items,conditions={},speed=0,design={body:"midsize"}) {return (installedWorking(items,"activeSuspension")&&conditions.surface!=="offroad"?1:0)+(Math.abs(speed)>60&&AERO_KINDS.some(kind=>installedWorking(items,kind))?1:0)-(workingWheelguards(items).some(item=>!item.system.guardFake&&item.system.guardCorner&&wheelguardProfile(design,item.system.guardCorner).handlingPenalty)?1:0);}
+export function equipmentHandling(items,conditions={},speed=0,design={body:"midsize"}) {return (installedWorking(items,"activeSuspension")&&conditions.surface!=="offroad"?1:0)+(Math.abs(speed)>60&&AERO_KINDS.some(kind=>installedWorking(items,kind))?1:0)-(workingWheelguards(items).some(item=>!item.system.guardFake&&item.system.guardCorner&&wheelguardProfile(design,item.system.guardCorner).handlingPenalty)?1:0)-chainsHandling(items,conditions,design);}
+// Tire chains (Catalog from Hell p. 89): one class lower, and no bonus from radial tires or racing slicks. Open
+// country has already taken that bonus back (terrainHandling), so it is not taken twice.
+export function chainsHandling(items,conditions={},design={body:"midsize"}) {
+  if(!tireChainsFitted(items))return 0;
+  return TIRE_CHAINS_HANDLING_LOSS+(conditions.surface==="offroad"?0:tireHandlingBonus(design));
+}
 export function aerodynamicDifficulty(items,speed) {return Math.abs(speed)>=60&&AERO_KINDS.every(kind=>installedWorking(items,kind))?-1:0;}
 
 export function aerodynamicDamage(items,{side,amount,armorLost,metalArmor}) {

@@ -290,6 +290,8 @@ PRESETS.heavyBrakes = {name:"Heavy-duty brake set",type:"component",flags:{"ball
 // burst radii. The book marks the recoilless launcher and the rocket as military equipment (p. 6); that mark has no
 // rule here. Hidden in a world until its GM allows the publication.
 const HELL = "catalog-from-hell-1992";
+// Tire chains (Catalog from Hell p. 89): $25 and 5 lb a tire, priced by construction.
+PRESETS.tireChains = {name:"Tire chain set",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:89}}},system:{kind:"tireChains",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 const hellSource = preset => { preset.flags["ballistic-asphalt"].source.publication = HELL; return preset; };
 Object.assign(PRESETS, {
   lightGun: hellSource(weapon(19,"Light kinetic gun",7,"1d6-1",850,100,1,2,20,20,2.5,{areaEffect: true})),

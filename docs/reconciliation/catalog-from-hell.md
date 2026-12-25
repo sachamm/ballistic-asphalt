@@ -32,7 +32,7 @@ only in one older book are here too, so this is a second source for them. Their 
 | Flak jacket, hand flare launcher | 2038 | 140 |
 | Derringer | 2039 | 137 |
 | Torpedo decoy, life jacket, diving gear | 2039 | 127, 141, 142 |
-| Tire chains | Deluxe (1985) | 89 |
+| Tire chains (entered, in this book's form) | Deluxe (1985) | 89 |
 
 ## Different
 

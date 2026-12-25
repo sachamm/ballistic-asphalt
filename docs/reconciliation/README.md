@@ -126,7 +126,7 @@ each one with the step it belongs to.
 | Street scenery: chain across a street, lamp post, tree, overhead walkway, building partitions | After the list, with map scenery ([#311](https://github.com/sachamm/ballistic-asphalt/issues/311)) | Sunday Drivers, pp. 3–5 |
 | Mines and spikes carried by a person; hidden movement on foot; faster turns out of contact | After the list | Sunday Drivers, pp. 11–12 |
 | Critical hits, as a world option; a second power plant | After the list | Deluxe, pp. 18, 30 |
-| Tire chains | 9, with the new tires | Deluxe, p. 32 |
+| Tire chains: entered in the Catalog from Hell's form (p. 89); Deluxe's cheaper, weightless form is not | 9, with the new tires | Deluxe, p. 32 |
 | Reuse and patching of metal armor; low-tech campaign setting with its two gun mounts | After the list | Dueltrack, pp. 12, 14–17 |
 
 ## Work list for #28

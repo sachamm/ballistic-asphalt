@@ -65,7 +65,7 @@ test("the two gear items are carried parts with a price, weight and size and no 
     const built=construction({body:"van",items:[preset]});
     assert.deepEqual([built.cost-empty.cost,built.weight-empty.weight,built.usedSpaces-empty.usedSpaces,built.handlingClass,built.acceleration],[cost,weight,spaces,empty.handlingClass,empty.acceleration],key);
   }
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].type==="component"&&sourceOf(PRESETS[key]).publication===BOOK).sort(),Object.keys(GEAR).sort());
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].type==="component"&&PRESETS[key].system.kind==="carriedGear"&&sourceOf(PRESETS[key]).publication===BOOK).sort(),Object.keys(GEAR).sort());
 });
 
 test("construction counts each weapon loaded, and the eight-space launcher fills one facing of a van",()=>{
