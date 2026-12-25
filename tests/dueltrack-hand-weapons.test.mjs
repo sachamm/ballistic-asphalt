@@ -7,7 +7,7 @@ import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {bladeDamage,bladeTargetAllowed,bladeStrikesVehicles,bladeBreaksOn,bayonetBlade,HAND_TO_HAND_ONLY} from "../module/rules/personal-blades.mjs";
 import {vestSlot,packable} from "../module/rules/personal-storage.mjs";
 import {publicationSettingKey,sourceOf,sourceLabel} from "../module/rules/publications.mjs";
-import {resetGameplay,saved,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,saved,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
 
 const BOOK="dueltrack-1986";
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
@@ -56,7 +56,7 @@ test("a world sells them only when it allows Dueltrack",async()=>{
   assert.deepEqual(person.items[0].flags["ballistic-asphalt"].source,{publication:BOOK,page:16});
 });
 
-test("the bat and the heavy chain hit on 9 for one die less 2; the cycle chain for one die less 4",async()=>{
+test("the bat hits on 9 for one die less 2",async()=>{
   allow();
   const {fighter,victim,target,weapon}=await duel("bat");
   await command("start");
@@ -67,7 +67,7 @@ test("the bat and the heavy chain hit on 9 for one die less 2; the cycle chain f
   await command("next");assert.equal(victim.system.bodyArmor.value,17);
 });
 
-test("a chain does at least 1 to a person, and a roll under 9 misses",async()=>{
+test("a cycle chain does at least 1 to a person",async()=>{
   allow();
   const {fighter,target,weapon}=await duel("cycleChain");
   await command("start");fixDice(12,2);
@@ -75,7 +75,19 @@ test("a chain does at least 1 to a person, and a roll under 9 misses",async()=>{
   assert.equal(saved.pending[0].amount,1);
 });
 
-test("a heavy chain misses on a low roll and is refused against a car's armor",async()=>{
+test("a heavy chain misses a person on a low roll, and hits for one die less 2",async()=>{
+  allow();
+  const {fighter,victim,target,weapon}=await duel("heavyChain");
+  await command("start");fixDice(3,6);
+  assert.match(await command("meleeAttack",fighter,{itemId:weapon.id,targetUuid:target.uuid,mode:"blade"}),/vs 9; miss/);
+  assert.equal(saved.pending.length,0);
+  await phases(5);fixDice(12,6);
+  assert.match(await command("meleeAttack",fighter,{itemId:weapon.id,targetUuid:target.uuid,mode:"blade"}),/vs 9; hit/);
+  assert.equal(saved.pending[0].amount,4);
+  await command("next");assert.equal(victim.system.bodyArmor.value,16);
+});
+
+test("a heavy chain is refused against a car's armor",async()=>{
   allow();
   const fighter=driver("Fighter"),owner=driver("Driver"),car=vehicle("Parked car",owner);fighter.system.pedestrian={pace:"stationary"};
   game.actors.push(fighter,owner,car);const foot=token(fighter,0,400,0),counter=token(car,0,400,0);canvas.scene=scene;
