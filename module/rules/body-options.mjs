@@ -22,5 +22,14 @@ export function slopeModifier({sloped=false,targetType="body",facingArmor=0}={})
 // A streamlined vehicle goes a tenth farther on its fuel.
 export const STREAMLINE_MILEAGE=1.1;
 export const shapedMileage=(mpg,streamlined)=>streamlined?Math.round(mpg*STREAMLINE_MILEAGE*100)/100:mpg;
+// A lightweight frame (p. 50): four times the body's price, half its weight, the same maximum load; and the
+// vehicle takes double damage in every ram, roll and collision.
+export const LIGHT_FRAME_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:50});
+export const LIGHT_FRAME_COST=4;
+export const LIGHT_FRAME_WEIGHT=0.5;
+export const LIGHT_FRAME_DAMAGE=2;
+export const frameDamage=(amount,design)=>design?.lightFrame?amount*LIGHT_FRAME_DAMAGE:amount;
+export const builtFrame=design=>({lightFrame:Boolean(design?.lightFrame)});
+export const FRAME_LOCKED="After the first build, a lightweight frame cannot be added to or taken off this vehicle; it is part of the original design.";
 export const builtShape=design=>({streamlined:Boolean(design.streamlined),sloped:Boolean(design.sloped)});
 export const SHAPE_LOCKED="After the first build, streamlining and sloped armor cannot be added to or taken off this vehicle; they are part of the original design.";

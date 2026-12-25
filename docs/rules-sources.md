@@ -9442,3 +9442,26 @@ Source: Compendium, second edition (1990), p. 51. Each number was read from the 
   speed are worked out.
 
 **Not built.** Extra power cells and the supercharger capacitor (pp. 51-52).
+
+## Lightweight frame, December 25, 2026 (Issue #27, step 9)
+
+Source: Compendium, second edition (1990), p. 50. Each number was read from the page image.
+
+- The body costs four times as much and weighs half. The maximum load does not change.
+- The frame is taken first: the chassis and suspension prices are worked out from the dearer body.
+- The vehicle takes double damage in every ram, roll and collision
+  (`module/rules/body-options.mjs`, `module/services/gameplay.mjs`).
+
+**Decisions, for Sacha to confirm.**
+- Chosen on the design and fixed at the first build, as the chassis is.
+- Doubled: the damage a collision with a vehicle or a fixed object gives this vehicle, a roll's damage to the side
+  that lands, and a landing after a vault. The control hazard a collision already works out is not changed.
+- Not doubled: tire damage in a roll or a landing, and what the vehicle does to others.
+- Streamlining stays at half the body's listed price, not the dearer one, and so does a reversed trike's
+  extra half.
+- A cycle's suspension kit bought later is priced from the dearer body too.
+- Racing bodies cannot take it.
+- The sheet's collision preview shows the ordinary damage factors; the doubling appears in the result.
+
+**Not built.** Collisions with people on foot and with debris do not damage the vehicle through these paths and
+are unchanged.

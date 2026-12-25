@@ -9,7 +9,7 @@ import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
 import {extraMagazine} from "./ammunition.mjs";
 import {bodyPlatformCapacity,rocketPlatform} from "./turrets.mjs";
-import {SLOPE_ARMOR_COST} from "./body-options.mjs";
+import {SLOPE_ARMOR_COST,LIGHT_FRAME_COST} from "./body-options.mjs";
 import {boostedPlantCost} from "./plant-boosters.mjs";
 import {GAS_SOURCE,fuelTank,gasEngine,gasEngineSize,isGasEngine} from "./gasoline.mjs";
 
@@ -762,7 +762,7 @@ export function suspensionUpgradeQuote({design,target,suspension,sidecarAttached
   if(!body.startsWith("cycle"))throw new Error("Only a cycle's or sidecar's suspension can be changed after it is built; car and trike suspensions stay as built (Classic p. 52).");
   choice(suspension,Object.keys(SIDECAR_SUSPENSIONS),"suspension");
   let frameCost,current;
-  if(target==="cycle") {frameCost=BODIES[body][0];current=design.suspension||"light";}
+  if(target==="cycle") {frameCost=BODIES[body][0]*(design.lightFrame?LIGHT_FRAME_COST:1);current=design.suspension||"light";}
   else {
     if(!design.sidecar)throw new Error("This cycle has no sidecar.");
     if(!sidecarAttached)throw new Error("The sidecar is detached; change its suspension once it is attached again.");

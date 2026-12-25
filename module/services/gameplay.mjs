@@ -53,7 +53,7 @@ import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
 import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
 import {throughWheelArmor,weakestFacing} from "../rules/flame-clouds.mjs";
 import {hubForTire} from "../rules/armored-hubs.mjs";
-import {BODY_OPTIONS_SOURCE,slopeModifier} from "../rules/body-options.mjs";
+import {BODY_OPTIONS_SOURCE,slopeModifier,LIGHT_FRAME_SOURCE,frameDamage} from "../rules/body-options.mjs";
 import {PLANT_BOOSTER_SOURCE,BOOSTER_NAMES} from "../rules/plant-boosters.mjs";
 import {POD_SIDES,podOn,podWeapons,podded,podIntercept,podDamage} from "../rules/weapon-pods.mjs";
 import {configureWeaponPods,podWeapon} from "./equipment.mjs";
@@ -1949,6 +1949,7 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&actor.system.design.slick)requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.streamlined)requireAllowedSource("Streamlining",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());
+  if(!actor.system.initialized&&actor.system.design.lightFrame)requireAllowedSource("A lightweight frame",LIGHT_FRAME_SOURCE,worldPublications());
   for(const [key,name] of Object.entries(BOOSTER_NAMES))if(!actor.system.initialized&&actor.system.design[key])requireAllowedSource(name,PLANT_BOOSTER_SOURCE,worldPublications());
   const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||actor.items.some(item=>item.system.kind==="plant"));
   // A built vehicle keeps its power unit type unless a paid purchase changes it.
@@ -3365,7 +3366,7 @@ async function resolveCrash(actor,payload,state,user) {
     // Classic p. 24: rolling off-road (the vehicle's road surface) does 1d-2.
     const sideDamage=offroadRollDamage(crash.damage,crash.kind==="roll"&&roadConditions(actor.system.conditions).surface==="offroad");
     if(side==="underbody"&&actor.system.tires.some(tire=>tire.value>0))await damageTires(actor,sideDamage);
-    else await damageVehicle(actor,{side,amount:Math.max(0,(await roll(sideDamage)).total),collision:true,cause:"roll"},state);
+    else await damageVehicle(actor,{side,amount:frameDamage(Math.max(0,(await roll(sideDamage)).total),actor.system.design),collision:true,cause:"roll"},state);
   }
   if(crash.kind==="roll") {
     const bladeUpdates=actor.items.contents.filter(i=>BLADE_KINDS.includes(i.system.kind)&&i.system.location!=="cargo"&&i.system.durability.value>0).map(i=>({_id:i.id,"system.durability.value":0}));
@@ -3375,7 +3376,9 @@ async function resolveCrash(actor,payload,state,user) {
   if(crash.kind==="vault"&&!next) {
     const dice=vault.dice;
     const damage=(await roll(dice.count?`${dice.count}d6${dice.modifier<0?dice.modifier:""}`:"0")).total;
-    const amount=Math.max(0,Math.floor(damage*vault.modifier)),side=quarters==null?"roof":rolledSide(quarters,crash.direction),onTires=side==="wheels"&&actor.system.tires.some(tire=>tire.value>0);
+    const landing=Math.max(0,Math.floor(damage*vault.modifier)),side=quarters==null?"roof":rolledSide(quarters,crash.direction),onTires=side==="wheels"&&actor.system.tires.some(tire=>tire.value>0);
+    // A lightweight frame doubles what the vehicle takes, not what its tires take (Compendium 1990 p. 50).
+    const amount=onTires?landing:frameDamage(landing,actor.system.design);
     // On its wheels, each tire takes the damage, as after a roll over an edge (p. 16); without tires the underbody does.
     if(onTires)await damageTires(actor,String(amount));
     else await damageVehicle(actor,{side:side==="wheels"?"underbody":"top",amount,collision:true},state);
@@ -4026,7 +4029,8 @@ async function collide(actor,payload,state,user) {
   // an impact with no damage dice gives no damage to add to.
   const spikesA=initial.dice.count&&bumperSpikesAtContact(actor.items.contents,sideA)?await roll("1d6"):null;
   const spikesB=initial.dice.count&&bumperSpikesAtContact(target.actor.items.contents,sideB)?await roll("1d6"):null;
-  const result=collisionResult({...input,damageRoll:damage.total,spikeA:spikesA?.total??0,spikeB:spikesB?.total??0});
+  // A vehicle on a lightweight frame takes double damage in a collision (Compendium 1990 p. 50).
+  const result=(raw=>({...raw,damageA:frameDamage(raw.damageA,actor.system.design),damageB:frameDamage(raw.damageB,target.actor.system.design)}))(collisionResult({...input,damageRoll:damage.total,spikeA:spikesA?.total??0,spikeB:spikesB?.total??0}));
   const spikeReport=[spikesA&&`${actor.name} bumper spikes ${rollReport("1d6",spikesA)}`,spikesB&&`${target.actor.name} bumper spikes ${rollReport("1d6",spikesB)}`].filter(Boolean).join("; ");
   const hitA={side:sideA,amount:result.damageA,collision:true,cause:"ram"},hitB={side:sideB,amount:result.damageB,collision:true,cause:"ram"};
   let preparedA,preparedB;
@@ -4225,7 +4229,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
   // The wall does not break, so spikes would add only to damage it never takes.
   const spikes=!immovable&&initial.dice.count&&bumperSpikesAtContact(actor.items.contents,selected.side)?await roll("1d6"):null;
   const signedRoll=damage.dice.reduce((sum,value)=>sum+value,0)+(initial.dice.count?initial.dice.modifier:0);
-  const result=ditch?ditchFallCollision({...fall,damageRoll:signedRoll}):rubble?rubbleCollision({...input,damageRoll:signedRoll}):barrier?crashBarrierCollision({...input,damageRoll:signedRoll}):fixedObstacleCollision({...input,damageRoll:signedRoll,spike:spikes?.total??0}),combined=result.combinedRoll;
+  const result=(raw=>({...raw,vehicleDamage:frameDamage(raw.vehicleDamage,actor.system.design)}))(ditch?ditchFallCollision({...fall,damageRoll:signedRoll}):rubble?rubbleCollision({...input,damageRoll:signedRoll}):barrier?crashBarrierCollision({...input,damageRoll:signedRoll}):fixedObstacleCollision({...input,damageRoll:signedRoll,spike:spikes?.total??0})),combined=result.combinedRoll;
   const objectState=ditch?"the far wall does not break":rubble?"the rubble does not break":barrier?"the barrier does not break":obstacle.wall?"an arena wall's DP is not lowered":result.destroyed?"destroyed":`${result.remainingDp} DP left`;
   // Report the signed modified roll, any spike die and the combined total used.
   const signedReport=`${formula}${damage.dice.length?` [${damage.dice.join(", ")}]`:""} = ${signedRoll}`;
