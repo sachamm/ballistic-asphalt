@@ -9370,6 +9370,19 @@ by body). Each number was read from the page images.
   missed and the side takes the hit (`module/services/gameplay.mjs`).
 - A vehicle with any pod loses a tenth of its top speed. With only one pod of a pair its handling class is three
   lower.
+- A collision on a side that carries a pod always strikes the pod: no die is rolled, and the pod's armor, then
+  its weapons, take the damage before the side.
+- In a roll, the pod on the side that lands is torn off with the weapons in it. It stays on the vehicle's record,
+  marked as torn off, and no longer counts: no pod die on that side, and the pod left on the other side is a
+  lone pod.
+- A side pod can be aimed at from its own side at -2 ("Weapon pod (from its side)" in the target list). A hit
+  strikes the pod with no die. A miss by one or two strikes that side instead; a miss by more strikes nothing.
+- One pod can sit on top in place of a turret, alone or with a pair on the sides. It is fitted and removed on
+  its own, and a vehicle with a turret or a rocket platform takes none. It is aimed at as a turret is ("Turret"
+  in the target list, at -2): a hit strikes the pod's armor, then its weapons, then the top armor.
+- An ejection system is $250 a pod, with no weight. In an encounter a crew member ejects the pods as a firing
+  action (`module/services/pod-ejection.mjs`): the side pods go together, a pod on top goes on its own, each
+  with the weapons in it. The pods stay on the record, marked as off the vehicle.
 
 **Decisions, for Sacha to confirm.**
 - The page lets the owner say which pod weapon is outermost. Here the weapons are struck in the order they are
@@ -9383,14 +9396,37 @@ by body). Each number was read from the page images.
 - The pair is fitted, changed and removed as one from the vehicle sheet. After the first build only the GM does
   it, and the price is settled by hand, as for component armor.
 - Racing bodies are not in the table and take no pods.
+- A shot aimed at a pod that misses by one or two is then an ordinary hit on that side, so it rolls the pod die
+  like any other. The other reading sends it straight to the side armor.
+- A near miss counts only for a shot that could have hit: a natural 2, or a target out of arc or range, strikes
+  nothing. A guided rocket aimed at a pod hits the pod or misses; it has no near miss.
+- A pod torn off in a roll takes its weapons with it whatever their state, and its armor is not counted against
+  the roll's damage. The page does not say how a torn-off pod is replaced.
+- A torn-off pod still costs the tenth of top speed while the other pod is on the vehicle.
+
+- A top pod uses the same table of sizes by body as the side pods, so a subcompact, which takes no turret, takes a
+  one-space pod on top. The page says only "in place of a turret".
+- A top pod's weapons all fire one way, front or rear; the side pods' weapons may fire the other way.
+- The die for a pod is the side rule only. Fire on the top that is not aimed at the pod goes to the top armor; a
+  collision on the top goes through the pod first, and a roll onto the top tears it off.
+- A lone top pod costs no handling: the page takes three off for a side pod without its match.
+- The page gives ejection no cost in actions. Here it is a firing action, as triggering any other device is.
+- Both pods of a side pair carry the ejection system, or neither. A rocket pod's ejection system is $250 too;
+  only the pod itself is half price.
+- The obstacle an ejected pod leaves is not placed by the system. The report tells the GM to place one counter
+  for each pod as for a dropped weapon, beside the vehicle (behind it for a top pod) and to mark it as an obstacle.
+- Ejecting the last pod gives back the tenth of top speed. Ejecting one side pod's survivor after a roll ends the
+  lone-pod handling loss.
+- A pod that is off the vehicle takes no weapon and cannot be put back during an encounter. Saving the pods again
+  between encounters replaces it with a whole one, armor included; its lost weapons stay destroyed. The price is
+  settled by hand, as for any change to the pods after the first build.
+- A shot aimed at a pod that strikes the side has not missed, so it does not carry on to another target.
 
 **Not built.**
-- A single pod on top in place of a turret, and the four-space pod's bodies (none of the bodies here take one).
-- Pod ejection ($250), and the obstacle it leaves.
-- Aiming at a pod from the side (-2, and a near miss striking the side).
-- A roll tearing off the pods on the side that lands, and pod armor taking a collision first.
+- The four-space pod's bodies (none of the bodies here take one).
+- Automatic placing of the obstacle an ejected pod leaves.
 - Pods on a cycle (the table gives a cycle a one-space pod).
-- A lone pod can only come about by the GM deleting one; nothing in play removes one yet.
+- Aiming a hand weapon or a tripod weapon at a pod: only vehicle weapons can pick it.
 
 ## The gunner's turret, December 25, 2026 (Issue #27, step 8)
 

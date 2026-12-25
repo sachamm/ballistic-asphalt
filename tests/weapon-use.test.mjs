@@ -16,6 +16,7 @@ NOT_WEAPON_USE.add("repairFault");
 NOT_WEAPON_USE.add("triggerCapacitors");NOT_WEAPON_USE.add("assignTurretGunner");NOT_WEAPON_USE.add("boostBottle");NOT_WEAPON_USE.add("openBoostBottle");
 // Overdrive is switched with a dashboard button: a firing action, not a weapon (#27).
 NOT_WEAPON_USE.add("switchOverdrive");
+NOT_WEAPON_USE.add("ejectPods");
 // Pit crews and pit stops (#28).
 NOT_WEAPON_USE.add("pitCrew");NOT_WEAPON_USE.add("pitStop");NOT_WEAPON_USE.add("raceAward");
 NOT_WEAPON_USE.add("changeTireType");

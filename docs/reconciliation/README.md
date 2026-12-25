@@ -82,8 +82,10 @@ In this order, because each step unlocks more entries than the next. Page refere
    the cloud bomb (p. 79) and mines set off by a burning cloud.
 8. **External mounts:** rocket platforms in three sizes, with the universal option, and rocket magazines for the
    four single rockets are entered (pp. 82, 84), and so are paired side weapon pods and rocket pods with their
-   armor, hit die, speed loss and lone-pod handling loss (pp. 82–84). Still to do: a pod on top, pod ejection,
-   aiming at a pod, pods in a roll or a collision, pods on cycles, magazines of rockets with other loads. The
+   armor, hit die, speed loss and lone-pod handling loss (pp. 82–84). A pod is struck first in a collision, torn off
+   by a roll onto its side, and can be aimed at from its side (p. 83). One pod can sit on top in place of a turret, and pods can
+   carry an ejection system (p. 83); the GM places the obstacle an ejected pod leaves. Still to do: pods on cycles,
+   magazines of rockets with other loads. The
    three-space turret that carries its gunner is entered (p. 82); the four-space one waits for large vehicles.
 9. **Construction options:** the lightweight frame, streamlining, sloped armor, platinum catalysts and
    superconductors are entered (pp. 50–51), and so are the plastic-core tire (p. 54), heavy-duty brakes, overdrive and the
