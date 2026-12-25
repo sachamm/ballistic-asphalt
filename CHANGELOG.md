@@ -98,6 +98,10 @@
   axe and hatchet also damage vehicle armor, and the chain saw breaks on a
   to-hit roll of 2. A two-shot derringer from the 2039 catalogue (p. 38): the
   first one carried has no bulk.
+- Four vehicle weapons from the 1992 catalogue that need only their numbers:
+  a light and a heavy machine gun (p. 19), a seven-die recoilless launcher
+  (p. 22) and a nine-die single rocket (p. 23). Also a compact television
+  (p. 67) and a full-size galley (p. 72), which have no game effect.
 - Any blade, the Classic bayonet knife included, can now strike a chosen tire
   of an adjacent vehicle, rolling to hit at -3.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off

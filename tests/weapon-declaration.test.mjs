@@ -9,11 +9,11 @@ const component=(key,extra={})=>({type:"component",name:key,system:{...structure
 const texts=items=>weaponDeclaration(items).map(entry=>entry.text);
 
 // Classic pp. 55-56 group every vehicle weapon under one of eight headings.
-test("every catalogue vehicle weapon falls under its heading (Classic pp. 55-56, Compendium pp. 76 and 78)",()=>{
+test("every catalogue vehicle weapon falls under its heading (Classic pp. 55-56, Compendium pp. 76 and 78, 1992 catalogue pp. 200-202)",()=>{
   const expected={
-    smallBore:["gun","rotary","cannon","recoilless","scatterGun"],
-    largeBore:["antiArmor","grenadeLauncher","spikeProjector","heavyCannon"],
-    rocket:["rocket","lightRocket","mediumRocket","miniRocket","rocketPod","microLauncher","launcher"],
+    smallBore:["gun","rotary","cannon","recoilless","scatterGun","lightGun","heavyGun"],
+    largeBore:["antiArmor","grenadeLauncher","spikeProjector","heavyCannon","heavyRecoilless"],
+    rocket:["rocket","lightRocket","mediumRocket","miniRocket","rocketPod","microLauncher","launcher","superRocket"],
     laser:["lightLaser","mediumLaser","laser","heavyLaser","infraredLightLaser","infraredMediumLaser","infraredLaser","infraredHeavyLaser","xrayLaser","heavyXrayLaser"],
     flamethrower:["flame","heavyFlame","lightFlame"],
     droppedSolid:["mine","improvedMine","remoteMine","dualMine","remoteImprovedMine","dualImprovedMine","spikes"],

@@ -39,7 +39,9 @@ const KIND_CLASSES=Object.freeze({
 // Plain projectile presets share one kind, so their heading comes from an exact
 // catalogue match. Rockets are recognized by their rocket repair class instead.
 // The scatter gun and heavy cannon take their Compendium p. 76 headings.
-const PROJECTILE_CLASSES=Object.freeze({gun:"smallBore",rotary:"smallBore",cannon:"smallBore",recoilless:"smallBore",antiArmor:"largeBore",scatterGun:"smallBore",heavyCannon:"largeBore"});
+const PROJECTILE_CLASSES=Object.freeze({gun:"smallBore",rotary:"smallBore",cannon:"smallBore",recoilless:"smallBore",antiArmor:"largeBore",scatterGun:"smallBore",heavyCannon:"largeBore",
+  // Catalog from Hell (1992): machine guns are small-bore; its p. 201 table lists the heavy recoilless launcher as large-bore.
+  lightGun:"smallBore",heavyGun:"smallBore",heavyRecoilless:"largeBore"});
 // A weapon loaded with an ammunition variant is declared as the weapon it is.
 const PROJECTILE_SIGNATURES=new Map(Object.entries(PRESETS).flatMap(([key,preset])=>{
   const category=PROJECTILE_CLASSES[preset.flags?.["ballistic-asphalt"]?.ammunition?.weapon??key];

@@ -51,7 +51,7 @@ test("equipment search combines words and kind while separating components",()=>
   assert.equal(searchEquipment("does not exist").length,0);
   // Without a world's choices only Classic is listed; with every publication allowed, the whole table.
   assert.equal(searchEquipment().length,Object.values(INSTALLABLE_PRESETS).filter(classic).length);
-  assert.equal(searchEquipment("","",{allowed:allowedPublications({"compendium-2e-1990":true})}).length,Object.keys(INSTALLABLE_PRESETS).length);
+  assert.equal(searchEquipment("","",{allowed:allowedPublications({"compendium-2e-1990":true,"catalog-from-hell-1992":true})}).length,Object.keys(INSTALLABLE_PRESETS).length);
 });
 
 test("assigned aiming-aid presets charge their distinct prices and physical sizes",()=>{
@@ -134,7 +134,7 @@ test("enhanced suppressant extinguishes on four, but not five",()=>{
 test("equipment references survive cloning without sharing installed state",()=>{
   for(const preset of Object.values(PRESETS)) {
     const installed=structuredClone(preset);
-    assert({"classic-2014":[32,33,55,56,57,58,59],"compendium-2e-1990":[76,78,80,81,88,89,90,91,92]}[installed.flags["ballistic-asphalt"].source.publication].includes(installed.flags["ballistic-asphalt"].source.page));
+    assert({"classic-2014":[32,33,55,56,57,58,59],"compendium-2e-1990":[76,78,80,81,88,89,90,91,92],"catalog-from-hell-1992":[19,22,23,67,72]}[installed.flags["ballistic-asphalt"].source.publication].includes(installed.flags["ballistic-asphalt"].source.page));
     installed.system.durability.value=0;
     assert(preset.system.durability.value>0);
   }
@@ -147,7 +147,7 @@ test("only the weapons Classic p. 30 names make a burning vehicle explode",()=>{
   // Compendium p. 32 names any flamethrower, so both of its own count; its other new weapons are not on the list.
   // A weapon loaded with another round is as volatile as the weapon itself.
   const base=preset=>!preset.flags["ballistic-asphalt"].ammunition;
-  assert.deepEqual(Object.entries(PRESETS).filter(([,preset])=>!classic(preset)&&base(preset)&&preset.system.explosive).map(([key])=>key).sort(),["heavyFlame","lightFlame"]);
+  assert.deepEqual(Object.entries(PRESETS).filter(([,preset])=>!classic(preset)&&base(preset)&&preset.system.explosive).map(([key])=>key).sort(),["heavyFlame","lightFlame","superRocket"]);// The 1992 catalogue's rocket is a rocket (its p. 23 calls it volatile).
   for(const preset of Object.values(PRESETS).filter(preset=>!base(preset)))assert.equal(Boolean(preset.system.explosive),Boolean(PRESETS[preset.flags["ballistic-asphalt"].ammunition.weapon].system.explosive),preset.name);
   assert.deepEqual(explosive,["antiArmor","burningOil","flame","launcher","lightRocket","mediumRocket","microLauncher","miniRocket","rocket","rocketPod"].sort());
   for(const key of ["mine","improvedMine","remoteMine","dualMine","grenadeLauncher"])assert(PRESETS[key]&&!PRESETS[key].system.explosive,key);
