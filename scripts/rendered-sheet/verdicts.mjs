@@ -19,7 +19,9 @@ function contrastRun({samples,edges,checkboxes}) {
     if(sample.kind==="mixed")hostDependent.push({fixed:sample.fixed,side:sample.fixedSide,need:sample.need,hostMustBe:sample.hostMustBe,standIn:sample.ratio,example:sample.element});
   }
   for(const edge of edges) {
-    if(!edge.opaque)failures.push(`${edge.element}: button edge or fill is not opaque`);
+    // An absent border still reports a color, so its width and style are checked first.
+    if(edge.style==="none"||edge.style==="hidden"||edge.width<1)failures.push(`${edge.element}: button has no edge (${edge.width}px ${edge.style})`);
+    else if(!edge.opaque)failures.push(`${edge.element}: button edge or fill is not opaque`);
     else if(edge.ratio<NEED.edge)failures.push(`${edge.element}: edge ${edge.edge} on fill ${edge.fill} is ${edge.ratio}:1, below ${NEED.edge}:1`);
     if(edge.disabled&&edge.style!=="dashed")failures.push(`${edge.element}: a disabled button has no dashed edge`);
   }
@@ -29,6 +31,7 @@ function contrastRun({samples,edges,checkboxes}) {
 function checkboxFailures(checkboxes) {
   const failures=[];
   for(const box of checkboxes) {
+    if(!box.opaque)failures.push(`${box.element}: custom checkbox fill, edge or mark is not opaque`);
     if(box.size<NEED.checkbox)failures.push(`${box.element}: custom checkbox is ${box.size}px, below ${NEED.checkbox}px`);
     if(box.edge<NEED.edge)failures.push(`${box.element}: checkbox edge is ${box.edge}:1 on its fill`);
     if(box.checked&&!box.markShown)failures.push(`${box.element}: a checked box shows no mark`);
@@ -74,7 +77,7 @@ function ringFailures(stop,{dual}) {
   // Two adjoining bands that contrast with each other stay visible on any surface.
   else if(dual&&!(stop.bands>=NEED.bands)&&!(stop.ring>=NEED.ring))failures.push(`${stop.element}: focus ring ${outline.color} is ${stop.ring}:1 on ${stop.behind} with no contrasting second band`);
   if(!stop.inView)failures.push(`${stop.element}: is not scrolled into view when focused`);
-  else if(!stop.caretOnly)for(const side of ["top","bottom","left","right"])if(stop.ringClear[side]<stop.ringClear.reach-0.5&&stop.ringClear[side]>=-1)failures.push(`${stop.element}: focus ring is clipped at the ${side} (${stop.ringClear[side]}px of ${stop.ringClear.reach}px)`);
+  else if(!stop.caretOnly&&!stop.oversize)for(const side of ["top","bottom","left","right"])if(stop.ringClear[side]<stop.ringClear.reach-0.5&&stop.ringClear[side]>=-1)failures.push(`${stop.element}: focus ring is clipped at the ${side} (${stop.ringClear[side]}px of ${stop.ringClear.reach}px)`);
   return failures;
 }
 function keyboardRun({expected,forward,backward},{dual=true}={}) {

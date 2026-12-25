@@ -4,7 +4,8 @@
 // rule is evaluated and nothing here is evidence of game behavior. Each
 // context turns on as many template branches as it can, including refusal
 // explanations, errors, disabled controls and long text.
-const id=key=>`fx-${key}`;
+// Ids are slugs: an HTML id holds no space, and aria-describedby splits on them.
+const id=key=>`fx-${String(key).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}`;
 const LONG="This explanation is deliberately long so that wrapping, clipping and reflow are exercised at narrow widths and at high zoom without any horizontal scrolling.";
 const options=(...labels)=>labels.map((label,index)=>({value:`v${index}`,label,selected:index===0}));
 const errors=keys=>Object.fromEntries(keys.map(key=>[key,`Enter a valid ${key} value.`]));
@@ -85,7 +86,7 @@ export function characterEncounter({gm=true}={}) {
     phaseStatus:{...base({gm}).phaseStatus,own:"This character is next to move: 0.5″ still to resolve this phase."},
     phaseLabel:"Turn 2 · Phase 3 · 0.5″ allowance",spent:0.25,pedestrian:{onFoot:true,prone:true,standing:true,speed:12.5,sprintSeconds:2,restSeconds:1,chosenSpeed:12.5},
     gmEncounterHelp:gm?{next:help("Resolve damage & next phase"),end:help("End encounter")}:{},
-    driverPaceHelpId:id("pace-help"),pedestrianPaces:options("Run","Sprint","Stationary","Crawl","Rest"),
+    driverPaceHelpId:id("driver-pace-help"),pedestrianPaces:options("Run","Sprint","Stationary","Crawl","Rest"),
     pedestrianHelp:Object.fromEntries(["pace","prone","stand","step","finish","climb"].map(key=>[key,help(key)])),
     pedestrianDirections:[{dx:0,dy:-1,label:"north"},{dx:1,dy:-1,label:"north-east"},{dx:1,dy:0,label:"east"},{dx:1,dy:1,label:"south-east"},{dx:0,dy:1,label:"south"},{dx:-1,dy:1,label:"south-west"},{dx:-1,dy:0,label:"west"},{dx:-1,dy:-1,label:"north-west"}],
     pedestrianTerrain:"Standing in rubble: one square a turn.",personalCoverChoices:options("None","Soft cover","Hard cover"),

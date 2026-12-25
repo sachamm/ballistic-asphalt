@@ -105,10 +105,13 @@
       if(own.overflowX!=="visible"){clip.left=Math.max(clip.left,box.left+node.clientLeft);clip.right=Math.min(clip.right,box.left+node.clientLeft+node.clientWidth);}
       if(own.overflowY!=="visible"){clip.top=Math.max(clip.top,box.top+node.clientTop);clip.bottom=Math.min(clip.bottom,box.top+node.clientTop+node.clientHeight);}
     }
-    const outline=parseColor(style.outlineColor),width=style.outlineStyle==="none"?0:parseFloat(style.outlineWidth),offset=parseFloat(style.outlineOffset)||0;
+    const outlineRaw=parseColor(style.outlineColor),outline=outlineRaw&&outlineRaw.a<1?composite(outlineRaw,backdrop(element.parentElement??element).color):outlineRaw,width=style.outlineStyle==="none"?0:parseFloat(style.outlineWidth),offset=parseFloat(style.outlineOffset)||0;
     const shadow=/rgba?\([^)]+\)/.exec(style.boxShadow),band=shadow?parseColor(shadow[0]):null,reach=Math.max(0,width+offset);
     const tall=rect.height>clip.bottom-clip.top,wide=rect.width>clip.right-clip.left;
-    const whole=(tall||(rect.top>=clip.top-1&&rect.bottom<=clip.bottom+1))&&(wide||(rect.left>=clip.left-1&&rect.right<=clip.right+1));
+    // A control larger than the visible area cannot fit, but some of it must still show.
+    const fitsDown=tall?rect.top<clip.bottom-1&&rect.bottom>clip.top+1:rect.top>=clip.top-1&&rect.bottom<=clip.bottom+1;
+    const fitsAcross=wide?rect.left<clip.right-1&&rect.right>clip.left+1:rect.left>=clip.left-1&&rect.right<=clip.right+1;
+    const whole=fitsDown&&fitsAcross;
     // A browser scrolls a multi-line field far enough to show its caret line, not always the whole box.
     const line=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.2,caretOnly=!whole&&element.tagName==="TEXTAREA"&&rect.top>=clip.top-1&&rect.top+line+parseFloat(style.paddingTop)<=clip.bottom+1&&rect.left>=clip.left-1&&rect.right<=clip.right+1;
     return {index:element.dataset.baTab===undefined?null:Number(element.dataset.baTab),element:name(element),
@@ -116,7 +119,7 @@
       bands:outline&&band?Math.round(contrast(outline,band)*100)/100:null,
       behind:hex(backdrop(element.parentElement??element).color),ring:outline?Math.round(contrast(outline,backdrop(element.parentElement??element).color)*100)/100:null,
       inView:whole||caretOnly,caretOnly,
-      ringClear:{top:Math.round((rect.top-clip.top)*10)/10,bottom:Math.round((clip.bottom-rect.bottom)*10)/10,left:Math.round((rect.left-clip.left)*10)/10,right:Math.round((clip.right-rect.right)*10)/10,reach}};
+      oversize:tall||wide,ringClear:{top:Math.round((rect.top-clip.top)*10)/10,bottom:Math.round((clip.bottom-rect.bottom)*10)/10,left:Math.round((rect.left-clip.left)*10)/10,right:Math.round((clip.right-rect.right)*10)/10,reach}};
   };
 
   // Forced colors: what each state keeps once author colors are replaced.
@@ -128,13 +131,13 @@
     const disabledPlain=buttons.filter(button=>button.matches(":disabled")&&edge(button).style!=="dashed").map(name);
     const disabledSame=(()=>{const off=buttons.find(button=>button.matches(":disabled")),on=buttons.find(button=>!button.matches(":disabled"));return off&&on?getComputedStyle(off).color===getComputedStyle(on).color:null;})();
     const invalid=[...sheet().querySelectorAll('[aria-invalid="true"]')].filter(shown).map(element=>({element:name(element),...edge(element)}));
-    const errors=[...sheet().querySelectorAll("p.ba-danger,div.ba-danger,p.ba-error,.ba-save-errors")].filter(element=>shown(element)&&element.textContent.trim()).map(element=>{const style=getComputedStyle(element);return {element:name(element),edge:parseFloat(style.borderInlineStartWidth),style:style.borderInlineStartStyle};});
+    const errors=[...sheet().querySelectorAll("p.ba-danger,div.ba-danger,p.ba-error,div.ba-error,.ba-save-errors")].filter(element=>shown(element)&&element.textContent.trim()).map(element=>{const style=getComputedStyle(element);return {element:name(element),edge:parseFloat(style.borderInlineStartWidth),style:style.borderInlineStartStyle};});
     const banner=(()=>{const element=sheet().querySelector(".ba-banner");return element?edge(element):null;})();
     const shadows=[...sheet().querySelectorAll("*")].filter(element=>shown(element)&&getComputedStyle(element).boxShadow!=="none").map(name);
     return {active,optedOut,edgeless,disabledPlain,disabledSame,invalid,errors,banner,shadows,buttons:buttons.length};
   };
   window.baCheckbox=()=>[...sheet().querySelectorAll('[data-input="boardingHarness"],[data-link-member]')].filter(shown).map(box=>{
     const style=getComputedStyle(box),mark=getComputedStyle(box,"::after"),rect=box.getBoundingClientRect(),fill=parseColor(style.backgroundColor),edge=parseColor(style.borderTopColor),tick=parseColor(mark.borderBottomColor);
-    return {element:name(box),checked:box.checked,disabled:box.matches(":disabled"),size:Math.round(rect.width),markShown:mark.display!=="none",edge:fill&&edge?Math.round(contrast(edge,fill)*100)/100:null,mark:fill&&tick?Math.round(contrast(tick,fill)*100)/100:null};
+    return {element:name(box),checked:box.checked,disabled:box.matches(":disabled"),size:Math.floor(Math.min(rect.width,rect.height)),opaque:Boolean(fill&&edge&&fill.a>=1&&edge.a>=1&&(mark.display==="none"||(tick&&tick.a>=1))),markShown:mark.display!=="none",edge:fill&&edge?Math.round(contrast(edge,fill)*100)/100:null,mark:fill&&tick?Math.round(contrast(tick,fill)*100)/100:null};
   });
 })();

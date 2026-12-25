@@ -57,7 +57,7 @@ test("a reported host bound is always on the passing side",()=>{
 
 const sample=(overrides={})=>({element:"p",text:"#ffffff",behind:"#000000",ratio:21,need:4.5,disabled:false,image:false,kind:"owned",...overrides});
 const edge=(overrides={})=>({element:"button",disabled:false,style:"solid",width:1,edge:"#f0ac52",fill:"#202936",opaque:true,ratio:7,...overrides});
-const box=(overrides={})=>({element:"input",checked:true,disabled:false,size:20,markShown:true,edge:7,mark:12,...overrides});
+const box=(overrides={})=>({element:"input",checked:true,disabled:false,size:20,opaque:true,markShown:true,edge:7,mark:12,...overrides});
 const failuresOf=run=>evaluateRun(run).failures;
 
 test("contrast verdicts: owned text, edges and check marks must reach their ratios",()=>{
@@ -65,9 +65,9 @@ test("contrast verdicts: owned text, edges and check marks must reach their rati
   assert.deepEqual(failuresOf(clean),[]);
   const bad=failuresOf({check:"contrast",
     samples:[sample({ratio:4.49}),sample({ratio:2.9,need:3}),sample({ratio:4,disabled:true}),sample({image:true})],
-    edges:[edge({ratio:2.99}),edge({opaque:false}),edge({disabled:true,style:"solid"})],
-    checkboxes:[box({size:19}),box({edge:2.5}),box({markShown:false}),box({mark:2}),box({checked:false,markShown:true})]});
-  assert.equal(bad.length,12);
+    edges:[edge({ratio:2.99}),edge({opaque:false}),edge({disabled:true,style:"solid"}),edge({style:"none",width:0}),edge({width:0})],
+    checkboxes:[box({size:19}),box({edge:2.5}),box({markShown:false}),box({mark:2}),box({checked:false,markShown:true}),box({opaque:false})]});
+  assert.equal(bad.length,15);assert.match(bad[7],/button has no edge \(0px none\)$/);assert.match(bad[8],/button has no edge \(0px solid\)$/);assert.match(bad.at(-1),/not opaque/);
   assert.match(bad[0],/4\.49:1, below 4\.5:1$/);assert.match(bad[2],/\(disabled\)$/);assert.match(bad[3],/background image/);
   assert.match(bad[4],/below 3:1/);assert.match(bad[5],/not opaque/);assert.match(bad[6],/no dashed edge/);
 });
@@ -108,7 +108,7 @@ test("layout verdicts: no sideways scrolling, nothing outside the viewport, no s
   ]){const found=failuresOf({check:"layout",layout:layout(overrides)});assert.equal(found.length,1,JSON.stringify(found));assert.match(found[0],pattern);}
 });
 
-const stop=(index,overrides={})=>({index,element:`control ${index}`,outline:{style:"solid",width:3,offset:3,color:"#faf2de"},band:"#202936",bands:13.14,behind:"#1c1f26",ring:14.78,inView:true,caretOnly:false,ringClear:{top:40,bottom:40,left:16,right:16,reach:6},...overrides});
+const stop=(index,overrides={})=>({index,element:`control ${index}`,outline:{style:"solid",width:3,offset:3,color:"#faf2de"},band:"#202936",bands:13.14,behind:"#1c1f26",ring:14.78,inView:true,caretOnly:false,oversize:false,ringClear:{top:40,bottom:40,left:16,right:16,reach:6},...overrides});
 test("keyboard verdicts: every control in document order, both ways, with a visible unclipped ring",()=>{
   const walk=(forward,backward=[2,1,0])=>({check:"keyboard",expected:["a","b","c"],forward,backward});
   assert.deepEqual(failuresOf(walk([stop(0),stop(1),stop(2)])),[]);
@@ -120,6 +120,9 @@ test("keyboard verdicts: every control in document order, both ways, with a visi
   assert.deepEqual(failuresOf(walk([stop(0,{bands:null,ring:3}),stop(1),stop(2)])),[],"one band that reaches 3:1 is enough");
   assert.match(failuresOf(walk([stop(0,{inView:false}),stop(1),stop(2)]))[0],/not scrolled into view/);
   assert.match(failuresOf(walk([stop(0,{ringClear:{top:40,bottom:40,left:16,right:2,reach:6}}),stop(1),stop(2)]))[0],/clipped at the right \(2px of 6px\)/);
+  // A control larger than the visible area cannot show its whole ring, but must still be in view.
+  assert.deepEqual(failuresOf(walk([stop(0,{oversize:true,ringClear:{top:-300,bottom:-200,left:16,right:16,reach:6}}),stop(1),stop(2)])),[]);
+  assert.match(failuresOf(walk([stop(0,{oversize:true,inView:false}),stop(1),stop(2)]))[0],/not scrolled into view/);
   // A multi-line field shown to its caret line is noted, not failed.
   const caret=evaluateRun(walk([stop(0),stop(1),stop(2,{caretOnly:true,ringClear:{top:600,bottom:-64,left:16,right:16,reach:6}})]));
   assert.deepEqual([caret.failures,caret.caretOnly],[[],["control 2"]]);
@@ -143,7 +146,8 @@ test("the synthetic contexts are plain data with unique ids and no saved or real
     const context=build(),text=JSON.stringify(context);
     assert.deepEqual(JSON.parse(text),context,`${label} is plain JSON`);
     const ids=[...text.matchAll(/"(?:\w*[Ii]d|id)":"(fx-[^"]+)"/g)].map(match=>match[1]);
-    assert.ok(ids.length>5);
+    assert.ok(ids.length>5);assert.equal(new Set(ids).size,ids.length,`${label}: ids are unique`);
+    for(const value of ids)assert.match(value,/^fx-[a-z0-9-]+$/,`${label}: ${value} is a valid id with no space`);
     assert.ok(context.combatActor&&context.name.startsWith("Synthetic"));
   }
   assert.equal(FIXTURES["vehicle in an encounter (observer, read-only)"]().editable,false);

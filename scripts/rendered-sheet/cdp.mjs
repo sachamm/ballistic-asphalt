@@ -15,7 +15,11 @@ const CANDIDATES=[
   "/usr/bin/google-chrome","/usr/bin/chromium","/usr/bin/chromium-browser",
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 ].filter(Boolean);
-export const findBrowser=()=>CANDIDATES.find(path=>existsSync(path))??null;
+// An explicit BA_BROWSER that does not exist is an error, never a silent fallback.
+export function findBrowser() {
+  if(process.env.BA_BROWSER&&!existsSync(process.env.BA_BROWSER))throw new Error(`BA_BROWSER names a file that does not exist: ${process.env.BA_BROWSER}`);
+  return CANDIDATES.find(path=>existsSync(path))??null;
+}
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
@@ -23,21 +27,42 @@ export async function launch(executable=findBrowser()) {
   if(!executable)throw new Error("No Chromium-family browser was found. Set BA_BROWSER to its executable.");
   const profile=mkdtempSync(join(tmpdir(),"ba-rendered-"));
   const child=spawn(executable,["--headless=new","--remote-debugging-port=0",`--user-data-dir=${profile}`,"--no-first-run","--no-default-browser-check","--disable-extensions","--disable-background-networking","--force-color-profile=srgb","about:blank"],{stdio:"ignore"});
-  const portFile=join(profile,"DevToolsActivePort");
-  for(let waited=0;!existsSync(portFile);waited+=50){if(waited>15000||child.exitCode!==null){child.kill();throw new Error("The browser did not open its debugging port.");}await sleep(50);}
-  const port=readFileSync(portFile,"utf8").split("\n")[0].trim();
-  const targets=await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const page=targets.find(target=>target.type==="page");
-  const socket=new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((resolve,reject)=>{socket.addEventListener("open",resolve,{once:true});socket.addEventListener("error",reject,{once:true});});
+  const removeProfile=async()=>{for(let attempt=0;attempt<20;attempt++){try{rmSync(profile,{recursive:true,force:true});return;}catch{await sleep(100);}}};
+  let socket;
+  try{
+    const portFile=join(profile,"DevToolsActivePort");let port="";
+    // The file appears before its first line is written, so wait for a whole port number.
+    for(let waited=0;!/^\d+$/.test(port);waited+=50) {
+      if(waited>15000||child.exitCode!==null)throw new Error("The browser did not open its debugging port.");
+      await sleep(50);
+      if(existsSync(portFile)){const lines=readFileSync(portFile,"utf8").split("\n");port=lines.length>1?lines[0].trim():"";}
+    }
+    const targets=await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    const page=targets.find(target=>target.type==="page");
+    if(!page)throw new Error("The browser opened no page to drive.");
+    socket=new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((resolve,reject)=>{socket.addEventListener("open",resolve,{once:true});socket.addEventListener("error",()=>reject(new Error("The browser's debugging socket did not open.")),{once:true});});
+  }catch(error){
+    // Nothing is left running or on disk when start-up fails.
+    try{socket?.close();}catch{}
+    child.kill();for(let waited=0;child.exitCode===null&&waited<5000;waited+=50)await sleep(50);
+    await removeProfile();throw error;
+  }
   let sequence=0;const waiting=new Map(),listeners=new Map();
   socket.addEventListener("message",event=>{
     const message=JSON.parse(event.data);
     if(message.id!==undefined){const entry=waiting.get(message.id);waiting.delete(message.id);if(message.error)entry?.reject(new Error(`${entry.method}: ${message.error.message}`));else entry?.resolve(message.result);}
-    else for(const listener of listeners.get(message.method)??[])listener(message.params);
+    // A snapshot, because a one-shot listener removes itself while this loop runs.
+    else for(const listener of [...(listeners.get(message.method)??[])])listener(message.params);
   });
   const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++sequence;waiting.set(id,{resolve,reject,method});socket.send(JSON.stringify({id,method,params}));});
-  const once=method=>new Promise(resolve=>{const list=listeners.get(method)??[];const listener=params=>{list.splice(list.indexOf(listener),1);resolve(params);};list.push(listener);listeners.set(method,list);});
+  // A one-shot event wait that removes its listener when it fires or when `cancel` is called.
+  const once=method=>{
+    const list=listeners.get(method)??[];listeners.set(method,list);
+    let listener;const remove=()=>{const at=list.indexOf(listener);if(at>=0)list.splice(at,1);};
+    const fired=new Promise(resolve=>{listener=params=>{remove();resolve(params);};list.push(listener);});
+    return {fired,cancel:remove};
+  };
   // Evaluates an expression (or an async function body's promise) in the page and returns its JSON value.
   const evaluate=async expression=>{
     const result=await send("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});
@@ -48,8 +73,8 @@ export async function launch(executable=findBrowser()) {
   await send("Page.enable");await send("Runtime.enable");
   return {
     send,evaluate,executable,product:version.product,
-    async load(html){const loaded=once("Page.loadEventFired");const {frameTree}=await send("Page.getFrameTree");await send("Page.setDocumentContent",{frameId:frameTree.frame.id,html});await Promise.race([loaded,sleep(500)]);await evaluate("document.fonts.ready.then(()=>true)");},
+    async load(html){const loaded=once("Page.loadEventFired");try{const {frameTree}=await send("Page.getFrameTree");await send("Page.setDocumentContent",{frameId:frameTree.frame.id,html});await Promise.race([loaded.fired,sleep(500)]);}finally{loaded.cancel();}await evaluate("document.fonts.ready.then(()=>true)");},
     async key(key,{shift=false}={}){const base={key,code:key,windowsVirtualKeyCode:{Tab:9,Enter:13," ":32}[key]??0,modifiers:shift?8:0};await send("Input.dispatchKeyEvent",{type:key===" "||key==="Enter"?"keyDown":"rawKeyDown",...base,...(key===" "?{text:" "}:key==="Enter"?{text:"\r"}:{})});await send("Input.dispatchKeyEvent",{type:"keyUp",...base});},
-    async close(){try{await send("Browser.close");}catch{}socket.close();for(let waited=0;child.exitCode===null&&waited<5000;waited+=50)await sleep(50);if(child.exitCode===null)child.kill();for(let attempt=0;attempt<20;attempt++){try{rmSync(profile,{recursive:true,force:true});break;}catch{await sleep(100);}}}
+    async close(){try{await send("Browser.close");}catch{}socket.close();for(let waited=0;child.exitCode===null&&waited<5000;waited+=50)await sleep(50);if(child.exitCode===null)child.kill();await removeProfile();}
   };
 }
