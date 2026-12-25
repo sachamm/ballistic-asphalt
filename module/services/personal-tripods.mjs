@@ -3,6 +3,7 @@ import {takingOffBattery,batteryBackSwap} from "../rules/personal-gear.mjs";
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,headingsApproaching,onFootDamage,sustainedLimit,nextSustained,trainingRound} from "../rules/combat.mjs";
+import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {beamPowerWorking} from "../rules/equipment.mjs";
@@ -391,6 +392,9 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       const damage = await roll(data.damage);
       const rolledAmount = energy ? beamThroughCloud({distance: crossedCloud, infrared: data.infrared, damage: damage.total, dice: damage.dice.length}).damage : damage.total;
       const amount = person ? onFootDamage(Math.max(1, rolledAmount), data) : rolledAmount;
+      // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
+      const reach = softOnly(data) ? softReach({pedestrian: person, tire: tire !== undefined, cycle: isCycleBody(target.actor.system.design?.body ?? ""), part: part === "turret"}) : "all";
+      if (reach === "none") {damageRolls.push(`${data.damage} [${damage.dice.join(", ")}] = ${damage.total}: ${SOFT_NOTHING}`); continue;}
       totalDamage += amount;
       damageRolls.push(`${data.damage} [${damage.dice.join(", ")}] = ${damage.total}`);
       if (amount > 0) {
@@ -398,6 +402,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         hits.push({
           actorUuid: target.actor.uuid,
           weapon: true,
+          ...(softOnly(data) ? {softOnly: true} : {}),
           side: part === "turret" ? "top" : side,
           sidecar: hitSidecar,
           tire,

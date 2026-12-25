@@ -165,6 +165,8 @@ Object.assign(PRESETS, {
   glowPaintDischarger: compendiumWeapon(85,"Glow paint discharger",7,"0",160,5,0,1,1,0,0,{kind: "paint",mount: "rear",fieldLoad: "glow",disposable: true,discharger: true}),
   smokeDischarger: compendiumWeapon(85,"Smoke discharger",7,"0",50,5,0,1,1,0,0,{kind: "smoke",mount: "rear",disposable: true,discharger: true}),
   tearGasDischarger: compendiumWeapon(85,"Tear gas discharger",7,"0",75,5,0,1,1,0,0,{kind: "smoke",mount: "rear",gasLoad: true,disposable: true,discharger: true}),
+  // p. 76: harms people on foot and tires only (rules/soft-targets.mjs).
+  dartGun: compendiumWeapon(76,"Dart-stream gun",6,"1d6+1",700,100,1,2,20,10,2.5,{areaEffect: true,softOnly: true}),
   scatterGun: compendiumWeapon(76,"Two-point scatter gun",6,"2",950,90,1,2,10,5,1,{areaEffect: true}),
   heavyCannon: compendiumWeapon(76,"Four-die heavy cannon",7,"4d6",4500,500,4,5,10,100,10,{burst: true,burstRadius: 2}),
   // The fire table on p. 31 has no row for either X-ray beam, so neither has a

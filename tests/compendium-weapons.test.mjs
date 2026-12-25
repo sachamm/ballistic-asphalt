@@ -23,6 +23,7 @@ beforeEach(resetGameplay);
 // key: [page, to hit, damage, DP, cost, weight, spaces, shots, cost per shot, weight per shot, loaded cost, loaded weight]
 const VEHICLE={
   scatterGun:[76,6,"2",2,950,90,1,10,5,1,1000,100],
+  dartGun:[76,6,"1d6+1",2,700,100,1,20,10,2.5,900,150],
   heavyCannon:[76,7,"4d6",5,4500,500,4,10,100,10,5500,600],
   xrayLaser:[78,7,"4d6",3,15000,750,3,0,0,0,15000,750],
   heavyXrayLaser:[78,7,"5d6",3,20000,1500,5,0,0,0,20000,1500],
@@ -65,7 +66,7 @@ test("effects, power, fire values and ranges follow pp. 31, 34-35 and 78",()=>{
 });
 
 test("each is declared under its heading, fires as a direct weapon and is priced by construction",()=>{
-  const classes={scatterGun:"smallBore",heavyCannon:"largeBore",xrayLaser:"laser",heavyXrayLaser:"laser",heavyFlame:"flamethrower",lightFlame:"flamethrower",radarMissile:"rocket",wireMissile:"rocket"};
+  const classes={scatterGun:"smallBore",dartGun:"smallBore",heavyCannon:"largeBore",xrayLaser:"laser",heavyXrayLaser:"laser",heavyFlame:"flamethrower",lightFlame:"flamethrower",radarMissile:"rocket",wireMissile:"rocket"};
   const empty=construction({body:"luxury"});
   for(const [key,[,,,,cost,weight,spaces,shots,perShot,shotWeight]] of Object.entries(VEHICLE)) {
     assert.equal(weaponDeclarationClass(PRESETS[key].system),classes[key],key);

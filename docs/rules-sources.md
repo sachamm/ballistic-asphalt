@@ -9992,6 +9992,32 @@ Source: Compendium, second edition (1990), p. 92, and p. 88 for software. Each n
   protector counts unless the hit destroyed it before reaching the power plant.
 - A saved part packed as cargo is no longer wired in: it loses its mark and stays at 0 DP.
 
+## Dart-stream gun, December 25, 2026 (Issue #27)
+
+Source: Compendium, second edition (1990), p. 76. Each number was read from the page image. "Dart-stream gun" is our
+name for the page's flechette gun (key `dartGun`).
+
+- To hit 6, 1d6+1 damage, 2 DP, $700, 100 lb, 1 space. 20 shots at $10 and 2.5 lb each: $900 and 150 lb loaded.
+- Area effect.
+- It harms people on foot and tires as any shot does. It does nothing to vehicle armor or to any other part.
+- Fired at a cycle, it does its full damage when the location roll gives the rider or a tire.
+
+**Decisions, for Sacha to confirm.**
+- "Even those in body armor" is read as: body armor does not make a person immune, and it absorbs the damage as it
+  does any shot's. The other reading is that the darts ignore body armor.
+- A shot aimed at a car's body, a turret, a weapon pod, a searchlight or a sidecar does nothing, whatever armor is
+  left on that facing. The people inside a car are not hit through a breached facing: the page names people on foot
+  and a cycle's rider only. The round is spent and the hit is reported as doing nothing.
+- A trike is treated as a car: a body shot does nothing, including one that would have found its exposed wheel. Its
+  tires can be aimed at as any tire can. The page names motorcycles only.
+- On a cycle, a front or rear shot that the location roll sends to the armor is stopped while that facing has any
+  armor, and the armor is not harmed. With no armor left there it goes on to the side table as any shot does. On the
+  side table, the power plant and weapons are not harmed. Nothing passes on to a sidecar.
+- A wheelguard or armored hub that meets a tire shot stops all of it and takes no damage.
+- Damage hazards follow the damage done: a shot that does nothing gives no hazard.
+- On a tripod it keeps the same rule.
+- No special rounds are sold for it. The page lists none.
+
 ## High-output cells for cycles and trikes, December 25, 2026 (Issue #27)
 
 Source: 2036 Catalog Update (1986), p. 22. Each number was read from the page image. Offered in worlds that allow
