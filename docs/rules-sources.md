@@ -7781,6 +7781,26 @@ character sheet with the doors and seats.
 
 Tests: `tests/change-driver.test.mjs`.
 
+## Charge for trips and recharges (Classic p. 50)
+
+- *Trips.* Each mile uses full charge x speed / (top speed x 100). A full charge
+  lasts 100 miles at top speed. The owner records the miles and speed between
+  encounters. A trip the charge can't cover is refused, with the miles it can.
+- *Recharges.* $1 for every five units from the vehicle's service funds, and ten
+  minutes. It always fills the power unit.
+
+*Our readings:* a trip's use is rounded up to a whole unit, because charge is
+kept in whole units. Driving during an encounter uses none: a one-second turn
+at top speed is a few hundredths of a percent of the charge.
+
+*Not settled:* the page also says a vehicle goes about 200 miles at 60% of top
+speed. Its formula gives 167, and the formula is what we use. The extra drain above
+a power unit's top speed waits until something can take a vehicle past it. Where a
+recharge is for sale is left to the GM.
+
+Pure rules: `module/rules/power-supply.mjs`. Service:
+`module/services/power-supply.mjs`. Tests: `tests/power-supply.test.mjs`.
+
 ## Where a vault lands (Classic p. 18)
 
 A vault flies 1-6 inches and turns two sides for each, so after an odd number it
