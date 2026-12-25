@@ -9159,3 +9159,39 @@ Source: Compendium, second edition (1990), p. 86. Each number was read from the 
 Tests: `tests/fire-insulation.test.mjs`.
 
 Saved worlds are unchanged: `fireInsulated` is a new field, off on every existing part.
+
+## Armored hubs, December 25, 2026 (Issue #27, step 5)
+
+Source: Compendium, second edition (1990), p. 85. Each number was read from the page image.
+
+- Armor on the outside of one wheel: $10 and 4 lb a point, at most 40 lb a hub, in the vehicle's armor type
+  with that type's price and weight factors, as for a wheel shroud (`module/rules/armored-hubs.mjs`).
+- It goes on a wheel that faces the outside; of a pair of wheels only the outer one.
+- When the tire is hit, one die is rolled: on 1 to 4 the hub takes the damage first and only the rest reaches
+  the tire; on 5 or 6 the tire is hit directly.
+- A hub stops damage only from the vehicle's side. With a wheel shroud on the same wheel the shroud is tried
+  first, and what passes it meets the hub, each with its own die.
+- A hub does not change handling.
+- It is fitted between encounters with the vehicle sheet's "Armored hubs" panel, shown when the world allows
+  the Compendium. After the vehicle's first build only the GM fits, changes or removes it.
+
+**Decisions, for Sacha to confirm.**
+- "From the side" is read as a shot that strikes the left or right side of the vehicle, at a wheel on that
+  side. A tire shot from the front or rear, and tire damage from the road (mines, spikes, debris, obstacles),
+  is never rolled for.
+- At a paired wheel position the first tire listed there is taken as the outer one; the other has no hub.
+- A hub whose armor is gone stays on the record at 0 points until the GM removes it.
+- Vehicle fire does not burn hub armor: the page gives no rule for it.
+- The vehicle's armor type cannot be changed while a hub is fitted; the GM removes it first.
+- No money moves when it is fitted: its price is part of the vehicle's total at the first build, and after
+  that the GM settles the price by hand.
+
+**Not built.**
+- Hubs on cycles (the page asks for two, one on each side), on a trike's single wheel and on sidecars.
+- Metal hub armor, and repair of worn hub armor in the service bay.
+- Dummy hubs and dummy wheel shrouds (p. 86).
+
+Saved worlds are unchanged: a hub is a new item kind, and a tire hit on a vehicle without one is worked out and
+recorded exactly as before.
+
+Tests: `tests/armored-hubs.test.mjs`.

@@ -47,11 +47,12 @@ import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,deepWaterDropRefusal,wate
 import {SURFACES,BANKS,roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect,offroadTireWear,weatherDifficulty} from "../rules/conditions.mjs";
 import {SLICK_SOURCE,slickDamage,slickFieldHazard,slickSlip} from "../rules/racing-slicks.mjs";
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,droppedFieldKind,droppedFieldSize,linkedWeapons,installedWorking,beamPowerWorking,beamPowerRefusal,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
-import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
+import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,configureWheelHub,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
+import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
 import {fireInsulated,flameHit,insulatedValue,insulatedDurability} from "../rules/fire-insulation.mjs";
 import {workingWheelguards,wheelguardIntercept} from "../rules/wheelguards.mjs";
-import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment,mayRemoveEquipment,REMOVE_AFTER_BUILD,mayAddEquipment,ADD_AFTER_BUILD} from "./wheelguards.mjs";
+import {interceptWheelguard,interceptHub,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment,mayRemoveEquipment,REMOVE_AFTER_BUILD,mayAddEquipment,ADD_AFTER_BUILD} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehicle,mechanismUnits} from "./linked-deployments.mjs";
 import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
@@ -1544,19 +1545,26 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
   // The interception and events come from the GM-only record, never the marker.
   const done=stepDone(actor,progress,"tire")!==undefined?stepResult(progress,"tire")??null:undefined;
   // With its saved inputs and die: a shroud change exactly when a working shroud at the tire's corner was rolled for and intercepted, and then that shroud.
+  // An armored hub is the same: tried only for a side shot at its own tire, with a second die, when damage is left.
   const guardDue=done=>{const inputs=stepResult(progress,"plan:tire")?.inputs,dice=stepResult(progress,"dice:tire"),guard=Array.isArray(inputs?.guards)?inputs.guards.find(entry=>Array.isArray(entry)&&entry[1]===done.tire.corner):undefined,rolled=Boolean(guard&&hit.wheelDamage&&!hit.mine&&amount>0);
-    if(!plain(inputs)||!Array.isArray(dice)||dice.length!==(rolled?1:0))return undefined;return rolled&&wheelguardIntercept(inputs.design,done.tire.corner,dice[0].total)?guard[0]:null;};
-  if(done!==undefined&&!(plain(done)&&isCount(done.amount)&&isText(done.summary)&&isTireEvents(done.events)&&plain(done.tire)&&done.tire.index===tireIndex&&isText(done.tire.corner)&&(done.guard===null||plain(done.guard))&&(done.guard?.id??null)===guardDue(done)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+    const hub=Array.isArray(inputs?.hubs)?inputs.hubs.find(entry=>Array.isArray(entry)&&entry[1]===done.tire.corner&&entry[3]===done.tire.index):undefined,hubOpen=Boolean(hub&&hit.wheelDamage&&!hit.mine&&amount>0&&hubFaces(done.tire.corner,hit.side)),first=rolled?1:0;
+    if(!plain(inputs)||!Array.isArray(dice)||dice.length<first||dice.length>first+(hubOpen?1:0))return undefined;
+    return {guard:rolled&&wheelguardIntercept(inputs.design,done.tire.corner,dice[0].total)?guard[0]:null,hub:dice.length>first&&hubIntercept(dice[first].total)?hub[0]:null};};
+  const dueMatches=done=>{const due=guardDue(done);return due!==undefined&&(done.guard?.id??null)===due.guard&&(done.hub?.id??null)===due.hub;};
+  if(done!==undefined&&!(plain(done)&&isCount(done.amount)&&isText(done.summary)&&isTireEvents(done.events)&&plain(done.tire)&&done.tire.index===tireIndex&&isText(done.tire.corner)&&(done.guard===null||plain(done.guard))&&(done.hub==null||plain(done.hub))&&dueMatches(done)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   let intercepted,tireReports,excess=0;
   if(done) {
     intercepted=done;tireReports=await updateTires(actor,null,state,hit.travelHeading,{events:done.events,hit:{progress},onLoss:hit.onLoss,at:hit.controlAt??null,inherit:hit.inherit!==false});
   } else {
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
     // Field audit, inputs read before the interception roll: tires, handling, HC, refresh fields, design, active suspension and working shrouds.
-    const found=progress?stepBase(actor,a=>({tires:a.system.tires,hc:[a.system.handling,a.system.handlingClass],refresh:handlingEquipmentFields(a,operationalItems(a)),design:a.system.design,suspension:tireOptions(a).activeSuspension,guards:workingWheelguards(a.items.contents).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,item.system.guardMetal,item.system.armorType])})):null;
+    const found=progress?stepBase(actor,a=>({tires:a.system.tires,hc:[a.system.handling,a.system.handlingClass],refresh:handlingEquipmentFields(a,operationalItems(a)),design:a.system.design,suspension:tireOptions(a).activeSuspension,guards:workingWheelguards(a.items.contents).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,item.system.guardMetal,item.system.armorType]),...(hubs=>hubs.length?{hubs}:{})(workingHubs(a.items.contents).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,a.system.tires.findIndex(tire=>tire.corner===item.system.guardCorner),item.system.armorType]))})):null;
     const dice=stepDice(progress,"tire",roll);
     // A mine's tire damage is never intercepted by a wheelguard, as for contact mines (damageTires).
     intercepted=hit.mine?{amount,summary:""}:await interceptWheelguard(actor,tireIndex,{...hit,amount},dice);
+    // What gets past the shroud meets the hub (Compendium 1990 p. 85); a mine is under the wheel, not beside it.
+    const hubbed=hit.mine?{amount:intercepted.amount,summary:""}:await interceptHub(actor,tireIndex,{...hit,amount:intercepted.amount},dice);
+    intercepted={...intercepted,amount:hubbed.amount,summary:[intercepted.summary,hubbed.summary].filter(Boolean).join("; "),...(hubbed.hub?{hub:hubbed.hub}:{})};
     await dice.save();
     const before=tires[tireIndex].value;
     tires[tireIndex].value=Math.max(0,before-intercepted.amount);
@@ -1564,8 +1572,9 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
     if(hit.wheelDamage&&before>0&&!tires[tireIndex].value)Object.assign(tires[tireIndex],{wheelLost:true,missing:true});
     // The plan names the tire and shroud it changes, before and after, so a retry finding either changed stops.
     const shroud=intercepted.guard?actor.items.get(intercepted.guard._id):null,armorOf=system=>({plastic:system.guardArmor.value,metal:system.guardMetal.value});
-    const plan={tire:{index:tireIndex,corner:tires[tireIndex].corner,before,after:tires[tireIndex].value},guard:shroud?{id:shroud.id,before:armorOf(shroud.system),after:armorOf(intercepted.guard.system)}:null};
-    tireReports=await updateTires(actor,tires,state,hit.travelHeading,{onLoss:hit.onLoss,at:hit.controlAt??null,inherit:hit.inherit!==false,hit:{progress,found,items:intercepted.guard?[intercepted.guard]:[],value:{amount:intercepted.amount,summary:intercepted.summary,...plan}}});
+    const hubItem=intercepted.hub?actor.items.get(intercepted.hub._id):null;
+    const plan={tire:{index:tireIndex,corner:tires[tireIndex].corner,before,after:tires[tireIndex].value},guard:shroud?{id:shroud.id,before:armorOf(shroud.system),after:armorOf(intercepted.guard.system)}:null,...(hubItem?{hub:{id:hubItem.id,before:{plastic:hubItem.system.guardArmor.value},after:{plastic:intercepted.hub.system.guardArmor.value}}}:{})};
+    tireReports=await updateTires(actor,tires,state,hit.travelHeading,{onLoss:hit.onLoss,at:hit.controlAt??null,inherit:hit.inherit!==false,hit:{progress,found,items:[intercepted.guard,intercepted.hub].filter(Boolean),value:{amount:intercepted.amount,summary:intercepted.summary,...plan}}});
   }
   const hazard=hit.wheelDamage&&damageHazard(hit.controlAmount??amount);
   const control=hazard?await controlOnce(actor,progress,"hazard","the damage hazard",()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress})):"";
@@ -2517,6 +2526,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="configureSeat")return configureSeat(actor,payload,state);
   if(action==="configureWheelguard")return configureWheelguard(actor,payload,state);
   if(action==="configureComponentArmor")return configureComponentArmor(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
+  if(action==="configureWheelHub")return configureWheelHub(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureFireInsulation")return configureFireInsulation(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureGuardPair")return configureGuardPair(actor,payload,state);
   if(action==="configureTurret")return configureTurret(actor,payload,state);

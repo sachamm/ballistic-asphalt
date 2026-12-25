@@ -2,6 +2,7 @@ import {metalFactors} from "./metal-finish.mjs";
 import { finite, choice, nonnegative } from "./validation.mjs";
 import {equipmentHandling,AERO_KINDS,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
+import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody} from "./vehicles.mjs";
@@ -180,6 +181,10 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
       if((data.guardMetal?.max??0)>0&&metalPoints===0&&data.location!=="cargo")guardErrors.push("Metal wheelguards require metal armor on the vehicle.");
       if(data.location!=="cargo"){guardCorners.push(data.guardCorner);if(count!==1)guardErrors.push("Record each wheelguard as a separate item.");}
     }
+    // An armored hub (Compendium 1990 p. 85) is priced and weighed by its points, in the vehicle's armor type.
+    if(data.kind===HUB_KIND&&data.location!=="cargo") {
+      try{const hub=hubConstruction({body,reversed,wheels,armorType},data,ARMOR[armorType]);guard={weight:guard.weight+hub.weight,cost:guard.cost+hub.cost};}catch(error){guardErrors.push(error.message);}
+    }
     const aero=AERO_KINDS.includes(data.kind),aeroFactors=aero?ARMOR[choice(data.armorType??"plastic",Object.keys(ARMOR),"Aerodynamic material")]:[0,0];
     const aeroCost=25*armorCost*aeroFactors[0]*(data.aeroMetal?metalCost:1),aeroWeight=10*armorWeight*aeroFactors[1]*(data.aeroMetal?5:1);
     const primaryRounds = launcher ? (launcherFeeds?.find(feed => feed.id === "")?.rounds ?? []) : null;
@@ -299,6 +304,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(cutters.length&&spikeSets.length)errors.push("A brush blade cannot be combined with bumper spikes.");
   // Compendium 1990 p. 85: one discharger for each 7.5 feet of the facing it is fixed to.
   errors.push(...dischargerErrors(items,body));
+  errors.push(...hubErrors(items));
   errors.push(...componentArmorErrors(items,{cycle}));
   errors.push(...fireInsulationErrors(items,{cycle}));
   // Classic p. 59: a portable shop is four separately recorded 2-DP cases.
