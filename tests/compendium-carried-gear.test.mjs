@@ -37,6 +37,7 @@ test("each part carries its entry's price, weight, size and damage points",()=>{
     assert.deepEqual([preset.type,data.kind,data.cost,data.weight,data.spaces,data.durability],["component","carriedGear",cost,weight,spaces,{value:dp,max:dp}],key);
   }
   assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.kind==="carriedGear").sort(),Object.keys(GEAR).sort());
+  assert.deepEqual([PRESETS.navigationUnit.system.repairClass,PRESETS.longRangeRadio.system.repairClass],["computer","radio"]);
   assert.equal(PRESETS.movingMannequin.system.cost-PRESETS.mannequin.system.cost,100,"movement adds $100 (p. 89)");
   assert.equal(PRESETS.largeVehicleCamera.system.cost-PRESETS.vehicleCamera.system.cost,200,"the one-space camera adds $200 (p. 92)");
 });
@@ -73,6 +74,7 @@ test("the two video cameras for people on foot: $400 and 1 GE in hand, $600 and 
     assert.deepEqual(sourceOf(preset),{publication:BOOK,page:47},key);
     assert.deepEqual([preset.type,data.kind,data.personal,data.cost,data.ge,data.personalProfile],["component","personalCamera",true,cost,ge,key],key);
   }
+  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>PERSONAL_PRESETS[key].type==="component"&&sourceOf(PERSONAL_PRESETS[key]).publication===BOOK).sort(),["helmetCamera","portableCamera"]);
   const person=driver("Reporter");game.actors.push(person);
   await assert.rejects(command("setupPersonal",person,{preset:"portableCamera"}),/which this world does not allow/);
   allow();
