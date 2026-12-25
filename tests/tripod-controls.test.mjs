@@ -237,6 +237,10 @@ test("the tripod and magazine purchase commands have handlers and native control
   // Both lists are labelled native selects, offered only between encounters; magazines only for weapons that take one.
   assert.match(template,/\{\{#unless encounterActive\}\}.*\{\{#if tripodPresets\.length\}\}<label>Tripod weapon<select data-input="tripodPreset">.*<label>Tripod gunshield armor<select data-input="tripodGunshield">.*\{\{\/if\}\}\{\{else\}\}/);
   assert.match(template,/\{\{#if tripodReloads\}\}\{\{#unless \.\.\/encounterActive\}\}<div class="ba-buttons"><button type="button" data-action="setupTripodMagazine"/);
+  // A spoken visible label must be found in the accessible name: every aria-label on a tripod button starts with the button's text.
+  const named=[...template.matchAll(/<button type="button" data-action="(?:\w*Tripod\w*)"[^>]*aria-label="([^"]*)"[^>]*>([^<]+)<\/button>/g)];
+  assert.ok(named.length>=5);
+  for(const [,label,text] of named)assert.ok(label.startsWith(text.startsWith("{{")?"{{tripodMove":`${text}: `),`"${label}" begins with "${text}"`);
 });
 
 test("the purchase list offers each allowed tripod weapon at the price the service charges",async()=>{
@@ -258,6 +262,16 @@ test("the purchase list offers each allowed tripod weapon at the price the servi
   const other=driver("Other");game.actors.push(other);
   await command("setupTripod",other,{preset:"gun",gunshieldArmor:Number(view.tripodShields[5].value)});
   const tripod=other.items.at(-1);assert.equal(tripod.system.tripodShield.value,5);
+  // A gunshield's listed surcharge is what the service adds to the price.
+  const shielded=driver("Shielded");shielded.system.campaign={funds:9000,log:[]};game.actors.push(shielded);
+  await command("buyTripod",shielded,{preset:"gun",gunshieldArmor:Number(view.tripodShields[5].value)});
+  assert.equal(9000-fundsBalance(shielded.system.campaign),listed+Number(/\+\$(\d+)/.exec(view.tripodShields[5].label)[1]));
+  // Buy loaded magazine charges for the magazine, once the deployed tripod leaves room to carry it.
+  token(shielded,300,400,0);canvas.scene=scene;const bought=shielded.items.at(-1);
+  await command("changeTripod",shielded,{itemId:bought.id,mode:"laidDown"});
+  const before=fundsBalance(shielded.system.campaign);
+  assert.match(await command("buyTripodMagazine",shielded,{itemId:bought.id}),/added for \$\d+/);
+  assert.equal(before-fundsBalance(shielded.system.campaign),shielded.items.at(-1).system.cost);
   // Deployed, it leaves room to add a magazine from the row's buttons.
   token(other,0,400,0);canvas.scene=scene;
   await command("changeTripod",other,{itemId:tripod.id,mode:"laidDown"});

@@ -1534,7 +1534,7 @@ Automated: `tests/tripod-controls.test.mjs` compares every explanation with
 the service's own refusal for the same state, and the rendered check measures
 both rows.
 
-Between encounters a character sheet also offers, under Personal equipment:
+Between encounters a character sheet also offers, under Personal loadout:
 
 - **Tripod weapon** (each eligible vehicle weapon the world's publications
   allow, with its bulk and loaded price) and **Tripod gunshield armor**, with
