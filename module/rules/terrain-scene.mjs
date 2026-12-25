@@ -75,16 +75,32 @@ export function waterAtPoint(regions,point) {
 // touches, as {forward, right, length, width} from its centre in inches, in
 // quarter-inch cells (or as near as divides it evenly). A cell with any part in
 // water is not dry.
-export function dryCells(regions,pose,{length,width},cell=0.25) {
+export function dryCells(regions,pose,shape,cell=0.25) {
   if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
+  return fieldCells(shape,cell).filter(({forward,right,length,width})=>!waterUnder(regions,[{...counterPoint(pose,forward,right),rotation:pose.rotation}],{length,width}).length);
+}
+// A rectangle's quarter-inch cells (or as near as divides it evenly), as
+// {forward, right, length, width} from its centre in inches.
+function fieldCells({length,width},cell) {
   const along=Math.max(1,Math.round(length/cell)),across=Math.max(1,Math.round(width/cell)),cellLength=length/along,cellWidth=width/across;
   const cells=[];
-  for(let i=0;i<along;i++)for(let j=0;j<across;j++) {
-    const forward=length/2-cellLength*(i+0.5),right=-width/2+cellWidth*(j+0.5);
-    const at={...counterPoint(pose,forward,right),rotation:pose.rotation};
-    if(!waterUnder(regions,[at],{length:cellLength,width:cellWidth}).length)cells.push({forward,right,length:cellLength,width:cellWidth});
-  }
+  for(let i=0;i<along;i++)for(let j=0;j<across;j++)cells.push({forward:length/2-cellLength*(i+0.5),right:-width/2+cellWidth*(j+0.5),length:cellLength,width:cellWidth});
   return cells;
+}
+
+// Whether a rectangle (a dropped field) lies wholly in water, cell by cell:
+// each quarter-inch cell's corners and centre, a hair inside it, must each be
+// in some water Region, so two touching Regions can cover the field together.
+// A thin strip of water across every cell does not cover it.
+const COVER_INSET=1e-6;
+export function waterSubmerges(regions,pose,shape,cell=0.25) {
+  if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
+  const water=regions.filter(region=>region.kind==="water");
+  if(!water.length)return false;
+  return fieldCells(shape,cell).every(({forward,right,length,width})=>{
+    const along=Math.max(0,length/2-COVER_INSET),across=Math.max(0,width/2-COVER_INSET);
+    return [[0,0],[1,1],[1,-1],[-1,1],[-1,-1]].every(([f,r])=>{const point=counterPoint(pose,forward+f*along,right+r*across);return water.some(region=>pointInPolygon(point,region.points));});
+  });
 }
 
 // Classic p. 24: no maneuver with an original, unmodified difficulty over D3

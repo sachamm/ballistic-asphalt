@@ -51,18 +51,51 @@ export async function settleDrowning(actor,{water,stamp,roll}) {
     if(regions==null)return [];
     if(pastDepthLimit(actor,regions)){const line=await drownPlant(actor,stamp);return line?[line]:[];}
     if(drownedState(plant.system)?.wet!==true)return [];
-    const now=worldTime();
-    if(now===null)return [`${actor.name}: left the deep water, but the world clock is unavailable; the power unit stays drowned until the GM clears it`];
-    const result=await roll("1d6"),hours=result.total;
-    const record=dryingRecord({worldTime:now,hours,secondsPerHour:secondsPerHour(),stamp});
-    await plant.update({"system.drowned":record});
-    const saved=drownedState(plant.system);
-    if(saved?.wet!==false||saved.dryAt!==record.dryAt)return [`${actor.name}: left the deep water and rolled ${hours} hours to dry out, but the drying time was not confirmed saved; GM checks the power unit`];
-    return [`${actor.name}: out of the deep water; the power unit dries out in ${hours} hours (1d6) of world time`];
+    return [await startDrying(actor,plant,{stamp,roll})];
   } catch(error) {
     console.warn("ballistic-asphalt | drowning step failed",error);
     gmNotice(`${actor.name}: the drowned power unit was not settled: ${failureText(error)}.`);
     return [`${actor.name}: the drowned power unit was not settled (the GM has the reason); GM checks it`];
+  }
+}
+
+// Leaving the deep water: roll 1d6 hours and save them with the dry-out world
+// time in one write, read back. The caller has checked the unit is wet.
+async function startDrying(actor,plant,{stamp,roll}) {
+  const now=worldTime();
+  if(now===null)return `${actor.name}: left the deep water, but the world clock is unavailable; the power unit stays drowned until the GM clears it`;
+  const result=await roll("1d6"),hours=result.total;
+  const record=dryingRecord({worldTime:now,hours,secondsPerHour:secondsPerHour(),stamp});
+  await plant.update({"system.drowned":record});
+  const saved=drownedState(plant.system);
+  if(saved?.wet!==false||saved.dryAt!==record.dryAt)return `${actor.name}: left the deep water and rolled ${hours} hours to dry out, but the drying time was not confirmed saved; GM checks the power unit`;
+  return `${actor.name}: out of the deep water; the power unit dries out in ${hours} hours (1d6) of world time`;
+}
+
+// Outside an encounter (the active GM, on the one queue, after a vehicle's
+// counter is moved): a drowned unit whose vehicle is now out of the deep water
+// starts drying, as at an encounter's end of turn; a drying one moved back
+// into deep water is drowned again and its drying time discarded. A unit that
+// is not drowned is left alone: entering deep water drowns a unit only through
+// an encounter's move or end of turn. `counters` lists the vehicle's counters
+// (its own token, or every linked one on every scene); `water(token)` is the
+// water under one. The state is read again here, so repeated or stale moves
+// roll nothing more once the record has changed.
+export async function settleDrowningOutside(actor,{counters,water,stamp,roll}) {
+  if(actor?.type!=="vehicle"||actor.system.destroyed)return [];
+  const plant=plantOf(actor),state=plant&&drownedState(plant.system);
+  if(!state)return [];
+  try {
+    const list=counters();
+    if(list.length!==1)return state.wet?[`${actor.name}: moved out of an encounter with ${list.length?"several linked counters":"no counter on any scene"}, so its drowned power unit is not settled from the map; the GM clears it by hand`]:[];
+    const deep=pastDepthLimit(actor,water(list[0]));
+    if(deep){if(state.wet)return [];const line=await drownPlant(actor,stamp);return line?[line]:[];}
+    if(!state.wet)return [];
+    return [await startDrying(actor,plant,{stamp,roll})];
+  } catch(error) {
+    console.warn("ballistic-asphalt | drowning step failed",error);
+    gmNotice(`${actor.name}: the drowned power unit was not settled after the move: ${failureText(error)}.`);
+    return [`${actor.name}: the drowned power unit was not settled after the move (the GM has the reason); GM checks it`];
   }
 }
 

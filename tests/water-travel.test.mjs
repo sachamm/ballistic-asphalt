@@ -399,3 +399,19 @@ test("the dry cells of a field are the quarter-inch cells with no part in water"
   assert.equal(dryCells([box("pond","water",0,1.45,2,1)],field,shape).length,6);
   assert.equal(dryCells([box("mud","offroad",0,0,2,2)],field,shape).length,8);
 });
+
+test("a field is submerged only when every cell's corners and centre lie in water",async()=>{
+  const {waterSubmerges}=await import("../module/rules/terrain-scene.mjs");
+  const box=(id,kind,x,y,w,h)=>({id,name:id,kind,depthFeet:1,points:[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}]});
+  const field={x:1,y:1,rotation:0},shape={length:1,width:0.5};
+  assert.equal(waterSubmerges([box("pond","water",0,0,2,2)],field,shape),true);
+  // Exactly the field's area, or two touching Regions, still submerge it.
+  assert.equal(waterSubmerges([box("pond","water",0.75,0.5,0.5,1)],field,shape),true);
+  assert.equal(waterSubmerges([box("west","water",0.75,0.5,0.25,1),box("east","water",1,0.5,0.25,1)],field,shape),true);
+  // A thin strip along the centre line touches every cell but submerges none.
+  assert.equal(waterSubmerges([box("rill","water",0.95,0,0.1,2)],field,shape),false);
+  assert.equal(waterSubmerges([box("west","water",0.75,0.5,0.25,1)],field,shape),false);
+  assert.equal(waterSubmerges([box("mud","offroad",0,0,2,2)],field,shape),false);
+  // Turned a quarter: the field lies across, x 0.5-1.5.
+  assert.equal(waterSubmerges([box("strip","water",0.5,0.75,1,0.5)],{...field,rotation:90},shape),true);
+});

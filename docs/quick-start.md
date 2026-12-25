@@ -291,7 +291,8 @@ Regions in the order they are touched:
   off-road suspension, only water over 1.5 ft counts), so 1.2 ft costs 10 mph.
   In water past its limit the vehicle drowns out: its power unit gives
   no power until it dries out, 1d6 hours of world time after it leaves the
-  water. The GM can clear it from the record sheet at any time.
+  water (between encounters, from when its counter is moved out). The GM can
+  clear it from the record sheet at any time.
 - Aiming at a tire standing in water deeper than 6 inches takes -2, and a tire
   in over a foot of water cannot be targeted. Each tire is judged by the water
   at its own wheel position on the counter.
