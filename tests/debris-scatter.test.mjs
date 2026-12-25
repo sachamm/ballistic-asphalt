@@ -330,7 +330,10 @@ test("the rules: every double below 1 is a usable draw",()=>{
 
 test("a board with a negative size is refused; a negative position is a board like any other",()=>{
   for(const bounds of [{x:0,y:0,width:-10,height:10},{x:0,y:0,width:10,height:-10}])
-    assert.throws(()=>placeScatter({center:{x:5,y:5},bounds,uniform:Math.random}),RangeError);
-  assert.equal(placeScatter({center:{x:5,y:5},bounds:{x:0,y:0,width:0,height:0},uniform:Math.random}).placed.every(pose=>pose===null),true);
-  assert.doesNotThrow(()=>placeScatter({center:{x:-5,y:-5},bounds:{x:-10,y:-10,width:10,height:10},uniform:Math.random}));
+    assert.throws(()=>placeScatter({center:{x:5,y:5},bounds,uniform:()=>0.5}),RangeError);
+  assert.equal(placeScatter({center:{x:5,y:5},bounds:{x:0,y:0,width:0,height:0},uniform:()=>0.5}).placed.every(pose=>pose===null),true);
+  // Draws of 0.5: 1.39 in due south of the blast, turned east-west and set on the grid, inside the board.
+  const negative=placeScatter({center:{x:-5,y:-5},bounds:{x:-10,y:-10,width:10,height:10},uniform:()=>0.5,count:1});
+  assert.deepEqual(negative.placed,[{x:-5,y:-3.625,rotation:90}]);
+  assert.ok(negative.corners[0].every(({x,y})=>x>=-10&&x<=0&&y>=-10&&y<=0));
 });

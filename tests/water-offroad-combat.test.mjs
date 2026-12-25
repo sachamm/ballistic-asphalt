@@ -388,11 +388,22 @@ test("a tire index the vehicle doesn't have is refused before any position is wo
   for(const tire of [4,-1,1.5,undefined])assert.throws(()=>tireWaterTargeting(tb,{tokenPose:unused},tire),/The targeted tire is not on this vehicle\./);
 });
 
-test("mines count as wholly in water when no quarter-inch cell is dry, as oil does",async()=>{
-  // The field is y 5-5.5 in; water from y 5.05 in reaches into every cell, leaving only a dry sliver.
+test("mines are hidden only when every cell is wholly in water: a thin strip or a dry sliver leaves them visible",async()=>{
+  // The field is x 0-0.5 in, y 5-5.5 in, in four quarter-inch cells.
+  // A thin strip along its centre line (x 0.2-0.3 in) touches every cell, so no cell is dry, but most of it is.
   const {drop}=await dropper("mine");
-  water("Pond",1,rect(0,505,100,100));
-  assert.match(await drop(),/placed mines field, hidden \(dropped in water: Pond\)/);
+  water("Rill",1,rect(20,450,10,150));
+  assert.match(await drop(),/placed mines field partly in water \(Rill\); port roll 3/);
+  assert.equal(scene.drawings[0].hidden,undefined);
+  // Water from y 5.05 in reaches into every cell, leaving a dry sliver along the near edge.
+  resetGameplay();
+  const sliver=await dropper("mine");water("Pond",1,rect(0,505,100,100));
+  assert.match(await sliver.drop(),/placed mines field partly in water \(Pond\)/);
+  assert.equal(scene.drawings[0].hidden,undefined);
+  // Two touching Regions, each over one column of cells, cover it together.
+  resetGameplay();
+  const halves=await dropper("mine");water("West",1,rect(0,450,25,150));water("East",1,rect(25,450,25,150));
+  assert.match(await halves.drop(),/placed mines field, hidden \(dropped in water: West, East\)/);
   assert.equal(scene.drawings[0].hidden,true);
 });
 
@@ -440,12 +451,12 @@ const LINE_WET=[cellAt(0.125,0.125),cellAt(0.125,0.375),cellAt(-0.125,0.125),cel
 const LINE_DRY=[cellAt(0.125,-0.125),cellAt(-0.125,-0.125)];
 
 test("burning oil on a partly wet field clouds a line only over its dry cells, and its smoke covers the whole field",async()=>{
-  await laserAcross({kind:"burningOil",dry:LINE_WET});
+  assert.match(await laserAcross({kind:"burningOil",dry:LINE_WET}),/A, Infrared three-die beam → B: .*"visibility":0,.*damage queued/,"no cloud crossed");
   resetGameplay();
   await assert.rejects(laserAcross({kind:"burningOil",dry:LINE_DRY}),/blocks this beam weapon/);
   // Burnt out (the encounter starts at turn 1 phase 1, stamp 0): smoke over the whole field, wet part included.
   resetGameplay();
   await assert.rejects(laserAcross({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:0,expiresPhase:300,dry:LINE_WET}),/blocks this beam weapon/);
   resetGameplay();
-  await laserAcross({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:1,expiresPhase:300,dry:LINE_WET});
+  assert.match(await laserAcross({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:1,expiresPhase:300,dry:LINE_WET}),/A, Infrared three-die beam → B: .*"visibility":0,.*damage queued/,"no cloud crossed");
 });
