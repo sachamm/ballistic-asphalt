@@ -3427,7 +3427,8 @@ function fixedObstacleRegion(token,regionId,kind="fixedObstacle") {
 // collision: the contact is recorded as "applying" before the first effect,
 // the Region's remaining DP is read back after saving, and an interrupted
 // collision is never repeated.
-// Classic p. 24: a vehicle under 20 mph trying to cross a 2-4 ft ditch falls in
+// Classic p. 24 with Sacha's ruling of 2026-12-24: a vehicle under 25 mph
+// trying to cross a 2-4 ft ditch, or one over 4 ft without a ramp, falls in
 // and hits the far wall at full speed. The "ditch" mode resolves that through
 // the same path as a Head-On with a fixed object that does not break: the
 // vehicle takes the full ram damage for its speed and stops; the ditch Region

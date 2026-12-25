@@ -105,9 +105,10 @@ test("the movement plan applies Classic debris, obstacle, water and ditch outcom
   assert.equal(terrainMovementPlan(deep).steps.at(-1).code,"water-stall");
   assert.equal(terrainMovementPlan(deep,{suspension:"offroad"}).steps.at(-1).code,"water-travel");
   // Starting inside debris or an obstacle does not strike it.
-  // Uncovered or wider ditches are reported rather than resolved.
+  // Sacha's ruling (2026-12-24): falls at 20 to under 25 mph on 2-4 ft, and over 4 ft without a ramp.
   const ditch=(widthFeet,speed,hasRamp=false)=>terrainMovementPlan(detectTerrainRegions(path,{length:1,width:0.5},[region("d","ditch",square(-0.25,3),{widthFeet,hasRamp})]),{speed}).steps[0];
-  assert.equal(ditch(3,22.5).code,"ditch-adjudicate");assert.equal(ditch(5,60).code,"ditch-requires-ramp-or-traverse");assert.equal(ditch(5,60,true).code,"ditch-jump-required");
+  assert.equal(ditch(3,22.5).code,"ditch-fall-in");assert.equal(ditch(5,60).code,"ditch-fall-in");assert.equal(ditch(5,60).effect.impactSpeed,60);
+  assert.deepEqual(plain(ditch(3,42.5)),{type:"hazard",id:"d",name:"d",kind:"ditch",difficulty:3});assert.equal(ditch(5,60,true).code,"ditch-jump-required");
   assert.deepEqual(plain(ditch(1,-30)),{type:"hazard",id:"d",name:"d",kind:"ditch",difficulty:1});
   const puddle=terrainMovementPlan(detectTerrainRegions(path,{length:1,width:0.5},[region("p","water",square(-0.25,4),{depthFeet:0.5})])).steps;
   assert.deepEqual(puddle.map(step=>step.code),["water-travel"]);
@@ -165,7 +166,7 @@ test("ditch and fixed-obstacle Regions report GM outcomes without inventing coll
   terrainRegion("Trench",{kind:"ditch",widthFeet:3},[rect(160,420,30,20)]);
   terrainRegion("Tree",{kind:"fixedObstacle",dp:12},[rect(160,400,30,10)]);
   const before=structuredClone(car.system.armor),report=await move(1);
-  assert.match(report,/Car, Trench \(ditch\): too slow to cross; the vehicle falls in and hits the far wall at 10 mph; resolve it with the ditch fall control in the GM adjudication panel/);
+  assert.match(report,/Car, Trench \(ditch\): the vehicle cannot cross; it falls in and hits the far wall at 10 mph; resolve it with the ditch fall control in the GM adjudication panel/);
   assert.match(report,/Car, Tree \(fixed obstacle\): also touched after Trench; not applied/);
   assert.deepEqual(car.system.armor,before);assert.equal(car.system.handling,3);
 });
@@ -174,7 +175,7 @@ test("a fall reported by movement is resolved by the ditch fall command where th
   const {car,counter,move}=await moving({speed:10});
   const trench=terrainRegion("Trench",{kind:"ditch",widthFeet:3},[rect(160,420,30,20)]);
   const front=car.system.armor.front.value;
-  assert.match(await move(1),/Trench \(ditch\): too slow to cross; the vehicle falls in/);
+  assert.match(await move(1),/Trench \(ditch\): the vehicle cannot cross; it falls in/);
   const report=await command("ditchFall",car,{tokenUuid:counter.uuid,regionId:trench.id,phase:phaseKey(saved)});
   assert.match(report,/^Car falls into Trench \(3 ft\) and hits the far wall head-on at 10 mph on the front;/);
   assert.ok(car.system.armor.front.value<=front);assert.equal(car.system.speed,0);

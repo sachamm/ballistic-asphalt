@@ -23,10 +23,10 @@ printed/PDF pp. 22–24 and p. 37 using the recorded PDF SHA-256
   post-breach speed or sliding on unbroken sideswipes.
 - Ditch crossing (p. 24): `< 2 ft` (D3 at `<= 20 mph`, D1 above), `2–4 ft`
   (fall-in below 20 mph, D3 at `25–40 mph`, D1 at `45+ mph`), and `> 4 ft`
-  ramp/traverse warning. Uncovered speed intervals on a 2–4 ft ditch
-  (`20 <= speed < 25` and `40 < speed < 45`, e.g. 20, 22.5 and 42.5 mph) are
-  left unstated by p. 24 and return `outcome: "adjudicate"` rather than a
-  fabricated result.
+  ramp/traverse warning. The speeds p. 24 leaves open on a 2–4 ft ditch, and a
+  ditch over 4 ft without a ramp, follow Sacha's ruling of 2026-12-24 (see
+  "Ditch crossing: Sacha's ruling" below); `ditchCrossingResult` no longer
+  returns an adjudicate or ramp-or-traverse outcome.
 - Water travel, submerged tire targeting and dropped weapons in water (p. 24):
   1.5 ft / 3 ft off-road suspension depth limits with non-damaging stall beyond
   the limit, D2 hazard above 0.5 ft, 5 mph per half-foot speed loss per turn
@@ -38,9 +38,42 @@ printed/PDF pp. 22–24 and p. 37 using the recorded PDF SHA-256
 - Rubble vehicle-entry blocking (p. 37) surfaced in `evaluateTerrainContacts`.
 
 Unresolved contracts from [the worksheet](classic-procedures.json) remain open,
-including repeat re-entry to the same obstacle, concurrent damage aggregation,
-uncovered 2–4 ft ditch speed intervals
-(`20 <= speed < 25` and `40 < speed < 45`), and family-specific exceptions.
+including repeat re-entry to the same obstacle, concurrent damage aggregation
+and family-specific exceptions. (The uncovered 2–4 ft ditch speeds were settled
+by Sacha's ruling of 2026-12-24, below.)
+
+### Ditch crossing: Sacha's ruling, December 24, 2026 (Issue #13)
+
+Classic p. 24 leaves three ditch cases open. Sacha answered them on #13 on
+2026-12-24 ("1 fall in; 2 d3; fall in"):
+
+1. **2–4 ft wide, 20 to under 25 mph: the vehicle falls in.** With the printed
+   rule, everything under 25 mph at a 2–4 ft ditch falls in. (The coordinator
+   had recommended a D3 crossing here; Sacha chose the fall.)
+2. **2–4 ft wide, over 40 to under 45 mph: crossed with a D3 hazard.** So the
+   D3 band runs from 25 mph to under 45 mph, and D1 starts at 45 mph.
+3. **Over 4 ft wide with no ramp: the vehicle falls in**, hitting the far wall
+   at its current speed. Sacha's earlier rulings on the far wall (it does not
+   break) and on the vehicle stopping there apply, as for any ditch fall.
+
+Unchanged: under 2 ft (D3 at 20 mph or less, D1 above), and a ditch over 4 ft
+with a ramp (the crossing is a jump).
+
+How it is built: `ditchCrossingResult` (`module/rules/terrain.mjs`) returns
+only `cross`, `fall-in` and `jump-required`. The adjudicate and
+ramp-or-traverse outcomes, their halt codes and report lines, and the
+`requiresRamp` field are removed. Movement stops at a ditch it falls into and
+reports the fall, and the GM `ditchFall` command and its preview accept every
+falling case, widths over 4 ft included. Tests: `tests/terrain.test.mjs`,
+`tests/terrain-regions.test.mjs`, `tests/ditch-fall.test.mjs` and
+`tests/obstacle-preview.test.mjs`.
+
+**Wide dry gullies (the coordinator's reading, not put to Sacha).** P. 24 also
+lets a vehicle cross a very wide gully with no water in it by driving down one
+side and up the other. Such a gully is not marked as a ditch Region: a ditch
+Region always means the crossing rule above. The GM leaves the gully untagged,
+or marks its sides with other terrain as fits the scene. The terrain form's
+ditch fields say so. There is no new Region kind for it.
 
 ### Scene Region wiring, December 20, 2026
 
@@ -238,8 +271,7 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
   occupied is not an event, unless burning oil is due to burn again.
 
 Hazards use the ordinary control workflow, so road conditions still modify them
-(Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
-unstated ditch speed intervals, rubble blocking and fixed-obstacle collisions are reported
+(Classic pp. 15, 23). Falling into a ditch, ramp jumps over wide ditches, rubble blocking and fixed-obstacle collisions are reported
 for the GM, not applied. Drowning out is now applied; see the Drowning out section. Fixed-obstacle collisions,
 ditch falls and rubble collisions are now resolved by GM commands, and planned moves into rubble are refused; see
 the Fixed-object collisions, Ditch falls and Vehicles and rubble sections. Re-entering an obstacle within one move, or re-entering debris
@@ -1097,14 +1129,15 @@ Interpretations for confirmation:
 
 Classic p. 24: a vehicle that tries to cross a 2–4 ft ditch at less than
 20 mph falls in and hits the far wall at full speed, taking full damage for its
-speed. The GM `ditchFall` command (`module/services/gameplay.mjs`, through the
+speed. Sacha's ruling of 2026-12-24 extends the fall to 20 to under 25 mph on a
+2–4 ft ditch and to any ditch over 4 ft without a ramp (see "Ditch crossing:
+Sacha's ruling"). The GM `ditchFall` command (`module/services/gameplay.mjs`, through the
 fixed-obstacle collision path) resolves it for a ditch Region the counter
 touches. The pure rule is `ditchFallCollision` in
 `module/rules/fixed-obstacle-collision.mjs`, and the tests are in `tests/ditch-fall.test.mjs`.
 
 - Eligibility comes from the existing ditch crossing rule. Any other outcome is
-  refused before dice with the rule's reason: a crossing, the unstated speed
-  intervals, a ditch too wide without a ramp, or a ramp jump. A stationary
+  refused before dice with the rule's reason: a crossing or a ramp jump. A stationary
   vehicle is refused.
 - The fall is a Head-On at the vehicle's speed with its leading face (front, or
   rear when reversing). The ram dice are those for that speed (p. 20), times
@@ -1236,7 +1269,9 @@ How the change is built (my implementation choices, not ruled on):
   no speed and triggers no hazard.
 - The settlement comes after spend, move and read-back. Its write is guarded
   by the conditions snapshot and judged by read-back, as for a move, and a
-  failure is reported in the result (the GM sets the surface). The phase's use
+  failure is reported in the result (the GM sets the surface). A settlement
+  that throws is caught and reported the same way, so the saved shift is
+  still reported as done. The phase's use
   is spent by then and never refunded, so a retry is refused and cannot apply
   the surface twice. A counter update that is redirected settles no surface:
   it is already reported for GM review.

@@ -316,7 +316,7 @@ export function terrainEventCandidates(contacts,regions=null) {
 // `halts` marks an event that stops or could stop the vehicle: rubble, a
 // fixed obstacle, drowning out, a ditch result other than a crossing, or any
 // repeat entry into water or a ditch. Debris is hit once per phase.
-const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall-in","ditch-requires-ramp-or-traverse","ditch-jump-required","ditch-adjudicate","reentry"]);
+const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall-in","ditch-jump-required","reentry"]);
 export function terrainEventResolver({speed=0,suspension="standard",debrisTriggeredThisPhase=false}={}) {
   const mph=Math.abs(finite(speed,"Speed"));
   let debrisTriggered=false;

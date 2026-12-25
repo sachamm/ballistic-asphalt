@@ -19,6 +19,7 @@
       <label for="{{ids.widthFeet}}">Ditch width (feet)</label>
       <input id="{{ids.widthFeet}}" type="number" name="widthFeet" min="0" step="any" value="{{view.values.widthFeet}}" aria-describedby="{{ids.problem}}"{{#unless view.show.ditch}} disabled{{/unless}}>
       <label for="{{ids.hasRamp}}"><input id="{{ids.hasRamp}}" type="checkbox" name="hasRamp"{{#if view.values.hasRamp}} checked{{/if}}{{#unless view.show.ditch}} disabled{{/unless}}> Has a ramp</label>
+      <p class="hint">A very wide dry gully that vehicles drive down into and up out of is not a ditch: leave it untagged.</p>
     </div>
     <div class="form-group" data-terrain-field="obstacle"{{#unless view.show.obstacle}} hidden{{/unless}}>
       <label for="{{ids.immovable}}"><input id="{{ids.immovable}}" type="checkbox" name="immovable"{{#if view.values.immovable}} checked{{/if}}{{#unless view.show.obstacle}} disabled{{/unless}}> Cannot be carried (for example, a pothole)</label>

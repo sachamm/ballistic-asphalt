@@ -73,9 +73,7 @@ function noteText(step) {
   case "obstacle-reentry":return `${label}: obstacle re-entered this move; GM decides whether it is struck again`;
   case "water-travel":{const {speedLossPerTurn,depthFeet,maxDepthFeet}=step.effect;return `${label}: ${depthFeet} ft of water (limit ${maxDepthFeet} ft); maneuvers and braking over D3 are refused in the water; ${speedLossPerTurn?`${speedLossPerTurn} mph comes off at the end of each turn the vehicle ends in the water`:"no speed loss at this depth"}`;}
   case "water-stall":return `${label}: ${step.effect.depthFeet} ft exceeds the ${step.effect.maxDepthFeet} ft limit; the vehicle drowns out`;
-  case "ditch-fall-in":return `${label}: too slow to cross; the vehicle falls in and hits the far wall at ${step.effect.impactSpeed} mph; resolve it with the ditch fall control in the GM adjudication panel`;
-  case "ditch-adjudicate":return `${label}: the rules give no result at this speed; GM adjudicates`;
-  case "ditch-requires-ramp-or-traverse":return `${label}: too wide to cross without a ramp; GM returns the vehicle or resolves a traverse`;
+  case "ditch-fall-in":return `${label}: the vehicle cannot cross; it falls in and hits the far wall at ${step.effect.impactSpeed} mph; resolve it with the ditch fall control in the GM adjudication panel`;
   case "ditch-jump-required":return `${label}: ramp present; resolve the crossing as a jump`;
   case "rubble-blocked":return `${label}: vehicles cannot enter rubble; the GM resolves the contact with the rubble collision control in the GM adjudication panel, or repositions the vehicle`;
   case "after-stop":return `${label}: also touched after ${step.after}; not applied, GM applies it only if the vehicle got this far`;
