@@ -3,7 +3,7 @@
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {wheelPositions} from "../rules/vehicles.mjs";
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,waterCovers,dryCells,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
@@ -51,7 +51,7 @@ function noteText(step) {
   case "reentry":return `${label}: entered again during this move; not applied, GM resolves the repeat entry`;
   case "debris-reentry":return `${label}: debris the vehicle started on was left and re-entered; GM decides whether it is hit`;
   case "obstacle-reentry":return `${label}: obstacle re-entered this move; GM decides whether it is struck again`;
-  case "water-travel":{const {speedLossPerTurn,depthFeet,maxDepthFeet}=step.effect;return `${label}: ${depthFeet} ft of water (limit ${maxDepthFeet} ft); maneuvers and braking over D3 are refused in the water; ${speedLossPerTurn} mph comes off at the end of each turn the vehicle ends in the water`;}
+  case "water-travel":{const {speedLossPerTurn,depthFeet,maxDepthFeet}=step.effect;return `${label}: ${depthFeet} ft of water (limit ${maxDepthFeet} ft); maneuvers and braking over D3 are refused in the water; ${speedLossPerTurn?`${speedLossPerTurn} mph comes off at the end of each turn the vehicle ends in the water`:"no speed loss at this depth"}`;}
   case "water-stall":return `${label}: ${step.effect.depthFeet} ft exceeds the ${step.effect.maxDepthFeet} ft limit; the vehicle drowns out`;
   case "ditch-fall-in":return `${label}: too slow to cross; the vehicle falls in and hits the far wall at ${step.effect.impactSpeed} mph; resolve it with the ditch fall control in the GM adjudication panel`;
   case "ditch-adjudicate":return `${label}: the rules give no result at this speed; GM adjudicates`;
@@ -249,18 +249,36 @@ export function vehicleWater(token,{tokenPose}) {
   return waterUnder(regions,[geometry.pose],geometry);
 }
 
+// The water under a dropped weapon's field on the dropping counter's scene and
+// level (Sacha's ruling, 2026-12-24: the field's own area decides). `pose` is
+// the field's centre and heading in inches; `shape` its {length, width}.
+// Returns {water, touches, covered, dry}: `dry` lists the field's dry cells
+// (dryCells) when it touches water, for oil and burning oil.
+export function droppedFieldWater(token,{tokenPose},pose,shape) {
+  const geometry=tokenPose(token);
+  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  const water=waterUnder(regions,[pose],shape),touches=water.length>0;
+  return {water,touches,covered:touches&&waterCovers(regions,pose,shape),dry:touches?dryCells(regions,pose,shape):null};
+}
+
 // Classic p. 24: the to-hit modifier for targeting tire `tire` (its index in
 // system.tires) of the vehicle on `token`: -2 in over 6 in of water, and a
 // refusal in over a foot. Each tire is rated by the water at its own position
 // on the saved counter (Sacha's ruling, 2026-12-24); the deepest water Region
 // there applies, and a tire on dry ground has no modifier. Returns
 // {modifier, names, depthFeet}.
+// A scene with no water gives no modifier whatever the tire's record says. A
+// tire whose position can't be worked out (an unknown corner, or a tire count
+// that matches no layout) falls back to the deepest water under the whole
+// counter, the rule before the ruling, rather than refusing the shot.
 export function tireWaterTargeting(token,{tokenPose},tire) {
-  const geometry=tokenPose(token),system=token.actor.system,record=system.tires?.[tire];
-  if(!record)throw new RangeError("The targeted tire is not on this vehicle.");
-  const position=record.corner||wheelPositions(system.design,system.tires.length)[tire];
+  const geometry=tokenPose(token);
   const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
-  const water=waterAtPoint(regions,wheelPoint(geometry.pose,geometry,position));
+  if(!regions.some(region=>region.kind==="water"))return {modifier:0,names:[],depthFeet:0};
+  const system=token.actor.system;
+  let water;
+  try{water=waterAtPoint(regions,wheelPoint(geometry.pose,geometry,system.tires?.[tire]?.corner||wheelPositions(system.design,system.tires.length)[tire]));}
+  catch{water=waterUnder(regions,[geometry.pose],geometry);}
   if(!water.length)return {modifier:0,names:[],depthFeet:0};
   const depthFeet=Math.max(...water.map(region=>region.depthFeet)),names=water.map(region=>region.name);
   const result=submergedTireTargeting(depthFeet);

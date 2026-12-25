@@ -6,7 +6,8 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {submergedTireRefusal,waterPortFlooded,offroadRollDamage} from "../module/rules/terrain.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,gun,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gun,RegionDocument,roadDrawing} from "./support/gameplay-fixture.mjs";
+import {phaseKey} from "../module/services/gameplay.mjs";
 
 beforeEach(resetGameplay);
 
@@ -118,6 +119,28 @@ test("water along one front edge reaches a reversed trike's front corner wheel b
   assert.doesNotMatch(await shoot(1),/"water"/);
 });
 
+test("a tire whose position can't be worked out is never refused on a map without water",async()=>{
+  const {b,fire}=await duel();tiresAt(b,["middle"]);
+  water("Far pond",3,rect(1000,1000,100,100));
+  // Water elsewhere on the scene: the position is needed, cannot be found, and the whole counter is dry.
+  assert.doesNotMatch(await fire({targetType:"tire",tire:0}),/"water"/);
+  resetGameplay();
+  const dry=await duel();tiresAt(dry.b,["middle"]);
+  assert.doesNotMatch(await dry.fire({targetType:"tire",tire:0}),/"water"/);
+});
+
+test("a tire whose position can't be worked out falls back to the deepest water under the whole counter",async()=>{
+  const {b,fire}=await duel();tiresAt(b,["middle"]);
+  // Water under the counter's front half only; the whole-counter depth applies.
+  water("Channel",2,FRONT_HALF);
+  await assert.rejects(fire({targetType:"tire",tire:0}),error=>error.message===submergedTireRefusal(["Channel"],2));
+  resetGameplay();
+  // A tire count no layout gives (five tires, no corner recorded).
+  const odd=await duel();odd.b.system.tires=Array.from({length:5},(_,i)=>({label:`Tire ${i+1}`,corner:"",value:9,max:9}));
+  water("Shallows",0.75,REAR_HALF);
+  assert.match(await odd.fire({targetType:"tire",tire:4}),/"water":-2/);
+});
+
 test("a tire without a recorded position takes the one its wheel count gives",async()=>{
   const {b,fire}=await duel();tiresAt(b,CORNERS);b.system.tires[3].corner="";
   water("Ditch",0.75,rect(0,0,25,50));
@@ -191,8 +214,127 @@ test("a flooded port's 1d-3 never repairs the weapon, and smoke from water is pl
   water("Creek",1,AT_DROPPER);
   const durability=weapon.system.durability.value;
   dice(1,1);
-  assert.match(await drop(),/placed smoke field from water \(Creek\); port roll 1: water backs up, 1d6-3 \[1\] = [-0-9]+, 0 damage to the weapon/);
+  assert.match(await drop(),/placed smoke field in water \(Creek\); port roll 1: water backs up, 1d6-3 \[1\] = [-0-9]+, 0 damage to the weapon/);
   assert.equal(weapon.system.durability.value,durability);assert.equal(scene.drawings[0].hidden,undefined);
+});
+
+// Sacha's ruling (2026-12-24): only where the field lands matters. The dropper
+// faces north at y 4-5 in; a rear drop while stationary lands behind it: oil at
+// y 5-6 in, mines and spikes at y 5-5.5 in, all 0.5 in wide (x 0-0.5 in).
+test("a field dropped on dry ground from a vehicle in water is unaffected, with no port roll",async()=>{
+  const {weapon,drop}=await dropper("oil");
+  water("Creek",1,rect(0,380,100,110));
+  const durability=weapon.system.durability.value;dice(1,6);
+  const report=await drop();
+  assert.match(report,/^A: placed oil field; ammunition/);assert.doesNotMatch(report,/port roll|water/);
+  assert.equal(scene.drawings.length,1);assert.equal(weapon.system.durability.value,durability);
+});
+
+test("a field dropped into water from a vehicle on dry ground is affected, and the port roll is made",async()=>{
+  const {weapon,drop}=await dropper("oil");
+  water("Pond",1,rect(0,500,100,100));
+  const ammunition=weapon.system.ammunition.value;dice(2,6);
+  assert.match(await drop(),/^A: oil dropped in water \(Pond\) spreads and has no effect; port roll 2: water backs up, 1d6-3 \[6\] = 3, 3 damage to the weapon; ammunition /);
+  assert.equal(scene.drawings.length,0);assert.equal(weapon.system.ammunition.value,ammunition-1);
+});
+
+test("oil partly in water is placed with only its dry quarter-inch cells kept",async()=>{
+  const {drop}=await dropper("oil");
+  // The field is y 5-6 in; the water starts at y 5.5 in, so the front half (towards the car) is dry.
+  water("Pond",1,rect(0,550,100,100));
+  assert.match(await drop(),/^A: placed oil field, partly in water \(Pond\); only its dry part works; port roll 3: no water backs up; ammunition/);
+  assert.equal(scene.drawings.length,1);assert.equal(scene.drawings[0].hidden,undefined);
+  const dry=scene.drawings[0].flags["ballistic-asphalt"].hazard.dry;
+  assert.deepEqual(dry.map(cell=>[cell.forward,cell.right,cell.length,cell.width]),[[0.375,-0.125,0.25,0.25],[0.375,0.125,0.25,0.25],[0.125,-0.125,0.25,0.25],[0.125,0.125,0.25,0.25]]);
+  // A cell with any part in water is not dry.
+  resetGameplay();
+  const again=await dropper("oil");water("Pond",1,rect(0,540,100,100));
+  await again.drop();
+  assert.deepEqual(scene.drawings[0].flags["ballistic-asphalt"].hazard.dry.map(cell=>cell.forward),[0.375,0.375]);
+});
+
+// A car on the move crosses a 1 in by 0.5 in oil Drawing whose dry cells are
+// given: the car's counter runs x 1.5-2 in, from y 5-6 in to y 4-5 in.
+const CELL=0.25,cellAt=(forward,right)=>({forward,right,length:CELL,width:CELL});
+async function crossing(field,payload={}) {
+  const p=driver("Pilot"),car=vehicle("Car",p);game.actors.push(p,car);car.system.speed=10;
+  const counter=token(car,150,500,0);canvas.scene=scene;await command("start");
+  roadDrawing({...field,flags:{"ballistic-asphalt":{hazard:{kind:"oil",checked:[],...(field.dry?{dry:field.dry}:{})}}}});
+  return command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved),...payload});
+}
+// Field x 0.9-1.9 in, y 4.5-5 in, facing north: its right half (x 1.4-1.9 in) is under the car's path,
+// its left half (x 0.9-1.4 in) clear of it (counters that only share an edge count as touching).
+const ACROSS={x:90,y:450,rotation:0,shape:{width:100,height:50}};
+const LEFT_HALF_DRY=[cellAt(0.125,-0.375),cellAt(0.125,-0.125),cellAt(-0.125,-0.375),cellAt(-0.125,-0.125)];
+const RIGHT_HALF_DRY=[cellAt(0.125,0.125),cellAt(0.125,0.375),cellAt(-0.125,0.125),cellAt(-0.125,0.375)];
+
+test("a car crossing only the wet part of a partly wet oil field is unaffected",async()=>{
+  assert.doesNotMatch(await crossing({...ACROSS,dry:LEFT_HALF_DRY}),/oil/);
+  // A bend over the wet part takes no oil +D2: D1 from handling 3 leaves 2.
+  resetGameplay();
+  const bend=await crossing({...ACROSS,dry:LEFT_HALF_DRY},{kind:"bend",angle:15});
+  assert.match(bend,/handling 2;/);assert.doesNotMatch(bend,/oil/);
+});
+
+test("a car crossing only the dry part of a partly wet oil field meets the oil",async()=>{
+  assert.match(await crossing({...ACROSS,dry:RIGHT_HALF_DRY}),/Car, oil: direct contact/);
+  // A bend over the dry part takes the oil +D2: D3 from handling 3 leaves 0.
+  resetGameplay();
+  assert.match(await crossing({...ACROSS,dry:RIGHT_HALF_DRY},{kind:"bend",angle:15}),/handling 0;/);
+});
+
+test("a car crossing both parts meets the oil, and a field saved without dry cells covers its whole rectangle",async()=>{
+  // Field x 1.25-2.25 in: the car covers its cells either side of the centre line.
+  assert.match(await crossing({...ACROSS,x:125,dry:[cellAt(0.125,0.125),cellAt(-0.125,0.125)]}),/Car, oil: direct contact/);
+  resetGameplay();
+  assert.match(await crossing(ACROSS),/Car, oil: direct contact/);
+});
+
+test("the dry cells turn with a rotated field",async()=>{
+  // Facing east, centred at (1.8, 4.75) in: forward is +x, so the cells run x 1.3-2.3 in and the last (x 2.05-2.3 in) misses the car.
+  const EAST={x:155,y:425,rotation:90,shape:{width:50,height:100}};
+  assert.doesNotMatch(await crossing({...EAST,dry:[cellAt(0.375,-0.125),cellAt(0.375,0.125)]}),/oil/);
+  resetGameplay();
+  assert.match(await crossing({...EAST,dry:[cellAt(0.125,-0.125),cellAt(0.125,0.125)]}),/Car, oil: direct contact/);
+});
+
+test("a pedestrian checks oil only on a partly wet field's dry cells",async()=>{
+  const p=driver("Walker");game.actors.push(p);const t=token(p,100,400,0);canvas.scene=scene;await command("start");
+  // Three squares east of the walker; only the middle one is dry.
+  roadDrawing({x:t.x+25,y:t.y,rotation:0,shape:{width:75,height:25},flags:{"ballistic-asphalt":{hazard:{kind:"oil",dry:[cellAt(0,0)]}}}});
+  assert.doesNotMatch(await command("movePedestrian",p,{dx:1,dy:0}),/oil|target/);
+  assert.equal(p.system.pedestrian.oilSteps??0,0);
+  await command("next");
+  assert.match(await command("movePedestrian",p,{dx:1,dy:0}),/target 5; remained/);
+  assert.equal(p.system.pedestrian.oilSteps,1);
+});
+
+test("mines are hidden only when the whole field is in water",async()=>{
+  const {drop}=await dropper("mine");
+  water("Pond",1,rect(0,525,100,100));
+  assert.match(await drop(),/placed mines field partly in water \(Pond\); port roll 3/);
+  assert.equal(scene.drawings[0].hidden,undefined);
+  resetGameplay();
+  const again=await dropper("mine");
+  water("Pond",1,rect(0,500,100,50));
+  assert.match(await again.drop(),/placed mines field, hidden \(dropped in water: Pond\)/);
+  assert.equal(scene.drawings[0].hidden,true);
+});
+
+test("smoke and paint work in water the vehicle can drive in and are refused past its depth limit, nothing spent",async()=>{
+  for(const [preset,suspension,depth,refused] of [["smoke","heavy",1.5,false],["smoke","heavy",2,true],["paint","heavy",1.5,false],["paint","heavy",1.75,true],["smoke","offroad",3,false],["smoke","offroad",3.5,true],["paint","offroad",2,false],["paint","offroad",3.25,true]]) {
+    resetGameplay();
+    const {a,weapon,drop}=await dropper(preset);a.system.design.suspension=suspension;
+    water("River",depth,AT_DROPPER);
+    const ammunition=weapon.system.ammunition.value,label=`${preset}, ${suspension}, ${depth} ft`;
+    if(refused) {
+      await assert.rejects(drop(),new RegExp(`works only in water the vehicle can drive in; this vehicle is in ${depth} ft of water \\(its limit is ${suspension==="offroad"?3:1.5} ft\\)`),label);
+      assert.equal(weapon.system.ammunition.value,ammunition,label);assert.equal(scene.drawings.length,0,label);
+    } else {
+      assert.match(await drop(),new RegExp(`placed ${preset} field in water \\(River\\); port roll`),label);
+      assert.equal(scene.drawings.length,1,label);
+    }
+  }
 });
 
 test("dropped weapons out of water are unchanged",async()=>{

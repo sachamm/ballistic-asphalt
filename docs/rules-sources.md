@@ -545,12 +545,20 @@ functions `submergedTireTargeting` and `waterDroppedWeaponEffect`
   the attack's modifiers); over a foot refuses the shot before anything is spent.
   The depth is read at the targeted tire's own position on the saved counter
   (see Sacha's ruling below).
-- **Dropped weapons** (`dropWeapon`): oil has no effect and burning oil
-  disperses, so no field is placed, but the shot is used. Mines and spikes are
-  placed as hidden drawings, and the report says only that they were dropped
-  in water, not where they lie. Smoke and paint, which p. 24 doesn't mention, are
-  placed as usual. Every use in water rolls 1d; on 1 or 2 the weapon takes
-  1d-3 durability damage (never less than 0), in the same update as the shot.
+- **Dropped weapons** (`aimDrop` and `resolveDrop` in
+  `module/services/gameplay.mjs`, `droppedFieldWater` in
+  `module/services/terrain-regions.mjs`, `waterCovers` in
+  `module/rules/terrain-scene.mjs`): what counts is the water under the area
+  of the field being dropped, not the vehicle's counter.
+  - An oil field wholly in water has no effect, and burning oil there
+    disperses: no field is placed, but the shot is used.
+  - Mines and spikes wholly in water are placed as hidden drawings, and the
+    report says only that they were dropped in water, not where they lie.
+  - A field that touches water rolls 1d for the open port; on 1 or 2 the
+    weapon takes 1d-3 durability damage (never less than 0), in the same
+    update as the shot. A field on dry ground makes no roll.
+  - Smoke and paint dropped from water deeper than the vehicle's depth limit
+    are refused before anything is spent.
 - **Off-road rolls** (`resolveCrash`): a rolling vehicle whose road surface is
   off-road takes 1d-2 on each side that hits the ground, and 1d-2 to each
   tire when the underbody lands. Tire damage from any formula is now floored
@@ -569,18 +577,55 @@ every tire took the deepest water under the whole counter.
   with the counter. A tire on dry ground has no modifier. Where more than one
   water Region covers the tire, the deepest applies. A sidecar's wheel is not
   a separate tire target; shots at the sidecar target the sidecar. The speed
-  loss, the drown-out limit, the D3 limit and dropped weapons still use the
-  whole counter.
+  loss, the drown-out limit and the D3 limit still use the whole counter;
+  dropped weapons use the field's own area (below).
 
-Put to Sacha on December 24, 2026 and left unchanged (no comment given):
-- **Dropped weapons in water.** A dropped weapon is "used in water" when the
-  dropping vehicle's counter overlaps any water Region, at any depth, wherever
-  the field itself lands.
-- **Hidden mines and spikes** are Foundry-hidden drawings (seen by the GM, not
-  by players); they trigger as usual.
-- **Smoke and paint**, which p. 24 doesn't mention, are placed as usual.
-- **Off-road rolls.** Off-road means the vehicle's road-conditions surface is
-  off-road (set by hand or by a surface Region) when each roll step resolves.
+Sacha's rulings, December 24, 2026 (recorded on #13):
+- **Dropped weapons (changed).** "Dropped weapons are only affected insofar as
+  their results touch water": the field's own area decides, not where the
+  vehicle is. (Replaced: a dropped weapon counted as used in water whenever the
+  dropping vehicle's counter overlapped water.)
+- **Hidden mines and spikes (confirmed).** They are Foundry-hidden drawings,
+  seen by the GM and not by players, and they trigger as usual.
+- **Smoke and paint (ruled).** They "work normally in drivable water".
+- **Off-road rolls (confirmed).** Off-road means the vehicle's road-conditions
+  surface is off-road (set by hand or by a surface Region) when each roll step
+  resolves.
+
+Readings of those rulings (the coordinator's, December 24, 2026):
+- A field with no part in water is unaffected, even when the vehicle is in
+  water, and makes no port roll.
+- Oil and burning oil do nothing on the part of the field in water and work on
+  the dry part. A field wholly in water is not placed, but the shot is used.
+- Mines and spikes are hidden only when the whole field is in water; a field
+  partly on dry ground stays visible.
+- Drivable water is water within the vehicle's depth limit (1.5 ft, or 3 ft
+  with off-road suspension). Smoke and paint dropped from deeper water are
+  refused before the shot is spent, with the reason.
+
+How the code applies them:
+- A field touches water when its area overlaps a water Region's interior. It
+  is wholly in water when sample points over it (corners, edge midpoints and
+  quarter points, and the centre) all lie in water Regions, so two touching
+  Regions can cover it together.
+- An oil or burning-oil field partly in water is placed whole as a drawing,
+  and its hazard record keeps the dry part as a list of quarter-inch cells
+  (`dryCells` in `module/rules/terrain-scene.mjs`, saved as `dry`). Every
+  reader of the field's area goes through `zonePolygons`
+  (`module/rules/hazards.mjs`): contact for vehicles (the oil difficulty and
+  the oil roll), pedestrians, starting on oil, cloud lines and evening out. So
+  a vehicle or pedestrian meeting only the wet part is unaffected, and one
+  meeting the dry part is affected as usual, with no GM step. The report names
+  the water and says only the dry part works.
+- A cell that is itself partly in water is not dry; only cells with no part in
+  water count (the implementer's choice).
+- When burning oil burns out, its smoke covers the whole field, not only the
+  dry part (the implementer's choice, the simpler one): the record limits only
+  oil and burning oil.
+- A field with no `dry` record (every field dropped on dry ground, and fields
+  placed before this change) covers its whole rectangle, as before.
+- The depth limit for smoke and paint uses the deepest water under the
+  dropping vehicle's counter, as the drown-out rule does.
 
 Tests: `tests/water-offroad-combat.test.mjs`.
 

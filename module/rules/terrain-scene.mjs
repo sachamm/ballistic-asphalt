@@ -4,7 +4,7 @@
 import {TERRAIN_REGION_KINDS,ditchCrossingResult,waterTravelResult,pointInPolygon,polygonsOverlapInterior} from "./terrain.mjs";
 import {choice,finite} from "./validation.mjs";
 import {launchAngleProblem} from "./jumping.mjs";
-import {sweptPoses,normalizeAngle,counterCorners} from "./geometry.mjs";
+import {sweptPoses,normalizeAngle,counterCorners,counterPoint} from "./geometry.mjs";
 
 const positive=(value,name)=>{if(!Number.isFinite(value)||value<=0)throw new RangeError(`${name} must be a positive number.`);return value;};
 
@@ -64,11 +64,40 @@ export function waterUnder(regions,poses,{length,width}) {
   return regions.filter(region=>region.kind==="water"&&footprints.some(footprint=>polygonsOverlapInterior(footprint,region.points))).map(({id,name,depthFeet})=>({id,name,depthFeet}));
 }
 
+// Whether water Regions cover a whole rectangle (a dropped field's area):
+// sample points a hair inside it (corners, edge midpoints and quarter points,
+// and the centre) must each be inside some water Region, so a field spanning
+// two touching Regions counts as covered.
+const COVER_INSET=1e-6,ALONG=[-1,-0.5,0,0.5,1],ACROSS=[-1,0,1];
+export function waterCovers(regions,pose,{length,width}) {
+  if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
+  const water=regions.filter(region=>region.kind==="water");
+  if(!water.length)return false;
+  const along=Math.max(0,length/2-COVER_INSET),across=Math.max(0,width/2-COVER_INSET);
+  return ALONG.every(f=>ACROSS.every(r=>{const p=counterPoint(pose,f*along,r*across);return water.some(region=>pointInPolygon(p,region.points));}));
+}
+
 // Water Regions containing a point (a tire's position): the tire rule is rated
 // tire by tire (Sacha's ruling, 2026-12-24).
 export function waterAtPoint(regions,point) {
   if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
   return regions.filter(region=>region.kind==="water"&&pointInPolygon(point,region.points)).map(({id,name,depthFeet})=>({id,name,depthFeet}));
+}
+
+// The cells of a rectangle (a dropped field) that no water Region's interior
+// touches, as {forward, right, length, width} from its centre in inches, in
+// quarter-inch cells (or as near as divides it evenly). A cell with any part in
+// water is not dry.
+export function dryCells(regions,pose,{length,width},cell=0.25) {
+  if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
+  const along=Math.max(1,Math.round(length/cell)),across=Math.max(1,Math.round(width/cell)),cellLength=length/along,cellWidth=width/across;
+  const cells=[];
+  for(let i=0;i<along;i++)for(let j=0;j<across;j++) {
+    const forward=length/2-cellLength*(i+0.5),right=-width/2+cellWidth*(j+0.5);
+    const at={...counterPoint(pose,forward,right),rotation:pose.rotation};
+    if(!waterUnder(regions,[at],{length:cellLength,width:cellWidth}).length)cells.push({forward,right,length:cellLength,width:cellWidth});
+  }
+  return cells;
 }
 
 // Classic p. 24: no maneuver with an original, unmodified difficulty over D3

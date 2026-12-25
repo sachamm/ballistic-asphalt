@@ -201,6 +201,14 @@ test("water and polygon Regions use the vehicle's suspension, and blown tires ar
   assert.match(report,/Scrap \(debris\): tire 1 [^,]*, tire 3 [^,]*, tire 4 /);assert.doesNotMatch(report,/tire 2 1d6/);
 });
 
+test("water under one whole half foot of the vehicle's counting depth reports no speed loss",async()=>{
+  const {car,move}=await moving({speed:10});car.system.design.suspension="offroad";
+  terrainRegion("Ford",{kind:"water",depthFeet:1.75},[{type:"polygon",points:[150,410,200,410,200,440,150,440],hole:false}]);
+  const report=await move(1);
+  assert.match(report,/Car, Ford \(water\): 1.75 ft of water \(limit 3 ft\); maneuvers and braking over D3 are refused in the water; no speed loss at this depth/);
+  assert.doesNotMatch(report,/0 mph comes off/);
+});
+
 test("Regions whose elevation range excludes the vehicle are not applied (PR #106 review)",async()=>{
   assert.equal(regionElevationIncludes({bottom:null,top:null},0),true);
   assert.equal(regionElevationIncludes({bottom:100,top:110},0),false);

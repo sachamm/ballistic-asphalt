@@ -287,15 +287,20 @@ Regions in the order they are touched:
   while the counter is in water. The vehicle sheet shows this limit while the
   counter is in water. At the end of each turn, a vehicle whose counter is in
   water loses 5 mph per whole half foot of the deepest water it is in (with
-  off-road suspension, only water over 1.5 ft counts), so 1.2 ft costs 10 mph. In water past its limit the vehicle drowns out: its power unit gives
+  off-road suspension, only water over 1.5 ft counts), so 1.2 ft costs 10 mph.
+  In water past its limit the vehicle drowns out: its power unit gives
   no power until it dries out, 1d6 hours of world time after it leaves the
   water. The GM can clear it from the record sheet at any time.
 - Aiming at a tire standing in water deeper than 6 inches takes -2, and a tire
   in over a foot of water cannot be targeted. Each tire is judged by the water
   at its own wheel position on the counter.
-- A dropped weapon used while the dropping vehicle's counter is in water: oil
-  (and burning oil) has no effect, mines and spikes are placed hidden from
-  players, and each use rolls a die; on 1 or 2 the weapon takes 1d-3 damage.
+- A dropped weapon is affected by water only where its field lands in it.
+  Oil (and burning oil) works only on its dry part: wholly in water it is not
+  placed, and partly in water it affects only what meets it on dry ground (the
+  field records its dry part). Mines and spikes wholly
+  in water are placed hidden from players. A field that touches water rolls a
+  die for the open port; on 1 or 2 the weapon takes 1d-3 damage. Smoke and
+  paint can't be dropped from water deeper than the vehicle can drive in.
 - A vehicle rolling while its road surface is off-road takes 1d-2, not 1d, on
   each side that hits the ground and on its tires.
 - Entering a ditch applies its crossing hazard at the current speed. Falling in,

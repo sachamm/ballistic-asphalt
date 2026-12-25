@@ -6330,7 +6330,12 @@
           "trike"
         ]
       },
-      "knownDecisions": [],
+      "knownDecisions": [
+        {
+          "owner": "Sacha (ruling, 2026-12-24)",
+          "choice": "Only whole half feet of depth count toward the per-turn speed loss; see docs/rules-sources.md, Water travel."
+        }
+      ],
       "knownRandomness": [
         "One d6 for drying time in hours after recovery from flooding."
       ],
@@ -6340,7 +6345,7 @@
         "Maneuvers with original unmodified difficulty above D3 are unavailable in water; permitted maneuvers have no additional water difficulty."
       ],
       "unresolved": [
-        "Non-half-foot depths, deceleration timing, interaction with ordinary off-road modifiers, drying eligibility and recovery authority need contracts."
+        "Deceleration timing, interaction with ordinary off-road modifiers, drying eligibility and recovery authority need contracts."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
