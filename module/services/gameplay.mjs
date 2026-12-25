@@ -2878,7 +2878,7 @@ async function takeControl(actor,payload,state,user) {
 async function seatDriver(actor,person) {
   const old=actor.system.crew.find(member=>member.role==="driver"),mine=actor.system.crew.find(member=>member.actorId===person.id),fromSidecar=!mine&&actor.system.sidecar?.passengerId===person.id;
   const crew=actor.system.crew.map(member=>({...member.toObject?.()??member})).filter(member=>member.actorId!==person.id&&member.actorId!==old?.actorId);
-  if(old&&mine)crew.push({actorId:old.actorId,role:mine.role});
+  if(old?.actorId&&mine)crew.push({actorId:old.actorId,role:mine.role});
   crew.push({actorId:person.id,role:"driver"});
   await actor.update({...controlsUpdate(actor,person),"system.crew":crew,...(fromSidecar?{"system.sidecar.passengerId":old?.actorId??""}:{}),"system.reflex":0,"system.turnState.substitute":null,"system.turnState.driverLost":null});
 }

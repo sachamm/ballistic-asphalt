@@ -199,17 +199,22 @@ async function destination(person,token,payload,helpers,{stored=false}={}) {
 const DRIVER_CHANGE_PHASES=25;
 const assignedDriver=vehicle=>game.actors.get(vehicle.system.crew.find(member=>member.role==="driver")?.actorId);
 const stillAboard=(driver,vehicle,state)=>Boolean(driver)&&!isOutside(driver,state)&&(!driver.system.seatedVehicle||driver.system.seatedVehicle===vehicle.uuid);
+// Why a change of driver under way no longer applies, or "". Checked at every phase.
+function driverChangeEnded(vehicle,operation,state) {
+  const driver=assignedDriver(vehicle);
+  if((driver?.id??"")!==operation.driver)return "the driver's seat changed";
+  return stillAboard(driver,vehicle,state)&&controlsAvailable(driver.system)?"the driver can drive again":"";
+}
 // The change itself: the old driver out beside the vehicle, then the seats and the finished record. A failure between
 // the two leaves the driver outside and the seat free, so the change can be started again.
 async function finishDriverChange(person,vehicle,token,operation,state,helpers) {
   const driver=assignedDriver(vehicle),reports=[];
-  if((driver?.id??"")!==operation.driver)throw new Error("the driver's seat changed");
   if(stillAboard(driver,vehicle,state)) {
-    if(controlsAvailable(driver.system))throw new Error("the driver can drive again");
     const seated=seatedSnapshot(driver),point=operation.point??await destination(driver,token,{side:operation.side},helpers);
     // The square may have been taken since: any free one on that side will do.
-    let placed;try{placed=await placeLandingCounter(driver,token,await destination(driver,token,{side:operation.side,exitX:point.x,exitY:point.y},helpers,{stored:true}),helpers);}
-    catch{placed=await placeLandingCounter(driver,token,await destination(driver,token,{side:operation.side},helpers),helpers);}
+    let square;try{square=await destination(driver,token,{side:operation.side,exitX:point.x,exitY:point.y},helpers,{stored:true});}
+    catch{square=await destination(driver,token,{side:operation.side},helpers);}
+    const placed=await placeLandingCounter(driver,token,square,helpers);
     try{await commitOnFoot(driver,state);}
     catch(error){if(driver.system.onFoot!==true)throw await rolledBack(placed.undo,error,driver,seated);reports.push(`review ${driver.name}'s partly saved on-foot state (${error.message})`);}
     reports.push(await completeExit(driver,vehicle,placed.foot,state,helpers));
@@ -334,6 +339,8 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
   let invalid=!vehicle||vehicle.system.destroyed||vehicle.system.speed!==0||!consciousSystem(person.system);
   if(!invalid&&operation.outside)try{checkBeside(person,token,operation.side,helpers,state);}catch{invalid=true;}
   if(invalid){await person.update({"system.boarding":replace({})});return `${person.name}: boarding action cancelled; person or vehicle unavailable`;}
+  const ended=operation.action==="changeDriver"?driverChangeEnded(vehicle,operation,state):"";
+  if(ended){await person.update({"system.boarding":replace({})});return `${person.name}: boarding action cancelled (${ended})`;}
   if(operation.at>phaseStamp(state))return "";
   try {
     crewMember(vehicle,person);

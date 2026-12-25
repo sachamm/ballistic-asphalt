@@ -52,6 +52,23 @@ for(const [name,change,reason] of [
   assert.equal(roles(f.a)[f.p.id],"driver");assert.notEqual(f.p.system.onFoot,true);assert.deepEqual(f.q.system.boarding,{});
 });
 
+test("a driver who recovers early ends the change at once, even if lost again later",async()=>{
+  const f=await stopped();await f.change();await phases(3);f.p.system.health.value=3;
+  assert.match(await phases(1),/the driver can drive again/);assert.deepEqual(f.q.system.boarding,{});
+  f.p.system.health.value=1;await phases(22);assert.equal(roles(f.a)[f.p.id],"driver");assert.notEqual(f.p.system.onFoot,true);
+});
+
+test("a driver's seat that someone else fills ends the change at once",async()=>{
+  const f=await stopped();await f.change();f.a.system.crew.find(member=>member.role==="driver").actorId="someone";
+  assert.match(await phases(1),/the driver's seat changed/);assert.deepEqual(f.q.system.boarding,{});
+});
+
+test("a substitute who takes the seat loses the +D2 and keeps no substitute record",async()=>{
+  const f=await stopped();f.a.system.speed=10;f.a.system.turnState.spent=1;await command("takeControl",f.a,{person:f.q.id});assert.equal(f.a.system.turnState.substitute.person,f.q.id);
+  f.a.system.speed=0;await f.change();await phases(25);
+  assert.equal(f.a.system.turnState.substitute,null);assert.equal(roles(f.a)[f.q.id],"driver");
+});
+
 test("a failed seat save keeps the driver outside, and the change can start again",async()=>{
   const f=await stopped();await f.change();await phases(24);
   const update=f.a.update.bind(f.a);f.a.update=async changes=>{if("system.crew" in changes)throw new Error("refused");return update(changes);};
