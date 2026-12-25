@@ -1,5 +1,15 @@
 # Rule sources and provenance
 
+## Weapons that make a burning vehicle explode
+
+Classic (2014) p. 30 names them: any flamethrower, flaming oil jet, rocket or missile weapon, or anti-tank gun. The
+presets in `module/data/equipment.mjs` now follow that list. The mine layers (with their remote and dual-trigger
+variants) and the vehicle grenade launcher were marked `explosive` before and no longer are; p. 31 and the weapon
+entries on pp. 55–56 do not add them. Found by the [scan audit](scan-audit.md) (#25, 2026-12-24).
+
+This changes newly installed weapons only. A weapon already on a vehicle keeps its saved flag until a GM clears
+the **explosive** box on its Item sheet. `tests/equipment.test.mjs` checks the full list.
+
 ## Terrain-region detection and water/ditch/debris/obstacle rules, December 14, 2026
 
 A bounded pure-rules slice in `module/rules/terrain.mjs` (tested in
@@ -3869,10 +3879,33 @@ rooftop, fourth floor or higher" as 30 ft or more and "farther away" as strictly
 greater horizontal distance. Exactly equal distance (a 45-degree line) is refused
 because p. 37 states the specific test; p. 58's general "no higher than 45°" would
 admit it, so this boundary is an interpretation to confirm. The item sheet shows
-each turret's elevation reach. Not implemented: scenes have no building or target
-elevation, so the check is not yet applied to attack commands and the elevation
-limit is informational in play. Elevated firers, the p. 37 −1 per ten feet of
-height difference for thrown weapons, and searchlights stay open.
+each turret's elevation reach.
+
+Attacks apply both height rules (December 24, 2026, Issue #9). Heights are the
+saved elevations of the two counters, in feet, and one tabletop inch is 15 ft.
+
+- **Penalty.** Firing at a target on a higher level is at −1 for every full ten
+  feet of difference (p. 37). Firing down costs nothing. This covers vehicle
+  weapons (aimed, linked and automatic), area sweeps, tripods and hand weapons.
+  Searchlights take it too, because p. 59 gives them the normal modifiers.
+- **Limit.** A vehicular weapon is refused a target 30 ft or more above it
+  unless the target is farther away than it is high, before anything is rolled
+  or spent. A weapon in an installed universal turret is exempt; other weapons on
+  the same car are not. Hand weapons are exempt. An automatic weapon whose fixed
+  line meets such a target spends its shot, as it does when a wall is in the way.
+
+Interpretations to confirm:
+
+- Height is measured from the firer's own elevation, not from the street. Page
+  37 speaks of weapons at street level; p. 58 states the limit as an angle.
+- A tripod's weapon keeps the limit, because p. 37 names universal turrets and
+  hand weapons as the only exceptions and tripods carry vehicular weapons (p. 46).
+- A searchlight has no elevation limit, since it is not a weapon.
+
+Not implemented: the p. 37 penalty for throwing things down (a grenade is aimed
+at a square on the thrower's own level), and where a missed shot at a building
+goes. `aimHeight` in `module/rules/turrets.mjs` holds the rule, and
+`tests/aim-height.test.mjs` covers every attack path above.
 
 Weapon declaration implements the rendered Classic p. 55 rule: a vehicle's
 description to other players gives only the class and location of each weapon's

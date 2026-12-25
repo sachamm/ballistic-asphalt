@@ -49,6 +49,8 @@ they are not necessarily the publications' printed page counts.
 
 ## Identity and quality findings
 
+- The 2035 and 2038 catalogue scans each lack printed p. 40, the second half of the index. The
+  [scan audit](scan-audit.md) records completeness and page maps source by source.
 - The generic Corebook filename is Classic's 1990 Fourth Edition, not an original
   Pocket Box scan. Retain the existing Classic (2014) profile and compare differences.
 - The Compendium scan is an earlier 1990 version with ISBN 1-55634-145-8 and a
