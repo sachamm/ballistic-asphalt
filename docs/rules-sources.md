@@ -1299,8 +1299,8 @@ Interpretations for confirmation:
 ### Ditch falls, December 21, 2026 (Issue #13, slice b)
 
 Classic p. 24: a vehicle that tries to cross a 2–4 ft ditch at less than
-20 mph falls in and hits the far wall at full speed, taking full damage for its
-speed. Sacha's ruling of 2026-12-24 extends the fall to 20 to under 25 mph on a
+20 mph falls in. It strikes the opposite side without losing speed first, and the
+impact damage is not reduced. Sacha's ruling of 2026-12-24 extends the fall to 20 to under 25 mph on a
 2–4 ft ditch and to any ditch over 4 ft without a ramp (see "Ditch crossing:
 Sacha's ruling"). The GM `ditchFall` command (`module/services/gameplay.mjs`, through the
 fixed-obstacle collision path) resolves it for a ditch Region the counter
@@ -3996,9 +3996,8 @@ Campaign purchase plans add a universal marker to the turret's design key only
 when the flag is set, so keys recorded for ordinary turrets are unchanged. The
 p. 37 building rule supplies what the elevation limit decides: each building level
 is ten feet high, and a target on a third-story rooftop or the fourth floor and
-above cannot be hit by regular vehicle weapons at street level unless the vehicle
-is farther away than the target is high; universal turrets and hand weapons are
-the exceptions. `streetLevelElevationCheck` implements that test, reading "third-story
+above cannot be hit by regular vehicle weapons at street level unless the distance to
+it exceeds its height; hand weapons and universal turrets have no such limit. `streetLevelElevationCheck` implements that test, reading "third-story
 rooftop, fourth floor or higher" as 30 ft or more and "farther away" as strictly
 greater horizontal distance. Exactly equal distance (a 45-degree line) is refused
 because p. 37 states the specific test; p. 58's general "no higher than 45°" would
@@ -5865,8 +5864,8 @@ counters across that second instead of only where they stand at touchdown:
 Classic (2014) p. 32 lets mines be set off by remote control, by radio or by
 cable. Doing so is a firing action, and the mines go off when the controller
 chooses. Mines that go off either by remote control or when run over cost
-double. The p. 32 blast itself is unchanged: each tire within 1" of any edge of
-the mine counter takes the mine's tire damage, the vehicle over the mines takes
+double. The p. 32 blast itself is unchanged: the mine's tire damage goes to
+every tire no more than 1" from the counter's edge, the vehicle over the mines takes
 the underbody damage, and the counter is removed.
 
 - **Layers.** The mine and reinforced mine layers each have a remote-only
