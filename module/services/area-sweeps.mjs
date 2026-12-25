@@ -237,7 +237,7 @@ export async function areaSweep(actor, payload, state, user, {
 
   const damageFor = entry => {
     const rolledAmount = energy ? beamThroughCloud({distance: entry.obscured, infrared: data.infrared, damage: damage.total, dice: damage.dice.length}).damage : damage.total;
-    return areaSweepDamage(rolledAmount, {flamethrower: data.kind === "flame"});
+    return areaSweepDamage(rolledAmount, {flamethrower: data.kind === "flame", antipersonnel: Boolean(data.antipersonnel)});
   };
   const victimDamage = Object.fromEntries(targetRecords.map(entry => [entry.id, damageFor(entry)]));
   const amounts = Object.values(victimDamage);

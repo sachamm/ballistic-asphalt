@@ -45,6 +45,9 @@
   fuel. Each is listed as its own entry under the weapon's name.
 - Two Compendium one-shot beam tubes for people on foot, three-die and
   two-die. Each fires once, needs no power pack and cannot be recharged.
+- Compendium antipersonnel rounds (p. 80) for the standard and rotary guns:
+  double damage to a person on foot, and full instead of half damage to each
+  person in an area sweep. Not yet available for hand weapons.
 - Compendium squash-head shells (p. 81) for the recoilless launcher, the
   anti-armor gun and the heavy cannon: same damage, but metal armor loses a
   point on every die of 4 or more.
