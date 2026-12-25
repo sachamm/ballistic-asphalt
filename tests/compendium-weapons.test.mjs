@@ -104,7 +104,7 @@ test("the two portable launchers carry the p. 48 row and total to its loaded cos
     assert.equal(personalLoadedPrice(preset),loaded,key);
     assert.equal(Boolean(data.disposable),false,key);
   }
-  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>PERSONAL_PRESETS[key].type==="weapon"&&sourceOf(PERSONAL_PRESETS[key]).publication===BOOK).sort(),[...Object.keys(PERSONAL),...Object.keys(TUBES)].sort());
+  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>PERSONAL_PRESETS[key].type==="weapon"&&sourceOf(PERSONAL_PRESETS[key]).publication===BOOK&&!PERSONAL_PRESETS[key].flags["ballistic-asphalt"].ammunition).sort(),[...Object.keys(PERSONAL),...Object.keys(TUBES)].sort());
   assert.deepEqual([...NO_SPARE_LOAD].sort(),Object.keys(PERSONAL).sort());
 });
 

@@ -73,13 +73,16 @@
   die does 1 less.
 - Compendium antipersonnel rounds (p. 80) for the standard and rotary guns:
   double damage to a person on foot, and full instead of half damage to each
-  person in an area sweep. Not yet available for hand weapons.
+  person in an area sweep. The light and heavy pistols, the machine pistol,
+  the carbine and the rifle can also be bought loaded with them, at five times
+  the price of a round; their clips are sold to match.
 - Compendium squash-head shells (p. 81) for the recoilless launcher, the
   anti-armor gun and the heavy cannon: same damage, but metal armor loses a
   point on every die of 4 or more.
 - Compendium incendiary loads (p. 81): incendiary rounds for the three
-  kinetic guns, and incendiary warheads for the four single rockets and both
-  rocket launchers. They add a fire modifier, and fireproof armor takes less
+  kinetic guns, and incendiary warheads for the four single rockets, the
+  six-rocket pod and both rocket launchers. They add a fire modifier (half a
+  point for each of the pod's rockets), and fireproof armor takes less
   damage from them. Custom weapons gain a matching field.
 - Compendium gear with a price, weight and size but no game effect (pp. 47,
   88-92): a map navigation unit, camouflage net, two crew mannequins, a galley,

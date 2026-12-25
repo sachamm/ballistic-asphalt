@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Numeric profiles: Classic (2014), p. 47. Names and presentation are original.
+import {ANTIPERSONNEL_HAND_WEAPONS,antipersonnelProfile} from "../rules/personal-rounds.mjs";
 const weapon=(name,ge,damage,toHit,cost,shots,ammoCost,vehicleEffect="none",extras={})=>({
   name,type:"weapon",img:"systems/ballistic-asphalt/assets/weapon.svg",
   flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:47}}},
@@ -91,5 +92,14 @@ for(const [key,name,ge,damage,toHit,cost] of [
 ]) {
   PERSONAL_PRESETS[key]=weapon(name,ge,damage,toHit,cost,0,0,"none",{personalMelee:true});
   PERSONAL_PRESETS[key].flags["ballistic-asphalt"].source={publication:"catalog-from-hell-1992",page:133};
+}
+// Compendium p. 80: antipersonnel rounds for pistols, the carbine and the rifle. Five times the price of a round,
+// double damage to a person on foot and normal damage to everything else (module/rules/personal-rounds.mjs).
+for(const key of ANTIPERSONNEL_HAND_WEAPONS) {
+  const preset=structuredClone(PERSONAL_PRESETS[key]);
+  preset.name=`${preset.name}, antipersonnel rounds`;
+  preset.flags["ballistic-asphalt"]={source:{publication:"compendium-2e-1990",page:80},ammunition:{variant:"antipersonnel",weapon:key}};
+  preset.system.ammoCost*=5;preset.system.antipersonnel=true;
+  PERSONAL_PRESETS[antipersonnelProfile(key)]=preset;
 }
 for(const [key,preset] of Object.entries(PERSONAL_PRESETS))preset.system.personalProfile=key;

@@ -172,7 +172,7 @@ const groupsByType = {
       ["energyCost","Power units per shot","number",0,1],
       ["burstRadius","Override burst radius (inches; 0 = matching profile)","number",0,"any"],
       ["rockets","Live rockets in disposable pod","number",0,1],
-      ["fireModifier","Ignition modifier","number",0,1],
+      ["fireModifier","Ignition modifier","number",0,0.5],
       ["burnDuration","Ignition duration (turns)","number",0,1],
       ["fireproofLess","Damage lost against fireproof armor","number",0,1],
       ["metalLossFrom","Die that costs metal armor a point (0 = usual)","number",0,1],

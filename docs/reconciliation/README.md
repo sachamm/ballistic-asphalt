@@ -62,8 +62,8 @@ In this order, because each step unlocks more entries than the next. Page refere
 3. **Ammunition variants** (pp. 80–81). The mechanism is built, and the five variants that change only numbers are
    entered: high-density, shaped-charge, sabot, armor-piercing rockets and high-temperature fuel. Incendiary rounds
    and warheads are entered with their rule (less damage to fireproof armor), squash-head shells with theirs
-   (metal armor lost on a 4), and antipersonnel rounds for the two vehicle guns (double damage to people on foot;
-   hand weapons still to do), and tracer rounds (+3 sustained fire from the third turn). The others each
+   (metal armor lost on a 4), antipersonnel rounds for the two vehicle guns and five hand weapons (double damage to
+   people on foot), the incendiary six-rocket pod (half a fire point a rocket), and tracer rounds (+3 sustained fire from the third turn). The others each
    need a rule ([list](../rules-sources.md)). Mixed loads and free choice of round (p. 84) follow from it.
 4. **Larger and longer counters:** heavy-duty smoke, paint and oil, ice, gas streamers (p. 79), then one-shot
    dischargers (p. 85).

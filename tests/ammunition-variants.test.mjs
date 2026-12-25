@@ -57,6 +57,8 @@ const INCENDIARY={
   lightRocketIncendiaryWarhead:["1d6+1",150,37.5,0,0,2,1,1],
   mediumRocketIncendiaryWarhead:["2d6+2",280,75,0,0,3,2,2],
   rocketIncendiaryWarhead:["3d6+3",400,150,0,0,4,3,3],
+  // The pod changes as a single rocket does; each of its six rockets adds half a fire point for one turn.
+  rocketPodIncendiaryWarhead:["1d6+1",900,225,0,0,0.5,1,1],
   // Launcher rounds have their own printed rows: 1d+1 at $35 and 6 lb; 2d+2 at $60 and 11 lb.
   microLauncherIncendiaryWarhead:["1d6+1",750,100,35,6,2,1,1],
   launcherIncendiaryWarhead:["2d6+2",1000,200,60,11,3,2,2]
@@ -198,7 +200,7 @@ test("incendiary loads carry the p. 81 numbers",()=>{
   // The book's loaded magazine for the twin-die launcher: $650 and 125 lb for ten rounds and the magazine.
   const launcher=PRESETS.launcherIncendiaryWarhead.system;
   assert.deepEqual([launcher.ammunition.max*launcher.ammoCost+50,launcher.ammunition.max*launcher.ammoWeight+15],[650,125]);
-  assert.equal(PRESETS.rocketPodIncendiaryWarhead,undefined,"the pod's half-point fire modifier is not built, so it is not entered");
+  assert.equal(PRESETS.rocketPodIncendiaryWarhead.system.rockets,6);
   assert.equal(Object.values(PRESETS).some(preset=>preset.system.fireproofLess&&!preset.flags["ballistic-asphalt"].ammunition),false);
   const tripod=tripodWeapon("gunIncendiary").system;
   assert.deepEqual([tripod.fireproofLess,tripod.fireModifier,tripod.burnDuration],[1,2,1],"a tripod keeps the round's numbers");
