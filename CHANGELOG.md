@@ -179,6 +179,9 @@
   changes and the request says so; before, the vehicle could be charged with
   the part left as it was. A salvage that takes the part off but can't record
   it tells the GM to add the part by hand.
+- A crash that moved the counter but could not save what follows now says
+  exactly what was saved and warns not to resolve it again; before, it could
+  be reported as resolved, or fail with an error that invited a second try.
 - Continuing a reversal or sideways stop, and resolving a crash, are no longer
   reported as done when the counter did not move or the vehicle's state was
   not saved. Nothing is applied in that case and the step can be taken again;

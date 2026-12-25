@@ -4,7 +4,7 @@ import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs"
 import {planVehicleMove} from "../rules/move-plan.mjs";
 import {captureTokenPosition,verifyTokenPosition,readTokenGeometry,verifyTokenGeometry} from "./token-position.mjs";
 import {verifyNativeTokenMovement} from "./native-token-movement.mjs";
-import {gmNotice,amendError,failureText} from "./gm-notice.mjs";
+import {gmNotice,amendError,failureText,reasonedError} from "./gm-notice.mjs";
 // A collision interrupted by a failure that may be a rejected write: the card
 // shows its recovery context, not the failure's own text (issue #190).
 const COLLISION_STOPPED="The collision stopped (the GM has the reason).";
@@ -3162,7 +3162,11 @@ async function resolveCrash(actor,payload,state,user) {
       throw error;
     }
   }
+  // The counter has moved (#35). The crash's effects are several documents' updates, so they cannot be one write. A failure from
+  // here on is marked `committed` and says what is saved, so that the crash, still shown as pending, is not resolved a second time.
+  const moved=flight?"moved the counter in flight":"moved the counter";
   let next=null;
+  try {
   if(crash.controlled&&crash.kind==="skid"&&crash.distance>distance)next={...crash,distance:crash.distance-distance};
   // New outcomes record the followup's own slowdown. Missing historical metadata
   // preserves the serialized alpha behavior rather than reinterpreting a queue.
@@ -3194,6 +3198,9 @@ async function resolveCrash(actor,payload,state,user) {
     next={kind:"roll",total:crash.total,direction:crash.direction,travelHeading:crash.travelHeading,deceleration:20,damage:"1d6",firePenalty:null};
   }
   await actor.update({"system.turnState.special":null});
+  } catch(error) {
+    throw Object.assign(amendError(error,text=>`${actor.name}: the ${crash.kind} ${moved}, but applying its effects stopped partway: ${text.replace(/\.$/,"")}. The crash is still shown as pending. Do not resolve it again: the GM reviews the vehicle's damage, then sets its pending crash and speed.`),{committed:true});
+  }
   const intervening=actor.system.turnState.crash;
   const newCrash=intervening&&JSON.stringify(intervening)!==JSON.stringify(crash)&&intervening.total>=crash.total;
   if(newCrash)next=clone(intervening);
@@ -3204,24 +3211,32 @@ async function resolveCrash(actor,payload,state,user) {
   // The speed the crash move began at: a drop over an edge leaves with it.
   const dropSpeed=actor.system.speed;
   const finish=()=>actor.update({"system.speed":speed,"system.turnState":replace({...clone(actor.system.turnState),...(flight?{airborne:airborneTravel(flight,flown)}:{}),phase:phaseKey(state),spent:local.spent+flown,maneuvered:local.maneuvered||crash.kind==="skid",crash:clone(followUp),rollSide:landed?quarters??2:(local.rollSide??0)+(crash.kind==="roll"?1:0),firePenalty:newCrash?next.firePenalty:crash.firePenalty,trace:[...(local.trace??[]),...path],...(crash.kind==="skid"?{skidPhase:phaseKey(state)}:{})})});
-  // In flight the follow-up is confirmed; a lost write is reported for the GM.
-  if(!flight)await finish();
-  else {
-    const expected=clone(followUp),done=await confirmedWrite(finish,()=>sameFacts(actor.system.turnState.crash??null,expected)&&actor.system.speed===speed);
-    if(!done.saved)throw new Error(`${actor.name}: the crash moved the counter in flight and its flight progress is saved, but its follow-up crash state was not${done.error?` (${done.error.message??done.error})`:""}; the GM sets the pending crash and speed before anything moves again.`);
+  // The follow-up is read back, on the ground as in flight; a lost write is reported for the GM.
+  const expected=clone(followUp),done=await confirmedWrite(finish,()=>sameFacts(actor.system.turnState.crash??null,expected)&&actor.system.speed===speed);
+  if(!done.saved) {
+    if(flight)throw Object.assign(new Error(`${actor.name}: the crash moved the counter in flight and its flight progress is saved, but its follow-up crash state was not${done.error?` (${done.error.message??done.error})`:""}; the GM sets the pending crash and speed before anything moves again.`),{committed:true});
+    const text=reason=>`${actor.name}: the ${crash.kind} moved the counter and its damage is applied, but its follow-up crash state and speed were not saved (${reason}). The crash is still shown as pending. Do not resolve it again: the GM sets the pending crash and speed before anything moves again.`;
+    throw Object.assign(done.error?reasonedError(done.error,text):new Error(text("the update was refused")),{committed:true});
   }
+  let road;
+  try {
   await refreshHandlingEquipment(actor);
   // Contacts on the slide keep the crash's direction of travel; after a skid's
   // slide, the rest of the move is ordinary travel.
   const onSlide=pose=>!skidCorner||Math.hypot(pose.x-geometry.pose.x,pose.y-geometry.pose.y)+Math.hypot(skidCorner.x-pose.x,skidCorner.y-pose.y)<=Math.hypot(skidCorner.x-geometry.pose.x,skidCorner.y-geometry.pose.y)+1e-6;
   // Crash travel in flight touches no ground.
-  const zoneOutcome={},road=!flying&&!["roll","vault"].includes(crash.kind)?await processZones(actor,token,path,state,zoneOutcome,{headingAt:pose=>onSlide(pose)?crash.travelHeading:null}):[];
+  const zoneOutcome={};road=!flying&&!["roll","vault"].includes(crash.kind)?await processZones(actor,token,path,state,zoneOutcome,{headingAt:pose=>onSlide(pose)?crash.travelHeading:null}):[];
   // A roll or vault resolves no zone events, but what it began on still counts as met this phase.
   if(!flying&&["roll","vault"].includes(crash.kind))road.push(...await countTerrainUnder(actor,token,path[0],state,{tokenPose}));
   if(rubbleHalt)road.push(rubbleStopReport(actor,token,rubbleHalt,state,zoneOutcome.halted));
   if(!flying)road.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end??result,halted:zoneOutcome.halted??null}));
   if(!flying)road.push(...await settleEdges(actor,token,{path,dropSpeed,tokenPose,to:zoneOutcome.end??result,halted:zoneOutcome.halted??null,state,roll,tumbling:["roll","vault"].includes(crash.kind),hazard:difficulty=>applyControl(actor,difficulty,2,state,crash.travelHeading)}));
-  state.movementStarted=true;await saveEncounter(state);clearPreview();
+  state.movementStarted=true;await saveEncounter(state);
+  } catch(error) {
+    clearPreview();
+    throw Object.assign(amendError(error,text=>`${actor.name}: the ${crash.kind} is resolved and saved (counter, damage, pending crash and speed), but what followed it stopped: ${text.replace(/\.$/,"")}. Do not resolve the crash again; the GM checks the road and edge effects of this move.`),{committed:true});
+  }
+  clearPreview();
   return `${actor.name}: resolved ${crash.kind}${landed}.${road.length?` ${road.join("; ")}.`:""}`;
 }
 

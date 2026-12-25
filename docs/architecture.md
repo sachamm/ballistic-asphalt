@@ -399,10 +399,15 @@ compared within pixel rounding and by heading:
   the counter is saved where intended, none of those are applied and the crash
   stays pending: it is resolved again, after the GM puts the counter back
   where it started if it was saved somewhere else (the crash is worked out
-  afresh from where the counter stands). The writes after the counter (tire and vehicle
-  damage, fire, the follow-up crash state) are still separate updates without
-  confirmation; an interruption among them is a visible failure for the GM to
-  review, not something the system repairs.
+  afresh from where the counter stands). The writes after the counter (tire and
+  vehicle damage, fire, the follow-up crash state) touch several documents, so
+  they stay separate updates and are not repaired or replayed. They fail
+  clearly instead: the follow-up crash state and speed are read back, on the
+  ground as in flight; a failure among the effects, or in what follows the
+  saved crash (handling, road and edge effects, the encounter save), is a
+  `committed` error that says what is saved and that the crash, if still
+  shown as pending, must not be resolved again. The damage helpers' own
+  updates are shared with every damage path and are not confirmed here.
 
 The first stage of a special maneuver is an ordinary move, confirmed as above,
 followed by Actor updates only (tire wear, then the pending maneuver).
