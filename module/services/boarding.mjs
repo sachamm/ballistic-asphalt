@@ -134,7 +134,7 @@ async function placeLandingCounter(person,token,point,helpers) {
   return {foot,undo};
 }
 async function commitOnFoot(person,state,extra={},extraSaved=()=>true) {
-  await confirmedUpdate(person,{"system.onFoot":true,"system.seatedVehicle":"",...extra,"system.pedestrian":replace({...clone(person.system.pedestrian),encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,pace:"stationary",prone:false,standingUntil:null,oilSteps:0})},
+  await confirmedUpdate(person,{"system.onFoot":true,"system.seatedVehicle":"",...extra,"system.pedestrian":replace({...clone(person.system.pedestrian),encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,pace:"stationary",prone:false,standingUntil:null,oilSteps:0,ditchClimb:null,movedPhase:pedestrianPhase(state)})},
     document=>{const saved=document.system.pedestrian??{};return document.system.onFoot===true&&document.system.seatedVehicle===""&&saved.encounter===state.id&&saved.stamp===phaseStamp(state)&&saved.pace==="stationary"&&saved.prone===false&&saved.oilSteps===0&&extraSaved(document);},"The on-foot state");
 }
 const isOutside=(person,state)=>representedOnFoot(person.system,state.participants.includes(person.uuid));
@@ -304,7 +304,7 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
       const seat=seatFor(vehicle,person);if(operation.seat&&seat?.id!==operation.seat)throw new Error("seat unavailable");
       const foot=await written("The pedestrian token could not be read",()=>fromUuid(operation.foot));if(!foot)throw new Error("pedestrian token missing");
       await written("The pedestrian token could not be confirmed hidden",()=>foot.update({hidden:true}));if(seat)await written("The seat harness could not be confirmed saved",()=>seat.update({"system.seatHarness":operation.harness}));
-      await written("The seated state could not be confirmed saved",()=>person.update({"system.onFoot":false,"system.seatedVehicle":vehicle.uuid,"system.pedestrian.boardHidden":operation.hiddenBefore}));
+      await written("The seated state could not be confirmed saved",()=>person.update({"system.onFoot":false,"system.seatedVehicle":vehicle.uuid,"system.pedestrian.boardHidden":operation.hiddenBefore,"system.pedestrian.ditchClimb":null}));
     } else if(operation.action==="disembark") {
       // A record left behind after a completed exit is only cleared, never replayed.
       if(person.system.onFoot===true){await written("The finished exit record could not be confirmed cleared",()=>person.update({"system.boarding":replace({})}));return `${person.name}: outside`;}
