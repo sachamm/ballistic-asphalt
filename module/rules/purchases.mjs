@@ -215,7 +215,7 @@ function baseAccessoryKey(item,design) {
   if(kind==="wheelguard") {
     const guardPlastic=data.guardArmor?.max??0,guardMetal=data.guardMetal?.max??0;
     const guardMaterial=guardPlastic===0&&guardMetal>0?"metal":(data.armorType||design?.armorType||"plastic");
-    return JSON.stringify([kind,data.guardCorner??"",guardMaterial,guardPlastic,guardMetal]);
+    return JSON.stringify([kind,data.guardCorner??"",guardMaterial,guardPlastic,guardMetal,...(data.guardFake?["decoy"]:[])]);
   }
   if(AERO_KINDS.includes(kind))return JSON.stringify([kind,data.mount??(kind==="airdam"?"front":"rear"),data.aeroMetal?"metal":(data.armorType||"plastic")]);
   if(kind==="ramplate")return JSON.stringify([kind,data.mount??"front"]);

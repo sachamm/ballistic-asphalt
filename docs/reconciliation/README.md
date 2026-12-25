@@ -77,7 +77,7 @@ In this order, because each step unlocks more entries than the next. Page refere
    burst at its facing. Not entered: the point-defense charge.
 5. **Protection of single parts:** component armor (p. 85) and fire insulation (p. 86) are entered for weapons and the
    power plant, insulation for fuel tanks too, and armored hubs (p. 85) for wheels that face a side and, in pairs,
-   for a cycle's wheels. Not built: metal hubs.
+   for a cycle's wheels. Decoy shrouds and decoy hubs (p. 86) are entered. Not built: metal hubs.
 6. **Laser guidance:** the targeting laser, guidance tuning and guided rockets are entered (pp. 78, 83).
 7. **Flame clouds:** the two dispensers, the streamer and the discharger are entered (pp. 31, 79, 85). Napalm mines under
    a burning cloud go off; other mines are not set off by flame. The cloud bomb (p. 79) is entered with its burst.

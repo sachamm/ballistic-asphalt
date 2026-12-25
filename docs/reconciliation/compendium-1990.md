@@ -156,7 +156,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Component armor | New | Armor around one internal component | Part | 85 |
 | Fire insulation for components | New | Fire and flame damage by component | Part | 86 |
 | Armored wheel hubs | New | A second guard roll after the wheelguard, from the side only | Part | 85 |
-| Fake wheelguards and hubs | New | Look real but stop no damage; lost to the first hit | No | 86 |
+| Fake wheelguards and hubs | New | Look real but stop no damage; lost to the first hit | Yes | 86 |
 | Wheelguards | Same | – | Yes | 87 |
 | Retractable wheelguards, roll cage, safety seat | Same | – | Yes | 86 |
 | Fire extinguisher, improved extinguisher | Same, plus a lower chance against gasoline fires | Gasoline engines | Part | 86 |

@@ -29,7 +29,7 @@ export function vehicleDamageRecord(actor) {
     armor:armor(actor.system.armor),
     sidecarArmor:armor(actor.system.sidecarArmor),
     components:Object.fromEntries(components.map(item=>[item.id,item.system.durability.value])),
-    wheelguards:Object.fromEntries(guards.map(item=>[item.id,{corner:item.system.guardCorner??"",plastic:item.system.guardArmor?.value??0,metal:item.system.guardMetal?.value??0}])),
+    wheelguards:Object.fromEntries(guards.map(item=>[item.id,{corner:item.system.guardCorner??"",plastic:item.system.guardFake?0:item.system.guardArmor?.value??0,metal:item.system.guardMetal?.value??0}])),
     // Keyed by position rather than listed, so the saved encounter holds no list here.
     tires:Object.fromEntries((actor.system.tires??[]).map((tire,index)=>[index,{corner:tire.corner??"",value:tire.value??0,wheelLost:Boolean(tire.wheelLost)}]))
   };

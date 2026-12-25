@@ -1054,12 +1054,17 @@ async function engulfVehicle(actor,effect,state,{control,heading,inherit,at,onLo
   for(const [index,tire] of tires.entries()) {
     if(tire.missing||!(tire.value>0))continue;
     const result=await roll(effect.engulf),amount=Math.max(0,result.total);
-    const shroud=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===tire.corner),hub=hubForTire(actor.items.contents,actor.system.tires,index),covers=[shroud,hub].filter(Boolean);
+    const shroud=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===tire.corner),hub=hubForTire(actor.items.contents,actor.system.tires,index),fitted=[shroud,hub].filter(Boolean),covers=fitted.filter(item=>!item.system.guardFake);
     const through=throughWheelArmor(amount,covers.map(layer));
+    // A decoy shroud or hub (Compendium 1990 p. 86) is lost to the flame that reaches it and stops none of it:
+    // the shroud is outermost; a hub is reached only by what a real shroud let through.
+    const reaches=item=>item===shroud?amount>0:hub===item&&(shroud&&!shroud.system.guardFake?through.tire>0:amount>0);
+    const lost=fitted.filter(item=>item.system.guardFake&&layer(item).plastic>0&&reaches(item));
+    lost.forEach(item=>{armorLeft.set(item.id,{plastic:0,metal:0});changed.add(item.id);});
     const stopped=[];
     covers.forEach((item,place)=>{const before=layer(item),after=through.layers[place];if(after.plastic!==before.plastic||after.metal!==before.metal){armorLeft.set(item.id,after);changed.add(item.id);stopped.push(item.system.kind==="wheelguard"?"shroud":"hub");}});
     const before=tire.value;tire.value=Math.max(0,before-through.tire);
-    reports.push(`${actor.name}, tire ${index+1}: ${effect.label??"flame"} ${rollReport(effect.engulf,result)}${amount-through.tire?`, ${amount-through.tire} stopped by its ${stopped.join(" and ")}`:""}; ${before-tire.value} damage`);
+    reports.push(`${actor.name}, tire ${index+1}: ${effect.label??"flame"} ${rollReport(effect.engulf,result)}${amount-through.tire?`, ${amount-through.tire} stopped by its ${stopped.join(" and ")}`:""}${lost.length?`, its decoy ${lost.map(item=>item.system.kind==="wheelguard"?"shroud":"hub").join(" and ")} destroyed`:""}; ${before-tire.value} damage`);
   }
   const items=[...changed].map(id=>{const item=actor.items.get(id),left=armorLeft.get(id);return itemChange(id,{"system.guardArmor.value":left.plastic,...(item.system.kind==="wheelguard"?{"system.guardMetal.value":left.metal}:{}),"system.durability.value":left.plastic+left.metal>0?1:0});});
   reports.push(...await updateTires(actor,tires,state,heading,{control,onLoss,inherit,hit:{progress:null,items,value:{}}}));

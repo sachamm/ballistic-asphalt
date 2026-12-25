@@ -98,7 +98,7 @@ test("the vehicle's armor type cannot be changed while a hub of the old type is 
 });
 
 test("the sheet lists every wheel that can carry a hub, and a fitted hub the design no longer has a place for",()=>{
-  assert.deepEqual(hubRows(car,[hub("front-left",4,{guardArmor:{value:1,max:4}})]),[{corner:"front-left",fitted:4,left:1,max:10},{corner:"front-right",fitted:0,left:0,max:10},{corner:"rear-left",fitted:0,left:0,max:10},{corner:"rear-right",fitted:0,left:0,max:10}]);
+  assert.deepEqual(hubRows(car,[hub("front-left",4,{guardArmor:{value:1,max:4}})]),[{corner:"front-left",decoy:false,fitted:4,left:1,max:10},{corner:"front-right",decoy:false,fitted:0,left:0,max:10},{corner:"rear-left",decoy:false,fitted:0,left:0,max:10},{corner:"rear-right",decoy:false,fitted:0,left:0,max:10}]);
   assert.deepEqual(hubRows(car,[],1.1).map(row=>row.max),[9,9,9,9]);
   // A body changed to a cycle, or a trike reversed: the hub stays listed so it can be taken off, and takes no new points.
   assert.deepEqual(hubRows({body:"cycleMedium",wheels:2},[hub("rear-left",3)]).map(row=>[row.corner,row.fitted,row.max]),[["front-left",0,10],["front-right",0,10],["rear-left",3,10],["rear-right",0,10]]);

@@ -9238,7 +9238,7 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
 **Not built.**
 - Hubs on a trike's single wheel and on sidecars.
 - Metal hub armor, and repair of worn hub armor in the service bay.
-- Dummy hubs and dummy wheel shrouds (p. 86).
+- Dummy hubs and dummy wheel shrouds (p. 86) were added later: see "Decoy wheel shrouds and hubs" below.
 
 Saved worlds are unchanged: a hub is a new item kind, and a tire hit on a vehicle without one is worked out and
 recorded exactly as before.
@@ -10274,3 +10274,34 @@ Helpers are in `module/rules/proximity-fuses.mjs`; `zoneEffect` takes `fused`.
 - Fuses on the remote-control layers and on layers holding another load: only the two plain layers are sold fused.
 
 Tests: `tests/proximity-fuses.test.mjs`.
+
+## Decoy wheel shrouds and hubs, December 25, 2026 (Issue #27)
+
+Source: Compendium, second edition (1990), p. 86. Hidden in a world until its GM allows the publication. Entered as
+the catalogue part "Decoy wheel shroud" and as a "Decoy hub" choice in the vehicle sheet's armored hubs panel:
+$2 and 1 lb each, no space.
+
+**The rule.** A decoy is a wheel shroud or hub item that carries `guardFake`, with one marker point in place of
+armor. Helpers are in `module/rules/wheelguards.mjs` (`DECOY_GUARD`, `isDecoyGuard`).
+
+- A shot at the tire rolls to meet the decoy exactly as it would the real part: 1 to 4 for a shroud or hub, 1 to 5
+  for a cycle's shroud, and for a hub only from its own side.
+- The first shot that meets it destroys it. All of the shot's damage goes on to the next cover or the tire.
+- It need not be of the vehicle's armor type, and it does not hold up a change of that type.
+- A decoy shroud on a front wheel does not lower the handling class.
+- A flame cloud around the wheel destroys a decoy and loses nothing to it.
+
+**Decisions.**
+- A shot that misses the roll to meet the decoy leaves it standing, as for a real shroud or hub.
+- A weapon that harms only people and tires also destroys a decoy it meets, and keeps its damage.
+- A vehicle fire that wears real shrouds by a point destroys a decoy shroud.
+- A decoy takes the place of a real shroud or hub at its wheel: one of each kind for a wheel position.
+- A destroyed decoy cannot be repaired. It is taken off and a new one fitted.
+- A decoy's loss is not counted as armor lost when debris is worked out.
+
+**Not built.**
+- Telling a decoy from the real part by looking. Like other hidden records it is only kept off the sheet by
+  ownership; nothing reveals or hides it by range.
+- Decoy weapons and decoy turrets (pp. 83, 86).
+
+Saved worlds are unchanged: the flag is new and off on every existing shroud and hub.
