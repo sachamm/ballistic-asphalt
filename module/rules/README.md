@@ -19,6 +19,7 @@ persistence remain in module/services and module/sheets.
 - encounter-readiness.mjs: read-side reasons and remedies for refused GM Start, next-phase and End encounter commands.
 - phase-obligations.mjs: read-side summary of who moves next, what each participant still owes and what blocks the phase advance.
 - weapon-readiness.mjs: read-side reasons and remedies for refused vehicle weapon commands.
+- crew-weapon-readiness.mjs: read-side reasons and remedies for refused area-effect sweep and vehicle grenade launcher commands.
 - personal-readiness.mjs: read-side reasons and remedies for refused personal fire, reload and skill-check commands.
 - melee-aid-readiness.mjs: read-side reasons and remedies for refused adjacent melee and first-aid commands.
 - link-readiness.mjs: read-side reasons and remedies for refused Fire link, Fire linked group and linked-deployment commands.
