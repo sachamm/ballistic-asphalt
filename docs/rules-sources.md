@@ -5016,7 +5016,7 @@ the readable current choice are UI policy. The typed `movement.falling-damage`
 obligation remains open.
 
 Older material does contain contextual personal-fall outcomes: Sunday Drivers
-second edition (1982), printed pages 7 and 11; Truck Stop (1983), unpaginated PDF
+second edition (1982), printed pages 4 and 7; Truck Stop (1983), unpaginated PDF
 page 11, section 8; and equipment-specific Compendium/Catalogue treatments.
 The central external library retains the bounded source audit and printing hashes.
 Those contextual procedures are not silently adopted into Classic 2014, extrapolated
