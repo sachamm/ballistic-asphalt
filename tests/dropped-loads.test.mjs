@@ -26,6 +26,8 @@ beforeEach(resetGameplay);
 const LOADS={
   spikesExplosiveSpikes:["spikes","explosive","1d6+1",50,5,80],
   mineDummyMines:["mine","dummy","0",10,5,80],
+  // Tested in tests/beacon-mines.test.mjs.
+  mineBeaconMines:["mine","beacon","0",200,5,80],
   // Tested in tests/napalm-mines.test.mjs; listed here so the catalogue checks cover them.
   mineNapalmMines:["mine","napalm","1d6",60,5,81],
   improvedMineNapalmMines:["improvedMine","napalm","2d6",150,10,81],

@@ -8081,7 +8081,7 @@ load, or with one its layer cannot hold, is the plain field, so every saved fiel
 
 **Not entered.**
 - Napalm mines were entered later; see "Napalm mines" below.
-- Beacon mines: they divert radar- and laser-guided weapons, which come in steps 6 and 10.
+- Beacon mines were entered later; see "Beacon mines" below.
 - Proximity fuses: they go off when anything touches the counter and arm after a delay the owner sets between
   fights. Fields here react only to vehicles' tires and have no arming clock.
 - Mixed loads in one magazine (Sacha's decision to leave for now).
@@ -10201,3 +10201,41 @@ the plain bag's $25, and the same 5 lb.
 - A missed bag marks nothing.
 
 Tests: `tests/field-guns.test.mjs`.
+
+## Beacon mines, December 25, 2026 (Issue #27)
+
+Source: Compendium, second edition (1990), p. 80. Hidden in a world until its GM allows the publication. Entered
+as the underbody mine layer sold holding them: $200 and 5 lb a mine.
+
+**The rule.** The load is `beacon` on the weapon and on the field it lays. The field harms nothing that crosses it
+and is never used up by a crossing. Helpers are in `module/rules/beacon-mines.mjs`.
+
+- A radar-guided missile rolls one die for each live beacon field its flight passes within 3 inches of, once for
+  each field. On a 1 or 2 it hits those mines: its damage is rolled against them, it is gone, and its burst is
+  at the field.
+- A laser-guided rocket whose beam is on its target rolls the same die for each live beacon field within 3 inches
+  of its straight flight from the firer to the target, nearest the firer first. On a 1 or 2 it hits those mines
+  and not its target.
+- The damage each field takes is kept in the encounter. A field that has taken 5 points or more is dispersed: it is
+  recorded as gone and its counter is removed once that is saved.
+
+**Decisions.**
+- The 3 inches are measured to the nearest part of the counter.
+- "Radar-guided" is the radar-guided missile and "laser-guided" is a guided rocket flying on its beam. A
+  wire-guided missile is not drawn off. A guided rocket with no beam on its target is not guided and is not rolled
+  for.
+- The page gives 2 chances in 6: a 1 or 2 on one die.
+- One die for each weapon and each field. A missile is not rolled for again against a field it has passed.
+- "Any hit (or multiple hits)" is read as hits adding up across the encounter.
+- Rockets of one volley fly together: each is rolled against every field that was live when the volley was aimed,
+  even one an earlier rocket of the same volley disperses.
+- Beacon mines are active from the moment they are laid. The page also allows switching them on by radio; that is
+  not built, and the remote-control command refuses a beacon field so that it is not removed by mistake.
+- Only the plain mine layer is sold with them, as the page's price is for its 5 lb mine.
+
+**Not built.**
+- The burst of a drawn-off rocket at the field (a drawn-off missile's burst is resolved).
+- Shooting at a beacon field with other weapons: fields cannot be aimed at.
+- Mixed loads and the mine thrower, as for the other mine loads.
+
+Tests: `tests/beacon-mines.test.mjs`.

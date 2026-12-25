@@ -8,7 +8,7 @@ export function phaseStamp({turn, phase}) {
 }
 // What a dropper can be loaded with in place of its plain round (Compendium 1990, pp. 80-81; #27 step 3).
 // The load is kept on the weapon (`fieldLoad`) and on the field it lays (`load`); anything else is the plain round.
-export const FIELD_LOADS=Object.freeze({spikes:["explosive"],mine:["dummy","napalm"],improvedMine:["wideTrigger","flatCharge","napalm"],burningOil:["highTemperature"],paint:["glow"]});
+export const FIELD_LOADS=Object.freeze({spikes:["explosive"],mine:["dummy","napalm","beacon"],improvedMine:["wideTrigger","flatCharge","napalm"],burningOil:["highTemperature"],paint:["glow"]});
 export const fieldLoad=(kind,load)=>FIELD_LOADS[kind]?.includes(load)?load:"";
 // How near a tire must come to set a field off without touching it: a quarter inch, or half an inch for wide-trigger mines (p. 81).
 export const zoneProximity=(kind,load)=>["mine","improvedMine","spikes"].includes(kind)?fieldLoad(kind,load)==="wideTrigger"?0.5:0.25:0;
@@ -76,8 +76,8 @@ export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,plasticCore=f
   const triggered=roll<=(adjacent?2:4),loaded=fieldLoad(kind,load);
   // Explosive spikes go off under the vehicle that sets them off and are then gone; no burst (p. 80).
   if(loaded==="explosive")return {road:0,hazard:0,tireDamage:triggered?solid?"1d6-1":"1d6+1":"0",tireHalf:false,underbodyDamage:"0",consumed:triggered,burst:false,fireModifier:0,burnDuration:0,painted:false};
-  // Dummy mines look like mines and do nothing (p. 80).
-  if(loaded==="dummy")return {road:0,hazard:0,tireDamage:"0",tireHalf:false,underbodyDamage:"0",consumed:false,burst:false,fireModifier:0,burnDuration:0,painted:false};
+  // Dummy mines look like mines and do nothing; beacon mines harm nothing either (p. 80; module/rules/beacon-mines.mjs).
+  if(loaded==="dummy"||loaded==="beacon")return {road:0,hazard:0,tireDamage:"0",tireHalf:false,underbodyDamage:"0",consumed:false,burst:false,fireModifier:0,burnDuration:0,painted:false};
   // In the reinforced layer: wide-trigger mines do a plain mine's damage; flat-charge mines favor the tires (p. 81).
   if(loaded==="wideTrigger"||loaded==="flatCharge")return {road:0,hazard:0,tireDamage:!triggered?"0":loaded==="flatCharge"?"1d6+3":"1d6",tireHalf:false,underbodyDamage:!triggered?"0":loaded==="flatCharge"?"1d6-2":"2d6",consumed:triggered,burst:true,fireModifier:0,burnDuration:0,painted:false};
   // Napalm mines: 1d to tires; 1d to the underbody from the plain layer, 2d from the reinforced one; fire modifier 4

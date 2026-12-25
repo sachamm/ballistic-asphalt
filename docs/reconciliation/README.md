@@ -67,7 +67,7 @@ In this order, because each step unlocks more entries than the next. Page refere
    circle that eases night fire). Smoke and tear gas rockets are entered with theirs (a line of counters from the vehicle's
    side). The 1992 catalogue's four
    weapons are sold with the rounds that book gives them. Loads for the
-   droppers are entered with their rules: explosive spikes, dummy, wide-trigger, flat-charge and napalm mines, and
+   droppers are entered with their rules: explosive spikes, dummy, beacon, wide-trigger, flat-charge and napalm mines, and
    high-temperature fuel for the igniting oil dispenser, and glow paint for the paint dispenser. The others each
    need a rule ([list](../rules-sources.md)). Mixed loads and free choice of round (p. 84) follow from it.
 4. **Larger and longer counters:** the heavy-duty smoke, paint, oil and igniting oil dispensers are entered with
