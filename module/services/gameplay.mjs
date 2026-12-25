@@ -129,6 +129,7 @@ import {CYCLE_PUSH_SPEED,cyclePushTarget,SIDECAR_FRAMES,isCycleBody,isTrikeBody,
 import {damageSidecar,sidecarAttached,damageCycleWeaponHit,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
 import {personalEquipment} from "./personal-equipment.mjs";
 import {personalAttack} from "./personal-combat.mjs";
+import {personalFlare} from "./personal-flare.mjs";
 import {beginPersonalReload,finishPersonalReload} from "./personal-reload.mjs";
 import {meleeAttack} from "./melee.mjs";
 import {wearPersonalArmor,wearFireSuit,wearFlakJacket} from "./personal-armor.mjs";
@@ -2701,6 +2702,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="fireTripod")return fireTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,burstHits,encounter});
   if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter});
+  if(action==="personalFlare")return personalFlare(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,rejectionText});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
   if(["door","board","disembark","changeDriver","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});
   if(["pickUpObstacle","putDownObstacle","cancelObstaclePickUp","adoptCarriedObstacle","reconcileObstaclePutDown"].includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});

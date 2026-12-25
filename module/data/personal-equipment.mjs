@@ -110,6 +110,11 @@ for(const [key,name,ge,damage,toHit,cost] of [
 // lists none). $1,000, 3 GE, 2 DP, twelve shots of the one-die beam, which draws one power unit a shot.
 PERSONAL_PRESETS.tripodBattery={name:"Pack battery for a tripod beam weapon",type:"component",img:"systems/ballistic-asphalt/assets/weapon.svg",flags:{"ballistic-asphalt":{source:{publication:"catalog-2035-1985",page:33}}},system:{personal:true,kind:"tripodBattery",cost:1000,ge:3,wearMode:"carried",power:{value:12,max:12},durability:{value:2,max:2}}};
 // Flak jacket (2038 Catalog Update, p. 31): 3 DP that work on a 1 to 4, worn over ordinary body armor.
+// 2038 Catalog Update (1988), p. 33: a hand flare launcher. $300 empty, 1 GE, five flares at $10 each. Fired at a
+// target it hits on 10 for one die less 2, full damage to vehicles, fire modifier 2 and burn duration 0. Fired for
+// light it lights 20 inches around a point within 15 inches (module/services/personal-flare.mjs).
+PERSONAL_PRESETS.flareLauncher=weapon("Hand flare launcher",1,"1d6-2",10,300,5,10,"full",{flare:true,fireModifier:2,burnDuration:0});
+PERSONAL_PRESETS.flareLauncher.flags["ballistic-asphalt"].source={publication:"catalog-2038-1988",page:33};
 PERSONAL_PRESETS.flakJacket={name:"Fragment-stopping jacket",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"catalog-2038-1988",page:31}}},system:{personal:true,kind:"personalFlakJacket",cost:150,ge:3,wearMode:"carried",durability:{value:3,max:3}}};
 // Compendium p. 80: antipersonnel rounds for pistols, the carbine and the rifle. Five times the price of a round,
 // double damage to a person on foot and normal damage to everything else (module/rules/personal-rounds.mjs).
