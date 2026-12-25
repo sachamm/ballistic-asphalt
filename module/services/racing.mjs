@@ -24,10 +24,11 @@ const plural=(count,word)=>`${count} ${word}${count===1?"":"s"}`;
 export async function pitCrewAction(actor,payload,state,user) {
   if(actor?.type!=="vehicle")throw new Error("A pit crew is hired for a vehicle.");
   assertSupportedRecord(actor);assertRefitRequester(actor,user);
+  if(!actor.system.initialized)throw new Error("Build the vehicle before hiring its pit crew.");
   if(state.active)throw new Error("Hire or dismiss a pit crew between encounters.");
   const operation=choice(payload.operation,["hire","dismiss"],"pit crew operation"),crew=pitCrewOf(actor.system.service),service=serviceOf(actor);
   // A crew already aboard can always be let go, even after its publication is hidden.
-  if(operation==="hire")requireAllowedSource("A pit crew",RACING_SOURCE,worldPublications());
+  if(operation==="hire")requireAllowedSource("A pit crew",{publication:RACING_SOURCE.publication,page:30},worldPublications());
   if(operation==="dismiss") {
     if(!crew.length)throw new Error("This vehicle has no pit crew.");
     service.pitCrew=[];service.log.push({operation:"dismissPitCrew",target:plural(crew.length,"pit crew member"),cost:0,minutes:0,success:true});

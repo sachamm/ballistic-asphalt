@@ -2,6 +2,7 @@
 // Racing (issue #28; Dueltrack, 1986, pp. 29-30): pit stops and pit crews, and what a race pays its finishers. Our
 // readings are in docs/rules-sources.md. Pure rules.
 import {choice,die,finite} from "./validation.mjs";
+import {gasEngineOf} from "./gasoline.mjs";
 
 export const RACING_SOURCE=Object.freeze({publication:"dueltrack-1986",page:29});
 
@@ -75,6 +76,19 @@ export function pitCrewOf(service) {
 export function pitSecondsLeft(record,{encounter,turn}) {
   if(!record||typeof record!=="object"||record.encounter!==encounter||!Number.isSafeInteger(record.until))return 0;
   return Math.max(0,record.until-turn);
+}
+
+// What the vehicle sheet shows for its pit crew and pit stop: null unless the publication is allowed or a crew is
+// aboard; {error} when the saved crew cannot be read. `state` is the encounter.
+export function pitView(vehicle,items,{allowed=false,state=null}={}) {
+  const inPlay=Boolean(state?.active);
+  let crew;try{crew=pitCrewOf(vehicle.service);}catch(error){return {error:error.message,inPlay};}
+  if(!crew.length&&!allowed)return null;
+  const skilled=[1,2,3].map(bonus=>crew.filter(member=>member===bonus).length).map((count,index)=>count?`${count} at Mechanic +${index+1}`:"").filter(Boolean);
+  const left=inPlay?pitSecondsLeft(vehicle.turnState?.pit,{encounter:state.id,turn:state.turn}):0;
+  return {crew:crew.length,crewText:crew.length?`${crew.length} aboard${skilled.length?` (${skilled.join(", ")})`:""}`:"none hired",cost:PIT_CREW_COST,allowed,inPlay,left,
+    canStop:allowed&&inPlay&&crew.length>0&&vehicle.speed===0&&!left&&vehicle.turnState?.airborne==null,gas:Boolean(gasEngineOf(items)),
+    tires:(vehicle.tires??[]).map((tire,index)=>({index,label:`${tire.label} (${tire.missing?"missing":`${tire.value}/${tire.max}`})`,disabled:Boolean(tire.wheelLost)}))};
 }
 
 // ---- The end of a race (p. 30).

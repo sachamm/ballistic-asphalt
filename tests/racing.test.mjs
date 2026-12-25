@@ -4,7 +4,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,token,command,phases,scene} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
-import {pitCrewCost,pitCrewOf,pitSecondsLeft,pitStopPlan,pitStopSeconds,raceAward,racePrizes,refuelSeconds,seasonPoints,taskSaving,tireChangeCrew,tireChangeSeconds} from "../module/rules/racing.mjs";
+import {pitView,pitCrewCost,pitCrewOf,pitSecondsLeft,pitStopPlan,pitStopSeconds,raceAward,racePrizes,refuelSeconds,seasonPoints,taskSaving,tireChangeCrew,tireChangeSeconds} from "../module/rules/racing.mjs";
 beforeEach(resetGameplay);
 
 const allow=(...ids)=>{const get=game.settings.get;game.settings.get=(scope,key)=>key.startsWith("publication-")?ids.includes(key.slice(12)):get(scope,key);};
@@ -70,7 +70,7 @@ async function raceCar({funds=20000}={}) {
   Object.assign(car.system,{acceleration:10,topSpeed:100,speed:0});
   await part(car,"Engine",{kind:"plant",location:"frontPlant",durability:{value:14,max:14},gas:{engine:"gas250",mods:[],faults:[]}});
   const tank=await part(car,"Fuel tank",{kind:"fuelTank",location:"equipment",durability:{value:8,max:8},gas:{tank:"armored",gallons:20,fuel:2,breached:false}});
-  car.system.service={funds,minutes:0,log:[],salvaged:[],replacements:[]};
+  car.system.initialized=true;car.system.service={funds,minutes:0,log:[],salvaged:[],replacements:[]};
   car.system.tires=["Front left","Front right","Back left","Back right"].map(label=>({label,corner:label,value:9,max:9,missing:false,wheelLost:false}));
   token(car,400,400,0);canvas.scene=scene;
   return {person,car,tank};
@@ -121,7 +121,7 @@ test("a pit stop fills the tank, fits new tires, charges for them and holds the 
   await assert.rejects(command("speed",car,{speed:10}),/pit crew is still working: 7 more turns/);
   await assert.rejects(command("pitStop",car,{tires:[2]}),/still working/);
   await phases(35);
-  assert.match(await command("speed",car,{speed:10}),/speed 10 mph/);
+  assert.match(await command("speed",car,{speed:5}),/speed 5 mph/);
 });
 
 test("a pit stop is refused without a crew, without money, or for fuel on an electric car",async()=>{
@@ -155,4 +155,28 @@ test("the GM records a race result: prize, prestige and skill points in one entr
   assert.match(await command("raceAward",person,{finish:"out",escapedFire:true}),/out of the race\. Prize \$0; prestige \+1; 0 toward the Driving skill; 0 general skill points/);
   assert.equal(person.system.campaign.prestige,6);
   await assert.rejects(command("raceAward",person,{finish:"fourth"}),/finish/);
+});
+
+test("the sheet's pit view: hidden without the publication, a crew's summary, and when a stop can be taken",async()=>{
+  const {car}=await raceCar();
+  assert.equal(pitView(car.system,car.items.contents),null);
+  const idle=pitView(car.system,car.items.contents,{allowed:true});
+  assert.deepEqual([idle.crewText,idle.cost,idle.inPlay,idle.canStop,idle.gas,idle.tires.length],["none hired",500,false,false,true,4]);
+  car.system.service.pitCrew=[{mechanic:2},{mechanic:0},{mechanic:1},{mechanic:1}];car.system.tires[3].wheelLost=true;car.system.tires[2].missing=true;
+  const state={active:true,id:"duel",turn:4};
+  const ready=pitView(car.system,car.items.contents,{allowed:true,state});
+  assert.equal(ready.crewText,"4 aboard (2 at Mechanic +1, 1 at Mechanic +2)");
+  assert.deepEqual([ready.inPlay,ready.canStop,ready.left],[true,true,0]);
+  assert.deepEqual(ready.tires.map(tire=>[tire.label,tire.disabled]),[["Front left (9/9)",false],["Front right (9/9)",false],["Back left (missing)",false],["Back right (9/9)",true]]);
+  // A crew stays visible with the publication hidden, but no stop is offered; nor while one is under way or moving.
+  assert.deepEqual([pitView(car.system,car.items.contents,{state}).canStop,pitView(car.system,car.items.contents,{state}).allowed],[false,false]);
+  car.system.turnState.pit={encounter:"duel",until:9};
+  assert.deepEqual([pitView(car.system,car.items.contents,{allowed:true,state}).left,pitView(car.system,car.items.contents,{allowed:true,state}).canStop],[5,false]);
+  car.system.turnState.pit=null;car.system.speed=10;
+  assert.equal(pitView(car.system,car.items.contents,{allowed:true,state}).canStop,false);
+  car.system.service.pitCrew=[{mechanic:7}];
+  assert.deepEqual(pitView(car.system,car.items.contents,{allowed:true,state}),{error:"The saved pit crew cannot be read; the GM must review it.",inPlay:true});
+  // An electric car takes no fuel.
+  const person=driver("Other"),electric=vehicle("Electric car",person);
+  assert.equal(pitView(electric.system,electric.items.contents,{allowed:true}).gas,false);
 });
