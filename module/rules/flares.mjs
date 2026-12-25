@@ -11,13 +11,14 @@ export const FLARE_REACH=15;
 // Five one-second turns of five phases each.
 export const FLARE_PHASES=25;
 
-// The record a flare leaves on its marker: where it is, in inches, and the phase stamp at which it goes out.
+// The record a flare leaves on its marker: where it is, in inches, the encounter it was fired in and the phase
+// stamp at which it goes out. Phase stamps start again with each encounter, so the encounter is part of the record.
 export function flareRecord(point,state) {
-  return {x:finite(point.x,"Flare X"),y:finite(point.y,"Flare Y"),radius:FLARE_RADIUS,expiresPhase:phaseStamp(state)+FLARE_PHASES};
+  return {x:finite(point.x,"Flare X"),y:finite(point.y,"Flare Y"),radius:FLARE_RADIUS,encounter:state.id??null,expiresPhase:phaseStamp(state)+FLARE_PHASES};
 }
 const valid=record=>Boolean(record)&&[record.x,record.y,record.radius,record.expiresPhase].every(Number.isFinite)&&record.radius>0;
-// Whether a flare is still burning.
-export const flareBurning=(record,state)=>valid(record)&&phaseStamp(state)<record.expiresPhase;
+// Whether a flare is still burning: only in the encounter it was fired in, until its last phase.
+export const flareBurning=(record,state)=>valid(record)&&record.encounter===(state?.id??null)&&phaseStamp(state)<record.expiresPhase;
 // Whether a point lies in any burning flare's light.
 export function flareLit(records,point,state) {
   return (records??[]).some(record=>flareBurning(record,state)&&Math.hypot(point.x-record.x,point.y-record.y)<=record.radius+1e-9);

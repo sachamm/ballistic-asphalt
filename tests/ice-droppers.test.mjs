@@ -149,3 +149,11 @@ test("in play burning oil melts the ice under it when the phase ends; ice clear 
   assert.ok(scene.drawings.includes(fire));
   assert.equal(a.system.handling,9);
 });
+
+test("in play a fire in its last burning phase still melts the ice laid on it",async()=>{
+  await car({speed:0});
+  const ice=patch(300,300),fire=patch(300,350,"burningOil",{sourceKind:"burningOil",ignites:0,burnsOut:1});
+  await command("next");
+  assert.equal(fire.getFlag(ID,"hazard").kind,"smoke","the fire went out as the phase ended");
+  assert.equal(scene.drawings.includes(ice),false);
+});

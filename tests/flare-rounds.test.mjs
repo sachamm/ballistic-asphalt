@@ -35,7 +35,7 @@ test("the flare round carries the page's numbers and is sold for the twin-die la
 test("a flare lights 20 inches around its center for five turns and holds the night entry at -1",()=>{
   assert.deepEqual([FLARE_RADIUS,FLARE_REACH,FLARE_PHASES],[20,15,25]);
   const state={turn:3,phase:2},record=flareRecord({x:30,y:40},state);
-  assert.deepEqual(record,{x:30,y:40,radius:20,expiresPhase:phaseStamp(state)+25});
+  assert.deepEqual(record,{x:30,y:40,radius:20,encounter:state.id??null,expiresPhase:phaseStamp(state)+25});
   assert.equal(flareBurning(record,state),true);
   assert.equal(flareBurning(record,{turn:8,phase:1}),true,"the last phase of its fifth turn");
   assert.equal(flareBurning(record,{turn:8,phase:2}),false);
@@ -128,4 +128,30 @@ test("fired at a target, the flare is a weak shot: to hit 10, one die less two, 
   assert.equal(saved.pending[0].fireModifier,2);assert.equal(saved.pending[0].burnDuration,0);assert.equal(saved.pending[0].burst,false);
   await phases(5);
   assert.equal(before-total(),1,"3 less 2");
+});
+
+test("a flare left burning when its encounter ends lights nothing in the next one, and its marker is cleared",async()=>{
+  const {p,a,near,launcher,center}=await night();
+  await command("attack",a,{itemId:launcher.id,person:p.id,targetType:"ground",groundX:center.x,groundY:center.y-8});
+  const lit=()=>searchlightConditions(saved,{night:-3,targetActorUuid:near.actor.uuid,targetToken:near}).night;
+  assert.equal(lit(),-1);
+  const first=saved.id;
+  await command("end");
+  const randomID=foundry.utils.randomID;foundry.utils.randomID=()=>"rematch";
+  try{await command("start");}finally{foundry.utils.randomID=randomID;}
+  assert.notEqual(saved.id,first);
+  assert.equal(scene.drawings.length,1,"the marker is still on the scene");
+  assert.equal(lit(),-3,"an earlier encounter's flare is out");
+  assert.equal(grenadeSearchlight(saved,{scene,point:{x:10,y:22},night:-3}).night,-3);
+  await phases(1);
+  assert.equal(scene.drawings.length,0);
+});
+
+test("a flare record without its encounter lights nothing",()=>{
+  const state={id:"one",turn:1,phase:1},record=flareRecord({x:1,y:1},state);
+  assert.equal(record.encounter,"one");
+  assert.equal(flareBurning(record,state),true);
+  assert.equal(flareBurning(record,{...state,id:"two"}),false);
+  const {encounter,...bare}=record;
+  assert.equal(flareBurning(bare,state),false);
 });

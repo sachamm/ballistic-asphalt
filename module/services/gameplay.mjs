@@ -2329,12 +2329,13 @@ async function advancePhase(user,payload) {
   const phaseScene=encounterScene(state);
   if(phaseScene) {
     const expired=phaseScene.drawings.filter(drawing=>{const hazard=drawing.getFlag(ID,"hazard");return hazard&&!hazardState(hazard,state);});
-    // A flare's marker goes with its light (Compendium 1990, p. 81).
+    // A flare's marker goes with its light (Compendium 1990, p. 81); one left by an earlier encounter goes too.
     expired.push(...phaseScene.drawings.filter(drawing=>{const flare=drawing.getFlag(ID,"flare");return flare&&!flareBurning(flare,state);}));
     if(expired.length)await phaseScene.deleteEmbeddedDocuments("Drawing",expired.map(drawing=>drawing.id));
     // Burning oil melts the ice it lies on, on the same scene level (Compendium 1990, p. 79); the water left has no
     // effect of its own.
-    const zones=roadZones(phaseScene,phaseScene.grid.size*15/phaseScene.grid.distance,state).map(zone=>({...zone,kind:zone.data.kind,dry:zone.data.dry}));
+    // A fire that burned through the phase just ended counts, though it goes out now (its saved kind is still burning).
+    const zones=roadZones(phaseScene,phaseScene.grid.size*15/phaseScene.grid.distance,state).map(zone=>({...zone,kind:zone.drawing.getFlag(ID,"hazard")?.kind==="burningOil"?"burningOil":zone.data.kind,dry:zone.data.dry}));
     const melted=zones.filter(ice=>ice.kind==="ice"&&meltedIce([ice,...zones.filter(zone=>zone.kind!=="ice"&&levelsMeet(ice.levels,zone.levels))]).length);
     if(melted.length){await phaseScene.deleteEmbeddedDocuments("Drawing",melted.map(zone=>zone.drawing.id));summaries.push(`${melted.length===1?"An ice patch":`${melted.length} ice patches`} melted under burning oil.`);}
     for(const drawing of phaseScene.drawings) {
@@ -4061,8 +4062,8 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
         region:canonical([region===document,area?.flags?.[ID]?.terrain??null,area?.shapes??null,area?.elevation??null]),
         // Contact and eligibility also depend on the grid scale and level membership.
         scene:canonical([scene.grid?.size??null,scene.grid?.distance??null,pose?.level==null||typeof region?.includedInLevel!=="function"?null:region.includedInLevel(pose.level)]),
-        // Road hazards add to the control roll's difficulty only through oil or
-        // burning oil under the counter (applyControl): those zones, by id and
+        // Road hazards add to the control roll's difficulty only through oil,
+        // burning oil or ice under the counter (applyControl): those zones, by id and
         // kind, read as applyControl reads them. Hazards elsewhere do not count.
         road:canonical(token?(()=>{const geometry=tokenPose(token);return roadZones(scene,geometry.scale,state,{token}).filter(zone=>["oil","burningOil","ice"].includes(zone.data.kind)&&zoneContact([geometry.pose],geometry.length,geometry.width,zone)).map(zone=>[zone.drawing.id??null,zone.data.kind]);})():null),
         speed:canonical(current),

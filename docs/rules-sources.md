@@ -8952,6 +8952,9 @@ area sweeps, and grenades aimed at a lit point.
 
 Tests: `tests/flare-rounds.test.mjs`.
 
+**Encounters.** A flare burns only in the encounter it was fired in. A marker left on the scene when an encounter
+ends lights nothing in the next one and is removed at that encounter's first phase end.
+
 ## Ice dispensers and ice patches, December 25, 2026 (Issue #27, step 4)
 
 Source: Compendium, second edition (1990), p. 79 (the two dispensers and what their ice does), p. 9 (the ice road
@@ -8985,7 +8988,7 @@ allows the Compendium and are declared with the dropped liquids, where the page 
 **Not built.**
 - The page also melts a patch hit by a flamethrower or by a napalm mine going off. A flamethrower cannot be aimed
   at a field yet and napalm mines are not entered, so the GM removes the patch by hand in those cases.
-- An ice patch dropped in water is laid as on a road. The page gives no rule for it on land.
+- An ice patch dropped in water is laid as on a road. The pages give a land vehicle no rule for ice laid in water.
 - Ice rounds for the oil gun (p. 81) wait for the oil gun.
 
 Saved worlds are unchanged: `ice` is a new field kind and nothing existing uses it.
