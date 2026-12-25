@@ -162,7 +162,7 @@ test("every command control is a native button, and no listener is pointer-only"
   let actions=0;
   for(const name of templates) {
     const source=readFileSync(new URL(`../templates/${name}`,import.meta.url),"utf8");
-    for(const [tag] of source.matchAll(/<[a-z0-9]+\b[^<>]*\bdata-action=/g)){actions++;assert.match(tag,/^<button (?:[^<>]* )?type="button" /,`${name}: ${tag.slice(0,80)}`);}
+    for(const [tag] of source.matchAll(/<[a-z0-9]+\b[^<>]*\bdata-action=[^<>]*>/g)){actions++;assert.match(tag,/^<button\b[^<>]*\stype="button"[\s>]/,`${name}: ${tag.slice(0,80)}`);}
     assert.doesNotMatch(source,/tabindex="[1-9]/,`${name}: no positive tabindex reorders focus`);
     assert.doesNotMatch(source,/\son(click|mouse\w+|pointer\w+|dbl\w+|drag\w*)=/,`${name}: no inline pointer handler`);
     assert.doesNotMatch(source,/\saccesskey=/,`${name}: no access key that could clash with assistive technology`);

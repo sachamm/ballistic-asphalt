@@ -9,16 +9,15 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 
 const CANDIDATES=[
-  process.env.BA_BROWSER,
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
   "/usr/bin/google-chrome","/usr/bin/chromium","/usr/bin/chromium-browser",
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-].filter(Boolean);
+];
 // An explicit BA_BROWSER that does not exist is an error, never a silent fallback.
 export function findBrowser() {
   if(process.env.BA_BROWSER&&!existsSync(process.env.BA_BROWSER))throw new Error(`BA_BROWSER names a file that does not exist: ${process.env.BA_BROWSER}`);
-  return CANDIDATES.find(path=>existsSync(path))??null;
+  return [process.env.BA_BROWSER,...CANDIDATES].filter(Boolean).find(path=>existsSync(path))??null;
 }
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -28,11 +27,15 @@ export async function launch(executable=findBrowser()) {
   const profile=mkdtempSync(join(tmpdir(),"ba-rendered-"));
   const child=spawn(executable,["--headless=new","--remote-debugging-port=0",`--user-data-dir=${profile}`,"--no-first-run","--no-default-browser-check","--disable-extensions","--disable-background-networking","--force-color-profile=srgb","about:blank"],{stdio:"ignore"});
   const removeProfile=async()=>{for(let attempt=0;attempt<20;attempt++){try{rmSync(profile,{recursive:true,force:true});return;}catch{await sleep(100);}}};
+  // A path that cannot be run reports through this event; the wait below then sees no port.
+  let spawnError=null;child.on("error",error=>{spawnError=error;});
+  const stop=async()=>{child.kill();for(let waited=0;child.exitCode===null&&!spawnError&&waited<5000;waited+=50)await sleep(50);await removeProfile();};
   let socket;
   try{
     const portFile=join(profile,"DevToolsActivePort");let port="";
     // The file appears before its first line is written, so wait for a whole port number.
     for(let waited=0;!/^\d+$/.test(port);waited+=50) {
+      if(spawnError)throw new Error(`The browser could not be started: ${spawnError.message}`);
       if(waited>15000||child.exitCode!==null)throw new Error("The browser did not open its debugging port.");
       await sleep(50);
       if(existsSync(portFile)){const lines=readFileSync(portFile,"utf8").split("\n");port=lines.length>1?lines[0].trim():"";}
@@ -45,8 +48,7 @@ export async function launch(executable=findBrowser()) {
   }catch(error){
     // Nothing is left running or on disk when start-up fails.
     try{socket?.close();}catch{}
-    child.kill();for(let waited=0;child.exitCode===null&&waited<5000;waited+=50)await sleep(50);
-    await removeProfile();throw error;
+    await stop();throw error;
   }
   let sequence=0;const waiting=new Map(),listeners=new Map();
   socket.addEventListener("message",event=>{
@@ -69,8 +71,9 @@ export async function launch(executable=findBrowser()) {
     if(result.exceptionDetails)throw new Error(`Page error: ${result.exceptionDetails.exception?.description??result.exceptionDetails.text}`);
     return result.result.value;
   };
-  const version=await send("Browser.getVersion");
-  await send("Page.enable");await send("Runtime.enable");
+  let version;
+  try{version=await send("Browser.getVersion");await send("Page.enable");await send("Runtime.enable");}
+  catch(error){try{socket.close();}catch{}await stop();throw error;}
   return {
     send,evaluate,executable,product:version.product,
     async load(html){const loaded=once("Page.loadEventFired");try{const {frameTree}=await send("Page.getFrameTree");await send("Page.setDocumentContent",{frameId:frameTree.frame.id,html});await Promise.race([loaded.fired,sleep(500)]);}finally{loaded.cancel();}await evaluate("document.fonts.ready.then(()=>true)");},

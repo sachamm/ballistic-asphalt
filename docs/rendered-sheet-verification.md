@@ -49,7 +49,7 @@ Every `<details>` is opened before measuring, so closed sections are covered.
 | Forced colors | 12 | With `forced-colors: active` emulated: no element opts out, every button keeps an edge, disabled buttons are dashed and differ in color, invalid fields have a 3px double edge, warnings keep a 3px inline-start edge, the banner keeps a frame, no box-shadow remains, and text reaches 4.5:1 in the forced palette. |
 | Layout | 30 (6 contexts × 5 views) | No sideways scrolling, nothing outside the viewport, no clipped text, the window ends inside the viewport with its title bar visible and its content scrolling, and every control is at least 24 CSS px each way. |
 | Keyboard | 18 | Real Tab and Shift+Tab presses reach every enabled control once, in document order and in reverse. Each stop is scrolled into view, has an outline of at least 2px, has two contrasting bands, and its ring is not clipped. |
-| Forced-colors focus | 6 | The same walk in forced colors: each stop has a solid outline. |
+| Forced-colors focus | 6 | The same walk in forced colors: each stop has an outline of at least 2px. |
 | Native keys | 1 | Enter and Space toggle a `<summary>`, and each clicks a `<button>`. |
 
 The five views are 1280 × 720 at 100%, the same at 200% zoom (640 × 360 CSS px), 1280 ×
