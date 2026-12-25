@@ -377,3 +377,10 @@ test("the turn a breakdown slows the vehicle to 20 mph says so with the seconds 
   car.system.speed=30;
   assert.match((await endTurn(car)).reports.join("\n"),/breaking down; slowed to 20 mph; 5 seconds left/);
 });
+
+test("a vehicle another check has just set alight rolls no engine or fuel fault fire die",async()=>{
+  const {car}=await gasCar({faults:[{key:"fuel",ran:0,stopsAfter:7}]});
+  await command("start");
+  const update={},turn=await gasEndTurn(car,{id:"duel",turn:1},{roll:roller({}),extinguisher:0,volatileWeapons:false,update,alight:true});
+  assert.equal(turn.ignited,true);assert.doesNotMatch(turn.reports.join("\n"),/fire check/);
+});

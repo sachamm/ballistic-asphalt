@@ -164,7 +164,7 @@ async function faultsEndTurn(actor,engine,{roll,update,ignited=false,airborne=fa
 // the explosion chance. Rolls one die for each check unless the vehicle already burns. `update` receives the spent
 // fire record and whatever the engine's faults change, to be saved with the end-of-turn update; `items` is the
 // engine's own change for that update, and `speed` caps the speed it saves.
-export async function gasEndTurn(actor,state,{roll,extinguisher,volatileWeapons,update,airborne=false}) {
+export async function gasEndTurn(actor,state,{roll,extinguisher,volatileWeapons,update,airborne=false,alight=false}) {
   const engine=gasEngineOf(actor.items.contents),record=fireRecord(actor,state),reports=[];
   // An unreadable fault record refuses before any die is rolled.
   if(engine)engineFaults(engine);
@@ -173,8 +173,9 @@ export async function gasEndTurn(actor,state,{roll,extinguisher,volatileWeapons,
     const chance=engineFireChance({damageThisTurn:record.engine.damage,dp:engine.system.durability.max,hot:record.engine.hot});
     if(chance)checks.unshift({chance,cause:`${engine.name} took ${record.engine.damage} damage this turn`});
   }
-  let ignited=false;
-  if(!actor.system.burning)for(const check of checks) {
+  // `alight`: another check has already lit the vehicle this turn, so no fire die is rolled here.
+  let ignited=alight===true;
+  if(!actor.system.burning&&!ignited)for(const check of checks) {
     const die=(await roll("1d6")).total,fire=die<=check.chance;ignited||=fire;
     reports.push(`${actor.name}: ${check.cause}; fire check 1d6 ${die} against ${check.chance}: ${fire?"fire":"no fire"}`);
   }
