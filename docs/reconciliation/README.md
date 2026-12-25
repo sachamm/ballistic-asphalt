@@ -56,7 +56,8 @@ In this order, because each step unlocks more entries than the next. Page refere
    entered. The fourteen referee skills (pp. 40–42) are entered. Carried gear with no game effect is entered: the
    navigation unit, camouflage net, mannequins, galley, long-range radio, loudspeaker system, tow bar and vehicle
    cameras (pp. 88–92) and the two cameras for people on foot (p. 47). Four rows marked *Data* turned out to need a
-   rule and are not entered: bunks, the satellite station, the field radio and training paint rounds
+   rule. Two are entered with theirs: bunks (a van or larger body) and the field radio (struck first on a 1 when
+   its wearer is hit). The satellite station and training paint rounds are not entered yet
    ([reasons](../rules-sources.md)).
 3. **Ammunition variants** (pp. 80–81). The mechanism is built, and the five variants that change only numbers are
    entered: high-density, shaped-charge, sabot, armor-piercing rockets and high-temperature fuel. Incendiary rounds
@@ -85,8 +86,8 @@ each one with the step it belongs to.
 | Camper shell refit, refit price for a high-angle mount | 2 | 2035, pp. 24, 26 |
 | Flak jacket; hand flare launcher as a weapon (its lit area comes with the flare rounds in step 3) | 2 | 2038, pp. 31, 33 |
 | Light and heavy machine guns, heavy recoilless rifle, super rocket, compact television, large galley, cargo racks | 2 | Catalog from Hell, pp. 19, 22, 23, 67, 72, 79 |
-| Axe, hatchet, chainsaw, machete, spear, bayonet use | 2 | Catalog from Hell, p. 133 |
-| Derringer | 2 | 2039, p. 38 |
+| Axe, hatchet, chainsaw, machete, spear, bayonet use: entered, with the page's knife and sword | 2 | Catalog from Hell, p. 133 |
+| Derringer: entered | 2 | 2039, p. 38 |
 | Bows, crossbows, chains, bat, thrown bricks; the pike and fire bomb need a small rule each | 2 | Dueltrack, p. 16 |
 | Rocket launcher smoke rounds that burst at a set distance; vehicle-piercing hand-weapon ammunition | 3 | 2036, pp. 14, 17 |
 | Fire version of the adhesive mine | 3, after the adhesive mine itself | 2036, p. 33 |

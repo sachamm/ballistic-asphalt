@@ -33,10 +33,13 @@ export function personalClip(profile,type="standard",{rounds=[]}={}) {
 export const installedClipBulk=(profile,type)=>type==="extended"?(profile==="smg"?1:0.5):0;
 export const personalPresetAmmoNote=system=>system.ammunition?.value>0?" loaded":system.ammunition?.max>0?" empty":"";
 export const personalLoadedPrice=preset=>preset.system.cost+(preset.system.ammunition?.max??0)*(preset.system.ammoCost??0);
+// 2039 Catalog Update p. 38: one derringer has no bulk; each one after the first is 1/4 GE.
+export const DERRINGER_EXTRA_BULK=0.25;
 export function personalLoad(items,capacity=6) {
   finite(capacity,"Carrying capacity",{min:0});
   validatePersonalStorage(items);validatePortableKits(items);for(const item of items)attachedRifle(item,items);
-  return items.filter(item=>item.system.personal&&!item.system.storedIn&&!item.system.attachedTo).reduce((sum,item)=>sum+(containerItem(item)?containerBulk(item):portableKitItem(item)?portableKitBulk(item.system.wearMode??"carried"):tripodItem(item)||tripodMagazineItem(item)?tripodCarryBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
+  const derringers=items.filter(item=>item.system.personal&&!item.system.storedIn&&item.system.personalProfile==="derringer").reduce((sum,item)=>sum+finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
+  return Math.max(0,derringers-1)*DERRINGER_EXTRA_BULK+items.filter(item=>item.system.personal&&!item.system.storedIn&&!item.system.attachedTo).reduce((sum,item)=>sum+(containerItem(item)?containerBulk(item):portableKitItem(item)?portableKitBulk(item.system.wearMode??"carried"):tripodItem(item)||tripodMagazineItem(item)?tripodCarryBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
 }
 export function personalGunnery(system) {
   const level=characterSkill(system,"handgunner");return (level<0?-2:level)-(system.health.value===2?2:0);

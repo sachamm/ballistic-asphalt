@@ -4,6 +4,7 @@ import {equipmentHandling,AERO_KINDS,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
+import {RACING_BODIES,isRacingBody} from "./vehicles.mjs";
 import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,tankSpaces} from "./gasoline.mjs";
 
 // Every power unit a design can name: the electric plants and the combustion engines (Compendium 1990 pp. 52-53).
@@ -18,6 +19,8 @@ export const BODIES = {
   luxury: [800,1800,5500,19,0,20,10], wagon: [800,1800,5500,14,7,20,10],
   pickup: [900,2100,6500,13,11,22,11], camper: [1400,2300,6500,17,7,30,14],
   van: [1000,2000,6000,24,6,30,14],
+  // Racing bodies (Compendium 1990 p. 75). Their price includes a racing suspension that cannot be changed.
+  formulaOne: [6500,600,4000,15,0,22,10], canAm: [6500,800,4500,18,0,24,12], sprint: [5600,300,3200,10,0,15,7],
   cycleLight: [200,250,800,4,0,10,4], cycleMedium: [300,300,1100,5,0,11,5], cycleHeavy: [400,350,1300,7,0,12,6],
   trikeLight: [250,300,1600,8,0,11,5], trikeMedium: [300,500,2100,10,0,12,6], trikeHeavy: [400,700,2800,12,0,14,7], trikeXL: [550,950,3500,14,0,16,8]
 };
@@ -26,8 +29,13 @@ export const PLANTS = {
   car4: [3000,1100,6,12,2600], car5: [6000,1000,6,12,3000], car6: [12000,2000,8,15,6700],
   cycle1: [500,100,1,2,400], cycle2: [1000,150,1,3,600], cycle3: [1500,175,2,4,800], cycle4: [2000,200,2,5,1000], cycle5: [3000,250,3,6,1200]
 };
+// Racing slicks (Compendium 1990 p. 54): the factors on price and weight, the added DP and the handling bonus.
+export const SLICK=Object.freeze({cost:4,weight:2,dp:1,handling:2});
+export const SLICK_ALONE="A racing slick cannot also be a radial or an off-road tire.";
 export const TIRES = { standard: [50,30,4], reinforced: [100,40,6], resistant: [200,50,9], solid: [500,75,12] };
 export const FACINGS = ["front", "rear", "left", "right", "top", "underbody"];
+// Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle. The van is the largest body here.
+export const BUNK_BODIES = Object.freeze(["van"]);
 export const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], reflectiveFireproof: [2.5,1.1] };
 
 // The built chassis and suspension, and (issue #23; Sacha, 2026-12-23) the built sidecar frame and sidecar
@@ -80,7 +88,7 @@ export function performance(power, weight) {
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
 }
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, tireFireproof = false, reversed = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, tireFireproof = false, reversed = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body"); if(!isPlantKey(plant))choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
@@ -95,8 +103,11 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const [plantCost, plantWeight, plantSpaces, plantDP, power] = engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:PLANTS[plant];
   const [loadMultiplier, chassisCost] = {light:[0.9,-0.2],standard:[1,0],heavy:[1.1,0.5],extraHeavy:[1.2,1]}[chassis];
   const suspensionIndex = ["light", "improved", "heavy", "offroad"].indexOf(suspension);
-  const suspensionCost = (small ? [0,1,2,3] : [0,1,1.5,5])[suspensionIndex];
-  let handlingClass = (small ? [0,1,2,2] : [1,2,3,2])[suspensionIndex] + (body === "subcompact" ? 1 : 0) + (reversed && trike ? 1 : 0);
+  // A racing body's own suspension sets its handling class and is in its price. The design's suspension stays at
+  // heavy (checked below), so nothing else reads an off-road or other suspension the body does not have.
+  const racing = isRacingBody(body) ? RACING_BODIES[body] : null;
+  const suspensionCost = racing ? 0 : (small ? [0,1,2,3] : [0,1,1.5,5])[suspensionIndex];
+  let handlingClass = racing ? racing.handling : (small ? [0,1,2,2] : [1,2,3,2])[suspensionIndex] + (body === "subcompact" ? 1 : 0) + (reversed && trike ? 1 : 0);
   const [costFactor, weightFactor] = ARMOR[armorType];
   // Metal's cost factor carries its finish (p. 49: a laser-reflective finish adds 10%, no weight).
   const [metalCost] = metalFactors(metalFinish);
@@ -107,6 +118,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (steelbelt) { tireCost *= 1.5; tireWeight *= 1.5; tireDP = Math.floor(tireDP * 1.25); }
   if (radial) { tireCost *= 2.5; tireWeight *= 1.2; tireDP--; handlingClass++; }
   if (offroad) { tireCost *= 1.2; tireWeight += small ? 2.5 : 5; }
+  // Racing slicks (Compendium 1990 p. 54): four times the price, twice the weight, one more DP, two handling classes.
+  if (slick) { tireCost *= SLICK.cost; tireWeight *= SLICK.weight; tireDP += SLICK.dp; handlingClass += SLICK.handling; }
   if (tireFireproof) tireCost *= 2;
   if(trike&&reversed)handlingClass=Math.min(3,handlingClass);
   let weight = baseWeight + plantWeight + wheels * tireWeight + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * (crew + passengers);
@@ -234,7 +247,12 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(cycle&&items.some(item=>(item.system??item).kind==="safetySeat"&&(item.system??item).location!=="cargo"))errors.push("Cycles cannot carry restrained impact seats.");
   if(items.filter(item=>(item.system??item).kind==="rollCage"&&(item.system??item).location!=="cargo").reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("Install only one integral roll frame.");
   if (cycle ? wheels !== 2 : trike ? wheels !== 3 : ![4,6].includes(wheels)) errors.push("Wheel count does not match the body family.");
-  if (wheels === 6 && ["subcompact","compact"].includes(body)) errors.push("This body cannot use six wheels.");
+  if (wheels === 6 && (["subcompact","compact"].includes(body) || racing)) errors.push("This body cannot use six wheels.");
+  if (racing) {
+    if (suspension !== "heavy") errors.push("A racing body comes with its own suspension. Leave the suspension choice at heavy; it adds no cost.");
+    if (crew - 1 + passengers > racing.others) errors.push(racing.others ? "This racing body seats the driver and one gunner or passenger." : "This racing body seats the driver only.");
+    if (!racing.wheelguards && items.some(item => (item.system ?? item).kind === "wheelguard" && (item.system ?? item).location !== "cargo")) errors.push("This racing body cannot mount wheelguards.");
+  }
   if (cycle && chassis !== "standard") errors.push("Cycle frames require a standard chassis.");
   const ramFaces=items.filter(item=>RAM_FACE_KINDS.includes((item.system??item).kind)&&(item.system??item).location!=="cargo").map(item=>item.system??item);
   if(cycle&&ramFaces.length)errors.push("Cycles cannot carry a real or decoy ram face.");
@@ -259,8 +277,11 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const shopCases=items.filter(item=>(item.system??item).kind==="portableShopCase").map(item=>item.system??item);
   if(shopCases.some(data=>(data.quantity??1)!==1))errors.push("Record each portable shop case as a separate item.");
   if(shopCases.reduce((total,data)=>total+(data.quantity??1),0)>4)errors.push("A portable shop has only four cases.");
+  // Installed or in cargo space, a bunk needs the larger body (Compendium 1990 p. 90).
+  if(!BUNK_BODIES.includes(body)&&items.some(item=>(item.system??item).kind==="bunk"))errors.push("Passenger bunks fit only a van or a larger vehicle.");
   if (!gas && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
+  if (slick && (radial || offroad)) errors.push(SLICK_ALONE);
   if (crew - gunners !== 1) errors.push("Allocate one driver and count each gunner among the crew.");
   if (weight > load * loadMultiplier) errors.push("Maximum chassis load exceeded.");
   if (usedSpaces + Math.max(0,cargoUsed - cargoSpaces) > spaces - (reversed && trike ? 1 : 0)) errors.push("Interior space exceeded.");

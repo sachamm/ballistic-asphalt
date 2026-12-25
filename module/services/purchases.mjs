@@ -2,7 +2,8 @@
 import {conscious} from "../rules/personal-effects.mjs";
 import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mjs";
 import {PRESETS} from "../data/equipment.mjs";
-import {requireAllowedPreset} from "../rules/publications.mjs";
+import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
+import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType} from "../rules/construction.mjs";
@@ -437,6 +438,8 @@ export async function changeArmorType(actor,payload,state,user,roll,designFor,re
 export async function changeTireType(actor,payload,state,user,roll,designFor,recalculate) {
   const {person,tools}=purchaseContext(actor,payload,state,user);
   const plan=tireTypeChange(actor.system.design,actor.system.tires,payload);
+  // Slicks are bought only where their publication is allowed; a set already fitted may always be taken off (#27, #28).
+  if(plan.spec.slick)requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
   const proposed=designFor(undefined,{design:plan.spec});
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty:"trivial",tools,wounded:person.system.health.value===2});
@@ -452,7 +455,7 @@ export async function changeTireType(actor,payload,state,user,roll,designFor,rec
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   service.log??=[];service.minutes=(service.minutes??0)+attempt.minutes;
-  const label=`${again.count} ${again.spec.tire} tires${["steelbelt","radial","offroad","tireFireproof"].filter(key=>again.spec[key]).map(key=>`, ${{steelbelt:"steelbelted",radial:"radial",offroad:"off-road",tireFireproof:"fireproof"}[key]}`).join("")}`;
+  const label=`${again.count} ${again.spec.tire} tires${["steelbelt","radial","offroad","tireFireproof","slick"].filter(key=>again.spec[key]).map(key=>`, ${{steelbelt:"steelbelted",radial:"radial",offroad:"off-road",tireFireproof:"fireproof",slick:"racing slick"}[key]}`).join("")}`;
   const txId=nextTransactionId(),effects={};
   if(attempt.success) {
     const stored=again.removed.map(({tire},position)=>removedTireEntry(tire,actor.system.design,`tires-${txId}-${position}`));

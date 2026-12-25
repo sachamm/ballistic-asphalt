@@ -2,7 +2,7 @@
 import {conscious} from "../rules/personal-effects.mjs";
 import {finishGrenadeSetting} from "./grenades.mjs";
 import {finishPersonalStorage} from "./personal-storage.mjs";
-import {portableKitChange} from "../rules/personal-gear.mjs";
+import {portableKitChange,fieldRadioItem} from "../rules/personal-gear.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {resting,representedOnFoot} from "../rules/pedestrians.mjs";
@@ -38,7 +38,7 @@ export async function finishPersonalGear(actor,state,{reset=false,tokenPose}={})
   try {
     if(reset||operation.encounter!==state.id)throw new Error("unfinished equipment change cleared for a new encounter");
     if(!conscious(actor.system))throw new Error("the character is incapacitated");
-    const {kit,ge}=kitChange(actor,operation.item,operation.mode);if(kit.system.wearMode!==operation.previous)throw new Error("the kit's recorded position changed");
+    const {kit,ge}=kitChange(actor,operation.item,operation.mode);if(kit.system.wearMode!==operation.previous)throw new Error(fieldRadioItem(kit)?"the radio's recorded position changed":"the kit's recorded position changed");
     changed={kit,ge};report=`${actor.name}: ${kit.name} now ${operation.mode}, ${ge} GE; condition unchanged.`;
   }catch(error){report=`${actor.name}: equipment change cancelled; ${error.message}.`;}
   // The kit's new position and the finished operation in one update of the character, read back (#35). Unsaved, the change is still

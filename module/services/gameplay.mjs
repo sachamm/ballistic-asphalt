@@ -38,11 +38,12 @@ import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs";
 import {collisionPlanText,collisionOverlay,ramFormula} from "../rules/collision-preview.mjs";
-import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/vehicles.mjs";
+import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions,isRacingBody,RACING_SOURCE} from "../rules/vehicles.mjs";
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,deepWaterDropRefusal,waterPortFlooded,WATER_PORT_DAMAGE,offroadRollDamage} from "../rules/terrain.mjs";
-import {SURFACES,BANKS,roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
+import {SURFACES,BANKS,roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect,offroadTireWear,weatherDifficulty} from "../rules/conditions.mjs";
+import {SLICK_SOURCE,slickDamage,slickFieldHazard,slickSlip} from "../rules/racing-slicks.mjs";
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,droppedFieldKind,linkedWeapons,installedWorking,beamPowerWorking,beamPowerRefusal,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {workingWheelguards,wheelguardIntercept} from "../rules/wheelguards.mjs";
@@ -63,6 +64,7 @@ import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
+import {startCrewOperation} from "./crew-operation.mjs";
 import {componentFireDue,componentFireMark,componentIgnites} from "../rules/component-fire.mjs";
 import {EXPLOSION_DAMAGE,inExplosion,sideToward} from "../rules/explosion-blast.mjs";
 import {FIRING_WEATHER,firingWeather} from "../rules/shot-conditions.mjs";
@@ -1058,12 +1060,13 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
     if(hits.length)await clearHitRecords().catch(()=>{});
     summaries.push(...burst.reports);
   }
-  if(effect.tireDamage!=="0"&&!detonation)summaries.push(...await damageTires(actor,effect.tireDamage,{half:effect.tireHalf,control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
+  if(effect.tireDamage!=="0"&&!detonation)summaries.push(...await damageTires(actor,effect.tireDamage,{half:effect.tireHalf,double:zone.data.kind==="spikes"&&Boolean(actor.system.design?.slick),control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
   if(effect.underbodyDamage!=="0"&&!detonation) {
     const damage=await roll(effect.underbodyDamage);
     summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(actor,{side:"underbody",amount:damage.total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,flamingOil:zone.data.kind==="burningOil",controlAmount:zone.data.kind==="burningOil"?0:undefined,travelHeading:headingOf(at),inherit:inheritAt(at),controlAt:at,onLoss},state));
   }
-  if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
+  const fieldHazard=slickFieldHazard(Boolean(actor.system.design?.slick),zone.data.kind,effect.hazard);
+  if(fieldHazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,fieldHazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
   if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
   if(effect.consumed){
     summaries.push(await removeMineCounter(token.parent,zone.drawing));field.consumed=true;return summaries;
@@ -1093,7 +1096,7 @@ function ownMovementInputs(actor,state) {
   if(!savedLocal||typeof savedLocal!=="object"||Array.isArray(savedLocal))throw new MovementDataRejection();
   const local=savedLocal.phase===phaseKey(state)?savedLocal:{...savedLocal,phase:phaseKey(state),spent:0,maneuvered:false,maneuver:0};
   const driver=vehicleDriver(actor,state);
-  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),local,conditions:actor.system.conditions,items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor)});
+  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),slick:Boolean(actor.system.design.slick),local,conditions:actor.system.conditions,items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor)});
 }
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
@@ -1179,7 +1182,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   }
   const own=ownMovementInputs(actor,orderState),local=own.local,ownInputReadSet={state:orderState,expected:copyMovementData(own)};
   const sceneInputs=movementSceneInputs(token,geometry,orderState),sceneInputReadSet={state:orderState,expected:copyMovementData(sceneInputs)};
-  const snapshot={speed:own.speed,body:own.body,reversed:own.reversed,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,driverBlinded:own.driverBlinded,substituteRefusal:own.substituteRefusal,substituteDifficulty:own.substituteDifficulty,wheelDisabled:own.wheelDisabled,...sceneInputs};
+  const snapshot={speed:own.speed,body:own.body,reversed:own.reversed,slick:own.slick,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,driverBlinded:own.driverBlinded,substituteRefusal:own.substituteRefusal,substituteDifficulty:own.substituteDifficulty,wheelDisabled:own.wheelDisabled,...sceneInputs};
   snapshot.positionProjection=positionProjection;
   return {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet};
 }
@@ -1265,7 +1268,7 @@ function counterInFlight(token) {
 
 // Field audit, inputs taken before the first roll: speed, handling, conditions, the crash it may replace, the driver (id, eligibility, skill),
 // whether a sidecar is attached (a sidecar hazard is due only then) and the effective travel heading (given, else the counter's). applyControl adds oil at the event and working brake control.
-const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,conditions:clone(actor.system.conditions),crash:clone(actor.system.turnState.crash??null),sidecar:sidecarAttached(actor),driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
+const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,slick:Boolean(actor.system.design?.slick),conditions:clone(actor.system.conditions),crash:clone(actor.system.turnState.crash??null),sidecar:sidecarAttached(actor),driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
 // Whether oil (or burning oil) lies under the counter, at `at` or its saved pose.
 function oilAt(token,state,at=null) {
   if(!token)return false;
@@ -1337,6 +1340,8 @@ async function controlOutcome(seen,difficulty,table,state,dice,{road=true,brakin
   // The surface this check is made on (a hazard's own point, #245) sets the road-condition difficulty too.
   let environment=road&&difficulty>0?conditionDifficulty(conditions):0;
   if(road&&difficulty>0&&seen.oil)environment+=2;
+  // Racing slicks on oil, rain, snow or ice (Compendium 1990 p. 54).
+  if(road&&difficulty>0)environment+=slickSlip(Boolean(seen.slick),(seen.oil?2:0)+weatherDifficulty(conditions));
   if(braking&&seen.brakeControl)environment=Math.max(0,environment-1);
   difficulty=Math.max(0,difficulty+environment);
   const requirement=lost?null:controlRequirement({speed:seen.speed,handling,difficulty});
@@ -1799,6 +1804,8 @@ async function buildVehicle(actor,state) {
   if (state.active) throw new Error("Update the design between encounters.");
   // A first build with a combustion engine needs its publication allowed; a built vehicle keeps working (#27, #28).
   if(!actor.system.initialized&&isGasEngine(actor.system.design.plant))requireAllowedSource("A combustion engine",GAS_SOURCE,worldPublications());
+  if(!actor.system.initialized&&isRacingBody(actor.system.design.body))requireAllowedSource("A racing body",RACING_SOURCE,worldPublications());
+  if(!actor.system.initialized&&actor.system.design.slick)requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
   const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||actor.items.some(item=>item.system.kind==="plant"));
   // A built vehicle keeps its power unit type unless a paid purchase changes it.
   const installedPlant=actor.system.initialized?installedPlantType(actor.system.design,actor.system.installedPlant):actor.system.design.plant;
@@ -1943,6 +1950,8 @@ async function startEncounter(user) {
     // the saved encounter are checked again before this encounter's phase key is written.
     stillStarting();
     await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...Object.fromEntries(["edgeCorner","upsideDown","edgeSlide","rolledTo"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
+    // Read back (#35): an encounter never starts with a participant still carrying an earlier encounter's turn state.
+    if(actor.system.turnState?.phase!==phaseKey(state))throw new Error(`${actor.name}: its record could not be reset for the new encounter (a hook or the server refused the update); the encounter was not started. Start it again.`);
   }
   // Each vehicle's damage points as the first phase begins (debris production).
   state.damageBaseline=damageBaselines(actors,{counter:encounterCounter});
@@ -1986,8 +1995,8 @@ async function offroadWear(actor,state) {
     if(effect==="underbody"&&(actor.system.armor.underbody.value>0||actor.system.armor.underbody.metal>0))outcome=await damageVehicle(actor,{side:"underbody",amount:1,controlAmount:0},state);
     if(effect==="tire"&&actor.system.tires.length) {
       const index=await randomIndex(actor.system.tires.length);
-      await updateTires(actor,actor.system.tires.map((tire,i)=>({...tire.toObject?.()??tire,value:i===index?Math.max(0,tire.value-1):tire.value})),state);
-      outcome=`${actor.system.tires[index].label}: one point wear, ${actor.system.tires[index].value} DP remaining`;
+      await updateTires(actor,actor.system.tires.map((tire,i)=>({...tire.toObject?.()??tire,value:i===index?Math.max(0,tire.value-offroadTireWear(actor.system.design)):tire.value})),state);
+      outcome=`${actor.system.tires[index].label}: ${offroadTireWear(actor.system.design)===1?"one point":"two points of"} wear, ${actor.system.tires[index].value} DP remaining`;
     }
     results.push(`2d6 ${dice}: ${outcome}`);
   }
@@ -2597,9 +2606,16 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(weapon.system.mount==="turret"&&!weapon.system.automatic)throw new Error("A rotating mount cannot use automatic fire.");
     const groundRange=weapon.system.kind==="projectedSpikes"&&!weapon.system.automatic?finite(payload.groundRange,"Automatic ground distance",{min:0.25,max:weapon.system.maxRange??1000}):undefined;
     const person=crewActor(actor,payload.person,"driver");if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already acted this turn.");
-    await weapon.update({"system.automatic":!weapon.system.automatic,"system.sustained":0,"system.lastTarget":"",...(groundRange===undefined?{}:{"system.automaticGroundRange":groundRange})});
-    await person.update({"system.lastFired":turnKey(state)});
-    return `${weapon.name}: automatic fire ${weapon.system.automatic?"enabled":"disabled"}.`;
+    // The weapon (an Item of the vehicle) and the crew member's action are two documents: each is read back, the weapon first, and it is
+    // switched back if the action cannot be recorded (#35), as for a turret or wheelguard operation.
+    const before={automatic:weapon.system.automatic===true,sustained:weapon.system.sustained??0,lastTarget:weapon.system.lastTarget??"",range:weapon.system.automaticGroundRange},next=!before.automatic,key=turnKey(state);
+    await startCrewOperation({name:`${weapon.name} (automatic fire)`,
+      start:()=>weapon.update({"system.automatic":next,"system.sustained":0,"system.lastTarget":"",...(groundRange===undefined?{}:{"system.automaticGroundRange":groundRange})}),
+      started:()=>weapon.system.automatic===next&&(groundRange===undefined||weapon.system.automaticGroundRange===groundRange),
+      cancel:()=>weapon.update({"system.automatic":before.automatic,"system.sustained":before.sustained,"system.lastTarget":before.lastTarget,...(groundRange===undefined||before.range===undefined?{}:{"system.automaticGroundRange":before.range})}),
+      idle:()=>weapon.system.automatic===before.automatic,
+      spend:()=>person.update({"system.lastFired":key}),spent:()=>person.system.lastFired===key});
+    return `${weapon.name}: automatic fire ${next?"enabled":"disabled"}.`;
   }
   if(action==="skipMovement") {requireGM(user);await actor.update({"system.turnState":replace({...local,spent:movementSchedule(actor.system.speed)[state.phase-1]})});return `${actor.name}: remaining movement waived by GM.`;}
   if(action==="continueSpecial")return continueSpecial(actor,payload,state,user);
@@ -2815,12 +2831,12 @@ async function createPractice(user) {
   return "Created the practice arena, two original vehicles and two drivers. Open a vehicle sheet to start the encounter.";
 }
 
-async function damageTires(actor,formula,{half=false,select=()=>true,wheelDamage=false,control,heading,onLoss,inherit=true}={}) {
+async function damageTires(actor,formula,{half=false,double=false,select=()=>true,wheelDamage=false,control,heading,onLoss,inherit=true}={}) {
   const tires=[],summaries=[];
   for(const [index,tire]of actor.system.tires.entries()) {
-    const result=select(tire)&&!tire.missing?await roll(formula):null,damage=Math.max(0,result?.total??0),value=Math.max(0,tire.value-(half?Math.floor(damage/2):damage));
+    const result=select(tire)&&!tire.missing?await roll(formula):null,rolled=Math.max(0,result?.total??0),damage=slickDamage(double,half?Math.floor(rolled/2):rolled),value=Math.max(0,tire.value-damage);
     tires.push({...tire.toObject?.()??tire,value,...(wheelDamage&&tire.value>0&&!value?{wheelLost:true,missing:true}:{})});
-    if(result)summaries.push(`${actor.name}, tire ${index+1}: ${rollReport(formula,result)}${half?", halved down":""}; ${tire.value-value} damage`);
+    if(result)summaries.push(`${actor.name}, tire ${index+1}: ${rollReport(formula,result)}${half?", halved down":""}${double?", doubled for a racing slick":""}; ${tire.value-value} damage`);
   }
   summaries.push(...await updateTires(actor,tires,encounter(),heading,{control,onLoss,inherit}));
   return summaries;

@@ -5,6 +5,7 @@ import {wheelPositions} from "../rules/vehicles.mjs";
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
 import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,COUNTED_KINDS,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,dryCells,waterSubmerges,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
+import {slickDamage} from "../rules/racing-slicks.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
 import {pedestrianTarget} from "../rules/pedestrians.mjs";
@@ -131,9 +132,9 @@ export async function resolveTerrainEvent(actor,event,phase,{roll,rollReport,haz
       for(const [index,tire]of actor.system.tires.entries()) {
         const copy={...(tire.toObject?.()??tire)};
         if(!tire.missing&&tire.value>0) {
-          const result=await roll("1d6"),damage=debrisTireDamage(result.total);
+          const result=await roll("1d6"),slick=Boolean(actor.system.design?.slick),damage=slickDamage(slick,debrisTireDamage(result.total));
           copy.value=Math.max(0,tire.value-damage);damaged||=copy.value<tire.value;
-          lines.push(`tire ${index+1} ${rollReport("1d6",result)} - 3: ${tire.value-copy.value} damage`);
+          lines.push(`tire ${index+1} ${rollReport("1d6",result)} - 3${slick?", doubled for a racing slick":""}: ${tire.value-copy.value} damage`);
         }
         tires.push(copy);
       }
@@ -230,7 +231,7 @@ export function forcedRubbleStop(token,path,{tokenPose}) {
 // Every field a road-conditions change is derived from or writes: the saved
 // conditions, handling class and status, and the design fields that the
 // off-road handling rule reads.
-const CONDITION_DESIGN=["body","suspension","radial","reversed","offroad"];
+const CONDITION_DESIGN=["body","suspension","radial","reversed","offroad","slick"];
 export function conditionsRecord(actor) {
   const {conditions,handlingClass,handling,design={}}=actor.system;
   return JSON.stringify({conditions:roadConditions(conditions),handlingClass,handling,design:CONDITION_DESIGN.map(key=>design[key]??null)});

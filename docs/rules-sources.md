@@ -8052,3 +8052,165 @@ Rules: `construction` in `module/rules/construction.mjs`, `fuelTankPart` and
 `beamBatteryPart` in `module/rules/gasoline.mjs`. Service: the `fuelTank` and
 `beamBattery` commands and `buildVehicle` in `module/services/gameplay.mjs`.
 Tests: `tests/gasoline-design.test.mjs`.
+
+## Bunks and the field radio, December 25, 2026 (Issue #27, step 2)
+
+Source: Compendium, second edition (1990), pp. 90 and 47. Hidden in a world until its GM allows the publication.
+Each number was read from the entry on its page; names and descriptions are ours. These are two of the four rows
+that the carried-gear section above left out because each needed a rule.
+
+| Key | Page | Cost | Weight or bulk | Spaces | Damage points | Rule |
+|---|---|---|---|---|---|---|
+| `bunk` | 90 | $500 | 100 lb | 2 | 1 | One for each passenger; only in a van or larger body; may use cargo space |
+| `fieldRadio` | 47 | $500 | 3 GE | n/a | 1 | Worn on the back; struck first on a 1 when its wearer is hit |
+
+**Bunks.** A design that holds a bunk, installed or in cargo space, is refused unless its body is a van, the
+largest body built so far. The larger bodies of #28 join `BUNK_BODIES` as they arrive. The book prints no damage
+points for a bunk; it holds 1 like the other carried gear. It has no other effect in play.
+
+**Field radio.** The book gives it the worn medical kit's rule (Classic p. 46) in the same words, so it uses the
+same code: when a weapon hit injures the wearer, one die is rolled, and on a 1 the radio takes the damage first, up
+to its 1 damage point, and the rest goes on to the wearer. Falls, collisions and fire exposure are not such hits. A
+destroyed radio is no longer rolled for.
+
+Choices made here:
+
+- The radio and the portable medical kit are both worn like a backpack, so a person wears one of them at a time.
+  The book states no limit; this keeps one worn back unit and one die for it. A carried one is unaffected.
+- Putting the radio on or taking it off uses the kit's two-second change. The book gives the radio no time of its
+  own.
+- The radio is 3 GE worn or carried; the book prints one figure.
+- Its 25-mile range and what can be said over it are for the referee, as with the vehicle radio.
+
+Rules: `module/rules/personal-gear.mjs`, `module/rules/construction.mjs`. Data: `module/data/equipment.mjs`,
+`module/data/personal-equipment.mjs`. Tests: `tests/compendium-bunks-field-radio.test.mjs`.
+
+Still left out of step 2: the satellite station (p. 90), which needs set-up time, exposure while set up and a roof
+limit. Training paint rounds (p. 90) belong with the ammunition variants of step 3.
+
+## Hand-to-hand weapons and the derringer, December 25, 2026 (Issue #27, step 2)
+
+Sources: Catalog from Hell (1992), p. 133, and the 2039 Catalog Update (1989), p. 38. Each book is its own
+publication (`catalog-from-hell-1992`, `catalog-2039-1989`), hidden in a world until its GM allows it. Each number
+was read from the page image; names and descriptions are ours.
+
+| Key | Bulk | To hit | Damage | Price | Also |
+|---|---|---|---|---|---|
+| `axe` | 3 GE | 9 | 1 die | $50 | Damages vehicle armor |
+| `hatchet` | 1 GE | 8 | 1 die - 2 | $25 | Damages vehicle armor |
+| `chainsaw` | 4 GE | 9 | 1 die + 1 | $150 | Breaks on a to-hit roll of 2 |
+| `knife` | 1 GE | 5 | 1 die - 4 | $25 | |
+| `machete` | 2 GE | 7 | 1 die - 3 | $75 | |
+| `spear` | 3 GE | 7 | 1 die - 2 | $50 | |
+| `sword` | 2 GE | 7 | 1 die - 1 | $200 | |
+| `derringer` | none | 8 | 2 points | $30, $1 a shot, 2 shots | First one has no bulk; each further one 1/4 GE |
+
+The page's bayonet knife has Classic's numbers and stays Classic's `blade`. The knife's to-hit number of 5 is as
+printed.
+
+**Rules built for these entries.**
+
+- *Own damage.* A blade's strike rolls one die with that weapon's modifier. A person who is hit takes at least 1
+  (Classic p. 45), with Martial Arts and armor spikes added as before.
+- *Tires.* Every entry on the page, like Classic's knife (p. 47), damages people and tires. A blade may now strike a
+  chosen tire of an adjacent vehicle: it rolls to hit with the tire's -3, and the tire takes the bare result, which
+  can be 0. This applies to Classic's bayonet knife too, which could not strike a tire before.
+- *Vehicle armor.* Only the axe and hatchet say "vehicles". They roll to hit against the facing they stand beside
+  and damage it. This is a weapon attack: it does not ruin the weapon and is not the one improvised strike a turn.
+  Other blades are refused against armor.
+- *Chain saw.* If its to-hit roll is a natural 2 it breaks (0 DP) in the same update as the attack, and a roll of 2
+  always misses. The book calls the repair an easy job for a mechanic; no repair action for hand weapons exists, so
+  a GM restores its damage point.
+- *Derringer bulk.* `personalLoad` counts no bulk for the first derringer carried and 1/4 GE for each one after.
+  It fits a vest's pistol slot. Packed in a backpack it counts 1/4 GE there, since only one carried on the person
+  is free.
+
+Choices made here:
+
+- Only the bayonet knife fits a rifle. Only it and the small knife fit a vest's knife slot.
+- Which tire a person on foot can reach is not checked; the player names the tire and the GM judges the position,
+  as for other melee strikes.
+- The catalogue marks nothing on this page as barred from sanctioned duels.
+
+Not entered from the same rows of the work list: the flak jacket (2038, p. 31) needs a second worn layer with its
+own die in the hit records; the hand flare launcher (2038, p. 33) waits for the flare rules of step 3; the Dueltrack
+hand weapons (p. 16) belong to its low-tech setting, with half-die damage and reload times of their own.
+
+Rules: `module/rules/personal-blades.mjs`, `module/rules/personal-equipment.mjs`. Service:
+`module/services/melee.mjs`. Data: `module/data/personal-equipment.mjs`. Tests: `tests/catalog-hand-weapons.test.mjs`.
+
+## Racing slick tires, December 25, 2026 (Issue #28, racing step 1)
+
+**Source.** Compendium, second edition (1990), p. 54 (the tire option) and
+p. 15 (off-road). Hidden until the world's GM allows the publication; a
+vehicle already on slicks keeps them.
+
+**What it does.**
+- A tire option beside steelbelted, radial, off-road and fireproof: four times
+  the tire's price, twice its weight, one more DP and two handling classes.
+  It cannot be combined with radial or off-road.
+- Off-road the two handling classes do not count, and open country wears a
+  slick two points where it wears another tire one.
+- On oil, or in rain, snow or ice, a maneuver or hazard is D4 harder in all.
+- Driving into an oil field is a D3 hazard.
+- Tire spikes, debris and obstacles do double damage to slicks.
+
+**How it is saved.** `system.design.slick` and `system.installedTires.slick`,
+both off on every existing vehicle. A stored tire's key gains a marker only
+when the tire is a slick, so tires stored before this change still match.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+34. *The D4 replaces what the slippery surface already adds*, it is not added
+    on top: oil's D2 becomes D4, and ice, already D4, is unchanged.
+35. *"Hitting" oil is driving into an oil field.* Rain, snow, ice and water
+    are conditions the GM sets, so their D3 on arrival is the GM's to apply.
+    The same goes for driving into a water region on the map: the D4 and the
+    D3 are not applied there automatically.
+36. *Double damage covers spike fields, debris, obstacles and open-country
+    wear.* Mines, weapons and crash results are not doubled.
+37. *A design fits slicks to every wheel.* The one-class bonus for slicks at
+    one end only is not offered; it comes with the dragster and funny car.
+38. *A handling class above 7 is always safe.* The control table's highest
+    column, 7, is safe at every speed, so a higher class needs no new column.
+
+**Limits.** The one point of wear for each ten minutes on an open road is the
+GM's to apply. No live Foundry check was possible.
+
+Rules: `SLICK` in `module/rules/construction.mjs`,
+`module/rules/racing-slicks.mjs`, `terrainHandling` and `offroadTireWear` in
+`module/rules/conditions.mjs`. Tests: `tests/racing-slicks.test.mjs`.
+
+## Racing bodies, December 25, 2026 (Issue #28, racing step 2)
+
+**Source.** Compendium, second edition (1990), p. 75; figures checked against
+the page. Hidden until the world's GM allows the publication.
+
+**What it does.** Three racing bodies join the body list under our own names:
+the open-wheel racer, the two-seat sports racer and the short-track racer.
+Each has the printed price, weight, load, spaces and armor figures.
+- A racing body's suspension is part of its price and sets its handling
+  class: 6 for the open-wheel racer, 5 for the other two.
+- The open-wheel and short-track racers seat the driver only. The sports racer
+  seats one gunner or passenger as well.
+- The open-wheel and short-track racers cannot mount wheelguards.
+- Engines, armor, weapons, chassis, tires and accessories are a car's.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+39. *The design's suspension choice stays at heavy for a racing body* and is
+    not read: no cost, no handling. This keeps every rule that asks about an
+    off-road suspension from finding one on a racer.
+40. *The chassis still changes a racing body's load and price* as on any car.
+41. *"Up to a two-space turret" is the ordinary car limit*, so nothing new is
+    checked.
+42. *Racetrack only is not enforced.* The GM decides where a racer may appear.
+
+**Not offered yet.** The two remaining bodies on the page need rules of their
+own first: acceleration of 20 mph, limits on the maneuvers they may attempt, a
+longer and narrower counter for one of them, a lift-off body shell, different
+tires front and rear, a limit on front weapons, turret arcs that depend on
+where the engine sits, and a to-hit change by facing that belongs with #293.
+Race starts, laps, pit stops and crews (Dueltrack pp. 28–30) and slopes that
+change speed (#29 audit) are not built either.
+
+Rules: `RACING_BODIES` in `module/rules/vehicles.mjs`, `construction` in
+`module/rules/construction.mjs`. Tests: `tests/racing-bodies.test.mjs`.

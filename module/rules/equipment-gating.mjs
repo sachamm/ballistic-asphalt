@@ -91,7 +91,7 @@ function classifyPreset(presetId, preset) {
   } else if (preset?.type === "component") {
     if (PASSIVE_COMPONENT_KINDS.has(kind)) {
       readyActions = ["passive"];
-    } else if (kind === "carriedGear") {
+    } else if (kind === "carriedGear" || kind === "bunk") {
       readyActions = ["carried"];
     } else if (kind === "safetySeat") {
       readyActions = ["configureSeat", "passive"];

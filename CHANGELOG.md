@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Three racing bodies from the Compendium, second edition (1990, p. 75), for
+  worlds that allow it: an open-wheel racer, a two-seat sports racer and a
+  short-track racer, with handling class 5 or 6 before tires.
+- Racing slick tires from the Compendium, second edition (1990, p. 54), for
+  worlds that allow it: two more handling classes on the road, none off it,
+  double damage from spikes, debris and obstacles, and much harder going on
+  oil, rain, snow and ice.
 - Electric vehicles now use charge on trips between encounters, and can be
   recharged for $1 per five power units (Classic p. 50). Both are under Campaign
   service on the vehicle sheet. Before, a drained power unit couldn't be
@@ -82,6 +89,17 @@
   a long-range radio, a loudspeaker system, a tow bar, two vehicle video
   cameras, and a hand-held and a helmet camera for people on foot. They can be
   bought, carried and damaged; what they do in play is the referee's call.
+- Compendium passenger bunks (p. 90), which fit only a van, and a long-range
+  field radio for people on foot (p. 47). Worn on the back, the radio is
+  struck first on a roll of 1 when its wearer is hit, like the worn medical
+  kit; a person wears one of the two at a time.
+- Seven hand-to-hand weapons from the 1992 catalogue (p. 133): an axe, a
+  hatchet, a chain saw, a small knife, a machete, a spear and a sword. The
+  axe and hatchet also damage vehicle armor, and the chain saw breaks on a
+  to-hit roll of 2. A two-shot derringer from the 2039 catalogue (p. 38): the
+  first one carried has no bulk.
+- Any blade, the Classic bayonet knife included, can now strike a chosen tire
+  of an adjacent vehicle, rolling to hit at -3.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off
   within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
   vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2
@@ -119,6 +137,10 @@
   The grenade or round stays where it was and the message says what was used.
   If a grenade is spent but its flight can't be saved, the message tells the
   GM to resolve it by hand rather than repeat it.
+- Switching a weapon to or from automatic fire now takes effect only if both
+  the weapon and the crew member's action were saved; otherwise nothing
+  changes. An encounter no longer starts if a vehicle's record could not be
+  reset for it.
 - A smoke dispenser can be bought loaded with tear gas ($50 and 1 lb a shot).
   Its cloud hampers fire like smoke and affects people on foot or on cycles
   exactly as a tear gas grenade's cloud does.
