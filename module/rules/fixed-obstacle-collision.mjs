@@ -195,8 +195,8 @@ export function crashBarrierCollision({ type, speed, weight, damageRoll = 0 }) {
 
 // Classic p. 24 with Sacha's ruling of 2026-12-24 (#13): a vehicle under
 // 25 mph that tries to cross a 2-4 ft ditch, or any vehicle that tries to
-// cross one over 4 ft without a ramp, falls in and collides with the far wall at full speed, taking full damage
-// for its speed. The far wall is treated as a fixed object (p. 22) that does
+// cross one over 4 ft without a ramp, falls in and strikes the opposite side without
+// losing speed first, and the impact damage is not reduced. The far wall is treated as a fixed object (p. 22) that does
 // not break: it has no DP to stop the damage, so the vehicle takes all the
 // ram damage it gives and stops.
 export const NO_DITCH = "No ditch Region is on this counter's scene and level. Tag a Region as a ditch with its width first.";

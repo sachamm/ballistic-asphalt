@@ -11,7 +11,8 @@ own words and grouped by the mechanics they need. A page reference shows where t
 | Publication | State |
 | --- | --- |
 | [Compendium, second edition (1990)](compendium-1990.md) | Reconciled |
-| 2035 Catalog; 2036, 2038 and 2039 Catalog Updates | Not started |
+| [2035 Catalog (1985)](catalog-2035.md) | Reconciled |
+| 2036, 2038 and 2039 Catalog Updates | Not started |
 | Other owned supplements | Not started |
 
 Books we have only as a publisher's preview cannot be reconciled. They are listed on

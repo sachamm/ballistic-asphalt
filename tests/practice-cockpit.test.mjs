@@ -5,6 +5,7 @@ import {get} from "node:http";
 import assert from "node:assert/strict";
 import {practiceSession} from "../experiments/practice/session.mjs";
 import {openPractice} from "../scripts/practice-cockpit.mjs";
+import {packagedDirectories,packagedFiles} from "../scripts/release-files.mjs";
 
 test("the prototype stays outside the installed system",async()=>{
   const read=path=>readFile(new URL(path,import.meta.url),"utf8");
@@ -13,9 +14,8 @@ test("the prototype stays outside the installed system",async()=>{
   const session=await read("../experiments/practice/session.mjs"),ui=await read("../experiments/practice/practice.mjs");
   assert.doesNotMatch(session+ui+page,/\b(?:game|canvas|Hooks|CONFIG|foundry)\.|\bfetch\(|localStorage|WebSocket/);
   // The package collects whole directories; experiments must never become one of them.
-  const directories=/for\(const directory of (\[[^\]]+\])\)/.exec(await read("../scripts/package.mjs"));
-  assert(directories);
-  assert.deepEqual(JSON.parse(directories[1]),["module","templates","styles","lang","assets"]);
+  assert.deepEqual(Object.keys(packagedDirectories),["module","templates","styles","lang","assets"]);
+  assert(!packagedFiles.some(path=>path.startsWith("experiments")));
   for(const file of ["../system.json","../ballistic-asphalt.mjs"])assert.doesNotMatch(await read(file),/experiments|practice-cockpit/);
 });
 

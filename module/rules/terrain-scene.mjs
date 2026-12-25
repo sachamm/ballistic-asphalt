@@ -115,8 +115,8 @@ export function waterSubmerges(regions,pose,shape,cell=0.25) {
   });
 }
 
-// Classic p. 24: no maneuver with an original, unmodified difficulty over D3
-// can be made in water. Braking is a maneuver on the deceleration chart
+// Classic p. 24: water rules out any maneuver rated above D3 before
+// modifiers. Braking is a maneuver on the deceleration chart
 // (p. 8), so braking harder than D3 is refused too. The sheet shows the first
 // sentence; the service refusal repeats it and names the refused difficulty.
 export const WATER_MANEUVER_CAP=3;

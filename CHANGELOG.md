@@ -34,6 +34,11 @@
   clouds block it, and in daylight it does nothing. A blinded driver's
   maneuvers are harder, and someone blinded by both a flash and a searchlight
   takes the -10 only once.
+- Dropping a sidecar breaks any link between its weapons and the cycle's for
+  good: the link must be replaced, not just set up again. A single-weapon aiming
+  computer now treats the sidecar's mounts as different positions from the
+  cycle's, and an aiming aid on a lost sidecar no longer helps area sweeps or
+  the grenade launcher.
 - Concussion grenades now handle every kind of cover themselves: an open door,
   a window or a "peeking" mark adds 3 to the effect roll, as does armor worn
   down to nothing on the side the blast hits; a sidecar's own armor protects

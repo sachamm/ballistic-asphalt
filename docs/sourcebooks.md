@@ -96,6 +96,9 @@ Atlases also support GURPS; identify Classic mechanical content separately from
 setting prose and GURPS procedures. Audit other periodicals and official errata
 in a further bibliography pass rather than assuming ADQ is exhaustive.
 
+The [guide and road atlas audit](guide-atlas-audit.md) records which of these titles
+have been audited, the rules found in them and what is still missing.
+
 ## Scenarios, arenas and map supplements
 
 - Convoy; Mean Streets; The AADA Duel Circuit: L'Outrance.
