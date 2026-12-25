@@ -9,6 +9,7 @@ import {choice} from "../rules/validation.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {armoredVestCompatible} from "../rules/personal-vests.mjs";
 import {chargeCampaign} from "./funds.mjs";
+import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
 export async function personalEquipment(actor,action,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change the loadout.");
   if(state.active)throw new Error("Change personal loadouts between encounters.");
@@ -17,8 +18,9 @@ export async function personalEquipment(actor,action,payload,state,user) {
     const item=actor.items.get(payload.itemId),path=item?.system.kind==="personalPowerPack"?"power":item?.system.personalBeam?"personalPower":null;
     if(!path)throw new Error("Choose a personal power pack or beam rifle.");
     if(item.system.disposable)throw new Error("A one-shot beam tube cannot be recharged. Replace it.");
-    await item.update({[`system.${path}.value`]:item.system[path].max});
-    await actor.update({"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"personalRecharge",name:item.name,note:payload.note}]});return `${actor.name}: ${item.name} recharge recorded by GM: ${payload.note}.`;
+    const log=[...(actor.system.campaign?.log??[]),{kind:"personalRecharge",name:item.name,note:payload.note}],full=item.system[path].max;
+    // The charge and its log entry in one update of the character, read back (#35).
+    await savePerson(actor,{"system.campaign.log":log,items:[itemPatch(item,{[`system.${path}.value`]:full})]},()=>item.system[path].value===full&&(actor.system.campaign?.log?.length??0)===log.length,`the recharge of ${item.name}`);return `${actor.name}: ${item.name} recharge recorded by GM: ${payload.note}.`;
   }
   if(["setupPersonalClip","buyPersonalClip"].includes(action)) {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon"||!weapon.system.personal)throw new Error("Select a personal weapon for the spare clip.");
@@ -36,7 +38,10 @@ export async function personalEquipment(actor,action,payload,state,user) {
     const missing=data.ammunition.max-data.ammunition.value,cost=missing*preset.system.ammoCost;
     if(missing<=0)throw new Error("This weapon or clip is already full.");
     await chargeCampaign(actor,{cost,kind:"personalAmmunition",name:item.name,insufficient:`Insufficient campaign funds; ammunition costs $${cost}.`});
-    await item.update({"system.ammunition.value":data.ammunition.max});return `${actor.name}: ${missing} rounds purchased for $${cost}.`;
+    // The funds are already charged (their own keyed write), so a refused refill says so instead of reporting rounds (#35).
+    const unsaved=await tryPerson(actor,{items:[itemPatch(item,{"system.ammunition.value":data.ammunition.max})]},()=>item.system.ammunition.value===data.ammunition.max);
+    if(unsaved)throw new Error(`${actor.name}: $${cost} was charged, but the ${missing} rounds for ${item.name} ${unsaved.replace("could not be saved","could not be added")}. Do not buy them again: the GM adds the rounds or refunds the charge.`);
+    return `${actor.name}: ${missing} rounds purchased for $${cost}.`;
   }
   if(action==="removePersonal") {
     const item=actor.items.get(payload.itemId);if(!item?.system.personal)throw new Error("Choose a personal equipment record.");
@@ -48,11 +53,12 @@ export async function personalEquipment(actor,action,payload,state,user) {
     if(item.id===actor.system.wornFireSuit)throw new Error("Take off this fire suit before removing its loadout record.");
     if(item.system.personalVision&&item.system.wearMode==="worn")throw new Error("Remove this face equipment before removing its loadout record.");
     if(item.system.kind==="personalPortableMedikit"&&item.system.wearMode==="worn")throw new Error("Take off this portable medical kit before removing its loadout record.");
+    if(item.system.kind==="personalFieldRadio"&&item.system.wearMode==="worn")throw new Error("Take off this field radio before removing its loadout record.");
     await actor.deleteEmbeddedDocuments("Item",[item.id]);return `${actor.name}: ${item.name} removed from the loadout; no sale proceeds credited.`;
   }
   const preset=foundry.utils.deepClone(requireAllowedPreset(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")],worldPublications()));
   if(preset.system.kind==="personalGrenade") {const config=grenadeFuseConfig({fuse:payload.impactFuse===true?"impact":"timer",delay:payload.grenadeDelay??1,baseCost:preset.system.cost});preset.system.grenadeDelay=config.delay;preset.system.grenadeFuse=config.fuse;preset.system.cost=config.totalCost;}
-  if(["personalBackpack","personalVest","personalPortableMedikit"].includes(preset.system.kind)&&payload.initialMode==="worn") {
+  if(["personalBackpack","personalVest","personalPortableMedikit","personalFieldRadio"].includes(preset.system.kind)&&payload.initialMode==="worn") {
     if(actor.items.some(item=>item.system.kind===preset.system.kind&&item.system.wearMode==="worn"))throw new Error("This profile permits one worn item of this kind.");
     if(preset.system.vestArmored&&!armoredVestCompatible(actor.system))throw new Error("An armored vest cannot be worn over heavy or impact body armor.");
     preset.system.wearMode="worn";preset.system.ge=preset.system.kind==="personalBackpack"?0:3;

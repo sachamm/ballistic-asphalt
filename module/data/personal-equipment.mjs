@@ -70,4 +70,7 @@ for(const [key,values] of Object.entries({
 // Compendium p. 47: a video camera to carry (1 GE) or, for $200 more, mount on a helmet (no bulk). The book gives it
 // no game effect; its use is the referee's to judge.
 for(const [key,name,cost,ge] of [["portableCamera","Hand-held video camera",400,1],["helmetCamera","Helmet-mounted video camera",600,0]])PERSONAL_PRESETS[key]={name,type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalCamera",cost,ge,wearMode:"carried",durability:{value:1,max:1}}};
+// Compendium p. 47: a long-range radio for people on foot, $500, 3 GE, 1 DP. Worn on the back, it is struck first on a
+// roll of 1 when its wearer is hit (module/rules/personal-gear.mjs). Its 25-mile range has no rule of its own.
+PERSONAL_PRESETS.fieldRadio={name:"Long-range field radio",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalFieldRadio",repairClass:"radio",cost:500,ge:3,wearMode:"carried",durability:{value:1,max:1}}};
 for(const [key,preset] of Object.entries(PERSONAL_PRESETS))preset.system.personalProfile=key;

@@ -8,6 +8,7 @@ import {plantPrice} from "../rules/construction.mjs";
 import {fuelTankItem,fuelTankPrice} from "../rules/gasoline.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {inventoryService,transferInventory} from "./inventory-service.mjs";
+import {POWER_OPERATIONS,powerService} from "./power-supply.mjs";
 import {removeSidecar} from "./sidecar-removal.mjs";
 import {removeArmor} from "./armor-removal.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
@@ -26,6 +27,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   // Players run refit on their own cars (Sacha, 2026-12-24); the active GM's client checks, rolls and writes.
   assertRefitRequester(actor,user);
   if(state.active)throw new Error("Resolve service work between encounters.");
+  if(POWER_OPERATIONS.includes(payload.operation))return powerService(actor,payload);
   const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor"],"service operation");
   if(action==="transferStock")return transferInventory(actor,payload,user);
   const person=game.actors.get(payload.person);

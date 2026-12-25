@@ -10,9 +10,10 @@ import {fireSuitExposure,wornFireSuit} from "../rules/fire-suits.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
-import {wornPortableKit} from "../rules/personal-gear.mjs";
+import {wornPortableKit,fieldRadioItem} from "../rules/personal-gear.mjs";
 import {activeTripodShield,tripodShieldInterception} from "../rules/personal-tripods.mjs";
 import {stepDone,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
+import {savePerson,tryPerson} from "./person-update.mjs";
 const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
@@ -42,7 +43,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   if(kit) {
     const die=finite(kitInterceptionDie??(await new Roll("1d6").evaluate()).total,"Portable kit interception die",{min:1,max:6,integer:true}),absorbed=die===1?Math.min(kit.system.durability.value,amount):0;
     if(absorbed)change(kit,{"system.durability.value":kit.system.durability.value-absorbed});amount-=absorbed;
-    kitReport=`portable kit 1d6 ${die}, ${absorbed} damage intercepted`;
+    kitReport=`${fieldRadioItem(kit)?"field radio":"portable kit"} 1d6 ${die}, ${absorbed} damage intercepted`;
   }
   const vest=!bypassArmor&&weaponHit&&amount>0?wornArmoredVest(person):null;
   if(vest) {
@@ -112,13 +113,19 @@ export async function medicalAction(patient,action,payload,state,user,roll) {
     const result=firstAid({health:patient.system.health.value,medical,encounter:state.id,at:phaseStamp(state),dice:(await roll("2d6")).total,level:characterSkill(helper.system,"paramedic"),modifier:equipmentBonus,wounded:helper.system.health.value===2});
     Object.assign(medical,{attempted:patient.system.health.value===0||medical.attempted,stable:result.stable,dead:result.dead,responsive:result.responsive});
     medical.log=[...(medical.log??[]),{action,helper:helper.id,equipmentBonus,dice:result.dice,total:result.total,success:result.success,encounter:state.id,at:phaseStamp(state)}];
-    await patient.update({"system.medical":replace(medical)});
+    // The roll is made; the casualty's record is read back (#35). Unsaved, nothing changed and the attempt does not count.
+    const entries=medical.log.length;
+    await savePerson(patient,{"system.medical":replace(medical)},()=>(patient.system.medical?.log?.length??0)===entries&&Boolean(patient.system.medical.stable)===Boolean(medical.stable)&&Boolean(patient.system.medical.dead)===Boolean(medical.dead),"the first-aid result (its roll is discarded)");
+    let pointsNote=result.points?" Two Paramedic skill points awarded.":"";
     if(result.points) {
       const campaign=copy(helper.system.campaign);campaign.skillPoints??=[];campaign.log??=[];
       const entry=campaign.skillPoints.find(entry=>entry.key==="paramedic");if(entry)entry.points+=2;else campaign.skillPoints.push({key:"paramedic",points:2});
-      campaign.log.push({action:"firstAid",patient:patient.id,points:2});await helper.update({"system.campaign":campaign});
+      campaign.log.push({action:"firstAid",patient:patient.id,points:2});
+      // A second character, so a second update: the treatment stands either way, and unsaved points are named for the GM.
+      const unsaved=await tryPerson(helper,{"system.campaign":campaign},()=>(helper.system.campaign?.log?.length??0)===campaign.log.length);
+      if(unsaved)pointsNote=` ${helper.name}'s two Paramedic skill points ${unsaved}; the GM adds them by hand.`;
     }
-    return `${helper.name}: first aid 2d6 ${result.dice}${equipmentBonus?`, equipment +${equipmentBonus}`:""}, total ${result.total}, ${result.success?"success":"failure"}. ${patient.name}: ${statusText(patient.system.health.value,medical)}; DP unchanged.${result.points?" Two Paramedic skill points awarded.":""}`;
+    return `${helper.name}: first aid 2d6 ${result.dice}${equipmentBonus?`, equipment +${equipmentBonus}`:""}, total ${result.total}, ${result.success?"success":"failure"}. ${patient.name}: ${statusText(patient.system.health.value,medical)}; DP unchanged.${pointsNote}`;
   }
   if(action==="recoverPerson") {
     if(state.active)throw new Error("Record recovery time between encounters.");

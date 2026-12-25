@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Electric vehicles now use charge on trips between encounters, and can be
+  recharged for $1 per five power units (Classic p. 50). Both are under Campaign
+  service on the vehicle sheet. Before, a drained power unit couldn't be
+  recharged.
 - A vault now lands on its roof or its wheels, depending on how far it flies
   (Classic p. 18), at the speed it began at. Only the tires on the side it goes
   over are damaged when it takes off, and its driver can't change speed in the
@@ -78,6 +82,10 @@
   a long-range radio, a loudspeaker system, a tow bar, two vehicle video
   cameras, and a hand-held and a helmet camera for people on foot. They can be
   bought, carried and damaged; what they do in play is the referee's call.
+- Compendium passenger bunks (p. 90), which fit only a van, and a long-range
+  field radio for people on foot (p. 47). Worn on the back, the radio is
+  struck first on a roll of 1 when its wearer is hit, like the worn medical
+  kit; a person wears one of the two at a time.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off
   within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
   vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2
@@ -85,6 +93,11 @@
   paint, for the rest of the turn and three more. Inside a vehicle, the same
   roll puts out only that vehicle's fire. All four status grenades are now
   available.
+- Personal equipment actions (backpacks, vests, kits, masks and goggles, body
+  armor, recharging, cleaning) now save the item and the character together.
+  If the save is refused, nothing changes and the request says so, instead of
+  reporting it done with the turn's action spent. A timed change whose last
+  step is not saved stays pending and is tried again at the next phase end.
 - Tear gas grenades work: an irritant gas capsule (or launcher round) leaves a
   1-inch cloud for a minute. Each turn, anyone on foot or riding a cycle in it
   rolls once, at the end of their first phase inside: knocked out for five

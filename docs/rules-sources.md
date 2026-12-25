@@ -7781,6 +7781,26 @@ character sheet with the doors and seats.
 
 Tests: `tests/change-driver.test.mjs`.
 
+## Charge for trips and recharges (Classic p. 50)
+
+- *Trips.* Each mile uses full charge x speed / (top speed x 100). A full charge
+  lasts 100 miles at top speed. The owner records the miles and speed between
+  encounters. A trip the charge can't cover is refused, with the miles it can.
+- *Recharges.* $1 for every five units from the vehicle's service funds, and ten
+  minutes. It always fills the power unit.
+
+*Our readings:* a trip's use is rounded up to a whole unit, because charge is
+kept in whole units. Driving during an encounter uses none: a one-second turn
+at top speed is a few hundredths of a percent of the charge.
+
+*Not settled:* the page also says a vehicle goes about 200 miles at 60% of top
+speed. Its formula gives 167, and the formula is what we use. The extra drain above
+a power unit's top speed waits until something can take a vehicle past it. Where a
+recharge is for sale is left to the GM.
+
+Pure rules: `module/rules/power-supply.mjs`. Service:
+`module/services/power-supply.mjs`. Tests: `tests/power-supply.test.mjs`.
+
 ## Where a vault lands (Classic p. 18)
 
 A vault flies 1-6 inches and turns two sides for each, so after an odd number it
@@ -8032,3 +8052,38 @@ Rules: `construction` in `module/rules/construction.mjs`, `fuelTankPart` and
 `beamBatteryPart` in `module/rules/gasoline.mjs`. Service: the `fuelTank` and
 `beamBattery` commands and `buildVehicle` in `module/services/gameplay.mjs`.
 Tests: `tests/gasoline-design.test.mjs`.
+
+## Bunks and the field radio, December 25, 2026 (Issue #27, step 2)
+
+Source: Compendium, second edition (1990), pp. 90 and 47. Hidden in a world until its GM allows the publication.
+Each number was read from the entry on its page; names and descriptions are ours. These are two of the four rows
+that the carried-gear section above left out because each needed a rule.
+
+| Key | Page | Cost | Weight or bulk | Spaces | Damage points | Rule |
+|---|---|---|---|---|---|---|
+| `bunk` | 90 | $500 | 100 lb | 2 | 1 | One for each passenger; only in a van or larger body; may use cargo space |
+| `fieldRadio` | 47 | $500 | 3 GE | n/a | 1 | Worn on the back; struck first on a 1 when its wearer is hit |
+
+**Bunks.** A design that holds a bunk, installed or in cargo space, is refused unless its body is a van, the
+largest body built so far. The larger bodies of #28 join `BUNK_BODIES` as they arrive. The book prints no damage
+points for a bunk; it holds 1 like the other carried gear. It has no other effect in play.
+
+**Field radio.** The book gives it the worn medical kit's rule (Classic p. 46) in the same words, so it uses the
+same code: when a weapon hit injures the wearer, one die is rolled, and on a 1 the radio takes the damage first, up
+to its 1 damage point, and the rest goes on to the wearer. Falls, collisions and fire exposure are not such hits. A
+destroyed radio is no longer rolled for.
+
+Choices made here:
+
+- The radio and the portable medical kit are both worn like a backpack, so a person wears one of them at a time.
+  The book states no limit; this keeps one worn back unit and one die for it. A carried one is unaffected.
+- Putting the radio on or taking it off uses the kit's two-second change. The book gives the radio no time of its
+  own.
+- The radio is 3 GE worn or carried; the book prints one figure.
+- Its 25-mile range and what can be said over it are for the referee, as with the vehicle radio.
+
+Rules: `module/rules/personal-gear.mjs`, `module/rules/construction.mjs`. Data: `module/data/equipment.mjs`,
+`module/data/personal-equipment.mjs`. Tests: `tests/compendium-bunks-field-radio.test.mjs`.
+
+Still left out of step 2: the satellite station (p. 90), which needs set-up time, exposure while set up and a roof
+limit. Training paint rounds (p. 90) belong with the ammunition variants of step 3.
