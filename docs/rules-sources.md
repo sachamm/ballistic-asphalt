@@ -9985,3 +9985,7 @@ Source: Compendium, second edition (1990), p. 92, and p. 88 for software. Each n
 - The protector is a part with 1 DP. Destroyed or packed as cargo, it saves nothing. It is not itself lost with the
   power plant.
 - While it has no power, a saved part takes no damage: a hit passes it by as it would a destroyed part.
+- A part lost because its armor facing is gone (a ram face, a brush blade, bumper spikes) is destroyed even when
+  the power plant goes in the same moment.
+- For software, the protector counts if it is working when the power plant is hit.
+- A saved part packed as cargo is no longer wired in: it loses its mark and stays at 0 DP.
