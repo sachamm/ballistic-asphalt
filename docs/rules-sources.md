@@ -6155,9 +6155,9 @@ by pattern rather than rendered.
 **Limit: a copied car can feed its parts to the original.** This came up in
 #261's review and is not closed. Clearing a new copy's service record keeps
 the rest of the vehicle, including its fitted parts and armor. So a player
-who may create actors can copy a car they own, then take the copy's parts off
-or sell them through the ordinary refit services, and transfer the stored
-parts to the original car. Each step still takes the GM's rolls and the
+who may create actors can copy a car they own, take the copy's parts off
+through the ordinary refit services and transfer them to the original car, or
+sell them to build up the copy's funds. Each step still takes the GM's rolls and the
 normal service time, and a sale credits only the copy's own funds, but the
 parts themselves are duplicated. By default only Assistant GMs and GMs may
 create actors (Foundry's "Create New Actors" permission, `ACTOR_CREATE` in
@@ -6252,7 +6252,7 @@ used:
 merged PR. Results are in each PR.
 
 **Not checked in live Foundry.** Only the December 3 weapon purchase was run
-live (see `docs/live-verification.md`). Nothing since then has been:
+live (see [live verification](live-verification.md)). Nothing since then has been:
 - the GM query round trip and its report card;
 - the purchase, change, removal, sale and installation sheet controls for
   accessories, armor, magazines, power units, sidecars, suspension, tires, armor
