@@ -336,7 +336,7 @@ export async function resolveGmQuery(data,{user}={}) {
 const unanswered=error=>/operation has timed out|has disconnected/i.test(String(error?.message??""));
 async function askGM(gm,name,data,uncertain) {
   try{return await gm.query(name,data,{timeout:120000});}
-  catch(error){if(unanswered(error))throw new Error(uncertain);throw error;}
+  catch(error){if(unanswered(error))throw new Error(uncertain,{cause:error});throw error;}
 }
 export async function requestGmQuery(action,actorUuid,payload={}) {
   const gm=game.users.activeGM;
@@ -364,6 +364,12 @@ function terrainOperation(operation) {
     throw new Error("A terrain save carries only the terrain form's own save marker as an update option.");
   return {[ID]:{terrainWrite:marker}};
 }
+// A snapshot is the text terrainTagRecord returns, or none. Anything else is refused, never read as "no check".
+function terrainSnapshot(snapshot) {
+  if(snapshot===null||snapshot===undefined)return null;
+  if(typeof snapshot!=="string")throw new Error("A terrain snapshot is the text terrainTagRecord returns.");
+  return snapshot;
+}
 export async function resolveTerrainQuery(data,{user}={}) {
   const requester=game.users.get(user?.id);
   if(!requester)throw new Error("The authenticated requesting user is unavailable.");
@@ -374,7 +380,7 @@ export async function resolveTerrainQuery(data,{user}={}) {
   const region=typeof data?.regionUuid==="string"?foundry.utils.fromUuidSync(data.regionUuid):null;
   if(region?.documentName!=="Region")throw new Error(TERRAIN_NOT_REGION);
   const operation=terrainOperation(data.operation);
-  const snapshot=typeof data.snapshot==="string"?data.snapshot:null;
+  const snapshot=terrainSnapshot(data.snapshot);
   const saved=await serialGM(()=>configureTerrainRegion(region,data.terrain,requester,{snapshot,operation}));
   return saved?.uuid??region.uuid;
 }
@@ -385,7 +391,7 @@ export async function requestTerrainWrite(region,terrain,{snapshot=null,operatio
   if(!region||region.documentName!=="Region")throw new Error(TERRAIN_NOT_REGION);
   if(typeof terrain==="function")throw new Error("A terrain revision runs only on the GM's own queue; send the tag itself.");
   if(terrain===undefined)throw new Error(TERRAIN_TAG_REQUIRED);
-  if(snapshot!==null&&typeof snapshot!=="string")throw new Error("A terrain snapshot is the text terrainTagRecord returns.");
+  snapshot=terrainSnapshot(snapshot);
   operation=terrainOperation(operation);
   const gm=game.users.activeGM;
   if(!gm)throw new Error("A connected GM is required to save terrain. Nothing was changed.");
@@ -399,16 +405,16 @@ export async function requestTerrainWrite(region,terrain,{snapshot=null,operatio
 // snapshot for the stale-view check and the form's save marker. The read-back always runs (confirm: true is accepted),
 // and extra changes in the same update stay with the system's own services. A user, when still passed, must be the
 // one calling. Anything else is refused rather than dropped.
-export function configureTerrainFromApi(region,data,...rest) {
+export async function configureTerrainFromApi(region,data,...rest) {
   if(rest.length>2)throw new Error("configureTerrainRegion takes the Region, the terrain tag and an options object.");
   // The former (region, data, user, options) form: the user must be the one calling.
   if(rest.length===2||rest[0]?.documentName==="User") {
     const user=rest.shift();
-    if(user&&user.id!==game.user?.id)throw new Error("configureTerrainRegion saves as the user running it; it can't save for another user.");
+    if(user!==null&&user!==undefined&&user?.id!==game.user?.id)throw new Error("configureTerrainRegion saves as the user running it; it can't save for another user.");
   }
   const options=rest[0]??{};
   if(typeof options!=="object"||Array.isArray(options))throw new Error("configureTerrainRegion's options must be an object.");
-  const unsupported=Object.keys(options).filter(key=>!["snapshot","operation","confirm"].includes(key)||key==="confirm"&&options.confirm!==true);
+  const unsupported=Object.keys(options).filter(key=>!["snapshot","operation","confirm"].includes(key)||key==="confirm"&&options.confirm!==true&&options.confirm!==undefined);
   if(unsupported.length)throw new Error(`configureTerrainRegion no longer takes ${unsupported.join(", ")}: the save is written on the active GM's queue and always read back; pass only snapshot and the form's operation marker.`);
   return requestTerrainWrite(region,data,{snapshot:options.snapshot??null,operation:options.operation??null});
 }

@@ -105,13 +105,20 @@ test("the API forwards a snapshot and the form's marker, accepts the former user
   // The former (region, data, user, options) form, with the calling user.
   await configureTerrainFromApi(creek,{kind:"water",depthFeet:2},second,{snapshot:terrainTagRecord(creek),confirm:true});
   assert.deepEqual(tag(creek),{kind:"water",depthFeet:2});
+  // The form's marker crosses the query into the update options; confirm left undefined by a wrapper is accepted.
+  await configureTerrainFromApi(creek,{kind:"water",depthFeet:3},{operation:{"ballistic-asphalt":{terrainWrite:"w3"}},confirm:undefined});
+  assert.deepEqual(writes.at(-1).options,{"ballistic-asphalt":{terrainWrite:"w3"}});
   await configureTerrainFromApi(creek,null,second);
   assert.equal(tag(creek),undefined);
-  assert.throws(()=>configureTerrainFromApi(creek,{kind:"debris"},gm),/can't save for another user/);
-  assert.throws(()=>configureTerrainFromApi(creek,{kind:"debris"},{also:{name:"x"}}),/no longer takes also/);
-  assert.throws(()=>configureTerrainFromApi(creek,{kind:"debris"},{confirm:false}),/no longer takes confirm/);
-  assert.throws(()=>configureTerrainFromApi(creek,{kind:"debris"},{snapshot:stale,colour:"red"}),/no longer takes colour/);
-  assert.throws(()=>configureTerrainFromApi(creek,{kind:"debris"},second,{},{}),/takes the Region, the terrain tag and an options object/);
+  // Refusals come back as a rejected promise, never a synchronous throw.
+  const refused=configureTerrainFromApi(creek,{kind:"debris"},{confirm:false});
+  assert.ok(refused instanceof Promise);
+  await assert.rejects(refused,/no longer takes confirm/);
+  await assert.rejects(configureTerrainFromApi(creek,{kind:"debris"},gm),/can't save for another user/);
+  await assert.rejects(configureTerrainFromApi(creek,{kind:"debris"},{also:{name:"x"}}),/no longer takes also/);
+  await assert.rejects(configureTerrainFromApi(creek,{kind:"debris"},{confirm:false}),/no longer takes confirm/);
+  await assert.rejects(configureTerrainFromApi(creek,{kind:"debris"},{snapshot:stale,colour:"red"}),/no longer takes colour/);
+  await assert.rejects(configureTerrainFromApi(creek,{kind:"debris"},second,{},{}),/takes the Region, the terrain tag and an options object/);
   assert.equal(tag(creek),undefined);
 });
 
@@ -121,6 +128,9 @@ test("a terrain request carries only the form's save marker as an update option"
   for(const operation of [{diff:false},{"ballistic-asphalt":{terrainWrite:"w1"},render:false},{"ballistic-asphalt":{terrainWrite:"w1",other:1}},{"ballistic-asphalt":{terrainWrite:""}},["x"]])
     await assert.rejects(resolveTerrainQuery({regionUuid:creek.uuid,terrain:{kind:"debris"},operation},{user:second}),/carries only the terrain form's own save marker/);
   await assert.rejects(requestTerrainWrite(creek,{kind:"debris"},{operation:{noHook:true}}),/carries only the terrain form's own save marker/);
+  // A snapshot that isn't terrainTagRecord's text is refused on both paths, never read as "no check".
+  await assert.rejects(resolveTerrainQuery({regionUuid:creek.uuid,terrain:{kind:"debris"},snapshot:{kind:"water"}},{user:second}),/A terrain snapshot is the text terrainTagRecord returns/);
+  await assert.rejects(requestTerrainWrite(creek,{kind:"debris"},{snapshot:{kind:"water"}}),/A terrain snapshot is the text terrainTagRecord returns/);
   assert.equal(writes.length,0);
   await resolveTerrainQuery({regionUuid:creek.uuid,terrain:{kind:"debris"},operation:{"ballistic-asphalt":{terrainWrite:"w2"}}},{user:second});
   assert.deepEqual(writes[0].options,{"ballistic-asphalt":{terrainWrite:"w2"}});
