@@ -10,7 +10,7 @@ import {tireCondition} from "../rules/tires.mjs";
 import {wheelguardConstruction,DECOY_GUARD} from "../rules/wheelguards.mjs";
 import {ARMOR} from "../rules/construction.mjs";
 import {finite} from "../rules/validation.mjs";
-import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits,componentArmorLeft} from "../rules/component-armor.mjs";
+import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits,componentArmorLeft,componentArmorSet} from "../rules/component-armor.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationErrors,fireInsulationFits} from "../rules/fire-insulation.mjs";
 import {HUB_KIND,HUB_SOURCE,hubConstruction,installedHubs} from "../rules/armored-hubs.mjs";
 import {POD_KIND,POD_SOURCE,POD_SIDES,POD_TOP,POD_MOUNTS,POD_ARMOR_MAX,bodyPodCapacity,installedPods,podWorking,workingPodOn,podOn,podWeapons,podded,podErrors} from "../rules/weapon-pods.mjs";
@@ -61,14 +61,25 @@ export async function configureComponentArmor(actor,payload,state,{allowed=true}
   if(!allowed)throw new Error(COMPONENT_ARMOR_AFTER_BUILD);
   const item=actor.items.get(payload.itemId);
   if(!item||item.system.location==="cargo"||!componentArmorFits(item))throw new Error("Choose an installed weapon or the power plant.");
-  const fitted=finite(payload.points,"Component armor points",{min:0,max:COMPONENT_ARMOR_MAX,integer:true}),before=componentArmorFitted(item.system);
+  const fitted=finite(payload.points,"Component armor points",{min:0,max:COMPONENT_ARMOR_MAX,integer:true});
   if(fitted)requireAllowedSource("Component armor",COMPONENT_ARMOR_SOURCE,worldPublications());
-  const proposed=actor.items.contents.map(other=>({type:other.type,system:other.id===item.id?{...other.system,componentArmor:{value:fitted,max:fitted}}:other.system}));
+  // A linked set of identical weapons on one mount shares its armor (p. 85): `linked` armors the whole set, and a
+  // change to one weapon of a set already armored is made to the others too, so their points stay the same.
+  const mates=componentArmorSet(actor.items.contents,item).slice(1);
+  const targets=[item,...mates.filter(other=>payload.linked===true||(fitted>0&&componentArmorFitted(other.system)>0))];
+  if(payload.linked===true&&!mates.length)throw new Error("This weapon has no identical weapon linked to it on the same mount.");
+  const proposed=actor.items.contents.map(other=>({id:other.id,type:other.type,system:targets.includes(other)?{...other.system,componentArmor:{value:fitted,max:fitted}}:other.system}));
   const errors=componentArmorErrors(proposed,{cycle:vehicleFamily(actor.system.design.body)==="cycle"});
-  if(fitted&&fireInsulated(item.system))throw new Error("A part carries fire insulation or component armor, not both.");
+  if(fitted&&targets.some(other=>fireInsulated(other.system)))throw new Error("A part carries fire insulation or component armor, not both.");
   if(fitted&&errors.length)throw new Error(errors[0]);
-  const left=before?Math.min(componentArmorLeft(item.system),fitted):fitted;
-  await item.update({"system.componentArmor":{value:left,max:fitted}});
+  const wanted=new Map(targets.map(other=>[other.id,{value:componentArmorFitted(other.system)?Math.min(componentArmorLeft(other.system),fitted):fitted,max:fitted}]));
+  const left=wanted.get(item.id).value;
+  if(targets.length===1)await item.update({"system.componentArmor":wanted.get(item.id)});
+  else {
+    await actor.updateEmbeddedDocuments("Item",targets.map(other=>({_id:other.id,"system.componentArmor":wanted.get(other.id)})));
+    if(targets.some(other=>componentArmorFitted(other.system)!==fitted||componentArmorLeft(other.system)!==wanted.get(other.id).value))throw new Error(`The component armor of ${item.name} and its linked set was not saved as asked; check each weapon.`);
+    return fitted?`${item.name} and ${targets.length-1} linked with it: ${fitted} ${fitted===1?"point":"points"} of component armor each, sharing one space.`:`${item.name} and ${targets.length-1} linked with it: component armor removed.`;
+  }
   return fitted?`${item.name}: ${fitted} ${fitted===1?"point":"points"} of component armor fitted${left<fitted?` (${left} left)`:""}.`:`${item.name}: component armor removed.`;
 }
 
