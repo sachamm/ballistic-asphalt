@@ -5,7 +5,8 @@ import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {personalClip,installedClipBulk} from "../rules/personal-equipment.mjs";
 import {personalReloadVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
 import {privately} from "./gm-notice.mjs";
-import {encounterSceneId} from "./encounter-scene.mjs";
+import {countersOn,encounterCounters} from "./encounter-scene.mjs";
+import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function available(person,state) {
   if(person?.type!=="driver"||!controlsAvailable(person.system))throw new Error("Choose a conscious character.");
@@ -21,10 +22,10 @@ function occupiedVehicle(person,state) {
 function canHelp(person,helper,state,tokenPose) {
   const first=occupiedVehicle(person,state),second=occupiedVehicle(helper,state);
   if(first||second)return Boolean(first&&first.uuid===second?.uuid);
-  const foot=person.getActiveTokens(false,true).find(token=>token.parent.id===encounterSceneId(state)),other=helper.getActiveTokens(false,true).find(token=>token.parent.id===foot?.parent.id);
+  const foot=encounterCounters(person,state)[0],other=foot?countersOn(helper,foot.parent)[0]:undefined;
   if(!foot||!other)return false;
   const a=tokenPose(foot).pose,b=tokenPose(other).pose;
-  if(CONFIG.Canvas.polygonBackends.sight.testCollision({x:a.x*tokenPose(foot).scale,y:a.y*tokenPose(foot).scale},{x:b.x*tokenPose(other).scale,y:b.y*tokenPose(other).scale},{type:"sight",mode:"any"}))return false;
+  if(wallBlocksSight(wallsAt(foot),{x:a.x*tokenPose(foot).scale,y:a.y*tokenPose(foot).scale},{x:b.x*tokenPose(other).scale,y:b.y*tokenPose(other).scale}))return false;
   return Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))<=0.25+1e-8;
 }
 function reloadParts(person,operation) {

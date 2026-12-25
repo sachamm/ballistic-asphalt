@@ -12,6 +12,7 @@ import {choice,finite} from "../rules/validation.mjs";
 import {targetBearing} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
+import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this pedestrian to make a melee attack.");
   if(!state.active||!state.participants.includes(actor.uuid)||actor.system.onFoot===false||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use an on-foot participant in the current encounter phase.");
@@ -29,7 +30,7 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   if(person&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))throw new Error("Target an on-foot encounter participant.");
   if(!meleeAdjacent(first,second,shape))throw new Error("Stand in an adjacent occupied square before striking.");
   const scale=tokenPose(source).scale;
-  if(CONFIG.Canvas.polygonBackends.sight.testCollision({x:first.x*scale,y:first.y*scale},{x:second.x*scale,y:second.y*scale},{type:"sight",mode:"any"}))throw new Error("A wall blocks contact.");
+  if(wallBlocksSight(wallsAt(source),{x:first.x*scale,y:first.y*scale},{x:second.x*scale,y:second.y*scale}))throw new Error("A wall blocks contact.");
   // Classic p. 37's -4 is for being fired on, not for melee; prone in rubble
   // (a rubble Region or rubble cover) is still -5.
   const posture=person?pedestrianPosture(target,{tokenPose,fire:false}):{blocked:false,modifier:0};if(posture.blocked)throw new Error("The target is fully protected by cover.");

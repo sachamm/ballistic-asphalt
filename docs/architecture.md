@@ -264,17 +264,17 @@ Sacha's decision of 2026-12-23).
   names no counter uses the actor's counter on the encounter's scene when it
   has one there (`encounterCandidates`); several there are still refused, and
   with none there the scene refusal is given.
-- **The GM's view.** Foundry checks walls and sight, lists active counters
-  (`getActiveTokens`) and moves tokens on the canvas of the GM client that
-  resolves the command. So a command through a counter is also refused, with
-  the reason and a remedy (`gmViewBlocker`), while that client views another
-  scene, instead of being resolved against the wrong scene's walls or counters.
+- **The GM's view.** Native token movement (`verifyNativeTokenMovement`, used
+  by vehicle movement and evening-out) constrains a path with the canvas Token
+  placeable, which Foundry creates only for the scene the client views. So a
+  command through a counter is still refused, with the reason and a remedy
+  (`gmViewBlocker`), while the resolving GM client views another scene. See
+  "Reading another scene" below for what is read without the canvas.
 - **Phase processing** resolves while the GM views any scene, as debris
   placement already did. It reads the recorded scene's documents directly:
   road-field expiry and contact at phase end, pedestrian paint and oil, the
   records checked before a phase ends, and a weapon hit's pedestrian pose.
-  Wall checks inside phase processing (a mine burst's cover, for example)
-  still read the GM's canvas, as before this change.
+  Wall checks and counter lookups inside phase processing read it too (#218).
 - **Obstacles.** The obstacle guard from #145 uses the same scene. Pick-up and
   put-down are bound like any command, and an operation still pending at phase
   end completes on the encounter's scene, whatever scene the GM then views. The sheet's availability reads
@@ -288,6 +288,54 @@ Sacha's decision of 2026-12-23).
   handling use the primary GM's viewed scene.
   An encounter started while the GM views no scene (its participants are then
   every vehicle) records none either and behaves the same way.
+
+
+### Reading another scene (issue #218)
+
+What a client can read in Foundry v14 for a scene that is not on its canvas,
+checked in the installed 14.371 source:
+
+- **Walls.** Yes. Each Level document keeps its own edges (`Level#edges`).
+  `Scene#initializeEdges` builds them from the scene's Wall documents and the
+  scene bounds, for any scene, and the Wall documents keep them current after
+  that. `PointSourcePolygon.testCollision` takes the Level to test in and
+  falls back to `canvas.level` (the level the client views) only when none is
+  given.
+- **Counters.** Yes. `Actor#getDependentTokens({scenes})` lists an actor's
+  tokens on any scene. `Actor#getActiveTokens` is that list filtered to the
+  scene on the canvas, so it finds nothing elsewhere.
+- **Token placeables, vision and movement paths.** No. Token objects,
+  `TokenDocument#object`, vision sources and the movement path helpers that
+  check walls on a Token placeable exist only for the viewed scene. Edges that
+  only canvas placeables add (darkness sources, for example) are not on an
+  unviewed scene either.
+
+Since #218:
+
+- Every wall check (`wallBlocksSight` in `module/services/scene-walls.mjs`)
+  reads the walls of the counter's own scene and level. That covers lines of
+  fire for vehicle, hand, tripod and area-effect fire, melee contact,
+  searchlights, extinguishers, reload help, backpack and tripod reach, and a
+  burst's cover. On a scene with several levels this also stops a check from
+  reading the level the GM happens to view. A check that can't name a level on
+  an unviewed scene is refused with the reason.
+- Counter lookups in phase processing and in the vehicle rules that name no
+  counter (`encounterCounters` in `module/services/encounter-scene.mjs`) read
+  the encounter's recorded scene: automatic fire, burning oil under a
+  pedestrian, control rolls and the heading of travel, jumps and landings,
+  reload help, and finishing backpack access. Before, with the GM viewing
+  another scene, these found no counter and skipped or cancelled the work.
+- Grenade flight, edges, Regions (terrain, ramps, water, rubble, debris,
+  carried obstacles) and road drawings already read scene documents.
+- **Still bound to the viewed scene:** commands through a counter, because
+  vehicle movement and evening-out need the Token placeable. Lifting the guard
+  for the other commands alone would leave movement refused while firing
+  works, so the guard stays for all commands, as Sacha confirmed on
+  2026-12-23. Making movement work off the canvas would mean reimplementing
+  Foundry's wall-constrained movement path on documents.
+- **Outside encounters,** a few lookups still use the viewed scene by design:
+  laying down a backpack or tripod, resizing counters, and the GM's obstacle
+  correction use the counter on the canvas.
 
 ## Queued hit progress
 
