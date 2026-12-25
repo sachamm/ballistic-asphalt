@@ -38,7 +38,9 @@ const KIND_CLASSES=Object.freeze({
   smoke:"droppedGas",
   paint:"droppedGas",
   // The flame cloud weapons are listed with the dropped gases (Compendium 1990 p. 79).
-  flameCloud:"droppedGas"
+  flameCloud:"droppedGas",
+  // The chaff dispensers are listed with the dropped solids (Compendium 1990 pp. 79-80).
+  chaff:"droppedSolid"
 });
 // Plain projectile presets share one kind, so their heading comes from an exact
 // catalogue match. Rockets are recognized by their rocket repair class instead.
