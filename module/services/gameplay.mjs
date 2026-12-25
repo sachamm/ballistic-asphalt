@@ -61,6 +61,7 @@ import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
+import {componentFireDue,componentFireMark,componentIgnites} from "../rules/component-fire.mjs";
 import {FIRING_WEATHER,firingWeather} from "../rules/shot-conditions.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
@@ -1014,7 +1015,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   if(effect.tireDamage!=="0"&&!detonation)summaries.push(...await damageTires(actor,effect.tireDamage,{half:effect.tireHalf,control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
   if(effect.underbodyDamage!=="0"&&!detonation) {
     const damage=await roll(effect.underbodyDamage);
-    summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(actor,{side:"underbody",amount:damage.total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,controlAmount:zone.data.kind==="burningOil"?0:undefined,travelHeading:headingOf(at),inherit:inheritAt(at),controlAt:at,onLoss},state));
+    summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(actor,{side:"underbody",amount:damage.total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,flamingOil:zone.data.kind==="burningOil",controlAmount:zone.data.kind==="burningOil"?0:undefined,travelHeading:headingOf(at),inherit:inheritAt(at),controlAt:at,onLoss},state));
   }
   if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
   if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
@@ -1643,6 +1644,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     const update={};
     for(const entry of [record,record.far].filter(Boolean))Object.assign(update,{[`system.armor.${entry.side}.value`]:entry.to.plastic,[`system.armor.${entry.side}.metal`]:entry.to.metal});
     if(record.fire)update["system.turnState.fireEffects"]=[...(actor.system.turnState.fireEffects??[]),structuredClone(record.fire)];
+    const ignitable=componentFireMark(hit,plan.items.filter(entry=>entry.to.durability<entry.from.durability).map(entry=>actor.items.get(entry.id)).filter(Boolean),{turn:turnKey(state),previous:actor.system.turnState.componentFire});
+    if(ignitable)update["system.turnState.componentFire"]=replace(ignitable);
     const items=plan.items.map(entry=>itemChange(entry.id,Object.fromEntries(Object.entries(entry.to).map(([field,value])=>[ITEM_PATHS[field],value]))));
     // An unkeyed hit writes its items after, as before (a collision watches each write).
     if(progress&&items.length)update.items=items;
@@ -2089,7 +2092,10 @@ async function advancePhase(user,payload) {
     const skill=driver?.system.health.value>=2 ? driverAbility(actor,driver).skill : 0;
     const effects=(actor.system.turnState.fireEffects??[]).filter(effect=>effect.expires>=state.turn);
     const extinguisher=actor.items.find(item=>item.system.kind==="extinguisher"&&item.system.location!=="cargo"&&item.system.durability.value>0);
-    const fire=fireEndTurn({burning:actor.system.burning,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:extinguisher?.system.capacity??0,extinguisherRoll:(await roll("1d6")).total,explosive:actor.items.some(item=>item.type==="weapon"&&item.system.explosive&&ammunitionSupply(item.system).ammunition.value>0),explosionRoll:(await roll("1d6")).total});
+    // Classic p. 30: one roll for a power plant, flamethrower or flaming oil jet damaged this turn.
+    const fireChance=actor.system.burning?0:componentFireDue(actor.system.turnState.componentFire,turnKey(state)),fireDie=fireChance?(await roll("1d6")).total:null,componentIgnited=fireChance>0&&componentIgnites(fireChance,fireDie);
+    const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:extinguisher?.system.capacity??0,extinguisherRoll:(await roll("1d6")).total,explosive:actor.items.some(item=>item.type==="weapon"&&item.system.explosive&&ammunitionSupply(item.system).ammunition.value>0),explosionRoll:(await roll("1d6")).total});
+    if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
     // A vehicle's first explosion in the encounter is recorded in steps.
     // Before its effects, a pending note is saved, so an attempt interrupted
     // part-way still tells the GM to check the vehicle. The update that

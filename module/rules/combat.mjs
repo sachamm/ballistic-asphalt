@@ -123,10 +123,11 @@ export function damageLayers(amount, layers, { collision = false, selections = [
   return { changes, events, remaining: amount };
 }
 
-export function fireEndTurn({ burning, ignition = 0, ignitionRoll = 12, extinguisher = 0, extinguisherRoll = 6, explosive = false, explosionRoll = 6, fireproof = false }) {
+export function fireEndTurn({ burning, ignition = 0, ignitionRoll = 12, extinguisher = 0, extinguisherRoll = 6, explosive = false, explosionRoll = 6, fireproof = false, componentIgnited = false }) {
   finite(ignitionRoll, "Ignition roll", { min: 2, max: 12, integer: true });
   for (const value of [extinguisherRoll, explosionRoll]) finite(value, "Fire die", { min: 1, max: 6, integer: true });
-  burning ||= !fireproof && ignition > 0 && ignitionRoll <= ignition;
+  // Damage to a fire-prone component (Classic p. 30) got past any fireproof armor already (p. 31).
+  burning ||= componentIgnited || !fireproof && ignition > 0 && ignitionRoll <= ignition;
   const extinguished = burning && extinguisher > 0 && extinguisherRoll <= extinguisher;
   burning &&= !extinguished;
   return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll === 1 };

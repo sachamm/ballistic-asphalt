@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A vehicle can catch fire when its power plant or a flame weapon is damaged
+  (Classic p. 30): 2 in 6 at the end of the turn, or 4 in 6 if a laser, a
+  flamethrower or flaming oil did it.
 - Shots follow three more Classic rules (pp. 25, 27-28). A pedestrian standing
   in the line of fire now blocks it, as a vehicle does. The GM can set rain (-2)
   or heavy rain and fog (-3) for the encounter; with night, only the worse one
