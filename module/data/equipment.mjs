@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Original preset names. Bare mechanics verified against Classic pp. 55-58.
+import {smokeLineCounters} from "../rules/smoke-rockets.mjs";
 import {presetAllowed,presetListLabel} from "../rules/publications.mjs";
 const reference = page => ({"ballistic-asphalt": {source: {publication: "classic-2014", page}}});
 const weapon = (page, name, toHit, damage, cost, weight, spaces, dp, shots, ammoCost, ammoWeight, extras = {}) => ({
@@ -260,6 +261,12 @@ Object.assign(AMMUNITION_VARIANTS, {
 // entries carry that book's page and need only that book allowed: antipersonnel (p. 27), high-density and
 // shaped-charge (p. 29), tracer, training and armor-piercing rockets (p. 30). Its incendiary round and squash-head
 // shell differ from the Compendium's and are not entered for these weapons.
+// Smoke and tear gas rockets (p. 81): no damage; a line of smoke counters, two for each die of the plain rocket
+// (module/rules/smoke-rockets.mjs). Smoke costs and weighs what the plain rocket does; tear gas costs twice as much.
+Object.assign(AMMUNITION_VARIANTS, {
+  smokeRocket: {label: "smoke warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 1, weightFactor: 1, noBurst: true, smokeLine: true},
+  tearGasRocket: {label: "tear gas warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 2, weightFactor: 1, noBurst: true, smokeLine: true, gasLoad: true}
+});
 const HELL_ROUNDS = {
   antipersonnel: {page: 27, weapons: ["lightGun", "heavyGun"]},
   highDensity: {page: 29, weapons: ["lightGun", "heavyGun"]},
@@ -303,6 +310,8 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   if (spec.antipersonnel) data.antipersonnel = true;
   if (spec.tracer) data.tracer = true;
   if (spec.training) data.training = true;
+  if (spec.smokeLine) data.smokeLine = smokeLineCounters(base.system.damage);
+  if (spec.gasLoad) data.gasLoad = true;
   if (spec.fireproofLess) data.fireproofLess = spec.fireproofLess === "bonus" ? diceIn(base.system.damage) * spec.perDie : spec.fireproofLess;
   if (spec.noBurst) { data.burst = false; delete data.burstRadius; }
   if (spec.fireModifier) data.fireModifier = (data.fireModifier ?? 0) + spec.fireModifier;

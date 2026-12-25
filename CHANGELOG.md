@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Smoke and tear gas rockets (Compendium, second edition, 1990, p. 81), for
+  worlds that allow it. Fired at a ground point, a rocket lays a line of
+  smoke or tear gas counters from the vehicle's side toward that point: two
+  counters for each die of the plain rocket. It does no damage.
 - The four vehicle weapons from Catalog from Hell (1992) are sold loaded
   with the rounds that book gives them: antipersonnel, high-density, tracer,
   shaped-charge, armor-piercing and training rounds, twelve entries in all.
