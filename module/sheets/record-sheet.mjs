@@ -120,6 +120,7 @@ import {repairableArmorTargets} from "../rules/armor-repair.mjs";
 import {MAX_FALL_INCHES} from "../rules/jumping.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorFits,componentArmorFitted,componentArmorLeft} from "../rules/component-armor.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationFits} from "../rules/fire-insulation.mjs";
+import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidingLaser,guidedRocket} from "../rules/laser-guidance.mjs";
 import {HUB_SOURCE,hubRows} from "../rules/armored-hubs.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
 const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){return `unavailable (${error.message})`;}};
@@ -461,6 +462,7 @@ function recordSheet(Base) {
         configureSeat: function(event,target) {const row=target.closest("li");return this._command("configureSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-seat-person]')?.value,harness:row.querySelector('[data-seat-harness]')?.checked});},
         configureFireInsulation: function(event,target) {return this._command("configureFireInsulation",{itemId:target.dataset.itemId,insulated:target.dataset.insulated==="true"});},
         configureWheelHub: function(event,target) {return this._command("configureWheelHub",{corner:target.dataset.corner,points:Number(target.closest("li").querySelector('[data-hub-points]')?.value)});},
+        configureLaserGuidance: function(event,target) {return this._command("configureLaserGuidance",{itemId:target.dataset.itemId,guided:target.dataset.guided==="true"});},
         configureComponentArmor: function(event,target) {return this._command("configureComponentArmor",{itemId:target.dataset.itemId,points:Number(target.closest("li").querySelector('[data-component-armor]')?.value)});},
         configureWheelguard: function(event,target) {const row=target.closest("li");return this._command("configureWheelguard",{itemId:target.dataset.itemId,corner:row.querySelector('[data-guard-corner]')?.value,plastic:Number(row.querySelector('[data-guard-plastic]')?.value),metal:Number(row.querySelector('[data-guard-metal]')?.value)});},
         configureGuardPair: function(event,target) {const row=target.closest("li");return this._command("configureGuardPair",{itemId:target.dataset.itemId,members:[...row.querySelectorAll('[data-guard-member]:checked')].map(input=>input.value),raised:row.querySelector('[data-guard-initial]')?.checked});},
@@ -1790,6 +1792,8 @@ function recordSheet(Base) {
         componentArmor:vehicle&&inspector?(rows=>vehicleFamily(document.system.design.body)==="cycle"?rows.filter(row=>row.fitted):rows.some(row=>row.fitted)||worldPublications().has(COMPONENT_ARMOR_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar&&componentArmorFits(item)).map(item=>({id:item.id,name:item.name,fitted:componentArmorFitted(item.system),left:componentArmorLeft(item.system),max:COMPONENT_ARMOR_MAX}))):[],
         // Armored hubs (Compendium 1990 p. 85): one row for each outside wheel that faces a side, on the same terms.
         armoredHubs:vehicle&&inspector?(rows=>rows.some(row=>row.fitted)||worldPublications().has(HUB_SOURCE.publication)?rows:[])(hubRows(document.system.design,document.items.contents,ARMOR[document.system.design.armorType]?.[1]??1)):[],
+        // Laser guidance (Compendium 1990 p. 83): the vehicle's lasers and rocket weapons, on the same terms.
+        laserGuidance:vehicle&&inspector?(rows=>rows.some(row=>row.guided)||worldPublications().has(GUIDANCE_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&(canGuide(item)||canBeGuided(item))).map(item=>({id:item.id,name:item.name,laser:canGuide(item),guided:canGuide(item)?guidingLaser(item.system):guidedRocket(item.system)}))):[],
         // Fire insulation (Compendium 1990 p. 86), on the same terms as component armor.
         fireInsulation:vehicle&&inspector?(rows=>vehicleFamily(document.system.design.body)==="cycle"?rows.filter(row=>row.insulated):rows.some(row=>row.insulated)||worldPublications().has(FIRE_INSULATION_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar&&fireInsulationFits(item)).map(item=>({id:item.id,name:item.name,insulated:fireInsulated(item.system)}))):[],
         wheelguards:vehicle?document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,corner:item.system.guardCorner||"Unassigned",plastic:item.system.guardArmor?.max??0,metal:item.system.guardMetal?.max??0,remaining:`${item.system.guardArmor?.value??0} armor + ${item.system.guardMetal?.value??0} metal`,positions:[...new Set(wheelPositions(document.system.design,document.system.design.wheels))].map(value=>({value,label:value,selected:value===item.system.guardCorner}))})):[],

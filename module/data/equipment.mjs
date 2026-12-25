@@ -171,6 +171,8 @@ Object.assign(PRESETS, {
   // fire modifier. They have no infrared version (p. 78).
   xrayLaser: compendiumWeapon(78,"Four-die X-ray beam",7,"4d6",15000,750,3,3,0,0,0,{kind: "laser",energyCost: 4,areaEffect: true}),
   heavyXrayLaser: compendiumWeapon(78,"Five-die X-ray beam",7,"5d6",20000,1500,5,3,0,0,0,{kind: "laser",energyCost: 5,areaEffect: true}),
+  // A beam that does no damage and draws no power; with a guidance link it guides rockets (pp. 78, 83).
+  targetingLaser: compendiumWeapon(78,"Targeting beam",6,"0",1000,50,0,1,0,0,0,{kind: "laser",energyCost: 0,targetingLaser: true}),
   // Fire modifier and burn duration: p. 31.
   heavyFlame: compendiumWeapon(78,"Heavy flame projector",6,"2d6",1250,650,3,3,10,50,10,{kind: "flame",fireModifier: 5,burnDuration: 3,maxRange: 15,explosive: true,areaEffect: true}),
   lightFlame: compendiumWeapon(78,"Light flame projector",6,"1d6-2",350,250,1,1,10,15,3,{kind: "flame",fireModifier: 2,burnDuration: 3,maxRange: 5,explosive: true,areaEffect: true})

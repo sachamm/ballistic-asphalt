@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Laser guidance (Compendium, second edition, 1990, pp. 78 and 83), for
+  worlds that allow it: a targeting beam that does no damage, tuning for any
+  vehicle laser ($500) and guided rockets ($200 each). Fired through a weapon
+  link with the laser aimed, each guided rocket hits on 4 or more on two dice
+  when the laser hits, and cannot hit otherwise.
 - Armored hubs (Compendium, second edition, 1990, p. 85), for worlds that
   allow it: armor on the outside of a wheel, in the vehicle's armor type, at
   $10 and 4 lb a point up to 40 lb. A shot at the tire from that side meets

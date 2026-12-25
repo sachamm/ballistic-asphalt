@@ -11,6 +11,7 @@ import {finite} from "../rules/validation.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits,componentArmorLeft} from "../rules/component-armor.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationErrors,fireInsulationFits} from "../rules/fire-insulation.mjs";
 import {HUB_KIND,HUB_SOURCE,hubConstruction,installedHubs} from "../rules/armored-hubs.mjs";
+import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidancePrice,guidancePriceField,guidingLaser,guidedRocket} from "../rules/laser-guidance.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 
@@ -153,4 +154,27 @@ export async function configureWheelHub(actor,payload,state,{allowed=true}={}) {
   if(hub)await hub.update({"system.armorType":system.armorType,"system.guardArmor":system.guardArmor,"system.durability.value":system.guardArmor.value>0?1:0});
   else await actor.createEmbeddedDocuments("Item",[{name:`Armored hub (${corner})`,type:"component",flags:{"ballistic-asphalt":{source:{...HUB_SOURCE}}},system:{...system,weight:0,cost:0,spaces:0,quantity:1,durability:{value:1,max:1}}}]);
   return `${actor.name}: armored hub on ${corner}, ${points} ${points===1?"point":"points"}${system.guardArmor.value<points?` (${system.guardArmor.value} left)`:""}.`;
+}
+
+// Tunes a laser to guide rockets, or builds a rocket weapon's rockets to be guided, or undoes either (Compendium
+// 1990 p. 83), between encounters. The price goes on the item (on each round of a launcher that is reloaded), and
+// what was added is kept so that it comes off exactly. After the vehicle's first build only the GM changes it.
+export const GUIDANCE_AFTER_BUILD="After the vehicle's first build only the GM can fit or remove laser guidance.";
+export async function configureLaserGuidance(actor,payload,state,{allowed=true}={}) {
+  if(state.active)throw new Error("Fit laser guidance between encounters.");
+  if(!allowed)throw new Error(GUIDANCE_AFTER_BUILD);
+  const item=actor.items.get(payload.itemId);
+  if(!item||item.system.location==="cargo"||!(canGuide(item)||canBeGuided(item)))throw new Error("Choose an installed laser or rocket weapon.");
+  if(typeof payload.guided!=="boolean")throw new Error("Say whether the weapon has laser guidance.");
+  const laser=canGuide(item),flag=laser?"guidanceLink":"laserGuided",fitted=laser?guidingLaser(item.system):guidedRocket(item.system);
+  if(payload.guided===fitted)return `${item.name}: laser guidance ${fitted?"is already fitted":"is not fitted"}.`;
+  if(payload.guided) {
+    requireAllowedSource("Laser guidance",GUIDANCE_SOURCE,worldPublications());
+    const {field,amount}=guidancePrice(item);
+    await item.update({[`system.${flag}`]:true,"system.guidanceCost":amount,[`system.${field}`]:(item.system[field]??0)+amount});
+    return laser?`${item.name}: tuned to guide rockets ($${amount}).`:`${item.name}: its rockets are laser-guided ($${amount}${field==="ammoCost"?" a round":""}).`;
+  }
+  const field=guidancePriceField(item),amount=item.system.guidanceCost??0;
+  await item.update({[`system.${flag}`]:false,"system.guidanceCost":0,[`system.${field}`]:Math.max(0,(item.system[field]??0)-amount)});
+  return `${item.name}: laser guidance removed.`;
 }

@@ -65,7 +65,7 @@ weapons.
 | Underwater laser tuning | New | Boats (#28) | No | 78 |
 | X-ray laser, two sizes | New | – | Data | 78 |
 | Pulse laser option | New | Damage bonus per die; loses area effect and guidance | No | 78 |
-| Targeting laser | New | Laser guidance link | No | 78 |
+| Targeting laser | New | Laser guidance link | Yes | 78 |
 | Twin laser | New | Damage falls when one tube is lost | Part | 78 |
 | Light and heavy-duty flamethrowers | New | Own maximum ranges | Data | 78 |
 | Delayed-blast cloud | New | Smoke cloud that explodes two phases later | No | 79 |
@@ -149,7 +149,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | External weapon pods, four sizes, and the rocket version | New | Own armor, a hit roll by pod size, paired mounting, ejection, speed penalty | No | 83–84 |
 | Rotating rocket rack, three sizes | New | Turret that uses no internal space | No | 84 |
 | Standing weapon mount | New | Exposed gunner, half-circle arc, sunroof or open top | No | 84 |
-| Laser guidance link | New | Laser hit first, then a separate roll per rocket | No | 83 |
+| Laser guidance link | New | Laser hit first, then a separate roll per rocket | Yes | 83 |
 | Radar-seeking rockets | New | Radar rules | No | 83 |
 | Laser battery | New | Second power store beside the plant | No | 83 |
 | Bomb rack | New | Aircraft (#28) | No | 82 |
