@@ -54,7 +54,7 @@ export function terrainRegionSources(scene,token) {
   return (scene?.regions?.contents??[]).flatMap(region=>{
     const source=region.toObject(true);
     if(position&&(!regionElevationIncludes(source.elevation,position.elevation??0)||(position.level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(position.level))))return [];
-    const outline=regionOutline(region);
+    const terrain=source.flags?.[ID]?.terrain,outline=terrain===undefined||terrain===null?null:regionOutline(region);
     return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:source.flags?.[ID]?.terrain,...(outline?{outline}:{})}];
   });
 }

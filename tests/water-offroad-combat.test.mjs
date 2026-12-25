@@ -460,3 +460,10 @@ test("burning oil on a partly wet field clouds a line only over its dry cells, a
   resetGameplay();
   assert.match(await laserAcross({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:1,expiresPhase:300,dry:LINE_WET}),/A, Infrared three-die beam → B: .*"visibility":0,.*damage queued/,"no cloud crossed");
 });
+
+test("smoke whose every cell touches water still reads as in water; only mines and spikes take the stricter test",async()=>{
+  // The field starts at y 5 in; the water at y 5.05 in reaches into every cell, leaving a dry sliver.
+  const {drop}=await dropper("smoke");
+  water("Pond",1,rect(0,505,100,200));
+  assert.match(await drop(),/placed smoke field in water \(Pond\)/);
+});

@@ -569,8 +569,13 @@ out, which takes 1d6 hours. Decided by Sacha on 2026-12-23, in our words:
     water between encounters: the ruling's two ways in are both encounter
     events (the implementer's reading).
   - A vehicle with several linked counters (on any scenes) keeps the earlier
-    handling: it stays drowned and the chat says the GM clears it by hand.
-    One with no counter at all is never moved, so nothing changes for it.
+    handling: it stays drowned and the chat says the GM clears it by hand,
+    once per drowned state and only while a counter is confirmed out of the
+    deep water. One with no counter at all is never moved, so nothing
+    changes for it.
+  - A drying unit whose dry-out time has already passed (the world clock
+    moved on before its hook ran) is dried out when the vehicle is moved,
+    not drowned again. Water that cannot be read settles nothing.
   - Only counter moves are noticed. A water Region edited or deleted around a
     parked counter does not start the drying until the counter is next moved
     or an encounter's turn ends.
