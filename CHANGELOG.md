@@ -12,6 +12,10 @@
   five-die X-ray beams, heavy and light flame projectors with 15-inch and
   5-inch ranges, and for people on foot a four-shot rocket launcher and an
   eight-shot micro-rocket launcher.
+- Fourteen Compendium skills that the referee judges, from Animal handling to
+  Theft, for worlds that allow that book. They are learned, improved and
+  rolled like any other skill; Engineering needs Mechanic first. A character
+  keeps and can still roll such a skill if the book is later hidden.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off
   within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
   vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2

@@ -7344,3 +7344,35 @@ ammunition, price plus shots times cost per shot equals the list's loaded cost, 
 charge or a power pack, and a tube with one shot and no recharge needs its own small rule first.
 
 Data: `module/data/equipment.mjs`, `module/data/personal-equipment.mjs`. Tests: `tests/compendium-weapons.test.mjs`.
+
+## Compendium skills the referee judges, December 25, 2026 (Issue #27, step 2)
+
+Publication: Compendium, second edition (1990), pp. 40–42. Fourteen skills have no numbers of their own: the book
+describes what each covers and leaves the result of a roll to the referee. They are entered as named skills that are
+bought, improved and rolled like any other. Labels are ours.
+
+| Key | Our label | Page |
+| --- | --- | --- |
+| `animalHandling`, `communications`, `engineering`, `espionage` | Animal handling, Communications, Engineering, Espionage | 40 |
+| `hobbies`, `journalism`, `law`, `leadership` | Hobbies and arts, Journalism, Law, Leadership | 41 |
+| `navigation`, `politics`, `science`, `survival`, `teaching`, `theft` | Navigation, Politics, Science, Survival, Teaching, Theft | 42 |
+
+**Rules applied.**
+- **Offered by publication.** A world lists these only when its GM allows the Compendium. In a world that hides it,
+  none can be chosen at the start, learned, improved or picked for a roll.
+- **Kept when hidden.** A character who already has one can still roll it, be put in a contest with it and earn points
+  for it. Improving it waits until the publication is allowed again.
+- **Engineering needs Mechanic** at base level or better (p. 40), at the start and when learned later.
+- **Cost.** The ordinary prices: 10 starting points a level; later $1,000, three months and 10 points to learn.
+
+**Left to the referee, as the book leaves it.**
+- What a success or failure means, including the worse results some entries describe for a roll missed by five.
+- Science is one skill here. The book splits it into fields; record the field in the character's notes. A character
+  with two fields cannot hold two levels yet.
+- Teaching's time and level limit (p. 42) are not enforced; nothing trains another character automatically.
+- The bonus Animal handling gives when fighting an animal is not applied: animals are not in the system.
+
+**Not entered.** The skills with numbers of their own (acrobatics, archery, blades, bodybuilding, explosives,
+stealth, swimming) and the four vehicle skills need rules first and stay on the work list.
+
+Rules: `module/rules/characters.mjs`. Tests: `tests/referee-skills.test.mjs`.

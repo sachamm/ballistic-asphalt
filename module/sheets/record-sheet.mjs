@@ -67,7 +67,7 @@ import {drownedText} from "../rules/drowning.mjs";
 import {secondsPerHour} from "../services/drowning.mjs";
 import {linkCommandHelp,legacyLinkAvailabilityContext} from "./link-availability.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
-import {SKILLS,CLIMBING_TASKS,CONTEST_KINDS,characterSkill} from "../rules/characters.mjs";
+import {SKILLS,CLIMBING_TASKS,CONTEST_KINDS,characterSkill,offeredSkills,usableSkills,skillSource} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
 import {installedLights} from "../services/searchlights.mjs";
 import {searchlightStatus} from "../rules/searchlights.mjs";
@@ -1776,12 +1776,12 @@ function recordSheet(Base) {
         ...(document.type==="driver"?(()=>{const token=this._characterToken();return obstacleCarryContext({sheetId:this.id,person:document,state,choices:token?locatedChoices(obstacleChoices(token,{gm:game.user.isGM}),token.parent):null,...carriedStatus(document,{gm:game.user.isGM}),sceneId:token?.parent?.id,offScene:Boolean(token)&&offEncounterScene(token,state),corrections:game.user.isGM?locatedCorrections(obstacleCorrections(document,token?.parent??canvas.scene)):[],gm:game.user.isGM});})():{}),
         campaign:document.system.campaign,campaignFunds:document.type==="driver"?fundsDisplay(document.system.campaign):null,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,
-        startingSkills:document.type==="driver"?Object.entries(SKILLS).map(([key,label])=>({key,label,min:["running","climbing","areaKnowledge"].includes(key)?0:-1,level:["driving","gunnery","running","climbing","areaKnowledge"].includes(key)?0:-1})):[],
+        startingSkills:document.type==="driver"?offeredSkills(worldPublications()).map(key=>[key,skillLabel(key)]).map(([key,label])=>({key,label,min:["running","climbing","areaKnowledge"].includes(key)?0:-1,level:["driving","gunnery","running","climbing","areaKnowledge"].includes(key)?0:-1})):[],
         // The GM's Contest of skills control (Classic p. 39): the other side is
         // another conscious character, with plain skill names since its levels differ.
-        ...(document.type==="driver"&&game.user.isGM?{contestOpponents:game.actors.filter(actor=>actor.type==="driver"&&actor.id!==document.id&&conscious(actor.system)).map(actor=>({id:actor.id,name:actor.name})),contestSkills:Object.entries(SKILLS).map(([value,label])=>({value,label})),contestKinds:Object.entries(CONTEST_KINDS).map(([value,label])=>({value,label}))}:{}),
+        ...(document.type==="driver"&&game.user.isGM?{contestOpponents:game.actors.filter(actor=>actor.type==="driver"&&actor.id!==document.id&&conscious(actor.system)).map(actor=>({id:actor.id,name:actor.name})),contestSkills:Object.keys(SKILLS).filter(key=>!skillSource(key)||worldPublications().has(skillSource(key).publication)||game.actors.some(actor=>actor.type==="driver"&&characterSkill(actor.system,key)>=0)).map(value=>({value,label:skillLabel(value)})),contestKinds:Object.entries(CONTEST_KINDS).map(([value,label])=>({value,label}))}:{}),
         climbingTasks:document.type==="driver"?Object.entries(CLIMBING_TASKS).map(([value,{label,modifier}])=>({value,label,modifier})):[],
-        characterSkills:document.type==="driver"?Object.entries(SKILLS).map(([value,label])=>({value,label:`${label}: ${characterSkill(document.system,value)<0?"untrained":characterSkill(document.system,value)}`})):[],
+        characterSkills:document.type==="driver"?usableSkills(document.system,worldPublications()).map(value=>[value,skillLabel(value)]).map(([value,label])=>({value,label:`${label}: ${characterSkill(document.system,value)<0?"untrained":characterSkill(document.system,value)}`})):[],
         phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${document.type==="driver"?pedestrianAllowance(document.system,state):movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
         spent:active?(document.type==="driver"?pedestrianSpent(document.system,state):document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0):0,
         pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,
@@ -1911,6 +1911,8 @@ function plantPurchaseOffer(actor) {
   catch(error){return {available:false,reason:error.message};}
 }
 
+// A skill's list label: its name, and its publication when that is not the base one.
+const skillLabel=key=>presetListLabel({name:SKILLS[key],flags:{"ballistic-asphalt":{source:skillSource(key)}}});
 export class BallisticActorSheet extends recordSheet(ActorSheetV2) {}
 export class BallisticItemSheet extends recordSheet(ItemSheetV2) {}
 

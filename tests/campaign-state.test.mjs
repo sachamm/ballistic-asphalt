@@ -2,13 +2,14 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {admitCampaignState as admit,createCampaignState as create,encodeCampaignState as encode,decodeCampaignState as decode,CAMPAIGN_SKILLS_V1 as skills} from "../module/data-models/campaign-state.mjs";
-import {SKILLS} from "../module/rules/characters.mjs";
+import {offeredSkills} from "../module/rules/characters.mjs";
 import {legacyRules} from "../module/rules/profiles.mjs";
 import {CAMPAIGN_STATE_FIXTURE as fixture,CAMPAIGN_BINDING_FIXTURE as binding,CAMPAIGN_RESOURCE_FIXTURE as resources} from "./fixtures/campaign-state.mjs";
 const copy=()=>structuredClone(fixture),reason=(code,field)=>error=>error.code===code&&(field===undefined||error.field===field);
 
 test("preimplementation envelope and current explicit definitions round-trip without defaults",()=>{
-  assert.deepEqual(skills,Object.keys(SKILLS));assert.deepEqual(fixture.rules,legacyRules());
+  // Version 1 of the candidate record holds the base publication's skills only.
+  assert.deepEqual(skills,offeredSkills());assert.deepEqual(fixture.rules,legacyRules());
   assert.deepEqual(create(binding,resources),fixture);assert.deepEqual(admit(fixture,binding),fixture);assert.equal(encode(fixture,binding),JSON.stringify(fixture));assert.deepEqual(decode(JSON.stringify(fixture),binding),fixture);
 });
 test("admission copies and deeply freezes every resource without mutating the caller",()=>{
