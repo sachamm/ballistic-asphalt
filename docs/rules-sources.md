@@ -8106,7 +8106,7 @@ read with the searchlight conditions, so it applies to vehicle weapons, hand wea
 - Only vehicles are marked, as the page speaks of a vehicle. A person on foot who walks through the cloud is not.
 - Grenades are aimed at a point, not at a vehicle, and get no benefit.
 - The page offers this paint for any paint weapon. The dispenser is entered here; the paint bag launcher's glow
-  bags came later (see "Oil and paint bag launchers"). The pigment capsule is not entered.
+  bags came later (see "Glow paint bags for the paint bag launcher"). The pigment capsule is not entered.
 
 **Still not entered from pp. 80–81 and 90, each for want of a rule.**
 - Flare rounds: they light an area, and no area lighting exists yet (entered later, see "Flare rounds" below).
