@@ -176,6 +176,14 @@ export async function settleCountedTerrain(actor,terrain) {
   return saveCountedTerrain(actor,terrain.phase,terrain.resolver.counted);
 }
 
+// When a move's terrain walk is cut short by an error, the end-of-move save and its warning never run. This saves
+// the record again and, if it is still not confirmed, tells the GM, so the unconfirmed save is not lost with the
+// error. It never throws: the caller is already reporting the original failure.
+export async function reportCountedTerrain(actor,terrain) {
+  try{for(const line of await settleCountedTerrain(actor,terrain))gmNotice(`${line}.`);}
+  catch(error){console.warn("ballistic-asphalt | terrain counted this phase not reported",error);}
+}
+
 // For a move that does not resolve zone events (a roll or vault): the Regions under the counter at `pose`, where
 // it began, are recorded as met this phase, as an ordinary move records them.
 export async function countTerrainUnder(actor,token,pose,state,{tokenPose}) {
@@ -188,6 +196,10 @@ export async function countTerrainUnder(actor,token,pose,state,{tokenPose}) {
 // the recorded surface and the GM is told once.
 export function surfaceReader(actor,token,{tokenPose}) {
   let read=null;
+  const failed=error=>{
+    console.warn("ballistic-asphalt | surface under a hazard not read",error);
+    gmNotice(`${actor.name}: the surface under a hazard could not be read (${failureText(error)}); the recorded surface was used.`);
+  };
   const reader=()=>{
     if(read)return read;
     try {
@@ -196,10 +208,10 @@ export function surfaceReader(actor,token,{tokenPose}) {
       const setting=sceneUnmarkedGround(token.parent);
       if(!surfaceRulesApply(regions,setting))return read=()=>null;
       const design=actor.system.design??{},shape={length:geometry.length,width:geometry.width,body:design.body,reversed:Boolean(design.reversed)};
-      return read=pose=>footprintSurface(regions,pose,shape,setting).surface;
+      // A pose that cannot be read falls back to the recorded surface too, and no later pose is tried.
+      return read=pose=>{try{return footprintSurface(regions,pose,shape,setting).surface;}catch(error){failed(error);read=()=>null;return null;}};
     } catch(error) {
-      console.warn("ballistic-asphalt | surface under a hazard not read",error);
-      gmNotice(`${actor.name}: the surface under a hazard could not be read (${failureText(error)}); the recorded surface was used.`);
+      failed(error);
       return read=()=>null;
     }
   };

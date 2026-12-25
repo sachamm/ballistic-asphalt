@@ -529,3 +529,17 @@ test("a T-stop final stage that would have stopped the car but reaches water kee
   assert.equal(car.system.turnState.stopStamp??null,before.stopStamp);assert.equal(car.system.turnState.speedChangedTurn??null,before.speedChangedTurn);
   assert.equal(car.system.turnState.stoppedTurn??false,false);
 });
+
+test("the water loss uses the difficulty the maneuver was begun at, not its base difficulty (#284 review)",async()=>{
+  // A bootlegger begun in light rain is D7 + 1; that is the difficulty saved with it and used at the water.
+  const f=await moving({speed:30});
+  f.car.system.conditions={...f.car.system.conditions,weather:"lightRain"};
+  await f.move({kind:"bootlegger",angle:15});
+  assert.equal(f.car.system.turnState.special.difficulty,7);assert.equal(f.car.system.turnState.special.controlDifficulty,8);
+  terrainRegion("Flood",{kind:"water",depthFeet:1},[rect(0,0,800,1000)]);
+  await command("next");
+  while(movementSchedule(f.car.system.speed)[saved.phase-1]<=0)await command("next");
+  const report=await command("continueSpecial",f.car,{tokenUuid:f.counter.uuid});
+  assert.match(report,/in the water as this stage begins, so the vehicle loses control; control lost; no control die; crash table 1 at D8, 30 mph/);
+  assert.equal(f.car.system.turnState.crash.difficulty??8,8);
+});

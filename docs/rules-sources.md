@@ -99,7 +99,9 @@ How it is built (my implementation choices, not ruled on):
   record is written before a counted event's effects and again after the
   move's terrain events, each time read back; a save that is not confirmed is
   reported for the GM once, at the end of the move, and does not stop the move.
-  A record from another phase is ignored.
+  If the move's terrain effects fail part-way, the record is saved again and an
+  unconfirmed save is sent to the GM as a notice, so it is not lost with the
+  error (#284 review). A record from another phase is ignored.
 - `turnState` is a free-form `ObjectField` in the vehicle data model
   (`module/data-models/records.mjs`), not a `SchemaField`. Foundry v14's
   `ObjectField` cleaning keeps every key of a plain object, so
@@ -485,6 +487,8 @@ finding). The end of the move still settles the surface where the car ends. If
 the write is not confirmed, the report leaves the surface to the GM and the
 check still uses the surface at the hazard. A worse surface at the hazard is
 handled inside the check, as for a maneuver, and recorded when the move ends.
+A position whose surface cannot be read falls back the same way, and no later
+hazard of that move reads the scene again (#284 review).
 The scene's surface Regions are read only when the first hazard of
 the move needs them. If they cannot be read, the hazard falls back to the
 recorded surface and the GM is told once.
