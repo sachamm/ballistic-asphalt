@@ -11,7 +11,7 @@ import {personalLoad} from "../module/rules/personal-equipment.mjs";
 import {portableKitChange,validatePortableKits,wornPortableKit,backUnitBulk,FIELD_RADIO_BULK} from "../module/rules/personal-gear.mjs";
 import {medicalEquipmentBonus} from "../module/rules/personal-tools.mjs";
 import {allowedPublications,publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
-import {resetGameplay,saved,driver,vehicle,token,gun,scene,command} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,saved,driver,vehicle,token,gun,scene,command,phases} from "./support/gameplay-fixture.mjs";
 
 const BOOK="compendium-2e-1990";
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
@@ -174,4 +174,21 @@ test("the character sheet offers the radio the same wear control as the medical 
   assert.deepEqual([kit.portableKit,kit.portableKitNoun,kit.portableKitBulkLabel,kit.portableKitActionLabel],[true,"medical kit","Kit","Wearable field medical kit"]);
   await command("changePortableKit",person,{itemId:person.items[0].id,mode:"worn"});
   assert.deepEqual([rows()[0].worn,rows()[0].portableKitPosition],[true,"worn"]);
+});
+
+test("in an encounter the radio goes on after ten phases, and an injury on the way cancels the change",async()=>{
+  allow();
+  const person=driver("Signaller");person.system.pedestrian={pace:"stationary"};game.actors.push(person);token(person,0,400,0);canvas.scene=scene;
+  await command("setupPersonal",person,{preset:"fieldRadio"});const radio=person.items[0];
+  await command("start");
+  assert.match(await command("changePortableKit",person,{itemId:radio.id,mode:"worn"}),/completes in ten phases/);
+  assert.deepEqual([radio.system.wearMode,person.system.personalOperation.kind,person.system.personalOperation.item],["carried","portableKit",radio.id]);
+  await phases(9);assert.equal(radio.system.wearMode,"carried");
+  assert.match(await phases(1),/Long-range field radio now worn, 3 GE/);
+  assert.deepEqual([radio.system.wearMode,radio.system.ge,person.system.personalOperation],["worn",3,{}]);
+  await phases(40);
+  await command("changePortableKit",person,{itemId:radio.id,mode:"carried"});
+  await command("injurePerson",person,{amount:3,physicalImpact:true});
+  await phases(10);
+  assert.deepEqual([radio.system.wearMode,person.system.personalOperation],["worn",{}]);
 });
