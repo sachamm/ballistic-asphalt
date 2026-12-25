@@ -5,6 +5,7 @@
 // The classes are the pp. 55-56 weapon headings.
 import {PRESETS} from "../data/equipment.mjs";
 import {weaponType} from "./equipment.mjs";
+import {burstChargeOf} from "./dischargers.mjs";
 import {FACINGS} from "./construction.mjs";
 
 export const DECLARATION_CLASSES=Object.freeze({
@@ -62,7 +63,7 @@ export function weaponDeclarationClass(data) {
   if(!record(data))return "unclassified";
   if(typeof data.kind!=="string")return "unclassified";
   // A discharger whose charge bursts where it sits (Compendium 1990 p. 85) lays no cloud: it is declared as a solid.
-  if(data.discharger===true&&typeof data.burstCharge==="string"&&data.burstCharge)return "droppedSolid";
+  if(burstChargeOf(data))return "droppedSolid";
   if(Object.hasOwn(KIND_CLASSES,data.kind))return KIND_CLASSES[data.kind];
   if(data.kind!=="projectile")return "unclassified";
   if(data.repairClass==="rocket"||data.rocketPod===true)return "rocket";

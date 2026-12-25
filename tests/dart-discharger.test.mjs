@@ -95,6 +95,19 @@ test("in play an exposed cycle rider within 2 inches takes the die; the cycle an
   assert.deepEqual([armor(c),c.system.tires.map(tire=>tire.value)],[before,tires]);
 });
 
+test("in play a cycle that fires one has its own exposed rider in the burst",async()=>{
+  allow();
+  const rider=driver("Rider"),c=vehicle("Cycle",rider);
+  c.system.design={body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle3",tire:"standard",armorType:"plastic",wheels:2,budget:0};
+  rider.system.bodyArmor={value:20,max:20};rider.system.onFoot=false;rider.system.seatedVehicle=c.uuid;
+  game.actors.push(rider,c);const t=token(c,300,400,0);canvas.scene=scene;
+  const [item]=await c.createEmbeddedDocuments("Item",[structuredClone(PRESETS.dartDischarger)]);
+  await command("start");const before=armor(c);
+  await command("attack",c,{tokenUuid:t.uuid,itemId:item.id,person:rider.id});
+  assert.match(String(await command("next")),/Rider \(exposed rider, Cycle\): 3 personal damage queued/);
+  assert.equal(rider.system.bodyArmor.value,17);assert.deepEqual(armor(c),before);
+});
+
 test("in play a charge whose burst point is off the scene is left to the GM",async()=>{
   const f=await armed("left");await f.fire();
   assert.match(await f.next(),/discharger charge detonated outside the scene; GM resolves off-scene effects/);

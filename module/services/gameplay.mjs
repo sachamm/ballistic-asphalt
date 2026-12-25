@@ -4095,7 +4095,7 @@ async function followUps(actor,results,state,note) {
     if(!recorded?.saved) {
       state.grenades=prior;
       if(recorded?.error)gmNotice(`${actor.name}: a discharger charge's burst could not be recorded (${rejectionText(recorded.error)}).`);
-      missed.push("the charge's burst could not be recorded (the GM has the reason); the GM resolves it by hand: one die to each person on foot and exposed cycle rider within 2 inches");
+      missed.push(`the charge's burst could not be recorded (${recorded?"the GM has the reason":"the encounter moved on"}); the GM resolves it by hand: one die to each person on foot and exposed cycle rider within 2 inches`);
     }
   }
   for(const field of results.flatMap(result=>result.fields)) {
