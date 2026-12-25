@@ -88,6 +88,7 @@ import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
 import {worldPublications} from "../services/publications.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
+import {RACING_BODY_NAMES,RACING_SOURCE,isRacingBody} from "../rules/vehicles.mjs";
 import {GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FUEL_TANK_NAMES,GAS_SOURCE,gasEngineSize,isGasEngine} from "../rules/gasoline.mjs";
 import {conscious,personalImpairment,effectDurations} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -1676,6 +1677,7 @@ function recordSheet(Base) {
       const choiceOptions=(values,selected)=>values.map(value=>({value,label:value.replace(/([a-z])([A-Z])/g,"$1 $2"),selected:value===selected}));
       // Combustion engines and tanks are offered only where the GM allows their publication (#27, #28).
       const gasAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:GAS_SOURCE}}},worldPublications());
+      const racingAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:RACING_SOURCE}}},worldPublications());
       const slickAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:SLICK_SOURCE}}},worldPublications());
       let trip=null,tripError="";
       if(vehicle&&this._rulesSupported)try{trip=readTripMass(document.system.tripMass,document.system.rules);}catch{tripError="Departure-mass data requires GM review. Preserve/export this record before conversion.";}
@@ -1851,7 +1853,7 @@ function recordSheet(Base) {
         serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...repairableArmorTargets(document.system),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${part.name}`}))]:[],
         facings:FACINGS.map(value=>({value,label:value})),
         designChoices:vehicle?[
-          {name:"body",label:"Body",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(Object.keys(BODIES),document.system.design.body)},
+          {name:"body",label:"Body",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(Object.keys(BODIES).filter(key=>!isRacingBody(key)||racingAllowed||key===document.system.design.body),document.system.design.body).map(option=>isRacingBody(option.value)?{...option,label:RACING_BODY_NAMES[option.value]}:option)},
           {name:"chassis",label:"Chassis",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(["light","standard","heavy","extraHeavy"],document.system.design.chassis)},
           {name:"suspension",label:"Suspension",locked:Boolean(document.system.originalConstruction?.suspension),options:choiceOptions(["light","improved","heavy","offroad"],document.system.design.suspension)},
           {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:[...choiceOptions(Object.keys(PLANTS),document.system.design.plant),...Object.keys(GAS_ENGINES).filter(key=>gasAllowed||key===document.system.design.plant).map(key=>({value:key,label:`combustion engine, ${gasEngineSize(key)} cu in`,selected:key===document.system.design.plant}))]},

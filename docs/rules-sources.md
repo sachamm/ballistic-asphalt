@@ -8128,3 +8128,38 @@ GM's to apply. No live Foundry check was possible.
 Rules: `SLICK` in `module/rules/construction.mjs`,
 `module/rules/racing-slicks.mjs`, `terrainHandling` and `offroadTireWear` in
 `module/rules/conditions.mjs`. Tests: `tests/racing-slicks.test.mjs`.
+
+## Racing bodies, December 25, 2026 (Issue #28, racing step 2)
+
+**Source.** Compendium, second edition (1990), p. 75; figures checked against
+the page. Hidden until the world's GM allows the publication.
+
+**What it does.** Three racing bodies join the body list under our own names:
+the open-wheel racer, the two-seat sports racer and the short-track racer.
+Each has the printed price, weight, load, spaces and armor figures.
+- A racing body's suspension is part of its price and sets its handling
+  class: 6 for the open-wheel racer, 5 for the other two.
+- The open-wheel and short-track racers seat the driver only. The sports racer
+  seats one gunner or passenger as well.
+- The open-wheel and short-track racers cannot mount wheelguards.
+- Engines, armor, weapons, chassis, tires and accessories are a car's.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+39. *The design's suspension choice stays at heavy for a racing body* and is
+    not read: no cost, no handling. This keeps every rule that asks about an
+    off-road suspension from finding one on a racer.
+40. *The chassis still changes a racing body's load and price* as on any car.
+41. *"Up to a two-space turret" is the ordinary car limit*, so nothing new is
+    checked.
+42. *Racetrack only is not enforced.* The GM decides where a racer may appear.
+
+**Not offered yet.** The two remaining bodies on the page need rules of their
+own first: acceleration of 20 mph, limits on the maneuvers they may attempt, a
+longer and narrower counter for one of them, a lift-off body shell, different
+tires front and rear, a limit on front weapons, turret arcs that depend on
+where the engine sits, and a to-hit change by facing that belongs with #293.
+Race starts, laps, pit stops and crews (Dueltrack pp. 28–30) and slopes that
+change speed (#29 audit) are not built either.
+
+Rules: `RACING_BODIES` in `module/rules/vehicles.mjs`, `construction` in
+`module/rules/construction.mjs`. Tests: `tests/racing-bodies.test.mjs`.
