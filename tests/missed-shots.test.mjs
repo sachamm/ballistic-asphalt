@@ -166,13 +166,38 @@ for(const kind of ["hand","tripod"]) {
     const f=await afoot(kind,{setup:()=>{CONFIG.Canvas.polygonBackends.sight.testCollision=(origin,destination)=>Math.abs(origin.y-destination.y)>500;}});
     dice(2);assert.match(await f.fire(),/goes no further: it can't reach Second: A wall blocks/);assert.equal(saved.pending.length,0);assert.equal(f.spent(),1);
   });
-  test(`the second car moving while a ${kind} weapon's dice roll stops the shot with nothing spent`,async()=>{
-    const f=await afoot(kind);globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){f.second.x=1200;this.total=2;this.dice=[{results:[{result:2,active:true}]}];return this;}};
-    await assert.rejects(f.fire(),/nothing was spent/);assert.equal(f.spent(),0);assert.equal(f.p.system.lastFired??"","");assert.equal(saved.pending.length,0);
+  for(const [change,apply,reason] of [
+    ["the second car moves",f=>{f.second.x=1200;},/nothing was spent/],
+    ["the firer moves",f=>{f.source.x+=50;},/nothing was spent/],
+    ["the GM ends the building scenario",()=>{saved.buildingScenario=false;},/building scenario/],
+    ["the phase ends",()=>{saved.phase++;},/nothing was spent/]
+  ])test(`a ${kind} weapon spends nothing when ${change} while the dice roll`,async()=>{
+    const f=await afoot(kind);globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){if(!this.constructor.done){this.constructor.done=true;apply(f);}this.total=2;this.dice=[{results:[{result:2,active:true}]}];return this;}};
+    await assert.rejects(f.fire(),reason);assert.equal(f.spent(),0);assert.equal(f.p.system.lastFired??"","");assert.equal(saved.pending.length,0);
   });
 }
 
 test("a hand weapon's miss goes no further than its twenty inches",async()=>{
   const f=await afoot("hand",{setup:f=>{f.source.y=2600;}});dice(2);
   assert.match(await f.fire(),/Second is beyond the weapon's range/);
+});
+
+test("a passenger's miss from inside a car carries on, never to the passenger's own car",async()=>{
+  const d=driver("Driver"),rider=driver("Passenger"),q=driver("Target pilot"),r=driver("Second pilot"),a=vehicle("Own car",d),b=vehicle("Target",q),c=vehicle("Second",r);
+  rider.system.onFoot=false;rider.system.seatedVehicle=a.uuid;a.system.crew.push({actorId:rider.id,role:"passenger"});game.actors.push(d,rider,q,r,a,b,c);
+  token(a,1200,400,0);const target=token(b,800,400,0);token(c,400,400,0);canvas.scene=scene;
+  await command("setupPersonal",rider,{preset:"antiVehicleRifle"});await command("setBuildingScenario",null,{enabled:true});await command("start");
+  dice(2,12,5);const report=await command("personalAttack",rider,{itemId:rider.items[0].id,targetUuid:target.uuid,firingSide:"left",side:"right",carryMiss:true});
+  assert.match(report,/carries on to Second/);assert.deepEqual(saved.pending.map(hit=>hit.actorUuid),[c.uuid]);
+});
+
+test("a tripod pod's missed rockets carry on, and its hits don't",async()=>{
+  const f=await afoot("tripod",{setup:f=>{Object.assign(f.weapon.system,{rocketPod:true,rockets:2,durability:{value:1,max:1}});}});
+  dice(12,2,5,12,4);const report=await f.fire();assert.match(report,/carries on to Second/);
+  assert.deepEqual(saved.pending.map(hit=>[hit.actorUuid,hit.amount]),[[f.b.uuid,5],[f.c.uuid,4]]);
+});
+
+test("projected spikes from a tripod don't carry on",async()=>{
+  const f=await afoot("tripod",{preset:"spikeProjector"});dice(2);
+  assert.doesNotMatch(await f.fire({targetType:"tire"}),/The miss/);
 });
