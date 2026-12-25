@@ -7,6 +7,7 @@ import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody} from "./vehicles.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
 import {componentArmorBuild,componentArmorErrors,componentArmorFitted} from "./component-armor.mjs";
+import {fireInsulated,fireInsulationBuild,fireInsulationCovered,fireInsulationErrors} from "./fire-insulation.mjs";
 import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,tankSpaces} from "./gasoline.mjs";
 
 // Every power unit a design can name: the electric plants and the combustion engines (Compendium 1990 pp. 52-53).
@@ -198,6 +199,12 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
       // A turret weapon's armor rides in the turret with it; any other takes room in the body.
       if (data.mount === "turret") mountSpaces.turret += shell.space; else usedSpaces += shell.space;
     }
+    // Fire insulation (Compendium 1990 p. 86): priced by the space of the part it protects, and one space of its own.
+    if (fireInsulated(data) && data.location !== "cargo") {
+      const jacket = fireInsulationBuild(fireInsulationCovered(item, {plantSpaces}));
+      weight += jacket.weight; cost += jacket.cost;
+      if (item.type === "weapon" && data.mount === "turret") mountSpaces.turret += jacket.space; else usedSpaces += jacket.space;
+    }
   }
   // Fuel tanks (Compendium 1990 p. 52): each is priced and weighed by its type and size, with a full fill; the
   // installed tanks share their space, none for the first 5 gallons and one for each 10 gallons or part after.
@@ -293,6 +300,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // Compendium 1990 p. 85: one discharger for each 7.5 feet of the facing it is fixed to.
   errors.push(...dischargerErrors(items,body));
   errors.push(...componentArmorErrors(items,{cycle}));
+  errors.push(...fireInsulationErrors(items,{cycle}));
   // Classic p. 59: a portable shop is four separately recorded 2-DP cases.
   const shopCases=items.filter(item=>(item.system??item).kind==="portableShopCase").map(item=>item.system??item);
   if(shopCases.some(data=>(data.quantity??1)!==1))errors.push("Record each portable shop case as a separate item.");

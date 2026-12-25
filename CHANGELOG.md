@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fire insulation (Compendium, second edition, 1990, p. 86), for worlds that
+  allow it: a jacket around a weapon, an electric power plant or a fuel tank,
+  at $150 and 25 lb for each space of the part, plus one space. The part
+  takes no damage from a vehicle fire and half from flame weapons, and an
+  insulated weapon cannot set the vehicle alight or make it explode. It is
+  fitted on the vehicle sheet between encounters.
 - Component armor (Compendium, second edition, 1990, p. 85), for worlds that
   allow it: up to 10 points around the power plant or one weapon on each
   mount, at $5 and 2 lb a point for each space of the part, plus one space.

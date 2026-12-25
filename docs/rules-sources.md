@@ -9140,3 +9140,42 @@ Saved worlds are unchanged: `componentArmor` is a new field, zero on every exist
 without armor is worked out and recorded exactly as before.
 
 Tests: `tests/component-armor.test.mjs`.
+
+## Fire insulation, December 25, 2026 (Issue #27, step 5)
+
+Source: Compendium, second edition (1990), p. 86. Each number was read from the page image.
+
+- A fire-resistant jacket around one internal part: $150 and 25 lb for each space of the part, and one space of
+  its own (`module/rules/fire-insulation.mjs`). It adds no DP.
+- It cannot go around the crew or a combustion engine. A fuel tank can have it.
+- An insulated part takes no damage from a vehicle fire, and half from flame weapons.
+- An insulated weapon cannot set the vehicle on fire or make it explode: damage to an insulated flame or
+  igniting-oil weapon gives no fire check, and an insulated weapon with volatile ammunition does not count when
+  a burning vehicle is checked for an explosion.
+- A part has insulation or component armor, never both.
+- It is fitted between encounters with the vehicle sheet's "Fire insulation" panel, shown when the world allows
+  the Compendium. After the vehicle's first build only the GM fits or removes it.
+
+**Decisions, for Sacha to confirm.**
+- Built for installed weapons, an electric power plant and fuel tanks, the parts fire rules already treat one
+  by one. Other internal parts are not offered.
+- The price follows the part's space exactly: half a space is $75 and 12.5 lb, and a part that takes no space
+  (a tank of 5 gallons or less) pays nothing but the one space. The page gives no minimum, unlike component armor.
+- A weapon's extra magazines are insulated with it and add to its space, as for component armor. A fuel tank
+  is priced by the space it would take alone. The plant is priced by its own space.
+- Half damage is rounded up, as the page does for a roll cage: 3 points of flame damage do 2. The hit must work
+  through twice the part's DP before it passes on to the next part.
+- "Flame weapons" are flame projectors and burning oil on the road. Lasers, incendiary rounds and thermite
+  grenades do full damage.
+- An explosion of the vehicle destroys insulated parts with the rest: the page protects them from the fire's
+  damage, not from the vehicle blowing up.
+- An insulated power plant can still start a fire when damaged; the page names weapons only.
+- No money moves when it is fitted: its price is part of the vehicle's total at the first build, and after that
+  the GM settles the price by hand.
+
+**Not built.**
+- Insulation on cycles and sidecars, and around parts other than weapons, the plant and fuel tanks.
+
+Tests: `tests/fire-insulation.test.mjs`.
+
+Saved worlds are unchanged: `fireInsulated` is a new field, off on every existing part.

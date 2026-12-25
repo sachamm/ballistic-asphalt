@@ -162,6 +162,8 @@ function equipmentFields() {
     capacity: count(),
     // Component armor fitted around this part (module/rules/component-armor.mjs): points installed and points left.
     componentArmor: resource(),
+    // A fire-resistant jacket around this part (module/rules/fire-insulation.mjs).
+    fireInsulated: flag(),
     repairClass: new StringField({initial:"standard"}),
     juryRigged: flag(),
     notes: text()

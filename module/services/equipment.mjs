@@ -9,6 +9,7 @@ import {wheelguardConstruction} from "../rules/wheelguards.mjs";
 import {ARMOR} from "../rules/construction.mjs";
 import {finite} from "../rules/validation.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits,componentArmorLeft} from "../rules/component-armor.mjs";
+import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationErrors,fireInsulationFits} from "../rules/fire-insulation.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 
@@ -57,6 +58,7 @@ export async function configureComponentArmor(actor,payload,state,{allowed=true}
   if(fitted)requireAllowedSource("Component armor",COMPONENT_ARMOR_SOURCE,worldPublications());
   const proposed=actor.items.contents.map(other=>({type:other.type,system:other.id===item.id?{...other.system,componentArmor:{value:fitted,max:fitted}}:other.system}));
   const errors=componentArmorErrors(proposed,{cycle:vehicleFamily(actor.system.design.body)==="cycle"});
+  if(fitted&&fireInsulated(item.system))throw new Error("A part carries fire insulation or component armor, not both.");
   if(fitted&&errors.length)throw new Error(errors[0]);
   const left=before?Math.min(componentArmorLeft(item.system),fitted):fitted;
   await item.update({"system.componentArmor":{value:left,max:fitted}});
@@ -110,4 +112,21 @@ export async function configureLink(actor,payload,state) {
   if(broken)throw new Error(`These members would break ${actor.items.get(broken.id)?.name||"a link that contains this one"}: ${broken.issue} Reconfigure that link first.`);
   await link.update({"system.linkMembers":members,"system.linkAimedWeapon":group.aimedWeaponId??""});
   return `${link.name}: ${link.system.linkMembers.length} members configured.`;
+}
+
+// Fits or removes the fire insulation around one installed part (Compendium 1990 p. 86), between encounters. Its
+// price, weight and space are counted by construction. After the vehicle's first build only the GM changes it.
+export const FIRE_INSULATION_AFTER_BUILD="After the vehicle's first build only the GM can fit or remove fire insulation.";
+export async function configureFireInsulation(actor,payload,state,{allowed=true}={}) {
+  if(state.active)throw new Error("Fit fire insulation between encounters.");
+  if(!allowed)throw new Error(FIRE_INSULATION_AFTER_BUILD);
+  const item=actor.items.get(payload.itemId);
+  if(!item||item.system.location==="cargo"||!fireInsulationFits(item))throw new Error("Choose an installed weapon, an electric power plant or a fuel tank.");
+  if(typeof payload.insulated!=="boolean")throw new Error("Say whether the part is insulated.");
+  if(payload.insulated&&!fireInsulated(item.system))requireAllowedSource("Fire insulation",FIRE_INSULATION_SOURCE,worldPublications());
+  const proposed=actor.items.contents.map(other=>({type:other.type,system:other.id===item.id?{...other.system,fireInsulated:payload.insulated}:other.system}));
+  const errors=fireInsulationErrors(proposed,{cycle:vehicleFamily(actor.system.design.body)==="cycle"});
+  if(payload.insulated&&errors.length)throw new Error(errors[0]);
+  await item.update({"system.fireInsulated":payload.insulated});
+  return payload.insulated?`${item.name}: fire insulation fitted.`:`${item.name}: fire insulation removed.`;
 }
