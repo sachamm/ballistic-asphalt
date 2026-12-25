@@ -2879,8 +2879,9 @@ manual aimed modifier or sustained bonus; their expenditure and resulting queued
 damage are reported separately. Missing/blocked modeled targets still consume the
 shot, including all live rockets in a pod. A turret cannot supply a fixed unaimed
 line (p. 31). Pedestrians and automatic projected-spike ground placement now have
-their own implemented workflows below. Buildings and other missed-shot terrain
-effects remain outstanding.
+their own implemented workflows below. An aimed level shot that misses can go on
+to the next target ([Missed shots](#missed-shots-classic-p-37)). Buildings and
+other missed-shot terrain effects remain outstanding.
 
 Decoy ram faces implement the fake ramplate on rendered Classic pp. 57–58. Each
 costs and weighs five points of the vehicle's front armor, using the vehicle's
@@ -7303,6 +7304,80 @@ work.
 separate entry in `docs/reconciliation/compendium-1990.md` and belongs to all
 plants. Truck and boat engines use other speed formulas (pp. 61, 65) and come
 with those families.
+
+## Missed shots (Classic p. 37)
+
+**The rule.** Normally a miss is gone. Where a scenario has buildings, a level
+miss keeps its line to the edge of the map or the first obstacle. Any other
+vehicle or pedestrian standing right on that line may then be rolled against,
+at their own range and at -2 for not being the one aimed at. Damage is as for
+any hit.
+
+**What the system does.**
+- The GM marks the encounter as a scenario with buildings (`buildingScenario`,
+  off unless set). Without it, a miss is gone.
+- The page says the roll *can* be made. So the shooter chooses, with each firing
+  action and before any die, to let misses carry on.
+- The line runs from the firing vehicle through the point the shot aimed at. The
+  first vehicle or on-foot participant past the target whose counter it crosses
+  is the second target. The range is measured to where the line enters that
+  counter, as for automatic fire.
+- The second roll is an ordinary shot at the body and the facing toward the
+  shooter: the second target's own size, speed, cover, clouds and range, and -2.
+  The gunner's skill, computer and entered modifier still count. Sustained fire
+  doesn't, since nobody fired at that target.
+- Each weapon of a volley and each rocket of a pod that misses carries on by
+  itself. It costs no more ammunition, and sustained fire stays with the aimed
+  target.
+- Both shots are planned together, all dice are rolled first, and the damage
+  joins the phase's queue with the rest of the volley.
+
+**Limits.**
+- One further target only. A second miss ends the shot; see the open question.
+- "Level" means that the shooter, the target and the next counter have the same
+  elevation and scene level. Shots upward and downward follow the page's
+  building rules (stories hit, 1 to 6 inches of overshoot), which need building
+  records the system doesn't have (#18).
+- Buildings aren't modelled. A Foundry wall that blocks sight, a heavy arena
+  wall, or a cloud that stops a beam ends the shot. It does no damage to them.
+- Automatic and unaimed linked shots don't carry on, nor do projected spikes.
+- Hand and tripod weapons don't carry on yet (#37).
+
+**Open question.** Whether a second miss carries on to a third target, and with
+the same -2 or a growing one; and whether automatic fire carries on too.
+
+Pure rules: `module/rules/missed-shots.mjs`. Tests: `tests/missed-shots.test.mjs`.
+
+## What blocks and hinders a shot (Classic pp. 25, 27-28)
+
+**Pedestrians block the line of fire** (p. 25), as vehicles already did. This
+covers vehicle, hand and tripod weapons and area sweeps. Only on-foot
+participants of the encounter count.
+- The line is the one the system already traces for vehicles, center to center.
+- A pedestrian's counter can overlap a vehicle's. One within the firing
+  counter, or no nearer than the target's edge, blocks nothing.
+- The targets of one area sweep don't shield one another.
+- Grenades are thrown and launched at a square and are not affected.
+
+**Weather** (p. 27). The GM sets the weather for firing for the encounter:
+clear, rain (-2), or heavy rain or fog (-3). It applies wherever the night
+modifier does, including grenades, melee and automatic weapons.
+- Bad sight counts once: the worse of night and weather. The page gives heavy
+  rain, fog and night a single entry. *Our reading; open for Sacha.*
+- Night goggles and searchlights reduce only the night's part.
+- Each vehicle's road weather stays separate. It changes handling, and rain can
+  have stopped while the road is still wet.
+
+**Oil and gravel** (p. 28). A weapon fired from a vehicle that touches oil or
+burning oil, or whose road surface is gravel, takes -1, once. This covers
+vehicle weapons, launchers and hand and tripod weapons fired from aboard.
+- A vehicle in the air takes nothing.
+- "Bad road" is not defined in the edition and the system has no such surface.
+  The GM can use the other-modifier field. Open country (p. 23) is not counted.
+- Thrown grenades and pedestrians standing in oil take no modifier here.
+
+Pure rules: `module/rules/shot-conditions.mjs`. Scene side:
+`module/services/shot-conditions.mjs`. Tests: `tests/shot-conditions.test.mjs`.
 
 ## Compendium weapons that need only numbers, December 25, 2026 (Issue #27, step 2)
 

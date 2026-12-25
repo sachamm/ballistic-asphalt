@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The rendered-sheet check's own arithmetic and pass/fail rules, and the
+// source-level guard that every sheet command stays keyboard-operable. The
+// browser run itself is a local check (scripts/check-rendered-sheet.mjs).
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,readdirSync} from "node:fs";
+import {parseColor,composite,luminance,contrast,ratioOf,partnerRange,grayAt,hex} from "../scripts/rendered-sheet/color.mjs";
+import {evaluateRun,summarize,NEED} from "../scripts/rendered-sheet/verdicts.mjs";
+import {FIXTURES} from "../scripts/rendered-sheet/fixtures.mjs";
+
+const rgb=text=>parseColor(text);
+const near=(actual,expected,tolerance=0.005)=>assert.ok(Math.abs(actual-expected)<=tolerance,`${actual} is not within ${tolerance} of ${expected}`);
+
+test("computed color strings parse, and anything else is refused",()=>{
+  assert.deepEqual(rgb("rgb(32, 41, 54)"),{r:32,g:41,b:54,a:1});
+  assert.deepEqual(rgb("rgba(250, 242, 222, 0.5)"),{r:250,g:242,b:222,a:0.5});
+  assert.deepEqual(rgb("rgb(0 0 0 / 25%)"),{r:0,g:0,b:0,a:0.25});
+  assert.deepEqual(rgb("color(srgb 1 0 0.5 / 0.2)"),{r:255,g:0,b:127.5,a:0.2});
+  for(const text of ["","transparent","#202936","hsl(0 0% 0%)",undefined])assert.equal(rgb(text),null);
+});
+
+test("contrast follows the WCAG formula at its fixed points",()=>{
+  const black=rgb("rgb(0,0,0)"),white=rgb("rgb(255,255,255)");
+  assert.equal(luminance(black),0);near(luminance(white),1,1e-9);
+  near(contrast(black,white),21,1e-9);near(contrast(white,black),21,1e-9);assert.equal(contrast(white,white),1);
+  // #767676 on white is the well-known 4.54:1 boundary gray.
+  near(contrast(rgb("rgb(118,118,118)"),white),4.54);
+  // The stylesheet's documented pairs.
+  near(contrast(rgb("rgb(255,180,168)"),rgb("rgb(32,41,54)")),8.62);
+  near(contrast(rgb("rgb(160,42,33)"),rgb("rgb(250,242,222)")),6.61);
+  assert.equal(ratioOf(0.2,0.2),1);
+});
+
+test("a translucent layer is mixed over what is behind it",()=>{
+  assert.deepEqual(composite({r:255,g:255,b:255,a:0.5},{r:0,g:0,b:0,a:1}),{r:127.5,g:127.5,b:127.5,a:1});
+  assert.deepEqual(composite({r:10,g:20,b:30,a:1},{r:200,g:200,b:200,a:1}),{r:10,g:20,b:30,a:1});
+  assert.equal(hex({r:127.5,g:0,b:255}),"#8000ff");
+});
+
+test("a reported host bound is always on the passing side",()=>{
+  for(const [text,need] of [["rgb(226,103,85)",4.5],["rgb(160,42,33)",4.5],["rgb(240,172,82)",3]]) {
+    const color=rgb(text),range=partnerRange(color,need);
+    for(const [bound,direction] of [[range.darkerThan,"darker"],[range.lighterThan,"lighter"]]) {
+      if(bound===null)continue;
+      const gray=grayAt(bound,direction),level=parseInt(gray.slice(1,3),16),partner={r:level,g:level,b:level};
+      assert.ok(contrast(color,partner)>=need,`${text} on ${gray} reaches ${need}:1`);
+      const next=level+(direction==="darker"?1:-1);
+      if(next>=0&&next<=255)assert.ok(contrast(color,{r:next,g:next,b:next})<need,`${gray} is the last passing gray`);
+    }
+  }
+  // A mid-gray cannot reach 4.5:1 against anything lighter or 7:1 against anything darker.
+  assert.equal(partnerRange(rgb("rgb(200,200,200)"),4.5).lighterThan,null);
+  assert.equal(partnerRange(rgb("rgb(60,60,60)"),7).darkerThan,null);
+  assert.equal(grayAt(-1,"darker"),null);assert.equal(grayAt(2,"lighter"),null);
+});
+
+const sample=(overrides={})=>({element:"p",text:"#ffffff",behind:"#000000",ratio:21,need:4.5,disabled:false,image:false,kind:"owned",...overrides});
+const edge=(overrides={})=>({element:"button",disabled:false,style:"solid",width:1,edge:"#f0ac52",fill:"#202936",opaque:true,ratio:7,...overrides});
+const box=(overrides={})=>({element:"input",checked:true,disabled:false,size:20,opaque:true,markShown:true,edge:7,mark:12,...overrides});
+const failuresOf=run=>evaluateRun(run).failures;
+
+test("contrast verdicts: owned text, edges and check marks must reach their ratios",()=>{
+  const clean={check:"contrast",samples:[sample(),sample({kind:"host",ratio:1})],edges:[edge(),edge({disabled:true,style:"dashed"})],checkboxes:[box(),box({checked:false,markShown:false})]};
+  assert.deepEqual(failuresOf(clean),[]);
+  const bad=failuresOf({check:"contrast",
+    samples:[sample({ratio:4.49}),sample({ratio:2.9,need:3}),sample({ratio:4,disabled:true}),sample({image:true})],
+    edges:[edge({ratio:2.99}),edge({opaque:false}),edge({disabled:true,style:"solid"}),edge({style:"none",width:0}),edge({width:0})],
+    checkboxes:[box({size:19}),box({edge:2.5}),box({markShown:false}),box({mark:2}),box({checked:false,markShown:true}),box({opaque:false})]});
+  assert.equal(bad.length,15);assert.match(bad[7],/button has no edge \(0px none\)$/);assert.match(bad[8],/button has no edge \(0px solid\)$/);assert.match(bad.at(-1),/not opaque/);
+  assert.match(bad[0],/4\.49:1, below 4\.5:1$/);assert.match(bad[2],/\(disabled\)$/);assert.match(bad[3],/background image/);
+  assert.match(bad[4],/below 3:1/);assert.match(bad[5],/not opaque/);assert.match(bad[6],/no dashed edge/);
+});
+
+test("a pair that depends on the host is reported with its bound, never passed or failed",()=>{
+  const mixed=sample({kind:"mixed",ratio:3.1,fixed:"#e26755",fixedSide:"text",hostMustBe:{darkerThan:"#262626",lighterThan:null}});
+  const result=evaluateRun({check:"contrast",theme:"dark",samples:[mixed,{...mixed,ratio:5}],edges:[],checkboxes:[]});
+  assert.deepEqual(result.failures,[]);assert.equal(result.hostDependent.length,2);
+  const summary=summarize([{...result,run:{check:"contrast",theme:"dark"}}]);
+  assert.deepEqual(summary.hostDependent.map(pair=>[pair.count,pair.standInRatios,pair.standInPasses]),[[2,"3.1 to 5",false]]);
+  assert.match(summary.notes[0],/^dark theme: system text #e26755 \(2 samples.*only if Foundry's surface is #262626 or darker\./);
+});
+
+const forced=(overrides={})=>({active:true,optedOut:[],edgeless:[],disabledPlain:[],disabledSame:false,invalid:[{element:"select",style:"double",width:3}],errors:[{element:"p.ba-danger",edge:3,style:"solid"}],banner:{style:"solid",width:1},shadows:[],buttons:4,...overrides});
+test("forced-colors verdicts: each state must keep a non-color cue",()=>{
+  const run=overrides=>({check:"forced-colors",forced:forced(overrides),samples:[sample()],checkboxes:[box()]});
+  assert.deepEqual(failuresOf(run()),[]);
+  assert.deepEqual(failuresOf(run({active:false})),["forced-colors mode was not active in the page"]);
+  for(const [overrides,pattern] of [
+    [{optedOut:["p"]},/opts out/],[{edgeless:["button"]},/no visible edge/],[{disabledPlain:["button"]},/no dashed edge/],[{disabledSame:true},/share one text color/],
+    [{invalid:[{element:"select",style:"solid",width:3}]},/not 3px double/],[{invalid:[{element:"select",style:"double",width:1}]},/not 3px double/],
+    [{errors:[{element:"p",edge:0,style:"none"}]},/not 3px solid/],[{banner:{style:"none",width:0}},/no frame/],[{shadows:["button"]},/box-shadow/]
+  ]){const found=failuresOf(run(overrides));assert.equal(found.length,1);assert.match(found[0],pattern);}
+  assert.equal(failuresOf({...run(),samples:[sample({ratio:4})]}).length,1);
+  assert.deepEqual(failuresOf({...run(),samples:[sample({ratio:2,disabled:true})]}),[],"system GrayText is the platform's choice");
+  assert.equal(failuresOf({...run(),checkboxes:[box({markShown:false})]}).length,1);
+});
+
+const layout=(overrides={})=>({viewport:{width:320,height:256},pageScroll:{width:320,height:256},window:{left:8,right:312,top:8,bottom:248},contentScrolls:true,contentFits:false,titleVisible:true,outside:[],sideways:[],clipped:[],small:[],...overrides});
+test("layout verdicts: no sideways scrolling, nothing outside the viewport, no small target",()=>{
+  assert.deepEqual(failuresOf({check:"layout",layout:layout()}),[]);
+  assert.deepEqual(failuresOf({check:"layout",layout:layout({contentScrolls:false,contentFits:true})}),[]);
+  for(const [overrides,pattern] of [
+    [{pageScroll:{width:321,height:256}},/page scrolls sideways/],[{window:{left:8,right:330,top:8,bottom:248}},/window spans/],[{window:{left:8,right:312,top:8,bottom:260}},/below the 256px viewport/],
+    [{titleVisible:false},/title bar/],[{contentScrolls:false},/cut off/],[{outside:[{element:"select",left:39,right:445}]},/outside the 320px viewport/],
+    [{sideways:[{element:"section",scroll:436,client:287,from:["select"]}]},/scrolls sideways \(436px in 287px\), from select$/],
+    [{clipped:[{element:"p",scroll:300,client:200}]},/clipped/],[{small:[{element:"summary",width:231,height:23.9}]},/231 × 23\.9px, below 24px/]
+  ]){const found=failuresOf({check:"layout",layout:layout(overrides)});assert.equal(found.length,1,JSON.stringify(found));assert.match(found[0],pattern);}
+});
+
+const stop=(index,overrides={})=>({index,element:`control ${index}`,outline:{style:"solid",width:3,offset:3,color:"#faf2de"},band:"#202936",bands:13.14,behind:"#1c1f26",ring:14.78,inView:true,caretOnly:false,oversize:false,ringClear:{top:40,bottom:40,left:16,right:16,reach:6},...overrides});
+test("keyboard verdicts: every control in document order, both ways, with a visible unclipped ring",()=>{
+  const walk=(forward,backward=[2,1,0])=>({check:"keyboard",expected:["a","b","c"],forward,backward});
+  assert.deepEqual(failuresOf(walk([stop(0),stop(1),stop(2)])),[]);
+  assert.match(failuresOf(walk([stop(0),stop(2)]))[0],/^Tab skips 1 of 3 controls, first: b$/);
+  assert.match(failuresOf(walk([stop(1),stop(0),stop(2)]))[0],/^Tab order differs/);
+  assert.match(failuresOf(walk([stop(0),stop(1),stop(2)],[2,0,1]))[0],/Shift\+Tab/);
+  assert.match(failuresOf(walk([stop(0,{outline:{style:"none",width:0,offset:0,color:null}}),stop(1),stop(2)]))[0],/focus outline is 0px none/);
+  assert.match(failuresOf(walk([stop(0,{bands:null,ring:1.4}),stop(1),stop(2)]))[0],/no contrasting second band/);
+  assert.deepEqual(failuresOf(walk([stop(0,{bands:null,ring:3}),stop(1),stop(2)])),[],"one band that reaches 3:1 is enough");
+  assert.match(failuresOf(walk([stop(0,{inView:false}),stop(1),stop(2)]))[0],/not scrolled into view/);
+  assert.match(failuresOf(walk([stop(0,{ringClear:{top:40,bottom:40,left:16,right:2,reach:6}}),stop(1),stop(2)]))[0],/clipped at the right \(2px of 6px\)/);
+  // A control larger than the visible area cannot show its whole ring, but must still be in view.
+  assert.deepEqual(failuresOf(walk([stop(0,{oversize:true,ringClear:{top:-300,bottom:-200,left:16,right:16,reach:6}}),stop(1),stop(2)])),[]);
+  assert.match(failuresOf(walk([stop(0,{oversize:true,inView:false}),stop(1),stop(2)]))[0],/not scrolled into view/);
+  // A multi-line field shown to its caret line is noted, not failed.
+  const caret=evaluateRun(walk([stop(0),stop(1),stop(2,{caretOnly:true,ringClear:{top:600,bottom:-64,left:16,right:16,reach:6}})]));
+  assert.deepEqual([caret.failures,caret.caretOnly],[[],["control 2"]]);
+  assert.match(summarize([{...caret,run:{check:"keyboard"}}]).notes[0],/^1 Tab stops on a multi-line field \(control 2\)/);
+  // In forced colors one system-colored outline is the whole indicator.
+  assert.deepEqual(failuresOf({...walk([stop(0,{bands:null,ring:1}),stop(1),stop(2)]),check:"forced-focus"}),[]);
+});
+
+test("native key verdicts and totals",()=>{
+  assert.deepEqual(failuresOf({check:"native-keys",summary:[false,true,false],buttonClicks:2}),[]);
+  assert.equal(failuresOf({check:"native-keys",summary:[false,false,false],buttonClicks:1}).length,2);
+  assert.throws(()=>evaluateRun({check:"other"}),/Unknown check/);
+  const results=[{check:"layout",layout:layout()},{check:"layout",layout:layout({titleVisible:false})}].map(run=>({...evaluateRun(run),run}));
+  const summary=summarize(results);
+  assert.deepEqual(summary.byCheck,{layout:{runs:2,failures:1}});assert.equal(summary.runs,2);assert.deepEqual(summary.notes,[]);
+  assert.deepEqual([NEED.target,NEED.edge,NEED.forcedText],[24,3,4.5]);
+});
+
+test("the synthetic contexts are plain data with unique ids and no saved or real names",()=>{
+  for(const [label,build] of Object.entries(FIXTURES)) {
+    const context=build(),text=JSON.stringify(context);
+    assert.deepEqual(JSON.parse(text),context,`${label} is plain JSON`);
+    const ids=[...text.matchAll(/"(?:\w*[Ii]d|id)":"(fx-[^"]+)"/g)].map(match=>match[1]);
+    assert.ok(ids.length>5);assert.equal(new Set(ids).size,ids.length,`${label}: ids are unique`);
+    for(const value of ids)assert.match(value,/^fx-[a-z0-9-]+$/,`${label}: ${value} is a valid id with no space`);
+    assert.ok(context.combatActor&&context.name.startsWith("Synthetic"));
+  }
+  assert.equal(FIXTURES["vehicle in an encounter (observer, read-only)"]().editable,false);
+  assert.equal(FIXTURES["vehicle between encounters (GM)"]().phaseStatus,null);
+});
+
+// Keyboard and pointer reach the same commands because every command is a
+// native button and the system adds no pointer-only path of its own.
+test("every command control is a native button, and no listener is pointer-only",()=>{
+  const templates=readdirSync(new URL("../templates/",import.meta.url)).filter(name=>name.endsWith(".hbs"));
+  assert.ok(templates.includes("record-sheet.hbs"));
+  let actions=0;
+  for(const name of templates) {
+    const source=readFileSync(new URL(`../templates/${name}`,import.meta.url),"utf8");
+    for(const [tag] of source.matchAll(/<[a-z0-9]+\b[^<>]*\bdata-action=[^<>]*>/g)){actions++;assert.match(tag,/^<button\b[^<>]*\stype="button"[\s>]/,`${name}: ${tag.slice(0,80)}`);}
+    assert.doesNotMatch(source,/tabindex="[1-9]/,`${name}: no positive tabindex reorders focus`);
+    assert.doesNotMatch(source,/\son(click|mouse\w+|pointer\w+|dbl\w+|drag\w*)=/,`${name}: no inline pointer handler`);
+    assert.doesNotMatch(source,/\saccesskey=/,`${name}: no access key that could clash with assistive technology`);
+  }
+  assert.ok(actions>=160,`${actions} command controls checked`);
+  const walk=directory=>readdirSync(directory,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?walk(new URL(`${entry.name}/`,directory)):entry.name.endsWith(".mjs")?[new URL(entry.name,directory)]:[]);
+  const files=[...walk(new URL("../module/",import.meta.url)),new URL("../ballistic-asphalt.mjs",import.meta.url)];
+  const pointer=/addEventListener\("(?:click|dblclick|contextmenu|wheel|mouse\w+|pointer\w+|drag\w*|drop|touch\w+)"/g;
+  const found=[];
+  for(const file of files)for(const [index,line] of readFileSync(file,"utf8").split("\n").entries())for(const [match] of line.matchAll(pointer))found.push({file:file.pathname.split("/module/").at(-1),line:index+1,match,paired:/addEventListener\("focus"/.test(line)});
+  assert.deepEqual(found.map(entry=>[entry.file,entry.match,entry.paired]),[["sheets/record-sheet.mjs",'addEventListener("pointerenter"',true]],"the one pointer listener refreshes help text and has a focus twin on the same control");
+  for(const file of files)assert.doesNotMatch(readFileSync(file,"utf8"),/canvas\.(stage|app\.stage)\.on\(|_onClickLeft|_onDragLeft/,`${file.pathname}: no canvas pointer workflow`);
+});

@@ -15,6 +15,7 @@ import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
+import {sightInWeather} from "../rules/shot-conditions.mjs";
 import {gmNotice} from "./gm-notice.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 
@@ -33,11 +34,14 @@ export function encounterLights(state) {
 }
 
 // Read-side visibility for an attack: `night` is the firer's own night entry
-// (already reduced by optics). Daylight disables every searchlight effect.
+// (already reduced by optics). Daylight disables every searchlight effect. The
+// returned entry is the worse of night and the encounter's weather (Classic p. 27);
+// a light lifts only the night's.
 export function searchlightConditions(state,{night=0,targetActorUuid="",firerVehicleUuid="",automatic=false}={}) {
-  if(state.nightCombat!==true)return {night,blinded:0,tracked:false};
+  if(state.nightCombat!==true)return {night:sightInWeather(night,state.firingWeather),blinded:0,tracked:false};
   const effects=searchlightEffects(encounterLights(state),{turn:turnOf(state),targetActorUuid,firerVehicleUuid});
-  return {...searchlightVisibility({night,tracked:effects.tracked,blinded:effects.blinded,automatic}),tracked:effects.tracked};
+  const lit=searchlightVisibility({night,tracked:effects.tracked,blinded:effects.blinded,automatic});
+  return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked:effects.tracked};
 }
 
 // Read-side visibility for a grenade, which is aimed at a point (Classic p. 35),
@@ -46,7 +50,7 @@ export function searchlightConditions(state,{night=0,targetActorUuid="",firerVeh
 // removed as for any other attack on it. The thrower or gunner takes the
 // blinded -10 when its own vehicle's occupants are blinded this turn.
 export function grenadeSearchlight(state,{scene,point,night=0,firerVehicleUuid="",tokenPose}={}) {
-  if(state?.nightCombat!==true)return {night,blinded:0,tracked:false};
+  if(state?.nightCombat!==true)return {night:sightInWeather(night,state?.firingWeather),blinded:0,tracked:false};
   const lights=encounterLights(state),turn=turnOf(state);
   const tracked=(scene?.tokens?.contents??[]).some(token=>{
     const uuid=token.actor?.uuid;
@@ -55,7 +59,8 @@ export function grenadeSearchlight(state,{scene,point,night=0,firerVehicleUuid="
     return pointInPolygon(point,counterCorners(shape.pose,shape.length,shape.width));
   });
   const blinded=searchlightEffects(lights,{turn,firerVehicleUuid}).blinded;
-  return {...searchlightVisibility({night,tracked,blinded}),tracked};
+  const lit=searchlightVisibility({night,tracked,blinded});
+  return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked};
 }
 
 // Report text for a grenade's searchlight adjustments.

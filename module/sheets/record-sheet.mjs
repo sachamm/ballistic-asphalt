@@ -69,6 +69,7 @@ import {linkCommandHelp,legacyLinkAvailabilityContext} from "./link-availability
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {SKILLS,CLIMBING_TASKS,CONTEST_KINDS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
+import {FIRING_WEATHER} from "../rules/shot-conditions.mjs";
 import {installedLights} from "../services/searchlights.mjs";
 import {searchlightStatus} from "../rules/searchlights.mjs";
 import {ramplateAtContact,AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition,weaponPosition,aidPosition,linkedWeapons,equipmentInspector,concealedRamFace,equipmentDisplayName,itemConcealedFrom} from "../rules/equipment.mjs";
@@ -323,6 +324,8 @@ function recordSheet(Base) {
         wearPersonalVision: function(event,target) {return this._command("wearPersonalVision",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
         recordPersonalPaint: function() {return this._command("recordPersonalPaint");},
         cleanPersonalVision: function(event,target) {return this._command("cleanPersonalVision",{itemId:target.dataset.itemId,note:this._input("personalFaceCleanReason")});},
+        setBuildingScenario: function() {return this._command("setBuildingScenario",{enabled:this._checked("buildingScenario")});},
+        setFiringWeather: function() {return this._command("setFiringWeather",{weather:this._input("firingWeather")});},
         setNightCombat: function() {return this._command("setNightCombat",{enabled:this.element.querySelector('[data-input="nightCombat"]').checked});},
         acknowledgeReconciliation: function(event,target) {return this._command("acknowledgeReconciliation",{id:target.dataset.note});},
         discardPendingHit: function(event,target) {return this._command("discardPendingHit",{key:target.dataset.key});},
@@ -405,7 +408,7 @@ function recordSheet(Base) {
         magazine: function(event,target) {return this._command("magazine",{itemId:target.dataset.itemId,operation:target.dataset.operation,magazineId:target.closest("li").querySelector("[data-magazine-select]")?.value});},
         assign: function() {return this._command("crew",{person:this._input("person"),role:this._input("role")});},
         removeCrew: function(event,target) {return this._command("removeCrew",{person:target.dataset.person});},
-        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,single:target.dataset.single==="true",...(target.dataset.raised===undefined?{}:{raised:target.dataset.raised==="true"}),aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),targetType:this._input("targetType"),tire:this._input("tire",true)-1,searchlight:this._input("searchlightNumber",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount"),groundX:this._input("groundX",true),groundY:this._input("groundY",true)});},
+        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,single:target.dataset.single==="true",...(target.dataset.raised===undefined?{}:{raised:target.dataset.raised==="true"}),aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,person:this._input("firer"),...(this._checked("carryMiss")?{carryMiss:true}:{}),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),targetType:this._input("targetType"),tire:this._input("tire",true)-1,searchlight:this._input("searchlightNumber",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount"),groundX:this._input("groundX",true),groundY:this._input("groundY",true)});},
         automatic: function(event,target) {return this._command("automatic",{itemId:target.dataset.itemId,person:this._input("firer"),groundRange:this._input("automaticGroundRange",true)});},
         damage: function() {return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true)});},
         wheel: function(event,target) {return this._command("wheel",{tire:Number(target.dataset.tire),present:target.dataset.present==="true"});},
@@ -1516,7 +1519,7 @@ function recordSheet(Base) {
       quote();
     }
 
-    _checked(key) {return this.element.querySelector(`[data-input="${key}"]`)?.checked===true;}
+    _checked(key) {return this.element?.querySelector(`[data-input="${key}"]`)?.checked===true;}
     // The GM's suspension upgrade selection (issue #23).
     _suspensionRequest() {return {target:this._input("suspensionTarget"),suspension:this._input("suspensionChoice")};}
     // The GM's sidecar frame selection (issue #23).
@@ -1737,7 +1740,7 @@ function recordSheet(Base) {
             feeds:feeds.map((feed,index)=>({value:feed.id,label:`${index?`Extra ${index}`:"Built-in"} (${feed.ammunition.value}/${feed.ammunition.max})`,selected:feed.id===(item.system.selectedMagazine??"")}))};
         }) ?? [],document.items?.contents??[],{inspector}),
         weaponsConcealed:vehicle&&weaponsConcealed(document.items?.contents,{inspector}),
-        combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
+        combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,buildingScenario:state.buildingScenario===true,firingWeatherChoices:Object.entries(FIRING_WEATHER).map(([value,label])=>({value,label,selected:value===(state.firingWeather??"clear")})),personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         // A stopped hit's reason is read from the GM-only hit store (shown on the GM's sheet only).
         reconcileNotes:Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],
         vehicle, gm:game.user.isGM, active,removeAllowed:mayRemoveEquipment(document,game.user),addAllowed:mayAddEquipment(document,game.user),presetAllowed:mayAddEquipment(document,game.user)||game.user.isGM||refitRefusal(document,game.user)===null, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},phaseStatus:this._phaseStatusView(state),...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,

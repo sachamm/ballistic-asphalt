@@ -32,7 +32,8 @@ Classic keeps its own values. These belong to a `compendium-2e-1990` profile if 
 
 The Compendium also contradicts itself on tear gas for a smokescreen: p. 33 gives $50 and 1 lb a shot, the p. 35
 table gives $20 and 5 lbs. Classic p. 33 prints the first pair, so Classic is unaffected. The
-[2035 Catalog](catalog-2035.md) (p. 17) prints the second pair, so that is an older value rather than a misprint. A Compendium profile needs a decision.
+[2035 Catalog](catalog-2035.md) (p. 17) prints the second pair, so the table most likely carries over an
+old value. A Compendium profile needs a decision.
 
 Everything else compared is the same in both books: the crash tables for cars and cycles, hazards, road conditions,
 banked curves, jumps, the fall table's times and dice, collisions and the temporary speed table, debris and obstacles,
