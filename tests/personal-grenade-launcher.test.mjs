@@ -18,7 +18,6 @@ test("the hand-held launcher preset carries the p. 47 values and is sold empty",
   assert.equal(preset.system.ge,2);assert.equal(preset.system.toHit,7);assert.equal(preset.system.cost,300);
   assert.deepEqual(preset.system.ammunition,{value:0,max:PERSONAL_LAUNCHER_CAPACITY});assert.deepEqual(preset.system.grenadeRounds,[]);
   assert.equal(personalLoadedPrice(preset),300);assert.equal(personalLoad([preset]),2);
-  assert.throws(()=>personalClip("grenadeLauncher"),/does not use ammunition clips/);
 });
 
 test("launcher loading keeps exact order, enforces five rounds and charges only added grenades",()=>{
@@ -619,7 +618,7 @@ test("the sheet offers no launcher actions for a stored, destroyed or stacked la
   const {readFileSync}=await import("node:fs");
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   assert.match(template,/\{\{else\}\}\{\{#if launcherUsable\}\}<div class="ba-controls"><label>Launcher rounds in load order/);
-  assert.match(template,/<p>Retrieve, repair or separate this launcher before loading it\.<\/p>/);
+  assert.match(template,/<p>Retrieve, repair or separate this \{\{#if launcher\}\}launcher\{\{else\}\}clip\{\{\/if\}\} before loading it\{\{#if launcher\}\} or adding a spare clip\{\{\/if\}\}\.<\/p>/);
 });
 
 test("a setup load is undone when an encounter starts while the launcher write is pending",async()=>{
@@ -656,7 +655,7 @@ test("a launcher refilled while the firing-action write is pending records no gr
 test("the setup control is labelled as replacing the load",async()=>{
   const {readFileSync}=await import("node:fs");
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/data-paid="false" aria-label="Replace the load during setup for \{\{weaponActionLabel\}\}">Replace load during setup<\/button>/);
+  assert.match(template,/data-paid="false" aria-label="Replace the load during setup for \{\{launcherLoadLabel\}\}">Replace load during setup<\/button>/);
 });
 
 test("a character who boards or a launcher destroyed during the shot's writes records no grenade",async()=>{

@@ -53,6 +53,9 @@
 - A ramp marker can be saved only with an angle that can launch a jump (15–45
   degrees). The vehicle sheet's takeoff angle starts with the marker's angle
   under the counter, and the GM can change it.
+- Hand-held grenade launchers take spare clips: $50 plus five grenades in the
+  order you choose, 1 GE each. Swapping one in takes a turn, like any other hand
+  weapon, and the removed clip keeps the grenades it still holds.
 - Characters can carry a hand-held two-way radio ($250, 1 GE, three-mile range).
   The rules give it no dice or actions: the table decides what is said.
 - During an encounter, a character's vest, backpack, face-equipment and Move
