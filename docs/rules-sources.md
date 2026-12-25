@@ -7592,7 +7592,7 @@ weapon in `flags["ballistic-asphalt"].ammunition`. The Classic weapon's own entr
 **Not entered: each needs a rule first.** Antipersonnel (entered later for the vehicle guns, see "Antipersonnel rounds" below), explosive (a half-die burst),
 incendiary rounds and rockets (entered later, see "Incendiary rounds and warheads" below), tracer (entered later, see "Tracer rounds" below), squash-head
 (entered later, see "Squash-head shells" below), high-temperature fuel for burning oil, explosive spikes and three mine loads (entered later, see "Loads for the spike, mine and
-igniting-oil layers" below), glowing paint (entered later, see "Glow paint" below), flare rounds, smoke and tear gas rockets (entered later, see "Smoke and tear gas rockets" below), and the other mine loads and fuses.
+igniting-oil layers" below), glowing paint (entered later, see "Glow paint" below), flare rounds (entered later, see "Flare rounds" below), smoke and tear gas rockets (entered later, see "Smoke and tear gas rockets" below), and the other mine loads and fuses.
 
 Tests: `tests/ammunition-variants.test.mjs`.
 
@@ -8089,7 +8089,7 @@ read with the searchlight conditions, so it applies to vehicle weapons, hand wea
 - The page offers this paint for any paint weapon. Only the dispenser is entered; the pigment capsule is not.
 
 **Still not entered from pp. 80–81 and 90, each for want of a rule.**
-- Flare rounds: they light an area for one turn, and no area lighting exists yet.
+- Flare rounds: they light an area, and no area lighting exists yet (entered later, see "Flare rounds" below).
 - Smoke and tear gas rockets: they lay a line of clouds, and the page does not say where the line lies (entered
   later with the 1992 catalogue's answer, see "Smoke and tear gas rockets" below).
 - Training paint rounds (p. 90): a hit must do nothing at all, and the firing code gives a person on foot at least
@@ -8936,3 +8936,41 @@ lie in the weapon's arc. Each counter is an ordinary smoke or tear gas field and
 - The fields are new on the item only: `smokeLine` starts at 0, so saved weapons are unchanged.
 
 Tests: `tests/smoke-rockets.test.mjs`.
+
+## Flare rounds, December 25, 2026 (Issue #27, step 3)
+
+Source: Compendium, second edition (1990), p. 81. Hidden in a world until its GM allows the publication. Name ours.
+
+| Entry | A round | Fired at a target | Fired for light |
+|---|---|---|---|
+| Twin-die rocket launcher, flare rounds | $20, 5 lb | To hit 10, 1 die - 2, fire modifier 2, burn duration 0 | Lights 20 inches around a point within 15 inches of the firer, for five turns |
+
+**The rule.** A weapon marked `flare` fires in two ways. At a target on the map it is an ordinary shot with the
+entry's numbers. At a ground point it rolls nothing: it puts a marker circle on the scene that carries the flare's
+record (`module/rules/flares.mjs`). While the flare burns, a target whose counter's center is in the circle is
+fired at with a night entry of -1 where it would be worse (`searchlightVisibility` in
+`module/rules/searchlights.mjs`). This is read for vehicle weapons, hand weapons, tripods, hand-to-hand attacks,
+area sweeps, and grenades aimed at a lit point.
+
+**Decisions.**
+- *Five seconds* is five turns of five phases: the flare burns for 25 phases from the phase it is fired in. Its
+  marker is removed when it goes out.
+- *To -1.* The entry is held at -1. A firer whose night optics already give -1 gains nothing more. Glow paint on a
+  target keeps its own, milder entry, and a searchlight on a target still removes the whole entry.
+- *No arc and no to-hit roll for the light.* The page lets the center be anywhere within 15 inches of the firer, so
+  the launcher's arc is not checked and the center is measured from the vehicle's counter's center.
+- *No burst.* The page gives the direct shot a to-hit number, damage and fire numbers and no burst.
+- *Mixing.* The page lets flares be mixed with plain rounds. A weapon holds one kind of round here.
+- A flare has no effect in daylight; firing one for light is still allowed and spends the round.
+- The light is recorded on the marker. If the marker cannot be placed, the report says the flare lights nothing.
+- Saved weapons are unchanged: the mark is new and off.
+
+**Limits.**
+- Line of sight to the lit target is not affected: a flare changes the night entry only.
+- The light reaches every level of a scene the marker is on.
+- The hand flare launcher (2038, p. 33) is still not entered; a person on foot has no ground-point shot yet.
+
+Tests: `tests/flare-rounds.test.mjs`.
+
+**Encounters.** A flare burns only in the encounter it was fired in. A marker left on the scene when an encounter
+ends lights nothing in the next one and is removed at that encounter's first phase end.

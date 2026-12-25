@@ -55,7 +55,7 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   const vision=personalVision(actor,{night:state.nightCombat});
   // Classic p. 59: a tracked target is attacked with no darkness penalty. Melee
   // is on foot only, and a light blinds vehicle occupants, so no -10 applies here.
-  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid});
+  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,targetToken:target});
   const modifiers=attackModifiers({visibility:personalImpairment(actor.system).penalty+lit.night+vision.paint,range:0.25,firerSpeed:pedestrianSpeed(actor.system),targetSpeed:person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),target:weaponStrike?(tire!==undefined?"tire":"body"):"pedestrian",skill:mode==="blade"?bladeSkillModifier(actor.system,{includeWound:false}).total:arts.toHit,other:finite(payload.modifier??0,"Melee modifier",{min:-30,max:30})+posture.modifier-(actor.system.health.value===2?2:0)});
   modifiers.range=0;
   const attack=person||weaponStrike?attackResult({dice:(await roll("2d6")).total,toHit:mode==="blade"?held.system.toHit:2,modifiers}):{hit:true};

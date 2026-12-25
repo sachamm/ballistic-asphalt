@@ -45,8 +45,8 @@ const ARMOR_PIERCING={
 };
 // Loads for the dropped weapons change the field they lay and have their own tests (tests/dropped-loads.test.mjs).
 // Training paint rounds have their own tests too (tests/training-rounds.test.mjs), and so have the 1992 catalogue's
-// rounds for its own weapons (tests/catalogue-rounds.test.mjs) and smoke rockets (tests/smoke-rockets.test.mjs).
-const variants=Object.entries(PRESETS).filter(([,preset])=>preset.flags["ballistic-asphalt"].ammunition&&!preset.system.fieldLoad&&!preset.system.training&&!preset.system.smokeLine&&preset.flags["ballistic-asphalt"].source.publication===BOOK);
+// rounds for its own weapons (tests/catalogue-rounds.test.mjs) smoke rockets (tests/smoke-rockets.test.mjs) and flare rounds (tests/flare-rounds.test.mjs).
+const variants=Object.entries(PRESETS).filter(([,preset])=>preset.flags["ballistic-asphalt"].ammunition&&!preset.system.fieldLoad&&!preset.system.training&&!preset.system.smokeLine&&!preset.system.flare&&preset.flags["ballistic-asphalt"].source.publication===BOOK);
 
 // Incendiary loads, read from the p. 81 text.
 // key: [damage, weapon cost, weight, cost per shot, weight per shot, fire modifier, burn duration, less to fireproof]
