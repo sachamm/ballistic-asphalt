@@ -138,8 +138,8 @@ export async function clearEdgeCorner(actor) {
 // righted, or the slide ended some other way).
 export async function clearEdgeLanding(actor) {
   const turnState=actor.system.turnState??{};
-  if(turnState.upsideDown==null&&turnState.edgeSlide==null)throw new Error("No edge landing is recorded.");
-  const result=await confirmedWrite(()=>actor.update({"system.turnState.upsideDown":null,"system.turnState.edgeSlide":null}),()=>actor.system.turnState?.upsideDown==null&&actor.system.turnState?.edgeSlide==null);
+  if(turnState.upsideDown==null&&turnState.edgeSlide==null&&turnState.rolledTo==null)throw new Error("No edge landing or roll is recorded.");
+  const result=await confirmedWrite(()=>actor.update({"system.turnState.upsideDown":null,"system.turnState.edgeSlide":null,"system.turnState.rolledTo":null}),()=>actor.system.turnState?.rolledTo==null&&actor.system.turnState?.upsideDown==null&&actor.system.turnState?.edgeSlide==null);
   if(!result.saved){if(result.error)gmNotice(`${actor.name}: the edge landing was not cleared (${failureText(result.error)}).`);throw new Error("The edge landing was not cleared (the GM has the reason); try again.");}
   return `${actor.name}: no longer upside down or sliding from an edge drop.`;
 }

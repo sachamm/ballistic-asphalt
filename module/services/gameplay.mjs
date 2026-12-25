@@ -100,6 +100,7 @@ import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProg
 import {throwGrenade,throwOutGrenade,pickUpGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons,weaponUser,WEAPON_ACTIONS} from "../rules/weapon-use.mjs";
+import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit} from "../rules/crash-endings.mjs";
 import {controllerId,substituteOf,barredPassenger,barredSidecarRider,substituteManeuverRefusal,substituteSpeedRefusal,substituteWeaponRefusal,substituteDifficulty,substituteCoasts,controlsUsedMark,substituteSeat} from "../rules/substitute-driver.mjs";
 import {grenadeFlightCounters,grenadePhaseStatus} from "../rules/grenades.mjs";
 import {interiorComponents,interiorComponentDamage} from "../rules/grenade-interior.mjs";
@@ -277,6 +278,8 @@ const localState = (actor,state) => actor.system.turnState.phase === phaseKey(st
 function prepareSpeedChange(actor,payload,state) {
   const local=localState(actor,state);
   if(local.special)throw new Error("Complete the special maneuver before changing speed.");
+  if(local.crash?.kind==="roll")throw new Error("A rolling vehicle is out of the driver's control until it stops.");
+  if(local.rolledTo&&!local.rolledTo.drivable)throw new Error(rolledReason(local.rolledTo));
   if(readAirborne(local.airborne))throw new Error("A vehicle in flight cannot accelerate or decelerate until it lands.");
   // A cycle's only reverse is its rider pushing it at 2.5 mph (Classic p. 14).
   const pushing=vehicleFamily(actor.system.design.body)==="cycle"&&cyclePushTarget(payload.speed)<0;
@@ -1932,7 +1935,7 @@ async function startEncounter(user) {
     // The reflex roll and the resets above wait on other work, so authority and
     // the saved encounter are checked again before this encounter's phase key is written.
     stillStarting();
-    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...Object.fromEntries(["edgeCorner","upsideDown","edgeSlide"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
+    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...Object.fromEntries(["edgeCorner","upsideDown","edgeSlide","rolledTo"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
   }
   // Each vehicle's damage points as the first phase begins (debris production).
   state.damageBaseline=damageBaselines(actors,{counter:encounterCounter});
@@ -2179,7 +2182,9 @@ async function advancePhase(user,payload) {
     const riderPush=vehicleFamily(actor.system.design.body)==="cycle"&&actor.system.speed===-CYCLE_PUSH_SPEED;
     const engineOut=!plant || plant.system.durability.value<=0 || plantDrowned(plant) || motiveSupply(actor.system,actor.items.contents)<=0||actor.system.ignition?.running===false;
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
-    else if(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state) || (engineOut&&!riderPush)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
+    // A spinning or rolling vehicle loses 20 mph a turn whoever is at the controls.
+    else if(["spin","roll"].includes(actor.system.turnState.crash?.kind));
+    else if(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state) || (engineOut&&!riderPush) || reverseCoasts(actor)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     // Classic pp. 15-16: a vehicle in flight cannot decelerate; it keeps its
     // takeoff speed until the GM resolves the landing.
     // An engine fault's forced slowing, and its own item change, go into the same update (#28).
@@ -2238,7 +2243,7 @@ async function advancePhase(user,payload) {
     if(actor){const ignition=await finishIgnition(actor,state);if(ignition)summaries.push(ignition);}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
-    if(actor?.type==="vehicle")summaries.push(...await returnControl(actor,state));
+    if(actor?.type==="vehicle")summaries.push(...await returnControl(actor,state),...await settleStoppedCrash(actor,state));
     if(scheduled&&actor.system.turnState?.airborne==null&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
   }
   if(state.phase===1)for(const uuid of state.participants) {
@@ -2478,7 +2483,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret","takeControl"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret","takeControl","recoverSpin"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -2487,6 +2492,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="obstacleCollision") return collideFixedObstacle(actor,payload,state,user);
   if(action==="ditchFall") return collideFixedObstacle(actor,payload,state,user,"ditch");
   if(action==="rubbleCollision") return collideFixedObstacle(actor,payload,state,user,"rubble");
+  if(action==="recoverSpin") return recoverSpin(actor,payload,state,user);
   if(action==="takeControl") return takeControl(actor,payload,state,user);
   if(action==="detonateMines") return detonateMines(actor,payload,state,user);
   if(action==="evenOut") return evenOut(actor,payload,state,user,{tokenFor,tokenPose,localState,roadZones,phaseKey,refresh:refreshHandlingEquipment});
@@ -2855,6 +2861,54 @@ export async function lostCycleDrivers(state,summaries) {
   }
 }
 
+// Classic p. 18: a spinout or roll is over once the vehicle has stopped. A roll leaves it on one of its sides.
+async function settleStoppedCrash(actor,state) {
+  const turn=actor.system.turnState,crash=turn.crash;
+  if(actor.system.speed!==0||!["spin","roll"].includes(crash?.kind)||turn.airborne!=null)return [];
+  const rolled=crash.kind==="roll"?rollEnding({family:vehicleFamily(actor.system.design.body),quarters:turn.rollSide??0,direction:crash.direction,tires:actor.system.tires}):null;
+  await actor.update({"system.turnState.crash":null,"system.turnState.rollSide":0,"system.turnState.stopStamp":turn.stopStamp??phaseStamp(state)-1,...(rolled?{"system.turnState.rolledTo":replace(rolled)}:{})});
+  return [`${actor.name} stops ${crash.kind==="spin"?"spinning":rolled?rolled.side==="wheels"?`rolling, on its wheels${rolled.drivable?" and drivable":" but not drivable"}`:`rolling, on its ${rolled.side}`:"before it rolls"}`];
+}
+// Facing backward after a recovered spin, faster than it can reverse: at least 5 mph slower each turn until under that.
+const reverseCoasts=actor=>actor.system.turnState.spinReverse===true&&actor.system.speed<0&&Math.abs(actor.system.speed)>reverseLimit(vehicleFamily(actor.system.design.body),actor.system.topSpeed)&&Math.abs(actor.system.turnState.turnStartSpeed??actor.system.speed)-Math.abs(actor.system.speed)<5;
+// Classic p. 18: the driver tries to end a spinout, once in each phase the vehicle moves and before that movement.
+async function recoverSpin(actor,payload,state,user) {
+  const token=await tokenFor(actor,payload.tokenUuid,user);
+  const ready=()=>{
+    const local=localState(actor,state),driver=vehicleDriver(actor,state);
+    if(local.crash?.kind!=="spin"||!local.crash.started)throw new Error("Only a spinout under way can be recovered.");
+    if(local.airborne!=null)throw new Error("A vehicle in flight cannot recover from a spinout.");
+    if(!(driver?.system.health.value>=2))throw new Error("Recovering from a spinout needs an able driver.");
+    const steering=substituteManeuverRefusal(actor.system,driver.system,state);if(steering)throw new Error(steering);
+    if(local.spinTry===phaseKey(state))throw new Error("The driver already tried to recover from the spinout this phase.");
+    if(movementSchedule(actor.system.speed)[state.phase-1]-local.spent<=0||local.spent>0)throw new Error("Try to recover in a phase with movement, before the vehicle moves.");
+    return local;
+  };
+  const before=JSON.stringify([ready().crash,actor.system.speed,tokenPose(token).pose]),speed=Math.abs(actor.system.speed);
+  const target=spinRecovery({speed,roll:6}).target,die=target>0&&target<7?(await roll("1d6")).total:null,check=spinRecovery({speed,roll:die??6});
+  const said=`${actor.name}: spinout recovery at handling -6, ${target===0?"no roll needed":target===7?"impossible at this speed":`1d6 ${die}, target ${target}`}`;
+  // The T-stop's own control dice come before the one write below.
+  const {rotation}=tokenPose(token).pose,travel=ready().crash.travelHeading,facing=spinFacing(rotation,travel);
+  let outcome=null,special=null;
+  if(check.success&&facing==="sideways") {
+    const difficulty=Math.ceil(speed/10),crashModifier=Math.ceil(speed/20);
+    special={kind:"tStop",direction:spinTurn(rotation,travel),initialSpeed:speed,lost:0,difficulty,crashModifier,controlDifficulty:difficulty,travelHeading:travel,notBefore:phaseStamp(state)};
+    outcome=await controlOutcome({...controlFacts(state,travel,token)(actor),crash:null},difficulty,1,state,roll,{road:false,crashModifier});
+  }
+  if(JSON.stringify([ready().crash,actor.system.speed,tokenPose(token).pose])!==before)throw new Error("The vehicle changed while recovering from the spinout; try again.");
+  const local=localState(actor,state),used=substituteOf(actor.system)?{controlsUsed:controlsUsedMark(actor.system,state)}:{};
+  const turn={...local,spinTry:phaseKey(state),...used,...(check.success?{crash:null}:{})};
+  let result="the spin goes on";
+  if(check.success&&facing==="sideways") {
+    Object.assign(turn,{special,specialAimBlocked:true,maneuvered:true});
+    if(outcome.crash)Object.assign(turn,{special:null,crash:clone(outcome.crash),firePenalty:outcome.crash.firePenalty});
+    result=`the spin stops with the vehicle sideways, so it goes into a T-stop at D${special.difficulty}: ${outcome.summary}`;
+  } else if(check.success&&facing==="backward") {
+    Object.assign(turn,{spinReverse:true,lastDirection:-1});result="the spin stops with the vehicle facing backward: it now moves in reverse";
+  } else if(check.success){Object.assign(turn,{lastDirection:1});result="the spin stops and the vehicle drives on";}
+  await actor.update({"system.turnState":replace(turn),...(check.success?{"system.speed":facing==="backward"?-speed:speed}:{}),...(outcome?{"system.handling":outcome.update["system.handling"]}:{})});
+  return `${said}: ${result}.`;
+}
 // Whether the assigned driver is out of it (killed, unconscious, stunned) or gone, not just busy.
 function driverOut(actor,state) {
   const driver=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);

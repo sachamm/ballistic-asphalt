@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Spinouts and rolls now end (Classic p. 18). Both are over when the vehicle
+  stops, and the driver can try to recover from a spinout before that. A
+  vehicle that stops on its side or roof, or without tires on three corners,
+  can't be driven on; a motorcycle that rolled never can.
 - In a stopped vehicle whose driver is out, someone else aboard can take the
   driver's seat in five turns (Classic p. 30). The driver is put out beside the
   vehicle.

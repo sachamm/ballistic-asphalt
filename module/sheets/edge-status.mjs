@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Sheet text for a corner recorded over a scene edge (#209).
+import {rolledReason} from "../rules/crash-endings.mjs";
 import {readEdgeCorner} from "../rules/edges.mjs";
 import {readEdgeSlide} from "../rules/edge-drops.mjs";
 
@@ -13,9 +14,10 @@ export function edgeCornerSummary(value) {
 
 // After an edge drop's landing: upside down, and any slide still slowing it.
 export function edgeLandingSummary(turnState) {
+  const rolled=turnState?.rolledTo&&!turnState.rolledTo.drivable?rolledReason(turnState.rolledTo):"";
   let slide;
   try{slide=readEdgeSlide(turnState?.edgeSlide);}
   catch{return "After an edge drop: the saved slide is unsupported; the GM should review it.";}
   const parts=[turnState?.upsideDown===true?"upside down":null,slide?`sliding${slide.roof?" on its roof":""}, slowing ${slide.perTurn} mph at each turn's end until it stops`:null].filter(Boolean);
-  return parts.length?`After an edge drop: ${parts.join("; ")}.`:null;
+  return [parts.length?`After an edge drop: ${parts.join("; ")}.`:"",rolled].filter(Boolean).join(" ")||null;
 }
