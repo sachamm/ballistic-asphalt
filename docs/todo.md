@@ -47,9 +47,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Implement extra magazines, feed selection, paid reloads and staged disposable
   launcher replacement; keep service actions separate from design recalculation.
 - [x] Track mixed grenade ammunition in exact load order and resolve each round's
-  effect as part of the remaining equipment work (eight supported payloads on the
-  vehicle grenade launcher; unimplemented status grenades stay excluded until #19,
-  and sheet UI/live verification remain separate).
+  effect as part of the remaining equipment work (twelve supported payloads on the
+  vehicle grenade launcher, the four status grenades included since #19; sheet UI
+  and live verification remain separate).
 - [ ] Complete linked equipment, aiming aids and their crew/weapon assignments,
   dependency destruction, wheel protection, roll cages, seats and aerodynamic aids.
 - [x] Add station/type-limited/neural aiming aids with crew and weapon assignment,
@@ -179,6 +179,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   effects and encounter-end guards for unresolved projectiles.
 - [ ] Complete explosive/status grenade payloads, moving-vehicle throws,
   in-flight solid-object history, retrieval and launcher ammunition/load order.
+  The status payloads are done (#19).
 - [x] Add fragmentation, needle, thermal and smoke/fire grenade blast profiles,
   shared actual payload dice, physical cover, nearby tires, phase-end injury and fire.
 - [ ] Finish concussion/flash/irritant/foam payloads, exposed riders and grenade
@@ -191,10 +192,16 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   severity clocks, including later stun time and non-stacking gas penalties.
 - [x] Persist temporary effect clocks, apply movement/crew/attack restrictions,
   provide GM-adjudicated exposure and elapsed time, and interrupt unavailable reloads.
-- [ ] Connect automatic payload exposure before exposing the remaining status grenades;
-  [native saved-effect controls and clocks](personal-effect-clock-verification.md)
-  now have bounded exposure/time/admission/reload evidence; automatic payloads
-  and source/manual acceptance remain open. The [internal on-foot proposal planner](status-exposure-plan-contract.md)
+- [x] Connect automatic payload exposure before exposing the remaining status grenades
+  (#19): concussion, flash, tear gas and foam grenades apply their effects
+  automatically and are sold as presets and launcher rounds. Left with the GM or
+  unbuilt: tear gas going off inside a vehicle (reported to the GM, nothing
+  applied), open-top crews as exposed riders, and fires the system does not
+  record (burning tires, people and buildings), which foam cannot put out.
+  [Native saved-effect controls and clocks](personal-effect-clock-verification.md)
+  have bounded exposure/time/admission/reload evidence; live Foundry
+  verification of the automatic payloads and clocks has not been run and is
+  tracked in #186. The [internal on-foot proposal planner](status-exposure-plan-contract.md)
   is tested without production adoption or new inventory.
 - [x] Add full-load medical kits and carried mechanic tool cases/compact tools,
   actual working-item bonuses and damage-dependent availability.
