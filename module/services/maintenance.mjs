@@ -9,6 +9,7 @@ import {LASER_BATTERY,fuelTankItem,fuelTankPrice,isGasEngine} from "../rules/gas
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {inventoryService,transferInventory} from "./inventory-service.mjs";
 import {POWER_OPERATIONS,powerService} from "./power-supply.mjs";
+import {capacitorDamage,capacitorRepair} from "../rules/capacitor.mjs";
 import {removeSidecar} from "./sidecar-removal.mjs";
 import {removeArmor} from "./armor-removal.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
@@ -95,7 +96,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     const armorType=guardTarget?item.system.armorType:actor.system.design.armorType;
     const armorMultiplier=facing?facing.multiplier:guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(actor.system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
     // A fuel tank's point costs a tenth of the empty tank's price (Dueltrack p. 9), not the general repair price.
-    cost=tank?tankRepairCost(originalCost):repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
+    // The damage a surge capacitor did to its plant is repaired at half price (Compendium 1990 p. 51).
+    cost=tank?tankRepairCost(originalCost):Math.round(repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost*(armor?1:capacitorRepair(item).share)*100)/100;
     if(cost>0&&funds()<cost)throw new Error(`Repair parts require $${cost} from the vehicle's service funds.`);
   }
   const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
@@ -136,7 +138,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
       if(guardTarget)patches.push(itemPatch(item,{[`system.${guardResource}.value`]:result.value,"system.durability.value":result.value+item.system[guardLayer==="metal"?"guardArmor":"guardMetal"].value>0?1:0}));
       else if(armor)actorEffects[facing.path]=result.value;
       // A tank repaired to its full DP is whole again: a later loss of all its DP is a first breach (issue #28).
-      else patches.push(itemPatch(item,{"system.durability.value":result.value,"system.juryRigged":result.juryRigged,...(tank&&action==="repair"&&result.value===resource.max&&item.system.gas?.breached===true?{"system.gas.breached":false}:{})}));
+      else patches.push(itemPatch(item,{"system.durability.value":result.value,"system.juryRigged":result.juryRigged,...(action==="repair"&&capacitorDamage(item)?{"system.capacitor.damage":capacitorRepair(item).left}:{}),...(tank&&action==="repair"&&result.value===resource.max&&item.system.gas?.breached===true?{"system.gas.breached":false}:{})}));
     }
   }
   const insufficient={reload:`Reloading requires $${cost} from the vehicle's service funds.`,replaceDisposable:`Replacement requires $${cost} from service funds.`,repair:`Repair parts require $${cost} from the vehicle's service funds.`}[action];

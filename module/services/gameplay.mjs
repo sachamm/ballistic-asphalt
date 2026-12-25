@@ -54,7 +54,7 @@ import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mj
 import {throughWheelArmor,weakestFacing} from "../rules/flame-clouds.mjs";
 import {hubForTire} from "../rules/armored-hubs.mjs";
 import {BODY_OPTIONS_SOURCE,slopeModifier,LIGHT_FRAME_SOURCE,frameDamage} from "../rules/body-options.mjs";
-import {PLANT_BOOSTER_SOURCE,BOOSTER_NAMES} from "../rules/plant-boosters.mjs";
+import {PLANT_BOOSTER_SOURCE,BOOSTER_NAMES,EXTRA_CELLS_NAME} from "../rules/plant-boosters.mjs";
 import {POD_SIDES,podOn,podWeapons,podded,podIntercept,podDamage} from "../rules/weapon-pods.mjs";
 import {configureWeaponPods,podWeapon} from "./equipment.mjs";
 import {fireInsulated,flameHit,insulatedValue,insulatedDurability} from "../rules/fire-insulation.mjs";
@@ -70,9 +70,11 @@ import {changeArmorType,changeTireType,installArmor,purchaseAccessory,purchaseAr
 import {clearStuckTransfer,sellInventory} from "./inventory-service.mjs";
 import {settleDrowning,settleDrowningOutside,clearDrowned,dryOutPlants} from "./drowning.mjs";
 import {plantDrowned} from "../rules/drowning.mjs";
-import {fuelTankItem,motiveSupply,engineAccelerationRefusal,fuelTankPart,beamBatteryPart,isGasEngine,GAS_SOURCE,ENGINE_MOD_NAMES,engineModSource} from "../rules/gasoline.mjs";
+import {gasEngineOf,fuelTankItem,motiveSupply,engineAccelerationRefusal,fuelTankPart,beamBatteryPart,isGasEngine,GAS_SOURCE,ENGINE_MOD_NAMES,engineModSource} from "../rules/gasoline.mjs";
 import {gasEndTurn,gasHitPaths,settleGasoline,faultedPerformance} from "./gasoline.mjs";
-import {speedLimits,turboUpdate,boostEndTurn,openBoostBottle} from "./engine-boost.mjs";
+import {speedLimits,turboUpdate,boostEndTurn,openBoostBottle,surgeEndTurn} from "./engine-boost.mjs";
+import {triggerCapacitors} from "./capacitor.mjs";
+import {capacitorsFitted,capacitorsCounted,plantDpChange} from "../rules/capacitor.mjs";
 import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
@@ -1954,7 +1956,7 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&actor.system.design.streamlined)requireAllowedSource("Streamlining",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.lightFrame)requireAllowedSource("A lightweight frame",LIGHT_FRAME_SOURCE,worldPublications());
-  for(const [key,name] of Object.entries(BOOSTER_NAMES))if(!actor.system.initialized&&actor.system.design[key])requireAllowedSource(name,PLANT_BOOSTER_SOURCE,worldPublications());
+  for(const [key,name] of Object.entries({...BOOSTER_NAMES,extraCells:EXTRA_CELLS_NAME}))if(!actor.system.initialized&&actor.system.design[key])requireAllowedSource(name,PLANT_BOOSTER_SOURCE,worldPublications());
   const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||actor.items.some(item=>item.system.kind==="plant"));
   // A built vehicle keeps its power unit type unless a paid purchase changes it.
   const installedPlant=actor.system.initialized?installedPlantType(actor.system.design,actor.system.installedPlant):actor.system.design.plant;
@@ -2007,8 +2009,10 @@ async function buildVehicle(actor,state) {
   await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.installedPlant":installedPlant,"system.armorTypes":armorTypes,"system.installedTires":installedTires,"system.installedArmor":installedArmor,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar});
   // A combustion engine's item names its engine and modifications, which is how play recognises it (#28).
   const gasRecord=stats.engine?{engine:installedPlant,mods:[...stats.engine.mods]}:null;
-  const plantData = {name:gasRecord?"Engine":"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP},...(gasRecord?{gas:gasRecord}:{})}};
-  if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP),...(gasRecord?{"system.gas.engine":gasRecord.engine,"system.gas.mods":gasRecord.mods}:{})});
+  const plantData = {name:gasRecord?"Engine":"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP},...(gasRecord?{gas:gasRecord}:{capacitor:{fitted:stats.capacitors}})}};
+  // A working plant gains a damage point with each surge capacitor added since it was last counted (p. 51).
+  const plantDp=plant?plantDpChange(plant,gasRecord?0:stats.capacitors,stats.plantDP):null;
+  if (plant) await plant.update({"system.durability.max":plantDp.max,"system.durability.value":plantDp.value,"system.capacitor.fitted":plantDp.fitted,...(gasRecord?{"system.gas.engine":gasRecord.engine,"system.gas.mods":gasRecord.mods}:{})});
   else {
     if(!fresh)plantData.system.durability.value=0;
     // Created under an id chosen here, so only that document is looked for: a cancelled creation (no such document
@@ -2029,6 +2033,9 @@ async function refreshInstalledPerformance(actor) {
   const items=operationalItems(actor),driverPenalty=actor.system.turnState?.driverPenalty??0;
   const stats=designFor(actor),handlingClass=stats.handlingClass-driverPenalty-tireCondition(actor.system.tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
   await actor.update({"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.turnState.driverPenalty":driverPenalty,"system.equipmentHandling":equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(items,"activeSuspension")});
+  // A surge capacitor put in or taken out moves the plant's damage points with it (Compendium 1990 p. 51).
+  const plant=actor.items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo"),fitted=gasEngineOf(actor.items.contents)?0:capacitorsFitted(actor.items.contents);
+  if(plant&&fitted!==capacitorsCounted(plant)){const change=plantDpChange(plant,fitted);await plant.update({"system.durability.max":change.max,"system.durability.value":change.value,"system.capacitor.fitted":change.fitted});}
 }
 
 async function startEncounter(user) {
@@ -2365,6 +2372,8 @@ async function advancePhase(user,payload) {
     if(actor.system.turnState?.airborne==null)summaries.push(...overdriveEndTurn(actor,state,update));
     // Once a boost bottle's five turns are over, a vehicle above its top speed loses 10 mph a turn (p. 53).
     if(actor.system.turnState?.airborne==null)summaries.push(...boostEndTurn(actor,state,update));
+    // Once a capacitor's three turns are over, a vehicle above its top speed loses 10 mph a turn (p. 52).
+    if(actor.system.turnState?.airborne==null)summaries.push(...surgeEndTurn(actor,state,update));
     // A steep road under the counter takes speed from a climbing vehicle and gives it to a descending one (Dueltrack p. 35).
     if(actor.system.turnState?.airborne==null)summaries.push(...slopeEndTurn(actor,update));
     if(actor.system.turnState?.airborne!=null)delete update["system.speed"];
@@ -2692,7 +2701,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret","takeControl","recoverSpin","openBoostBottle","switchOverdrive","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret","takeControl","recoverSpin","openBoostBottle","switchOverdrive","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -2706,6 +2715,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="detonateMines") return detonateMines(actor,payload,state,user);
   // A pit stop: fuel and tires for a stopped vehicle, timed by its crew (Dueltrack p. 29; #28).
   if(action==="pitStop"){await assertMovementComplete(state);return pitStop(actor,payload,state,user,{roll,designFor,refresh:refreshInstalledPerformance});}
+  // Triggering surge capacitors is a firing action (Compendium 1990 p. 51; #27).
+  if(action==="triggerCapacitors"){await assertMovementComplete(state);return triggerCapacitors(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
   // Opening a boost bottle is a firing action (Compendium 1990 p. 53; #28).
   if(action==="openBoostBottle"){await assertMovementComplete(state);return openBoostBottle(actor,payload,state,{crewActor,barredPassenger,turnKey,roll,rejectionText});}
   // Switching overdrive is a firing action too (Compendium 1990 p. 90; #27).

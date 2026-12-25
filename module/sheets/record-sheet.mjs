@@ -2,7 +2,7 @@
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",throwOutGrenade:"grenade-input",pickUpGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
-import {powerSupplyRefusal,rechargeCost} from "../rules/power-supply.mjs";
+import {powerSupplyRefusal,rechargeCost,rechargeMinutes} from "../rules/power-supply.mjs";
 import {fuelSupplyView} from "../rules/fuel-supply.mjs";
 import {DUELTRACK,engineCareView} from "../rules/engine-repair.mjs";
 import {gasEngineOf} from "../rules/gasoline.mjs";
@@ -104,6 +104,7 @@ import {RACING_SOURCE as PIT_SOURCE,pitView} from "../rules/racing.mjs";
 import {overdriveEngaged,overdriveFitted,overdriveLimits,overdriveSlowing,overdriveSlowingDue} from "../rules/overdrive.mjs";
 import {BOOST_REFILL,boostBottleItem,bottleSpent,boostPhase,boostTurnsLeft,directionLimit,fullBottles} from "../rules/engine-boost.mjs";
 import {ownLimits} from "../services/engine-boost.mjs";
+import {CAPACITOR,capacitorsFitted,chargedCapacitors,spentCapacitors,surgeDamage,surgePhase,surgeTurnsLeft} from "../rules/capacitor.mjs";
 import {conscious,personalImpairment,effectDurations} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {vestSlot,containerItem,containerBulk} from "../rules/personal-storage.mjs";
@@ -450,6 +451,8 @@ function recordSheet(Base) {
         takePitStop: function() {const fuel=this._input("pitFuel");return this._command("pitStop",{fuel:this._checked("pitFill")?"fill":fuel,tires:[...this.element.querySelectorAll('[data-input="pitTire"]:checked')].map(box=>Number(box.value))});},
         purchaseBoostBottle: function() {return this._command("purchaseEnginePart",{person:this._input("mechanic"),tools:this._input("serviceTools"),part:"boostBottle"});},
         openBoostBottle: function() {return this._command("openBoostBottle",{person:this._input("firer")});},
+        triggerCapacitors: function() {return this._command("triggerCapacitors",{person:this._input("firer"),count:this._input("capacitorCount",true)});},
+        rechargeCapacitors: function() {return this._command("service",{operation:"rechargeCapacitor"});},
         switchOverdrive: function(event,target) {return this._command("switchOverdrive",{person:this._input("firer"),on:target.dataset.on==="true"});},
         refillBoostBottles: function() {return this._command("service",{operation:"refillBoost"});},
         addFuelTank: function() {return this._command("fuelTank",{tank:this._input("fuelTankType"),gallons:this._input("fuelTankGallons",true)});},
@@ -1950,7 +1953,7 @@ function recordSheet(Base) {
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
         presets:searchEquipment("","",{allowed:worldPublications()}),
         service:vehicle?{...document.system.service,salvaged:inventoryRows(document,{sell:refitRefusal(document,game.user)===null&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
-        powerSupply:vehicle&&document.system.initialized&&!powerSupplyRefusal(document.system,document.items.contents)?{full:document.system.power.value>=document.system.power.max,cost:rechargeCost(document.system.power),speed:document.system.topSpeed}:null,
+        powerSupply:vehicle&&document.system.initialized&&!powerSupplyRefusal(document.system,document.items.contents)?{full:document.system.power.value>=document.system.power.max,cost:rechargeCost({...document.system.power,cells:Boolean(document.system.design.extraCells)}),minutes:rechargeMinutes(Boolean(document.system.design.extraCells)),speed:document.system.topSpeed}:null,
         fuelSupply:vehicle&&document.system.initialized?fuelSupplyView(document.system,document.items.contents):null,
         engineCare:vehicle&&document.system.initialized?engineCare(document):null,
         serviceHelpId:`${this.id}-service-unavailable`,
@@ -1979,9 +1982,9 @@ function recordSheet(Base) {
         ]:[],
         raceAwards:worldPublications().has(PIT_SOURCE.publication),
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
-        gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[]),bottle:gasAllowed&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,overdrive:vehicle&&document.system.initialized?overdriveView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
+        gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[]),bottle:gasAllowed&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,overdrive:vehicle&&document.system.initialized?overdriveView(document,state):null,capacitors:vehicle&&document.system.initialized?capacitorView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
         fuelTankTypes:vehicle&&gasAllowed&&isGasEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,
-        designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof",...(slickAllowed||document.system.design.slick?["slick"]:[]),"reversed",...(["streamlined","sloped"].filter(name=>shapeAllowed||document.system.design[name])),...(["lightFrame"].filter(name=>worldPublications().has(LIGHT_FRAME_SOURCE.publication)||document.system.design[name])),...(["platinumCatalysts","superconductors"].filter(name=>(boostersAllowed&&!isGasEngine(document.system.design.plant))||document.system.design[name]))].map(name=>({name,label:name==="slick"?"racing slick":name==="sloped"?"sloped armor":name==="lightFrame"?"lightweight frame":name==="platinumCatalysts"?"platinum catalysts":name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),
+        designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof",...(slickAllowed||document.system.design.slick?["slick"]:[]),"reversed",...(["streamlined","sloped"].filter(name=>shapeAllowed||document.system.design[name])),...(["lightFrame"].filter(name=>worldPublications().has(LIGHT_FRAME_SOURCE.publication)||document.system.design[name])),...(["platinumCatalysts","superconductors","extraCells"].filter(name=>(boostersAllowed&&!isGasEngine(document.system.design.plant))||document.system.design[name]))].map(name=>({name,label:name==="slick"?"racing slick":name==="sloped"?"sloped armor":name==="lightFrame"?"lightweight frame":name==="platinumCatalysts"?"platinum catalysts":name==="extraCells"?"extra power cells":name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),
         design:vehicle?document.system.design:null,
         weapon:document.documentName==="Item"&&document.type==="weapon"&&!personalItem, resourcesLocked:state.active&&!game.user.isGM||partStatsLocked(document,game.user),partStatsLocked:partStatsLocked(document,game.user),
         itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst","disposable","infrared","rocketPod"].map(name=>({name,checked:document.system[name]})):[]
@@ -2097,6 +2100,18 @@ function overdriveView(actor,state) {
   // Braked back to its own top speed already, nothing more is due.
   const slowing=due&&overdriveSlowing({speed:actor.system.speed,topSpeed:own.topSpeed})!==null;
   return {engaged,slowing,topSpeed:with_.topSpeed,acceleration:with_.acceleration,ownTopSpeed:directionLimit(actor.system.speed,own.topSpeed),reverse:actor.system.speed<0};
+}
+// A vehicle's surge capacitors: how many hold their charge, whether a surge is running, what triggering costs the
+// plant and what a recharge costs. Null without one, or with a combustion engine.
+function capacitorView(actor,state) {
+  const items=actor.items.contents,total=capacitorsFitted(items);
+  if(!total||gasEngineOf(items))return null;
+  const charged=chargedCapacitors(items).length,spent=spentCapacitors(items).length,plant=items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo");
+  const working=Boolean(plant)&&plant.system.durability.value>0;
+  // A plant that has stopped working takes no surge.
+  const record=actor.system.turnState?.capacitor,running=working&&state?.active&&surgePhase(record,{encounter:state.id,turn:state.turn})==="active"?surgeTurnsLeft(record,{turn:state.turn}):0;
+  return {total,charged,spent,running,runningText:running===1?"1 more turn":`${running} more turns`,inPlay:Boolean(state?.active),canTrigger:Boolean(state?.active)&&charged>0&&!running&&working,
+    plantDamage:plant?.system.durability.max>0?surgeDamage(plant.system.durability.max,1):0,plantLeft:plant?.system.durability.value??0,plantFull:plant?.system.durability.max??0,recharge:CAPACITOR.rechargeCost*spent,rechargeMinutes:CAPACITOR.rechargeMinutes*spent};
 }
 // A vehicle's boost bottles: how many are full, whether one is open, and the refill on offer. Null without one.
 function boostBottleView(actor,state) {

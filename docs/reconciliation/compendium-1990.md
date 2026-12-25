@@ -117,8 +117,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Streamlined body | New | Space, top-speed and power-use factors | Part: no electric range | 51 |
 | Sloped armor | New | Cost and space factors; a to-hit modifier that ends when that side is breached | Yes | 51 |
 | Two plant power boosters, alone or together | New | Power and cost factors on the plant | Yes | 51 |
-| Extra power cells | New | Plant cost, weight, DP, space and stored power factors | No | 51 |
-| One-use acceleration capacitor | New | Timed boost, self-damage to the plant, recharge | No | 51 |
+| Extra power cells | New | Plant cost, weight, DP, space and stored power units | Yes; fitting to a built vehicle is not | 51 |
+| One-use acceleration capacitor | New | Timed boost, self-damage to the plant, recharge | Yes | 51–52 |
 | Pushing a plant past its top speed | New: Classic p. 50 has only the power drain | Overspeed damage rolls, plant explosion | No | 53–54 |
 | Gasoline engines, fuel, four tank types | New | Second power family, fuel use, tank leaks, gas fire modifiers (p. 32) | No | 52 |
 | Seven gasoline engine modifications | New | Power, economy and acceleration factors; one timed boost | No | 52–53 |
