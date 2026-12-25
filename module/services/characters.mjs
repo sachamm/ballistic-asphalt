@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {requireAllowedSource} from "../rules/publications.mjs";
+import {RACING_SOURCE,raceAward} from "../rules/racing.mjs";
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {SKILLS,characterSkill,requireUsableSkill,startingSkills,advancementPlan,skillCheck,skillContest,CONTEST_KINDS,climbingTask,campaignTransaction} from "../rules/characters.mjs";
@@ -26,6 +28,7 @@ function checkTerms(person,skill) {
 }
 const checkText=(result,modifier,equipmentBonus)=>`2d6 ${result.dice}, additional modifier ${modifier}${equipmentBonus?`, equipment +${equipmentBonus}`:""}, total ${result.total}`;
 
+const RACE_FINISH_NAMES=Object.freeze({first:"first place",second:"second place",third:"third place",running:"still running at the finish",out:"out of the race"});
 export async function characterAction(actor,action,payload,state,user,roll) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own the character record to perform this action.");
   // Funds live in the keyed ledger (issue #141): read the derived balance and
@@ -84,6 +87,23 @@ export async function characterAction(actor,action,payload,state,user,roll) {
     // The ledger change is the rules' rounded new balance less the current one.
     await applyFundsTransaction(actor,{delta:settle(result.funds-balance),kind:`campaign-${payload.kind}`,label:payload.kind,insufficient:"Insufficient campaign funds."},{"system.campaign":campaign});
     return `${actor.name}: $${result.delta} recorded; balance $${result.funds}.`;
+  }
+  if(action==="raceAward") {
+    // What a race pays one finisher (Dueltrack 1986 p. 30; issue #28): the prize, prestige, and points toward the
+    // Driving skill and general points, in one update of the character.
+    if(!user.isGM)throw new Error("Only the GM records race results.");
+    if(state.active)throw new Error("Record race results after the encounter.");
+    requireAllowedSource("A race award",{publication:RACING_SOURCE.publication,page:30},worldPublications());
+    const finish=choice(payload.finish,["first","second","third","running","out"],"finish");
+    const award=raceAward(finish,{totalValue:finite(Number(payload.totalValue??0),"Total value of the entrants",{min:0}),gasEvent:payload.gasEvent===true,escapedFire:payload.escapedFire===true});
+    campaign.prestige+=award.prestige;campaign.general+=award.general;
+    if(award.driver){const entry=campaign.skillPoints.find(entry=>entry.key==="driving")??{key:"driving",points:0};if(!campaign.skillPoints.includes(entry))campaign.skillPoints.push(entry);entry.points+=award.driver;}
+    // kind, amount and note are what the campaign history shows.
+    campaign.log.push({action,finish,...award,kind:RACE_FINISH_NAMES[finish],amount:award.prize,skill:award.driver?"driving":null,note:`prestige +${award.prestige}; ${award.driver} toward Driving; ${award.general} general points`});
+    const before=actor.system.campaign?.log?.length??0;
+    const result=await applyFundsTransaction(actor,{delta:award.prize,kind:"campaign-raceAward",label:`race: ${RACE_FINISH_NAMES[finish]}`},{"system.campaign":campaign});
+    if(result?.cancelled||(actor.system.campaign?.log?.length??0)!==before+1)throw new Error(`${actor.name}: the race award was not confirmed saved; check the character's campaign record before trying again.`);
+    return `${actor.name}: ${RACE_FINISH_NAMES[finish]}. Prize $${award.prize}; prestige +${award.prestige}; ${award.driver} toward the Driving skill; ${award.general} general skill points.`;
   }
   if(action==="recordCampaign") {
     if(!user.isGM)throw new Error("Only the GM records campaign awards and transactions.");

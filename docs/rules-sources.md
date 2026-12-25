@@ -8671,3 +8671,78 @@ asks the GM to place it by hand. Nothing new is stored on the vehicle.
 Service: `placeEngineSpills` in `module/services/gameplay.mjs`; the spill
 list and its read-back in `module/services/gasoline.mjs`. Tests:
 `tests/gasoline-faults.test.mjs`.
+
+## Pit stops, pit crews and race results, December 25, 2026 (Issue #28)
+
+**Source.** Dueltrack (1986), pp. 28-30. Hidden until the world's GM allows
+Dueltrack.
+
+**What it does.**
+- *A pit crew* is hired for one event: $500 a member, and 5, 10 or 25 times
+  that for Mechanic +1, +2 or +3. It is kept on the vehicle's service record
+  until it is dismissed.
+- *A pit stop* is taken in an encounter by a stopped vehicle that has a crew.
+  - Fuel takes a second for each 3 gallons, rounded up, and at least 6. One
+    crew member does it.
+  - One or two tires take 8 seconds; more take 12. Each tire needs one crew
+    member, and one more works the jack.
+  - Each task rolls one die, plus the best Mechanic bonus among those doing
+    it. A 5 saves a second; 6 or more saves two. Refuelling is one task and
+    each tire is one.
+  - With enough crew for every task at once, the stop takes as long as its
+    longest task. A smaller crew does the tasks one after another.
+  - The fuel and the new tires are paid from the service funds. The vehicle
+    cannot change speed until the stop's seconds have passed.
+- *A race result* is recorded by the GM on a character. First place pays a
+  tenth of the entrants' total value, second half of that, third half of
+  second. Prestige is 3 for a win, 2 for second and 1 for still running, plus
+  1 for entering a combustion-engine event and 1 for escaping a burning
+  vehicle alive. A win gives 3 points toward the Driving skill and 3 general
+  points; still running gives 1 and 2.
+
+**How it is saved.** The crew is `system.service.pitCrew`, a new optional
+list (each member's Mechanic bonus); existing vehicles read as having none,
+and no migration is needed. A pit stop rolls every die first, reads the
+vehicle again, and saves the fuel, the tires, the payment, the service record
+and `system.turnState.pit` ({encounter, until}) in one update through the
+funds ledger, read back before anything is reported. A race result is one
+update of the character's campaign record with its ledger entry.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+79. *The best mechanic works the jack*, and so has a hand in every tire of
+    the batch: each tire's die gets the crew's best bonus. With the whole
+    stop worked at once, the next best mechanic takes the fuel.
+80. *A crew too small to work every task at once works them in turn*: the
+    fuel first, then the tires in batches of one fewer than the crew. A tire
+    change needs at least two.
+81. *Three tires take the 12 seconds of four.* The page times one or two, and
+    all four.
+82. *The die may cut a refuel under its 6-second minimum.* The minimum is
+    the task's time before the crew's roll.
+83. *"Unlimited tires" means they are always in stock, not free.* A pit tire
+    costs the design's own tire price, and pit fuel $40 a gallon.
+84. *The work is done as the stop begins, and the vehicle is held for the
+    stop's seconds.* It cannot leave early.
+85. *The stop's clock counts turns from the one it begins in.*
+86. *A hired crew member has the Mechanic bonus paid for and nothing else.*
+    The crew's own characters are not recorded.
+87. *Third place earns the prestige and points of "still running".*
+88. *"The Driver skill" is Driving*, for a cycle's rider too.
+
+**Limits.**
+- Race starts, laps and the finishing order are the GM's to run: a rolling
+  start is set with each vehicle's speed, and no lap is counted by the
+  system. The page's faster ways to play a long race (a second, ten seconds
+  or a lap at a time) are not built.
+- Repairs in the pit are not built; the page leaves their time to the
+  referee. An electric vehicle takes tires only.
+- The pit itself is not marked on the scene: any stopped vehicle with a crew
+  may stop. Whether weapons may be used in the pit is a ground rule for the
+  GM.
+- Season points are in the rules module (`seasonPoints`) with no record of
+  their own yet.
+- No live Foundry check was possible; the sheet controls are listed on #186.
+
+Rules: `module/rules/racing.mjs`. Service: `module/services/racing.mjs`,
+the `raceAward` action in `module/services/characters.mjs`. Tests:
+`tests/racing.test.mjs`.
