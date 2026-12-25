@@ -9857,8 +9857,9 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
 - The shot is automatic fire: skill 0, no targeting computer, no sustained-fire bonus.
 - Each connected weapon fires by itself. Connected weapons in one link share a $1,000 sensor but are not fired
   together by the unit.
-- The $1,000 is added to the unit's own price when a weapon is connected and taken off when it is removed. After
-  the first build only the GM connects or removes a weapon; the owner may change the range between encounters.
+- The $1,000 for each sensor is worked out with the vehicle's price from the weapons connected and the links
+  between them as they are, so it follows a link made or broken later. After the first build only the GM connects
+  or removes a weapon; the owner may change the range between encounters.
 - A vehicle carries one working unit: laser or radar. A radar unit does nothing while its own vehicle's jammer is on.
 - The identifier needs no separate joining price: the page gives none. A fitted, working one covers the vehicle's
   automatic targeting and computer gunners.

@@ -9,7 +9,7 @@ import {confirmedWrite} from "./evening-out.mjs";
 
 export const ATAD_AFTER_BUILD="After the vehicle's first build only the GM can connect a weapon to automatic targeting or take it off.";
 // Connects a weapon with the distance it watches, changes that distance, or takes the weapon off (`connected:
-// false`), between encounters. The unit's price follows its sensors, in the same update.
+// false`), between encounters. The sensors' price is worked out by construction from the connected weapons.
 export async function connectAtad(actor,payload,state,{allowed=true}={}) {
   if(actor.type!=="vehicle")throw new Error("Automatic targeting is fitted to a vehicle.");
   if(state.active)throw new Error("Connect weapons to automatic targeting between encounters; in an encounter, changing the critical range is a firing action.");
@@ -23,9 +23,9 @@ export async function connectAtad(actor,payload,state,{allowed=true}={}) {
   if(!allowed&&was!==payload.connected)throw new Error(ATAD_AFTER_BUILD);
   if(payload.connected&&!was)requireAllowedSource("Automatic targeting",ATAD_SOURCE,worldPublications());
   if(was===payload.connected&&(!was||weapon.system.atadRange===range))return `${weapon.name}: ${was?`already watching ${range} inches`:"not connected"}.`;
-  const cost=atadCost(items.map(item=>item.id===weapon.id?{id:item.id,type:item.type,system:{...item.system,atadRange:range}}:item));
-  const saved=await confirmedWrite(()=>actor.update({items:[{_id:weapon.id,system:{atadRange:range}},{_id:unit.id,system:{cost}}]}),()=>weapon.system.atadRange===range&&unit.system.cost===cost);
-  if(!saved.saved)throw new Error(`${actor.name}: the change to automatic targeting was not saved; check ${weapon.name} and the unit's price.`);
+  const saved=await confirmedWrite(()=>weapon.update({"system.atadRange":range}),()=>weapon.system.atadRange===range);
+  if(!saved.saved)throw new Error(`${actor.name}: the change to automatic targeting was not saved; check ${weapon.name}.`);
+  const cost=atadCost(actor.items.contents);
   return payload.connected?`${weapon.name}: connected to automatic targeting, watching ${range} inches${was?"":` ($${ATAD.sensor} for each weapon or linked set)`}. The unit now costs $${cost}.`:`${weapon.name}: taken off automatic targeting. The unit now costs $${cost}.`;
 }
 // Changing the distance a connected weapon watches, in an encounter: a firing action (p. 87). `deps`: crewActor,
@@ -36,6 +36,7 @@ export async function setAtadRange(actor,payload,state,{crewActor,barredPassenge
   if(!atadUnit(actor.items.contents))throw new Error("This vehicle has no working automatic targeting unit.");
   const weapon=actor.items.get(payload.itemId);
   if(!weapon||!atadConnected(weapon))throw new Error("Choose a weapon connected to automatic targeting.");
+  if(weapon.system.durability.value<=0||(weapon.system.onSidecar&&!actor.system.sidecar?.attached))throw new Error(`${weapon.name} is not working.`);
   const range=atadRange(payload.range),prior=weapon.system.atadRange;
   if(range===prior)throw new Error(`${weapon.name} already watches ${range} inches.`);
   const person=crewActor(actor,payload.person,"driver");

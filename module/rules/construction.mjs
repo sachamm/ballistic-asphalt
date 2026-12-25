@@ -14,6 +14,7 @@ import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {CAPACITOR,CAPACITOR_KIND,capacitorsFitted} from "./capacitor.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal,transmissionAcceleration} from "./overdrive.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
+import {ATAD_KIND,atadSensorCost} from "./automatic-targeting.mjs";
 import {componentArmorBuild,componentArmorErrors,componentArmorFitted} from "./component-armor.mjs";
 import {fireInsulated,fireInsulationBuild,fireInsulationCovered,fireInsulationErrors} from "./fire-insulation.mjs";
 import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,tankSpaces} from "./gasoline.mjs";
@@ -251,7 +252,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     const primaryAmmoWeight = launcher ? grenadeRoundsWeight(primaryRounds, ammo) : ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight");
     const primaryAmmoCost = launcher ? grenadeRoundsCost(primaryRounds, ammo) : ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost");
     weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + bladeWeight + cageWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
-    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + aeroCost + guard.cost + primaryAmmoCost) * count;
+    // Automatic targeting (Compendium 1990 p. 87): the fitted unit carries $1,000 for each weapon or linked set connected to it.
+    const sensorCost = data.kind === ATAD_KIND && data.location !== "cargo" ? atadSensorCost(mainItems) : 0;
+    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + aeroCost + sensorCost + guard.cost + primaryAmmoCost) * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") cargoUsed += space;
     // A weapon in a pod is outside the body: it takes no interior space and none of a facing's share.

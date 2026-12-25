@@ -134,7 +134,7 @@ import {PLANT_BOOSTER_SOURCE} from "../rules/plant-boosters.mjs";
 import {POD_SOURCE,POD_ARMOR_MAX,bodyPodCapacity,podRows,podded} from "../rules/weapon-pods.mjs";
 import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
 import {jammerFitted,jammerRecordOn,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
-import {ATAD,ATAD_KIND,IFF_KIND,atadWeapon,atadConnected} from "../rules/automatic-targeting.mjs";
+import {ATAD,ATAD_KIND,IFF_KIND,atadWeapon,atadConnected,atadCost} from "../rules/automatic-targeting.mjs";
 import {isComputerGunner,gunnerWeapon,joinedWeapon,gunnerWeapons,gunnerOrder,gunnerFireRefusal,sharedSetRefusal} from "../rules/computer-gunner.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
 const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){return `unavailable (${error.message})`;}};
@@ -486,8 +486,8 @@ function recordSheet(Base) {
         clearStuckTransfer: function(event,target) {return this._command("clearStuckTransfer",{target:`stock:${target.dataset.stock}`});},
         installArmor: function(event,target) {return this._command("installArmor",{stock:target.dataset.stock,person:this._input("mechanic"),tools:this._input("serviceTools")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
-        connectAtad: function(event,target) {return this._command("connectAtad",{itemId:target.dataset.itemId,connected:target.dataset.off!=="true",range:Number(target.closest("li").querySelector("[data-atad-range]")?.value)});},
-        setAtadRange: function(event,target) {return this._command("setAtadRange",{itemId:target.dataset.itemId,person:this._input("firer"),range:Number(target.closest("li").querySelector("[data-atad-range]")?.value)});},
+        connectAtad: function(event,target) {return this._command("connectAtad",{itemId:target.dataset.itemId,connected:target.dataset.off!=="true",range:rangeEntered(target)});},
+        setAtadRange: function(event,target) {return this._command("setAtadRange",{itemId:target.dataset.itemId,person:this._input("firer"),range:rangeEntered(target)});},
         setIffCode: function(event,target) {return this._command("setIffCode",{itemId:target.dataset.itemId,code:target.closest("li").querySelector("[data-iff-code]")?.value??""});},
         linkComputerGunner: function(event,target) {return this._command("linkComputerGunner",{itemId:target.dataset.itemId,weaponId:target.closest("li").querySelector("[data-gunner-weapon]")?.value??""});},
         orderComputerGunner: function(event,target) {return this._command("orderComputerGunner",{itemId:target.dataset.itemId,person:this._input("firer"),...(target.dataset.stop?{stop:true}:{targetUuid:game.user.targets.first()?.document.uuid??""})});},
@@ -2118,12 +2118,14 @@ function computerGunnerRows(actor,state) {
       weapons:[{value:"",label:"No weapon",selected:!joined},...weapons.map(weapon=>({value:weapon.id,label:weapon.name,selected:weapon.id===joined?.id}))]};
   });
 }
+// The critical range typed beside a weapon; an empty box is not a range of 0.
+const rangeEntered=target=>{const value=target.closest("li")?.querySelector("[data-atad-range]")?.value;return value===undefined||value.trim()===""?NaN:Number(value);};
 // A vehicle's automatic targeting unit, with each weapon it can watch for, and its friend-or-foe identifiers
 // (Compendium 1990 pp. 87, 89). Null when it has neither.
 function targetingView(actor) {
-  const items=actor.items.contents.filter(item=>item.system.location!=="cargo"),unit=items.find(item=>item.system.kind===ATAD_KIND),identifiers=items.filter(item=>item.system.kind===IFF_KIND);
+  const items=actor.items.contents.filter(item=>item.system.location!=="cargo"),unit=items.find(item=>item.system.kind===ATAD_KIND&&item.system.durability.value>0)??items.find(item=>item.system.kind===ATAD_KIND),identifiers=items.filter(item=>item.system.kind===IFF_KIND);
   if(!unit&&!identifiers.length)return null;
-  return {unit:unit?{name:unit.name,working:unit.system.durability.value>0,radar:unit.system.sensor==="radar",cost:unit.system.cost,max:ATAD.maxRange,
+  return {unit:unit?{name:unit.name,working:unit.system.durability.value>0,radar:unit.system.sensor==="radar",cost:atadCost(items),max:ATAD.maxRange,
     weapons:items.filter(atadWeapon).map(weapon=>({id:weapon.id,name:weapon.name,connected:atadConnected(weapon),range:atadConnected(weapon)?weapon.system.atadRange:0}))}:null,
     identifiers:identifiers.map(item=>({id:item.id,name:item.name,working:item.system.durability.value>0,code:item.system.passcode??""}))};
 }

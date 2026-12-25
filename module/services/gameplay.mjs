@@ -83,7 +83,7 @@ import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,sharedSetRef
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,detectorFitted,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
 import {switchJammer,jammerOn} from "./radar-jammer.mjs";
-import {atadUnit,atadConnected,atadEntered,atadSees,iffFriend} from "../rules/automatic-targeting.mjs";
+import {atadUnit,atadConnected,atadEntered,atadSeen,atadSees,iffFriend} from "../rules/automatic-targeting.mjs";
 import {connectAtad,setAtadRange,setIffCode} from "./automatic-targeting.mjs";
 import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
@@ -4061,13 +4061,13 @@ async function automaticTargeting(state) {
     if(sensor==="radar"&&jammerOn(actor,state))continue;
     const first=tokenPose(source).pose;
     for(const weapon of actor.items.contents.filter(item=>atadConnected(item)&&item.system.durability.value>0&&!(item.system.onSidecar&&!actor.system.sidecar?.attached))) {
-      const key=`${actor.uuid}|${weapon.id}|${weapon.system.atadRange}`,before=memory[key],inside=[];
+      const key=`${actor.uuid}|${weapon.id}`,before=atadSeen(memory[key],weapon.system.atadRange),inside=[];
       for(const target of source.parent.tokens.contents) {
         if(target.id===source.id||!["vehicle","driver"].includes(target.actor?.type)||!state.participants.includes(target.actor.uuid)||(target.actor.type==="driver"&&target.actor.system.onFoot===false))continue;
         const second=tokenPose(target).pose,range=Math.hypot(second.x-first.x,second.y-first.y);
         if(range<=weapon.system.atadRange&&vehicleArc(first,second,weapon.system.mount,actor.system.design.body,{onSidecar:Boolean(weapon.system.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"}))inside.push({uuid:target.uuid,range,target});
       }
-      memory[key]=inside.map(entry=>entry.uuid);
+      memory[key]={range:weapon.system.atadRange,uuids:inside.map(entry=>entry.uuid)};
       const entered=atadEntered(before,inside);if(!entered.length)continue;
       if(weapon.system.lastFired===turnKey(state)){reports.push(`${actor.name}, ${weapon.name}: automatic targeting holds; the weapon has fired this turn`);continue;}
       for(const {target} of entered) {
@@ -4075,6 +4075,8 @@ async function automaticTargeting(state) {
         if(target.actor.type==="vehicle"&&iffFriend(actor.items.contents,target.actor.items.contents)){reports.push(`${actor.name}, ${weapon.name}: ${name} answers the friend-or-foe identifier; not fired on`);continue;}
         if(sensor==="radar"&&jammerOn(target.actor,state)){const die=(await roll("1d6")).total;if(jammerBlocks(die)){reports.push(`${actor.name}, ${weapon.name}: ${name}'s radar jammer (1d6 ${die}) hides it from automatic targeting`);continue;}}
         const aim=()=>{const shot=aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,targetType:"body",modifier:0},state,game.user,{automatic:true,computerOverride:0});if(!atadSees(sensor,shot.obscured))throw new Error("its laser sensor does not see through the cloud");return shot;};
+        // One it cannot fire on (out of sight, behind a cloud) is passed over for the next nearest.
+        try{aim();}catch(error){reports.push(`${actor.name}, ${weapon.name}: automatic targeting does not fire on ${name} (${rejectionText(error)})`);continue;}
         reports.push(...(await fireScheduled(actor,weapon,async()=>aim(),aim,state)).map(text=>`Automatic targeting: ${text}`));
         break;
       }

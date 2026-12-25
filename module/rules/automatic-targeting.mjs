@@ -35,11 +35,17 @@ export function atadRange(range) {
 // The sensors paid for: one for each connected weapon, or one for a working link's connected weapons together.
 export function atadSensors(items) {
   const connected=items.filter(atadConnected),links=items.filter(item=>LINK_KINDS.includes(data(item).kind)&&data(item).location!=="cargo"&&(data(item).durability?.value??0)>0&&data(item).linkBroken!==true);
-  const sets=new Set(connected.map(weapon=>{const link=links.find(entry=>(data(entry).linkMembers??[]).includes(id(weapon)));return link?`link:${id(link)}`:`weapon:${id(weapon)}`;}));
+  const sets=new Set(connected.map((weapon,index)=>{const link=id(weapon)===undefined?null:links.find(entry=>(data(entry).linkMembers??[]).includes(id(weapon)));return link?`link:${id(link)}`:`weapon:${id(weapon)??`#${index}`}`;}));
   return sets.size;
 }
+// What the sensors add to the unit's own price. Construction works this out from the weapons and links as they are,
+// so it follows a link made or broken later and a connected weapon taken out.
+export const atadSensorCost=items=>ATAD.sensor*atadSensors(items);
 // The unit's price with its sensors.
-export const atadCost=items=>ATAD.cost+ATAD.sensor*atadSensors(items);
+export const atadCost=items=>ATAD.cost+atadSensorCost(items);
+// What the sensor remembers for a weapon: the counters inside when it last looked at this range, or undefined when
+// it has not looked at this range since it was set.
+export const atadSeen=(entry,range)=>entry&&entry.range===range&&Array.isArray(entry.uuids)?entry.uuids:undefined;
 // The counters that have come inside since the unit last looked, nearest first. `inside`: [{uuid,range}] now;
 // `before`: the uuids that were inside then, or undefined when it has not looked yet (nothing has "come in").
 export function atadEntered(before,inside) {

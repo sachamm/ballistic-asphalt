@@ -6,9 +6,10 @@ import assert from "node:assert/strict";
 import {scene,driver,vehicle,token,gun,command,phases,resetGameplay,owner} from "./support/gameplay-fixture.mjs";
 import {execute,encounter} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
-import {ATAD,ATAD_SOURCE,IFF_SOURCE,atadUnit,atadWeapon,atadConnected,atadRange,atadSensors,atadCost,atadEntered,atadSees,iffCode,iffFriend,iffPassword} from "../module/rules/automatic-targeting.mjs";
+import {ATAD,ATAD_SOURCE,IFF_SOURCE,atadUnit,atadWeapon,atadConnected,atadRange,atadSensors,atadCost,atadEntered,atadSeen,atadSees,iffCode,iffFriend,iffPassword} from "../module/rules/automatic-targeting.mjs";
 import {ATAD_AFTER_BUILD} from "../module/services/automatic-targeting.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
+import {construction} from "../module/rules/construction.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 
 const BOOK="compendium-2e-1990";
@@ -50,6 +51,13 @@ test("the weapon fires on what has come inside, nearest first, and not on what w
   assert.deepEqual(atadEntered(["old"],inside).map(entry=>entry.uuid),["near","far"]);
   assert.deepEqual(atadEntered(["old","near","far"],inside),[]);
   assert.deepEqual([atadSees("laser",0),atadSees("laser",0.5),atadSees("radar",3)],[true,false,true]);
+  // What it saw at another range does not count: a range set back to an old value starts again.
+  assert.deepEqual([atadSeen({range:6,uuids:["a"]},6),atadSeen({range:8,uuids:["a"]},6),atadSeen(undefined,6)],[["a"],undefined,undefined]);
+  // Construction prices the sensors from the weapons and links as they are.
+  const price=items=>construction({body:"luxury",items}).cost-construction({body:"luxury",items:items.map(item=>item.system.kind==="atad"?{...item,system:{...item.system,location:"cargo"}}:item)}).cost;
+  const unit={type:"component",id:"u",system:{...structuredClone(PRESETS.atadLaser.system),location:"equipment"}},gunAt=(id,range)=>({type:"weapon",id,system:{...structuredClone(PRESETS.gun.system),location:"equipment",mount:"front",atadRange:range}});
+  assert.deepEqual([price([unit,gunAt("a",-1)]),price([unit,gunAt("a",5)]),price([unit,gunAt("a",5),gunAt("b",0)])],[0,1000,2000]);
+  assert.equal(price([unit,gunAt("a",5),gunAt("b",0),{type:"component",id:"l",system:{...structuredClone(PRESETS.weaponLink.system),location:"equipment",linkMembers:["a","b"]}}]),1000);
 });
 
 test("the identifier knows a vehicle that holds the same password",()=>{
@@ -80,12 +88,12 @@ test("connecting a weapon costs $1,000 on the unit, a new distance costs nothing
   await assert.rejects(command("connectAtad",f.a,{itemId:f.unit.id,connected:true,range:5}),/installed vehicle weapon/);
   await assert.rejects(command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:11}),/Critical range/);
   assert.match(String(await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:5})),/watching 5 inches \(\$1000 for each weapon or linked set\)\. The unit now costs \$5000/);
-  assert.deepEqual([f.weapon.system.atadRange,f.unit.system.cost],[5,5000]);
+  assert.deepEqual([f.weapon.system.atadRange,f.unit.system.cost,atadCost(f.a.items.contents)],[5,4000,5000]);
   assert.match(String(await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:5})),/already watching 5/);
   await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:8});
-  assert.deepEqual([f.weapon.system.atadRange,f.unit.system.cost],[8,5000]);
+  assert.deepEqual([f.weapon.system.atadRange,atadCost(f.a.items.contents)],[8,5000]);
   await command("connectAtad",f.a,{itemId:f.weapon.id,connected:false});
-  assert.deepEqual([f.weapon.system.atadRange,f.unit.system.cost],[-1,4000]);
+  assert.deepEqual([f.weapon.system.atadRange,atadCost(f.a.items.contents)],[-1,4000]);
   await command("build",f.a);
   await assert.rejects(execute({action:"connectAtad",actorUuid:f.a.uuid,payload:{itemId:f.weapon.id,connected:true,range:5}},owner),error=>error.message===ATAD_AFTER_BUILD);
   await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:5});
@@ -170,7 +178,35 @@ test("in play a radar sensor is hidden from by a working jammer, and does nothin
   // The fixture's die shows 3: hidden.
   assert.match(String(await phases(1)),/Runner's radar jammer \(1d6 3\) hides it from automatic targeting/);
   assert.equal(f.weapon.system.ammunition.value,rounds);
-  assert.equal(encounter().atad[`${f.a.uuid}|${f.weapon.id}|6`].length,1);
+  assert.deepEqual(encounter().atad[`${f.a.uuid}|${f.weapon.id}`],{range:6,uuids:[f.target.uuid]});
+});
+
+test("in play a radar sensor does nothing while its own vehicle's jammer is on",async()=>{
+  const f=await field(20,{sensor:"atadRadar",own:["radarJammer"]});
+  await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:6});
+  await command("build",f.a);await command("build",f.b);
+  await command("start");
+  await phases(1);
+  await command("switchJammer",f.a,{person:f.p.id,on:true});
+  const rounds=f.weapon.system.ammunition.value;
+  f.place(5);
+  assert.doesNotMatch(String(await phases(1)),/Automatic targeting/);
+  assert.equal(f.weapon.system.ammunition.value,rounds);
+});
+
+test("in play a range set back to an old value does not fire on what is already inside",async()=>{
+  const f=await field(20);
+  await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:6});
+  await command("build",f.a);await command("build",f.b);
+  await command("start");
+  await phases(1);
+  const rounds=f.weapon.system.ammunition.value;
+  await command("setAtadRange",f.a,{itemId:f.weapon.id,person:f.p.id,range:3});
+  f.place(5);
+  await phases(5);
+  await command("setAtadRange",f.a,{itemId:f.weapon.id,person:f.p.id,range:6});
+  assert.doesNotMatch(String(await phases(2)),/Automatic targeting/);
+  assert.equal(f.weapon.system.ammunition.value,rounds);
 });
 
 test("in play a computer gunner does not fire on a vehicle that answers the identifier",async()=>{
