@@ -277,8 +277,11 @@ const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(acto
 function validateRollFormula(formula) {
   if (formula !== "1d100" && !/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(formula)) throw new Error("Use a whole number or an Nd6 formula with an optional integer modifier.");
 }
+// Mechanic rolls (2d6) made so far; a garage job's report names the tools only once its roll is made (execute).
+let mechanicRolls=0;
 async function roll(formula) {
   validateRollFormula(formula);
+  if(formula==="2d6")mechanicRolls++;
   const result = await new Roll(formula).evaluate();
   return { total: Math.max(0,result.total), dice: result.dice.flatMap(term => term.results.filter(result => result.active).map(result => result.result)) };
 }
@@ -2121,10 +2124,13 @@ async function advancePhase(user,payload) {
   return `${summaries.join("; ")}${summaries.length?". ":""}Turn ${state.turn}, phase ${state.phase}.`;
 }
 
-// Every resolved command's report; a garage job's says so, for players and the GM alike (Sacha, 2026-12-24).
+// Every resolved command's report; a garage job's says so, for players and the GM alike (Sacha, 2026-12-24). Only a
+// job whose mechanic roll was made counts: finishing from a saved roll, or a purchase whose installation stopped
+// before its roll, used no tools. Commands run one at a time on the GM's queue, so the rolls counted are this job's.
 export async function execute(command,user) {
+  const rolled=mechanicRolls;
   const result=await resolveCommand(command,user);
-  const garage=typeof result==="string"?garageToolsNote(command,user):null;
+  const garage=typeof result==="string"&&mechanicRolls>rolled?garageToolsNote(command,user):null;
   return garage?`${result} ${garage}`:result;
 }
 async function resolveCommand({version,action,actorUuid,payload={}},user) {

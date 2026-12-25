@@ -6054,8 +6054,10 @@ can choose it themselves, and the chat report shows it."
   changes.
 - Who may do what is otherwise unchanged: a non-owner is still refused, and a
   player's mechanic must still be their own character.
-- A request that fails before any work is done reports its refusal, without
-  the line.
+- The line is added only when the job's mechanic roll was made. Finishing an
+  interrupted job from its saved roll, a purchase whose installation stopped
+  before its roll, and a refused request don't name the tools. Commands run
+  one at a time on the GM's queue, so the rolls counted are that job's.
 
 **Defaults and choices (the orchestrator's and ours, not Sacha's rulings).**
 - **A player's mechanic must be one of their own characters.** The GM may use

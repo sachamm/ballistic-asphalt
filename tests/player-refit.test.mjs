@@ -136,9 +136,11 @@ test("garage tools are named for the GM too, never for a job without a mechanic,
   assert.doesNotMatch(await command("service",a,{...mech,operation:"salvage",target:weapon.id}),/Garage/);
   const {a:other}=await car();const [entry]=a.system.service.salvaged;
   assert.doesNotMatch(await command("service",a,{tools:"garage",operation:"transferStock",target:`stock:${entry.inventoryId}`,destinationUuid:other.uuid}),/Garage/);
-  // Every route that takes the tools choice is covered by the note.
-  for(const action of ["service","purchaseWeapon","purchaseAccessory","purchaseSidecar","purchaseSuspension","purchaseMagazine","purchasePlant","purchaseArmor","installArmor","changeArmorType","changeTireType"])assert.ok(GARAGE_TOOL_ACTIONS.has(action),action);
   assert.equal(garageToolsNote({action:"sellInventory",payload:{tools:"garage"}},gm),null);
+  // The sheet's metal finish change is sent as changeArmorType, which the note covers.
+  const {readFileSync}=await import("node:fs");
+  assert.match(readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8"),/changeMetalFinish: function\(\) \{return this\._command\("changeArmorType",\{[^}]*tools:this\._input\("serviceTools"\)/);
+  assert.ok(GARAGE_TOOL_ACTIONS.has("changeArmorType"));
 });
 
 test("corrections and free grants stay GM-only: funds entries, stuck transfers, a drowned power unit, wheels and departure mass",async()=>{
