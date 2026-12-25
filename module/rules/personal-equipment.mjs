@@ -4,8 +4,8 @@ import {portableKitItem,portableKitBulk,validatePortableKits} from "./personal-g
 import {validatePersonalStorage,containerItem,containerBulk} from "./personal-storage.mjs";
 import {tripodItem,tripodMagazineItem,tripodCarryBulk} from "./personal-tripods.mjs";
 import {finite,choice} from "./validation.mjs";
-import {validateGrenadeRounds,grenadeRoundsCost} from "./grenade-launcher.mjs";
-import {PERSONAL_LAUNCHER_CAPACITY} from "./personal-grenade-launcher.mjs";
+import {validateGrenadeRounds} from "./grenade-launcher.mjs";
+import {PERSONAL_LAUNCHER_CAPACITY,personalLauncherClipCost} from "./personal-grenade-launcher.mjs";
 import {characterSkill} from "./characters.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 export const EXTENDED_CLIPS=["smg","rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","heavyPistol","lightPistol","machinePistol","gaussRifle","gaussPistol"];
@@ -18,7 +18,7 @@ export function personalClip(profile,type="standard",{rounds=[]}={}) {
     // list of weapons that have one, so it is not offered (issue #16).
     if(choice(type,["standard","extended"],"clip type")==="extended")throw new Error("This weapon has no extended clip in the selected profile.");
     const load=validateGrenadeRounds(rounds,PERSONAL_LAUNCHER_CAPACITY);
-    return {name:`Standard clip: ${weapon.name}`,type:"component",img:weapon.img,flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:45}}},system:{personal:true,kind:"personalClip",personalProfile:profile,clipType:type,ge:1,cost:50+grenadeRoundsCost(load,PERSONAL_LAUNCHER_CAPACITY),ammunition:{value:load.length,max:PERSONAL_LAUNCHER_CAPACITY},grenadeRounds:load,durability:{value:1,max:1}}};
+    return {name:`Standard clip: ${weapon.name}`,type:"component",img:weapon.img,flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:45}}},system:{personal:true,kind:"personalClip",personalProfile:profile,clipType:type,ge:1,cost:personalLauncherClipCost(load),ammunition:{value:load.length,max:PERSONAL_LAUNCHER_CAPACITY},grenadeRounds:load,durability:{value:1,max:1}}};
   }
   if(weapon.type!=="weapon"||weapon.system.kind!=="personalWeapon"||weapon.system.personalBeam||weapon.system.personalMelee)throw new Error("This equipment does not use ammunition clips.");
   if(weapon.system.disposable)throw new Error("Replace disposable weapons rather than reloading them.");

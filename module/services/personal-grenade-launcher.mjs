@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {launcherLoadRefusal,launcherFiringRefusal} from "../rules/grenade-readiness.mjs";
 import {sightPenalty} from "../rules/personal-effects.mjs";
-import {personalLauncherClip,planPersonalLauncherLoad,planPersonalLauncherShot,personalLauncherLimits} from "../rules/personal-grenade-launcher.mjs";
+import {personalLauncherClip,personalLauncherClipCost,planPersonalLauncherLoad,planPersonalLauncherShot,personalLauncherLimits} from "../rules/personal-grenade-launcher.mjs";
 import {grenadeSchedule} from "../rules/grenades.mjs";
 import {personalGunnery} from "../rules/personal-equipment.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -28,6 +28,8 @@ function rest(system,paths) {
 const LAUNCHER_FIELDS=["ammunition","grenadeRounds","lastFired"],ACTION_FIELDS=["lastFired","pedestrian.pace","campaign.funds","campaign.fundsBase","campaign.ledger","campaign.log"];
 const launcherState=system=>({ammunition:system.ammunition?.value,capacity:system.ammunition?.max,grenadeRounds:[...(system.grenadeRounds??[])],lastFired:system.lastFired??""});
 const launcherChanges=(system,value)=>({"system.ammunition":{value:value.ammunition,max:value.capacity},"system.grenadeRounds":[...value.grenadeRounds],"system.lastFired":value.lastFired});
+// A clip's recorded value follows the grenades it holds.
+const clipState=system=>({...launcherState(system),cost:system.cost}),clipChanges=(system,value)=>({...launcherChanges(system,value),"system.cost":value.cost});
 const actionState=system=>({lastFired:system.lastFired??"",pace:system.pedestrian?.pace??"stationary"});
 const actionChanges=(system,value)=>({"system.lastFired":value.lastFired,"system.pedestrian.pace":value.pace});
 // One tracked document write. Foundry resolves update() without a document when a
@@ -119,7 +121,8 @@ async function loadLauncher(actor,payload,state,user,deps) {
   const plan=planPersonalLauncherLoad(item.system,{rounds:payload.rounds,paid,mode:payload.mode??"replace"});
   // Rounds are only sold for a launcher that could fire them; setup may still repair or unload.
   if(paid&&!personalLauncherClip(item))personalLauncherLimits(item.system);
-  const step=tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:plan.ammunition.value,capacity:item.system.ammunition.max,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""},LAUNCHER_FIELDS);
+  const written={ammunition:plan.ammunition.value,capacity:item.system.ammunition.max,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""};
+  const step=personalLauncherClip(item)?tracked("the clip's rounds",item,clipState,clipChanges,{...written,cost:personalLauncherClipCost(plan.nextRounds)},[...LAUNCHER_FIELDS,"cost"]):tracked("the launcher's rounds",item,launcherState,launcherChanges,written,LAUNCHER_FIELDS);
   // An encounter that started while the launcher write was pending undoes the load.
   const settled=()=>{
     if(fresh(state,deps).active)throw new Error("An encounter started while the launcher was being loaded; nothing was loaded.");
