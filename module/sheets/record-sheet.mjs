@@ -1689,7 +1689,7 @@ function recordSheet(Base) {
         aerodynamicItem:document.documentName==="Item"&&AERO_KINDS.includes(document.system.kind),
         aeroMetal:document.system.aeroMetal,
         aeroMaterials:choiceOptions(Object.keys(ARMOR),document.system.armorType),
-        rulesReference:Number.isInteger(source?.page)?sourceLabel(source):null,
+        rulesReference:sourceLabel(source),
         burstReference:burst?.radius?`${burst.radius}″ pedestrian burst radius · ${burst.reference?"Compendium 2e (1990), p. 34":"entered weapon profile"}`:null,
         turretElevation:document.documentName==="Item"?turretElevationText(document.system):null,
         hardwareStatus:configurationRecord&&!personalItem?(document.system.durability.value>0?"Installed":"Disabled"):null,

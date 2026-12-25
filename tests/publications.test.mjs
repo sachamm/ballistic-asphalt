@@ -8,7 +8,7 @@ import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {auditEquipmentPresets} from "../module/rules/equipment-gating.mjs";
 import {purchaseBlocker} from "../module/rules/purchase-readiness.mjs";
 import {
-  BASE_PUBLICATION,OPTIONAL_PUBLICATIONS,PUBLICATIONS,allowedPublications,allowedPresetKeys,presetAllowed,presetListLabel,
+  BASE_PUBLICATION,OPTIONAL_PUBLICATIONS,PUBLICATIONS,allowedPublications,presetAllowed,presetListLabel,
   publicationSettingKey,requireAllowedPreset,sourceLabel,sourceOf,validSource
 } from "../module/rules/publications.mjs";
 import {worldPublications} from "../module/services/publications.mjs";
@@ -59,8 +59,6 @@ test("an entry from a hidden publication is refused by name and allowed once the
   assert.equal(requireAllowedPreset(PRESETS.gun,allowedPublications()),PRESETS.gun);
   assert.equal(presetListLabel(PRESETS.gun),"Standard kinetic gun");
   assert.equal(presetListLabel(entry),"Test Standard kinetic gun · Compendium 1990");
-  assert.equal(allowedPresetKeys(PRESETS,allowedPublications()).includes("testOptionalGun"),false);
-  assert.equal(allowedPresetKeys(PRESETS,allowedPublications({[OTHER]:true})).includes("testOptionalGun"),true);
 });
 
 test("the equipment list leaves out hidden publications and marks allowed ones",()=>{

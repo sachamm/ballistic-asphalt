@@ -43,8 +43,6 @@ export function requireAllowedPreset(preset,allowed) {
   const id=sourceOf(preset).publication;
   throw new Error(`${preset.name} comes from ${PUBLICATIONS[id]?.label??id}, which this world does not allow. The GM can allow it in the system settings.`);
 }
-// The entries of a preset table this world offers.
-export const allowedPresetKeys=(presets,allowed)=>Object.keys(presets).filter(key=>presetAllowed(presets[key],allowed));
 // A list label: the name alone for the base publication, else the name and its publication.
 export function presetListLabel(preset) {
   const source=sourceOf(preset);

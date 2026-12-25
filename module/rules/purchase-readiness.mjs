@@ -53,8 +53,8 @@ function weaponChecks({preset,mount,items,system,allowed}) {
   return {part,quote:weaponPurchaseQuote(part,original,items)};
 }
 
-function accessoryChecks({preset,corner,accessoryPart,accessoryQuote}) {
-  const part=accessoryPart({preset,corner});
+function accessoryChecks({preset,corner,accessoryPart,accessoryQuote,allowed}) {
+  const part=requireAllowedPreset(accessoryPart({preset,corner}),allowed);
   const quote=accessoryQuote(part);
   if(!quote.installSupported)refuse("This accessory has no verified installation difficulty; GM adjudication is required.");
   return {part,quote};
@@ -73,7 +73,7 @@ export function purchaseBlocker({kind,vehicle,user,active,preset,mount,corner,to
   choice(kind,PURCHASE_KINDS,"purchase kind");
   try{
     tools=contextChecks({vehicle,user,active,system,items,mechanic,tools});
-    const {part,quote}=kind==="weapon"?weaponChecks({preset,mount,items,system,allowed}):accessoryChecks({preset,corner,accessoryPart,accessoryQuote});
+    const {part,quote}=kind==="weapon"?weaponChecks({preset,mount,items,system,allowed}):accessoryChecks({preset,corner,accessoryPart,accessoryQuote,allowed});
     stockChecks({part,quote,items,system,mechanic,tools,designFor});
     return null;
   }catch(error){
