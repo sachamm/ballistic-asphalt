@@ -1533,9 +1533,12 @@ Implementation policies and open obligations (distinct from source approval):
   flooring slope-modified landing difficulty at `0`, skipping already-destroyed
   or missing tires during jump landing checks, applying the literal Classic
   p. 16 landing-facing settle rule (`front` -> `top`, `back` -> `tires`) for
-  both front and rear end drops were implementation policies. Sacha confirmed
-  the first three on 2026-12-24 and replaced the refusal of other fall heights;
-  see Fall heights between and beyond the printed rows below.
+  both front and rear end drops were implementation policies. On 2026-12-24
+  Sacha confirmed three of them: the takeoff scaling, the landing difficulty
+  floored at 0, and the tipping rule for end drops. Skipping destroyed or
+  missing tires stays an implementation policy. The same ruling replaced the
+  refusal of other fall heights; see Fall heights between and beyond the
+  printed rows below.
 - The `docs/classic-procedures.json` worksheet entries remain unfrozen;
   independent source-review signoff of the 16-row fall oracle, complete
   contracts, Foundry service/scene persistence and live Foundry verification
@@ -6882,3 +6885,84 @@ Pure rules: `fallProfile`, `fallLandingSpeed`, `fallPhases` and `fallDamage`
 in `module/rules/jumping.mjs`. Tests: `tests/jumping.test.mjs` (including the
 check that the formula reproduces the 16 printed damage rows),
 `tests/falls.test.mjs` and `tests/edges.test.mjs`.
+
+## Arena walls and pedestrian bunkers, December 24, 2026 (Issue #12)
+
+**Printed (Classic 2014, in our words).**
+- p. 5: heavy arena walls have 80 DP, and cars can't see or shoot through
+  them. Vehicles shoot over a low wall but can't cross it, and a crash into
+  one is a crash into a regular wall. A pedestrian crosses a low wall without
+  stopping, and one lying down behind it can't be hit from the other side. A
+  pedestrian who enters a bunker's notch is safe but out of the event.
+- p. 22: a vehicle ramming a building or wall must make two breaches to break
+  through, and the wall returns damage up to its DP.
+- p. 36: one hit of at least a building's DP makes a breach at that spot.
+  Smaller damage has no effect and isn't tracked.
+
+**Sacha's ruling (2026-12-24, "option b") for low walls.**
+- A low wall has 80 DP, like a regular arena wall.
+- It gives cars and standing pedestrians no cover, except that tires can't be
+  targeted across a low wall (house rule).
+- Someone lying down behind it can't fire over it. To shoot, they peek out and
+  can be hit at -2.
+
+**The coordinator's readings.**
+- "Behind" a low wall means the line of fire crosses it, at any distance.
+- A low wall is solid blast cover only for someone lying down with the wall
+  between them and the blast. It is none for anyone standing.
+- The tire rule covers aimed shots at a tire. Mines, spikes and random hits
+  are unchanged.
+- Peeking is the GM's existing cover choice. Someone lying behind a low wall
+  can fire, and be hit at -2, only while the GM has it set.
+- Pedestrians can't climb a heavy wall.
+- Wall damage follows pp. 22 and 36. A crash doesn't lower a wall's DP: the
+  car takes the damage it gives, up to the wall's DP, and stops or slides as
+  with any fixed obstacle. A hit of the wall's DP or more is reported to the GM
+  as a breach at that spot, and the Region stays. A crash doing twice the DP
+  would break through, and is reported to the GM too. Fixed obstacles without
+  the wall option keep lowering their DP.
+- A heavy wall blocks every line a Foundry wall blocks, grenade bounces,
+  blasts, the concussion +5 and flash included.
+- For someone lying down with a low wall between them and a grenade, the wall
+  is solid cover in full: no blast damage, the concussion +5, and no line to a
+  flash. Peeking cancels all of it; a peeker has the usual peeking cover.
+- The GM's cover control brings a pedestrian back from a bunker.
+
+**Our choices.**
+- **Marking.** A wall is a fixed-obstacle Region with the Arena wall option
+  (low or heavy); the form fills in 80 DP when none is entered. A bunker's
+  notch is a Region of the new kind "bunker". Nothing needs a Foundry Wall. The
+  GM may draw one over a heavy wall so the map's vision matches.
+- **Crossing.** A line crosses a wall when it cuts through the Region's
+  outline. A low wall counts only when neither end of the line is on it, so a
+  pedestrian standing on a low wall is not behind it. A heavy wall counts
+  whenever the line meets it.
+- **Heavy walls** are checked in the shared wall helper
+  (`module/services/scene-walls.mjs`), so every line that a Foundry wall
+  blocks stops at them: fire, melee reach, searchlights, bursts and grenades.
+  Vehicle and personal fire, tripod weapons and area sweeps name the wall.
+- **Low walls** refuse an aimed tire shot across them, a shot at someone
+  lying down behind one, and a shot by someone lying down behind one, unless
+  that person has peeking cover. A hand or tripod weapon fired from a vehicle
+  isn't fired lying down. A vehicle burst and a grenade blast don't reach
+  someone lying down behind a low wall.
+- **Crashes.** The fixed-obstacle collision command needs no obstacle DM for
+  an arena wall, since the command never breaks through one. The vehicle stops
+  even on a break-through, and the GM adjudicates the rest.
+- **Grenade damage** to a wall isn't tracked. A blast doing the wall's DP or
+  more in one hit is reported to the GM as a breach.
+- **Bunkers.** Stepping into the notch sets safe cover and records the
+  bunker. While it is recorded, the pedestrian's movement, stance and weapon
+  commands are refused. Setting any cover with the GM's control clears it, and
+  so does the next encounter's start.
+
+**Limits.**
+- A breach isn't drawn or stored. The system has no building-breach record, so
+  the GM marks it and decides what passes through.
+- A bunker stops the pedestrian's movement, stance and weapon commands. Other
+  commands, such as boarding or medical aid, aren't refused.
+- A wall Region whose shape can't be read is ignored for lines, as movement
+  ignores it. The Region form says so.
+
+Pure rules: `module/rules/arena-walls.mjs`, and the wall branch of
+`fixedObstacleCollision`. Tests: `tests/arena-walls.test.mjs`.

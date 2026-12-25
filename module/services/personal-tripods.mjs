@@ -22,7 +22,8 @@ import {
 } from "../rules/personal-tripods.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {chargeCampaign} from "./funds.mjs";
-import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
+import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
+import {wallStance} from "../rules/arena-walls.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 const facing = (source, target) => {
@@ -259,6 +260,9 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   }
   const origin = {x: first.x * sourceShape.scale, y: first.y * sourceShape.scale};
   const destination = {x: second.x * sourceShape.scale, y: second.y * sourceShape.scale};
+  // Arena walls (#12), as for hand weapons.
+  const wallRefusal = arenaWallFireRefusal(wallsAt(source), origin, destination, {part, target: person ? wallStance(target.actor.system) : {}, firer: carrier ? {} : wallStance(actor.system)});
+  if (wallRefusal) throw new Error(wallRefusal);
   if (wallBlocksSight(wallsAt(source), origin, destination)) {
     throw new Error("A wall blocks the line of fire.");
   }
