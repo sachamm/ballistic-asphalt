@@ -3,10 +3,10 @@
 Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the owned scan with Classic (2014)
 and with the [1990 Compendium](compendium-1990.md). The [index](README.md) explains the columns.
 
-**Coverage.** The rules and equipment (printed pp. 9 and 11–52, and the off-road rules on p. 58) were read from the page
-image, except that p. 10 was not compared. The scenarios on pp. 53–57 were read as extracted text. Printed page = PDF
-page − 2. The scan is complete. Sample vehicles were not recalculated. The short starter rules (pp. 3–6) are a cut-down
-version of the same game and were not compared.
+**Coverage.** The rules and equipment (printed pp. 8–52, and the off-road rules on p. 58) were read from the page image.
+Setup (p. 7) and the scenarios (pp. 53–57) were read as extracted text. Printed page = PDF page − 2. The scan is complete.
+Sample vehicles were not recalculated. The short starter rules (pp. 3–6) are a cut-down version of the same game and were
+not compared.
 
 This was the whole game in 1985. The Compendium replaced it, so its numbers belong only to a profile of the 1985 rules.
 
@@ -15,12 +15,13 @@ This was the whole game in 1985. The Compendium replaced it, so its numbers belo
 | Entries | Support | Page |
 | --- | --- | --- |
 | Every vehicle weapon in Classic except the medium laser and the spike gun | Yes | 15–16 |
-| Seven car bodies, chassis, suspension, five electric plants apart from top speed | Yes | 29 |
+| Seven car bodies, chassis, suspension, five electric plants, except top speed and range | Yes | 29 |
 | Four tire types. The radial and off-road versions listed as tires of their own come out at the same figures | Yes | 30 |
 | Plastic, fireproof, reflective and combined armor, except fireproof repairs | Yes | 31 |
-| Cycles, sidecars, trikes, reversed trikes, their plants | Yes | 35–36 |
+| Cycles, sidecars, trikes, reversed trikes, their plants except top speed | Yes | 35–36 |
 | Turrets of one to three spaces, high-angle option, ram face, wheelguards, extinguishers, targeting computers, control helmet, link, extra magazine, portable shop, searchlight | Yes | 31–33 |
 | Common hand weapons and grenades; skills in both books; repair chart | Yes | 25–27 |
+| Hazards, road conditions, reflex roll, lost tires and wheels | Yes | 10 |
 | Collisions, debris, obstacles, off-road rules | Yes | 11–13, 58 |
 
 ## New to Classic, same as the Compendium
@@ -34,15 +35,18 @@ This was the whole game in 1985. The Compendium replaced it, so its numbers belo
 | Pushing a plant past its top speed | 29–30 |
 | Clone and memory-storage service | 28 |
 | Ten-wheel trucks and mini-buses, except tires and top speed | 37–39 |
-| Car trailers: bodies, hitches, movement | 40–43 |
+| Car trailers: bodies, hitches, movement, except the refrigerated body and the loss of a first tire | 40–43 |
 | Tractors, semi-trailers, long buses, kingpins, ramps | 44–47 |
-| Helicopter bodies, plants, movement, free fall, rotor checks, arcs; seven of the accessories | 48–52 |
+| Helicopter bodies, plants except top speed, movement, free fall, rotor checks, arcs; seven of the accessories | 48–52 |
 | Convertible helicopter body, for cars only | 52 |
 
 ## Different
 
 | Entry | Deluxe | Later book | Page |
 | --- | --- | --- | --- |
+| Phases in a turn | Ten; faster than 100 mph moves 2" in some of them | Five; faster than 50 mph moves 2" in some (Classic p. 7) | 8 |
+| Hard braking | D3, D5 and D7 at 20, 25 and 30 mph; more goes straight to the crash table | Starts at 15 mph with D1, reaches D11 at 45 mph (Classic p. 8) | 8 |
+| Top speed in reverse | 20 mph | One fifth of top speed (Classic p. 14) | 10 |
 | Control table | Handling 3 to −6, up to 200 mph, with other numbers | Handling 7 to −6, up to 300 mph (Classic p. 10) | 9 |
 | Crash tables for cars and cycles | Fewer results: no spinout, and a skid costs no speed | Classic pp. 17–18 | 11 |
 | Two-shot radar and wire-guided missiles | Heavier, dearer, half as fast; the wire-guided one needs a parked launcher | One shot each (Compendium p. 77) | 15 |
@@ -56,7 +60,7 @@ This was the whole game in 1985. The Compendium replaced it, so its numbers belo
 | Prestige | No award for winning an event | +2 (Classic p. 42) | 27 |
 | Top speed | Listed for each plant | One formula (Classic p. 51) | 29, 35 |
 | Range | A table by speed, 200 power units for every plant | By plant size and a formula (Classic p. 50) | 30 |
-| Best handling class | Never above 3 | No general cap; a subcompact can start at 4 (Classic p. 49) | 30, 35 |
+| Best handling class | Never above 3 as built, or 5 with the driver's reflexes | No general cap; a subcompact can start at 4 (Classic p. 49) | 10, 30, 35 |
 | Repairing fireproof armor | Three times the normal cost | Twice (Classic p. 48) | 31 |
 | Rotating rocket rack | One size, vans and larger only | Three sizes (Compendium p. 84) | 31 |
 | Antipersonnel charge after use | Half price to replace | No lower price given (Compendium p. 85) | 31 |

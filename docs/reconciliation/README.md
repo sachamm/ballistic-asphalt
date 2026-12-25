@@ -104,5 +104,5 @@ engine upkeep and salvage (Dueltrack, p. 9). Control table columns for handling 
 and race starts, laps, pit stops, crews and awards (Dueltrack, pp. 28–30) belong with step 2. Foils for large vehicles
 (2039, p. 28), a 30-foot recreational vehicle with a radio that hides its signal (Sunday Drivers, p. 22), luxury bus
 seating (Truck Stop, section 3; Deluxe, p. 38) and the placement of vehicles after a collision with one over five times
-heavier (section 7) belong with steps 3 and 4. A torpedo decoy, life jacket and diving gear (2039, pp. 9, 30, 31) belong
-with step 6.
+heavier (Truck Stop, section 7) belong with steps 3 and 4. A torpedo decoy, life jacket and diving gear (2039, pp. 9,
+30, 31) belong with step 6.
