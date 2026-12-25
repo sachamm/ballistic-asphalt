@@ -157,7 +157,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (tireFireproof) tireCost *= 2;
   if(trike&&reversed)handlingClass=Math.min(3,handlingClass);
   let weight = frameWeight + plantWeight + wheels * tireWeight + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * (crew + passengers);
-  let cost = frameCost * (1 + chassisCost + suspensionCost + (reversed && trike ? 0.5 : 0)) + plantCost + wheels * tireCost + (armorPoints * armorCost * costFactor + metalPoints * armorCost * metalCost) * slopeCost + (streamlined ? baseCost * STREAMLINE_COST : 0) + (wheels === 6 ? 100 : 0);
+  let cost = frameCost * (1 + chassisCost + suspensionCost) + (reversed && trike ? baseCost * 0.5 : 0) + plantCost + wheels * tireCost + (armorPoints * armorCost * costFactor + metalPoints * armorCost * metalCost) * slopeCost + (streamlined ? baseCost * STREAMLINE_COST : 0) + (wheels === 6 ? 100 : 0);
   let usedSpaces = plantSpaces + crew * 2 + tripodOperators + passengers;
   const mountSpaces = Object.fromEntries([...FACINGS, "turret"].map(mount => [mount,0]));
   let cargoUsed = 0;

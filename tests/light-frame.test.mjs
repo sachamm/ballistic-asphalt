@@ -4,6 +4,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {construction,originalConstruction,BODIES} from "../module/rules/construction.mjs";
 import {LIGHT_FRAME_SOURCE,LIGHT_FRAME_COST,LIGHT_FRAME_WEIGHT,LIGHT_FRAME_DAMAGE,FRAME_LOCKED,frameDamage} from "../module/rules/body-options.mjs";
+import {suspensionUpgradeQuote} from "../module/rules/purchases.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
 
@@ -37,6 +38,14 @@ test("the chassis and suspension are priced from the dearer body",()=>{
   const streamlined=construction({body:"midsize",chassis:"standard",suspension:"light",lightFrame:true,streamlined:true,items:[]});
   assert.equal(streamlined.cost-plain.cost,300);
   assert.ok(construction({body:"formulaOne",lightFrame:true,items:[]}).errors.includes("A racing body cannot take a lightweight frame."));
+  // A reversed trike's extra half is on the listed price too.
+  const trike=extra=>construction({body:"trikeMedium",plant:"cycle3",suspension:"light",...extra,items:[]}).cost;
+  assert.equal(trike({reversed:true,lightFrame:true})-trike({lightFrame:true}),trike({reversed:true})-trike({}));
+  // A cycle's suspension kit bought later is priced from the dearer body; its sidecar's is not.
+  const cycle={body:"cycleMedium",suspension:"light",sidecar:"lightSidecar",sidecarSuspension:"light"};
+  const kit=(extra,target)=>suspensionUpgradeQuote({design:{...cycle,...extra},target,suspension:"heavy"}).base;
+  assert.equal(kit({lightFrame:true},"cycle"),kit({},"cycle")*4);
+  assert.equal(kit({lightFrame:true},"sidecar"),kit({},"sidecar"));
 });
 
 test("it is part of the original design: recorded at the first build and locked after it",()=>{

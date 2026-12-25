@@ -3376,7 +3376,9 @@ async function resolveCrash(actor,payload,state,user) {
   if(crash.kind==="vault"&&!next) {
     const dice=vault.dice;
     const damage=(await roll(dice.count?`${dice.count}d6${dice.modifier<0?dice.modifier:""}`:"0")).total;
-    const amount=frameDamage(Math.max(0,Math.floor(damage*vault.modifier)),actor.system.design),side=quarters==null?"roof":rolledSide(quarters,crash.direction),onTires=side==="wheels"&&actor.system.tires.some(tire=>tire.value>0);
+    const landing=Math.max(0,Math.floor(damage*vault.modifier)),side=quarters==null?"roof":rolledSide(quarters,crash.direction),onTires=side==="wheels"&&actor.system.tires.some(tire=>tire.value>0);
+    // A lightweight frame doubles what the vehicle takes, not what its tires take (Compendium 1990 p. 50).
+    const amount=onTires?landing:frameDamage(landing,actor.system.design);
     // On its wheels, each tire takes the damage, as after a roll over an edge (p. 16); without tires the underbody does.
     if(onTires)await damageTires(actor,String(amount));
     else await damageVehicle(actor,{side:side==="wheels"?"underbody":"top",amount,collision:true},state);

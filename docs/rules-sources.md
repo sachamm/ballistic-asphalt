@@ -9457,7 +9457,8 @@ Source: Compendium, second edition (1990), p. 50. Each number was read from the 
 - Doubled: the damage a collision with a vehicle or a fixed object gives this vehicle, a roll's damage to the side
   that lands, and a landing after a vault. The control hazard a collision already works out is not changed.
 - Not doubled: tire damage in a roll or a landing, and what the vehicle does to others.
-- Streamlining stays at half the body's listed price, not the dearer one.
+- Streamlining stays at half the body's listed price, not the dearer one, and so does a reversed trike's
+  extra half.
 - A cycle's suspension kit bought later is priced from the dearer body too.
 - Racing bodies cannot take it.
 - The sheet's collision preview shows the ordinary damage factors; the doubling appears in the result.
