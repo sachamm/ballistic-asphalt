@@ -63,8 +63,10 @@ test("special-action readiness allows implemented equipment actions and fails cl
   for (const actionId of ["utilityComputerAutopilot", "communications"]) {
     const verdict = isSpecialActionAllowed("vehicleComputer", actionId);
     assert.equal(verdict.allowed, false);
-    assert.equal(verdict.blocker, "#9");
-    assert.throws(() => assertSpecialActionAllowed("vehicleComputer", actionId), /gated/i);
+    // Classic has no rule for these, so no issue is waiting to build them.
+    assert.equal(verdict.blocker, null);
+    assert.match(verdict.reason, /^Classic /);
+    assert.throws(() => assertSpecialActionAllowed("vehicleComputer", actionId), /^Error: Classic /);
   }
 
   // Non-concealed turret cannot use toggleConcealedTurret; direct weapon cannot drop hazards
