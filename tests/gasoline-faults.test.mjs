@@ -115,6 +115,9 @@ test("a transmission fault counts every turn; a breakdown slows to 20 mph, holds
   // 60 -> 45 -> 30 -> 20, then five more seconds at 20.
   assert.deepEqual(speeds,[45,30,20,20,20,20,20,20]);
   assert.equal(dead,true);
+  // The finished breakdown leaves no record behind, so nothing can count on.
+  assert.deepEqual(faults,[]);
+  assert.deepEqual(faultsSecond([{key:"breakdown",last:0}],{running:false,speed:0,dice:noDice}).faults,[]);
   // Already slower than 20 mph: it keeps its speed for the 5 seconds. Switching off does not help.
   const slow=faultsSecond([{key:"breakdown",last:null}],{running:false,speed:10,dice:noDice});
   assert.equal(slow.events.breakdownSpeed,10);assert.deepEqual(slow.faults,[{key:"breakdown",last:5}]);
@@ -279,4 +282,45 @@ test("unreadable saved faults stop the settlement before any die is rolled",asyn
   let rolled=0;const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){rolled++;return super.evaluate();}};
   await assert.rejects(command("next"),/saved faults cannot be read/);
   assert.equal(rolled,0);
+});
+
+test("a dead engine's faults stop: turns after a breakdown, a seizure or a destroying hit change nothing",async()=>{
+  const {car,engine}=await gasCar({faults:[{key:"breakdown",last:1},{key:"transmission",turns:1}]});
+  Object.assign(car.system,{acceleration:5,topSpeed:90});
+  await command("start");
+  await phases(4);
+  dice({"2d6":[12],"1d6":[6,6]});
+  assert.match(await command("next"),/Engine dies for good/);
+  assert.deepEqual(engineFaults(engine),[{key:"transmission",turns:2}]);
+  assert.equal(engineRuined(engine),true);
+  // Two more full turns: no second death, no further loss, and the record stays readable.
+  for(let turn=0;turn<2;turn++) {
+    dice({"2d6":[12,12,12,12,12],"1d6":[6,6]});
+    assert.doesNotMatch(await phases(5),/dies for good|transmission fault/);
+  }
+  assert.deepEqual(engineFaults(engine),[{key:"transmission",turns:2}]);
+  assert.deepEqual([car.system.acceleration,car.system.topSpeed],[0,80]);
+  // An engine destroyed by a hit with a breakdown still running: the same.
+  engine.system.gas={engine:"gas250",faults:[{key:"breakdown",last:3}]};engine.system.durability.value=0;
+  const turn=await endTurn(car);
+  assert.deepEqual(turn.items,[]);assert.equal(turn.speed,null);assert.deepEqual(turn.reports,[]);
+});
+
+test("a fire another check starts this turn spares the fuel fault its own die",async()=>{
+  const {car,engine}=await gasCar({faults:[{key:"fuel",ran:0,stopsAfter:9}]});
+  car.system.turnState={gasFire:{encounter:"duel",turn:1,engine:{damage:0,hot:false},chances:[{chance:3,cause:"Fuel tank breached"}]}};
+  // Only the tank's check is scripted: a second 1d6 would fail the roller.
+  const turn=await endTurn(car,{"1d6":[2]});
+  assert.equal(turn.ignited,true);
+  assert.deepEqual(turn.reports,["Gas car: Fuel tank breached; fire check 1d6 2 against 3: fire"]);
+  assert.deepEqual(turn.items,[{_id:engine.id,system:{gas:{faults:[{key:"fuel",ran:1,stopsAfter:9}]}}}]);
+});
+
+test("a second breakdown with fire says the fire is new",async()=>{
+  const {car}=await gasCar({faults:[{key:"breakdown",last:null}]});
+  await command("start");car.system.armor.front.value=0;
+  await command("damage",car,{side:"front",amount:5});
+  dice({"2d6":[12]});
+  assert.match(await command("next"),/breakdown and fire.*\(the breakdown was already running; the fire is new\)/);
+  assert.equal(car.system.burning,true);
 });

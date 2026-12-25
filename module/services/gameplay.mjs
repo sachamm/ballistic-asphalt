@@ -2141,7 +2141,7 @@ async function advancePhase(user,payload) {
     // takeoff speed until the GM resolves the landing.
     // An engine fault's forced slowing, and its own item change, go into the same update (#28).
     if(gas.speed)update["system.speed"]=gas.speed(update["system.speed"]??actor.system.speed);
-    if(gas.items.length)update.items=gas.items;
+    if(gas.items.length)update.items=[...(update.items??[]),...gas.items];
     if(actor.system.turnState?.airborne!=null)delete update["system.speed"];
     await actor.update(update);
     // An explosion whose wreck update did not land (refused without an error)

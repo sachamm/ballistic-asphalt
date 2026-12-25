@@ -295,8 +295,9 @@ export function faultsSecond(faults,{running,speed,turbo=false,burning=false,dic
         if(events.breakdownSpeed<=table.floorSpeed)fault.last=table.lastSeconds;
       } else {
         events.breakdownSpeed=Math.min(speed,table.floorSpeed);
-        fault.last-=1;
-        if(fault.last<=0)events.engineDead=true;
+        fault.last=Math.max(0,fault.last-1);
+        // The engine is dead: the breakdown is over and its record goes, so it can never count on.
+        if(fault.last===0){events.engineDead=true;continue;}
       }
       next.push(fault);continue;
     }

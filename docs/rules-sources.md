@@ -7564,7 +7564,9 @@ into the existing end-of-turn update with the vehicle's other fields.
 19. *Faults are rolled at the end of the phase the hit happened in*, not in the
     middle of it, with the tank breaches.
 20. *A stopped engine's wear, cooling, oil and fuel faults do not advance.* A
-    transmission fault and a breakdown advance every turn, engine on or off.
+    transmission fault and a breakdown advance every turn, engine on or off,
+    until the engine is destroyed or ruined. Then every fault stops, and a
+    finished breakdown's record is removed.
 21. *"Runs" means working, dry, switched on, fed and not stalled.*
 22. *The oil slick is due once*: when the gauge drops at 5 seconds, or when the
     engine seizes before that.
