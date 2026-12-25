@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The four vehicle weapons from Catalog from Hell (1992) are sold loaded
+  with the rounds that book gives them: antipersonnel, high-density, tracer,
+  shaped-charge, armor-piercing and training rounds, twelve entries in all.
 - Training paint rounds (Compendium, second edition, 1990, p. 90), for worlds
   that allow it: nine guns and launchers at $1 a round and five rockets at
   half price. A hit is reported and does nothing.

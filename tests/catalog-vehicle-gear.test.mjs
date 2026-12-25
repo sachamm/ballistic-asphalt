@@ -36,7 +36,8 @@ test("each weapon carries its entry's numbers and totals to the table's loaded c
     assert.equal(data.weight+data.ammunition.max*data.ammoWeight,loadedWeight,key);
     assert.deepEqual([...equipmentGateFor(key).readyActions],["standardFire"],key);
   }
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].type==="weapon"&&sourceOf(PRESETS[key]).publication===BOOK).sort(),Object.keys(WEAPONS).sort());
+  // The same weapons loaded with another round are separate entries (tests/catalogue-rounds.test.mjs).
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].type==="weapon"&&sourceOf(PRESETS[key]).publication===BOOK&&!PRESETS[key].flags["ballistic-asphalt"].ammunition).sort(),Object.keys(WEAPONS).sort());
   assert.equal(auditEquipmentPresets().ok,true);
 });
 
@@ -49,8 +50,9 @@ test("effects follow the entries: area effect for the guns, a 2-inch burst for t
   assert.deepEqual(burstSpecification(PRESETS.heavyRecoilless.system),{radius:2,reference:{publication:BOOK,page:201,fields:["burstRadius"]}});
   assert.deepEqual(burstSpecification(PRESETS.superRocket.system),{radius:2,reference:{publication:BOOK,page:202,fields:["burstRadius"]}});
   assert.deepEqual(["lightGun","heavyGun","heavyRecoilless","superRocket"].map(key=>weaponDeclarationClass(PRESETS[key].system)),["smallBore","smallBore","largeBore","rocket"]);
-  // No ammunition variant is offered for them: those lists name the Compendium's weapons only.
-  for(const key of Object.keys(WEAPONS))assert.equal(Object.values(AMMUNITION_VARIANTS).some(variant=>variant.weapons.includes(key)),false,key);
+  // The rounds this book's own pages sell for them are entered; the Compendium's other rounds are not.
+  const rounds=key=>Object.entries(AMMUNITION_VARIANTS).filter(([,variant])=>variant.weapons.includes(key)).map(([name])=>name).sort();
+  assert.deepEqual(Object.keys(WEAPONS).map(rounds),[["antipersonnel","highDensity","tracer","training"],["antipersonnel","highDensity","tracer","training"],["shapedCharge","training"],["armorPiercing","training"]]);
 });
 
 test("the two gear items are carried parts with a price, weight and size and no effect",()=>{

@@ -44,8 +44,9 @@ const ARMOR_PIERCING={
   launcherArmorPiercing:["2d6+2",1000,200,52.5,5]
 };
 // Loads for the dropped weapons change the field they lay and have their own tests (tests/dropped-loads.test.mjs).
-// Training paint rounds have their own tests too (tests/training-rounds.test.mjs).
-const variants=Object.entries(PRESETS).filter(([,preset])=>preset.flags["ballistic-asphalt"].ammunition&&!preset.system.fieldLoad&&!preset.system.training);
+// Training paint rounds have their own tests too (tests/training-rounds.test.mjs), and so have the 1992 catalogue's
+// rounds for its own weapons (tests/catalogue-rounds.test.mjs).
+const variants=Object.entries(PRESETS).filter(([,preset])=>preset.flags["ballistic-asphalt"].ammunition&&!preset.system.fieldLoad&&!preset.system.training&&preset.flags["ballistic-asphalt"].source.publication===BOOK);
 
 // Incendiary loads, read from the p. 81 text.
 // key: [damage, weapon cost, weight, cost per shot, weight per shot, fire modifier, burn duration, less to fireproof]
