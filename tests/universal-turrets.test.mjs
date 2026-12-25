@@ -78,8 +78,8 @@ test("elevation limits follow the universal flag",()=>{
 });
 
 // Classic p. 37: 10 ft levels; targets 30 ft up or higher are out of reach of
-// street-level vehicle weapons unless the firer is farther away than the target
-// is high. Universal turrets and hand weapons are exempt.
+// street-level vehicle weapons unless the distance exceeds the height. Hand
+// weapons and universal turrets ignore this limit.
 test("street-level fire at high targets needs distance, a universal turret or a hand weapon",()=>{
   assert.equal(ELEVATED_TARGET_FEET,30);
   assert.deepEqual(streetLevelElevationCheck({targetHeightFeet:20,horizontalDistanceFeet:0,mount:"front"}),{allowed:true,reason:"below-restricted-height"});

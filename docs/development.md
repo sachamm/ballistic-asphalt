@@ -18,7 +18,7 @@ installed Foundry 14.370 requires Node 24.22.1 or later.
 ```powershell
 node --test tests/*.test.mjs
 node scripts/check.mjs
-node scripts/check-originality.mjs <external-reference-text>
+node scripts/check-originality.mjs <external-reference-text-or-folder>
 node scripts/check-foundry.mjs 'C:\Program Files\Foundry Virtual Tabletop\resources\app'
 node scripts/package.mjs
 ```
