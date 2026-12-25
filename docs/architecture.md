@@ -139,7 +139,10 @@ or replayed.
   pending cards are left alone, since their page may hold them; they are closed
   when that user disconnects or by that user's next page load. A second browser
   profile or device signed in as the same GM user is not seen by the command
-  lock: keep one responding client per GM user, as above. Cards deleted from
+  lock: keep one responding client per GM user, as above. In a second tab of
+  the same browser, the lock covers the command being resolved, not requests
+  still waiting behind it: a scan from another tab closes those as never
+  started, and they can be sent again. Cards deleted from
   Chat are not found. The scan reads the card only; it does not work out what
   an interrupted request saved.
 

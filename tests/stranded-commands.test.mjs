@@ -137,8 +137,8 @@ test("a request this page has queued is resolved, not stopped, when the scan run
   const request=card("m1","pending",{action:"setupPersonal"});request.flags.command.actorUuid=person.uuid;request.flags.command.payload={preset:"heavyPistol"};
   game.messages.contents.push(request);
   registerGameplay();
-  // The request arrives, then ready fires before the queue has taken it up.
-  fire("createChatMessage",request,{},gm.id);fire("ready");await settle();
+  // Ready fires and the request arrives in the same tick: the scan runs first on the queue, while the request is still pending behind it.
+  fire("ready");fire("createChatMessage",request,{},gm.id);await settle();
   assert.equal(request.flags.status,"complete");assert.equal(request.flags.stranded,undefined);assert.equal(person.items.length,1);
   // Its card names the GM who resolved it.
   assert.equal(request.flags.resolver,gm.id);
