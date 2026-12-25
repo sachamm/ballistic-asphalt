@@ -56,6 +56,7 @@ complete books. They are listed separately below.
   - The lower halves of printed pages 11 and 27 are lost, and p. 23 is blank. Those three have no visible number; their
     place comes from the page order.
   - Page map for the readable pages: PDF 4–11 are printed 3–10, PDF 13–21 are printed 14–22, PDF 23 is printed 26.
+    These PDF numbers count only the 25 pages that open, in order.
   - The book needs a better copy ([#24](https://github.com/sachamm/ballistic-asphalt/issues/24)).
 - **Dueltrack p. 25** has faded figures in the maximum weight and top speed columns of the oversized gas engine table.
   They can still be read when enlarged. The table gives the large engine a top speed of 100, but the worked example on the

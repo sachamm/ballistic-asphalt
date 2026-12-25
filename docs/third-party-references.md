@@ -63,7 +63,7 @@ they are not necessarily the publications' printed page counts.
 - The acquired Dueltrack is the 1986 rules supplement with Chassis & Crossbow.
   The archive also lists a similarly named adventure gamebook, which was not acquired.
 - Truck Stop contains two-page spreads. The Vehicle Guide 3 file is damaged: nine pages are missing and three are
-  incomplete, so the book still needs a good copy. See the [scan audit](scan-audit.md).
+  damaged or blank, so the book still needs a good copy. See the [scan audit](scan-audit.md).
   Image-only files and imperfect OCR require rendered-page checks before entering data.
 
 ## Remaining acquisition gaps

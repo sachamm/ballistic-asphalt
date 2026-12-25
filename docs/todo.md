@@ -296,7 +296,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   `C:\Users\sacha\Projects\references\ballistic-asphalt`; update internal paths and indexes.
 - [x] Audit acquired scans for completeness and printed/PDF page mappings;
   verify numeric data and filtering decisions against rendered pages before implementation.
-  All 21 full PDFs are audited; the [scan audit](scan-audit.md) has the results. Vehicle Guide 3 needs a better copy.
+  All 21 full PDFs and 25 previews were viewed; the [scan audit](scan-audit.md) has the results. The numeric check covers
+  figures the system already uses. Check any new figure against its page before entering it. Vehicle Guide 3 needs a better copy.
 - [ ] Reconcile the owned Compendium and 2035/2036/2038/2039 catalogues first, then
   audit the other owned supplements for additional mechanics and equipment. Keep
   differing editions in explicit profiles rather than replacing Classic (2014).
