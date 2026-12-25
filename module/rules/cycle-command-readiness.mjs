@@ -30,8 +30,8 @@ export function sidecarJettisonBlocker({vehicle,items=[],state,firer}) {
   if(!installedWorking(items,"jettisonJoining"))return blocker("An operational sidecar jettison joining is required.","Repair or replace the joining between encounters.");
   if(firer===undefined)return null;
   if(!firer)return blocker("Assign an appropriate crew member first.","Ask the GM to record this cycle's crew.");
-  if(!controlsAvailable(firer.system))return blocker("This crew member cannot act.","Choose a crew member who is conscious and not stunned.");
-  if(firer.system.lastFired===`${state.id}:${state.turn}`)return blocker("This crew member has already taken a firing action this turn.","Choose another crew member under Firer, or jettison next turn.");
+  if(!controlsAvailable(firer.system))return blocker("This crew member cannot act.","The crew member must be conscious and not stunned.");
+  if(firer.system.lastFired===`${state.id}:${state.turn}`)return blocker("This crew member has already taken a firing action this turn.","Jettison next turn, or with a crew member who has not fired.");
   return null;
 }
 

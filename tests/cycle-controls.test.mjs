@@ -48,6 +48,8 @@ test("the gap: neither command had a handler or control, and both now do",()=>{
     assert.match(template,new RegExp(`\\{\\{#if unavailable\\}\\}<p id="\\{\\{helpId\\}\\}" class="ba-action-unavailable"[^>]*>[^<]*\\{\\{unavailable\\}\\}</p>\\{\\{/if\\}\\}<div class="ba-buttons"><button type="button" data-action="${action}"\\{\\{#if unavailable\\}\\} aria-describedby="\\{\\{helpId\\}\\}"\\{\\{/if\\}\\}>`),`${action} is a native button tied to its explanation`);
   }
   assert.doesNotMatch(template,/\{\{\{unavailable\}\}\}/);
+  // The panels show equipment and crew state, so only a viewer allowed to inspect the vehicle gets them.
+  assert.match(sheet,/\.\.\.\(vehicle&&this\._rulesSupported&&inspector\?cycleControlsContext\(/);
 });
 
 test("a ready cycle shows no explanations and both commands succeed",async()=>{
