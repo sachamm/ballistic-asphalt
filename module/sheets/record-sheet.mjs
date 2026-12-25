@@ -49,7 +49,8 @@ import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
 import {terrainRegionSources} from "../services/terrain-regions.mjs";
-import {phaseEndRecoveryControls} from "../services/debris-production.mjs";
+import {phaseEndRecoveryControls,phaseEndInProgress} from "../services/debris-production.mjs";
+import {phaseStatusContext,phaseStatusSignature} from "./phase-status.mjs";
 import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,OBSTACLE_DMS,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR,installedPlantType } from "../rules/construction.mjs";
@@ -462,6 +463,8 @@ function recordSheet(Base) {
       this._movementAvailabilityHooks=undefined;
       for(const [event,id]of this._utilityHelpHooks??[])Hooks.off(event,id);
       this._utilityHelpHooks=undefined;
+      for(const [event,id]of this._phaseStatusHooks??[])Hooks.off(event,id);
+      this._phaseStatusHooks=undefined;
       try {
         if(this.rendered&&this.isEditable&&this._rulesSupported!==false&&this.form)await this.submit();
         const result=await super.close(options);
@@ -1246,6 +1249,38 @@ function recordSheet(Base) {
       this._movementAvailabilitySignature=JSON.stringify(view);
       return view;
     }
+    // The "This phase" panel: who moves next, what is still due and what
+    // blocks the phase. Other participants' records change without rendering
+    // this sheet, so the panel's text is replaced in place when one of them
+    // updates. View-only; no command is enabled, disabled or sent here.
+    _phaseStatusView(state=encounter()) {
+      const document=this.document;
+      if(document?.documentName!=="Actor"||this._rulesSupported===false)return null;
+      let phaseEndWaiting=false;try{phaseEndWaiting=Boolean(state?.active)&&phaseEndInProgress(state);}catch{phaseEndWaiting=true;}
+      const view=phaseStatusContext({sheetId:this.id,state,record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm:game.user.isGM,phaseEndWaiting});
+      this._phaseStatusSignature=phaseStatusSignature(view);
+      return view;
+    }
+    _refreshPhaseStatus() {
+      const panel=this.element?.querySelector("[data-phase-status]");if(!panel)return;
+      const before=this._phaseStatusSignature,view=this._phaseStatusView();
+      if(!view||this._phaseStatusSignature===before)return;
+      const set=(node,text)=>{if(node&&node.textContent!==text)node.textContent=text;};
+      set(panel.querySelector("[data-phase-title]"),view.title);
+      const own=panel.querySelector("[data-phase-own]");set(own,view.own);if(own)own.hidden=!view.own;
+      const list=panel.querySelector("[data-phase-lines]");
+      if(list)list.replaceChildren(...view.lines.map(text=>{const item=list.ownerDocument.createElement("li");item.textContent=text;return item;}));
+    }
+    _bindPhaseStatus() {
+      if(this._phaseStatusHooks||this.document?.documentName!=="Actor"||!["vehicle","driver"].includes(this.document.type))return;
+      const refresh=actor=>{
+        if(this._closing||!this.rendered||this._phaseStatusQueued)return;
+        const state=encounter();if(!state?.active||!actor||!state.participants?.includes(actor.uuid))return;
+        this._phaseStatusQueued=true;
+        queueMicrotask(()=>{this._phaseStatusQueued=false;if(!this._closing&&this.rendered)this._refreshPhaseStatus();});
+      };
+      this._phaseStatusHooks=[["updateActor",Hooks.on("updateActor",refresh)]];
+    }
     _bindMovementAvailability() {
       if(this._movementAvailabilityHooks||this.document?.type!=="vehicle")return;
       const refresh=actor=>{
@@ -1344,6 +1379,7 @@ function recordSheet(Base) {
       this._bindTripMass({signal:early.signal});
       this._bindActionFeedback();
       this._bindMovementAvailability();
+      this._bindPhaseStatus();
       this._bindUtilityHelp();
       this._bindMovementInputs({signal:early.signal});
       this._bindAttackInputs({signal:early.signal});
@@ -1364,6 +1400,7 @@ function recordSheet(Base) {
       this._bindArmorPurchase(listenerOptions);
       this._bindActionFeedback();
       this._bindMovementAvailability();
+      this._bindPhaseStatus();
       this._bindUtilityHelp();
       this._bindMovementInputs(listenerOptions);
       this._bindAttackInputs(listenerOptions);
@@ -1692,7 +1729,7 @@ function recordSheet(Base) {
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         // A stopped hit's reason is read from the GM-only hit store (shown on the GM's sheet only).
         reconcileNotes:Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],
-        vehicle, gm:game.user.isGM, active,removeAllowed:mayRemoveEquipment(document,game.user),addAllowed:mayAddEquipment(document,game.user),presetAllowed:mayAddEquipment(document,game.user)||game.user.isGM||refitRefusal(document,game.user)===null, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,
+        vehicle, gm:game.user.isGM, active,removeAllowed:mayRemoveEquipment(document,game.user),addAllowed:mayAddEquipment(document,game.user),presetAllowed:mayAddEquipment(document,game.user)||game.user.isGM||refitRefusal(document,game.user)===null, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},phaseStatus:this._phaseStatusView(state),...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,
         profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
         conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).concat(document.system.straddling?["straddling surfaces"]:[]).join(" · "):"",

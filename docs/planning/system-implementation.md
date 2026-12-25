@@ -131,10 +131,12 @@ application. #96 is a practice fixture and stays outside the install.
 
 - **Done:** refusal explanations, text movement previews, collision previews on the
   sheet and canvas, targeting without the canvas, draft conflicts, focus
-  restoration, and forced-colors and reflow styling.
+  restoration, forced-colors and reflow styling, and a phase summary on both
+  sheets: who moves next, what is still due, what blocks the phase, and the
+  interrupted results waiting for the GM.
 - **Left:**
-  - a clear next obligation: who acts, what is still due and what blocks the phase;
-  - an unresolved outcome that can be found even if its chat card is gone;
+  - a sheet control for area-sweep casualty selection, which blocks the phase and
+    today has only its command;
   - the same legal choices and results by keyboard as by pointer, including ground
     points;
   - rendered contrast, forced colors, 200% text zoom and 320 px reflow;

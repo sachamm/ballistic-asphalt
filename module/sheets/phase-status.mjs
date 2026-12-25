@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {phaseObligations,phaseObligationLines,ownObligationText} from "../rules/phase-obligations.mjs";
+
+export const PHASE_STATUS_UNAVAILABLE="The phase summary could not be worked out from the saved records. The GM should check the participants' records.";
+
+// Sheet context for the "This phase" panel on a vehicle or character sheet
+// during an encounter: one sentence about the viewed record and the
+// encounter-wide lines. `record` is the sheet's Actor, `resolve` finds a
+// participant by UUID and `phaseEndWaiting` says an earlier phase end was
+// saved part-way. View-only: no command is enabled, disabled or sent here.
+// Returns null between encounters and for other records.
+export function phaseStatusContext({sheetId,state,record,resolve,gm=false,phaseEndWaiting=false}) {
+  if(!state?.active||!["vehicle","driver"].includes(record?.type))return null;
+  const ids={headingId:`${sheetId}-phase-status-heading`,ownId:`${sheetId}-phase-status-own`};
+  try{
+    const participants=state.participants.map(resolve).filter(Boolean);
+    const obligations=phaseObligations({state,participants});
+    return {...ids,title:`Turn ${obligations.turn}, phase ${obligations.phase}`,
+      own:ownObligationText(obligations,{uuid:record.uuid,type:record.type,destroyed:Boolean(record.system.destroyed),participant:state.participants.includes(record.uuid)}),
+      lines:phaseObligationLines(obligations,{gm,phaseEndWaiting})};
+  }catch{
+    // A malformed record is reported by the service when a command is sent.
+    return {...ids,title:"This phase",own:"",lines:[PHASE_STATUS_UNAVAILABLE]};
+  }
+}
+export const phaseStatusSignature=view=>JSON.stringify(view?[view.title,view.own,view.lines]:null);
