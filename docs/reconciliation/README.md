@@ -81,5 +81,4 @@ These are not in the Compendium. Add each one with the step it belongs to.
 7. **Hovercraft** (pp. 19–23, 69–71): facing separate from travel direction.
 8. **Helicopters** (pp. 26–27, 38, 72–74): altitude. Bombs and anti-aircraft missiles follow.
 
-Found only in the catalogues: a turbocharger and supercharger in one (2036, p. 37) belongs with step 1, and a two-deck
-flatbed trailer (2036, p. 24) with step 5.
+Found only in the catalogues: a turbocharger and supercharger in one (2036, p. 37) belongs with step 1.

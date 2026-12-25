@@ -23,7 +23,7 @@ The Compendium page lists what each of these needs.
 | --- | --- |
 | Flechette gun, bomb rack, drop-spike plates, heavy-duty ice dropper, plant-shorting rocket | 4, 6, 8, 9, 13 |
 | Armor-piercing rockets, explosive spikes, incendiary rounds for both rocket launchers, antipersonnel ammunition | 13, 15, 16 |
-| Radar-proof armor, fifth-wheel guard, coaxial helicopter rotors, rocket weapon pods | 8, 10, 28 |
+| Radar-proof armor, fifth-wheel guard, two-deck flatbed trailer, coaxial helicopter rotors, rocket weapon pods | 8, 10, 24, 28 |
 | Computer gunner, automatic targeting sensor (laser or radar), second driver position, weapon timer | 19–21 |
 | Radar detector, radar jammer, radio blocker, satellite station, overdrive, heavy-duty transmission, fake weapons | 22, 23, 25–27 |
 | One-shot laser tubes, folding stock | 31, 32 |
@@ -65,7 +65,6 @@ The Compendium page lists what each of these needs.
 | Chaff rounds for both rocket launchers | The same, and radar-guided fire | No | 15 |
 | Vehicle-piercing ammunition for five hand weapons | An ammunition variant that does full damage to vehicles | No | 17 |
 | High-output cells for cycle and trike plants | Price, weight, DP and top-speed changes on a plant | No | 22 |
-| Two-deck flatbed trailer | Semi-trailers (#28) | No | 24 |
 | Silencer for guns | Hearing and seeing a shot by distance. The Compendium gives only its weight (p. 49) | No | 32 |
 | Homing beacon stuck on a vehicle | Bonus to guided weapons, and a chance to divert them. The Compendium gives only its weight (p. 49) | No | 33 |
 | Fire version of the adhesive mine | The adhesive mine, with fire values | No | 33 |
