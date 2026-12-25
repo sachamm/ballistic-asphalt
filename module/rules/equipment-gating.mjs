@@ -30,7 +30,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   passive: "Passive construction, handling, protection, or turn-end component effect"
 });
 
-// Actions that are never offered. A blocker names the issue that would build one;
+// Actions that are not offered. A blocker names the issue that would build one;
 // null means Classic has no rule for it, so nothing is waiting to be built.
 export const GATED_SPECIAL_ACTIONS = Object.freeze({
   statusGrenadePayload: Object.freeze({

@@ -25,8 +25,8 @@ Details and rule readings are in [rules-sources.md](rules-sources.md).
 
 | Entry | State | What is left |
 | --- | --- | --- |
-| Body blades, cycle blades (p. 53), fake blades | Passing strike and loss in a roll done | +2 to a pedestrian hit by the vehicle (question 3) |
-| Brushcutter | Small trees done | +2 to a pedestrian hit by the front (question 3) |
+| Body blades, cycle blades (p. 53), fake blades | Passing strike and loss in a roll done | +2 to a pedestrian hit by the vehicle: needs vehicle-pedestrian collisions, #15/#22 |
+| Brushcutter | Small trees done | +2 to a pedestrian hit by the front: needs the same collisions |
 | Bumper spikes | Vehicle collisions done | Double damage to pedestrians (question 3) |
 | Ramplate and fake ramplate | Done | |
 | Extra magazines and magazine switch | Done | |
