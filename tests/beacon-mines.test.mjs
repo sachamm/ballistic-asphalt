@@ -136,6 +136,17 @@ test("in play a missile the field does not draw off flies on and is not rolled f
   assert.equal(encounter().missiles.length,1,"its one die for this field was already rolled");
 });
 
+test("in play a beacon field cannot be set off by remote control",async()=>{
+  allow();
+  const p=driver("Layer driver"),a=vehicle("Layer",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+  await command("build",a);const layer=await added(a,"remoteMine");layer.system.fieldLoad="beacon";
+  await command("start");await command("attack",a,{tokenUuid:t.uuid,itemId:layer.id,person:p.id});
+  const drawing=beacons()[0];
+  await phases(5);
+  await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/nothing to set off/);
+  assert.equal(beacons().length,1);
+});
+
 test("a world that has not allowed the Compendium does not sell them",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
   await command("build",a);

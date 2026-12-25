@@ -3801,10 +3801,10 @@ async function strike(shot,count,state,{beam=false}={}) {
   const guided=guidedRocket(data);
   for(let i=0;i<count;i++)attacks.push(guided?guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,inArc:arc,range,maxRange:data.maxRange}):attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
   // Beacon mines a guided rocket passes may draw it off (Compendium 1990 p. 80): one die for each field it passes, in
-  // order; on a 1 or 2 it hits those mines, not its target. A field these rockets have dispersed draws no more.
+  // order; on a 1 or 2 it hits those mines, not its target. Rockets of one volley fly together: each is rolled against
+  // every field that was live when the volley was aimed.
   const beaconHits=[];
   if(guided&&beam&&!ground)for(const attack of attacks)for(const beacon of shot.beacons??[]) {
-    if(beaconTally(state.beaconDamage,beaconHits).dispersed.includes(beacon.key))continue;
     const drawn=(await roll("1d6")).total;if(!beaconDiverts(drawn))continue;
     const result=await roll(data.damage);attack.hit=false;attack.diverted=true;beaconHits.push({...beacon,die:drawn,amount:Math.max(0,result.total),dice:result.dice});break;
   }
