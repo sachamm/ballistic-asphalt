@@ -67,7 +67,7 @@ test("burning oil that reaches the plant from below gives 4 in 6",async()=>{
 });
 
 test("a cycle's plant hit from the side is checked too",async()=>{
-  const f=await range({setup:f=>{f.b.system.design.body="cycleMedium";f.b.system.tires.length=2;}});scene.tokens.contents.at(-1).rotation=90;
+  const f=await range({setup:f=>{f.b.system.design.body="cycleMedium";f.b.system.design.wheels=2;f.b.system.tires=["front","rear"].map(corner=>({label:corner,corner,value:9,max:9}));}});scene.tokens.contents.at(-1).rotation=90;
   dice(2,7);await command("attack",f.a,{itemId:f.weapon.id,tokenUuid:scene.tokens.contents[0].uuid,targetUuid:scene.tokens.contents[1].uuid,person:f.p.id,side:"right",modifier:15});
   assert.match(await phases(5),/fire on 2 or less: it catches fire/);assert.equal(f.b.system.burning,true);
 });
