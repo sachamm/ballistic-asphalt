@@ -170,7 +170,7 @@ export const AMMUNITION_VARIANTS = Object.freeze({
   highTemperature: {label: "high-temperature fuel", page: 81, weapons: ["flame", "heavyFlame", "lightFlame"], perDie: 2, costFactor: 4, weightFactor: 1.5, fireModifier: 1, burnDuration: 1}
 });
 // "2d6-1" with +1 a die becomes "2d6+1"; a flat number has no dice and is unchanged.
-export function damageWithDieBonus(formula, perDie) {
+export function damageWithDieBonus(formula, perDie = 0) {
   const match = /^(\d{1,3})d6([+-]\d{1,3})?$/.exec(formula);
   if (!match) return formula;
   const bonus = Number(match[2] ?? 0) + Number(match[1]) * perDie;
@@ -180,14 +180,15 @@ export const ammunitionVariantKey = (weapon, variant) => `${weapon}${variant[0].
 for (const [variant, spec] of Object.entries(AMMUNITION_VARIANTS)) for (const weaponKey of spec.weapons) {
   const base = PRESETS[weaponKey], preset = structuredClone(base), data = preset.system;
   preset.name = `${base.name}, ${spec.label}`;
-  const supplemental = base.flags["ballistic-asphalt"].supplementalSources;
-  preset.flags["ballistic-asphalt"] = {source: {publication: COMPENDIUM, page: spec.page}, ammunition: {variant, weapon: weaponKey}, ...(supplemental && !spec.noBurst ? {supplementalSources: structuredClone(supplemental)} : {})};
+  // A round with no burst drops the weapon's supplemental burst-radius source.
+  const supplemental = structuredClone(base.flags["ballistic-asphalt"].supplementalSources ?? []).filter(entry => !spec.noBurst || !entry.fields?.includes("burstRadius"));
+  preset.flags["ballistic-asphalt"] = {source: {publication: COMPENDIUM, page: spec.page}, ammunition: {variant, weapon: weaponKey}, ...(supplemental.length ? {supplementalSources: supplemental} : {})};
   data.damage = damageWithDieBonus(data.damage, spec.perDie);
   if (data.ammoCost > 0) { data.ammoCost *= spec.costFactor; data.ammoWeight *= spec.weightFactor; }
   else { data.cost *= spec.costFactor; data.weight *= spec.weightFactor; }
   if (spec.noBurst) { data.burst = false; delete data.burstRadius; }
   if (spec.fireModifier) data.fireModifier += spec.fireModifier;
-  if (spec.burnDuration) data.burnDuration = spec.burnDuration;
+  if (spec.burnDuration !== undefined) data.burnDuration = spec.burnDuration;
   PRESETS[ammunitionVariantKey(weaponKey, variant)] = preset;
 }
 

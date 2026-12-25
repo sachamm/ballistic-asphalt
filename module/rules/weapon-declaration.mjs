@@ -41,7 +41,10 @@ const KIND_CLASSES=Object.freeze({
 // The scatter gun and heavy cannon take their Compendium p. 76 headings.
 const PROJECTILE_CLASSES=Object.freeze({gun:"smallBore",rotary:"smallBore",cannon:"smallBore",recoilless:"smallBore",antiArmor:"largeBore",scatterGun:"smallBore",heavyCannon:"largeBore"});
 // A weapon loaded with an ammunition variant is declared as the weapon it is.
-const PROJECTILE_SIGNATURES=new Map(Object.entries(PRESETS).map(([key,preset])=>[weaponType(preset.system),PROJECTILE_CLASSES[preset.flags?.["ballistic-asphalt"]?.ammunition?.weapon??key]]).filter(([,category])=>category));
+const PROJECTILE_SIGNATURES=new Map(Object.entries(PRESETS).flatMap(([key,preset])=>{
+  const category=PROJECTILE_CLASSES[preset.flags?.["ballistic-asphalt"]?.ammunition?.weapon??key];
+  return category?[[weaponType(preset.system),category]]:[];
+}));
 
 const record=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
 

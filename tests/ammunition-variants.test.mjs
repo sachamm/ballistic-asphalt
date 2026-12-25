@@ -50,6 +50,7 @@ test("a bonus for each die is added to the formula's modifier",()=>{
   assert.equal(damageWithDieBonus("2d6+3",1),"2d6+5");
   assert.equal(damageWithDieBonus("2",1),"2","a flat number has no dice");
   assert.equal(damageWithDieBonus("0",2),"0");
+  assert.equal(damageWithDieBonus("1d6-2"),"1d6-2","no bonus leaves the formula alone");
 });
 
 test("each loaded variant matches its row in the pp. 34-35 list",()=>{
