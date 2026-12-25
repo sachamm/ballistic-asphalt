@@ -236,6 +236,21 @@ modifiers. Set a bank's inside direction relative to that vehicle's facing.
 Conditions persist between encounters; change them when the vehicle returns to
 clear pavement. Ordinary car wear is checked at turn beginnings.
 
+### Arena walls and bunkers
+
+To mark an arena wall, tag a Region as a **Fixed obstacle** and set **Arena
+wall** to **Low wall** or **Heavy wall**. It gets 80 DP unless you enter
+another value. A heavy wall blocks lines of fire, blasts and grenades, and
+pedestrians can't climb it. A low wall blocks nothing, but tires can't be
+targeted across it, and someone lying down behind it can neither be hit nor
+fire unless you set their cover to peeking. Vehicles crash into either wall as
+into a fixed obstacle. The wall's DP is never lowered: a hit of its DP or
+more is reported to you as a breach, for you to mark.
+
+To mark a pedestrian bunker, tag a Region over its notch as **Pedestrian
+bunker (the notch)**. A pedestrian who steps in is safe but out of the event
+until you change their cover.
+
 ### Terrain Regions
 
 The GM can mark debris, obstacles, water, ditches, rubble and fixed obstacles

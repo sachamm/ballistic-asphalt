@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- Height counts in attacks: firing at a target on a higher level is at -1 for
-  every ten feet (saved token elevations), and vehicle and tripod weapons
-  cannot reach a target 30 ft or more up unless it is farther away than it is
-  high. Universal turrets and hand weapons have no such limit.
+- Tear gas grenades work: an irritant gas capsule (or launcher round) leaves a
+  1-inch cloud for a minute. Each turn, anyone on foot or riding a cycle in it
+  rolls once, at the end of their first phase inside: knocked out for five
+  minutes, reduced to crawling at -6 for a minute, or at -2 for a few turns. A
+  milder roll does nothing while a worse effect lasts. People in cars and
+  anyone with a gas mask are safe. The cloud also hampers fire like smoke.
 - Flash grenades work: at night, a flash charge (or launcher round) blinds
   everyone within 2 inches who can see it for a second, or two with night
   goggles, people inside cars included. Walls, vehicles and smoke or paint
@@ -22,6 +24,10 @@
   those on foot or on a cycle within 1 inch. Occupants behind intact armor
   are safe, a wall between helps, and cases the rules leave open are reported
   for the GM. Flash, tear gas and foam grenades are still unavailable.
+- Height counts in attacks: firing at a target on a higher level is at -1 for
+  every ten feet (saved token elevations), and vehicle and tripod weapons
+  cannot reach a target 30 ft or more up unless it is farther away than it is
+  high. Universal turrets and hand weapons have no such limit.
 - An exploding car now scatters its five debris counters automatically at the
   phase end: each lands at a random spot around the wreck (most often about
   1 in out, widely spread), lined up with the quarter-inch grid, and is

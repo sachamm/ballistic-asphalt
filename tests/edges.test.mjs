@@ -140,6 +140,12 @@ test("both front corners over is a front-first end drop: the fall is recorded fr
   assert.equal(car.system.handlingClass,hc);
 });
 
+test("an edge at the 100-inch limit records its fall",async()=>{
+  const {car,counter}=await rig();edgeWall([0,750,50,750],{height:100});
+  assert.match(await command("move",car,north(counter)),/falls 100" \(39d6 on impact\)/);
+  assert.equal(car.system.turnState.falling.heightInches,100);
+});
+
 test("a cycle's front wheel over an edge is an end drop; a trike's single wheel is the single-corner rule",async()=>{
   const cycle=await rig({body:"cycleMedium",corners:["front","rear"]});edgeWall([0,750,50,750],{height:2});
   assert.match(await command("move",cycle.car,north(cycle.counter)),/went over the edge front end first \(Wall w1, 2"\); falls 2"/);

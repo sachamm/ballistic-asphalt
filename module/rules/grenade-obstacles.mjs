@@ -50,7 +50,8 @@ export function fixedObstacleBlastReach(payload,point,regions,{segments=[],origi
     if(region?.kind!=="fixedObstacle"||!(region.dp>0))continue;
     const {distance,nearest}=polygonDistance(point,region.points);
     if(!withinBlastReach(distance,radius))continue;
-    if(distance>BLAST_REACH_TOLERANCE&&grenadeFirstImpact(origin,nearest,segments))continue;
+    // A heavy arena wall's own outline (segments tagged with its Region, #12) doesn't shield it.
+    if(distance>BLAST_REACH_TOLERANCE&&grenadeFirstImpact(origin,nearest,segments.filter(segment=>segment.region!==region.id)))continue;
     reached.push({id:region.id,name:region.name,dp:region.dp,distance});
   }
   return reached.sort((a,b)=>a.distance-b.distance||String(a.id).localeCompare(String(b.id)));

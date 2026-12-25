@@ -1533,9 +1533,12 @@ Implementation policies and open obligations (distinct from source approval):
   flooring slope-modified landing difficulty at `0`, skipping already-destroyed
   or missing tires during jump landing checks, applying the literal Classic
   p. 16 landing-facing settle rule (`front` -> `top`, `back` -> `tires`) for
-  both front and rear end drops were implementation policies. Sacha confirmed
-  the first three on 2026-12-24 and replaced the refusal of other fall heights;
-  see Fall heights between and beyond the printed rows below.
+  both front and rear end drops were implementation policies. On 2026-12-24
+  Sacha confirmed three of them: the takeoff scaling, the landing difficulty
+  floored at 0, and the tipping rule for end drops. Skipping destroyed or
+  missing tires stays an implementation policy. The same ruling replaced the
+  refusal of other fall heights; see Fall heights between and beyond the
+  printed rows below.
 - The `docs/classic-procedures.json` worksheet entries remain unfrozen;
   independent source-review signoff of the 16-row fall oracle, complete
   contracts, Foundry service/scene persistence and live Foundry verification
@@ -1924,11 +1927,12 @@ integration, or world writes (respecting the #19 admission gate):
   `enclosedIntact` occupants are shielded from pedestrian blasts, concussion
   and irritant gas; they see a night flash when sight and smoke/paint are clear
   (corrected for Sacha's ruling of December 24, 2026, Q3 on #19: people inside
-  cars are blinded by a flash). The irritant-gas readings here are revisited
-  with the tear gas slice. As a bounded interpretation, `enclosedBreached`
+  cars are blinded by a flash). As a bounded interpretation, `enclosedBreached`
   occupants receive the `+3` opening/breached-armor concussion modifier, take no
-  direct 1-inch concussion injury, and are exposed to irritant gas (unless
-  masked) and night flash when sight and smoke/paint are clear; direct
+  direct 1-inch concussion injury, and see a night flash when sight and
+  smoke/paint are clear. They are safe from irritant gas, breached armor or
+  not (corrected for Sacha's ruling of December 24, 2026, Q4 on #19: people
+  inside cars are safe from tear gas). Direct
   blast-fragment penetration through breached vehicle armor remains an open
   scene-geometry contract.
 - **Buildings and destructible scene objects (`buildingGrenadeInteraction`,
@@ -6645,8 +6649,7 @@ immune, and smoke and paint block the line. A flash does nothing in daylight.
 Code: `module/rules/flash-grenade.mjs` (`flashExposure`, using the reviewed
 `flashEffects` durations), `flash` in `module/services/grenades.mjs` and
 `sightPenalty` in `module/rules/personal-effects.mjs`. The flash charge
-preset ($150, 1 GE) and the grenade launcher now accept it; tear gas and foam
-stay gated.
+preset ($150, 1 GE) and the grenade launcher now accept it.
 
 Sacha's ruling, December 24, 2026 (Q3 on #19): "people inside cars are affected
 too, works like a searchlight". As put to Sacha: anyone in a car with a clear
@@ -6694,6 +6697,80 @@ Implementation choices:
   attack that takes both.
 
 Tests: `tests/flash-grenade.test.mjs`.
+
+## Tear gas grenades, December 24, 2026 (Issue #19, slice 3)
+
+Classic (2014) p. 36. A tear gas grenade makes a 1" by 1" cloud that lasts one
+minute and affects weapon and laser fire as smoke does. Unprotected
+pedestrians and cyclists roll 1d6 once each turn they are in a cloud; results
+do not add up, the worst so far applies: on a 1, unconscious for 5 minutes; on
+2 to 4, -6 to hit and crawling only (3 squares a turn) for 1 minute; on 5 or
+6, -2 to hit for this turn and 3 more. Code: `module/rules/tear-gas.mjs`
+(`tearGasRoll`, `tearGasExposed`, using the reviewed `irritantEffects`
+table), `module/services/tear-gas.mjs` (`tearGasExposures`) and
+`tearGasUpdate` in `module/services/personal-effects.mjs`. The cloud is the
+`irritant` field kind. The irritant gas capsule preset ($30, 1 GE) and the
+grenade launcher now accept it; foam stays gated.
+
+Sacha's ruling, December 24, 2026 (Q4 on #19): "use your suggested set for
+tear gas". The set as put to Sacha:
+- Each person rolls once per turn, at the end of the first phase they are in
+  the cloud.
+- An equal or worse roll starts its time again from that point. A milder roll
+  changes nothing while the worse one lasts.
+- People inside cars are safe, and so is anyone wearing a gas mask.
+
+The coordinator's readings (not Sacha's rulings):
+- "In the cloud": the person's quarter-inch square, or an exposed rider's
+  cycle counter, overlaps the cloud's interior at the phase end, on its level.
+  Touching its edge is not in it.
+- One roll per person per turn, however many tear gas clouds they are in or
+  move between.
+- "Worse" follows the table's order: 1, then 2 to 4, then 5 or 6. Once a worse
+  effect has run out, a later milder roll applies normally.
+- Protection is what the system already treats as a gas mask: a worn filter
+  mask or combined optics, or working improved body armor.
+- A sidecar's passenger is protected by the sidecar, extending Sacha's
+  concussion ruling. Sacha was not asked this about gas.
+- A tear gas grenade going off inside a vehicle is not ruled: nothing is
+  applied and no cloud is placed; the report sends it to the GM.
+
+Implementation choices:
+- The roll is made at the phase end, after that phase end's grenades have
+  gone off, so a cloud made at a phase end is rolled for at once. It is saved
+  in one encounter save with its queued hit and the turn's list of who has
+  rolled (`gasRolls`), so a retried phase end never rolls again, and a hit the
+  GM discards is not rolled again that turn. The active GM then writes the
+  clocks and the person's log entry, which records the roll and its turn, in
+  one update carrying the hit's marker.
+- An effect on its last phase ends with that phase end, so it no longer counts
+  as running: a milder roll made then applies.
+- The roll is weighed against the clocks as they stand when it is written.
+  The clocks do not record their cause, so unconsciousness from anything else
+  (a concussion grenade, say) also counts as the worst effect while it lasts:
+  a 2 to 6 changes nothing until the person wakes, and they roll again each
+  turn they stay in the cloud.
+- An equal or worse roll sets its own clock to its full time. Other clocks keep
+  running; the to-hit penalty is the worse one's, never the sum.
+- Times run from the next phase: 5 minutes and 1 minute in full, and for a 5
+  or 6 the rest of this turn and 3 more turns.
+- The dead take no roll. A person the GM has marked "safe" or "peeking" is
+  still in the cloud; cover does not keep gas out.
+- Severe gas uses the existing effect: the person drops prone and can only
+  crawl, as with the GM's manual exposure.
+- A tear gas cloud counts wherever smoke counts for fire: the cloud to-hit
+  penalty, blocked lasers, area sweeps, tripods and hand weapons, and the
+  penalty on a searchlight operator's roll. The book ties it to weapon and
+  laser fire only, so it does not block a flash grenade's line (p. 36 names
+  smoke and paint) and does not stop a searchlight from blinding (p. 59 names
+  smoke). Both are open for a ruling.
+- Vehicles drive through it with no effect.
+
+Not built: p. 33 lets a smokescreen load tear gas (CPS 50, WPS 1). The system
+has no alternative loads for a dropped weapon, so this needs a new dropped
+weapon kind. It is left for a later change.
+
+Tests: `tests/tear-gas.test.mjs`.
 
 ## Pedestrians in water and ditches (house rule), December 24, 2026 (Issue #278)
 
@@ -6799,3 +6876,84 @@ Pure rules: `fallProfile`, `fallLandingSpeed`, `fallPhases` and `fallDamage`
 in `module/rules/jumping.mjs`. Tests: `tests/jumping.test.mjs` (including the
 check that the formula reproduces the 16 printed damage rows),
 `tests/falls.test.mjs` and `tests/edges.test.mjs`.
+
+## Arena walls and pedestrian bunkers, December 24, 2026 (Issue #12)
+
+**Printed (Classic 2014, in our words).**
+- p. 5: heavy arena walls have 80 DP, and cars can't see or shoot through
+  them. Vehicles shoot over a low wall but can't cross it, and a crash into
+  one is a crash into a regular wall. A pedestrian crosses a low wall without
+  stopping, and one lying down behind it can't be hit from the other side. A
+  pedestrian who enters a bunker's notch is safe but out of the event.
+- p. 22: a vehicle ramming a building or wall must make two breaches to break
+  through, and the wall returns damage up to its DP.
+- p. 36: one hit of at least a building's DP makes a breach at that spot.
+  Smaller damage has no effect and isn't tracked.
+
+**Sacha's ruling (2026-12-24, "option b") for low walls.**
+- A low wall has 80 DP, like a regular arena wall.
+- It gives cars and standing pedestrians no cover, except that tires can't be
+  targeted across a low wall (house rule).
+- Someone lying down behind it can't fire over it. To shoot, they peek out and
+  can be hit at -2.
+
+**The coordinator's readings.**
+- "Behind" a low wall means the line of fire crosses it, at any distance.
+- A low wall is solid blast cover only for someone lying down with the wall
+  between them and the blast. It is none for anyone standing.
+- The tire rule covers aimed shots at a tire. Mines, spikes and random hits
+  are unchanged.
+- Peeking is the GM's existing cover choice. Someone lying behind a low wall
+  can fire, and be hit at -2, only while the GM has it set.
+- Pedestrians can't climb a heavy wall.
+- Wall damage follows pp. 22 and 36. A crash doesn't lower a wall's DP: the
+  car takes the damage it gives, up to the wall's DP, and stops or slides as
+  with any fixed obstacle. A hit of the wall's DP or more is reported to the GM
+  as a breach at that spot, and the Region stays. A crash doing twice the DP
+  would break through, and is reported to the GM too. Fixed obstacles without
+  the wall option keep lowering their DP.
+- A heavy wall blocks every line a Foundry wall blocks, grenade bounces,
+  blasts, the concussion +5 and flash included.
+- For someone lying down with a low wall between them and a grenade, the wall
+  is solid cover in full: no blast damage, the concussion +5, and no line to a
+  flash. Peeking cancels all of it; a peeker has the usual peeking cover.
+- The GM's cover control brings a pedestrian back from a bunker.
+
+**Our choices.**
+- **Marking.** A wall is a fixed-obstacle Region with the Arena wall option
+  (low or heavy); the form fills in 80 DP when none is entered. A bunker's
+  notch is a Region of the new kind "bunker". Nothing needs a Foundry Wall. The
+  GM may draw one over a heavy wall so the map's vision matches.
+- **Crossing.** A line crosses a wall when it cuts through the Region's
+  outline. A low wall counts only when neither end of the line is on it, so a
+  pedestrian standing on a low wall is not behind it. A heavy wall counts
+  whenever the line meets it.
+- **Heavy walls** are checked in the shared wall helper
+  (`module/services/scene-walls.mjs`), so every line that a Foundry wall
+  blocks stops at them: fire, melee reach, searchlights, bursts and grenades.
+  Vehicle and personal fire, tripod weapons and area sweeps name the wall.
+- **Low walls** refuse an aimed tire shot across them, a shot at someone
+  lying down behind one, and a shot by someone lying down behind one, unless
+  that person has peeking cover. A hand or tripod weapon fired from a vehicle
+  isn't fired lying down. A vehicle burst and a grenade blast don't reach
+  someone lying down behind a low wall.
+- **Crashes.** The fixed-obstacle collision command needs no obstacle DM for
+  an arena wall, since the command never breaks through one. The vehicle stops
+  even on a break-through, and the GM adjudicates the rest.
+- **Grenade damage** to a wall isn't tracked. A blast doing the wall's DP or
+  more in one hit is reported to the GM as a breach.
+- **Bunkers.** Stepping into the notch sets safe cover and records the
+  bunker. While it is recorded, the pedestrian's movement, stance and weapon
+  commands are refused. Setting any cover with the GM's control clears it, and
+  so does the next encounter's start.
+
+**Limits.**
+- A breach isn't drawn or stored. The system has no building-breach record, so
+  the GM marks it and decides what passes through.
+- A bunker stops the pedestrian's movement, stance and weapon commands. Other
+  commands, such as boarding or medical aid, aren't refused.
+- A wall Region whose shape can't be read is ignored for lines, as movement
+  ignores it. The Region form says so.
+
+Pure rules: `module/rules/arena-walls.mjs`, and the wall branch of
+`fixedObstacleCollision`. Tests: `tests/arena-walls.test.mjs`.

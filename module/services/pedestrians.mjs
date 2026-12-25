@@ -3,6 +3,8 @@ import {choosePace,pedestrianActionRefusal,stepExhausted,NO_STEP_LEFT,pedestrian
 import {rubbleUnder,rubbleStepRefusal} from "../rules/pedestrian-rubble.mjs";
 import {pedestrianTerrainAt,waterStepEffect,ditchesLeft,ditchStepRefusal,climbStartRefusal,NO_HALF_STEP_LEFT,HALF_SPEED_NOTE,DITCH_CLIMB_PHASES} from "../rules/pedestrian-water.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
+import {polygonsOverlapInterior} from "../rules/terrain.mjs";
+import {heavyWallStepRefusal} from "../rules/arena-walls.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
 import {settleStairs} from "../rules/pedestrian-stairs.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -15,7 +17,7 @@ const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 export async function startPedestrian(actor,state) {
   const prior=foundry.utils.deepClone(actor.system.pedestrian??{});
   await resizePedestrianCounters(actor);
-  await actor.update({"system.pedestrian":replace({...prior,encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,movementTurn:`${state.id}:${state.turn}`,turnMoved:0,turnBudget:0,melee:{},pace:prior.pace??"run",prone:prior.prone??false,standingUntil:null,ditchClimb:null,trace:[]})});
+  await actor.update({"system.pedestrian":replace({...prior,encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,movementTurn:`${state.id}:${state.turn}`,turnMoved:0,turnBudget:0,melee:{},pace:prior.pace??"run",prone:prior.prone??false,standingUntil:null,ditchClimb:null,trace:[],...(prior.bunker?{bunker:null,cover:"open"}:{})})});
 }
 export async function advancePedestrian(actor,state) {
   const data=actor.system.pedestrian??{};
@@ -33,7 +35,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("The phase has changed; refresh before acting.");
   if(action==="personalCover") {
     if(!user.isGM)throw new Error("The GM records scene cover.");
-    const cover=choice(payload.cover,["open","rubble","peeking","safe"],"cover");await actor.update({"system.pedestrian.cover":cover});return `${actor.name}: ${cover} cover recorded.`;
+    const cover=choice(payload.cover,["open","rubble","peeking","safe"],"cover");const left=actor.system.pedestrian?.bunker;await actor.update({"system.pedestrian.cover":cover,"system.pedestrian.bunker":null});return `${actor.name}: ${cover} cover recorded${left?`; back in the event from the pedestrian bunker ${left}`:""}.`;
   }
   const refusal=pedestrianActionRefusal(actor.system,action,state,{participant});
   if(refusal)throw new Error(refusal);
@@ -85,6 +87,14 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   if(water.refusal)throw new Error(water.refusal);
   const ditchRefusal=ditchStepRefusal(ditchesLeft(from,to),data.ditchClimb,{encounter:state.id,now:phaseStamp(state),pose:geometry.pose});
   if(ditchRefusal)throw new Error(ditchRefusal);
+  // Arena walls and bunkers (Classic p. 5, #12): a heavy wall can't be climbed, a low wall is crossed without
+  // stopping, and entering a bunker's notch makes the pedestrian safe but out of the event.
+  const enters=points=>polygonsOverlapInterior(counterCorners(preview,0.25,0.25),points);
+  const wallRefusal=heavyWallStepRefusal(regions,enters);
+  if(wallRefusal)throw new Error(wallRefusal);
+  // Only on entering: a pedestrian the GM brought back may walk on inside the notch or out of it.
+  const inside=points=>polygonsOverlapInterior(counterCorners(geometry.pose,0.25,0.25),points);
+  const bunker=regions.filter(region=>region.kind==="bunker"&&enters(region.points)&&!inside(region.points)).map(region=>region.name);
   const waterOrDitchIds=new Set(sources.filter(source=>["water","ditch"].includes(source.terrain?.kind)).map(source=>source.id));
   notes.push(...unsupported.filter(entry=>waterOrDitchIds.has(entry.id)).map(entry=>`${entry.name}: ignored for pedestrians; ${entry.reason}`));
   // Half speed doesn't apply to rubble's one square a turn, which is its own rate.
@@ -109,9 +119,9 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   // A rubble step is the whole turn's movement (p. 37): the turn's budget is
   // recorded as used up, so turn-wide limits such as melee's see a full move.
   const turnMoved=(sameTurn?data.turnMoved??0:0)+0.25;
-  await actor.update({"system.pedestrian":replace({...data,...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,movedPhase:pedestrianPhase(state),phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]})});
+  await actor.update({"system.pedestrian":replace({...data,...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]})});
   await updatePose(token,preview,geometry.scale);
-  const terrainNotes=[...(halved?[`${HALF_SPEED_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(ditchesLeft(from,to).length?[`climbed out of ${ditchesLeft(from,to).map(ditch=>ditch.name).join(", ")}`]:[])];
+  const terrainNotes=[...(halved?[`${HALF_SPEED_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(ditchesLeft(from,to).length?[`climbed out of ${ditchesLeft(from,to).map(ditch=>ditch.name).join(", ")}`]:[]),...(bunker.length?[`entered the pedestrian bunker ${bunker.join(", ")}: safe, but out of the event until the GM changes their cover`]:[])];
   const reports=[...terrainNotes,...notes,...await afterMove(actor,token,path,state)];
   state.movementStarted=true;await saveEncounter(state);
   const moved=rubble.length?`through rubble (${rubble.join(", ")}); no further movement this turn`:`${spent+0.25}/${allowance} this phase`;
