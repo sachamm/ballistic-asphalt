@@ -96,3 +96,10 @@ test("in play a magazine is reloaded rocket by rocket, a one-rocket magazine too
   assert.equal(other.system.ammunition.value,4);
   assert.equal(fundsBalance(car.system.service),800-3*75);
 });
+
+test("in play a magazine refuses an extra magazine and a selector",async()=>{
+  const p=driver("Gunner"),a=vehicle("Shooter",p);game.actors.push(p,a);allow();
+  const magazine=await added(a,"lightRocketMagazine2");
+  for(const operation of ["add","selector"])await assert.rejects(command("magazine",a,{itemId:magazine.id,operation}),/does not support magazine hardware/);
+  assert.deepEqual(magazine.system.magazines??[],[]);
+});
