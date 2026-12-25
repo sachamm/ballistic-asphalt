@@ -92,6 +92,8 @@ test("a one-space weapon can go on a tripod and keeps its own label; larger ones
 
 // key: [GE, damage, to hit, cost, shots, cost per shot, loaded cost]
 const PERSONAL={portableRocketLauncher:[6,"2d6",9,800,4,50,1000],portableMicroLauncher:[5,"1d6",8,900,8,30,1140]};
+// key: [GE, damage, to hit, cost] from the p. 48 list; each has one shot and no cost per shot.
+const TUBES={beamTube:[3,"3d6",6,2000],lightBeamTube:[2,"2d6",6,1500]};
 
 test("the two portable launchers carry the p. 48 row and total to its loaded cost",()=>{
   for(const [key,[ge,damage,toHit,cost,shots,perShot,loaded]] of Object.entries(PERSONAL)) {
@@ -169,9 +171,6 @@ test("the scatter gun does a flat 2 points and an X-ray beam draws 4 power units
   assert.match(await shot(beam),/: hit;/);
   assert.equal(a.system.power.value,power-4);
 });
-
-// key: [GE, damage, to hit, cost] from the p. 48 list; each has one shot and no cost per shot.
-const TUBES={beamTube:[3,"3d6",6,2000],lightBeamTube:[2,"2d6",6,1500]};
 
 test("the two one-shot beam tubes carry the p. 48 row",()=>{
   for(const [key,[ge,damage,toHit,cost]] of Object.entries(TUBES)) {
