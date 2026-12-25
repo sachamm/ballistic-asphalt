@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Computer gunner software (Compendium, second edition, 1990, p. 88), for
+  worlds that allow it: +1 to hit for one computer gunner. At the end of a
+  turn in which the power plant was hit, a roll of 1 on one die scrambles it
+  to -2 until the GM restores it.
+
 - Automatic targeting (Compendium, second edition, 1990, p. 87), for worlds
   that allow it: a unit with laser or radar sensors. A connected weapon fires
   by itself, at the end of the phase, on a vehicle or pedestrian that comes

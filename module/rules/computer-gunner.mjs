@@ -54,3 +54,30 @@ export function gunnerFireRefusal({order,turn,phase}) {
   if(turn>order.turn&&phase!==1)return "The computer gunner fires as the turn starts: in phase 1.";
   return "";
 }
+
+// The computer gunner's software (p. 88): a package that gives its gunner +1 to hit. When the power plant is hit there
+// is 1 chance in 6 that the package is scrambled, and its +1 becomes -2. (The same package can instead give an
+// autopilot +1 to handling; the autopilot is not built.)
+export const SOFTWARE_KIND="gunnerSoftware";
+export const GUNNER_SOFTWARE=Object.freeze({cost:2500,bonus:1,scrambled:-2,scrambleOn:1});
+export const softwarePackages=items=>items.filter(item=>data(item).kind===SOFTWARE_KIND&&data(item).location!=="cargo"&&(data(item).durability?.value??0)>0);
+// Every package fitted, working or not, in the sheet's order.
+export const softwareFitted=items=>items.filter(item=>data(item).kind===SOFTWARE_KIND&&data(item).location!=="cargo");
+// The package a gunner runs: the vehicle's fitted gunners take its fitted packages in order, one each, so losing one
+// package does not hand another gunner's to it. Null without one, or when its own is destroyed.
+export function softwareFor(items,gunner) {
+  const index=items.filter(item=>isComputerGunner(item)&&data(item).location!=="cargo").findIndex(entry=>id(entry)===id(gunner));
+  const pack=index<0?null:softwareFitted(items)[index]??null;
+  return pack&&(data(pack).durability?.value??0)>0?pack:null;
+}
+// The gunner a fitted package serves, or null for a spare.
+export const softwareGunner=(items,pack)=>items.filter(item=>isComputerGunner(item)&&data(item).location!=="cargo")[softwareFitted(items).findIndex(entry=>id(entry)===id(pack))]??null;
+// What its software does for a gunner's roll.
+export const softwareModifier=(items,gunner)=>{const pack=softwareFor(items,gunner);return !pack?0:data(pack).scrambled===true?GUNNER_SOFTWARE.scrambled:GUNNER_SOFTWARE.bonus;};
+// Whether this die scrambles a package.
+export function softwareScrambles(die) {
+  if(!Number.isInteger(die)||die<1||die>6)throw new RangeError("Software die must be an integer from 1 to 6.");
+  return die<=GUNNER_SOFTWARE.scrambleOn;
+}
+// Whether the plant was hit in this turn (`mark`: the turn recorded when it last was).
+export const softwareSurgeDue=(mark,turn)=>typeof mark==="string"&&mark!==""&&mark===turn;

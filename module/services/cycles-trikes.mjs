@@ -22,6 +22,8 @@ function markComponentFire(actor, hit, state, itemUpdates, update) {
   const damaged = itemUpdates.map(change => ({change, item: actor.items.get(change._id)})).filter(({change, item}) => item && change["system.durability.value"] < item.system.durability.value).map(({item}) => item);
   const mark = componentFireMark(hit, damaged, {turn: `${state.id}:${state.turn}`, previous: actor.system.turnState?.componentFire});
   if (mark) update["system.turnState.componentFire"] = new foundry.data.operators.ForcedReplacement(mark);
+  // A hit on the power plant can scramble computer gunner software at the end of the turn (Compendium 1990 p. 88).
+  if (damaged.some(item => item.system.kind === "plant")) update["system.turnState.plantHit"] = `${state.id}:${state.turn}`;
 }
 
 // progress: a queued hit's {key, hitId, record} (component-hits.mjs), or null.
