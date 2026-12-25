@@ -111,7 +111,7 @@ each one with the step it belongs to.
 | High-output cells for cycle and trike plants | 9 | 2036, p. 22 |
 | Chaff rounds | 10 | 2036, p. 15 |
 | Homing beacon, wire-guided missile on a tripod | 10, with guided missiles | 2036, p. 33; 2038, p. 37 |
-| Backpack battery for a tripod laser, silencer, drag chute, damage sensor, deadman switch and radio trigger for a grenade | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38; 2038, p. 14; 2039, p. 32 |
+| Wearing the backpack battery for a tripod laser (the battery itself is entered), silencer, drag chute, damage sensor, deadman switch and radio trigger for a grenade | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38; 2038, p. 14; 2039, p. 32 |
 | Heavy rotary machine gun, automatic grenade launcher, ammunition ejector, weapon stabilizer, rifle-launched grenade, drug-needle guns, stun gun, mirrored goggles, heavy adhesive mine, gas detector, laser communication | After the list; most need their own mechanic | Catalog from Hell, pp. 17–20, 29, 61, 73–77, 134–141 |
 | Fixed artillery piece; recharging prices by vehicle size; fortified truck stop as a scenario | After the list | Truck Stop, section 10 |
 | Street scenery: chain across a street, lamp post, tree, overhead walkway, building partitions | After the list, with map scenery ([#311](https://github.com/sachamm/ballistic-asphalt/issues/311)) | Sunday Drivers, pp. 3–5 |

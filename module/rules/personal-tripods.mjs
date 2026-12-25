@@ -7,6 +7,7 @@ export const TRIPOD_MAX_SPACES = 2;
 export const TRIPOD_CARRY_GE = 5;
 export const TRIPOD_CARGO_SPACES = 2;
 export const TRIPOD_EXTRA_MAGAZINE_GE = 2;
+export const TRIPOD_BATTERY_GE = 3;
 export const TRIPOD_GUNSHIELD_GE = 1;
 export const TRIPOD_GUNSHIELD_COST_PER_POINT = 10;
 export const TRIPOD_GUNSHIELD_WEIGHT_PER_POINT = 4;
@@ -18,6 +19,13 @@ const EXCLUDED_KINDS = ["mine", "improvedMine", "spikes", "oil", "burningOil", "
 export const tripodItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodWeapon");
 export const tripodMagazineItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodMagazine");
 export const tripodBatteryItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodBattery");
+
+// Gear with a carried and a deployed position, moved by the changeTripod command.
+export const tripodGearItem = item => tripodItem(item) || tripodMagazineItem(item) || tripodBatteryItem(item);
+// The individual batteries that can power one shot, carried ones first.
+export const chargedTripodBatteries = (items, energyCost) => items
+  .filter(item => tripodBatteryItem(item) && (item.system.quantity ?? 1) === 1 && item.system.durability.value > 0 && item.system.power.value >= energyCost)
+  .sort((a, b) => Number(a.system.wearMode === "laidDown") - Number(b.system.wearMode === "laidDown"));
 
 export function eligibleTripodPresets() {
   return Object.entries(PRESETS)
@@ -138,6 +146,10 @@ export function tripodCarryBulk(item) {
   if (tripodMagazineItem(item)) {
     const mode = choice(item.system.wearMode ?? "carried", ["carried", "laidDown"], "tripod magazine position");
     return mode === "laidDown" ? 0 : TRIPOD_EXTRA_MAGAZINE_GE;
+  }
+  if (tripodBatteryItem(item)) {
+    const mode = choice(item.system.wearMode ?? "carried", ["carried", "laidDown"], "tripod battery position");
+    return mode === "laidDown" ? 0 : TRIPOD_BATTERY_GE;
   }
   return finite(item.system.ge ?? 0, "Equipment bulk", {min: 0});
 }

@@ -9,6 +9,7 @@ import {
   sidecarPassThrough, cycleBladeOutcome
 } from "../rules/cycles-trikes.mjs";
 import {finite} from "../rules/validation.mjs";
+import {movedThisPhase} from "../rules/movement-readiness.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {stepDone,stepResult,stepDice,stepUpdate,itemChange,plain,isCount,isText,stepBase,sameFacts,RECONCILE} from "./component-hits.mjs";
@@ -385,8 +386,7 @@ export async function cycleBladePassAction(actor, payload, state, user, {
     throw new Error(`Operational ${blades} are required.`);
   }
   await assertMovementComplete(state);
-  const local = localState(actor, state);
-  if (!(local.spent > 0 || (local.trace?.length ?? 0) > 1)) {
+  if (!movedThisPhase(localState(actor, state), state)) {
     throw new Error(`The ${noun} must move past the pedestrian in the current phase to strike with ${blades}.`);
   }
   const source = await tokenFor(actor, payload.tokenUuid, user);

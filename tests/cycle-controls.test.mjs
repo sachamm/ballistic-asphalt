@@ -107,6 +107,21 @@ test("blade check explanations are the service's refusals, for cycle and body bl
   assert.equal(why(),null);assert.match(await pass(),/body blades -> .*\(hit\)/);
 });
 
+test("a path from an earlier phase, or movement the GM waived, is not a pass this phase",async()=>{
+  let f=await sidecarCycle();assert.equal(f.blade(),null);
+  const earlier=structuredClone(f.cycle.system.turnState);assert.ok(earlier.trace.length>1,"the move recorded a path");
+  f.cycle.system.turnState={...earlier,phase:`${saved.id}:${saved.turn}:${saved.phase-1}`};
+  // Nothing is due any more in this phase, so the service reaches the check itself.
+  f.cycle.system.speed=0;await sameRefusal(f.blade(),f.pass,"only an earlier phase's path");
+  // All of the phase's movement waived: the counter never moved.
+  resetGameplay();f=await sidecarCycle({moved:false});await command("skipMovement",f.cycle);
+  await sameRefusal(f.blade(),f.pass,"movement waived");
+  await command("skipMovement",f.cycle);await sameRefusal(f.blade(),f.pass,"waived twice");
+  // Part of it moved, the rest waived: that is still a pass.
+  resetGameplay();f=await sidecarCycle({moved:false});await command("move",f.cycle,{kind:"straight",distance:1});
+  await command("skipMovement",f.cycle);assert.equal(f.blade(),null);
+});
+
 test("the sheet view offers each panel only for fitted equipment in an encounter, with unique ids",async()=>{
   const f=await sidecarCycle({moved:false});
   const view=cycleControlsContext({sheetId:"sheet-1",vehicle:f.cycle,items:f.cycle.items,state:saved,crew:[f.rider]});

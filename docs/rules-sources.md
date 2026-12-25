@@ -2969,8 +2969,9 @@ roll because neither page destroys them. Campaign retrofits quote the
 plastic-armor price and install at Easy (Issue #23 accessory installation).
 Not implemented: the +2 damage to a
 pedestrian struck by the bladed vehicle, because vehicle-pedestrian impacts are
-not modelled; a sheet control for the pass,
-which, like the cycle-blade pass, is reached only as a command.
+not modelled. Both blade checks need movement in the current phase: a path
+recorded earlier in the turn, or movement the GM waived, does not count
+(`movedThisPhase`, Issue #36).
 
 Vehicle communications was rechecked for this slice. Classic 2014 has no
 vehicle-radio entry, price or operating rule on pp. 45–59. The p. 47
@@ -5201,9 +5202,26 @@ Tripod firing uses Gunner skill with its p. 40 untrained −2 penalty and wounde
 −2 penalty. Optional gunshields add one GE, cost $10 and four pounds per armor
 point up to forty pounds (ten points), intercept incoming weapon hits on 1–4 as
 a vehicular component before personal interception/armor, and apply hand-weapon
-vehicular damage reductions (`none`/`half`/`full`). Classic does not print a
-separate standalone tripod-battery price or capacity table, so battery records
-remain explicit rather than fabricated. `tests/personal-tripods.test.mjs` covers
+vehicular damage reductions (`none`/`half`/`full`). Classic asks for a battery
+(p. 47) and prints no price, bulk or capacity for one.
+
+The 2035 Catalog (1985), p. 33, does, so its battery is offered in worlds that
+allow that publication (`catalog-2035-1985`, Issue #36): $1,000, 3 GE, 2 DP and
+twelve shots of the tripod-mounted light laser. It is held as twelve power
+units, one light-laser shot each. It can be carried or set on the ground beside
+the tripod (no bulk while there). Recharging ($10, five minutes) is recorded by
+the GM, as for the hand-weapon power pack.
+
+- **Our reading, for Sacha to confirm or change.** The page has only the light
+  laser. A larger beam draws its own power units a shot from the same twelve.
+- **Open.** A world with Classic alone still has no battery. The nearest
+  Classic entry is the hand-weapon power pack, which has the same price and
+  bulk but is written for three hand weapons, so it is not accepted here.
+- **Not built.** Wearing the battery on the back: on a 2 in 6 a hit on the
+  wearer strikes it instead, and it may catch fire. It cannot be worn, only
+  carried by hand or set down.
+
+`tests/tripod-battery.test.mjs` covers the battery. `tests/personal-tripods.test.mjs` covers
 pure rules, construction accounting and saved encounter workflows; sheet UI and
 live Foundry verification remain separate.
 
@@ -5225,8 +5243,9 @@ construction and paid reloading include impact-fuse surcharges and firing uses
 the loaded fuse rather than granting free impact fuses. Loading validates
 chassis load limits before persisting. Each fired round pops the next recorded
 payload and resolves through `resolveGrenades` with `required: 7`. `tests/grenade-launcher.test.mjs` covers pure rules, construction
-totals, schema fields and saved encounter workflows; sheet UI and live Foundry
-verification remain separate.
+totals, schema fields and saved encounter workflows. The launcher's row on the
+vehicle sheet loads and fires it (`docs/sheet-verification.md`). Live Foundry
+verification remains separate.
 
 ## Hand-held grenade launcher
 
@@ -5361,8 +5380,9 @@ until the defender selects contiguous adjacent casualties (or the attacker/GM
 selects on multi-owner disagreement via `contested: true`). Phase advance and
 encounter end reject while area-sweep casualty selection remains pending.
 `tests/area-sweeps-and-mine-bursts.test.mjs` covers pure rules, mine bursts,
-saved workflows and schema fields; sheet UI and live Foundry verification remain
-separate.
+saved workflows and schema fields. The vehicle sheet's **Area-effect sweep** panel
+starts one, and the defender's sheet chooses the casualties
+(`docs/sheet-verification.md`). Live Foundry verification remains separate.
 
 ## Cycle, trike and sidecar gameplay
 

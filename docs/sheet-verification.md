@@ -1547,9 +1547,43 @@ These four send `setupTripod`, `buyTripod`, `setupTripodMagazine` and
 `buyTripodMagazine`, which had no control before. The listed price is the
 amount the service charges; a test compares them.
 
-Not covered here: no command creates a tripod battery, so a powered tripod
-weapon cannot be given one from the sheet, and a battery cannot be chosen by
-hand when firing; the first charged one is used. Not checked in live Foundry.
+A battery for a powered tripod weapon is in the **Personal equipment** list in a
+world that allows the 2035 Catalog. Its row shows its charge and position and has
+**Deploy tripod battery** or **Pick up tripod battery** and, for the GM,
+**Record GM recharge**. A battery cannot be chosen by hand when firing: a
+charged one that is carried is used first, then one deployed in reach. Not
+checked in live Foundry.
+
+## Area sweep and vehicle grenade launcher controls
+
+Three vehicle commands had no sheet control before (#36).
+
+**Area-effect sweep** appears during an encounter on a vehicle with an installed
+area-effect weapon. It lists the visible counters of people on foot in the viewed
+scene as native checkboxes, named as in Scene target, and has one **Sweep with**
+button per weapon. It uses the shared Firer and Additional attack modifier. The
+list follows the scene without a re-render, and keeps the ticks and the keyboard
+focus. Fewer than two ticks, or a ticked person who has gone from view, is refused
+before anything is sent.
+
+A **vehicle grenade launcher's row** lists each magazine's grenades in firing order.
+
+- During an encounter, **Launch grenade** aims at Ground X and Ground Y and states
+  the next grenade. The grenade timer field applies to a timer fuse only. The
+  row no longer shows Fire or Start auto, which the service always refused for
+  this weapon; Stop auto remains for a record saved with automatic fire on.
+- Between encounters, a text field takes the grenades in firing order, with a
+  magazine choice when there are several. **Replace load during setup** shows until
+  the vehicle has been in play; **Buy and load grenades** charges service funds.
+
+A sentence above each button says why the service would refuse now and what would
+help. The buttons stay enabled; the service decides. The firer, unfinished
+movement, range, arc, line of fire, chassis load and funds are checked only when
+the command is sent.
+
+Automated: `tests/crew-weapon-controls.test.mjs` compares the explanations with
+the services' own refusals, and the rendered check measures the controls with
+stand-in list rows. Not checked in live Foundry.
 
 ## Remaining acceptance boundaries
 

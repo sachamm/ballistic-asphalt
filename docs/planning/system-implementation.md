@@ -149,10 +149,9 @@ application. #96 is a practice fixture and stays outside the install.
   the record sheet, item sheets, the practice, review and Region windows and the
   chat cards. Every command control is a native button with no pointer-only path.
   The area-sweep casualty choice (#352), tripod purchase, fire, deploy and reload,
-  sidecar jettison and blade checks now have sheet controls.
+  sidecar jettison, blade checks, starting an area sweep, and loading and firing a
+  vehicle grenade launcher now have sheet controls.
 - **Left:**
-  - sheet controls for the commands that still have none: starting an area sweep,
-    and loading and firing a vehicle grenade launcher;
   - the same measurements inside Foundry, where its own chrome supplies the colors
     of ordinary text and fields;
   - the same results by keyboard as by pointer in a live encounter;
