@@ -322,7 +322,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Reconcile the owned Compendium and 2035/2036/2038/2039 catalogues first, then
   audit the other owned supplements for additional mechanics and equipment. Keep
   differing editions in explicit profiles rather than replacing Classic (2014).
-  Done: the Compendium, all four catalogues and Dueltrack. See the
+  Done: the Compendium, all four catalogues, Dueltrack and Truck Stop. See the
   [reconciliation index](reconciliation/README.md) for progress and the work lists.
 - [ ] Add data from **all classic sourcebooks**, publication by publication:
   neutral AI-assisted names, independently written descriptions, verified fields,

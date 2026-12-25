@@ -16,7 +16,8 @@ own words and grouped by the mechanics they need. A page reference shows where t
 | [2038 Catalog Update (1988)](catalog-2038.md) | Reconciled |
 | [2039 Catalog Update (1989)](catalog-2039.md) | Reconciled |
 | [Dueltrack (1986)](dueltrack.md) | Reconciled |
-| Truck Stop (1983), Deluxe Edition (1985), Sunday Drivers (1982), Classic rules (1990), Catalog from Hell (1992) | Not started |
+| [Truck Stop (1983)](truck-stop.md) | Reconciled |
+| Deluxe Edition (1985), Sunday Drivers (1982), Classic rules (1990), Catalog from Hell (1992) | Not started |
 | Vehicle guides, Combat Showcase, road atlases | See the [guide and road atlas audit](../guide-atlas-audit.md) (#29) |
 
 Books we have only as a publisher's preview cannot be reconciled. They are listed on
@@ -32,7 +33,9 @@ Books we have only as a publisher's preview cannot be reconciled. They are liste
   - *Data*: the present rules can run it once its numbers are entered.
   - *Part*: some of its mechanics exist.
   - *No*: a mechanic must be written first.
-- **Page:** the printed page.
+- **Page:** the printed page. Truck Stop has none, so its page cites the section.
+
+Tables without a *Support* column list entries that the Compendium or Classic also covers. Their support is given there.
 
 Classic (2014) values never change because of these pages. A different value belongs to its own rules profile, and a new
 item records its source publication and page.
@@ -76,6 +79,7 @@ each one with the step it belongs to.
 | Chaff rounds | 10 | 2036, p. 15 |
 | Homing beacon, wire-guided missile on a tripod | 10, with guided missiles | 2036, p. 33; 2038, p. 37 |
 | Backpack battery for a tripod laser, silencer, drag chute, damage sensor, deadman switch and radio trigger for a grenade | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38; 2038, p. 14; 2039, p. 32 |
+| Fixed artillery piece; recharging prices by vehicle size; fortified truck stop as a scenario | After the list | Truck Stop, section 10 |
 | Reuse and patching of metal armor; low-tech campaign setting with its two gun mounts | After the list | Dueltrack, pp. 12, 14–17 |
 
 ## Work list for #28
@@ -91,6 +95,7 @@ each one with the step it belongs to.
 
 Found only in the other books: a turbocharger and supercharger in one (2036, p. 37) belongs with step 1, and so do
 engine upkeep and salvage (Dueltrack, p. 9). Control table columns for handling classes 8 and 9 (Dueltrack, back cover)
-and race starts, laps, pit stops and crews (Dueltrack, pp. 28–30) belong with step 2.
-Foils for large vehicles (2039, p. 28) belong with steps 3 and 4. A torpedo decoy, life jacket and diving gear (2039,
-pp. 9, 30, 31) belong with step 6.
+and race starts, laps, pit stops, crews and awards (Dueltrack, pp. 28–30) belong with step 2.
+Foils for large vehicles (2039, p. 28), luxury bus seating (Truck Stop, section 3) and the placement of vehicles after a
+collision with one over five times heavier (section 7) belong with steps 3 and 4. A torpedo decoy, life jacket
+and diving gear (2039, pp. 9, 30, 31) belong with step 6.
