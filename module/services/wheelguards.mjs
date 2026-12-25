@@ -53,13 +53,13 @@ export async function finishGuardOperations(actor,state,{reset=false}={}) {
     if(reset||operation.encounter!==state.id){await item.update({"system.guardOperation":clearOperation()});continue;}
     if(operation.at>phaseStamp(state))continue;
     let guards;
-    try{guards=operationalWheelguardPair(actor.items.contents,item,actor.system.design);}catch{results.push(`${item.name}: movement cancelled because its pair is unavailable.`);}
+    try{guards=operationalWheelguardPair(actor.items.contents,item,actor.system.design);}catch{/* The pair is unavailable: the operation is cancelled below. */}
     // The pair's new position and the finished operation in one vehicle update, read back (#35): a pair never reads as moved while its
     // operation still runs, or the reverse. Unsaved, the operation is still recorded and the next phase end completes it.
     const unsaved=await mechanismWrite(item.name,()=>actor.update({items:[...(guards??[]).map(guard=>({_id:guard.id,system:{guardRaised:operation.raised}})),{_id:item.id,system:{guardOperation:clearOperation()}}]}),
       ()=>(guards??[]).every(guard=>guard.system.guardRaised===operation.raised)&&!item.system.guardOperation?.encounter);
-    if(unsaved){if(!guards)results.pop();results.push(`${item.name}: its ${guards?(operation.raised?"raised":"retracted"):"cancelled"} state ${unsaved}; it is still moving and completes at a phase end that saves it.`);}
-    else if(guards)results.push(`${item.name}: ${operation.raised?"raised":"retracted"}.`);
+    if(unsaved)results.push(`${item.name}: its ${guards?(operation.raised?"raised":"retracted"):"cancelled"} state ${unsaved}; it is still moving and completes at a phase end that saves it.`);
+    else results.push(guards?`${item.name}: ${operation.raised?"raised":"retracted"}.`:`${item.name}: movement cancelled because its pair is unavailable.`);
   }
   await refreshHandlingEquipment(actor);return results;
 }
