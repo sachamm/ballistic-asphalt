@@ -16,6 +16,7 @@ import {vehicleFamily} from "./vehicles.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {representedOnFoot,resting} from "./pedestrians.mjs";
 import {controlsAvailable} from "./personal-effects.mjs";
+import {rolledReason} from "./crash-endings.mjs";
 import {controllerId,substituteManeuverRefusal,substituteSpeedRefusal} from "./substitute-driver.mjs";
 
 // One speed change per vehicle per turn is keyed to the encounter and turn;
@@ -68,6 +69,9 @@ export function vehicleSpeedBlocker({vehicle,items=[],driver=null,vehicleUuid,st
   const wrecked=destroyed(vehicle);if(wrecked)return wrecked;
   const local=phaseTurnState(vehicle.turnState,state);
   if(local.special)return blocker("Complete the special maneuver before changing speed.",SPECIAL_REMEDY);
+  if(local.crash?.kind==="roll")return blocker("A rolling vehicle is out of the driver's control until it stops.",CRASH_REMEDY);
+  if(local.crash?.kind==="vault")return blocker("A vaulting vehicle is out of the driver's control.",CRASH_REMEDY);
+  if(local.rolledTo&&!local.rolledTo.drivable)return blocker(rolledReason(local.rolledTo));
   if(wheelsDisabled(vehicle,items))return blocker("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.","The GM can record replacement wheels between encounters.");
   if(state.movementStarted)return blocker("Change speed before movement starts in this phase.","Speed can change only before any counter moves in a phase.");
   const crew=driverCommandBlocker({vehicle,driver,vehicleUuid,state});if(crew)return crew;

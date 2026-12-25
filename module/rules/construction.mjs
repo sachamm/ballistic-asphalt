@@ -31,6 +31,8 @@ export const SLICK=Object.freeze({cost:4,weight:2,dp:1,handling:2});
 export const SLICK_ALONE="A racing slick cannot also be a radial or an off-road tire.";
 export const TIRES = { standard: [50,30,4], reinforced: [100,40,6], resistant: [200,50,9], solid: [500,75,12] };
 export const FACINGS = ["front", "rear", "left", "right", "top", "underbody"];
+// Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle. The van is the largest body here.
+export const BUNK_BODIES = Object.freeze(["van"]);
 export const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], reflectiveFireproof: [2.5,1.1] };
 
 // The built chassis and suspension, and (issue #23; Sacha, 2026-12-23) the built sidecar frame and sidecar
@@ -264,6 +266,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const shopCases=items.filter(item=>(item.system??item).kind==="portableShopCase").map(item=>item.system??item);
   if(shopCases.some(data=>(data.quantity??1)!==1))errors.push("Record each portable shop case as a separate item.");
   if(shopCases.reduce((total,data)=>total+(data.quantity??1),0)>4)errors.push("A portable shop has only four cases.");
+  // Installed or in cargo space, a bunk needs the larger body (Compendium 1990 p. 90).
+  if(!BUNK_BODIES.includes(body)&&items.some(item=>(item.system??item).kind==="bunk"))errors.push("Passenger bunks fit only a van or a larger vehicle.");
   if (!gas && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
   if (slick && (radial || offroad)) errors.push(SLICK_ALONE);

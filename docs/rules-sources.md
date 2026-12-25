@@ -7781,6 +7781,80 @@ character sheet with the doors and seats.
 
 Tests: `tests/change-driver.test.mjs`.
 
+## Charge for trips and recharges (Classic p. 50)
+
+- *Trips.* Each mile uses full charge x speed / (top speed x 100). A full charge
+  lasts 100 miles at top speed. The owner records the miles and speed between
+  encounters. A trip the charge can't cover is refused, with the miles it can.
+- *Recharges.* $1 for every five units from the vehicle's service funds, and ten
+  minutes. It always fills the power unit.
+
+*Our readings:* a trip's use is rounded up to a whole unit, because charge is
+kept in whole units. Driving during an encounter uses none: a one-second turn
+at top speed is a few hundredths of a percent of the charge.
+
+*Not settled:* the page also says a vehicle goes about 200 miles at 60% of top
+speed. Its formula gives 167, and the formula is what we use. The extra drain above
+a power unit's top speed waits until something can take a vehicle past it. Where a
+recharge is for sale is left to the GM.
+
+Pure rules: `module/rules/power-supply.mjs`. Service:
+`module/services/power-supply.mjs`. Tests: `tests/power-supply.test.mjs`.
+
+## Where a vault lands (Classic p. 18)
+
+A vault flies 1-6 inches and turns two sides for each, so after an odd number it
+lands on its roof and after an even number on its wheels. Before, it always
+landed on its roof, and all its tires took the vaulting damage.
+- Only the tires on the side it goes over take 3d6 each. A cycle's two tires and
+  a trike's single one are on both sides.
+- The side that lands takes collision damage at the speed the vault began at.
+- It then rolls on from the side it landed on. The driver can't change its speed
+  once the vault is due.
+
+*Our readings:* the crash's left or right die gives the side it goes over. On its
+wheels, each tire takes the landing damage, as p. 16 says for a roll over an edge;
+with no tires left the underbody takes it.
+
+*Open, for Sacha:* the page has a vehicle flip end over end, from its front tires,
+after "a tight bend or a hard swerve", without saying how tight or hard. The
+landing side is the same either way; only the tires damaged differ. Every vault
+goes over its side for now. The vehicle's own weight still sets the damage
+modifier, as before (see "Vault audit boundary").
+
+Pure rules: `module/rules/crash-endings.mjs`. Tests: `tests/vault-landing.test.mjs`.
+
+## How spinouts and rolls end (Classic p. 18)
+
+A spinout or roll is over once the vehicle has stopped. Before, the record
+stayed, and the spin or roll started again with the next acceleration.
+
+**Recovering from a spinout.** The driver rolls for control at handling -6. On a
+success the spin stops, and what follows depends on where the vehicle faces:
+- *Along its travel:* it drives on.
+- *Sideways:* it goes straight into a T-stop, with that maneuver's difficulty,
+  control roll and crash modifier. The 20-35 mph limit is for choosing a T-stop,
+  so it doesn't apply.
+- *Backward:* it now moves in reverse. Above its reverse limit (a fifth of top
+  speed, p. 14) it loses at least 5 mph a turn until it is under it.
+
+*Our readings:* one try in each phase the vehicle moves, before it moves. Facing
+goes to the nearest quarter turn, and exactly halfway counts as sideways. The
+page also lets the driver break off that T-stop by turning into the skid; it
+doesn't say what that costs, so it is left to the GM.
+
+**After a roll.** The quarter-rolls made give the side the vehicle lies on. It can
+be driven on only if it is on its wheels with tires on at least three corners. A
+cycle can't be driven after any roll. Otherwise its speed can't change until the
+GM clears the mark ("Clear edge landing or roll"). While it rolls, the driver
+can't change its speed.
+
+A spinning or rolling vehicle loses 20 mph a turn even without a driver or
+working power plant; the driverless 5 mph used to replace it.
+
+Pure rules: `module/rules/crash-endings.mjs`. Tests:
+`tests/crash-endings.test.mjs`.
+
 ## The engine fault table in play, December 25, 2026 (Issue #28, step 3)
 
 **Source.** Compendium, second edition (1990), p. 53. Still dormant: the
@@ -7978,6 +8052,41 @@ Rules: `construction` in `module/rules/construction.mjs`, `fuelTankPart` and
 `beamBatteryPart` in `module/rules/gasoline.mjs`. Service: the `fuelTank` and
 `beamBattery` commands and `buildVehicle` in `module/services/gameplay.mjs`.
 Tests: `tests/gasoline-design.test.mjs`.
+
+## Bunks and the field radio, December 25, 2026 (Issue #27, step 2)
+
+Source: Compendium, second edition (1990), pp. 90 and 47. Hidden in a world until its GM allows the publication.
+Each number was read from the entry on its page; names and descriptions are ours. These are two of the four rows
+that the carried-gear section above left out because each needed a rule.
+
+| Key | Page | Cost | Weight or bulk | Spaces | Damage points | Rule |
+|---|---|---|---|---|---|---|
+| `bunk` | 90 | $500 | 100 lb | 2 | 1 | One for each passenger; only in a van or larger body; may use cargo space |
+| `fieldRadio` | 47 | $500 | 3 GE | n/a | 1 | Worn on the back; struck first on a 1 when its wearer is hit |
+
+**Bunks.** A design that holds a bunk, installed or in cargo space, is refused unless its body is a van, the
+largest body built so far. The larger bodies of #28 join `BUNK_BODIES` as they arrive. The book prints no damage
+points for a bunk; it holds 1 like the other carried gear. It has no other effect in play.
+
+**Field radio.** The book gives it the worn medical kit's rule (Classic p. 46) in the same words, so it uses the
+same code: when a weapon hit injures the wearer, one die is rolled, and on a 1 the radio takes the damage first, up
+to its 1 damage point, and the rest goes on to the wearer. Falls, collisions and fire exposure are not such hits. A
+destroyed radio is no longer rolled for.
+
+Choices made here:
+
+- The radio and the portable medical kit are both worn like a backpack, so a person wears one of them at a time.
+  The book states no limit; this keeps one worn back unit and one die for it. A carried one is unaffected.
+- Putting the radio on or taking it off uses the kit's two-second change. The book gives the radio no time of its
+  own.
+- The radio is 3 GE worn or carried; the book prints one figure.
+- Its 25-mile range and what can be said over it are for the referee, as with the vehicle radio.
+
+Rules: `module/rules/personal-gear.mjs`, `module/rules/construction.mjs`. Data: `module/data/equipment.mjs`,
+`module/data/personal-equipment.mjs`. Tests: `tests/compendium-bunks-field-radio.test.mjs`.
+
+Still left out of step 2: the satellite station (p. 90), which needs set-up time, exposure while set up and a roof
+limit. Training paint rounds (p. 90) belong with the ammunition variants of step 3.
 
 ## Racing slick tires, December 25, 2026 (Issue #28, racing step 1)
 

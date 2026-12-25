@@ -5,7 +5,8 @@ import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {personalClip,installedClipBulk} from "../rules/personal-equipment.mjs";
 import {personalLauncherItem,personalLauncherClip,personalLauncherRounds} from "../rules/personal-grenade-launcher.mjs";
 import {personalReloadVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
-import {privately} from "./gm-notice.mjs";
+import {privately,amendError} from "./gm-notice.mjs";
+import {savePerson,tryPerson} from "./person-update.mjs";
 import {countersOn,encounterCounters} from "./encounter-scene.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
@@ -53,7 +54,20 @@ export async function beginPersonalReload(person,payload,state,user,{assertMovem
   }
   await assertMovementComplete(state);
   const operation={encounter:state.id,owner:person.uuid,weapon:weapon.id,clip:payload.clipId,helper:helper?.uuid??"",at:phaseStamp(state)+(shell&&!helper?10:5)};
-  for(const actor of [person,helper].filter(Boolean))await actor.update({"system.personalOperation":replace(operation),"system.lastFired":`${state.id}:${state.turn}`,...(representedOnFoot(actor.system,state.participants.includes(actor.uuid))?{"system.pedestrian.pace":"stationary"}:{})});
+  // The reloader and a helper are two characters, so two updates, each read back (#35): the reloader first, and if the helper's part
+  // cannot be saved the reloader's is taken back, so the reload either starts for both or for neither.
+  const key=`${state.id}:${state.turn}`,onFoot=actor=>representedOnFoot(actor.system,state.participants.includes(actor.uuid));
+  const start=actor=>({"system.personalOperation":replace(operation),"system.lastFired":key,...(onFoot(actor)?{"system.pedestrian.pace":"stationary"}:{})});
+  const started=actor=>actor.system.personalOperation?.owner===person.uuid&&actor.system.personalOperation.at===operation.at&&actor.system.lastFired===key;
+  const before={lastFired:person.system.lastFired??"",pace:person.system.pedestrian?.pace,foot:onFoot(person)};
+  await savePerson(person,start(person),()=>started(person),"the start of the reload");
+  if(helper) {
+    try{await savePerson(helper,start(helper),()=>started(helper),"the helper's part in the reload");}
+    catch(error) {
+      const stuck=await tryPerson(person,{"system.personalOperation":replace({}),"system.lastFired":before.lastFired,...(before.foot&&before.pace!==undefined?{"system.pedestrian.pace":before.pace}:{})},()=>!person.system.personalOperation?.encounter&&(person.system.lastFired??"")===before.lastFired);
+      throw stuck?amendError(error,text=>`${text.replace(/; nothing changed\.$/,".")} ${person.name}'s own reload is started and ${stuck.replace("could not be saved","could not be taken back")}: the GM reviews both characters before anyone reloads again.`):error;
+    }
+  }
   return `${person.name}: reload started; completes in ${shell&&!helper?10:5} phases${helper?` with ${helper.name}`:""}. Both ammunition records retain their rounds until completion.`;
 }
 export async function finishPersonalReload(person,state,{tokenPose,reset=false}={}) {
