@@ -25,7 +25,7 @@ export const isFacingArmorTarget=target=>typeof target==="string"&&(target.start
 // label, path}. Throws a refusal the player can act on.
 export function facingArmorRepair(system,target) {
   const parts=String(target).split(":");
-  if(parts.length<2||parts.length>3)throw new Error("Choose an armor facing.");
+  if(!isFacingArmorTarget(target)||parts.length<2||parts.length>3)throw new Error("Choose an armor facing.");
   const section=parts[0]==="sidecar"?"sidecar":"body";
   const facing=choice(parts[1],FACINGS,"armor facing");
   const layer=parts[2]===undefined?"plastic":choice(parts[2],["metal"],"armor layer");

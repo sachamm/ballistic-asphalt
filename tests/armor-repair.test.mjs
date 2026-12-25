@@ -103,6 +103,10 @@ test("an attached sidecar's plastic and metal armor are repaired at their own ty
   assert.equal(a.system.sidecarArmor.right.metal,3);assert.equal(a.system.service.log.at(-1).cost,500);
   assert.equal(a.system.armor.front.value,10,"the cycle's own armor is untouched");
   await assert.rejects(command("service",a,{...mech,operation:"repair",target:"sidecar:left"}),/The sidecar left facing has no plastic armor to repair/);
+  // The sidecar's cells of the armor record bound its repairs too.
+  Object.assign(a.system.sidecarArmor.right,{metal:1,metalMax:5});
+  await assert.rejects(command("service",a,{...mech,operation:"repair",target:"sidecar:right:metal"}),error=>error.message===ARMOR_EXCEEDS_RECORD);
+  assert.throws(()=>facingArmorRepair(a.system,"guard:right:metal"),/Choose an armor facing/);
 });
 
 test("sidecar armor can't be repaired without an attached sidecar",async()=>{
