@@ -231,6 +231,10 @@ PRESETS.bunk = carriedGear(90, "Convertible passenger bunk", 500, 100, 2);
 PRESETS.bunk.system.kind = "bunk";
 // Compendium p. 89: heavy-duty brakes, one set for the whole vehicle at $100 a wheel (priced in construction.mjs),
 // with no weight or space. Every step of the braking table comes 5 mph later (rules/heavy-brakes.mjs).
+// Compendium p. 90: overdrive, one set at $100 a wheel with no weight or space, switched on and off in play. p. 89:
+// the heavy-duty transmission, priced as the body with its chassis, 300 lb and 2 spaces (rules/overdrive.mjs).
+PRESETS.overdrive = {name:"Overdrive gearing",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"overdrive",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
+PRESETS.heavyTransmission = {name:"Heavy-duty transmission",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"heavyTransmission",cost:0,weight:300,spaces:2,durability:{value:1,max:1}}};
 PRESETS.heavyBrakes = {name:"Heavy-duty brake set",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"heavyBrakes",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 
 // Catalog from Hell (1992): vehicle weapons and gear the present rules run from their numbers alone (#27 step 2).

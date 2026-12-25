@@ -181,7 +181,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Convertible top; sunroof | New | Crew exposed from above; firing arcs for crew | No | 89, 92 |
 | Remote ignition; second driver position | New | Control handed between positions | No | 89 |
 | Heavy-duty brakes | New | A second braking table | Yes | 89 |
-| Heavy-duty transmission; overdrive | New | Changed power factors, acceleration and top speed | No | 89–90 |
+| Heavy-duty transmission; overdrive | New | Changed power factors, acceleration and top speed | Yes; towing waits for trailers | 89–90 |
 | Friend-or-foe identifier | New | Automatic targeting sensor or computer gunner | No | 89 |
 | Infrared sight | New | Removes night penalties; draws power | No | 89 |
 | Rocket boosters; jump jets | New | One-use acceleration by weight; climb rate in the air | No | 89, 91 |

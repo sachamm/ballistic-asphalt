@@ -8,6 +8,7 @@ import {usableTanks,drawFuel} from "../rules/fuel-supply.mjs";
 import {boostPhase,boostRefusal,boostSlowing,boostTurnsLeft,boostedLimits,directionLimit,fullAcceleration,fullBottles,turboSpooled} from "../rules/engine-boost.mjs";
 import {engineRunning,rollEngineFault} from "./gasoline.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
+import {OVERDRIVE,TRANSMISSION,overdriveEngaged,overdriveFitted,overdriveLimits,transmissionFitted,transmissionLimit} from "../rules/overdrive.mjs";
 
 const at=state=>({encounter:state.id,turn:state.turn});
 const modsOf=engine=>Array.isArray(engine?.system.gas?.mods)?engine.system.gas.mods:[];
@@ -15,10 +16,29 @@ const modsOf=engine=>Array.isArray(engine?.system.gas?.mods)?engine.system.gas.m
 // The acceleration and top speed this turn's speed change may use, with what raised them. An electric vehicle, or
 // an engine that has stopped for good, keeps its own figures.
 export function speedLimits(actor,state) {
-  const engine=gasEngineOf(actor.items.contents),own={acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed,notes:[],engine:null};
-  if(!engine||engine.system.durability.value<=0||engineRuined(engine))return own;
-  return {...boostedLimits({acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed,speed:actor.system.speed,mods:modsOf(engine),
-    spooled:turboSpooled(actor.system.turnState?.turbo,at(state)),boosting:boostPhase(actor.system.turnState?.boost,at(state))==="active"}),engine};
+  const limits=ownLimits(actor,state);
+  // Overdrive trades acceleration for top speed while it is engaged (Compendium 1990 p. 90).
+  if(overdriveWorking(actor,state)) {
+    Object.assign(limits,overdriveLimits(limits));limits.notes.push(`overdrive +${OVERDRIVE.topSpeed} mph top speed`);
+  }
+  return limits;
+}
+const overdriveWorking=(actor,state)=>overdriveEngaged(actor.system.turnState?.overdrive,state.id)&&overdriveFitted(actor.items.contents);
+// The same without overdrive: what the vehicle falls back to when overdrive is switched off. `topSpeed` stands in
+// for the vehicle's own top speed when an update in progress is about to change it.
+export function ownLimits(actor,state,topSpeed=actor.system.topSpeed) {
+  // A heavy-duty transmission holds the vehicle's own acceleration to a truck's (Compendium 1990 p. 89). What a
+  // turbocharger or a boost bottle adds in play comes on top of that.
+  let acceleration=actor.system.acceleration;const notes=[];
+  if(transmissionFitted(actor.items.contents)) {
+    const geared=transmissionLimit(acceleration,actor.system.speed);
+    if(geared<acceleration){acceleration=geared;notes.push(`heavy-duty transmission, ${geared} mph a turn below ${TRANSMISSION.slowBelow} mph`);}
+  }
+  const engine=gasEngineOf(actor.items.contents);
+  if(!engine||engine.system.durability.value<=0||engineRuined(engine))return {acceleration,topSpeed,notes,engine:null};
+  const boosted=boostedLimits({acceleration,topSpeed,speed:actor.system.speed,mods:modsOf(engine),
+    spooled:turboSpooled(actor.system.turnState?.turbo,at(state)),boosting:boostPhase(actor.system.turnState?.boost,at(state))==="active"});
+  return {...boosted,notes:[...notes,...boosted.notes],engine};
 }
 // The turbo record a speed change leaves, for the update that saves the new speed: a turn at full acceleration
 // spools a plain turbocharger for the next one. Nothing for other vehicles.
@@ -34,7 +54,8 @@ export function boostEndTurn(actor,state,update) {
   // The boost covers this turn while it is active; the slowing starts at the end of its last turn.
   const phase=boostPhase(record,{encounter:state.id,turn:state.turn+1});
   if(phase==="active")return [];
-  const topSpeed=update["system.topSpeed"]??actor.system.topSpeed,slowed=phase==="over"?boostSlowing({speed:actor.system.speed,topSpeed}):null;
+  // Overdrive still engaged keeps its 20 mph above the vehicle's own top speed (p. 90).
+  const topSpeed=(update["system.topSpeed"]??actor.system.topSpeed)+(overdriveWorking(actor,state)?OVERDRIVE.topSpeed:0),slowed=phase==="over"?boostSlowing({speed:actor.system.speed,topSpeed}):null;
   if(slowed===null){update["system.turnState.boost"]=null;return [];}
   // Another slowing already in this update (coasting, a fault) is not added to: the greater one applies.
   const planned=update["system.speed"]??actor.system.speed,final=Math.abs(planned)<=Math.abs(slowed)?planned:slowed,limit=directionLimit(actor.system.speed,topSpeed);

@@ -9,8 +9,9 @@ import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtS
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,installedPods} from "./weapon-pods.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
-import {RACING_BODIES,isRacingBody} from "./vehicles.mjs";
+import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
+import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal,transmissionAcceleration} from "./overdrive.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
 import {componentArmorBuild,componentArmorErrors,componentArmorFitted} from "./component-armor.mjs";
 import {fireInsulated,fireInsulationBuild,fireInsulationCovered,fireInsulationErrors} from "./fire-insulation.mjs";
@@ -215,7 +216,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     // whatever armor the vehicle carries.
     const bladeWeight=data.kind==="bodyBlades"?3*armorWeight*ARMOR.plastic[1]:0,bladeCost=data.kind==="bodyBlades"?3*armorCost*ARMOR.plastic[0]:0;
     // Heavy-duty brakes (Compendium 1990 p. 89) are bought for every wheel.
-    const brakeCost=data.kind===HEAVY_BRAKES_KIND&&data.location!=="cargo"&&!data.onSidecar?heavyBrakesCost(wheels):0;
+    // Overdrive (p. 90) is bought the same way. A heavy-duty transmission (p. 89) costs what the body does with its chassis.
+    const brakeCost=data.location==="cargo"||data.onSidecar?0:data.kind===HEAVY_BRAKES_KIND?heavyBrakesCost(wheels):data.kind===OVERDRIVE_KIND?overdriveCost(wheels):data.kind===TRANSMISSION_KIND?transmissionCost(frameCost,chassisCost):0;
     const cageFacings=cycle?2:6,cageWeight=data.kind==="rollCage"?armorWeight*5*cageFacings:0,cageCost=data.kind==="rollCage"?150*cageFacings:0;
     let guard={weight:0,cost:0};
     if(data.kind==="wheelguard") {
@@ -321,6 +323,13 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(trike&&!reversed&&items.some(item=>(item.system??item).kind==="airdam"&&(item.system??item).location!=="cargo"))errors.push("Only reversed trikes can carry a front aerodynamic stabilizer.");
   for(const kind of AERO_KINDS)if(items.filter(item=>(item.system??item).kind===kind&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0)>1)errors.push("Install only one stabilizer at each end.");
   if(cycle&&items.some(item=>(item.system??item).kind==="safetySeat"&&(item.system??item).location!=="cargo"))errors.push("Cycles cannot carry restrained impact seats.");
+  for(const [kind,name] of [[OVERDRIVE_KIND,"Overdrive"],[TRANSMISSION_KIND,"A heavy-duty transmission"]]) {
+    const sets=items.map(item=>item.system??item).filter(data=>data.kind===kind);
+    if(sets.some(data=>data.location==="cargo"||data.onSidecar))errors.push(`${name} is built into the vehicle; it cannot be packed as cargo or put on a sidecar.`);
+    if(sets.reduce((count,data)=>count+(data.quantity??1),0)>1)errors.push(`${name} can be fitted only once.`);
+  }
+  const geared=items.map(item=>item.system??item).some(data=>data.kind===TRANSMISSION_KIND&&data.location!=="cargo"&&!data.onSidecar);
+  if(geared){const refusal=transmissionRefusal({family:vehicleFamily(body),chassis,plant});if(refusal)errors.push(refusal);}
   const brakeSets=items.map(item=>item.system??item).filter(data=>data.kind===HEAVY_BRAKES_KIND);
   if(brakeSets.some(data=>data.location==="cargo"||data.onSidecar))errors.push("Heavy-duty brakes are fitted to the vehicle's own wheels; they cannot be packed as cargo or put on a sidecar.");
   if(brakeSets.reduce((count,data)=>count+(data.quantity??1),0)>1)errors.push("Install only one set of heavy-duty brakes.");
@@ -397,8 +406,11 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // A combustion engine's top speed uses its own formula (p. 55). A supercharger's acceleration always applies;
   // a plain turbocharger's waits for turbo lag in play and is not part of the design's figure.
   const stats = gas ? gasPerformance(power, totalWeight) : performance(power, totalWeight);
+  // A heavy-duty transmission (p. 89) lets the plant move twice the load, at a truck's fixed acceleration. The top
+  // speed is still worked out from the plant's own power factors.
+  if (geared) stats.acceleration = transmissionAcceleration(power, totalWeight);
   if (!stats.acceleration) errors.push("Insufficient power to move the loaded vehicle.");
-  else if (engine) { stats.acceleration += engine.acceleration; stats.topSpeed += engine.topSpeed; }
+  else if (engine) { if (!geared) stats.acceleration += engine.acceleration; stats.topSpeed += engine.topSpeed; }
   // Streamlining adds a tenth to the top speed (p. 51), kept to the 2.5 mph steps top speeds use.
   if (streamlined) stats.topSpeed = streamlinedTopSpeed(stats.topSpeed);
   // Any pod costs a tenth of the top speed (p. 83), kept to the 2.5 mph steps top speeds use.

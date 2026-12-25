@@ -2,6 +2,7 @@
 import {metalFactors,metalFinish,sectionMetalFinish} from "./metal-finish.mjs";
 import {AERO_KINDS,weaponType} from "./equipment.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
+import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,SLICK,tireOptionRefusal,originalConstruction} from "./construction.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
@@ -306,6 +307,8 @@ function resolveInstallationProcedure(target) {
   if(target.type==="component") {
     const data=target.system??{},kind=data.kind??"accessory";
     if(kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted after initial construction.");
+    // Fitting overdrive is a Hard job (Compendium 1990 p. 90).
+    if(kind===OVERDRIVE_KIND)return {difficulty:"hard",batchSize:1};
     if(TRIVIAL_INSTALL_KINDS.includes(kind))return {difficulty:"trivial",batchSize:1};
     if(EASY_INSTALL_KINDS.includes(kind))return {difficulty:"easy",batchSize:1};
     if(ARMOR_ACCESSORY_KINDS.includes(kind))return {difficulty:serviceDifficulty({action:"repair",kind:"armor"}),batchSize:1};
@@ -488,9 +491,14 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     const [unitCost,unitWeight]=metalOnly?metalFactors(design.metalFinish):[costFactor,weightFactor];
     base=roundCurrency(5*armorCost*unitCost);
     weight=roundCurrency(5*armorWeight*unitWeight);
-  } else if(kind===HEAVY_BRAKES_KIND) {
-    // $100 for each wheel the vehicle was built with (Compendium 1990 p. 89).
-    base=heavyBrakesCost(Number(design.wheels)||(cycle?2:trike?3:4));
+  } else if(kind===HEAVY_BRAKES_KIND||kind===OVERDRIVE_KIND) {
+    // $100 for each wheel the vehicle was built with (Compendium 1990 pp. 89-90).
+    base=(kind===OVERDRIVE_KIND?overdriveCost:heavyBrakesCost)(Number(design.wheels)||(cycle?2:trike?3:4));
+  } else if(kind===TRANSMISSION_KIND) {
+    // The body's price with its chassis's addition (p. 89), as the design prices it.
+    const refusal=transmissionRefusal({family:small?(cycle?"cycle":"trike"):"car",chassis:design.chassis||"standard",plant:design.plant});
+    if(refusal)throw new Error(refusal);
+    base=roundCurrency(transmissionCost(BODIES[body][0]*(design.lightFrame?LIGHT_FRAME_COST:1),{light:-0.2,standard:0,heavy:0.5,extraHeavy:1}[design.chassis||"standard"]));
   } else if(kind==="bodyBlades") {
     if(cycle)throw new Error("Cycles use cycle blades rather than body blades.");
     base=roundCurrency(3*armorCost*ARMOR.plastic[0]);
