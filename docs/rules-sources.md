@@ -363,7 +363,10 @@ My implementation readings, not confirmed by Sacha:
   points and centre), so a sliver of unmarked ground between those points
   can be missed.
 - A counter in flight is off the ground and uses no surface.
-- Evening-out still checks only the surface under the counter's centre.
+- Evening-out (Sacha's ruling of 2026-12-24, see Evening-out below) may
+  put the car on a different surface. After the shift the surface and the
+  straddle are settled for the whole counter by `settleSurfaceRegion`, as
+  after an ordinary move.
 
 Tests: `tests/surface-footprint.test.mjs`, the updated cases in
 `tests/terrain-surfaces.test.mjs`, and the unmarked-ground case in
@@ -1209,9 +1212,36 @@ onto the grid" control apply it:
   move on each axis is under one square. An axis already on the grid takes no
   direction.
 - There is no control roll. Speed, handling and the phase's movement are
-  unchanged.
+  unchanged by evening-out itself; only a resulting road-surface change
+  alters handling, as after an ordinary move (ruling below).
 
-Interpretations for confirmation:
+**Sacha's ruling, 2026-12-24 (recorded on #12), option a.** Items 1 to 3
+below (When, Grid, and Contact apart from road surfaces) are confirmed as
+written. Item 4 is changed: the shift may put the car on a different road
+surface, and the surface is then worked out again for the whole car under
+the mixed-surface ruling (Surfaces under the whole counter, above).
+
+How the change is built (my implementation choices, not ruled on):
+- Surface Regions (paved, gravel, off-road) no longer count as something new
+  to touch, and the check that the counter's centre keeps one surface is
+  gone. Every other terrain Region, road field and counter still refuses the
+  shift.
+- Once the counter is confirmed at the checked position, `settleSurfaceRegion`
+  settles the surface and the straddle for the whole counter, the same code
+  an ordinary move uses: any part counts, the worst surface wins, the straddle
+  is recorded when the wheels are on different surfaces, and unmarked ground
+  takes the scene's setting. A surface change shifts handling class and
+  handling status by the off-road difference exactly as in an ordinary move.
+  Evening-out itself still costs no handling, makes no control roll, changes
+  no speed and triggers no hazard.
+- The settlement comes after spend, move and read-back. Its write is guarded
+  by the conditions snapshot and judged by read-back, as for a move, and a
+  failure is reported in the result (the GM sets the surface). The phase's use
+  is spent by then and never refunded, so a retry is refused and cannot apply
+  the surface twice. A counter update that is redirected settles no surface:
+  it is already reported for GM review.
+
+The readings as put to Sacha:
 - **When.** Evening-out is allowed in the phase of a maneuver move (any kind
   other than straight), once per phase, after the maneuver. It doesn't use up
   the phase's one maneuver, since it is part of coming out of one. Only the
@@ -1231,7 +1261,7 @@ Interpretations for confirmation:
   its saved coordinate on that axis, and the
   contact check below uses the whole-pixel position the token will be saved at.
 - **Contact.** Nowhere in the area it sweeps may the move bring the counter
-  into contact with anything it was not already touching: terrain Regions (including surface Regions),
+  into contact with anything it was not already touching: terrain Regions (surface Regions excepted since the 2026-12-24 ruling),
   road fields such as oil or mines, and other vehicle or pedestrian counters
   on the same scene level. Evening-out is a tidy-up, not travel, so it
   triggers no hazards or zone effects. Only the GM's refusal names what would
@@ -1239,10 +1269,9 @@ Interpretations for confirmation:
   Ending exactly edge to edge with something (a road field included) is not
   contact, as for movement and terrain elsewhere. Road fields are checked on
   the counter's level, as ordinary movement treats them (a field with no
-  recorded level on every level); terrain Regions follow the counter's level. The counter's centre also may not pass over or end on a
-  different road surface anywhere along its path (the surface Regions under
-  the centre decide it), because evening-out settles no road
-  conditions. Walls and
+  recorded level on every level); terrain Regions follow the counter's level. (Until the 2026-12-24 ruling,
+  the counter's centre also could not pass over or end on a different road
+  surface, because evening-out settled no road conditions.) Walls and
   scene bounds are checked with the same native endpoint check as ordinary
   movement, and a move they would shorten is refused.
 - **Recording.** A maneuver move allows evening-out only when the counter is
@@ -1269,7 +1298,7 @@ Interpretations for confirmation:
   review. Moving the counter back to where the maneuver left it never regains
   the use.
 
-Tests: `tests/evening-out.test.mjs`.
+Tests: `tests/evening-out.test.mjs` (the surface cases added 2026-12-24).
 
 ## Jumping, falling, and edge drops, December 14, 2026
 

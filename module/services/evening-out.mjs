@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Evening-out (Classic p. 14): the owner's D0 alignment of a counter that has
 // come out of a maneuver parallel to the grid lines.
-import {evenOutPose,parallelToGrid,convexHull,segmentSamples} from "../rules/evening-out.mjs";
+import {evenOutPose,parallelToGrid,convexHull} from "../rules/evening-out.mjs";
 import {counterCorners,overlaps} from "../rules/geometry.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {zonePolygons} from "../rules/hazards.mjs";
-import {sceneTerrainRegions,surfaceAtPoint,SURFACE_KINDS} from "../rules/terrain-scene.mjs";
-import {terrainRegionSources} from "./terrain-regions.mjs";
+import {sceneTerrainRegions,SURFACE_KINDS} from "../rules/terrain-scene.mjs";
+import {terrainRegionSources,settleSurfaceRegion} from "./terrain-regions.mjs";
 import {verifyNativeTokenMovement} from "./native-token-movement.mjs";
 import {gmNotice,failureText,reasonedError} from "./gm-notice.mjs";
 
@@ -43,7 +43,9 @@ export function evenOutRefusal(local,phase,tokenUuid=local.maneuverToken) {
 }
 
 // Terrain Regions, road fields and other counters on the same scene level that
-// the area swept from `from` to `to` touches. The counter does not turn, so
+// the area swept from `from` to `to` touches. Surface Regions are left out:
+// the shift may change the surface, which is then settled for the whole
+// counter (Sacha's ruling, 2026-12-24). The counter does not turn, so
 // the swept area is the convex hull of its start and end corners; with
 // `to` omitted it is the counter where it stands.
 function contacts(token,shape,{tokenPose,roadZones,state},from,to=from) {
@@ -51,7 +53,7 @@ function contacts(token,shape,{tokenPose,roadZones,state},from,to=from) {
   const area=shrink=>convexHull([...counterCorners(from,shape.length-shrink,shape.width-shrink),...counterCorners(to,shape.length-shrink,shape.width-shrink)]);
   const swept=area(0),inner=area(1e-8);
   const {regions}=sceneTerrainRegions(terrainRegionSources(scene,token),shape.scale);
-  for(const region of regions)if(polygonsOverlapInterior(swept,region.points))found.add(`region:${region.name} (${region.id})`);
+  for(const region of regions)if(!SURFACE_KINDS.includes(region.kind)&&polygonsOverlapInterior(swept,region.points))found.add(`region:${region.name} (${region.id})`);
   for(const zone of roadZones(scene,shape.scale,state,{token}))if(zonePolygons(zone).some(polygon=>polygonsOverlapInterior(swept,polygon)))found.add(`field:${zone.data.kind} (${zone.drawing.id})`);
   for(const other of scene.tokens) {
     if(other.id===token.id||!other.actor||!["vehicle","driver"].includes(other.actor.type)||other.actor.system.onFoot===false||levelOf(other)!==levelOf(token))continue;
@@ -73,8 +75,8 @@ function eligibilityRefusal(actor,token,{state,phase,localState,spent=false}) {
 }
 
 // Every check for one evening-out, synchronously against the counter as it
-// stands now: eligibility, alignment, and the target position's contacts,
-// surface and native endpoint. Returns the move or throws.
+// stands now: eligibility, alignment, and the target position's contacts
+// and native endpoint. Returns the move or throws.
 function evenOutPlan(actor,token,payload,options) {
   const {user,tokenPose,roadZones,state}=options,shape=tokenPose(token);
   const refusal=eligibilityRefusal(actor,token,options);if(refusal)throw new Error(refusal);
@@ -90,12 +92,6 @@ function evenOutPlan(actor,token,payload,options) {
   const deps={tokenPose,roadZones,state},touching=contacts(token,shape,deps,shape.pose);
   const added=[...contacts(token,shape,deps,shape.pose,target)].filter(entry=>!touching.has(entry));
   if(added.length)throw new Error(`Evening-out cannot bring the counter into contact with ${user.isGM?added.map(entry=>entry.replace(/^\w+:/,"")).join(", "):"anything it is not already touching"}; move it there by ordinary movement instead.`);
-  // The vehicle is on the surface under its counter's centre. Evening-out
-  // settles no road conditions, so the centre's whole path keeps one surface.
-  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
-  const surfaces=regions.filter(region=>SURFACE_KINDS.includes(region.kind)),surfaceBefore=surfaceAtPoint(regions,shape.pose);
-  const crossed=segmentSamples(shape.pose,target,surfaces.map(region=>region.points)).map(point=>surfaceAtPoint(regions,point)).find(found=>found.surface!==surfaceBefore.surface||found.conflict!==surfaceBefore.conflict);
-  if(crossed)throw new Error(`Evening-out cannot move the counter's centre over a different road surface${user.isGM?` (${crossed.regions.map(region=>region.name).join(", ")||"no surface Region"})`:""}; move it there by ordinary movement instead.`);
   // Walls and scene bounds: the same native endpoint check as ordinary movement.
   verifyNativeTokenMovement(token,patch);
   // The whole snapshot the counter must hold afterwards: only x, y and rotation change.
@@ -114,8 +110,12 @@ export async function confirmedWrite(write,isSaved) {
 // The phase's use is the source of truth. It is spent, with a confirmed write,
 // before the counter moves, and refunded only when provably unused: the same
 // checks, repeated after the write with no await before the move, refused it,
-// or the spend itself reported an error.
-export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,localState,roadZones,phaseKey}) {
+// or the spend itself reported an error. Once the counter is confirmed at the
+// checked position, the road surface is settled for the whole counter by the
+// same code as an ordinary move (its own guarded write and read-back, failures
+// reported). The use is already spent then, so a retry is refused and cannot
+// settle it twice.
+export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,localState,roadZones,phaseKey,refresh}) {
   const phase=phaseKey(state);
   const early=evenOutRefusal(localState(actor,state),phase);if(early)throw new Error(early);
   const token=await tokenFor(actor,payload.tokenUuid,user),options={state,phase,user,tokenPose,localState,roadZones};
@@ -158,5 +158,7 @@ export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,local
   }
   const inches=Math.hypot(target.x-shape.pose.x,target.y-shape.pose.y);
   if(move.error)gmNotice(`${actor.name}: the evening-out counter update reported an error but was saved: ${failureText(move.error)}.`);
-  return `${actor.name}: evened out onto the grid lines (${inches.toFixed(3)} inch, D0; speed and handling unchanged).${move.error?" The counter update reported an error (the GM has the reason) but was saved.":""}`;
+  // No hazard or control roll; only a surface change can alter handling, as in an ordinary move.
+  const surface=await settleSurfaceRegion(actor,token,{tokenPose,refresh,to:target});
+  return `${actor.name}: evened out onto the grid lines (${inches.toFixed(3)} inch, D0; no control roll, speed unchanged).${move.error?" The counter update reported an error (the GM has the reason) but was saved.":""}${surface.length?` ${surface.join("; ")}.`:""}`;
 }
