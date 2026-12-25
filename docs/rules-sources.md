@@ -7492,7 +7492,7 @@ weapon in `flags["ballistic-asphalt"].ammunition`. The Classic weapon's own entr
 - Changing a weapon's kind of round means selling it and buying the other entry. There is no reload into another kind.
 
 **Not entered: each needs a rule first.** Antipersonnel (double damage to people), explosive (a half-die burst),
-incendiary rounds and rockets (less damage to fireproof armor), tracer (a third sustained-fire step), squash-head
+incendiary rounds and rockets (entered later, see "Incendiary rounds and warheads" below), tracer (a third sustained-fire step), squash-head
 (metal armor lost on a 4), high-temperature fuel for burning oil (the book's burn time for it is unclear), flare,
 smoke and tear gas rockets, every mine load and fuse, glowing paint and explosive spikes.
 
@@ -7610,3 +7610,44 @@ Left out, because each needs a rule and would otherwise look like working equipm
 
 Data: `module/data/equipment.mjs`, `module/data/personal-equipment.mjs`. Gate: `module/rules/equipment-gating.mjs`.
 Tests: `tests/compendium-carried-gear.test.mjs`.
+
+## Incendiary rounds and warheads, December 25, 2026 (Issue #27, step 3)
+
+Source: Compendium, second edition (1990), p. 81. Hidden in a world until its GM allows the publication. Built on
+the variant mechanism above; names are ours.
+
+| Entry | Damage | Price | Weight | Fire modifier | Burn duration | Less to fireproof armor |
+|---|---|---|---|---|---|---|
+| Incendiary rounds: standard gun, rotary gun, automatic cannon | unchanged | round ×1.5 | same | 2 | 1 | 1 |
+| Incendiary warhead, single compact rocket | +1 a die | rocket ×2 | ×1.5 | 1 | 0 | 1 |
+| Incendiary warhead, single light rocket | +1 a die | rocket ×2 | ×1.5 | 2 | 1 | 1 |
+| Incendiary warhead, single medium rocket | +1 a die | rocket ×2 | ×1.5 | 3 | 2 | 2 |
+| Incendiary warhead, single heavy rocket | +1 a die | rocket ×2 | ×1.5 | 4 | 3 | 3 |
+| Incendiary warhead, one-die launcher | 1 die + 1 | $35 a round | 6 lb a round | 2 | 1 | 1 |
+| Incendiary warhead, twin-die launcher | 2 dice + 2 | $60 a round | 11 lb a round | 3 | 2 | 2 |
+
+**The rule.** The book gives the rounds normal damage and 1 point less to fireproof armor, and gives the warheads
+an extra point a die that fireproof armor does not take. Both are one rule here: the entry's damage is the amount
+against ordinary armor, and `fireproofLess` is how many points a fireproof layer takes off it.
+`penetrateArmor` in `module/rules/combat.mjs` applies it, and `fireproofLessFor` reads it for the armor struck.
+
+**Decisions.**
+- The points come off only where the hit meets a fireproof plastic layer that still has points. Metal armor in
+  front takes its normal share first. Once the layer is gone the hit does normal damage inside, as the book says for
+  components and people. Tires and people on foot are never reduced.
+- The reduction is applied once, at the facing struck. Damage that passes through to the far facing is not reduced
+  again.
+- It applies to car, cycle, sidecar and wheel-shroud armor, each by its own armor kind, and to these weapons on a
+  tripod.
+- The fire modifier follows the existing rule: fireproof armor stops it unless damage gets past the armor.
+- Custom weapons can set the same number on the item sheet. The field is new and starts at 0, so saved weapons are
+  unchanged.
+
+**Limits.**
+- The six-rocket pod is not entered: its incendiary rockets have a fire modifier of one half, and fire modifiers
+  are whole numbers here.
+- The book bars mixing incendiary and plain rounds in the twin-die launcher's magazine, and bars an incendiary
+  rocket from also being armor-piercing. Both hold already, because a weapon holds one kind of round.
+- Other guided rockets the book lists for this warhead are not in the catalogue.
+
+Tests: `tests/ammunition-variants.test.mjs`.

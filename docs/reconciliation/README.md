@@ -57,7 +57,8 @@ In this order, because each step unlocks more entries than the next. Page refere
    rule and are not entered: bunks, the satellite station, the field radio and training paint rounds
    ([reasons](../rules-sources.md)).
 3. **Ammunition variants** (pp. 80–81). The mechanism is built, and the five variants that change only numbers are
-   entered: high-density, shaped-charge, sabot, armor-piercing rockets and high-temperature fuel. The others each
+   entered: high-density, shaped-charge, sabot, armor-piercing rockets and high-temperature fuel. Incendiary rounds
+   and warheads are entered with their rule (less damage to fireproof armor). The others each
    need a rule ([list](../rules-sources.md)). Mixed loads and free choice of round (p. 84) follow from it.
 4. **Larger and longer counters:** heavy-duty smoke, paint and oil, ice, gas streamers (p. 79), then one-shot
    dischargers (p. 85).

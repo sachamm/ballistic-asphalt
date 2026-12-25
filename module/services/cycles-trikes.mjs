@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {componentFireMark} from "../rules/component-fire.mjs";
-import {penetrateArmor} from "../rules/combat.mjs";
+import {penetrateArmor,fireproofLessFor} from "../rules/combat.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {installedWorking, sidecarLossUpdates, armorLossFlags} from "../rules/equipment.mjs";
 import {
@@ -108,6 +108,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
     collision: Boolean(hit.collision),
     laser: Boolean(hit.laser),
     reflective: armorType.startsWith("reflective"),
+    fireproofLess: fireproofLessFor(hit, armorType),
     metalReflective: reflectiveMetal(actor.system.design.sidecarMetalFinish),
     dice: hit.dice ?? [],
     burst: Boolean(hit.burst)
@@ -196,6 +197,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       collision: false,
       laser: Boolean(hit.laser),
       reflective: data.design.armorType.startsWith("reflective"),
+      fireproofLess: fireproofLessFor(hit, data.design.armorType),
       metalReflective: reflectiveMetal(data.design.metalFinish),
       dice: hit.dice ?? [],
       burst: Boolean(hit.burst)

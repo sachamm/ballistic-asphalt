@@ -169,6 +169,7 @@ const groupsByType = {
       ["rockets","Live rockets in disposable pod","number",0,1],
       ["fireModifier","Ignition modifier","number",0,1],
       ["burnDuration","Ignition duration (turns)","number",0,1],
+      ["fireproofLess","Damage lost against fireproof armor","number",0,1],
       ["link","Linked fire group","text"]
     ] },
     { label: "BA.Ammunition", rows: resourceRows("ammunition") }
