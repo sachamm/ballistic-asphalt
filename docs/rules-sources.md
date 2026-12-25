@@ -9925,3 +9925,22 @@ Source: Compendium, second edition (1990), pp. 79 to 80. Each number was read fr
 **Not built.**
 - Joining the radar detector to a chaff dispenser so that it fires by itself (p. 90).
 - Chaff as a darkness or sight penalty for a vehicle's own radar.
+
+## Heavy-duty shock absorbers, December 25, 2026 (Issue #27)
+
+Source: Compendium, second edition (1990), p. 86. Each number was read from the page image.
+
+- $400 and 5 lb for each tire, with no space. They work only when every tire has them.
+- Every road hazard is one difficulty easier. A hazard brought down to D0 calls for no control roll.
+
+**Decisions, for Sacha to confirm.**
+- The shock absorbers are one set for the whole vehicle, priced by its tires as heavy-duty brakes are. A set
+  cannot be bought for some tires only, since it would do nothing.
+- A hazard is every control check made on the hazard crash table: obstacles, debris, dropped fields, curbs and
+  edges, weapon damage, collisions, a lost tire, and a hazard the GM enters. The page lists obstacles, debris and
+  weapons fire "and so forth". Maneuvers and braking are not hazards.
+- The one difficulty comes off before oil, ice or weather add to the hazard. A hazard brought to D0 lowers no
+  handling and has no roll, whatever the road adds.
+- A check where control is already lost, or where a lost tire forces a crash result, is not skipped.
+- A sidecar's wheel is not counted: the price follows the vehicle's own wheels, as the brake set's does.
+- The set is one part with 1 DP, as the brake set is. Destroyed, it does nothing.

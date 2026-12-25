@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Heavy-duty shock absorbers (Compendium, second edition, 1990, p. 86), for
+  worlds that allow them: one set at $400 and 5 lb a tire. Every hazard is
+  one difficulty easier, and a hazard brought to D0 has no control roll.
+  Maneuvers are not eased.
+
 - Chaff dispensers (Compendium, second edition, 1990, pp. 79-80), for worlds
   that allow them, in two sizes. The cloud lasts one second. A radar-guided
   missile, or a weapon fired by a radar sensor's automatic targeting, loses 1

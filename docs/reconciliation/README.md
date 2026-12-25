@@ -89,8 +89,8 @@ In this order, because each step unlocks more entries than the next. Page refere
    three-space turret that carries its gunner is entered (p. 82); the four-space one waits for large vehicles.
 9. **Construction options:** the lightweight frame, streamlining, sloped armor, platinum catalysts and
    superconductors are entered (pp. 50–51), and so are the plastic-core tire (p. 54), heavy-duty brakes, overdrive and the
-   heavy-duty transmission (pp. 89–90), and extra power cells and the acceleration capacitor (pp. 51–52). Still to
-   do: fitting the cells to a built vehicle.
+   heavy-duty transmission (pp. 89–90), and extra power cells and the acceleration capacitor (pp. 51–52). Heavy-duty
+   shock absorbers (p. 86) are entered. Still to do: fitting the cells to a built vehicle.
 10. **Radar and night sight:** the infrared sight, radar and long-range radar are entered (pp. 89–90), and so are
     infrared goggles (p. 46). The computer gunner is entered (p. 88), and so are the radar-guided and wire-guided
     missiles (p. 77) with the radar jammer and detector (p. 90). Automatic targeting (p. 87) and the friend-or-foe

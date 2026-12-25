@@ -267,6 +267,9 @@ PRESETS.gunnerSoftware = {name:"Computer gunner software",type:"component",flags
 // Compendium p. 51: the surge capacitor, a burst of acceleration and top speed for an electric vehicle (rules/capacitor.mjs).
 PRESETS.capacitor = {name:"Surge capacitor",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:51}}},system:{kind:"capacitor",cost:500,weight:75,spaces:1,durability:{value:1,max:1}}};
 PRESETS.heavyTransmission = {name:"Heavy-duty transmission",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"heavyTransmission",cost:0,weight:300,spaces:2,durability:{value:1,max:1}}};
+// Compendium p. 86: heavy-duty shock absorbers, one set for the whole vehicle at $400 and 5 lb a tire (priced in
+// construction.mjs), with no space. Every hazard is one difficulty easier (rules/heavy-shocks.mjs).
+PRESETS.heavyShocks = {name:"Heavy-duty shock absorber set",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:86}}},system:{kind:"heavyShocks",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 PRESETS.heavyBrakes = {name:"Heavy-duty brake set",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"heavyBrakes",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 
 // Catalog from Hell (1992): vehicle weapons and gear the present rules run from their numbers alone (#27 step 2).
