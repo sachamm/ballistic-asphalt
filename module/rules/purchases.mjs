@@ -4,6 +4,7 @@ import {AERO_KINDS,weaponType} from "./equipment.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mjs";
+import {snowTireCost} from "./snow-tires.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,SLICK,tireOptionRefusal,originalConstruction} from "./construction.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
@@ -76,7 +77,9 @@ export function tireUnitProfile(design,spec={}) {
   // A specification that names a tire describes that tire in full: one stored before slicks existed is not a
   // slick, whatever the vehicle now wears. Only an empty specification means the design's own tires.
   const slick=Boolean(spec.slick??(spec.tire===undefined?design.slick:false));
-  const refusal=tireOptionRefusal({tire,steelbelt,radial,offroad,slick});
+  // As for slicks: a named specification stored before snow tires existed is not one.
+  const snowTire=Boolean(spec.snowTire??(spec.tire===undefined?design.snowTire:false));
+  const refusal=tireOptionRefusal({tire,steelbelt,radial,offroad,slick,snowTire});
   if(refusal)throw new Error(refusal);
   const small=isCycle||body.startsWith("trike");
   let [cost,weight,dp]=TIRES[tire];
@@ -86,7 +89,9 @@ export function tireUnitProfile(design,spec={}) {
   if(offroad){cost*=1.2;weight+=small?2.5:5;}
   if(slick){cost*=SLICK.cost;weight*=SLICK.weight;dp+=SLICK.dp;}
   if(tireFireproof)cost*=2;
-  return {cost:roundCurrency(cost),weight:roundCurrency(weight),dp,spec:{tire,steelbelt,radial,offroad,tireFireproof,slick,cycle:isCycle}};
+  if(snowTire)cost+=snowTireCost(offroad);
+  // The snow mark is recorded only when set, so specifications made before snow tires existed stay the same.
+  return {cost:roundCurrency(cost),weight:roundCurrency(weight),dp,spec:{tire,steelbelt,radial,offroad,tireFireproof,slick,...(snowTire?{snowTire:true}:{}),cycle:isCycle}};
 }
 
 function weaponFeedsProfile(data) {
@@ -271,7 +276,7 @@ export function armorPlan(design,armor={},{metal=null,legacy=false}={}) {
 }
 
 // A slick marker is appended only when set, so keys recorded before slicks existed stay the same.
-export const tireKey=spec=>JSON.stringify([spec.tire,spec.steelbelt,spec.radial,spec.offroad,spec.tireFireproof,spec.cycle,...(spec.slick?["slick"]:[])]);
+export const tireKey=spec=>JSON.stringify([spec.tire,spec.steelbelt,spec.radial,spec.offroad,spec.tireFireproof,spec.cycle,...(spec.slick?["slick"]:[]),...(spec.snowTire?["snowTire"]:[])]);
 export function tireSpecKey(design) {
   return tireKey(tireUnitProfile(design).spec);
 }

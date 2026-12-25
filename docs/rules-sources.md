@@ -10332,7 +10332,34 @@ catalogue part "Tire chain set": $25 and 5 lb for each tire, no space.
 - A racing slick's extra D4 on a slippery road is worked out from the eased weather.
 
 **Not built.**
-- Snow tires (Catalog from Hell p. 85).
 - Chains on a sidecar's tire, and a set carried as cargo to be fitted during a session.
 
 Saved worlds are unchanged: a set is a new item kind, and a vehicle without one is worked out as before.
+
+## Snow tires, December 25, 2026 (Issue #27)
+
+Source: Catalog from Hell (1992), p. 85. Hidden in a world until its GM allows the publication. Entered as a tire
+option, `snowTire`, beside steelbelted, radial, off-road, fireproof and racing slick.
+
+**The rule.** Helpers are in `module/rules/snow-tires.mjs`; the weather's part of a difficulty is in
+`module/rules/conditions.mjs`.
+
+- Each tire costs $100 more, or $50 more when it is also an off-road tire. Weight, DP and handling are unchanged.
+- A racing slick cannot be a snow tire.
+- Light snow, heavy snow and ice add D2 less to a maneuver or hazard: D0, D1 and D2 in place of D2, D3 and D4.
+- Driving onto a patch laid by an ice dropper is a D1 hazard in place of D2.
+
+**Decisions.**
+- The added price is a flat sum after every other tire option, so a fireproof tire's doubling does not double it.
+- Like the other tire options it belongs to the whole set: it is chosen at the first build, or fitted and removed
+  by the paid tire type change.
+- A maneuver made while on a dropped ice patch keeps the patch's D4: the page changes only the hazard of
+  hitting the patch.
+- With tire chains as well, both count: D5 less in all.
+- Rain is not eased.
+
+**Not built.**
+- A vehicle with snow tires on only some wheels. The system records one tire specification for a vehicle.
+
+Saved worlds are unchanged: the option is new and off on every existing vehicle and stored tire, and tire keys and
+specifications recorded without it read as before.

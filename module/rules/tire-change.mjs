@@ -8,8 +8,8 @@ import {TIRES,PLASTIC_CORE,tireOptionRefusal} from "./construction.mjs";
 import {tireUnitProfile} from "./purchases.mjs";
 import {choice} from "./validation.mjs";
 
-export const TIRE_SPEC_KEYS=["tire","steelbelt","radial","offroad","tireFireproof","slick"];
-const FLAGS=["steelbelt","radial","offroad","tireFireproof","slick"];
+export const TIRE_SPEC_KEYS=["tire","steelbelt","radial","offroad","tireFireproof","slick","snowTire"];
+const FLAGS=["steelbelt","radial","offroad","tireFireproof","slick","snowTire"];
 const roundCurrency=value=>Math.round(value*100)/100;
 const flag=(value,label)=>{
   if(value===true||value==="true")return true;
@@ -63,8 +63,8 @@ export function tireTypeChange(design,tires,request={}) {
 // selected, and the quote (or the reason it is refused) for a selection.
 // Whether a stored tire's specification is the vehicle's. A tire stored before slicks existed has no slick entry
 // and is not one.
-export const sameTireSpec=(stored,current)=>Object.entries(current).every(([key,value])=>(stored?.[key]??(key==="slick"?false:undefined))===value);
-export const TIRE_OPTION_LABELS={steelbelt:"Steelbelted",radial:"Radial",offroad:"Off-road",tireFireproof:"Fireproof",slick:"Racing slick"};
+export const sameTireSpec=(stored,current)=>Object.entries(current).every(([key,value])=>(stored?.[key]??(key==="slick"||key==="snowTire"?false:undefined))===value)&&Boolean(stored?.snowTire)===Boolean(current?.snowTire);
+export const TIRE_OPTION_LABELS={steelbelt:"Steelbelted",radial:"Radial",offroad:"Off-road",tireFireproof:"Fireproof",slick:"Racing slick",snowTire:"Snow tire"};
 export function tireChangeQuote(design,tires,request) {
   try {
     const plan=tireTypeChange(design,tires,request),stored=plan.removed.length;
@@ -75,11 +75,11 @@ export function tireChangeQuote(design,tires,request) {
 // only to a vehicle already on it, so it can be taken off.
 export const TIRE_TYPE_LABELS={standard:"standard",reinforced:"reinforced",resistant:"resistant",solid:"solid",plasticCore:"plastic core"};
 export const offeredTireTypes=(current,{plasticCoreAllowed=true}={})=>Object.keys(TIRES).filter(value=>value!==PLASTIC_CORE||plasticCoreAllowed||current===PLASTIC_CORE);
-export function tireChangeOffer(design,tires,{slickAllowed=true,plasticCoreAllowed=true}={}) {
+export function tireChangeOffer(design,tires,{slickAllowed=true,plasticCoreAllowed=true,snowAllowed=true}={}) {
   const current=currentTireSpec(design);
   return {
     types:offeredTireTypes(current.tire,{plasticCoreAllowed}).map(value=>({value,label:TIRE_TYPE_LABELS[value],selected:value===current.tire})),
-    options:FLAGS.filter(key=>key!=="slick"||slickAllowed||current.slick).map(key=>({key,label:TIRE_OPTION_LABELS[key],checked:current[key]})),
+    options:FLAGS.filter(key=>(key!=="slick"||slickAllowed||current.slick)&&(key!=="snowTire"||snowAllowed||current.snowTire)).map(key=>({key,label:TIRE_OPTION_LABELS[key],checked:current[key]})),
     quote:tireChangeQuote(design,tires,current)
   };
 }
