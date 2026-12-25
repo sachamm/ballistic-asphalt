@@ -106,10 +106,30 @@ test("in play a trip with a sensor on uses more charge, and only a working senso
   const plain=Math.ceil(full/2),hours=100/(top/2),extra=Math.ceil(30*hours-1e-9);
   await command("service",a,{operation:"trip",miles:100,speed:top/2,sensors:["irSight","radar"]});
   assert.equal(a.system.power.value,full-plain-extra);
-  assert.ok(a.system.service.log.at(-1).target.includes(`(${extra} for infrared sight and radar)`));
+  assert.ok(a.system.service.log.at(-1).target.includes(`(${extra} for infrared sight, radar)`));
+  // Too far with the sensors on: the range given counts them. A bad speed or a bad list is reported as such.
+  const now=a.system.power.value,far=Math.floor(now/(full*0.5/100+30/(top/2))+1e-9);
+  await assert.rejects(command("service",a,{operation:"trip",miles:far+5,speed:top/2,sensors:["irSight","radar"]}),error=>error.message.includes(`about ${far} miles at ${top/2} mph with those sensors on`));
+  await assert.rejects(command("service",a,{operation:"trip",miles:10,speed:0,sensors:["radar"]}),/Speed/);
+  await assert.rejects(command("service",a,{operation:"trip",miles:10,speed:top,sensors:{radar:true}}),/sensors that stay on/);
+  assert.equal(a.system.power.value,now);
   await assert.rejects(command("service",a,{operation:"trip",miles:1,speed:top,sensors:["longRadar"]}),/no working long-range radar/);
   const left=a.system.power.value;
   await command("service",a,{operation:"trip",miles:1,speed:top});
   assert.equal(a.system.power.value,left-Math.ceil(full/100),"no sensor on, no extra use");
   void saved;
+});
+
+test("in play radar helps the grenade launcher as it does an aimed shot",async()=>{
+  allow();
+  const {encounter}=await import("../module/services/gameplay.mjs");
+  const p=driver("Gunner"),car=vehicle("Car",p);game.actors.push(p,car);
+  await car.createEmbeddedDocuments("Item",[structuredClone(PRESETS.grenadeLauncher)]);
+  const launcher=car.items.find(item=>item.system.kind==="grenadeLauncher");
+  token(car,0,500,0);canvas.scene=scene;
+  await command("preset",car,{preset:"radar"});
+  await command("loadGrenadeLauncher",car,{itemId:launcher.id,rounds:["fragmentation"]});await command("build",car);
+  await command("setNightCombat",null,{enabled:true});await command("start");
+  await command("fireGrenadeLauncher",car,{itemId:launcher.id,x:0.25,y:2});
+  assert.equal(encounter().grenades.at(-1).modifiers.visibility,-2);
 });

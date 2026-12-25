@@ -32,12 +32,14 @@ export function vehicleSensors(items) {
 // The firer's own night entry: nothing with the infrared sight.
 export const sensedNight=(night,sensors)=>sensors?.infrared?0:finite(night,"Night modifier");
 // The entry for bad sight (night, fog, heavy rain), one better with radar.
-export const radarSight=(entry,sensors)=>sensors?.radar&&finite(entry,"Sight modifier")<0?entry+RADAR_RELIEF:entry;
+export const radarSight=(entry,sensors)=>sensors?.radar&&finite(entry,"Sight modifier")<0?Math.min(0,entry+RADAR_RELIEF):entry;
 // Power units the chosen sensors draw over a trip of `hours`, rounded up to a unit. `kinds` are the ones left on.
 export function sensorTripPower(items,kinds,hours) {
   finite(hours,"Hours",{min:0});
   if(!Array.isArray(kinds)||kinds.some(kind=>!SENSOR_KINDS.includes(kind))||new Set(kinds).size!==kinds.length)throw new Error("Choose the vehicle's sensors that stay on for the trip.");
   const working=workingSensors(items),missing=kinds.find(kind=>!working.includes(kind));
   if(missing)throw new Error(`This vehicle has no working ${SENSORS[missing].label}.`);
-  return Math.max(0,Math.ceil(kinds.reduce((total,kind)=>total+SENSORS[kind].drain,0)*hours-1e-9));
+  return Math.max(0,Math.ceil(sensorDrain(kinds)*hours-1e-9));
 }
+// Power units an hour for these sensors together.
+export const sensorDrain=kinds=>kinds.reduce((total,kind)=>total+SENSORS[kind].drain,0);
