@@ -57,6 +57,8 @@ test("a problem leads to the field that causes it, or to the next one still open
   assert.deepEqual(target("Interior space exceeded."),["system.design.body","Body"]);
   assert.deepEqual(target("Allocate one driver and count each gunner among the crew."),["person","Crew"]);
   assert.deepEqual(target("Cycles use front and rear armor and weapon mounts only."),["system.armor.right.max","Left: Maximum"],"the side that has armor");
+  const ends=form([field("system.armor.front.max","5"),field("system.armor.rear.max","0")]);
+  assert.equal(designErrorControl(ends,"Bumper spikes need armor on their facing.").control.name,"system.armor.rear.max","the end without armor");
   assert.deepEqual(target("Install only one brush blade."),["equipment","Equipment"]);
   assert.equal(designErrorControl(form([]),"Install only one brush blade."),null,"nothing here can be edited");
 });

@@ -50,9 +50,10 @@ export function designErrorControl(root,message) {
       const control=root.querySelector('[data-input="person"]');
       if(usable(control))return {control,label:"Crew"};
     } else if(cause==="armor") {
-      const spikes=/^Bumper|^A brush/.test(message),faces=spikes?["front"]:CYCLE_FACES,layers=["max","metalMax"];
-      const inputs=faces.flatMap(face=>layers.map(layer=>named(`system.armor.${face}.${layer}`))).filter(usable);
-      const control=spikes?inputs[0]:inputs.find(input=>Number(input.value)>0);
+      // Bumper spikes and a brush blade need armor on an end that has none; a cycle has armor on a side it cannot use.
+      const bare=/^Bumper|^A brush/.test(message),faces=!bare?CYCLE_FACES:/^Bumper/.test(message)?["front","rear"]:["front"];
+      const sides=faces.map(face=>["max","metalMax"].map(layer=>named(`system.armor.${face}.${layer}`)).filter(usable));
+      const control=bare?sides.find(inputs=>inputs.length&&inputs.every(input=>!(Number(input.value)>0)))?.[0]:sides.flat().find(input=>Number(input.value)>0);
       if(control)return {control,label:designFieldLabel(control)};
     } else {
       const control=named(DESIGN+cause);

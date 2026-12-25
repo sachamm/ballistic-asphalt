@@ -110,7 +110,7 @@ function designerRun({steps,searchCleared}) {
   same([cleared.errors,cleared.linked,cleared.spaces],[["Budget exceeded."],["budget"],"13 / 14 spaces"],"after Space cleared the first problem");
   same(down.focus,"preset","Down Arrow in the search went to");
   same([escaped.focus,searchCleared],["equipmentSearch",true],"Escape in the search left focus and a cleared box");
-  return {failures,measurements:10};
+  return {failures,measurements:11};
 }
 
 // Presses a key until focus leaves the page (`next` returns null) or comes back
