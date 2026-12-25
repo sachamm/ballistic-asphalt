@@ -7,8 +7,8 @@ export const GRENADE_LAUNCHER_ROUND_WEIGHT = 4;
 export const IMPACT_FUSE_COST = 50;
 
 // Supported payloads match module/services/grenades.mjs and Classic (2014) p. 36.
-// Concussion is applied automatically (#19, p. 35 price $40); the other
-// status grenades (flash/irritant/foam) stay excluded.
+// Concussion and flash are applied automatically (#19; p. 35 $40, p. 36
+// $150); the other status grenades (irritant/foam) stay excluded.
 export const SUPPORTED_LAUNCHER_GRENADES = Object.freeze({
   concussion: 40,
   flash: 150,

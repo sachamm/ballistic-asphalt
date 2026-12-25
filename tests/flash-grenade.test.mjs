@@ -101,6 +101,17 @@ describe("through the real commands",()=>{
     assert.match(report,/blinded driver, maneuver at \+D3/);
     assert.equal(b.system.turnState.maneuver,4);
   });
+  test("a driver blinded by a flash brakes hard at +D3",async()=>{
+    const q=driver("Dark driver"),b=vehicle("Dark car",q);game.actors.push(q,b);canvas.scene=scene;
+    const darkToken=token(b,0,0,180);b.system.speed=30;
+    await command("setNightCombat",null,{enabled:true});await command("start");
+    await command("move",b,{tokenUuid:darkToken.uuid,kind:"straight",distance:1});
+    q.system.personalEffects={...noEffects,blind:10};
+    await command("next");
+    // 30 to 10 mph is a 20 mph deceleration: D2, plus D3.
+    assert.match(await command("speed",b,{speed:10}),/blinded driver, D2\+3/);
+    assert.equal(b.system.turnState.maneuver,5);
+  });
   test("a gunner blinded both by a flash and a searchlight fires at one -10",async()=>{
     const drv=driver("Van driver"),gunner=driver("Tripod gunner"),spot=driver("Spotter");
     const van=vehicle("Van",drv),lampCar=vehicle("Lamp car",spot);
@@ -121,7 +132,7 @@ describe("through the real commands",()=>{
 // ---- The resolver on its own: vehicles, riders, openings ----------------------
 // A cycle with a rider and an attached sidecar's passenger, its counter centred
 // 1 in east of the blast; 300 px to the inch.
-function cycleScene({walls=[],night=true,inside=false}={}) {
+function cycleScene({walls=[],night=true,inside=false,blocker=false}={}) {
   const people=[{id:"rider",uuid:"Actor.rider",name:"Rider",type:"driver",system:{onFoot:false,seatedVehicle:"Actor.cycle"},items:[]},{id:"sidecar",uuid:"Actor.sidecar",name:"Passenger",type:"driver",system:{onFoot:false,seatedVehicle:"Actor.cycle"},items:[]}];
   const car={id:"driver",uuid:"Actor.driver",name:"Driver",type:"driver",system:{onFoot:false,seatedVehicle:"Actor.car"},items:[]};people.push(car);
   const cycle={uuid:"Actor.cycle",name:"Cycle",type:"vehicle",system:{design:{body:"cycleMedium",sidecar:"light"},crew:[{actorId:"rider",role:"driver"},{actorId:"sidecar",role:"passenger"}],sidecar:{attached:true,passengerId:"sidecar"},tires:[],armor:{}}};
@@ -129,6 +140,8 @@ function cycleScene({walls=[],night=true,inside=false}={}) {
   const sceneDoc={id:"s1",grid:{size:100,distance:5},width:0,height:0,walls:{contents:walls},tokens:{contents:[
     {uuid:"Scene.s1.Token.c",actor:cycle,actorLink:true,rotation:0,shape:{pose:{x:6,y:5,rotation:0},length:0.5,width:0.25,scale:300}},
     {uuid:"Scene.s1.Token.s",actor:sedan,actorLink:true,rotation:0,shape:{pose:{x:5,y:6.5,rotation:0},length:1,width:0.5,scale:300}}]},drawings:[]};
+  // An empty van parked between the blast and the cycle.
+  if(blocker)sceneDoc.tokens.contents.push({uuid:"Scene.s1.Token.v",actor:{uuid:"Actor.van",name:"Van",type:"vehicle",system:{design:{body:"van"},crew:[],tires:[],armor:{}}},actorLink:true,rotation:0,shape:{pose:{x:5.5,y:5,rotation:0},length:0.4,width:0.4,scale:300}});
   globalThis.game={scenes:{get:id=>id==="s1"?sceneDoc:undefined},actors:{get:id=>people.find(entry=>entry.id===id),find:fn=>people.find(fn)}};
   const grenade={id:"g1",actor:"Actor.thrower",scene:"s1",type:"flash",fuse:"impact",status:"landed",landsAt:0,detonatesAt:0,origin:{x:0,y:5},position:{x:5,y:5},...(inside?{insideVehicle:"Actor.car"}:{})};
   const state={id:"e1",active:true,turn:2,phase:1,participants:[],pending:[],grenades:[grenade],nightCombat:night};
@@ -148,6 +161,9 @@ test("a solid wall or vehicle counter blocks the line; an open door, a window or
   const walled=cycleScene({walls:[line({id:"w1",sight:20})]});
   await resolveGrenades(walled.state,walled.deps);
   assert.deepEqual(blinded(walled.state).map(([uuid])=>uuid),["Actor.driver"],"the wall stands only between the blast and the cycle");
+  const parked=cycleScene({blocker:true});
+  await resolveGrenades(parked.state,parked.deps);
+  assert.deepEqual(blinded(parked.state).map(([uuid])=>uuid),["Actor.driver"],"a vehicle counter between blocks the line");
   for(const wall of [{id:"d1",sight:20,door:1,ds:1},{id:"w0",sight:0},{id:"w10",sight:10},{id:"w30",sight:30,threshold:{sight:5}}]) {
     const open=cycleScene({walls:[line(wall)]});
     await resolveGrenades(open.state,open.deps);

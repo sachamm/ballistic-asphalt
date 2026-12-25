@@ -454,6 +454,7 @@ async function flash(grenade,scene,state,deps,{inside=null}={}) {
   } else {
     const scale=scene.grid.size*15/scene.grid.distance,gaps=new Set(openings(scene,levels).map(gap=>gap.id));
     const solid=obstacles(scene,deps.tokenPose,null,levels).filter(segment=>!gaps.has(segment.id)),aboard=aboardUuids(scene,state);
+    // Every command and phase-end path passes roadZones; only isolated resolver tests omit it.
     const clouds=deps.roadZones?sceneCloudVolumes(scene,scale,deps.roadZones,{state,kinds:["smoke","paint"]}):[];
     // The line runs from the blast on the ground to the eyes: 5 ft for a person
     // on foot, the body height for people aboard a vehicle.
