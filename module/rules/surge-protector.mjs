@@ -19,8 +19,10 @@ export function surgeLosses(items,ids) {
 }
 // The item updates that give saved parts their DP back once a fitted power plant works again. A saved part repaired
 // in the meantime only loses its mark.
+// A saved part packed as cargo is no longer wired in: its mark is dropped and it stays at the DP it shows.
 export function surgeRestorations(items) {
   const fitted=items.filter(item=>dataOf(item).location!=="cargo");
-  if(!fitted.some(item=>dataOf(item).kind==="plant"&&(dataOf(item).durability?.value??0)>0))return [];
-  return fitted.filter(item=>(dataOf(item).surgeHeld??0)>0).map(item=>({_id:idOf(item),"system.surgeHeld":0,...(dataOf(item).durability.value<=0?{"system.durability.value":Math.min(dataOf(item).surgeHeld,dataOf(item).durability.max??dataOf(item).surgeHeld)}:{})}));
+  const packed=items.filter(item=>dataOf(item).location==="cargo"&&(dataOf(item).surgeHeld??0)>0).map(item=>({_id:idOf(item),"system.surgeHeld":0}));
+  if(!fitted.some(item=>dataOf(item).kind==="plant"&&(dataOf(item).durability?.value??0)>0))return packed;
+  return [...packed,...fitted.filter(item=>(dataOf(item).surgeHeld??0)>0).map(item=>({_id:idOf(item),"system.surgeHeld":0,...(dataOf(item).durability.value<=0?{"system.durability.value":Math.min(dataOf(item).surgeHeld,dataOf(item).durability.max??dataOf(item).surgeHeld)}:{})}))];
 }
