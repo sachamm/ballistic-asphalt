@@ -54,9 +54,9 @@ async function step(request,interrupt) {
 }
 
 export const cases=["move","invalid","declaration","mutualFire","miss","tokenFailure","lostReply"];
-// `interrupt(target,patch)` overrides the case's own fault. It may return
-// "failed", "lost" or "cancelled" (see capture), or alter the patch to model a
-// faulty writer.
+// `interrupt(target,patch)` runs before the case's own fault, which still
+// applies to any write it returns nothing for. It may return "failed", "lost"
+// or "cancelled" (see capture), or alter the patch to model a faulty writer.
 export async function adapterTrace(kind,{interrupt}={}) {
   if(!cases.includes(kind))throw new Error("Unknown adapter trace");
   resetGameplay();
@@ -71,7 +71,7 @@ export async function adapterTrace(kind,{interrupt}={}) {
   };
   const initial=worldSnapshot(),steps=[];
   async function run(action,actor,payload={},fault) {
-    steps.push(await step({action,actorUuid:actor?.uuid,payload:{phase:phaseKey(saved),...payload}},interrupt??fault));
+    steps.push(await step({action,actorUuid:actor?.uuid,payload:{phase:phaseKey(saved),...payload}},(target,patch)=>interrupt?.(target,patch)??fault?.(target,patch)));
   }
   const BaseRoll=Roll;
   try {
