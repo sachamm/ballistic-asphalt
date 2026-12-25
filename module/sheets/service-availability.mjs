@@ -42,7 +42,7 @@ export function serviceAvailabilityText({vehicle,user,active,encounterRules,sele
     // The dispatcher then requires an owned vehicle before the service runs.
     const owned=vehicle.testUserPermission?.(user,"OWNER")?null:{reason:"You must own this vehicle.",remedy:""};
     const result=admissionBlocker([mechanic,destination?.actor??destination])??owned??serviceBlocker({
-      user,active,operation:selection.operation,target:selection.target,tire:Number(selection.tire??0)-1,tools:selection.tools,
+      vehicle,user,active,operation:selection.operation,target:selection.target,tire:Number(selection.tire??0)-1,tools:selection.tools,
       items:vehicle.items.contents,system:vehicle.system,mechanic,destination,vehicleUuid:vehicle.uuid,designFor
     });
     return result?`${PREFIX}${sentence(result)}`:"";

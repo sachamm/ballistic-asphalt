@@ -147,10 +147,10 @@ test("no inventory service starts while armor is over its record, armor or not",
   await assert.rejects(command("service",a,{...mech,operation:"salvageTire",target:"tire:0"}),error=>error.message===ARMOR_EXCEEDS_RECORD);
 });
 
-test("taking armor off runs the design check before the roll",async()=>{
+test("taking armor off runs the design check before the roll, refusing an error the removal adds",async()=>{
   const {a,p}=await car();
   const rolls=[];
-  await assert.rejects(removeArmor(a,{section:"body",facing:"front",layer:"plastic",points:3,tools:"basic"},p,async formula=>{rolls.push(formula);return {total:6};},null,()=>({valid:false,errors:["A design rule refuses this."]})),/A design rule refuses this\./);
+  await assert.rejects(removeArmor(a,{section:"body",facing:"front",layer:"plastic",points:3,tools:"basic"},p,async formula=>{rolls.push(formula);return {total:6};},null,(items,armor)=>armor?{valid:false,errors:["A design rule refuses this."]}:{valid:true,errors:[]}),/A design rule refuses this\./);
   assert.deepEqual(rolls,[]);
 });
 
@@ -178,7 +178,8 @@ test("the sheet shows refit controls to the owner, keeps GM corrections GM-only 
   assert.match(template,/\{\{#if gm\}\}<option value="garage">Garage<\/option>\{\{\/if\}\}/);
   assert.match(template,/\{\{#if gm\}\}\{\{#if plantDrowned\}\}<div class="ba-buttons"><button type="button" data-action="clearDrowned">/);
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
-  assert.match(sheet,/refitAllowed:vehicle&&refitRefusal\(document,game\.user\)===null,gmConnected:Boolean\(game\.users\?\.activeGM\)/);
+  assert.match(sheet,/refitAllowed:vehicle&&refitRefusal\(document,game\.user\)===null,gmConnected:this\._gmConnected/);
+  assert.match(sheet,/this\._gmConnected=Boolean\(game\.users\?\.activeGM\);/);
   // The owner can choose what to buy: the preset selector is shown to them after the first build too.
   assert.match(sheet,/presetAllowed:mayAddEquipment\(document,game\.user\)\|\|game\.user\.isGM\|\|refitRefusal\(document,game\.user\)===null/);
   assert.match(sheet,/mechanics:game\.actors\.filter\(actor=>actor\.type==="driver"&&mechanicRefusal\(actor,game\.user\)===null\)/);

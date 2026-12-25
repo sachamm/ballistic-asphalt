@@ -5870,7 +5870,49 @@ GM-only."
   authoritative.
 - **Taking armor off runs the design check.** It now checks the design
   before and after the roll, so a removal can't leave a vehicle that won't
-  build.
+  build. The follow-up below narrows this to errors the removal adds.
 
 Tests: `tests/player-refit.test.mjs`, and the earlier player refusals in the
 purchase, service and sale tests, which now check a non-owner instead.
+
+### Follow-up: new copies, imports, removal checks and the sheet (Issue #23)
+
+These are the orchestrator's requests and our choices, not new rulings from
+Sacha. Garage work stays GM-only while question 55 is open.
+
+- **New vehicles start with an empty service record.** When a player who may
+  create actors makes a vehicle (a compendium import, a duplicate or a plain
+  create), its service funds, ledger, refit time, history, parts inventory,
+  stored armor and pending replacements are cleared, with a notice. The rest
+  of the vehicle is kept. Clearing was chosen over refusing so an honest
+  player can still import or copy a car. The GM's creations, and the system's
+  own (the practice scene, which is GM-only), keep their service record.
+- **Import Data keeps the vehicle's own service.** Foundry's Import Data into
+  an existing actor saves with `noHook`, so the `preUpdateActor` lock never
+  saw it. For a player, the imported service is set back to the vehicle's
+  current one, with a notice, and the other locks then apply: a vehicle that
+  isn't built takes the rest of the import, and a built one refuses it as a
+  record change, as an ordinary edit would be refused. Any other way of
+  replacing the whole system is still refused by `LOCKED_SERVICE`.
+- **Where this runs.** Both rules are in `VehicleData._preCreate` and
+  `_preUpdate` (`module/data-models/records.mjs`, with the helpers in
+  `module/rules/record-locks.mjs` and `module/services/record-locks.mjs`).
+  Foundry calls these on every create and update, with or without `noHook`.
+  They still run on the client making the change, so they are trusted-client
+  checks like the other locks: a modified client can skip them. The GM's
+  commands and checks stay authoritative.
+- **Taking armor off a vehicle that already fails the design.** The removal
+  is refused only for design errors it would add, compared by message with
+  the vehicle's current errors. Taking armor off an overloaded vehicle, for
+  example, is allowed and may be what fixes it.
+- **The sheet's explanations use the services' own check.** The purchase and
+  service readiness mirrors call `refitRefusal`, so they can't drift from
+  the services.
+- **The no-GM notice follows GMs.** Open vehicle sheets re-render when a user
+  connects or disconnects, or a role changes, if the notice they show is out
+  of date.
+
+Tests: `tests/refit-followups.test.mjs`. It includes a test of the owner's
+prepared sheet context (`_prepareContext`) under the gameplay fixture.
+Handlebars isn't a project dependency, so the template itself is still checked
+by pattern rather than rendered.

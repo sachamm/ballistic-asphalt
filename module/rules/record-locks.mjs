@@ -3,6 +3,7 @@
 // design, build, fight, then repair/refit and fight again: armor and components change after the build only through
 // the campaign services (buy, install from inventory, sell, take off), and the vehicle's structure does not change.
 // Pure helpers only; the hooks in module/services/record-locks.mjs apply them to document saves.
+import {FUNDS_LEDGER_VERSION} from "./funds-ledger.mjs";
 const FACINGS=["front","rear","left","right","top","underbody"];
 const SECTIONS={body:"armor",sidecar:"sidecarArmor"};
 
@@ -104,7 +105,8 @@ export const LOCKED_SERVICE="A vehicle's service funds, ledger and parts invento
 export function vehicleUpdateRefusal(actor,changes,user,options={}) {
   if(actor?.type!=="vehicle"||user?.isGM)return null;
   const paths=changedSystemPaths(changes,options);
-  if(touches(paths,["service"]))return LOCKED_SERVICE;
+  const keptService=serviceUnchanged(actor,changes,options);
+  if(!keptService&&touches(paths,["service"]))return LOCKED_SERVICE;
   if(!actor.system?.initialized)return null;
   if(embeddedChange(changes)||touches(paths,VEHICLE_RECORD_FIELDS))return LOCKED_VEHICLE_RECORD;
   if(paths.some(path=>/^(armor|sidecarArmor)(\.|$)/.test(path))||touches(paths,[...CALCULATED_VEHICLE_FIELDS,...LIVE_VEHICLE_FIELDS]))return LOCKED_VEHICLE_FIELD;
@@ -120,3 +122,42 @@ export function itemUpdateRefusal(item,changes,user,options={}) {
 export function itemPresenceRefusal(item,user) {
   return builtParent(item)&&!user?.isGM?LOCKED_ITEM_ADD:null;
 }
+
+// --- New copies and JSON imports of a vehicle (issue #23 follow-up) -------------------------------------------------
+// The update lock above covers ordinary saves. A non-GM who may create actors could still make a vehicle carrying
+// service funds, ledger entries or stored parts (a compendium import, a duplicate, Actor.create), then spend them or
+// move the stock to another car; and Foundry's "Import Data" into an existing actor saves with noHook, so the
+// preUpdateActor hook never sees it. VehicleData's _preCreate and _preUpdate, which run on both paths, apply these.
+// An honest player importing or copying a car keeps the car: only its service record starts empty.
+export const emptyService=()=>({fundsBase:0,ledger:{},ledgerVersion:FUNDS_LEDGER_VERSION,minutes:0,log:[],salvaged:[],replacements:[],armorStock:[]});
+const filled=value=>Array.isArray(value)?value.length>0:value&&typeof value==="object"?Object.keys(value).length>0:Boolean(value);
+// Whether a service record holds anything: funds, ledger entries, refit time, history, stored parts or replacements.
+export const serviceCarried=service=>Boolean(service)&&["fundsBase","ledger","minutes","log","salvaged","replacements","armorStock"].some(key=>filled(service[key]));
+export const SERVICE_CLEARED_ON_CREATE="The new vehicle's service funds, ledger, parts inventory and pending replacements start empty; only the GM creates a vehicle with service money or stock.";
+export const SERVICE_KEPT_ON_IMPORT="Imported data does not change a vehicle's service funds, ledger or parts inventory; the vehicle keeps its own. Only the GM imports them.";
+// The empty service record a non-GM's new vehicle gets, or null when nothing needs clearing.
+export function createdVehicleService(source,user) {
+  if(user?.isGM||!serviceCarried(source?.service))return null;
+  return emptyService();
+}
+// A non-recursive update replaces system outright (Foundry's Import Data does this). For a non-GM, the incoming
+// service is set back to the vehicle's current one, so the import changes everything else it may and no money or
+// stock. Returns true when it changed the incoming data. Other forms of replacing system are left to the lock.
+export function keepServiceOnReplace(actor,changes,user,options={}) {
+  if(actor?.type!=="vehicle"||user?.isGM||options?.recursive!==false||!plain(changes?.system))return false;
+  const current=actor._source?.system?.service??actor.system?.service;
+  if(sameValue(changes.system.service,current))return false;
+  changes.system.service=structuredClone(current);
+  return true;
+}
+function sameValue(a,b) {
+  if(a===b)return true;
+  if(Array.isArray(a)||Array.isArray(b))return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((value,index)=>sameValue(value,b[index]));
+  if(!a||!b||typeof a!=="object"||typeof b!=="object")return false;
+  const keys=Object.keys(a);
+  return keys.length===Object.keys(b).length&&keys.every(key=>Object.hasOwn(b,key)&&sameValue(a[key],b[key]));
+}
+// Whether this update leaves the service record as it is: a whole-system replacement carrying the current service.
+const serviceUnchanged=(actor,changes,options)=>options?.recursive===false&&plain(changes?.system)
+  &&!Object.keys(changes).some(key=>key!=="system"&&bare(key).split(".")[0]==="system")
+  &&sameValue(changes.system.service,actor?._source?.system?.service??actor?.system?.service);

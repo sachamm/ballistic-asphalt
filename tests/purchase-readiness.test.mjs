@@ -19,7 +19,7 @@ async function fixture({funds=5000,level=3,build=true}={}) {
 }
 const ACTION={weapon:"purchaseWeapon",accessory:"purchaseAccessory"};
 const explain=(f,kind,payload,user=gm)=>purchaseBlocker({
-  kind,user,active:encounter().active,preset:payload.preset,mount:payload.mount,corner:payload.corner,tools:payload.tools,
+  kind,vehicle:f.car,user,active:encounter().active,preset:payload.preset,mount:payload.mount,corner:payload.corner,tools:payload.tools,
   items:f.car.items.contents,system:f.car.system,mechanic:game.actors.get(payload.person),designFor:items=>designFor(f.car,items),
   accessoryPart:part=>accessoryPurchasePart(f.car,part),accessoryQuote:part=>accessoryPurchaseQuote(f.car,part)
 });
