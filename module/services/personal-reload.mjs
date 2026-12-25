@@ -5,7 +5,8 @@ import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {personalClip,installedClipBulk} from "../rules/personal-equipment.mjs";
 import {personalLauncherItem,personalLauncherClip,personalLauncherRounds} from "../rules/personal-grenade-launcher.mjs";
 import {personalReloadVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
-import {privately,amendError} from "./gm-notice.mjs";
+import {privately,amendError,gmNotice,failureText} from "./gm-notice.mjs";
+import {confirmedWrite} from "./evening-out.mjs";
 import {savePerson,tryPerson} from "./person-update.mjs";
 import {countersOn,encounterCounters} from "./encounter-scene.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
@@ -74,7 +75,7 @@ export async function finishPersonalReload(person,state,{tokenPose,reset=false}=
   const operation=person.system.personalOperation??{};if(operation.kind||!operation.encounter||operation.owner!==person.uuid)return;
   if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
   const helper=operation.helper?await fromUuid(operation.helper):null;
-  let report;
+  let report,kept="";
   try {
     if(reset||operation.encounter!==state.id)throw new Error("unfinished action cleared for the new encounter");
     if(!controlsAvailable(person.system)||helper&&!controlsAvailable(helper.system))throw new Error("a reloader is incapacitated");
@@ -84,7 +85,13 @@ export async function finishPersonalReload(person,state,{tokenPose,reset=false}=
     const loaded={"system.ammunition":{value:clip.system.ammunition.value,max:clip.system.ammunition.max},"system.clipType":expected.system.clipType,"system.ge":nextBulk};
     if(shell) {
       await privately("the reloaded weapon could not be confirmed saved",()=>weapon.update(loaded));
-      await privately("the spare shell could not be confirmed removed",()=>person.deleteEmbeddedDocuments("Item",[clip.id]));
+      // Read back (#35): a refused update loads nothing and keeps the shell; a shell that outlives a loaded weapon is named.
+      if(weapon.system.ammunition.value!==loaded["system.ammunition"].value||(weapon.system.clipType||"standard")!==(loaded["system.clipType"]||"standard"))throw new Error("the reloaded weapon was not confirmed saved; the spare shell is kept");
+      const name=clip.name,gone=await confirmedWrite(()=>person.deleteEmbeddedDocuments("Item",[clip.id]),()=>!person.items.get(clip.id));
+      if(!gone.saved) {
+        if(gone.error)gmNotice(`${person.name}: the spare shell ${name} could not be removed after the reload (${failureText(gone.error)}).`);
+        kept=`, but ${name} is still recorded (${gone.error?"the GM has the reason":"the deletion was refused"}): the GM removes it by hand`;
+      }
     } else {
       // The two clips change places, a launcher's with their grenades in load order.
       const launcher=personalLauncherItem(weapon),oldLoad=[...(weapon.system.grenadeRounds??[])],newLoad=[...(clip.system.grenadeRounds??[])],newRounds=clip.system.ammunition.value,newCapacity=clip.system.ammunition.max;
@@ -98,7 +105,7 @@ export async function finishPersonalReload(person,state,{tokenPose,reset=false}=
       // Foundry drops a hook-cancelled Item from the write without an error, so both are read back.
       if(!reads(weapon,newRounds,newCapacity,expected.system.clipType,newLoad)||!reads(clip,oldRounds,oldCapacity,oldType,oldLoad))throw new Error("the clip exchange was not confirmed saved; check both ammunition records");
     }
-    report=`${person.name}: reload completed; ${weapon.system.ammunition.value} rounds in ${weapon.name}${shell?"; spare shell consumed":`; removed clip retains ${oldRounds} rounds`}.`;
+    report=`${person.name}: reload completed; ${weapon.system.ammunition.value} rounds in ${weapon.name}${shell?`; spare shell consumed${kept}`:`; removed clip retains ${oldRounds} rounds`}.`;
   } catch(error){report=`${person.name}: reload cancelled; ${error.message}.`;}
   for(const actor of [person,helper].filter(Boolean))if(actor.system.personalOperation?.owner===person.uuid)await actor.update({"system.personalOperation":replace({})});
   return report;

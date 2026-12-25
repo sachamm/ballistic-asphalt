@@ -9,7 +9,7 @@ import {choice} from "../rules/validation.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {armoredVestCompatible} from "../rules/personal-vests.mjs";
 import {chargeCampaign} from "./funds.mjs";
-import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
+import {savePerson,tryPerson,itemPatch,addPersonItem,removePersonItem} from "./person-update.mjs";
 export async function personalEquipment(actor,action,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change the loadout.");
   if(state.active)throw new Error("Change personal loadouts between encounters.");
@@ -29,7 +29,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
     if(launcher&&clip.system.ammunition.value!==clip.system.ammunition.max)throw new Error(`List the clip's ${clip.system.ammunition.max} grenades in load order.`);
     if(personalLoad([...actor.items.contents,clip],personalCarryLimit(actor.system))>personalCarryLimit(actor.system))throw new Error(`The spare exceeds the ${personalCarryLimit(actor.system)}-GE carrying limit.`);
     if(action==="buyPersonalClip")await chargeCampaign(actor,{cost:clip.system.cost,kind:"personalPurchase",name:clip.name,insufficient:`Insufficient campaign funds; loaded spare costs $${clip.system.cost}.`});
-    await actor.createEmbeddedDocuments("Item",[clip]);return `${actor.name}: ${clip.name} added${action==="buyPersonalClip"?` for $${clip.system.cost}`:" during setup"}.`;
+    await addPersonItem(actor,clip,action==="buyPersonalClip"?clip.system.cost:0);return `${actor.name}: ${clip.name} added${action==="buyPersonalClip"?` for $${clip.system.cost}`:" during setup"}.`;
   }
   if(action==="refillPersonal") {
     const item=actor.items.get(payload.itemId),data=item?.system,preset=PERSONAL_PRESETS[data?.personalProfile];
@@ -54,7 +54,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
     if(item.system.personalVision&&item.system.wearMode==="worn")throw new Error("Remove this face equipment before removing its loadout record.");
     if(item.system.kind==="personalPortableMedikit"&&item.system.wearMode==="worn")throw new Error("Take off this portable medical kit before removing its loadout record.");
     if(item.system.kind==="personalFieldRadio"&&item.system.wearMode==="worn")throw new Error("Take off this field radio before removing its loadout record.");
-    await actor.deleteEmbeddedDocuments("Item",[item.id]);return `${actor.name}: ${item.name} removed from the loadout; no sale proceeds credited.`;
+    await removePersonItem(actor,item);return `${actor.name}: ${item.name} removed from the loadout; no sale proceeds credited.`;
   }
   const preset=foundry.utils.deepClone(requireAllowedPreset(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")],worldPublications()));
   if(preset.system.kind==="personalGrenade") {const config=grenadeFuseConfig({fuse:payload.impactFuse===true?"impact":"timer",delay:payload.grenadeDelay??1,baseCost:preset.system.cost});preset.system.grenadeDelay=config.delay;preset.system.grenadeFuse=config.fuse;preset.system.cost=config.totalCost;}
@@ -66,5 +66,5 @@ export async function personalEquipment(actor,action,payload,state,user) {
   if(personalLoad([...actor.items.contents,preset],personalCarryLimit(actor.system))>personalCarryLimit(actor.system))throw new Error(`This loadout exceeds the ${personalCarryLimit(actor.system)===6?"six":5}-GE carrying limit.`);
   const price=personalLoadedPrice(preset);
   if(action==="buyPersonal")await chargeCampaign(actor,{cost:price,kind:"personalPurchase",name:preset.name,insufficient:`Insufficient campaign funds; loaded cost is $${price}.`});
-  await actor.createEmbeddedDocuments("Item",[preset]);return `${actor.name}: ${preset.name} added${action==="buyPersonal"?` for $${price}`:" during loadout setup"}.`;
+  await addPersonItem(actor,preset,action==="buyPersonal"?price:0);return `${actor.name}: ${preset.name} added${action==="buyPersonal"?` for $${price}`:" during loadout setup"}.`;
 }

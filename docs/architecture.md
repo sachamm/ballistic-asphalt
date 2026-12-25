@@ -445,9 +445,19 @@ equipment and its cleaning, body armor and recharging.
 - A refill charges funds through the funds ledger first. If the rounds are
   then not added, the error says the charge was made.
 
-Still separate, unchecked writes: a reusable tube's reload completion (weapon
-update, then the spare shell's deletion) and buying or removing equipment
-(charge, then Item creation or deletion).
+An Item cannot be created or deleted inside an Actor update, so these stay
+separate writes, each read back:
+
+- Setting up or buying equipment, a spare clip or tripod equipment
+  (`addPersonItem`): an Item that was not created is reported, and after a
+  purchase the `committed` error names the charge already made.
+- Removing an equipment record (`removePersonItem`).
+- A reusable tube's reload: the weapon's update is read back and, unsaved,
+  cancels the reload with the spare shell kept. A shell that could not be
+  deleted after the weapon was loaded is named in the phase report for the GM
+  to remove.
+
+Clearing a finished reload from its characters is still an unchecked update.
 
 ## Encounter scene
 
