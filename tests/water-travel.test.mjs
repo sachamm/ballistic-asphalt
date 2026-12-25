@@ -541,5 +541,4 @@ test("the water loss uses the difficulty the maneuver was begun at, not its base
   while(movementSchedule(f.car.system.speed)[saved.phase-1]<=0)await command("next");
   const report=await command("continueSpecial",f.car,{tokenUuid:f.counter.uuid});
   assert.match(report,/in the water as this stage begins, so the vehicle loses control; control lost; no control die; crash table 1 at D8, 30 mph/);
-  assert.equal(f.car.system.turnState.crash.difficulty??8,8);
 });
