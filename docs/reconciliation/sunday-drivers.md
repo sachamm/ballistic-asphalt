@@ -1,7 +1,7 @@
 # Sunday Drivers, second edition (1982)
 
 Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the owned scan with Classic (2014),
-the 1985 Deluxe rules and the [1990 Compendium](compendium-1990.md). The [index](README.md) explains
+the [1985 Deluxe rules](deluxe-1985.md) and the [1990 Compendium](compendium-1990.md). The [index](README.md) explains
 the columns.
 
 **Coverage.** The equipment table and its notes (printed pp. 10–11) were read from the page image. The rest of the
