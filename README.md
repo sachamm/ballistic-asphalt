@@ -54,6 +54,7 @@ Follow [the release policy](docs/releasing.md): task branch, reviewed integratio
 into `main`, packaged candidate, isolated Foundry testing, then deliberate
 publication. Development commits do not automatically become releases. The policy
 also records milestone expectations, update channels, and deviation reminders.
+The [release checklist](docs/release-checklist.md) shows who does each step.
 
 ## Sources and licensing
 

@@ -12,7 +12,7 @@ test("candidate preparation audits real archives, retains matching source and re
   const root=await mkdtemp(join(tmpdir(),"ba-candidate-")),project=fileURLToPath(new URL("../",import.meta.url));
   t.after(async()=>{assert(resolve(root).startsWith(resolve(tmpdir())+sep+"ba-candidate-"));await rm(root,{recursive:true,force:true});});
   for(const path of ["scripts","docs","module","templates","styles","lang","assets"])await mkdir(join(root,path));
-  for(const name of ["package.mjs","release-plan.mjs","configure-release.mjs","prepare-candidate.mjs","archive.mjs","check-release.mjs","check.mjs"])await copyFile(join(project,"scripts",name),join(root,"scripts",name));
+  for(const name of ["package.mjs","release-plan.mjs","configure-release.mjs","prepare-candidate.mjs","archive.mjs","check-release.mjs","check.mjs","release-files.mjs","release-content.mjs","release-evidence.mjs","release-notes.mjs","check-publishable.mjs"])await copyFile(join(project,"scripts",name),join(root,"scripts",name));
   await copyFile(join(project,"LICENSE"),join(root,"LICENSE"));
   for(const name of ["README.md","CHANGELOG.md","docs/licensing.md","docs/quick-start.md","docs/trip-mass.md","ballistic-asphalt.mjs"])await writeFile(join(root,name),"Original release-workflow fixture.\n");
   await writeFile(join(root,"system.json"),JSON.stringify({id:"ballistic-asphalt",version:"0.1.0"}));
@@ -28,8 +28,16 @@ test("candidate preparation audits real archives, retains matching source and re
   const build=JSON.parse(await readFile(`${archive}.build.json`,"utf8"));assert.equal(build.commit,sha);
   const entries=archiveEntries(await readFile(archive));assert(entries.get("system.json").equals(await readFile(join(output,"system.json"))));
   assert(entries.get("docs/trip-mass.md").equals(await readFile(join(root,"docs/trip-mass.md"))),"The quick-start guide's departure-mass target must be packaged intact");
-  const evidence=JSON.parse(await readFile(join(output,"verification-required.json"),"utf8"));assert.equal(evidence.status,"awaiting archive verification");
   assert.match(await readFile(join(output,"SHA256SUMS"),"utf8"),new RegExp(build.package.sha256));
+  const evidence=JSON.parse(await readFile(join(output,"verification-required.json"),"utf8"));assert.equal(evidence.status,"awaiting archive verification");
+  assert.throws(()=>run("prepare-candidate.mjs"),/empty candidate directory/);
+  assert.throws(()=>run("check-publishable.mjs",output),/install is pending[\s\S]*"Known limitations" is not finished/);
+  for(const check of evidence.checks)Object.assign(check,{result:"passed",evidence:"Original fixture evidence."});
+  evidence.foundryBuild="14.370";await writeFile(join(output,"verification-required.json"),JSON.stringify(evidence));
+  const notes=await readFile(join(output,"RELEASE-NOTES.md"),"utf8");
+  await writeFile(join(output,"RELEASE-NOTES.md"),notes.replace(/^TODO:.*$/gm,"Tested on Foundry 14.370."));
+  const ready=run("check-publishable.mjs",output);assert.match(ready,/Nothing was uploaded/);assert.match(ready,new RegExp(`gh release create v0\\.2\\.0-alpha\\.1 .*--draft --prerelease --target ${sha}`));
+  await writeFile(join(output,"SHA256SUMS"),"0  other.zip\n");assert.throws(()=>run("check-publishable.mjs",output),/SHA256SUMS does not match/);
   await writeFile(join(output,"ballistic-asphalt-0.2.0-alpha.1-source.zip"),Buffer.from("corrupt"));
   assert.throws(()=>run("check-release.mjs",archive),/checksum mismatch/);
   git("tag","v0.2.0-alpha.1");assert.throws(()=>run("prepare-candidate.mjs"),/version tag already exists/);
