@@ -101,6 +101,7 @@ import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {RACING_BODY_NAMES,RACING_SOURCE,isRacingBody} from "../rules/vehicles.mjs";
 import {GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FUEL_TANK_NAMES,GAS_SOURCE,engineModSource,gasEngineSize,isGasEngine} from "../rules/gasoline.mjs";
 import {RACING_SOURCE as PIT_SOURCE,pitView} from "../rules/racing.mjs";
+import {overdriveEngaged,overdriveFitted,overdriveLimits,overdriveSlowingDue} from "../rules/overdrive.mjs";
 import {BOOST_REFILL,boostBottleItem,bottleSpent,boostPhase,boostTurnsLeft,fullBottles} from "../rules/engine-boost.mjs";
 import {conscious,personalImpairment,effectDurations} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -448,6 +449,7 @@ function recordSheet(Base) {
         takePitStop: function() {const fuel=this._input("pitFuel");return this._command("pitStop",{fuel:this._checked("pitFill")?"fill":fuel,tires:[...this.element.querySelectorAll('[data-input="pitTire"]:checked')].map(box=>Number(box.value))});},
         purchaseBoostBottle: function() {return this._command("purchaseEnginePart",{person:this._input("mechanic"),tools:this._input("serviceTools"),part:"boostBottle"});},
         openBoostBottle: function() {return this._command("openBoostBottle",{person:this._input("firer")});},
+        switchOverdrive: function(event,target) {return this._command("switchOverdrive",{person:this._input("firer"),on:target.dataset.on==="true"});},
         refillBoostBottles: function() {return this._command("service",{operation:"refillBoost"});},
         addFuelTank: function() {return this._command("fuelTank",{tank:this._input("fuelTankType"),gallons:this._input("fuelTankGallons",true)});},
         purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),sidecar:this._checked("purchaseSidecar"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
@@ -1759,7 +1761,7 @@ function recordSheet(Base) {
       const personalArmorItem=personalItem&&document.system.kind==="personalArmor",wornArmorItem=personalArmorItem&&document.parent?.system.wornArmor===document.id;
       const configurationRecord=document.documentName==="Item"&&STATUS_KINDS.includes(document.system.kind);
       const burst=document.type==="weapon"?burstSpecification(document.system):null;
-      const bodyPriced=document.documentName==="Item"&&[...AERO_KINDS,"rollCage","heavyBrakes","ramplate","decoyRamplate","bumperSpikes","bodyBlades","wheelguard"].includes(document.system.kind);
+      const bodyPriced=document.documentName==="Item"&&[...AERO_KINDS,"rollCage","heavyBrakes","overdrive","heavyTransmission","ramplate","decoyRamplate","bumperSpikes","bodyBlades","wheelguard"].includes(document.system.kind);
       const pricedParent=bodyPriced&&document.parent?.type==="vehicle"?document.parent:null;
       const fullPrice=pricedParent?designFor(pricedParent):null;
       const withoutPrice=pricedParent?designFor(pricedParent,pricedParent.items.contents.filter(item=>item.id!==document.id).map(item=>item.toObject())):null;
@@ -1976,7 +1978,7 @@ function recordSheet(Base) {
         ]:[],
         raceAwards:worldPublications().has(PIT_SOURCE.publication),
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
-        gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[]),bottle:gasAllowed&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
+        gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[]),bottle:gasAllowed&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,overdrive:vehicle&&document.system.initialized?overdriveView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
         fuelTankTypes:vehicle&&gasAllowed&&isGasEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof",...(slickAllowed||document.system.design.slick?["slick"]:[]),"reversed",...(["streamlined","sloped"].filter(name=>shapeAllowed||document.system.design[name])),...(["lightFrame"].filter(name=>worldPublications().has(LIGHT_FRAME_SOURCE.publication)||document.system.design[name])),...(["platinumCatalysts","superconductors"].filter(name=>(boostersAllowed&&!isGasEngine(document.system.design.plant))||document.system.design[name]))].map(name=>({name,label:name==="slick"?"racing slick":name==="sloped"?"sloped armor":name==="lightFrame"?"lightweight frame":name==="platinumCatalysts"?"platinum catalysts":name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),
         design:vehicle?document.system.design:null,
@@ -2084,6 +2086,13 @@ function plantPurchaseOffer(actor) {
 function engineModOptions(chosen) {
   const allowed=worldPublications();
   return Object.keys(ENGINE_MODS).filter(value=>chosen.includes(value)||!engineModSource(value)||allowed.has(engineModSource(value).publication)).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:chosen.includes(value)}));
+}
+// A vehicle's overdrive in an encounter: whether it is engaged, and this turn's figures either way. Null without one.
+function overdriveView(actor,state) {
+  if(!state?.active||!overdriveFitted(actor.items.contents))return null;
+  const engaged=overdriveEngaged(actor.system.turnState?.overdrive,state.id),slowing=overdriveSlowingDue(actor.system.turnState?.overdrive,state.id);
+  const with_=overdriveLimits({acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed});
+  return {engaged,slowing,topSpeed:with_.topSpeed,acceleration:with_.acceleration,ownTopSpeed:actor.system.topSpeed};
 }
 // A vehicle's boost bottles: how many are full, whether one is open, and the refill on offer. Null without one.
 function boostBottleView(actor,state) {

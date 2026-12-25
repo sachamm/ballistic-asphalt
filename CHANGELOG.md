@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Overdrive and the heavy-duty transmission (Compendium, second edition,
+  1990, pp. 89 and 90), for worlds that allow it. Overdrive is $100 a wheel
+  and is switched from the vehicle sheet as a firing action: 20 mph more top
+  speed for 5 mph less acceleration. The transmission lets a car's plant move
+  twice the load at 2.5 mph a turn below 25 mph and 5 mph a turn above.
 - Heavy-duty brakes (Compendium, second edition, 1990, p. 89), for worlds
   that allow it: one set for the vehicle at $100 a wheel. A 15 mph stop is
   safe, every harder step of the braking table comes 5 mph later, and the

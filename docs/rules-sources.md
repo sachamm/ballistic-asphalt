@@ -9522,3 +9522,43 @@ was read from the page image.
 - Anti-lock brakes still work with it: they ease the control roll and spare the tires as before.
 
 **Not built.** Oversized vehicles' brakes wait for #28.
+
+## Overdrive and the heavy-duty transmission, December 25, 2026 (Issue #27, step 9)
+
+Source: Compendium, second edition (1990), p. 90 (overdrive) and p. 89 (the transmission). Each number was read
+from the page images.
+
+- Overdrive is one set for the whole vehicle at $100 a wheel, with no weight or space. Fitting it later is a Hard
+  job (`module/rules/overdrive.mjs`, `module/rules/construction.mjs`).
+- Switching it on or off is a firing action. While it is on, the top speed is 20 mph higher and the acceleration
+  5 mph lower, but never under 2.5 mph (`module/services/overdrive.mjs`).
+- Switched off above the vehicle's own top speed, the vehicle loses 15 mph a turn until it is at or under that
+  speed.
+- The heavy-duty transmission costs what the body does with its chassis's addition, weighs 300 lb and takes 2
+  spaces. It fits a car with a heavy or extra-heavy chassis, and not the largest car plant.
+- With it the plant counts double for the load it can move. The vehicle gains 2.5 mph a turn below 25 mph and
+  5 mph a turn from there. The top speed is still worked out from the plant's own power factors.
+
+**Decisions, for Sacha to confirm.**
+- Overdrive is switched after the vehicle's movement for the phase, like other firing actions, by anyone at the
+  vehicle's controls who has not fired this turn.
+- The slowing after it is switched off is applied at the end of each turn, a full 15 mph, with no control roll.
+  The page names no hazard for it. A driver who brakes during the turn rolls for that as usual, and the 15 mph
+  still comes off at the end.
+- A vehicle that cannot accelerate at all gains only the top speed from overdrive.
+- Overdrive that stops working while engaged is treated as switched off.
+- Each encounter starts with overdrive off.
+- "Twice the load" is read through the rule that a plant cannot move a vehicle weighing more than three times
+  its power factors: with the transmission the limit is six times. The chassis's own weight limit is unchanged.
+- The fixed acceleration replaces the plant's own, however strong the plant. A supercharger's extra 5 mph is
+  not added to it. A turbocharger's or boost bottle's gain in play still is.
+- "Cars only" includes racing bodies. Cycles and trikes cannot take it.
+- A lightweight frame's dearer body makes the transmission dearer too, as it does the chassis.
+- Bought after the first build, both take the ordinary 10% retrofit charge. The transmission's installation roll
+  is the ordinary one for an accessory; the page gives none.
+- Both have 1 DP as a record only: nothing targets them, and a vehicle fire does not destroy them.
+
+**Not built.**
+- Overdrive's saving on a trip's power or fuel (worked as if 20 mph slower): trips are recorded at or under the
+  vehicle's own top speed.
+- Towing: what the transmission lets a car pull waits for trailers (#28).

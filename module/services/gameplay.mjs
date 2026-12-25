@@ -74,6 +74,7 @@ import {fuelTankItem,motiveSupply,engineAccelerationRefusal,fuelTankPart,beamBat
 import {gasEndTurn,gasHitPaths,settleGasoline,faultedPerformance} from "./gasoline.mjs";
 import {speedLimits,turboUpdate,boostEndTurn,openBoostBottle} from "./engine-boost.mjs";
 import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
+import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {pitCrewAction,pitStop,pitRefusal} from "./racing.mjs";
@@ -2361,6 +2362,8 @@ async function advancePhase(user,payload) {
     if(gas.items.length)update.items=[...(update.items??[]),...gas.items];
     // Once a boost bottle's five turns are over, a vehicle above its top speed loses 10 mph a turn (p. 53).
     if(actor.system.turnState?.airborne==null)summaries.push(...boostEndTurn(actor,state,update));
+    // With overdrive switched off, a vehicle above its own top speed loses 15 mph a turn (p. 90).
+    if(actor.system.turnState?.airborne==null)summaries.push(...overdriveEndTurn(actor,state,update));
     // A steep road under the counter takes speed from a climbing vehicle and gives it to a descending one (Dueltrack p. 35).
     if(actor.system.turnState?.airborne==null)summaries.push(...slopeEndTurn(actor,update));
     if(actor.system.turnState?.airborne!=null)delete update["system.speed"];
@@ -2688,7 +2691,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret","takeControl","recoverSpin","openBoostBottle","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret","takeControl","recoverSpin","openBoostBottle","switchOverdrive","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -2704,6 +2707,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="pitStop"){await assertMovementComplete(state);return pitStop(actor,payload,state,user,{roll,designFor,refresh:refreshInstalledPerformance});}
   // Opening a boost bottle is a firing action (Compendium 1990 p. 53; #28).
   if(action==="openBoostBottle"){await assertMovementComplete(state);return openBoostBottle(actor,payload,state,{crewActor,barredPassenger,turnKey,roll,rejectionText});}
+  // Switching overdrive is a firing action too (Compendium 1990 p. 90; #27).
+  if(action==="switchOverdrive"){await assertMovementComplete(state);return switchOverdrive(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
   if(action==="evenOut") return evenOut(actor,payload,state,user,{tokenFor,tokenPose,localState,roadZones,phaseKey,refresh:refreshHandlingEquipment});
   // Legacy vaults consult design weight at landing. Admit that existing input
   // before even refreshing handling or starting a flight step; this does not

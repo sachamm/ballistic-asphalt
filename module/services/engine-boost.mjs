@@ -8,6 +8,7 @@ import {usableTanks,drawFuel} from "../rules/fuel-supply.mjs";
 import {boostPhase,boostRefusal,boostSlowing,boostTurnsLeft,boostedLimits,directionLimit,fullAcceleration,fullBottles,turboSpooled} from "../rules/engine-boost.mjs";
 import {engineRunning,rollEngineFault} from "./gasoline.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
+import {OVERDRIVE,TRANSMISSION,overdriveEngaged,overdriveFitted,overdriveLimits,transmissionFitted,transmissionLimit} from "../rules/overdrive.mjs";
 
 const at=state=>({encounter:state.id,turn:state.turn});
 const modsOf=engine=>Array.isArray(engine?.system.gas?.mods)?engine.system.gas.mods:[];
@@ -15,6 +16,19 @@ const modsOf=engine=>Array.isArray(engine?.system.gas?.mods)?engine.system.gas.m
 // The acceleration and top speed this turn's speed change may use, with what raised them. An electric vehicle, or
 // an engine that has stopped for good, keeps its own figures.
 export function speedLimits(actor,state) {
+  const limits=engineLimits(actor,state),items=actor.items.contents;
+  // A heavy-duty transmission holds acceleration to a truck's (Compendium 1990 p. 89); overdrive trades acceleration
+  // for top speed while it is engaged (p. 90). An electric vehicle can have either.
+  if(transmissionFitted(items)) {
+    const geared=transmissionLimit(limits.acceleration,actor.system.speed);
+    if(geared<limits.acceleration){limits.acceleration=geared;limits.notes.push(`heavy-duty transmission, ${geared} mph a turn below ${TRANSMISSION.slowBelow} mph`);}
+  }
+  if(overdriveEngaged(actor.system.turnState?.overdrive,state.id)&&overdriveFitted(items)) {
+    Object.assign(limits,overdriveLimits(limits));limits.notes.push(`overdrive +${OVERDRIVE.topSpeed} mph top speed`);
+  }
+  return limits;
+}
+function engineLimits(actor,state) {
   const engine=gasEngineOf(actor.items.contents),own={acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed,notes:[],engine:null};
   if(!engine||engine.system.durability.value<=0||engineRuined(engine))return own;
   return {...boostedLimits({acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed,speed:actor.system.speed,mods:modsOf(engine),
