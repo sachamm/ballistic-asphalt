@@ -19,9 +19,9 @@ military equipment, which is also barred and may be illegal to own.
 
 ## Same as the Compendium
 
-The vehicle weapons, ammunition, accessories and hand weapons of the Compendium return with the same numbers, apart from the
-list below. Only the armored searchlight is known to be missing. Some entries that our other pages mark as found only in one older book are here too, so this is a second
-source for them. Their numbers were not compared:
+The vehicle weapons, ammunition, accessories and hand weapons of the Compendium return with the same numbers, apart from
+the list below. Only the armored searchlight is known to be missing. Some entries that our other pages mark as found
+only in one older book are here too, so this is a second source for them. Their numbers were not compared:
 
 | Entry | Older book | Page here |
 | --- | --- | --- |
