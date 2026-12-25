@@ -20,7 +20,7 @@ const {designFor,encounter,phaseKey,execute}=await import("../module/services/ga
 const {LOCKED_SERVICE,LOCKED_VEHICLE_RECORD,SERVICE_CLEARED_ON_CREATE,SERVICE_KEPT_ON_IMPORT,emptyService,serviceCarried,vehicleUpdateRefusal}=await import("../module/rules/record-locks.mjs");
 const {checkVehicleSave,checkVehicleUpdate,clearCreatedService}=await import("../module/services/record-locks.mjs");
 const {removeArmor}=await import("../module/services/armor-removal.mjs");
-const {REFIT_NOT_OWNER,GARAGE_GM_ONLY}=await import("../module/rules/refit-access.mjs");
+const {REFIT_NOT_OWNER}=await import("../module/rules/refit-access.mjs");
 const {purchaseBlocker}=await import("../module/rules/purchase-readiness.mjs");
 const {serviceBlocker}=await import("../module/rules/service-readiness.mjs");
 const {accessoryPurchasePart,accessoryPurchaseQuote}=await import("../module/services/purchases.mjs");
@@ -179,7 +179,9 @@ test("the purchase and service explanations refuse a vehicle the player doesn't 
   assert.equal(purchase(a,gm,mech),null);
   assert.deepEqual(service(a,gm,{...mech,tools:"garage"},"repair",weapon.id),null);
   delete a.testUserPermission;
-  assert.deepEqual(service(a,owner,{...mech,tools:"garage"},"repair",weapon.id),{reason:GARAGE_GM_ONLY,remedy:""});
+  // The owner may choose garage tools too (Sacha, 2026-12-24).
+  assert.equal(service(a,owner,{...mech,tools:"garage"},"repair",weapon.id),null);
+  assert.equal(purchase(a,owner,{...mech,tools:"garage"}),null);
 });
 
 // --- The refit panel's no-GM notice ---------------------------------------------------------------------------------

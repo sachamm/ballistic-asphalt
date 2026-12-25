@@ -8,9 +8,9 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,gun,command,gm,owner,observer} from "./support/gameplay-fixture.mjs";
-import {designFor,encounter,execute,phaseKey,requestGmQuery,resolveGmQuery} from "../module/services/gameplay.mjs";
+import {designFor,encounter,execute,phaseKey,requestGmQuery,requestGmQueryReport,resolveGmQuery} from "../module/services/gameplay.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
-import {GARAGE_GM_ONLY,MECHANIC_NOT_OWNED,REFIT_NOT_OWNER,assertRefitRequester,mechanicRefusal,refitRefusal} from "../module/rules/refit-access.mjs";
+import {GARAGE_TOOL_ACTIONS,garageToolsNote,MECHANIC_NOT_OWNED,REFIT_NOT_OWNER,assertRefitRequester,mechanicRefusal,refitRefusal} from "../module/rules/refit-access.mjs";
 import {ARMOR_EXCEEDS_RECORD,LOCKED_SERVICE} from "../module/rules/record-locks.mjs";
 import {checkVehicleUpdate} from "../module/services/record-locks.mjs";
 import {removeArmor} from "../module/services/armor-removal.mjs";
@@ -95,12 +95,52 @@ test("a player's mechanic must be their own character; the GM may use anyone",as
   assert.match(await command("service",a,{...mech,operation:"repair",target:weapon.id}),/succeeded/);
 });
 
-test("a player can't claim garage work (+2); the GM can",async()=>{
+// Garage work (+2, Classic p. 41), Sacha's ruling of 2026-12-24: "Players can choose it themselves, and the chat report
+// shows it."
+const GARAGE=/ Garage tools were used \(\+2 to the mechanic's roll\), chosen by Pat\.$/;
+test("the owner chooses garage tools on every kind of route, and each report says so",async()=>{
+  owner.name="Pat";
+  try{
+    const {a,mech}=await car();const garage={...mech,tools:"garage"};
+    const weapon=await testGun(a);weapon.system.durability.value=1;
+    // Chat commands: a repair, a removal, an installation from the inventory and a purchase that installs.
+    assert.match(await as(owner,"service",a,{...garage,operation:"repair",target:weapon.id}),new RegExp(`succeeded.*${GARAGE.source}`));
+    assert.equal(a.system.service.log.at(-1).tools,"garage");
+    assert.match(await as(owner,"service",a,{...garage,operation:"removeArmor",facing:"front",layer:"plastic",points:3}),GARAGE);
+    const armor=a.system.service.salvaged.find(entry=>entry.system.kind==="storedArmor");
+    assert.match(await as(owner,"service",a,{...garage,operation:"installPart",target:`stock:${armor.inventoryId}`}),GARAGE);
+    assert.match(await as(owner,"purchaseWeapon",a,{...garage,preset:"gun",mount:"rear"}),/^Purchased /);
+    assert.match(await as(owner,"purchaseWeapon",a,{...garage,preset:"gun",mount:"left"}),GARAGE);
+    // GM query purchases, resolved by the handler and through the requester's own report card.
+    assert.match(await query(owner,"purchaseArmor",a,{...garage,facing:"front",layer:"plastic",points:3}),GARAGE);
+    // The owner's client asks the GM's; the handler runs as the GM with the owner as the authenticated sender.
+    game.user=owner;const chat=globalThis.ChatMessage;globalThis.ChatMessage={create:async data=>data};
+    gm.query=async(name,data)=>{game.user=gm;try{return await resolveGmQuery(data,{user:owner});}finally{game.user=owner;}};
+    try{
+      const card=await requestGmQueryReport("purchaseArmor",a.uuid,{...garage,facing:"left",layer:"plastic",points:2});
+      assert.equal(card.flags["ballistic-asphalt"].status,"complete",card.content);
+      assert.match(card.content,/Garage tools were used \(\+2 to the mechanic.{1,6}s roll\), chosen by Pat\./);
+    }finally{globalThis.ChatMessage=chat;delete gm.query;}
+  }finally{delete owner.name;game.user=gm;}
+});
+
+test("garage tools are named for the GM too, never for a job without a mechanic, and a non-owner is still refused",async()=>{
   const {a,mech}=await car();
   const weapon=await testGun(a);weapon.system.durability.value=1;
-  await assert.rejects(as(owner,"service",a,{...mech,tools:"garage",operation:"repair",target:weapon.id}),error=>error.message===GARAGE_GM_ONLY);
-  await assert.rejects(query(owner,"purchaseArmor",a,{...mech,tools:"garage",facing:"front",layer:"plastic",points:3}),error=>error.message===GARAGE_GM_ONLY);
-  assert.match(await command("service",a,{...mech,tools:"garage",operation:"repair",target:weapon.id}),/succeeded/);
+  const before=structuredClone(a.system.service);
+  await assert.rejects(as(observer,"service",a,{...mech,tools:"garage",operation:"repair",target:weapon.id}),OWN);
+  await assert.rejects(query(observer,"purchaseArmor",a,{...mech,tools:"garage",facing:"front",layer:"plastic",points:3}),OWN);
+  assert.deepEqual(a.system.service,before);
+  assert.match(await command("service",a,{...mech,tools:"garage",operation:"repair",target:weapon.id}),/succeeded.* Garage tools were used \(\+2 to the mechanic's roll\), chosen by the requester\.$/);
+  // Other tools add nothing; a stock transfer uses no mechanic, so the tools in its request are not reported.
+  assert.doesNotMatch(await command("service",a,{...mech,operation:"salvage",target:weapon.id}),/Garage/);
+  const {a:other}=await car();const [entry]=a.system.service.salvaged;
+  assert.doesNotMatch(await command("service",a,{tools:"garage",operation:"transferStock",target:`stock:${entry.inventoryId}`,destinationUuid:other.uuid}),/Garage/);
+  assert.equal(garageToolsNote({action:"sellInventory",payload:{tools:"garage"}},gm),null);
+  // The sheet's metal finish change is sent as changeArmorType, which the note covers.
+  const {readFileSync}=await import("node:fs");
+  assert.match(readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8"),/changeMetalFinish: function\(\) \{return this\._command\("changeArmorType",\{[^}]*tools:this\._input\("serviceTools"\)/);
+  assert.ok(GARAGE_TOOL_ACTIONS.has("changeArmorType"));
 });
 
 test("corrections and free grants stay GM-only: funds entries, stuck transfers, a drowned power unit, wheels and departure mass",async()=>{
@@ -175,7 +215,8 @@ test("the sheet shows refit controls to the owner, keeps GM corrections GM-only 
   assert.match(template,/\{\{#if refitAllowed\}\}\{\{#if initialized\}\}<p id="\{\{purchaseHelpIds\.weapon\}\}"/);
   assert.match(template,/\{\{#if gm\}\}<div class="ba-controls"><label>Service funds adjustment/);
   assert.match(template,/transfer unfinished\{\{#if @root\.gm\}\} <button type="button" data-action="clearStuckTransfer"/);
-  assert.match(template,/\{\{#if gm\}\}<option value="garage">Garage<\/option>\{\{\/if\}\}/);
+  // Garage tools are offered to whoever sees the service controls (Sacha, 2026-12-24).
+  assert.match(template,/<option value="portable">Portable workshop<\/option><option value="garage">Garage \(\+2\)<\/option><\/select>/);
   assert.match(template,/\{\{#if gm\}\}\{\{#if plantDrowned\}\}<div class="ba-buttons"><button type="button" data-action="clearDrowned">/);
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/refitAllowed:vehicle&&refitRefusal\(document,game\.user\)===null,gmConnected:this\._gmConnected/);

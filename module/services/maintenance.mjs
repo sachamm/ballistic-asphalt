@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {metalRepairMultiplier,sectionMetalFinish} from "../rules/metal-finish.mjs";
 import {conscious} from "../rules/personal-effects.mjs";
-import {assertOwnedMechanic,assertRefitRequester,toolsRefusal} from "../rules/refit-access.mjs";
+import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {maintenanceAttempt,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "../rules/maintenance.mjs";
 import {FACINGS,PLANTS} from "../rules/construction.mjs";
@@ -30,7 +30,6 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   assertOwnedMechanic(person,user);
   assertSupportedRecord(actor);assertSupportedRecord(person);
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
-  const garage=toolsRefusal(payload.tools,user);if(garage)throw new Error(garage);
   assertPortableShop(actor,payload.tools);
   if(["installPart","salvageTire","replaceTire"].includes(action))return inventoryService(actor,payload,person,roll,designFor,recalculate);
   if(action==="removeSidecar")return removeSidecar(actor,payload,person,roll,recalculate);

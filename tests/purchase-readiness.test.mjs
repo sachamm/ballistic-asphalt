@@ -48,7 +48,6 @@ test("legal weapon and accessory purchases have no explanation and the service b
 
 const cases=[
   ["a mechanic the player doesn't own","weapon",async f=>{f.mechanic.testUserPermission=(user,level)=>user.isGM||level==="OBSERVER";return {};},{user:owner}],
-  ["garage tools for a player","weapon",async()=>({tools:"garage"}),{user:owner}],
   ["an unconscious mechanic","weapon",async f=>{f.mechanic.system.health.value=1;return {};}],
   ["a missing mechanic","accessory",async()=>({person:""})],
   ["portable tools without a shop case","weapon",async()=>({tools:"portable"}),{remedy:/^Choose other tools, or carry a working portable shop case on this vehicle\.$/}],

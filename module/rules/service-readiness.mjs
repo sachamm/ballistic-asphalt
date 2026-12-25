@@ -10,7 +10,7 @@
 // Record admission (rules profiles) is checked by the caller before this.
 import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {conscious} from "./personal-effects.mjs";
-import {mechanicRefusal,refitRefusal,toolsRefusal} from "./refit-access.mjs";
+import {mechanicRefusal,refitRefusal} from "./refit-access.mjs";
 import {choice,finite} from "./validation.mjs";
 import {maintenanceRequirements,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
 import {FACINGS,PLANTS} from "./construction.mjs";
@@ -177,7 +177,6 @@ export function serviceBlocker({vehicle,user,active,operation,target,tire,tools,
     const unowned=mechanicRefusal(mechanic,user);if(unowned)refuse(unowned);
     const mechanicItems=mechanic.items?.contents??mechanic.items??[];
     tools=mechanicToolChoice(mechanicItems,tools);
-    const garage=toolsRefusal(tools,user);if(garage)refuse(garage);
     portableShop(items,tools);
     if(["installPart","salvageTire","replaceTire"].includes(action))inventoryChecks({operation:action,target,tire,items,system,mechanic,tools,designFor});
     else componentChecks({action,target,items,system,mechanic,tools});

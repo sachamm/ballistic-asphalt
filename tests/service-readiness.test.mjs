@@ -43,7 +43,6 @@ test("a legal repair has no explanation and the service attempts it",async()=>{
 
 const cases=[
   ["a mechanic the player doesn't own",async f=>{f.mechanic.testUserPermission=(user,level)=>user.isGM||level==="OBSERVER";return {};},{user:owner,remedy:/^$/}],
-  ["garage tools for a player",async f=>({tools:"garage"}),{user:owner,remedy:/^$/}],
   ["an unconscious mechanic",async f=>{f.mechanic.system.health.value=1;return {};}],
   ["a missing mechanic",async f=>({person:""})],
   ["portable tools without a shop case",async f=>({tools:"portable"}),{remedy:/Choose other tools/}],

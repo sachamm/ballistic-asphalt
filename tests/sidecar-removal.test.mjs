@@ -125,7 +125,10 @@ test("an interrupted removal keeps its saved roll; running it again finishes it 
   a.system.service.salvaged.pop();
   a.deleteEmbeddedDocuments=remover;
   const rolls=a.system.service.log.length;
-  assert.match(await remove(),/removal finished from its saved successful roll/);
+  // Finished from the saved roll: garage tools chosen now did nothing, so the report doesn't name them.
+  const finished=await command("service",a,{operation:"removeSidecar",person:a.system.crew[0].actorId,tools:"garage"});
+  assert.match(finished,/removal finished from its saved successful roll/);
+  assert.doesNotMatch(finished,/Garage/);
   assert.equal(a.system.service.log.length,rolls,"no second roll");
   assert.equal(stored(a).removing,undefined);assert.equal(a.items.get("sidecarGun00001"),undefined);
 });

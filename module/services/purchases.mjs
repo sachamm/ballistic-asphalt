@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {conscious} from "../rules/personal-effects.mjs";
-import {assertOwnedMechanic,assertRefitRequester,toolsRefusal} from "../rules/refit-access.mjs";
+import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType} from "../rules/construction.mjs";
@@ -41,7 +41,6 @@ function purchaseContext(actor,payload,state,user) {
   assertOwnedMechanic(person,user);
   assertSupportedRecord(actor);assertSupportedRecord(person);
   const tools=mechanicToolChoice(person.items.contents,payload.tools);
-  const garage=toolsRefusal(tools,user);if(garage)throw new Error(garage);
   // Refuse a missing shop before the purchase is debited and stocked.
   assertPortableShop(actor,tools);
   return {person,tools};
