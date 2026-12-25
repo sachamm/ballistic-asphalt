@@ -54,7 +54,7 @@ weapons.
 | Blast cannon | New | – | Data | 76 |
 | Bomb, cluster bomb | New | Aircraft; two burst rings | No | 76 |
 | Mine thrower | New | Scatter, mine placement at range | No | 77 |
-| Oil gun, paint gun | New | Ground target that places a slick; direct hit coats a vehicle | No | 77 |
+| Oil gun, paint gun | New | Ground target that places a slick; direct hit coats a vehicle | Yes | 77 |
 | Illumination launcher | New | Night penalty removed over the whole map | No | 77 |
 | Tank gun | New | Oversized vehicle, front or back only | No | 77 |
 | Plant-shorting rocket | New | Electric plant loses all power on any plant damage | No | 77 |

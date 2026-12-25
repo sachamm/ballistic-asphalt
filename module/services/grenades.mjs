@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
+import {paintPenalty} from "../rules/field-guns.mjs";
 import {turretGunnerBonus,turretGunnerRefusal} from "../rules/turrets.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {jammerOn} from "./radar-jammer.mjs";
@@ -753,7 +754,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
     maneuver:-(local.maneuver??0),
     visibility:sightPenalty(gunner.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),
     // A vehicle weapon: airborne -2.
-    other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+airborneFireModifier(local)+(local.paintedUntil>=state.turn?-2:0)
+    other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+airborneFireModifier(local)+paintPenalty(local,state.turn)
   };
   const surface=firingSurface(actor,source,{state,tokenPose,roadZones});
   if(surface)modifiers.surface=surface;
