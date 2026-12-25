@@ -61,6 +61,9 @@ test("at night a car coated in glow paint is fired on at -1 where a plainly pain
   assert.deepEqual([searchlightConditions(glow.state,{night:-3,targetActorUuid:glow.b.uuid}).night,searchlightConditions(glow.state,{night:-1,targetActorUuid:glow.b.uuid}).night],[-1,0]);
   assert.equal(searchlightConditions(glow.state,{night:-3,targetActorUuid:glow.a.uuid}).night,-3,"only the coated car is easier to see");
   assert.equal(searchlightConditions({...glow.state,nightCombat:false},{night:0,targetActorUuid:glow.b.uuid}).night,0);
+  // The mark lasts the encounter: the next one starts without it.
+  await command("end");await command("start");
+  assert.equal(glow.b.system.turnState.glowing,undefined);
 });
 
 test("the dispenser puts its glow load on the cloud it drops",async()=>{

@@ -39,7 +39,7 @@ export function encounterLights(state) {
 // returned entry is the worse of night and the encounter's weather (Classic p. 27);
 // a light lifts only the night's.
 export function searchlightConditions(state,{night=0,targetActorUuid="",firerVehicleUuid="",automatic=false}={}) {
-  if(state.nightCombat!==true)return {night:sightInWeather(night,state.firingWeather),blinded:0,tracked:false};
+  if(state.nightCombat!==true)return {night:sightInWeather(night,state.firingWeather),blinded:0,tracked:false,glowing:false};
   const effects=searchlightEffects(encounterLights(state),{turn:turnOf(state),targetActorUuid,firerVehicleUuid});
   // A vehicle that drove through glow paint this encounter (Compendium 1990, p. 80).
   const glowing=Boolean(targetActorUuid)&&foundry.utils.fromUuidSync(targetActorUuid)?.system?.turnState?.glowing===true;
