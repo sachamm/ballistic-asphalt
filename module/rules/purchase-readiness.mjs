@@ -10,7 +10,7 @@
 // never permits or blocks a command. Paid armor purchases are not covered.
 // Record admission (rules profiles) is checked by the caller before this.
 import {conscious} from "./personal-effects.mjs";
-import {mechanicRefusal,toolsRefusal} from "./refit-access.mjs";
+import {mechanicRefusal,refitRefusal,toolsRefusal} from "./refit-access.mjs";
 import {choice} from "./validation.mjs";
 import {originalConstruction} from "./construction.mjs";
 import {mechanicToolChoice} from "./personal-tools.mjs";
@@ -23,8 +23,9 @@ const WEAPON_MOUNTS=["front","rear","left","right","turret"];
 const plain=item=>item?.toObject?.()??item;
 
 // Mirrors purchaseContext.
-function contextChecks({user,active,system,items,mechanic,tools}) {
-  // The vehicle's owner or the GM asks (Sacha, 2026-12-24); the sheet checks ownership before this.
+function contextChecks({vehicle,user,active,system,items,mechanic,tools}) {
+  // The vehicle's owner or the GM asks (Sacha, 2026-12-24): the service's own check, so the two can't drift.
+  const notOwner=refitRefusal(vehicle,user);if(notOwner)refuse(notOwner);
   if(active)refuse("Purchase and install campaign equipment between encounters.","Purchases resume once the encounter ends.");
   if(!system.initialized)refuse("Complete the original design before purchasing campaign modifications.");
   originalConstruction(system.design,system.originalConstruction,true);
@@ -60,17 +61,17 @@ function accessoryChecks({preset,corner,accessoryPart,accessoryQuote}) {
 }
 
 // Returns null when nothing these checks cover would refuse the selection, or
-// {reason, remedy}. `kind` is "weapon" or "accessory". `items` are the
+// {reason, remedy}. `kind` is "weapon" or "accessory". `vehicle` is the vehicle actor, `items` are the
 // vehicle's embedded items and `system` its system data. `mechanic` is the
 // selected person (actor-like: type, system, items) and `designFor(items)` the
 // service's design callback. Accessory parts and quotes come from the
 // service's own `accessoryPart(payload)` and `accessoryQuote(part)`, so the
 // wheelguard position and accessory plan are prepared exactly as on purchase.
-export function purchaseBlocker({kind,user,active,preset,mount,corner,tools,items=[],system,mechanic,designFor,accessoryPart,accessoryQuote}) {
+export function purchaseBlocker({kind,vehicle,user,active,preset,mount,corner,tools,items=[],system,mechanic,designFor,accessoryPart,accessoryQuote}) {
   // An unknown kind is a caller bug, not a refusal.
   choice(kind,PURCHASE_KINDS,"purchase kind");
   try{
-    tools=contextChecks({user,active,system,items,mechanic,tools});
+    tools=contextChecks({vehicle,user,active,system,items,mechanic,tools});
     const {part,quote}=kind==="weapon"?weaponChecks({preset,mount,items,system}):accessoryChecks({preset,corner,accessoryPart,accessoryQuote});
     stockChecks({part,quote,items,system,mechanic,tools,designFor});
     return null;

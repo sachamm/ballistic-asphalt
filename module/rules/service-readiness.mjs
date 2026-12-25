@@ -10,7 +10,7 @@
 // Record admission (rules profiles) is checked by the caller before this.
 import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {conscious} from "./personal-effects.mjs";
-import {mechanicRefusal,toolsRefusal} from "./refit-access.mjs";
+import {mechanicRefusal,refitRefusal,toolsRefusal} from "./refit-access.mjs";
 import {choice,finite} from "./validation.mjs";
 import {maintenanceRequirements,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
 import {FACINGS,PLANTS} from "./construction.mjs";
@@ -162,13 +162,14 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
 }
 
 // Returns null when nothing these checks cover would refuse the selection, or
-// {reason, remedy}. `items` are the vehicle's embedded items and `system` its
+// {reason, remedy}. `vehicle` is the vehicle actor, `items` its embedded items and `system` its
 // system data. `mechanic` is the selected person (actor-like: type, system,
 // items), `destination` the selected transfer vehicle and `designFor(items?)`
 // the service's design callback. `tire` is the zero-based destination tire.
-export function serviceBlocker({user,active,operation,target,tire,tools,items=[],system,mechanic,destination,vehicleUuid,designFor}) {
+export function serviceBlocker({vehicle,user,active,operation,target,tire,tools,items=[],system,mechanic,destination,vehicleUuid,designFor}) {
   try{
-    // The vehicle's owner or the GM asks (Sacha, 2026-12-24); the sheet checks ownership before this.
+    // The vehicle's owner or the GM asks (Sacha, 2026-12-24): the service's own check, so the two can't drift.
+    const notOwner=refitRefusal(vehicle,user);if(notOwner)refuse(notOwner);
     if(active)refuse("Resolve service work between encounters.","Service resumes once the encounter ends.");
     const action=choice(operation,SERVICE_OPERATIONS,"service operation");
     if(action==="transferStock"){transferChecks({system,target,destination,vehicleUuid,user});return null;}

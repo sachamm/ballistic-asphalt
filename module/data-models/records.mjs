@@ -3,6 +3,7 @@ import {legacyRules} from "../rules/profiles.mjs";
 import {RawRulesField} from "./rules-field.mjs";
 import {RawLedgerField} from "./ledger-field.mjs";
 import {FUNDS_LEDGER_VERSION,migrateFundsRecord} from "../rules/funds-ledger.mjs";
+import {checkVehicleSave,clearCreatedService} from "../services/record-locks.mjs";
 const { NumberField, StringField, SchemaField, ArrayField, BooleanField, ObjectField, AnyField } = foundry.data.fields;
 
 const number = (options = {}) => new NumberField({
@@ -33,6 +34,16 @@ const migrateFunds = (source,key,options) => {
 
 export class VehicleData extends foundry.abstract.TypeDataModel {
   static migrateData(source,options) {return super.migrateData(migrateFunds(source,"service",options),options);}
+  // Service money and stock on new copies and imports (module/services/record-locks.mjs). These run with or without
+  // noHook; the preUpdateActor hook applies the same locks to ordinary saves, so here they only cover noHook saves.
+  async _preCreate(data,options,user) {
+    if((await super._preCreate?.(data,options,user))===false)return false;
+    clearCreatedService(this.parent,user);
+  }
+  async _preUpdate(changes,options,user) {
+    if((await super._preUpdate?.(changes,options,user))===false)return false;
+    return checkVehicleSave(this.parent,changes,options,user);
+  }
   static defineSchema() {
     return {
       rules:rules(),

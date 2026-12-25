@@ -37,13 +37,15 @@ async function refreshed(actor,report,recalculate,what) {
 }
 
 // Takes up to three of the requested points off one facing's layer into the parts inventory.
-// The design with a plan's points taken off must still pass, so a removal can't leave a vehicle that won't build.
+// The design with a plan's points taken off must gain no new error, so a removal can't break a vehicle's build.
 function assertDesignWithout(actor,plan,designFor) {
   if(!designFor)return;
   const armor={armor:foundry.utils.deepClone(actor.system.armor),sidecarArmor:foundry.utils.deepClone(actor.system.sidecarArmor)};
   Object.assign(armor[plan.field][plan.facing],{[plan.maxKey]:plan.max,[plan.valueKey]:plan.value});
-  const proposed=designFor(undefined,armor);
-  if(!proposed.valid)throw new Error(proposed.errors.join(" "));
+  // Refuse only errors the removal would add: taking armor off a vehicle that is already invalid (overloaded, say)
+  // is allowed when it makes nothing new wrong, and may be what fixes it.
+  const current=new Set(designFor().errors??[]),added=(designFor(undefined,armor).errors??[]).filter(error=>!current.has(error));
+  if(added.length)throw new Error(added.join(" "));
 }
 
 export async function removeArmor(actor,payload,person,roll,recalculate,designFor) {

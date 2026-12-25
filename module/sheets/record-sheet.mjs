@@ -1577,6 +1577,8 @@ function recordSheet(Base) {
       const document = this.document;
       this._rulesSupported=true;try{validateRulesContext(document.system.rules);}catch{this._rulesSupported=false;}
       const vehicle=document.documentName==="Actor"&&document.type==="vehicle";
+      // Whether a GM was connected when this render was prepared (the refit panel's notice; refreshRefitNotice).
+      this._gmConnected=Boolean(game.users?.activeGM);
       const state=encounter();
       const injuryKind=personalInjuryKindView(this._actionControlsWritable()?this._controlValues?.get("personalInjuryKind"):undefined);
       const active=state.active&&state.participants.includes(document.uuid);
@@ -1744,7 +1746,7 @@ function recordSheet(Base) {
         crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
         // Players run refit on their own cars (Sacha, 2026-12-24): the owner sees the service and purchase controls, with
         // their own characters as mechanics; the GM sees every character and the GM-only corrections.
-        refitAllowed:vehicle&&refitRefusal(document,game.user)===null,gmConnected:Boolean(game.users?.activeGM),
+        refitAllowed:vehicle&&refitRefusal(document,game.user)===null,gmConnected:this._gmConnected,
         mechanics:game.actors.filter(actor=>actor.type==="driver"&&mechanicRefusal(actor,game.user)===null).map(actor=>({id:actor.id,name:actor.name})),
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
         presets:searchEquipment(),
@@ -1870,6 +1872,13 @@ export function closeConcealedRecords(user=game.user,apps=foundry.applications.i
   let closed=0;
   for(const app of apps)if(app instanceof BallisticItemSheet&&app.rendered&&concealmentNotice(app.document,user)){app.close();closed++;}
   return closed;
+}
+// Re-renders open vehicle sheets whose refit panel was prepared with the other answer to "is a GM connected?", when
+// a user connects or disconnects or a role changes. Returns how many it re-rendered.
+export function refreshRefitNotice(apps=foundry.applications.instances?.values?.()??[],connected=Boolean(game.users?.activeGM)) {
+  let refreshed=0;
+  for(const app of apps)if(app instanceof BallisticActorSheet&&app.rendered&&app.document?.type==="vehicle"&&app._gmConnected!==connected){app.render();refreshed++;}
+  return refreshed;
 }
 export const inspectionRightsChanged={
   actor:(actor,changes)=>Boolean(changes&&"ownership" in changes),

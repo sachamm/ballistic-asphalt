@@ -16,7 +16,7 @@ async function fixture({funds=1000,level=3}={}) {
   return {mechanic,car,weapon};
 }
 const explain=(f,payload,user=gm)=>serviceBlocker({
-  user,active:encounter().active,operation:payload.operation,target:payload.target,tire:payload.tire,tools:payload.tools,
+  vehicle:f.car,user,active:encounter().active,operation:payload.operation,target:payload.target,tire:payload.tire,tools:payload.tools,
   items:f.car.items.contents,system:f.car.system,mechanic:game.actors.get(payload.person),
   destination:payload.destinationUuid?game.actors.find(actor=>actor.uuid===payload.destinationUuid):undefined,
   vehicleUuid:f.car.uuid,designFor:items=>designFor(f.car,items)

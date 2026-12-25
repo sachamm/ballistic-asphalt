@@ -4,7 +4,7 @@
 // the edge Wall checks (docs/architecture.md: hooks and world scripts are trusted). The authoritative checks are the
 // GM-side rebuild and encounter start, which refuse armor beyond the record and a changed design. The system's own
 // writes (combat, repairs, purchases) run on the active GM and are not affected.
-import {itemPresenceRefusal,itemUpdateRefusal,vehicleUpdateRefusal} from "../rules/record-locks.mjs";
+import {SERVICE_CLEARED_ON_CREATE,SERVICE_KEPT_ON_IMPORT,createdVehicleService,itemPresenceRefusal,itemUpdateRefusal,keepServiceOnReplace,vehicleUpdateRefusal} from "../rules/record-locks.mjs";
 
 const userOf=userId=>globalThis.game?.users?.get?.(userId)??globalThis.game?.user;
 function refuse(reason) {
@@ -15,3 +15,18 @@ function refuse(reason) {
 export const checkVehicleUpdate=(actor,changes,options,userId)=>refuse(vehicleUpdateRefusal(actor,changes,userOf(userId),options));
 export const checkItemUpdate=(item,changes,options,userId)=>refuse(itemUpdateRefusal(item,changes,userOf(userId),options));
 export const checkItemPresence=(item,dataOrOptions,optionsOrUserId,userId)=>refuse(itemPresenceRefusal(item,userOf(typeof optionsOrUserId==="string"?optionsOrUserId:userId)));
+
+// VehicleData._preCreate: a non-GM's new vehicle (compendium import, duplicate, Actor.create) starts with an empty
+// service record instead of being refused. The GM's creations, and the system's own, which run on the GM, keep theirs.
+export function clearCreatedService(actor,user) {
+  const service=createdVehicleService(actor?._source?.system,user);
+  if(!service)return;
+  actor.updateSource({"system.service":new foundry.data.operators.ForcedReplacement(service)});
+  globalThis.ui?.notifications?.info(SERVICE_CLEARED_ON_CREATE);
+}
+// VehicleData._preUpdate: runs on every update, including Import Data, which saves with noHook and so skips the
+// preUpdateActor hook. A non-GM's whole-system replacement keeps the vehicle's service; then the locks apply.
+export function checkVehicleSave(actor,changes,options,user) {
+  if(keepServiceOnReplace(actor,changes,user,options))globalThis.ui?.notifications?.info(SERVICE_KEPT_ON_IMPORT);
+  return options?.noHook?refuse(vehicleUpdateRefusal(actor,changes,user,options)):true;
+}
