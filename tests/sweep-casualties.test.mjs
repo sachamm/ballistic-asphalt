@@ -41,6 +41,8 @@ test("pedestrians of different players: a player is told to agree, the GM choose
   const [referee]=views(mixed,"Actor.p1",{isGM:true,owned:[]});
   assert.equal(referee.mode,"defender");assert.equal(referee.gm,true);assert.equal(referee.canAuthorize,true);
   assert.equal(views(sweep(),"Actor.p1",{isGM:true})[0].canAuthorize,false,"one owner: nothing to disagree about");
+  assert.match(views({...mixed,contestedAuthorized:true},"Actor.p1",{owned:["Actor.p1"]})[0].summary,/the GM has let the attacker choose/);
+  assert.match(views(sweep(),"Actor.p1",{owned:[]})[0].summary,/Waiting for the defender to choose/);
   const [waiting]=views(mixed,"Actor.car",{owned:["Actor.car"]});
   assert.equal(waiting.choose,false);assert.match(waiting.summary,/Waiting for the defender to choose/);
   const [attacker]=views({...mixed,contestedAuthorized:true},"Actor.car",{owned:["Actor.car"]});

@@ -21,7 +21,8 @@ export function sweepCasualtyViews({state, actorUuid, user, owns, nameOf = () =>
     const rule = `Choose exactly ${hits} ${people}${hits === 1 ? "" : " who stand next to each other"}; each takes the damage shown at the end of the phase. The phase cannot end until this is done.`;
     const summary = mode === "defender" ? `${hit} ${rule}`
       : mode === "attacker" ? `${hit} The owners could not agree, so the attacker chooses. ${rule}`
-      : victim ? `${hit} The swept pedestrians belong to different players: agree who is hit and ask the GM to enter it. If you cannot agree, the GM lets the attacker choose. The phase cannot end until this is done.`
+      : victim && sweep.contestedAuthorized === true ? `${hit} The owners could not agree, so the GM has let the attacker choose who is hit. The phase cannot end until this is done.`
+      : victim && several ? `${hit} The swept pedestrians belong to different players: agree who is hit and ask the GM to enter it. If you cannot agree, the GM lets the attacker choose. The phase cannot end until this is done.`
       : `${hit} Waiting for the defender to choose who is hit. The phase cannot end until this is done.`;
     views.push({
       id: sweep.id, mode, choose: mode !== "", gm, summary, helpId: `${prefix}-${sweep.id}-help`,
