@@ -178,6 +178,10 @@ Object.assign(PRESETS, {
   // Flame clouds (p. 79; fire table p. 31): the cloud lights a phase after it is laid and burns two turns.
   // Chaff dispensers (pp. 79-80): a cloud of foil that spoils radar-directed fire for one second (rules/chaff.mjs).
   chaff: compendiumWeapon(79,"Chaff dispenser",7,"0",300,25,1,2,10,10,2,{kind: "chaff",mount: "rear"}),
+  // p. 77: throws a mine counter onto a square up to 2 inches away (rules/mine-thrower.mjs). Five mines, priced and
+  // weighed as the mine layer's: ordinary mines, or the reinforced ones.
+  mineThrower: compendiumWeapon(77,"Mine thrower",5,"2d6",2250,275,3,3,5,50,5,{thrownField: "mine",maxRange: 2}),
+  mineThrowerImproved: compendiumWeapon(77,"Mine thrower, reinforced mines",5,"2d6+3",2250,275,3,3,5,100,10,{thrownField: "improvedMine",maxRange: 2}),
   // p. 77: aimed bags of oil or paint that lay a field where they hit (rules/field-guns.mjs).
   oilGun: compendiumWeapon(77,"Oil bag launcher",5,"0",1000,250,3,3,10,25,5,{groundField: "oil"}),
   paintGun: compendiumWeapon(77,"Paint bag launcher",5,"0",1000,250,3,3,10,25,5,{groundField: "paint"}),

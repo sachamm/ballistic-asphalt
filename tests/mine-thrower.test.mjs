@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Mine thrower (Compendium, second edition, 1990, p. 77; issue #27). Numbers were read from the page image.
+// The fixture's dice always show 3, so 2d6 is 6 and the thrower's 5 to hit is made unless a modifier says otherwise.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {PRESETS,INSTALLABLE_PRESETS} from "../module/data/equipment.mjs";
+import {weaponType} from "../module/rules/equipment.mjs";
+import {weaponDeclarationClass} from "../module/rules/weapon-declaration.mjs";
+import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
+import {MINE_THROWER_SOURCE,MINE_THROWER_REACH,THROWN_MINE_SIZE,THROWN_MINES,thrownMine,mineThrowRefusal,mineThrowRangeModifier} from "../module/rules/mine-thrower.mjs";
+import {resetGameplay,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
+beforeEach(resetGameplay);
+
+const BOOK="compendium-2e-1990";
+const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
+
+test("the mine thrower carries its entry's numbers, for ordinary and for reinforced mines",()=>{
+  assert.deepEqual(MINE_THROWER_SOURCE,{publication:BOOK,page:77});
+  for(const [key,field,damage,perShot,perShotWeight] of [["mineThrower","mine","2d6",50,5],["mineThrowerImproved","improvedMine","2d6+3",100,10]]) {
+    const data=PRESETS[key].system;
+    assert.deepEqual([data.toHit,data.damage,data.durability.max,data.cost,data.weight,data.spaces,data.ammunition.max,data.ammoCost,data.ammoWeight],[5,damage,3,2250,275,3,5,perShot,perShotWeight],key);
+    assert.equal(thrownMine(data),field);assert.equal(data.maxRange,MINE_THROWER_REACH);
+    assert.deepEqual(sourceOf(PRESETS[key]),MINE_THROWER_SOURCE);
+    assert.equal(weaponDeclarationClass(data),"largeBore",key);
+    assert.ok(INSTALLABLE_PRESETS[key],key);
+  }
+  assert.notEqual(weaponType(PRESETS.mineThrower.system),weaponType(PRESETS.mineThrowerImproved.system),"each is its own weapon type");
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>thrownMine(PRESETS[key].system)).sort(),["mineThrower","mineThrowerImproved"]);
+});
+
+test("it reaches 2 inches, throws only the two plain mines, and point-blank range gives it nothing",()=>{
+  assert.equal(MINE_THROWER_REACH,2);assert.equal(THROWN_MINE_SIZE,0.5);assert.deepEqual([...THROWN_MINES],["mine","improvedMine"]);
+  assert.deepEqual([mineThrowRefusal(0),mineThrowRefusal(2)],["",""]);
+  assert.match(mineThrowRefusal(2.01),/reaches 2 inches; that square is 2\.01 inches away/);
+  assert.match(mineThrowRefusal(NaN),/unknown number/);
+  assert.deepEqual([mineThrowRangeModifier(4),mineThrowRangeModifier(0),mineThrowRangeModifier(-3)],[0,0,-3]);
+  assert.deepEqual([thrownMine({thrownField:"spikes"}),thrownMine({}),thrownMine(undefined),thrownMine({kind:"mine"})],["","","",""]);
+});
+
+// The thrower's car at x 400, y 1200 px (100 px an inch) faces up the scene; a second car ahead of it faces it.
+async function range(preset="mineThrower",targetY=900) {
+  allow();
+  const p=driver("Gunner"),q=driver("Target pilot"),a=vehicle("Shooter",p),b=vehicle("Target",q);game.actors.push(p,q,a,b);
+  const [weapon]=await a.createEmbeddedDocuments("Item",[structuredClone(PRESETS[preset])]);
+  const source=token(a,400,1200,0),target=token(b,400,targetY,180);canvas.scene=scene;await command("start");
+  const countersOf=()=>[...scene.drawings].map(drawing=>({hazard:drawing.getFlag("ballistic-asphalt","hazard"),box:[drawing.x,drawing.y,drawing.shape.width,drawing.shape.height]})).filter(counter=>counter.hazard?.kind);
+  return {a,b,p,weapon,target,countersOf,
+    ground:(modifier,y=11,x=4.25)=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,person:p.id,targetType:"ground",groundX:x,groundY:y,modifier}),
+    car:()=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:0})};
+}
+
+test("in play a hit lays a half-inch mine counter centred on the square; a miss lays nothing and still spends the shot",async()=>{
+  for(const [preset,kind,name] of [["mineThrower","mine","mine"],["mineThrowerImproved","improvedMine","reinforced mine"]]) {
+    resetGameplay();
+    const f=await range(preset);
+    assert.match(String(await f.ground(-20)),/vs 5: miss.*the mines scatter too thinly to do anything; no counter placed/);
+    assert.deepEqual(f.countersOf(),[],preset);assert.equal(f.weapon.system.ammunition.value,4);
+    await phases(5);
+    assert.match(String(await f.ground(0)),new RegExp(`vs 5: hit.*; ${name} counter placed`));
+    assert.deepEqual(f.countersOf(),[{hazard:{kind,created:2,checked:[]},box:[400,1075,50,50]}],preset);
+    assert.equal(f.weapon.system.ammunition.value,3);
+  }
+});
+
+test("in play a square more than 2 inches away is refused before any roll, and point-blank range adds nothing",async()=>{
+  const f=await range();
+  await assert.rejects(f.ground(0,9),/A mine thrower reaches 2 inches/);
+  assert.equal(f.weapon.system.ammunition.value,5,"nothing was spent");assert.deepEqual(f.countersOf(),[]);
+  // Three quarters of an inch away: any other weapon would have +4 for point-blank range here.
+  const report=String(await f.ground(0,11.75));
+  assert.match(report,/"range":0,/);assert.match(report,/total 12 vs 5: hit/,"the ground square's +4 and the two standing-still +1s, and no +4 for range");
+});
+
+test("in play a throw at a vehicle is refused: that use is not built",async()=>{
+  const f=await range();
+  await assert.rejects(f.car(),/Aim the mine thrower at a ground square/);
+  assert.equal(f.weapon.system.ammunition.value,5);
+});
+
+test("in play a car that drives over the thrown counter sets the mines off like any other mines",async()=>{
+  const f=await range("mineThrower",950);
+  await f.ground(0,10.75);
+  assert.equal(f.countersOf().length,1);
+  f.b.system.speed=10;
+  const report=String(await command("move",f.b,{tokenUuid:f.target.uuid,kind:"straight",distance:1}));
+  assert.match(report,/mines: direct contact; trigger 1d6 \[3\] = 3, detonated/);
+  assert.match(report,/underbody 2d6/);
+  assert.deepEqual(f.countersOf(),[],"the counter is used up");
+  assert.ok(f.b.system.armor.underbody.value<20);
+});
