@@ -47,6 +47,10 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- Each successful laser sweep in a guided rocket salvo can now trigger
+  a sensor, even if the rocket misses. Smoke that cuts one guiding line
+  leaves rockets on other clear lines in flight.
+
 - Laser sensors can fire fixed cloud streamers, smoke and tear gas rockets
   or illumination shells. A mixed launcher fires the next round in its feed.
 
