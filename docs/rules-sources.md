@@ -11638,3 +11638,23 @@ entry was never found again; nor was it removed when the vehicle left.
   record of this shape fails in tests. Tests: `tests/gameplay.test.mjs`, `tests/hazards.test.mjs`.
 - Limit: the fixture's other documents (actors, items, tokens) still save by plain path; the check above for those
   was by reading the code.
+
+## Pulse lasers (Compendium, second edition, 1990, p. 78; issue #27)
+
+The pulse option, read from the page image: the laser's basic price times 1.5, weight unchanged, one more point of
+damage for each die, no area effect, and it cannot guide rockets.
+
+- Six catalogue entries, one for each laser that does damage: the one-, two-, three- and four-die lasers and the two
+  X-ray lasers (`PULSE_LASERS` and the `pulse…` entries in `module/data/equipment.mjs`). Spaces, DP, power use,
+  to-hit and fire values are the plain laser's.
+- A pulse laser is refused laser guidance (`canGuide`, `guidingLaser` in `module/rules/laser-guidance.mjs`).
+- They need the Compendium allowed, like its other entries.
+
+**Decisions, for Sacha to confirm.**
+- No pulse version of the targeting beam: it does no damage and exists to guide, which a pulse laser cannot do.
+- No entry combines the pulse and infrared options. The page prices each from the laser's "basic cost" and does not
+  say whether the two multiply (three times the price) or add (two and a half times). Question for Sacha.
+- The twin laser has no entry here yet, so its pulse version (the page's 2d+8 example) waits for it.
+
+Saved worlds are unchanged: these are new catalogue entries and one new optional flag. Tests:
+`tests/pulse-lasers.test.mjs`.

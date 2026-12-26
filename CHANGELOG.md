@@ -52,6 +52,9 @@
 - A vault caused by a tight bend or hard swerve (D4 or more) now flips the
   vehicle end over end, so its front tires take the takeoff damage (Classic
   p. 18).
+- Pulse lasers (Compendium, 1990, p. 78): each of the six damaging lasers can
+  be bought as a pulse laser at half as much again, with one more point of
+  damage a die, no area effect, and no ability to guide rockets.
 - Fixed: a vehicle standing on burning oil or in a burning flame cloud was burned
   every phase instead of once a turn. The field's record of who it had burned was
   lost when saved. Fields saved by earlier versions keep working (#27).
