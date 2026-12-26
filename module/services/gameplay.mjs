@@ -168,7 +168,7 @@ import {waiveMovement} from "../rules/movement-readiness.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {activeTripodShield} from "../rules/personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
-import {adoptOperations,clearCopy,heldPeople,registerPersonalOperations,resetOperations,restoreCopy,runOperation} from "./personal-operations.mjs";
+import {adoptOperations,clearCopy,heldPeople,registerPersonalOperations,resetOperations,restoreCopies,restoreCopy,runOperation} from "./personal-operations.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,dropFromHelpless,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,endTurnRecovered,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,throwOutGrenade,pickUpGrenade,levelRecord,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher,rollDeviation} from "./grenades.mjs";
@@ -3080,6 +3080,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     for(const record of ruleDocuments(participant))validateRulesContext(record.system.rules);
   }
   if(current.active)await adoptOperations(current,async()=>[...game.actors,...(await Promise.all(current.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)]);
+  // Someone part-way through a timed action stays busy, whatever became of their own copy of it (#15).
+  if(current.active)await restoreCopies(current);
   if(action==="next") {
     const scenes=game.scenes?.contents??[canvas.scene].filter(Boolean),grenadeScenes=new Set((current.grenades??[]).map(grenade=>grenade.scene));
     const timed=person=>person.type==="driver"&&(person.system.health.value<=0||person.system.boarding?.encounter||person.system.personalOperation?.encounter||Object.values(person.system.personalEffects??{}).some(value=>value>0));
@@ -3112,7 +3114,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   // play now could change what that step recorded.
   if(current.active&&phaseEndInProgress(current,action))throw new Error("Finish advancing the phase first: an earlier attempt at this phase end was saved part-way, or its debris record is damaged (discard it, then advance).");
   const actor=await fromUuid(actorUuid);
-  // Someone part-way through a timed action stays busy, whatever became of their own copy of it (#15).
+  // Nobody acts while their own copy of a timed action can't be put back.
   if(current.active)for(const person of [actor,payload.person?game.actors.get(payload.person):null])await restoreCopy(person,current);
   if(current.active&&pedestrianMovedOn(actor,current))throw new Error("Finish advancing the phase first: this pedestrian has already moved on to the next phase.");
   // A command message resolved again for this actor stops here (issue #141).

@@ -66,7 +66,14 @@ test("a helped reload holds both people, whatever their copies say, and a missin
   const f=await tube();assert.deepEqual(store().entries.map(entry=>entry.person),[f.p.uuid,f.q.uuid]);
   f.q.system.personalOperation={};await phases(5);assert.deepEqual([f.weapon.system.ammunition.value,store().entries,f.q.system.personalOperation],[1,[],{}]);
   resetGameplay();const g=await tube();documents.delete(g.p.uuid);game.actors.splice(game.actors.indexOf(g.p),1);const state=encounter();state.participants=state.participants.filter(uuid=>uuid!==g.p.uuid);await game.settings.set("ballistic-asphalt","encounter",state);
-  assert.match(await phases(5),/Helper: helping with a reload ended, since the reloader is gone/);assert.deepEqual([g.weapon.system.ammunition.value,g.q.system.personalOperation],[0,{}]);
+  assert.match(await phases(5),/Helper: helping with a reload ended, since the reloader is gone/);assert.deepEqual([g.weapon.system.ammunition.value,g.q.system.personalOperation,store().entries],[0,{},[]]);
+});
+
+test("anyone's command puts back a cleared copy, so a busy person can't be used by others",async()=>{
+  const f=await tube(),held=heldOperation(f.q,encounter());f.q.system.personalOperation={};
+  await assert.rejects(command("pedestrianPace",f.p,{pace:"run",speed:5}));assert.deepEqual(f.q.system.personalOperation,held);
+  f.q.system.personalOperation={};const update=f.q.update;f.q.update=async()=>undefined;
+  await assert.rejects(command("pedestrianPace",f.q,{pace:"run",speed:5}),/unfinished personal action, and their record of it could not be saved/);f.q.update=update;
 });
 
 test("an encounter from before these records takes over its actions once",async()=>{

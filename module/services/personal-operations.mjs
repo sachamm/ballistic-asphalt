@@ -81,6 +81,11 @@ export async function restoreCopy(person,state) {
   if(unsaved)throw new Error(`${person.name} has an unfinished personal action, and their record of it ${unsaved}. Try again.`);
 }
 
+/** The same for everyone with an action, before any command: a vehicle's crew too. One that can't be put back is told to the GM. */
+export async function restoreCopies(state) {
+  for(const uuid of heldPeople(state))try{await restoreCopy(await fromUuid(uuid),state);}catch(error){gmNotice(failureText(error));}
+}
+
 /**
  * Phase end for one person. `finish(operation)` does the work and gives its report, or {pending} when nothing was saved
  * and it should be tried again. The record is taken out first, so an action never runs twice, and put back if pending.
@@ -96,7 +101,7 @@ export async function runOperation(person,state,due,finish) {
   // A helper's part belongs to the reloader's action and ends with it, or here if the reloader is gone.
   const helping=operation.owner!==person.uuid;
   if(helping&&entries.some(entry=>entry.person===operation.owner)&&await Promise.resolve().then(()=>fromUuid(operation.owner)).catch(()=>null))return "";
-  const own=entries.filter(entry=>entry.person===person.uuid||entry.operation.owner===person.uuid);
+  const own=entries.filter(entry=>entry.person===person.uuid||entry.operation.owner===operation.owner);
   try{await writeStore({encounter:state.id,entries:entries.filter(entry=>!own.some(({person:uuid})=>uuid===entry.person))});}
   catch(error){gmNotice(failureText(error));return `${person.name}: the end of a personal action could not be recorded (the GM has the reason); it stays pending and is tried again at the next phase end.`;}
   const result=helping?await clearCopy(person).then(unsaved=>`${person.name}: helping with a reload ended, since the reloader is gone${unsaved?`; their record of it ${unsaved} and is cleared at the next phase end`:""}.`):await finish(operation);

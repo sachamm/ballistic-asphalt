@@ -272,7 +272,7 @@ export async function finishGrenadeSetting(actor,operation) {
   }catch(error){report=`${actor.name}: timer setting cancelled; ${error.message}.`;}
   // The new timer and the finished operation in one update of the character, read back (#35). Unsaved, the setting is still recorded
   // and the next phase end tries it again.
-  const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(set?{items:[itemPatch(set,{"system.grenadeDelay":operation.delay})]}:{})},()=>!actor.system.personalOperation?.kind&&(!set||set.system.grenadeDelay===operation.delay));
+  const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(set?{items:[itemPatch(set,{"system.grenadeDelay":operation.delay})]}:{})},()=>!actor.system.personalOperation?.encounter&&(!set||set.system.grenadeDelay===operation.delay));
   return unsaved?{pending:`${actor.name}: the end of the timer setting ${unsaved}; it stays pending and is tried again at the next phase end.`}:report;
 }
 // What a grenade struck in flight, for the public landing report: never an internal id, and no name for a counter the

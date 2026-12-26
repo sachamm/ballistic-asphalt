@@ -6564,8 +6564,8 @@ character, where its owner could edit it. Now the world setting `personalOperati
 as `carriedObstacles` does for moving an obstacle.
 
 - The character's `personalOperation` is a copy, for display and for the checks that they are busy. Editing, forging or
-  clearing it can't start, speed up, change, finish or cancel anything. A changed copy is put back before that character's
-  next command and at the phase end. A copy with no GM record is cleared at the phase end, and the report says so.
+  clearing it can't start, speed up, change, finish or cancel anything. A changed copy is put back before the next command,
+  whoever gives it, and at the phase end. A copy with no GM record is cleared at the phase end, and the report says so.
 - An action starts once the GM's record is saved. If that fails, the character's copy, firing action and pace are put back.
 - At its phase end the record is taken out first, so an action never runs twice. If the character's update is then refused,
   the record goes back and the next phase end tries again.

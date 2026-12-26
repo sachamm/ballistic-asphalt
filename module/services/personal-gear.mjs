@@ -50,6 +50,6 @@ export async function finishPersonalGear(actor,operation,state,{tokenPose,refres
   }catch(error){report=`${actor.name}: equipment change cancelled; ${error.message}.`;}
   // The kit's new position and the finished operation in one update of the character, read back (#35). Unsaved, the change is still
   // recorded and the next phase end tries it again.
-  const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(changed?{items:[itemPatch(changed.kit,{"system.wearMode":operation.mode,"system.ge":changed.ge})]}:{})},()=>!actor.system.personalOperation?.kind&&(!changed||(changed.kit.system.wearMode===operation.mode&&changed.kit.system.ge===changed.ge)));
+  const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(changed?{items:[itemPatch(changed.kit,{"system.wearMode":operation.mode,"system.ge":changed.ge})]}:{})},()=>!actor.system.personalOperation?.encounter&&(!changed||(changed.kit.system.wearMode===operation.mode&&changed.kit.system.ge===changed.ge)));
   return unsaved?{pending:`${actor.name}: the end of the equipment change ${unsaved}; it stays pending and is tried again at the next phase end.`}:report;
 }

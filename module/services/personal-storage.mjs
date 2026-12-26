@@ -96,6 +96,6 @@ export async function finishPersonalStorage(actor,operation,state,{tokenPose}={}
   }catch(error){report=`${actor.name}: backpack access cancelled; ${error.message}.`;}
   // The item's new place and the finished operation in one update of the character, read back (#35). Unsaved, the access is still
   // recorded and the next phase end tries it again.
-  const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(moved?{items:[itemPatch(moved,{"system.storedIn":operation.pack})]}:{})},()=>!actor.system.personalOperation?.kind&&(!moved||(moved.system.storedIn??"")===operation.pack));
+  const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(moved?{items:[itemPatch(moved,{"system.storedIn":operation.pack})]}:{})},()=>!actor.system.personalOperation?.encounter&&(!moved||(moved.system.storedIn??"")===operation.pack));
   return unsaved?{pending:`${actor.name}: the end of the backpack access ${unsaved}; it stays pending and is tried again at the next phase end.`}:report;
 }

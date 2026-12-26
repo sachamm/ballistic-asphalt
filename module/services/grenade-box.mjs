@@ -82,7 +82,7 @@ export async function takeGrenadeFromBox(person,payload,state,user,{assertMoveme
 
 // Phase end. The operation is cleared first, so a grenade is never handed over twice.
 export async function finishGrenadeBox(person,operation,state,{refresh}={}) {
-  const unsaved=await tryPerson(person,{"system.personalOperation":replace({})},()=>!person.system.personalOperation?.kind);
+  const unsaved=await tryPerson(person,{"system.personalOperation":replace({})},()=>!person.system.personalOperation?.encounter);
   if(unsaved)return {pending:`${person.name}: the end of taking a grenade from cargo ${unsaved}; it stays pending and is tried again at the next phase end.`};
   try {
 
