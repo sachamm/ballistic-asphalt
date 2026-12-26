@@ -11,8 +11,7 @@ globalThis.foundry={applications:{api:{HandlebarsApplicationMixin:Base=>Base},sh
 
 const {BallisticActorSheet,armorFacingChoices}=await import("../module/sheets/record-sheet.mjs");
 const {designDraft,designFieldLabel}=await import("../module/sheets/design-totals.mjs");
-const {BODIES}=await import("../module/rules/construction.mjs");
-const {TRUCK_PLANTS,TRUCK_ENGINES,TRUCK_BEDS,TRUCK_CAB_NAMES,TRUCK_BED_NAMES,TRUCKS_OFFERED,truckCabRow,truckDesignerChoices}=await import("../module/rules/oversized.mjs");
+const {TRUCK_PLANTS,TRUCK_ENGINES,TRUCK_BEDS,TRUCK_CAB_NAMES,TRUCK_BED_NAMES,TRUCKS_OFFERED,truckDesignerChoices}=await import("../module/rules/oversized.mjs");
 const {TRUCK_FACINGS,BASE_FACINGS,placeLabel}=await import("../module/rules/armor-locations.mjs");
 const {resetGameplay,driver,vehicle}=await import("./support/gameplay-fixture.mjs");
 const {encounter}=await import("../module/services/gameplay.mjs");
@@ -39,27 +38,18 @@ function makeTruck({body="cabOverEngine",bed="open",bedBox=false,cabDoors=false}
 }
 
 test("vehicle sheets use craft armor places and include a semi flatbed's armored box",async()=>{
-  const {hoverBodyRow}=await import("../module/rules/hovercraft.mjs");
-  const {boatBodyRow}=await import("../module/rules/boats.mjs");
-  const {semiTrailerBodyRow}=await import("../module/rules/big-rigs.mjs");
-  for(const [body,row,plant,wheels,count,field] of [
-    ["hoverCargo",hoverBodyRow,"boatHeavyDuty",0,10,"armor.topBack"],
-    ["speedboat",boatBodyRow,"boatMedium",0,7,"armor.deck"],
-    ["semiFlatbed",semiTrailerBodyRow,"truckSuper",8,10,"bedBoxArmor.rear"]
+  for(const [body,plant,wheels,count,field] of [
+    ["hoverCargo","boatHeavyDuty",0,10,"armor.topBack"],
+    ["speedboat","boatMedium",0,7,"armor.deck"],
+    ["semiFlatbed","truckSuper",8,10,"bedBoxArmor.rear"]
   ]) {
-    const previous=BODIES[body];
-    BODIES[body]=row(body);
-    try {
-      const {a}=makeTruck({body,bed:"",bedBox:body==="semiFlatbed"});
-      Object.assign(a.system.design,{plant,wheels,thrustFans:3,trailerFrontWheels:0});
-      const ctx=await sheetFor(a)._prepareContext({});
-      const fields=ctx.groups.flatMap(g=>g.fields.map(f=>f.name));
-      assert.equal(fields.filter(n=>/^system\.armor\.\w+\.value$/.test(n)).length,count);
-      assert.ok(fields.includes(`system.${field}.max`));
-      if(!wheels)assert.equal(ctx.designChoices.find(c=>c.name==="plant").options.find(o=>o.selected).value,plant);
-    } finally {
-      if(previous)BODIES[body]=previous;else delete BODIES[body];
-    }
+    const {a}=makeTruck({body,bed:"",bedBox:body==="semiFlatbed"});
+    Object.assign(a.system.design,{plant,wheels,thrustFans:3,trailerFrontWheels:0});
+    const ctx=await sheetFor(a)._prepareContext({});
+    const fields=ctx.groups.flatMap(g=>g.fields.map(f=>f.name));
+    assert.equal(fields.filter(n=>/^system\.armor\.\w+\.value$/.test(n)).length,count);
+    assert.ok(fields.includes(`system.${field}.max`));
+    if(!wheels)assert.equal(ctx.designChoices.find(c=>c.name==="plant").options.find(o=>o.selected).value,plant);
   }
 });
 

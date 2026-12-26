@@ -335,7 +335,6 @@ test("armor, turrets, arcs, heights, skills, target sizes, tires and record-lock
   assert.equal(bodyHeightFeet("hoverLarge"), 7.5);
   assert.equal(bodyHeightFeet("hoverCargo"), 11.25);
 
-  // Target sizes work even while gated.
   assert.equal(targetSizeModifier({body: "hoverOneMan", firerArc: "front", side: "front"}), -2);
   assert.equal(targetSizeModifier({body: "hoverCargo", firerArc: "rightBack", side: "rightBack"}), 3);
 

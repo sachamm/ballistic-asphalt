@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Ten-wheel trucks in the designer's sums (issue #28; Compendium 1990 pp. 29, 60-62 and 82). The designer does not
-// offer a truck yet, so these tests put the two cabs in the body table for this process only.
+// Ten-wheel trucks in the designer's sums (issue #28; Compendium 1990 pp. 29, 60-62 and 82).
 import test from "node:test";
 import assert from "node:assert/strict";
 import {BODIES,construction} from "../module/rules/construction.mjs";

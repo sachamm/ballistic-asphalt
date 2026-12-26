@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Racing bodies (Compendium 1990 p. 75; issue #28). The funny car and the dragster are not offered yet.
+// Racing bodies (Compendium 1990 p. 75; issue #28).
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command} from "./support/gameplay-fixture.mjs";

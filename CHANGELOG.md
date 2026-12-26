@@ -5,7 +5,8 @@
 - Enabled ten-wheel trucks, drag racers, car trailers, tractors and semitrailers,
   boats and personal watercraft, hovercraft, and helicopters (#28, #186).
   Buses and trucks now use Trucker. Driving reduces the untrained penalty.
-  Bus weapon pods remain available under #680.
+  GMs should review existing bus drivers. A driver with Driving alone now
+  takes a two-point handling penalty. Bus pods remain available under #680.
 
 - Radio trigger for grenades from 2039 Catalog Update (p. 32; `#27` Pack V4):
   `+$50` radio fuse option on personal grenades (gated on `catalog-2039-1989`

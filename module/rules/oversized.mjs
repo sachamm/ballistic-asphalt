@@ -17,7 +17,6 @@ import {isTractorBody,isSemiTrailer} from "./big-rigs.mjs";
 
 const rows=table=>Object.freeze(Object.fromEntries(Object.entries(table).map(([key,row])=>[key,Object.freeze(row)])));
 export const OVERSIZED_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:60});
-export const OVERSIZED_UNAVAILABLE="Ten-wheel trucks cannot be built yet: their movement, combat and damage rules are not finished.";
 // Parts a bus cannot be given, by equipment kind, with the reason the designer shows (issue #28).
 // - The pages rule three out: a car-top carrier is for cars (p. 88), active suspension is for cars, cycles and trikes
 //   (p. 87), and the braking computer is not for oversized vehicles (p. 87).

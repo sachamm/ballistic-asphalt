@@ -2,7 +2,7 @@
 // Design rules for ten-wheel trucks and buses (Compendium 1990 pp. 60-62, 64; issue #28).
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {OVERSIZED_SOURCE,OVERSIZED_UNAVAILABLE,OVERSIZED_WHEELS,OVERSIZED_HANDLING_CLASS,TRUCK_TIRES,TRUCK_PLANTS,TRUCK_ENGINES,TRUCK_CABS,TRUCK_BEDS,BED_ARMOR,TANK_MINIMUM_ARMOR,TIPPER_WEAPON_SPACES,BUS_BODIES,OVERSIZED_CHASSIS,isBusBody,isTruckCab,isOversizedBody,oversizedTopSpeed,oversizedAcceleration,truckTire,oversizedDesign,OPEN_BED_SAFE_SPACES,openBedSpillChance,openBedSpills} from "../module/rules/oversized.mjs";
+import {OVERSIZED_SOURCE,OVERSIZED_WHEELS,OVERSIZED_HANDLING_CLASS,TRUCK_TIRES,TRUCK_PLANTS,TRUCK_ENGINES,TRUCK_CABS,TRUCK_BEDS,BED_ARMOR,TANK_MINIMUM_ARMOR,TIPPER_WEAPON_SPACES,BUS_BODIES,OVERSIZED_CHASSIS,isBusBody,isTruckCab,isOversizedBody,oversizedTopSpeed,oversizedAcceleration,truckTire,oversizedDesign,OPEN_BED_SAFE_SPACES,openBedSpillChance,openBedSpills} from "../module/rules/oversized.mjs";
 import {BODIES} from "../module/rules/construction.mjs";
 import {LONG_FACINGS,isLongBody} from "../module/rules/armor-locations.mjs";
 
@@ -22,7 +22,6 @@ test("the pages' numbers: tires, plants, engines, cabs, beds and buses",()=>{
 test("buses and ten-wheel truck cabs are offered, including the two long buses",()=>{
   for(const body of Object.keys(BUS_BODIES)){assert.equal(Object.hasOwn(BODIES,body),true,body);assert.equal(isOversizedBody(body),true);}
   for(const body of Object.keys(TRUCK_CABS)){assert.equal(Object.hasOwn(BODIES,body),true,body);assert.equal(isOversizedBody(body),true);}
-  assert.match(OVERSIZED_UNAVAILABLE,/cannot be built yet/);
   assert.deepEqual(Object.keys(BUS_BODIES).filter(isLongBody),["bus30","bus40"]);
   assert.equal(isBusBody("minibus"),true);assert.equal(isTruckCab("minibus"),false);assert.equal(isTruckCab("cabLongHood"),true);assert.equal(isOversizedBody("van"),false);
 });

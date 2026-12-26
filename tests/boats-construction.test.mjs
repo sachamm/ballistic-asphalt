@@ -48,7 +48,6 @@ test("armor locations, counter sizes, arcs, heights, skills and target sizes int
   assert.equal(bodyHeightFeet("cruiser"), 7.5);
   assert.equal(bodyHeightFeet("yacht"), 11.25);
 
-  // Target sizes work even while gated.
   assert.equal(targetSizeModifier({body: "rowboat", firerArc: "front", side: "front"}), -4);
   assert.equal(targetSizeModifier({body: "yacht", firerArc: "rightBack", side: "rightBack"}), 3);
   assert.equal(targetSizeModifier({body: "watercraftMedium", firerArc: "front", side: "front"}), -3);

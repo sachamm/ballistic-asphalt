@@ -6,7 +6,7 @@ import {choice,finite,nonnegative} from "./validation.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {BASE_FACINGS,LONG_FACINGS} from "./armor-locations.mjs";
 
-// Whether the designer offers the thirteen car trailer bodies (matches BUSES_OFFERED / TRUCKS_OFFERED / DRAG_RACERS_OFFERED).
+// Whether the designer offers the thirteen car trailer bodies.
 export const TRAILERS_OFFERED=true;
 export const CAR_TRAILER_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:58});
 

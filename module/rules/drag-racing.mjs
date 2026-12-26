@@ -4,7 +4,7 @@
 import {choice,finite,nonnegative} from "./validation.mjs";
 import {isMiniTrailer} from "./car-trailers.mjs";
 
-// Whether the designer offers the lift-body drag racer and rail dragster bodies (matches BUSES_OFFERED / TRUCKS_OFFERED).
+// Whether the designer offers the lift-body drag racer and rail dragster bodies.
 export const DRAG_RACERS_OFFERED=true;
 
 const rows=table=>Object.freeze(Object.fromEntries(Object.entries(table).map(([key,row])=>[key,Object.freeze(row)])));
