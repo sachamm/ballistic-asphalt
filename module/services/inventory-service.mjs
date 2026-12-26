@@ -131,7 +131,7 @@ function installedItem(stock) {
   if(data.system.kind==="bumperTrigger")Object.assign(data.system,{linkMembers:[],triggerArmed:false});
   if(data.system.kind==="antiTheft")Object.assign(data.system,{linkMembers:[],antiTheftArmed:false});
   if(data.system.kind==="laserWeb")data.system.webDeployments=[];
-  if(data.system.kind==="laserWeb"||data.system.kind==="gunnerResponse"||LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
+  if(data.system.kind==="laserWeb"||data.system.kind==="gunnerResponse"||data.system.kind==="radarLink"||LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
   return data;
 }
 

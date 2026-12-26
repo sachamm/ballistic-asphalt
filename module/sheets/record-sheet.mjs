@@ -137,7 +137,7 @@ import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
 import {OVERSPEED_SOURCE} from "../rules/plant-overspeed.mjs";
 import {alarmCharge,antiTheft,motorRunning} from "../rules/anti-theft.mjs";
-import {laserWeb,webChoice,webMechanism,webCovered,externalWebLocations} from "../rules/laser-web.mjs";
+import {responseWeapon,laserWeb,webChoice,webMechanism,webCovered,externalWebLocations} from "../rules/laser-web.mjs";
 import {worldPublications} from "../services/publications.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
@@ -218,6 +218,7 @@ import {isChute} from "../rules/drag-chute.mjs";
 import {triggerRows} from "../services/loss-triggers.mjs";
 import {rammingBomb,liveBomb} from "../rules/ramming-bomb.mjs";
 import {bumperTrigger,bumperSides,bumperWeapon} from "../rules/bumper-trigger.mjs";
+import {radarMiles,radarLink,radarWeaponId} from "../rules/radar.mjs";
 import {responseLink,responseTarget} from "../rules/gunner-response.mjs";
 import {isComputerGunner,gunnerWeapon,joinedWeapon,gunnerWeapons,gunnerOrder,gunnerFireRefusal,sharedSetRefusal,softwareFor,softwareModifier,softwareFitted,softwareGunner} from "../rules/computer-gunner.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
@@ -814,6 +815,10 @@ function recordSheet(Base) {
         },
         switchBumper: function(event,target) {
           return this._command("switchBumper",{itemId:target.dataset.itemId,person:this._input("firer"),armed:target.dataset.arm==="true"});
+        },
+        scanRadar: function() {return this._command("scanRadar");},
+        connectRadar: function(event,target) {
+          return this._command("connectRadar",{itemId:target.dataset.itemId,weaponId:this._input("radarWeapon_"+target.dataset.itemId)});
         },
         connectGunnerResponse: function(event,target) {
           const gunnerId=this._input("responseGunner_"+target.dataset.itemId);
@@ -2452,6 +2457,7 @@ function recordSheet(Base) {
         lossTriggers:vehicle&&this._rulesSupported&&inspector?triggerRows(document):[],
         bombs,hasLiveBomb:bombs.some(bomb=>bomb.live),
         bumpers:vehicle&&this._rulesSupported&&inspector?bumperRows(document):[],
+        radarPanel:vehicle&&inspector&&this._rulesSupported?radarPanel(document):null,
         responseLinks:vehicle&&inspector?responseRows(document):[],
         guidance:vehicle&&inspector&&this._rulesSupported?guidanceView(document,state):null,
         autopilot:vehicle&&inspector?autopilotView(document,state):null,
@@ -2876,6 +2882,20 @@ function engineModOptions(chosen,engine) {
   const allowed=worldPublications();
   return Object.keys(ENGINE_MODS).filter(value=>chosen.includes(value)||(engineTakesMod(engine,value)&&(!engineModSource(value)||allowed.has(engineModSource(value).publication)))).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:chosen.includes(value)}));
 }
+export function radarPanel(car) {
+  const items=car.items.contents,links=items.filter(radarLink);
+  const miles=radarMiles(items);
+  if(!miles&&!links.length)return null;
+  const weapons=items.filter(item=>responseWeapon(item,car.system,items));
+  const taken=new Set(links.map(radarWeaponId));
+  return {miles,links:links.map(link=>{
+    const id=radarWeaponId(link);
+    return {id:link.id,name:link.name,broken:link.system.durability.value<=0,
+      connected:weapons.find(item=>item.id===id)?.name||(id?"Weapon unavailable":"Disconnected"),
+      choices:weapons.filter(item=>item.id===id||!taken.has(item.id)).map(item=>({id:item.id,name:item.name,selected:item.id===id}))};
+  })};
+}
+
 function guidanceView(car,state) {
   const link=car.system.guidance,items=car.items.contents;
   const receiver=guidanceSet(items,"guidanceReceiver"),console=guidanceSet(items,"guidanceSender");

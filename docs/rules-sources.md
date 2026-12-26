@@ -12924,16 +12924,13 @@ page images.
   unit, so nothing is drawn in play. On a trip between encounters the owner ticks the ones left on, and their use
   for the trip's hours is rounded up to a unit and added to the trip's.
 - In a vehicle with a combustion engine the sensors work off the beam battery, but its charge is not drawn down.
-- Spotting other vehicles within 3 or 15 miles, and the blips that are not identified, are left to the GM: they
-  happen off the map.
+- See Radar searches and detector links below for spotting on the scene.
 - A sensor is not a part that a hit picks, so it stops only with the power unit, as the page says of the sight.
 - Infrared goggles go over the eyes like night-enhancement goggles: one pair at a time. Paint over them stops
   them working. Their 200 hours of battery are not counted. A flash grenade treats the wearer as someone without
   night-enhancement goggles.
 
 **Not built.**
-- The radar detector and the radar jammer (p. 90): both act on radar-guided weapons and automatic targeting,
-  which come next.
 - The sight's "not revealing its position": nothing here tracks whether a vehicle's lights are on.
 
 ## The computer gunner, December 25, 2026 (Issue #27, step 10)
@@ -13042,10 +13039,6 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
 - With its own jammer on, a vehicle's radar gives no help to its aim (p. 90: it cannot use radar devices).
 
 **Not built.**
-- The jammer's die against being found on radar at a distance, and the detector's warning of ordinary tracking
-  radar: spotting at long range is the GM's (see the radar section above).
-- Joining the detector to a chaff dispenser or other weapon so that it fires by itself. Chaff (pp. 79 to 80) is
-  entered in its own section below.
 - Armor-piercing missiles, and missiles on rocket platforms, in rocket weapon pods and in rocket magazines.
 - The radar-proof coating (p. 87), automatic targeting (p. 87) and the surface-to-air missile (p. 77).
 
@@ -13065,8 +13058,36 @@ The detector reports direction and distance and distinguishes guidance from trac
 - Report the bearing clockwise from map north to the firing port, rounded to a degree.
   Use the shot range. A missile announces a homing lock and a radar sensor acquiring a
   target announces tracking. The lock itself triggers the warning even if the shot later fails. A vehicle jamming its own
-  receiver gets neither warning. Ordinary searches beyond the map and firing a linked
-  screen in response still need table handling.
+  receiver gets neither warning.
+
+### Radar searches and detector links (issue #27, Track C item 9)
+
+Sources are the 1990 Compendium, p. 90 for both radar sets, interference and the detector,
+pp. 79-80 for chaff, and Classic p. 33 for the ordinary $50 connection.
+
+- A sweep costs no crew action. Count one search per vehicle each phase so repeated
+  requests cannot reroll interference. Show the operator only distances and bearings, nearest
+  first, even at night or in poor weather. Use the longer working set if both are fitted.
+  The limits include 3 or 15 miles, at 352 tabletop inches per mile. Keep the trip
+  power accounting described above.
+- Measure from one counter centre to the other at mid-body height, including elevation
+  and flight. Search the same scene level. During play include hidden participants and
+  exclude reserves. Outside play only a GM sweep includes hidden vehicles. Leave contacts
+  outside the scene to the GM.
+- Represent hills with fixed obstacle Regions and a height. Their solid portions, intact
+  building walls and ordinary sight walls interrupt the signal. Low arena walls, moving
+  traffic and clouds do not. For each otherwise visible vehicle using a jammer, roll
+  once per sweep. A 1-4 hides that return. The scanner cannot jam at the same time.
+- A working electric plant or combustion engine runs the detector. The receiver has no
+  separate power draw or battery requirement. Losing the plant silences both the warning
+  and the linked response, even before the dependent equipment is marked destroyed.
+- A sweep only locates blips. A radar targeting lock triggers the detector before
+  the attack roll. A homing lock triggers it at launch, before missile travel. That lets
+  chaff on the attack path affect the incoming roll. A jammed attempt gives no lock.
+- Install a $50 detector link for each weapon and select the weapon between encounters.
+  The detector supplies the action. Use the same fixed direction or field placement as
+  other automatic responses. Keep normal cover, ammunition, mounting, power and once
+  per turn checks. A weapon on its own automatic schedule stays on that schedule.
 
 Tests cover the lock reports, switches, power and saved partial minute in
 `tests/guided-missiles.test.mjs`, `tests/automatic-targeting.test.mjs` and
@@ -13288,7 +13309,6 @@ Source: Compendium, second edition (1990), pp. 79 to 80. Each number was read fr
 - A radar jammer and chaff both apply: the jammer's die first, then the chaff on the roll.
 
 **Not built.**
-- Joining the radar detector to a chaff dispenser so that it fires by itself (p. 90).
 - Chaff as a darkness or sight penalty for a vehicle's own radar.
 
 ## Heavy-duty shock absorbers, December 25, 2026 (Issue #27)
