@@ -9,7 +9,7 @@ import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughC
 import {explosiveRound} from "../rules/explosive-rounds.mjs";
 // A sweep with explosive rounds has one burst over the whole swept area (Compendium 1990 p. 80). That burst is not built.
 const sweepBurstNote=data=>explosiveRound(data)?" Explosive rounds: the single burst over the swept area is not worked out here; the GM applies it.":"";
-import {ammunitionSupply} from "../rules/ammunition.mjs";
+import {ammunitionSupply,firingRound} from "../rules/ammunition.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed} from "../rules/pedestrians.mjs";
@@ -87,7 +87,8 @@ export async function areaSweep(actor, payload, state, user, {
   }
   if (actor.system.destroyed) throw new Error("The vehicle is destroyed.");
   const weapon = actor.items.get(payload.itemId);
-  const data = weapon?.system;
+  // A sweep fires the magazine's top round (mixed loads, Compendium 1990 p. 84).
+  const data = weapon?.type === "weapon" ? firingRound(weapon.system, "", () => weapon.system).data : weapon?.system;
   if (weapon?.type !== "weapon" || data.location === "cargo") throw new Error("Choose an installed vehicle weapon.");
   if (data.onSidecar && !actor.system.sidecar?.attached) throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
   if (!areaEffectWeapon(data)) throw new Error("Only area-effect weapons can sweep multiple pedestrians.");

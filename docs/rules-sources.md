@@ -11390,7 +11390,7 @@ are therefore ruled, not open.
 - Mixed loads and the choice of round come last, after the other ammunition variants, as one step with one
   migration. Sacha accepts that this changes how existing worlds store ammunition. The migration must be safe to
   run twice, keep every saved round, be tested on data saved before the change, and never delete what it cannot
-  convert.
+  convert. Built, and without a migration: see "Mixed loads and the choice of round" below.
 
 **Kept as built.**
 - Publications: other books are off by default; a hidden book also stops the GM installing or buying from it; a
@@ -11462,3 +11462,64 @@ weapons for these rounds that are not in our catalogue. The catalogue also says 
 plain ones; that waits for mixed loads.
 
 Saved worlds are unchanged: three new catalogue entries, nothing altered. Tests: `tests/catalogue-rounds.test.mjs`.
+
+## Mixed loads and the choice of round (Compendium, second edition, 1990, pp. 80-81 and 84; issue #27)
+
+Each number was read from the page images. "Round selector" is our name for the page's rotary magazine.
+
+- A magazine may hold rounds of several kinds. They are fired from the top down, so the order is kept.
+- A round selector costs $500 and weighs 10 lb, with no space, for one weapon or one magazine. It lets the firer
+  choose any round in that magazine, and choosing is not a firing action.
+- The magazine switch (already built) chooses between magazines; inside the chosen one the order still holds.
+
+**How it is stored.** A weapon and each of its extra magazines may carry `rounds`: catalogue keys from the top
+down, each the key of that weapon sold with that round ("gun", "gunIncendiary"). The list describes the top of
+the magazine; whatever lies under it is the weapon's own kind, so plain rounds at the bottom are not listed. A
+magazine with no list holds only the weapon's own kind. Each feed may also carry `roundSelector`.
+
+**No migration was needed.** Sacha accepted one, but this storage adds to the old record without changing it.
+Every weapon saved before has no list, which means what it meant before: all its rounds are its own kind. A weapon
+bought with another round (a gun sold with incendiary rounds, say) stays exactly as saved and fires as before.
+Nothing is converted, so nothing can be lost, and there is nothing to run twice. A test reads records in the old
+shape and checks that they are read, fired, priced and weighed exactly as before.
+
+**The rule in code.** `module/rules/mixed-loads.mjs` works out which rounds a weapon takes, reads a magazine's
+list, and gives the weapon "as it fires this round": the round's own numbers (damage, to hit, price and weight of
+a shot, burst, fire values and the round's marks) laid over the weapon's live record. Aimed fire, automatic fire,
+area sweeps and dropped weapons all fire the round on top and remove it from the list in the same write that
+spends the shot. `loadRounds` (`module/services/mixed-loads.mjs`) loads a magazine.
+
+**Decisions, for Sacha to confirm.**
+- A weapon takes the rounds the catalogue sells for that weapon, and only those. A custom weapon, or one altered so
+  that the catalogue no longer recognises it (laser-guided rounds, for one), holds one kind.
+- Rounds the pages bar from mixing with ordinary rounds stay alone in their magazine: sabot shells, glow paint,
+  high-temperature fuel and the twin-die launcher's incendiary rounds. The pages speak only of mixing with
+  ordinary rounds; here such a round shares a magazine with no other kind at all.
+- Rounds the pages do not mention either way may be mixed. Page 84 speaks of mixed loads without limit, and the
+  bans are stated round by round.
+- Tracer rounds stay a kind of round, as built. The page calls them a mix-in for whatever is in the gun.
+- A linked or automatic shot, and a sweep, fire the top round. A choice of round is for one weapon fired on its own.
+- A new vehicle sets the top of a full magazine as part of its design: the listed rounds on top, plain rounds under
+  them. A built vehicle buys rounds into a magazine's empty places, paid from its service funds; they go under
+  what the magazine holds. The ordinary reload still fills a magazine with the weapon's own kind, at the bottom.
+- A design is priced and weighed round by round, and extra magazines are priced full, as before.
+- A built vehicle's list and selector are GM-only fields, like its count of rounds.
+- Loading a mixed load and fitting a round selector need the Compendium allowed in the world, and each round needs
+  its own book allowed. A load already aboard still fires in a world that later hides the book.
+- The ordinary reload refuses to put plain rounds into a magazine that still holds rounds that must stay alone;
+  matching rounds are bought and loaded by name. An empty magazine reloads as usual.
+- A round selector is refused on a weapon with no choice of rounds (the grenade launcher among them).
+
+**Not built.**
+- Buying a round selector for a built vehicle (the price is printed; the purchase and installation are not built).
+  It is fitted while the vehicle is designed. A GM can set the field on a built vehicle's weapon.
+- Taking rounds out of a built vehicle's magazine, or reordering them.
+- Mixed loads for hand weapons, tripod weapons, rocket magazines (the page gives them one rocket type) and the
+  grenade launcher (which has its own ordered load).
+- Proximity fuses with different arming times in one dropper.
+- A choice of round for one weapon inside a link.
+
+Earlier sections that say a weapon holds one kind of round describe the system before this step.
+
+Saved worlds are unchanged: `rounds` and `roundSelector` are new fields, empty on every existing weapon.
+Tests: `tests/mixed-loads.test.mjs`.

@@ -1,4 +1,5 @@
 import {metalFactors} from "./metal-finish.mjs";
+import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import { finite, choice, nonnegative } from "./validation.mjs";
 import {DROPPED_KINDS,equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
@@ -251,8 +252,11 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
         weight += (15 + grenadeRoundsWeight(feedRounds, rounds)) * count;
         cost += (50 + grenadeRoundsCost(feedRounds, rounds)) * count;
       } else {
-        weight+=(15+rounds*nonnegative(data.ammoWeight??0,"Ammunition weight"))*count;
-        cost+=(50+rounds*nonnegative(data.ammoCost??0,"Ammunition cost"))*count;
+        // A mixed load is priced and weighed round by round (Compendium 1990 p. 84); a round selector is $500 and 10 lb.
+        nonnegative(data.ammoWeight??0,"Ammunition weight");nonnegative(data.ammoCost??0,"Ammunition cost");
+        const load=roundsPrice(data,magazine.rounds,rounds),selector=magazine.roundSelector?ROUND_SELECTOR:{cost:0,weight:0};
+        weight+=(15+load.weight+selector.weight)*count;
+        cost+=(50+load.cost+selector.cost)*count;
       }
       // A packed spare and its attached magazines occupy the same cargo store.
       // Installed magazines still use interior space, including turret feeds.
@@ -299,8 +303,10 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     const aero=AERO_KINDS.includes(data.kind),aeroFactors=aero?ARMOR[choice(data.armorType??"plastic",Object.keys(ARMOR),"Aerodynamic material")]:[0,0];
     const aeroCost=25*armorCost*aeroFactors[0]*(data.aeroMetal?metalCost:1),aeroWeight=10*armorWeight*aeroFactors[1]*(data.aeroMetal?5:1);
     const primaryRounds = launcher ? (launcherFeeds?.find(feed => feed.id === "")?.rounds ?? []) : null;
-    const primaryAmmoWeight = launcher ? grenadeRoundsWeight(primaryRounds, ammo) : ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight");
-    const primaryAmmoCost = launcher ? grenadeRoundsCost(primaryRounds, ammo) : ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost");
+    nonnegative(data.ammoWeight ?? 0, "Ammunition weight"); nonnegative(data.ammoCost ?? 0, "Ammunition cost");
+    const primaryLoad = launcher ? null : roundsPrice(data, data.rounds, ammo), primarySelector = data.roundSelector && !launcher ? ROUND_SELECTOR : {cost: 0, weight: 0};
+    const primaryAmmoWeight = (launcher ? grenadeRoundsWeight(primaryRounds, ammo) : primaryLoad.weight) + primarySelector.weight;
+    const primaryAmmoCost = (launcher ? grenadeRoundsCost(primaryRounds, ammo) : primaryLoad.cost) + primarySelector.cost;
     weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + bladeWeight + cageWeight + shockWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
     cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
