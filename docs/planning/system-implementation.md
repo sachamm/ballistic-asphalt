@@ -177,7 +177,7 @@ application. #96 is a practice fixture and stays outside the install.
 | Collisions | #22 | Corner-pivot conforming, then collisions of three or more vehicles and a second impact during contact. |
 | Equipment | #9, #11 | Residual audit only. Communications have no Classic rules. |
 | Grenades | #19, then #18, #17 | Tear gas, then foam. Then buildings, which need scene geometry. |
-| People and gear | #15, #16 | Open interpretations, and firing the hand-held launcher from inside a vehicle. |
+| People and gear | #15 | Open interpretations. #16 (carried and medical gear, blades, the hand-held launcher) is done. |
 
 - **Each rule needs:** a source reference or recorded ruling, expected results
   written before the code, pure logic in `module/rules`, persistence following P2,
@@ -252,4 +252,4 @@ missing observation stays open, and does not stop unrelated engineering.
 3. **Independent rules checker.** Who signs the P1 contracts? Until someone other
    than the author does, no Classic certification or percentage can be claimed.
 
-Open rules questions stay on their own issues, chiefly #15, #16, #17 and #18.
+Open rules questions stay on their own issues, chiefly #15, #17 and #18.
