@@ -6352,7 +6352,7 @@ async function detonateMines(actor,payload,state,user,radio=null) {
   await assertMovementComplete(state);
   const gunner=radio?.person??crewActor(actor,payload.person,"driver");
   if(!gunner)throw new Error("Choose a crew member to set off the mines.");
-  if(barredPassenger(actor.system,gunner.id))throw new Error("Passengers cannot use vehicle weapon controls.");
+  if(!radio&&barredPassenger(actor.system,gunner.id))throw new Error("Passengers cannot use vehicle weapon controls.");
   if(!controlsAvailable(gunner.system))throw new Error("This crew member cannot operate weapon controls.");
   if(gunner.system.lastFired===turnKey(state))throw new Error("This crew member has already used this turn's firing action.");
   const source=radio?.source??await tokenFor(actor,payload.tokenUuid,user),scene=source.parent,{scale}=tokenPose(source);
@@ -6365,7 +6365,7 @@ async function detonateMines(actor,payload,state,user,radio=null) {
   if(mineGoneOff(scene,zone.drawing,state))throw new Error("These mines have already gone off.");
   if(radio&&isBeaconField(zone.data))throw new Error("Beacon fields have no explosive charge.");
   if(isBeaconField(zone.data))return switchOnBeacons(actor,gunner,zone,state);
-  const attempt=radio?await radio.signal(key,zone.pose):null;
+  const attempt=radio?await radio.signal(key,zone.pose,fieldGround(scene,zone.levels)):null;
   if(attempt&&!attempt.hit)return attempt.report;
   // Every die is rolled before the firing action is spent.
   const effect=zoneEffect(zone.data.kind,{roll:1,load:zone.data.load}),hits=[],summaries=[`${actor.name}: ${gunner.name} set off the ${roadNames[zone.data.kind]} field by remote control`];

@@ -7,6 +7,7 @@ import {updateFight,queueChange,newFight,fightFacts,foughtAtAll,confirmedKills} 
 import {conscious} from "../rules/personal-effects.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {drivingAbility} from "../rules/vehicles.mjs";
+import {guidanceOperator,linkedSender} from "./remote-guidance.mjs";
 import {controllerId} from "../rules/substitute-driver.mjs";
 import {installedWorking,beamPowerWorking,DROPPED_KINDS} from "../rules/equipment.mjs";
 import {motiveSupply} from "../rules/gasoline.mjs";
@@ -36,6 +37,13 @@ const lookup=uuid=>{try{return globalThis.foundry?.utils?.fromUuidSync?.(uuid)??
 const aboardOf=(actor,state)=>[...new Set([...(actor.system.crew??[]).map(member=>member.actorId),actor.system.design?.sidecar&&actor.system.sidecar?.attached?actor.system.sidecar.passengerId:""].filter(Boolean))]
   .map(id=>game.actors.get(id)).filter(person=>person?.type==="driver"&&!representedOnFoot(person.system,state.participants?.includes(person.uuid))&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid));
 
+// A console operator works the receiver, but stays aboard the sender.
+function remoteDriver(actor,state) {
+  if(!actor.system.guidance?.senderId)return null;
+  const person=guidanceOperator(actor,state);
+  return person&&aboardOf(linkedSender(actor),state).includes(person)&&conscious(person.system)?person:null;
+}
+
 // A tripod weapon is a vehicle weapon fired with Gunnery. From a vehicle its gunner earns what any gunner does; on foot it is the person's own attack.
 const tripodSource=(person,vehicle)=>({vehicle:vehicle??null,person,skill:"gunnery",hand:!vehicle});
 // Who makes the attacks of a command: its vehicle and the crew member who acts, or its character and what they ride in.
@@ -44,7 +52,7 @@ function commandSource(action,actor,payload,state) {
   if(actor?.type==="vehicle") {
     // The crew member named, a sidecar's passenger included, or whoever is driving now.
     const skill=CREW_SKILLS[action]??null,shooter=skill?game.actors.get(payload.person||controllerId(actor.system)):null;
-    return {vehicle:actor.uuid,person:shooter&&aboardOf(actor,state).includes(shooter)?shooter.uuid:null,skill,hand:false};
+    return {vehicle:actor.uuid,person:shooter&&(aboardOf(actor,state).includes(shooter)||shooter===remoteDriver(actor,state))?shooter.uuid:null,skill,hand:false};
   }
   if(actor?.type!=="driver")return null;
   const foot=representedOnFoot(actor.system,state.participants?.includes(actor.uuid)),carrier=foot?null:personalFiringVehicles(actor,state,[...game.actors])[0];
@@ -130,9 +138,9 @@ function views(state,fight) {
   const addPerson=(person,foot)=>{if(people.has(person.uuid))return;const {health,medical,campaign}=person.system;people.set(person.uuid,{id:person.uuid,name:person.name,side:sideOf(person.uuid),foot,awake:conscious(person.system),dead:medical?.dead===true||health.value<0||(health.value===0&&medical?.stable!==true),health:health.value,prestige:campaign?.prestige??0,kills:confirmedKills(person.system)});};
   for(const uuid of state.participants??[]) {
     const actor=lookup(uuid);if(actor?.type!=="vehicle")continue;
-    const aboard=aboardOf(actor,state),driver=aboard.find(person=>person.id===controllerId(actor.system)),can=machine(actor);
+    const aboard=aboardOf(actor,state),remote=remoteDriver(actor,state),driver=remote??aboard.find(person=>person.id===controllerId(actor.system)),can=machine(actor);
     for(const person of aboard)addPerson(person,false);
-    vehicles.push({id:uuid,name:actor.name,side:sideOf(uuid),aboard:aboard.map(person=>person.uuid),driver:driver?{person:driver.uuid,skill:drivingAbility(actor.system.design,driver.system).key}:null,able:aboard.some(person=>conscious(person.system)),destroyed:actor.system.destroyed===true,burning:actor.system.burning===true,...can});
+    vehicles.push({id:uuid,name:actor.name,side:sideOf(uuid),aboard:aboard.map(person=>person.uuid),driver:driver?{person:driver.uuid,skill:drivingAbility(actor.system.design,driver.system).key}:null,able:Boolean(remote)||aboard.some(person=>conscious(person.system)),destroyed:actor.system.destroyed===true,burning:actor.system.burning===true,...can});
   }
   for(const uuid of [...(state.participants??[]),...(fight?.people??[]).map(entry=>entry.key)]){const actor=lookup(uuid);if(actor?.type==="driver")addPerson(actor,representedOnFoot(actor.system,state.participants?.includes(uuid)));}
   return {vehicles,people:[...people.values()]};

@@ -11,7 +11,7 @@ import {personalEquipmentContext} from "./personal-storage.mjs";
 import {attachedSurfacePoint,detonateCharge} from "./personal-explosives.mjs";
 import {savePerson} from "./person-update.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
-import {flightFeet,climbedFeet} from "./climb-height.mjs";
+import {lowestPoint} from "./climb-height.mjs";
 import {FEET_PER_INCH} from "../rules/jumping.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 
@@ -32,7 +32,7 @@ export async function radioSignal(person,payload,state,user,deps) {
   async function signal(key,point,feet=0) {
     if(!Number.isFinite(point?.x)||!Number.isFinite(point?.y))throw new Error("Check the receiver position first.");
     const attempts=radioAttempts(state,key);
-    const distance=Math.hypot(point.x-pose.x,point.y-pose.y,(feet-climbedFeet(source)-flightFeet(source))/FEET_PER_INCH);
+    const distance=Math.hypot(point.x-pose.x,point.y-pose.y,(feet-lowestPoint(source))/FEET_PER_INCH);
     const {total}=await deps.roll("2d6");
     const {needed,hit}=radioRoll(distance,total);
     ready();
@@ -56,7 +56,7 @@ export async function radioSignal(person,payload,state,user,deps) {
     if(!charge)throw new Error("Select one of your radio charges on this scene.");
     const target=charge.targetVehicleUuid&&scene.tokens.contents.find(t=>t.actor?.uuid===charge.targetVehicleUuid);
     const point=target?attachedSurfacePoint(target,charge.side,deps.tokenPose).point:charge.position;
-    const {hit,report}=await signal(charge.id,point,target?flightFeet(target):0);
+    const {hit,report}=await signal(charge.id,point,target?lowestPoint(target):charge.elevation??0);
     if(!hit)return report;
     await savePerson(person,{"system.lastFired":turn},()=>person.system.lastFired===turn,"triggering a radio charge");
     try {
@@ -71,7 +71,12 @@ export async function radioSignal(person,payload,state,user,deps) {
   }
   // The owner chooses the tuned field or installed unit explicitly. Never
   // trust a drawing or an item id alone as permission to fire it.
-  const vehicle=game.actors.get(payload.vehicleId);
+  // Synthetic actors share an id with their world record. A selected
+  // counter must resolve on this scene, even for a remote mine layer.
+  const receiver=payload.vehicleToken?scene.tokens.contents.find(t=>t.uuid===payload.vehicleToken):null;
+  const vehicle=payload.vehicleToken?receiver?.actor:game.actors.get(payload.vehicleId);
+  if(payload.vehicleToken&&(!receiver||vehicle?.id!==payload.vehicleId||!receiver.testUserPermission(user,"OWNER")))
+    throw new Error("Choose the owned receiver counter on this scene.");
   if(vehicle?.type!=="vehicle"||!vehicle.testUserPermission(user,"OWNER"))throw new Error("Choose an owned vehicle.");
   assertSupportedRecord(vehicle);
   if(payload.fieldId)return deps.mines(vehicle,payload,state,user,{person,source,signal});
@@ -80,7 +85,7 @@ export async function radioSignal(person,payload,state,user,deps) {
   if(target.parent!==scene)throw new Error("Use a receiver on this scene.");
   const unit=vehicle.items.get(payload.itemId);
   if(!liveBomb(unit)||unit.system.kind!=="radioBomb")throw new Error("Select an unused radio-equipped ramming bomb.");
-  const {hit,report}=await signal(unit.uuid,firingPoint(deps.tokenPose(target),"front"),flightFeet(target));
+  const {hit,report}=await signal(unit.uuid,firingPoint(deps.tokenPose(target),"front"),lowestPoint(target));
   if(!hit)return report;
   const lines=await deps.bomb(vehicle,target,[unit.id],"front",state,person,deps);
   return report+lines.join(" ");
