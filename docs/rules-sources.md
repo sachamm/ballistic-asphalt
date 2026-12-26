@@ -9554,8 +9554,37 @@ Sacha accepted every recommendation, so these stay as built:
 - *Spin recovery (p. 18):* one try in each phase the vehicle moves. Breaking off the
   T-stop that can follow was left to the GM until December 25, 2026 (see "Turning
   into the skid out of a forced sideways stop").
-- *Power drain above top speed (p. 50):* not built until something can take a vehicle
-  past its top speed.
+- *Power drain above top speed (p. 50)* applies to deliberate overspeed runs below.
+
+## Pushing past top speed (issue #27, December 26, 2026)
+
+Checked the printed pages in the 1990 Compendium (53 and 54) and Classic (50).
+The speed control offers this risk when the Compendium is enabled. Choose it
+to accelerate beyond the current forward limit or to start pushing while
+already above it. Steering, acceleration, reverse, terrain and stealth
+restrictions still apply. Overdrive and temporary performance changes count
+toward the rating. A descent alone does not start a powered run.
+
+- At the end of each turn of the run, compare the current speed to that rating.
+  The run continues when speed is held. Entering a lower speed (for example
+  5 mph less) skips the strain roll for the slowing turn. Returning to the
+  rating or below ends the run. Resolve before automatic turn-end speed losses.
+- Electric drive risks one die per started 10 mph of excess. Each result of
+  3 or more takes a damage point. Charge falls by one per complete 10 mph of
+  excess, including on slowing turns still above the rating. For example,
+  112.5 mph on a 100 mph rating risks two dice and spends one unit.
+- For combustion drive, use a single engine fault roll instead. Add one per
+  started 20 mph of actual speed. Use the existing fault and fire handling.
+- An electric plant that loses its last point to this roll explodes as the
+  next turn opens. Roll a die minus two separately for each adjacent weapon,
+  driver and gunner, with zero as the minimum. A separate die of 1 to 3
+  starts a fire. This is local damage, and by itself leaves the vehicle intact.
+  The system uses the weapon bank at the plant's end and the main crew seats
+  as neighbors. External pods, dischargers, cargo and sidecars are excluded.
+  The GM handles exceptional layouts and any interrupted crew injury writes.
+
+Rules and service use the plant-overspeed modules. Tests cover limits, stopping,
+turn retries, both drives, and the phase-one explosion in tests/plant-overspeed.test.mjs.
 
 ## Charge for trips and recharges (Classic p. 50)
 
@@ -10460,8 +10489,7 @@ optional fields; existing worlds need no migration.
 
 **Limits.**
 - The dragster version of the combined unit is not offered: that body is not built.
-- The rule that a vehicle may be driven past its top speed at the risk of
-  engine damage (p. 53) is not built; only a bottle lifts the limit.
+- Deliberate overspeed is covered separately under Pushing past top speed.
 - Fitting a modification to an installed engine one part at a time is still
   not built, so the combined unit comes with a new design or a bought engine.
 - No live Foundry check was possible; the sheet controls are listed on #186.
