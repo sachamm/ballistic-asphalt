@@ -2,7 +2,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import {grenadeFlightCounters,grenadeFlightSampleStep,recordGrenadeFlightCounters,grenadeFlightImpacts,resolveGrenadeFlightHistory} from "../module/rules/grenades.mjs";
-import {saved,scene,driver,vehicle,token,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
+import {saved,scene,driver,vehicle,token,command,phases,resetGameplay,gmNotices} from "./support/gameplay-fixture.mjs";
 
 const schedule={activatedAt:3,landsAt:8};
 const counter=(id,x,y,extra={})=>({id,x,y,rotation:0,length:1,width:0.5,...extra});
@@ -66,10 +66,10 @@ function exactLanding() {
 }
 // A seated thrower in a car centred at (4.25, 4.5) throws an impact-fused smoke
 // grenade to (2.25, 4.5). A second car starts well clear of the path at (3.0, 8.5).
-async function flightScene() {
+async function flightScene(preset="smokeGrenade") {
   const p=driver("Seated grenadier"),a=vehicle("Grenade car",p);p.system.onFoot=false;p.system.seatedVehicle=a.uuid;
   const q=driver("Crossing driver"),other=vehicle("Crossing car",q);globalThis.game.actors.push(p,a,q,other);token(a,400,400,0);const crossing=token(other,275,800,0);globalThis.canvas.scene=scene;
-  await command("setupPersonal",p,{preset:"smokeGrenade",impactFuse:true});const item=p.items.at(-1);await command("start");exactLanding();
+  await command("setupPersonal",p,{preset,impactFuse:true});const item=p.items.at(-1);await command("start");exactLanding();
   await command("throwGrenade",p,{itemId:item.id,x:2.25,y:4.5,firingSide:"left"});
   return {crossing,into:()=>{crossing.y=400;},away:()=>{crossing.y=800;}};
 }
@@ -82,6 +82,38 @@ for(const [label,change] of [["hidden",other=>{other.hidden=true;}],["since remo
     assert.match(landingReport,/solid-object impact at a vehicle during flight phase 3/);
     assert.doesNotMatch(landingReport,/Crossing car/);assert.ok(!landingReport.includes(crossing.uuid));
   });
+
+for(const kind of ["smoke","paint"])for(const hidden of [true,false])
+  test(`a ${kind} impact keeps follow-on reports for a ${hidden?"hidden":"visible"} vehicle on the right client`,async()=>{
+    const {crossing,into}=await flightScene(`${kind}Grenade`),notices=gmNotices();
+    into();crossing.hidden=hidden;
+    const report=await phases(5);
+    assert.match(report,hidden?/solid-object impact at a vehicle/:/solid-object impact at Crossing car/);
+    assert.ok(!report.includes(crossing.uuid));
+    if(hidden)assert.doesNotMatch(report,/Crossing car|Crossing driver/);
+    const details=hidden?notices.join(" "):report;
+    assert.ok(details.includes(`Crossing car, ${kind}: direct contact`));
+    if(kind==="paint"){
+      assert.match(details,/Crossing car: paint coating recorded/);
+      assert.ok(crossing.actor.system.turnState.paintedUntil>saved.turn);
+    }
+  });
+
+test("paint on hidden pedestrians' equipment is recorded and reported only to the GM",async()=>{
+  const walker=driver("Hidden walker");
+  walker.system.pedestrian={pace:"stationary"};
+  game.actors.push(walker);
+  token(walker,200,400,0).hidden=true;
+  canvas.scene=scene;
+  await command("setupPersonal",walker,{preset:"nightMask"});
+  const mask=walker.items.at(-1);
+  await command("wearPersonalVision",walker,{itemId:mask.id,mode:"worn"});
+  await flightScene("paintGrenade");
+  const notices=gmNotices();
+  assert.doesNotMatch(await phases(5),/Hidden walker/);
+  assert.match(notices.join(" "),/Hidden walker: paint recorded/);
+  assert.equal(mask.system.painted,true);
+});
 
 test("a counter that crosses the path mid-flight deflects the grenade even after it moves on",async()=>{
   const {crossing,into,away}=await flightScene();
