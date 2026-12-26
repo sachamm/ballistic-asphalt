@@ -299,7 +299,7 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
     nextPose=reverse
       ?followTrailerReverse({trailerPose:trShape.pose,towEndPose:towShape.pose,towLength:towShape.length,trailerLength:trShape.length,distance,...geom})
       :followTrailerPose({trailerPose:trShape.pose,towEndPose:towShape.pose,towLength:towShape.length,trailerLength:trShape.length,distance,...geom});
-  } else if(semi&&movePayload.kind==="pivot") {
+  } else if(movePayload.kind==="pivot") {
     nextPose=coupledTrailerPose(towShape.pose,towShape.length,trShape.length,{rotation:trShape.pose.rotation,...geom});
   }
   const fishtailShift=movePayload.trailerFishtail??0;
@@ -349,8 +349,8 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
       if(skippedMovePhase)priorPhases=0;
     }
   }
-  // Two sub-inch moves in the same phase do not double-count as two consecutive phases (Compendium p. 17).
-  const alreadyCheckedThisPhase=!semi&&jackknifed&&cause==="maneuver"&&samePhase&&priorPhases>0;
+  // Two sub-inch moves in the same phase do not double-count or double-roll jackknife checks (Compendium pp. 17-18).
+  const alreadyCheckedThisPhase=jackknifed&&cause==="maneuver"&&samePhase&&priorPhases>0;
   const previewCheck=alreadyCheckedThisPhase
     ?{jackknifed:true,phases:priorPhases,armorDestroyed:true,rollDue:false,breaks:false}
     :jackknifeCheck({jackknifed,cause,priorPhases,semi});

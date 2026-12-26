@@ -504,7 +504,7 @@ function prepareSpeedChange(actor,payload,state) {
   return {local,speed,limits,strain};
 }
 const movementSpeed=actor=>actor.type==="driver"?(carriesPortableFlamethrower(actor.items.contents)?halvedPedestrianSpeed(pedestrianSpeed(actor.system)):pedestrianSpeed(actor.system)):Math.abs(actor.system.speed);
-const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state,{halved:carriesPortableFlamethrower(actor.items.contents)})-pedestrianSpent(actor.system,state):towingActorOf(actor)?0:movementSchedule(actor.system.speed)[state.phase-1]-localState(actor,state).spent;
+const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state,{halved:carriesPortableFlamethrower(actor.items.contents)})-pedestrianSpent(actor.system,state):(towingActorOf(actor)||actor.system.tow?.carriedBy)?0:movementSchedule(actor.system.speed)[state.phase-1]-localState(actor,state).spent;
 // Car Wars dice are d6s. The one exception is the plain percentile roll for
 // a rule stated as a percentage chance (the portable-shop part search, p. 59).
 function validateRollFormula(formula) {
@@ -1735,7 +1735,7 @@ export function takeoffMarkerAngle(token) {
   try{const ramp=token?rampUnder(token,{tokenPose}):null;return ramp&&!ramp.conflict&&ramp.angle!=null?ramp.angle:"";}catch{return "";}
 }
 // Whether a vehicle has finished the movement it has in this phase (one with none has).
-const movedThisPhase=(actor,state)=>{if(towingActorOf(actor))return true;const {turnState={},speed}=actor.system;return (turnState.phase===phaseKey(state)?turnState.spent??0:0)>=movementSchedule(speed)[state.phase-1]-1e-8;};
+const movedThisPhase=(actor,state)=>{if(towingActorOf(actor)||actor.system.tow?.carriedBy)return true;const {turnState={},speed}=actor.system;return (turnState.phase===phaseKey(state)?turnState.spent??0:0)>=movementSchedule(speed)[state.phase-1]-1e-8;};
 // The other vehicles' counters on the scene, for contact: saved shape and elevation, and how high one falling is now.
 // A towing vehicle and its coupled trailer move as one linked rig and do not block each other as obstacles.
 function vehiclesNear(token,state) {
@@ -1811,6 +1811,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   validateEncounterRules(state.rules);for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   requireEncounter(actor,state);
   if(towingActorOf(actor))throw new Error("A coupled trailer moves with its towing vehicle and cannot move independently.");
+  if(actor.system.tow?.carriedBy)throw new Error("A vehicle carried aboard a trailer cannot move until unloaded.");
   if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
   const orderState={id:state.id,turn:state.turn,phase:state.phase,participants:[...state.participants],nightCombat:state.nightCombat===true},participantReadSet={state:orderState,records:[]};
   const token=await tokenFor(actor,payload.tokenUuid,user),sourceGeometry=readTokenGeometry(token),geometry=tokenPose(token,sourceGeometry),positionProjection=captureTokenPosition(token,geometry),participants=[];
@@ -4301,7 +4302,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const zoneOutcome={},road=airborne?(travel?.air?await fallContacts(actor,token,travel,state,{what:isCatalogFall(airborne)?"dropping":"jumping",user,placed:zoneOutcome}):crossingNotes(actor,token,path,state,"jump")):await travelContacts(actor,token,travel??{ground:path},state,zoneOutcome,{user,...(special?.kind==="bootlegger"?{speedAt:()=>BOOTLEGGER_IMPACT_SPEED}:skid?{headingAt:()=>skid.travelHeading}:{})});
     // Coupled trailer counter follows the towing vehicle by the actual distance moved (Compendium 1990 pp. 16-17).
     const movedStart=path[0],movedEnd=zoneOutcome.end??path.at(-1);
-    const movedDistance=payload.kind==="pivot"&&!zoneOutcome.halted?Number(payload.distance??0):movedStart&&movedEnd?Math.hypot(movedEnd.x-movedStart.x,movedEnd.y-movedStart.y):(payload.distance??1);
+    const movedDistance=payload.kind==="pivot"&&isTractorBody(actor.system.design.body)&&!zoneOutcome.halted?Number(payload.distance??0):movedStart&&movedEnd?Math.hypot(movedEnd.x-movedStart.x,movedEnd.y-movedStart.y):(payload.distance??1);
     const trailerNotes=!airborne?await followCoupledTrailer(actor,token,{...payload,distance:movedDistance},state,trailerFollowDeps(state)):[];
     if(trailerNotes.length)road.push(...trailerNotes);
     // The move itself is saved by now; the encounter save confirms its own write.
@@ -5163,6 +5164,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(!missile&&data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   if(!missile&&isSemiTrailer(actor.system.design?.body)&&!isFullTrailer(actor.system.design)&&actor.system.tow?.loose&&actor.system.speed!==0)throw new Error("A moving loose semi-trailer cannot fire weapons.");
+  if(!missile&&actor.system.tow?.carriedBy)throw new Error("A vehicle carried aboard a trailer cannot fire weapons until unloaded.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
   if(!missile){requireWeaponPower(actor,data);requireWeaponMount(actor.items.contents,data,actor.system,state);requireLegalCorner(actor,data);}

@@ -11,6 +11,7 @@ import {
   semiArmorPlaces,semiTrailerWheels,semiTankerLocationMeetsMinimum,
   tractorDesignerChoices,semiTrailerDesignerChoices,windjammerBlocksFrontTurret
 } from "../module/rules/big-rigs.mjs";
+import {CAR_TRAILERS,trailerBodyRow} from "../module/rules/car-trailers.mjs";
 import {bodyFacings} from "../module/rules/armor-locations.mjs";
 import {turretBlockedEnd} from "../module/rules/turrets.mjs";
 import {armorPlan,armorPurchaseQuote,bedBoxArmorPlan,bedBoxArmorPurchaseQuote,partPurchaseQuote} from "../module/rules/purchases.mjs";
@@ -146,10 +147,10 @@ test("releaseTrailer kingpins, emergency plate vs full trailer loose resolution 
 
 test("retractable windjammer (5 phases), assault ramp drop/close & rampCargo",async()=>{
   canvas.scene=scene;
-  const alice=trucker("Alice"),bob=driver("Bob"),tractor=makeTractor("Wind Rig",alice,{body:"tractorSleeperLongnose",windjammer:true,windjammerArmor:6,windjammerRetract:true}),van=makeSemi("Assault Van",alice,"semiVan",{assaultRamp:true}),cargoCar=vehicle("Cargo Car",alice);
+  const alice=trucker("Alice"),bob=driver("Bob"),tractor=makeTractor("Wind Rig",alice,{body:"tractorSleeperLongnose",windjammer:true,windjammerArmor:6,windjammerRetract:true}),van=makeSemi("Assault Van",alice,"semiVan",{assaultRamp:true}),van2=makeSemi("Second Van",alice,"semiVan",{wheelRamps:true}),cargoCar=vehicle("Cargo Car",alice);
   await tractor.createEmbeddedDocuments("Item",[{name:"Turret",type:"component",system:{kind:"turret",capacity:2,location:"equipment",cost:1500,weight:200,spaces:2,durability:{value:4,max:4}}}]);
-  game.actors.push(alice,bob,tractor,van,cargoCar);
-  await command("build",tractor);await command("build",van);await command("coupleTrailer",tractor,{trailerUuid:van.uuid});
+  game.actors.push(alice,bob,tractor,van,van2,cargoCar);
+  await command("build",tractor);await command("build",van);await command("build",van2);await command("coupleTrailer",tractor,{trailerUuid:van.uuid});
   assert.equal(windjammerBlocksFrontTurret(tractor.system.design),true);
   assert.equal(turretBlockedEnd(tractor.items.contents,tractor.system.design,"turret"),"front");
   assert.match(await command("toggleWindjammer",tractor,{lowered:true}),/lowered/);
@@ -157,15 +158,20 @@ test("retractable windjammer (5 phases), assault ramp drop/close & rampCargo",as
   await command("toggleWindjammer",tractor,{lowered:false});
   const top0=tractor.system.topSpeed;
   assert.match(await command("rampCargo",van,{mode:"load",vehicleUuid:cargoCar.uuid}),/loaded Cargo Car \(23 spaces/);
-  assert.equal(van.system.tow.carriedVehicles.length,1);assert.ok(designFor(van).weight>3000);assert.ok(tractor.system.topSpeed<=top0);
-  token(tractor,300,300,0);token(van,300,450,0);await command("start");
+  assert.equal(van.system.tow.carriedVehicles.length,1);assert.equal(cargoCar.system.tow.carriedBy,van.uuid);assert.ok(designFor(van).weight>3000);assert.ok(tractor.system.topSpeed<=top0);
+  // P2-2: cross-carrier duplicate loading and moving/firing a carried vehicle are refused.
+  await assert.rejects(()=>command("rampCargo",van2,{mode:"load",vehicleUuid:cargoCar.uuid}),/already loaded aboard Assault Van/);
+  token(tractor,300,300,0);token(van,300,450,0);token(cargoCar,500,500,0);await command("start");
+  await cargoCar.update({"system.speed":10});
+  await assert.rejects(()=>command("move",cargoCar,{kind:"straight",distance:1}),/carried aboard a trailer cannot move/i);
   assert.match(await command("toggleWindjammer",tractor,{lowered:true,person:alice.id}),/completes in 5 phases/);
   assert.equal(windjammerBlocksFrontTurret(tractor.system.design),true);
   await assert.rejects(()=>command("rampCargo",van,{mode:"unload",vehicleUuid:cargoCar.uuid}),/Drop the assault ramp open/);
   van.system.crew=[{actorId:bob.id,role:"gunner"}];
   assert.match(await command("toggleAssaultRamp",van,{open:true,person:bob.id}),/drops the assault ramp open immediately/);
   assert.match(await command("rampCargo",van,{mode:"unload",vehicleUuid:cargoCar.uuid}),/unloaded Cargo Car/);
-  assert.equal(van.system.tow.carriedVehicles.length,0);
+  assert.equal(van.system.tow.carriedVehicles.length,0);assert.equal(cargoCar.system.tow.carriedBy,"");
+  await cargoCar.update({"system.speed":0});
   await phases(5);
   assert.equal(windjammerBlocksFrontTurret(tractor.system.design),false);
   assert.equal(turretBlockedEnd(tractor.items.contents,tractor.system.design,"turret"),"");
@@ -230,4 +236,31 @@ test("90-degree jackknife immediately destroys fifth wheel guard and breaks king
   assert.equal(semi.system.tow.kingpinBroken,true);assert.equal(semi.system.tow.loose,true);
   assert.equal(tTok.rotation,90);assert.equal(sTok.rotation,0);
   await command("end");
+});
+
+test("pre-review regressions: car-trailer pivot stays seated & bus assault ramp works",async()=>{
+  canvas.scene=scene;
+  BODIES.trailer6Van=trailerBodyRow("trailer6Van");
+  try {
+    const alice=driver("Alice"),car=vehicle("Tow Car",alice),tr=vehicle("Small Tr",alice),bus=vehicle("Assault Bus",alice),bike=vehicle("Bike",alice);
+    Object.assign(car.system.design,{body:"midsize",chassis:"standard",suspension:"heavy",plant:"car5",tire:"standard",hitch:"standard"});car.system.initialized=false;car.items.splice(0);
+    Object.assign(tr.system.design,{body:"trailer6Van",chassis:"standard",suspension:"heavy",tire:"standard",wheels:2});tr.system.crew=[];tr.system.initialized=false;tr.items.splice(0);
+    Object.assign(bus.system.design,{body:"bus40",chassis:"standard",suspension:"heavy",plant:"truckRegular",tire:"standard",wheels:10,assaultRamp:true});bus.system.initialized=false;bus.items.splice(0);
+    for(const f of bodyFacings("bus40"))bus.system.armor[f]={value:10,max:10,metal:0,metalMax:0};
+    Object.assign(bike.system.design,{body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle2",tire:"standard",wheels:2});bike.system.initialized=false;bike.items.splice(0);
+    for(const f of ["left","right","top","underbody"])bike.system.armor[f]={value:0,max:0,metal:0,metalMax:0};
+    game.actors.push(alice,car,tr,bus,bike);
+    for(const a of [car,tr,bus,bike])await command("build",a);
+    const cTok=token(car,300,300,0),trTok=token(tr,300,500,0);
+    await command("coupleTrailer",car,{trailerUuid:tr.uuid});
+    const yBefore=trTok.y;
+    await command("start");
+    await car.update({"system.speed":5,"system.turnState.turnStartSpeed":5});await tr.update({"system.speed":5});
+    await command("move",car,{kind:"pivot",distance:0.25,angle:45});
+    assert.equal(cTok.rotation,45);assert.notEqual(trTok.y,yBefore);
+    await command("end");
+    assert.match(await command("toggleAssaultRamp",bus,{open:true}),/dropped open/);
+    assert.match(await command("rampCargo",bus,{mode:"load",vehicleUuid:bike.uuid}),/loaded Bike/);
+    assert.equal(bike.system.tow.carriedBy,bus.uuid);
+  } finally {delete BODIES.trailer6Van;}
 });

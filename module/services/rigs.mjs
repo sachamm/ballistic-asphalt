@@ -174,15 +174,22 @@ export async function rampCargo(actor,payload,state,user,deps) {
   const design=actor.system.design??{};
   if(!design.wheelRamps&&!design.assaultRamp)throw new Error("Install wheel ramps or an assault ramp to load or unload vehicles as cargo.");
   const mode=choice(payload.mode||"load",["load","unload"],"ramp cargo mode");
-  if(state.active&&!design.wheelRamps&&actor.system.tow?.assaultRampOpen!==true)throw new Error("Drop the assault ramp open before loading or unloading a vehicle in play.");
+  const openAssault=Boolean(design.assaultRamp)&&actor.system.tow?.assaultRampOpen===true;
+  if(state.active&&!design.wheelRamps&&!openAssault)throw new Error("Drop the assault ramp open before loading or unloading a vehicle in play.");
   const carried=Array.isArray(actor.system.tow?.carriedVehicles)?structuredClone(actor.system.tow.carriedVehicles):[];
   if(mode==="unload") {
     const uuid=String(payload.vehicleUuid||"");
     const index=carried.findIndex(entry=>entry.uuid===uuid);
     if(index<0)throw new Error("Choose a vehicle currently carried aboard this trailer.");
-    const [removed]=carried.splice(index,1);
+    if(state.active&&!openAssault&&Math.abs(actor.system.speed??0)>0)throw new Error("Stop the carrier before unloading over wheel ramps in play (or drop an assault ramp).");
+    const [removed]=carried.splice(index,1),prior=structuredClone(actor.system.tow?.carriedVehicles??[]);
     const saved=await confirmedWrite(()=>actor.update({"system.tow.carriedVehicles":replace(carried)}),()=>!(actor.system.tow?.carriedVehicles??[]).some(e=>e.uuid===uuid));
     if(!saved.saved)throw new Error("Unloading failed: carrier record was not saved.");
+    const cargoActor=await fromUuid(uuid);
+    if(cargoActor?.type==="vehicle"&&cargoActor.system.tow?.carriedBy===actor.uuid) {
+      const cleared=await confirmedWrite(()=>cargoActor.update({"system.tow.carriedBy":""}),()=>!cargoActor.system.tow?.carriedBy);
+      if(!cleared.saved){await actor.update({"system.tow.carriedVehicles":replace(prior)}).catch(()=>{});throw new Error("Unloading failed: carried vehicle record was not updated; carrier restored.");}
+    }
     await deps.refreshPerformance(actor);
     const tractor=towingActorOf(actor);
     if(tractor)await deps.refreshPerformance(tractor);
@@ -195,14 +202,21 @@ export async function rampCargo(actor,payload,state,user,deps) {
   if(isTractorBody(cargoActor.system.design?.body)||isSemiTrailer(cargoActor.system.design?.body))throw new Error("A tractor or 40-foot trailer cannot be loaded as vehicle cargo.");
   if(!cargoActor.testUserPermission(user,"OWNER"))throw new Error("You must own the vehicle being loaded.");
   if(carried.some(entry=>entry.uuid===cargoActor.uuid))throw new Error(`${cargoActor.name} is already loaded aboard ${actor.name}.`);
+  const existingCarrier=cargoActor.system.tow?.carriedBy?foundry.utils.fromUuidSync?.(cargoActor.system.tow.carriedBy)??game.actors?.find?.(a=>a.uuid===cargoActor.system.tow.carriedBy):null;
+  if(existingCarrier&&existingCarrier.uuid!==actor.uuid&&(existingCarrier.system.tow?.carriedVehicles??[]).some(e=>e.uuid===cargoActor.uuid))throw new Error(`${cargoActor.name} is already loaded aboard ${existingCarrier.name}.`);
+  if(coupledTrailerActor(cargoActor)||towingActorOf(cargoActor))throw new Error("Uncouple a vehicle before loading it as cargo.");
+  if(state.active&&(Math.abs(actor.system.speed??0)>0||Math.abs(cargoActor.system.speed??0)>0))throw new Error("Both the carrier and the vehicle being loaded must be stopped to load in play.");
   const cargoStats=deps.designFor(cargoActor),cargoDesign=cargoActor.system.design??{};
   const spaces=vehicleCargoSpaces({body:cargoDesign.body,spaces:cargoStats.spaces,sidecar:Boolean(cargoDesign.sidecar),sidecarSpaces:cargoDesign.sidecar?(SIDECAR_FRAMES[cargoDesign.sidecar]?.spaces??2):0});
   const carrierStats=deps.designFor(actor);
   const available=carrierStats.spaces-carrierStats.usedSpaces-carrierStats.cargoUsed;
   if(!isSemiFlatbed(design.body)&&spaces>available)throw new Error(`${cargoActor.name} requires ${spaces} cargo spaces, but ${actor.name} has only ${Math.max(0,available)} free.`);
+  const prior=structuredClone(actor.system.tow?.carriedVehicles??[]);
   const nextCarried=[...carried,{uuid:cargoActor.uuid,name:cargoActor.name,body:cargoDesign.body,spaces,weight:cargoStats.weight}];
   const saved=await confirmedWrite(()=>actor.update({"system.tow.carriedVehicles":replace(nextCarried)}),()=>(actor.system.tow?.carriedVehicles??[]).some(e=>e.uuid===cargoActor.uuid));
   if(!saved.saved)throw new Error("Loading failed: carrier record was not saved.");
+  const linked=await confirmedWrite(()=>cargoActor.update({"system.tow.carriedBy":actor.uuid,"system.speed":0}),()=>cargoActor.system.tow?.carriedBy===actor.uuid);
+  if(!linked.saved){await actor.update({"system.tow.carriedVehicles":replace(prior)}).catch(()=>{});throw new Error("Loading failed: carried vehicle record was not saved; carrier restored.");}
   await deps.refreshPerformance(actor);
   const tractor=towingActorOf(actor);
   if(tractor)await deps.refreshPerformance(tractor);
@@ -216,9 +230,10 @@ export async function semiFlatbedSpillCheck(actor,met,dice,braking,{dropped=null
   const items=dropped?.size?actor.items.contents.map(item=>{const data=item.toObject();return dropped.has(item.id)?{...data,system:{...data.system,dropped:true}}:data;}):undefined;
   const stats=designFor(actor,items),loadedSpaces=stats.usedSpaces+stats.cargoUsed;
   const chance=semiFlatbedSpillChance(design.body,loadedSpaces);
-  if(!chance)return null;
+  const loose=actor.items.contents.filter(item=>!dropped?.has(item.id)&&insideCargo(item));
+  if(!chance||!loose.length)return null;
   const roll=(await dice("1d6")).total;
-  const loose=actor.items.contents.filter(item=>!dropped?.has(item.id)&&insideCargo(item)),rows=loose.map(item=>({id:item.id,spaces:cargoSpacesOf(item)}));
+  const rows=loose.map(item=>({id:item.id,spaces:cargoSpacesOf(item)}));
   const keep=roll<=chance?(await dice("3d6")).total:0;
   const result=semiFlatbedSpill({body:design.body,loadedSpaces,roll,keep,cargo:rows});
   const over=stats.flatbedOverload??0,lead=`; 40-foot flatbed ${over} spaces over its safe load, 1d6 ${roll} against ${chance}`;
