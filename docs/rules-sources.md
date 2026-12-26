@@ -16138,3 +16138,16 @@ Pure rules: `module/rules/cfh-personal-weapons.mjs`, `module/rules/weapon-use.mj
 Schemas: `module/data-models/records.mjs` (`DriverData.needleDrug`, `WeaponData.rifleGrenadeAdapter`, `WeaponData.rifleGrenade`, `WeaponData.needleDrug`, `WeaponData.stunGun`).
 Services & UI: `module/services/cfh-personal-weapons.mjs`, `module/services/personal-combat.mjs`, `module/services/gameplay.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`.
 Tests: `tests/cfh-personal-weapons.test.mjs`.
+
+## Dueltrack low-tech personal weapons (Dueltrack, 1986, p. 16; issue #27)
+
+The six remaining personal weapons from Dueltrack p. 16 (verified against `dueltrack/017.png`) are gated behind `dueltrack-1986`. Table damage `1-2` / `1-3` follows the existing Dueltrack hand-weapon reading (`1d6-2` / `1d6-3`).
+
+- **Bow (`bow`):** $50 unloaded ($52 loaded), 2 GE, to-hit 7, `1d6-2`, no vehicle-armor damage; $2 spare arrows (10/GE = `0.1` GE), 1-turn (5-phase) solo reload.
+- **Crossbow (`crossbow`):** $75 unloaded ($77 loaded), 3 GE, to-hit 6, `1d6-3`, no vehicle-armor damage; $2 spare bolts (10/GE = `0.1` GE), 2-turn (10-phase) solo reload.
+- **Anti-vehicle crossbow (`avCrossbow`, "AV crossbow"):** $100 unloaded ($105 loaded), 6 GE solo unassembled (`3` GE each for 2 carriers in `avCrossbowCarryBulk`, `0` GE deployed on tripod), to-hit 7, `2d6` full vehicle damage; $5 spare bolts (5/GE = `0.2` GE). Tripod deploy/fire (`changeTripod`/`fireTripod`) with shifted range bands (`0"–4"` PB `+4`, `4"–8"` `0`, `8"–12"` `-1`, etc.) and single-bolt reload (`reloadPersonal`): 4 turns (20 phases) solo, 2 turns (10 phases) with adjacent helper.
+- **Pike (`pike`):** $80, 3 GE, to-hit 8, `1d6-3`, 2-square (`0.50"`) reach. Set vs. charge (`pikeMode: "setCharge"`): `7+` for `2d6` (pedestrians, exposed cycle riders, vehicles/tires). Mounted charge (`pikeMode: "charge"`): `8+` for `1d6`/25 mph collision speed up to `3d6` (`1d6-3` under 25 mph); breaks on a hit above 50 mph (*reading, 2026-12-26:* breaks on hit rather than miss).
+- **Bricks (`bricks`):** $5, 1 GE, to-hit 8, `1d6-4`, disposable thrown weapon (`5"` max range, no vehicle-armor damage, no laser scope or spare clips).
+- **Fire bomb (`fireBomb`):** $25, 1 GE, to-hit 9, built-in impact ignition (no `$50` surcharge, no timer, not loadable into grenade launchers). Ignites a `3/4"` (`0.75"`) square immediately (`burningOil` Drawing, 5-turn burn), dealing `1d6` to pedestrians/exposed riders and half (`Math.floor(roll / 2)`) to vehicles/tires overlapping the square; adds `+4` fire modifier (`engineTankFireModifier: 4`) and hot-hit flag when a vehicle's power plant (`plant`) or fuel tank (`fuelTank`) takes damage (external breach, cycle hit, or interior drop).
+
+Rules/services/tests: `module/rules/dueltrack-weapons.mjs`, `module/data/personal-equipment.mjs`, `module/services/{personal-equipment,personal-reload,personal-combat,personal-tripods,melee,grenades,gameplay,gasoline,cycles-trikes}.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`, `tests/dueltrack-low-tech-weapons.test.mjs`.

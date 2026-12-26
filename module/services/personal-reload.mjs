@@ -4,6 +4,9 @@ import {phaseStamp} from "../rules/hazards.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {personalClip,installedClipBulk,spareForProfile} from "../rules/personal-equipment.mjs";
 import {tripodItem} from "../rules/personal-tripods.mjs";
+import {isAvCrossbow,singleShotReloadSpec} from "../rules/dueltrack-weapons.mjs";
+import {checkReach} from "./personal-tripods.mjs";
+import {climbPose} from "./climb-height.mjs";
 import {personalLauncherItem,personalLauncherClip,personalLauncherRounds} from "../rules/personal-grenade-launcher.mjs";
 import {personalReloadVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
 import {privately,amendError,gmNotice,failureText} from "./gm-notice.mjs";
@@ -37,27 +40,38 @@ function reloadParts(person,operation) {
   const weapon=person.items.get(operation.weapon),clip=person.items.get(operation.clip);
   if(weapon?.system.storedIn||clip?.system.storedIn)throw new Error("Retrieve the weapon and spare from their backpacks before reloading.");
   if(weapon?.type!=="weapon"||!weapon.system.personal||weapon.system.durability.value<=0||!clip?.system.personal||clip.system.durability.value<=0||!["personalClip","personalShell"].includes(clip.system.kind))throw new Error("The weapon or loaded spare is unavailable.");
-  if(tripodItem(weapon))throw new Error("Use Reload tripod weapon for a weapon on a tripod.");
+  if(tripodItem(weapon)&&!isAvCrossbow(weapon))throw new Error("Use Reload tripod weapon for a weapon on a tripod.");
   const expected=personalClip(weapon.system.personalProfile,clip.system.clipType||"standard");
   // A launcher and its clip must each show the grenades they hold; a record that does not match is refused.
   if(personalLauncherItem(weapon)){if(!personalLauncherClip(clip))throw new Error("Choose a compatible loaded spare.");personalLauncherRounds(weapon.system);personalLauncherRounds(clip.system);}
   if(spareForProfile(clip.system.personalProfile)!==weapon.system.personalProfile||clip.system.ammunition.max!==expected.system.ammunition.max||clip.system.ammunition.value<=0)throw new Error("Choose a compatible loaded spare.");
-  if(["bazooka","speargun"].includes(weapon.system.personalProfile)&&weapon.system.ammunition.value>0)throw new Error(`The ${weapon.system.personalProfile==="bazooka"?"bazooka":"speargun"} is already loaded.`);
-  return {weapon,clip,expected};
+  const spec=singleShotReloadSpec(weapon.system.personalProfile);
+  if(spec.singleShot&&weapon.system.ammunition.value>0)throw new Error(`The ${spec.noun} is already loaded.`);
+  return {weapon,clip,expected,spec};
 }
 export async function beginPersonalReload(person,payload,state,user,{assertMovementComplete,tokenPose}) {
   if(!person?.testUserPermission(user,"OWNER"))throw new Error("Own this character to reload.");
   if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   available(person,state);occupiedVehicle(person,state);
-  const {weapon}=reloadParts(person,{weapon:payload.itemId,clip:payload.clipId}),bazooka=weapon.system.personalProfile==="bazooka",shell=bazooka||weapon.system.personalProfile==="speargun";
+  const {weapon,spec}=reloadParts(person,{weapon:payload.itemId,clip:payload.clipId});
+  const foot=representedOnFoot(person.system,state.participants.includes(person.uuid));
+  if(spec.requiresDeployed&&foot) {
+    if(weapon.system.wearMode!=="laidDown")throw new Error("Deploy the tripod weapon before reloading.");
+    const counter=encounterCounters(person,state)[0];
+    if(counter) {
+      const shape=tokenPose(counter);
+      checkReach(weapon,{scene:counter.parent.id,level:wallsAt(counter).level,x:shape.pose.x,y:shape.pose.y,scale:shape.scale,...climbPose(counter)},"tripod weapon");
+    }
+  }
   let helper;
   if(payload.person) {
-    if(!bazooka)throw new Error("A helper shortens only the bazooka reload.");
+    if(!spec.helperAllowed)throw new Error("A helper shortens only the bazooka reload (or the anti-vehicle crossbow reload).");
     helper=game.actors.get(payload.person);if(helper?.id===person.id||!helper?.testUserPermission(user,"OWNER"))throw new Error("Choose another owned helper.");
     available(helper,state);if(!canHelp(person,helper,state,tokenPose))throw new Error("The helper must be adjacent or seated in the same vehicle.");
   }
   await assertMovementComplete(state);
-  const operation={encounter:state.id,owner:person.uuid,weapon:weapon.id,clip:payload.clipId,helper:helper?.uuid??"",at:phaseStamp(state)+(shell&&!helper?10:5)};
+  const phases=singleShotReloadSpec(weapon.system.personalProfile,{helper:Boolean(helper)}).phases;
+  const operation={encounter:state.id,owner:person.uuid,weapon:weapon.id,clip:payload.clipId,helper:helper?.uuid??"",at:phaseStamp(state)+phases};
   // The reloader and a helper are two characters, so two updates, each read back (#35): the reloader first, and if the helper's part
   // cannot be saved the reloader's is taken back, so the reload either starts for both or for neither.
   const key=`${state.id}:${state.turn}`,onFoot=actor=>representedOnFoot(actor.system,state.participants.includes(actor.uuid));
@@ -74,7 +88,7 @@ export async function beginPersonalReload(person,payload,state,user,{assertMovem
     }
   }
   await holdOperation(taken,operation,state);
-  return `${person.name}: reload started; completes in ${shell&&!helper?10:5} phases${helper?` with ${helper.name}`:""}. Both ammunition records retain their rounds until completion.`;
+  return `${person.name}: reload started; completes in ${phases} phases${helper?` with ${helper.name}`:""}. Both ammunition records retain their rounds until completion.`;
 }
 // The due reload the GM's record gives, whatever the characters' own copies say (personal-operations.mjs).
 export async function finishPersonalReload(person,operation,state,{tokenPose}={}) {
@@ -85,7 +99,8 @@ export async function finishPersonalReload(person,operation,state,{tokenPose}={}
 
     if(!controlsAvailable(person.system)||helper&&!controlsAvailable(helper.system))throw new Error("a reloader is incapacitated");
     if(operation.helper&&!helper||helper&&!canHelp(person,helper,state,tokenPose))throw new Error("the helper is no longer available");
-    const {weapon,clip,expected}=reloadParts(person,operation),shell=["bazooka","speargun"].includes(weapon.system.personalProfile),oldType=weapon.system.clipType||"standard",oldCapacity=weapon.system.ammunition.max,oldRounds=weapon.system.ammunition.value;
+    const {weapon,clip,expected,spec}=reloadParts(person,operation),shell=spec.singleShot,oldType=weapon.system.clipType||"standard",oldCapacity=weapon.system.ammunition.max,oldRounds=weapon.system.ammunition.value;
+    if(spec.requiresDeployed&&representedOnFoot(person.system,state.participants.includes(person.uuid))&&weapon.system.wearMode!=="laidDown")throw new Error("the tripod weapon is no longer deployed");
     const nextBulk=weapon.system.ge+installedClipBulk(weapon.system.personalProfile,expected.system.clipType)-installedClipBulk(weapon.system.personalProfile,oldType);
     const loaded={"system.ammunition":{value:clip.system.ammunition.value,max:clip.system.ammunition.max},"system.clipType":expected.system.clipType,"system.ge":nextBulk};
     // The reloader's finished operation is cleared first, read back (#35): once the rounds have changed places the reload must not
@@ -96,10 +111,13 @@ export async function finishPersonalReload(person,operation,state,{tokenPose}={}
       await privately("the reloaded weapon could not be confirmed saved",()=>weapon.update(loaded));
       // Read back (#35): a refused update loads nothing and keeps the shell; a shell that outlives a loaded weapon is named.
       if(weapon.system.ammunition.value!==loaded["system.ammunition"].value||(weapon.system.clipType||"standard")!==(loaded["system.clipType"]||"standard"))throw new Error("the reloaded weapon was not confirmed saved; the spare shell is kept");
-      const name=clip.name,gone=await confirmedWrite(()=>person.deleteEmbeddedDocuments("Item",[clip.id]),()=>!person.items.get(clip.id));
+      const name=clip.name,stack=clip.system.quantity??1;
+      const gone=stack>1
+        ?await confirmedWrite(()=>person.updateEmbeddedDocuments("Item",[{_id:clip.id,"system.quantity":stack-1}]),()=>person.items.get(clip.id)?.system.quantity===stack-1)
+        :await confirmedWrite(()=>person.deleteEmbeddedDocuments("Item",[clip.id]),()=>!person.items.get(clip.id));
       if(!gone.saved) {
-        if(gone.error)gmNotice(`${person.name}: the spare shell ${name} could not be removed after the reload (${failureText(gone.error)}).`);
-        kept=`, but ${name} is still recorded (${gone.error?"the GM has the reason":"the deletion was refused"}): the GM removes it by hand`;
+        if(gone.error)gmNotice(`${person.name}: the spare shell ${name} could not be ${stack>1?"reduced":"removed"} after the reload (${failureText(gone.error)}).`);
+        kept=`, but ${name} is still recorded (${gone.error?"the GM has the reason":stack>1?"the update was refused":"the deletion was refused"}): the GM ${stack>1?"adjusts":"removes"} it by hand`;
       }
     } else {
       // The two clips change places, a launcher's with their grenades in load order.

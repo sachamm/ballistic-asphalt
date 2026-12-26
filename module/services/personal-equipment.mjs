@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
+import {isAvCrossbow,isFireBomb} from "../rules/dueltrack-weapons.mjs";
 import {requireAllowedPreset} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {personalLoad,personalClip,personalLoadedPrice} from "../rules/personal-equipment.mjs";
@@ -26,8 +27,8 @@ export async function personalEquipment(actor,action,payload,state,user) {
   }
   if(["setupPersonalClip","buyPersonalClip"].includes(action)) {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon"||!weapon.system.personal)throw new Error("Select a personal weapon for the spare clip.");
-    // A tripod launcher shares the hand launcher's profile name, not its clips.
-    if(tripodGearItem(weapon))throw new Error("Use the tripod magazine buttons for a weapon on a tripod.");
+    // A tripod launcher shares the hand launcher's profile name, not its clips. The AV crossbow uses single bolts.
+    if(tripodGearItem(weapon)&&!isAvCrossbow(weapon))throw new Error("Use the tripod magazine buttons for a weapon on a tripod.");
     // A launcher clip is priced with a full load (Classic p. 45), so every grenade is named in firing order.
     const launcher=personalLauncherItem(weapon),clip=personalClip(weapon.system.personalProfile,payload.clipType??"standard",{rounds:payload.rounds??[]});
     if(launcher&&clip.system.ammunition.value!==clip.system.ammunition.max)throw new Error(`List the clip's ${clip.system.ammunition.max} grenades in load order.`);
@@ -37,7 +38,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
   }
   if(action==="refillPersonal") {
     const item=actor.items.get(payload.itemId),data=item?.system,preset=PERSONAL_PRESETS[data?.personalProfile];
-    if(tripodGearItem(item))throw new Error("Tripod weapons are loaded from their own magazines, or grenade by grenade for a launcher.");
+    if(tripodGearItem(item)&&!isAvCrossbow(item))throw new Error("Tripod weapons are loaded from their own magazines, or grenade by grenade for a launcher.");
     if(personalLauncherItem(item)||personalLauncherClip(item))throw new Error("Use the grenade launcher loading action to buy rounds in load order.");
     if(gyrosluggerItem(item))throw new Error("Use the gyroslugger loading action to load shells by type.");
     if(!data?.personal||!preset||preset.system.disposable||!data.ammunition?.max)throw new Error("Choose a reusable personal weapon or spare clip.");
@@ -64,7 +65,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
     await removePersonItem(actor,item);return `${actor.name}: ${item.name} removed from the loadout; no sale proceeds credited.`;
   }
   const preset=foundry.utils.deepClone(requireAllowedPreset(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")],worldPublications()));
-  if(preset.system.kind==="personalGrenade") {const config=grenadeFuseConfig({fuse:payload.impactFuse===true?"impact":"timer",delay:payload.grenadeDelay??1,baseCost:preset.system.cost});preset.system.grenadeDelay=config.delay;preset.system.grenadeFuse=config.fuse;preset.system.cost=config.totalCost;}
+  if(preset.system.kind==="personalGrenade"&&!isFireBomb(preset)) {const config=grenadeFuseConfig({fuse:payload.impactFuse===true?"impact":"timer",delay:payload.grenadeDelay??1,baseCost:preset.system.cost});preset.system.grenadeDelay=config.delay;preset.system.grenadeFuse=config.fuse;preset.system.cost=config.totalCost;}
   if(["personalBackpack","personalVest","personalPortableMedikit","personalFieldRadio","personalSwimFins"].includes(preset.system.kind)&&payload.initialMode==="worn") {
     if(actor.items.some(item=>item.system.kind===preset.system.kind&&item.system.wearMode==="worn"))throw new Error("This profile permits one worn item of this kind.");
     if(preset.system.vestArmored&&!armoredVestCompatible(actor.system))throw new Error("An armored vest cannot be worn over heavy or impact body armor.");

@@ -19,6 +19,7 @@ import {representedOnFoot,resting} from "./pedestrians.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {weaponUseRefusal} from "./weapon-use.mjs";
 import {carryingObstacle} from "./obstacle-carrying.mjs";
+import {isAvCrossbow,singleShotReloadSpec} from "./dueltrack-weapons.mjs";
 
 // One personal firing action per character per turn is keyed to the encounter and turn.
 export const personalTurnKey=state=>`${state.id}:${state.turn}`;
@@ -113,7 +114,9 @@ export function personalReloadBlocker({person,weapon,spares=[],state,actors=[]})
   if(weapon.type!=="weapon"||!data.personal||data.durability.value<=0)return blocker("The weapon or loaded spare is unavailable.",data.durability.value<=0?"This weapon is destroyed. Repair or replace it between encounters.":"");
   // A launcher whose load order does not match its count cannot give up its clip.
   if(personalLauncherItem(weapon)){try{personalLauncherRounds(data);}catch(error){return blocker(error.message,"Set its load again between encounters.");}}
-  if(["bazooka","speargun"].includes(data.personalProfile)&&data.ammunition.value>0&&spares.some(clip=>compatibleSpare(data,clip)))return blocker(`The ${data.personalProfile==="bazooka"?"bazooka":"speargun"} is already loaded.`,`Fire it before loading another ${data.personalProfile==="bazooka"?"shell":"spear"}.`);
+  const reloadSpec=singleShotReloadSpec(data.personalProfile);
+  if(reloadSpec.requiresDeployed&&representedOnFoot(system,state.participants.includes(person.uuid))&&data.wearMode!=="laidDown")return blocker("Deploy the tripod weapon before reloading.","Use Deploy tripod first.");
+  if(reloadSpec.singleShot&&data.ammunition.value>0&&spares.some(clip=>compatibleSpare(data,clip)))return blocker(`The ${reloadSpec.noun} is already loaded.`, `Fire it before loading another ${data.personalProfile==="bazooka"?"shell":data.personalProfile==="speargun"?"spear":data.personalProfile==="bow"?"arrow":"bolt"}.`);
   return null;
 }
 
@@ -227,7 +230,7 @@ export function tripodChangeBlocker({person,item,mode,items=[],state}) {
 export const tripodReloadMagazines=(weapon,items)=>items.filter(item=>tripodMagazineItem(item)&&item.system.durability.value>0&&item.system.personalProfile===weapon.system.personalProfile&&(item.system.ammunition?.value??0)>0);
 
 // Whether a tripod weapon takes ammunition from an external magazine at all.
-export const tripodReloadable=weapon=>tripodItem(weapon)&&!weapon.system.disposable&&!((weapon.system.energyCost??0)>0)&&weapon.system.ammunition?.max>0;
+export const tripodReloadable=weapon=>tripodItem(weapon)&&!isAvCrossbow(weapon)&&!weapon.system.disposable&&!((weapon.system.energyCost??0)>0)&&weapon.system.ammunition?.max>0;
 
 // Returns null or {reason, remedy} for Reload tripod weapon. The chosen magazine is checked when sent.
 export function tripodReloadBlocker({person,weapon,items=[],state}) {

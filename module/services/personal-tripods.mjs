@@ -54,6 +54,7 @@ import {PRESETS} from "../data/equipment.mjs";
 import {makesFlameSmoke} from "../rules/flame-smoke.mjs";
 import {requireAllowedPreset} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
+import {isAvCrossbow,avCrossbowRangeModifier} from "../rules/dueltrack-weapons.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 const facing = (source, target) => {
@@ -461,6 +462,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && !roofPerson(part) && part !== "pintle" && part !== "turret" ? (long ? long.modifier : inArc(second, first, side) ? 0 : -2) : 0) + (projectedSpikes ? -4 : 0)
       });
       if(turretAimed===SIDECAR_TURRET)modifiers.location=-3;
+      if (isAvCrossbow(data)) modifiers.range = avCrossbowRangeModifier(distance);
       if (vegetation?.rangeModifier !== null && vegetation?.rangeModifier !== undefined) modifiers.range = vegetation.rangeModifier;
       if (vegetation?.brushModifier) modifiers.brush = vegetation.brushModifier;
       if (waterTire) modifiers.water = waterTire;

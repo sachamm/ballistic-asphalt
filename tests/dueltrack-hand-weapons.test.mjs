@@ -26,7 +26,7 @@ test("each weapon carries the table's bulk, damage, to-hit number and price",()=
     assert.ok(HAND_TO_HAND_ONLY.includes(key),key);
   }
   assert.equal(sourceLabel({publication:BOOK,page:16}),"Dueltrack (1986), p. 16");
-  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>sourceOf(PERSONAL_PRESETS[key]).publication===BOOK&&PERSONAL_PRESETS[key].system.personalMelee).sort(),Object.keys(WEAPONS).sort());
+  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>sourceOf(PERSONAL_PRESETS[key]).publication===BOOK&&PERSONAL_PRESETS[key].system.personalMelee).sort(),[...Object.keys(WEAPONS),"pike"].sort());
 });
 
 test("they strike people and tires, never armor; none breaks, fits a rifle or a knife sheath",()=>{

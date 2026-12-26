@@ -11,6 +11,7 @@ import {personalLauncherClipCapacity,personalLauncherClipCost} from "./personal-
 import {characterSkill} from "./characters.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {baseProfile} from "./personal-rounds.mjs";
+import {isAvCrossbow,lowTechSpareSpec} from "./dueltrack-weapons.mjs";
 export const EXTENDED_CLIPS=["smg","rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","heavyPistol","lightPistol","machinePistol","gaussRifle","gaussPistol"];
 // `rounds` is the ordered load of a hand-held launcher's clip (Classic p. 45:
 // $50 plus its grenades, one GE; extended, $80 and two GE); other clips are described full.
@@ -28,10 +29,14 @@ export function personalClip(profile,type="standard",{rounds=[]}={}) {
     const extended=type==="extended",max=personalLauncherClipCapacity(type),load=validateGrenadeRounds(rounds,max);
     return {name:`${extended?"Extended":"Standard"} clip: ${weapon.name}`,type:"component",img:weapon.img,flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:45}}},system:{personal:true,kind:"personalClip",personalProfile:profile,clipType:type,ge:extended?2:1,cost:personalLauncherClipCost(load,type),ammunition:{value:load.length,max},grenadeRounds:load,durability:{value:1,max:1}}};
   }
-  if(weapon.type!=="weapon"||weapon.system.kind!=="personalWeapon"||weapon.system.personalBeam||weapon.system.personalMelee)throw new Error("This equipment does not use ammunition clips.");
+  if(weapon.type!=="weapon"||(!isAvCrossbow(profile)&&weapon.system.kind!=="personalWeapon")||weapon.system.personalBeam||weapon.system.personalMelee)throw new Error("This equipment does not use ammunition clips.");
   if(weapon.system.disposable)throw new Error("Replace disposable weapons rather than reloading them.");
   choice(type,["standard","extended"],"clip type");
   if(type==="extended"&&!EXTENDED_CLIPS.includes(baseProfile(profile)))throw new Error("This weapon has no extended clip in the selected profile.");
+  const lowTech=lowTechSpareSpec(profile);
+  if(lowTech) {
+    return {name:lowTech.name,type:"component",img:weapon.img,flags:{"ballistic-asphalt":{source:structuredClone(weapon.flags["ballistic-asphalt"].source)}},system:{personal:true,kind:"personalShell",personalProfile:profile,clipType:"standard",ge:lowTech.ge,cost:lowTech.cost,ammunition:{value:1,max:1},durability:{value:1,max:1}}};
+  }
   const variant=baseProfile(profile)!==profile,bazooka=profile==="bazooka",spear=profile==="speargun",shell=bazooka||spear,capacity=weapon.system.ammunition.max*(type==="extended"?2:1),cost=(shell?0:type==="extended"?80:50)+capacity*weapon.system.ammoCost;
   return {name:bazooka?"Spare bazooka shell":spear?"Spare spear":`${type==="extended"?"Extended":"Standard"} clip: ${weapon.name}`,type:"component",img:weapon.img,flags:{"ballistic-asphalt":{source:variant||spear?structuredClone(weapon.flags["ballistic-asphalt"].source):{publication:"classic-2014",page:bazooka?47:45}}},system:{personal:true,kind:shell?"personalShell":"personalClip",personalProfile:profile,clipType:type,ge:bazooka?1:spear?1/3:(baseProfile(profile)==="smg"?1:0.5)*(type==="extended"?2:1),cost,ammunition:{value:capacity,max:capacity},durability:{value:1,max:1}}};
 }
@@ -45,7 +50,8 @@ export function personalLoad(items,capacity=6) {
   validatePersonalStorage(items);validatePortableKits(items);validateSwimFins(items);for(const item of items){attachedRifle(item,items);attachedUnderRifle(item,items);}
   const derringers=items.filter(item=>item.system.personal&&!item.system.storedIn&&item.system.personalProfile==="derringer").reduce((sum,item)=>sum+finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
   // A bayonet attached to a rifle adds 0 GE; an under-rifle launcher adds its own GE to the host weapon (Compendium p. 48 note d).
-  return Math.max(0,derringers-1)*DERRINGER_EXTRA_BULK+items.filter(item=>item.system.personal&&!item.system.storedIn&&(!item.system.attachedTo||underRifleItem(item))).reduce((sum,item)=>sum+(containerItem(item)?containerBulk(item):portableKitItem(item)?portableKitBulk(item.system.wearMode??"carried"):swimFinsItem(item)?swimFinsBulk(item.system.wearMode??"carried"):tripodGearItem(item)?tripodCarryBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
+  const total=Math.max(0,derringers-1)*DERRINGER_EXTRA_BULK+items.filter(item=>item.system.personal&&!item.system.storedIn&&(!item.system.attachedTo||underRifleItem(item))).reduce((sum,item)=>sum+(containerItem(item)?containerBulk(item):portableKitItem(item)?portableKitBulk(item.system.wearMode??"carried"):swimFinsItem(item)?swimFinsBulk(item.system.wearMode??"carried"):tripodGearItem(item)?tripodCarryBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
+  return Math.round(total*1e9)/1e9;
 }
 export function personalGunnery(system) {
   const level=characterSkill(system,"handgunner");return (level<0?-2:level)-(system.health.value===2?2:0);

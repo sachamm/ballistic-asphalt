@@ -334,8 +334,18 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     parts.push(`side 2d6=${sideRoll.total} hit tire: ${report}`);
   }
 
-  if (fireTakes(hit, {armorType: data.design.armorType, tireFireproof: data.design.tireFireproof, breached: remaining > 0})) {
-    update["system.turnState.fireEffects"] = [...(data.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
+  const engineTankDamaged = hit.engineTankFireModifier > 0 && itemUpdates.some(change => {
+    const item = actor.items.get(change._id);
+    return item && change["system.durability.value"] < item.system.durability.value && ["plant", "fuelTank"].includes(item.system.kind);
+  });
+  const baseFire = fireTakes(hit, {armorType: data.design.armorType, tireFireproof: data.design.tireFireproof, breached: remaining > 0})
+    ? {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}
+    : null;
+  const fire = engineTankDamaged
+    ? {modifier: (baseFire?.modifier ?? 0) + hit.engineTankFireModifier, expires: Math.max(baseFire?.expires ?? state.turn, state.turn)}
+    : baseFire;
+  if (fire) {
+    update["system.turnState.fireEffects"] = [...(data.turnState?.fireEffects ?? []), fire];
   }
   markComponentFire(actor, hit, state, itemUpdates, update);
   if (Object.keys(update).length) await actor.update(update);

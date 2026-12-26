@@ -42,6 +42,7 @@ import {tripodRowContext,tripodPurchaseContext,tripodPurchase,tripodSelection} f
 import {pedestrianControlsContext,rubbleOnScene} from "./pedestrian-availability.mjs";
 import {LIMPET_MINE_KIND,PLASTIQUE_KIND,DETONATOR_KIND,PLUNGER_KIND,CONTACT_WIRE_KIND,limpetProfile,limpetThrowable,plastiqueQuarters,plastiqueShaped,plastiqueBlastPoints,plastiqueBlastRadius} from "../rules/personal-explosives.mjs";
 import {SWIM_FINS_KIND} from "../rules/swim-fins.mjs";
+import {isAvCrossbow,isFireBomb,isPike} from "../rules/dueltrack-weapons.mjs";
 import {GYROSLUGGER_KIND,GYRO_SHELL_KIND,GYRO_RELOAD_KIND,GYRO_SHELLS,underRifleItem,underRifleHostEligible,gyroSummary} from "../rules/gyrosluggers.mjs";
 import {activeEscapeFlight,ejectionSeatItem,ejectionSeatMode,ejectionSeatPending,personalHangGliderItem} from "../rules/escape-gear.mjs";
 // The pace choices offered: irritant exposure leaves only crawling or staying still.
@@ -400,6 +401,10 @@ export function personalEquipmentRows(document,{reloadErrors,id,state=encounter(
       spares:spares.map(clip=>{const label=spareLabels.get(clip.id);return {value:clip.id,label:`${label.ordinal?`${label.ordinal}: `:""}${label.name} · ${clip.system.ammunition.value} rounds`};}),
       ...tripodRowContext({sheetId:id,person:document,item,items:document.items.contents,state,actors,labels:tripodLabels}),
       ...(item.type==="weapon"&&!data.personalMelee&&!tripodGear?personalWeaponAvailabilityContext({sheetId:id,person:document,weapon:item,items:document.items.contents,spares,state,actors,reloadable:!data.disposable&&!data.personalBeam}):{})};
+    // Dueltrack p. 16 adjustments: AV crossbow uses tripod deploy/fire with single-bolt personal reload; fire bomb uses built-in impact ignition.
+    if(isAvCrossbow(item))Object.assign(row,{packable:false,refillable:data.ammunition?.max>0,reloadable:true,clipsOffered:true,...personalWeaponAvailabilityContext({sheetId:id,person:document,weapon:item,items:document.items.contents,spares,state,actors,reloadable:true})});
+    else if(tripodGear)row.packable=false;
+    if(isFireBomb(item))Object.assign(row,{fireBomb:true,resource:data.charges.value?'Impact ignition (3/4" burning square, +4 fire vs engine/tank)':"Expended fire bomb",...(grenadeLabels.has(item.id)?{grenadeActionLabel:`${grenadeLabels.get(item.id).label} · ${data.charges.value?'Impact ignition (3/4" burning square, +4 fire vs engine/tank)':"Expended fire bomb"}`}:{})});
     // Only controls the row shows are explained: a grenade's when it is ready,
     // the launcher's Fire when it is ready and loaded. Otherwise the row says
     // Unavailable and the item's own state explains it.
@@ -507,7 +512,10 @@ function recordSheet(Base) {
         climb: function(event,target) {return this._command("climb",{direction:target.dataset.direction});},
         lookForCover: function() {return this._command("lookForCover",{care:this._input("lookCare")});},
         personalCover: function() {return this._command("personalCover",{cover:this._input("personalCover")});},
-        meleeAttack: function() {return this._command("meleeAttack",{targetUuid:game.user.targets.first()?.document.uuid,mode:this._input("meleeMode"),itemId:this._input("meleeWeapon"),...(this._input("meleeTarget")==="tire"?{tire:this._input("meleeTire",true)-1}:{}),modifier:this._input("meleeModifier",true),objectAvailable:this.element.querySelector('[data-input="meleeObjectAvailable"]')?.checked});},
+        meleeAttack: function() {
+          const targetKind=this._input("meleeTarget"),pikeMode=this._input("meleePikeMode"),speedRaw=String(this._input("meleeCollisionSpeed")??"").trim();
+          return this._command("meleeAttack",{targetUuid:game.user.targets.first()?.document.uuid,mode:this._input("meleeMode"),itemId:this._input("meleeWeapon"),...(targetKind==="tire"?{tire:this._input("meleeTire",true)-1}:targetKind==="rider"?{targetType:"rider"}:{}),...(pikeMode&&pikeMode!=="standard"?{pikeMode}:{}),...(speedRaw!==""?{collisionSpeed:this._input("meleeCollisionSpeed",true)}:{}),modifier:this._input("meleeModifier",true),objectAvailable:this.element.querySelector('[data-input="meleeObjectAvailable"]')?.checked});
+        },
         setupPersonal: function() {return this._command("setupPersonal",{preset:this._input("personalPreset"),initialMode:this._input("personalInitialMode"),grenadeDelay:this._input("grenadeDelay",true),impactFuse:this.element.querySelector('[data-input="grenadeImpactFuse"]')?.checked});},
         buyPersonal: function() {return this._command("buyPersonal",{preset:this._input("personalPreset"),initialMode:this._input("personalInitialMode"),grenadeDelay:this._input("grenadeDelay",true),impactFuse:this.element.querySelector('[data-input="grenadeImpactFuse"]')?.checked});},
         removePersonal: function(event,target) {return this._command("removePersonal",{itemId:target.dataset.itemId});},
@@ -2433,6 +2441,8 @@ function recordSheet(Base) {
         canLaunchHangGlider:document.type==="driver"&&state.active&&document.system.onFoot!==false&&!activeEscapeFlight(document.system,state)&&document.items.some(item=>personalHangGliderItem(item)&&!item.system.storedIn&&(item.system.durability?.value??0)>0),
         parachuteLandings:document.type==="driver"?document.system.parachuteLandings??0:0,
         meleeWeapons:document.type==="driver"?document.items.filter(item=>item.type==="weapon"&&item.system.personal&&!item.system.storedIn).map(item=>({value:item.id,label:item.name})):[],
+        hasPike:document.type==="driver"&&document.items.some(item=>isPike(item)&&!item.system.storedIn&&(item.system.durability?.value??0)>0),
+        showMeleePanel:document.type==="driver"&&(document.system.onFoot!==false||document.items.some(item=>isPike(item)&&!item.system.storedIn&&(item.system.durability?.value??0)>0)),
         personalLoad:document.type==="driver"?personalLoad(document.items.contents,personalCarryLimit(document.system)):0,
         personalCapacity:document.type==="driver"?personalCarryLimit(document.system):0,
         ...(document.type==="driver"?tripodPurchaseContext({allowed:preset=>presetAllowed(preset,worldPublications()),labelOf:presetListLabel}):{}),
