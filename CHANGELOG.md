@@ -8,6 +8,10 @@
   Between fights, hours of daylight add charge for free under Campaign
   service: 20 power units a panel an hour, half under a partly cloudy sky.
 
+- The mine thrower is no longer sold loaded with improved mines, plain or
+  napalm: its page (Compendium 1990 p. 77) does not allow them. A thrower
+  already carrying them keeps working as before.
+
 - New optional rule for the GM: jumps from Uncle Albert's Catalog from Hell
   (pp. 150-154). It is off by default and is listed in the settings once the
   world allows that book. When on, a ramp takes some speed and gives a climb,
@@ -22,6 +26,11 @@
 - The rules for what a fight earns are in: when a vehicle counts as beaten and by
   whom, the skill points, and the prestige (Classic pp. 38-39, 41-43). The game
   does not use them in play yet; the GM still enters awards by hand.
+
+- A fight now keeps a record of what its awards depend on: who drove and fired,
+  who attacked whom, and whose hit beat each vehicle or downed each person on
+  foot. Hits from mines, dropped fields, clouds and missiles are credited to
+  whoever launched them. Nothing is shown or awarded from it yet.
 
 - Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
   cage", and every buy list shows the book and page after the name. A search

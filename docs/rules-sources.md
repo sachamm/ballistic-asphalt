@@ -12538,10 +12538,11 @@ The others are decided December 25, 2026, under Sacha's standing instruction to 
 - The firer's own vehicle is not exempt from the counter it throws, unlike a mine layer's own drop: the counter lands
   ahead of it, not behind.
 - Other ground-shot modifiers apply as they do to the spike launcher's ground shot.
-- Only ordinary and reinforced mines are entered. The page bars proximity fuses, and two mine types that are not
-  in the system. The weapon list on p. 34 allows it "regular or napalm loads", so each is also sold with napalm
-  mines (p. 81), at the napalm mine's own price and weight: `mineThrowerNapalmMines` and
-  `mineThrowerImprovedNapalmMines`. Like the napalm mine layers, they are volatile.
+- Only ordinary mines are sold for it. The page bars proximity fuses and two mine types. One of the two is not in
+  the system. The other is the improved mine layer's mine, which the first entry of this weapon offered by
+  mistake; see "Corrected" below. The weapon list on p. 34 allows it "regular or napalm loads", so it is also sold
+  with napalm mines (p. 81), at the napalm mine's own price and weight: `mineThrowerNapalmMines`. Like the napalm
+  mine layers, it is volatile.
   Beacon, dummy and the other mine loads are not sold for it: neither page offers them.
 - It is declared with the large-bore projectile weapons, as the bag launchers on the same page are.
 
@@ -12552,6 +12553,15 @@ The others are decided December 25, 2026, under Sacha's standing instruction to 
 
 Saved worlds are unchanged: `thrownField` is a new field, empty on every existing item. Tests:
 `tests/mine-thrower.test.mjs`.
+
+**Corrected, December 25, 2026.** The page says plainly that the thrower cannot use the mines made for the improved
+mine layer. The system had sold it loaded with them, plain and napalm (`mineThrowerImproved`,
+`mineThrowerImprovedNapalmMines`). Both entries are now withdrawn: they are in no buy list, and a purchase or
+install of either is refused with the reason. `withdrawalOf` in `module/rules/publications.mjs` reads the mark.
+Decided under Sacha's standing instruction of December 25, 2026:
+- A thrower already on a vehicle with improved mines keeps them and works as before. Nothing saved is changed, and
+  the two entries stay in the catalogue data so that it does. The GM can swap such a weapon for the ordinary one.
+- The improved mine layer itself and its mines are untouched.
 
 ## Illumination launcher (Compendium, second edition, 1990, p. 77; issue #27)
 
@@ -13607,6 +13617,26 @@ place; otherwise nobody in it gains or loses any.
     their own, people keep the side of the vehicle they came in, also when another one picks them up.
 
 Tests: `tests/fight-awards.test.mjs`.
+
+**How the facts are kept during a fight** (`module/rules/fight-record.mjs`, `module/services/fight-record.mjs`). The
+encounter carries a record, `fight`, that is worked out again inside each save of the encounter; no command edits it.
+Its `now` part lists the vehicles and people, who has attacked whom, who made each queued hit, the last foe to strike
+each one, and who was put out and by whom. When the encounter ends, the facts of a fight with at least one attack
+between foes go into `fight.reports`, and the next encounter keeps them. The encounter is a world setting without a
+schema, so nothing is migrated; one already running when this version loads is recorded from then on. A dropped field
+carries `by`, who laid it.
+
+11. Sides are the counters' dispositions, once both friendly and hostile counters take part. When they are all alike,
+    everyone is on their own, as in an arena. Sides count from when a counter of the other side joins.
+12. A vehicle can move with a working, supplied power unit, wheels to stand on, and someone aboard awake. It can fire
+    with a loaded, working weapon and someone awake to use it, or a weapon that fires itself. For one that cannot
+    move, weapons that only drop things behind it do not count.
+13. Mines, oil and other fields strike for whoever laid them. A collision is a strike by each on the other. Fire and
+    crashes go to the last foe that struck. A hit on someone aboard is also a strike on their vehicle, since a vehicle
+    whose crew is out can neither move nor fire. A hit the GM drops from the queue strikes nobody.
+14. Someone who gets back into the vehicle has not left it, and one that is working again is no longer beaten.
+
+Tests: `tests/fight-record.test.mjs`.
 
 ## A vehicle and the field it has just laid (Compendium, second edition, 1990, pp. 79 and 85; issue #27)
 
