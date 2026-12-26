@@ -433,7 +433,14 @@ on the vehicle's level:
     fire roll.
 
   The sheet shows an upside-down or sliding vehicle. The GM can clear it with
-  **Clear edge landing**.
+  **Clear edge landing, roll or fall**.
+
+A cycle that stops with nobody able to hold it up falls over: its last rider
+jumped off, or everyone still on it is unconscious or dead. Someone standing
+beside it targets it and selects **Pick up fallen cycle** in **Vehicle doors,
+seats & ignition**. After 30 seconds it is upright and running, and anyone
+helpless on it is moved off. The helper can do nothing else meanwhile, but can
+select **Stop picking up the cycle**. A cycle that rolled can't be picked up.
 
 When a vehicle reaches a ramp's edge, the GM selects **Record jump takeoff**
 on the vehicle sheet. With the angle left blank, the takeoff uses the `ramp`

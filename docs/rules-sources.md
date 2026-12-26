@@ -1995,8 +1995,8 @@ Implementation policies (not settled source contracts):
   an edge ends it: that fall's landing decides any new slide.
   The speed is written with a mark naming the encounter and turn, so a phase
   end retried after a later step failed slows the vehicle only once.
-- The upside-down mark stays until the GM clears it with **Clear edge landing**
-  on the sheet. No rule reads it yet. It and the slide are kept across a new
+- The upside-down mark stays until the GM clears it with **Clear edge landing,
+  roll or fall** on the sheet. No rule reads it yet. It and the slide are kept across a new
   encounter's start.
 
 ### Recorded jump flight, December 20, 2026
@@ -2802,7 +2802,9 @@ direction, which p. 14 applies to all reverse travel. Reverse maneuvers stay
 one difficulty class higher. Interpretations for confirmation: the push needs
 a rider aboard (the cycle's driver, as for any speed change), and it is a
 speed of exactly 2.5 mph rather than "up to". A pedestrian walking a cycle
-beside it has no Classic procedure and is not supported.
+beside it has no Classic procedure and is not supported yet: Sacha chose on
+2026-12-25 to allow it at a set speed, as a house rule, and has still to choose
+the speed.
 
 Classic pp. 53-54 govern the shared cycle tire specifications for trikes, the
 reversed-trike three-point HC maximum, front-pair wheel placement, regular-trike
@@ -8141,7 +8143,7 @@ doesn't say what that costs, so it is left to the GM.
 **After a roll.** The quarter-rolls made give the side the vehicle lies on. It can
 be driven on only if it is on its wheels with tires on at least three corners. A
 cycle can't be driven after any roll. Otherwise its speed can't change until the
-GM clears the mark ("Clear edge landing or roll"). While it rolls, the driver
+GM clears the mark ("Clear edge landing, roll or fall"). While it rolls, the driver
 can't change its speed.
 
 A spinning or rolling vehicle loses 20 mph a turn even without a driver or
@@ -11344,6 +11346,45 @@ once as recorded steps. An interrupted hit finishes at phase end and never appli
 
 Pure rules: `module/rules/pedestrian-collision.mjs`. Service: `module/services/pedestrian-collision.mjs`. Tests:
 `tests/pedestrian-collision.test.mjs`.
+
+## Fallen cycles (Classic 2014 pp. 18 and 45; issue #15)
+
+Page 45 puts the job of righting and restarting a cycle, whatever its size, at some 30 seconds. It doesn't say when one has
+fallen. Page 18 says a cycle can't be driven after a roll.
+
+**Sacha's ruling, December 25, 2026:** a fallen cycle can be picked up "when it has not rolled, basically when it isn't
+damaged such that it can't be ridden, which a roll will do".
+
+**What happens.**
+- A cycle that falls stays down with its engine stopped. Nobody can get on it, start it, take its driver's seat or
+  change its speed.
+- A conscious person standing in a square beside it can pick it up. It takes 30 turns, and they can do nothing else
+  meanwhile. They don't need a place in its crew. They can stop early, but the time is lost.
+- It is then upright and running, or only upright if it has no fuel. Getting on is the usual one turn beside it.
+- It can't be picked up if it rolled, landed upside down, was destroyed, lost a wheel or its last tire at one end, or
+  has no working power plant. If one of these happens during the work, the work ends.
+
+**Our readings, for Sacha to confirm or change.** The game had no way for a cycle to be down without rolling.
+1. *When it falls.* At the end of the phase in which it stands still with nobody able to hold it up: its last rider
+   jumped off while it moved, or everyone still on it is unconscious or dead. This includes a rider knocked out while
+   it is already stopped.
+2. *When it doesn't.* One left by riders who got off normally stays up, as does one with a sidecar. So does one that
+   skids or spins to a stop with a conscious rider, even a stunned one.
+3. *Falling does no damage*, as the page gives none.
+4. *A helpless rider* lies with the cycle and is moved off beside it as it comes up.
+5. *Stunned or knocked prone*, the helper loses the time spent so far.
+
+**Left to the GM.** Anything else that would knock a cycle over, and what a fallen cycle's weapons can bear on. The GM
+can stand a cycle up at once with **Clear edge landing, roll or fall**.
+
+**How it is saved.** One write records the fall under its own id, and one stands the cycle up and restarts it. A repeated
+phase end finds either already done. The fall is kept across a new encounter's start. Saved worlds need no change.
+
+Pure rules: `module/rules/fallen-cycle.mjs`. Services: `module/services/boarding.mjs` and `settleCycleBalance` in
+`module/services/gameplay.mjs`. Tests: `tests/fallen-cycle.test.mjs`.
+
+**Two people on foot colliding (p. 45).** Sacha chose on December 25, 2026 to automate it. The page leaves out how one
+starts, its type and its speed; those wait on Sacha's answers, and nothing is built yet.
 
 ## Rulings by Sacha, 2026-12-25 (issue #27)
 

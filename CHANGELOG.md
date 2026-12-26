@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A cycle that stops with nobody able to hold it up now falls over. Someone
+  beside it can pick it up and restart it in 30 seconds (Classic p. 45),
+  unless it rolled or is too damaged to ride.
 - Remove the unfinished campaign command modules behind the retired "Campaign
   record review" entry. Nothing in play used them. Records a world already
   holds are left untouched and need no migration; see
