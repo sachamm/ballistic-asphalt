@@ -16,7 +16,7 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
-import {sceneCloudVolumes} from "./cloud-lines.mjs";
+import {counterElevation, sceneCloudVolumes} from "./cloud-lines.mjs";
 import {climbRange, climbedFeet, lowestPoint} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {inArc,targetBearing,rayIntersection,counterCorners,movementPreview} from "../rules/geometry.mjs";
@@ -437,7 +437,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         });
       }
       if (radius && burstHits) {
-        const burst = await burstHits(source.parent, burstPoint, radius, state, {...(person ? {primary: target.actor.uuid, pose: second, feet: climbedFeet(target)} : {}), half: explosiveRound(data)});
+        const burst = await burstHits(source.parent, burstPoint, radius, state, {ground: counterElevation(target), ...(person ? {primary: target.actor.uuid, pose: second, feet: climbedFeet(target)} : {}), half: explosiveRound(data)});
         hits.push(...burst.hits);
         burstReports.push(...burst.reports);
       }

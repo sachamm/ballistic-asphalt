@@ -138,7 +138,7 @@ import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.
 import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {cycleBalance,cycleDown,fallenRecord,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
 import {walkCycle} from "./walk-cycle.mjs";
-import {climb,dropKnockedOut} from "./climbing.mjs";
+import {climb,dropKnockedOut,noteKnockedOut} from "./climbing.mjs";
 import {climbedFeet,climbRange,fieldReachesClimber,inWayOfClimb,lowestPoint,reachTo} from "./climb-height.mjs";
 import {boardingAction,stopPickUp,finishBoarding,finishIgnition,jumpFromVehicle,linkedFoot} from "./boarding.mjs";
 import {openDoorDamage} from "../rules/boarding.mjs";
@@ -164,7 +164,7 @@ import {activeTripodShield} from "../rules/personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,dropFromHelpless,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,endTurnRecovered,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
-import {throwGrenade,throwOutGrenade,pickUpGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
+import {throwGrenade,throwOutGrenade,pickUpGrenade,levelRecord,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons,weaponUser,WEAPON_ACTIONS} from "../rules/weapon-use.mjs";
 import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit,rolledSide,vaultQuarters,vaultTire,flipTire,flipsEndOverEnd} from "../rules/crash-endings.mjs";
@@ -860,12 +860,12 @@ function burstCovered(scene,point,target,state,pose,vehiclePoses,ignoreOriginVeh
 // The exposed pedestrians a burst reaches, uncovered, from the scene as it is: one on the ground, or `feet` above it and `height` tall. With `levels` (a road field's), only counters on those levels (#204).
 // `unchecked`, when given, collects the pedestrians whose cover could not be checked (their walls can't be read, #218)
 // instead of throwing, so a burst resolved during phase end or movement carries on and leaves them to the GM.
-function burstVictims(scene,point,radius,state,{primary,pose,vehiclePoses,ignoreOriginVehicle=false,levels=null,unchecked=null,feet=0,height=0}={}) {
+function burstVictims(scene,point,radius,state,{primary,pose,vehiclePoses,ignoreOriginVehicle=false,levels=null,unchecked=null,feet=0,height=0,ground}={}) {
   const victims=[],seen=new Set();
   for(const token of exposedPedestrians(scene,state)) {
     if(seen.has(token.actor.uuid)||levels&&!fieldReachesLevel(levels,levelOf(token)))continue;
     const shape=tokenPose(token);if(token.actor.uuid===primary&&pose)shape.pose=pose;
-    if(reachTo(token,zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25}),{feet,height})>radius+1e-8)continue;
+    if(reachTo(token,zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25}),{feet,height,ground})>radius+1e-8)continue;
     let covered;
     try{covered=burstCovered(scene,point,token,state,shape.pose,vehiclePoses,ignoreOriginVehicle,levels);}
     catch(error){if(!unchecked||!error?.wallsUnreadable)throw error;unchecked.push({name:token.actor.name,reason:failureText(error)});seen.add(token.actor.uuid);continue;}
@@ -900,7 +900,7 @@ async function explosionHits(actor,state) {
     const person=feet.has(token),target=token.actor;
     if(!target||!(person||target.type==="vehicle"&&!target.system.destroyed)||seen.has(target.uuid)||levelOf(token)!==level)continue;
     let counter;try{counter=tokenPose(token);}catch(error){leave(target,error);continue;}
-    if(!inExplosion(shape,counter,gap=>reachTo(token,gap,{height:vehicleHeightFeet(actor)}))||person&&target.system.pedestrian?.cover==="safe")continue;
+    if(!inExplosion(shape,counter,gap=>reachTo(token,gap,{height:vehicleHeightFeet(actor),ground:counterElevation(wreck)}))||person&&target.system.pedestrian?.cover==="safe")continue;
     let shielded;
     try{shielded=wallBlocksSight(wallsAt(wreck),{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},{x:counter.pose.x*shape.scale,y:counter.pose.y*shape.scale});}
     catch(error){leave(target,error);continue;}
@@ -1342,7 +1342,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
       summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`);
       if(damage.total>0)hits.push({actorUuid:actor.uuid,side:"underbody",amount:damage.total,dice:damage.dice,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,...(effect.napalm?{napalm:true}:{}),travelHeading:headingOf(at),controlAt:at,inherit:inheritAt(at),mine:true,cause:"mine"});
     }
-    const burst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true,levels:zone.levels});
+    const burst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{ground:counterElevation(token),vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true,levels:zone.levels});
     // Whether the gone-off record persisted, read back from the stored encounter.
     // One recovery path for every write of the detonation, the first save included; each failure rethrows the same error with a sanitized
     // publicMessage. The counter is flagged spent before the save, and the save's outcome is three-state: confirmed or read back as landed
@@ -2839,6 +2839,8 @@ async function advancePhase(user,payload) {
   summaries.push(...Object.values(state.explosionPending??{}).map(incompleteExplosionNote));
   summaries.push(...await phaseEndDebris(state,{scenes:()=>game.scenes?.contents??[],counter:encounterCounter,tokenPose,participants:(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)}));
   Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
+  // A climber who comes round as the timers below run down still falls from where they were knocked out.
+  await noteKnockedOut(state);
   summaries.push(...await advanceWorldEffects());
   summaries.push(...await resolveGrenades(state,{tokenPose,roll,roadZones}));
   summaries.push(...await expireMedical(state));
@@ -4182,7 +4184,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(radius&&!ground) {
     // A miss that carries on bursts where its line meets the counter, which needn't be toward its center.
     if(!pedestrian&&passed===null){const ray={...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI},distance=rayIntersection(ray,counterCorners(second,tokenPose(target).length,tokenPose(target).width));if(Number.isFinite(distance))burstPoint=movementPreview(ray,{distance});}
-    bystanders=burstVictims(source.parent,burstPoint,radius,state,pedestrian?{primary:targetActor?.uuid,pose:second,feet:climbedFeet(target)}:{});
+    bystanders=burstVictims(source.parent,burstPoint,radius,state,{ground:counterElevation(target),...(pedestrian?{primary:targetActor?.uuid,pose:second,feet:climbedFeet(target)}:{})});
   }
   // A guided missile (Compendium 1990 p. 77). In flight, its roll is the one worked out here from where it is. At
   // firing, nothing is rolled: what its roll will need is noted for the flight.
@@ -5510,8 +5512,8 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   // A bursting charge becomes a grenade of its payload lying at its burst point, due at the end of this phase, so
   // its blast is rolled and queued once with the other grenades. Its id holds no random part: a retry adds nothing.
   if(shot.charge) {
-    const stamp=phaseStamp(state),level=levelOf(token);
-    const grenade={id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:charge`,actor:actor.uuid,scene:token.parent.id,...(level==null?{}:{level}),type:shot.charge,fuse:"timer",status:"landed",placed:true,activatedAt:stamp,landsAt:stamp,detonatesAt:stamp,position:{x:center.x,y:center.y},charge:weapon.id,...(chargeClearsOwnVehicle(shot.mount)?{clearOf:token.uuid}:{})};
+    const stamp=phaseStamp(state);
+    const grenade={id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:charge`,actor:actor.uuid,scene:token.parent.id,...levelRecord(token),type:shot.charge,fuse:"timer",status:"landed",placed:true,activatedAt:stamp,landsAt:stamp,detonatesAt:stamp,position:{x:center.x,y:center.y},charge:weapon.id,...(chargeClearsOwnVehicle(shot.mount)?{clearOf:token.uuid}:{})};
     return {weapon,patch,cost:0,hits:[],fields:[],grenade,report:()=>`${actor.name}, ${weapon.name}: the charge on the ${shot.mount} goes off; its burst resolves at the end of this phase; ammunition ${weapon.system.ammunition.value}.`};
   }
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};

@@ -100,6 +100,18 @@ export async function climb(person,payload,state,user,{climbables,blocker,roll,r
   return `${reports.join("; ")}. ${rest}`;
 }
 
+// One check a turn moves a climber, so the turn of the last one tells this fall from any later one.
+const fallId=(person,up)=>`${person.uuid} ${person.system.pedestrian.movementTurn??""} ${up.height}`;
+/** Records who is knocked out part of the way up, in the state a phase end is about to save. */
+export async function noteKnockedOut(state) {
+  const due=[];
+  for(const uuid of state.participants) {
+    const person=await fromUuid(uuid),up=person?.type==="driver"?knockedOffClimb(person.system,state):null;
+    if(up)due.push(fallId(person,up));
+  }
+  if(due.length)state.climbDue=due;else delete state.climbDue;
+}
+
 /**
  * Everyone knocked out part of the way up a climb falls from there and lands prone, hurt as by a failed climb (Sacha,
  * 2026-12-25). One save of the encounter records the fall and queues its injury; the landing is then written, and is
@@ -113,10 +125,10 @@ export async function dropKnockedOut({roll,rollReport,ensureHitStore,headStarted
     const person=await fromUuid(uuid),walker=person?.type==="driver"&&person.system.onFoot!==false?person.system.pedestrian:null;
     const up=walker&&partWayUp(walker,state)?climbRecord(walker,state):null;
     if(!up)continue;
-    // One check a turn moves a climber, so the turn of the last one tells this fall from any later one.
-    const id=`${uuid} ${person.system.pedestrian.movementTurn??""} ${up.height}`,fell=()=>(encounter().climbFalls??[]).includes(id);
-    // A fall already recorded still lands, even if they have come round since.
-    if(!knockedOffClimb(person.system,state)&&!(state.climbFalls??[]).includes(id))continue;
+    const id=fallId(person,up),fell=()=>(encounter().climbFalls??[]).includes(id);
+    // A fall already due or recorded still happens, even if they have come round since.
+    const due=[...(state.climbDue??[]),...(state.climbFalls??[])].includes(id);
+    if(!due&&!knockedOffClimb(person.system,state))continue;
     let hit=null,waits=false,summary=`${person.name}, knocked out ${climbText(up)}, falls ${up.height} ft and lands prone`;
     try {
       if(!(state.climbFalls??[]).includes(id)) {
@@ -124,8 +136,8 @@ export async function dropKnockedOut({roll,rollReport,ensureHitStore,headStarted
         const injury=alive&&formula?await roll(formula):null,damage=Math.max(0,injury?.total??0);
         summary+=injury?`; ${rollReport(formula,injury)}: ${damage} damage`:alive?"; no injury from that height":"";
         if(damage)await ensureHitStore();
-        const now=knockedOffClimb(person.system,state);
-        if(!now||now.height!==up.height)continue;
+        const now=climbRecord(person.system.pedestrian,state);
+        if(now?.height!==up.height||!due&&!knockedOffClimb(person.system,state))continue;
         const earlier={climbFalls:state.climbFalls,pending:state.pending};
         if(damage) {
           hit={actorUuid:uuid,amount:damage,dice:[],collision:true,cause:"a fall while climbing",climbFall:id};

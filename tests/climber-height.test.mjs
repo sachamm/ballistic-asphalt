@@ -201,3 +201,19 @@ test("contact with a climber counts both counters' saved elevations",async()=>{
   const poses={tokenPose:token=>({pose:{x:token.x/100+0.125,y:token.y/100+0.125,rotation:0},length:0.25,width:0.25})};
   f.foot.elevation=0;r.foot.elevation=20;assert.equal(inWayOfClimb(f.foot,0,16,poses),r.foot);assert.equal(inWayOfClimb(f.foot,7.5,0,poses),null);
 });
+
+test("a blast counts the elevation of the ground it goes off on",async()=>{
+  // 3.75 ft up a climb whose counter stands at 60 ft: out of a street-level burst's two inches, within one beside it.
+  for(const [thrown,hurt] of [[0,false],[60,true]]) {
+    resetGameplay();const thrower=driver("Thrower");let foot;
+    const f=await climber({setup:async()=>{thrower.system.pedestrian={pace:"stationary"};game.actors.push(thrower);foot=Object.assign(token(thrower,325,400,0),{width:0.25,height:0.25,elevation:thrown});await command("setupPersonal",thrower,{preset:"blastGrenade",impactFuse:true});}});
+    f.aloft(3.75);f.foot.elevation=60;await command("throwGrenade",thrower,{itemId:thrower.items.find(item=>item.system.kind==="personalGrenade").id,x:3.5,y:4.125});
+    assert.equal(encounter().pending.some(hit=>hit.actorUuid===f.p.uuid),hurt,`thrown at ${thrown} ft`);
+  }
+});
+
+test("someone whose last phase unconscious ends as the phase does still falls",async()=>{
+  const f=await climber();f.aloft(11.25);f.p.system.personalEffects={unconscious:1};rolls(1);
+  assert.match(await phases(1),/Climber, knocked out 11\.25 of 30 ft up Tower, falls/);assert.deepEqual([f.p.system.pedestrian.climb,f.p.system.pedestrian.prone,f.p.system.health.value],[null,true,2]);
+  assert.doesNotMatch(await phases(1),/falls/);assert.equal(encounter().climbDue,undefined);
+});

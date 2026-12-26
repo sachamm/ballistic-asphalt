@@ -6157,8 +6157,9 @@ as it was.
   limit still uses the distance on the map, as p. 37 does. A throw or launch by a climber is measured the same way, and
   they can't set a grenade down on the ground by hand.
 - *Blasts.* A grenade, mine or exploding vehicle is on the ground, and its reach is measured in a straight line to the
-  nearest part of the climber. A burst on a climber, or a grenade still in their hands, is at their lowest point, so
-  people below may be out of its reach. An exploding vehicle and a bursting cloud are as tall as they are.
+  nearest part of the climber, counting the elevation saved on the counter it came from or went off at. A cloud bomb,
+  beacon mine, delayed mine or missile saves none, so it counts as on the ground under the climber. A burst on a climber, or
+  a grenade still in their hands, is at their lowest point, so people below may be out of its reach. An exploding vehicle and a bursting cloud are as tall as they are.
 - *What lies on the ground* (oil, spikes, mines, ice) does nothing to someone up a climb. A mine's burst still can.
 - *Hand to hand.* A blow, or a vehicle's blades in passing, needs the two heights to meet.
 - *Hit but awake*, a climber holds on.
