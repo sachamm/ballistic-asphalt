@@ -55,7 +55,7 @@ weapons.
 | Bomb, cluster bomb | New | Aircraft; two burst rings | No | 76 |
 | Mine thrower | New | Mine counter laid on a ground square within 2"; thrown at a vehicle: not built | Part | 77 |
 | Oil gun, paint gun | New | Ground target that places a slick; direct hit coats a vehicle | Yes | 77 |
-| Illumination launcher | New | Night penalty removed over the whole map | No | 77 |
+| Illumination launcher | New | Night penalty removed over the whole map | Yes | 77 |
 | Tank gun | New | Oversized vehicle, front or back only | No | 77 |
 | Plant-shorting rocket | New | Electric plant loses all power on any plant damage | No | 77 |
 | Radar-guided and wire-guided missiles | New | Missile counter that moves over several phases and needs line of sight | Part: both missiles; no armor-piercing ones, none on platforms or in magazines | 77 |
