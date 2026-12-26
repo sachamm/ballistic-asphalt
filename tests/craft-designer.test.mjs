@@ -53,7 +53,10 @@ test("the draft body and gear edit includes its new wheel count without touching
     ["midsize",{body:"speedboat"},0],["midsize",{body:"hoverCargo"},0],
     ["midsize",{body:"heliStandard",retractableLandingGear:true},3],
     ["heliStandard",{retractableLandingGear:false},0],["speedboat",{body:"midsize"},4],
-    ["speedboat",{body:"cycleLight",wheels:2},2],["midsize",{budget:1000},undefined]
+    ["speedboat",{body:"cycleLight"},2],["heliSmall",{body:"trikeMedium"},3],
+    ["hoverCargo",{body:"bus30"},10],["rowboat",{body:"trailerMini"},2],
+    ["watercraftMedium",{body:"semiVan",trailerFrontWheels:4},12],
+    ["speedboat",{body:"midsize",wheels:6},6],["midsize",{budget:1000},undefined]
   ]) {
     setCraftWheels({body},patch);
     assert.equal(patch.wheels,wheels);

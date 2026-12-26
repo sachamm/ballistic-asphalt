@@ -247,7 +247,7 @@
       {{#if fixedCraftWheels}}<span>Wheels: {{craftWheels}}</span>{{else}}
       <label>Wheels<input type="number" name="system.design.wheels" min="2" max="{{wheelMax}}" {{#if bodyLocked}}disabled{{/if}} value="{{design.wheels}}"></label>
       {{/if}}
-      {{#each craftNumbers}}<label>{{label}}<input type="number" name="system.design.{{name}}" min="0" step="1" max="{{max}}" value="{{value}}" {{#if locked}}disabled{{/if}}></label>{{/each}}
+      {{#each craftNumbers}}<label>{{label}}<input type="number" name="system.design.{{name}}" min="0" step="1" {{#if max}}max="{{max}}"{{/if}} value="{{value}}" {{#if locked}}disabled{{/if}}></label>{{/each}}
       <label>Budget (0 = unlimited)<input type="number" name="system.design.budget" min="0" value="{{design.budget}}"></label>
       {{#if luxuryBusSeating}}<label>Luxury bus seats (3 spaces, $500 each)<input type="number" name="system.design.luxuryPassengers" min="0" step="1" value="{{design.luxuryPassengers}}" {{#if luxuryBusSeating.locked}}disabled{{/if}}></label>{{/if}}
       {{#if gasDesign}}<label>Engine modifications<select multiple name="system.design.engineMods" {{#if gasDesign.locked}}disabled{{/if}}>{{#each gasDesign.mods}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>{{/if}}

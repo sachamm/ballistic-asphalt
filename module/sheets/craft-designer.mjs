@@ -3,6 +3,8 @@ import {BOAT_BODY_NAMES,BOAT_PLANT_NAMES,BOAT_SOURCE,BOATS_OFFERED,WATERCRAFT_BO
 import {HOVER_BODY_NAMES,HOVERCRAFT_OFFERED,isHoverBody} from "../rules/hovercraft.mjs";
 import {GRASSHOPPER_SPEC,HELICOPTER_BODY_NAMES,HELICOPTERS_OFFERED,isGrasshopperEligibleBody,isHelicopterBody} from "../rules/helicopters.mjs";
 import {gasEngineName,isGasEngine} from "../rules/gasoline.mjs";
+import {builtBody} from "../rules/construction.mjs";
+import {isCarTrailer,trailerWheels} from "../rules/car-trailers.mjs";
 
 const names={...BOAT_BODY_NAMES,...WATERCRAFT_BODY_NAMES,...HOVER_BODY_NAMES,...HELICOPTER_BODY_NAMES};
 const offered=body=>isWaterBody(body)?BOATS_OFFERED:isHoverBody(body)?HOVERCRAFT_OFFERED:HELICOPTERS_OFFERED;
@@ -15,14 +17,16 @@ const plantName=key=>key==="none"?"No power unit":BOAT_PLANT_NAMES[key]??(isGasE
 export function setCraftWheels(design,patch) {
   if(!patch||(!Object.hasOwn(patch,"body")&&!Object.hasOwn(patch,"retractableLandingGear")))return;
   const body=patch.body??design.body;
-  if(craft(body))patch.wheels=isHelicopterBody(body)&&(patch.retractableLandingGear??design.retractableLandingGear)?3:0;
-  else if(craft(design.body)&&patch.wheels==null)patch.wheels=4;
+  if(craft(body)||(craft(design.body)&&patch.wheels==null)) {
+    patch.wheels=isCarTrailer(body)?trailerWheels(body):builtBody({...design,...patch,wheels:undefined}).wheels;
+  }
 }
 
 export function applyCraftDesigner(ctx,system,{gasAllowed,publications}) {
   const d=system.design,body=d.body,locked=Boolean(system.initialized||system.originalConstruction?.chassis);
   const allowed=publications.has(BOAT_SOURCE.publication);
-  const bodies=ctx.designChoices.find(c=>c.name==="body");
+  const bodies=ctx.designChoices?.find(c=>c.name==="body");
+  if(!bodies)return;
   bodies.options=bodies.options.filter(o=>o.value===body||!craft(o.value)||(allowed&&offered(o.value)))
     .map(o=>Object.hasOwn(names,o.value)?{...o,label:names[o.value]}:o);
   const flag=(name,label)=>ctx.designFlags.push({name,label,locked,checked:Boolean(d[name])});
