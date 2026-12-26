@@ -136,9 +136,11 @@ test("a blade without the vehicle note is refused against armor but may strike a
   assert.equal(fighter.system.lastFired,"");
   await assert.rejects(command("meleeAttack",fighter,{itemId:weapon.id,targetUuid:counter.uuid,mode:"blade",tire:9}),/Tire/);
   const before=car.system.tires[0].value;
-  fixDice(12,6);
+  car.system.design.body="compact";fixDice(12,6);
   const report=await command("meleeAttack",fighter,{itemId:weapon.id,targetUuid:counter.uuid,mode:"blade",tire:0});
   assert.match(report,/tire 1, melee 2d6 12/);assert.match(report,/"location":-3/);assert.match(report,/3 damage queued/);
+  // A compact struck from the left: -1 for its size (Classic p. 27).
+  assert.match(report,/"size":-1/);
   assert.deepEqual([saved.pending[0].tire,saved.pending[0].wheelDamage,saved.pending[0].amount],[0,true,3]);
   await command("next");
   assert.equal(car.system.tires[0].value,before-3);assert.equal(car.system.armor.left.value,20);

@@ -34,6 +34,11 @@
 - In a linked shot, the neural interface's +3 now applies only to the weapon
   it is assigned to. The other linked weapons still share the best targeting
   computer among them.
+- A vehicle's size now counts in every roll to hit it (Classic p. 27). A
+  car is -1 from the front or rear, and a compact or subcompact is -1 more
+  from any side. Size also counts for a shot at a tire, turret or other
+  part, cycles and trikes included. If you typed this in as a modifier
+  before, leave it out now.
 - Illumination launcher (Compendium, 1990, p. 77), for worlds that allow
   it: $500, 100 lb, 1 space, 2 damage points, 5 shells, mounted on top.
   A shell needs no target. It removes the night penalty over the whole
