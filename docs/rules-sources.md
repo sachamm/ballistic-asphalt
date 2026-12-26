@@ -11239,7 +11239,7 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
+- The designer and sheet controls for ten-wheel trucks.
 
 ## Ten-wheel trucks under fire and in a crash, December 25, 2026 (Issue #28)
 
@@ -11371,6 +11371,40 @@ Tests: `tests/bus-construction.test.mjs`, `tests/truck-construction.test.mjs`, `
      mount on the cab front, roll cages count the cab's six faces, and car-top carriers, cargo racks, active
      suspension, braking computer, overdrive, heavy-duty transmission, cycle blades and truck-engine boost bottles
      remain refused.
+
+## Paid campaign services and acceleration for ten-wheel trucks, December 26, 2026 (Issue #28)
+
+Compendium 1990 pp. 60-62; Classic p. 52. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided
+under Sacha's standing instruction of 2026-12-25 on edge cases.
+
+Rules: `module/rules/oversized.mjs` (`truckArmorRate`), `module/rules/purchases.mjs` (`bedBoxArmorPlan`,
+`bedBoxArmorPurchaseQuote`, `partPurchaseQuote`, `bodyTurretCapacity`), `module/rules/armor-repair.mjs`,
+`module/rules/armor-type-change.mjs`, `module/rules/armor-removal.mjs`, `module/rules/armor-replacement.mjs`,
+`module/rules/tire-fit.mjs`, `module/rules/construction.mjs` (`TRUCK_BED_LOCKED`), `module/rules/record-locks.mjs`.
+Services: `module/services/purchases.mjs`, `module/services/armor-removal.mjs`, `module/services/engine-boost.mjs`,
+`module/services/gameplay.mjs`.
+Tests: `tests/truck-services.test.mjs`.
+
+214. *Truck tires, truck plants, truck engines and four-space turrets in paid services.* Ten-wheel trucks use the
+     oversized truck tire, truck plant and truck engine tables in `partPurchaseQuote` and `tireUnitProfile` just as
+     buses do. All oversized bodies (buses and ten-wheel trucks) share the `"truck"` tire size in `tireSize` so
+     salvaged truck tires fit across oversized vehicles and not across cars, vans, cycles or trikes. Oversized
+     vehicles also carry `bodyTurretCapacity` of 4 for paid turret purchases, and `ownLimits` in
+     `module/services/engine-boost.mjs` applies `oversizedAcceleration` (including truck turbocharger steps and
+     transmission fault deductions) to ten-wheel trucks as well as buses.
+215. *Cab armor vs bed armor rates in paid services.* On a ten-wheel truck, bed facings (`bedFront`, `leftBack`,
+     `rightBack`, `topBack`, `underbodyBack`, `rear`) are priced and weighed at the bed armor rate ($30 and 14 lb/pt,
+     without the cab's sloped-armor surcharge) across paid armor purchases, armor removal/storage, whole-armor shop
+     replacement, and plastic/metal armor type changes, while cab facings keep the cab's own rate ($30/14 lb on
+     cab-over, $32/15 lb on long-hood, with sloped surcharge if the cab is sloped).
+216. *Open-bed armored box armor in paid services.* An open bed's armored weapon box (`section: "bedBox"`) supports
+     paid armor purchase/installation (`bedBoxArmorPurchaseQuote`, $11 and 5 lb/pt in the cab's armor type/metal
+     finish, with `originalBedBoxArmor` tracking the original retrofit waiver), repair (`bedBox:<facing>` and
+     `bedBox:<facing>:metal`), removal/reinstallation, whole-armor replacement, and automatic inclusion alongside
+     cab/bed armor when changing the vehicle's body armor type or metal finish.
+217. *Truck structure locked after first build.* Once built, `originalConstruction` locks `design.bed`,
+     `design.cabDoors`, and `design.bedBox` (`TRUCK_BED_LOCKED`), and `vehicleUpdateRefusal` locks `bedBoxArmor` and
+     `originalBedBoxArmor` against direct non-GM edits.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
