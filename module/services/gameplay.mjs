@@ -5352,14 +5352,17 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null,tum
   reports.unshift(`${actor.name}, ${name}: ${what}; the counter is placed where it met the obstacle`);
   // A scrape slides on only along a face still standing, at the speed kept, by a vehicle still under control.
   let holds;try{holds=Boolean(fixedObstacleRegion(token,regionId));}catch{holds=true;}
-  if(impact.type!=="sideswipe"||!holds||actor.system.speed!==speedBefore||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){settled();return {resolved:true,reports,travelled};}
+  if(impact.type!=="sideswipe"||!holds){settled();return {resolved:true,reports,travelled};}
   if(tumbling||aloft&&(aloft.tumbling||crashBefore!=="null")){settled();reports.push(`${actor.name} is ${aloft?"tumbling ":""}out of control, so it is not turned along ${name}: its move ends there`);return {resolved:true,reports,travelled};}
+  if(actor.system.speed!==speedBefore||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){settled();return {resolved:true,reports,travelled};}
   const rest=Math.hypot(path.at(-1).x-at.x,path.at(-1).y-at.y),[start,full]=slideAlongFace(shape,impact,rest,{clearance:OBSTACLE_SLIDE_CLEARANCE_PX/shape.scale,reversing:speedBefore<0});
   // Something in the way of the slide stops it short (Sacha, 2026-12-25: what the game can work out is not left to
   // the GM). With no room even to turn along the face, the counter stays where it met the object.
   const later=part=>aloft.fraction+(1-aloft.fraction)*part,block=slideBlock(token,[start,full],region,state,shape,aloft&&(part=>fallBody(token,aloft.fall,later(part))));
-  if(block&&!block.upTo){settled();reports.push(`${actor.name}: ${block.reason}, so there is no room to turn along ${name}; the counter stays where it met it. The GM may move the counter`);return {resolved:true,reports,travelled};}
+  if(block&&!block.upTo){settled();reports.push(block.unread?`${actor.name}: the way along ${name} could not be checked (${block.reason}), so the counter stays where it met it. The GM may move the counter`:`${actor.name}: ${block.reason}, so there is no room to turn along ${name}; the counter stays where it met it. The GM may move the counter`);return {resolved:true,reports,travelled};}
   const end=block?block.upTo:full;
+  // The part of the planned slide actually made: the fall's heights run on only that far.
+  const covered=rest>0?Math.hypot(end.x-start.x,end.y-start.y)/rest:1;
   try {
     await updatePose(token,end,shape.scale);
     // Read back: a slide the counter did not make touches nothing along it.
@@ -5367,16 +5370,17 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null,tum
     if(Math.hypot(now.x-end.x,now.y-end.y)>savedPositionTolerance(shape.scale)||Math.abs(((now.rotation-end.rotation)%360+540)%360-180)>1e-6)throw new Error("the counter did not move to the end of the slide");
     const slid={};
     // The rest of the fall is spent on the slide: its heights run on from the height at contact.
-    const rest0=aloft?{...aloft.fall,feetAt:part=>aloft.fall.feetAt(later(part)),...(aloft.fall.heightAt?{heightAt:part=>aloft.fall.heightAt(later(part))}:{})}:null,moved={};
+    const rest0=aloft?{...aloft.fall,feetAt:part=>aloft.fall.feetAt(later(part*covered)),...(aloft.fall.heightAt?{heightAt:part=>aloft.fall.heightAt(later(part*covered))}:{})}:null,moved={};
     const along=rest>0?(aloft?await fallContacts(actor,token,{air:[start,end],fall:rest0},state,{...aloft.options,placed:moved}):await processZones(actor,token,[start,end],state,slid)):[];
     if(moved.end)slid.end=moved.end;
-    if(slid.halted||slid.end&&(slid.end.x!==end.x||slid.end.y!==end.y))await updatePose(token,slid.end,shape.scale);
+    const earlier=Boolean(slid.halted||slid.end&&(slid.end.x!==end.x||slid.end.y!==end.y));
+    if(earlier)await updatePose(token,slid.end,shape.scale);
     Object.assign(outcome,{halted:slid.halted??null,end:slid.end??end});
     // What the slide met may have changed the encounter (a mine gone off, a field's record): keep it.
     if(rest>0)await saveEncounter(state);
     const stop=slid.end??end;travelled.push(start,stop);
     const went=rest>0?Math.hypot(stop.x-start.x,stop.y-start.y):0;
-    reports.push(`${actor.name} is turned along ${name} and slides ${Math.round(went*100)/100} in. along it${block?`, stopping short: ${block.reason}. The GM may move the counter`:""}`,...along);
+    reports.push(`${actor.name} is turned along ${name} and slides ${Math.round(went*100)/100} in. along it${block&&!earlier?`, stopping short: ${block.reason}. The GM may move the counter`:""}`,...along);
   } catch(error){
     // Wherever the counter was left, the GM finishes the placement: the halt stays recorded.
     try{outcome.end=tokenPose(token).pose;}catch{}
@@ -5390,7 +5394,7 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null,tum
 const SLIDE_STEP_IN=0.02;
 function slideBlock(token,[start,end],region,state,{length,width},bodyAt=null) {
   const steps=Math.max(1,Math.ceil(Math.hypot(end.x-start.x,end.y-start.y)/SLIDE_STEP_IN)),at=index=>({x:start.x+(end.x-start.x)*index/steps,y:start.y+(end.y-start.y)*index/steps,rotation:start.rotation});
-  let others;try{others=vehiclesNear(token,state).filter(entry=>!entry.airborne);}catch(error){return {reason:rejectionText(error),upTo:null};}
+  let others;try{others=vehiclesNear(token,state).filter(entry=>bodyAt||!entry.airborne);}catch(error){return {reason:rejectionText(error),upTo:null,unread:true};}
   for(let index=0;index<=steps;index++) {
     const corners=counterCorners(at(index),length,width);
     const other=others.find(entry=>overlaps(corners,counterCorners(entry.pose,entry.length,entry.width))&&(!bodyAt||heightsMeet(bodyAt(index/steps),{elevation:entry.elevation??0,...entry.fall},entry.height)));

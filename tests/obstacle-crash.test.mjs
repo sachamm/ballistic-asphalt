@@ -194,6 +194,7 @@ test("a car that lost control in the maneuver still has its crash at the wall re
   region("Wall",{kind:"fixedObstacle",dp:30},0,480,900,20);car.system.handling=-6;
   const report=await command("move",car,{kind:"bend",angle:15,distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)});
   assert.match(report,/with Wall/);assert.doesNotMatch(report,/collision tools|is turned along/);
+  assert.match(report,/Car is out of control, so it is not turned along Wall: its move ends there/);
   assert.ok(car.system.turnState.crash);
 });
 
