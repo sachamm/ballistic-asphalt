@@ -2,6 +2,7 @@
 // Satellite station in play (Compendium 1990, p. 90; issue #27): setting it up and stowing it during an encounter,
 // and the hit that damages it while it is set up.
 import {STATION_AIM_MODIFIER,isStation,stationDamage,stationSetUpRecord,stationStatus,workingStation} from "../rules/earth-station.mjs";
+import {isPanel} from "../rules/solar-panel.mjs";
 import {finite} from "../rules/validation.mjs";
 import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
@@ -15,19 +16,20 @@ export function targetStation(actor,state) {
 }
 
 // Phase-end damage to the station: its DP takes the hit and nothing passes on. `progress` marks a queued hit, as
-// for a searchlight.
+// for a searchlight. A solar panel that is out (Compendium 1990 p. 91) is hit the same way: its hit carries
+// `panel: true` with the panel's id as `station`.
 export async function damageStation(actor,hit,progress=null) {
-  const station=actor.items.get(hit.station),done=stepDone(actor,progress,"station");
+  const station=actor.items.get(hit.station),done=stepDone(actor,progress,"station"),panel=hit.panel===true,what=panel?"solar panel":"earth station";
   if(done!==undefined) {
     const kept=stepResult(progress,"station");
     if(!isCount(kept?.durability))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-    return `${actor.name}: ${station?.name??"the earth station"} damage was already recorded (DP ${kept.durability}).`;
+    return `${actor.name}: ${station?.name??`the ${what}`} damage was already recorded (DP ${kept.durability}).`;
   }
-  if(!station||!isStation(station)||station.system.location==="cargo")throw new Error("The targeted earth station is no longer on the vehicle.");
+  if(!station||!(panel?isPanel(station):isStation(station))||station.system.location==="cargo")throw new Error(`The targeted ${what} is no longer on the vehicle.`);
   const amount=finite(hit.amount,"Damage",{min:0,integer:true});
   const result=stationDamage({durability:station.system.durability.value,amount});
-  // A station destroyed is no longer set up: repaired later, it has to be set up again.
-  const changes=result.absorbed?[itemChange(station.id,{"system.durability.value":result.value,...(result.destroyed?{"system.stationSetUp.encounter":""}:{})})]:[];
+  // A station destroyed is no longer set up: repaired later, it has to be set up again. So with a panel.
+  const changes=result.absorbed?[itemChange(station.id,{"system.durability.value":result.value,...(result.destroyed?{[panel?"system.panelDeploy.encounter":"system.stationSetUp.encounter"]:""}:{})})]:[];
   const seen=a=>{const now=a.items.get(station.id);return [now?.system.kind??null,now?.system.durability.value??null];};
   await stepUpdate(actor,progress,"station",changes.length?{items:changes}:{},`${actor.name}: ${station.name} damage`,{id:station.id,before:station.system.durability.value,durability:result.value},progress?stepBase(actor,seen):null);
   return `${actor.name}: ${station.name} took ${result.absorbed} of ${amount} damage${result.destroyed?" and is destroyed":""}${result.excess?`; ${result.excess} excess not applied`:""}.`;

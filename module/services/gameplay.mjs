@@ -107,6 +107,7 @@ import {targetRack,damageRack,loadRack} from "./cargo-racks.mjs";
 import {addGrenadeBox,struckBoxes,takeGrenadeFromBox,tellGm} from "./grenade-box.mjs";
 import {boxesAboard,boxSentence,burningBoxText,reachableBoxes,struckBoxText} from "../rules/grenade-box.mjs";
 import {targetStation,damageStation,deployStation} from "./earth-station.mjs";
+import {targetPanel,deployPanels} from "./solar-panel.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo} from "../rules/cargo-racks.mjs";
 import {linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
@@ -145,6 +146,7 @@ import {cycleBalance,cycleDown,fallenRecord,markFallenRefusal,FALLEN_REASON} fro
 import {walkCycle} from "./walk-cycle.mjs";
 import {gmFall} from "./personal-falls.mjs";
 import {climb,dropKnockedOut,noteKnockedOut} from "./climbing.mjs";
+import {openCoverContext,registerOpenGroundCover} from "./open-cover.mjs";
 import {bodyHeight,vehicleBodyHeight,climbedFeet,climbRange,fieldGround,fieldReachesClimber,inWayOfClimb,lowestPoint,reachTo} from "./climb-height.mjs";
 import {boardingAction,stopPickUp,finishBoarding,finishIgnition,jumpFromVehicle,linkedFoot} from "./boarding.mjs";
 import {openDoorDamage} from "../rules/boarding.mjs";
@@ -209,8 +211,8 @@ import {wornArmoredVest,wornFlakJacket,personalInterception} from "../rules/pers
 import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,batteryIgnites,batteryFireChecks,PACK_BATTERY} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding,settleFlightReach} from "./jumping.mjs";
-import {catalogFlightOf,catalogJumpsOn,planCatalogLanding,planCatalogTakeoff,recordCatalogTakeoff,registerCatalogJumps,resolveCatalogLanding} from "./catalog-jumps.mjs";
-import {catalogLandingDue,isCatalogFlight} from "../rules/catalog-airborne.mjs";
+import {catalogFlightOf,catalogJumpsOn,planCatalogFall,planCatalogLanding,planCatalogTakeoff,recordCatalogFall,recordCatalogTakeoff,registerCatalogJumps,resolveCatalogLanding} from "./catalog-jumps.mjs";
+import {catalogLandingDue,isCatalogFall,isCatalogFlight} from "../rules/catalog-airborne.mjs";
 import {landedFeet,planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
 import {readFalling,requireStillFalling} from "../rules/falls.mjs";
 import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightAtSpeed,flightComplete,flightEnd,offGround,readAirborne} from "../rules/airborne.mjs";
@@ -435,6 +437,8 @@ const facing = (source,target) => {
 export function liveGrenadeChoices(token,state=encounter()) {
   try{const pose=tokenPose(token).pose,level=levelOf(token)??null;return (state.grenades??[]).filter(grenade=>!grenadePickupRefusal(grenade,{scene:token.parent.id,level,center:pose}));}catch{return [];}
 }
+// Looking for cover, for the sheet (#15); null while the optional rule is off.
+export const openCoverHere=token=>openCoverContext(token,{tokenPose,posture:pedestrianPosture});
 // The water and ditches under a pedestrian's square, with its pose, for the sheet (#278); null when they can't be
 // read, so the sheet says nothing rather than guess.
 export function pedestrianTerrainHere(token) {
@@ -637,7 +641,7 @@ export function registerGameplay() {
   // Open sheets list only the publications the world allows (#27).
   // The Catalog jump rules' switch is listed only while its book is allowed, so it is registered again on a change.
   registerPublicationSettings(()=>{try{registerCatalogJumps(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the jump rules setting was not registered again",error);}refreshSheets();});
-  registerRamConcussion();
+  registerRamConcussion();registerOpenGroundCover(refreshSheets);
   registerCatalogJumps(refreshSheets);
   // Copies of carried obstacle Regions: GM-writable, player-readable.
   // Open character sheets show obstacle choices, carried state and the GM's
@@ -1750,17 +1754,41 @@ function takeoffRequest(actor,payload) {
 // Whether a landing request is a Catalog one: a Catalog flight is saved, or none is and the world uses those rules
 // (which have no landing without a recorded takeoff).
 const catalogLanding=actor=>actor.system.turnState?.airborne!=null?Boolean(catalogFlightOf(actor)):catalogJumpsOn();
+// A fall saved under those rules (a flight with no climb), with no Classic fall recorded beside it.
+const catalogFallSaved=actor=>{if(actor.system.turnState?.falling!=null)return false;try{return isCatalogFall(catalogFlightOf(actor));}catch{return false;}};
+// The fall controls name the fall where the jump controls name the flight.
+const landingOfFall=payload=>({...payload,flight:payload.fall??null});
 // What a Catalog jump's landing reads and rolls with (catalog-jumps.mjs).
 const catalogLandingDeps=(actor,counter,local,state)=>{
   const heading=headingOfTravel(actor,local.heading,counter??undefined);
   return {roll,pick:randomIndex,saveEncounter,encounter,counter,replace,refresh:refreshHandlingEquipment,travelHeading:heading,
     weight:()=>designFor(actor).weight,moved:()=>movedThisPhase(actor,state),
     water:()=>Boolean(counter&&vehicleWater(counter,{tokenPose}).length),
+    // The edges it fell from that are still under the counter where it lands (Sacha's ruling of 2026-12-25).
+    landed:record=>counter&&record.edges?landingEdges(actor,counter,record,{tokenPose}):{},
     // Askew: a crash is carrying it along a heading other than the one its counter points.
     askew:()=>{const travel=local.crash?.travelHeading;if(!Number.isFinite(travel))return false;const turn=Math.abs(((travel-heading)%360+540)%360-180);return turn>0.5;},
     facts:target=>clone({...controlFacts(state,heading,counter)(target),oil:counter?oilAt(counter,state):false,...(counter?iceFact(counter,state):{}),brakeControl:installedWorking(target.items.contents,"brakeControl"),...shockFact(target)}),
     control:(seen,difficulty,dice,{table,lost=false})=>controlOutcome(seen,difficulty,table,state,dice,{lost,design:actor.system.design})};
 };
+// The landing of a jump under either rule set, or of a fall under the Catalog From Hell rules, and then the ground
+// where the counter came down.
+async function landCatalogFlight(actor,payload,local,state) {
+  // The flight's counter, read before the landing; its ground is resolved after.
+  const counter=flightOf(actor)?flightCounter(actor):null;
+  await settleFlightReach(actor);
+  const report=catalogLanding(actor)?await resolveCatalogLanding(actor,payload,state,catalogLandingDeps(actor,counter,local,state)):await resolveJumpLanding(actor,payload,state,landingRules(state,headingOfTravel(actor,local.heading)));
+  if(!counter||flightOf(actor))return report;
+  let ground;
+  try {
+    const at=tokenPose(counter).pose,zoneOutcome={};
+    // Arriving from the air is a contact, as by movement.
+    ground=[...vehiclesUnder(actor,counter,state),...await processZones(actor,counter,[at,{...at}],state,zoneOutcome,{arrival:true}),...await settleSurfaceRegion(actor,counter,{tokenPose,refresh:refreshHandlingEquipment,from:at,to:zoneOutcome.end??at,halted:zoneOutcome.halted??null})];
+    const behind=edgesBehind(actor);
+    if(behind.length)ground.push(`${actor.name}: part of it is still over the edge it fell from (Wall ${behind.join(", ")}). It stays where it landed, and that edge is ignored until it has driven clear of it`);
+  } catch(failure) {throw new Error(`${report}. The landing is saved, but resolving the ground where it landed failed (${failure?.message??failure}); the GM resolves the road fields and terrain under the counter.`);}
+  return ground.length?`${report}; ${ground.join("; ")}`:report;
+}
 // What a jump landing reads before its write (jumping.mjs), deep-copied.
 const landingRules=(state,heading)=>({
   roll,refresh:refreshHandlingEquipment,
@@ -2609,7 +2637,7 @@ async function startEncounter(user) {
     // The reflex roll and the resets above wait on other work, so authority and
     // the saved encounter are checked again before this encounter's phase key is written.
     stillStarting();
-    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...Object.fromEntries(["edgeCorner","upsideDown","edgeSlide","rolledTo","fallenCycle"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
+    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...Object.fromEntries(["edgeCorner","edgeWheels","upsideDown","edgeSlide","rolledTo","fallenCycle"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
     // Read back (#35): an encounter never starts with a participant still carrying an earlier encounter's turn state.
     if(actor.system.turnState?.phase!==phaseKey(state))throw new Error(`${actor.name}: its record could not be reset for the new encounter (a hook or the server refused the update); the encounter was not started. Start it again.`);
   }
@@ -3193,7 +3221,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="stopPickUp")return stopPickUp(actor,payload,encounter(),user);
   if(OBSTACLE_ACTIONS.includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
-  if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones,collisionDeps:pedestrianDeps});
+  if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch","lookForCover"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones,collisionDeps:pedestrianDeps});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll);
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
   owned(actor,user);
@@ -3354,7 +3382,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","deployGuardPair","deployTurret","deployStation","takeControl","recoverSpin","openBoostBottle","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","deployGuardPair","deployTurret","deployStation","deployPanels","takeControl","recoverSpin","openBoostBottle","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -3392,8 +3420,10 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   // writes. The consumers below still check again after the refresh await.
   if(action==="hazard")hazardRequest(payload);
   if(["skipMovement","jumpTakeoff","jumpLanding","fallStart","fallImpact"].includes(action))requireGM(user);
-  if(action==="fallStart")planFallStart(actor,payload,state);
-  if(action==="fallImpact")planFallImpact(actor,payload,state);
+  // A fall begins under the rules the world uses now (#37). One saved under the Catalog From Hell rules is a flight:
+  // its impact is that flight's landing.
+  if(action==="fallStart")(catalogJumpsOn()?planCatalogFall:planFallStart)(actor,payload,state);
+  if(action==="fallImpact"){if(catalogFallSaved(actor))planCatalogLanding(actor,landingOfFall(payload),state,movedThisPhase(actor,state));else planFallImpact(actor,payload,state);}
   // A jump takes off under the rules the world uses now, and lands under the ones it took off with (#37).
   if(action==="jumpTakeoff")(catalogJumpsOn()?planCatalogTakeoff:planJumpTakeoff)(actor,payload,localState(actor,state),state,takeoffRequest(actor,payload).ramp);
   if(action==="jumpLanding"){if(catalogLanding(actor))planCatalogLanding(actor,payload,state,movedThisPhase(actor,state));else planJumpLanding(actor,payload);}
@@ -3421,10 +3451,11 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   await refreshHandlingEquipment(actor);
   readmit?.();
   const local=action==="move"?null:localState(actor,state);
-  if(["deployGuardPair","deployTurret","deployStation"].includes(action)) {
+  if(["deployGuardPair","deployTurret","deployStation","deployPanels"].includes(action)) {
     const person=crewActor(actor,payload.person,"driver");
     if(barredPassenger(actor.system,person.id))throw new Error("Passengers cannot operate vehicle weapon controls.");
     if(action==="deployStation")return deployStation(actor,payload,state,person,{rejectionText});
+    if(action==="deployPanels")return deployPanels(actor,payload,state,person,{rejectionText});
     return action==="deployGuardPair"?deployGuardPair(actor,payload,state,person):deployTurret(actor,payload,state,person);
   }
   if(action==="speed") {
@@ -3461,7 +3492,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     try{await refreshHandlingEquipment(actor);}catch(caught){return `${report} The takeoff is saved, but refreshing handling equipment failed (${rejectionText(caught)}); refresh the vehicle before play.`;}
     return report;
   }
-  if(action==="fallStart")return recordFallStart(actor,payload,state);
+  if(action==="fallStart")return catalogJumpsOn()?recordCatalogFall(actor,payload,state,encounterCounters(actor,state)[0]?.uuid??null):recordFallStart(actor,payload,state);
+  if(action==="fallImpact"&&catalogFallSaved(actor))return landCatalogFlight(actor,landingOfFall(payload),local,state);
   // A held landing check can stop the vehicle: speed-dependent equipment is refreshed after.
   if(action==="fallImpact"){
     let fall=null;try{fall=readFalling(actor.system.turnState?.falling);}catch{}
@@ -3478,18 +3510,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return ground.length?`${report} ${ground.join("; ")}.`:report;
   }
   if(action==="jumpLanding") {
-    // The flight's counter, read before the landing; its ground is resolved after.
-    const counter=flightOf(actor)?flightCounter(actor):null;
-    await settleFlightReach(actor);
-    const report=catalogLanding(actor)?await resolveCatalogLanding(actor,payload,state,catalogLandingDeps(actor,counter,local,state)):await resolveJumpLanding(actor,payload,state,landingRules(state,headingOfTravel(actor,local.heading)));
-    if(!counter||flightOf(actor))return report;
-    let ground;
-    try {
-      const at=tokenPose(counter).pose,zoneOutcome={};
-      // Arriving from the air is a contact, as by movement.
-      ground=[...vehiclesUnder(actor,counter,state),...await processZones(actor,counter,[at,{...at}],state,zoneOutcome,{arrival:true}),...await settleSurfaceRegion(actor,counter,{tokenPose,refresh:refreshHandlingEquipment,from:at,to:zoneOutcome.end??at,halted:zoneOutcome.halted??null})];
-    } catch(failure) {throw new Error(`${report}. The landing is saved, but resolving the ground where it landed failed (${failure?.message??failure}); the GM resolves the road fields and terrain under the counter.`);}
-    return ground.length?`${report}; ${ground.join("; ")}`:report;
+    return landCatalogFlight(actor,payload,local,state);
   }
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
@@ -3567,7 +3588,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // the maneuver itself, leaves that obstacle to the GM.
     const crashAtMove=JSON.stringify(actor.system.turnState?.crash??null);
     // A flight move touches no ground; it is resolved where it lands. Nor does the part of a move spent falling.
-    const zoneOutcome={},road=airborne?(travel?.air?await fallContacts(actor,token,travel,state,{what:"jumping",user,placed:zoneOutcome}):crossingNotes(actor,token,path,state,"jump")):await travelContacts(actor,token,travel??{ground:path},state,zoneOutcome,{user,...(special?.kind==="bootlegger"?{speedAt:()=>BOOTLEGGER_IMPACT_SPEED}:skid?{headingAt:()=>skid.travelHeading}:{})});
+    const zoneOutcome={},road=airborne?(travel?.air?await fallContacts(actor,token,travel,state,{what:isCatalogFall(airborne)?"dropping":"jumping",user,placed:zoneOutcome}):crossingNotes(actor,token,path,state,"jump")):await travelContacts(actor,token,travel??{ground:path},state,zoneOutcome,{user,...(special?.kind==="bootlegger"?{speedAt:()=>BOOTLEGGER_IMPACT_SPEED}:skid?{headingAt:()=>skid.travelHeading}:{})});
     // The move itself is saved by now; the encounter save confirms its own write.
     state.movementStarted=true;
     try{await saveEncounter(state);}
@@ -3601,7 +3622,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
       const firePenalty=[-1,-3,-6,null][index];
       await actor.update({"system.turnState.firePenalty":firePenalty,"system.turnState.deceleration":{amount:[0,5,5,10][index],at:phaseStamp(state)+1},"system.turnState.crash":replace({kind:"skid",total:0,notBefore:phaseStamp(state)+1,distance:payload.skid,deceleration:0,tireDamage:["0","0","1","2"][index],firePenalty,followup:0,travelHeading:travelHeadingOf(geometry.pose,actor.system.speed),direction:Math.sign(payload.angle)||1,controlled:true})});
     }
-    const flight=isCatalogFlight(airborne)?(done=>catalogLandingDue(airborne,{stamp:phaseStamp(state),moved:done})?"the jump comes down at the end of this phase; the GM resolves the landing":`in flight, ${feetText(catalogHeightFeet(airborne,phaseStamp(state),done))} above ${airborne.drop<0?"the height it took off at":"the ground it will land on"}${done?" after this phase's climb or fall":""}; it comes down at the end of turn ${airborne.expectedLanding.turn}, phase ${airborne.expectedLanding.phase}`)(spent.spent>=spent.allowance-1e-8):airborne?(flightComplete(airborne)?`jump distance complete; the GM resolves the landing`:`in flight, ${airborne.flownInches}/${flightEnd(airborne)} inches flown`):"";
+    const flight=isCatalogFlight(airborne)?(done=>catalogLandingDue(airborne,{stamp:phaseStamp(state),moved:done})?`the ${isCatalogFall(airborne)?"fall":"jump"} comes down at the end of this phase; the GM resolves the landing`:`${isCatalogFall(airborne)?"falling":"in flight"}, ${feetText(catalogHeightFeet(airborne,phaseStamp(state),done))} above ${airborne.drop<0?"the height it took off at":"the ground it will land on"}${done?` after this phase's ${isCatalogFall(airborne)?"drop":"climb or fall"}`:""}; it comes down at the end of turn ${airborne.expectedLanding.turn}, phase ${airborne.expectedLanding.phase}`)(spent.spent>=spent.allowance-1e-8):airborne?(flightComplete(airborne)?`jump distance complete; the GM resolves the landing`:`in flight, ${airborne.flownInches}/${flightEnd(airborne)} inches flown`):"";
     const reports=[flight,bankNote,control,...road,...specialReports,...surfaceReports].filter(Boolean);
     // Recorded last, so a failed write cannot skip the move's road effects.
     // Without a count of the counter's changes the record could never be used (evening-out
@@ -4180,7 +4201,7 @@ async function resolveCrash(actor,payload,state,user) {
   // slide, the rest of the move is ordinary travel.
   const onSlide=pose=>!skidCorner||Math.hypot(pose.x-geometry.pose.x,pose.y-geometry.pose.y)+Math.hypot(skidCorner.x-pose.x,skidCorner.y-pose.y)<=Math.hypot(skidCorner.x-geometry.pose.x,skidCorner.y-geometry.pose.y)+1e-6;
   // Crash travel in flight touches no ground.
-  const zoneOutcome={};road=flying?(arc?await fallContacts(actor,token,arc,state,{headingAt:()=>crash.travelHeading,speedAt:()=>dropSpeed,hazard:false,what:"jumping",user,tumbling:true,placed:zoneOutcome}):crossingNotes(actor,token,path,state,"jump")):vaulting?(arc?await fallContacts(actor,token,arc,state,{headingAt:()=>crash.travelHeading,speedAt:()=>dropSpeed,hazard:false,what:"vaulting",user,tumbling:true,placed:zoneOutcome}):falling&&parts?.air?await fallContacts(actor,token,parts,state,{headingAt:()=>crash.travelHeading,speedAt:()=>dropSpeed,hazard:false,user,tumbling:true,placed:zoneOutcome}):crossingNotes(actor,token,path,state,"vault")):crash.kind==="roll"?[]:await travelContacts(actor,token,parts,state,zoneOutcome,{user,tumbling:true,headingAt:pose=>onSlide(pose)?crash.travelHeading:null,speedAt:pose=>onSlide(pose)?dropSpeed:speed});
+  const zoneOutcome={};road=flying?(arc?await fallContacts(actor,token,arc,state,{headingAt:()=>crash.travelHeading,speedAt:()=>dropSpeed,hazard:false,what:isCatalogFall(flight)?"dropping":"jumping",user,tumbling:true,placed:zoneOutcome}):crossingNotes(actor,token,path,state,"jump")):vaulting?(arc?await fallContacts(actor,token,arc,state,{headingAt:()=>crash.travelHeading,speedAt:()=>dropSpeed,hazard:false,what:"vaulting",user,tumbling:true,placed:zoneOutcome}):falling&&parts?.air?await fallContacts(actor,token,parts,state,{headingAt:()=>crash.travelHeading,speedAt:()=>dropSpeed,hazard:false,user,tumbling:true,placed:zoneOutcome}):crossingNotes(actor,token,path,state,"vault")):crash.kind==="roll"?[]:await travelContacts(actor,token,parts,state,zoneOutcome,{user,tumbling:true,headingAt:pose=>onSlide(pose)?crash.travelHeading:null,speedAt:pose=>onSlide(pose)?dropSpeed:speed});
   // A rolling vehicle hits people as it goes, and a vaulting one those it lands on, with no hazard: it is already
   // out of control.
   const people=flying?null:crash.kind==="roll"&&parts.ground?pedestriansMet(actor,token,sampleMovementPath(parts.ground),state):vaulting&&landed&&!arc&&!falling?pedestriansMet(actor,token,[path.at(-1)],state,true):null;
@@ -4316,13 +4337,15 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const targetIsCycle=!ground&&!pedestrian&&isCycleBody(target.actor.system.design.body);
   const targetingSidecar=!ground&&!pedestrian&&payload.targetType==="sidecar";
   // Turrets and searchlights are separate target parts, not an armor facing.
-  const partTarget=["turret","searchlight","rack","station"].includes(payload.targetType);
+  const partTarget=["turret","searchlight","rack","station","solarPanel"].includes(payload.targetType);
   // A pickup's cargo rack is aimed at as a part of its own (Catalog from Hell p. 79).
   if(payload.targetType==="rack"&&(ground||pedestrian))throw new Error("Select a vehicle to target its cargo rack.");
   const rackTarget=payload.targetType==="rack"?targetRack(target.actor):null;
   // A satellite station set up on the roof is aimed at as a part of its own (Compendium 1990 p. 90).
   if(payload.targetType==="station"&&(ground||pedestrian))throw new Error("Select a vehicle to target its earth station.");
-  const stationTarget=payload.targetType==="station"?targetStation(target.actor,state):null;
+  // A solar panel that is out is aimed at the same way (p. 91); its hit is applied as the station's is.
+  if(payload.targetType==="solarPanel"&&(ground||pedestrian))throw new Error("Select a vehicle to target its solar panel.");
+  const stationTarget=payload.targetType==="station"?targetStation(target.actor,state):payload.targetType==="solarPanel"?targetPanel(target.actor,state):null;
   if(payload.targetType==="searchlight"&&(ground||pedestrian))throw new Error("Select a vehicle to target its searchlight.");
   const lightTarget=payload.targetType==="searchlight"?targetSearchlight(target.actor,{id:payload.searchlightId,index:payload.searchlight}):null;
   if(targetingSidecar) {
@@ -4512,7 +4535,7 @@ async function strike(shot,count,state,{beam=false}={}) {
     // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
     if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||attack.pod==="pod"})==="none"){harmless++;continue;}
     damage+=amount;
-    hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?aimedFace??"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(aimedPlace===BACK_TURRET&&payload.targetType==="turret"&&!topPod?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(stationTarget?{station:stationTarget.id}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
+    hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?aimedFace??"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(aimedPlace===BACK_TURRET&&payload.targetType==="turret"&&!topPod?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(stationTarget?{station:stationTarget.id,...(payload.targetType==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders,half:explosiveRound(data)});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
@@ -4926,7 +4949,7 @@ const queueStatus=(hits,queued)=>{const sum=list=>list.reduce((total,hit)=>total
 const rejectionText=error=>String((error instanceof Error?error.message:error)??"unknown error").replace(/\.$/,"");
 // A hit as the GM would apply it: amount, target (named, with its UUID so the right document is damaged), part and kind of damage.
 function damageNote(hit) {
-  const struck=hit.personalBurst?"burst":hit.interior?"every interior component":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.rack?"cargo rack":hit.station?"earth station":hit.carrier?`car-top carrier ${hit.side}`:hit.rider?"the cycle's rider":hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
+  const struck=hit.personalBurst?"burst":hit.interior?"every interior component":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.rack?"cargo rack":hit.station?(hit.panel?"solar panel":"earth station"):hit.carrier?`car-top carrier ${hit.side}`:hit.rider?"the cycle's rider":hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
   const kind=[hit.laser&&"laser",hit.flamethrower&&"flamethrower",hit.burst&&"burst weapon"].filter(Boolean);
   if(hit.dice?.length)kind.push(`dice ${hit.dice.join(", ")}`);
   if(hit.fireModifier)kind.push(`fire modifier ${hit.fireModifier}`);

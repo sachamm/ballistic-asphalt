@@ -7,7 +7,7 @@ import {FEET_PER_INCH,fallProfile,MAX_FALL_INCHES} from "./jumping.mjs";
 import {personHeightFeet,vehicleHeightFeet} from "./cloud-lines.mjs";
 import {counterCorners,normalizeAngle,overlaps} from "./geometry.mjs";
 import {phaseStamp} from "./hazards.mjs";
-import {traceEdgeSupport} from "./edges.mjs";
+import {traceEdgeSupport,traceWheelPositions} from "./edges.mjs";
 import {arcPosition,flightEnd} from "./airborne.mjs";
 import {catalogAltitude,catalogBase,isCatalogFlight} from "./catalog-airborne.mjs";
 
@@ -73,6 +73,13 @@ export function splitTravel({path,falling=null,support=null,stamp,spent=0,allowa
   }
   const whole={ground:path,air:null,fall:null};
   if(!support?.edges.length||path.length<2)return whole;
+  if(support.fallsAt) {
+    // Under the Catalog From Hell rule set (#37) it falls once that many wheel positions are off, and keeps the
+    // height of the edge through the rest of this move: it drops after its movement.
+    const {fall}=traceWheelPositions({poses:path,length,width,...support}),tall=fall?[...new Set(fall.edges.map(id=>support.edges.find(edge=>edge.id===id)?.height))]:[];
+    if(!fall||tall.length!==1||!(tall[0]>0))return whole;
+    return {ground:path.slice(0,fall.index+1),air:path.slice(fall.index),fall:{dropFeet:tall[0]*FEET_PER_INCH,feetAt:()=>tall[0]*FEET_PER_INCH}};
+  }
   const {drop}=traceEdgeSupport({poses:path,length,width,...support});
   // Corners the rules name no drop for, or edges of different heights, are the GM's, as when the drop is recorded.
   const heights=drop?[...new Set(drop.edges.map(id=>support.edges.find(edge=>edge.id===id)?.height))]:[];

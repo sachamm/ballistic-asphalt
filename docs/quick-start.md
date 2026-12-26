@@ -242,6 +242,11 @@ rolled and applied, and in an encounter they land prone. A person who steps over
 a scene edge on foot falls the same way without the GM. Someone up a climb can
 **Jump down**, for the same damage, and lands standing.
 
+With the optional rule **Looking for cover in open ground** switched on in the
+game settings, a character on foot can choose **Look for cover** once a turn. One
+die decides how much harder they are to hit until they leave that square. A
+careful look has better odds but limits their movement for the turn.
+
 To apply an amount you have already decided, choose **Fall / collision** and
 enter **Incoming damage before protection** before choosing **Apply personal
 damage**. Enter the full incoming amount before armor or other protection. Blank or

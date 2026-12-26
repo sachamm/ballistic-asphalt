@@ -5,7 +5,7 @@ import {pedestrianTerrainAt,waterStepEffect,ditchesLeft,ditchStepRefusal,climbSt
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {heavyWallStepRefusal} from "../rules/arena-walls.mjs";
-import {besideClimb,terrainRegionSources} from "./terrain-regions.mjs";
+import {besideClimb,pedestrianInRubble,terrainRegionSources} from "./terrain-regions.mjs";
 import {settleStairs} from "../rules/pedestrian-stairs.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {runningStep} from "../rules/foot-collision.mjs";
@@ -13,6 +13,7 @@ import {climbRecord,climbText,offGroundRefusal} from "../rules/climbing.mjs";
 import {heightsTouch} from "./climb-height.mjs";
 import {canBeRunInto,runInto} from "./foot-collision.mjs";
 import {lowerFallen,queueFall,rollFall,steppedEdge} from "./personal-falls.mjs";
+import {lookForCover} from "./open-cover.mjs";
 import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
 import {resizePedestrianCounters} from "./counters.mjs";
 import {movementSchedule} from "../rules/movement.mjs";
@@ -26,7 +27,7 @@ const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 export async function startPedestrian(actor,state) {
   const prior=foundry.utils.deepClone(actor.system.pedestrian??{});
   await resizePedestrianCounters(actor);
-  await actor.update({"system.pedestrian":replace({...prior,encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,movementTurn:`${state.id}:${state.turn}`,turnMoved:0,turnBudget:0,melee:{},pace:prior.pace??"run",prone:prior.prone??false,standingUntil:null,ditchClimb:null,trace:[],...(prior.bunker?{bunker:null,cover:"open"}:{})})});
+  await actor.update({"system.pedestrian":replace({...prior,encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,movementTurn:`${state.id}:${state.turn}`,turnMoved:0,turnBudget:0,melee:{},pace:prior.pace??"run",prone:prior.prone??false,standingUntil:null,ditchClimb:null,search:null,trace:[],...(prior.bunker?{bunker:null,cover:"open"}:{})})});
 }
 export async function advancePedestrian(actor,state) {
   const data=actor.system.pedestrian??{};
@@ -44,7 +45,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("The phase has changed; refresh before acting.");
   if(action==="personalCover") {
     if(!user.isGM)throw new Error("The GM records scene cover.");
-    const cover=choice(payload.cover,["open","rubble","peeking","safe"],"cover");const left=actor.system.pedestrian?.bunker;await actor.update({"system.pedestrian.cover":cover,"system.pedestrian.bunker":null});return `${actor.name}: ${cover} cover recorded${left?`; back in the event from the pedestrian bunker ${left}`:""}.`;
+    const cover=choice(payload.cover,["open","rubble","peeking","safe"],"cover");const left=actor.system.pedestrian?.bunker;const found=actor.system.pedestrian?.search;await actor.update({"system.pedestrian.cover":cover,"system.pedestrian.bunker":null,...(found?.modifier?{"system.pedestrian.search":replace({...foundry.utils.deepClone(found),modifier:0})}:{})});return `${actor.name}: ${cover} cover recorded${left?`; back in the event from the pedestrian bunker ${left}`:""}.`;
   }
   const refusal=pedestrianActionRefusal(actor.system,action,state,{participant});
   if(refusal)throw new Error(refusal);
@@ -73,6 +74,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     await actor.update({"system.pedestrian":replace({...data,ditchClimb:{encounter:state.id,until:phaseStamp(state)+DITCH_CLIMB_PHASES,x:geometry.pose.x,y:geometry.pose.y}})});
     return `${actor.name}: climbing out of ${here.ditches.map(ditch=>ditch.name).join(", ")}; can step out in five phases.`;
   }
+  if(action==="lookForCover")return lookForCover(actor,await tokenFor(actor,payload.tokenUuid,user),payload,state,{...collisionDeps(),tokenPose,inRubble:pedestrianInRubble});
   if(action!=="movePedestrian")throw new Error("Unknown pedestrian action.");
   const spent=pedestrianSpent(actor.system,state);
   const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token);

@@ -2550,8 +2550,9 @@ Hell (1992), pp. 150-154, publication `catalog-from-hell-1992`. Every number
 was read from the page images, because the text layer loses fractions.
 
 The pure rules are in `module/rules/catalog-flight.mjs`, tested in
-`tests/catalog-flight.test.mjs`. Jumps use them in play (see "Catalog From Hell
-jumps in play" below); falls and drops over an edge do not yet.
+`tests/catalog-flight.test.mjs`. Jumps, falls and drops over an edge use them
+in play (see "Catalog From Hell jumps in play" and "Catalog From Hell falls
+and edge drops in play" below).
 
 What the pages give, in our words:
 
@@ -2624,8 +2625,9 @@ Vehicle heights by body (p. 154) are separate work under #37.
 
 ## Catalog From Hell jumps in play, December 25, 2026
 
-The GM's world setting "Jumps from Catalog from Hell (1992) (optional rule)"
-(`catalogJumps`, off by default) turns the rule set on for jumps (#37). It is
+The GM's world setting "Jumps and falls from Catalog from Hell (1992)
+(optional rule)" (`catalogJumps`, off by default; it was named for jumps
+alone until falls were built) turns the rule set on (#37). It is
 listed only while the world allows that publication, and it changes nothing
 unless both are on. Code: `module/rules/catalog-airborne.mjs` (the flight
 record) and `module/services/catalog-jumps.mjs` (setting, takeoff, landing),
@@ -2695,10 +2697,71 @@ Not built yet, and said so on the sheet: difficulty taken in the air is rolled
 when it happens, as in Classic, instead of being added to the landing's single
 hazard; the landing does not turn the vehicle to its counter's heading; a
 landing with some wheels over an edge does not start a new fall by itself;
-long ramps do not change speed; and the list above under "Not built". Falls
-and drops over an edge still use Classic's fall table whatever the setting
-says: the edge rule (more than half the wheel positions) and falling by phase
-are the next part.
+long ramps do not change speed; and the list above under "Not built".
+
+## Catalog From Hell falls and edge drops in play, December 25, 2026
+
+The same setting puts falls and drops over an edge under the rule set (#37;
+pp. 150-152). Code: `catalogFall` in `module/rules/catalog-airborne.mjs`,
+`traceWheelPositions` in `module/rules/edges.mjs`, the edge rule in
+`module/services/edges.mjs` and the recording in
+`module/services/catalog-jumps.mjs`, tested in `tests/catalog-falls.test.mjs`.
+Not run in live Foundry; the steps are on #186.
+
+- **A fall is a flight with no climb.** It is saved where a jump is, marked
+  as a fall, level when it starts. It moves straight each phase and drops
+  after its movement: a quarter inch a phase, and a quarter inch more after
+  every third phase (p. 151). What it meets on the way is found by its height,
+  as for a jump. It lands by the jump's landing: collision speed from how fast
+  it is coming down, the damage divided among the wheel positions, one hazard.
+- **Which rules a fall uses.** A fall recorded by the GM, or begun at an edge,
+  starts under the rules the world uses at that moment. Classic's fall record
+  is a different record, so a fall saved under Classic finishes on Classic's
+  table. A vehicle with a corner recorded over an edge under Classic stays
+  under Classic's edge rule until that record is gone, and one with wheel
+  positions recorded under this rule set stays under it.
+- **Edges (p. 150).** After each move the wheel positions are traced over the
+  scene's edge Walls. Each position that goes off is a D6 hazard for a vehicle
+  with more than two positions. Once more than half are off (Sacha's ruling,
+  reading 4) the vehicle falls from the edge's height, in that phase. There is
+  no handling class penalty. At 2.5 mph or less it rolls a die: on 1 to 3 it
+  stops, stuck on the edge, and on 4 to 6 it goes over.
+- **A landing with a wheel still behind the edge** keeps Sacha's ruling of
+  2026-12-25 for Classic: the vehicle stays where it landed and that edge is
+  ignored until it has driven clear.
+
+Readings taken in play (ours, decided under Sacha's standing instruction of 2026-12-25 ("go with your recommendation for all edge cases, raise anything major to me")):
+
+18. The phase in which more than half the wheel positions go off is the first
+    phase of the fall: the vehicle finishes that phase's movement level with
+    the edge and then drops. The page's example moves an inch and then drops.
+19. Positions that go off on the very step that takes the vehicle over bring
+    no hazard; those that went off earlier, even earlier in the same move,
+    each bring one. The page gives hazards "until" the vehicle falls.
+20. The hazards replace Classic's single-corner rule (handling class 2 worse,
+    handling held at -6) while the rule set is on; the later book gives only
+    the hazards.
+21. A vehicle that stops stuck on the edge stops where its move ended, at
+    0 mph, and keeps its record of the positions off. If it later moves and
+    still has more than half off at the end of that move, it goes over (with
+    the even chance again at 2.5 mph or less). "Any collision will knock it
+    over" is not automatic yet: the report tells the GM to record its fall
+    (#610). The page's "roll 2 dice and pray" for other cases is left
+    to the GM, as the page leaves it.
+22. Every wheel position counts, whether or not its tires are left; the later
+    book does not exempt a bare corner as Classic's ruling does.
+23. A side-first or end-first drop has no separate outcome under this rule
+    set: the vehicle noses down 15 degrees after every third phase and the
+    landing is judged from its pitch. Its leading end takes a landing past
+    45 degrees (front, or rear when reversing), also when it left sideways.
+24. Edges of different heights under one vehicle, a vehicle outside the
+    encounter, and one tumbling in a roll or vault go to the GM, as under
+    Classic.
+25. A fall may be up to 100 inches, the limit a jump's drop has. A vehicle
+    with no speed can fall: it drops straight down and does not rotate.
+26. The fall controls resolve the landing of a fall saved under this rule
+    set, with the landing ground chosen in the jump controls; the jump
+    landing control does the same.
 
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 
@@ -6503,10 +6566,10 @@ the page images.
 | 15 ft | 1d-2 | 1d |
 | 30 ft | 1d | 1d+1 |
 
-**Our reading, awaiting Sacha:** every fall by a person uses the climbing rule, so one height always does the same
+**Our reading:** *decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.* Every fall by a person uses the climbing rule, so one height always does the same
 damage. The older numbers are not used.
 
-**Where it applies. These choices are ours too, and await Sacha.**
+**Where it applies.** *Decided the same way.*
 - *Over a scene edge.* Someone on foot who steps over an edge onto its drop side falls its height, lands prone and has no
   further movement that turn. The middle of their square decides. Their counter goes down to the ground below, as a
   vehicle's does. Someone up a climb is above the ground's edges.
@@ -6523,6 +6586,39 @@ what to record.
 
 Code: `module/services/personal-falls.mjs`, used by `climbing.mjs` and `pedestrians.mjs`. Tests:
 `tests/personal-falls.test.mjs`.
+
+### Looking for cover in open ground (optional, AADA Atlas 4 p. 54; issue #15)
+
+A world setting, off by default, because the rule comes from one scenario in a later book. The page was read from its
+image. Someone on foot rolls one die to find cover in cleared ground.
+
+| Die | Fire at them |
+|---|---|
+| 1 or 2 | no change |
+| 3 or 4 | -1 |
+| 5 | -2 |
+| 6 or more | -4 |
+
+Keeping to half speed that turn adds 1 to the die, and quarter speed adds 2.
+
+**Our readings.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+The page says no more than the above.
+- *One look a turn, and one in each square.* Otherwise someone standing still would soon always find the best cover.
+- *The cover is where they looked.* It counts until they leave that square, and again if they come back before looking
+  anywhere else.
+- *It adds to lying prone* (-1), as rubble does. Like rubble it counts against fire and not hand-to-hand strikes. It gives
+  nothing against blasts, and nothing where rubble or the GM's cover choice already counts.
+- *Half and quarter speed* are shares of the character's own running speed, for the whole turn and rounded down to whole
+  squares: two squares and one for an ordinary runner. Squares already moved this turn count, and a look that allows
+  fewer is refused. Standing still allows the most careful look.
+- *It takes no firing action*, and they needn't lie down.
+- *The GM decides where there is anything to hide behind.* Recording any scene cover for a person, open ground included,
+  ends the cover they found.
+
+The die is rolled first, the facts are read again, and one confirmed write saves the result with its square. A new
+encounter starts without it.
+
+Pure rules: `module/rules/open-cover.mjs`. Service: `module/services/open-cover.mjs`. Tests: `tests/open-cover.test.mjs`.
 
 ## Contests of skill
 
@@ -12434,6 +12530,56 @@ as the component `earthStation`: $700, 150 lb, 2 spaces, 1 DP. Each number was r
 
 Saved worlds are unchanged: the set-up record is a new field, empty on every existing item. Tests:
 `tests/earth-station.test.mjs`.
+
+## Solar panel (#27)
+
+Source: Compendium, second edition (1990), p. 91. Hidden in a world until its GM allows the publication. Entered
+as the component `solarPanel`: $1,000, 100 lb, 2 spaces, 1 DP. Each number was read from the page image.
+
+**The rule.** Helpers are in `module/rules/solar-panel.mjs`; the controls and the charge step are in
+`module/services/solar-panel.mjs`. A hit on a panel is applied by the satellite station's code
+(`module/services/earth-station.mjs`).
+
+- It goes on any vehicle that can carry a turret. A design on a body that cannot is refused.
+- Stowed, a panel is inside the vehicle behind the top armor, hit like any other part.
+- A crew member puts the panels out, or takes them in, during an encounter from the sheet's Solar panels panel.
+  Either takes one turn (five phases).
+- Out, a panel is a target of its own at -2, for vehicle weapons and hand weapons. Its 1 DP takes the damage.
+- By day it charges the vehicle: 20 power units a panel an hour under a clear sky, half that under a partly cloudy
+  one. This is recorded between encounters under Campaign service: the hours of daylight and the sky are entered,
+  and the charge is added at no cost.
+
+**Decisions.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
+- A vehicle may carry several panels; the page counts the charge "per panel". Unlike the satellite station, a panel
+  may share the roof with a turret: the page asks only that the vehicle could carry one.
+- One action moves every working panel together. It is not a firing action: the page does not say it is. Any crew
+  member who may work the vehicle's controls can do it.
+- A panel coming out is still behind the armor until the turn is up; a panel going in is still outside it until
+  the turn is up. Panels that are moving cannot be given a new order until they are out or in.
+- A shot at "the solar panel" strikes the first working panel that is out. The firer does not choose among them.
+- Damage beyond its 1 DP goes nowhere, and it can be aimed at from any side, as the satellite station is. Like any
+  other part but a tire, it takes damage only from weapons that affect vehicles.
+- A panel destroyed while out is stowed again once repaired.
+- Between encounters the panels are stowed. A record left from one encounter counts for nothing in the next.
+- No charge is added during an encounter. One panel gives one unit in three minutes, which is 180 turns; the
+  between-encounters step covers the time instead.
+- The charge is worked in whole units, rounded down, and stops at a full charge. One entry records up to 24 hours.
+  An entry that would give less than one unit is refused.
+- The player states the hours of daylight and the sky. Night and a sky heavier than partly cloudy give nothing: the
+  page gives a rate only for clear and partly cloudy daytime skies.
+- The time spent is written in the service record's line but not added to the mechanic's minutes, as for a trip.
+- On a combustion-engined vehicle the panels charge its laser batteries, which are what hold its power units. On
+  an electric vehicle the plant has to be working, as for a paid recharge.
+- Extra power cells are filled like the rest of the charge.
+
+**Not built.**
+- An encounter that starts with the panels already out: the crew puts them out in the first turn.
+- A vehicle that rolls or is struck from above with the panels out: no automatic hit on a panel.
+- The sheet does not stop a trip and solar hours being recorded for the same stretch of time; the GM keeps the clock.
+
+Saved worlds are unchanged: `panelDeploy` is a new field, empty on every existing item. Tests:
+`tests/solar-panel.test.mjs`.
 
 ## Hand flare launcher (#27)
 
