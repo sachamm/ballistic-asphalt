@@ -82,7 +82,7 @@ falling case, widths over 4 ft included. Tests: `tests/terrain.test.mjs`,
 `tests/terrain-regions.test.mjs`, `tests/ditch-fall.test.mjs` and
 `tests/obstacle-preview.test.mjs`.
 
-**Wide dry gullies (the coordinator's reading, not put to Sacha).** P. 24 also
+**Wide dry gullies (the coordinator's reading).** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.* P. 24 also
 lets a vehicle cross a very wide gully with no water in it by descending into it
 and climbing out the far side. Such a gully is not marked as a ditch Region: a ditch
 Region always means the crossing rule above. The GM leaves the gully untagged,
@@ -98,7 +98,8 @@ the same obstacle, debris, water or ditch does nothing and the move carries on;
 the same goes for one the car was already on when the phase began; two
 different obstacles still count separately.
 
-How it is built (my implementation choices, not ruled on):
+How it is built (implementation choices). *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - `terrainEventResolver` (`module/rules/terrain-scene.mjs`) takes the Region
   ids already met this phase. An entry into one of them, or a second entry in
   the same move, returns nothing: no effect, no note, no stop. The re-entry
@@ -478,7 +479,7 @@ handling status change with it then. The handling status saved by the check is
 measured against the recorded surface, so the off-road difference is not
 counted twice.
 
-The coordinator's readings of the hazard ruling, as built (2026-12-24):
+The coordinator's readings of the hazard ruling, as built (2026-12-24). *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 
 - A hazard uses the same surface calculation as the maneuver check: gravel
   adds +D1 to the hazard, off-road adds no level but brings its handling
@@ -491,12 +492,14 @@ The coordinator's readings of the hazard ruling, as built (2026-12-24):
 - A scene without surface rules keeps the recorded surface, and so does a
   hazard outside a move (a hit, a tire loss between moves).
 
-My choices: the edge-drop hazard is checked after the move, at the counter's
+My choices. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+The edge-drop hazard is checked after the move, at the counter's
 final position (see Scene edges), once the surface there has been recorded, so
 it already uses the surface at its own point. A maneuver's own control check keeps the
 surface along its path, as before.
 
-My choices: when a hazard is met on a surface that gives better handling than
+My choices. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+When a hazard is met on a surface that gives better handling than
 the recorded one (the road, after leaving a field), the recorded surface is
 moved to it at that point, by the same checked write as at the end of a move,
 and the hazard is then checked there. The hazard's report says so. Otherwise a
@@ -680,7 +683,7 @@ under way. Sacha ruled (2026-12-24): the "car loses control when it reaches the
 water". The option put to Sacha added that it rolls on the crash table from
 that point.
 
-The coordinator's readings, as built:
+The coordinator's readings, as built. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 
 - It applies only when the maneuver's base difficulty is over D3 (a bootlegger,
   or a T-stop begun above 30 mph). A T-stop of D3 or less goes through water
@@ -695,7 +698,8 @@ The coordinator's readings, as built:
   when the stage begins counts as reached at the start position.
 - The speed used is the speed the stage began at for a bootlegger. For a
   T-stop it is that speed less 20 mph for each inch slid before the water.
-  That speed is also the saved speed. (My choice: the slide is counted in whole
+  That speed is also the saved speed. (*Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+  My choice: the slide is counted in whole
   quarter inches, the movement step, so the speed stays a multiple of 5 mph, and
   is never under 5 mph, because the car has not finished stopping. A
   final T-stop stage that would have stopped the car keeps its earlier stop
@@ -1313,7 +1317,8 @@ Classic pp. 22, 57. Sacha's ruling of December 25, 2026 (question 71):
 - Ramplates work on objects: the object takes double damage and the car takes
   half.
 
-The coordinator's readings (not Sacha's words):
+The coordinator's readings (not Sacha's words). *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - The DM is saved on the obstacle's Region, and a crash uses it without
   asking.
 - As on p. 57, normal damage is worked out first. The object then takes twice
@@ -1647,14 +1652,15 @@ every curb". The option as put to Sacha: it follows the main hazard list over
 p. 62's D1; a curb counts once per phase, like other obstacles, and does no
 tire damage. The GM marks curbs on the map.
 
-The coordinator's readings (not Sacha's), as built:
+The coordinator's readings (not Sacha's), as built. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 
 - A curb is a terrain Region kind that uses the once-per-phase record (see
   "Repeat entries: Sacha's ruling").
 - Crossing it in either direction is a D3 hazard.
 - A curb is not a fall.
 
-My choices: a curb is "crossed" when the counter enters its Region, as for an
+My choices. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+A curb is "crossed" when the counter enters its Region, as for an
 obstacle, so the GM draws it as a narrow strip along its line. A curb under the
 counter as a move begins counts as already met. A counter in the air passes
 over it. Like any hazard met in a move, it uses the surface under the car
@@ -1668,12 +1674,13 @@ the car". As put to Sacha: the car takes half its normal crash damage, rounded
 down, and a head-on hit stops it dead, as with the wall of a ditch; a sideswipe
 slides along it, as with any fixed object.
 
-The coordinator's readings (not Sacha's), as built:
+The coordinator's readings (not Sacha's), as built. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 
 - The damage is halved after the vehicle's damage modifier and before armor.
 - An unbreakable barrier has no DP to enter in the form.
 
-How it is built (my choices): a crash barrier is its own Region kind, not a
+How it is built (my choices). *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+A crash barrier is its own Region kind, not a
 fixed obstacle with a flag, so nothing that reads a fixed obstacle's DP
 (grenade blasts, the collision's DP save) can meet one without a DP.
 `crashBarrierCollision` (`module/rules/fixed-obstacle-collision.mjs`) works
@@ -1714,7 +1721,7 @@ steep. `module/rules/banking.mjs` turns that into the existing setting for one
 vehicle, and `planVehicleMove` applies it to the maneuver's difficulty, so the
 preview shows it too. The move's report names the Region and the bank used.
 
-The coordinator's readings (not Sacha's), as built:
+The coordinator's readings (not Sacha's), as built. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 
 - Banking applies to a maneuver when the car's centre is in the banked Region
   at the start of the maneuver.
@@ -1729,7 +1736,8 @@ The coordinator's readings (not Sacha's), as built:
 - A curved bank can be marked with several Regions, each with its own
   direction. The form's hint says so.
 
-My choices: inside a banked Region its bank replaces the hand-set one for that
+My choices. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+Inside a banked Region its bank replaces the hand-set one for that
 maneuver; outside every banked Region the hand-set bank still applies. The
 Region's bank is not written to the vehicle's road conditions: a bank changes
 only maneuvers, so nothing else would read it. A counter in flight is on no
@@ -1761,7 +1769,8 @@ written. Item 4 is changed: the shift may put the car on a different road
 surface, and the surface is then worked out again for the whole car under
 the mixed-surface ruling (Surfaces under the whole counter, above).
 
-How the change is built (my implementation choices, not ruled on):
+How the change is built (implementation choices). *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - Surface Regions (paved, gravel, off-road) no longer count as something new
   to touch, and the check that the counter's centre keeps one surface is
   gone. Every other terrain Region, road field and counter still refuses the
@@ -4470,7 +4479,8 @@ releases the inventory entry:
 - the sidecar's live record (attached, frame, side, spaces, no passenger);
 - unarmored sidecar facings.
 
-Implementation readings, not yet confirmed by Sacha:
+Implementation readings. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - **Price.** The frame's price is its p. 52 cost times its suspension factor,
   plus one tire of the cycle's type, as construction prices a sidecar. Armor
   and mounted parts are bought separately with the existing sidecar armor and
@@ -4538,7 +4548,8 @@ Removal is refused while:
 
 A new sidecar cannot be fitted while a removal is unfinished.
 
-Implementation readings, not yet confirmed by Sacha:
+Implementation readings. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - **Jettison joining.** An installed jettison joining goes with the sidecar,
   since construction allows it only with an attached sidecar. A saved
   installation of one also blocks the removal.
@@ -4598,7 +4609,8 @@ cycles and sidecars; car and trike suspensions stay as built.
   or sidecar already has, a missing or detached sidecar, a design that fails
   with the new suspension, or a kit already waiting in the inventory.
 
-Implementation choices, not yet confirmed by Sacha:
+Implementation choices. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - **Downgrades** are allowed and refund nothing. Like any fitting, a
   downgrade costs the lesser suspension's own percentage plus the retrofit
   charge, so a change to light suspension costs $0.
@@ -4619,8 +4631,9 @@ current DP over its full DP (`inventorySaleQuote`,
 part's list price without the ten-percent retrofit charge, scaled by current
 DP over full DP; that a part with no DP rating sells for the full quarter;
 and that the money is credited to that vehicle's service funds through the
-funds ledger as an idempotent transaction. Implementation readings, not yet
-confirmed by Sacha:
+funds ledger as an idempotent transaction. Implementation readings.
+*Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - **List price.** This is the price the campaign purchase quote gives for the
   part on the vehicle that holds it, without the retrofit charge. A weapon's
   list price is its hardware price; ammunition loaded in it is not included.
@@ -5935,10 +5948,13 @@ the GM, as for the hand-weapon power pack.
 - **Worn on the back (Issue #27, December 25, 2026).** The battery can be worn
   as a backpack. A hit on its wearer strikes it first on a 1 or 2 on one die.
   It has 2 DP. A struck battery catches fire on a 1 on one die, and alight it
-  does its wearer 1 damage each turn it is on. Decisions, for Sacha to confirm:
+  does its wearer 1 damage each turn it is on. Decisions.
+  *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases, except where a point says it is open.*
   - The battery takes what its DP allow and the rest of the hit goes on to the
     wearer, as with the worn medical kit and field radio. The page says the
     battery is hit "instead"; read strictly, the wearer would take nothing.
+    **Open for Sacha:** we recommend keeping it as built, so that every worn
+    item works the same way.
   - The fire die is rolled when the turn that saw the battery struck
     ends, once for each hit that struck it. The burn damage starts at the
     end of the next turn, so the wearer has a turn to take it off.
@@ -6443,7 +6459,8 @@ as it was.
 - *Lines of fire* run to and from the climber's real height, through clouds or over them. The penalty for a higher
   target and the limit on steep shots (p. 37) count it. A miss at or by a climber doesn't carry on, as it wasn't level.
 
-**Our readings where the rules had no height. Not yet confirmed.**
+**Our readings where the rules had no height.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - *Range* to or from a climber is the straight line between the two lowest points, at 15 ft to the inch. A steep shot's
   limit still uses the distance on the map, as p. 37 does. A throw or launch by a climber is measured the same way, and
   they can't set a grenade down on the ground by hand.
@@ -7013,7 +7030,7 @@ How the system records it:
     recorded before finishes existed takes the vehicle's current finish, which
     could not have changed without this job.
 
-My implementation readings, not confirmed by Sacha:
+My implementation readings. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 
 - Metal on armored accessories takes its section's finish, since p. 49 keeps
   every armored part to one type per layer. The tenth is added wherever a
@@ -7058,7 +7075,7 @@ Sacha's decision recorded in issue #236 (2026-12-23):
   - An armor purchase adds points and discards nothing.
   - The tire type change was the remaining gap and now stores the old tires.
 
-My implementation readings, not confirmed by Sacha:
+My implementation readings. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 
 - A wheel the GM has not yet recorded as replaced (a lost wheel) blocks the
   change.
@@ -7202,7 +7219,8 @@ A vehicle that is already built takes its current values as the built ones.
   from before this lock adopts the current side. A sidecar removal records
   no side, and the paid fitting records the fitted one.
 
-**My implementation choices (not rulings).**
+**My implementation choices (not Sacha's words).** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - **Where the locks are enforced.** Foundry has no server-side system code.
   Three things enforce the locks:
   - The GM-side rebuild and encounter-start checks, which are
@@ -7300,7 +7318,8 @@ So both directions are Medium, up to three points per successful roll
 - **Points taken off can't be typed back in.** The record went down with
   them, so a rebuild or encounter start over it is refused.
 
-**My choices (flagged for Sacha).**
+**My choices.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - **Which points come off a damaged facing.** Intact points come off first,
   and the facing keeps its damage. A destroyed point is armor that is already
   gone, so there is nothing to take off. When more points are taken than are
@@ -7534,7 +7553,8 @@ lock; taking armor off; players running refit; and garage work.
 p. 52 by Sacha's approval (2026-12-23). Car and trike suspensions stay as
 built.
 
-**Readings and choices Sacha has not ruled on.** Each is listed where it is
+**Our readings and choices.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+Each is listed where it is
 used:
 - the sidecar frame's price, original-fitting comparison and sale;
 - the sidecar removal readings (jettison joining, links, list price, the empty
@@ -7688,7 +7708,8 @@ Sacha's rulings, December 24, 2026 (Q1 and Q2 on #19, follow-up slice):
   +3; the GM's "rubble" mark gives nothing.
 - Unchanged: a solid wall or vehicle between, or the GM's "safe" mark, gives +5.
 
-The coordinator's readings (not Sacha's rulings):
+The coordinator's readings (not Sacha's words). *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - Bonuses don't add up; the best single one applies. A solid object anywhere on
   the line gives +5 even if an open door or window is on it too.
 - "Nothing for rubble" means the GM's rubble mark gives +0. A wall or door on
@@ -7697,7 +7718,8 @@ The coordinator's readings (not Sacha's rulings):
   that needs no code.)
 - Armor that can't be read stays reported to the GM.
 
-Implementation choices for the follow-up slice (open for review):
+Implementation choices for the follow-up slice. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - **Whether +3 cover stops the 1-point injury** is not settled by the ruling.
   The book gives the 1 point only to people on foot or exposed on a cycle within
   1 inch, and applies the modifiers to the effect roll. The code keeps
@@ -7747,7 +7769,8 @@ too, works like a searchlight". As put to Sacha: anyone in a car with a clear
 line to the grenade is blinded through the windows, at -10 to fire, and a
 blinded driver's maneuvers are D3 harder.
 
-The coordinator's readings (not Sacha's rulings):
+The coordinator's readings (not Sacha's words). *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - Everyone within 2" is covered: pedestrians, exposed riders, sidecar
   passengers and enclosed occupants. People aboard a vehicle are measured and
   traced to its counter, as for concussion, and share its line: one counter
@@ -7811,7 +7834,8 @@ tear gas". The set as put to Sacha:
   changes nothing while the worse one lasts.
 - People inside cars are safe, and so is anyone wearing a gas mask.
 
-The coordinator's readings (not Sacha's rulings):
+The coordinator's readings (not Sacha's words). *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - "In the cloud": the person's quarter-inch square, or an exposed rider's
   cycle counter, overlaps the cloud's interior at the phase end, on its level.
   Touching its edge is not in it.
@@ -7822,7 +7846,7 @@ The coordinator's readings (not Sacha's rulings):
 - Protection is what the system already treats as a gas mask: a worn filter
   mask or combined optics, or working improved body armor.
 - A sidecar's passenger is protected by the sidecar, extending Sacha's
-  concussion ruling. Sacha was not asked this about gas.
+  concussion ruling. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 
 Sacha's ruling, December 25, 2026 (#17): tear gas going off inside a vehicle
 affects everyone aboard without a gas mask, as if they were in the cloud. This
@@ -7871,7 +7895,7 @@ Implementation choices:
   penalty on a searchlight operator's roll. The book ties it to weapon and
   laser fire only, so it does not block a flash grenade's line (p. 36 names
   smoke and paint) and does not stop a searchlight from blinding (p. 59 names
-  smoke). Both are open for a ruling.
+  smoke). Both follow the pages. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 - Vehicles drive through it with no effect.
 
 Tear gas in a smokescreen (p. 33) was added under Issue #9; see the next
@@ -7926,7 +7950,8 @@ Sacha as: follow the book, 1 in 6. A success puts out every burning car and
 all burning oil in the 1-inch square. Separately, any car within 1/2 inch gets
 the -2 for foamed windows, with no roll needed.
 
-The coordinator's readings (not Sacha's rulings):
+The coordinator's readings (not Sacha's words). *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - One die for the grenade, not one for each fire.
 - The 1" square is centred on the blast and lined up with the map grid. A
   burning vehicle is in it when its counter overlaps the square's interior.
@@ -7953,8 +7978,8 @@ Implementation choices:
   list is in the field's own turned frame, and many fields have no cells, so
   clearing part of one is not a small change.
 - A field put out becomes the smoke a burnt-out oil fire leaves, for the rest
-  of the field's time. Open for a ruling: the book does not say what foam
-  leaves behind.
+  of the field's time. The book does not say what foam
+  leaves behind. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 - Any vehicle counter can be foamed, as any can be painted, including cycles.
 - Each vehicle's change (fire out, windows foamed, or both) is one queued hit
   written as one marked update on the active GM's client. A field is put out
@@ -7979,7 +8004,8 @@ in water over 1½ feet deep, can't enter water over 3 feet deep, and spends a
 full turn climbing out of a ditch 2 feet wide or more. Debris, obstacles and
 off-road ground still do nothing.
 
-**The coordinator's readings.**
+**The coordinator's readings.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - The destination quarter-inch square decides, by interior overlap, with the
   same level and elevation checks as rubble. A clipped corner is an ordinary
   move. The deepest water Region under the square applies.
@@ -8046,7 +8072,9 @@ confirmed as built:
 - landing on the front tips onto the top and landing on the back tips onto the
   wheels, whichever end went over first.
 
-**The coordinator's reading of "scale in a similar way".** The printed fall
+**The coordinator's reading of "scale in a similar way".** **Open for Sacha,**
+because it supplies damage and times the book does not print. We recommend
+keeping it: one formula gives every printed damage row too. The printed fall
 table (Classic p. 16) is the ram damage (p. 21) at the speed of the falling car.
 A landing speed of 22 × √(height in inches) mph, rounded down to 5 mph and
 looked up as a ram, reproduces all 16 printed damage rows. The printed times fit
@@ -8058,7 +8086,8 @@ phase longer. So:
   formulas. For example, 5 inches is 4d and 11 phases, 6 inches is 5d and 12
   phases, and 10 inches is 8d and 15 phases.
 
-**Our choices.**
+**Our choices.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - The upper bound is 100 inches (1,500 ft at the usual scale), a landing speed
   of 220 mph, 39d and 48 phases. Higher falls, and heights of 0 or less, are
   refused and left to the GM. This applies to the GM's Record fall control,
@@ -8093,7 +8122,8 @@ check that the formula reproduces the 16 printed damage rows),
 - Someone lying down behind it can't fire over it. To shoot, they peek out and
   can be hit at -2.
 
-**The coordinator's readings.**
+**The coordinator's readings.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases, except where a point says it is open.*
+
 - "Behind" a low wall means the line of fire crosses it, at any distance.
 - A low wall is solid blast cover only for someone lying down with the wall
   between them and the blast. It is none for anyone standing.
@@ -8117,7 +8147,8 @@ check that the formula reproduces the 16 printed damage rows),
 - The ruling on lying down behind a low wall is about firing. Someone lying
   down may still throw a grenade over the wall.
 
-**Our choices.**
+**Our choices.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases, except where a point says it is open.*
+
 - **Marking.** A wall is a fixed-obstacle Region with the Arena wall option
   (low or heavy); the form fills in 80 DP when none is entered. A bunker's
   notch is a Region of the new kind "bunker". Nothing needs a Foundry Wall. The
@@ -8143,6 +8174,8 @@ check that the formula reproduces the 16 printed damage rows),
 - **Crashes.** The fixed-obstacle collision command needs no obstacle DM for
   an arena wall, since the command never breaks through one. The vehicle stops
   even on a break-through, and the GM adjudicates the rest.
+  **Open:** we recommend that the game carries the vehicle through; see
+  [#595](https://github.com/sachamm/ballistic-asphalt/issues/595).
 - **Grenade damage** to a wall isn't tracked. A blast doing the wall's DP or
   more in one hit is reported to the GM as a breach. The blast is recorded on
   the Region like any applied blast, with the wall's tag unchanged, so a
@@ -8159,6 +8192,8 @@ check that the formula reproduces the 16 printed damage rows),
 **Limits.**
 - A breach isn't drawn or stored. The system has no building-breach record, so
   the GM marks it and decides what passes through.
+  **Open:** we recommend that the game saves and draws it; see
+  [#595](https://github.com/sachamm/ballistic-asphalt/issues/595).
 - A bunker stops the pedestrian's movement, stance and weapon commands. Other
   commands, such as boarding or medical aid, aren't refused.
 - A wall Region whose shape can't be read is ignored for lines, as movement
@@ -8214,7 +8249,7 @@ work.
   volatile weapons.
 - The fault table: two dice plus one for each full 5 points of the hit.
 
-**Our readings, for Sacha to confirm or change.**
+**Our readings, confirmed by Sacha December 25, 2026.**
 1. *Mileage steps are tenths of the base mileage*, not compounding. The page
    caps the gain at 120% of the base, which fits two flat steps.
 2. *The engine's two fire rows do not add.* More than half its DP in a turn
@@ -8272,7 +8307,7 @@ any hit.
   joins the phase's queue with the rest of the volley.
 
 **Limits.**
-- One further target only. A second miss ends the shot; see the open question.
+- One further target only. A second miss ends the shot; see the ruling below.
 - "Level" means that the shooter, the target and the next counter have the same
   elevation and scene level. Shots upward and downward follow the page's
   building rules (stories hit, 1 to 6 inches of overshoot), which need building
@@ -8286,8 +8321,8 @@ any hit.
   `fireTripod` command.
 - An automatic point-blank hit can't miss, so nothing carries on.
 
-**Open question.** Whether a second miss carries on to a third target, and with
-the same -2 or a growing one; and whether automatic fire carries on too.
+**Ruled by Sacha, December 25, 2026.** A second miss goes no further, and
+automatic fire doesn't carry on.
 
 Pure rules: `module/rules/missed-shots.mjs`. Scene side:
 `module/services/missed-shots.mjs`. Tests: `tests/missed-shots.test.mjs`.
@@ -8307,7 +8342,8 @@ participants of the encounter count.
 clear, rain (-2), or heavy rain or fog (-3). It applies wherever the night
 modifier does, including grenades, melee and automatic weapons.
 - Bad sight counts once: the worse of night and weather. The page gives heavy
-  rain, fog and night a single entry. *Our reading; open for Sacha.*
+  rain, fog and night a single entry. *Our reading, confirmed
+  by Sacha December 25, 2026.*
 - Night goggles and searchlights reduce only the night's part.
 - Each vehicle's road weather stays separate. It changes handling, and rain can
   have stopped while the road is still wet.
@@ -8437,7 +8473,7 @@ and nothing is recorded outside an encounter. A retried end of turn whose fire
 step was already saved skips the settlement, so a tank the fire has just burned
 to 0 DP is breached at the next phase end, in the turn its fire check belongs to.
 
-**Our readings, for Sacha to confirm or change** (numbered on from step 1).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on from step 1).
 11. *The +2 and +3 are fire modifiers in their own right, for that turn only.*
     They add to any weapon's modifier still burning. With no weapon modifier, an
     engine hit alone starts a fire on a 2 on two dice.
@@ -8521,12 +8557,12 @@ When enemy fire takes DP from a vehicle's power plant, flamethrower or flaming
 oil jet, one die is rolled for that vehicle at the end of the turn. It catches
 fire on 1-2, or on 1-4 if a laser, a flamethrower or flaming oil did the
 damage. This is besides a weapon's own fire modifier.
-- One roll a turn, at the highest chance any hit gave. *Our reading:* the page
+- One roll a turn, at the highest chance any hit gave. *Our reading, confirmed by Sacha December 25, 2026:* the page
   gives a chance for the turn, not one for each hit.
 - The component must lose DP. Fireproof armor doesn't help, because damage that
   got this far has already breached it (p. 31).
 - "Enemy fire" is a weapon hit, whoever fired it, or burning oil on the road.
-  Collisions, mines and grenades don't count. *Our reading.*
+  Collisions, mines and grenades don't count. *Our reading, confirmed by Sacha December 25, 2026.*
 - Fire extinguishers, fire damage and explosions then follow as for any fire.
 - A sidecar's own flame weapon counts for the cycle it is attached to.
 
@@ -8542,12 +8578,12 @@ A vehicle that explodes does one die of damage to each vehicle and pedestrian
 within 2 inches, on the side toward it. The hits join the queue at the end of
 that turn and resolve before the phase changes.
 - The 2 inches run from counter to counter, edge to edge.
-- Each target gets its own die. *Our reading;* the page doesn't say whether one
+- Each target gets its own die. *Our reading, confirmed by Sacha December 25, 2026;* the page doesn't say whether one
   die serves for all.
 - The page lets the owner pick when two sides are exposed. The system takes the
   side that faces the wreck, as it does for grenades.
 - A wall that blocks sight between the two counters, or complete cover for a
-  pedestrian, stops the damage. Other vehicles don't. *Our reading.*
+  pedestrian, stops the damage. Other vehicles don't. *Our reading, confirmed by Sacha December 25, 2026.*
 - Only counters on the wreck's scene level are reached. Vehicles already
   destroyed are skipped.
 - A vehicle damaged this way can lose control as from any hit. It isn't "enemy
@@ -8569,14 +8605,16 @@ a sidecar included, goes straight and slows by 5 mph a turn, as before.
   end-of-turn fire, so every cause of injury counts. The crash takes effect at
   the cycle's next movement. Until then a passenger may jump.
 - The speed and ground modifiers apply. The driver's skill is lost (p. 30). No
-  maneuver or hazard caused the crash, so no difficulty is added. *Our reading.*
+  maneuver or hazard caused the crash, so no difficulty is added. *Our reading, confirmed by Sacha December 25, 2026.*
 - A worse crash already pending stays (p. 17).
 - A stunned driver doesn't count: the page names only death and unconsciousness.
 - A cycle in flight is checked after it lands.
 - A cycle being pushed backward at 2.5 mph (p. 14) only stops at the end of the
-  turn, as before. *Our reading:* its rider is walking it, not riding.
+  turn, as before. *Our reading, decided December 25, 2026, under Sacha's standing instruction
+  on edge cases:* its rider is walking it, not riding.
 - After a mild result the cycle keeps going straight and slows by 5 mph a turn,
-  like other driverless vehicles. *Our reading.*
+  like other driverless vehicles. *Our reading,
+  decided December 25, 2026, under Sacha's standing instruction on edge cases.*
 
 **Retries.** `turnState.driverLost` names the driver the roll was made for. It is
 saved with the crash, so a repeated phase end doesn't roll again. It clears when
@@ -8687,7 +8725,8 @@ is killed, unconscious, stunned or gone. "Take control" is on the vehicle sheet.
 - Front seats aren't recorded, so the player says who sits there. A vehicle has
   at most two, so only one person can take over; the GM can correct the choice.
 
-*Our readings:*
+*Our readings.* *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 - Taking control needs no roll; the page gives none.
 - The +D2 is in the paragraph on larger vehicles, so a sidecar passenger doesn't
   have it.
@@ -8712,7 +8751,8 @@ the driver's seat. It takes five turns (25 phases). From the same phase of the
 sixth turn the new driver may accelerate and fire. The action is on the
 character sheet with the doors and seats.
 - The old driver is put out in a free square on the chosen side. If they had
-  already left, the change still takes five turns. *Our reading.*
+  already left, the change still takes five turns. *Our reading,
+  decided December 25, 2026, under Sacha's standing instruction on edge cases.*
 - The new driver does nothing else meanwhile. The change is cancelled if the
   vehicle moves or is destroyed, the new driver is knocked out, or the old
   driver can drive again.
@@ -8737,7 +8777,8 @@ control hazard is D2 harder.
 - *Sideswipe:* speeds don't change, so nobody rolls.
 - *Fixed objects, ditch falls, rubble and crash barriers* count too (p. 22).
 
-*Our readings:* the phase of the collision counts as the first one stunned. A
+*Our readings.* *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+The phase of the collision counts as the first one stunned. A
 harness must be fastened, as for the seat's damage protection. A cycle's roll cage
 doesn't cover the sidecar. The D2 applies only if the driver could act before the
 collision, and it covers whoever is at the controls. A target of 2 or less can't be
@@ -8778,11 +8819,12 @@ Sacha accepted every recommendation, so these stay as built:
 - *Recharges.* $1 for every five units from the vehicle's service funds, and ten
   minutes. It always fills the power unit.
 
-*Our readings:* a trip's use is rounded up to a whole unit, because charge is
+*Our readings.* *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+A trip's use is rounded up to a whole unit, because charge is
 kept in whole units. Driving during an encounter uses none: a one-second turn
 at top speed is a few hundredths of a percent of the charge.
 
-*Not settled:* the page also says a vehicle goes about 200 miles at 60% of top
+*Open for Sacha* (we recommend keeping the formula): the page also says a vehicle goes about 200 miles at 60% of top
 speed. Its formula gives 167, and the formula is what we use. The extra drain above
 a power unit's top speed waits until something can take a vehicle past it. Where a
 recharge is for sale is left to the GM.
@@ -8801,13 +8843,15 @@ landed on its roof, and all its tires took the vaulting damage.
 - It then rolls on from the side it landed on. The driver can't change its speed
   once the vault is due.
 
-*Our readings:* the crash's left or right die gives the side it goes over. On its
+*Our readings.* *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+The crash's left or right die gives the side it goes over. On its
 wheels, each tire takes the landing damage, as p. 16 says for a roll over an edge;
 with no tires left the underbody takes it.
 
 **End over end.** After a tight enough bend or hard enough swerve, the vehicle flips end over
 end from its front tires, so those take the 3d6. The page doesn't say how tight or
-hard. *Sacha's ruling, 2026-12-25:* D4 or more. *Our readings:* that is the
+hard. *Sacha's ruling, 2026-12-25:* D4 or more. *Our readings, decided the
+same day under the standing instruction on edge cases:* that is the
 maneuver's own difficulty from its angle, so a bend of 60 degrees or more, or a
 swerve of 45 or more. A controlled skid counts by its bend or swerve. The road, reversing and who drives
 don't count. In reverse the back tires lead, so they take the damage. The landing side
@@ -8862,7 +8906,7 @@ success the spin stops, and what follows depends on where the vehicle faces:
 - *Backward:* it now moves in reverse. Above its reverse limit (a fifth of top
   speed, p. 14) it loses at least 5 mph a turn until it is under it.
 
-*Our readings:* one try in each phase the vehicle moves, before it moves. Facing
+*Our readings, confirmed by Sacha December 25, 2026:* one try in each phase the vehicle moves, before it moves. Facing
 goes to the nearest quarter turn, and exactly halfway counts as sideways. The
 page also lets the driver break off that T-stop by turning into the skid; it
 doesn't say what that costs. Sacha ruled on that on December 25, 2026: see
@@ -8911,7 +8955,7 @@ designer cannot build a combustion engine yet.
 part of the phase-end settlement's single update. A turn's fault changes go
 into the existing end-of-turn update with the vehicle's other fields.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 18. *A fault of a kind already running is not added twice.* The running one
     carries on. A second "breakdown with fire" still lights the fire.
 19. *Faults are rolled at the end of the phase the hit happened in*, not in the
@@ -8940,6 +8984,8 @@ into the existing end-of-turn update with the vehicle's other fields.
   "An engine's oil slick and burning fuel on the scene" below.
 - Wear faults count only turns in an encounter. The hour, ten-minute and
   two-minute rechecks between encounters are left to the GM.
+  **Open:** we recommend that the game makes them; see
+  [#596](https://github.com/sachamm/ballistic-asphalt/issues/596).
 - Repairing a fault came later: see "Repairing engine faults and fuel tanks,
   and engine upkeep" below.
 - Fire's own damage to the engine each turn rolls no fault.
@@ -9155,7 +9201,7 @@ working if it is hidden later.
 `system.design.engineMods` list holds the modifications. The list is empty on
 every existing vehicle, so no migration is needed.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 27. *The design weighs and prices each tank full.* The page prices fuel by the
     gallon; a new vehicle is delivered with full tanks.
 28. *Installed tanks share their space.* The 5 free gallons are counted once
@@ -9331,7 +9377,7 @@ vehicle already on slicks keeps them.
 both off on every existing vehicle. A stored tire's key gains a marker only
 when the tire is a slick, so tires stored before this change still match.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 34. *The D4 replaces what the slippery surface already adds*, it is not added
     on top: oil's D2 becomes D4, and ice, already D4, is unchanged.
 35. *"Hitting" oil is driving into an oil field.* Rain, snow, ice and water
@@ -9367,7 +9413,7 @@ Each has the printed price, weight, load, spaces and armor figures.
 - The open-wheel and short-track racers cannot mount wheelguards.
 - Engines, armor, weapons, chassis, tires and accessories are a car's.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 39. *The design's suspension choice stays at heavy for a racing body* and is
     not read: no cost, no handling. This keeps every rule that asks about an
     off-road suspension from finding one on a racer.
@@ -9407,7 +9453,7 @@ combustion-engined vehicle, all between encounters:
 payment's ledger entry are one update of the vehicle, read back before the
 result is reported. Nothing new is stored, so no migration is needed.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 43. *Fuel is kept to a hundredth of a gallon*, and a trip's use is rounded up
     to one. The page gives miles per gallon and no smallest measure.
 44. *Tanks are drawn on and filled in the order the vehicle lists them.* The
@@ -9469,7 +9515,7 @@ Either happens before the design's modifications can change, so the original
 engine is still known afterwards. No new field is stored and no migration
 is needed.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 49. *A bought tank arrives empty and is priced empty.* Fuel is bought by the
     gallon. The design still weighs every tank full (reading 27).
 50. *A bought beam battery arrives charged; a taken-out one goes back in with
@@ -9533,7 +9579,7 @@ are one update of the vehicle through the funds ledger, read back before
 anything is reported. Every die is rolled first and the engine is read again
 after the rolls. No new field is stored and no migration is needed.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 54. *The engine's price is the design's engine with its modifications.* Each
     share of "the engine's cost" is taken from that.
 55. *The wear and transmission repairs cost no parts.* The Compendium's table
@@ -9560,8 +9606,12 @@ after the rolls. No new field is stored and no migration is needed.
 - Dueltrack's salvage values (roadside parts at half the engine's price, each
   usable on a 1 in 6; a whole engine sold from a garage at 80%) are not
   built. They differ from the quarter-price sale Sacha ruled on 2026-12-23.
-  *Open for Sacha.*
+  Sacha settled this on December 25, 2026: a salvaged
+  engine follows the quarter-price ruling (see "Sacha's answers for the large
+  vehicles").
 - Wear faults' rechecks between encounters are still left to the GM.
+  **Open:** we recommend that the game makes them; see
+  [#596](https://github.com/sachamm/ballistic-asphalt/issues/596).
 - No live Foundry check was possible; the sheet controls are listed on #186.
 
 Rules: `module/rules/engine-repair.mjs`, `serviceDifficulty` in
@@ -9609,7 +9659,7 @@ read back, and is given back if the vehicle's update does not land. The
 slowing is part of the existing end-of-turn update. Both records are new
 optional fields; existing worlds need no migration.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 63. *A turn at full acceleration is one that gains all the engine allows*,
     counting a turbocharger bonus already earned. The last, smaller step up
     to top speed counts.
@@ -9672,7 +9722,7 @@ once that update reads back, so a refused update lays nothing and a slick is
 never laid twice. When the field cannot be created, the report says so and
 asks the GM to place it by hand. Nothing new is stored on the vehicle.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 75. *Both fields are the standard dropped size, 1 inch long and 1/2 inch
     wide.* The page sizes the fuel patch and not the slick.
 76. *"Behind" follows the direction of travel*: behind the rear of a vehicle
@@ -9732,7 +9782,7 @@ and `system.turnState.pit` ({encounter, until}) in one update through the
 funds ledger, read back before anything is reported. A race result is one
 update of the character's campaign record with its ledger entry.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 79. *The best mechanic works the jack*, and so has a hand in every tire of
     the batch: each tire's die gets the crew's best bonus. With the whole
     stop worked at once, the next best mechanic takes the fuel.
@@ -9793,7 +9843,7 @@ Saving a slope tag needs Dueltrack allowed in the world. A tag already saved
 in a world that later hides Dueltrack stays but changes no speed, and the
 turn report says so. Scenes without the tag are unchanged; no migration.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 89. *The rule for one course is offered for any steep road.* The page gives
     it for a single track's climb.
 90. *Travel within 45 degrees of downhill descends, within 45 degrees of
@@ -9863,7 +9913,7 @@ No long body is offered yet, so no vehicle in play uses any of this: the buses c
 the next step. Cars, cycles and trikes are unchanged. Tests: `tests/armor-locations.test.mjs`, which uses a stand-in
 body.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 97. *The dots are at the middle of each long edge and at the middle of each half.* The diagram shows them; the text
     only says the counter has dots.
 98. *A half's arc is bounded by the straight lines from the dot at the middle of the opposite half through the two
@@ -9916,7 +9966,7 @@ and `cabLongHood`, and the beds are `open`, `box`, `chilled`, `tank` and `tipper
 and no record can name one. They become available when movement, combat, damage and crew work for them. Tests:
 `tests/oversized-design.test.mjs`.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 105. *Top speed is rounded down to a 2.5 mph step*, as every top speed in the system is. The page gives the bare
      formula.
 106. *A vehicle heavier than its plant's rated load is refused.* The page calls the figure the most the plant can
@@ -9964,7 +10014,7 @@ wheelguard actuators, weapon pods, a car-top carrier, overdrive, a heavy-duty tr
 armor and a lightweight frame. Refused because the page rules them out: radial, off-road, racing and snow tires,
 fireproofing or steel belts on a plastic-core tire, plant options, a sidecar, a light chassis, a car plant.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 112. *Truck tires are the five types cars have*, so they use the same names in a record. The page says "the
      standard five types".
 113. *The minibus keeps a car's 15-foot counter.* The page gives no length for it. It has six armor places, so it
@@ -9997,7 +10047,7 @@ Source: Compendium (1990) pp. 8, 9, 18 and 61. Every number was read from the pa
 
 No bus is offered yet; see the section above. Tests: `tests/bus-movement.test.mjs`.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 117. *Fire that does 12 points or fewer to a bus is no hazard.* The list for oversized vehicles starts at 13.
 118. *A bus cannot use a bootlegger.* Page 8 rules it out for oversized vehicles; page 18 names only the
      tractor with a trailer. We follow page 8.
@@ -10054,7 +10104,7 @@ Source: Compendium (1990) pp. 9, 15 and 61. Every number was read from the page 
 This covers the first two items of the movement list above. No bus is offered yet. Tests:
 `tests/bus-ground.test.mjs`.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 126. *A curb is still a D3 hazard to a bus.* The oversized list names obstacle counters only, and Sacha's ruling of
      2026-12-24 made every curb D3.
 127. *Hitting a pedestrian is still a D3 hazard to a bus.* The oversized list does not mention it.
@@ -10083,7 +10133,7 @@ the jobs are those of any bought part (Classic pp. 41 and 52).
 - The sheet offers the tank to an electric vehicle with a line that says what to do, and lists the engines once the
   tank is in and the plant is out.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 129. *The tank goes in first.* The design must have a tank before an engine passes the designer's sums, so the
      order is tank, then plant out, then engine.
 130. *Both the tank and the engine pay the retrofit charge*, as parts the original design did not have.
@@ -10108,7 +10158,7 @@ lists each change the engine can take with its price and job.
   or more.
 - A modification from another book is fitted only while that book is allowed.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 132. *The price is what the changed engine costs over the engine as it is now.* The page prices each modification
      against the engine, at design time only.
 133. *A change that makes the engine cheaper pays nothing back.* That covers fitting a carburetor and taking off
@@ -10315,7 +10365,7 @@ race. Saved worlds need no migration.
 scene is counted), flags, penalties and disqualification, and paying the result with the race award. Vehicles that
 finish in the same phase are reported as level for the GM to separate.
 
-**Readings recorded for Sacha.**
+**Our readings, confirmed by Sacha December 25, 2026.**
 
 151. *A vehicle's first crossing starts its first lap.* It fits the rolling start, where the pack comes up to the
      line. For cars staggered around the track, the GM allows for where each began.
@@ -10362,11 +10412,12 @@ and listed as a problem. No bus is offered yet (`BUSES_OFFERED`), and ten-wheel 
 Saved worlds are unchanged: no field is added. Tests: `tests/truck-engines.test.mjs`. No live Foundry check was
 possible; the sheet lists are on #186.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings** (numbered on). *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases, except where a point says it is open.*
 155. *A modification that changes a car engine's power factors changes a truck engine's rated load by the same
      share*: 15% less for the single carburetor, 10% less for the multi-barrel one, 5% more for the tuned exhaust,
      10% more for the hand-balanced build. The page names the modifications and nothing else; a truck engine has no
      power factors. Price and mileage change as on a car engine.
+     **Open for Sacha:** we recommend keeping it, since the page allows the parts but prints no figure for them.
 156. *Either carburetor may be fitted.* The page says "carburetors".
 157. *A truck engine takes no other turbocharger and no supercharger.* The page names three modifications and calls
      the truck turbocharger the one part that improves a truck engine's performance.
