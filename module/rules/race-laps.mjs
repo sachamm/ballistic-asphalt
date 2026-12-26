@@ -68,6 +68,33 @@ export function raceStep(race,positions,{turn,phase}) {
   return {race:next,reports};
 }
 
+// The GM puts one vehicle's count right by hand. `standing` is "none" (not yet over the line), a number of laps
+// completed from 0 to one short of the race, or "finished". A vehicle taken out of the finishers gives its place
+// back: everyone placed after it moves up one, and a vehicle level with it keeps the place. A vehicle finished by hand
+// takes the place after the finishers so far. Its recorded position is kept, so the next phase counts on from it.
+// Returns the updated record and a report. The record is not changed in place.
+export function correctLaps(race,key,standing,{turn,phase}) {
+  const next=structuredClone(race),entry=next.entries.find(item=>item.key===key);
+  if(!entry)throw new RangeError("Choose a vehicle that is entered in the race.");
+  const finished=standing==="finished",none=standing==="none";
+  const laps=finished||none?null:finite(typeof standing==="number"||(typeof standing==="string"&&standing.trim())?Number(standing):NaN,"Laps completed",{min:0,max:next.laps-1,integer:true});
+  if(entry.place!=null&&!finished) {
+    const left=entry.place;
+    delete entry.turn;delete entry.phase;entry.place=null;
+    for(const item of next.entries)if(item.place!=null&&item.place>left)item.place-=1;
+  }
+  if(finished) {
+    if(entry.place==null)Object.assign(entry,{place:next.entries.filter(item=>item.place!=null).length+1,turn,phase});
+    entry.crossings=next.laps+1;
+  } else entry.crossings=none?0:laps+1;
+  const label=finished?`finished ${ordinal(entry.place)}`:none?"not yet over the line":`lap ${laps+1} of ${next.laps}`;
+  return {race:next,report:`${entry.name||"The vehicle"}: the GM sets its race count to ${label}.`};
+}
+// What the GM may set a vehicle's count to.
+export function lapChoices(race) {
+  return [{value:"none",label:"not yet over the line"},...Array.from({length:race.laps},(_,done)=>({value:String(done),label:`${done} lap${done===1?"":"s"} completed (on lap ${done+1})`})),{value:"finished",label:"finished"}];
+}
+
 // The running order: finishers by place, then the rest by laps done.
 export function raceStandings(race) {
   return [...race.entries].sort((a,b)=>(a.place??Infinity)-(b.place??Infinity)||b.crossings-a.crossings).map(entry=>({key:entry.key,name:entry.name,place:entry.place,laps:lapsDone(entry),started:entry.crossings>=1,

@@ -414,6 +414,7 @@ function recordSheet(Base) {
         setFiringWeather: function() {return this._command("setFiringWeather",{weather:this._input("firingWeather")});},
         startRace: function() {return this._command("startRace",{regionId:this._input("raceLine"),laps:this._input("raceLaps",true),heading:this._input("raceHeading",true)});},
         endRace: function() {return this._command("endRace",{});},
+        correctRace: function() {return this._command("correctRace",{vehicle:this._input("raceVehicle"),standing:this._input("raceStanding")});},
         setNightCombat: function() {return this._command("setNightCombat",{enabled:this.element.querySelector('[data-input="nightCombat"]').checked});},
         acknowledgeReconciliation: function(event,target) {return this._command("acknowledgeReconciliation",{id:target.dataset.note});},
         discardPendingHit: function(event,target) {return this._command("discardPendingHit",{key:target.dataset.key});},
