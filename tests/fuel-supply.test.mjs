@@ -6,6 +6,8 @@ import {test,beforeEach} from "node:test";
 import {driver,vehicle,command,scene,token,resetGameplay} from "./support/gameplay-fixture.mjs";
 import {tripFuel,fuelRange,drawFuel,refuel,batteryRecharge,engineMileage,usableTanks,workingBatteries,fuelSupplyView} from "../module/rules/fuel-supply.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
+import {quietRunningTime} from "../module/rules/gasoline.mjs";
+import {fuelService} from "../module/services/fuel-supply.mjs";
 
 beforeEach(resetGameplay);
 
@@ -65,6 +67,82 @@ test("a trip burns fuel and a refuel pays to fill the tank",async()=>{
   assert.match(await f.refuel(""),/bought 1.5 gallons of fuel for \$60; 10 of 10 gallons aboard/);
   assert.equal(f.tank.system.gas.fuel,10);assert.equal(f.left(),420);assert.equal(f.a.system.service.minutes,0);
   assert.deepEqual(f.a.system.service.log.slice(-3).map(entry=>[entry.operation,entry.cost]),[["trip",0],["refuel",20],["refuel",60]]);
+});
+
+test("only seconds before the earliest check can be skipped, without altering the input",()=>{
+  const faults=[{key:"wearHour",ran:3100},{key:"wearTwoMinutes",ran:80}];
+  assert.deepEqual(quietRunningTime(faults,500),{seconds:39,faults:[{key:"wearHour",ran:3139},{key:"wearTwoMinutes",ran:119}]});
+  assert.equal(quietRunningTime(faults,1).seconds,1);
+  assert.equal(quietRunningTime([...faults,{key:"cooling",ran:0}],500).seconds,0);
+  assert.equal(faults[1].ran,80);
+});
+
+test("a trip carries partial seconds and rolls all four wear checks in order in a single save",async()=>{
+  const f=await gasCar(),gas=f.engine.system.gas;
+  gas.faults=["wearHour","wearTenMinutes","wearTwoMinutes","wearHalfMinute"].map((key,i)=>({key,ran:[3599,599,119,29][i]}));
+  const update=f.a.update.bind(f.a),writes=[];
+  f.a.update=patch=>{writes.push(patch);return update(patch);};
+  await f.trip(1/120,60);
+  assert.equal(f.engine.system.gas.tripFraction,0.5);
+  assert.deepEqual(f.a.system.service.log.at(-1).checks,[]);
+  const report=await f.trip(1/120,60);
+  assert.equal(writes.length,2);
+  assert.deepEqual(writes[1].items.map(item=>item._id),[f.tank.id,f.engine.id]);
+  assert.deepEqual(f.engine.system.gas.faults.map(f=>f.ran),[0,0,0,0]);
+  const checks=f.a.system.service.log.at(-1).checks;
+  assert.deepEqual(checks.map(line=>line.match(/2d6 6 - (\d)/)[1]),["4","3","1","2"]);
+  assert.ok(checks.every(line=>report.includes(line)));
+  assert.equal(f.engine.system.gas.tripFraction,0);
+});
+
+test("a new wear clock starts when rolled, repeats during the trip and survives the next trip",async()=>{
+  const f=await gasCar(),dice=[10,2,2];
+  f.engine.system.gas.faults=[{key:"wearHour",ran:3599}];
+  await fuelService(f.a,{operation:"trip",miles:65/60,speed:60},async()=>({total:dice.shift()}));
+  assert.equal(dice.length,0);
+  assert.deepEqual(f.engine.system.gas.faults,[{key:"wearHour",ran:64},{key:"wearHalfMinute",ran:4}]);
+  assert.equal(f.a.system.service.log.at(-1).checks.length,3);
+  await f.trip(26/60,60);
+  assert.deepEqual(f.engine.system.gas.faults.map(f=>f.ran),[90,0,0]);
+});
+
+test("a grinding reroll can lead to an oil seizure mid-trip, ending fuel use and later checks",async()=>{
+  const f=await gasCar(),dice=[9,10,6];
+  f.engine.system.gas.faults=[{key:"wearHalfMinute",ran:29}];
+  const report=await fuelService(f.a,{operation:"trip",miles:60,speed:60},async()=>({total:dice.shift()}));
+  assert.match(report,/grinding.*seized/);
+  assert.equal(f.engine.system.gas.ruined,true);
+  assert.equal(f.engine.system.durability.value,0);
+  assert.equal(f.a.system.ignition.running,false);
+  assert.equal(f.tank.system.gas.fuel,9.99);
+  assert.equal(f.a.system.service.log.at(-1).seconds,5);
+  assert.equal(f.engine.system.gas.faults[0].ran,4);
+});
+
+test("a fuel fault stops the trip, and a transmission failure limits the steady leg",async()=>{
+  for(const [total,seconds] of [[12,5],[9,6]]) {
+    const f=await gasCar(),dice=[total,1,6,6,6,6];
+    f.engine.system.gas.faults=[{key:"wearTwoMinutes",ran:119}];
+    await fuelService(f.a,{operation:"trip",miles:10,speed:60},async()=>({total:dice.shift()}));
+    assert.equal(f.a.system.service.log.at(-1).seconds,seconds);
+    if(total===12)assert.equal(f.engine.system.gas.stalled,true);
+    else assert.equal(f.a.system.topSpeed,50);
+  }
+});
+
+test("bad faults, a tank changed while rolling or a missing engine write cannot claim a trip",async()=>{
+  const f=await gasCar();
+  f.engine.system.gas.faults=[{key:"wearHour",ran:-1}];
+  await assert.rejects(f.trip(1,60),/saved faults/);
+  f.engine.system.gas.faults=[{key:"wearHour",ran:3599}];
+  await assert.rejects(fuelService(f.a,{operation:"trip",miles:1,speed:60},async()=>{
+    f.tank.system.gas.fuel=8;return {total:2};
+  }),/changed during/);
+  assert.ok(!f.a.system.service.log.some(entry=>entry.operation==="trip"));
+  assert.equal(f.tank.system.gas.fuel,8);
+  const update=f.a.update.bind(f.a);
+  f.a.update=patch=>update({...patch,items:patch.items.filter(item=>item._id!==f.engine.id)});
+  await assert.rejects(f.trip(1,60),/not confirmed/);
 });
 
 test("an engine's modifications change its mileage, and fuel comes from every usable tank",async()=>{

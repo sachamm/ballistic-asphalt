@@ -9210,10 +9210,7 @@ into the existing end-of-turn update with the vehicle's other fields.
 **Limits.**
 - The oil slick and the patch of burning fuel are laid on the scene since
   "An engine's oil slick and burning fuel on the scene" below.
-- Wear faults count only turns in an encounter. The hour, ten-minute and
-  two-minute rechecks between encounters are left to the GM.
-  **Open:** we recommend that the game makes them; see
-  [#596](https://github.com/sachamm/ballistic-asphalt/issues/596).
+- Trips now count towards all four wear checks. See “Engine wear on trips” below.
 - Repairing a fault came later: see "Repairing engine faults and fuel tanks,
   and engine upkeep" below.
 - Fire's own damage to the engine each turn rolls no fault.
@@ -9701,13 +9698,38 @@ result is reported. Nothing new is stored, so no migration is needed.
   decide; the page says prices vary by region.
 - Driving during an encounter still burns nothing: a turn uses a few
   thousandths of a gallon.
-- A trip does not advance an engine's wear faults. Their rechecks between
-  encounters stay with the GM.
+- See “Engine wear on trips” below for trips interrupted by damage.
 - No live Foundry check was possible; the sheet controls are listed on #186.
 
 Rules: `module/rules/fuel-supply.mjs`. Service:
 `module/services/fuel-supply.mjs`, reached through `powerService`. Tests:
 `tests/fuel-supply.test.mjs`.
+
+## Engine wear on trips, December 26, 2026 (Issue #596)
+
+Compendium, second edition (1990), pp. 52–53. **Our reading.** Recording a trip
+means the engine ran, even if it was switched off when the encounter ended.
+The only between-encounter record of engine time is a trip. Service, upkeep
+and elapsed world time say nothing about how long the engine ran.
+
+Distance divided by speed gives hours. Count complete seconds, carrying the
+fraction on the engine across trips until the last fault is repaired. Each
+wear clock keeps its own progress across encounters. Check at 3,600, 600, 120
+or 30 seconds, including the last second of a trip. Resolve ties in saved
+order. A new fault starts counting on the following second. A duplicate
+leaves the existing clock alone.
+
+Use the encounter rules for faults that can stop or slow the engine. A trip
+is one stretch at a steady speed. End it on a stall, seizure, engine death,
+new fire or forced drop below that speed. An engine already breaking down
+cannot set out. Check fuel for the requested trip before rolling, then charge
+only for the distance covered at the starting mileage. The trip has no scene
+on which to lay spills. A command needing over 4,096 individual steps asks
+for shorter legs. Seconds with no possible event are skipped in bulk.
+
+The trip log keeps the rolls and elapsed seconds with the fuel and engine
+changes in a single vehicle update. The rounded minutes shown for travel
+never advance wear. See `tests/fuel-supply.test.mjs`.
 
 ## Buying engines, tanks and beam batteries, December 25, 2026 (Issue #28)
 
@@ -9837,9 +9859,7 @@ after the rolls. No new field is stored and no migration is needed.
   Sacha settled this on December 25, 2026: a salvaged
   engine follows the quarter-price ruling (see "Sacha's answers for the large
   vehicles").
-- Wear faults' rechecks between encounters are still left to the GM.
-  **Open:** we recommend that the game makes them; see
-  [#596](https://github.com/sachamm/ballistic-asphalt/issues/596).
+- See “Engine wear on trips” above for checks between encounters.
 - No live Foundry check was possible; the sheet controls are listed on #186.
 
 Rules: `module/rules/engine-repair.mjs`, `serviceDifficulty` in

@@ -30,7 +30,7 @@ export function gasHitPaths(actor,changes,hit,state) {
 // What each fault does, in our words, for the report.
 const FAULT_TEXT={smoke:"smoke from the engine bay, no other effect",wearHour:"minor damage; it is checked again after each hour the engine runs",wearTenMinutes:"damage; it is checked again after every ten minutes the engine runs",wearTwoMinutes:"serious damage; it is checked again after every two minutes the engine runs",wearHalfMinute:"extensive damage; it is checked again after every 30 seconds the engine runs",grinding:"grinding, nothing worse",
   transmission:"transmission hit: 5 mph less acceleration and 10 mph less top speed each turn",cooling:"cooling failure: after 10 seconds the engine may seize each second it runs",oil:"oil system failure: after 3 seconds the engine may seize each second it runs",fuel:"fuel system failure: the engine will stop by itself, with a fire check each turn until it does",breakdown:"breakdown: it slows 15 mph a turn to 20 mph, then the engine dies for good 5 seconds later",breakdownFire:"breakdown and fire: it slows 15 mph a turn to 20 mph, then the engine dies for good 5 seconds later, and the vehicle is burning"};
-const hasTurbo=engine=>Array.isArray(engine.system.gas?.mods)&&engine.system.gas.mods.some(mod=>["turbo","variableTurbo","turboSupercharger","truckTurbo"].includes(mod));
+export const hasTurbo=engine=>Array.isArray(engine.system.gas?.mods)&&engine.system.gas.mods.some(mod=>["turbo","variableTurbo","turboSupercharger","truckTurbo"].includes(mod));
 // One roll on the fault table with its follow-up dice (a grinding result's second roll, a fuel fault's stopping
 // die), all rolled here before anything is applied. `faults`: the engine's faults so far, this batch included.
 export const rollEngineFault=(roll,faults,modifier,why)=>rollFault(roll,faults,modifier,why);
@@ -114,6 +114,24 @@ export async function settleGasoline(actor,state,{roll}) {
 // Whether the engine is turning: working, dry, switched on, fed and not stopped by a fault.
 export const engineRunning=(actor,engine)=>engine.system.durability.value>0&&!plantDrowned(engine)&&actor.system.ignition?.running!==false&&!engineStalled(engine)&&!engineRuined(engine)&&fuelAvailable(actor.items.contents)>0;
 
+// Resolve one second with the same dice and ordering in a trip and in an encounter.
+export async function rollFaultSecond(faults,{roll,running,speed,turbo,burning,airborne=false,vehicle,why}) {
+  const reports=[];
+  // A first pass with dice that change nothing counts the dice the second needs; they are then rolled in that order.
+  const asked=[];
+  faultsSecond(faults,{running,speed,turbo,burning,airborne,dice:{seize:key=>{asked.push(`seize:${key}`);return 1;},fire:()=>{asked.push("fire");return 6;}}});
+  const rolled=[];
+  for(const name of asked)rolled.push({name,total:(await roll("1d6")).total});
+  const used=[],take=name=>{const index=rolled.findIndex(entry=>entry.name===name);if(index<0)throw new Error(`${vehicle}: an engine fault asked for a die that was not rolled; nothing was applied.`);const [entry]=rolled.splice(index,1);used.push(entry);return entry.total;};
+  const second=faultsSecond(faults,{running,speed,turbo,burning,airborne,dice:{seize:key=>take(`seize:${key}`),fire:()=>take("fire")}});
+  let next=second.faults;const {events}=second;
+  // Timed rechecks roll on the fault table at their own modifier, unless the engine has just stopped for good.
+  const stopped=Boolean(events.seized)||events.engineDead;
+  let fire=events.fire;
+  if(!stopped)for(const recheck of events.rechecks){const again=await rollFault(roll,next,recheck.modifier,why);next=again.faults;fire||=again.fire;reports.push(again.report);}
+  return {next,events,fire,stopped,used,reports};
+}
+
 // One turn of the engine's faults (p. 53), for the end-of-turn update. The dice are rolled here, before anything is
 // applied; the engine's change is returned in `items` and the vehicle's fields are put in `update`.
 async function faultsEndTurn(actor,engine,{roll,update,ignited=false,airborne=false}) {
@@ -124,18 +142,8 @@ async function faultsEndTurn(actor,engine,{roll,update,ignited=false,airborne=fa
   const facts=()=>{const now=gasEngineOf(actor.items.contents);return now?.id!==engine.id?null:JSON.stringify([engineFaults(now),now.system.durability.value,engineStalled(now),engineRuined(now),plantDrowned(now),hasTurbo(now),fuelAvailable(actor.items.contents),actor.system.ignition?.running??null,actor.system.speed,actor.system.burning,actor.system.acceleration,actor.system.topSpeed]);};
   // A fire another check has just started this turn counts as burning: the fuel fault rolls no die of its own.
   const before=facts(),running=engineRunning(actor,engine),speed=Math.abs(actor.system.speed),turbo=hasTurbo(engine),burning=actor.system.burning===true||ignited;
-  // A first pass with dice that change nothing counts the dice the second needs; they are then rolled in that order.
-  const asked=[];
-  faultsSecond(faults,{running,speed,turbo,burning,airborne,dice:{seize:key=>{asked.push(`seize:${key}`);return 1;},fire:()=>{asked.push("fire");return 6;}}});
-  const rolled=[];
-  for(const name of asked)rolled.push({name,total:(await roll("1d6")).total});
-  const used=[],take=name=>{const index=rolled.findIndex(entry=>entry.name===name);if(index<0)throw new Error(`${actor.name}: an engine fault asked for a die that was not rolled; nothing was applied.`);const [entry]=rolled.splice(index,1);used.push(entry);return entry.total;};
-  const second=faultsSecond(faults,{running,speed,turbo,burning,airborne,dice:{seize:key=>take(`seize:${key}`),fire:()=>take("fire")}});
-  let next=second.faults;const {events}=second;
-  // Timed rechecks roll on the fault table at their own modifier, unless the engine has just stopped for good.
-  const stopped=Boolean(events.seized)||events.engineDead;
-  let fire=events.fire;
-  if(!stopped)for(const recheck of events.rechecks){const again=await rollFault(roll,next,recheck.modifier,`${actor.name}: ${engine.name} fault recheck`);next=again.faults;fire||=again.fire;reports.push(again.report);}
+  const {next,events,fire,stopped,used,reports:checks}=await rollFaultSecond(faults,{roll,running,speed,turbo,burning,airborne,vehicle:actor.name,why:`${actor.name}: ${engine.name} fault recheck`});
+  reports.push(...checks);
   if(before===null||facts()!==before)throw new Error(`${actor.name}: its engine changed while its faults were being rolled; nothing was applied.`);
   for(const entry of used)reports.push(entry.name==="fire"?`${actor.name}: fuel system fault; fire check 1d6 ${entry.total} against ${events.fireCheck.chance}: ${events.fire?"fire; it leaves a 1/2 by 1 inch patch of burning fuel behind it":"no fire"}`:`${actor.name}: ${entry.name==="seize:oil"?"oil system":"cooling"} fault; seize check 1d6 ${entry.total}: ${events.seized===entry.name.slice(6)?"the engine seizes and is ruined":"it keeps running"}`);
   if(events.slick)reports.push(`${actor.name}: oil pressure is gone; it leaves an oil slick behind it`);
