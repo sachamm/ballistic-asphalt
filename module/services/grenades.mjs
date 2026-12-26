@@ -43,7 +43,7 @@ import {reasonedError,amendError} from "./gm-notice.mjs";
 import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
 import {beforeOperation,holdOperation} from "./personal-operations.mjs";
 import {recordCrewAction} from "./linked-deployments.mjs";
-import {blastFixedObstacles,recordedBlastRoll,recordedBlastPosition} from "./grenade-obstacles.mjs";
+import {blastFixedObstacles,recordedBlastRoll,recordedBlastPosition,recordedBlastCover} from "./grenade-obstacles.mjs";
 import {grenadeItemRefusal,occupiedVehicleRefusal,vehicleThrowRefusal,vehicleTimerRefusal} from "../rules/grenade-readiness.mjs";
 import {fieldReachesLevel,fieldLevelData,blastLevels,levelsMeet} from "../rules/field-levels.mjs";
 import {grenadeSource,noteQueued} from "./fight-record.mjs";
@@ -59,14 +59,14 @@ function ready(actor,itemId) {
 // The scene level and saved elevation of the counter a grenade came from; neither is written when it has none.
 export const levelRecord=token=>{const level=levelOf(token),elevation=counterElevation(token);return {...(level==null?{}:{level}),...(elevation?{elevation}:{})};};
 // With `levels` (a grenade's blastLevels), only walls and counters on those levels count.
-function walls(scene,levels=[]) {
+function walls(scene,levels=[],breachLimits=null) {
   const segments=[],scale=scene.grid.size*15/scene.grid.distance;
   for(const wall of scene.walls?.contents??[]) {
     if(wall.move===0||wall.door&&wall.ds===1||!levelsMeet(levels,wall.levels))continue;
     const c=wall.c;segments.push({id:wall.id,a:{x:c[0]/scale,y:c[1]/scale},b:{x:c[2]/scale,y:c[3]/scale}});
   }
   // Heavy arena walls (#12) are solid like a Foundry wall.
-  return [...segments,...arenaWallSegments({scene,levels},scale)];
+  return [...segments,...arenaWallSegments({scene,levels,breachLimits},scale)];
 }
 // Foundry 14.371 edge sense types (CONST.EDGE_SENSE_TYPES).
 const SENSE={NONE:0,LIMITED:10,NORMAL:20,PROXIMITY:30,DISTANCE:40};
@@ -91,8 +91,8 @@ function openings(scene,levels=[]) {
 function vehicleCounters(scene,tokenPose,excludeActorUuid=null,levels=[]) {
   return scene.tokens.contents.filter(token=>token.actor?.type==="vehicle"&&token.actor.uuid!==excludeActorUuid&&fieldReachesLevel(levels,levelOf(token))).map(token=>{const shape=tokenPose(token);return {id:token.uuid,x:shape.pose.x,y:shape.pose.y,rotation:shape.pose.rotation,length:shape.length,width:shape.width};});
 }
-function obstacles(scene,tokenPose,excludeActorUuid=null,levels=[]) {
-  const segments=walls(scene,levels);
+function obstacles(scene,tokenPose,excludeActorUuid=null,levels=[],breachLimits=null) {
+  const segments=walls(scene,levels,breachLimits);
   for(const token of scene.tokens.contents.filter(token=>token.actor?.type==="vehicle"&&token.actor.uuid!==excludeActorUuid&&fieldReachesLevel(levels,levelOf(token)))) {
     const shape=tokenPose(token),corners=counterCorners(shape.pose,shape.length,shape.width);
     for(let i=0;i<corners.length;i++)segments.push({id:token.uuid,a:corners[i],b:corners[(i+1)%corners.length]});
@@ -376,7 +376,8 @@ const heldFeet=(grenade,scene)=>grenade.heldBy?climbedFeet(scene.tokens.contents
 async function blast(grenade,scene,state,deps) {
   // A blast already recorded on an obstacle (a phase end resolved again after a
   // failed save) keeps its roll for every target.
-  const profile=GRENADE_BLASTS[grenade.type],damage=recordedBlastRoll(scene,grenade)??await deps.roll("1d6"),point=grenade.position,origin=grenade.coverOrigin??point,levels=blastLevels(grenade.level),segments=obstacles(scene,deps.tokenPose,null,levels),struck=new Set(),aboard=aboardUuids(scene,state),reports=[],hits=[],feet=heldFeet(grenade,scene);
+  const breachLimits=recordedBlastCover(scene,grenade);
+  const profile=GRENADE_BLASTS[grenade.type],damage=recordedBlastRoll(scene,grenade)??await deps.roll("1d6"),point=grenade.position,origin=grenade.coverOrigin??point,levels=blastLevels(grenade.level),segments=obstacles(scene,deps.tokenPose,null,levels,breachLimits),struck=new Set(),aboard=aboardUuids(scene,state),reports=[],hits=[],feet=heldFeet(grenade,scene);
   // Only counters on the blast's level are reached (#206); a cycle's exposed riders go with its counter.
   for(const token of scene.tokens.contents) {
     const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token))||actor.type==="driver"&&(actor.system.onFoot===false||struck.has(actor.uuid)||aboard.has(actor.uuid)))continue;
@@ -393,7 +394,7 @@ async function blast(grenade,scene,state,deps) {
       if(struck.has(actor.uuid))continue;
     }
     if(!radius||reachTo(token,zoneDistance(point,{pose:shape.pose,length:person?0.25:shape.length,width:person?0.25:shape.width}),{feet,ground:grenade.elevation??0})>radius+1e-8||person&&grenade.heldBy!==actor.uuid&&["safe","peeking"].includes(actor.system.pedestrian?.cover))continue;
-    if(grenadeFirstImpact(origin,shape.pose,others)||person&&lowWallShields(scene,levels,origin,shape.pose,actor.system))continue;
+    if(grenadeFirstImpact(origin,shape.pose,others)||person&&lowWallShields(scene,levels,origin,shape.pose,actor.system,{where:{scene,levels,breachLimits}}))continue;
     const amount=grenadeBlastDamage(grenade.type,damage.total,person?"person":"vehicle");
     struck.add(actor.uuid);
     if(person){hits.push({actorUuid:actor.uuid,amount,dice:damage.dice,personalBurst:true,cause:"grenade blast"});reports.push(`${actor.name}: ${amount} personal damage queued`);continue;}

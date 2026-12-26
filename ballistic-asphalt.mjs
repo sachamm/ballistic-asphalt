@@ -6,6 +6,7 @@ import {PracticeSetup} from "./module/sheets/practice-setup.mjs";
 import {FightAwards} from "./module/sheets/fight-awards-window.mjs";
 import {initializeActorCounter,normalizeCounter} from "./module/services/counters.mjs";
 import {TerrainRegionConfig,addTerrainHeaderControl} from "./module/sheets/terrain-region-config.mjs";
+import {drawWallOpenings} from "./module/sheets/wall-openings.mjs";
 import {terrainTagRecord} from "./module/services/terrain-regions.mjs";
 import {addEdgeWallFields,checkEdgeWallCreate,checkEdgeWallUpdate} from "./module/sheets/edge-wall-config.mjs";
 import {checkItemPresence,checkItemUpdate,checkVehicleUpdate} from "./module/services/record-locks.mjs";
@@ -34,6 +35,8 @@ Hooks.once("ready",()=>{
 // A finished fight's awards open for the GM whose client ended it (#590).
 Hooks.on(`${SYSTEM_ID}.fightEnded`,fight=>{if(game.user?.isGM)FightAwards.open(fight);});
 Hooks.on("preCreateActor",initializeActorCounter);
+Hooks.on("drawRegion",drawWallOpenings);
+Hooks.on("updateRegion",region=>drawWallOpenings(region.object));
 Hooks.on("getHeaderControlsRegionConfig",addTerrainHeaderControl);
 // Scene edges (#209): edge fields on the Wall form, checked before each save.
 Hooks.on("renderWallConfig",addEdgeWallFields);

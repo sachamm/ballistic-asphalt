@@ -310,7 +310,7 @@ test("a fixed obstacle, an arena wall and a crash barrier each go through the co
   // A wall hit for its DP or more reports the breach, and still keeps its tag and DP.
   const thin=await hit({kind:"fixedObstacle",dp:3,wall:"low"});
   assert.match(thin.report,/^Car, head-on with Thing \(low wall\)/);assert.match(thin.report,/breach/i);
-  assert.deepEqual(thin.tag,{kind:"fixedObstacle",dp:3,wall:"low"});
+  assert.equal(thin.tag.dp,3);assert.equal(thin.tag.wall,"low");assert.equal(thin.tag.breaches.length,1);
   // A crash barrier needs no DM, has no DP and halves the damage.
   const barrier=await hit({kind:"crashBarrier"});
   assert.match(barrier.report,/^Car, head-on with Thing \(crash barrier\): 40 mph impact/);

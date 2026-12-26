@@ -1413,9 +1413,8 @@ Interpretations for confirmation:
   to name left or right.
 - **Not automated.** A stationary vehicle is refused, since there is no
   collision speed. (A front ramplate impact was refused until the ruling of
-  December 25, 2026, below.) Building and wall double breaches
-  (p. 22 note, p. 36) and the fishtail direction
-  stay with the GM, as they do for vehicle collisions.
+  December 25, 2026, below.) The wall breakthrough update below (#595) supersedes the original stop
+  at a double breach (pp. 22, 36).
 
 ### Object DM and ramplates: Sacha's ruling, December 25, 2026 (Issue #22)
 
@@ -1818,7 +1817,7 @@ out the collision, and the fixed-obstacle collision command resolves it:
   (see "A move that drives into a fixed object"). Continued contact is not a new collision.
 - Grenade blasts leave a crash barrier alone (it has no DP).
 - The same collision command resolves a plain fixed obstacle (needs its DM,
-  loses DP), an arena wall (#290: keeps its DP, reports a breach) and a crash
+  loses DP), an arena wall (#290: keeps its DP, saves a breach) and a crash
   barrier (no DP, half damage). A test runs all three through it.
 
 ### Banked turns
@@ -6317,6 +6316,11 @@ and firing history. Even identical weapons are numbered for reloading. Six
 one-third-space rockets fit. A zero-space targeting aid supplies no shot and
 cannot be a firing member.
 
+Vehicle and sidecar designs count the cost and weight of a full load for
+every linked weapon, following the same convention as a single gun. The
+character sheet shows the mount's current weight with its shield and the
+rounds still in each weapon. External magazines are separate items.
+
 The tripod swivels as a unit, so the common firing line goes through the
 selected counter. Matching weapons aim at the chosen part. Other types fire
 at the counter on that line without a called part, gunner skill, manual
@@ -8745,12 +8749,9 @@ check that the formula reproduces the 16 printed damage rows),
 - Peeking is the GM's existing cover choice. Someone lying behind a low wall
   can fire, and be hit at -2, only while the GM has it set.
 - Pedestrians can't climb a heavy wall.
-- Wall damage follows pp. 22 and 36. A crash doesn't lower a wall's DP: the
-  car takes the damage it gives, up to the wall's DP, and stops or slides as
-  with any fixed obstacle. A hit of the wall's DP or more is reported to the GM
-  as a breach at that spot, and the Region stays. A crash doing twice the DP
-  would break through, and is reported to the GM too. Fixed obstacles without
-  the wall option keep lowering their DP.
+- Wall damage follows pp. 22 and 36. Each hit is compared with the original
+  DP. The wall retains its rating and the car's share is capped at that DP
+  before any ramplate reduction. Ordinary fixed obstacles still lose DP.
 - A heavy wall blocks every line a Foundry wall blocks, grenade bounces,
   blasts, the concussion +5 and flash included.
 - For someone lying down with a low wall between them and a grenade, the wall
@@ -8784,15 +8785,34 @@ check that the formula reproduces the 16 printed damage rows),
   that person has peeking cover. A hand or tripod weapon fired from a vehicle
   isn't fired lying down. A vehicle burst and a grenade blast don't reach
   someone lying down behind a low wall.
-- **Crashes.** The fixed-obstacle collision command needs no obstacle DM for
-  an arena wall, since the command never breaks through one. The vehicle stops
-  even on a break-through, and the GM adjudicates the rest.
-  **Open:** we recommend that the game carries the vehicle through; see
-  [#595](https://github.com/sachamm/ballistic-asphalt/issues/595).
-- **Grenade damage** to a wall isn't tracked. A blast doing the wall's DP or
-  more in one hit is reported to the GM as a breach. The blast is recorded on
-  the Region like any applied blast, with the wall's tag unchanged, so a
-  replayed grenade doesn't report the breach again.
+- **Arena wall openings (#595, Classic pp. 22, 36).** A qualifying hit
+  opens a quarter inch at the struck face. A head-on ram giving twice the
+  rating cuts half an inch. Lesser hits never add up. A structural grenade
+  uses the closest reachable section and makes one opening even if several
+  pieces of the same wall are in range. Saving the cut with the blast record
+  prevents a retry from cutting the wall again. The same blast keeps the
+  cover that was in place before its first attempt, even if saving the
+  encounter fails after the wall opens.
+- **Placement and travel.** Following Sacha's December 25, 2026 direction
+  to automate the recommended reading, measure a single opening along the
+  struck face and a double across the vehicle's direction of travel. At an
+  end or the side of a gap, measure along the local wall run and clip the
+  opening at the edge. An end-on ram opens only that end. A car straddling
+  an existing gap widens both lips along its centreline. Measure thickness
+  on the original wall, even between nearby holes. At a bend, stop the cut
+  at the back of the struck run so a return behind it still blocks fire.
+  A scrape that opens a gap still slides along the surviving wall. A breakthrough
+  uses the fixed object's temporary speed rule with the saved DM (default
+  1) and checks the hazard for speed lost. A moving car still under control
+  finishes the unused part of its declared move, including any drop beyond
+  the wall, checking contacts again at its new speed. On the ground or in
+  flight, remaining material stops the counter without a second charge for
+  the same collision. The separate collision command has no path left to spend.
+- **On the map.** Openings use scene pixels on the original Region and
+  follow its visibility. Choose Always to show them outside the Regions
+  layer. Treat these as stationary walls. Clearing the terrain tag and
+  tagging the Region afresh repairs it. A separate Foundry Wall document
+  across the same line would still block the gap.
 - **Stepping out.** Only a step that newly enters a heavy wall is refused. A
   pedestrian whose square already overlaps one can step out or move on.
 - **Aboard a vehicle.** Lying down and peeking count only for people on
@@ -8803,10 +8823,6 @@ check that the formula reproduces the 16 printed damage rows),
   so does the next encounter's start.
 
 **Limits.**
-- A breach isn't drawn or stored. The system has no building-breach record, so
-  the GM marks it and decides what passes through.
-  **Open:** we recommend that the game saves and draws it; see
-  [#595](https://github.com/sachamm/ballistic-asphalt/issues/595).
 - A bunker stops the pedestrian's movement, stance and weapon commands. Other
   commands, such as boarding or medical aid, aren't refused.
 - A wall Region whose shape can't be read is ignored for lines, as movement
@@ -11223,7 +11239,6 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- The tipping bed's raising and lowering.
 - Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
 - The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
 
@@ -11277,6 +11292,32 @@ standing instruction of 2026-12-25 on edge cases.
      does to it, is left to the GM for now: counters for dropped cargo are not built (issue #593).
 203. *Doors in the back of a cab* are a price on a truck with a bed, with no weight and no space. They are
      allowed with a tank bed, which the page only advises against. No rule in play reads them.
+
+## A truck's tipping bed in play, December 26, 2026 (Issue #28)
+
+Compendium 1990 p. 61. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided under Sacha's
+standing instruction of 2026-12-25 on edge cases.
+
+Rules: `module/rules/tipping-bed.mjs`. Service: `module/services/tipping-bed.mjs`. Tests: `tests/truck-tipper.test.mjs`.
+
+204. *Controls and firing action.* Raising, lowering or stopping a tipping bed (`tipBed`) takes the operator's
+     firing action for the turn. Duplicate controls in the cab can be used by an able cab crew member (not a barred
+     passenger) while moving or stopped; controls on either side of the bed can be used by any conscious, standing,
+     non-stunned character on foot standing in an adjacent square beside the left or right side of the bed (the rear
+     two-thirds of the truck's counter) while the truck is stationary on the ground.
+205. *Seven turns up, five turns down.* The bed's height is tracked in integer ticks out of 35 (`lcm(7, 5)`): each
+     turn raising adds 5 ticks (7 turns from flat to full height) and each turn lowering removes 7 ticks (5 turns
+     from full height to flat), so reversing partway stays strictly proportional with no rounding drift.
+206. *Two seconds to spill, ten seconds to empty.* Once the bed reaches the height of two turns of raising (10/35)
+     at the end of turn 2, loose cargo in the bed (excluding cab overflow cargo past the bed's 30 spaces minus fixed
+     bed weapons, pinned when spilling begins) starts spilling; over the next eight turns spent at or above that
+     angle (turns 3 through 10), whole loose bed items (`insideCargo`, leaving fixed weapons and cab cargo untouched)
+     are marked `dropped` in proportion to elapsed spill turns until every remaining loose bed item is gone at 10
+     seconds, and cargo-dependent acceleration and top speed are refreshed once confirmed dropped. Lowering below
+     10/35 pauses spilling; lowering to flat clears the bed state.
+207. *Dumped cargo counter.* After the phase-5 update confirms the dumped cargo is marked dropped, one obstacle
+     Region is placed behind the truck for that turn's dump via `droppedObstacle` / `placeDroppedObstacle` (#593),
+     with a GM fallback notice if placement fails or the truck is airborne.
 
 ## Armored weapon box on an open bed, December 26, 2026 (Issue #28)
 
@@ -14632,3 +14673,47 @@ as any other.
 **Saved worlds.** Fields already on a scene carry no name and behave as before.
 
 Tests: `tests/own-field.test.mjs`.
+
+## Optional road-atlas terrain Regions (issue #311)
+
+None of the rules below is in Classic (2014). They sit behind a single optional publication setting,
+`Road Atlases (1987–1989)` (`publication-road-atlases`, off by default). While it is off, the terrain form refuses
+saving new road-atlas tags and any already-saved tags have no gameplay effect. Every figure below was rechecked
+against the scanned source pages in the external library on 2026-12-26.
+
+- **Dense wet woods (`woods`, Road Atlas 3, p. 46).** Vehicles are held to 20 mph (entering at over 20 mph is refused
+  in movement planning, and powered top speed inside woods is capped at 20 mph). Pedestrians stepping into woods move
+  at half speed (except through rubble, which already keeps its own 1-square/turn pace). Direct-fire lines of fire
+  (vehicular, tripod, and personal) inside woods use -1 per full inch instead of -1 per 4 inches (point-blank +4
+  applies only if wholly inside at under 1 inch with no perimeter crossing); firing across a tree-line perimeter applies
+  an immediate -1 per crossing and restarts range measurement from the line (-1 per 4 inches outside, -1 per inch
+  inside). Area sweeps, grenades, and flares do not use vegetation range splits.
+- **Light brush (`brush`, Road Atlas 6, p. 46).** No effect on movement. Every full inch of brush along a direct-fire
+  line of fire gives -1 to hit, ignored when the firer has working radar, infrared sight, or worn infrared goggles.
+  Lasers (vehicular, tripod, or personal) cannot fire through light brush.
+- **Road hole (`hole`, Road Atlas 1, p. 25).** Checked chronologically in path order after every full inch of grounded
+  vehicle movement (or at the end of a shorter move) over a hole Region. The counter's quarter-inch squares overlapping
+  the hole's interior are counted (`holeOverlapSquares`), and 1d6 is rolled: a roll strictly lower than the count drops
+  the vehicle in (over 6 squares covered falls in automatically). Falling halts movement at that pose so later hazards
+  beyond it do not trigger, and the GM resolves the drop.
+- **Pool or pit edge (`pit`, Road Atlas 4, p. 50).** Exact counter-to-polygon area overlap is sampled continuously along
+  grounded vehicle movement (`pitOverlapFraction`, Sutherland-Hodgman clipping against the counter rectangle) and
+  resolved in path order. An immediate D1 Control Roll fires at the first sample after the start with positive overlap
+  at or below 50% (plunging in and halting on failure), and an automatic fall fires at the first sample exceeding 50%
+  overlap (if the vehicle started overlapping and remains overlapping on the move, it is checked again until clear).
+  When Road Atlases is allowed, both `hole` and `pit` are refused when walking a cycle.
+- **Shootable ceiling (`ceiling`, Road Atlas 3, p. 48).** Overhead Regions are passive to ground movement. The
+  `shootCeiling` command lets a direct-fire vehicle weapon shoot a 1-inch square inside a ceiling Region at +5 to hit,
+  enforcing walls, smoke/paint/gas clouds, vegetation (brush laser block and woods/brush penalties), and night/vision
+  modifiers (overhead shots clear ground counters below). A single attack dealing at least the Region's DP threshold
+  (default 5 DP) collapses debris for 1d6 damage queued onto every non-destroyed vehicle's top armor and every non-safe
+  exposed pedestrian overlapping that 1-inch square; the Region itself stays until the GM edits or removes it.
+- **Steep slope sideways check (`slope.steepSideways`, Road Atlas 4, p. 48).** An optional checkbox (off by default)
+  on the existing `slope` Region. When enabled and both Dueltrack and Road Atlases are allowed, a grounded vehicle that
+  reaches its end pose on that slope (without halting earlier) while turned more than 15 degrees away from straight up
+  or down makes an immediate Crash Table 1 roll.
+- **Declined from the road-atlas terrain list (`docs/guide-atlas-audit.md`).** Atlas 4 p. 48's arena-specific downhill
+  rolling damage table is declined because it replaces Classic roll damage for a single arena.
+
+Pure rules: `module/rules/atlas-terrain.mjs`, `module/rules/slope.mjs`. Service: `module/services/atlas-terrain.mjs`.
+Tests: `tests/atlas-terrain.test.mjs`.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
+import {tripodAmmoLoad,tripodMembers} from "./personal-tripods.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {choice, finite, nonnegative} from "./validation.mjs";
 import {inArc} from "./geometry.mjs";
@@ -106,7 +107,8 @@ export function sidecarConstruction({
     if (data.magazineSwitch) cost += 250 * count;
     const primaryRounds = launcher ? (launcherFeeds?.find(feed => feed.id === "")?.rounds ?? []) : null;
     nonnegative(data.ammoWeight ?? 0, "Ammunition weight"); nonnegative(data.ammoCost ?? 0, "Ammunition cost");
-    const primaryLoad = launcher ? null : roundsPrice(data, data.rounds, ammo), primarySelector = data.roundSelector && !launcher ? ROUND_SELECTOR : {cost: 0, weight: 0};
+    const primaryLoad = launcher ? null : data.tripodLinked?.length ? tripodAmmoLoad(tripodMembers(data), {full: true}) : roundsPrice(data, data.rounds, ammo);
+    const primarySelector = data.roundSelector && !launcher ? ROUND_SELECTOR : {cost: 0, weight: 0};
     const primaryAmmoWeight = (launcher ? grenadeRoundsWeight(primaryRounds, ammo) : primaryLoad.weight) + primarySelector.weight;
     const primaryAmmoCost = (launcher ? grenadeRoundsCost(primaryRounds, ammo) : primaryLoad.cost) + primarySelector.cost;
     weight += (nonnegative(data.weight ?? 0, "Sidecar item weight") + primaryAmmoWeight) * count;

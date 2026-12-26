@@ -18,7 +18,8 @@ import {obstacleRange,sceneTerrainRegions,terrainEventCandidates,terrainEventRes
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {slickDamage} from "../rules/racing-slicks.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
-import {slopeAtPoint,SLOPE_SOURCE} from "../rules/slope.mjs";
+import {slopeAtPoint,SLOPE_SOURCE,STEEP_SIDEWAYS_SOURCE} from "../rules/slope.mjs";
+import {ATLAS_TERRAIN_KINDS,ROAD_ATLAS_SOURCE} from "../rules/atlas-terrain.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
@@ -588,12 +589,17 @@ async function writeTerrainRegion(region,data,{before,confirm,operation,also,dam
   if(typeof also==="function")also=also(region);
   let terrain=null;
   if(data!==null) {
+    // Editing a wall's rating on the terrain form preserves its openings.
+    const old=region.toObject(true).flags?.[ID]?.terrain;
+    if(data.wall&&old?.wall&&old.breaches&&data.breaches===undefined)data={...data,breaches:old.breaches};
     const outline=regionOutline(region),admission=terrainTagAdmission({...region.toObject(true),...(outline?{outline}:{})},data,{damage});
     // A RangeError, as terrainRegionData has always thrown for invalid data.
     if(admission.problem)throw new RangeError(terrainTagRefusal(admission.problem));
     terrain=admission.terrain;
     // A steep road comes from a publication the world may hide (#28). A saved tag stays; only a new save is refused.
     if(terrain.kind==="slope")requireAllowedSource("A steep road",SLOPE_SOURCE,worldPublications());
+    if(terrain.kind==="slope"&&terrain.steepSideways)requireAllowedSource("Steep-slope sideways checks",STEEP_SIDEWAYS_SOURCE,worldPublications());
+    if(ATLAS_TERRAIN_KINDS.includes(terrain.kind))requireAllowedSource(`Road-atlas terrain (${terrain.kind})`,ROAD_ATLAS_SOURCE,worldPublications());
   }
   if(terrainTagRecord(region)!==before)throw new Error(TERRAIN_CHANGED);
   // Replace the whole flag: a merging update would keep another kind's values.

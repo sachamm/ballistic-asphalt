@@ -10,7 +10,7 @@ import {positionsOverEdges,readEdgeWheels,traceWheelPositions} from "../module/r
 import {splitTravel} from "../module/rules/fall-contact.mjs";
 import {airborneSummary} from "../module/sheets/airborne-status.mjs";
 import {edgeWheelsSummary} from "../module/sheets/edge-status.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,Collection,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 
 const CATALOG="catalog-from-hell-1992",CARS=["front-left","front-right","rear-left","rear-right"],at={turn:1,phase:1};
 let walls=0;
@@ -449,6 +449,22 @@ test("driving into a barrier while stuck starts one fall and never repeats the l
   assert.doesNotMatch(report,/stuck on the edge|already recorded|collision tools/);
   assert.equal(car.system.turnState.airborne.drop,2);
   assert.equal(car.system.turnState.edgeWheels,null);
+});
+
+test("a double breach at a stuck edge saves the opening and starts a fall instead of driving farther",async()=>{
+  rules();edgeWall([-100,910,300,910],{height:2});
+  const {car,counter}=await rig({speed:40,handling:6});stuck(car);
+  const wall=barrier(770);
+  wall.source.flags["ballistic-asphalt"].terrain={kind:"fixedObstacle",wall:"heavy",dp:2,heightFeet:5};
+  wall.update=async patch=>{for(const [key,value] of Object.entries(patch))mergePath(wall.source,key,value);return wall;};
+  const report=await command("move",car,move(counter,{distance:0.25}));
+  assert.match(report,/half-inch opening/);
+  assert.match(report,/stays at contact.*collision knocks Drop off the edge/);
+  assert.doesNotMatch(report,/continues .* through the opening|collision tools/);
+  assert.equal(wall.source.flags["ballistic-asphalt"].terrain.breaches[0].width,50);
+  assert.equal(car.system.turnState.airborne.drop,2);
+  assert.equal(car.system.turnState.edgeWheels,null);
+  assert.equal(counter.y,790);
 });
 
 test("both stuck participants fall, each with its own counter and drop height",async()=>{

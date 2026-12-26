@@ -130,8 +130,8 @@ export function arenaWallCrash({damageGiven,dp}) {
 }
 export function arenaWallCrashNote({name,wall,dp,breach,breakThrough}) {
   const label=ARENA_WALL_LABELS[wall];
-  if(breakThrough)return `The ${label} ${name} takes ${2*dp} or more in one crash, enough for the two breaches a vehicle needs to break through (Classic pp. 22, 36). The GM adjudicates the break-through and the vehicle's Temporary Speed; the wall's Region is unchanged.`;
-  if(breach)return `The ${label} ${name} takes ${dp} or more in one hit: a breach at that spot (Classic p. 36). The GM marks the breach; the wall's Region is unchanged, and one breach doesn't let a vehicle through.`;
+  if(breakThrough)return `The ${label} ${name} takes ${2*dp} or more in one crash, enough for the two breaches a vehicle needs to break through (Classic pp. 22, 36). A half-inch opening is saved in the wall.`;
+  if(breach)return `The ${label} ${name} takes ${dp} or more in one hit: a breach at that spot (Classic p. 36). A quarter-inch opening is saved in the wall.`;
   return `The ${label} ${name} is unharmed: damage under its ${dp} DP has no effect and isn't tracked (Classic p. 36).`;
 }
 
