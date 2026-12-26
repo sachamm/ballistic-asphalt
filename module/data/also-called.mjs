@@ -34,6 +34,7 @@ const PERSONAL={
   lightAntiTank:["LAW"],compactAntiTank:["VLAW"],beamTube:["Laser LAW","LLAW"],lightBeamTube:["Laser VLAW","LVLAW"],
   grenadeLauncher:["GL"],portableRocketLauncher:["Man-portable rocket launcher","MPRL"],portableMicroLauncher:["Portable micromissile launcher","PMML"],
   gyroslugger1:["GS1"],gyroslugger2:["GS2"],underRifleGrenadeLauncher:["URGL"],underRifleGyroslugger:["URGS"],
+  portableFlamethrower:["PFT"],
   medikit:["Medikit"],portableMedikit:["Portable medikit"],miniTools:["Mini-mechanic"],improvedArmor:["IBA"],blendedArmor:["Blended body armor"],blendedImprovedArmor:["Blended improved body armor","IBA"],
   nightGoggles:["LI goggles","LIG"],nightMask:["LI goggles","LIG"],fieldRadio:["Portable field radio","PFR"],
   machete:["Short sword"],spear:["Replica spear"],sword:["Replica sword"],tripodBattery:["Pedestrian laser battery"],flareLauncher:["Hand-held flare launcher"]

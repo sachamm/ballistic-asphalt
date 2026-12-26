@@ -118,6 +118,13 @@ PERSONAL_PRESETS.underRifleGrenadeLauncher.flags["ballistic-asphalt"].source={pu
 PERSONAL_PRESETS.underRifleGyroslugger=weapon("Under-rifle gyroslugger",1,"0",8,1200,1,0,"full",{kind:"personalGyroslugger",rounds:[]});
 PERSONAL_PRESETS.underRifleGyroslugger.system.ammunition.value=0;
 PERSONAL_PRESETS.underRifleGyroslugger.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:47};
+// Compendium pp. 31, 48-49: one-shot anti-aircraft missile launcher (5 GE, 4d6, to-hit 7 aerial / 11 ground, $1,000,
+// 2" burst, full vehicle damage) and portable flamethrower (PFT: 5 GE, 1d6, to-hit 6, $750 empty / $875 loaded,
+// 5 shots @ $25, 50 lb empty / 75 lb loaded, 1 space cargo, 5" max range, 2 DP, fire modifier 3 / burn duration 2).
+PERSONAL_PRESETS.antiAircraftMissile=weapon("Anti-aircraft missile launcher",5,"4d6",7,1000,1,0,"full",{disposable:true,burst:true});
+PERSONAL_PRESETS.antiAircraftMissile.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:48};
+PERSONAL_PRESETS.portableFlamethrower=weapon("Portable flamethrower",5,"1d6",6,750,5,25,"none",{weight:50,ammoWeight:5,spaces:1,maxRange:5,durability:{value:2,max:2},fireModifier:3,burnDuration:2});
+PERSONAL_PRESETS.portableFlamethrower.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:48};
 // 2039 Catalog Update (1989), p. 38: a two-shot pocket pistol, $30 and $1 a shot ($32 loaded). The first one carried
 // has no bulk; each further one is 1/4 GE (personalLoad).
 PERSONAL_PRESETS.derringer=weapon("Derringer",0,"2",8,30,2,1);
