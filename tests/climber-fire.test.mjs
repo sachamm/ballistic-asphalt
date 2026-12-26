@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {activeTripodShield} from "../module/rules/personal-tripods.mjs";
 import {encounter} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,phases,roadDrawing,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,phases,roadDrawing} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const rolls=total=>{globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){this.total=total;this.dice=[{results:[{active:true,result:total}]}];return this;}};};
@@ -58,7 +58,7 @@ test("a tripod works only at the height it was laid down at",async()=>{
   aloft(own,0);await assert.rejects(g.fire(),/30 ft up a climb, out of reach/);
   aloft(own,30,30);assert.equal(modifiers(await g.fire()).height,undefined,"aiming down is not harder");
   // No height is kept after the encounter, for them or for the tripod.
-  await phases(1);await command("end");await command("changeTripod",own.p,{itemId:g.tripod.id,mode:"carried"});assert.equal(g.tripod.system.wearMode,"carried");
+  aloft(own,0);await phases(1);await command("end");await command("changeTripod",own.p,{itemId:g.tripod.id,mode:"carried"});assert.equal(g.tripod.system.wearMode,"carried");
 });
 
 test("a tripod's gunshield covers only an operator at its own height",async()=>{
@@ -74,7 +74,11 @@ test("a laid-down backpack and a grenade on the ground are out of a climber's re
   aloft({p},15,30);
   const state=encounter(),at={x:4.125,y:4.125};state.grenades=[{id:"live",actor:"Actor.other",scene:scene.id,type:"fragmentation",fuse:"timer",origin:at,target:at,position:at,placed:true,modifiers:{},activatedAt:0,landsAt:0,detonatesAt:1000,status:"landed"}];await game.settings.set("ballistic-asphalt","encounter",state);
   await assert.rejects(command("pickUpGrenade",p,{grenadeId:"live",x:6,y:6}),/on the ground, out of reach from up a climb/);
-  aloft({p},0);await command("changeBackpack",p,{itemId:pack.id,mode:"carried"});assert.equal(pack.system.wearMode,"carried");
+  aloft({p},0);await command("changeBackpack",p,{itemId:pack.id,mode:"carried"});assert.equal(pack.system.wearMode,"carried");await phases(5);
+  // Carried up, it is laid down only at the top, and stays there.
+  const lay=mode=>command("changeBackpack",p,{itemId:pack.id,mode});
+  aloft({p},15,30);await assert.rejects(lay("laidDown"),/nowhere to lay/);aloft({p},30,30);await lay("laidDown");await phases(5);
+  aloft({p},0);await assert.rejects(lay("carried"),/backpack is 30 ft up a climb/);aloft({p},30,30);await lay("carried");assert.equal(pack.system.wearMode,"carried");
 });
 
 test("a climber's grenade launcher counts the drop to its target in the range",async()=>{
