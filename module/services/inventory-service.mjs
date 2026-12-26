@@ -313,7 +313,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     if(tire) {
       const activeSuspension=installedWorking(actor.items.contents,"activeSuspension");
       const handlingClass=stats.handlingClass-tireCondition(tires,{activeSuspension,plasticCore:wheelSpecs(fittedDesign).map(spec=>spec.tire===PLASTIC_CORE)}).penalty+terrainHandling(fittedDesign,actor.system.conditions);
-      Object.assign(actorEffects,{"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":activeSuspension,"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass),"system.turnState.driverPenalty":0});
+      Object.assign(actorEffects,{"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,fittedDesign),"system.activeSuspension":activeSuspension,"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass),"system.turnState.driverPenalty":0});
     }
   }
   const label=stock?.name??tire.label;

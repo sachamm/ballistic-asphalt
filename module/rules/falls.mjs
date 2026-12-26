@@ -42,7 +42,7 @@ export function fallRow(heightInches) {
 }
 
 // The tires that share the damage: still on the vehicle and not destroyed.
-export const fallShares=(tires,solid)=>tires.map((tire,index)=>({tire,index})).filter(({tire,index})=>!solid?.[index]&&!tire.missing&&!tire.wheelLost&&tire.value>0);
+export const fallShares=(tires,solid)=>solid===true?[]:tires.map((tire,index)=>({tire,index})).filter(({tire,index})=>!solid?.[index]&&!tire.missing&&!tire.wheelLost&&tire.value>0);
 
 // How many remainder points need a random tire: 0 when the damage divides
 // evenly, the vehicle is on solid tires or no tire is left.

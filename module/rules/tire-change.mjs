@@ -39,9 +39,9 @@ export function currentTireSpec(design) {
 // An inventory entry for one tire taken off, with its own damage, in the
 // shape the tire salvage service stores (so it installs, transfers and sells
 // like any salvaged tire).
-export function removedTireEntry(tire,design,inventoryId,typeLabel=design.tire,index=0) {
+export function removedTireEntry(tire,design,inventoryId,typeLabel,index=0) {
   const fitted={...design,...tireType(wheelSpec(design,index))},profile=tireUnitProfile(fitted);
-  return {inventoryId,name:tire.label+" ("+typeLabel+")",type:"component",tireSpec:{...currentTireSpec(fitted),size:tireSize(design.body)},system:{kind:"tire",repairClass:"tire",weight:profile.weight,cost:profile.cost,spaces:0,durability:{value:tire.value,max:tire.max}}};
+  return {inventoryId,name:tire.label+" ("+(typeLabel??fitted.tire)+")",type:"component",tireSpec:{...currentTireSpec(fitted),size:tireSize(design.body)},system:{kind:"tire",repairClass:"tire",weight:profile.weight,cost:profile.cost,spaces:0,durability:{value:tire.value,max:tire.max}}};
 }
 
 export function checkTireSources(spec,allowed,current={}) {
