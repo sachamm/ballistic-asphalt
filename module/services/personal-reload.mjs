@@ -3,6 +3,7 @@ import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {personalClip,installedClipBulk} from "../rules/personal-equipment.mjs";
+import {tripodItem} from "../rules/personal-tripods.mjs";
 import {personalLauncherItem,personalLauncherClip,personalLauncherRounds} from "../rules/personal-grenade-launcher.mjs";
 import {personalReloadVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
 import {privately,amendError,gmNotice,failureText} from "./gm-notice.mjs";
@@ -35,6 +36,7 @@ function reloadParts(person,operation) {
   const weapon=person.items.get(operation.weapon),clip=person.items.get(operation.clip);
   if(weapon?.system.storedIn||clip?.system.storedIn)throw new Error("Retrieve the weapon and spare from their backpacks before reloading.");
   if(weapon?.type!=="weapon"||!weapon.system.personal||weapon.system.durability.value<=0||!clip?.system.personal||clip.system.durability.value<=0||!["personalClip","personalShell"].includes(clip.system.kind))throw new Error("The weapon or loaded spare is unavailable.");
+  if(tripodItem(weapon))throw new Error("Use Reload tripod weapon for a weapon on a tripod.");
   const expected=personalClip(weapon.system.personalProfile,clip.system.clipType||"standard");
   // A launcher and its clip must each show the grenades they hold; a record that does not match is refused.
   if(personalLauncherItem(weapon)){if(!personalLauncherClip(clip))throw new Error("Choose a compatible loaded spare.");personalLauncherRounds(weapon.system);personalLauncherRounds(clip.system);}

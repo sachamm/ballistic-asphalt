@@ -6038,6 +6038,25 @@ the GM, as for the hand-weapon power pack.
   - A hit outside an encounter makes no fire check. A battery destroyed while
     alight still burns its wearer until it is taken off.
 
+**The grenade launcher on a tripod (Issue #15, December 25, 2026).** Page 46
+lets a tripod hold up to two spaces of any vehicular weapon and leaves out only
+dropped weapons, so the two-space grenade launcher qualifies. It costs $1,100 on
+its tripod and is added empty. It is loaded, and fired, with the same commands as
+the hand-held launcher, but as a vehicle weapon on a tripod: ten grenades, the
+vehicle launcher's range and Gunner skill. On foot it must be deployed and beside
+the shooter; in a vehicle its tripod gunner fires it through one side. An extra
+magazine is $50, 15 lb and 2 GE plus the grenades put in it, and a reload moves
+grenades to the launcher in firing order. `tests/tripod-grenade-launcher.test.mjs`
+covers it. Details the page leaves open are ours.
+*Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
+- The launcher and its magazines are sold empty, and each grenade is paid for by
+  type, as for the vehicle's launcher.
+- From a vehicle it takes the vehicle's maneuver, hazard and crash penalties but
+  not the hand weapon's penalty for a moving vehicle, nor the one for a vehicle
+  in the air. Other tripod weapons are treated the same way.
+- Hand-held launcher clips do not fit it.
+
 `tests/tripod-battery.test.mjs` covers the battery. `tests/personal-tripods.test.mjs` covers
 pure rules, construction accounting and saved encounter workflows; sheet UI and
 live Foundry verification remain separate.

@@ -17,6 +17,7 @@ import {wheelsDisabled} from "../rules/movement-readiness.mjs";
 import {cycleDown} from "../rules/fallen-cycle.mjs";
 import {computerGunners} from "../rules/computer-gunner.mjs";
 import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
+import {tripodItem} from "../rules/personal-tripods.mjs";
 import {encounterScene} from "./encounter-scene.mjs";
 import {mutateEncounter,readEncounter,setFightRecorder} from "./encounter-store.mjs";
 import {gmNotice} from "./gm-notice.mjs";
@@ -43,7 +44,9 @@ function commandSource(action,actor,payload,state) {
   }
   if(actor?.type!=="driver")return null;
   const foot=representedOnFoot(actor.system,state.participants?.includes(actor.uuid)),carrier=foot?null:personalFiringVehicles(actor,state,[...game.actors])[0];
-  return {vehicle:carrier?.uuid??null,person:actor.uuid,skill:HAND_SKILLS[action]??null,hand:Object.hasOwn(HAND_SKILLS,action)};
+  // A launcher on a tripod is fired with Gunnery, as every tripod weapon is.
+  const skill=action==="firePersonalGrenadeLauncher"&&tripodItem(actor.items?.get(payload.itemId))?HAND_SKILLS.fireTripod:HAND_SKILLS[action]??null;
+  return {vehicle:carrier?.uuid??null,person:actor.uuid,skill,hand:Object.hasOwn(HAND_SKILLS,action)};
 }
 
 /** Runs one command, with every hit it queues credited to whoever gave it, and brings the record up to date after it. */

@@ -29,8 +29,9 @@ import {BACK_TURRET,TURRET_MOUNTS,aimedTurretPlace,turretFace} from "../rules/tu
 import {choice,finite} from "../rules/validation.mjs";
 import {
   tripodItem,tripodMagazineItem,tripodBatteryItem,tripodGearItem,chargedTripodBatteries,tripodModes,
-  tripodWeapon,tripodMagazine,tripodCarryBulk,tripodGunnery
+  tripodWeapon,tripodMagazine,tripodCarryBulk,tripodGunnery,tripodLauncherItem,tripodLauncherMagazineLoad,TRIPOD_LAUNCHER_FIRE
 } from "../rules/personal-tripods.mjs";
+import {planTripodLauncherReload} from "../rules/personal-grenade-launcher.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,outOfArc,reachesCounter} from "../rules/line-of-fire.mjs";
@@ -51,7 +52,7 @@ const facing = (source, target) => {
   return angle < 45 || angle > 315 ? "front" : angle < 135 ? "right" : angle < 225 ? "rear" : "left";
 };
 
-function checkReach(item, pose, label = "tripod") {
+export function checkReach(item, pose, label = "tripod") {
   const where = item.system.storagePose;
   if (!pose?.scene) return;
   if (!where?.scene || where.scene !== pose.scene || Math.max(Math.abs(where.x - pose.x), Math.abs(where.y - pose.y)) > 0.25 + 1e-8) {
@@ -113,7 +114,7 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
     }
     checkCarryLimit(actor, [...actor.items.contents, mag]);
     if (action === "buyTripodMagazine") {
-      await chargeCampaign(actor, {cost: mag.system.cost, kind: "personalPurchase", name: mag.name, insufficient: `Insufficient campaign funds; loaded tripod magazine costs $${mag.system.cost}.`});
+      await chargeCampaign(actor, {cost: mag.system.cost, kind: "personalPurchase", name: mag.name, insufficient: `Insufficient campaign funds; this tripod magazine costs $${mag.system.cost}.`});
     }
     await addPersonItem(actor, mag, action === "buyTripodMagazine" ? mag.system.cost : 0);
     return `${actor.name}: ${mag.name} added${action === "buyTripodMagazine" ? ` for $${mag.system.cost}` : " during loadout setup"}.`;
@@ -193,10 +194,18 @@ export async function reloadTripod(actor, payload, state, user, deps) {
     checkReach(weapon, pose, "tripod weapon");
     if (magazine.system.wearMode === "laidDown") checkReach(magazine, pose, "tripod magazine");
   }
+  // A launcher's grenades move in firing order, and the magazine is worth what is left in it.
+  const launcher = tripodLauncherItem(weapon) ? planTripodLauncherReload(weapon.system, magazine.system) : null;
   const transfer = Math.min(missing, magazine.system.ammunition.value);
-  await weapon.update({"system.ammunition.value": weapon.system.ammunition.value + transfer});
-  await magazine.update({"system.ammunition.value": magazine.system.ammunition.value - transfer});
-  if (state.active) await actor.update({"system.lastFired": `${state.id}:${state.turn}`, "system.pedestrian.pace": "stationary"});
+  const loaded = weapon.system.ammunition.value + transfer, left = magazine.system.ammunition.value - transfer, key = `${state.id}:${state.turn}`;
+  // The rounds, both loads and the firing action in one update of the character, read back (#35).
+  await savePerson(actor, {
+    ...(state.active ? {"system.lastFired": key, "system.pedestrian.pace": "stationary"} : {}),
+    items: [
+      itemPatch(weapon, {"system.ammunition.value": loaded, ...(launcher ? {"system.grenadeRounds": launcher.weapon} : {})}),
+      itemPatch(magazine, {"system.ammunition.value": left, ...(launcher ? {"system.grenadeRounds": launcher.magazine, "system.cost": tripodLauncherMagazineLoad(launcher.magazine).cost, "system.weight": tripodLauncherMagazineLoad(launcher.magazine).weight} : {})})
+    ]
+  }, () => weapon.system.ammunition.value === loaded && magazine.system.ammunition.value === left && (!launcher || JSON.stringify([weapon.system.grenadeRounds, magazine.system.grenadeRounds]) === JSON.stringify([launcher.weapon, launcher.magazine])) && (!state.active || actor.system.lastFired === key), `the reload of ${weapon.name}`);
   return `${actor.name}: loaded ${transfer} round${transfer === 1 ? "" : "s"} into ${weapon.name} from ${magazine.name}${state.active ? "; firing action used" : ""}.`;
 }
 
@@ -228,6 +237,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   const weapon = actor.items.get(payload.itemId);
   const data = weapon?.system;
   if (!tripodItem(weapon)) throw new Error("Choose a tripod-mounted vehicular weapon.");
+  if (tripodLauncherItem(weapon)) throw new Error(TRIPOD_LAUNCHER_FIRE);
   if ((data.quantity ?? 1) !== 1) throw new Error("Use individual tripod weapon records.");
   if (foot && data.wearMode !== "laidDown") throw new Error("Deploy the tripod weapon before firing.");
   if (!foot && (data.wearMode !== "carried" || data.storagePose?.scene)) {

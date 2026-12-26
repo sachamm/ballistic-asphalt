@@ -2,6 +2,11 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- The grenade launcher can go on a tripod. It is sold empty with its tripod
+  for $1,100, is loaded in firing order like the other launchers, and has its
+  own extra magazines. It fires from its character's sheet with the grenade
+  target fields.
+
 - The optional Catalog from Hell rule now covers falls and drops over an edge
   as well as jumps, and its setting is named "Jumps and falls from Catalog
   from Hell (1992) (optional rule)". When on, a vehicle goes over an edge once
