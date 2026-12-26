@@ -108,12 +108,35 @@ export async function boardingFixture({harness=true}={}) {
   await command("preset",a,{preset:"safetySeat"});const seat=a.items.at(-1);await command("configureSeat",a,{itemId:seat.id,person:p.id,harness});await command("build",a);await command("start");foot.x=375;foot.y=425;
   return {p,a,car,foot,seat,payload:{targetUuid:car.uuid,side:"left"}};
 }
+// A Drawing saves as Foundry saves: a dot in an object key starts a nested object, and an object merges into the one
+// already saved (so a key left out stays), while a list or any other value replaces it.
+const plainObject=value=>value!==null&&typeof value==="object"&&Object.getPrototypeOf(value)===Object.prototype;
+function expandKeys(value) {
+  if(Array.isArray(value))return value.map(expandKeys);
+  if(!plainObject(value))return value;
+  const out={};
+  for(const [key,inner] of Object.entries(value)) {
+    const keys=key.split(".");let target=out;
+    for(const part of keys.slice(0,-1))target=plainObject(target[part])?target[part]:target[part]={};
+    const leaf=keys.at(-1),next=expandKeys(inner);
+    target[leaf]=plainObject(next)&&plainObject(target[leaf])?mergeSaved(target[leaf],next):next;
+  }
+  return out;
+}
+function mergeSaved(saved,update) {
+  for(const [key,value] of Object.entries(update))saved[key]=plainObject(value)&&plainObject(saved[key])?mergeSaved(saved[key],value):structuredClone(value);
+  return saved;
+}
+function saveAsFoundry(document,update) {
+  const expanded=expandKeys(update);
+  for(const [key,value] of Object.entries(expanded))document[key]=plainObject(value)&&plainObject(document[key])?mergeSaved(document[key],value):structuredClone(value);
+}
 export async function phases(count){let report;for(let i=0;i<count;i++)report=await command("next");return report;}
 export function roadDrawing(data) {
   const drawing={id:`road${++sequence}`,...structuredClone(data),
     getFlag(scope,key){return this.flags?.[scope]?.[key];},
-    async setFlag(scope,key,value){setPath(this,`flags.${scope}.${key}`,value);},
-    async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,value);return this;}};
+    async setFlag(scope,key,value){saveAsFoundry(this,{flags:{[scope]:{[key]:value}}});},
+    async update(update){saveAsFoundry(this,update);return this;}};
   scene.drawings.push(drawing);return drawing;
 }
 

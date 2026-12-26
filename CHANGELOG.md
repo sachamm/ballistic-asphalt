@@ -52,6 +52,12 @@
 - A vault caused by a tight bend or hard swerve (D4 or more) now flips the
   vehicle end over end, so its front tires take the takeoff damage (Classic
   p. 18).
+- Fixed: a vehicle standing on burning oil or in a burning flame cloud was burned
+  every phase instead of once a turn. The field's record of who it had burned was
+  lost when saved. Fields saved by earlier versions keep working (#27).
+- A burning flame cloud now burns people on foot in it (Compendium, 1990,
+  p. 79; Sacha's ruling of 2026-12-25): 1d6-1 on walking in or when the
+  cloud lights, and again once a turn while they stay.
 - The mine thrower can be bought loaded with napalm mines (Compendium,
   1990, pp. 34 and 81): $60 and 5 lb a mine, or $150 and 10 lb for the
   reinforced kind. A thrown counter acts as any napalm mine counter does.

@@ -9810,7 +9810,8 @@ discharger). Each number was read from the page images.
   crew as it does from a flamethrower, and fire insulation halves the damage to an insulated part.
 - The D2 hazard applies when a vehicle first drives into a burning cloud. A vehicle already inside when the
   cloud lights takes the damage and no hazard. "From open air" is not checked against other clouds.
-- People on foot are not harmed: the page names vehicle parts and armor only.
+- People on foot: first built as unharmed, since the page names vehicle parts and armor only. Changed by Sacha's
+  ruling of 2026-12-25; see "Flame clouds and people on foot" below.
 - A cycle's open sides: each side's roll is applied as one weapon hit on that side, not to every exposed part.
 - The smoke left behind lasts a minute, like other smoke, and covers the same counter.
 - A flame cloud does not melt ice: the page lists flamethrowers, burning oil and napalm mines.
@@ -11565,3 +11566,53 @@ Earlier sections that say a weapon holds one kind of round describe the system b
 
 Saved worlds are unchanged: `rounds` and `roundSelector` are new fields, empty on every existing weapon.
 Tests: `tests/mixed-loads.test.mjs`.
+
+## Flame clouds and people on foot (Compendium, second edition, 1990, p. 79; issue #27)
+
+Sacha ruled on 2026-12-25 that people on foot burn in a flame cloud if the page's wording allows it. It does:
+the flame cloud's own entry speaks of vehicle parts and armor, but the bursting smoke bomb on the same page says
+its burst harms everything in or touching the cloud "like a flame cloud". So a burning flame cloud harms a person
+on foot in it.
+
+- A person on foot whose square touches a burning flame cloud takes 1d6-1, rolled once for each cloud
+  (`burnOnFoot` in `module/services/gameplay.mjs`, `footBurnDue` in `module/rules/flame-clouds.mjs`).
+- A cloud not yet alight, and the smoke left afterwards, do no harm.
+
+**Decisions, for Sacha to confirm.**
+- When: on walking into the burning cloud, or on being found in it when it lights, and again once a turn (five
+  phases) while they stay. This is how vehicles are burned here; the page gives no timing.
+- Walking out and back in is burned again.
+- Body armor takes the damage first, as from any injury. A fire suit halves it, as it does a flamethrower's and
+  as it already does for crew burned by a cloud.
+- No fire is started on the person: the fire table's modifier is for vehicles.
+- A person in cover is burned like anyone else; the cloud is around them.
+
+- The dead are not burned again. A casualty at 0 DP who is still alive is burned like anyone else.
+- If the injury cannot be saved, the burn is taken back off the cloud's record and the phase change fails, so the
+  retry applies it once.
+
+Saved worlds are unchanged: a burning cloud gains its own list of the people on foot it has burned (`footBurns`),
+empty on every existing cloud. Tests: `tests/flame-cloud-foot.test.mjs`.
+
+### Fault fixed here: a parked vehicle was burned every phase
+
+Found by the live check on #186 (Foundry 14.371): a vehicle standing on burning oil was burned in every phase
+instead of once a turn. Burning oil and burning flame clouds kept "who was burned, and when" in an object keyed by
+the vehicle's uuid. Foundry starts a nested object at each dot in an object key, and a uuid has dots, so the saved
+entry was never found again; nor was it removed when the vehicle left.
+
+- The record (`contacts` on the field's `hazard` flag) is now a list of `{uuid, kind, stamp}`
+  (`fieldContacts`, `fieldContact`, `withFieldContact` in `module/rules/hazards.mjs`).
+- **Saved worlds.** A field saved before this holds the split object. It is read as it stands: each nested entry is
+  turned back into its uuid, so nothing is lost, and the next time that field is written the list replaces the
+  object. No migration runs and nothing is deleted. An old entry for a vehicle that left (it could not be removed
+  before) is carried into the list and only matters if that vehicle comes back within the same turn.
+- **Other records checked.** The only other records keyed by a uuid (the encounter's exploded, pending-explosion and
+  damage-baseline records) live in the encounter state, which is saved whole as one world setting and is not split.
+  Hit-progress markers and stop details are keyed by random tokens and the encounter id, which have no dots. The
+  people-on-foot list above was already a list. No other record keyed by a uuid or a dotted key is written through
+  a document update.
+- The test fixture's road drawing now saves as Foundry does (dots in keys nest, objects merge, lists replace), so a
+  record of this shape fails in tests. Tests: `tests/gameplay.test.mjs`, `tests/hazards.test.mjs`.
+- Limit: the fixture's other documents (actors, items, tokens) still save by plain path; the check above for those
+  was by reading the code.
