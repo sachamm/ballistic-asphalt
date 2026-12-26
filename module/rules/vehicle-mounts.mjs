@@ -24,7 +24,7 @@ export function storageWeight(data) {
 // A salvaged weapon keeps its fittings even while stored as cargo.
 export function retainedFittings(data) {
   const gun=data.location==="cargo"?{...data,location:"installed"}:data;
-  const gear=accessoryPrice(gun);
+  const gear=accessoryPrice(gun,{retained:true});
   if(gun.protectedAmmo) {
     gear.cost+=PROTECTED_STORAGE.cost;
     gear.weight+=storageWeight(gun)??0;

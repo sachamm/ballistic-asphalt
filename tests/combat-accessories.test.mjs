@@ -58,6 +58,15 @@ test("campaign resale and repair include retained fittings on a launcher",async(
   assert.equal(a.system.service.log.at(-1).cost,305);
 });
 
+test("the odd maneuver penalty is rounded in a vehicle attack",async()=>{
+  const {a,add,fit,fire}=setup(),item=await add(a,"gun");
+  await fit(item,"addStabilizer");
+  await command("start");
+  a.system.turnState.maneuver=3;
+  a.system.turnState.phase=[saved.id,saved.turn,saved.phase].join(":");
+  assert.match(await fire(item),/maneuver.*-2/i);
+});
+
 test("active fire disarms next turn, then the ejector empties all feeds ahead of an explosion",async()=>{
   const {a,add,fit,fire}=setup(),item=await add(a,"launcher");
   item.system.durability.value=1;
@@ -119,6 +128,15 @@ test("environmental checks use inclusive ten and five inch ranges and require th
   await assert.rejects(command("detectHazard",a,{distance:0,hazard:"gas"}),/working/);
 });
 
+test("a shot that exits through the far armor also disables that receiver",async()=>{
+  const {a,add}=setup(),receiver=await add(a,"laserReceiver");
+  receiver.system.mount="rear";
+  await command("start");
+  await command("damage",a,{side:"front",amount:100});
+  assert.equal(a.system.armor.rear.value,0);
+  assert.equal(receiver.system.durability.value,0);
+});
+
 test("communications laser reports a link only after a hit on a working receiver, without damage",async()=>{
   const {a,b,add,fire}=setup();
   for(const actor of [a,b]) {
@@ -126,6 +144,10 @@ test("communications laser reports a link only after a hit on a working receiver
     await add(actor,"laserCodec");
   }
   const receiver=await add(b,"laserReceiver"),laser=await add(a,"commLaser");
+  const plant=b.items.find(item=>item.system.kind==="plant");
+  plant.system.drowned={wet:true};
+  assert.match(communicationReport(a,b,"front"),/unavailable/);
+  plant.system.drowned={wet:false};
   assert.match(communicationReport(a,b,"rear"),/unavailable/);
   await command("start");
   const report=await fire(laser);

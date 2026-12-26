@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Catalog from Hell (1992) pp. 61, 73, 76–77 and 140.
+import {installedWorking} from "./equipment.mjs";
 import {crewSealView} from "./crew-seal.mjs";
 import {magazineFeeds} from "./ammunition.mjs";
 import {roundsPrice} from "./mixed-loads.mjs";
@@ -11,15 +12,15 @@ const single=data=>!data.personal&&!data.onSidecar&&!data.pintle&&!data.discharg
 const looseAmmo=data=>single(data)&&!data.disposable&&data.kind!=="grenadeLauncher"&&data.ammunition?.max>0&&!data.sharedMagazine;
 const aimed=data=>single(data)&&["projectile","flame","laser"].includes(data.kind)&&data.weight>0;
 const payload=(data,feed)=>roundsPrice(data,feed.rounds,feed.ammunition.max).weight;
-export function accessoryPrice(data) {
+export function accessoryPrice(data,{retained=false}={}) {
   let cost=0,weight=0;
   if(data.ammoEjector) {
-    if(!looseAmmo(data))throw new Error("Fit the ejector to one installed weapon with its own reloadable ammunition.");
+    if(!retained&&!looseAmmo(data))throw new Error("Fit the ejector to one installed weapon with its own reloadable ammunition.");
     cost+=500;
     weight+=magazineFeeds(data).reduce((sum,feed)=>sum+payload(data,feed),0)/10;
   }
   if(data.stabilized) {
-    if(!aimed(data))throw new Error("Fit the stabilizer to one installed aimed weapon.");
+    if(!retained&&!aimed(data))throw new Error("Fit the stabilizer to one installed aimed weapon.");
     cost+=5*(data.weight+(data.ammunition?.max?payload(data,data):0));
     weight+=data.weight/10;
   }
@@ -37,7 +38,7 @@ export function accessoryRows(item,built,enabled) {
   }
   return rows;
 }
-export const firingManeuver=(data,difficulty=0)=>data.stabilized?Math.ceil(difficulty/2):difficulty;
+export const firingManeuver=(data,difficulty)=>data.stabilized?Math.ceil((difficulty??0)/2):(difficulty??0);
 export const disarmed=(data,state)=>Boolean(state&&data.ammoEjector&&data.ejectorTurn===state.id+":"+state.turn);
 export const ejectorLoaded=item=>item.type==="weapon"&&item.system.ammoEjector&&looseAmmo(item.system)&&
   magazineFeeds(item.system).some(feed=>feed.ammunition.value>0);
@@ -68,7 +69,7 @@ export function detectHazard(actor,{distance,hazard,linked},state) {
 }
 
 export function communicationReport(source,target,face) {
-  const powered=actor=>actor?.type==="vehicle"&&!actor.system.destroyed&&["plant","laserCodec"].every(kind=>actor.items.some(item=>active(item,kind)));
+  const powered=actor=>actor?.type==="vehicle"&&!actor.system.destroyed&&["plant","laserCodec"].every(kind=>installedWorking(actor.items,kind));
   if(!powered(source)||!powered(target)||!target.items.some(item=>active(item,"laserReceiver")&&item.system.mount===face))
     return " Laser communication unavailable.";
   return " Laser communication established on the "+face+" facing.";
