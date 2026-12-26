@@ -1090,10 +1090,11 @@ test("a planned collision is drawn on the canvas while the GM panel is open and 
 });
 
 test("the fixed-obstacle control maps its inputs and explains an unavailable obstacle with the command's refusal",async()=>{
-  const {NO_FIXED_OBSTACLE,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE}=await import("../module/rules/fixed-obstacle-collision.mjs");
+  const {NO_FIXED_OBSTACLE,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE}=await import("../module/rules/fixed-obstacle-collision.mjs");
   for(const [values,expected]of [
-    [{obstacleRegion:"r1",obstacleType:"head-on",obstacleSide:"auto",obstacleDm:"2/3"},{regionId:"r1",type:"head-on",side:"auto",obstacleDm:"2/3"}],
-    [{obstacleRegion:"r1",obstacleType:"sideswipe",obstacleSide:"left",obstacleDm:""},{regionId:"r1",type:"sideswipe",side:"left",obstacleDm:undefined}]
+    // The obstacle's DM is on its Region; the sheet sends none.
+    [{obstacleRegion:"r1",obstacleType:"head-on",obstacleSide:"auto"},{regionId:"r1",type:"head-on",side:"auto"}],
+    [{obstacleRegion:"r1",obstacleType:"sideswipe",obstacleSide:"left"},{regionId:"r1",type:"sideswipe",side:"left"}]
   ]) {
     const sheet=new BallisticActorSheet(),calls=[];
     sheet.element={querySelector:selector=>{const key=/data-input="([^"]+)"/.exec(selector)?.[1];return key in values?{value:values[key]}:null;}};
@@ -1111,7 +1112,7 @@ test("the fixed-obstacle control maps its inputs and explains an unavailable obs
     sheet._tokenUuid=()=>"Scene.s.Token.t";
     let view=sheet._fixedObstacleView();
     assert.deepEqual([view.available,view.options,view.status],[false,[],NO_FIXED_OBSTACLE],"the command's exact refusal");
-    assert.deepEqual(view.notes,[`Head-on: ${OBSTACLE_DM_REQUIRED}`,`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`,STATIONARY_VEHICLE]);
+    assert.deepEqual(view.notes,["Head-on: the obstacle's damage modifier (DM) is the one set on its Region, 1 unless the GM set another; it sets the vehicle's Temporary Speed if the obstacle is destroyed.",`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`,STATIONARY_VEHICLE]);
     const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
     scene.regions.contents.push(region);sheet.document.system.speed=30;
     view=sheet._fixedObstacleView();
@@ -1125,8 +1126,8 @@ test("choosing a source counter refreshes the fixed-obstacle controls without a 
   const node=(extra={})=>({ownerDocument:dom,disabled:false,value:"",textContent:"",children:[],replaceChildren(...children){this.children=children;},setAttribute(){},removeAttribute(){},focus(){},...extra});
   let listener;
   const source=node({addEventListener:(type,handler)=>{if(type==="change")listener=handler;}}),sourceStatus=node();
-  let obstacleChange;const obstacle=node({addEventListener:(type,handler)=>{if(type==="change")obstacleChange=handler;}}),button=node({disabled:true}),status=node({textContent:NO_FIXED_OBSTACLE}),help=node(),dmSelect=node();
-  const group=node({querySelector:selector=>selector==='[data-input="obstacleRegion"]'?obstacle:selector==='[data-action="obstacleCollision"]'?button:selector==="[data-obstacle-status]"?status:selector==="[data-obstacle-help]"?help:selector==='[data-input="obstacleDm"]'?dmSelect:null});
+  let obstacleChange;const obstacle=node({addEventListener:(type,handler)=>{if(type==="change")obstacleChange=handler;}}),button=node({disabled:true}),status=node({textContent:NO_FIXED_OBSTACLE}),help=node();
+  const group=node({querySelector:selector=>selector==='[data-input="obstacleRegion"]'?obstacle:selector==='[data-action="obstacleCollision"]'?button:selector==="[data-obstacle-status]"?status:selector==="[data-obstacle-help]"?help:null});
   const sheet=new BallisticActorSheet();sheet.id="sheet";sheet._sceneSourceHooks=[];
   sheet.element={querySelector:selector=>selector==="[data-scene-source]"?source:selector==="[data-scene-source-status]"?sourceStatus:selector==="[data-obstacle-group]"?group:selector==='[data-obstacle-group] [data-input="obstacleRegion"]'?obstacle:null};
   const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
@@ -1146,19 +1147,19 @@ test("choosing a source counter refreshes the fixed-obstacle controls without a 
     assert.equal(obstacle.value,"","no obstacle is chosen for the GM");
     assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");assert.equal(help.children.length,2);
     // A chosen obstacle that disappears is not replaced by another one.
-    obstacle.value="r1";obstacleChange();dmSelect.value="3";
-    obstacle.value="";obstacleChange();assert.equal(dmSelect.value,"","switching obstacles clears the obstacle DM");
-    dmSelect.value="3";obstacle.value="r1";obstacleChange();assert.equal(dmSelect.value,"");assert.equal(sheet._controlValues.get("obstacleDm"),"");
+    obstacle.value="r1";obstacleChange();
+    obstacle.value="";obstacleChange();
+    obstacle.value="r1";obstacleChange();
     assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level.","choosing an obstacle updates the status");
     const bush={...region,id:"r2",toObject:()=>({name:"Bush",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:5}}}})};
     counter.parent.regions.contents.splice(0,1,bush);sheet._refreshFixedObstacles();
     assert.equal(obstacle.value,"");assert.deepEqual(obstacle.children.map(option=>option.value),["","r2"]);
     assert.equal(status.textContent,"The chosen obstacle is no longer available. 1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");
     obstacle.value="r2";obstacleChange();assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level.","the lost-selection warning clears");
-    // The same Region id on another scene is another obstacle: the choice and DM clear.
-    dmSelect.value="3";const otherScene={id:"other",regions:{contents:[{...region,id:"r2"}]}},home=counter.parent;
+    // The same Region id on another scene is another obstacle: the choice clears.
+    const otherScene={id:"other",regions:{contents:[{...region,id:"r2"}]}},home=counter.parent;
     counter.parent=otherScene;sheet._refreshFixedObstacles();
-    assert.equal(obstacle.value,"");assert.equal(dmSelect.value,"");
+    assert.equal(obstacle.value,"");
     counter.parent=home;obstacle.value="r2";obstacleChange();
     // An emptied list resets the warning before a new obstacle appears, and
     // focus on the now-disabled select moves to the explaining status.
@@ -1218,15 +1219,14 @@ test("a full render keeps a valid obstacle choice and its DM",async()=>{
   const counter={parent:{id:"home",regions:{contents:[region]}},toObject:()=>({elevation:0})};
   const sheet=new BallisticActorSheet();sheet.id="sheet";sheet.document={uuid:"Actor.a",system:{speed:30},items:{contents:[]}};
   sheet._tokenUuid=()=>"Scene.home.Token.t";sheet._controlValues=new Map();
-  const mount=()=>{const parts={obstacle:node(),dm:node(),button:node(),status:node(),help:node()};const group=node({querySelector:selector=>({'[data-input="obstacleRegion"]':parts.obstacle,'[data-input="obstacleDm"]':parts.dm,'[data-action="obstacleCollision"]':parts.button,"[data-obstacle-status]":parts.status,"[data-obstacle-help]":parts.help})[selector]??null});sheet.element={querySelector:selector=>selector==="[data-obstacle-group]"?group:null};return parts;};
+  const mount=()=>{const parts={obstacle:node(),button:node(),status:node(),help:node()};const group=node({querySelector:selector=>({'[data-input="obstacleRegion"]':parts.obstacle,'[data-action="obstacleCollision"]':parts.button,"[data-obstacle-status]":parts.status,"[data-obstacle-help]":parts.help})[selector]??null});sheet.element={querySelector:selector=>selector==="[data-obstacle-group]"?group:null};return parts;};
   const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
   try {
     let parts=mount();sheet._refreshFixedObstacles();
     parts.obstacle.value="r1";sheet._controlValues.set("obstacleRegion","r1");sheet._refreshFixedObstacles();
-    parts.dm.value="2";sheet._controlValues.set("obstacleDm","2");
     // The sheet replaces its DOM; the new controls come up on their defaults.
-    parts=mount();parts.dm.value="2";sheet._refreshFixedObstacles();
-    assert.equal(parts.obstacle.value,"r1");assert.equal(parts.dm.value,"2");assert.equal(sheet._controlValues.get("obstacleDm"),"2");
+    parts=mount();sheet._refreshFixedObstacles();
+    assert.equal(parts.obstacle.value,"r1");
   } finally {foundry.utils.fromUuidSync=previous;}
 });
 
@@ -1542,24 +1542,32 @@ test("the phase summary is replaced in place when another participant updates, a
     const title=text(""),own=text(""),list={items:[],ownerDocument:{createElement:()=>({textContent:""})},replaceChildren(...items){this.items=items;}};
     const panel={querySelector:selector=>({"[data-phase-title]":title,"[data-phase-own]":own,"[data-phase-lines]":list})[selector]};
     const sheet=new BallisticActorSheet();sheet.id="sheet";sheet.document=slow;sheet.element={querySelector:selector=>selector==="[data-phase-status]"?panel:null};
+    // A player sees token names, and only those Scene target would show them.
+    slow.isOwner=true;const mark=(actor,name)=>({isVisible:true,actor,document:{id:name,uuid:`Token.${name}`,parent:{id:"s"},name,displayName:50}}),shown=mark(fast,"Red coupe");
+    sheet._sceneTargetState=()=>({ready:true,sceneId:"s",tokens:[shown,mark(slow,"Slow van")],targeted:[],isGM:false,displayModes:{ALWAYS:50}});
     const rendered=sheet._phaseStatusView();
-    assert.equal(rendered.own,"This vehicle still has 1″ to move, after Fast.");
+    assert.equal(rendered.own,"This vehicle still has 1″ to move, after Red coupe.");assert.doesNotMatch(JSON.stringify(rendered),/Fast/);
     sheet._bindPhaseStatus();sheet._bindPhaseStatus();
-    assert.deepEqual([...hooks.values()].map(hook=>hook.event),["updateActor"],"bound once");
-    const [{callback}]=hooks.values();
+    const events=[...hooks.values()].map(hook=>hook.event);assert.deepEqual(events,["updateActor","canvasReady","canvasTearDown","visibilityRefresh","sightRefresh","createToken","updateToken","deleteToken","controlToken"],"bound once");
+    const [{callback}]=hooks.values(),sight=[...hooks.values()].find(hook=>hook.event==="sightRefresh").callback;
     // A record outside the encounter and an unchanged participant change nothing.
     callback(outsider);callback(fast);await Promise.resolve();
     assert.equal(own.textContent,"");assert.equal(list.items.length,0);
+    // Losing sight of the other token takes its name off the panel without a render.
+    shown.isVisible=false;sight();await Promise.resolve();
+    assert.equal(own.textContent,"This vehicle still has 1″ to move, after another participant.");
     // Fast finishes moving: two updates in one tick make one replacement.
     fast.system.turnState={phase:"e:1:1",spent:1};let replaced=0;const replace=list.replaceChildren.bind(list);list.replaceChildren=(...items)=>{replaced++;replace(...items);};
     callback(fast);callback(fast);await Promise.resolve();
     assert.equal(replaced,1);
     assert.equal(title.textContent,"Turn 1, phase 1");
     assert.equal(own.textContent,"This vehicle is next to move: 1″ still to resolve this phase.");assert.equal(own.hidden,false);
-    assert.deepEqual(list.items.map(item=>item.textContent),["Next to move: Slow (1″ left).","The phase cannot end until this is resolved: movement by Slow."]);
+    assert.deepEqual(list.items.map(item=>item.textContent),["Next to move: Slow van (1″ left).","The phase cannot end until this is resolved: movement by Slow van."]);
     // An unsupported record shows no panel and binds nothing new.
     const unsupported=new BallisticActorSheet();unsupported.document=slow;unsupported._rulesSupported=false;assert.equal(unsupported._phaseStatusView(),null);
-    const item=new BallisticActorSheet();item.document={documentName:"Item",type:"weapon"};item._bindPhaseStatus();assert.equal(hooks.size,1);
+    const item=new BallisticActorSheet();item.document={documentName:"Item",type:"weapon"};item._bindPhaseStatus();assert.equal(hooks.size,events.length);
+    game.user={isGM:true};assert.match(sheet._phaseStatusView().lines[0],/Slow \(/,"the GM keeps the record's own name");
+    const referee=new BallisticActorSheet();referee.document=slow;referee._bindPhaseStatus();assert.equal(hooks.size,events.length+1,"the GM's names do not follow the tokens");for(const [event,id]of referee._phaseStatusHooks)Hooks.off(event,id);game.user={isGM:false};
     sheet.isEditable=false;await sheet.close();
     assert.equal(hooks.size,0,"the hook is removed when the sheet closes");
     slow.system.turnState={phase:"e:1:1",spent:1};callback(slow);await Promise.resolve();
@@ -1587,4 +1595,23 @@ test("the area-sweep casualty buttons send the boxes ticked in their own panel, 
     ["selectSweepCasualties",{sweepId:"s1",authorizeContested:true}],
     ["selectSweepCasualties",{sweepId:"s1",cancel:true}]]);
   assert.equal(errors.length,2);assert.match(errors[0],/no longer waits on a choice here/);
+});
+
+test("clearing a search that matched nothing remembers the preset then shown",async()=>{
+  const previous={settings:game.settings,Option:globalThis.Option};
+  game.settings={get:()=>false};globalThis.Option=function(label,value){return {label,value};};
+  try{
+    const control=(input,extra)=>Object.assign(new EventTarget(),{dataset:{input},value:"",matches:()=>false,closest:()=>null,...extra});
+    const search=control("equipmentSearch",{type:"search",tagName:"INPUT",value:"no such part"}),type=control("equipmentType",{type:"select-one",tagName:"SELECT",options:[{value:""}]});
+    const select=control("preset",{type:"select-one",tagName:"SELECT",options:[],focus(){},replaceChildren(...options){this.options=options;if(!options.some(option=>option.value===this.value))this.value=options[0]?.value??"";}});
+    const controls=[search,type,select],plain={"[data-equipment-count]":{},'[data-action="install"]':{}};
+    const sheet=new BallisticActorSheet();
+    sheet.element={querySelectorAll:selector=>selector==="[data-input]"?controls:[],querySelector:selector=>controls.find(input=>selector===`[data-input="${input.dataset.input}"]`)??plain[selector]??null};
+    sheet._equipmentQuery="no such part";
+    await sheet._onRender({},{});
+    assert.equal(select.value,"");
+    const escape=new Event("keydown",{cancelable:true});escape.key="Escape";search.dispatchEvent(escape);
+    assert.equal(search.value,"");assert.ok(select.value);
+    assert.deepEqual([sheet._controlValues.get("equipmentSearch"),sheet._controlValues.get("preset")],["",select.value]);
+  }finally{game.settings=previous.settings;globalThis.Option=previous.Option;}
 });

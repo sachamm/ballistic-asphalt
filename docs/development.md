@@ -83,4 +83,4 @@ files, LICENSE, a quick start, licensing terms and change notes. Extract its con
 under an isolated Foundry Data/systems/ballistic-asphalt directory. Packaging
 requires a clean identified commit and also produces matching corresponding source,
 checksums and build metadata. No public manifest/download endpoints are invented.
-Hosting and public release publication remain separate decisions.
+Public release publication remains a separate decision.

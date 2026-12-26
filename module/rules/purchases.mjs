@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {metalFactors,metalFinish,sectionMetalFinish} from "./metal-finish.mjs";
-import {AERO_KINDS,weaponType} from "./equipment.mjs";
+import {AERO_KINDS,CYCLE_AERO_REFUSAL,weaponType} from "./equipment.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mjs";
@@ -520,7 +520,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     base=roundCurrency(3*armorCost*ARMOR.plastic[0]);
     weight=roundCurrency(3*armorWeight*ARMOR.plastic[1]);
   } else if(AERO_KINDS.includes(kind)) {
-    if(cycle)throw new Error("Cycles cannot carry aerodynamic stabilizers.");
+    if(cycle)throw new Error(CYCLE_AERO_REFUSAL);
     if(kind==="airdam"&&trike&&!design.reversed)throw new Error("Only reversed trikes can carry a front aerodynamic stabilizer.");
     const aeroFactors=data.aeroMetal?metalFactors(design.metalFinish):ARMOR[choice(data.armorType||"plastic",Object.keys(ARMOR),"Aerodynamic material")];
     base=roundCurrency(25*armorCost*aeroFactors[0]);
