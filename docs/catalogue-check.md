@@ -48,7 +48,7 @@ The code follows the entry named in each Item. These are readings, not errors.
   Compendium's price is used.
 - The repair list (Classic p. 41) names no job for four parts with more than one damage point: the portable
   shop case, the armored searchlight, the sound system and the tow bar. They can be salvaged and refitted, not
-  repaired.
+  repaired (ruled by Sacha, December 25, 2026).
 
 ## The round trip
 

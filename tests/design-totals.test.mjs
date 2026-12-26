@@ -54,6 +54,8 @@ test("a problem leads to the field that causes it, or to the next one still open
   assert.deepEqual(target("Maximum chassis load exceeded.",true),["equipment","Equipment"],"the chassis is fixed after the first build");
   const cells=form([field("system.design.plant","car1"),field("system.design.highOutputCells","on")]);
   assert.equal(designErrorControl(cells,"High-output cells fit only the electric power plant of a cycle or a trike.").control.name,"system.design.highOutputCells");
+  const power=locked=>designErrorControl(form([field("system.design.plant","car1",{locked})],{equipment:[button]}),"Insufficient power to move the loaded vehicle.").control;
+  assert.equal(power(false).name,"system.design.plant");assert.equal(power(true),button,"the plant is fixed after the first build");
   assert.deepEqual(target("Interior space exceeded."),["system.design.body","Body"]);
   assert.deepEqual(target("Allocate one driver and count each gunner among the crew."),["person","Crew"]);
   assert.deepEqual(target("Cycles use front and rear armor and weapon mounts only."),["system.armor.right.max","Left: Maximum"],"the side that has armor");
@@ -67,7 +69,7 @@ test("every pattern that links a problem to a field matches a message the rules 
   const read=folder=>readdirSync(new URL(folder,import.meta.url)).filter(name=>name.endsWith(".mjs")).map(name=>readFileSync(new URL(`${folder}${name}`,import.meta.url),"utf8")).join("\n");
   const messages=[...read("../module/rules/").matchAll(/"([A-Z][^"\n]{12,})"/g)].map(match=>match[1]);
   const patterns=[...readFileSync(new URL("../module/sheets/design-totals.mjs",import.meta.url),"utf8").matchAll(/^ {2}\[\/(.+)\/(i?),\[/gm)];
-  assert.equal(patterns.length,17);
+  assert.equal(patterns.length,18);
   for(const [,body,flags] of patterns)for(const part of body.split("|"))assert.ok(messages.some(message=>new RegExp(part,flags).test(message)),part);
 });
 
