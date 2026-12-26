@@ -45,7 +45,7 @@ export const CHOOSE_OBSTACLE = "Choose a fixed-obstacle Region on this counter's
 export const STATIONARY_VEHICLE = "A stationary vehicle does not collide with a fixed obstacle; there is no collision speed.";
 // Sacha's ruling of 2026-12-25 makes a ramplate work against fixed objects; it names no ditch wall or rubble,
 // so a ramplate impact with those stays with the GM.
-export const RAMPLATE_NOT_AUTOMATED = "A ramplate works against vehicles (Classic p. 57) and, by Sacha's ruling of 2026-12-25, fixed objects. A ramplate impact with a ditch wall or rubble is not covered, so it is not automated. The GM adjudicates it with the damage tools.";
+export const RAMPLATE_NOT_AUTOMATED = "A ram plate works against vehicles (Classic p. 57) and, by Sacha's ruling of 2026-12-25, fixed objects. A ram plate impact with a ditch wall or rubble is not covered, so it is not automated. The GM adjudicates it with the damage tools.";
 
 // The Region kinds the fixed-obstacle collision resolves: a DP-rated fixed obstacle, and a crash barrier (#12).
 export const FIXED_OBSTACLE_KINDS = Object.freeze(["fixedObstacle", "crashBarrier"]);

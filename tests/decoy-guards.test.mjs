@@ -50,7 +50,7 @@ test("construction counts each decoy, and a decoy shroud on a front wheel does n
   assert.equal(equipmentHandling([shroud("front-left",{guardFake:false,guardArmor:{value:5,max:5}})],{},0,car),-1);
   // On a vehicle of another armor type it is still no error.
   assert.deepEqual(construction({body:"midsize",armorType:"fireproof",items:[shroud("front-left"),hub("front-right")]}).errors,construction({body:"midsize",armorType:"fireproof"}).errors);
-  assert.ok(construction({body:"midsize",items:[shroud("front-left"),shroud("front-left",{guardFake:false,guardArmor:{value:5,max:5}})]}).errors.includes("Install only one wheelguard at each wheel position."));
+  assert.ok(construction({body:"midsize",items:[shroud("front-left"),shroud("front-left",{guardFake:false,guardArmor:{value:5,max:5}})]}).errors.includes("Install only one wheel guard at each wheel position."));
 });
 
 test("decoys do not hold up a change of the vehicle's armor type; the sheet marks a decoy hub",()=>{
@@ -58,7 +58,7 @@ test("decoys do not hold up a change of the vehicle's armor type; the sheet mark
   const plan=items=>armorTypeChangePlan({design:{...car},armorType:"fireproof",armor,items});
   assert.doesNotThrow(()=>plan([shroud("front-left"),hub("front-right")]));
   assert.throws(()=>plan([hub("front-right",{guardFake:false})]),/Armored hubs share/);
-  assert.throws(()=>plan([shroud("front-left",{guardFake:false})]),/Wheelguards and spoilers/);
+  assert.throws(()=>plan([shroud("front-left",{guardFake:false})]),/Wheel guards and spoilers/);
   const rows=hubRows(car,[hub("front-left"),hub("front-right",{guardFake:false,guardArmor:{value:3,max:3}})]);
   assert.deepEqual(rows.slice(0,2).map(row=>[row.corner,row.decoy,row.left]),[["front-left",true,1],["front-right",false,3]]);
 });
@@ -78,17 +78,17 @@ test("in play the first shot to meet a decoy shroud destroys it and loses no dam
   const guard=f.b.items.find(item=>item.system.kind==="wheelguard");
   assert.deepEqual([guard.system.guardFake,guard.system.guardCorner,guard.system.guardArmor,guard.system.guardMetal.max],[true,"front-left",{value:1,max:1},0]);
   const report=await f.fire();
-  assert.match(report,/decoy shroud destroyed \(4\), nothing stopped/);
+  assert.match(report,/fake wheel guard destroyed \(4\), nothing stopped/);
   assert.deepEqual([guard.system.guardArmor.value,guard.system.durability.value,f.b.system.tires[0].value],[0,0,6]);
   assert.equal(workingWheelguards(f.b.items.contents).length,0);
   const second=await f.fire();
-  assert.doesNotMatch(second,/shroud/);
+  assert.doesNotMatch(second,/wheel guard/);
   assert.equal(f.b.system.tires[0].value,3);
 });
 
 test("in play a shot that misses the decoy shroud leaves it standing",async()=>{
   const f=await range(fitShroud);dice(5);
-  assert.match(await f.fire(),/shroud bypassed \(5\)/);
+  assert.match(await f.fire(),/wheel guard bypassed \(5\)/);
   const guard=f.b.items.find(item=>item.system.kind==="wheelguard");
   assert.deepEqual([guard.system.guardArmor.value,f.b.system.tires[0].value],[1,6]);
 });

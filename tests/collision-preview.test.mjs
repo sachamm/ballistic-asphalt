@@ -35,7 +35,7 @@ test("the plan states each vehicle's damage factors, speeds after, hazards and t
   const result={speed:60,dice:{count:7,modifier:0},dmA:2/3,dmB:1,speedA:0,speedB:15,hazardA:6,hazardB:3};
   assert.equal(collisionPlanText({nameA:"First car",nameB:"Second car",selected,result,sideA:"front",sideB:"front",ramplateA:true,spikesB:true,finalSpeedA:0,finalSpeedB:-15}),
     "Planned head-on: First car's front against Second car's front (from counter contact: own facing). Impact 60 mph: 7d6 ram damage, rolled once for both. "
-    +"Second car takes the roll × 2/3 (First car's DM) × 2 (First car's ramplate), rounded down; First car takes (the roll + 1d6 for Second car's bumper spikes) × 1 (Second car's DM) × 1/2 (First car's ramplate), rounded down. "
+    +"Second car takes the roll × 2/3 (First car's DM) × 2 (First car's ram plate), rounded down; First car takes (the roll + 1d6 for Second car's bumper spikes) × 1 (Second car's DM) × 1/2 (First car's ram plate), rounded down. "
     +"Speeds after: First car 0 mph, Second car -15 mph. Control hazards: First car D6, Second car D3. "
     +"Differs from counter contact: type head-on (contact: t-bone); rammer this vehicle (contact: the other vehicle).");
   // A sideswipe names its direction; an impact with no dice gives no damage line.
@@ -90,7 +90,7 @@ test("the preview includes the bumper-spike die and ramplate at the contact faci
   assert.equal(rear.ready,true);assert.match(rear.text,/^Planned head-on: Car A's rear against Car B's front./);assert.doesNotMatch(rear.text,/bumper spikes/);
   // A ramplate on Car B's front doubles what Car B gives and halves what it takes.
   await b.createEmbeddedDocuments("Item",[{type:"component",name:"Ramplate",system:{kind:"ramplate",mount:"front",location:"body",durability:{value:1,max:1}}}]);
-  assert.match(collisionPreview(a,{tokenUuid:source.uuid,targetUuid:target.uuid,type:"head-on",sideA:"front",sideB:"front"}).text,/Car B takes \(the roll \+ 1d6 for Car A's bumper spikes\) × \S+ \(Car A's DM\) × 1\/2 \(Car B's ramplate\), rounded down; Car A takes the roll × \S+ \(Car B's DM\) × 2 \(Car B's ramplate\), rounded down\./);
+  assert.match(collisionPreview(a,{tokenUuid:source.uuid,targetUuid:target.uuid,type:"head-on",sideA:"front",sideB:"front"}).text,/Car B takes \(the roll \+ 1d6 for Car A's bumper spikes\) × \S+ \(Car A's DM\) × 1\/2 \(Car B's ram plate\), rounded down; Car A takes the roll × \S+ \(Car B's DM\) × 2 \(Car B's ram plate\), rounded down\./);
 });
 
 test("the preview follows the selection, the target and the counters",async()=>{

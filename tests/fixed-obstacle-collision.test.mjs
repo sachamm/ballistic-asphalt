@@ -228,15 +228,15 @@ test("a surviving obstacle keeps its own DM when its DP is lowered",async()=>{
 test("a front ramplate in a head-on: the obstacle takes double and the car half",async()=>{
   const {car,tree,collide}=await setup({dp:40});await ramplate(car);
   const front=car.system.armor.front.value,report=await collide({type:"head-on"}),given=givenBy(report);
-  assert.match(report,/impact 3d6 \[3, 3, 3\] = 9; front ramplate;/);
-  assert.match(report,new RegExp(`${given*2} damage given \\(doubled by the front ramplate before rounding down; ${given} without it\\), ${given*2} taken by Tree and ${Math.floor(given/2)} by the vehicle \\(half its share without the ramplate, rounded down\\)\\. Tree has ${40-given*2} DP left; the vehicle stops\\.`));
+  assert.match(report,/impact 3d6 \[3, 3, 3\] = 9; front ram plate;/);
+  assert.match(report,new RegExp(`${given*2} damage given \\(doubled by the front ram plate before rounding down; ${given} without it\\), ${given*2} taken by Tree and ${Math.floor(given/2)} by the vehicle \\(half its share without the ram plate, rounded down\\)\\. Tree has ${40-given*2} DP left; the vehicle stops\\.`));
   assert.equal(dpOf(tree),40-given*2);assert.equal(front-car.system.armor.front.value,Math.floor(given/2));assert.equal(car.system.speed,0);
 });
 
 test("a front ramplate breaks an obstacle that the normal damage would leave standing",async()=>{
   const plain=await setup({dp:20});
   const given=givenBy(await plain.collide({type:"head-on"}));
-  assert.equal(dpOf(plain.tree),20-given,"with no ramplate it stands");
+  assert.equal(dpOf(plain.tree),20-given,"with no ram plate it stands");
   resetGameplay();
   // One point more than the normal damage, and exactly the doubled damage.
   for(const dp of [given+1,given*2]) {
@@ -281,18 +281,18 @@ test("a front ramplate against an arena wall and a crash barrier",async()=>{
   const probe=await setup({dp:40}),given=givenBy(await probe.collide({type:"head-on"}));
   resetGameplay();
   let f=await setup({terrain:{kind:"fixedObstacle",dp:given+1,wall:"heavy"}});
-  assert.match(await f.collide({type:"head-on"}),/is unharmed/,"no ramplate: no breach");
+  assert.match(await f.collide({type:"head-on"}),/is unharmed/,"no ram plate: no breach");
   resetGameplay();
   f=await setup({terrain:{kind:"fixedObstacle",dp:given+1,wall:"heavy"}});await ramplate(f.car);
   let front=f.car.system.armor.front.value,report=await f.collide({type:"head-on"});
-  assert.match(report,new RegExp(`${given*2} damage given \\(doubled by the front ramplate before rounding down; ${given} without it\\), ${Math.floor(given/2)} taken by the vehicle \\(half its share without the ramplate, rounded down\\)\\.`));
+  assert.match(report,new RegExp(`${given*2} damage given \\(doubled by the front ram plate before rounding down; ${given} without it\\), ${Math.floor(given/2)} taken by the vehicle \\(half its share without the ram plate, rounded down\\)\\.`));
   assert.match(report,/a breach at that spot/);
   assert.equal(front-f.car.system.armor.front.value,Math.floor(given/2));
   assert.deepEqual(f.tree.source.flags["ballistic-asphalt"].terrain,{kind:"fixedObstacle",dp:given+1,wall:"heavy"},"the wall's Region is unchanged");
   resetGameplay();
   f=await setup({terrain:{kind:"crashBarrier"}});await ramplate(f.car);
   front=f.car.system.armor.front.value;report=await f.collide({type:"head-on"});
-  assert.match(report,new RegExp(`${Math.floor(given/4)} damage taken, a quarter of the ${given} of its crash damage, rounded down: half for the barrier and half again for the front ramplate`));
+  assert.match(report,new RegExp(`${Math.floor(given/4)} damage taken, a quarter of the ${given} of its crash damage, rounded down: half for the barrier and half again for the front ram plate`));
   assert.equal(front-f.car.system.armor.front.value,Math.floor(given/4));assert.equal(f.car.system.speed,0);
 });
 

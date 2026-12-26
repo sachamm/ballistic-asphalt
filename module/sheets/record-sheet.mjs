@@ -69,7 +69,8 @@ import {phaseStatusContext,phaseStatusSignature} from "./phase-status.mjs";
 import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
 import { BODIES, PLANTS, FACINGS,ARMOR,installedPlantType,PLASTIC_CORE_SOURCE,builtDriverSide,fixedDriverSide } from "../rules/construction.mjs";
-import {LONG_FACINGS,bodyFacings,facingLabel,isLongBody,purchaseMounts} from "../rules/armor-locations.mjs";
+import {LONG_FACINGS,bodyFacings,facingLabel,isLongBody} from "../rules/armor-locations.mjs";
+import {BACK_TURRET,isTurretMount,vehiclePurchaseMounts} from "../rules/turrets.mjs";
 import {guardsAtPosition,guardPair} from "../rules/wheelguards.mjs";
 import {BUS_BODY_NAMES,OVERSIZED_SOURCE,TRUCK_PLANT_NAMES,busDesignerChoices,isBusBody,isTruckPlant} from "../rules/oversized.mjs";
 import {tireStripped} from "../rules/tires.mjs";
@@ -180,7 +181,7 @@ const equipmentGroups = [
     ["cost", "BA.Cost", "number", 0, "any"],
     ["spaces", "BA.Spaces", "number", 0, "any"],
     ["quantity", "Quantity", "number", 1, 1],
-    ["mount", "Weapon facing / turret", "text"],
+    ["mount", "Weapon facing / turret (turretBack: a bus's back turret)", "text"],
     ["location", "equipment / cargo / frontPlant / rearPlant", "text"],
     ["kind", "Equipment kind", "text"],
     ["repairClass", "Repair category (standard, rocket, laser, radio, computer, tire)", "text"],
@@ -195,6 +196,8 @@ const vehicleGroups = document => {
   const first = groups.findIndex(group => group.label === "BA.Armor.front");
   return [...groups.slice(0, first), ...LONG_FACINGS.map(side => ({label: `BA.ArmorLong.${side}`, rows: armorRows(side)})), ...groups.slice(first + FACINGS.length)];
 };
+// The aim list names a bus's back turret as its own choice; the command carries it as a turret and its place.
+const aimPart = value => value === BACK_TURRET ? {targetType: "turret", turretPlace: BACK_TURRET} : {targetType: value};
 const longVehicleInWorld = () => Boolean(game.actors?.some?.(actor => actor.type === "vehicle" && isLongBody(actor.system?.design?.body)));
 const groupsByType = {
   vehicle: [
@@ -357,6 +360,7 @@ function recordSheet(Base) {
         skillContest: function() {const vehicle=this._skillVehicle(this._input("characterSkill")),other=this._skillVehicle(this._input("contestOpponentSkill"),"contestOpponentVehicle");return this._command("skillContest",{kind:this._input("contestKind"),skill:this._input("characterSkill"),modifier:this._input("skillModifier",true),opponent:this._input("contestOpponent"),opponentSkill:this._input("contestOpponentSkill"),opponentModifier:this._input("contestOpponentModifier",true),...(vehicle?{skillVehicle:vehicle}:{}),...(other?{opponentVehicle:other}:{})});},
         injurePerson: function() {return this._command("injurePerson",{bypassArmor:this.element.querySelector('[data-input="bypassBodyArmor"]').checked,kind:this._input("personalInjuryKind")});},
         firstAid: function() {return this._command("firstAid",{person:this._input("medicalHelper"),inContact:this.element.querySelector('[data-input="medicalContact"]').checked});},
+        fallPerson: function() {return this._command("fallPerson",{feet:this._input("fallFeet",true)});},
         recoverPerson: function() {return this._command("recoverPerson",{days:this._input("recoveryDays",true)});},
         adjudicateMedical: function() {return this._command("adjudicateMedical",{outcome:this._input("medicalOutcome"),note:this._input("medicalReason")});},
         endResponsiveness: function() {return this._command("endResponsiveness");},
@@ -439,11 +443,11 @@ function recordSheet(Base) {
         buyTripod: function() {return this._command("buyTripod",{preset:this._input("tripodPreset"),gunshieldArmor:this._input("tripodGunshield",true)});},
         setupTripodMagazine: function(event,target) {return this._command("setupTripodMagazine",{itemId:target.dataset.itemId});},
         buyTripodMagazine: function(event,target) {return this._command("buyTripodMagazine",{itemId:target.dataset.itemId});},
-        fireTripod: function(event,target) {return this._command("fireTripod",{itemId:target.dataset.itemId,targetUuid:game.user.targets.first()?.document.uuid,targetType:this._input("personalTarget"),side:this._input("personalFacing"),firingSide:this._input("personalFiringSide"),tire:this._input("personalTire",true)-1,...(this._checked("personalCarryMiss")?{carryMiss:true}:{}),modifier:this._input("personalModifier",true)});},
+        fireTripod: function(event,target) {return this._command("fireTripod",{itemId:target.dataset.itemId,targetUuid:game.user.targets.first()?.document.uuid,...aimPart(this._input("personalTarget")),side:this._input("personalFacing"),firingSide:this._input("personalFiringSide"),tire:this._input("personalTire",true)-1,...(this._checked("personalCarryMiss")?{carryMiss:true}:{}),modifier:this._input("personalModifier",true)});},
         changeTripod: function(event,target) {return this._command("changeTripod",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
         reloadTripod: function(event,target) {return this._command("reloadTripod",{itemId:target.dataset.itemId,magazineId:this._input(`tripodMagazine_${target.dataset.itemId}`)});},
         personalFlare: function(event,target) {const row=target.closest("li"),coordinate=selector=>flareCoordinate(row?.querySelector(selector)?.value);return this._command("personalFlare",{itemId:target.dataset.itemId,x:coordinate("[data-flare-x]"),y:coordinate("[data-flare-y]")});},
-        personalAttack: function(event,target) {return this._command("personalAttack",{itemId:target.dataset.itemId,powerPackId:this._input("personalPowerPack"),targetUuid:game.user.targets.first()?.document.uuid,targetType:this._input("personalTarget"),side:this._input("personalFacing"),firingSide:this._input("personalFiringSide"),tire:this._input("personalTire",true)-1,searchlight:this._input("personalSearchlight",true)-1,barrels:this._input("personalBarrels",true),...(this._checked("personalCarryMiss")?{carryMiss:true}:{}),modifier:this._input("personalModifier",true)});},
+        personalAttack: function(event,target) {return this._command("personalAttack",{itemId:target.dataset.itemId,powerPackId:this._input("personalPowerPack"),targetUuid:game.user.targets.first()?.document.uuid,...aimPart(this._input("personalTarget")),side:this._input("personalFacing"),firingSide:this._input("personalFiringSide"),tire:this._input("personalTire",true)-1,searchlight:this._input("personalSearchlight",true)-1,barrels:this._input("personalBarrels",true),...(this._checked("personalCarryMiss")?{carryMiss:true}:{}),modifier:this._input("personalModifier",true)});},
         openDoor: function() {return this._command("door",{...this._boardingInput(),open:true});},
         closeDoor: function() {return this._command("door",{...this._boardingInput(),open:false});},
         board: function() {return this._command("board",this._boardingInput());},
@@ -565,7 +569,7 @@ function recordSheet(Base) {
         magazine: function(event,target) {return this._command("magazine",{itemId:target.dataset.itemId,operation:target.dataset.operation,magazineId:target.closest("li").querySelector("[data-magazine-select]")?.value});},
         assign: function() {return this._command("crew",{person:this._input("person"),role:this._input("role")});},
         removeCrew: function(event,target) {return this._command("removeCrew",{person:target.dataset.person});},
-        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,single:target.dataset.single==="true",...(target.dataset.single==="true"&&this._input(`round-${target.dataset.itemId}`)?{round:this._input(`round-${target.dataset.itemId}`),roundFor:target.dataset.itemId}:{}),...(target.dataset.raised===undefined?{}:{raised:target.dataset.raised==="true"}),aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,person:this._input("firer"),...(this._checked("carryMiss")?{carryMiss:true}:{}),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),targetType:this._input("targetType"),tire:this._input("tire",true)-1,searchlight:this._input("searchlightNumber",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount"),groundX:this._input("groundX",true),groundY:this._input("groundY",true)});},
+        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,single:target.dataset.single==="true",...(target.dataset.single==="true"&&this._input(`round-${target.dataset.itemId}`)?{round:this._input(`round-${target.dataset.itemId}`),roundFor:target.dataset.itemId}:{}),...(target.dataset.raised===undefined?{}:{raised:target.dataset.raised==="true"}),aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,person:this._input("firer"),...(this._checked("carryMiss")?{carryMiss:true}:{}),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),...aimPart(this._input("targetType")),tire:this._input("tire",true)-1,searchlight:this._input("searchlightNumber",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount"),groundX:this._input("groundX",true),groundY:this._input("groundY",true)});},
         automatic: function(event,target) {return this._command("automatic",{itemId:target.dataset.itemId,person:this._input("firer"),groundRange:this._input("automaticGroundRange",true)});},
         damage: function() {return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true)});},
         damageCarrierSide: function() {const carrier=fittedCarrier(this.document.items.contents);if(!carrier)throw new Error("This vehicle has no car-top carrier.");return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true),carrier:carrier.id});},
@@ -1962,7 +1966,7 @@ function recordSheet(Base) {
         carTopCarrier:vehicle&&inspector?(panel=>panel.fitted||panel.carried.length||(panel.max&&worldPublications().has(CARRIER_SOURCE.publication))?{...panel,editable:mayAddEquipment(document,game.user)}:null)(carrierPanel(document.items.contents,{body:document.system.design.body,spaces:BODIES[document.system.design.body]?.[3]??0})):null,
         weaponPods:vehicle&&inspector?(pods=>pods.length||(worldPublications().has(POD_SOURCE.publication)&&bodyPodCapacity(document.system.design.body))?{pods,max:bodyPodCapacity(document.system.design.body),armorMax:POD_ARMOR_MAX,...((pair,top)=>({size:pair[0]?.size??1,armor:pair[0]?.armorMax??0,rocketOnly:pair[0]?.rocketOnly??false,ejection:pair[0]?.ejector??false,hasPair:pair.length>0,ejectable:pair.some(pod=>pod.ejector&&!pod.gone),
             canEject:pair.some(pod=>pod.ejector&&!pod.gone)||Boolean(top?.ejector&&!top.gone),top:{fitted:Boolean(top),size:top?.size??1,armor:top?.armorMax??0,rocketOnly:top?.rocketOnly??false,ejection:top?.ejector??false,ejectable:Boolean(top?.ejector&&!top.gone),turret:document.items.some(item=>item.system.kind==="turret"&&item.system.location!=="cargo")}}))(pods.filter(pod=>pod.side!=="top"),pods.find(pod=>pod.side==="top")),
-          weapons:pods.length?document.items.filter(item=>item.type==="weapon"&&item.system.location!=="cargo"&&!item.system.onSidecar&&!item.system.personal&&item.system.mount!=="turret").map(item=>({id:item.id,name:item.name,side:podded(item)?item.system.podSide:"",sides:pods.filter(pod=>!pod.gone&&pod.side!==item.system.podSide).map(pod=>pod.side)})):[]}:null)(podRows(document.items.contents)):null,
+          weapons:pods.length?document.items.filter(item=>item.type==="weapon"&&item.system.location!=="cargo"&&!item.system.onSidecar&&!item.system.personal&&!isTurretMount(item.system.mount)).map(item=>({id:item.id,name:item.name,side:podded(item)?item.system.podSide:"",sides:pods.filter(pod=>!pod.gone&&pod.side!==item.system.podSide).map(pod=>pod.side)})):[]}:null)(podRows(document.items.contents)):null,
         // Armored hubs (Compendium 1990 p. 85): one row for each outside wheel that faces a side, on the same terms.
         armoredHubs:vehicle&&inspector?(rows=>rows.some(row=>row.fitted)||worldPublications().has(HUB_SOURCE.publication)?rows:[])(hubRows(document.system.design,document.items.contents,ARMOR[document.system.design.armorType]?.[1]??1)):[],
         // Laser guidance (Compendium 1990 p. 83): the vehicle's lasers and rocket weapons, on the same terms.
@@ -2124,7 +2128,7 @@ function recordSheet(Base) {
         designStatus:stat?designStatus(stat.errors):"",
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof",...(slickAllowed||document.system.design.slick?["slick"]:[]),...(snowAllowed||document.system.design.snowTire?["snowTire"]:[]),"reversed",...(["streamlined","sloped"].filter(name=>shapeAllowed||document.system.design[name])),...(["lightFrame"].filter(name=>worldPublications().has(LIGHT_FRAME_SOURCE.publication)||document.system.design[name])),...(["platinumCatalysts","superconductors","extraCells"].filter(name=>(boostersAllowed&&!isGasEngine(document.system.design.plant))||document.system.design[name])),...(["highOutputCells"].filter(name=>(worldPublications().has(HIGH_OUTPUT_SOURCE.publication)&&/^(cycle|trike)/.test(document.system.design.body??"")&&!isGasEngine(document.system.design.plant))||document.system.design[name]))].filter(name=>!busChoices||busChoices.flag(name)).map(name=>({name,label:name==="highOutputCells"?"high-output cells":name==="slick"?"racing slick":name==="snowTire"?"snow tires":name==="sloped"?"sloped armor":name==="lightFrame"?"lightweight frame":name==="platinumCatalysts"?"platinum catalysts":name==="extraCells"?"extra power cells":name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),wheelMax:busChoices?busChoices.wheels:6,
         // A weapon bought for a long vehicle may go on the back half of a side (Compendium 1990 p. 64; issue #28).
-        purchaseMounts:vehicle?purchaseMounts(document.system.design.body).map(value=>({value,label:value==="turret"?"Turret":(text=>text[0].toUpperCase()+text.slice(1))(facingLabel(value,isLongBody(document.system.design.body)))})):[],
+        purchaseMounts:vehicle?vehiclePurchaseMounts(document.system.design.body).map(value=>({value,label:value==="turret"?"Turret":value===BACK_TURRET?"Back turret":(text=>text[0].toUpperCase()+text.slice(1))(facingLabel(value,isLongBody(document.system.design.body)))})):[],
         design:vehicle?document.system.design:null,
         weapon:document.documentName==="Item"&&document.type==="weapon"&&!personalItem, resourcesLocked:state.active&&!game.user.isGM||partStatsLocked(document,game.user),partStatsLocked:partStatsLocked(document,game.user),
         itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst","disposable","infrared","rocketPod"].map(name=>({name,checked:document.system[name]})):[]

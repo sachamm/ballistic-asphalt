@@ -20,7 +20,7 @@ import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS, areaLightShell, a
 import { flameSmoke, makesFlameSmoke } from "../rules/flame-smoke.mjs";
 import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
-import {LONG_FACINGS,bodyFacings,facingHalf,facingLabel,isLongBody,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
+import {LONG_FACINGS,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
 import { construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION,weaponSpacesByFacing } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
 import {builtTires} from "../rules/tire-change.mjs";
@@ -120,7 +120,7 @@ import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {pitCrewAction,pitStop,pitRefusal} from "./racing.mjs";
 import {startRace,endRace,correctRace,raceAtPhaseEnd} from "./race-laps.mjs";
 import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
-import {exposedTurret,requireWeaponMount,turretGunnerBonus,turretGunnerId,turretGunnerRefusal} from "../rules/turrets.mjs";
+import {BACK_TURRET,TURRET_MOUNTS,turretFace,aimedTurretPlace,exposedTurret,gunnerTurret,installedTurret,isTurretMount,turretPlace,requireWeaponMount,turretGunnerBonus,turretGunnerId,turretGunnerRefusal} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {startCrewOperation} from "./crew-operation.mjs";
@@ -136,10 +136,12 @@ import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
+import {driverInjuryHazards} from "./driver-injury.mjs";
 import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
 import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {cycleBalance,cycleDown,fallenRecord,markFallenRefusal,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
 import {walkCycle} from "./walk-cycle.mjs";
+import {gmFall} from "./personal-falls.mjs";
 import {climb,dropKnockedOut,noteKnockedOut} from "./climbing.mjs";
 import {bodyHeight,vehicleBodyHeight,climbedFeet,climbRange,fieldGround,fieldReachesClimber,inWayOfClimb,lowestPoint,reachTo} from "./climb-height.mjs";
 import {boardingAction,stopPickUp,finishBoarding,finishIgnition,jumpFromVehicle,linkedFoot} from "./boarding.mjs";
@@ -1932,11 +1934,16 @@ function hitInputs(actor,hit,state,exteriorBarrier=false) {
   if(!cargo.length&&designFor(actor).usedSpaces<designFor(actor).spaces)cargo.push({id:"empty:cargo",value:0});
   // The gunner in a gunner's turret is struck before its weapons when fire breaks through the top armor (Compendium
   // 1990 p. 82): a layer of their own ahead of the turret, and not among the crew inside for that hit.
-  const seated=!hit.collision&&(surface==="top"||hit.turret)?turretGunnerId(installed,actor.system.crew):"",seatedIndex=seated?crew.findIndex(entry=>entry.id===`crew:${seated}`):-1;
+  // A bus with two turrets (p. 64): a shot aimed at a turret strikes the one named; a hit through the top of a
+  // long bus reaches the turret on that half; any other top hit reaches the weapons of whatever turrets there are, as one group.
+  const bothTurrets=TURRET_MOUNTS.every(place=>installedTurret(installed,place));
+  const reached=hit.turret?[hit.turretPlace===BACK_TURRET?BACK_TURRET:"turret"]:bothTurrets&&isLongBody(data.design.body)?[isBackHalf(side)?BACK_TURRET:"turret"]:TURRET_MOUNTS;
+  const mannedTurret=gunnerTurret(installed);
+  const seated=!hit.collision&&(surface==="top"||hit.turret)&&mannedTurret&&reached.includes(turretPlace(mannedTurret))?turretGunnerId(installed,actor.system.crew):"",seatedIndex=seated?crew.findIndex(entry=>entry.id===`crew:${seated}`):-1;
   const cupola=seatedIndex<0?null:crew.splice(seatedIndex,1);
   const internals=[plants,crew,cargo,rearPlants].filter(group=>group.length);
   const face=f=>({plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax});
-  const turret=weapons("turret");
+  const turret=reached.flatMap(weapons);
   return {side,open:hit.amount>0&&Boolean(data.doors?.[side])&&!hit.collision,armorType:data.design.armorType,tireFireproof:Boolean(data.design.tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
     near:surface==="top"?turret:surface==="underbody"?[]:weapons(side),center:side==="rear"?[...internals].reverse():internals,far:surface==="underbody"?turret:surface==="top"?[]:weapons(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:exteriorBarrier,items,gear,turn:state.turn,...(pod?{pod}:{}),...(cupola?{cupola}:{})};
@@ -2788,7 +2795,9 @@ async function advancePhase(user,payload) {
       if(made){state=encounter();if(!state.active||payload.phase!==phaseKey(state))throw new Error("The phase has changed; refresh before advancing.");}
     }
     let settled=false;
-    while(state.pending.length){await resolveQueueHead(state,summaries);settled=true;}
+    // Each hit that injures a driver is a hazard of its own; one left by an interrupted attempt comes first.
+    summaries.push(...await injuredDrivers(state,true));
+    while(state.pending.length){await resolveQueueHead(state,summaries);settled=true;summaries.push(...await injuredDrivers(state,true));}
     if(settled)await clearHitRecords().catch(()=>{});
   };
   await settleQueue();
@@ -3006,11 +3015,23 @@ export async function execute(command,user) {
   const rolled=mechanicRolls;
   const result=await resolveCommand(command,user);
   const garage=typeof result==="string"&&mechanicRolls>rolled?garageToolsNote(command,user):null;
+  const injured=await injuryHazards();
   const fallen=await climberFalls();
   const dropped=OBSTACLE_ACTIONS.includes(command.action)?"":await helplessDrops(command.action);
-  if(typeof result==="string")return [result,garage,fallen,dropped].filter(Boolean).join(" ");
-  for(const report of [fallen,dropped])if(report)gmNotice(report);
+  if(typeof result==="string")return [result,garage,injured,fallen,dropped].filter(Boolean).join(" ");
+  for(const report of [injured,fallen,dropped])if(report)gmNotice(report);
   return result;
+}
+// The D2 hazard of an injured driver (Classic pp. 15 and 30). `queued`: at a phase end, after the phase's shots.
+// A queued hit stopped part-way finds the vehicle as it left it: the hazard waits until that hit is settled or discarded.
+const injuredDrivers=async(state,queued=false,reports=[])=>state.hitStarted&&state.pending?.length?reports:driverInjuryHazards(state,{sidecarAttached,control:(vehicle,difficulty,also)=>applyControl(vehicle,difficulty,2,state,undefined,{also,queued,aloft:offGround(vehicle.system.turnState)})},reports);
+// Whatever a command did to a driver, the hazard follows before the next command. The command itself is done, so a
+// hazard that could not be saved is only reported, and rolled after the next command.
+async function injuryHazards() {
+  const reports=[];
+  try{await injuredDrivers(encounter(),false,reports);}
+  catch(error){gmNotice(`A driver's injury hazard was not applied: ${failureText(error)}.`);reports.push("A driver's injury hazard was not applied (the GM has the reason).");}
+  return reports.join(" ");
 }
 // Whatever a command did to a climber, one it left knocked out part of the way up falls before the next command.
 async function climberFalls() {
@@ -3132,6 +3153,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="personalFlare")return personalFlare(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,rejectionText});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
   if(["door","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
+  if(action==="fallPerson")return gmFall(actor,payload,encounter(),user,pedestrianDeps());
   if(action==="climb")return climb(actor,payload,encounter(),user,{climbables:person=>climbablesAt(person,encounterScene(encounter()),{tokenPose}),blocker:(person,from,to)=>{const token=linkedFoot(person,encounterScene(encounter()));return token?inWayOfClimb(token,from,to,{tokenPose}):null;},...pedestrianDeps()});
   if(action==="walkCycle")return walkCycle(actor,payload,encounter(),user,{tokenFor,tokenPose,occupants,offGround,phaseKey,localState,saveEncounter,processZones,afterMove:processPedestrianZones,refresh:refreshHandlingEquipment});
   if(action==="stopPickUp")return stopPickUp(actor,payload,encounter(),user);
@@ -3395,7 +3417,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // Read the blade after the handling refresh: a working front brush blade
     // mows the small tree down with no hazard roll and no document write. Only
     // forward travel meets the tree with the front; reversing takes the hazard.
-    if(smallTree&&actor.system.speed>0&&brushcutterClearsSmallTree(actor.items.contents))return `${actor.name}: the front brush blade mows down the small tree; no D${difficulty} hazard.`;
+    if(smallTree&&actor.system.speed>0&&brushcutterClearsSmallTree(actor.items.contents))return `${actor.name}: the brushcutter mows down the small tree; no D${difficulty} hazard.`;
     return applyControl(actor,difficulty,2,state,headingOfTravel(actor,local.heading));
   }
   if(action==="jumpTakeoff"){const {counter,ramp}=takeoffRequest(actor,payload);
@@ -3437,7 +3459,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
-    if(weapon.system.mount==="turret"&&!weapon.system.automatic)throw new Error("A rotating mount cannot use automatic fire.");
+    if(isTurretMount(weapon.system.mount)&&!weapon.system.automatic)throw new Error("A rotating mount cannot use automatic fire.");
     // Compendium 1990, p. 79: a streamer on automatic fires at once and then each turn in that same phase. That timing is not built.
     if(cloudStreamer(weapon.system)&&!weapon.system.automatic)throw new Error("A cloud streamer's automatic fire is not supported yet; fire it by hand.");
     // Neither has an automatic shot: a shell has no line to fire along, and thrown mines need a chosen square (Compendium 1990, p. 77).
@@ -3520,11 +3542,11 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
     const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,travelling,{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(skid?{kind:"bend",angle:Math.min(90,Math.abs(skid.angle))}:payload)})}`:"";
     // A move that reached a fixed obstacle on the ground: the game resolves the crash (issue #22). The maneuver's own
-    // control roll comes first, at the speed and heading of the maneuver; a vehicle that lost control in it is not
-    // driven on into the obstacle by the game, and the GM resolves that contact.
+    // control roll comes first, at the speed and heading of the maneuver. A vehicle that lost control in it, or on
+    // the way, still has the crash resolved; it is only not turned along the face.
     let struck=null;
-    if(!airborne&&zoneOutcome.obstacle&&!(travel&&!travel.ground)&&JSON.stringify(actor.system.turnState?.crash??null)===crashAtMove) {
-      const crash=struck=await strikeObstacle(actor,token,travel?.ground??path,zoneOutcome,state,user);
+    if(!airborne&&zoneOutcome.obstacle&&!(travel&&!travel.ground)) {
+      const crash=struck=await strikeObstacle(actor,token,travel?.ground??path,zoneOutcome,state,user,null,JSON.stringify(actor.system.turnState?.crash??null)!==crashAtMove);
       // Resolved here, so the contact's own line no longer sends the GM to the collision tools.
       if(crash.resolved)road.forEach((text,index)=>{if(text.startsWith(`${actor.name}, ${zoneOutcome.obstacle.name}`))road[index]=text.replace("; resolve it with the collision tools","");});
       road.push(...crash.reports);
@@ -4247,7 +4269,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
     const ray=automaticSolution?.ray??{...first,...muzzle,rotation:lineHeading(muzzle,impact,outward)};
     // A turret weapon may fire over a shorter vehicle at a taller target, at -2 (Catalog From Hell p. 154). A miss that
     // carries on does not, and neither does a guided missile already in flight.
-    const {over}=requireOpenLine({source,target:ground?null:target,ray,range:automaticSolution?.range??lineLength(muzzle,impact),state,poseOf,except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source),turret:!missile&&passed===null&&data.mount==="turret"});
+    const {over}=requireOpenLine({source,target:ground?null:target,ray,range:automaticSolution?.range??lineLength(muzzle,impact),state,poseOf,except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source),turret:!missile&&passed===null&&isTurretMount(data.mount)});
     // Firing over a vehicle costs 2; a part beyond the weapon's range can't be hit at all.
     return {impact:{...second,...impact},obscured,range,distance,ray,over,worse:distance>(data.maxRange??Infinity)?2:over?1:0};
   });
@@ -4298,8 +4320,12 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
   // A pod on top is aimed at as a turret is (Compendium 1990 p. 83).
-  const topPod=payload.targetType==="turret"&&!ground&&!pedestrian&&!exposedTurret(target.actor.items.contents)?workingPodOn(target.actor.items.contents,POD_TOP):null;
-  if(payload.targetType==="turret"&&!topPod&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
+  // A shot that names one of a bus's turrets is at that turret or nothing; only an unnamed one falls to a top pod.
+  const namedTurret=payload.targetType==="turret"&&!ground&&!pedestrian&&payload.turretPlace!==undefined?choice(payload.turretPlace,TURRET_MOUNTS,"turret"):undefined;
+  const topPod=payload.targetType==="turret"&&namedTurret===undefined&&!ground&&!pedestrian&&!exposedTurret(target.actor.items.contents)?workingPodOn(target.actor.items.contents,POD_TOP):null;
+  // Which of a bus's two turrets the shot is aimed at: the one named, or the first that can be seen.
+  const turretAimed=payload.targetType==="turret"&&!topPod&&!ground&&!pedestrian?aimedTurretPlace(target.actor.items.contents,namedTurret):null;
+  if(payload.targetType==="turret"&&!topPod&&!turretAimed)throw new Error(namedTurret===BACK_TURRET?"The target has no exposed turret toward the back of its top.":"The target has no exposed installed turret.");
   const trikeTopAutoTurret=trikeTopShot&&exposedTurret(target.actor.items.contents);
   const previousTurn=`${state.id}:${state.turn-1}`;
   // A miss that carries on wasn't aimed at this target, so it earns no sustained fire.
@@ -4315,7 +4341,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic,targetToken:ground?null:target,scene:source.parent});
   lit.night=radarSight(lit.night,sensors);
   // Sloped armor (Compendium 1990 p. 51): -1 to hit the body or a turret, unless the facing aimed at has no armor left.
-  const slopeFace=ground||pedestrian||targetingSidecar?null:target.actor.system.armor?.[payload.targetType==="turret"?"top":side];
+  const slopeFace=ground||pedestrian||targetingSidecar?null:target.actor.system.armor?.[payload.targetType==="turret"?turretFace(target.actor.system.design.body,turretAimed):side];
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
   const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope});
@@ -4350,7 +4376,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   }
   const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
   const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
-  return keyed({round,...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  return keyed({round,...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -4407,7 +4433,7 @@ async function rollShot(shot,state,{beam=false}={}) {
 // `count` attacks on one target, with their damage.
 async function strike(shot,count,state,{beam=false}={}) {
   // The weapon as planned: its key's record, not the live item.
-  const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,lightTarget,rackTarget,stationTarget,carrierTarget,rider,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
+  const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,turretPlace:aimedPlace,aimedFace,lightTarget,rackTarget,stationTarget,carrierTarget,rider,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
   const attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
   // A guided rocket rolls two dice with no modifiers when the beam is on the target, and cannot hit without it.
   const guided=guidedRocket(data);
@@ -4452,7 +4478,7 @@ async function strike(shot,count,state,{beam=false}={}) {
     // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
     if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||attack.pod==="pod"})==="none"){harmless++;continue;}
     damage+=amount;
-    hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(stationTarget?{station:stationTarget.id}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
+    hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?aimedFace??"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(aimedPlace===BACK_TURRET&&payload.targetType==="turret"&&!topPod?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(stationTarget?{station:stationTarget.id}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders,half:explosiveRound(data)});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
@@ -5038,7 +5064,7 @@ async function automaticFire(state) {
     const token=encounterCounters(actor,state)[0];if(!token)continue;
     const dropDue=()=>movementSchedule(actor.system.speed)[state.phase-1]||(actor.system.speed===0&&state.phase===5);
     // Scheduling eligibility, also read again in each shot's commit check.
-    const eligible=weapon=>!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&weapon.system.mount!=="turret"&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
+    const eligible=weapon=>!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&!isTurretMount(weapon.system.mount)&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
     // Its ammunition, power or rockets, read again at the commit as well.
     const ready=weapon=>weapon.system.kind==="laser"?beamPowerWorking(actor.items.contents)&&actor.system.power.value>=shotPower(weapon.system):ammunitionSupply(weapon.system).ammunition.value>0&&(!weapon.system.rocketPod||rocketPodSize(weapon.system.durability.value,weapon.system.rockets)>0);
     const dropped=weapon=>DROPPED_KINDS.includes(weapon.system.kind);
@@ -5334,7 +5360,7 @@ export function fixedObstaclePreview(actor,{tokenUuid,mode="obstacle",...selecti
     const {obstacle,selected,ramplate}=planFixedObstacleCollision(actor,source,selection,state,mode);
     const speed=Math.abs(actor.system.speed),design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight);
     const initial=ditch?ditchFallCollision({speed,weight:mass.mass,widthFeet:obstacle.widthFeet,hasRamp:Boolean(obstacle.hasRamp)}):rubble?rubbleCollision({type:selected.type,speed,weight:mass.mass}):obstacle.kind==="crashBarrier"?crashBarrierCollision({type:selected.type,speed,weight:mass.mass,ramplate}):fixedObstacleCollision({type:selected.type,speed,weight:mass.mass,dp:obstacle.dp,obstacleDm:selected.obstacleDm,wall:obstacle.wall??null,ramplate});
-    const dice=`impact damage ${ramFormula(initial.dice)}, rolled when resolved`,barrierRam=ramplate?"; the front ramplate halves the vehicle's damage again":"",ram=ramplate?"; the front ramplate doubles the damage to the obstacle and halves the vehicle's":"";
+    const dice=`impact damage ${ramFormula(initial.dice)}, rolled when resolved`,barrierRam=ramplate?"; the front ram plate halves the vehicle's damage again":"",ram=ramplate?"; the front ram plate doubles the damage to the obstacle and halves the vehicle's":"";
     return {ready:true,text:rubble?`Ready: ${selected.type} collision with ${obstacle.name} (rubble, does not break) on the ${selected.sideName} facing at ${speed} mph; ${dice}.`:ditch?`Ready: falls into ${obstacle.name} (${obstacle.widthFeet} ft) and hits the far wall head-on with the ${selected.sideName} facing at ${speed} mph; ${dice}.`:obstacle.kind==="crashBarrier"?`Ready: ${selected.type} collision with ${obstacle.name} (crash barrier, does not break) on the ${selected.sideName} facing at ${speed} mph; ${dice}, halved${barrierRam}.`:`Ready: ${selected.type} collision with ${obstacle.name}${obstacle.wall?` (${ARENA_WALL_LABELS[obstacle.wall]}, ${obstacle.dp} DP, which a crash doesn't lower)`:""} on the ${selected.sideName} facing at ${speed} mph${selected.obstacleDmLabel?`, obstacle DM ${selected.obstacleDmLabel}`:""}; ${dice}${ram}.`};
   } catch(error) {return {ready:false,text:rejectionText(error)+"."};}
 }
@@ -5353,7 +5379,7 @@ async function collideFixedObstacle(actor,payload,state,user,mode="obstacle",{au
 const OBSTACLE_SLIDE_CLEARANCE_PX=1;
 // In the air (aloft: the fall and how far along it the contact came) the same applies, except that what the slide
 // meets is judged by the vehicle's height, and a vehicle already tumbling out of control is not turned along a face.
-async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null) {
+async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null,tumbling=false) {
   const {regionId,name}=outcome.obstacle,at=outcome.end,shape={...tokenPose(token),pose:at};
   // The way it travelled: the line from where the move began to where it met the object, which is not the way a
   // drifting counter faces. A move that had not left its place uses its facing.
@@ -5381,11 +5407,17 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null) {
   reports.unshift(`${actor.name}, ${name}: ${what}; the counter is placed where it met the obstacle`);
   // A scrape slides on only along a face still standing, at the speed kept, by a vehicle still under control.
   let holds;try{holds=Boolean(fixedObstacleRegion(token,regionId));}catch{holds=true;}
-  if(impact.type!=="sideswipe"||!holds||actor.system.speed!==speedBefore||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){settled();return {resolved:true,reports,travelled};}
-  if(aloft&&(aloft.tumbling||crashBefore!=="null")){settled();reports.push(`${actor.name} is tumbling out of control, so it is not turned along ${name}: its move ends there`);return {resolved:true,reports,travelled};}
-  const rest=Math.hypot(path.at(-1).x-at.x,path.at(-1).y-at.y),[start,end]=slideAlongFace(shape,impact,rest,{clearance:OBSTACLE_SLIDE_CLEARANCE_PX/shape.scale,reversing:speedBefore<0});
-  const blocked=slideBlock(token,[start,end],region,state,shape);
-  if(blocked){reports.push(`${actor.name}: the slide along ${name} is not made (${blocked}); the GM places the counter`);return {resolved:true,reports,travelled};}
+  if(impact.type!=="sideswipe"||!holds){settled();return {resolved:true,reports,travelled};}
+  if(tumbling||aloft&&(aloft.tumbling||crashBefore!=="null")){settled();reports.push(`${actor.name} is ${aloft?"tumbling ":""}out of control, so it is not turned along ${name}: its move ends there`);return {resolved:true,reports,travelled};}
+  if(actor.system.speed!==speedBefore||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){settled();return {resolved:true,reports,travelled};}
+  const rest=Math.hypot(path.at(-1).x-at.x,path.at(-1).y-at.y),[start,full]=slideAlongFace(shape,impact,rest,{clearance:OBSTACLE_SLIDE_CLEARANCE_PX/shape.scale,reversing:speedBefore<0});
+  // Something in the way of the slide stops it short (Sacha, 2026-12-25: what the game can work out is not left to
+  // the GM). With no room even to turn along the face, the counter stays where it met the object.
+  const later=part=>aloft.fraction+(1-aloft.fraction)*part,block=slideBlock(token,[start,full],region,state,shape,aloft&&(part=>fallBody(token,aloft.fall,later(part))));
+  if(block&&!block.upTo){settled();reports.push(block.unread?`${actor.name}: the way along ${name} could not be checked (${block.reason}), so the counter stays where it met it. The GM may move the counter`:`${actor.name}: ${block.reason}, so there is no room to turn along ${name}; the counter stays where it met it. The GM may move the counter`);return {resolved:true,reports,travelled};}
+  const end=block?block.upTo:full;
+  // The part of the planned slide actually made: the fall's heights run on only that far.
+  const covered=rest>0?Math.hypot(end.x-start.x,end.y-start.y)/rest:1;
   try {
     await updatePose(token,end,shape.scale);
     // Read back: a slide the counter did not make touches nothing along it.
@@ -5393,16 +5425,17 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null) {
     if(Math.hypot(now.x-end.x,now.y-end.y)>savedPositionTolerance(shape.scale)||Math.abs(((now.rotation-end.rotation)%360+540)%360-180)>1e-6)throw new Error("the counter did not move to the end of the slide");
     const slid={};
     // The rest of the fall is spent on the slide: its heights run on from the height at contact.
-    const later=part=>aloft.fraction+(1-aloft.fraction)*part,rest0=aloft?{...aloft.fall,feetAt:part=>aloft.fall.feetAt(later(part)),...(aloft.fall.heightAt?{heightAt:part=>aloft.fall.heightAt(later(part))}:{})}:null,moved={};
+    const rest0=aloft?{...aloft.fall,feetAt:part=>aloft.fall.feetAt(later(part*covered)),...(aloft.fall.heightAt?{heightAt:part=>aloft.fall.heightAt(later(part*covered))}:{})}:null,moved={};
     const along=rest>0?(aloft?await fallContacts(actor,token,{air:[start,end],fall:rest0},state,{...aloft.options,placed:moved}):await processZones(actor,token,[start,end],state,slid)):[];
     if(moved.end)slid.end=moved.end;
-    if(slid.halted||slid.end&&(slid.end.x!==end.x||slid.end.y!==end.y))await updatePose(token,slid.end,shape.scale);
+    const earlier=Boolean(slid.halted||slid.end&&(slid.end.x!==end.x||slid.end.y!==end.y));
+    if(earlier)await updatePose(token,slid.end,shape.scale);
     Object.assign(outcome,{halted:slid.halted??null,end:slid.end??end});
     // What the slide met may have changed the encounter (a mine gone off, a field's record): keep it.
     if(rest>0)await saveEncounter(state);
     const stop=slid.end??end;travelled.push(start,stop);
     const went=rest>0?Math.hypot(stop.x-start.x,stop.y-start.y):0;
-    reports.push(`${actor.name} is turned along ${name} and slides ${Math.round(went*100)/100} in. along it`,...along);
+    reports.push(`${actor.name} is turned along ${name} and slides ${Math.round(went*100)/100} in. along it${block&&!earlier?`, stopping short: ${block.reason}. The GM may move the counter`:""}`,...along);
   } catch(error){
     // Wherever the counter was left, the GM finishes the placement: the halt stays recorded.
     try{outcome.end=tokenPose(token).pose;}catch{}
@@ -5410,14 +5443,20 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null) {
   }
   return {resolved:true,reports,travelled};
 }
-// What stops a slide before it is made: the obstacle itself or another vehicle in the way. Null when clear.
-function slideBlock(token,slide,region,state,{length,width}) {
-  const samples=sampleMovementPath(slide);
-  if(samples.some(pose=>polygonsOverlapInterior(counterCorners(pose,length,width),region.points)))return "the obstacle is in the way";
-  try {
-    const other=vehiclesNear(token,state).find(entry=>!entry.airborne&&samples.some(pose=>overlaps(counterCorners(pose,length,width),counterCorners(entry.pose,entry.length,entry.width))));
-    return other?`${other.document.hidden?"another counter":other.name} is in the way`:null;
-  } catch(error){return rejectionText(error);}
+// What stops a slide: the obstacle itself or another vehicle in the way. Null when the whole slide is clear; else
+// the reason and how far the counter gets (upTo, the last clear place; null when it cannot even turn along the face).
+// In the air (bodyAt gives the falling body at each part of the slide) only a vehicle at its height is in the way.
+const SLIDE_STEP_IN=0.02;
+function slideBlock(token,[start,end],region,state,{length,width},bodyAt=null) {
+  const steps=Math.max(1,Math.ceil(Math.hypot(end.x-start.x,end.y-start.y)/SLIDE_STEP_IN)),at=index=>({x:start.x+(end.x-start.x)*index/steps,y:start.y+(end.y-start.y)*index/steps,rotation:start.rotation});
+  let others;try{others=vehiclesNear(token,state).filter(entry=>bodyAt||!entry.airborne);}catch(error){return {reason:rejectionText(error),upTo:null,unread:true};}
+  for(let index=0;index<=steps;index++) {
+    const corners=counterCorners(at(index),length,width);
+    const other=others.find(entry=>overlaps(corners,counterCorners(entry.pose,entry.length,entry.width))&&(!bodyAt||heightsMeet(bodyAt(index/steps),{elevation:entry.elevation??0,...entry.fall},entry.height)));
+    const reason=polygonsOverlapInterior(corners,region.points)?"the obstacle is in the way":other?`${other.document.hidden?"another counter":other.name} is in the way`:null;
+    if(reason)return {reason,upTo:index?at(index-1):null};
+  }
+  return null;
 }
 async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automatic=false,moving={}) {
   if(!automatic)requireGM(user);
@@ -5505,7 +5544,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
   const objectState=ditch?"the far wall does not break":rubble?"the rubble does not break":barrier?"the barrier does not break":obstacle.wall?"an arena wall's DP is not lowered":result.destroyed?"destroyed":`${result.remainingDp} DP left`;
   // Report the signed modified roll, any spike die and the combined total used.
   const signedReport=`${formula}${damage.dice.length?` [${damage.dice.join(", ")}]`:""} = ${signedRoll}`;
-  const impact=`impact ${signedReport}${spikes?`; bumper spikes ${rollReport("1d6",spikes)}`:""}${spikes||signedRoll<0?`; combined ${combined}`:""}${ramplate?"; front ramplate":""}`;
+  const impact=`impact ${signedReport}${spikes?`; bumper spikes ${rollReport("1d6",spikes)}`:""}${spikes||signedRoll<0?`; combined ${combined}`:""}${ramplate?"; front ram plate":""}`;
   const hit={side:selected.side,amount:result.vehicleDamage,collision:true,cause:"ram"};
   let prepared;
   try{prepared=await prepareVehicleDamage(actor,hit,state,{exteriorBarrier:true});}
@@ -5680,13 +5719,13 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
   if(!encounterKept())throw new Error(`The encounter changed while the collision record was being saved, so another change may have been saved over. ${stale()}`);
   if(ditch)return `${actor.name} falls into ${obstacle.name} (${obstacle.widthFeet} ft) and hits the far wall head-on at ${result.collisionSpeed} mph on the ${selected.sideName}; ${impact}; ${result.vehicleDamage} damage taken, the full ram damage for its speed (the wall does not break). The vehicle stops in the ditch. Final speed 0 mph, D${result.hazard} hazard.${stunReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new fall. The GM positions the counter and adjudicates getting out of the ditch.`;
   if(rubble)return `${actor.name}, ${selected.type} with ${obstacle.name} (rubble): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.vehicleDamage} damage taken, all the ram damage it gives (the rubble does not break). ${result.stopped?"The vehicle stops against the rubble":"The vehicle finishes the phase sliding along the rubble"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${stunReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision.`;
-  if(barrier)return `${actor.name}, ${selected.type} with ${obstacle.name} (crash barrier): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.vehicleDamage} damage taken, ${ramplate?"a quarter of":"half"} the ${result.damageGiven} of its crash damage, rounded down${ramplate?": half for the barrier and half again for the front ramplate":""} (the barrier does not break). ${result.stopped?"The vehicle stops dead against the barrier":"The vehicle finishes the phase sliding along the barrier"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${stunReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision. The GM positions the counter.`;
+  if(barrier)return `${actor.name}, ${selected.type} with ${obstacle.name} (crash barrier): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.vehicleDamage} damage taken, ${ramplate?"a quarter of":"half"} the ${result.damageGiven} of its crash damage, rounded down${ramplate?": half for the barrier and half again for the front ram plate":""} (the barrier does not break). ${result.stopped?"The vehicle stops dead against the barrier":"The vehicle finishes the phase sliding along the barrier"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${stunReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision. The GM positions the counter.`;
   // An arena wall keeps its Region and DP; a breach or break-through is reported for the GM.
-  if(obstacle.wall)return `${actor.name}, ${selected.type} with ${obstacle.name} (${ARENA_WALL_LABELS[obstacle.wall]}): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.damageGiven} damage given${ramplate?` (doubled by the front ramplate before rounding down; ${result.normalDamage} without it)`:""}, ${result.vehicleDamage} taken by the vehicle${ramplate?" (half its share without the ramplate, rounded down)":""}. ${arenaWallCrashNote({name:obstacle.name,wall:obstacle.wall,dp:obstacle.dp,breach:result.breach,breakThrough:result.breakThrough})} ${result.stopped?"The vehicle stops":"The vehicle finishes the phase sliding along it"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${stunReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision. The GM positions the counter.`;
+  if(obstacle.wall)return `${actor.name}, ${selected.type} with ${obstacle.name} (${ARENA_WALL_LABELS[obstacle.wall]}): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.damageGiven} damage given${ramplate?` (doubled by the front ram plate before rounding down; ${result.normalDamage} without it)`:""}, ${result.vehicleDamage} taken by the vehicle${ramplate?" (half its share without the ram plate, rounded down)":""}. ${arenaWallCrashNote({name:obstacle.name,wall:obstacle.wall,dp:obstacle.dp,breach:result.breach,breakThrough:result.breakThrough})} ${result.stopped?"The vehicle stops":"The vehicle finishes the phase sliding along it"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${stunReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision. The GM positions the counter.`;
   const outcome=result.destroyed
     ?`${obstacle.name} is destroyed and its fixed-obstacle tag is removed${selected.type==="head-on"?`; the vehicle continues at its Temporary Speed against obstacle DM ${selected.obstacleDmLabel}`:""}`
     :`${obstacle.name} has ${result.remainingDp} DP left; ${result.stopped?"the vehicle stops":"the vehicle finishes the phase sliding along it"}`;
-  return `${actor.name}, ${selected.type} with ${obstacle.name}: ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${ramplate?`${result.damageGiven} damage given (doubled by the front ramplate before rounding down; ${result.normalDamage} without it), ${result.objectDamage} taken by ${obstacle.name} and ${result.vehicleDamage} by the vehicle (half its share without the ramplate, rounded down)`:`${result.damageGiven} damage given, ${result.vehicleDamage} taken by each`}. ${outcome}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${stunReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}).${result.destroyed?"":" Continued contact is recorded and will not count as a new collision."} The GM positions the counter.`;
+  return `${actor.name}, ${selected.type} with ${obstacle.name}: ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${ramplate?`${result.damageGiven} damage given (doubled by the front ram plate before rounding down; ${result.normalDamage} without it), ${result.objectDamage} taken by ${obstacle.name} and ${result.vehicleDamage} by the vehicle (half its share without the ram plate, rounded down)`:`${result.damageGiven} damage given, ${result.vehicleDamage} taken by each`}. ${outcome}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${stunReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}).${result.destroyed?"":" Continued contact is recorded and will not count as a new collision."} The GM positions the counter.`;
 }
 // Drop recorded contacts whose counters have separated or left the scene, so
 // a later meeting of the same vehicles is resolved as a new collision.
@@ -5739,7 +5778,7 @@ function aimDrop(actor,weapon,payload,state,user,docs) {
   if(charge){const offset=burstChargeOffset(fired.mount,length,width),at=counterPoint(pose,offset.forward,offset.right);return keyed({round,type:"drop",weapon,token,scale,pose,center:{x:at.x,y:at.y},zoneLength:0,zoneWidth:0,kind,mount:fired.mount,effect:null,inWater:false,waterNames:"",charge});}
   const {length:zoneLength,width:zoneWidth}=droppedFieldSize(fired);
   let mount=fired.automatic?"rear":fired.mount;
-  if(mount==="turret")mount=choice(payload.dropMount??"rear",["front","rear","left","right","top","underbody"],"drop direction");
+  if(isTurretMount(mount))mount=choice(payload.dropMount??"rear",["front","rear","left","right","top","underbody"],"drop direction");
   if(actor.system.speed<0)mount=mount==="front"?"rear":mount==="rear"?"front":mount;
   const stationary=actor.system.speed===0;
   const forward=mount==="rear"?-(length/2+zoneLength/2):mount==="front"?length/2+(stationary?zoneLength/2:-zoneLength/2):stationary?0:-zoneLength/2;

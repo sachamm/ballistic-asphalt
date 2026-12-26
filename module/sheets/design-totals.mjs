@@ -24,7 +24,7 @@ const CAUSES=[
   [/^Interior space/,["body",EQUIPMENT]],
   [/^Allocate one driver|^This racing body seats/,[CREW]],
   [/^Cycles use front and rear armor/,["armor",EQUIPMENT]],
-  [/^Bumper spikes need armor|^A brush blade needs front armor/,["armor",EQUIPMENT]]
+  [/^Bumper spikes need armor|^A brushcutter needs front armor/,["armor",EQUIPMENT]]
 ];
 const CYCLE_FACES=["left","right","top","underbody"];
 

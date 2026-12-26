@@ -13,6 +13,7 @@ import {wornArmoredVest,wornFlakJacket,personalInterception} from "../rules/pers
 import {wornPortableKit,fieldRadioItem,packBatteryItem,backUnitStrikeOn,batteryFireChecks} from "../rules/personal-gear.mjs";
 import {activeTripodShield,tripodShieldInterception} from "../rules/personal-tripods.mjs";
 import {stepDone,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
+import {drivenVehicle} from "./driver-injury.mjs";
 import {savePerson,tryPerson} from "./person-update.mjs";
 const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
@@ -71,13 +72,15 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   const protectedHit=protectedPersonalInjury(person.system,amount,{bypassArmor,physicalImpact,vehicleFire,fireRoll:protectionRoll??6});
   const result=injury({health:person.system.health.value,armor:person.system.bodyArmor.value,...protectedHit});
   const medical=copy(person.system.medical);
+  // A driver's lost DP is a hazard for the vehicle (Classic pp. 15 and 30), rolled once this injury is saved.
+  const driving=result.loss>0||fatal?drivenVehicle(person,state)?.uuid:null;
   if(fatal){result.health=Math.min(-1,result.health);result.armor=0;}
   if(result.loss>0||fatal) {
     medical.responsive=false;medical.carriedDays=0;
     if(person.system.health.value>0&&result.health<=0)Object.assign(medical,{injury:state.active?{encounter:state.id,at:phaseStamp(state)}:null,attempted:false,stable:false});
     if(result.health<0||fatal)medical.dead=true;
   }
-  if(result.loss>0||result.absorbed>0||fatal||protectionRoll!==null||shieldReport||suitReport||kitReport||jacketReport||vestReport)medical.log=[...(medical.log??[]),{action:"injury",cause,amount:incoming,applied:protectedHit.amount,protectionRoll,shieldReport,suitReport,kitReport,...(jacketReport?{jacketReport}:{}),vestReport,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state)}];
+  if(result.loss>0||result.absorbed>0||fatal||protectionRoll!==null||shieldReport||suitReport||kitReport||jacketReport||vestReport)medical.log=[...(medical.log??[]),{action:"injury",cause,amount:incoming,applied:protectedHit.amount,protectionRoll,shieldReport,suitReport,kitReport,...(jacketReport?{jacketReport}:{}),vestReport,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state),...(driving?{driving}:{})}];
   const down=result.health<2&&person.system.onFoot!==false&&person.system.pedestrian?.encounter;
   const worn=person.items.get(person.system.wornArmor);
   if(worn?.system.kind==="personalArmor")change(worn,{"system.durability.value":result.armor});

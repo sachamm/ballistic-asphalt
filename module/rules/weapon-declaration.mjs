@@ -20,7 +20,7 @@ export const DECLARATION_CLASSES=Object.freeze({
   unclassified:"Unclassified weapon"
 });
 const CLASS_ORDER=Object.keys(DECLARATION_CLASSES);
-const LOCATION_ORDER=[...FACINGS,"turret"];
+const LOCATION_ORDER=[...FACINGS,"turret","turretBack"];
 const SORT_ORDER=[...LOCATION_ORDER,"unrecorded"];
 
 // Kinds whose pp. 55-56 heading needs no further evidence.
@@ -79,7 +79,7 @@ function declaredLocation(data) {
   return {mount,sidecar:data.onSidecar===true};
 }
 
-const portLocation=({mount,sidecar})=>`${sidecar?"sidecar ":""}${mount==="unrecorded"?"unrecorded location":mount}`;
+const portLocation=({mount,sidecar})=>`${sidecar?"sidecar ":""}${mount==="unrecorded"?"unrecorded location":mount==="turretBack"?"back turret":mount}`;
 
 // The declared port of each record, aligned with the input: null for a record
 // that is not declared. Personal and packed weapons are not vehicle weapons.
@@ -91,8 +91,9 @@ export function declaredWeaponPorts(items) {
   const systems=entries.filter(Boolean);
   // Turret weapons are hidden only when every installed turret on their hull
   // (main vehicle or sidecar) is a lowered pop-up turret, whatever the item order.
-  const turretHidden=sidecar=>{
-    const turrets=systems.filter(({type,data})=>type!=="weapon"&&data.kind==="turret"&&data.location!=="cargo"&&(data.onSidecar===true)===sidecar);
+  // A bus's back turret hides only its own weapons, and its front turret only its own.
+  const turretHidden=(sidecar,place)=>{
+    const turrets=systems.filter(({type,data})=>type!=="weapon"&&data.kind==="turret"&&data.location!=="cargo"&&(data.onSidecar===true)===sidecar&&(data.mount==="turretBack")===(place==="turretBack"));
     return turrets.length>0&&turrets.every(({data})=>data.popUp===true&&data.turretRaised!==true);
   };
   return entries.map(entry=>{
@@ -102,7 +103,7 @@ export function declaredWeaponPorts(items) {
     // An explicit zero (or negative) quantity records no weapon.
     if(Number.isInteger(data.quantity)&&data.quantity<=0)return null;
     const {mount,sidecar}=declaredLocation(data);
-    if(mount==="turret"&&turretHidden(sidecar))return null;
+    if((mount==="turret"||mount==="turretBack")&&turretHidden(sidecar,mount))return null;
     const category=weaponDeclarationClass(data);
     // A pod is one launcher item however many rockets it releases.
     const count=Number.isInteger(data.quantity)?data.quantity:1;

@@ -16,6 +16,11 @@ must describe the same explicit manual flow. Retain the ordinary/impact/fire kin
 values (`ordinary`, `impact`, `environmentalFire`, `vehicleFire`, `flamethrower`)
 and existing Bypass protective equipment behavior.
 
+**Later change (issue #15).** A separate control, **Fall from a height**, now rolls
+a fall's damage from its height ("Falling damage to people" in
+[rules-sources.md](rules-sources.md)). The amount and kind described here are
+unchanged, for an amount the GM has already decided.
+
 ## Action-specific input admission
 
 Add `injurePerson` to the existing action-number registry with one required key,
