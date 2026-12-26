@@ -32,7 +32,7 @@ import {BASE_FACINGS,CAB_FACINGS,bodyFacings,isBackHalf,isBedFacing,isLongBody,t
 import {CAB_DOORS_COST,BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,TRUCK_ENGINE_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed,TRUCKS_OFFERED,TRUCK_CABS,TRUCK_REFUSED_KINDS,TRUCK_NEEDS_TRUCK_PLANT,OPEN_BED_BOX_SPACES,TIPPER_WEAPON_SPACES,CREW_SPACES,isTruckCab,truckCabRow,truckBedSums,openBedBoxSums} from "./oversized.mjs";
 import {BOATS_OFFERED,BOAT_HULLS,WATERCRAFT_FRAMES,BOAT_PLANTS,BOAT_LOCKED,BOAT_TURRET_CAPACITY,isBoatHull,isWatercraftFrame,isWaterBody,isBoatPlant,boatBodyRow,watercraftBodyRow,builtBoat,boatDesign,watercraftDesign,boatWeaponMountError} from "./boats.mjs";
 import {HOVERCRAFT_OFFERED,HOVER_BODIES,HOVER_LOCKED,HOVER_TURRET_CAPACITY,isHoverBody,isOversizedHover,hoverBodyRow,hoverDefaultPlant,builtHovercraft,hoverDesign,hoverWeaponMountError} from "./hovercraft.mjs";
-import {HELICOPTERS_OFFERED,HELICOPTER_BODIES,HELICOPTER_PLANTS,HELICOPTER_LOCKED,HELICOPTER_TURRET_CAPACITY,GRASSHOPPER_SPEC,isHelicopterBody,isHelicopterPlant,helicopterBodyRow,helicopterDefaultPlant,builtHelicopter,helicopterDesign,grasshopperSpec,helicopterWeaponMountError} from "./helicopters.mjs";
+import {HELICOPTERS_OFFERED,HELICOPTER_BODIES,HELICOPTER_PLANTS,HELI_BATTERY_UNITS,HELICOPTER_LOCKED,HELICOPTER_TURRET_CAPACITY,GRASSHOPPER_SPEC,isHelicopterBody,isHelicopterPlant,helicopterBodyRow,helicopterDefaultPlant,builtHelicopter,helicopterDesign,grasshopperSpec,helicopterWeaponMountError} from "./helicopters.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
@@ -218,8 +218,12 @@ export function originalConstruction(design,record={},legacy=false) {
     }
     if(isHelicopterBody(design.body)||Boolean(design.grasshopper)||record.heliRecorded) {
       const now=builtHelicopter(design);
-      if(record.heliRecorded&&(now.stowaway!==Boolean(record.stowaway)||now.cacr!==Boolean(record.cacr)||now.extraMainBlades!==Number(record.extraMainBlades??0)||now.extraTailBlades!==Number(record.extraTailBlades??0)||now.improvedTail!==Boolean(record.improvedTail)||now.maneuverFoils!==Number(record.maneuverFoils??0)||now.pontoons!==Boolean(record.pontoons)||now.retractableLandingGear!==Boolean(record.retractableLandingGear)||now.grasshopper!==Boolean(record.grasshopper)))throw new Error(HELICOPTER_LOCKED);
-      if(!record.heliRecorded)next={...next,heliRecorded:true,...now};
+      const changed=now.stowaway!==Boolean(record.stowaway)||now.cacr!==Boolean(record.cacr)||now.extraMainBlades!==Number(record.extraMainBlades??0)||now.extraTailBlades!==Number(record.extraTailBlades??0)||now.improvedTail!==Boolean(record.improvedTail)||now.maneuverFoils!==Number(record.maneuverFoils??0)||now.pontoons!==Boolean(record.pontoons)||now.retractableLandingGear!==Boolean(record.retractableLandingGear)||now.grasshopper!==Boolean(record.grasshopper);
+      if(record.heliRecorded&&changed)throw new Error(HELICOPTER_LOCKED);
+      if(!record.heliRecorded) {
+        if(!isHelicopterBody(design.body)&&changed)throw new Error(HELICOPTER_LOCKED);
+        next={...next,heliRecorded:true,...now};
+      }
     }
     return {...next,...driverSideRecord(design,record)};
   }
@@ -256,6 +260,9 @@ export function weaponSpacesByFacing(items) {
 // Classic p. 51: a cycle seats one passenger behind its driver, who adds weight but takes no space.
 export const CYCLE_PILLION = 1;
 
+// Helicopters and grasshopper conversions stay gated behind HELICOPTERS_OFFERED unless helicopter bodies are registered.
+const helicoptersAvailable = () => HELICOPTERS_OFFERED || Object.keys(HELICOPTER_BODIES).some(b => Object.hasOwn(BODIES, b));
+
 export function construction({ bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, trailerConversion = "", hitch = "", hitchRelease = "", hitchArmor = 0, towedWeight = 0, towedTireMismatch = false, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, improvedTail = false, maneuverFoils = 0, pontoons = false, retractableLandingGear = false, mainRotorArmor = 0, tailRotorArmor = 0, grasshopper = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body");
   if (isHelicopterBody(body)) {
@@ -267,16 +274,18 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
     });
   }
   if (isWaterBody(body)) {
-    const waterPlant = plant === undefined ? (isWatercraftFrame(body) ? "boatMini" : "boatMedium") : plant;
+    const waterPlant = plant === undefined ? (grasshopper ? "heliMini" : isWatercraftFrame(body) ? "boatMini" : "boatMedium") : plant;
     return waterConstruction({
       body, plant: waterPlant, engineMods, boatTop, boatDeck, propellers, jetDrive, hydrofoils, metalHydrofoils, twinHull, weightedKeel, oars,
+      grasshopper, cacr, extraMainBlades, extraTailBlades, retractableLandingGear,
       armor, armorType, metal, metalFinish, crew, gunners, passengers, items, budget, streamlined, sloped
     });
   }
   if (isHoverBody(body)) {
-    const hoverPlant = plant === undefined ? hoverDefaultPlant(body) : plant;
+    const hoverPlant = plant === undefined ? (grasshopper ? "heliMini" : hoverDefaultPlant(body)) : plant;
     return hoverConstruction({
       body, plant: hoverPlant, engineMods, thrustFans, turbofans, skirtType, skirts, skirtFireproof, skirtGuards, fanArmor, fanArmorType, verticalStabilizer,
+      grasshopper, cacr, extraMainBlades, extraTailBlades, retractableLandingGear,
       armor, armorType, metal, metalFinish, crew, gunners, passengers, items, budget, streamlined, sloped
     });
   }
@@ -329,9 +338,9 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   // Platinum catalysts and superconductors (Compendium 1990 p. 51) add to an electric plant's price and power factors.
   // They do nothing for a combustion engine, which has its own list: a vehicle built with them and later given an engine keeps working.
   // Extra power cells (same page) add to an electric plant's price, weight, spaces, damage points and power units.
-  const boosters = carTrailer || gas || oversized ? {} : {platinumCatalysts, superconductors, extraCells};
+  const boosters = carTrailer || gas || oversized || heliPlant ? {} : {platinumCatalysts, superconductors, extraCells};
   // High-output cells (2036 Catalog p. 22) are for a cycle's or a trike's electric plant only.
-  const highOutput = highOutputPlant(barePlantCost, {highOutputCells: !carTrailer && highOutputCells && !gas && small});
+  const highOutput = highOutputPlant(barePlantCost, {highOutputCells: !carTrailer && highOutputCells && !gas && !heliPlant && small});
   const celled = cellsPlant({weight:ownPlantWeight,spaces:ownPlantSpaces,dp:ownPlantDP},boosters);
   const plantWeight = celled.weight + highOutput.weight, plantSpaces = celled.spaces, plantOwnDP = celled.dp + highOutput.dp;
   // Each surge capacitor in an electric vehicle adds a damage point to its plant (p. 51).
@@ -541,9 +550,10 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   if(!grasshopper&&fitted.some(data=>data.kind==="bomb"||data.kind==="clusterBomb"))errors.push("Bombs and cluster bombs can only be carried by aircraft.");
   let grasshopperResult=null;
   if(grasshopper) {
+    if(!helicoptersAvailable())errors.push("Grasshopper helicopter conversions are not enabled yet.");
     cost+=GRASSHOPPER_SPEC.cost;
     usedSpaces+=GRASSHOPPER_SPEC.extraPlantSpaces;
-    if(items.some(item=>(item.system??item).kind==="turret"&&(item.system??item).location!=="cargo"&&!(item.system??item).popUp)) {
+    if(items.some(item=>(item.system??item).kind==="turret"&&(item.system??item).location!=="cargo"&&(!(item.system??item).popUp||turretPlace(item)===BACK_TURRET))) {
       errors.push("A grasshopper can only mount an underbody pop-up turret.");
     }
     grasshopperResult=grasshopperSpec({body,plant,weight:Math.round(weight),cacr,extraMainBlades,extraTailBlades,retractableLandingGear});
@@ -747,7 +757,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   if(shopCases.reduce((total,data)=>total+(data.quantity??1),0)>4)errors.push("A portable shop has only four cases.");
   // Installed or in cargo space, a bunk needs the larger body (Compendium 1990 p. 90).
   if(!BUNK_BODIES.includes(body)&&items.some(item=>(item.system??item).kind==="bunk"))errors.push("Passenger bunks fit only a van or a larger vehicle.");
-  if (!carTrailer && !gas && !oversized && !truckPlant && !truckEngine && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
+  if (!carTrailer && !gas && !oversized && !truckPlant && !truckEngine && !(grasshopper && heliPlant) && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if(!splitAxles(layout)&&(rearTires?.tire||(!carTrailer&&wheelTires.length)))errors.push("Separate axle choices require a four- or six-wheel car.");
   for(const spec of [...(rearTires?.tire?[rearTires]:[]),...wheelTires]) {
     const refusal=tireOptionRefusal(spec);
@@ -846,13 +856,14 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   // Tire chains take 10 mph off the top speed (Catalog from Hell p. 89).
   if (!carTrailer && tireChainsFitted(items)) stats.topSpeed = chainedTopSpeed(stats.topSpeed);
   const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);
-  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), fittedGearCost, maxLoad: Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, wheelProfiles, tireMismatch, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, ...(carTrailer?{tongueDP:trailerTongueDP(body,chassis),trailerTireMismatch:tireMismatch}:{}), ...(!carTrailer&&hitch?{hitch:hitchSums}:{}), ...(oversized?{plantLoad}:{}), ...(truck?{bedSpaces:cargoSpaces,bedFixed,bedOverload:bed==="open"?Math.max(0,cargoUsed-cargoSpaces):0}:{}), ...(grasshopperResult?{grasshopper:grasshopperResult}:{}), powerCapacity: carTrailer || gas ? batteries * LASER_BATTERY.powerUnits : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
+  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), fittedGearCost, maxLoad: Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, wheelProfiles, tireMismatch, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, ...(carTrailer?{tongueDP:trailerTongueDP(body,chassis),trailerTireMismatch:tireMismatch}:{}), ...(!carTrailer&&hitch?{hitch:hitchSums}:{}), ...(oversized?{plantLoad}:{}), ...(truck?{bedSpaces:cargoSpaces,bedFixed,bedOverload:bed==="open"?Math.max(0,cargoUsed-cargoSpaces):0}:{}), ...(grasshopperResult?{grasshopper:grasshopperResult}:{}), powerCapacity: carTrailer || gas ? batteries * LASER_BATTERY.powerUnits : grasshopper && heliPlant ? HELI_BATTERY_UNITS : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
 }
 
 // Boats and personal watercraft construction integration (Compendium 1990 pp. 65-68; gated behind BOATS_OFFERED).
 function waterConstruction({
   body, plant = "boatMedium", engineMods = [], boatTop = "none", boatDeck = false, propellers = null, jetDrive = false,
   hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0,
+  grasshopper = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, retractableLandingGear = false,
   armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0,
   items = [], budget = 0, streamlined = false, sloped = false
 }) {
@@ -863,6 +874,7 @@ function waterConstruction({
   const errors = cornerErrors(items,body);
   if (crew - gunners !== 1) errors.push("Allocate one pilot and count each gunner among the crew.");
   if (watercraft && passengers > 0) errors.push("Personal watercraft carry only the rider.");
+  if (grasshopper && !helicoptersAvailable()) errors.push("Grasshopper helicopter conversions are not enabled yet.");
 
   let itemCost = 0, itemWeight = 0, itemSpaces = 0, cargoUsed = 0, spoiler = false, oarItems = 0;
   let tankGallons = 0, tanks = 0, batteries = 0;
@@ -923,6 +935,7 @@ function waterConstruction({
       if (item.type === "weapon" && !podded(item)) {
         const mount = data.mount ?? "front";
         mountSpaces[mount] = (mountSpaces[mount] ?? 0) + space;
+        if (!grasshopper && (data.kind === "bomb" || data.kind === "clusterBomb")) errors.push("Bombs and cluster bombs can only be carried by aircraft.");
         const mountErr = boatWeaponMountError(body, data.kind, mount);
         if (mountErr) errors.push(mountErr);
         if (watercraft && !["front", "rear"].includes(mount)) errors.push("Personal watercraft weapons mount only on front or rear.");
@@ -938,6 +951,9 @@ function waterConstruction({
   // Turret checks (pp. 67-68).
   const turretCapacity = BOAT_TURRET_CAPACITY[body] ?? 0;
   const maxTurrets = body === "yacht" && boatTop === "full" ? 2 : turretCapacity > 0 && boatTop !== "none" ? 1 : 0;
+  if (grasshopper && turrets.some(item => !(item.system ?? item).popUp || turretPlace(item) === BACK_TURRET)) {
+    errors.push("A grasshopper can only mount an underbody pop-up turret.");
+  }
   if (turrets.length > maxTurrets) {
     errors.push(boat && boatTop === "none" ? "Mounting a turret on a boat requires a full or half boat top." : `This ${boat ? "boat" : "watercraft"} supports at most ${maxTurrets} turret(s).`);
   }
@@ -945,6 +961,11 @@ function waterConstruction({
     const cap = nonnegative((turret.system ?? turret).capacity ?? 0, "Turret capacity");
     const place = turretPlace(turret);
     if (cap > turretCapacity || (mountSpaces[place] ?? 0) > cap) errors.push("Turret capacity exceeded for this boat.");
+  }
+
+  if (grasshopper) {
+    itemCost += GRASSHOPPER_SPEC.cost;
+    itemSpaces += GRASSHOPPER_SPEC.extraPlantSpaces;
   }
 
   const totalOars = finite(oars ?? 0, "Oars", {min: 0, integer: true}) + oarItems;
@@ -960,8 +981,13 @@ function waterConstruction({
         top: boatTop, deck: boatDeck, hydrofoils, metalHydrofoils, twinHull, weightedKeel,
         oars: totalOars, spoiler, streamlined, sloped, armor, metal, armorType, metalFinish,
         crew, passengers, used: itemSpaces, cargoUsed, otherWeight: itemWeight, otherCost: itemCost,
-        equipmentKinds
+        grasshopper, equipmentKinds
       });
+
+  const grasshopperResult = grasshopper
+    ? grasshopperSpec({body, plant, weight: result.weight, cacr, extraMainBlades, extraTailBlades, retractableLandingGear})
+    : null;
+  if (grasshopperResult) errors.push(...grasshopperResult.errors);
 
   // Boats observe the 1/3 hull space per facing rule; personal watercraft are exempt (p. 68).
   if (boat) {
@@ -976,7 +1002,7 @@ function waterConstruction({
   if (budget && result.cost > budget) errors.push("Budget exceeded.");
 
   const allErrors = [...errors, ...result.errors];
-  const power = gas ? gasEngine(plant, engineMods).power : isBoatPlant(plant) ? BOAT_PLANTS[plant][4] : 0;
+  const power = gas ? gasEngine(plant, engineMods).power : isBoatPlant(plant) ? BOAT_PLANTS[plant][4] : grasshopper && isHelicopterPlant(plant) ? HELICOPTER_PLANTS[plant][4] : 0;
   return {
     weight: result.weight,
     cycleWeight: result.weight,
@@ -1007,6 +1033,7 @@ function waterConstruction({
     draft: result.draft,
     ...(boat ? {propellers: result.propellers, propellerDP: result.propellerDP, jetDrive: result.jetDrive} : {}),
     hydrofoilDP: result.hydrofoilDP,
+    ...(grasshopperResult ? {grasshopper: grasshopperResult} : {}),
     ...(gas ? {engine: {mods: engineMods, mpg: result.mpg, laggedAcceleration: gasEngine(plant, engineMods).laggedAcceleration, tankGallons}} : {}),
     errors: allErrors,
     valid: allErrors.length === 0
@@ -1017,7 +1044,8 @@ function waterConstruction({
 function hoverConstruction({
   body, plant = "boatLarge", engineMods = [], thrustFans = 3, turbofans = false, skirtType = "standard",
   skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic",
-  verticalStabilizer = false, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain",
+  verticalStabilizer = false, grasshopper = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, retractableLandingGear = false,
+  armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain",
   crew = 1, gunners = 0, passengers = 0, items = [], budget = 0, streamlined = false, sloped = false
 }) {
   const oversized = isOversizedHover(body);
@@ -1025,6 +1053,7 @@ function hoverConstruction({
   nonnegative(budget, "Budget");
   const errors = [];
   if (crew - gunners !== 1) errors.push("Allocate one pilot and count each gunner among the crew.");
+  if (grasshopper && !helicoptersAvailable()) errors.push("Grasshopper helicopter conversions are not enabled yet.");
 
   let itemCost = 0, itemWeight = 0, itemSpaces = 0, cargoUsed = 0, fittedGearCost = 0;
   let tankGallons = 0, tanks = 0, batteries = 0;
@@ -1033,7 +1062,7 @@ function hoverConstruction({
   const mountSpaces = {};
   const turrets = [];
   const gas = isGasEngine(plant) && !isTruckEngine(plant);
-  const plantSpaces = gas ? gasEngine(plant, engineMods).spaces : isBoatPlant(plant) ? BOAT_PLANTS[plant][2] : 0;
+  const plantSpaces = gas ? gasEngine(plant, engineMods).spaces : isBoatPlant(plant) ? BOAT_PLANTS[plant][2] : grasshopper && isHelicopterPlant(plant) ? HELICOPTER_PLANTS[plant][2] : 0;
   const plantAttached = items.map(item => item.system ?? item).filter(data => data.location !== "cargo" && (data.kind === "laserBattery" || data.requiresPlant)).reduce((total, data) => total + (Number(data.spaces) || 0) * (data.quantity ?? 1), 0);
 
   for (const item of items) {
@@ -1088,6 +1117,7 @@ function hoverConstruction({
       if (item.type === "weapon" && !podded(item)) {
         const mount = data.mount ?? "front";
         mountSpaces[mount] = (mountSpaces[mount] ?? 0) + space;
+        if (!grasshopper && (data.kind === "bomb" || data.kind === "clusterBomb")) errors.push("Bombs and cluster bombs can only be carried by aircraft.");
         if (!oversized && isBackHalf(mount)) errors.push("Only an oversized hovercraft has a back half to mount a weapon on.");
         const mountErr = hoverWeaponMountError(body, data.kind, mount);
         if (mountErr) errors.push(mountErr);
@@ -1166,11 +1196,22 @@ function hoverConstruction({
   }
 
   const mannedTurret = turrets.some(item => (item.system ?? item).manned === true);
+  if (grasshopper) {
+    itemCost += GRASSHOPPER_SPEC.cost;
+    itemSpaces += GRASSHOPPER_SPEC.extraPlantSpaces;
+    if (turrets.some(item => !(item.system ?? item).popUp || turretPlace(item) === BACK_TURRET)) {
+      errors.push("A grasshopper can only mount an underbody pop-up turret.");
+    }
+  }
   const result = hoverDesign({
     body, plant, engineMods, thrustFans, turbofans, skirtType, skirts, skirtFireproof, skirtGuards, fanArmor, fanArmorType,
     verticalStabilizer: hasStabilizer, streamlined, sloped, armor, metal, armorType, metalFinish,
-    crew, turretGunner: mannedTurret && gunners > 0, passengers, used: itemSpaces, cargoUsed, otherWeight: itemWeight, otherCost: itemCost, equipmentKinds
+    crew, turretGunner: mannedTurret && gunners > 0, passengers, used: itemSpaces, cargoUsed, otherWeight: itemWeight, otherCost: itemCost, grasshopper, equipmentKinds
   });
+  const grasshopperResult = grasshopper
+    ? grasshopperSpec({body, plant, weight: result.weight, cacr, extraMainBlades, extraTailBlades, retractableLandingGear})
+    : null;
+  if (grasshopperResult) errors.push(...grasshopperResult.errors);
 
   // 1/3 hull spaces per side limitation (p. 71).
   const facingLimit = result.spaces / 3;
@@ -1183,7 +1224,7 @@ function hoverConstruction({
   if (budget && result.cost > budget) errors.push("Budget exceeded.");
 
   const allErrors = [...errors, ...result.errors];
-  const power = gas ? gasEngine(plant, engineMods).power : isBoatPlant(plant) ? BOAT_PLANTS[plant][4] : 0;
+  const power = gas ? gasEngine(plant, engineMods).power : isBoatPlant(plant) ? BOAT_PLANTS[plant][4] : grasshopper && isHelicopterPlant(plant) ? HELICOPTER_PLANTS[plant][4] : 0;
   const topSpeed = workingPods(items).length ? podTopSpeed(result.topSpeed) : result.topSpeed;
   const handlingClass = result.handlingClass - podHandlingLoss(items);
   return {
@@ -1217,6 +1258,7 @@ function hoverConstruction({
     powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : result.powerUnits ?? 0,
     acceleration: result.acceleration,
     topSpeed,
+    ...(grasshopperResult ? {grasshopper: grasshopperResult} : {}),
     ...(gas ? {engine: {mods: engineMods, mpg: result.mpg, laggedAcceleration: gasEngine(plant, engineMods).laggedAcceleration, tankGallons}} : {}),
     errors: allErrors,
     valid: allErrors.length === 0
@@ -1347,9 +1389,10 @@ function helicopterConstruction({
   }
 
   const mannedTurret = turrets.some(item => (item.system ?? item).manned === true);
-  // Skid stretchers each carry 1 extra passenger outside internal space (p. 73).
-  const cabinPassengers = Math.max(0, passengers - stretcherSeats);
-  const stretcherPassengerWeight = Math.min(passengers, stretcherSeats) * 150;
+  // Skid stretchers each carry 1 extra passenger outside internal space (p. 73); only usable when skids are present.
+  const activeStretchers = retractableLandingGear ? 0 : stretcherSeats;
+  const cabinPassengers = Math.max(0, passengers - activeStretchers);
+  const stretcherPassengerWeight = Math.min(passengers, activeStretchers) * 150;
   const result = helicopterDesign({
     body, plant, stowaway, cacr, extraMainBlades, extraTailBlades, improvedTail, maneuverFoils,
     pontoons, retractableLandingGear, mainRotorArmor, tailRotorArmor, armor, metal, armorType, metalFinish,

@@ -284,6 +284,9 @@ export function helicopterDesign({
   if (extraTailBlades > HELICOPTER_ACCESSORIES.extraTailBlade.maxExtra) errors.push("At most 3 extra stabilizing rotor blades can be added (5 blades total).");
   if (cacr && extraTailBlades > 0) errors.push("A coaxial counter-rotating blade system has no separate tail rotor; match extra blades on the main rotors.");
   if (pontoons && retractableLandingGear) errors.push("Pontoons and retractable landing gear cannot be combined.");
+  if (retractableLandingGear && equipmentKinds.includes("skidStretcher")) {
+    errors.push("Skid stretchers require skids and cannot be mounted with retractable landing gear.");
+  }
   if (mainRotorArmor > HELICOPTER_ACCESSORIES.rotorArmor.maxPoints) errors.push("Main rotor armor cannot exceed 10 points.");
   if (tailRotorArmor > HELICOPTER_ACCESSORIES.rotorArmor.maxPoints) errors.push("Stabilizing rotor armor cannot exceed 10 points.");
   if (cacr && tailRotorArmor > 0) errors.push("Apply rotor armor to main rotors on a coaxial counter-rotating blade system.");
@@ -352,6 +355,7 @@ export function helicopterDesign({
   const crewWeight = (crew + passengers) * 150;
 
   // Back weapons must come from cargo space if the helicopter has cargo space (pp. 72-73).
+  // Passengers follow Classic p. 51 / Compendium pp. 72-73 (crew = 2 spaces, cabin passenger = 1 space, filling cargo space first).
   const forcedCargoBack = baseCargo > 0 ? backWeaponSpaces : 0;
   const mainBack = baseCargo > 0 ? 0 : backWeaponSpaces;
   const totalCargoUsed = cargoUsed + forcedCargoBack + sideBottomCargoSpaces + passengers;
@@ -395,6 +399,7 @@ export function helicopterDesign({
     maneuverFoils,
     pontoons,
     retractableLandingGear,
+    stowawayCargoSpaces: stowaway ? HELICOPTER_ACCESSORIES.stowaway.cargoSpaces : 0,
     acceleration: perf.acceleration,
     topSpeed: perf.topSpeed,
     topSpeedRetracted,
@@ -557,7 +562,7 @@ export function helicopterFreeFallSpeed(altitudeInches, initialDownwardSpeed = 0
     else break;
   }
   if (altitudeInches > FREE_FALL_TABLE.at(-1)[0]) {
-    // Extrapolate +22.5 mph per ~22" beyond 117.5" (p. 27).
+    // Extrapolate +25 mph per 22" band beyond 117.5" (p. 27: "extrapolate from the chart").
     const extraBands = Math.floor((altitudeInches - FREE_FALL_TABLE.at(-1)[0]) / 22);
     baseSpeed += extraBands * 25;
   }

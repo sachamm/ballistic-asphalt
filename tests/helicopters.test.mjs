@@ -13,6 +13,8 @@ import {
   helicopterCrashResult, rotorFailureCheck, helicopterDesignerChoices
 } from "../module/rules/helicopters.mjs";
 import {BODIES, construction, originalConstruction, builtBody, isPlantKey, plantPrice} from "../module/rules/construction.mjs";
+import {BOAT_HULLS, boatBodyRow} from "../module/rules/boats.mjs";
+import {HOVER_BODIES, hoverBodyRow} from "../module/rules/hovercraft.mjs";
 import {turretCapacity, bodyPlatformCapacity, turretFace} from "../module/rules/turrets.mjs";
 import {bodyPodCapacity} from "../module/rules/weapon-pods.mjs";
 import {vehicleFamily, counterSize, vehicleSkill, wheelPositions} from "../module/rules/vehicles.mjs";
@@ -24,13 +26,27 @@ import {vehicleUpdateRefusal, LAND_WHEELS_MIN} from "../module/rules/record-lock
 import {reopened} from "./support/data-model.mjs";
 
 const initialBodies = Object.keys(BODIES);
+const gatedGrasshopper = construction({body: "midsize", plant: "heliMini", grasshopper: true});
 for (const body of Object.keys(HELICOPTER_BODIES)) BODIES[body] = helicopterBodyRow(body);
+const addedBoats = [];
+for (const body of ["dinghy", "speedboat"]) {
+  if (!Object.hasOwn(BODIES, body)) { BODIES[body] = boatBodyRow(body); addedBoats.push(body); }
+}
+const addedHovers = [];
+for (const body of ["hoverSmall", "hoverStandard"]) {
+  if (!Object.hasOwn(BODIES, body)) { BODIES[body] = hoverBodyRow(body); addedHovers.push(body); }
+}
 after(() => {
   for (const body of Object.keys(HELICOPTER_BODIES)) delete BODIES[body];
+  for (const body of addedBoats) delete BODIES[body];
+  for (const body of addedHovers) delete BODIES[body];
 });
 
 test("helicopters stay gated behind HELICOPTERS_OFFERED while pure tables remain accessible", () => {
   assert.equal(HELICOPTERS_OFFERED, false);
+  // Grasshopper conversions on live land cars fail closed while HELICOPTERS_OFFERED is false.
+  assert.equal(gatedGrasshopper.valid, false);
+  assert(gatedGrasshopper.errors.some(e => /not enabled yet/i.test(e)));
   for (const body of Object.keys(HELICOPTER_BODIES)) {
     assert.equal(initialBodies.includes(body), false);
     assert.equal(Object.hasOwn(TARGET_SIZES, body), false);
@@ -122,6 +138,32 @@ test("helicopterDesign prices and validates bodies, CACR, extra blades, foils, r
   assert.equal(backCargo.valid, true, backCargo.errors.join("; "));
   assert.equal(backCargo.cargoUsed, 4);
   assert.equal(backCargo.usedSpaces, 15); // 13 plant + 2 crew (not 19)
+
+  // Non-stretcher passengers take 1 space and 150 lb each (Classic p. 51, Compendium pp. 72-73), filling cargo first.
+  const noPass = helicopterDesign({body: "heliSmall", plant: "heliSmall"});
+  const onePass = helicopterDesign({body: "heliSmall", plant: "heliSmall", passengers: 1});
+  assert.equal(onePass.valid, true, onePass.errors.join("; "));
+  assert.equal(onePass.usedSpaces - noPass.usedSpaces, 1);
+  assert.equal(onePass.weight - noPass.weight, 150);
+
+  // Stowaway heliOneMan exposes its 13-space cargo breakdown footprint (p. 72).
+  const stow = helicopterDesign({body: "heliOneMan", plant: "heliMini", stowaway: true});
+  assert.equal(stow.valid, true, stow.errors.join("; "));
+  assert.equal(stow.stowawayCargoSpaces, 13);
+
+  // Plastic rotor armor type (fireproof) prices correctly even when the hull carries metal armor (p. 73).
+  const metalHullFireproofRotor = helicopterDesign({
+    body: "heliSmall",
+    plant: "heliSmall",
+    armorType: "fireproof",
+    metal: {front: 10},
+    mainRotorArmor: 4
+  });
+  assert.equal(metalHullFireproofRotor.valid, true, metalHullFireproofRotor.errors.join("; "));
+  // 4 pts * 2 (main) * $20 * 2 (fireproof) = $320; weight = 4 * 0.5 * 10 * 1 = 20 lb.
+  const metalHullOnly = helicopterDesign({body: "heliSmall", plant: "heliSmall", armorType: "fireproof", metal: {front: 10}});
+  assert.equal(metalHullFireproofRotor.cost - metalHullOnly.cost, 320);
+  assert.equal(metalHullFireproofRotor.weight - metalHullOnly.weight, 20);
 
   // Refusals: mixing plastic & metal, stowaway on non-one-man, pontoons + retractable gear, non-heli plant, weight > PF, refused accessories.
   const bad = helicopterDesign({
@@ -253,7 +295,7 @@ test("construction() handles all 4 helicopter bodies, turrets, bombs, grasshoppe
     assert(res.acceleration > 0 && res.topSpeed > 0, body);
   }
 
-  // Helicopter with bomb, bomb bay, skid stretcher and underbody turret.
+  // Helicopter with bomb, bomb bay, retractable landing gear and underbody turret (no skid stretchers without skids).
   const turret = {type: "component", system: {kind: "turret", mount: "turret", capacity: 2, spaces: 2, weight: 100, cost: 500}};
   const gun = {type: "weapon", system: {kind: "mg", mount: "turret", spaces: 1, weight: 150, cost: 1000, ammunition: {max: 0}, ammoCost: 0, ammoWeight: 0}};
   const armed = construction({
@@ -261,13 +303,32 @@ test("construction() handles all 4 helicopter bodies, turrets, bombs, grasshoppe
     plant: "heliSmall",
     retractableLandingGear: true,
     passengers: 1,
-    items: [turret, gun, HELICOPTER_PRESETS.bomb, HELICOPTER_PRESETS.bombBay, HELICOPTER_PRESETS.skidStretcher]
+    items: [turret, gun, HELICOPTER_PRESETS.bomb, HELICOPTER_PRESETS.bombBay]
   });
   assert.equal(armed.valid, true, armed.errors.join("; "));
   assert.equal(armed.wheels, 3);
   assert.equal(armed.topSpeedRetracted, armed.topSpeed + 10);
 
-  // Top-mounted weapons, top pods, and back turrets are refused on helicopters.
+  // Skid stretchers work on a skidded helicopter (saving 1 cabin space), but are refused with retractable landing gear (p. 73).
+  const skiddedRescue = construction({
+    body: "heliSmall",
+    plant: "heliSmall",
+    passengers: 1,
+    items: [HELICOPTER_PRESETS.skidStretcher]
+  });
+  assert.equal(skiddedRescue.valid, true, skiddedRescue.errors.join("; "));
+  assert.equal(skiddedRescue.usedSpaces, 12); // 10 plant + 2 crew; passenger rides on stretcher
+  const badStretcher = construction({
+    body: "heliSmall",
+    plant: "heliSmall",
+    retractableLandingGear: true,
+    passengers: 1,
+    items: [HELICOPTER_PRESETS.skidStretcher]
+  });
+  assert.equal(badStretcher.valid, false);
+  assert(badStretcher.errors.some(e => /Skid stretchers require skids/i.test(e)));
+
+  // Top-mounted weapons, back turrets, and exceeding 1/3 space on a facing are refused on helicopters.
   const badTop = construction({
     body: "heliSmall",
     items: [{type: "weapon", system: {kind: "mg", mount: "top", spaces: 1, weight: 100, cost: 500, ammunition: {max: 0}, ammoCost: 0, ammoWeight: 0}}]
@@ -275,13 +336,29 @@ test("construction() handles all 4 helicopter bodies, turrets, bombs, grasshoppe
   assert.equal(badTop.valid, false);
   assert(badTop.errors.some(e => /cannot mount weapons or turrets on top/i.test(e)));
 
+  const badBackTurret = construction({
+    body: "heliStandard",
+    items: [{type: "component", system: {kind: "turret", mount: "turretBack", capacity: 2, spaces: 2, weight: 100, cost: 500}}]
+  });
+  assert.equal(badBackTurret.valid, false);
+  assert(badBackTurret.errors.some(e => /cannot mount a back turret/i.test(e)));
+
+  // heliOneMan has 13 spaces -> 1/3 limit = 4.333 spaces; 5 spaces on front fails.
+  const badFacingThird = construction({
+    body: "heliOneMan",
+    plant: "heliMini",
+    items: [{type: "weapon", system: {kind: "heavyGun", mount: "front", spaces: 5, weight: 100, cost: 500, ammunition: {max: 0}, ammoCost: 0, ammoWeight: 0}}]
+  });
+  assert.equal(badFacingThird.valid, false);
+  assert(badFacingThird.errors.some(e => /exceeds one third of helicopter space/i.test(e)));
+
   // Non-aircraft land car refuses heliMini plant and aerial bombs.
   const badCar = construction({body: "midsize", plant: "heliMini", items: [HELICOPTER_PRESETS.bomb]});
   assert.equal(badCar.valid, false);
   assert(badCar.errors.some(e => /helicopter power plant fits only/i.test(e)));
   assert(badCar.errors.some(e => /only be carried by aircraft/i.test(e)));
 
-  // Grasshopper conversion on an eligible midsize car with heliMini plant ($15,000 + 1 space, air HC 2, 5/3 rotors).
+  // Grasshopper conversion on eligible car, hovercraft, boat, and trike bodies (p. 74).
   assert.equal(isGrasshopperEligibleBody("midsize"), true);
   assert.equal(isGrasshopperEligibleBody("van"), false);
   const hopper = construction({body: "midsize", plant: "heliMini", grasshopper: true});
@@ -289,7 +366,33 @@ test("construction() handles all 4 helicopter bodies, turrets, bombs, grasshoppe
   assert.equal(hopper.grasshopper.airHC, 2);
   assert.equal(hopper.grasshopper.mainRotorDP, 5);
   assert.equal(hopper.grasshopper.tailRotorDP, 3);
+  assert.equal(hopper.powerCapacity, 200);
   assert(hopper.grasshopper.airAcceleration > 0);
+
+  // Hovercraft grasshopper (hoverSmall + heliMini) applies +$15,000, +1 space, helicopter plant & grasshopper summary.
+  const hoverHopper = construction({body: "hoverSmall", plant: "heliMini", grasshopper: true});
+  assert.equal(hoverHopper.valid, true, hoverHopper.errors.join("; "));
+  assert.equal(hoverHopper.grasshopper.airHC, 2);
+  assert(hoverHopper.grasshopper.airAcceleration > 0);
+  assert.equal(hoverHopper.usedSpaces, 11); // 8 plant + 1 rotor equipment + 2 crew
+  const badHoverHopper = construction({body: "hoverSmall", plant: "heliMini", grasshopper: true, cacr: true, items: [turret]});
+  assert.equal(badHoverHopper.valid, false);
+  assert(badHoverHopper.errors.some(e => /underbody pop-up turret/i.test(e)));
+  assert(badHoverHopper.errors.some(e => /coaxial counter-rotating/i.test(e)));
+
+  // Boat grasshopper (speedboat + heliSmall) applies +$15,000, +1 space, helicopter plant & grasshopper summary.
+  const boatHopper = construction({body: "speedboat", plant: "heliSmall", grasshopper: true});
+  assert.equal(boatHopper.valid, true, boatHopper.errors.join("; "));
+  assert.equal(boatHopper.grasshopper.airHC, 2);
+  assert(boatHopper.grasshopper.airAcceleration > 0);
+  const badBoatHopper = construction({body: "speedboat", plant: "heliSmall", grasshopper: true, boatTop: "full", retractableLandingGear: true, items: [turret]});
+  assert.equal(badBoatHopper.valid, false);
+  assert(badBoatHopper.errors.some(e => /underbody pop-up turret/i.test(e)));
+  assert(badBoatHopper.errors.some(e => /retractable landing gear/i.test(e)));
+
+  // Trike grasshopper recognizes the helicopter plant (no false "power plant does not match the vehicle family" error).
+  const trikeHopper = construction({body: "trikeMedium", plant: "heliMini", grasshopper: true});
+  assert.equal(trikeHopper.errors.some(e => /does not match the vehicle family/i.test(e)), false);
 
   // Grasshopper refuses non-pop-up turrets and CACR/extra blades/retractable gear.
   const badHopper = construction({
@@ -303,7 +406,11 @@ test("construction() handles all 4 helicopter bodies, turrets, bombs, grasshoppe
   assert(badHopper.errors.some(e => /underbody pop-up turret/i.test(e)));
   assert(badHopper.errors.some(e => /coaxial counter-rotating/i.test(e)));
 
-  // Build locks: originalConstruction locks helicopter options.
+  // Build locks: originalConstruction locks helicopter options AND refuses converting an already-built car to a grasshopper.
+  const builtCar = originalConstruction({body: "midsize", chassis: "standard", suspension: "heavy"});
+  assert.equal(builtCar.heliRecorded, undefined);
+  assert.throws(() => originalConstruction({body: "midsize", chassis: "standard", suspension: "heavy", grasshopper: true}, builtCar), new RegExp(HELICOPTER_LOCKED.slice(0, 30)));
+
   const design = {body: "heliSmall", chassis: "standard", suspension: "heavy", cacr: true, improvedTail: true, maneuverFoils: 2, pontoons: false, retractableLandingGear: true};
   assert.equal(builtBody(design).wheels, 3);
   const locked = originalConstruction(design);
