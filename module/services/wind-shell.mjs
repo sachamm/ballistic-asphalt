@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {fireTakes} from "../rules/combat.mjs";
 import {windShellHit,windShellFitted,windShellBreaks,windShellSpeed} from "../rules/wind-shell.mjs";
 import {droppedObstacle,placeDroppedObstacle} from "./debris-production.mjs";
 import {stepDone,stepResult,stepUpdate} from "./component-hits.mjs";
@@ -51,8 +52,15 @@ export async function interceptWindShell(actor,hit,state,progress,deps) {
   if (!result) return null;
   if (!done) {
     const damage = (actor.system.design.windShellState?.damage ?? 0) + result.absorbed;
-    await stepUpdate(actor,progress,"windShell",{[`${path}.damage`]:damage,...(result.lost ? lossFields(state) : {})},
-      "Wind shell damage",result);
+    const update = {[`${path}.damage`]:damage,...(result.lost ? lossFields(state) : {})};
+    // Penetrating hits get their fire check on the normal damage route. For
+    // stopped hits save it with the shell loss so a retry cannot add it twice.
+    const {armorType,tireFireproof} = actor.system.design;
+    if (!result.remaining && !hit.softOnly && fireTakes(hit,{armorType,tireFireproof})) {
+      update["system.turnState.fireEffects"] = [...(actor.system.turnState?.fireEffects ?? []),
+        {modifier:hit.fireModifier,expires:state.turn+(hit.burnDuration ?? 0)}];
+    }
+    await stepUpdate(actor,progress,"windShell",update,"Wind shell damage",result);
   }
   let report = hit.softOnly ? "Wind shell stopped the shot." : `Wind shell absorbed ${result.absorbed}.`;
   if (result.reduced) report += ` Lining reduced damage by ${result.reduced}.`;

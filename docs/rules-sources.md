@@ -15290,6 +15290,10 @@ rounded down, and fireproof lining spends the incendiary reduction once
 (p. 81). Only actual damage consumes points. The two unlined points
 underneath have neither benefit. Underbody blasts from contact and
 remote mines strike this layer, while wheel hits still go to the tire.
+A shell that stops the whole hit still gets the usual fire check. Napalm
+mines (p. 81) add 4 to the fire roll for three turns unless both the
+armor and tires are fireproof. When damage gets through, the normal
+damage procedure handles fire once.
 
 We apply the benefits while latched. Apply the p. 51 speed and mileage
 multipliers once more after any ordinary streamlining, without a second
