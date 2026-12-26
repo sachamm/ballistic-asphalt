@@ -10,3 +10,12 @@ export function inventoryRows(actor,{sell=false}={}) {
     return row;
   });
 }
+
+// The service record as the sheet lists it. A paid magazine load saved before its entry carried a target,
+// an outcome and minutes (found live, #186) is shown as what it was: written only once the payment had gone
+// through, for the weapon named in `item`, taking no time. The saved entry itself is left as it is.
+const PAID_LOADS=new Set(["loadRounds","loadGrenadeLauncher"]);
+export function serviceLogRows(actor) {
+  return (actor.system.service?.log??[]).map(entry=>PAID_LOADS.has(entry?.operation)&&entry.success==null
+    ?{...entry,target:entry.target??entry.item??"",minutes:entry.minutes??0,success:true}:entry);
+}
