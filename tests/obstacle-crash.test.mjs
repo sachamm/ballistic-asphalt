@@ -6,7 +6,8 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {obstacleImpact,slideAlongFace,GLANCING_BELOW} from "../module/rules/fixed-obstacle-collision.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,RegionDocument,mergePath,Collection} from "./support/gameplay-fixture.mjs";
+import {press} from "./support/sheet-press.mjs";
 
 beforeEach(resetGameplay);
 
@@ -185,4 +186,32 @@ test("a slide another vehicle blocks is left to the GM, and so is the surface un
   assert.doesNotMatch(report,/turned along Wall|road surface Paved to/);
   // The crash itself stands: the counter is where it met the wall, still at its own heading and speed.
   assert.equal(counter.rotation,70);assert.equal(car.system.speed,80);assert.notEqual(car.system.conditions?.surface,"offroad");
+});
+
+test("the owning player's own move on the sheet resolves the crash, the wall's damage included",async()=>{
+  const {car,counter}=await moving();
+  const barrier=region("Wall",{kind:"fixedObstacle",dp:30},0,440,600,20);
+  const move=await press(car,"move",{maneuver:"straight",distance:1});
+  assert.equal(move.status,"complete",move.text);
+  assert.match(move.text,/Car, head-on with Wall: 40 mph impact on the front/);assert.doesNotMatch(move.text,/Only a GM|interrupted/);
+  assert.equal(car.system.speed,0);assert.equal(counter.y,460);assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:24});
+});
+
+test("a special maneuver stopped by a crash at an obstacle is not begun",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
+  const counter=token(car,150,500,0);car.system.speed=30;canvas.scene=scene;await command("start");car.system.handling=10;
+  region("Wall",{kind:"fixedObstacle",dp:60},0,440,600,20);
+  const report=await command("move",car,{kind:"bootlegger",angle:15,distance:1,tokenUuid:counter.uuid});
+  assert.match(report,/with Wall/);assert.match(report,/Car: the crash at Wall ends the maneuver; it is not carried on/);
+  assert.equal(car.system.turnState.special??null,null);
+});
+
+test("a wall that stops the car short of a drop: the edge beyond it is not gone over",async()=>{
+  const {car,counter,move}=await moving();
+  region("Wall",{kind:"fixedObstacle",dp:60},0,440,600,20);
+  const source={_id:"w1",c:[0,430,600,430],dir:2,levels:[],move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:1}}};
+  scene.walls=new Collection();scene.walls.push({id:"w1",toObject:()=>structuredClone(source)});
+  const report=await move(1);
+  assert.match(report,/Car, head-on with Wall/);assert.doesNotMatch(report,/edge|fall/i);
+  assert.equal(counter.y,460);assert.equal(car.system.turnState.falling??null,null);
 });

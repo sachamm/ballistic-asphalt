@@ -1420,6 +1420,10 @@ A player's own move resolves it; no GM is needed. The GM's control stays for cor
 - A slide that the obstacle's own outline or another vehicle would block is not made; the GM places the counter.
   What the slide crosses (road fields, people on foot, other terrain) is resolved as for any move, and a second
   fixed object met during the slide goes to the GM.
+- A special maneuver (a bootlegger or a sideways stop) whose first stage ends in a crash the game resolved is not
+  begun, and a controlled skid is not carried on: the crash ended the move.
+- The crash's control roll uses the way the vehicle was travelling and the surface where it met the object. The
+  scene's edges are checked only along the ground the vehicle actually covered.
 - A vehicle in the air is not covered yet: see "Hitting things while falling or jumping".
 - Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
