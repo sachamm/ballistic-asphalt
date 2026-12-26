@@ -128,7 +128,7 @@ export const landingDamageDice=options=>ramDice(landingCollisionSpeed(options));
 export function splitWheelDamage({damage,positions,picks=[]}) {
   finite(damage,"Landing damage",{min:0,integer:true});
   if(!Array.isArray(positions)||!positions.length)throw new RangeError("A landing needs at least one wheel position.");
-  if(new Set(positions.map(position=>position?.id)).size!==positions.length||positions.some(position=>typeof position.id!=="string"||!position.id))throw new RangeError("Each wheel position needs its own id.");
+  if(new Set(positions.map(position=>position?.id)).size!==positions.length||positions.some(position=>typeof position?.id!=="string"||!position.id))throw new RangeError("Each wheel position needs its own id.");
   const share=Math.floor(damage/positions.length),left=damage-share*positions.length;
   if(!Array.isArray(picks)||picks.length!==left)throw new RangeError(`Landing damage of ${damage} over ${positions.length} wheel positions needs ${left} random pick${left===1?"":"s"}.`);
   const taken=positions.map(()=>share);
@@ -164,14 +164,15 @@ export function landingHazard({downward,slope=0,pitch=0,heavyShocks=false,airbor
 /** Wheel positions (p. 150): four for a car, however many wheels; two for a cycle; three for a trike. */
 export const wheelPositions=family=>({car:4,cycle:2,trike:3})[choice(family,["car","cycle","trike"],"vehicle family")];
 /**
- * Going over an edge (p. 150). A vehicle falls in the phase that half its wheel positions are off. One with more
- * than two positions takes a D6 hazard for each position that goes off before that. Moving at 2.5 mph or less it
+ * Going over an edge (p. 150), for one move that leaves `off` wheel positions over it where `before` were. A
+ * vehicle falls in the phase that half its wheel positions are off. Until it falls, one with more than two
+ * positions takes a D6 hazard for each position that newly goes off (`hazards`, for this move only). Moving at 2.5 mph or less it
  * has an even chance of stopping on the edge instead (`stuckCheck`).
  */
-export function edgeDeparture({family,off,speed}) {
-  const positions=wheelPositions(family);finite(off,"Wheel positions off the edge",{min:0,max:positions,integer:true});speedOf(speed);
+export function edgeDeparture({family,off,before=0,speed}) {
+  const positions=wheelPositions(family);finite(off,"Wheel positions off the edge",{min:0,max:positions,integer:true});finite(before,"Wheel positions already off the edge",{min:0,max:positions,integer:true});speedOf(speed);
   const fallsAt=Math.ceil(positions/2),falls=off>=fallsAt;
-  return {positions,falls,hazards:positions>2?Math.min(off,fallsAt-1):0,hazardDifficulty:6,stuckCheck:falls&&speed>0&&speed<=2.5};
+  return {positions,falls,hazards:positions>2&&!falls?Math.max(0,off-before):0,hazardDifficulty:6,stuckCheck:falls&&speed>0&&speed<=2.5};
 }
 
 /**
