@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {sizeConvertible} from "../rules/construction.mjs";
 import {conscious} from "../rules/personal-effects.mjs";
 import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mjs";
 import {PRESETS} from "../data/equipment.mjs";
@@ -96,7 +97,7 @@ export function accessoryPurchasePart(actor,payload) {
     {const refusal=guardPositionRefusal(design,actor.items.contents,corner);if(refusal)throw new Error(refusal);}
     Object.assign(part.system,{guardCorner:corner,guardSlot:freeGuardSlot(design,actor.items.contents,corner),armorType:design.armorType??"plastic",guardConfigured:true});
   }
-  return part;
+  return sizeConvertible(part,actor.system.design);
 }
 
 export function accessoryPurchaseQuote(actor,part) {

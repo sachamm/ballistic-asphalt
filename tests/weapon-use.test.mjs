@@ -13,6 +13,7 @@ NOT_WEAPON_USE.add("recordFightAwards");NOT_WEAPON_USE.add("dropFightReport");
 NOT_WEAPON_USE.add("loadRounds");
 NOT_WEAPON_USE.add("moveCargoDoor");
 NOT_WEAPON_USE.add("sunroof");
+NOT_WEAPON_USE.add("moveConvertible");
 // The GM's race controls (issue #28).
 NOT_WEAPON_USE.add("startRace");NOT_WEAPON_USE.add("endRace");NOT_WEAPON_USE.add("correctRace");
 // The GM buys a replacement power unit (#23).
