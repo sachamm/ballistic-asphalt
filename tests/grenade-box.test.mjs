@@ -160,7 +160,7 @@ test("a hit on one of two boxes tells the GM alone which box it was and what is 
   const told=notices.filter(text=>/box \d/.test(text));
   assert.equal(told.length,1);
   assert.match(told[0],/box 2: 12 left \(5 Flash grenade, 7 Fake grenade \(impact fuse\)\)/);assert.doesNotMatch(told[0],/box 1|Smoke/);
-  assert.doesNotMatch(report,/Flash|Inert|box 2/);
+  assert.doesNotMatch(report,/Flash|Fake|box 2/);
   assert.equal(first.system.grenadeRounds.length,12);
 });
 

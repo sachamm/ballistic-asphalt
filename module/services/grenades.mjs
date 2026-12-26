@@ -136,6 +136,7 @@ export async function pickUpGrenade(actor,payload,state,user,deps) {
   if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))throw new Error("Only a person on foot can pick up a live grenade.");
   const now=state.active?phaseStamp(state):null;let grenade=null;
   const aimed=await aimOnFoot(actor,payload,state,user,deps,(pose,token)=>{
+    if(climbedFeet(token))throw new Error("The grenade is on the ground, out of reach from up a climb.");
     grenade=(state.grenades??[]).find(entry=>entry.id===payload.grenadeId)??null;
     const refusal=grenadePickupRefusal(grenade,{scene:token.parent.id,level:levelOf(token)??null,center:pose});if(refusal)throw new Error(refusal);
     return timerEndsWhileHeld(grenade,now)?{settled:true,pose}:null;
@@ -282,6 +283,12 @@ function struckName(scene,impact,solid) {
   }
   return solid.find(segment=>segment.id===impact.id)?.name||"a wall";
 }
+// The dice for how far and which way something strays (Classic pp. 34-35), with a separate distance roll for each way it is off.
+export async function rollDeviation(roll,profile) {
+  const directionRoll=await roll("1d6"),longShort=directionRoll.total>=5?(await roll("1d6")).total:2,direction=grenadeDirection(directionRoll.total,longShort),distances={acrossSquares:0,alongSquares:0};
+  const rolls=[];for(const [axis,key]of [["across","acrossSquares"],["along","alongSquares"]])if(direction[axis]){const result=await roll(profile.formula);distances[key]=grenadeSquares(profile,result.total);rolls.push(`${axis} ${profile.formula} [${result.dice.join(", ")}] = ${result.total}${distances[key]===result.total?"":`, counted as ${distances[key]}`}`);}
+  return {offset:{...direction,...distances},text:`direction ${directionRoll.total}${directionRoll.total>=5?`, long/short die ${longShort}`:""}; ${rolls.join("; ")}`};
+}
 async function land(grenade,scene,deps) {
   let position=grenade.target,report="placed in the chosen square";
   if(!grenade.placed) {
@@ -294,9 +301,8 @@ async function land(grenade,scene,deps) {
       return `${grenade.type} grenade: ${grenade.landingReport}; ${grenade.fuse==="impact"?"its impact fuse sets it off at once":"an occupant may throw it out before its timer runs out"}.`;
     }
     if(!profile.exact) {
-      const directionRoll=await deps.roll("1d6"),longShort=directionRoll.total>=5?(await deps.roll("1d6")).total:2,direction=grenadeDirection(directionRoll.total,longShort),distances={acrossSquares:0,alongSquares:0};
-      const rolls=[];for(const [axis,key]of [["across","acrossSquares"],["along","alongSquares"]])if(direction[axis]){const result=await deps.roll(profile.formula);distances[key]=grenadeSquares(profile,result.total);rolls.push(`${axis} ${profile.formula} [${result.dice.join(", ")}] = ${result.total}`);}
-      position=grenadeLanding(grenade.origin,grenade.target,{...direction,...distances});report=`landing 2d6 ${attack.total}, total ${total} vs ${required}; direction ${directionRoll.total}${directionRoll.total>=5?`, long/short die ${longShort}`:""}; ${rolls.join("; ")}`;
+      const strayed=await rollDeviation(deps.roll,profile);
+      position=grenadeLanding(grenade.origin,grenade.target,strayed.offset);report=`landing 2d6 ${attack.total}, total ${total} vs ${required}; ${strayed.text}`;
     }else report=`landing natural 12, total ${total}; exact square`;
   }
   // Each fifth of the actual path meets the other counters where they stood during
