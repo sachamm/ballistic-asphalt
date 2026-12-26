@@ -2,6 +2,7 @@
 // Names follow the item naming rule in docs/licensing.md; the books' own terms are search terms only, in
 // also-called.mjs. Bare mechanics verified against Classic pp. 55-58.
 import {smokeLineCounters,STREAMER_COUNTERS} from "../rules/smoke-rockets.mjs";
+import {foamSizeForDice} from "../rules/foam-and-dischargers.mjs";
 import {presetAllowed,presetListLabel} from "../rules/publications.mjs";
 import {buyListOrder,buyListSearch} from "../rules/buy-list.mjs";
 import {vehicleTerms} from "./also-called.mjs";
@@ -449,6 +450,12 @@ Object.assign(PRESETS, {
   autoGrenadeLauncher: militaryItem(hellSource(weapon(17,"Automatic grenade launcher",7,"0",5000,250,2,3,20,0,5,{kind: "grenadeLauncher",ammunition: {value: 0,max: 20},grenadeRounds: [],maxRange: 400,autoGrenadeLauncher: true}))),
   // p. 15 text (note: the p. 204 summary table row is misprinted/slipped one column left; use p. 15).
   heavyMine: militaryItem(hellSource(weapon(15,"Heavy mine dropper",7,"3d6",1500,250,4,3,10,200,20,{kind: "heavyMine",mount: "rear"}))),
+  // One-shot dischargers (Catalog from Hell p. 54, p. 204): 5 lb, 0 space, 1 DP, 1 shot.
+  chaffDischarger: hellSource(weapon(54,"Chaff discharger",7,"0",50,5,0,1,1,0,0,{kind: "chaff",mount: "rear",disposable: true,discharger: true})),
+  fakeDischarger: hellSource(weapon(54,"Fake discharger",7,"0",5,5,0,1,1,0,0,{kind: "fakeDischarger",mount: "rear",disposable: true,discharger: true})),
+  foamDischarger: hellSource(weapon(54,"Foam discharger",7,"0",25,5,0,1,1,0,0,{kind: "foam",mount: "rear",disposable: true,discharger: true})),
+  hotSmokeDischarger: hellSource(weapon(54,"Hot smoke discharger",7,"0",65,5,0,1,1,0,0,{kind: "smoke",mount: "rear",fieldLoad: "hotSmoke",disposable: true,discharger: true})),
+  sandDischarger: hellSource(weapon(54,"Sand discharger",7,"0",25,5,0,1,1,0,0,{kind: "sand",mount: "rear",disposable: true,discharger: true})),
   // No game effect: a part to buy, carry and lose, like the Compendium's carried gear.
   // It runs off the engine and is lost with it.
   compactTelevision: hellSource(carriedGear(67, "Compact television", 700, 0, 0, 1, {requiresPlant: true})),
@@ -560,7 +567,9 @@ Object.assign(AMMUNITION_VARIANTS, {
   smokeRocket: {label: "smoke warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 1, weightFactor: 1, noBurst: true, smokeLine: true},
   tearGasRocket: {label: "tear gas warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 2, weightFactor: 1, noBurst: true, smokeLine: true, gasLoad: true},
   // Hot smoke rockets (Catalog from Hell p. 38): 1.5x shot cost, same weight; lays a hot smoke line that blocks IR lasers and sights.
-  hotSmokeRocket: {label: "hot smoke warhead", page: 38, source: Object.freeze({publication: HELL, page: 38}), weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 1.5, weightFactor: 1, noBurst: true, smokeLine: true, fieldLoad: "hotSmoke"}
+  hotSmokeRocket: {label: "hot smoke warhead", page: 38, source: Object.freeze({publication: HELL, page: 38}), weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 1.5, weightFactor: 1, noBurst: true, smokeLine: true, fieldLoad: "hotSmoke"},
+  // Foam rockets (Catalog from Hell pp. 31-32): 1/2x rocket cost, same weight; aimed shot that lays a foam counter, extinguishes fires, and blinds vehicles like paint.
+  foamRocket: {label: "foam warhead", page: 31, source: Object.freeze({publication: HELL, page: 31}), weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher", "variablePod", "superRocket", "wireMissile", "radarMissile"], perDie: 0, damage: "0", costFactor: 0.5, weightFactor: 1, noBurst: true, foamRocket: true}
 });
 // Flare rounds for the twin-die rocket launcher (p. 81): $20 and 5 lb a round. Fired at a target: to hit 10, one
 // die less two, fire modifier 2 with no burn duration. Fired at a ground point: light (module/rules/flares.mjs).
@@ -619,6 +628,7 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   if (spec.training) data.training = true;
   if(spec.burstCloud)data.burstCloud=spec.burstCloud;
   if (spec.smokeLine) data.smokeLine = smokeLineCounters(base.system.damage);
+  if (spec.foamRocket) data.foamSize = foamSizeForDice(diceIn(base.system.damage));
   if (spec.gasLoad) data.gasLoad = true;
   if (spec.flare) data.flare = true;
   if (spec.halfBurst) data.halfBurst = true;

@@ -321,7 +321,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       // Phases after laying before this layer's fused mines arm; 0 is the usual 2 (set by a mechanic between fights).
       fuseArming:count(),
       // A heavy-duty dispenser, whose counter is twice as long and wide (module/rules/equipment.mjs).
-      heavyField:flag(), cloudBomb:flag(), groundField:text(), fieldGun:text(), thrownField:text(),
+      heavyField:flag(), cloudBomb:flag(), groundField:text(), fieldGun:text(), thrownField:text(), foamSize:text(),
       // A one-shot discharger fixed to the outside of its facing (module/rules/dischargers.mjs).
       discharger:flag(),
       // A discharger that bursts where it sits: the grenade payload it bursts as (module/rules/dischargers.mjs).

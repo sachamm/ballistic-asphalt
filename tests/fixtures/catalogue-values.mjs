@@ -435,6 +435,19 @@ export const VEHICLE_ENTRIES=[
     heavyRecoillessTraining:[9000,1000,8,9,7,"0",10,1,15],
     superRocketTraining:[7500,150,1,2,9,"0",1,0,0]
   }},
+  {publication:"catalog-from-hell-1992",page:31,rows:{
+    miniRocketFoamRocket:[25,20,1/3,1,9,"0",1,0,0],
+    lightRocketFoamRocket:[37.5,25,0.5,1,9,"0",1,0,0],
+    mediumRocketFoamRocket:[70,50,1,2,9,"0",1,0,0],
+    rocketFoamRocket:[100,100,1,2,9,"0",1,0,0],
+    rocketPodFoamRocket:[225,150,2,3,9,"0",1,0,0],
+    microLauncherFoamRocket:[750,100,1,2,8,"0",10,10,2.5],
+    launcherFoamRocket:[1000,200,2,2,8,"0",10,17.5,5],
+    variablePodFoamRocket:[2000,200,3,5,9,"0",30,17.5,7.5],
+    superRocketFoamRocket:[7500,150,1,2,9,"0",1,0,0],
+    wireMissileFoamRocket:[1000,100,1,2,6,"0",1,0,0],
+    radarMissileFoamRocket:[1500,100,1,1,7,"0",1,0,0]
+  }},
   {publication:"catalog-from-hell-1992",page:32,rows:{
     superRocketIncendiaryWarhead:[30000,225,1,2,9,"9d6+9",1,0,0]
   }},
@@ -466,6 +479,13 @@ export const VEHICLE_ENTRIES=[
   {publication:"catalog-from-hell-1992",page:46,rows:{retractableBlade:[250,30,1,1]}},
   {publication:"catalog-from-hell-1992",page:48,rows:{
     sponson1:[750,75,1,1],sponson2:[1125,100,2,1],sponson3:[1875,150,2,1],sponson4:[2625,200,2,1]
+  }},
+  {publication:"catalog-from-hell-1992",page:54,rows:{
+    chaffDischarger:[50,5,0,1,7,"0",1,0,0],
+    fakeDischarger:[5,5,0,1,7,"0",1,0,0],
+    foamDischarger:[25,5,0,1,7,"0",1,0,0],
+    hotSmokeDischarger:[65,5,0,1,7,"0",1,0,0],
+    sandDischarger:[25,5,0,1,7,"0",1,0,0]
   }},
   {publication:"catalog-from-hell-1992",page:67,rows:{
     compactTelevision:[700,0,0,1]

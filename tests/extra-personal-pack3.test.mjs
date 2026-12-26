@@ -163,7 +163,7 @@ test("tripod wire-guided missile matches 2038 Catalog p. 37 rules, flight, reloa
 });
 
 test("pedestrian discharger mount matches CfH p. 141 pricing, 2s setup, takedown, wired & remote triggers, and schema", async () => {
-  const el = eligiblePedestrianDischargers(); assert.equal(el.length, 10);
+  const el = eligiblePedestrianDischargers(); assert.equal(el.length, 14);
   for (const k of el) {
     const s = pedestrianDischargerSpec(k), d = pedestrianDischargerItemData(k);
     assert.deepEqual([s.totalCost, s.ge, pedestrianDischargerItem(d), pedestrianDischargerBulk(d), sourceOf(d)], [PRESETS[k].system.cost + PEDESTRIAN_DISCHARGER_MOUNT_COST, PEDESTRIAN_DISCHARGER_GE, true, 2, PEDESTRIAN_DISCHARGER_SOURCE]);
