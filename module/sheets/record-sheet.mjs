@@ -1736,6 +1736,8 @@ function recordSheet(Base) {
       if(["meleeAttack","personalAttack","fireTripod","usePortableExtinguisher","collision","cycleBladePass","door","board","disembark","changeDriver","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
       if(action!=="attack"||payload.targetType==="ground")return false;
       const selected=this.document.items?.get(payload.itemId);
+      // An illumination shell has no target (Compendium 1990 p. 77).
+      if(selected?.type==="weapon"&&selected.system.areaLight===true&&(!selected.system.link||payload.single))return false;
       // A mixed link (Classic p. 57) is read with its mechanisms, as the service reads it;
       // only its weapons decide whether a map target is needed.
       if(LINK_KINDS.includes(selected?.system.kind))return linkedWeapons(this.document.items.contents,selected.id,{trike:vehicleFamily(this.document.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId,withMechanisms:isMixedLink(this.document.items.contents,selected.id)}).weapons.some(item=>!DROPPED_KINDS.includes(item.system.kind));

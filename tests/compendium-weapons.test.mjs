@@ -30,6 +30,10 @@ const VEHICLE={
   oilGunFlaming:[80,5,"0",3,1000,250,3,10,90,5,1900,300],
   oilGunIce:[81,5,"0",3,1000,250,3,10,40,5,1400,300],
   paintGunGlow:[80,5,"0",3,1000,250,3,10,100,5,2000,300],
+  // The mine thrower (p. 77) takes its damage and its mines' cost and weight from the mine it throws: Classic's two mines.
+  // Its rule is in tests/mine-thrower.test.mjs.
+  mineThrower:[77,5,"2d6",3,2250,275,3,5,50,5,2500,300],
+  mineThrowerImproved:[77,5,"2d6+3",3,2250,275,3,5,100,10,2750,325],
   heavyCannon:[76,7,"4d6",5,4500,500,4,10,100,10,5500,600],
   xrayLaser:[78,7,"4d6",3,15000,750,3,0,0,0,15000,750],
   heavyXrayLaser:[78,7,"5d6",3,20000,1500,5,0,0,0,20000,1500],
@@ -72,7 +76,7 @@ test("effects, power, fire values and ranges follow pp. 31, 34-35 and 78",()=>{
 });
 
 test("each is declared under its heading, fires as a direct weapon and is priced by construction",()=>{
-  const classes={scatterGun:"smallBore",dartGun:"smallBore",oilGun:"largeBore",paintGun:"largeBore",paintGunGlow:"largeBore",oilGunFlaming:"largeBore",oilGunIce:"largeBore",heavyCannon:"largeBore",xrayLaser:"laser",heavyXrayLaser:"laser",heavyFlame:"flamethrower",lightFlame:"flamethrower",radarMissile:"rocket",wireMissile:"rocket"};
+  const classes={scatterGun:"smallBore",dartGun:"smallBore",mineThrower:"largeBore",mineThrowerImproved:"largeBore",oilGun:"largeBore",paintGun:"largeBore",paintGunGlow:"largeBore",oilGunFlaming:"largeBore",oilGunIce:"largeBore",heavyCannon:"largeBore",xrayLaser:"laser",heavyXrayLaser:"laser",heavyFlame:"flamethrower",lightFlame:"flamethrower",radarMissile:"rocket",wireMissile:"rocket"};
   const empty=construction({body:"luxury"});
   for(const [key,[,,,,cost,weight,spaces,shots,perShot,shotWeight]] of Object.entries(VEHICLE)) {
     assert.equal(weaponDeclarationClass(PRESETS[key].system),classes[key],key);
