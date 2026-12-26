@@ -13,7 +13,7 @@ export async function configureLaserWeb(actor,payload,state,allowed) {
   const external=externalWebLocations(actor.system,actor.items.contents).find(entry=>entry.value===side);
   if(typeof side!=="string"||!external&&!webCovered(actor.system,side))throw new Error("Choose a facing with armor or an intact external location.");
   if(!Array.isArray(members)||new Set(members).size!==members.length||
-    members.some(id=>typeof id!=="string"||!webChoice(actor.items.get(id))))
+    members.some(id=>typeof id!=="string"||!webChoice(actor.items.get(id),actor.system,actor.items.contents)))
     throw new Error("Select installed response weapons or computer gunners once each.");
   const result=await confirmedWrite(()=>web.update({"system.mount":side,"system.linkMembers":members}),
     ()=>web.system.mount===side&&JSON.stringify(web.system.linkMembers)===JSON.stringify(members));

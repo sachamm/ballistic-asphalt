@@ -21,6 +21,7 @@
 //   back unless it is an open bed (pp. 29, 60-61).
 
 import {BOAT_BASE_FACINGS,YACHT_BASE_FACINGS,WATERCRAFT_FACINGS,isBoatHull,isWatercraftFrame} from "./boats.mjs";
+import {isOversizedHover} from "./hovercraft.mjs";
 
 export const BASE_FACINGS=Object.freeze(["front","rear","left","right","top","underbody"]);
 export const BACK_FACINGS=Object.freeze(["leftBack","rightBack","topBack","underbodyBack"]);
@@ -52,19 +53,19 @@ export const TALL_BEDS=Object.freeze(["box","chilled","tank","tipper"]);
 export const tallBed=bed=>TALL_BEDS.includes(bed);
 // The front share of a truck's counter that is its cab: 7.5 feet of 22.5 (p. 61's diagram; every bed is 15 feet).
 export const TRUCK_CAB_SHARE=1/3;
-// The body armor places a body has: six, ten for a long bus, twelve for a truck, or the water-body set.
+// The body armor places a body has: six, ten for a long bus or oversized hovercraft, twelve for a truck, or the water-body set.
 export const bodyFacings=body=>{
   if(isWatercraftFrame(body))return WATERCRAFT_FACINGS;
   if(isYachtBody(body))return YACHT_ALL_FACINGS;
   if(isBoatHull(body))return BOAT_ALL_FACINGS;
-  return isTruckBody(body)?TRUCK_FACINGS:isLongBody(body)?LONG_FACINGS:BASE_FACINGS;
+  return isTruckBody(body)?TRUCK_FACINGS:isLongBody(body)||isOversizedHover(body)?LONG_FACINGS:BASE_FACINGS;
 };
 // A counter's length and width as the arc rules below take them. A truck's also carries the length of its cab and
 // its bed, which decide its arcs and what can be seen.
 export const counterLayout=(body,length,width,bed="")=>isTruckBody(body)?{length,width,cab:length*TRUCK_CAB_SHARE,bed}:{length,width};
 // Where a weapon bought for a body may be mounted from the sheet: the four sides and a turret, and on a long body
 // the back half of each long side as well (p. 64).
-export const purchaseMounts=body=>isLongBody(body)?["front","rear","left","leftBack","right","rightBack","turret"]:["front","rear","left","right","turret"];
+export const purchaseMounts=body=>isLongBody(body)||isOversizedHover(body)?["front","rear","left","leftBack","right","rightBack","turret"]:["front","rear","left","right","turret"];
 // The back half that goes with a front half, and the reverse.
 const BACK_OF=Object.freeze({left:"leftBack",right:"rightBack",top:"topBack",underbody:"underbodyBack",deck:"deckBack"});
 const FRONT_OF=Object.freeze(Object.fromEntries(Object.entries(BACK_OF).map(([front,back])=>[back,front])));
@@ -93,7 +94,7 @@ export const sectionOpposite=(facing,body)=>isTruckBody(body)&&Object.hasOwn(TRU
 // A place at one end of its section, as a front or a rear is: a hit there works through what is inside in order.
 export const isEndFacing=facing=>["front","rear","cabBack","bedFront"].includes(facing);
 // What a weapon's firing point needs to know of a body (module/rules/line-of-fire.mjs).
-export const mountLayout=body=>({long:isLongBody(body),truck:isTruckBody(body)});
+export const mountLayout=body=>({long:isLongBody(body)||isOversizedHover(body),truck:isTruckBody(body)});
 // How far ahead of a long counter's middle its back section begins: the middle itself, or a truck's join.
 export const backSectionStart=size=>isTruckLayout(size)?size.length/2-size.cab:0;
 // The place a contact on a long counter's `face` strikes, `forward` of its middle (issue #22). A side is named by
@@ -113,8 +114,8 @@ export function facingLabel(facing,long=false) {
   if(!long||facing==="front")return facing;
   return `${isBackHalf(facing)?"back":"front"} ${facingSurface(facing)}`;
 }
-// Our name for a place on a body: a truck's are named for its cab and its bed, a yacht's split front/back.
-export const placeLabel=(facing,body)=>facingLabel(facing,isTruckBody(body)?"truck":isLongBody(body)||isYachtBody(body));
+// Our name for a place on a body: a truck's are named for its cab and its bed, a yacht's or oversized hovercraft's split front/back.
+export const placeLabel=(facing,body)=>facingLabel(facing,isTruckBody(body)?"truck":isLongBody(body)||isYachtBody(body)||isOversizedHover(body));
 
 // The places on a long counter's edge whose arc holds a point (p. 64). `forward` and `right` are the point's offsets
 // from the counter's centre along and across it, in the units of `length` and `width`.

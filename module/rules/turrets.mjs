@@ -4,8 +4,10 @@ import {isBusBody,isTruckCab,TRUCKS_OFFERED} from "./oversized.mjs";
 import {isLongBody,purchaseMounts,tallBed} from "./armor-locations.mjs";
 import {isDragster,dragsterTurretBlockedEnd,dragsterTurretBlockedMessage} from "./drag-racing.mjs";
 import {isLongCarTrailer,isVanTrailer} from "./car-trailers.mjs";
+import {HOVER_TURRET_CAPACITY,isHoverBody,isOversizedHover,hoverTurretRearBlocked} from "./hovercraft.mjs";
 import {isRacingBody} from "./vehicles.mjs";
 export function turretCapacity(body) {
+  if(isHoverBody(body))return HOVER_TURRET_CAPACITY[body];
   if(!body||body.startsWith("cycle")||["subcompact","trikeLight"].includes(body))return 0;
   if(isBusBody(body)||isTruckCab(body))return 4;
   return body==="van"?3:["compact","trikeMedium"].includes(body)?1:2;
@@ -27,22 +29,30 @@ export const TURRET_BLOCKED="The bus's higher turret stands in the way: the lowe
 // is every bed but an open one. The answer is then "cabBack", the cab's own back arc. The turret on the bed fires all
 // round, forward over the cab included (p. 62).
 export const CAB_TURRET_BLOCKED="The bed stands in the way: the cab's turret cannot fire to the back.";
-export const turretBlockedMessage=design=>isTruckCab(design?.body)?CAB_TURRET_BLOCKED:isDragster(design?.body)?dragsterTurretBlockedMessage(design):isLongCarTrailer(design?.body)?"The trailer's higher turret stands in the way: the lower turret cannot fire into that end's arc.":TURRET_BLOCKED;
+export const HOVER_TURRET_BLOCKED="A hovercraft with three or four thrust fans cannot fire top-mounted weapons into its rear arc.";
+export const HOVER_HIGHER_TURRET_BLOCKED="The hovercraft's higher turret stands in the way: the lower turret cannot fire into that end's arc.";
+export const HOVER_OVERSIZED_TURRET_BLOCKED="Top-mounted weapons on this hovercraft cannot fire into the rear arc past three or four thrust fans, and a lower turret cannot fire past a higher turret.";
+export const turretBlockedMessage=design=>isTruckCab(design?.body)?CAB_TURRET_BLOCKED:isDragster(design?.body)?dragsterTurretBlockedMessage(design):isLongCarTrailer(design?.body)?"The trailer's higher turret stands in the way: the lower turret cannot fire into that end's arc.":isHoverBody(design?.body)?(hoverTurretRearBlocked(Number(design?.thrustFans??3))?(isOversizedHover(design?.body)?HOVER_OVERSIZED_TURRET_BLOCKED:HOVER_TURRET_BLOCKED):HOVER_HIGHER_TURRET_BLOCKED):TURRET_BLOCKED;
 export function turretBlockedEnd(items,design,mount) {
   if(isTruckCab(design?.body))return mount==="turret"&&tallBed(design.bed)?"cabBack":"";
   if(isDragster(design?.body)&&mount==="turret")return dragsterTurretBlockedEnd(design);
-  if(!isTurretMount(mount)||!(isBusBody(design?.body)||(isLongCarTrailer(design?.body)&&isVanTrailer(design?.body))))return "";
-  const high=higherTurret(design);
-  if(mount===high)return "";
-  const other=installedTurrets([...items]).find(item=>turretPlace(item)===high);
-  if(!other||(other.system.popUp&&!other.system.turretRaised))return "";
-  return high==="turret"?"front":"rear";
+  const hoverRear=isHoverBody(design?.body)&&isTurretMount(mount)&&hoverTurretRearBlocked(Number(design?.thrustFans??3));
+  let higherBlocked="";
+  if(isTurretMount(mount)&&(isBusBody(design?.body)||isOversizedHover(design?.body)||(isLongCarTrailer(design?.body)&&isVanTrailer(design?.body)))) {
+    const high=higherTurret(design);
+    if(mount!==high) {
+      const other=installedTurrets([...items]).find(item=>turretPlace(item)===high);
+      if(other&&!(other.system.popUp&&!other.system.turretRaised))higherBlocked=high==="turret"?"front":"rear";
+    }
+  }
+  if(hoverRear&&higherBlocked&&higherBlocked!=="rear")return Object.freeze([higherBlocked,"rear"]);
+  return higherBlocked||(hoverRear?"rear":"");
 }
-// Where a bought weapon may go: the body's own mounts, and the back turret on a bus.
+// Where a bought weapon may go: the body's own mounts, and the back turret on a bus or oversized hovercraft.
 // A truck's cab also takes a weapon on its back when no tall bed stands behind it (`bed` is the design's bed).
-export const vehiclePurchaseMounts=(body,bed="")=>[...purchaseMounts(body).filter(mount=>mount!=="turret"),...(isTruckCab(body)&&!tallBed(bed)?["cabBack"]:[]),"turret",...(isBusBody(body)||isTruckCab(body)||(isLongCarTrailer(body)&&isVanTrailer(body))?[BACK_TURRET]:[]),...(isTruckCab(body)&&!TRUCKS_OFFERED?[]:cornerMounts(body,bed))];
-// The armor a shot aimed at a turret must pass: the top, and on a long body the half of the top the turret sits on.
-export const turretFace=(body,place)=>place===BACK_TURRET&&isLongBody(body)?"topBack":"top";
+export const vehiclePurchaseMounts=(body,bed="")=>[...purchaseMounts(body).filter(mount=>mount!=="turret"),...(isTruckCab(body)&&!tallBed(bed)?["cabBack"]:[]),"turret",...(isBusBody(body)||isTruckCab(body)||isOversizedHover(body)||(isLongCarTrailer(body)&&isVanTrailer(body))?[BACK_TURRET]:[]),...(isTruckCab(body)&&!TRUCKS_OFFERED?[]:cornerMounts(body,bed))];
+// The armor a shot aimed at a turret must pass: the top, and on a long body or oversized hovercraft the half of the top the turret sits on.
+export const turretFace=(body,place)=>place===BACK_TURRET&&(isLongBody(body)||isOversizedHover(body))?"topBack":"top";
 export const installedTurrets=items=>items.filter(item=>item.system.kind==="turret"&&item.system.location!=="cargo");
 // The turret at a place, the front one unless the back is asked for.
 export const installedTurret=(items,place="turret")=>installedTurrets(items).find(item=>turretPlace(item)===place);
@@ -111,11 +121,11 @@ export const rocketPlatform=data=>data?.kind==="turret"&&data.rocketPlatform===t
 // bodies are not in the table and carry none.
 export function bodyPlatformCapacity(body) {
   if(typeof body!=="string"||body.startsWith("cycle")||isRacingBody(body))return 0;
-  if(["subcompact","trikeLight"].includes(body))return 1;
+  if(["subcompact","trikeLight","hoverOneMan"].includes(body))return 1;
   // A bus takes a platform of up to three spaces too (Compendium 1990 p. 82).
-  // So do a truck's cab and its bed.
-  if(["van","camper"].includes(body)||isBusBody(body)||isTruckCab(body))return 3;
-  return ["compact","midsize","sedan","luxury","wagon","pickup","trikeMedium","trikeHeavy","trikeXL"].includes(body)?2:0;
+  // So do a truck's cab and its bed, and large/cargo hovercraft (p. 71).
+  if(["van","camper","hoverLarge"].includes(body)||isBusBody(body)||isTruckCab(body)||isOversizedHover(body))return 3;
+  return ["compact","midsize","sedan","luxury","wagon","pickup","trikeMedium","trikeHeavy","trikeXL","hoverSmall","hoverStandard"].includes(body)?2:0;
 }
 // A rocket fired once and gone: a single rocket, not a pod of several and not a launcher that is reloaded.
 export const platformRocket=item=>{const data=item?.system??item;return item?.type==="weapon"&&data.repairClass==="rocket"&&data.disposable===true&&data.rocketPod!==true;};

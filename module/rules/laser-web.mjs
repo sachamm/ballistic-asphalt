@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Compendium 1990 p. 86. A detector covers one armor location or external item.
-// Responses are fixed-line fire or drops, never a choice of target.
+// A response cannot choose a target or a direction at the time of the hit.
 import {gunnerWeapons,isComputerGunner} from "./computer-gunner.mjs";
 import {bodyFacings,counterFace,facingSurface,BASE_FACINGS} from "./armor-locations.mjs";
 import {isCycleBody,isTrikeBody,cycleFrontRearLocation,trikeExposedWheelHit} from "./cycles-trikes.mjs";
@@ -10,6 +10,8 @@ import {guardForTire,wheelguardIntercept} from "./wheelguards.mjs";
 import {hubForTire,hubFaces,hubIntercept} from "./armored-hubs.mjs";
 import {CARRIER_FACES,carrierArmor} from "./car-top-carrier.mjs";
 import {DROPPED_KINDS} from "./equipment.mjs";
+import {cornerErrors,isCorner} from "./corner-mounts.mjs";
+import {areaLightShell,areaLightMountError} from "./flares.mjs";
 import {guidedMissile} from "./guided-missiles.mjs";
 
 export const WEB_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:86});
@@ -144,24 +146,31 @@ export function lightChecks(vehicle,items,hit,contacts) {
   return [];
 }
 
-export function responseWeapon(item) {
+export function responseWeapon(item,vehicle,items) {
   if(item?.type!=="weapon"||!installed(item))return false;
   const data=item.system;
-  return !data.personal&&(data.quantity??1)===1&&data.kind!=="grenadeLauncher"&&!guidedMissile(data)&&
-    !data.thrownField&&!data.areaLight&&!data.smokeLine&&
-    (["front","rear","left","right"].includes(data.mount)||
-      (DROPPED_KINDS.includes(data.kind)&&["top","underbody"].includes(data.mount)));
+  if(data.personal||(data.quantity??1)!==1||data.kind==="grenadeLauncher"||guidedMissile(data)||data.thrownField)return false;
+  // The shell goes up over the vehicle, even from a turret. Streamers and
+  // smoke rockets instead need a fixed mount to supply their direction.
+  if(areaLightShell(data))return !areaLightMountError(data);
+  if(isCorner(data.mount)) {
+    if(!vehicle?.design||!items?.includes(item))return false;
+    const {body,bed}=vehicle.design;
+    return !cornerErrors(items.filter(other=>other.system.mount===data.mount),body,bed).length;
+  }
+  return ["front","rear","left","right"].includes(data.mount)||
+    (DROPPED_KINDS.includes(data.kind)&&["top","underbody"].includes(data.mount));
 }
-export const webChoice=item=>responseWeapon(item)||(item?.type==="component"&&isComputerGunner(item)&&installed(item));
+export const webChoice=(item,vehicle,items)=>responseWeapon(item,vehicle,items)||(item?.type==="component"&&isComputerGunner(item)&&installed(item));
 
 export function webWeapons(vehicle,items,side) {
   const ids=new Set();
   for(const web of items.filter(item=>workingWeb(vehicle,item,side,items))) {
     for(const id of web.system.linkMembers??[]) {
       const item=items.find(other=>other.id===id);
-      if(!item||!webChoice(item)||item.system.durability.value<=0)continue;
+      if(!item||!webChoice(item,vehicle,items)||item.system.durability.value<=0)continue;
       for(const weapon of isComputerGunner(item)?gunnerWeapons(items,item):[item])
-        if(responseWeapon(weapon)&&weapon.system.durability.value>0)ids.add(weapon.id);
+        if(responseWeapon(weapon,vehicle,items)&&weapon.system.durability.value>0)ids.add(weapon.id);
     }
   }
   return [...ids];

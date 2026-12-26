@@ -7,6 +7,7 @@ import {BUSES_OFFERED} from "./oversized.mjs";
 import {DRAG_RACERS_OFFERED} from "./drag-racing.mjs";
 import {TRAILERS_OFFERED} from "./car-trailers.mjs";
 import {BOATS_OFFERED,BOAT_TARGET_SIZES} from "./boats.mjs";
+import {HOVERCRAFT_OFFERED,HOVER_TARGET_SIZES} from "./hovercraft.mjs";
 
 const row=(front,rear,side,top=0,bedFront=0)=>Object.freeze({front,rear,side,top,bedFront});
 
@@ -35,7 +36,8 @@ export const TARGET_SIZES=Object.freeze({
   ...(BUSES_OFFERED?BUS_TARGET_SIZES:{}),
   ...(DRAG_RACERS_OFFERED?DRAG_TARGET_SIZES:{}),
   ...(TRAILERS_OFFERED?CAR_TRAILER_TARGET_SIZES:{}),
-  ...(BOATS_OFFERED?BOAT_TARGET_SIZES:{})
+  ...(BOATS_OFFERED?BOAT_TARGET_SIZES:{}),
+  ...(HOVERCRAFT_OFFERED?HOVER_TARGET_SIZES:{})
 });
 export const SIDECAR_SIZE=CYCLE;
 // Ten-wheel trucks (the same page): the cab or the bed is +1 from the side, and the bed is -2 from the front, where
@@ -52,7 +54,7 @@ const PARTS_WITHOUT_FACING=Object.freeze(["turret","searchlight","rack","station
 // size counts for a shot at a part as well (the page's tire example; Sacha, 2026-12-26, for turrets and
 // searchlights); only a shot at the top armor itself takes the top's extra. A body with no row adds nothing.
 export function targetSizeModifier({body="",firerArc="front",side=firerArc,targetType="body"}={}) {
-  const size=targetType==="sidecar"?SIDECAR_SIZE:Object.hasOwn(TARGET_SIZES,body)?TARGET_SIZES[body]:Object.hasOwn(BUS_TARGET_SIZES,body)?BUS_TARGET_SIZES[body]:Object.hasOwn(TRUCK_TARGET_SIZES,body)?TRUCK_TARGET_SIZES[body]:Object.hasOwn(DRAG_TARGET_SIZES,body)?DRAG_TARGET_SIZES[body]:Object.hasOwn(CAR_TRAILER_TARGET_SIZES,body)?CAR_TRAILER_TARGET_SIZES[body]:Object.hasOwn(BOAT_TARGET_SIZES,body)?BOAT_TARGET_SIZES[body]:null;
+  const size=targetType==="sidecar"?SIDECAR_SIZE:Object.hasOwn(TARGET_SIZES,body)?TARGET_SIZES[body]:Object.hasOwn(BUS_TARGET_SIZES,body)?BUS_TARGET_SIZES[body]:Object.hasOwn(TRUCK_TARGET_SIZES,body)?TRUCK_TARGET_SIZES[body]:Object.hasOwn(DRAG_TARGET_SIZES,body)?DRAG_TARGET_SIZES[body]:Object.hasOwn(CAR_TRAILER_TARGET_SIZES,body)?CAR_TRAILER_TARGET_SIZES[body]:Object.hasOwn(BOAT_TARGET_SIZES,body)?BOAT_TARGET_SIZES[body]:Object.hasOwn(HOVER_TARGET_SIZES,body)?HOVER_TARGET_SIZES[body]:null;
   if(!size)return 0;
   // Only a shot at the armor of a truck's bed front takes that place's own figure.
   if(side==="bedFront"&&targetType==="body")return size.bedFront;
