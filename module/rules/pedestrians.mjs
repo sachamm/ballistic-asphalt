@@ -10,6 +10,7 @@ import {carryingObstacle,carriedAllowance,OBSTACLE_CARRY_SPEED} from "./obstacle
 import {climbing,climbingRefusal} from "./pedestrian-water.mjs";
 import {climbRecord,offGroundRefusal,partWayUp} from "./climbing.mjs";
 import {inBunker,BUNKER_REFUSAL} from "./arena-walls.mjs";
+import {lookAllows} from "./open-cover.mjs";
 
 export const PEDESTRIAN_PACES=["run","sprint","stationary","crawl","rest"];
 export const pedestrianPhase=state=>`${state.id}:${state.turn}:${state.phase}`;
@@ -23,9 +24,12 @@ const inRubbleCover=(data,inRubble)=>{const cover=data.cover??"open";return cove
 // (`fire: false`), so the standing -4 is left out there.
 // Classic p. 27: someone wholly behind solid cover with their head up to fire is shot at at -6 in all, lying down or
 // not (Sacha, 2026-12-25): -3 here on top of the -3 every pedestrian has. A melee strike at them keeps its -2.
-export function pedestrianTarget(system,{inRubble=false,fire=true}={}) {
+// `found` is what cover found in open ground gives (rules/open-cover.mjs). It adds to lying prone, as rubble does, and
+// counts only against fire and only where there is no other cover.
+export function pedestrianTarget(system,{inRubble=false,fire=true,found=0}={}) {
   const data=system.pedestrian??{},cover=choice(data.cover??"open",["open","rubble","peeking","safe"],"pedestrian cover"),rubble=inRubbleCover(data,inRubble);
-  return {blocked:cover==="safe",rubble,modifier:cover==="peeking"?(fire?-3:-2):data.prone?(rubble?-5:-1):rubble&&fire?-4:0};
+  const open=cover==="open"&&!rubble&&fire?found:0;
+  return {blocked:cover==="safe",rubble,modifier:open+(cover==="peeking"?(fire?-3:-2):data.prone?(rubble?-5:-1):rubble&&fire?-4:0)};
 }
 // Classic p. 37: a pedestrian firing from rubble is braced (+1, the to-hit
 // table's bonus for a pedestrian braced against a solid object).
@@ -52,9 +56,10 @@ export const halvedPedestrianSpeed=speed=>speed>0?Math.max(2.5,Math.floor(speed/
 export function pedestrianAllowance(system,state,{halved=false}={}) {
   // Classic p. 37: a step through rubble is the whole turn's movement.
   if(system.pedestrian?.rubbleTurn===`${state.id}:${state.turn}`)return 0;
-  const allowance=uncappedAllowance(system,state,halved);
-  if(!carryingObstacle(system))return allowance;
   const data=system.pedestrian??{},key=`${state.id}:${state.turn}`;
+  // Someone who looked carefully for cover keeps to half or quarter speed for the turn (#15).
+  const allowance=Math.min(uncappedAllowance(system,state,halved),pedestrianSpent(system,state)+lookAllows(data,key));
+  if(!carryingObstacle(system))return allowance;
   return carriedAllowance(allowance,data.movementTurn===key?data.turnMoved??0:0,pedestrianSpent(system,state));
 }
 // Conditions that stop all pedestrian movement this phase, whatever the pace.
@@ -67,7 +72,7 @@ export function movementStopped(system,state) {
 // Whether the pedestrian may take a step at its own pace this turn, ignoring
 // the phase schedule (used for the fixed one-square rubble rate, p. 37).
 export function pedestrianCanMove(system,state) {
-  if(movementStopped(system,state))return false;
+  if(movementStopped(system,state)||lookAllows(system.pedestrian,`${state.id}:${state.turn}`)<=0)return false;
   if(system.pedestrian?.pace==="crawl"&&!system.pedestrian?.prone)return false;
   return pedestrianSpeed(system)>0;
 }
