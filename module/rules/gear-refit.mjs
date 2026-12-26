@@ -8,6 +8,7 @@ import {gunnerWeapons,isComputerGunner} from "./computer-gunner.mjs";
 import {installationProcedure} from "./purchases.mjs";
 import {requireAllowedSource} from "./publications.mjs";
 import {externalSlots,externalOrder,externalRefitPlan} from "./external-refit.mjs";
+import {catalogRefit} from "./catalog-refits.mjs";
 import {finite} from "./validation.mjs";
 
 const id=item=>item.id??item._id;
@@ -53,6 +54,11 @@ function sensorChange(items,item,order,publications) {
 export function gearRefitPlan(items,system,order,publications,designFor) {
   items=items.map(other=>other.toObject?.()??other);
   const original=originalGear(items,system.originalGear);
+  if(["fitCamper","raiseElevation","fitSuppressor"].includes(order.job)) {
+    const plan=catalogRefit(items,system,order,publications,designFor);
+    const {difficulty}=installationProcedure({type:"component",system:{kind:order.job}});
+    return {...plan,total:money(plan.base+plan.surcharge),difficulty,original};
+  }
   if(externalOrder(order))return externalRefitPlan(items,system,order,publications,designFor,original);
   const item=items.find(other=>id(other)===order.itemId);
   if(!item||!fitted(item))throw new Error("Choose a part fitted to the vehicle.");

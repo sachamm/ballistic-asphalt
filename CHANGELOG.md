@@ -2,6 +2,9 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- The 2035 Catalog (pp. 24, 26) adds paid pickup conversions and universal
+  turret refits. The 2036 Update (p. 32) adds suppressors for vehicle machine
+  guns and rotary machine guns, with sound and flash ranges in attack reports.
 - New sourcebook personal gear from the 2036 Catalog Update (pp. 17, 32–33)
   and Catalog from Hell (pp. 140–142): anti-vehicular ammunition for five
   hand weapons (light/heavy/machine pistol, SMG, rifle; 15× shot price, full
