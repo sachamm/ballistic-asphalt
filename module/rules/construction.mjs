@@ -1,6 +1,6 @@
 import {metalFactors} from "./metal-finish.mjs";
 import { finite, choice, nonnegative } from "./validation.mjs";
-import {equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
+import {DROPPED_KINDS,equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET} from "./turrets.mjs";
@@ -14,7 +14,7 @@ import {CARRIER_KIND,carrierConstruction,carrierErrors,carrierTopSpeed,fittedCar
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
-import {BASE_FACINGS,bodyFacings} from "./armor-locations.mjs";
+import {BASE_FACINGS,bodyFacings,isBackHalf,isLongBody} from "./armor-locations.mjs";
 import {BUS_NOT_BUILT,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed} from "./oversized.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
@@ -225,7 +225,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // A gunner's turret carries one gunner inside it (Compendium 1990 p. 82): that gunner takes no room in the body.
   const mannedTurret = items.map(item => item.system ?? item).find(data => data.kind === "turret" && data.manned === true && data.location !== "cargo");
   let usedSpaces = plantSpaces + crew * 2 + tripodOperators - (mannedTurret && gunners > 0 ? GUNNER_TURRET.gunnerSpaces : 0);
-  const mountSpaces = Object.fromEntries([...FACINGS, "turret"].map(mount => [mount,0]));
+  const mountSpaces = Object.fromEntries([...bodyFacings(body), "turret"].map(mount => [mount,0]));
   let cargoUsed = 0;
   // Cargo that fell off with a destroyed cargo rack is no longer on the vehicle (Catalog from Hell p. 79).
   items = items.filter(item => !droppedCargo(item));
@@ -361,7 +361,14 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   const errors = [...guardErrors,...tankErrors,...(engine?.errors??[])];
   if(gas&&!tanks)errors.push("A combustion engine needs an installed fuel tank.");
+  // Only a long vehicle has a back half to mount a weapon on.
+  const fitted = items.map(item => item.system ?? item).filter(data => data.location !== "cargo" && !data.onSidecar);
+  if(!isLongBody(body) && fitted.some(data => isBackHalf(data.mount)))errors.push("Only a long vehicle has a back half to mount a weapon on.");
   if(bus) {
+    // A dropped weapon cannot go on the front half of a bus (p. 64): on a long bus it goes at the rear or on a back
+    // half, and on a minibus anywhere but the front.
+    const frontHalf = isLongBody(body) ? ["front","left","right","top","underbody"] : ["front"];
+    if(fitted.some(data => DROPPED_KINDS.includes(data.kind) && frontHalf.includes(data.mount ?? "front")))errors.push("A dropped weapon cannot be mounted on the front half of a bus.");
     // What a bus cannot have (pp. 60-61), and what is not built for one yet.
     if(radial||offroad||slick||snowTire)errors.push("Truck tires are not made as radial, off-road, racing or snow tires.");
     if(tire===PLASTIC_CORE&&tireFireproof)errors.push("A plastic-core truck tire cannot be fireproofed.");
@@ -369,7 +376,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     if(platinumCatalysts||superconductors||extraCells||highOutputCells)errors.push("Truck plants take no plant options.");
     if(streamlined||sloped||lightFrame)errors.push(`Streamlining, sloped armor and a lightweight frame: ${BUS_NOT_BUILT}`);
     if(sidecar||reversed)errors.push("A bus has no sidecar and no reversed layout.");
-    const refused=new Map([["wheelguard","Wheelguards"],[HUB_KIND,"Armored hubs"],["guardActuator","Wheelguard actuators"],["turret","Turrets"],[TRANSMISSION_KIND,"A heavy-duty transmission"],[OVERDRIVE_KIND,"Overdrive"],[POD_KIND,"Weapon pods"],[CARRIER_KIND,"A car-top carrier"]]);
+    const refused=new Map([["wheelguard","Wheelguards"],[HUB_KIND,"Armored hubs"],["guardActuator","Wheelguard actuators"],[TRANSMISSION_KIND,"A heavy-duty transmission"],[OVERDRIVE_KIND,"Overdrive"],[POD_KIND,"Weapon pods"],[CARRIER_KIND,"A car-top carrier"]]);
     for(const kind of new Set(items.map(item=>(item.system??item).kind).filter(kind=>refused.has(kind))))errors.push(`${refused.get(kind)}: ${BUS_NOT_BUILT}`);
   }
   if(mainItems.some(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location==="cargo"))errors.push("Install a beam battery in the vehicle, not in cargo.");
@@ -499,10 +506,11 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // The third is of the space the body really has. `mountedSpaces` is what a built vehicle already carries on each
   // facing: one built before a reversed trike's lost space was counted keeps those weapons, and gets no more.
   const facingLimit = face => Math.max(Math.floor(usableSpaces/3), Math.min(Math.floor(spaces/3), mountedSpaces[face] ?? 0));
-  if (!cycle && FACINGS.some(face => mountSpaces[face] > facingLimit(face))) errors.push("Weapon space on a facing exceeds one third of body space.");
+  if (!cycle && bodyFacings(body).some(face => mountSpaces[face] > facingLimit(face))) errors.push("Weapon space on a facing exceeds one third of body space.");
   if (cycle && FACINGS.slice(2).some(face => (armor[face] ?? 0) || (metal[face] ?? 0) || mountSpaces[face])) errors.push("Cycles use front and rear armor and weapon mounts only.");
   if ((body === "pickup" || body === "van") && chassis === "extraHeavy" && wheels !== 6) errors.push("This chassis requires six wheels.");
-  const turretCapacity = body === "van" ? 3 : ["subcompact","trikeLight"].includes(body) || cycle ? 0 : ["compact","trikeMedium"].includes(body) ? 1 : 2;
+  // A bus takes a turret of up to four spaces (Compendium 1990 p. 82).
+  const turretCapacity = bus ? 4 : body === "van" ? 3 : ["subcompact","trikeLight"].includes(body) || cycle ? 0 : ["compact","trikeMedium"].includes(body) ? 1 : 2;
   const turrets=items.filter(item=>(item.system??item).kind==="turret"&&(item.system??item).location!=="cargo");
   if(turrets.reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("This body profile supports one installed turret.");
   const turret = turrets[0];

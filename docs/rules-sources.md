@@ -9226,7 +9226,7 @@ the plant's rated load, and 2.5 mph a turn from a stand. Metal armor is priced a
 **No bus is offered yet.** The body table does not list them, so the designer cannot name one and no record can
 hold one. The tests put them in the table for the test process only. Tests: `tests/bus-construction.test.mjs`.
 
-**Refused on a bus, by name, because their bus rules are not written:** turrets, wheelguards, armored hubs,
+**Refused on a bus, by name, because their bus rules are not written:** wheelguards, armored hubs,
 wheelguard actuators, weapon pods, a car-top carrier, overdrive, a heavy-duty transmission, streamlining, sloped
 armor and a lightweight frame. Refused because the page rules them out: radial, off-road, racing and snow tires,
 fireproofing or steel belts on a plastic-core tire, plant options, a sidecar, a light chassis, a car plant.
@@ -9280,6 +9280,30 @@ No bus is offered yet; see the section above. Tests: `tests/bus-movement.test.mj
 - Running over cycles and small cars (p. 19): it belongs with collisions for long counters (#22).
 - A record that holds 7, 8 or 9 wheels is only refused by the designer's sums, and a bus given a car plant
   stops the sums instead of listing a problem. Both are for the designer controls.
+
+## Weapons on a bus, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 59, 64 and 82. Every number was read from the page images.
+
+- A 30-foot or 40-foot bus mounts weapons at the front, at the rear, and on the front or back half of a long side
+  (pp. 59, 64). A weapon's mount names its place: `left` is the front half and `leftBack` the back half.
+- A weapon on a long bus fires through the arc of its own place, the same arcs a shot at that place uses (p. 64).
+- A dropped weapon cannot go on the front half of a bus (p. 64).
+- A bus takes a turret of up to four spaces and a rocket platform of up to three (p. 82).
+- A hit that gets through a back half reaches the weapons mounted on that half.
+
+No bus is offered yet. Tests: `tests/bus-weapons.test.mjs`.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+122. *Each of the ten places takes up to a third of the body's spaces in weapons*, as each of a car's six does.
+123. *The top and the underbody have front and back halves for weapons too*, as they have for armor.
+124. *On a minibus a dropped weapon cannot go at the front*; its sides are not halved.
+125. *A weapon on a long bus is ranged from the middle of the counter*, as on any vehicle.
+
+**Not built, before a bus can be offered** (added to the lists above).
+- A second turret, with one set higher than the other (p. 64). A bus takes one turret for now.
+- Hand weapons and tripod weapons aimed at a back half.
+- The sheet's choice of a back half as a weapon's mount.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
