@@ -1486,7 +1486,7 @@ The coordinator's readings (not Sacha's), as built:
 
 My choices: a curb is "crossed" when the counter enters its Region, as for an
 obstacle, so the GM draws it as a narrow strip along its line. A curb under the
-counter as a move begins counts as already met. A counter in flight passes
+counter as a move begins counts as already met. A counter in the air passes
 over it. Like any hazard met in a move, it uses the surface under the car
 where it happens.
 
@@ -2190,11 +2190,11 @@ constant already applies it to jumps.
     as started for the phase, and the command then reports that position for
     the GM to reconcile. Like every flight move, it touches no ground.
 - Landing progress is accepted only after the whole jump distance is flown.
-- Contact is symmetric. A counter in a jump flight is not stopped by ground
-  counters (what it crosses is named for the GM since December 25, 2026; see
-  "Hitting things while falling or jumping"), and
-  grounded movement, special-maneuver continuation and crash movement pass
-  under a counter in flight until it lands. Line-of-fire obstruction is
+- Contact is symmetric and goes by height since December 25, 2026 (see
+  "Hitting things while falling or jumping"). A counter in a jump flight is
+  stopped by a ground counter its arc brings it down to, and passes over one
+  it clears. Grounded movement, special-maneuver continuation and crash
+  movement pass under a counter in flight while it is above them. Line-of-fire obstruction is
   unchanged in both directions. The GM collision command is unchanged.
 - Only the counter that took off is in flight. The vehicle's other counters
   stay grounded, keep blocking, and are refused flight-restricted actions
@@ -2244,13 +2244,14 @@ Implementation policies (not settled source contracts):
   deceleration waits until after the landing. The flight therefore keeps its
   takeoff speed across a turn end. Turn-start off-road wear is also skipped
   while the vehicle is in flight, because its tires are off the ground.
-- Flight moves are not stopped by other counters on the path. Each one crossed
-  is named for the GM, and a landing on another counter is reported for the
-  collision tools.
+- Since December 25, 2026 a flight move is stopped by a counter at its height
+  on the path and passes over one it clears (see "Hitting things while falling
+  or jumping"). A landing on another counter is reported for the collision
+  tools.
 
-Known gaps, left for GM adjudication: a collision that
-changes the speed of a vehicle in flight is not specially handled; at 0 mph
-the flight cannot be completed by movement. Jumps that end
+Known gaps, left for GM adjudication: after a collision changes the speed of
+a vehicle in flight its distance is rescaled (December 25, 2026), but its
+height is then unknown, so what it crosses is named for the GM. Jumps that end
 without ground are still the GM's: a fall cannot be recorded while the flight
 record exists, so jump-then-fall is not wired. Landing without a
 recorded takeoff keeps the PR #103 shortcut, using the sheet angle and the

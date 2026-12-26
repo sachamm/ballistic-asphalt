@@ -176,7 +176,10 @@ test("a jump follows the arc of its ramp: it clears what is under its middle and
   await next(car);const second=await press(car,"move",straight());assert.equal(second.status,"complete",second.text);
   for(const move of [first,second])assert.doesNotMatch(move.text,/hits|crosses|contacts/);
   assert.equal(person.hurt(),0);
-  await next(car);const third=await press(car,"move",straight());
+  await next(car);
+  // The preview names who the move will hit, as on the ground.
+  await previewMove(car,{tokenUuid:counter.uuid,kind:"straight",distance:1,phase:phaseKey(encounter())},gm);assert.deepEqual([...movementPreviewFeedback(car.uuid).pedestrians],["Walker"]);
+  const third=await press(car,"move",straight());
   assert.match(third.text,/Faller hits Walker: t-bone on the front at 50 mph/);assert.ok(person.hurt()>0);
 });
 
@@ -218,7 +221,7 @@ test("the move after a hit in the air saves the jump's new length and stops at i
   // A collision left it at half its takeoff speed: half of the 3" it had left remain.
   car.system.speed=30;
   let moved;for(let tries=0;tries<6;tries++){moved=await press(car,"move",straight(0.5));if(moved.status==="complete")break;await next(car);}
-  assert.equal(moved.status,"complete",moved.text);assert.match(moved.text,/in flight, 1\.5\/4 inches flown/);
+  assert.equal(moved.status,"complete",moved.text);assert.match(moved.text,/in flight, 1\.5\/2\.5 inches flown/);
   const flight=car.system.turnState.airborne;assert.deepEqual([flight.reach,flight.reachSpeed,flight.flownInches],[2.5,30,1.5]);
   let last;for(let tries=0;tries<12&&car.system.turnState.airborne.flownInches<2.5;tries++){last=await press(car,"move",straight(0.5));await next(car);}
   assert.match(last.text,/jump distance complete; the GM resolves the landing/);
@@ -303,4 +306,29 @@ test("the collision controls reach a wall a falling vehicle passes on the way do
   // A 1" fall from 30 ft ends on ground at 15 ft: the wall from 15 to 25 ft is passed, the one under that ground is not.
   car.system.turnState.falling=fallStartRecord({heightInches:1,speed:50,at:{turn:1,phase:1},id:"past"});
   assert.deepEqual(names(collisionRegionSources(scene,counter)),["Below"]);assert.deepEqual(names(terrainRegionSources(scene,counter)),[]);
+});
+
+test("coming straight down onto a wall is reported at the landing, since no move swept it",async()=>{
+  // As above, it does not move in its last phases: the low wall under where it stops is met only on the way down.
+  // The counter is saved 30 ft up and falls 15 ft: the wall from 17 to 20 ft is not at its saved elevation.
+  const {car,counter}=await rig();counter.elevation=30;region("Under wall",5.3,0.3,{kind:"fixedObstacle",dp:20},{bottom:17,top:20});region("Deep wall",5.7,0.2,{kind:"fixedObstacle",dp:20},{bottom:0,top:10});
+  const moves=await fall(car,3);for(const move of moves)assert.doesNotMatch(move.text,/Under wall/);
+  await next(car);await next(car);await next(car);assert.equal(counter.y,500);
+  const landed=await command("fallImpact",car);
+  assert.match(landed,/Faller, Under wall: the vehicle came down onto it\. The GM resolves it with the collision tools/);
+  assert.doesNotMatch(landed,/Deep wall/);
+});
+
+test("the collision controls reach a raised wall a jump or a vault can rise to, and the preview names who a jump will hit",async()=>{
+  const {collisionRegionSources}=await import("../module/services/terrain-regions.mjs");
+  const {car,counter}=await rig();region("Raised",6,0.2,{kind:"fixedObstacle",dp:20},{bottom:5,top:10});region("High",5,0.2,{kind:"fixedObstacle",dp:20},{bottom:40,top:50});
+  const names=()=>collisionRegionSources(scene,counter).map(source=>source.name);
+  assert.deepEqual(names(),[]);
+  const person=walker(5.6,"Walker");
+  await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"});
+  // A 3" jump from 30 degrees peaks 6.5 ft up, and the vehicle is 3 ft high.
+  assert.deepEqual(names(),["Raised"]);
+  car.system.turnState.airborne=null;car.system.turnState.crash={kind:"vault",started:true,inches:2,remaining:1};
+  assert.deepEqual(names(),["Raised"]);car.system.turnState.crash=null;assert.deepEqual(names(),[]);
+  assert.equal(person.hurt(),0);
 });

@@ -3,6 +3,7 @@
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {wheelPositions} from "../rules/vehicles.mjs";
 import {readFalling} from "../rules/falls.mjs";
+import {readAirborne} from "../rules/airborne.mjs";
 import {vehicleHeightFeet} from "../rules/cloud-lines.mjs";
 import {oversizedTerrain} from "../rules/oversized.mjs";
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
@@ -70,11 +71,17 @@ export function terrainRegionSources(scene,token,reaches=null) {
 // The Regions a collision can be resolved against. A falling vehicle's counter keeps the elevation it fell from, so
 // for it these are also the Regions whose range lies anywhere between that height and the ground it falls to (#37):
 // the GM resolves a wall hit on the way down with the same collision controls.
+// A jump or vault rises instead: up to a quarter of its length times the slope of its launch, with the vehicle's
+// own height on top.
 export function collisionRegionSources(scene,token) {
-  let fall=null;
-  try{fall=readFalling(token?.actor?.system?.turnState?.falling);}catch{fall=null;}
-  if(!fall)return terrainRegionSources(scene,token);
-  const from=token.toObject(true).elevation??0,high=from+vehicleHeightFeet(token.actor),low=from-fall.heightInches*15;
+  const turnState=token?.actor?.system?.turnState??{};
+  let fall=null,flight=null;
+  try{fall=readFalling(turnState.falling);}catch{fall=null;}
+  try{flight=readAirborne(turnState.airborne);}catch{flight=null;}
+  const vault=turnState.crash?.kind==="vault"&&turnState.crash.started?turnState.crash:null;
+  const rise=Math.max(flight?flight.inches/4*Math.tan(flight.angle*Math.PI/180)*15:0,vault?(vault.inches??0)/4*15:0);
+  if(!fall&&!(rise>0))return terrainRegionSources(scene,token);
+  const from=token.toObject(true).elevation??0,high=from+rise+vehicleHeightFeet(token.actor),low=from-(fall?fall.heightInches*15:0);
   return terrainRegionSources(scene,token,range=>(range?.bottom??-Infinity)<high&&(range?.top??Infinity)>low);
 }
 

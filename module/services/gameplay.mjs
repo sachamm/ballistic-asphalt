@@ -196,7 +196,7 @@ import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-ext
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding,settleFlightReach} from "./jumping.mjs";
 import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
 import {readFalling,requireStillFalling} from "../rules/falls.mjs";
-import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightAtSpeed,flightComplete,offGround,readAirborne} from "../rules/airborne.mjs";
+import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightAtSpeed,flightComplete,flightEnd,offGround,readAirborne} from "../rules/airborne.mjs";
 import {vehicleSlope} from "./terrain-regions.mjs";
 import {collisionRegionSources,pedestrianPosture,planTerrainRegions,solidRegions,rampUnder,resolveTerrainEvent,settleCountedTerrain,reportCountedTerrain,countTerrainUnder,surfaceReader,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
 import {rubbleChoices,selectRubbleCollision,rubbleCollision,NO_RUBBLE,CHOOSE_RUBBLE} from "../rules/rubble-vehicles.mjs";
@@ -1230,6 +1230,19 @@ function vehiclesUnder(actor,token,state,mover={elevation:counterElevation(token
 async function fallLanding(actor,token,fall,state,speed) {
   const at=tokenPose(token).pose,path=[at,{...at}],body={dropFeet:fall.heightInches*15,feetAt:()=>0},outcome={},plain=!fall.drop||dropLanding(fall,fall.drop).plain;
   const reports=vehiclesUnder(actor,token,state,fallBody(token,body,1)),meets=personMeets(token,body);
+  // A wall or obstacle under the counter as it comes straight down: no move swept it, so it is checked here, at each
+  // foot of the drop, and left to the GM like any other. One at the counter's own saved elevation is met as ground
+  // contact below.
+  try {
+    const shape=tokenPose(token),corners=counterCorners(shape.pose,shape.length,shape.width),{solids}=solidRegions(token,shape.scale),level=new Set(terrainRegionSources(token.parent,token).map(source=>source.id));
+    for(const {region,range} of solids) {
+      if(level.has(region.id)||findContact(state.collisionContacts,actor.uuid,regionReference(token.parent.id,region.id))||!polygonsOverlapInterior(corners,region.points))continue;
+      let known=false,unknown=false;
+      for(let feet=body.dropFeet;feet>=0;feet-=Math.min(1,Math.max(feet,0.5))){const meet=heightMeetsRange({elevation:counterElevation(token),height:vehicleHeightFeet(actor),dropFeet:body.dropFeet,feet:Math.max(0,feet)},range);if(meet===true)known=true;else if(meet===null)unknown=true;if(feet===0)break;}
+      if(known)reports.push(`${actor.name}, ${region.name||region.id}: the vehicle came down onto it. The GM resolves it with the collision tools`);
+      else if(unknown)reports.push(`${actor.name}, ${region.name||region.id}: the vehicle came down over it, and it has no height saved; the GM decides whether it is hit`);
+    }
+  } catch(error){reports.push(`${actor.name}: what it came down onto was not checked (${rejectionText(error)}); the GM checks it`);}
   if(plain)reports.push(...await processZones(actor,token,path,state,outcome,{arrival:true,meets}));
   else {
     const met=pedestriansMet(actor,token,path,state,true,meets);reports.push(...met.notes);
@@ -1552,7 +1565,7 @@ export async function previewMove(actor, payload, user = game.user,{origin,isCur
     const result=drawVehicleMovePreview(prepared);
     setPreviewFeedback({...identity,sceneId:prepared.token.parent.id,tokenUuid:prepared.token.uuid,status:"ready",pose:Object.freeze({...result}),difficulty:prepared.difficulty,spent:prepared.spent.spent,allowance:prepared.spent.allowance,
       // Who the move would hit (#15); a hidden counter is named only to the GM.
-      pedestrians:Object.freeze(prepared.airborne?[]:peopleHit(actor,prepared.token,prepared.travel??{ground:prepared.path},state).filter(({pedestrian})=>user.isGM||!pedestrian.hidden).map(({pedestrian})=>pedestrian.name??pedestrian.actor.name))});
+      pedestrians:Object.freeze(prepared.airborne&&!prepared.travel?.air?[]:peopleHit(actor,prepared.token,prepared.travel??{ground:prepared.path},state).filter(({pedestrian})=>user.isGM||!pedestrian.hidden).map(({pedestrian})=>pedestrian.name??pedestrian.actor.name))});
     return result;
   } catch(error) {
     const message=error.code==="movement-order"?"Another participant must finish moving first.":error.code==="movement-contact"?"Movement contacts another vehicle. Resolve the collision first.":error.message;
@@ -2844,8 +2857,9 @@ async function advancePhase(user,payload) {
       if(actor?.type==="driver"&&actor.system.onFoot!==false){const foot=linkedFoot(actor,phaseScene);if(foot)summaries.push(...await burnOnFoot(actor,foot,[tokenPose(foot).pose],state));continue;}
       if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
       const token=linkedFoot(actor,phaseScene);
-      // No ground contact in flight or falling.
-      if(token&&!counterInFlight(token)&&actor.system.turnState?.falling==null)summaries.push(...await processZones(actor,token,[tokenPose(token).pose],state));
+      // No ground contact in flight, falling, or part-way through a vault.
+      const vaulting=actor.system.turnState?.crash?.kind==="vault"&&Boolean(actor.system.turnState.crash.started);
+      if(token&&!counterInFlight(token)&&actor.system.turnState?.falling==null&&!vaulting)summaries.push(...await processZones(actor,token,[tokenPose(token).pose],state));
     }
   }
   await settleContacts(state,contactTokens);
@@ -3345,7 +3359,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
       const firePenalty=[-1,-3,-6,null][index];
       await actor.update({"system.turnState.firePenalty":firePenalty,"system.turnState.deceleration":{amount:[0,5,5,10][index],at:phaseStamp(state)+1},"system.turnState.crash":replace({kind:"skid",total:0,notBefore:phaseStamp(state)+1,distance:payload.skid,deceleration:0,tireDamage:["0","0","1","2"][index],firePenalty,followup:0,travelHeading:travelHeadingOf(geometry.pose,actor.system.speed),direction:Math.sign(payload.angle)||1,controlled:true})});
     }
-    const flight=airborne?(flightComplete(airborne)?`jump distance complete; the GM resolves the landing`:`in flight, ${airborne.flownInches}/${airborne.inches} inches flown`):"";
+    const flight=airborne?(flightComplete(airborne)?`jump distance complete; the GM resolves the landing`:`in flight, ${airborne.flownInches}/${flightEnd(airborne)} inches flown`):"";
     const reports=[flight,bankNote,control,...road,...specialReports,...surfaceReports].filter(Boolean);
     // Recorded last, so a failed write cannot skip the move's road effects.
     // Without a count of the counter's changes the record could never be used (evening-out
