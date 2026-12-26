@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import {PRESETS,searchEquipment} from "../module/data/equipment.mjs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {construction,BODIES,BUNK_BODIES} from "../module/rules/construction.mjs";
+import {isBusBody} from "../module/rules/oversized.mjs";
 import {equipmentGateFor,auditEquipmentPresets} from "../module/rules/equipment-gating.mjs";
 import {personalLoad} from "../module/rules/personal-equipment.mjs";
 import {portableKitChange,validatePortableKits,wornPortableKit,backUnitBulk,FIELD_RADIO_BULK} from "../module/rules/personal-gear.mjs";
@@ -31,14 +32,14 @@ test("a bunk carries the p. 90 numbers: $500, 100 lb and 2 spaces for each passe
   assert.equal(auditEquipmentPresets().ok,true);
 });
 
-test("bunks fit only a van, installed or in its cargo space",()=>{
-  assert.deepEqual([...BUNK_BODIES],["van"]);
+test("bunks fit only a van or a bus, installed or in cargo space",()=>{
+  assert.deepEqual([...BUNK_BODIES],["van","minibus","bus30","bus40"]);
   const message="Passenger bunks fit only a van or a larger vehicle.";
   for(const body of Object.keys(BODIES)) {
-    const plant=body.startsWith("cycle")||body.startsWith("trike")?"cycle3":"car3";
+    const plant=isBusBody(body)?"truckSmall":body.startsWith("cycle")||body.startsWith("trike")?"cycle3":"car3";
     for(const location of [undefined,"cargo"]) {
       const bunk=structuredClone(PRESETS.bunk);if(location)bunk.system.location=location;
-      assert.equal(construction({body,plant,items:[bunk]}).errors.includes(message),body!=="van",`${body} ${location??"installed"}`);
+      assert.equal(construction({body,plant,items:[bunk]}).errors.includes(message),!BUNK_BODIES.includes(body),`${body} ${location??"installed"}`);
     }
     assert.equal(construction({body,plant}).errors.includes(message),false,body);
   }

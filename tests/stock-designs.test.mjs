@@ -42,7 +42,10 @@ const EXPECTED={
   mesaCaravan:{cost:31345,weight:7358,maxLoad:7800,usedSpaces:17,spaces:17,cargoSpaces:7,acceleration:5,topSpeed:102.5,handlingClass:3},
   quarryEscort:{cost:32566,weight:5813,maxLoad:6120,usedSpaces:12,spaces:16,cargoSpaces:0,acceleration:10,topSpeed:122.5,handlingClass:4},
   solsticeTrack:{cost:33060,weight:4935,maxLoad:4950,usedSpaces:14,spaces:18,cargoSpaces:0,acceleration:10,topSpeed:135,handlingClass:7},
-  gantryVault:{cost:33550,weight:6915,maxLoad:7200,usedSpaces:18,spaces:24,cargoSpaces:6,acceleration:5,topSpeed:107.5,handlingClass:2}
+  gantryVault:{cost:33550,weight:6915,maxLoad:7200,usedSpaces:18,spaces:24,cargoSpaces:6,acceleration:5,topSpeed:107.5,handlingClass:2},
+  depotShuttle:{cost:23258,weight:9241,maxLoad:12000,usedSpaces:16,spaces:35,cargoSpaces:0,acceleration:2.5,topSpeed:122.5,handlingClass:1},
+  causewayCoach:{cost:47770,weight:13229,maxLoad:17600,usedSpaces:19,spaces:45,cargoSpaces:0,acceleration:2.5,topSpeed:150,handlingClass:1},
+  viaductLiner:{cost:59648,weight:16767,maxLoad:23100,usedSpaces:24,spaces:60,cargoSpaces:0,acceleration:2.5,topSpeed:155,handlingClass:1}
 };
 
 test("original stock designs cover every supported body type with distinct names and multiple price points",()=>{
@@ -104,10 +107,10 @@ test("every stock design is legal under construction() and matches its recompute
   }
 });
 
-test("publication filtering hides Compendium racing designs until allowed and sorts choices by price",()=>{
+test("publication filtering hides Compendium racing and bus designs until allowed and sorts choices by price",()=>{
   const classicOnly=stockDesignChoices({allowed:allowedPublications()});
   assert.equal(classicOnly.length,20);
-  for(const key of ["brickyardDash","meridianFormula","solsticeTrack"]) {
+  for(const key of ["brickyardDash","meridianFormula","solsticeTrack","depotShuttle","causewayCoach","viaductLiner"]) {
     assert.equal(stockDesignAllowed(STOCK_DESIGNS[key],allowedPublications()),false);
     assert.throws(()=>requireAllowedStockDesign(STOCK_DESIGNS[key],allowedPublications()),/Compendium/);
   }
@@ -259,4 +262,39 @@ test("practice command supports selecting any two allowed stock designs includin
     globalThis.Actor=savedActor;
     globalThis.Scene=savedScene;
   }
+});
+
+test("stockDesign loads ten-facing bus armor when Compendium is allowed and zeroes back halves when replaced by a car",async()=>{
+  resetGameplay();
+  const get=game.settings.get;
+  game.settings.get=(scope,key)=>key==="publication-compendium-2e-1990"?true:get(scope,key);
+  const pilot=driver("Coach driver"),gunner=driver("Coach gunner");
+  const coach=vehicle("Liner",pilot);
+  coach.system.crew.push({actorId:gunner.id,role:"gunner"});
+  game.actors.push(pilot,gunner,coach);
+
+  await execute({action:"stockDesign",actorUuid:coach.uuid,payload:{design:"viaductLiner"}},owner);
+  assert.equal(coach.system.design.body,"bus40");
+  assert.equal(coach.system.design.wheels,10);
+  assert.equal(coach.system.armor.leftBack.max,28);
+  assert.equal(coach.system.armor.underbodyBack.max,10);
+
+  // Loading a six-facing car over an unbuilt long bus clears all back-half facings cleanly.
+  await execute({action:"stockDesign",actorUuid:coach.uuid,payload:{design:"tarmacPacer"}},owner);
+  assert.equal(coach.system.design.body,"midsize");
+  assert.equal(coach.system.armor.leftBack.max,0);
+  assert.equal(coach.system.armor.rightBack.max,0);
+  assert.equal(coach.system.armor.topBack.max,0);
+  assert.equal(coach.system.armor.underbodyBack.max,0);
+
+  // Loading a long bus stock design onto a fresh vehicle builds cleanly with ten tires and exact stats.
+  const liner=vehicle("Built Liner",pilot);
+  liner.system.crew.push({actorId:gunner.id,role:"gunner"});
+  game.actors.push(liner);
+  await execute({action:"stockDesign",actorUuid:liner.uuid,payload:{design:"viaductLiner"}},owner);
+  await command("build",liner);
+  assert.equal(liner.system.initialized,true);
+  assert.equal(liner.system.tires.length,10);
+  assert.equal(liner.system.topSpeed,EXPECTED.viaductLiner.topSpeed);
+  assert.equal(liner.system.handlingClass,EXPECTED.viaductLiner.handlingClass);
 });

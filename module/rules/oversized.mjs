@@ -9,7 +9,7 @@
 // - A stronger chassis costs half or all of the body price again and carries a tenth or a fifth more (pp. 60, 62).
 // - A truck's cab and bed are armored apart, six places each; the bed's armor has its own price (pp. 60-62). A bus
 //   of 30 or 40 feet is armored in ten places (p. 64; module/rules/armor-locations.mjs).
-// These vehicles are not offered until their movement, combat, damage and crew rules work together.
+// Buses are offered; ten-wheel trucks are not offered until their movement, combat, damage and crew rules work together.
 import {finite,choice} from "./validation.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {BASE_FACINGS,BED_FACINGS,bodyFacings} from "./armor-locations.mjs";
@@ -17,7 +17,7 @@ import {TRUCK_GAS_ENGINES,TRUCK_STEPS,TRUCK_TURBO_STEPS,gasEngine,isTruckEngine}
 
 const rows=table=>Object.freeze(Object.fromEntries(Object.entries(table).map(([key,row])=>[key,Object.freeze(row)])));
 export const OVERSIZED_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:60});
-export const OVERSIZED_UNAVAILABLE="Buses and ten-wheel trucks cannot be built yet: their movement, combat and damage rules are not finished.";
+export const OVERSIZED_UNAVAILABLE="Ten-wheel trucks cannot be built yet: their movement, combat and damage rules are not finished.";
 // Parts a bus cannot be given, by equipment kind, with the reason the designer shows (issue #28).
 // - The pages rule three out: a car-top carrier is for cars (p. 88), active suspension is for cars, cycles and trikes
 //   (p. 87), and the braking computer is not for oversized vehicles (p. 87).
@@ -83,10 +83,9 @@ export const BUS_PASSENGER_WEIGHT=200;
 
 export const isBusBody=body=>Object.hasOwn(BUS_BODIES,body);
 export const isTruckPlant=plant=>Object.hasOwn(TRUCK_PLANTS,plant);
-// Whether the designer offers the bus bodies. Collisions with a long counter and running over small vehicles are
-// built (issue #22), so every bus rule is in place; the switch waits for Sacha's word. Turning this on is the
-// whole change.
-export const BUSES_OFFERED=false;
+// Whether the designer offers the bus bodies. All three buses are offered together (Sacha's ruling, 2026-12-25;
+// Q175 enabled after live Foundry v14 checks passed on #186 comment 8087688347). Weapon pods on a bus remain refused.
+export const BUSES_OFFERED=true;
 // Our own names for the bodies and the plants.
 export const BUS_BODY_NAMES=Object.freeze({minibus:"minibus",bus30:"30-foot bus",bus40:"40-foot bus"});
 export const TRUCK_PLANT_NAMES=Object.freeze({truckSmall:"truck plant, small",truckMedium:"truck plant, medium",truckRegular:"truck plant, regular",truckLarge:"truck plant, large",truckSuper:"truck plant, super"});

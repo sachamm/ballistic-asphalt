@@ -14,7 +14,8 @@ const EXPECTED={
   midsize:[-1,0,-1],sedan:[-1,0,-1],luxury:[-1,0,-1],wagon:[-1,0,-1],pickup:[-1,0,-1],camper:[-1,0,-1],van:[-1,0,-1],
   formulaOne:[-1,0,-1],canAm:[-1,0,-1],sprint:[-1,0,-1],
   cycleLight:[-3,-2,-3],cycleMedium:[-3,-2,-3],cycleHeavy:[-3,-2,-3],
-  trikeLight:[-3,-2,-3],trikeMedium:[-2,-1,-2],trikeHeavy:[-1,-1,-1],trikeXL:[-1,0,-1]
+  trikeLight:[-3,-2,-3],trikeMedium:[-2,-1,-2],trikeHeavy:[-1,-1,-1],trikeXL:[-1,0,-1],
+  minibus:[0,1,0],bus30:[0,2,0],bus40:[0,2,0]
 };
 const PARTS=["tire","turret","searchlight","pod","rack","carrier","station"];
 
