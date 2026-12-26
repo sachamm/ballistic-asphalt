@@ -60,6 +60,7 @@ function shotRemedy(message,data,energy) {
 export function vehicleWeaponAutomaticBlocker({weapon,state}) {
   const data=weapon.system;
   if(!data.automatic)try{requireOpenCover(data,state);}catch(error){return blocker(error.message);}
+  if(data.pintle&&!data.automatic)return blocker("Fire the standing mount by hand.");
   if(isTurretMount(data.mount)&&!data.automatic)return blocker("A turret cannot use automatic fire.","Fire this weapon by hand instead.");
   return null;
 }

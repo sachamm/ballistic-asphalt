@@ -38,7 +38,7 @@ test("each weapon carries its entry's bulk, damage, to-hit number and price",()=
     assert.deepEqual(sourceOf(preset),{publication:BOOK,page:133},key);
     assert.deepEqual([preset.type,data.kind,data.personal,data.personalMelee,data.ge,data.damage,data.toHit,data.cost,data.ammunition.max,data.personalProfile],["weapon","personalWeapon",true,true,ge,damage,toHit,cost,0,key],key);
   }
-  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>sourceOf(PERSONAL_PRESETS[key]).publication===BOOK).sort(),Object.keys(WEAPONS).sort());
+  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>sourceOf(PERSONAL_PRESETS[key]).publication===BOOK&&PERSONAL_PRESETS[key].system.personalMelee).sort(),Object.keys(WEAPONS).sort());
   // The bat and the chains are Dueltrack's (tests/dueltrack-hand-weapons.test.mjs).
   assert.deepEqual([...HAND_TO_HAND_ONLY].sort(),[...Object.keys(WEAPONS),"bat","heavyChain","cycleChain"].sort());
 });

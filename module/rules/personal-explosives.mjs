@@ -28,6 +28,25 @@ export const plungerItem=item=>Boolean(item?.system?.personal&&item.system.kind=
 export const contactWireItem=item=>Boolean(item?.system?.personal&&item.system.kind===CONTACT_WIRE_KIND);
 export const personalExplosiveItem=item=>limpetMineItem(item)||plastiqueItem(item);
 
+// Limpet mine variants: standard (Compendium pp. 46-47: 1d6+1 direct, throwable),
+// thermite (2036 Catalog p. 33: 1d6+1 direct, throwable, fire modifier 3, burn duration 1),
+// and heavy (Catalog from Hell p. 141: 3d6 direct, emplacement only — cannot be thrown).
+export const LIMPET_PROFILES=Object.freeze({
+  standard:Object.freeze({variant:"standard",throwable:true,directFormula:"1d6",directBonus:1,fireModifier:0,burnDuration:0}),
+  thermite:Object.freeze({variant:"thermite",throwable:true,directFormula:"1d6",directBonus:1,fireModifier:3,burnDuration:1}),
+  heavy:Object.freeze({variant:"heavy",throwable:false,directFormula:"3d6",directBonus:0,fireModifier:0,burnDuration:0})
+});
+
+export function limpetVariant(item) {
+  const profile=item?.system?.personalProfile??item?.personalProfile??"";
+  if(profile==="thermiteLimpetMine")return "thermite";
+  if(profile==="heavyLimpetMine")return "heavy";
+  return "standard";
+}
+
+export const limpetProfile=item=>LIMPET_PROFILES[typeof item==="string"?item:limpetVariant(item)]??LIMPET_PROFILES.standard;
+export const limpetThrowable=item=>limpetMineItem(item)&&limpetProfile(item).throwable;
+
 export function plastiqueQuarters(item) {
   const quarters=item?.system?.plastiqueState?.quarters;
   return [1,2,4].includes(quarters)?quarters:PLASTIQUE_FULL_QUARTERS;

@@ -25,6 +25,8 @@ NOT_WEAPON_USE.add("repairFault");
 NOT_WEAPON_USE.add("triggerCapacitors");NOT_WEAPON_USE.add("assignTurretGunner");NOT_WEAPON_USE.add("boostBottle");NOT_WEAPON_USE.add("openBoostBottle");
 // Overdrive is switched with a dashboard button: a firing action, not a weapon (#27).
 NOT_WEAPON_USE.add("switchOverdrive");
+NOT_WEAPON_USE.add("configureRocket");
+NOT_WEAPON_USE.add("fireRockets");
 NOT_WEAPON_USE.add("switchStealth");
 NOT_WEAPON_USE.add("switchJammer");
 // Packing a cargo box of grenades and taking one out (#16).
@@ -44,6 +46,7 @@ NOT_WEAPON_USE.add("changeEngineMod");
 NOT_WEAPON_USE.add("refitGear");
 // Someone takes over from a driver who is out (Classic p. 30).
 NOT_WEAPON_USE.add("takeControl");NOT_WEAPON_USE.add("changeDriver");
+NOT_WEAPON_USE.add("configurePintle");
 NOT_WEAPON_USE.add("configureWeaponCover");NOT_WEAPON_USE.add("setWeaponCover");
 NOT_WEAPON_USE.add("jettisonWindShell");
 // A fallen cycle is picked up, or the work stopped (Classic p. 45; #15).
@@ -67,7 +70,7 @@ NOT_WEAPON_USE.add("reloadFromBox");NOT_WEAPON_USE.add("takeMagazineFromBox");
 // Fitting a folding stock between encounters (#27); folding or unfolding it in play is a weapon action.
 NOT_WEAPON_USE.add("setupFoldingStock");NOT_WEAPON_USE.add("buyFoldingStock");
 // Fitting a laser scope or personal guidance between encounters, and operating/recharging a portable searchlight (#27).
-for(const action of ["setupLaserScope","buyLaserScope","configurePersonalGuidance","operatePortableSearchlight","rechargePortableSearchlight"])NOT_WEAPON_USE.add(action);
+for(const action of ["setupLaserScope","buyLaserScope","configurePersonalGuidance","operatePortableSearchlight","rechargePortableSearchlight","setupSilencer","buySilencer"])NOT_WEAPON_USE.add(action);
 // Cutting plastique bricks into halves or quarters between encounters (#27); emplacing and plunging are weapon actions.
 NOT_WEAPON_USE.add("cutPlastique");
 // Putting on or taking off swim fins (#27).

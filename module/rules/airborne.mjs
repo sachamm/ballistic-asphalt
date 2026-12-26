@@ -98,7 +98,7 @@ export function readAirborne(value) {
 export const flightEnd=record=>isCatalogFlight(record)?Infinity:record.reach??record.inches;
 // Sacha's ruling of 2026-12-25 (#37): after a hit in the air the vehicle goes on at the speed the collision left it,
 // and the ground it still has to cover changes in proportion; one that was stopped comes down where it is. Nothing
-// else changes a flying vehicle's speed, so a speed other than the one last counted means a hit. Returns the same
+// else in ordinary movement changes flight speed. Rocket thrust applies this scaling explicitly. Returns the same
 // record when nothing changed.
 export function flightAtSpeed(record,speed) {
   // A Catalog jump comes down in the same phase whatever speed a hit leaves it; it only covers other ground.

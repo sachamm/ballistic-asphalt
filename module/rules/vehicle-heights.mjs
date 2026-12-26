@@ -55,7 +55,7 @@ export function aimHeightFeet({pedestrian=false,part="body",ground=false,body}={
   if(ground)return 0;
   if(pedestrian)return PERSON_HEIGHT_FT;
   const height=bodyHeightFeet(body);
-  return part==="turret"||part==="sunroof"?height:height/2;
+  return part==="turret"||part==="sunroof"||part==="pintle"?height:height/2;
 }
 
 export const SHOOT_OVER_MODIFIER=-2;

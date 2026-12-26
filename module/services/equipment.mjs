@@ -48,7 +48,7 @@ export function handlingEquipmentFields(actor,items,options) {
   }
   const penalty=actor.system.autopilot?.engaged?(pilotDriving(actor.system,items,options)?pilotPenalty(items):0):prior;
   const change=prior-penalty+bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
-  return change||prior!==penalty||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0)?{...(prior!==penalty?{"system.turnState.driverPenalty":penalty}:{}),"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.handlingClass+change,"system.handling":Math.max(-6,actor.system.handling+change)}:null;
+  return change||prior!==penalty||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0)?{...(prior!==penalty?{"system.turnState.driverPenalty":penalty}:{}),"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.rocketFrameBent?-6:actor.system.handlingClass+change,"system.handling":actor.system.rocketFrameBent?-6:Math.max(-6,actor.system.handling+change)}:null;
 }
 
 export async function configureWheelguard(actor,payload,state) {
@@ -268,6 +268,7 @@ export async function podWeapon(actor,payload,state,{allowed=true}={}) {
   if(side!==""&&!POD_MOUNTS.includes(side))throw new Error("Choose the left pod, the right pod, the top pod or the inside of the vehicle.");
   if(side&&!podOn(actor.items.contents,side))throw new Error(`This vehicle has no pod on the ${side}.`);
   if(side&&!workingPodOn(actor.items.contents,side))throw new Error(`The pod on the ${side} is off the vehicle; refit it first.`);
+  if(side&&item.system.pintle)throw new Error("Remove the standing mount before fitting a weapon pod.");
   if(side&&isTurretMount(item.system.mount))throw new Error("A turret weapon cannot go in a pod.");
   const proposed=actor.items.contents.map(other=>({type:other.type,system:other.id===item.id?{...other.system,podSide:side}:other.system}));
   const errors=podErrors(proposed,actor.system.design.body);

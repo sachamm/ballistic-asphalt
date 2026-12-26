@@ -338,6 +338,7 @@ export const VEHICLE_ENTRIES=[
     largeSafe:[700,150,4,30]
   }},
   {publication:"compendium-2e-1990",page:91,rows:{
+    rocketBooster:[500,100,1,1],
     cargoDoorLeft:[1000,500,0,1],cargoDoorRight:[1000,500,0,1],
     solarPanel:[1000,100,2,1],
     soundSystem:[1000,100,1,2]
@@ -528,6 +529,16 @@ export const PERSONAL_ENTRIES=[
   {publication:"compendium-2e-1990",page:86,rows:{
     hangGlider:[500,1,1]
   }},
+  {publication:"catalog-2036-1986",page:17,rows:{
+    lightPistolAntiVehicular:[75,1,1,8,"1",8,15],
+    heavyPistolAntiVehicular:[100,1,1,7,"2",8,15],
+    machinePistolAntiVehicular:[250,1,1,7,"1d6-2",6,180],
+    smgAntiVehicular:[250,2,1,6,"1d6",10,180],
+    rifleAntiVehicular:[120,2,1,7,"3",20,15]
+  }},
+  {publication:"catalog-2036-1986",page:33,rows:{
+    thermiteLimpetMine:[80,1,1]
+  }},
   {publication:"catalog-from-hell-1992",page:133,rows:{
     axe:[50,3,1,9,"1d6",0,0],
     hatchet:[25,1,1,8,"1d6-2",0,0],
@@ -536,6 +547,12 @@ export const PERSONAL_ENTRIES=[
     machete:[75,2,1,7,"1d6-3",0,0],
     spear:[50,3,1,7,"1d6-2",0,0],
     sword:[200,2,1,7,"1d6-1",0,0]
+  }},
+  {publication:"catalog-from-hell-1992",page:140,rows:{
+    mirroredGoggles:[25,0,1]
+  }},
+  {publication:"catalog-from-hell-1992",page:141,rows:{
+    heavyLimpetMine:[250,2,1]
   }},
   {publication:"dueltrack-1986",page:16,rows:{
     bat:[20,2,1,9,"1d6-2",0,0],
