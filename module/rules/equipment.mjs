@@ -25,6 +25,9 @@ export const AERO_KINDS=["spoiler","airdam"];
 export const CYCLE_AERO_REFUSAL="Cycles cannot carry aerodynamic stabilizers.";
 // How many of each stabilizer are installed (not cargo).
 export const aeroCounts=items=>Object.fromEntries(AERO_KINDS.map(kind=>[kind,items.map(item=>item.system??item).filter(data=>data.kind===kind&&data.location!=="cargo").reduce((total,data)=>total+(data.quantity??1),0)]));
+export const CUTTER_RAMPLATE_REFUSAL="A brush blade cannot be combined with a reinforced ram face.";
+// Whether a brushcutter and a real ramplate are both installed (not cargo).
+export const cutterWithRamplate=items=>["brushcutter","ramplate"].every(kind=>items.some(item=>{const data=item.system??item;return data.kind===kind&&data.location!=="cargo";}));
 // Real and decoy ram faces both follow the front armor (Classic pp. 57-58).
 export const RAM_FACE_KINDS=["ramplate","decoyRamplate"];
 // Classic p. 58: a fake ramplate cannot be told from the real thing without a
