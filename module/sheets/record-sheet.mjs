@@ -108,6 +108,7 @@ import {RACING_BODY_NAMES,RACING_SOURCE,isRacingBody} from "../rules/vehicles.mj
 import {GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FUEL_TANK_NAMES,GAS_SOURCE,engineModSource,gasEngineSize,isGasEngine} from "../rules/gasoline.mjs";
 import {RACING_SOURCE as PIT_SOURCE,pitView} from "../rules/racing.mjs";
 import {raceView,raceLineChoices} from "../services/race-laps.mjs";
+import {encounterSceneId} from "../services/encounter-scene.mjs";
 import {overdriveEngaged,overdriveFitted,overdriveLimits,overdriveSlowing,overdriveSlowingDue} from "../rules/overdrive.mjs";
 import {BOOST_REFILL,boostBottleItem,bottleSpent,boostPhase,boostTurnsLeft,directionLimit,fullBottles} from "../rules/engine-boost.mjs";
 import {ownLimits} from "../services/engine-boost.mjs";
@@ -1970,7 +1971,7 @@ function recordSheet(Base) {
         }) ?? [],document.items?.contents??[],{inspector}),
         weaponsConcealed:vehicle&&weaponsConcealed(document.items?.contents,{inspector}),
         // A race's line and lap count (issue #28): the GM starts one where the world allows Dueltrack.
-        race:raceView(state,document.uuid),raceSetup:game.user.isGM&&state.active&&!state.race&&worldPublications().has(PIT_SOURCE.publication)?{lines:raceLineChoices(game.scenes?.get?.(state.scene)??canvas.scene)}:null,
+        race:raceView(state,document.uuid),raceSetup:game.user.isGM&&state.active&&!state.race&&worldPublications().has(PIT_SOURCE.publication)?{lines:raceLineChoices(game.scenes?.get?.(encounterSceneId(state))??canvas.scene)}:null,
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,buildingScenario:state.buildingScenario===true,firingWeatherChoices:Object.entries(FIRING_WEATHER).map(([value,label])=>({value,label,selected:value===(state.firingWeather??"clear")})),personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         // A stopped hit's reason is read from the GM-only hit store (shown on the GM's sheet only).
         reconcileNotes:game.user.isGM&&Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],

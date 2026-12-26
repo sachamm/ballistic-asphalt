@@ -2473,8 +2473,8 @@ let phaseEndLock;
 // Each checks the active GM again when its turn comes (a handoff meanwhile).
 const phaseEnds=fn=>(phaseEndLock??=new foundry.utils.Semaphore(1)).add(()=>{if(!primaryGM())throw new Error("Only the active GM resolves shared commands.");return fn();});
 // The vehicle counters on a race's scene, for the lap count.
-function raceCounters(state) {
-  const scene=game.scenes?.get?.(state.race.scene)??(canvas.scene?.id===state.race.scene?canvas.scene:null);
+function raceCounters(sceneId) {
+  const scene=game.scenes?.get?.(sceneId)??(canvas.scene?.id===sceneId?canvas.scene:null);
   if(!scene)return [];
   const seen=new Set(),list=[];
   for(const token of scene.tokens.contents) {
@@ -2735,7 +2735,7 @@ async function advancePhase(user,payload) {
     }
   }
   // Laps are counted from where each vehicle counter now stands, and saved with the phase (issue #28).
-  if(state.race)summaries.push(...raceAtPhaseEnd(state,raceCounters(state),{turn:state.turn,phase:state.phase}));
+  if(state.race)summaries.push(...raceAtPhaseEnd(state,raceCounters(state.race.scene),{turn:state.turn,phase:state.phase}));
   await settleContacts(state,contactTokens);
   await saveEncounter(state);
   summaries.push(...reconciliationNotes(state));
@@ -2803,7 +2803,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(!state.active)throw new Error("Run a race during an encounter.");
     if(payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
     const scene=game.scenes?.get?.(encounterSceneId(state))??canvas.scene??null;
-    const report=action==="startRace"?startRace(state,payload,{scene,scale:scene?scene.grid.size*15/scene.grid.distance:NaN}):endRace(state);
+    const report=action==="startRace"?startRace(state,payload,{scene,scale:scene?scene.grid.size*15/scene.grid.distance:NaN,counters:scene?raceCounters(scene.id):[]}):endRace(state);
     await saveEncounter(state);return report;
   }
   if(action==="start") return startEncounter(user);

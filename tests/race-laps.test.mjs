@@ -95,9 +95,9 @@ test("the GM starts a race in an encounter and laps are counted at each phase en
   await assert.rejects(command("startRace",null,{regionId:"nowhere",laps:2,heading:0}),/Choose the Region/);
   await assert.rejects(command("startRace",null,{regionId:line.id,laps:0,heading:0}),/Laps/);
   assert.match(await command("startRace",null,{regionId:line.id,laps:2,heading:0}),/Race started: 2 laps over Start line/);
-  assert.equal(saved.race.laps,2);assert.deepEqual(saved.race.entries,[]);
-  // The first phase end enters the vehicle where it stands.
-  await command("next");assert.deepEqual(saved.race.entries.map(entry=>[entry.key,entry.crossings]),[[car.uuid,0]]);
+  // The vehicle is entered where it stands, so a crossing in the race's first phase counts.
+  assert.equal(saved.race.laps,2);assert.deepEqual(saved.race.entries.map(entry=>[entry.key,entry.crossings,entry.at]),[[car.uuid,0,{x:1.25,y:6}]]);
+  await assert.rejects(command("startRace",null,{regionId:line.id,laps:5,heading:0}),/End the current race/);
   assert.match(await go(counter,100,400),/Ace starts lap 1 of 2/);
   assert.match(await lapRound(counter),/Ace completes lap 1 and starts lap 2 of 2, the final lap/);
   // What the sheets show.

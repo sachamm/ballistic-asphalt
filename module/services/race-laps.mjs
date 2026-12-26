@@ -11,8 +11,11 @@ export function raceLineChoices(scene) {
 }
 
 // The GM starts a race: the line's outline is read once, here, and kept with the race.
-export function startRace(state,payload,{scene,scale}) {
+// `counters` are the vehicle counters now on the scene: each is entered where it stands, so a crossing in the very
+// phase the race starts is counted.
+export function startRace(state,payload,{scene,scale,counters=[]}) {
   if(!state.active)throw new Error("Start a race during an encounter.");
+  if(state.race)throw new Error("End the current race before starting another.");
   if(!scene)throw new Error("The encounter has no scene to race on.");
   const region=scene.regions?.get?.(payload.regionId)??(scene.regions?.contents??[]).find(item=>item.id===payload.regionId);
   if(!region)throw new Error("Choose the Region that marks the start/finish line.");
@@ -23,7 +26,7 @@ export function startRace(state,payload,{scene,scale}) {
   let race;
   try{race=newRace({scene:scene.id,region:region.id,name:source.name??region.name??"",points,heading:Number(payload.heading),laps:Number(payload.laps)});}
   catch(error){if(!(error instanceof RangeError))throw error;throw new Error(error.message);}
-  state.race=race;
+  state.race=raceStep(race,counters,{turn:state.turn,phase:state.phase}).race;
   return `Race started: ${race.laps} lap${race.laps===1?"":"s"} over ${race.name||"the line"}, running toward ${race.heading} degrees. A vehicle's first crossing starts its first lap.`;
 }
 

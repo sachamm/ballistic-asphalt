@@ -9636,7 +9636,8 @@ bookkeeping here is our own. The controls show where the world's GM allows Duelt
 
 **What the GM does.** Draws a Region across the track. In an encounter, on a sheet, picks that Region, the number
 of laps and the racing direction over the line (degrees: 0 up the scene, 90 right), and presses Start race. End race
-clears it and reports the order.
+clears it and reports the order. Every vehicle counter on the scene is entered where it stands when the race
+starts, and a second race cannot be started over one that is running.
 
 **What the system does.** The line is the straight line through the middle of the Region, square to the racing
 direction. At each phase end the straight path from where a vehicle counter stood to where it stands is tested: if
