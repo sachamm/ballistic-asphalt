@@ -9976,7 +9976,8 @@ round's list and labels the entries with this book.
 **Not entered, because this book's rule differs from the one built.**
 - Incendiary rounds for the two guns, and squash-head shells for the launcher, were left out at first. They are
   entered now with the Compendium's rule; see "Catalog from Hell: incendiary rounds and squash-head shells" below.
-- Incendiary warhead for the nine-die rocket: its fire numbers were not read.
+- Incendiary warhead for the nine-die rocket: left out at first because its fire numbers were not read. Entered
+  now; see "Catalog from Hell: incendiary rounds and squash-head shells" below.
 - Explosive rounds for the two guns (p. 28) were left out at first. Sacha ruled on 2026-12-25 that every explosive
   round takes metal armor off on a 5 or 6, and they are entered now: see "Explosive rounds" below.
 
@@ -12227,11 +12228,19 @@ read from the page images.
 - The entries carry this catalogue's pages and need only this catalogue allowed, like its other rounds
   (`HELL_ROUNDS` in `module/data/equipment.mjs`).
 
-**Not entered.** The incendiary warhead for the nine-die rocket (fire numbers not read); the catalogue's other
+**The nine-die rocket's incendiary warhead (p. 32). Sacha's ruling, December 25, 2026: as printed.** Read from a
+close-up of the page image: fire modifier 6 and burn duration 4 for this rocket. Entered as
+`superRocketIncendiaryWarhead`: nine dice and nine, $30,000 (twice the rocket) and 225 lb (half again). The rule
+is the Compendium's incendiary warhead (p. 81), which the catalogue's matches: a point a die that fireproof armor
+does not take. The rocket keeps its burst. An incendiary rocket is not also armor-piercing: each is a separate
+entry, so the two cannot be combined.
+
+**Not entered.** The catalogue's other
 weapons for these rounds that are not in our catalogue. The catalogue also says the two rounds can be mixed with
 plain ones; that waits for mixed loads.
 
-Saved worlds are unchanged: three new catalogue entries, nothing altered. Tests: `tests/catalogue-rounds.test.mjs`.
+Saved worlds are unchanged: three new catalogue entries, and a fourth with the warhead; nothing altered. Tests:
+`tests/catalogue-rounds.test.mjs`.
 
 ## Mixed loads and the choice of round (Compendium, second edition, 1990, pp. 80-81 and 84; issue #27)
 
