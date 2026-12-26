@@ -5,6 +5,7 @@ import {finite} from "./validation.mjs";
 import {sidecarArc} from "./cycles-trikes.mjs";
 import {BUS_LENGTHS,TRUCK_LENGTH,OVERSIZED_WHEELS,isTruckCab} from "./oversized.mjs";
 import {DRAG_BODY_SPECS,DRAG_BODY_NAMES,DRAGSTER_LENGTH,isDragster} from "./drag-racing.mjs";
+import {TRAILER_LENGTHS,isCarTrailer,trailerWheels} from "./car-trailers.mjs";
 import {isBoatHull,isWatercraftFrame,isWaterBody,boatCounterSize} from "./boats.mjs";
 import {isHoverBody,isOversizedHover,hoverCounterSize} from "./hovercraft.mjs";
 import {counterLayout,isLongBody,isYachtBody,longCounterArcs,longCounterOffset,LONG_AIM_PLACES,TRUCK_EXTRA_FACINGS} from "./armor-locations.mjs";
@@ -21,7 +22,7 @@ export function counterSize(body,gridDistance=15) {
   finite(gridDistance,"Scene grid distance",{min:Number.EPSILON});
   if(isWaterBody(body))return boatCounterSize(body,gridDistance);
   if(isHoverBody(body))return hoverCounterSize(body,gridDistance);
-  return {width:7.5/gridDistance,height:(Object.hasOwn(BUS_LENGTHS,body)?BUS_LENGTHS[body]:isTruckCab(body)?TRUCK_LENGTH:isDragster(body)?DRAGSTER_LENGTH:vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
+  return {width:7.5/gridDistance,height:(Object.hasOwn(BUS_LENGTHS,body)?BUS_LENGTHS[body]:isTruckCab(body)?TRUCK_LENGTH:isDragster(body)?DRAGSTER_LENGTH:Object.hasOwn(TRAILER_LENGTHS,body)?TRAILER_LENGTHS[body]:vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
 }
 // The skill that drives a vehicle of this design.
 export function vehicleSkill(design) {
@@ -68,6 +69,10 @@ export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide
   return inArc(source,target,mount)||(family==="trike"&&["left","right"].includes(mount)&&inArc(source,target,"front"));
 }
 export function wheelPositions(design,wheels) {
+  if(isCarTrailer(design?.body)) {
+    const pairs=Math.max(1,Math.floor((wheels??trailerWheels(design.body))/2));
+    return Array.from({length:pairs},()=>["rear-left","rear-right"]).flat();
+  }
   if(isWaterBody(design?.body)||isHoverBody(design?.body))return [];
   if(wheels===2)return ["front","rear"];
   if(wheels===3)return design.reversed?["front-left","front-right","rear"]:["front","rear-left","rear-right"];

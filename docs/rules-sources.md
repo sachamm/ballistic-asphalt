@@ -15447,3 +15447,71 @@ are complete.
   and cargo).
 - *Oversized hovercraft vertical stabilizer vs turrets (p. 71):* because the vertical stabilizer mounts at `topBack`
   on oversized hovers, it permits one front-top turret (`turret`) and refuses `turretBack`.
+
+## Car trailers, hitches and towing — rules and construction (Compendium, second edition, 1990, pp. 11, 16–17, 29, 58–59; issue #28)
+
+All thirteen car trailer bodies are gated behind `TRAILERS_OFFERED = false` in
+`module/rules/car-trailers.mjs` until live Foundry v14 verification passes on
+`#186` (matching `BUSES_OFFERED`, `TRUCKS_OFFERED` and `DRAG_RACERS_OFFERED`).
+Numbers verified from the scanned pages (`012.png`, `017.png`–`020.png`,
+`030.png`, `059.png`–`060.png`). Gameplay services, two-counter towing commands,
+and sheet designer wiring follow in the paired Slice 2b PR.
+
+- **Thirteen car trailer bodies:** mini cargo trailer (`trailerMini`, 2
+  motorcycle tires, 3.75 ft / 1/4" counter, small-car target size) and 6', 10',
+  15', 20', 25' and 30' box and flatbed trailers (car tires: 2 wheels on 6'–10',
+  4 wheels on 15'–20', 8 wheels on 25'–30'; 20'+ trailers use 10 armor
+  locations and +2 side target size; 20'+ box trailers may mount two turrets
+  with higher/lower arc blocking). Trailers have no power unit and no required
+  driver.
+- **Chassis and tongue DP:** Light chassis decreases and Heavy chassis
+  increases base tongue DP by 50% rounded down; Extra-Heavy doubles tongue DP.
+  *Decided* under Sacha's standing instruction: `delta = Math.floor(base * 0.5)`,
+  giving `base - delta` on Light (so base 1 stays 1 and base 3 becomes 2) and
+  `base + delta` on Heavy.
+- **Van conversions (`trailerConversion`):** Chilled (`reefer`, +60% cost,
+  +15% weight rounded up, -15% spaces rounded up), Tanker (`tanker`, +150%
+  cost, +60% weight rounded up, -15% spaces rounded up; requires at least 20
+  plastic or 4 metal armor per facing; `tankerLeakRate` computes 1 space/mile
+  per 5 plastic-equivalent points below 20, reading 1 metal point as 5 plastic
+  points so 4 metal = 0 leak and 3 metal = 1 space/mile), and Dumper (`dumper`,
+  +75% cost, 2x weight, unchanged spaces, max 1/6 spaces of weapons, no top
+  armor, no turret). Refused on flatbeds.
+- **Flatbed trailers:** underbody armor only (1 location on 6'–15', 2 on
+  20'–30'); weapons require an optional 4-space rear armored box (`bedBox`, $9
+  and 5 lb per armor point in the trailer's armor material/finish, 6 base
+  facings, covered across construction, armor repair, removal, replacement,
+  purchase quotes and armor type change rules).
+- **Towing hitches, releases and hitch armor (`design.hitch`,
+  `design.hitchRelease`, `design.hitchArmor`):** Light ($250 / 10 lb / 2,000 lb
+  load / 1 DP), Standard ($350 / 20 lb / 6,000 lb / 1 DP), Heavy ($500 / 30 lb
+  / 12,000 lb / 2 DP), and Extra-Heavy ($650 / 40 lb / 20,000 lb / 3 DP).
+  Explosive release (+$400) or quick release (+$900); hitch armor ($15 and 4
+  lb/pt in the towing vehicle's armor type, max 40 lb) caps towing maneuvers at
+  D3 and absorbs targeted hitch/tongue fire first (`hitchDamage`). `system.tow`
+  is persisted on `VehicleData` and locked against direct non-GM edits while
+  preserving clean `Import Data` when unchanged.
+- **Pure towing movement, Crash Table 3 and loose-trailer rules:**
+  - `towedPerformance` and `towingCollisionWeight` (supporting hyphenated and
+    camelCase collision types), `trailerTireMismatch` (-1 HC on towing vehicle),
+    `coupledTrailerPose` / `followTrailerPose` / `followTrailerReverse` (1/2"
+    tongue triangle; jackknife angle `90° - atan(0.5) ≈ 63.435°`),
+    `jackknifeCheck`, `towingManeuverRefusal`, `towingBrakingConsequence`,
+    `trailerTireLoss`, `unskilledReverseSwerve`, `HITCH_TARGET_MODIFIERS`,
+    `looseTrailerImpactFormula`, `looseTrailerControl`, `looseTrailerStep`
+    (preserving signed speed for reverse releases), `crashResult({ table: 3 })`
+    (Crash Table 3, p. 11), and `skidFishtail` readiness in
+    `maneuver-readiness.mjs`.
+
+Rules & schema: `module/rules/car-trailers.mjs`,
+`module/rules/trailer-movement.mjs`, `module/rules/handling.mjs`,
+`module/rules/armor-locations.mjs`, `module/rules/vehicles.mjs`,
+`module/rules/target-size.mjs`, `module/rules/vehicle-heights.mjs`,
+`module/rules/turrets.mjs`, `module/rules/tire-fit.mjs`,
+`module/rules/drag-racing.mjs`, `module/rules/move-plan.mjs`,
+`module/rules/maneuver-readiness.mjs`, `module/rules/construction.mjs`,
+`module/rules/purchases.mjs`, `module/rules/armor-replacement.mjs`,
+`module/rules/armor-repair.mjs`, `module/rules/armor-removal.mjs`,
+`module/rules/armor-type-change.mjs`, `module/rules/record-locks.mjs`,
+`module/services/record-locks.mjs`, `module/data-models/records.mjs`.
+Tests: `tests/car-trailers.test.mjs`.
