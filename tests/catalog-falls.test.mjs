@@ -429,3 +429,41 @@ test("driving into a barrier while stuck starts one fall and never repeats the l
   assert.equal(car.system.turnState.airborne.drop,2);
   assert.equal(car.system.turnState.edgeWheels,null);
 });
+
+test("both stuck participants fall, each with its own counter and drop height",async()=>{
+  const {a,b,source,target,hit}=await collisionPair();
+  edgeWall([-100,900,300,900],{height:1});stuck(a,"w2");
+  // The basic fixture returns the same encounter ID for every no-argument call.
+  let sequence=0;foundry.utils.randomID=()=>"record"+(++sequence);
+  const report=await hit();
+  assert.match(report,/knocks A off the edge.*knocks B off the edge/);
+  const first=a.system.turnState.airborne,second=b.system.turnState.airborne;
+  assert.deepEqual([first.counter,first.drop,second.counter,second.drop],[source.uuid,1,target.uuid,2.25]);
+  assert.notEqual(first.id,second.id);
+});
+
+test("a failed second fall keeps the first and blocks another impact",async()=>{
+  const {a,b,hit}=await collisionPair();stuck(a);
+  const update=b.update.bind(b);
+  b.update=patch=>patch["system.turnState.airborne"]?undefined:update(patch);
+  await assert.rejects(hit(),/interrupted/);
+  const first=a.system.turnState.airborne.id;
+  assert.ok(first);assert.ok(b.system.turnState.edgeWheels.stuck);
+  await assert.rejects(hit(),/Repeating it would apply effects twice/);
+  assert.equal(a.system.turnState.airborne.id,first);
+});
+
+test("a wheel record from another scene cannot borrow the height of a local Wall",async()=>{
+  const {b,hit}=await collisionPair();
+  b.system.turnState.edgeWheels.scene="elsewhere";
+  assert.match(await hit(),/another scene.*GM checks the fall/);
+  assert.equal(b.system.turnState.airborne??null,null);
+  assert.ok(b.system.turnState.edgeWheels.stuck);
+});
+
+test("a flight already in progress keeps its own landing information",async()=>{
+  const {b,target,hit}=await collisionPair();
+  b.system.turnState.airborne={...catalogFall({at,height:1,speed:0,edges:["e"]}),id:"older",counter:target.uuid};
+  assert.match(await hit(),/flight is already recorded.*B is still in flight.*comes down/);
+  assert.equal(b.system.turnState.airborne.id,"older");
+});

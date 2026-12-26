@@ -88,7 +88,8 @@ export async function settleEdges(actor,token,options) {
 }
 
 async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,roll,hazard,tumbling=false,dropSpeed=actor.system.speed}) {
-  // An obstacle hit on this move may already have knocked the vehicle off the edge.
+  // No wheel contacts while falling. An obstacle hit may have started the fall
+  // on this very move, after the maneuver and impact hazards were applied.
   if(isCatalogFall(actor.system.turnState?.airborne))return [];
   const geometry=tokenPose(token),{edges:all,unusable}=levelEdges(token,geometry.scale),behind=edgesBehind(actor),edges=all.filter(edge=>!behind.includes(edge.id));
   const reports=unusable.map(entry=>{gmNotice(`${actor.name}: edge Wall ${entry.id} is not used: ${entry.reason}`);return `${actor.name}: edge Wall ${entry.id} is not usable (the GM has the reason); GM checks it`;});

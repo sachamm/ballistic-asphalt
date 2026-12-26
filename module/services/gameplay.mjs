@@ -5672,14 +5672,18 @@ async function collide(actor,payload,state,user) {
           const waived=waiveMovement(local,state,allowance);
           // A fall writes other fields of this same turn state. Name the movement
           // fields separately so the two updates do not replace one another.
-          if(drop?.record)Object.assign(patch,{"system.turnState.phase":local.phase,"system.turnState.maneuvered":local.maneuvered,"system.turnState.maneuver":local.maneuver??0,"system.turnState.spent":waived.spent,"system.turnState.waivedMovement":waived.waivedMovement});
+          if(drop?.record) {
+            for(const [key,value] of Object.entries({...local,...waived})) {
+              if(!sameFacts(vehicle.system.turnState[key],value))patch["system.turnState."+key]=value;
+            }
+          }
           else patch["system.turnState"]=replace({...local,...waived});
         }
       }
       if(drop?.record)flightReports.push(await saveCollisionDrop(vehicle,counter,drop.record,patch));
       else {
         if(Object.keys(patch).length&&!await vehicle.update(patch))throw new Error("Collision speed and movement were not saved.");
-        flightReports.push(drop?.report??aloftNote(vehicle));
+        flightReports.push((drop?.report??"")+aloftNote(vehicle));
       }
     }
     await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
@@ -5788,7 +5792,7 @@ export function fixedObstaclePreview(actor,{tokenUuid,mode="obstacle",...selecti
 async function collideFixedObstacle(actor,payload,state,user,mode="obstacle",{automatic=false,heading=null,surface=null,impactSpeed=undefined,tumbling=false}={}) {
   const watch={id:foundry.utils.randomID(),counts:new Map()};editWatches.add(watch);
   const moving={heading,surface,impactSpeed,tumbling};
-  try{return (await resolveFixedObstacle(actor,payload,state,user,watch,mode,automatic,moving))+(moving.dropReport??aloftNote(actor));}
+  try{return (await resolveFixedObstacle(actor,payload,state,user,watch,mode,automatic,moving))+(moving.dropReport??"")+(moving.dropped?"":aloftNote(actor));}
   finally{editWatches.delete(watch);}
 }
 // A move that drove into a fixed obstacle, wall or crash barrier (Classic p. 22; Sacha's rulings of 2026-12-25,
@@ -6128,7 +6132,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
     if(drop?.report)moving.dropReport=drop.report;
     if(finalSpeed!==savedSpeed||drop?.record)await commit("the final speed was written",["speed","handling"],async vehicle=>{
       const patch=finalSpeed===savedSpeed?{}:{"system.speed":finalSpeed,...stopFields(vehicle)};
-      if(drop?.record)moving.dropReport=await saveCollisionDrop(vehicle,source,drop.record,patch);
+      if(drop?.record){moving.dropReport=await saveCollisionDrop(vehicle,source,drop.record,patch);moving.dropped=true;}
       else await vehicle.update(patch);
     },{speed:canonical(finalSpeed)});
     await commit("handling was refreshed after the speed change",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
@@ -6145,7 +6149,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
   catch(error){if(error===unchanged)throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);if(!unconfirmed(error)){throw amendError(error,text=>`${text} ${stale()}`,COLLISION_STOPPED);}}
   if(savedStatus()!=="applied"||liveEncounter()!==canonical(state))throw new Error(stale());
   if(!encounterKept())throw new Error(`The encounter changed while the collision record was being saved, so another change may have been saved over. ${stale()}`);
-  const dropAtEdge=Boolean(moving.dropReport)&&catalogFallSaved(actor);
+  const dropAtEdge=moving.dropped;
   if(ditch)return `${actor.name} falls into ${obstacle.name} (${obstacle.widthFeet} ft) and hits the far wall head-on at ${result.collisionSpeed} mph on the ${selected.sideName}; ${impact}; ${result.vehicleDamage} damage taken, the full ram damage for its speed (the wall does not break). The vehicle stops in the ditch. Final speed 0 mph, D${result.hazard} hazard.${hazardReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new fall. The GM positions the counter and adjudicates getting out of the ditch.`;
   if(rubble)return `${actor.name}, ${selected.type} with ${obstacle.name} (rubble): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.vehicleDamage} damage taken, all the ram damage it gives (the rubble does not break). ${result.stopped?"The vehicle stops against the rubble":"The vehicle finishes the phase sliding along the rubble"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${hazardReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision.`;
   if(barrier)return `${actor.name}, ${selected.type} with ${obstacle.name} (crash barrier): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.vehicleDamage} damage taken, ${ramplate?"a quarter of":"half"} the ${result.damageGiven} of its crash damage, rounded down${ramplate?": half for the barrier and half again for the front ram plate":""} (the barrier does not break). ${result.stopped?"The vehicle stops dead against the barrier":moving.tumbling||dropAtEdge?"The vehicle stays at contact":"The vehicle finishes the phase sliding along the barrier"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${hazardReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision. The GM positions the counter.`;
