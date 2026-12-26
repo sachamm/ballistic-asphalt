@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {distancePlan} from "../rules/distance-rockets.mjs";
 import {assertRefitRequester} from "../rules/refit-access.mjs";
+import {MOUNT_BOOK,mountChange} from "../rules/vehicle-mounts.mjs";
 import {suppressorChange} from "../rules/catalog-refits.mjs";
 import {fittedItems} from "../rules/external-refit.mjs";
 import {gearRefitPlan} from "../rules/gear-refit.mjs";
@@ -32,6 +33,21 @@ export async function refitGear(actor,order,state,user,roll,designFor,recalculat
     const weapon=actor.items.get(order.itemId),plan=distancePlan(weapon,order,worldPublications());
     await weapon.update({system:plan.patches[0].system});
     return plan.label;
+  }
+  if(!actor.system.initialized&&["mountSide","unmountSide","protectAmmo","unprotectAmmo"].includes(order.job)) {
+    assertRefitRequester(actor,user);
+    if(state.active)throw new Error("Change weapon fittings between encounters.");
+    const weapon=actor.items.get(order.itemId);
+    const change=mountChange(weapon,order.job,worldPublications().has(MOUNT_BOOK));
+    await weapon.update(Object.fromEntries(Object.entries(change).map(([key,value])=>["system."+key,value])));
+    return weapon.name+" fittings updated.";
+  }
+  if(!actor.system.initialized&&["cabOne","cabTwo","cabStandard"].includes(order.job)) {
+    assertRefitRequester(actor,user);
+    const spaces={cabOne:1,cabTwo:2,cabStandard:0}[order.job];
+    if(state.active||spaces&&(actor.system.design.body!=="pickup"||!worldPublications().has("catalog-from-hell-1992")))throw new Error("Choose an allowed pickup cab between encounters.");
+    await actor.update({"system.design.cabExtension":spaces});
+    return spaces?"Pickup cab enlarged by "+spaces+".":"Standard cab restored.";
   }
   if(!actor.system.initialized&&["fitSuppressor","removeSuppressor"].includes(order.job)) {
     assertRefitRequester(actor,user);

@@ -48,7 +48,7 @@ export const itemConcealedFrom=(item,user)=>item?.documentName==="Item"&&item.pa
 export const BUMPER_SPIKE_FACINGS=["front","rear"];
 // Cycle blades (p. 53) and car/trike body blades (p. 57) share the pass and roll rules.
 export const BLADE_KINDS=["cycleBlades","bodyBlades"];
-export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalRadio","ignitionTransmitter","ignitionReceiver","personalGrenade","rollCage","safetySeat","ejectionSeat","brakeControl","heavyBrakes","heavyShocks","tireChains","stealthCar","stealthCycle","overdrive","heavyTransmission","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","brushcutter","wheelguard","wheelHub","weaponPod","guardActuator","jettisonJoining","cycleBlades","bodyBlades","fakeBlades","airBottle","fakeTurret","fakeWeapon"];
+export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalRadio","ignitionTransmitter","ignitionReceiver","personalGrenade","rollCage","safetySeat","ejectionSeat","brakeControl","heavyBrakes","heavyShocks","tireChains","stealthCar","stealthCycle","overdrive","heavyTransmission","activeSuspension","extinguisher","turret","sponson","ramplate","decoyRamplate","bumperSpikes","brushcutter","wheelguard","wheelHub","weaponPod","guardActuator","jettisonJoining","cycleBlades","bodyBlades","fakeBlades","airBottle","fakeTurret","fakeWeapon"];
 // A drowned power unit (Classic p. 24) is undamaged but gives no power, so it
 // does not count as working.
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0&&!plantDrowned(item));
@@ -60,7 +60,7 @@ export const beamPowerRefusal=items=>gasEngineOf(items)&&installedWorking(items,
 export const ramplateAtContact=(items,side)=>side==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"ramplate");
 // A working front brush blade lets the vehicle mow down a small tree with no
 // ill effects (Classic p. 57). Trees are not map features, so the caller states it.
-export const brushcutterClearsSmallTree=items=>installedWorking(items.filter(item=>item.system.mount==="front"),"brushcutter");
+export const brushcutterClearsSmallTree=items=>installedWorking(items.filter(item=>item.system.mount==="front"&&(!item.system.retractableBlade||item.system.turretRaised)),"brushcutter");
 export const bumperSpikesAtContact=(items,side)=>BUMPER_SPIKE_FACINGS.includes(side)&&installedWorking(items.filter(item=>item.system.mount===side),"bumperSpikes");
 // A facing has lost all its armor when neither plastic nor metal points remain.
 export const armorLossFlags=armor=>({frontArmorLost:armor.front.value+armor.front.metal===0,rearArmorLost:armor.rear.value+armor.rear.metal===0});

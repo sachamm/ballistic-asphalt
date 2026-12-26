@@ -2,9 +2,12 @@
 import {phaseStamp} from "../rules/hazards.mjs";
 import {startCrewOperation,mechanismWrite} from "./crew-operation.mjs";
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
+// Both mechanisms spend one firing action and complete after five phases.
+// A retractable blade shares the position and pending-operation fields only.
+const deployable=data=>data.kind==="turret"&&data.popUp||data.kind==="brushcutter"&&data.retractableBlade;
 function concealedTurret(actor,id) {
   const turret=actor.items.get(id);
-  if(!turret||turret.system.kind!=="turret"||!turret.system.popUp||turret.system.location==="cargo")throw new Error("Choose an installed pop-up turret.");
+  if(!turret||!deployable(turret.system)||turret.system.location==="cargo")throw new Error("Choose an installed pop-up turret.");
   return turret;
 }
 
@@ -35,7 +38,7 @@ export async function deployTurret(actor,payload,state,person) {
 
 export async function finishTurretOperations(actor,state,{reset=false}={}) {
   const reports=[];
-  for(const turret of actor.items.filter(item=>item.system.kind==="turret"&&item.system.popUp&&item.system.turretOperation?.encounter)) {
+  for(const turret of actor.items.filter(item=>deployable(item.system)&&item.system.turretOperation?.encounter)) {
     const operation=turret.system.turretOperation;
     if(reset||operation.encounter!==state.id){await turret.update({"system.turretOperation":clearOperation()});continue;}
     if(operation.at>phaseStamp(state))continue;

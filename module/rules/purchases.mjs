@@ -8,7 +8,7 @@ import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
-import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,wheelProfile,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
+import {ARMOR,BODIES,designBody,FACINGS,PLANTS,TIRES,wheelProfile,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
 import {FRONT_SLICK_REFUSAL,dragsterEnginePosition,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
 import {FLATBED_BOX_ARMOR,isCarTrailer,isFlatbedTrailer,isMiniTrailer,trailerArmorPlaces,trailerTurretCapacity} from "./car-trailers.mjs";
 import {SEMI_FLATBED_BOX_ARMOR,TRACTOR_NEEDS_BIG_PLANT,isSemiFlatbed,isSemiTrailer,isTractorBody,isTractorPlant,semiArmorPlaces,semiTurretCapacity} from "./big-rigs.mjs";
@@ -373,7 +373,7 @@ export function armorPurchaseQuote({design,facing,layer="plastic",points,current
   finite(points,"Armor modification points",{min:1,integer:true});
   finite(currentArmor,"Current facing armor",{min:0,integer:true});
   const bedRate=truckArmorRate(body,facing);
-  const [armorCost,armorWeight]=bedRate?[bedRate.cost,bedRate.weight]:BODIES[body].slice(5,7);
+  const [armorCost,armorWeight]=bedRate?[bedRate.cost,bedRate.weight]:designBody(design).slice(5,7);
   const [costFactor,weightFactor]=layer==="metal"?metalFactors(design.metalFinish):ARMOR[resolvedArmorType];
   // Sloped armor costs a tenth more a point (Compendium 1990 p. 51); a truck's cab sloping does not change its bed.
   const unitCost=armorCost*costFactor*(design.sloped&&!bedRate?SLOPE_ARMOR_COST:1);
@@ -561,7 +561,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   const body=choice(design?.body,Object.keys(BODIES),"body");
   const armorType=choice(design.armorType??"plastic",Object.keys(ARMOR),"armor type");
   const cycle=body.startsWith("cycle"),trike=body.startsWith("trike"),small=cycle||trike;
-  const [,,,,,armorCost,armorWeight]=BODIES[body];
+  const [,,,,,armorCost,armorWeight]=designBody(design);
   const [costFactor,weightFactor]=ARMOR[armorType];
   let base=0,weight=nonnegative(data.weight??0,"Accessory weight"),originalMatch=false;
   if(kind==="ramplate") {
@@ -598,7 +598,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     // The body's price with its chassis's addition (p. 89), as the design prices it.
     const refusal=transmissionRefusal({family:small?(cycle?"cycle":"trike"):"car",chassis:design.chassis||"standard",plant:design.plant});
     if(refusal)throw new Error(refusal);
-    base=roundCurrency(transmissionCost(BODIES[body][0]*(design.lightFrame?LIGHT_FRAME_COST:1),{light:-0.2,standard:0,heavy:0.5,extraHeavy:1}[design.chassis||"standard"]));
+    base=roundCurrency(transmissionCost(designBody(design)[0]*(design.lightFrame?LIGHT_FRAME_COST:1),{light:-0.2,standard:0,heavy:0.5,extraHeavy:1}[design.chassis||"standard"]));
   } else if(kind==="bodyBlades") {
     if(cycle)throw new Error("Cycles use cycle blades rather than body blades.");
     base=roundCurrency(3*armorCost*ARMOR.plastic[0]);
@@ -896,7 +896,7 @@ export function suspensionUpgradeQuote({design,target,suspension,sidecarAttached
   if(!body.startsWith("cycle"))throw new Error("Only a cycle's or sidecar's suspension can be changed after it is built; car and trike suspensions stay as built (Classic p. 52).");
   choice(suspension,Object.keys(SIDECAR_SUSPENSIONS),"suspension");
   let frameCost,current;
-  if(target==="cycle") {frameCost=BODIES[body][0]*(design.lightFrame?LIGHT_FRAME_COST:1);current=design.suspension||"light";}
+  if(target==="cycle") {frameCost=designBody(design)[0]*(design.lightFrame?LIGHT_FRAME_COST:1);current=design.suspension||"light";}
   else {
     if(!design.sidecar)throw new Error("This cycle has no sidecar.");
     if(!sidecarAttached)throw new Error("The sidecar is detached; change its suspension once it is attached again.");

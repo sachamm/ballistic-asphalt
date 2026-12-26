@@ -168,7 +168,8 @@ export async function areaSweep(actor, payload, state, user, {
     const {range, distance, over, obscured} = chooseLine(counterParts(tokenPose(target)), spot => {
       // Arc and range go by the spot itself; the line ends a hair inside the counter.
       const impact = justInside(spot, second), range = lineLength(muzzle, spot), distance = climbRange(source, target, range);
-      if (!vehicleArc(first, spot, data.mount, actor.system.design.body, {pintle:data.pintle,onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right", blockedEnd: turretBlockedEnd(actor.items.contents, actor.system.design, data.mount)})) throw outOfArc(!data.onSidecar && isTurretMount(data.mount) ? `${target.name ?? target.actor.name}: ${turretBlockedMessage(actor.system.design)}` : `${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
+      if(data.sponson&&Math.abs(height3d-firerHeight)>15*range+1e-8)throw outOfArc("A side or rear turret is limited to 45 degrees vertically.");
+      if (!vehicleArc(first, spot, data.mount, actor.system.design.body, {sponson:data.sponson,pintle:data.pintle,onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right", blockedEnd: turretBlockedEnd(actor.items.contents, actor.system.design, data.mount)})) throw outOfArc(!data.onSidecar && isTurretMount(data.mount) ? `${target.name ?? target.actor.name}: ${turretBlockedMessage(actor.system.design)}` : `${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
       if (distance > (data.maxRange ?? 1000)) throw new Error(`${target.name ?? target.actor.name} is beyond maximum range.`);
       const origin = {x: muzzle.x * sourceShape.scale, y: muzzle.y * sourceShape.scale};
       const destination = {x: impact.x * sourceShape.scale, y: impact.y * sourceShape.scale};

@@ -65,7 +65,7 @@ export function requireAllowedPreset(preset,allowed) {
   return preset;
 }
 // Whether a catalogue entry or Item is marked as restricted military equipment (Catalog from Hell p. 6).
-export const militaryOf=record=>record?.flags?.[SCOPE]?.military===true;
+export const militaryOf=record=>record?.flags?.[SCOPE]?.military===true||record?.system?.protectedAmmo===true;
 
 // A list label: the name, with any military mark and the short name and page of the book its rule is in,
 // such as "Machine gun · Classic p. 55".

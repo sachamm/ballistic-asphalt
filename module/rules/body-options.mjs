@@ -29,7 +29,7 @@ export const LIGHT_FRAME_COST=4;
 export const LIGHT_FRAME_WEIGHT=0.5;
 export const LIGHT_FRAME_DAMAGE=2;
 export const frameDamage=(amount,design)=>design?.lightFrame?amount*LIGHT_FRAME_DAMAGE:amount;
-export const builtFrame=design=>({lightFrame:Boolean(design?.lightFrame)});
+export const builtFrame=design=>({...(design?.cabExtension?{cabExtension:design.cabExtension}:{}),lightFrame:Boolean(design?.lightFrame)});
 export const FRAME_LOCKED="After the first build, a lightweight frame cannot be added to or taken off this vehicle; it is part of the original design.";
 export const builtShape=design=>({streamlined:Boolean(design.streamlined),sloped:Boolean(design.sloped)});
 export const SHAPE_LOCKED="After the first build, streamlining and sloped armor cannot be added to or taken off this vehicle; they are part of the original design.";
