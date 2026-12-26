@@ -9,7 +9,7 @@ import {construction} from "../module/rules/construction.mjs";
 import {ITEM_STAT_FIELDS} from "../module/rules/record-locks.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {publicationSettingKey,allowedPublications} from "../module/rules/publications.mjs";
-import {weaponRecord,reloadRefusal,firedRecord} from "../module/rules/mixed-loads.mjs";
+import {weaponRecord,reloadRefusal,firedRecord,reloadedRounds,roundSelectors} from "../module/rules/mixed-loads.mjs";
 import {readFileSync} from "node:fs";
 import {resetGameplay,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
 
@@ -167,6 +167,7 @@ test("the list a player types: names, counts and order",()=>{
   assert.deepEqual(parseRounds(data,""),[]);
   assert.throws(()=>parseRounds(data,"sabot"),/is not a round for this weapon\. It takes: plain, highDensity, incendiary/);
   assert.throws(()=>parseRounds(data,"plain x0"),/count of 1 or more/);
+  assert.deepEqual(parseRounds(data,"incendiary\nx2"),["gunIncendiary","gunIncendiary"],"a line break is a space");
   assert.throws(()=>parseRounds(structuredClone(PRESETS.rocket.system),"plain"),/hold one kind/);
 });
 
@@ -355,6 +356,15 @@ test("an ordinary reload does not put plain rounds in with rounds that must stay
   car.system.initialized=true;
   await command("loadRounds",car,{itemId:weapon.id,rounds:"sabot x2",paid:true});
   assert.deepEqual([weapon.system.ammunition.value,new Set(weapon.system.rounds).size],[full,1]);
+  // An emptied magazine whose list was left behind reloads with plain rounds only: the old entries do not come back.
+  weapon.system.ammunition.value=0;
+  assert.deepEqual(reloadedRounds(weapon.system,{ammunition:weapon.system.ammunition,rounds:weapon.system.rounds}),[]);
+  await command("service",car,{operation:"reload",target:weapon.id,person:person.id,tools:"basic"});
+  assert.deepEqual([weapon.system.ammunition.value,weapon.system.rounds],[full,[]]);
+  // A magazine of mixable rounds keeps the ones still there, in order, above the plain rounds bought.
+  const shaped=structuredClone(PRESETS.antiArmor.system);
+  assert.deepEqual(reloadedRounds(shaped,{ammunition:{value:2,max:full},rounds:["antiArmorShapedCharge","antiArmor","antiArmorShapedCharge","antiArmorShapedCharge"]}),["antiArmorShapedCharge"]);
+  assert.equal(roundSelectors({roundSelector:true,magazines:[{roundSelector:true},{}]}),2);
 });
 
 test("in play a sweep fires the round on top and takes that round from the magazine",async()=>{

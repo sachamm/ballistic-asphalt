@@ -9,7 +9,7 @@
 // that clears its refusal (error.remedy); otherwise it is empty.
 // The service stays authoritative; this never permits or blocks a command.
 // Record admission (rules profiles) is checked by the caller before this.
-import {reloadRefusal} from "./mixed-loads.mjs";
+import {reloadRefusal,roundSelectors,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {capacitorsCounted,capacitorRepair} from "./capacitor.mjs";
 import {conscious} from "./personal-effects.mjs";
@@ -163,7 +163,7 @@ function componentChecks({action,target,items,system,mechanic,tools,publications
   if(!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});
   if(action==="repair") {
     if(item&&(item.system.quantity??1)!==1)refuse("Split grouped components into individual records before repairing them.");
-    const originalCost=armor?0:item.system.kind==="plant"?plantPrice(system.design.plant,system.design.engineMods??[]):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
+    const originalCost=armor?0:item.system.kind==="plant"?plantPrice(system.design.plant,system.design.engineMods??[]):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0)+roundSelectors(item.system)*ROUND_SELECTOR.cost;
     const armorType=guardTarget?item.system.armorType:system.design.armorType;
     const armorMultiplier=facing?facing.multiplier:guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
     // The damage a surge capacitor did to its plant is repaired at half price (Compendium 1990 p. 51).

@@ -148,6 +148,11 @@ export function reloadRefusal(view,feed) {
   return refusal?`${refusal} Buy and load matching rounds, or empty the magazine first.`:"";
 }
 
+// A feed's list after an ordinary reload: the rounds that were there, in order; the new ones are its own kind.
+export const reloadedRounds=(view,feed)=>keptRounds(view,feedRounds(view,feed)??[]);
+// How many of a weapon's feeds have a round selector.
+export const roundSelectors=data=>(data?.roundSelector?1:0)+(data?.magazines??[]).filter(feed=>feed.roundSelector).length;
+
 // "plain x10, incendiary x10" -> keys in firing order. Each entry is a round's short name or catalogue key, with an
 // optional count.
 export function parseRounds(data,text) {
@@ -155,7 +160,9 @@ export function parseRounds(data,text) {
   if(allowed.length<2)throw new Error("The catalogue sells no other round for this weapon, so its magazines hold one kind.");
   const keys=[];
   for(const part of String(text??"").split(",").map(entry=>entry.trim()).filter(Boolean)) {
-    const match=/^(.+?)(?:\s*[x×*]\s*(\d{1,3}))?$/i.exec(part),name=match[1].trim(),count=Number(match[2]??1);
+    const match=/^(.+?)(?:\s*[x×*]\s*(\d{1,3}))?$/i.exec(part.replace(/\s+/g," "));
+    if(!match)throw new Error("Name each round, with an optional count: incendiary x10.");
+    const name=match[1].trim(),count=Number(match[2]??1);
     const key=allowed.find(entry=>entry===name||roundName(entry).toLowerCase()===name.toLowerCase());
     if(!key)throw new Error(`"${name}" is not a round for this weapon. It takes: ${allowed.map(roundName).join(", ")}.`);
     if(count<1)throw new Error("Give each round a count of 1 or more.");
