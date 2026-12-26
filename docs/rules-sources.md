@@ -7715,7 +7715,8 @@ people inside a car. How it is built:
 - Everyone aboard means the crew and the attached-sidecar passenger seated in
   that vehicle, as for the other grenades that go off inside.
 - The gas stays in the vehicle for the cloud's one minute. This follows from
-  "in the cloud"; Sacha was not asked about the time separately. The first
+  "in the cloud". Decided December 25, 2026, under Sacha's standing instruction
+  to follow our recommendation on edge cases. The first
   roll is at the end of the phase it goes off in, then one each turn, under
   the same table and once-a-turn list as a cloud outside. Someone who gets out
   stops rolling, and someone who gets in starts.
@@ -12770,7 +12771,8 @@ let either go first.
   other move did.
 - *Ties.* The page gives no tie-break. **Sacha's ruling: roll again until one wins.** The game does it as the fight
   starts, for every tie, so nobody stops to roll later. Each tied driver makes the whole reflex roll again, skill
-  included; those still level roll once more. The start report shows the rolls. The handling bonus stays that of the
+  included; those still level roll once more. That skill counts again is ours: *decided December 25, 2026, under Sacha's standing instruction
+  to follow our recommendation on edge cases.* The start report shows the rolls. The handling bonus stays that of the
   first roll.
 - *Confirmed by Sacha.* A vehicle has no choice when nobody able is at the controls, or when whoever drives did not
   make this fight's roll (a substitute or a new driver). It waits for one whose driver has the choice, and never holds
@@ -12797,8 +12799,9 @@ angle corrected, D1 for each 15 degrees, so D6 for a full 90.
   Nor can it be done in water when it is over D3 (p. 24).
 - A failed control roll is a failed bend: Crash Table 1 at that difficulty, along the skid, from the next phase the
   vehicle moves. The T-stop's crash modifier is not added, because the stop is over.
-- *Our readings.* The whole angle is corrected at once. A vehicle more than 90 degrees off pays D1 for each 15 degrees
-  beyond too, though a chosen bend stops at 90. Only a T-stop forced by a spinout can be broken off, as the page says it
+- *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:* a vehicle more
+  than 90 degrees off pays D1 for each 15 degrees beyond too, though a chosen bend stops at 90.
+- *Our readings.* The whole angle is corrected at once. Only a T-stop forced by a spinout can be broken off, as the page says it
   there; one the driver chose runs its course.
 - *Fights under way.* A forced T-stop now carries a mark (`fromSpin`). One saved before that has none and finishes as it
   would have. Nothing is migrated.
@@ -12929,7 +12932,7 @@ sweeps, grenades thrown or launched from aboard, and searchlights. The report sh
 - The difficulty is the one the control roll used: road conditions add to it and heavy-duty shock absorbers take from it.
 - Debris, obstacles, curbs, collisions, tire losses, jump landings and a hazard the GM enters all count.
 - Damage from the phase's own fire doesn't: page 25 applies all of a phase's fire together at its end, after the shots.
-- *Our readings, open for Sacha:* two hazards in one phase add up, and a hazard adds to a maneuver, since page 26 makes
+- *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:* two hazards in one phase add up, and a hazard adds to a maneuver, since page 26 makes
   all the modifiers cumulative. As for maneuvers, it counts for everyone firing from the vehicle, not only the driver.
 
 **A cycle's rider as a target (p. 27): -3, from the side only.** The attack forms for vehicle, hand and tripod weapons
@@ -12938,7 +12941,7 @@ counts too, as in the page's own example of a cycle's tire.
 - A hit strikes the rider with no roll on the side table (p. 26). What is left over can still reach a sidecar on the
   far side, and the hit is a hazard for the cycle by its damage, as when the table picks the driver.
 - A shot at the rider isn't split with a sidecar on the near side, as one at a tire isn't.
-- *Our readings, open for Sacha:* a rider is a person, so a hand weapon does its full damage even if it can't hurt a
+- *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:* a rider is a person, so a hand weapon does its full damage even if it can't hurt a
   vehicle, and the automatic hit on a parked vehicle at point-blank range doesn't apply. Antipersonnel rounds don't
   double, since that is for people on foot. A trike has no rider to aim at: its driver sits inside.
 - A lamppost (-6) and a building (+10) wait for the buildings work.
@@ -12970,8 +12973,9 @@ weapon's range) is used only when no other is free. A target is refused only whe
   projected spikes land at their set distance from that side.
 - A guided missile starts from the weapon's side. In flight it keeps one line, to the target's middle.
 - Launched grenades start at the launcher's side too. Thrown grenades and searchlights are not weapons on a side and
-  keep the counter's middle, and so does automatic targeting's watch distance (Compendium 1990 p. 87).
-- *Our reading, open for Sacha:* the range ends at the point aimed at, so usually the target's middle. The page does
+  keep the counter's middle, and so does automatic targeting's watch distance (Compendium 1990 p. 87). *Decided December 25, 2026, under Sacha's standing instruction
+  to follow our recommendation on edge cases.*
+- *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:* the range ends at the point aimed at, so usually the target's middle. The page does
   not say which part of the target to measure to.
 
 Nothing saved changes. Rules: `module/rules/line-of-fire.mjs` and `module/rules/shot-conditions.mjs`.
@@ -12990,9 +12994,9 @@ inch away.
 - A natural 2 always misses. It strays by the table's row for a miss by one when its total would have been enough.
 - The oil and paint bag launchers and the mine thrower keep their own printed rule for a miss (Compendium 1990 p. 77):
   nothing is laid.
-- *Our readings, open for Sacha:* the page speaks of ground near an enemy; the system strays every missed ground shot.
+- *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:* the page speaks of ground near an enemy; the system strays every missed ground shot.
   Spikes that would come down off the scene, or with a wall, a vehicle or a person in the way, leave no counter.
-- Burst weapons can't be aimed at the ground yet, so there is nothing of theirs to stray.
+- Burst weapons can't be aimed at the ground yet, so there is nothing of theirs to stray. That is left for after the alpha (issue #574).
 
 Rules: `module/rules/grenades.mjs`. Tests: `tests/ground-scatter.test.mjs`.
 
