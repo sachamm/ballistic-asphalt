@@ -8,7 +8,11 @@
   A braking crash already waiting when you update finishes as it would have.
 - Vehicles at the same speed now move in order of their drivers' reflex rolls
   (Classic p. 8), as Sacha ruled on 2026-12-25. The better driver moves first or
-  presses "Let others go first". Ties are left to the table.
+  presses "Let others go first". Tied drivers roll again as the fight starts,
+  until one wins.
+- A driver who ends a spinout sideways can break off the forced sideways stop by
+  turning into the skid (Classic p. 18), as Sacha ruled on 2026-12-25: a
+  maneuver of D1 for each 15 degrees corrected. The vehicle keeps its speed.
 - Crash movement now waits for faster vehicles to move first, like any other
   movement.
 - Power plants and tires show plain names on the vehicle sheet, in reports and

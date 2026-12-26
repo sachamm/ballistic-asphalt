@@ -11,5 +11,5 @@ export function reflexEvidence(system) {
   const expected=reflexResult(check.die,check.modifier);
   if(check.total!==expected.total||check.handlingBonus!==expected.handlingBonus)return unavailable;
   if(("skillModifier" in check||"personalPenalty" in check)&&(![check.skillModifier,check.personalPenalty].every(Number.isSafeInteger)||check.modifier!==check.skillModifier-check.personalPenalty))return unavailable;
-  return `Last reflex roll: 1d6 [${check.die}], modifier ${check.modifier}, total ${check.total}; handling bonus ${check.handlingBonus}.`;
+  return `Last reflex roll: 1d6 [${check.die}], modifier ${check.modifier}, total ${check.total}; handling bonus ${check.handlingBonus}.${Array.isArray(check.tie?.rolls)&&check.tie.rolls.every(Number.isSafeInteger)?` Tied, so rolled again: ${check.tie.rolls.join(", ")}.`:""}`;
 }

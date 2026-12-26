@@ -23,12 +23,30 @@ export function driverReflexes({system,uuid},driver,state) {
   const able=driver&&controllerId(system)&&driver.uuid===check.driverUuid&&controlsAvailable(driver.system)
     &&!representedOnFoot(driver.system,(state.participants??[]).includes(driver.uuid))
     &&(!driver.system.seatedVehicle||driver.system.seatedVehicle===uuid);
-  return able?check.total:NO_REFLEXES;
+  // A tie rolled again (breakReflexTies) places the winner just above the others with the same roll.
+  const place=check.tie?.place;
+  return able?check.total+(Number.isSafeInteger(place)&&place>0&&place<1000?place/1000:0):NO_REFLEXES;
+}
+// Drivers with the same reflex roll "roll again until one wins" (Sacha's ruling of 2026-12-25). `checks` are
+// {key,total,modifier}; `die` rolls one die. Each tied driver makes the whole roll again, skill included, and any still
+// level roll once more. Returns a Map from key to {rolls,place}, where a higher place wins, for those who were tied.
+// The handling bonus stays that of the first roll. `rounds` only guards against dice that never differ.
+export async function breakReflexTies(checks,die,{rounds=20}={}) {
+  const entries=checks.map(check=>({...check,rolls:[]})),level=(a,b)=>a.total===b.total&&a.rolls.length===b.rolls.length&&a.rolls.every((value,index)=>value===b.rolls[index]);
+  for(let round=0;round<rounds;round++) {
+    const again=entries.filter(entry=>entries.some(other=>other!==entry&&level(entry,other)));
+    if(!again.length)break;
+    // Every die of the round is in before any is added, so all of a tied group are compared alike.
+    const rolled=[];for(const entry of again)rolled.push(await die()+entry.modifier);
+    again.forEach((entry,index)=>entry.rolls.push(rolled[index]));
+  }
+  const beats=(a,b)=>{for(let index=0;index<Math.min(a.rolls.length,b.rolls.length);index++)if(a.rolls[index]!==b.rolls[index])return a.rolls[index]>b.rolls[index];return false;};
+  return new Map(entries.filter(entry=>entry.rolls.length).map(entry=>[entry.key,{rolls:entry.rolls,place:entries.filter(other=>other.total===entry.total&&beats(entry,other)).length}]));
 }
 // The driver has let the others at this speed go first, for this phase.
 export const movementHeld=(turnState,state)=>turnState?.heldMove===movementPhaseKey(state);
 
-// Both are {onFoot,speed,reflexes,held}. A tie leaves either free to go first: the page doesn't settle it.
+// Both are {onFoot,speed,reflexes,held}. Ties are rolled again as the fight starts; one saved before that has no order.
 export function choosesBefore(other,mover) {
   if(other.onFoot||mover.onFoot||other.speed!==mover.speed||other.held||typeof other.reflexes!=="number")return false;
   return mover.reflexes===NO_REFLEXES||typeof mover.reflexes==="number"&&other.reflexes>mover.reflexes;

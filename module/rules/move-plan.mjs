@@ -2,7 +2,7 @@
 import {movementSchedule,maneuverDifficulty,consumeMovement} from "./movement.mjs";
 import {movementOrderRefusal} from "./movement-order.mjs";
 import {movementPreview,sweptPoses} from "./geometry.mjs";
-import {SPECIAL_MANEUVERS,specialManeuver,specialPreview} from "./special-movement.mjs";
+import {SPECIAL_MANEUVERS,specialManeuver,specialPreview,TURN_INTO_SKID,turnIntoSkid,turnIntoSkidPreview} from "./special-movement.mjs";
 import {conditionDifficulty,weatherDifficulty} from "./conditions.mjs";
 import {slickSlip} from "./racing-slicks.mjs";
 import {ICE_DIFFICULTY} from "./ice.mjs";
@@ -26,7 +26,10 @@ export class MovePlanRejection extends Error {
 }
 export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,support=null,elevation=0,height,reversed=false,slick=false,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false,reflexes},payload) {
   finite(phase,"Phase",{min:1,max:5,integer:true});
-  if(local.special)throw new Error("Continue the pending special maneuver instead of choosing another move.");
+  // Breaking off a forced sideways stop is planned as the bend it is priced as; only its path differs.
+  const skid=payload.kind===TURN_INTO_SKID?turnIntoSkid(local.special,geometry.pose.rotation,stamp):null;
+  if(skid)payload={kind:"bend",angle:skid.angle,distance:1};
+  else if(local.special)throw new Error("Continue the pending special maneuver instead of choosing another move.");
   // Classic pp. 15-16: a vehicle in flight only continues straight, and only
   // as far as the jump distance before the GM resolves its landing.
   const airborne=readAirborne(local.airborne),flight=airborne?airborneMove(flightAtSpeed(airborne,speed),payload):null;
@@ -39,11 +42,11 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   if(substituteRefusal&&payload.kind!=="straight")throw new Error(substituteRefusal);
   const early=movementOrderRefusal(participants,{speed:Math.abs(speed),onFoot:false,reflexes});if(early)throw new MovePlanRejection(early.code,early.message);
   const special=SPECIAL_MANEUVERS.includes(payload.kind)?specialManeuver({...payload,speed,turnStartSpeed:local.turnStartSpeed,body}):null;
-  const maneuverBase=(special?.difficulty??maneuverDifficulty({...payload,reverse:speed<0}))+(payload.kind==="straight"?0:aerodynamicDifficulty(items,speed));
+  const maneuverBase=(special?.difficulty??skid?.difficulty??maneuverDifficulty({...payload,reverse:speed<0}))+(payload.kind==="straight"?0:aerodynamicDifficulty(items,speed));
   // Classic p. 59: a driver blinded by a searchlight makes every maneuver at +D3.
   const blinded=blindedManeuverDifficulty({blinded:driverBlinded,maneuver:payload.kind!=="straight"});
   const spent=consumeMovement({allowance:movementSchedule(speed)[phase-1],spent:local.spent,maneuvered:local.maneuvered},{distance:payload.distance,kind:payload.kind,speed});
-  const continuousPreview=special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):movementPreview(geometry.pose,{...payload,length:geometry.length,width:geometry.width,reverse:speed<0});
+  const continuousPreview=special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):skid?turnIntoSkidPreview(geometry.pose,{...skid,length:geometry.length,width:geometry.width}):movementPreview(geometry.pose,{...payload,length:geometry.length,width:geometry.width,reverse:speed<0});
   const projected=positionProjection?projectTokenPosition(continuousPreview,positionProjection):null;
   const preview=projected?.preview??continuousPreview;
   const path=sweptPoses(geometry.pose,preview);
@@ -68,7 +71,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // Classic p. 24: a maneuver whose original, unmodified difficulty is over D3
   // is refused if any part of its path is in water. Reversing (+D1) and road
   // modifiers are modifications, so they are left out of that difficulty.
-  const base=special?.difficulty??maneuverDifficulty({...payload,reverse:false,road:0});
+  const base=special?.difficulty??skid?.difficulty??maneuverDifficulty({...payload,reverse:false,road:0});
   if(payload.kind!=="straight"&&base>WATER_MANEUVER_CAP&&terrainRegions.length) {
     // A special maneuver's later stages are checked now, along the path its
     // continuation will take (as continueSpecial previews it, on the travel
@@ -99,5 +102,5 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // counter passes under a counter in flight until that one lands.
   const met=travel?vehicleMet(travel,{length:geometry.length,width:geometry.width,elevation,height},obstacles):null;
   if(met)throw new MovePlanRejection("movement-contact",`Movement contacts ${met.name}; resolve the collision instead.`);
-  return {version:projected?2:1,profile:"legacy-alpha-unverified",preview,path,spent,difficulty,special,...(travel?.air?{travel}:{}),...(ground?{ground}:{}),...(bank?{bank}:{}),...(flight?{airborne:flight}:{}),...(projected?{continuousPreview,tokenPatch:projected.patch}:{})};
+  return {version:projected?2:1,profile:"legacy-alpha-unverified",preview,path,spent,difficulty,special,...(skid?{skid}:{}),...(travel?.air?{travel}:{}),...(ground?{ground}:{}),...(bank?{bank}:{}),...(flight?{airborne:flight}:{}),...(projected?{continuousPreview,tokenPatch:projected.patch}:{})};
 }

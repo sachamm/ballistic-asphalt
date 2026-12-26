@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {encounter,execute} from "../module/services/gameplay.mjs";
-import {choosesBefore,driverReflexes,movesBefore,movementOrderRefusal,NO_REFLEXES,REFLEXES_UNRECORDED} from "../module/rules/movement-order.mjs";
+import {breakReflexTies,choosesBefore,driverReflexes,movesBefore,movementOrderRefusal,NO_REFLEXES,REFLEXES_UNRECORDED} from "../module/rules/movement-order.mjs";
 import {phaseStatusContext} from "../module/sheets/phase-status.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,observer} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
@@ -139,4 +139,26 @@ test("the phase panel names the choice and offers it only to the driver who has 
   await quick.hold();
   assert.equal(status(quick).hold,false);assert.match(status(quick).own,/let the others at its speed go first, and may still move at any time\.$/);
   assert.match(status(slow).own,/^This vehicle is next to move/);
+});
+
+test("tied reflexes are rolled again until one wins, and the winners of each round are never rolled again",async()=>{
+  const dice=values=>async()=>{if(!values.length)throw new Error("an extra die");return values.shift();};
+  // A, B and C tie at 5 (B's driver has +1); D is alone at 3. A 2, B 3+1, C 4: B and C tie again, then 1+1 against 6.
+  const checks=[["A",5,0],["B",5,1],["C",5,0],["D",3,0]].map(([key,total,modifier])=>({key,total,modifier}));
+  const ties=await breakReflexTies(checks,dice([2,3,4,1,6]));
+  assert.deepEqual([...ties],[["A",{rolls:[2],place:0}],["B",{rolls:[4,2],place:1}],["C",{rolls:[4,6],place:2}]]);
+  assert.equal((await breakReflexTies([checks[0],checks[3]],dice([]))).size,0);
+  let count=0;const stuck=await breakReflexTies(checks.slice(0,2).map(check=>({...check,modifier:0})),async()=>{count++;return 3;});
+  assert.equal(count,40);assert.deepEqual([...stuck.values()].map(tie=>tie.place),[0,0]);
+  const state={id:"e",participants:[]},person={uuid:"Actor.p",system:{health:{value:3,max:3}}},read=tie=>driverReflexes({uuid:"v",system:{crew:[{actorId:"p",role:"driver"}],turnState:{reflexCheck:{version:1,status:"rolled",encounterId:"e",driverUuid:"Actor.p",total:5,tie}}}},person,state);
+  assert.ok(read({rolls:[6],place:1})>read({rolls:[2],place:0}));assert.ok(read({place:5})<6);assert.equal(read({place:"9"}),5);
+});
+
+test("a fight that starts with tied reflexes has an order, saved with the roll and reported",async()=>{
+  const a=car("Alpha",40,0),b=car("Bravo",40,600);canvas.scene=scene;const Base=globalThis.Roll,queue=[4,4,2,5];
+  globalThis.Roll=class extends Base{async evaluate(){await super.evaluate();if(this.formula==="1d6"&&queue.length){this.total=queue.shift();this.dice=[{results:[{result:this.total,active:true}]}];}return this;}};
+  let report;try{report=await command("start");}finally{globalThis.Roll=Base;}
+  assert.match(report,/Alpha: tied reflexes, rolled again: 2/);assert.match(report,/Bravo: tied reflexes, rolled again: 5/);
+  assert.equal(b.actor.system.turnState.reflexCheck.total,4);assert.deepEqual(b.actor.system.turnState.reflexCheck.tie,{rolls:[5],place:1});assert.equal(b.actor.system.reflex,0);
+  await assert.rejects(a.go(),/Bravo is at the same speed/);await b.go();await a.go();
 });

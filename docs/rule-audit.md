@@ -563,7 +563,7 @@ speeds and permits alternating one-inch movement. Alternation is discretionary,
 not a mandatory automatic interleaving correction. The retained higher-speed
 blocking does not implement that mode or establish full timing conformance.
 Sacha ruled on December 25, 2026 that the game enforces the choice, comparing the
-whole adjusted roll and leaving ties free ("Three movement rulings" in
+whole adjusted roll and rolling ties again until one wins ("Three movement rulings" in
 [the rules sources](rules-sources.md)). Before that ruling,
 comparing raw versus adjusted reflexes, exact ties, duplicate driving assignments,
 driver replacement, personal/family modifiers, fractional/interrupt scheduling

@@ -6,6 +6,7 @@ import {saved,scene,driver,vehicle,token,command,phases,resetGameplay} from "./s
 import {rolledSide,rollEnding,spinRecovery,spinFacing,spinTurn,reverseLimit} from "../module/rules/crash-endings.mjs";
 import {vehicleSpeedBlocker} from "../module/rules/movement-readiness.mjs";
 import {edgeLandingSummary} from "../module/sheets/edge-status.mjs";
+import {turnIntoSkid,turnIntoSkidPreview} from "../module/rules/special-movement.mjs";
 
 beforeEach(resetGameplay);
 const corners=(...names)=>names.map(corner=>({corner,value:3})),four=corners("front-left","front-right","rear-left","rear-right");
@@ -122,4 +123,39 @@ test("a crash ends in the same phase its scheduled speed loss stops the vehicle"
 test("a blinded driver's forced T-stop is harder",async()=>{
   const f=await crashing();f.a.system.handling=6;f.p.system.personalEffects={blind:10,stunned:0,unconscious:0,gasMild:0,gasSevere:0};d6(6);
   assert.match(await f.recover(),/T-stop at D4\+3/);assert.equal(f.a.system.handling,-1);
+});
+
+// Classic p. 18 with Sacha's ruling of 2026-12-25: turning into the skid is a bend of the angle corrected.
+async function slidingSideways({handling=6,rotation=90}={}) {
+  const f=await crashing({rotation});f.a.system.handling=handling;d6(4);await f.recover();
+  const slide=()=>command("continueSpecial",f.a,{tokenUuid:f.counter.uuid}),turn=()=>command("move",f.a,{tokenUuid:f.counter.uuid,kind:"turnIntoSkid",distance:1});
+  return {...f,slide,turn};
+}
+test("turning into the skid breaks off a forced sideways stop at D1 for each 15 degrees",async()=>{
+  const f=await slidingSideways();
+  await assert.rejects(f.turn(),/Only one maneuver/,"the stop itself is this phase's maneuver");
+  await f.slide();assert.equal(f.a.system.speed,20);await assert.rejects(f.turn(),/next phase with movement/);
+  // 20 mph moves in phases 1 and 3.
+  await phases(1);await assert.rejects(f.turn());await phases(1);
+  const before={x:f.counter.x,y:f.counter.y},handling=f.a.system.handling;assert.match(await f.turn(),/turned 90 degrees into its skid \(D6\)/);
+  assert.equal(f.a.system.handling,Math.max(-6,handling-6));assert.equal(f.a.system.speed,20);
+  assert.equal(f.counter.rotation,0);assert.ok(f.counter.y<before.y,"it went on along the skid");
+  assert.equal(f.a.system.turnState.special,null);assert.equal(f.a.system.turnState.specialAimBlocked,false);assert.equal(f.a.system.turnState.maneuver,6);
+  await phases(3);await command("move",f.a,{tokenUuid:f.counter.uuid,kind:"straight",distance:1});
+});
+test("a failed turn into the skid ends the stop in a crash along the skid, without the stop's crash modifier",async()=>{
+  const f=await slidingSideways({handling:0});await f.slide();await phases(2);d6(1);
+  await f.turn();const {crash,special}=f.a.system.turnState;
+  assert.equal(special,null);assert.equal(crash.travelHeading,0);assert.equal(crash.notBefore,3,"page 17's timing");
+  // 2d6 of 6, -2 at 20 mph and +3 for D6.
+  assert.equal(crash.total,7);
+});
+test("only a stop forced by a spinout can be broken off, and the correction sets the difficulty",()=>{
+  const stop=(travelHeading,extra={})=>({kind:"tStop",fromSpin:true,notBefore:0,travelHeading,...extra});
+  assert.throws(()=>turnIntoSkid(stop(0,{fromSpin:undefined}),90,0),/Only a sideways stop forced by a spinout/);assert.throws(()=>turnIntoSkid(null,90,0),/Only a sideways stop/);
+  assert.deepEqual([[0,90],[0,270],[0,60],[350,50],[0,45],[0,120]].map(([travel,facing])=>{const {angle,difficulty}=turnIntoSkid(stop(travel),facing,0);return [angle,difficulty];}),[[-90,6],[90,6],[-60,4],[-60,4],[-45,3],[-120,8]]);
+  assert.equal(turnIntoSkid(stop(0),90.0000001,0).difficulty,6);
+  // One inch north, then a bend's turn about a rear corner; a long counter does it by its front inch.
+  const end=turnIntoSkidPreview({x:5,y:5,rotation:90},{angle:-90,travelHeading:0});assert.deepEqual([end.x,end.y,end.rotation].map(value=>Math.round(value*1e6)/1e6),[4.75,3.25,0]);
+  assert.equal(turnIntoSkidPreview({x:5,y:5,rotation:90},{angle:-90,travelHeading:0,length:2}).rotation,0);
 });
