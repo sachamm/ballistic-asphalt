@@ -14,7 +14,9 @@ const terms=vehicle=>{const handlingClass=ownHandlingClass(vehicle);return {vehi
 function drivenVehicles(person,skill,state) {
   if(representedOnFoot(person.system,Boolean(state?.active&&state.participants?.includes(person.uuid))))return [];
   const seated=person.system.seatedVehicle;
-  const all=game.actors.filter(actor=>actor.type==="vehicle"&&vehicleSkill(actor.system.design)===skill&&!actor.system.destroyed&&controllerId(actor.system)===person.id&&(!seated||seated===actor.uuid));
+  // An unlinked counter's vehicle is a participant that game.actors leaves out.
+  const fighting=state?.active?(state.participants??[]).map(uuid=>globalThis.foundry?.utils?.fromUuidSync?.(uuid)):[];
+  const all=[...new Set([...game.actors,...fighting])].filter(actor=>actor?.type==="vehicle"&&vehicleSkill(actor.system.design)===skill&&!actor.system.destroyed&&controllerId(actor.system)===person.id&&(!seated||seated===actor.uuid));
   const present=state?.active?all.filter(vehicle=>state.participants?.includes(vehicle.uuid)):[];
   return present.length?present:all;
 }

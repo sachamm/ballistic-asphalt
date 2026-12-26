@@ -55,6 +55,15 @@ test("a driver of several vehicles chooses one, or the encounter's counts",async
   p.system.seatedVehicle=b.uuid;assert.match(await check(p),/Van, handling class/);
 });
 
+test("an unlinked counter's vehicle in the encounter counts, and not the record it was made from",async()=>{
+  const p=pilot(),base=car("Car",p,3),copy=vehicle("Car copy",p);copy.system.handlingClass=1;
+  const counter=token(copy,400,400,0);counter.actorLink=false;canvas.scene=scene;await command("start");dice(7);
+  assert.ok(encounter().participants.includes(copy.uuid));
+  assert.match(await check(p),/Car copy, handling class 1: -1\)/);
+  assert.deepEqual(skillVehicleOptions(p,encounter()).map(entry=>entry.value),[copy.uuid]);
+  await assert.rejects(check(p,{skillVehicle:base.uuid}),/not driving that vehicle/);
+});
+
 test("someone else's vehicle is refused, and only the GM leaves the vehicle out",async()=>{
   const p=pilot(),q=pilot("Other");car("Car",p,3);const other=car("Van",q,0);dice(7);
   await assert.rejects(check(p,{skillVehicle:other.uuid}),/not driving that vehicle/);
