@@ -3,7 +3,7 @@
 import {paintPenalty} from "../rules/field-guns.mjs";
 import {barredPassenger} from "../rules/substitute-driver.mjs";
 import {attackModifiers,cloudSteps,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
-import {SEARCHLIGHT_KIND,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight,exposureStart,windowsPolarized,tintedWindowsFitted} from "../rules/searchlights.mjs";
+import {SEARCHLIGHT_KIND,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight,runsToRecord,windowsPolarized,tintedWindowsFitted} from "../rules/searchlights.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {climbRange,lowestPoint} from "./climb-height.mjs";
@@ -209,10 +209,11 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   const dice=(await roll("2d6")).total;
   const attempt=searchlightAttempt({mode,dice,modifiers,night:true,smokeBetween:smoke>1e-9});
   const targetName=target.name??target.actor.name;
-  // A light that reaches its target records the turn its run of light began, for tinted windows (Compendium 1990, p. 92).
-  const lights=encounterLights(state),polarizedFrom=attempt.tracked?exposureStart(lights,{encounter:String(state.id),turn:state.turn,targetActorUuid:target.actor.uuid}):undefined;
-  const tinted=!pedestrian&&tintedWindowsFitted(target.actor.items.contents),dark=tinted&&attempt.tracked&&polarizedFrom<state.turn;
-  const record=searchlightRecord({attempt,turn,operatorId:operator.id,targetActorUuid:target.actor.uuid,targetName,polarizedFrom});
+  // Every record carries the runs of light that still count, with this target's when the light reaches it, for
+  // tinted windows (Compendium 1990, p. 92): a later miss or change of target then loses none of them.
+  const runs=runsToRecord(encounterLights(state),{encounter:String(state.id),turn:state.turn,targetActorUuid:target.actor.uuid,reached:attempt.tracked});
+  const tinted=!pedestrian&&tintedWindowsFitted(target.actor.items.contents),dark=tinted&&attempt.tracked&&runs.find(run=>run.target===target.actor.uuid).first<state.turn;
+  const record=searchlightRecord({attempt,turn,operatorId:operator.id,targetActorUuid:target.actor.uuid,targetName,runs});
   // One confirmed write. Re-read afterwards: a hook may cancel (undefined),
   // adjust the record, or throw after the database already saved it.
   let result,failure;

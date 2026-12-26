@@ -49,16 +49,16 @@ export function searchlightAttempt({mode,dice,modifiers={},night=false,smokeBetw
 // so a save that a hook changed is invalid for effects, for the once-per-turn
 // limit and for the command's report alike. Unrelated extra fields are ignored.
 export const SEARCHLIGHT_RECORD_FIELDS=Object.freeze(["turn","mode","operatorId","targetActorUuid","targetName","dice","total","required","tracked","blinded"]);
-// `polarizedFrom` (tinted windows, below) joins the digest only when a record carries it, so a record saved before
-// it existed keeps its digest.
-const digestOf=record=>JSON.stringify([...SEARCHLIGHT_RECORD_FIELDS.map(key=>record[key]??null),...(record.polarizedFrom===undefined?[]:[record.polarizedFrom])]);
+// `runs` (tinted windows, below) joins the digest only when a record carries it, so a record saved before it
+// existed keeps its digest.
+const digestOf=record=>JSON.stringify([...SEARCHLIGHT_RECORD_FIELDS.map(key=>record[key]??null),...(record.runs===undefined?[]:[record.runs])]);
 
 // The persisted per-turn record on the light. It lapses when the turn changes.
-export function searchlightRecord({attempt,turn,operatorId,targetActorUuid,targetName,polarizedFrom}) {
+export function searchlightRecord({attempt,turn,operatorId,targetActorUuid,targetName,runs}) {
   if(typeof turn!=="string"||!turn)throw new Error("Searchlight records need the encounter turn.");
   if(typeof targetActorUuid!=="string"||!targetActorUuid)throw new Error("Searchlight records need a target.");
-  if(polarizedFrom!==undefined&&(!Number.isSafeInteger(polarizedFrom)||polarizedFrom<0))throw new Error("A searchlight record's first turn of light must be a turn number.");
-  const record={turn,mode:attempt.mode,operatorId:String(operatorId??""),targetActorUuid,targetName:String(targetName??""),dice:attempt.dice,total:attempt.total,required:attempt.required,tracked:attempt.tracked,blinded:attempt.blinded,...(polarizedFrom===undefined?{}:{polarizedFrom})};
+  if(runs!==undefined&&(!Array.isArray(runs)||!runs.length||!runs.every(validRun)))throw new Error("A searchlight record's runs of light must each name a target and its first and last turn.");
+  const record={turn,mode:attempt.mode,operatorId:String(operatorId??""),targetActorUuid,targetName:String(targetName??""),dice:attempt.dice,total:attempt.total,required:attempt.required,tracked:attempt.tracked,blinded:attempt.blinded,...(runs===undefined?{}:{runs:runs.map(run=>({target:run.target,first:run.first,last:run.last}))})};
   return {...record,digest:digestOf(record)};
 }
 
@@ -79,6 +79,9 @@ export function searchlightStatus(record,{active=false,turn=""}={}) {
   const status=active&&validSearchlightRecord(record,turn)?"this turn":active&&record.turn===turn?"not recorded":"lapsed";
   return `${record.blinded?"blinded":record.tracked?"lit":"missed"} ${record.targetName} (${status})`;
 }
+
+// One run of light on one target, as a record keeps it: the turn it began and the last turn a light reached it.
+const validRun=run=>Boolean(run)&&typeof run==="object"&&typeof run.target==="string"&&run.target!==""&&Number.isSafeInteger(run.first)&&Number.isSafeInteger(run.last)&&run.first>=0&&run.first<=run.last;
 
 const activeRecord=(item,turn)=>{
   if(!workingSearchlight(item))return null;
@@ -106,25 +109,38 @@ export const TINT_NIGHT_PENALTY=-1;
 // Fitted and working: not packed as cargo, not on a sidecar, not destroyed.
 export const tintedWindowsFitted=items=>(items??[]).some(item=>system(item).kind===TINT_KIND&&system(item).location!=="cargo"&&!system(item).onSidecar&&(system(item).durability?.value??1)>0);
 // A record's turn key is the encounter's id and the turn number.
-const turnParts=key=>{const at=typeof key==="string"?key.lastIndexOf(":"):-1,turn=at>0?Number(key.slice(at+1)):NaN;return Number.isSafeInteger(turn)?{encounter:key.slice(0,at),turn}:null;};
-// The run of light on a target that still counts at `turn` of `encounter`: the turn it began and the last turn a
-// light fell on the target, read from every light's last saved record, or null when there is none or it ended more
-// than five turns ago. A light since destroyed still tells what it did. Each record of a light that reached its
-// target carries the turn its run began (`polarizedFrom`); one saved without it starts a run of its own.
-export function lightExposure(lights,{encounter,turn,targetActorUuid=""}={}) {
-  if(typeof encounter!=="string"||!encounter||!Number.isSafeInteger(turn)||!targetActorUuid)return null;
-  let found=null;
+const turnParts=key=>{const at=typeof key==="string"?key.lastIndexOf(":"):-1;return at>0&&/^\d+$/.test(key.slice(at+1))&&Number.isSafeInteger(Number(key.slice(at+1)))?{encounter:key.slice(0,at),turn:Number(key.slice(at+1))}:null;};
+// The runs of light that still count at `turn` of `encounter`, by target: for each the turn it began and the last
+// turn a light reached the target. A run ends when five turns pass without light. They are read from every
+// light's last saved record: each record carries the runs that counted when it was written (`runs`), so a light
+// that has since missed, turned to another target or been destroyed loses none of them. A record saved without
+// runs still tells of its own target.
+export function lightRuns(lights,{encounter,turn}={}) {
+  const runs=new Map();
+  if(typeof encounter!=="string"||!encounter||!Number.isSafeInteger(turn))return runs;
+  const join=({target,first,last})=>{
+    if(last>turn||turn>last+TINT_HOLD_TURNS)return;
+    const had=runs.get(target);
+    runs.set(target,had?{first:Math.min(had.first,first),last:Math.max(had.last,last)}:{first,last});
+  };
   for(const item of lights??[]) {
     const data=system(item),record=data.kind===SEARCHLIGHT_KIND?data.searchlightState:null,at=turnParts(record?.turn);
-    if(!at||at.encounter!==encounter||at.turn>turn||record.targetActorUuid!==targetActorUuid||record.tracked!==true||!validSearchlightRecord(record,record.turn))continue;
-    const first=Number.isSafeInteger(record.polarizedFrom)&&record.polarizedFrom>=0&&record.polarizedFrom<=at.turn?record.polarizedFrom:at.turn;
-    if(!found||at.turn>found.last)found={first,last:at.turn};
-    else if(at.turn===found.last)found.first=Math.min(found.first,first);
+    if(!at||at.encounter!==encounter||at.turn>turn||!validSearchlightRecord(record,record.turn))continue;
+    if(Array.isArray(record.runs))for(const run of record.runs){if(validRun(run)&&run.last<=at.turn)join(run);}
+    else if(record.tracked===true)join({target:record.targetActorUuid,first:at.turn,last:at.turn});
   }
-  return found&&turn<=found.last+TINT_HOLD_TURNS?found:null;
+  return runs;
 }
-// The turn to save in a new record of a light that reaches its target now: the running exposure's, or this turn.
-export const exposureStart=(lights,at)=>lightExposure(lights,at)?.first??at.turn;
+// The run of light on one target that still counts, or null.
+export const lightExposure=(lights,{encounter,turn,targetActorUuid=""}={})=>targetActorUuid?lightRuns(lights,{encounter,turn}).get(targetActorUuid)??null:null;
+// The runs to save in a light's new record at `turn`: those still counting, and the target's own, begun or carried
+// on, when the light reaches it (`reached`). Undefined when there is none, so such a record is as it always was.
+export function runsToRecord(lights,{encounter,turn,targetActorUuid="",reached=false}={}) {
+  const runs=lightRuns(lights,{encounter,turn});
+  if(reached&&targetActorUuid)runs.set(targetActorUuid,{first:runs.get(targetActorUuid)?.first??turn,last:turn});
+  const list=[...runs].map(([target,run])=>({target,first:run.first,last:run.last})).sort((a,b)=>a.target<b.target?-1:a.target>b.target?1:0);
+  return list.length?list:undefined;
+}
 // Whether a vehicle's tinted windows are dark at `turn`: light fell on it in an earlier turn of a run still counting.
 export function windowsPolarized(items,lights,{encounter,turn,vehicleUuid=""}={}) {
   if(!tintedWindowsFitted(items))return false;

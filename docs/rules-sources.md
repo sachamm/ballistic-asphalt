@@ -12875,11 +12875,12 @@ the last light. While they are dark, the occupants' own penalty for firing at ni
 (`windowsPolarized`, `searchlightVisibility` in `module/rules/searchlights.mjs`; `tintPolarized`,
 `searchlightConditions`, `crewBlinded` in `module/services/searchlights.mjs`).
 
-**How it is stored.** Nothing new is written to the vehicle with the windows. A light that reaches its target
-already saves one record a turn; that record now also holds the turn the present run of light on that target
-began (`polarizedFrom`). The windows' state is read from the lights' last records (`lightExposure`). The new field
-joins the record's digest only when present, so records saved before it stay valid; such a record starts a run of
-its own.
+**How it is stored.** Nothing new is written to the vehicle with the windows. A light already saves one record
+each turn it is used. That record now also lists the runs of light that still count, one for each target: the turn
+the run began and the last turn a light reached the target (`runs`; `runsToRecord`). A light that misses, or turns
+to another target, carries the earlier runs on in its new record, so none is lost. The windows' state is read from
+the lights' last records (`lightRuns`, `lightExposure`). The list joins the record's digest only when present, so
+records saved before it stay valid; such a record tells of its own target only.
 
 **Readings, for Sacha to confirm.**
 1. Any light that reaches the vehicle darkens the windows, a tracking light as much as a blinding one. The page
