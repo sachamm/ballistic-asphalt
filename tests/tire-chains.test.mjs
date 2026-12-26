@@ -57,6 +57,29 @@ test("snow and ice add D3 less with chains; rain and dry roads are unchanged",()
   assert.equal(conditionDifficulty({weather:"lightSnow",surface:"gravel",chains:true}),1);
 });
 
+test("construction removes exactly the tire bonus earned before fitting chains",()=>{
+  const rear={tire:"standard",slick:true};
+  const layouts=[
+    [{radial:true},1],
+    [{slick:true},2],
+    [{rearTires:rear},1],
+    [{wheelTires:[{...rear,index:0},{...rear,index:1}]},1],
+    [{radial:true,rearTires:{tire:"standard"}},0]
+  ];
+  const plain=construction(base).handlingClass;
+  for(const [layout,bonus] of layouts){
+    const design={...base,...layout};
+    assert.equal(construction(design).handlingClass,plain+bonus);
+    assert.equal(construction({...design,items:[set()]}).handlingClass,plain-1);
+    const offroad=construction({...design,items:[set()],conditions:{surface:"offroad"}});
+    assert.equal(offroad.handlingClass,plain+bonus-1,"terrain removes the bonus off-road");
+  }
+  for(const suspension of ["heavy","improved"]){
+    const trike={body:"trikeMedium",plant:"cycle3",reversed:true,suspension,tire:"standard"};
+    assert.equal(construction({...trike,radial:true,items:[set()]}).handlingClass,construction(trike).handlingClass-1);
+  }
+});
+
 test("chains cost 10 mph of top speed, one handling class, and the bonus of radials or slicks",()=>{
   const plain=construction(base),fitted=construction({...base,items:[set()]});
   assert.equal(plain.topSpeed-fitted.topSpeed,10);
