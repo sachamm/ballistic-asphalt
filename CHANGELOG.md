@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A vehicle that moves, skids, rolls or slides over a person on foot now hits
+  them (Classic p. 45): ram damage to both and a D3 hazard for the vehicle.
+  Blades and a front brushcutter each add 2 damage, and bumper spikes add a
+  doubled die (pp. 53 and 57). The movement preview names anyone on the path,
+  and the GM's vehicle collision control also takes a person as its target.
 - New world setting, off by default: concussion from rams (Classic
   pp. 21-22, optional rule). Everyone in a vehicle that collides rolls two
   dice against its speed change, and a low roll stuns them.

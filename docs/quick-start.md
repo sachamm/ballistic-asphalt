@@ -198,6 +198,12 @@ marks the contact point, labelled
 with the type, impact speed, ram dice, speeds after and hazards. It disappears when
 the plan is refused, the panel closes or the sheet closes.
 
+A vehicle that drives, slides or rolls over a person on foot hits them, and the damage and
+control roll are applied at once. The movement preview names anyone on the path. Passing in the
+next square is safe, apart from blades. People in cover, or under a vehicle as it lands, are left to you: position the
+counters, target the person and use the same **Vehicle collision** controls. Move the person's
+counter clear afterwards.
+
 **Fixed obstacle collision**, in the same GM panel, resolves a vehicle hitting a
 Region tagged `fixedObstacle` (see Terrain Regions). Position the counter
 touching the Region and choose the obstacle, then **Head-on** or **Sideswipe**:

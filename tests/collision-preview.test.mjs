@@ -73,7 +73,7 @@ test("the preview asks for a counter, a target and an encounter before planning"
   const {a,payload}=await tbone();
   assert.deepEqual(collisionPreview(a,{targetUuid:payload.targetUuid}),{ready:false,text:"Choose your counter on this scene to preview a collision."});
   assert.deepEqual(collisionPreview(a,{tokenUuid:payload.targetUuid,targetUuid:payload.tokenUuid}),{ready:false,text:"Choose your counter on this scene to preview a collision."});
-  assert.deepEqual(collisionPreview(a,{tokenUuid:payload.tokenUuid}),{ready:false,text:"Target the other vehicle's counter to preview a collision."});
+  assert.deepEqual(collisionPreview(a,{tokenUuid:payload.tokenUuid}),{ready:false,text:"Target the other vehicle's or pedestrian's counter to preview a collision."});
   saved.active=false;
   assert.deepEqual(collisionPreview(a,payload),{ready:false,text:"Start an encounter to resolve collisions."});
 });
