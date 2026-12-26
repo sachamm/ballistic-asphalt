@@ -66,8 +66,10 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   if(projected){path[0]={...geometry.pose};path[path.length-1]={...preview};}
   // From where the vehicle leaves the ground (a fall under way, or a drop on this move), nothing on the ground
   // touches it and only what its height meets is hit (#37; Sacha's ruling of 2026-12-25).
-  const travel=flight?jumpTravel(path,flightAtSpeed(airborne,speed),payload.distance,stamp):splitTravel({path,falling,support,stamp,spent:local.spent??0,allowance:spent.allowance,distance:payload.distance,length:geometry.length,width:geometry.width});
-  const groundPath=travel?.ground??null;
+  // Powered flight (airborne helicopter/grasshopper) stays above ground contacts, terrain, and banked turns.
+  const poweredFlight=Boolean(local.heli?.airborne);
+  const travel=flight?jumpTravel(path,flightAtSpeed(airborne,speed),payload.distance,stamp):poweredFlight?{ground:null,air:path}:splitTravel({path,falling,support,stamp,spent:local.spent??0,allowance:spent.allowance,distance:payload.distance,length:geometry.length,width:geometry.width});
+  const groundPath=poweredFlight?null:(travel?.ground??null);
   // Sacha, 2026-12-23 (#245): the move already uses the surface it crosses onto: the worst surface any part of the
   // counter touches along the path, and +D1 for a maneuver whose wheels are on different surfaces anywhere along
   // it. A counter in flight is off the ground; a scene with no surface Regions and no unmarked-ground setting
@@ -78,7 +80,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // from the marked direction and the counter's facing. Regions there that disagree are left to the GM: the
   // bank set by hand applies. A counter in flight is on no bank. Only the
   // maneuvers a bank changes read it (conditionDifficulty: bends, swerves, their controlled forms and drifts).
-  const bank=flight||!BANKED_MANEUVERS.includes(payload.kind)||!sceneRegions.length?null:bankAtPoint(sceneRegions,geometry.pose);
+  const bank=flight||poweredFlight||!BANKED_MANEUVERS.includes(payload.kind)||!sceneRegions.length?null:bankAtPoint(sceneRegions,geometry.pose);
   const moveConditions={...conditions,...(ground?{surface:ground.surface}:{}),...(bank?.bank?{bank:bank.bank}:{})};
   let difficulty=Math.max(0,maneuverBase+conditionDifficulty(moveConditions,payload)+straddleDifficulty(payload.kind,ground?.straddling))+blinded+(payload.kind==="straight"?0:substituteDifficulty);
   // Classic p. 24: a maneuver whose original, unmodified difficulty is over D3

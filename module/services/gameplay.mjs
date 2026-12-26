@@ -126,7 +126,7 @@ import {BOAT_ACTIONS,boatAction,boatEndTurn,recordBoatMove,preserveBoatState,boa
 import {isWaterBody} from "../rules/boats.mjs";
 import {HOVER_ACTIONS,hoverAction,hoverEndTurn,preserveHoverState,hoverAccelerationRefusal,hoverManeuverModifier,hoverHandlingPenalty} from "./hovercraft.mjs";
 import {isHoverBody} from "../rules/hovercraft.mjs";
-import {HELICOPTER_ACTIONS,isAirCapable,helicopterAction,heliEndTurn,preserveHelicopterState,heliSpeedRefusal,heliHandlingBonus,heliManeuverModifier,heliHazardReduction,heliEffectiveTopSpeed,heliEffectivePerformance,heliBombBayOpen,heliResolveHazard,heliForcedCrash} from "./helicopters.mjs";
+import {HELICOPTER_ACTIONS,isAirCapable,helicopterAction,heliEndTurn,preserveHelicopterState,heliSpeedRefusal,heliRecomputeClimbForSpeed,heliHandlingBonus,heliManeuverModifier,heliHazardReduction,heliEffectiveTopSpeed,heliEffectivePerformance,heliBombBayOpen,heliResolveHazard,heliResolveManeuver,heliForcedCrash} from "./helicopters.mjs";
 import {isHelicopterBody,helicopterClimbDeduction,helicopterDecelerateCheck} from "../rules/helicopters.mjs";
 import {ejectPods,placeLostPod} from "./pod-ejection.mjs";
 import {targetRack,damageRack,loadRack} from "./cargo-racks.mjs";
@@ -463,6 +463,7 @@ function prepareSpeedChange(actor,payload,state) {
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&hoverAccelerationRefusal(actor.system))throw new Error(hoverAccelerationRefusal(actor.system));
   const heliRefusal=heliSpeedRefusal(actor,controller,payload.speed);
   if(heliRefusal)throw new Error(heliRefusal);
+  const climbDeductions=heliRecomputeClimbForSpeed(actor,payload.speed,state,{turnKey,spent:local.spent});
   // A push is limited by the 2.5 mph rule, not by the engine: reverse travel is
   // capped at one fifth of the top speed passed here.
   // A vehicle in the pit stays put until its crew has finished (Dueltrack p. 29; #28).
@@ -486,7 +487,7 @@ function prepareSpeedChange(actor,payload,state) {
     const token=encounterCounter(actor),water=token?vehicleWater(token,{tokenPose}):[];
     if(water.length)throw new Error(waterManeuverRefusal(water.map(region=>region.name),"braking",speed.difficulty));
   }
-  return {local,speed,limits,strain};
+  return {local,speed,limits,strain,climbDeductions};
 }
 const movementSpeed=actor=>actor.type==="driver"?(carriesPortableFlamethrower(actor.items.contents)?halvedPedestrianSpeed(pedestrianSpeed(actor.system)):pedestrianSpeed(actor.system)):Math.abs(actor.system.speed);
 const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state,{halved:carriesPortableFlamethrower(actor.items.contents)})-pedestrianSpent(actor.system,state):towingActorOf(actor)?0:Math.max(0,movementSchedule(actor.system.speed)[state.phase-1]-helicopterClimbDeduction(actor.system.turnState?.heli,state.phase,turnKey(state)))-localState(actor,state).spent;
@@ -3416,7 +3417,8 @@ async function advancePhase(user,payload) {
     const riderPush=vehicleFamily(actor.system.design.body)==="cycle"&&actor.system.speed===-CYCLE_PUSH_SPEED;
     const isTrailer=isCarTrailer(actor.system.design.body);
     const engineOut=!isTrailer&&(!plant || plant.system.durability.value<=0 || plantDrowned(plant) || motiveSupply(actor.system,actor.items.contents)<=0||actor.system.ignition?.running===false);
-    if(wheelDisabled(actor)&&!isTrailer)update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
+    const airborneCraft=isAirCapable(actor.system.design)&&Boolean(actor.system.turnState?.heli?.airborne);
+    if(wheelDisabled(actor)&&!isTrailer&&!airborneCraft)update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     // A spinning or rolling vehicle loses its 20 mph a turn instead, whoever is at the controls.
     else if(!isTrailer&&!isHoverBody(actor.system.design?.body)&&!isHelicopterBody(actor.system.design?.body)&&!(isAirCapable(actor.system.design)&&actor.system.turnState?.heli?.airborne)&&!["spin","roll"].includes(actor.system.turnState.crash?.kind)&&(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state) || (engineOut&&!riderPush) || reverseCoasts(actor))) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     // Classic pp. 15-16: a vehicle in flight cannot decelerate; it keeps its
@@ -4075,12 +4077,12 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return action==="deployGuardPair"?deployGuardPair(actor,payload,state,person):deployTurret(actor,payload,state,person);
   }
   if(action==="speed") {
-    const {local,speed,limits,strain}=prepareSpeedChange(actor,payload,state);
+    const {local,speed,limits,strain,climbDeductions}=prepareSpeedChange(actor,payload,state);
     const turbo=limits?turboUpdate(limits,{speed:actor.system.speed,target:speed.speed},state):{},boosted=limits?.notes.length&&Math.abs(speed.speed)-Math.abs(actor.system.speed)>actor.system.acceleration?" ("+limits.notes.join(", ")+")":"";
     let summary="";
     // Classic p. 59: a blinded driver's deceleration maneuver is at +D3.
     const blind=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:speed.difficulty>0}),substitute=substituteDifficulty(actor.system,speed.difficulty>0);
-    const changed={...strain.update,"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false,...turbo,...(substituteOf(actor.system)?{"system.turnState.controlsUsed":replace(controlsUsedMark(actor.system,state))}:{})};
+    const changed={...strain.update,"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false,...(climbDeductions?{"system.turnState.heli.climbDeductions":climbDeductions}:{}),...turbo,...(substituteOf(actor.system)?{"system.turnState.controlsUsed":replace(controlsUsedMark(actor.system,state))}:{})};
     const before=actor.system.speed,crashBefore=JSON.stringify(actor.system.turnState.crash??null);
     // The new speed is saved in the same write as the control check and any crash: the crash can start at once, at the new speed.
     const also=()=>{if(phaseKey(encounter())!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");if(actor.system.speed!==before)throw new Error("The vehicle's speed changed while it was braking; try again.");prepareSpeedChange(actor,payload,state);return changed;};
@@ -4092,7 +4094,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
       const decelCheck=helicopterDecelerateCheck(decel);
       if(decelCheck.crashRollRequired) {
         const pilot=vehicleDriver(actor,state),pilotSkill=pilot?Math.max(0,characterSkill(pilot.system,"helicopterPilot")):0;
-        summary=`helicopter deceleration over 10 mph (Crash Table 4); ${await heliForcedCrash(actor,{speed:Math.abs(speed.speed),difficulty:3,skill:pilotSkill,extraPatch:changed,roll})}`;
+        summary=`helicopter deceleration over 10 mph (Crash Table 4); ${await heliForcedCrash(actor,{speed:Math.abs(speed.speed),difficulty:3,skill:pilotSkill,extraPatch:changed,roll,designFor,faultedPerformance})}`;
       } else await actor.update(changed);
     } else if(overbraked.overbraked) {
       summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${substitute?`substitute driver, +D${substitute}; `:""}towing braking over 30 mph (Crash Table 3); ${await applyControl(actor,Math.max(1,speed.difficulty+blind+substitute),3,state,headingOfTravel(actor,local.heading),{braking:true,now:true,also,lost:true,crashTable:3})}`;
@@ -4113,7 +4115,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // forward travel meets the tree with the front; reversing takes the hazard.
     if(smallTree&&actor.system.speed>0&&brushcutterClearsSmallTree(actor.items.contents))return `${actor.name}: the brushcutter mows down the small tree; no D${difficulty} hazard.`;
     if(isAirCapable(actor.system.design)&&Boolean(actor.system.turnState?.heli?.airborne)) {
-      return heliResolveHazard(actor,difficulty,state,{driver:vehicleDriver(actor,state),roll});
+      return heliResolveHazard(actor,difficulty,state,{driver:vehicleDriver(actor,state),roll,phase:phaseKey(state),designFor,faultedPerformance});
     }
     const heliTail=heliHazardReduction(actor),effectiveHazard=Math.max(0,difficulty-heliTail);
     if(heliTail>0&&effectiveHazard===0)return `${actor.name}: improved tail assembly absorbs the D${difficulty} hazard at ${Math.abs(actor.system.speed)} mph.`;
@@ -4210,8 +4212,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     verifyNativeTokenMovement(token,tokenPatch);
     // A flight is flown by the counter it took off with.
     requireFlightCounter(actor,token);
-    const seaDifficulty=difficulty>0?seaStateManeuverModifier(actor,state):0,hoverMod=difficulty>0?hoverManeuverModifier(actor):0,heliMod=difficulty>0?heliManeuverModifier(actor):0,effectiveDifficulty=Math.max(0,difficulty+seaDifficulty+hoverMod+heliMod);
-    const nextTurnState={...moveLocal,...spent,heading:skid?skid.travelHeading:geometry.pose.rotation,...(skid?{special:null,specialAimBlocked:false,lastDirection:1}:{}),maneuver:Math.max(moveLocal.maneuver??0,effectiveDifficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{}),...(isWaterBody(actor.system.design?.body)?{boat:recordBoatMove(moveLocal.boat,{kind:payload.kind,distance:payload.kind==="pivot"?0:Number(payload.distance??1),reverse:actor.system.speed<0,angle:Number(payload.angle??0),drift:Number(payload.drift??0)})}:{}),...(substituteOf(actor.system)&&payload.kind!=="straight"?{controlsUsed:controlsUsedMark(actor.system,state)}:{})};
+    const heliAirborne=isAirCapable(actor.system.design)&&Boolean(moveLocal.heli?.airborne);
+    const seaDifficulty=difficulty>0&&!heliAirborne?seaStateManeuverModifier(actor,state):0,hoverMod=difficulty>0?hoverManeuverModifier(actor):0,heliMod=difficulty>0?heliManeuverModifier(actor):0,effectiveDifficulty=Math.max(0,difficulty+seaDifficulty+hoverMod+heliMod);
+    const nextTurnState={...moveLocal,...spent,heading:skid?skid.travelHeading:geometry.pose.rotation,...(skid?{special:null,specialAimBlocked:false,lastDirection:1}:{}),maneuver:Math.max(moveLocal.maneuver??0,effectiveDifficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{}),...(isWaterBody(actor.system.design?.body)&&!heliAirborne?{boat:recordBoatMove(moveLocal.boat,{kind:payload.kind,distance:payload.kind==="pivot"?0:Number(payload.distance??1),reverse:actor.system.speed<0,angle:Number(payload.angle??0),drift:Number(payload.drift??0)})}:{}),...(substituteOf(actor.system)&&payload.kind!=="straight"?{controlsUsed:controlsUsedMark(actor.system,state)}:{})};
     if(airborne) {
       // Flight progress and the counter must agree: each write is confirmed,
       // and a counter that does not move restores the previous progress.
@@ -4268,8 +4271,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // The crash state before anything along the move is resolved: a loss of control on the way to an obstacle, or in
     // the maneuver itself, leaves that obstacle to the GM.
     const crashAtMove=JSON.stringify(actor.system.turnState?.crash??null);
-    // A flight move touches no ground; it is resolved where it lands. Nor does the part of a move spent falling.
-    const zoneOutcome={},road=airborne?(travel?.air?await fallContacts(actor,token,travel,state,{what:isCatalogFall(airborne)?"dropping":"jumping",user,placed:zoneOutcome}):crossingNotes(actor,token,path,state,"jump")):await travelContacts(actor,token,travel??{ground:path},state,zoneOutcome,{user,...(special?.kind==="bootlegger"?{speedAt:()=>BOOTLEGGER_IMPACT_SPEED}:skid?{headingAt:()=>skid.travelHeading}:{})});
+    // A flight move touches no ground; it is resolved where it lands. Powered flight (airborne helicopter/grasshopper) also stays above ground contacts.
+    const zoneOutcome={},road=airborne?(travel?.air?await fallContacts(actor,token,travel,state,{what:isCatalogFall(airborne)?"dropping":"jumping",user,placed:zoneOutcome}):crossingNotes(actor,token,path,state,"jump")):heliAirborne?[]:await travelContacts(actor,token,travel??{ground:path},state,zoneOutcome,{user,...(special?.kind==="bootlegger"?{speedAt:()=>BOOTLEGGER_IMPACT_SPEED}:skid?{headingAt:()=>skid.travelHeading}:{})});
     // Coupled trailer counter follows the towing vehicle by the actual distance moved (Compendium 1990 pp. 16-17).
     const movedStart=path[0],movedEnd=zoneOutcome.end??path.at(-1);
     const movedDistance=movedStart&&movedEnd?Math.hypot(movedEnd.x-movedStart.x,movedEnd.y-movedStart.y):(payload.distance??1);
@@ -4281,7 +4284,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     catch(error){clearPreview();throw amendError(error,text=>`${actor.name}: the move is saved (movement spent and counter moved), but the encounter's record of it was not: ${text.replace(/\.$/,"")}. Do not repeat the move: the GM checks this phase and the road effects along the move first.`,"the encounter save failed (the GM has the reason)");}
     clearPreview();
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
-    const control=effectiveDifficulty?`${blindNote}${await applyControl(actor,effectiveDifficulty,1,state,travelling,{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(skid?{kind:"bend",angle:Math.min(90,Math.abs(skid.angle))}:payload)})}`:"";
+    const control=effectiveDifficulty?`${blindNote}${heliAirborne?await heliResolveManeuver(actor,effectiveDifficulty,state,{driver:vehicleDriver(actor,state),roll,designFor,faultedPerformance}):await applyControl(actor,effectiveDifficulty,1,state,travelling,{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(skid?{kind:"bend",angle:Math.min(90,Math.abs(skid.angle))}:payload)})}`:"";
     // A move that reached a fixed obstacle on the ground: the game resolves the crash (issue #22). The maneuver's own
     // control roll comes first, at the speed and heading of the maneuver. A vehicle that lost control in it, or on
     // the way, still has the crash resolved; it is only not turned along the face.
@@ -4308,9 +4311,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // The surface is settled after this move's maneuver control check, which
     // used the worst surface along the move (#245); the recorded one changes here.
     // A move a hazard stopped on the ground, before its drop, is a ground move and settles its surface.
-    const surfaceReports=airborne||zoneOutcome.departed||(travel&&!(travel.ground&&(zoneOutcome.halted||struck?.resolved)))?[]:await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
+    const surfaceReports=airborne||heliAirborne||zoneOutcome.departed||(travel&&!(travel.ground&&(zoneOutcome.halted||struck?.resolved)))?[]:await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
     // Scene edges (#209), checked along the move's path once it is settled.
-    if(!airborne)surfaceReports.push(...await settleEdges(actor,token,{path:struck?.travelled??path,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,roll,hazard:difficulty=>applyControl(actor,difficulty,2,state,travelling)}));
+    if(!airborne&&!heliAirborne)surfaceReports.push(...await settleEdges(actor,token,{path:struck?.travelled??path,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,roll,hazard:difficulty=>applyControl(actor,difficulty,2,state,travelling)}));
     if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash&&!struck?.resolved) {
       const index=payload.skid*4-1;
       const firePenalty=[-1,-3,-6,null][index];

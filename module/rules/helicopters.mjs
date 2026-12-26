@@ -525,12 +525,15 @@ export function helicopterDiveStep({altitude, currentSpeed, diveSpeed = 0, altit
   nonnegative(currentSpeed, "Current speed");
   nonnegative(diveSpeed, "Current dive speed");
   nonnegative(altitudeDrop, "Altitude drop");
-  // Every 0.5" dropped adds 5 mph forward speed, capped at +10 mph dive acceleration per turn above current dive rate.
+  if (Math.abs(altitudeDrop * 4 - Math.round(altitudeDrop * 4)) > 1e-9) {
+    throw new Error("Dive altitude drops must use 1/4\" increments.");
+  }
+  // Every 0.5" dropped adds 5 mph forward speed (2.5 mph per 0.25"), capped at +10 mph dive acceleration per turn above current dive rate.
   const maxDropForTurn = (diveSpeed + HELICOPTER_MAX_DIVE_ACCEL_PER_TURN) / 10;
   if (altitudeDrop > maxDropForTurn + 1e-9) {
     throw new Error(`Dive drop (${altitudeDrop}\") exceeds maximum dive acceleration (+10 mph/turn; max drop ${maxDropForTurn}\").`);
   }
-  const newDiveSpeed = Math.round(altitudeDrop * 10);
+  const newDiveSpeed = Math.round(altitudeDrop * 4) * 2.5;
   const deltaDive = Math.max(0, newDiveSpeed - diveSpeed);
   return {
     newAltitude: Math.max(0, Math.round((altitude - altitudeDrop) * 4) / 4),
@@ -540,16 +543,19 @@ export function helicopterDiveStep({altitude, currentSpeed, diveSpeed = 0, altit
   };
 }
 
-// Pulling out of a dive (p. 26): max 1" forward -> 0.5" climb = -5 mph dive speed per turn.
+// Pulling out of a dive (p. 26): max 1" forward -> 0.5" climb = -5 mph dive speed per turn (2.5 mph per 0.25").
 export function helicopterDivePullout({altitude, currentSpeed, diveSpeed, pulloutClimb = 0.5}) {
   nonnegative(altitude, "Altitude");
   nonnegative(currentSpeed, "Current speed");
   nonnegative(diveSpeed, "Dive speed");
   nonnegative(pulloutClimb, "Pullout climb");
+  if (Math.abs(pulloutClimb * 4 - Math.round(pulloutClimb * 4)) > 1e-9) {
+    throw new Error("Pull-out climb must use 1/4\" increments.");
+  }
   if (pulloutClimb > HELICOPTER_MAX_CLIMB_PER_TURN + 1e-9) {
     throw new Error("A diving helicopter can only put up to 1\" of movement (1/2\" climb) per turn toward pulling out.");
   }
-  const reduction = Math.min(diveSpeed, Math.round(pulloutClimb * 10));
+  const reduction = Math.min(diveSpeed, Math.round(pulloutClimb * 4) * 2.5);
   const newDiveSpeed = Math.max(0, diveSpeed - reduction);
   const netDrop = newDiveSpeed / 10;
   return {

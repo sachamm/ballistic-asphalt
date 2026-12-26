@@ -11,7 +11,7 @@ import {movementSchedule} from "../rules/movement.mjs";
 import {isWaterBody} from "../rules/boats.mjs";
 import {isHoverBody} from "../rules/hovercraft.mjs";
 import {characterSkill} from "../rules/characters.mjs";
-import {controlRequirement, controlCheck} from "../rules/handling.mjs";
+import {controlRequirement, controlCheck, hazardRecord} from "../rules/handling.mjs";
 import {conscious, controlsAvailable} from "../rules/personal-effects.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
 import {choice, finite, nonnegative} from "../rules/validation.mjs";
@@ -91,6 +91,7 @@ export function preserveHelicopterState(heli) {
   const copy = structuredClone(heli);
   delete copy.altitudeChangedTurn;
   delete copy.climbTurn;
+  delete copy.climbInches;
   delete copy.climbDeductions;
   if (!copy.airborne) {
     copy.warmedUp = false;
@@ -113,8 +114,10 @@ export function heliSpeedRefusal(actor, controller, targetSpeed) {
   const design = actor?.system?.design;
   const isHeli = isHelicopterBody(design?.body);
   const heli = actor?.system?.turnState?.heli;
+  const takeoffHopper = Boolean(design?.grasshopper) && ["unfolding", "warmingUp", "liftoff"].includes(heli?.flightPhase);
   const airborneHopper = Boolean(design?.grasshopper) && Boolean(heli?.airborne);
-  if (!isHeli && !airborneHopper) return "";
+  if (!isHeli && !airborneHopper && !takeoffHopper) return "";
+  if (takeoffHopper && targetSpeed !== 0) return "A grasshopper in takeoff sequence cannot change ground speed; remain at 0 mph until liftoff.";
   if (!controller) return "Assign a pilot with Helicopter Pilot skill first.";
   const skillErr = helicopterPilotRefusal(characterSkill(controller.system, "helicopterPilot"));
   if (skillErr) return skillErr;
@@ -125,6 +128,20 @@ export function heliSpeedRefusal(actor, controller, targetSpeed) {
   const target = Math.abs(targetSpeed);
   if (current - target > 15) return "A helicopter cannot decelerate by more than 15 mph in a turn.";
   return "";
+}
+
+// Recomputes committed climb horizontal deductions when speed changes in the same turn (p. 26).
+// Throws if the new speed leaves insufficient remaining movement for the already-committed climb.
+export function heliRecomputeClimbForSpeed(actor, targetSpeed, state, {turnKey, spent = 0}) {
+  const heli = actor?.system?.turnState?.heli;
+  if (!heli || heli.climbTurn !== turnKey(state) || !(heli.climbInches > 0)) return null;
+  const {deductions} = helicopterClimbDeductions({
+    schedule: movementSchedule(targetSpeed),
+    phase: state.phase,
+    spent,
+    climbInches: heli.climbInches
+  });
+  return deductions;
 }
 
 // Maneuver foils (p. 73): 1 set -> +1 HC at > 60 mph; 2 sets -> also -D1 on maneuvers at > 60 mph.
@@ -234,6 +251,7 @@ async function applyCrashTable4({actor, heli, speed, difficulty, skill = 0, modi
   const dice = (await roll("2d6")).total;
   const result = helicopterCrashResult({dice, speed, difficulty, skill, modifier});
   const notes = [`Crash Table 4 (2d6=${dice}, total ${result.total}: ${result.kind})`];
+  let grounded = false;
 
   if (result.altitudeLoss > 0 && heli.airborne) {
     heli.altitude = Math.max(0, Math.round((heli.altitude - result.altitudeLoss) * 4) / 4);
@@ -241,10 +259,13 @@ async function applyCrashTable4({actor, heli, speed, difficulty, skill = 0, modi
       heli.airborne = false;
       heli.flightPhase = "parked";
       heli.dustingActive = false;
+      heli.diveSpeed = 0;
+      if (actor.system.design?.grasshopper) heli.warmedUp = false;
+      grounded = true;
       notes.push("strikes the ground!");
     }
   }
-  if (result.diveSpeed) {
+  if (result.diveSpeed && heli.airborne) {
     heli.diveSpeed = Math.max(heli.diveSpeed ?? 0, result.diveSpeed);
   }
   let rotorResult = null;
@@ -275,12 +296,25 @@ async function applyCrashTable4({actor, heli, speed, difficulty, skill = 0, modi
       notes.push(`Rotor Failure 2d6=${rfDice} (total ${rotorResult.total}) -> ok`);
     }
   }
-  return {result, rotorResult, note: notes.join("; ")};
+  return {result, rotorResult, grounded, note: notes.join("; ")};
+}
+
+function groundedPatch(actor, {designFor, faultedPerformance} = {}) {
+  const patch = {"system.speed": 0};
+  if (actor.system.design?.grasshopper && designFor) {
+    const stats = designFor(actor);
+    const basePerf = faultedPerformance ? faultedPerformance(actor, stats) : stats;
+    const driverPenalty = actor.system.turnState?.driverPenalty ?? 0;
+    patch["system.acceleration"] = basePerf.acceleration;
+    patch["system.topSpeed"] = basePerf.topSpeed;
+    patch["system.handlingClass"] = stats.handlingClass - driverPenalty;
+  }
+  return patch;
 }
 
 async function resolveHeliControl({actor, speed, handling, difficulty, skill = 0, roll, heli, isHazard = true}) {
   const effectiveDiff = isHazard ? Math.max(0, difficulty - heliHazardReduction(actor)) : difficulty;
-  if (effectiveDiff <= 0) return {handling, crash: null, note: ""};
+  if (effectiveDiff <= 0) return {handling, crash: null, grounded: false, note: ""};
   const req = controlRequirement({speed, handling, difficulty: effectiveDiff});
   let success = true;
   let controlRoll = null;
@@ -294,6 +328,7 @@ async function resolveHeliControl({actor, speed, handling, difficulty, skill = 0
     return {
       handling: req.handling,
       crash: null,
+      grounded: false,
       note: req.target > 0 ? `; control 1d6=${controlRoll} vs ${req.target} passed` : ""
     };
   }
@@ -302,12 +337,14 @@ async function resolveHeliControl({actor, speed, handling, difficulty, skill = 0
   return {
     handling: nextHandling,
     crash: crashOutcome.result,
+    grounded: crashOutcome.grounded,
     note: `; control ${req.target >= 7 ? "auto-fail" : `1d6=${controlRoll} vs ${req.target} failed`} -> ${crashOutcome.note}`
   };
 }
 
-// Resolve an airborne helicopter/grasshopper hazard via control check + Crash Table 4 (never ground Crash Table 2).
-export async function heliResolveHazard(actor, difficulty, state, {driver = null, roll}) {
+// Resolve an airborne helicopter/grasshopper hazard via control check + Crash Table 4 (never ground Crash Table 2),
+// and preserve the phase's firing penalty (`system.turnState.hazard`) for subsequent shots in this phase.
+export async function heliResolveHazard(actor, difficulty, state, {driver = null, roll, phase = "", designFor, faultedPerformance}) {
   const heli = heliStateOf(actor);
   const heliTail = heliHazardReduction(actor);
   const effectiveHazard = Math.max(0, difficulty - heliTail);
@@ -325,9 +362,15 @@ export async function heliResolveHazard(actor, difficulty, state, {driver = null
     heli,
     isHazard: true
   });
+  const ground = ctrl.grounded ? groundedPatch(actor, {designFor, faultedPerformance}) : {};
+  const nextHazard = effectiveHazard > 0 && state?.active && phase
+    ? hazardRecord(actor.system.turnState, phase, effectiveHazard)
+    : null;
   const patch = {
     "system.turnState.heli": replace(heli),
     "system.handling": ctrl.handling,
+    ...(nextHazard ? {"system.turnState.hazard": replace(nextHazard)} : {}),
+    ...ground,
     ...(ctrl.crash ? {
       "system.turnState.firePenalty": ctrl.crash.firePenalty,
       "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
@@ -337,32 +380,82 @@ export async function heliResolveHazard(actor, difficulty, state, {driver = null
     () => actor.update(patch),
     () => sameFacts(actor.system.turnState?.heli ?? null, heli)
       && (actor.system.handling ?? 0) === ctrl.handling
+      && (!nextHazard || sameFacts(actor.system.turnState?.hazard ?? null, nextHazard))
+      && (!ctrl.grounded || (actor.system.speed ?? 0) === 0)
       && (!ctrl.crash || actor.system.turnState?.firePenalty === ctrl.crash.firePenalty)
   );
   if (!saved.saved) throw new Error(`${actor.name}: airborne hazard outcome was not saved.`);
   return `${actor.name}: D${effectiveHazard} hazard -> handling ${ctrl.handling}${ctrl.note}.`;
 }
 
-// Forced Crash Table 4 roll (e.g. helicopter decelerating > 10 mph up to 15 mph; p. 26).
-export async function heliForcedCrash(actor, {speed, difficulty = 3, skill = 0, modifier = 0, extraPatch = {}, roll}) {
+// Resolve an airborne helicopter/grasshopper maneuver check via Crash Table 4 (never ground Crash Table 1 skid).
+export async function heliResolveManeuver(actor, difficulty, state, {driver = null, roll, designFor, faultedPerformance}) {
   const heli = heliStateOf(actor);
+  const skill = driver ? Math.max(0, characterSkill(driver.system, "helicopterPilot")) : 0;
+  const ctrl = await resolveHeliControl({
+    actor,
+    speed: Math.abs(actor.system.speed ?? 0),
+    handling: actor.system.handling ?? 0,
+    difficulty,
+    skill,
+    roll,
+    heli,
+    isHazard: false
+  });
+  const ground = ctrl.grounded ? groundedPatch(actor, {designFor, faultedPerformance}) : {};
+  const patch = {
+    "system.turnState.heli": replace(heli),
+    "system.handling": ctrl.handling,
+    ...ground,
+    ...(ctrl.crash ? {
+      "system.turnState.firePenalty": ctrl.crash.firePenalty,
+      "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
+    } : {})
+  };
+  const saved = await confirmedWrite(
+    () => actor.update(patch),
+    () => sameFacts(actor.system.turnState?.heli ?? null, heli)
+      && (actor.system.handling ?? 0) === ctrl.handling
+      && (!ctrl.grounded || (actor.system.speed ?? 0) === 0)
+      && (!ctrl.crash || actor.system.turnState?.firePenalty === ctrl.crash.firePenalty)
+  );
+  if (!saved.saved) throw new Error(`${actor.name}: airborne maneuver outcome was not saved.`);
+  return `D${difficulty} airborne maneuver -> handling ${ctrl.handling}${ctrl.note}`;
+}
+
+// Forced Crash Table 4 roll (e.g. helicopter decelerating > 10 mph up to 15 mph; p. 26).
+export async function heliForcedCrash(actor, {speed, difficulty = 3, skill = 0, modifier = 0, extraPatch = {}, roll, designFor, faultedPerformance}) {
+  const heli = heliStateOf(actor);
+  const cleanExtra = {...extraPatch};
+  if (cleanExtra["system.turnState.heli.climbDeductions"] !== undefined) {
+    heli.climbDeductions = cleanExtra["system.turnState.heli.climbDeductions"];
+    delete cleanExtra["system.turnState.heli.climbDeductions"];
+  }
   const outcome = await applyCrashTable4({actor, heli, speed, difficulty, skill, modifier, roll});
+  if (outcome.grounded) {
+    delete heli.climbTurn;
+    delete heli.climbInches;
+    delete heli.climbDeductions;
+  }
   const nextHandling = outcome.result.kind === "spinout" || outcome.result.rotorsFail || heli.rotorsFailed
     ? -6
     : (actor.system.handling ?? 0);
+  const ground = outcome.grounded ? groundedPatch(actor, {designFor, faultedPerformance}) : {};
   const patch = {
-    ...extraPatch,
+    ...cleanExtra,
+    ...ground,
     "system.turnState.heli": replace(heli),
     "system.turnState.firePenalty": outcome.result.firePenalty,
     "system.turnState.specialAimBlocked": outcome.result.firePenalty === null,
     ...(nextHandling !== (actor.system.handling ?? 0) ? {"system.handling": nextHandling} : {})
   };
+  const expectedSpeed = patch["system.speed"];
   const saved = await confirmedWrite(
     () => actor.update(patch),
     () => sameFacts(actor.system.turnState?.heli ?? null, heli)
       && (actor.system.handling ?? 0) === nextHandling
       && actor.system.turnState?.firePenalty === outcome.result.firePenalty
-      && (extraPatch["system.speed"] === undefined || (actor.system.speed ?? 0) === extraPatch["system.speed"])
+      && (expectedSpeed === undefined || (actor.system.speed ?? 0) === expectedSpeed)
   );
   if (!saved.saved) throw new Error(`${actor.name}: Crash Table 4 outcome was not saved.`);
   return `${outcome.note}${outcome.result.firePenalty === null ? "; no aimed fire" : outcome.result.firePenalty < 0 ? `; fire ${outcome.result.firePenalty}` : ""}`;
@@ -490,11 +583,13 @@ export async function helicopterAction(actor, action, payload, state, user, deps
           needed -= take;
         }
         next.climbTurn = key;
+        next.climbInches = climbInches;
         next.climbDeductions = deductions;
       } else {
         const {deductions, available} = helicopterClimbDeductions({schedule, phase: state.phase, spent: currentSpent, climbInches});
         res = helicopterClimb({altitude: next.altitude, forwardInches: available, climbInches});
         next.climbTurn = key;
+        next.climbInches = climbInches;
         next.climbDeductions = deductions;
       }
       next.altitude = res.newAltitude;
@@ -526,18 +621,19 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       let ctrlNote = "";
       if (res.newSpeed >= 20) {
         // Compendium p. 27: diving 2"+ forward is a D1 maneuver (reduced by 2 sets of maneuver foils at > 60 mph, NOT improved tail).
-        const diveDiff = Math.max(0, 1 + heliManeuverModifier(actor));
+        const diveDiff = Math.max(0, 1 + heliManeuverModifier({system: {...actor.system, speed: res.newSpeed}}));
         const ctrl = await resolveHeliControl({actor, speed: res.newSpeed, handling: nextHandling, difficulty: diveDiff, skill, roll: deps.roll, heli: next, isHazard: false});
         nextHandling = ctrl.handling;
         crash = ctrl.crash;
         ctrlNote = ctrl.note;
       }
-      if (res.hitGround) {
+      if (res.hitGround || !next.airborne) {
         next.airborne = false;
         next.flightPhase = "parked";
         next.altitude = 0;
         next.diveSpeed = 0;
         next.dustingActive = false;
+        if (grasshopper) next.warmedUp = false;
         nextSpeed = 0;
         message = `dives ${drop}" and impacts the ground at ${res.newSpeed} mph${ctrlNote}`;
       } else {
@@ -587,6 +683,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       next.altitude = 0;
       next.airborne = false;
       next.flightPhase = "parked";
+      next.diveSpeed = 0;
       next.onWater = onWater;
       next.dustingActive = false;
       if (next.gearState === "retracting") {
@@ -605,9 +702,10 @@ export async function helicopterAction(actor, action, payload, state, user, deps
     if (grasshopper && !next.airborne && deps.designFor) {
       const stats = deps.designFor(actor);
       const basePerf = deps.faultedPerformance ? deps.faultedPerformance(actor, stats) : stats;
+      const driverPenalty = actor.system.turnState?.driverPenalty ?? 0;
       landedGrasshopperPatch["system.acceleration"] = basePerf.acceleration;
       landedGrasshopperPatch["system.topSpeed"] = basePerf.topSpeed;
-      landedGrasshopperPatch["system.handlingClass"] = stats.handlingClass;
+      landedGrasshopperPatch["system.handlingClass"] = stats.handlingClass - driverPenalty;
     }
     const patch = {
       "system.turnState.heli": replace(next),
@@ -648,12 +746,12 @@ export async function helicopterAction(actor, action, payload, state, user, deps
         if (next.gearState !== "extended") throw new Error(`Landing gear is currently ${next.gearState}.`);
         next.gearState = "retracting";
         next.gearTurnsLeft = 1;
-        desc = "begins retracting landing gear (complete at end of next turn; +10 mph top speed once retracted)";
+        desc = "begins retracting landing gear (ready at start of next turn; +10 mph top speed once retracted)";
       } else {
         if (next.gearState !== "retracted") throw new Error(`Landing gear is currently ${next.gearState}.`);
         next.gearState = "extending";
         next.gearTurnsLeft = 1;
-        desc = "begins extending landing gear (complete at end of next turn)";
+        desc = "begins extending landing gear (ready at start of next turn)";
       }
     } else {
       if (!installedWorking(actor.items?.contents ?? [], "bombBay")) throw new Error("This helicopter has no working bomb bay.");
@@ -662,12 +760,12 @@ export async function helicopterAction(actor, action, payload, state, user, deps
         if (next.bombBayState !== "closed") throw new Error(`Bomb bay is currently ${next.bombBayState}.`);
         next.bombBayState = "opening";
         next.bombBayTurnsLeft = 1;
-        desc = "activates bomb bay doors to open (open at end of next turn; no underbody armor while open)";
+        desc = "activates bomb bay doors to open (open at start of next turn; no underbody armor while open)";
       } else {
         if (next.bombBayState !== "open") throw new Error(`Bomb bay is currently ${next.bombBayState}.`);
         next.bombBayState = "closing";
         next.bombBayTurnsLeft = 1;
-        desc = "activates bomb bay doors to close (closed at end of next turn)";
+        desc = "activates bomb bay doors to close (closed at start of next turn)";
       }
     }
 
@@ -772,10 +870,12 @@ export async function helicopterAction(actor, action, payload, state, user, deps
     }
     const ctrl = hazard > 0
       ? await resolveHeliControl({actor, speed: Math.abs(actor.system.speed ?? 0), handling: actor.system.handling ?? 0, difficulty: hazard, skill, roll: deps.roll, heli: next})
-      : {handling: actor.system.handling ?? 0, crash: null, note: ""};
+      : {handling: actor.system.handling ?? 0, crash: null, grounded: false, note: ""};
     const nextHandling = next.rotorsFailed ? -6 : ctrl.handling;
+    const ground = ctrl.grounded ? groundedPatch(actor, deps) : {};
     const patch = {
       "system.turnState.heli": replace(next),
+      ...ground,
       ...(tirePatch ? {"system.tires": tirePatch} : {}),
       ...(nextHandling !== (actor.system.handling ?? 0) ? {"system.handling": nextHandling} : {}),
       ...(ctrl.crash ? {
@@ -787,6 +887,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       () => actor.update(patch),
       () => sameFacts(actor.system.turnState?.heli ?? null, next)
         && (actor.system.handling ?? 0) === nextHandling
+        && (!ctrl.grounded || (actor.system.speed ?? 0) === 0)
         && (!ctrl.crash || actor.system.turnState?.firePenalty === ctrl.crash.firePenalty)
         && (!tirePatch || (actor.system.tires?.[payload.index ?? 0]?.value ?? -1) === tirePatch[payload.index ?? 0].value)
     );
@@ -811,8 +912,10 @@ export async function helicopterAction(actor, action, payload, state, user, deps
     const nextHandling = outcome.result.kind === "spinout" || outcome.result.rotorsFail || next.rotorsFailed
       ? -6
       : (actor.system.handling ?? 0);
+    const ground = outcome.grounded ? groundedPatch(actor, deps) : {};
     const patch = {
       "system.turnState.heli": replace(next),
+      ...ground,
       "system.turnState.firePenalty": outcome.result.firePenalty,
       "system.turnState.specialAimBlocked": outcome.result.firePenalty === null,
       ...(nextHandling !== (actor.system.handling ?? 0) ? {"system.handling": nextHandling} : {})
@@ -821,6 +924,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       () => actor.update(patch),
       () => sameFacts(actor.system.turnState?.heli ?? null, next)
         && (actor.system.handling ?? 0) === nextHandling
+        && (!outcome.grounded || (actor.system.speed ?? 0) === 0)
         && actor.system.turnState?.firePenalty === outcome.result.firePenalty
         && Boolean(actor.system.turnState?.specialAimBlocked) === (outcome.result.firePenalty === null)
     );
@@ -861,9 +965,10 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
   }
 
   // A warmed-up helicopter in `liftoff` completes liftoff within the current turn if it has not already sunk before this pass.
+  const pilotQualified = !driverOut && Boolean(driver) && !helicopterPilotRefusal(characterSkill(driver.system, "helicopterPilot"));
   const sunkBeforePass = Boolean(heli.onWater && heli.pontoonSinkTurnsLeft === 0);
   if (heli.flightPhase === "liftoff") {
-    if (engineOut || driverOut || heli.rotorsFailed || sunkBeforePass) {
+    if (engineOut || !pilotQualified || heli.rotorsFailed || sunkBeforePass) {
       heli.flightPhase = "parked";
       if (engineOut || heli.rotorsFailed || sunkBeforePass) heli.warmedUp = false;
       changed = true;
@@ -872,6 +977,7 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
       heli.flightPhase = "airborne";
       heli.airborne = true;
       heli.altitude = 0.25;
+      heli.diveSpeed = 0;
       heli.onWater = false;
       heli.pontoonSinkTurnsLeft = null;
       heli.dustingActive = true;
@@ -879,16 +985,18 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
       const liftAccel = isHelicopterBody(design.body)
         ? (actor.system.acceleration ?? 5)
         : (stats?.grasshopper?.airAcceleration ?? 5);
-      speed = Math.max(speed, liftAccel);
-      update["system.speed"] = speed;
+      speed = liftAccel;
+      update["system.speed"] = liftAccel;
       if (design.grasshopper && stats?.grasshopper) {
+        const driverPenalty = actor.system.turnState?.driverPenalty ?? 0;
+        const airHC = stats.grasshopper.airHC - driverPenalty;
         update["system.acceleration"] = stats.grasshopper.airAcceleration;
         update["system.topSpeed"] = stats.grasshopper.airTopSpeed;
-        update["system.handlingClass"] = stats.grasshopper.airHC;
-        update["system.handling"] = Math.max(-6, Math.min(actor.system.handling ?? stats.grasshopper.airHC, stats.grasshopper.airHC));
+        update["system.handlingClass"] = airHC;
+        update["system.handling"] = Math.max(-6, Math.min(actor.system.handling ?? airHC, airHC));
       }
       changed = true;
-      reports.push(`${actor.name}: lifts off to altitude 0.25" at ${speed} mph.`);
+      reports.push(`${actor.name}: lifts off to altitude 0.25" at ${liftAccel} mph.`);
     }
   }
 
@@ -914,13 +1022,13 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
 
   // Takeoff progression for multi-turn phases (pp. 26, 74).
   if (heli.flightPhase === "unfolding") {
-    if (sunkOnWater) {
+    if (engineOut || !pilotQualified || sunkOnWater) {
       heli.flightPhase = "parked";
       heli.unfoldTurnsLeft = 0;
       heli.warmupTurnsLeft = 0;
       heli.warmedUp = false;
       changed = true;
-      reports.push(`${actor.name}: rotor deployment aborted (sunk too far to take off).`);
+      reports.push(`${actor.name}: rotor deployment aborted (${sunkOnWater ? "sunk too far to take off" : "engine or qualified pilot unavailable"}).`);
     } else {
       heli.unfoldTurnsLeft = Math.max(0, heli.unfoldTurnsLeft - 1);
       changed = true;
@@ -930,12 +1038,12 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
       }
     }
   } else if (heli.flightPhase === "warmingUp") {
-    if (engineOut || driverOut || sunkOnWater) {
+    if (engineOut || !pilotQualified || sunkOnWater) {
       heli.flightPhase = "parked";
       heli.warmupTurnsLeft = 0;
       heli.warmedUp = false;
       changed = true;
-      reports.push(`${actor.name}: rotor warm-up aborted (${sunkOnWater ? "sunk too far to take off" : "engine or pilot unavailable"}).`);
+      reports.push(`${actor.name}: rotor warm-up aborted (${sunkOnWater ? "sunk too far to take off" : "engine or qualified pilot unavailable"}).`);
     } else {
       heli.warmupTurnsLeft = Math.max(0, heli.warmupTurnsLeft - 1);
       changed = true;
@@ -1002,16 +1110,10 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
       if (heli.altitude === 0) {
         heli.airborne = false;
         heli.flightPhase = "parked";
+        heli.diveSpeed = 0;
         heli.dustingActive = false;
         if (engineOut || design.grasshopper) heli.warmedUp = false;
-        update["system.speed"] = 0;
-        if (design.grasshopper && designFor) {
-          const stats = designFor(actor);
-          const basePerf = faultedPerformance ? faultedPerformance(actor, stats) : stats;
-          update["system.acceleration"] = basePerf.acceleration;
-          update["system.topSpeed"] = basePerf.topSpeed;
-          update["system.handlingClass"] = stats.handlingClass;
-        }
+        Object.assign(update, groundedPatch(actor, {designFor, faultedPerformance}));
         reports.push(`${actor.name}: ${cause} touches down (speed ${sign < 0 ? -speed : speed} mph -> 0 mph; ${crashOutcome.note}).`);
       } else {
         reports.push(`${actor.name}: ${cause} slows to ${sign < 0 ? -speed : speed} mph, drops 0.5" to altitude ${heli.altitude}" (${crashOutcome.note}).`);

@@ -636,4 +636,85 @@ test("Codex P2 fixes: climb horizontal deduction, >10 mph decel Crash Table 4, a
   });
   await advanceTurn(craft, hopper, flyBoat);
   assert.equal(flyBoat.system.turnState.boat?.waterSpaces ?? 0, 0);
+
+  // 7. Ground impact via Crash Table 4 divingVeer zeroes speed and diveSpeed (no soft-lock!) and restores grasshopper ground stats.
+  await craft.update({
+    "system.speed": 40,
+    "system.handling": -3,
+    "system.turnState.heli.airborne": true,
+    "system.turnState.heli.altitude": 1,
+    "system.turnState.heli.diveSpeed": 0,
+    "system.turnState.heli.flightPhase": "airborne"
+  });
+  queueRolls(1, 11, 2); // control fail, Crash Table 4 divingVeer (-1.5" alt -> hits ground!), Rotor Failure ok
+  await command("hazard", craft, {difficulty: 3, phase: phaseKey(encounter())});
+  assert.equal(craft.system.turnState.heli.airborne, false);
+  assert.equal(craft.system.turnState.heli.altitude, 0);
+  assert.equal(craft.system.turnState.heli.diveSpeed, 0);
+  assert.equal(craft.system.speed, 0);
+
+  // 8. Speed change in Phase 1 after climbing recomputes climbDeductions (and refuses lowering speed below committed climb).
+  await craft.update({
+    "system.speed": 5,
+    "system.handling": 4,
+    "system.turnState.heli.airborne": true,
+    "system.turnState.heli.altitude": 2,
+    "system.turnState.heli.flightPhase": "airborne",
+    "system.turnState.heli.altitudeChangedTurn": null,
+    "system.turnState.heli.climbTurn": null,
+    "system.turnState.heli.climbInches": 0,
+    "system.turnState.heli.climbDeductions": null,
+    "system.turnState.speedChangedTurn": null
+  });
+  await command("heliAltitude", craft, {mode: "climb", amount: 0.25}); // 5 mph [0,0,0.5,0,0] -> deducts [0,0,0.5,0,0]
+  assert.equal(craft.system.turnState.heli.climbDeductions.reduce((a, b) => a + b, 0), 0.5);
+  await assert.rejects(command("speed", craft, {speed: 0, phase: phaseKey(encounter())}), /Insufficient remaining forward movement/i);
+  await command("speed", craft, {speed: 10, phase: phaseKey(encounter())}); // 10 mph [1,0,0,0,0] -> recomputed [0.5,0,0,0,0]!
+  assert.deepEqual(craft.system.turnState.heli.climbDeductions, [0.5, 0, 0, 0, 0]);
+
+  // 9. Grasshopper in unfolding/warmingUp/liftoff cannot change ground speed!
+  await hopper.update({
+    "system.speed": 0,
+    "system.turnState.heli.airborne": false,
+    "system.turnState.heli.flightPhase": "warmingUp",
+    "system.turnState.speedChangedTurn": null
+  });
+  await assert.rejects(command("speed", hopper, {speed: 15, phase: phaseKey(encounter())}), /takeoff sequence cannot change ground speed/i);
+
+  // 10. Quarter-inch dive (0.25") keeps persisted speed on the 2.5 mph grid (40 -> 42.5 mph, NOT 43 mph!).
+  await craft.update({
+    "system.speed": 40,
+    "system.handling": 4,
+    "system.turnState.heli.airborne": true,
+    "system.turnState.heli.altitude": 3,
+    "system.turnState.heli.diveSpeed": 0,
+    "system.turnState.heli.flightPhase": "airborne",
+    "system.turnState.heli.altitudeChangedTurn": null
+  });
+  const qDive = await command("heliAltitude", craft, {mode: "dive", amount: 0.25});
+  assert.match(qDive, /speed 42\.5 mph/i);
+  assert.equal(craft.system.speed, 42.5);
+  assert.equal(craft.system.turnState.heli.diveSpeed, 2.5);
+
+  // 11. Airborne hazard persists and accumulates phase firing penalty (`turnState.hazard`) even when control succeeds!
+  await craft.update({"system.speed": 40, "system.handling": 4});
+  await command("hazard", craft, {difficulty: 2, phase: phaseKey(encounter())});
+  assert.equal(craft.system.turnState.hazard?.phase, phaseKey(encounter()));
+  assert.equal(craft.system.turnState.hazard?.difficulty, 5); // 3 from earlier hazard + 2 in same phase!
+
+  // 12. Airborne maneuver failure routes through Crash Table 4 (never ground Crash Table 1 skid) and skips ground spikes!
+  await craft.update({
+    "system.speed": 40,
+    "system.handling": -3,
+    "system.turnState.heli.altitude": 3,
+    "system.turnState.heli.climbTurn": null,
+    "system.turnState.heli.climbInches": 0,
+    "system.turnState.heli.climbDeductions": null,
+    "system.turnState.spent": 0
+  });
+  queueRolls(1, 5); // control fail on D1 bend, Crash Table 4 -> involuntaryVeer (-0.5" alt)
+  const moveMsg = await command("move", craft, {kind: "bend", angle: 30, distance: 1, tokenUuid: tok.uuid, phase: phaseKey(encounter())});
+  assert.match(moveMsg, /Crash Table 4.*involuntaryVeer/i);
+  assert.equal(craft.system.turnState.crash ?? null, null);
+  assert.equal(craft.system.turnState.heli.altitude, 2.5);
 });
