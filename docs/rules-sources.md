@@ -10323,8 +10323,10 @@ area sweeps, and grenades aimed at a lit point.
 
 Tests: `tests/flare-rounds.test.mjs`.
 
-**Encounters.** A flare burns only in the encounter it was fired in. A marker left on the scene when an encounter
-ends lights nothing in the next one and is removed at that encounter's first phase end.
+**Encounters.** A flare burns only in the encounter it was fired in. When the encounter ends, the markers of its
+flares and illumination shells are taken off its scene (`clearLightMarkers` in `module/services/gameplay.mjs`;
+found live on #186, where a shell's marker stayed). A marker that could not be removed then is reported to the GM,
+lights nothing in the next encounter and is removed at that encounter's first phase end.
 
 ## Ice dispensers and ice patches, December 25, 2026 (Issue #27, step 4)
 

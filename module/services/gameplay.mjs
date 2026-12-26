@@ -2457,6 +2457,19 @@ async function refreshInstalledPerformance(actor) {
   if(plant&&fitted!==capacitorsCounted(plant)){const change=plantDpChange(plant,fitted);await plant.update({"system.durability.max":change.max,"system.durability.value":change.value,"system.capacitor.fitted":change.fitted});}
 }
 
+// A flare's or an illumination shell's light ends with its encounter (Compendium 1990, pp. 77, 81), so its marker is
+// taken off the encounter's scene when the encounter ends. The encounter has already ended when this runs: a marker
+// that cannot be removed is reported, and the next encounter's first phase end removes it.
+async function clearLightMarkers(state) {
+  let scene=null,ids=[];
+  try {
+    scene=encounterScene(state);
+    ids=scene?scene.drawings.filter(drawing=>drawing.getFlag(ID,"flare")).map(drawing=>drawing.id):[];
+    if(ids.length)await scene.deleteEmbeddedDocuments("Drawing",ids);
+  } catch(error){gmNotice(`The light markers of the ended encounter could not be removed (${failureText(error)}).`);}
+  const left=scene?ids.filter(id=>scene.drawings.some(drawing=>drawing.id===id)).length:0;
+  return left?`${left===1?"A light marker":`${left} light markers`} could not be removed from the scene; delete ${left===1?"it":"them"} by hand, or the next encounter's first phase end will.`:"";
+}
 async function startEncounter(user) {
   requireGM(user);
   const previous=encounter();
@@ -3031,7 +3044,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
   if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
   if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
-  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();return ["Encounter ended.",...recovery.map(entry=>entry.reason)].join(" ");}
+  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();const markers=await clearLightMarkers(state);return ["Encounter ended.",...recovery.map(entry=>entry.reason),...(markers?[markers]:[])].join(" ");}
   // While a saved phase-end step waits on the advance, the old phase is over:
   // play now could change what that step recorded.
   if(current.active&&phaseEndInProgress(current,action))throw new Error("Finish advancing the phase first: an earlier attempt at this phase end was saved part-way, or its debris record is damaged (discard it, then advance).");
