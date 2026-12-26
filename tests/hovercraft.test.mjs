@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Behavioral tests for Compendium hovercraft pure rules, construction, schema, arcs, turrets, skills and limits (#28 Track C).
-import test, {after} from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import {
   HOVERCRAFT_OFFERED, HOVER_BODIES, HOVER_SKIRTS, HOVER_TARGET_SIZES, HOVER_TURRET_CAPACITY,
-  HOVER_LOCKED, HOVER_PRESETS, isHoverBody, isOversizedHover, hoverCounterSize, hoverBodyRow,
+  HOVER_LOCKED, HOVER_PRESETS, isHoverBody, isOversizedHover, hoverCounterSize,
   hoverSkirtPositions, hoverAcceleration, hoverTopSpeed, hoverPerformance, hoverPowerUnitsPerTenMiles,
   hoverElectricRange, hoverFanDamage, hoverPlenumStatus, hoverTurretRearBlocked, hoverWeaponMountError,
   hoverCollisionWeights, hoverDesign, hoverManeuverLimit, hoverVectorAccelerate, hoverEmergencyBrake,
@@ -23,16 +23,12 @@ import {vehicleUpdateRefusal, LAND_WHEELS_MIN} from "../module/rules/record-lock
 import {reopened} from "./support/data-model.mjs";
 
 const initialBodies = Object.keys(BODIES);
-for (const body of Object.keys(HOVER_BODIES)) BODIES[body] = hoverBodyRow(body);
-after(() => {
-  for (const body of Object.keys(HOVER_BODIES)) delete BODIES[body];
-});
 
-test("hovercraft stay gated behind HOVERCRAFT_OFFERED while pure tables remain accessible", () => {
-  assert.equal(HOVERCRAFT_OFFERED, false);
+test("hovercraft are offered with target sizes", () => {
+  assert.equal(HOVERCRAFT_OFFERED, true);
   for (const body of Object.keys(HOVER_BODIES)) {
-    assert.equal(initialBodies.includes(body), false);
-    assert.equal(Object.hasOwn(TARGET_SIZES, body), false);
+    assert.equal(initialBodies.includes(body), true);
+    assert.equal(Object.hasOwn(TARGET_SIZES, body), true);
     assert.equal(isHoverBody(body), true);
   }
   assert.equal(isHoverBody("midsize"), false);

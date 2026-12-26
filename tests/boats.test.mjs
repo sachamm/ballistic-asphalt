@@ -18,8 +18,8 @@ import {
   torpedoSpec, blueGreenLaserCost, boatWeaponMountError, sonarDetectionRange, sonarDepthReading
 } from "../module/rules/boats.mjs";
 
-test("boats stay gated until live Foundry verification passes", () => {
-  assert.equal(BOATS_OFFERED, false);
+test("boats are offered with Compendium", () => {
+  assert.equal(BOATS_OFFERED, true);
   assert.equal(isBoatHull("speedboat"), true);
   assert.equal(isWatercraftFrame("watercraftMedium"), true);
   assert.equal(isWaterBody("yacht"), true);

@@ -32,8 +32,9 @@ test("a bunk carries the p. 90 numbers: $500, 100 lb and 2 spaces for each passe
   assert.equal(auditEquipmentPresets().ok,true);
 });
 
-test("bunks fit only a van, bus or ten-wheel truck, installed or in cargo space",()=>{
-  assert.deepEqual([...BUNK_BODIES],["van","minibus","bus30","bus40","cabOverEngine","cabLongHood"]);
+test("bunks fit only vans, buses, trucks, tractors and non-flatbed semis, installed or in cargo space",()=>{
+  assert.deepEqual([...BUNK_BODIES],["van","minibus","bus30","bus40","cabOverEngine","cabLongHood",
+    "tractorCabover","tractorLongnose","tractorSleeperCabover","tractorSleeperLongnose","semiVan","semiReefer","semiTanker","semiDumper"]);
   const message="Passenger bunks fit only a van or a larger vehicle.";
   for(const body of Object.keys(BODIES)) {
     const plant=isBusBody(body)?"truckSmall":body.startsWith("cycle")||body.startsWith("trike")?"cycle3":"car3";

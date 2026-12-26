@@ -2,18 +2,15 @@
 // Car trailer gameplay services, two-counter towing, Crash Table 3 detachments,
 // hitch/release commands, loose trailers and sheet integration
 // (issue #28, Track B slice 2b; Compendium 1990 pp. 11, 16-17, 29, 58-59).
-import test,{after,beforeEach} from "node:test";
+import test,{beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {BODIES} from "../module/rules/construction.mjs";
-import {CAR_TRAILERS,TRAILERS_OFFERED,trailerArmorPlaces,trailerBodyRow,trailerWheels} from "../module/rules/car-trailers.mjs";
+import {TRAILERS_OFFERED,trailerArmorPlaces,trailerWheels} from "../module/rules/car-trailers.mjs";
 import {bodyFacings} from "../module/rules/armor-locations.mjs";
 import {coupledTrailerActor} from "../module/services/trailers.mjs";
 import {collisionPreview,designFor} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
 
-assert.equal(TRAILERS_OFFERED,false);
-for(const key of Object.keys(CAR_TRAILERS))BODIES[key]=trailerBodyRow(key);
-after(()=>{for(const key of Object.keys(CAR_TRAILERS))delete BODIES[key];});
+assert.equal(TRAILERS_OFFERED,true);
 
 const allowAll=()=>{
   const get=game.settings.get;

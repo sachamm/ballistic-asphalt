@@ -11548,8 +11548,7 @@ Sacha's rulings of December 25, 2026:
   v14 checks passed for buses, long counters and the `#543` run-over follow-through fix (PR `#647`, `e6d6db60`,
   verified in [#186](https://github.com/sachamm/ballistic-asphalt/issues/186) comment 8087688347). The three buses
   joined `BODIES`, `TARGET_SIZES`, `BUNK_BODIES` and the original stock designs (`module/data/stock-designs.mjs`).
-  Weapon pods on a bus remain refused until `#28` builds them, and ten-wheel trucks stay off (`TRUCKS_OFFERED =
-  false`).
+  Under #680, a minibus or truck cab accepts pods of up to three spaces and a 30- or 40-foot bus up to four.
 - **The lower turret's blind area:** the lower of a bus's two turrets cannot fire into the bus's own end arc that
   lies beyond the higher turret (the front arc when the higher turret is the front one, the back arc otherwise).
 - **Which turret is higher:** the builder picks; the front one unless they say otherwise.
@@ -11590,8 +11589,6 @@ section covers the second mount; the arcs are under "The two turrets' firing arc
 
 **How to set it up.** On the turret's item, the "Weapon facing / turret" field takes `turretBack`. Weapons bought
 for the bus can be bought for "Back turret".
-
-**Not built here.** Buses are still not offered in the designer.
 
 ## The two turrets' firing arcs on a bus, December 25, 2026 (Compendium, second edition, 1990, p. 64; issue #28)
 
@@ -11703,7 +11700,7 @@ Source: Compendium (1990) pp. 61, 62 and 64. Every number was read from the page
 power unit list shows the four engines after the five plants. A replacement engine is priced from the table, and one
 modification is fitted or taken off as a paid job like any other. In play the turbocharger changes the acceleration
 steps while the engine works. A car engine in a bus, or a truck engine in anything else, is summed without an engine
-and listed as a problem. No bus is offered yet (`BUSES_OFFERED`), and ten-wheel trucks come next.
+and listed as a problem.
 
 Saved worlds are unchanged: no field is added. Tests: `tests/truck-engines.test.mjs`. No live Foundry check was
 possible; the sheet lists are on #186.
@@ -11760,9 +11757,8 @@ blank for a bare cab). The designer's own sums (`construction`) now work for one
   a firer behind it only with an open bed or none.
 - **Height** (#37): both cabs are already 11.25 ft in `module/rules/vehicle-heights.mjs`.
 
-**No truck is offered.** `TRUCKS_OFFERED` in `module/rules/oversized.mjs` is off, the body table does not list
-the cabs, and the tests put them in for the test process only. Saved worlds are unchanged: the two armor places and
-the `bed` field are new optional fields that stay empty on every other vehicle, and nothing is migrated.
+**Availability (#28, #186).** Both cabs are offered after live Foundry v14.371 checks. The two extra armor places
+and the bed field are optional and require no migration.
 
 Rules: `module/rules/oversized.mjs`, `module/rules/armor-locations.mjs`, `module/rules/construction.mjs`.
 Tests: `tests/truck-construction.test.mjs`.
@@ -11808,12 +11804,9 @@ recommendation on edge cases.*
 191. *A dropped weapon may go on any place of a truck that takes a weapon.* The page keeps them off the front
      half of a bus or a trailer only.
 
-**Not built, before a truck can be offered.**
-- Live Foundry v14 verification on `#186` (before flipping `TRUCKS_OFFERED` to `true`).
-
 ## Ten-wheel trucks under fire and in a crash, December 25, 2026 (Issue #28)
 
-Compendium 1990 pp. 18 and 60-62. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided under
+Compendium 1990 pp. 18 and 60-62. The readings below were decided under
 Sacha's standing instruction of 2026-12-25 on edge cases.
 
 192. *A truck's cab and bed are crossed apart.* A hit on a place of the cab reaches only what the cab holds and
@@ -11843,7 +11836,7 @@ Sacha's standing instruction of 2026-12-25 on edge cases.
 
 ## A truck's open bed shedding its load, and cab back doors, December 26, 2026 (Issue #28)
 
-Compendium 1990 p. 61. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided under Sacha's
+Compendium 1990 p. 61. The readings below were decided under Sacha's
 standing instruction of 2026-12-25 on edge cases.
 
 200. *When the die is thrown.* An open bed carrying five or more spaces past its safe load is checked at every
@@ -11864,7 +11857,7 @@ standing instruction of 2026-12-25 on edge cases.
 
 ## A truck's tipping bed in play, December 26, 2026 (Issue #28)
 
-Compendium 1990 p. 61. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided under Sacha's
+Compendium 1990 p. 61. The readings below were decided under Sacha's
 standing instruction of 2026-12-25 on edge cases.
 
 Rules: `module/rules/tipping-bed.mjs`. Service: `module/services/tipping-bed.mjs`. Tests: `tests/truck-tipper.test.mjs`.
@@ -11890,7 +11883,7 @@ Rules: `module/rules/tipping-bed.mjs`. Service: `module/services/tipping-bed.mjs
 
 ## Armored weapon box on an open bed, December 26, 2026 (Issue #28)
 
-Compendium 1990 p. 62. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided under Sacha's
+Compendium 1990 p. 62. The readings below were decided under Sacha's
 standing instruction of 2026-12-25 on edge cases.
 
 Rules: `module/rules/oversized.mjs` (`openBedBoxSums`, `OPEN_BED_BOX_SPACES`, `OPEN_BED_BOX_ARMOR`),
@@ -11917,8 +11910,8 @@ Tests: `tests/truck-construction.test.mjs`, `tests/truck-hits.test.mjs`.
 
 ## Weapon pods on buses and ten-wheel trucks, and truck accessory audit, December 26, 2026 (Issue #28)
 
-Compendium 1990 pp. 82–83 and 90. Trucks stay unoffered (`TRUCKS_OFFERED`); buses are offered (`BUSES_OFFERED`) and
-now support weapon pods. The readings below were decided under Sacha's standing instruction of 2026-12-25 on edge
+Compendium 1990 pp. 82–83 and 90. Trucks and buses support weapon pods. The readings below were decided under
+Sacha's standing instruction of 2026-12-25 on edge
 cases.
 
 Rules: `module/rules/weapon-pods.mjs`, `module/rules/oversized.mjs`, `module/rules/construction.mjs`.
@@ -11944,7 +11937,7 @@ Tests: `tests/bus-construction.test.mjs`, `tests/truck-construction.test.mjs`, `
 
 ## Paid campaign services and acceleration for ten-wheel trucks, December 26, 2026 (Issue #28)
 
-Compendium 1990 pp. 60-62; Classic p. 52. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided
+Compendium 1990 pp. 60-62; Classic p. 52. The readings below were decided
 under Sacha's standing instruction of 2026-12-25 on edge cases.
 
 Rules: `module/rules/oversized.mjs` (`truckArmorRate`), `module/rules/purchases.mjs` (`bedBoxArmorPlan`,
@@ -11978,7 +11971,7 @@ Tests: `tests/truck-services.test.mjs`.
 
 ## Truck designer and sheet controls, December 26, 2026 (Issue #28)
 
-Compendium 1990 pp. 60-62. Trucks stay unoffered (`TRUCKS_OFFERED`) until `#186` live Foundry v14 checks pass.
+Compendium 1990 pp. 60-62.
 
 Rules: `module/rules/oversized.mjs` (`truckDesignerChoices`, `TRUCK_DESIGN_FLAGS`).
 Sheet & template: `module/sheets/record-sheet.mjs`, `module/sheets/design-totals.mjs`, `templates/record-sheet.hbs`,
@@ -15670,9 +15663,7 @@ class for racing slicks fitted to one end only). Dueltrack (1986), p. 23 was
 also checked; per `docs/reconciliation/dueltrack.md`, the later Compendium
 rules govern where the two books differ.
 
-**Gating.** Both bodies stay gated behind `DRAG_RACERS_OFFERED = false` in
-`module/rules/drag-racing.mjs` (matching `BUSES_OFFERED` / `TRUCKS_OFFERED`)
-until live Foundry v14 verification passes on `#186`.
+Both drag bodies are offered after live Foundry v14.371 verification on #186.
 
 **What is implemented.**
 - **Body figures** under original neutral names (`lift-body drag racer` for
@@ -15936,9 +15927,7 @@ Tests: `tests/scope-shield-searchlight.test.mjs`.
 
 ## Boats and personal watercraft pure rules (Compendium, second edition, 1990, pp. 12, 23–26, 29, 40, 65–68, 78, 80, 87; issue #28, Track C)
 
-Pure rules in `module/rules/boats.mjs`, tested in `tests/boats.test.mjs`. New bodies remain gated behind
-`BOATS_OFFERED = false` until designer, schema, service, sheet integration and live Foundry v14 checks on `#186`
-are complete. Boat Wars-exclusive material stays blocked on `#24`.
+Pure rules in `module/rules/boats.mjs`, tested in `tests/boats.test.mjs`. Boat Wars-exclusive material stays blocked on `#24`.
 
 - **Hulls, frames and plants (pp. 65, 68).** Five boat hulls (`rowboat`, `dinghy`, `speedboat`, `cruiser`, `yacht`),
   three personal watercraft frames (`watercraftLight`, `watercraftMedium`, `watercraftHeavy`), and six electric boat
@@ -16044,9 +16033,7 @@ Tests: `tests/speargun-swim-fins.test.mjs`.
 
 Pure rules in `module/rules/hovercraft.mjs`, integrated with `construction.mjs`, `armor-locations.mjs`, `turrets.mjs`,
 `vehicles.mjs`, `characters.mjs` (`hoverPilot`), `target-size.mjs`, `vehicle-heights.mjs`, `tires.mjs`,
-`record-locks.mjs`, and `module/data-models/records.mjs`. Tested in `tests/hovercraft.test.mjs`. New bodies remain
-gated behind `HOVERCRAFT_OFFERED = false` until gameplay services, sheet UI, and live Foundry v14 checks on `#186`
-are complete.
+`record-locks.mjs`, and `module/data-models/records.mjs`. Tested in `tests/hovercraft.test.mjs`.
 
 - **Bodies, plants and performance (pp. 69–70).** Six bodies (`hoverOneMan`, `hoverSmall`, `hoverStandard`,
   `hoverLarge`, `hoverSmallCargo`, `hoverCargo`), powered by boat electric power plants (`BOAT_PLANTS`) or car
@@ -16093,14 +16080,11 @@ Gameplay actions (`HOVER_ACTIONS`: `hoverVectorAccelerate`, `hoverRotate`, `hove
 (`hoverManeuverModifier`), propulsion refusal (`hoverAccelerationRefusal`), persistent encounter-restart state
 (`preserveHoverState`), and record-sheet context (`hoverChoices`, `hoverStatus` in `module/sheets/record-sheet.mjs`).
 Wired into `module/services/gameplay.mjs`, `module/rules/move-plan.mjs`, and classified in `tests/weapon-use.test.mjs`;
-behavioral coverage in `tests/hovercraft-play.test.mjs`. Remains gated behind `HOVERCRAFT_OFFERED = false` until
-live Foundry v14 checks pass on `#186`.
+behavioral coverage in `tests/hovercraft-play.test.mjs`.
 
 ## Car trailers, hitches and towing (Compendium, second edition, 1990, pp. 11, 16–17, 29, 58–59; issue #28)
 
-All thirteen car trailer bodies are gated behind `TRAILERS_OFFERED = false` in
-`module/rules/car-trailers.mjs` until live Foundry v14 verification passes on
-`#186` (matching `BUSES_OFFERED`, `TRUCKS_OFFERED` and `DRAG_RACERS_OFFERED`).
+All thirteen car trailer bodies are offered after live Foundry v14.371 verification on #186.
 Numbers verified from the scanned pages (`012.png`, `017.png`–`020.png`,
 `030.png`, `059.png`–`060.png`). Gameplay services (`module/services/trailers.mjs`,
 `gameplay.mjs`, `jumping.mjs`, `catalog-jumps.mjs`, `purchases.mjs`) and sheet
@@ -16129,7 +16113,7 @@ designer integration (`record-sheet.mjs`) wire the Slice 2a rules into play:
   bed (p. 58), aimed-shot UI targeting of hitches/tongues (damage via
   `damageHitch`), automatic unskilled reverse swerve enforcement
   (`unskilledReverseSwerve`), campaign-mileage tanker leaks (`tankerLeakRate`),
-  and dedicated sheet play buttons while gated behind `TRAILERS_OFFERED = false`.
+  and dedicated sheet play buttons.
 
 - **Thirteen car trailer bodies:** mini cargo trailer (`trailerMini`, 2
   motorcycle tires, 3.75 ft / 1/4" counter, small-car target size) and 6', 10',
@@ -16224,9 +16208,8 @@ Tests: `tests/gyroslugger-under-rifle.test.mjs`.
 
 Pure rules in `module/rules/helicopters.mjs`, integrated with `construction.mjs`, `characters.mjs` (`helicopterPilot`),
 `vehicles.mjs`, `turrets.mjs`, `weapon-pods.mjs`, `target-size.mjs`, `vehicle-heights.mjs`, `tires.mjs`,
-`record-locks.mjs`, and `module/data-models/records.mjs`. Tested in `tests/helicopters.test.mjs`. New bodies remain
-gated behind `HELICOPTERS_OFFERED = false` until gameplay services, sheet UI, and live Foundry v14 checks on `#186`
-are complete. Full Aeroduel aircraft (airplanes, airships, autogyros, gliders) stay blocked on `#24`.
+`record-locks.mjs`, and `module/data-models/records.mjs`. Tested in `tests/helicopters.test.mjs`.
+Full Aeroduel aircraft (airplanes, airships, autogyros, gliders) stay blocked on `#24`.
 
 - **Bodies, plants and performance (p. 72).** Four bodies (`heliOneMan`, `heliSmall`, `heliStandard`, `heliTransport`)
   and four dedicated fuel-cell helicopter plants (`heliMini` 5,000 PF through `heliSuper` 20,000 PF). Maximum loaded
@@ -16295,8 +16278,7 @@ Pure rules in `module/rules/big-rigs.mjs`, integrated with `construction.mjs`, `
 `combat.mjs`, `turrets.mjs`, `weapon-pods.mjs`, `corner-mounts.mjs`, `tire-fit.mjs`, `movement.mjs`,
 `trailer-movement.mjs`, `move-plan.mjs`, `roof-landing.mjs`, `record-locks.mjs`, and
 `module/data-models/records.mjs`. Tested in `tests/big-rigs.test.mjs`. All four tractor bodies and six 40-foot trailer
-bodies remain gated behind `RIGS_OFFERED = false` until Slice 3b gameplay services/sheet UI and `#186` live Foundry
-v14 checks pass.
+bodies are offered after live verification on #186.
 
 - **Tractors (p. 62).** Four bodies (`tractorCabover`, `tractorLongnose`, `tractorSleeperCabover`,
   `tractorSleeperLongnose`) with Heavy suspension included, solo HC 0 and coupled rig HC 1, Standard/Heavy/Extra-Heavy
@@ -16335,10 +16317,8 @@ v14 checks pass.
 - *Trike cargo space overhead (p. 63):* Compendium p. 63 adds ten spaces for automobiles, four for motorcycles and two
   per sidecar when stowed inside a trailer; trikes add six spaces (matching a three-wheeled cycle-and-sidecar
   footprint).
-- *Trucker skill scope and fallback (p. 42):* tractors always require `trucker`; already-offered buses and ten-wheel
-  trucks remain on `driving` while `RIGS_OFFERED` is `false` so live worlds do not silently change before `#186`
-  verification. Without `trucker`, having `driving` reduces the untrained HC penalty from -4 to -2 without granting
-  car Driving skill bonuses to oversized recovery or crash rolls.
+- *Trucker skill scope and fallback (p. 42).* Tractors, buses and ten-wheel trucks use `trucker`. A driver with
+  `driving` but no `trucker` reduces the untrained HC penalty from -4 to -2. Driving gives no recovery or crash bonus.
 - *Gameplay services, refit parity and sheet designer (Track B slice 3b):*
   - `module/services/rig-tow.mjs` and `module/services/trailers.mjs` extend coupling, GM repair, cab release
     (`explosive`/`quickRelease` kingpins), linked movement (`RIG_TOW_GEOMETRY`, 90° immediate jackknife with guard
@@ -16349,7 +16329,7 @@ v14 checks pass.
     hiding/re-placement), and 40-foot flatbed 3d6 overload spill checks.
   - Campaign armor repair/removal/replacement/purchase and type-change rules cover 40-foot flatbed 6-space rear boxes
     ($11 / 5 lb), tractor plant restrictions, and fifth-wheel guard / windjammer armor locks; `record-sheet.mjs` and
-    `record-sheet.hbs` wire designer controls gated behind `RIGS_OFFERED = false` until `#186` verification passes.
+    `record-sheet.hbs` wire designer controls.
 
 ## Escape gear: ejection seat, parachute option, and hang glider (Compendium, second edition, 1990, pp. 85–86; issue #27)
 
@@ -16392,7 +16372,7 @@ Tests: `tests/escape-gear.test.mjs`.
 Gameplay service in `module/services/helicopters.mjs`, integrated with `module/services/gameplay.mjs`,
 `module/services/climb-height.mjs`, `module/rules/move-plan.mjs`, `module/rules/movement.mjs`, and
 `module/sheets/record-sheet.mjs`. Tested in `tests/helicopters-play.test.mjs` and `tests/weapon-use.test.mjs`.
-New bodies remain gated behind `HELICOPTERS_OFFERED = false` until live Foundry v14 checks on `#186` pass.
+Boats, personal watercraft, hovercraft and helicopters are offered after live Foundry v14.371 checks on #186.
 
 - **Pilot skill gate & takeoff sequence (pp. 26–27, 41, 74).** `heliTakeoff` and `heliSpeedRefusal` refuse untrained
   pilots (`helicopterPilot < 0`) from starting, taking off, or flying helicopters and airborne grasshoppers. Standard

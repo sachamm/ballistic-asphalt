@@ -49,7 +49,7 @@ const EXPECTED={
   overlandTourer:{cost:40100,weight:12615,maxLoad:17600,usedSpaces:26,spaces:45,cargoSpaces:0,acceleration:2.5,topSpeed:150,handlingClass:1}
 };
 
-test("original stock designs cover every supported body type with distinct names and multiple price points",()=>{
+test("original stock designs cover the original vehicle lineup with distinct names and multiple price points",()=>{
   const keys=Object.keys(STOCK_DESIGNS);
   assert.deepEqual([...keys].sort(),Object.keys(EXPECTED).sort(),"every stock design has an explicit expected stat row");
   const names=new Set(),bodies=new Set(),costs=[];
@@ -61,7 +61,10 @@ test("original stock designs cover every supported body type with distinct names
     bodies.add(entry.design.body);
     costs.push(evaluateStockDesign(entry).cost);
   }
-  for(const body of Object.keys(BODIES))assert(bodies.has(body),`missing stock design for supported body "${body}"`);
+  for(const body of bodies)assert(Object.hasOwn(BODIES,body),"unavailable stock body "+body);
+  const original=["subcompact","compact","midsize","sedan","luxury","wagon","pickup","camper","van","formulaOne","canAm","sprint",
+    "cycleLight","cycleMedium","cycleHeavy","trikeLight","trikeMedium","trikeHeavy","trikeXL","minibus","bus30","bus40"];
+  for(const body of original)assert(bodies.has(body),"missing stock design for "+body);
   assert(costs.some(cost=>cost<5000),"includes budget tier under $5,000");
   assert(costs.some(cost=>cost>=5000&&cost<15000),"includes mid tier ($5,000-$14,999)");
   assert(costs.some(cost=>cost>=15000&&cost<25000),"includes upper-mid tier ($15,000-$24,999)");

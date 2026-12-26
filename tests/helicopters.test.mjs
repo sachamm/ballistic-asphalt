@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Behavioral tests for Compendium helicopters and grasshoppers pure rules, construction, schema, skills, 3D combat and limits (#28 Track C).
-import test, {after} from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import {
   HELICOPTERS_OFFERED, HELICOPTER_BODIES, HELICOPTER_PLANTS, HELICOPTER_LOCKED, HELICOPTER_PRESETS,
-  GRASSHOPPER_SPEC, AIRCRAFT_WEAPONS, isHelicopterBody, isHelicopterPlant, isGrasshopperEligibleBody,
-  helicopterBodyRow, helicopterPilotRefusal, helicopterAcceleration, helicopterTopSpeed,
+  GRASSHOPPER_SPEC, AIRCRAFT_WEAPONS, isHelicopterBody, isHelicopterPlant, isGrasshopperEligibleBody, helicopterPilotRefusal, helicopterAcceleration, helicopterTopSpeed,
   helicopterPerformance, helicopterPowerConsumption, winchReelSpeed, rotorHitDamage,
   helicopterWeaponMountError, helicopterDesign, grasshopperSpec, helicopterManeuverLimit,
   helicopterClimb, helicopterDiveStep, helicopterDivePullout, helicopterDecelerateCheck,
@@ -13,8 +12,8 @@ import {
   helicopterCrashResult, rotorFailureCheck, helicopterDesignerChoices
 } from "../module/rules/helicopters.mjs";
 import {BODIES, construction, originalConstruction, builtBody, isPlantKey, plantPrice} from "../module/rules/construction.mjs";
-import {BOAT_HULLS, boatBodyRow} from "../module/rules/boats.mjs";
-import {HOVER_BODIES, hoverBodyRow} from "../module/rules/hovercraft.mjs";
+import {BOAT_HULLS} from "../module/rules/boats.mjs";
+import {HOVER_BODIES} from "../module/rules/hovercraft.mjs";
 import {turretCapacity, bodyPlatformCapacity, turretFace} from "../module/rules/turrets.mjs";
 import {bodyPodCapacity} from "../module/rules/weapon-pods.mjs";
 import {vehicleFamily, counterSize, vehicleSkill, wheelPositions} from "../module/rules/vehicles.mjs";
@@ -26,30 +25,14 @@ import {vehicleUpdateRefusal, LAND_WHEELS_MIN} from "../module/rules/record-lock
 import {reopened} from "./support/data-model.mjs";
 
 const initialBodies = Object.keys(BODIES);
-const gatedGrasshopper = construction({body: "midsize", plant: "heliMini", grasshopper: true});
-for (const body of Object.keys(HELICOPTER_BODIES)) BODIES[body] = helicopterBodyRow(body);
-const addedBoats = [];
-for (const body of ["dinghy", "speedboat"]) {
-  if (!Object.hasOwn(BODIES, body)) { BODIES[body] = boatBodyRow(body); addedBoats.push(body); }
-}
-const addedHovers = [];
-for (const body of ["hoverSmall", "hoverStandard"]) {
-  if (!Object.hasOwn(BODIES, body)) { BODIES[body] = hoverBodyRow(body); addedHovers.push(body); }
-}
-after(() => {
-  for (const body of Object.keys(HELICOPTER_BODIES)) delete BODIES[body];
-  for (const body of addedBoats) delete BODIES[body];
-  for (const body of addedHovers) delete BODIES[body];
-});
+const grasshopperBuild = construction({body: "midsize", plant: "heliMini", grasshopper: true});
 
-test("helicopters stay gated behind HELICOPTERS_OFFERED while pure tables remain accessible", () => {
-  assert.equal(HELICOPTERS_OFFERED, false);
-  // Grasshopper conversions on live land cars fail closed while HELICOPTERS_OFFERED is false.
-  assert.equal(gatedGrasshopper.valid, false);
-  assert(gatedGrasshopper.errors.some(e => /not enabled yet/i.test(e)));
+test("helicopters are offered with target sizes", () => {
+  assert.equal(HELICOPTERS_OFFERED, true);
+  assert.equal(grasshopperBuild.valid, true);
   for (const body of Object.keys(HELICOPTER_BODIES)) {
-    assert.equal(initialBodies.includes(body), false);
-    assert.equal(Object.hasOwn(TARGET_SIZES, body), false);
+    assert.equal(initialBodies.includes(body), true);
+    assert.equal(Object.hasOwn(TARGET_SIZES, body), true);
     assert.equal(isHelicopterBody(body), true);
   }
   assert.equal(isHelicopterBody("midsize"), false);

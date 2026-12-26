@@ -2,13 +2,12 @@
 // Car trailers, van conversions, flatbed armored boxes, tongues and hitches
 // (issue #28, Track B slice 2; Compendium, second edition, 1990, pp. 16, 29, 58-59).
 // Pure deterministic rules with no Foundry globals.
-// Bodies stay gated behind TRAILERS_OFFERED = false until live Foundry v14 verification passes on #186.
 import {choice,finite,nonnegative} from "./validation.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {BASE_FACINGS,LONG_FACINGS} from "./armor-locations.mjs";
 
 // Whether the designer offers the thirteen car trailer bodies (matches BUSES_OFFERED / TRUCKS_OFFERED / DRAG_RACERS_OFFERED).
-export const TRAILERS_OFFERED=false;
+export const TRAILERS_OFFERED=true;
 export const CAR_TRAILER_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:58});
 
 const rows=table=>Object.freeze(Object.fromEntries(Object.entries(table).map(([key,row])=>[key,Object.freeze(row)])));

@@ -15,7 +15,16 @@ const EXPECTED={
   formulaOne:[-1,0,-1],canAm:[-1,0,-1],sprint:[-1,0,-1],
   cycleLight:[-3,-2,-3],cycleMedium:[-3,-2,-3],cycleHeavy:[-3,-2,-3],
   trikeLight:[-3,-2,-3],trikeMedium:[-2,-1,-2],trikeHeavy:[-1,-1,-1],trikeXL:[-1,0,-1],
-  minibus:[0,1,0],bus30:[0,2,0],bus40:[0,2,0]
+  minibus:[0,1,0],bus30:[0,2,0],bus40:[0,2,0],
+  cabOverEngine:[0,1,0],cabLongHood:[0,1,0],tractorCabover:[0,1,0],tractorLongnose:[0,1,0],tractorSleeperCabover:[0,1,0],
+  tractorSleeperLongnose:[0,1,0],funnyCar:[-1,0,-1],trailer6Van:[-1,0,-1],trailer6Flatbed:[-1,0,-1],trailer10Van:[-1,0,-1],
+  trailer10Flatbed:[-1,0,-1],trailer15Van:[-1,0,-1],trailer15Flatbed:[-1,0,-1],dragster:[-1,1,-1],trailerMini:[-2,-1,-2],
+  trailer20Van:[0,2,0],trailer20Flatbed:[0,2,0],trailer25Van:[0,2,0],trailer25Flatbed:[0,2,0],trailer30Van:[0,2,0],
+  trailer30Flatbed:[0,2,0],semiFlatbed:[0,2,0],semiDualFlatbed:[0,2,0],semiVan:[0,2,0],semiReefer:[0,2,0],semiTanker:[0,2,0],
+  semiDumper:[0,2,0],rowboat:[-4,-2,-3],dinghy:[-2,0,-1],speedboat:[-1,0,0],cruiser:[0,1,0],yacht:[0,3,1],
+  watercraftLight:[-3,-2,-3],watercraftMedium:[-3,-2,-3],watercraftHeavy:[-3,-2,-3],hoverOneMan:[-2,-1,-2],hoverSmall:[-1,0,-1],
+  hoverStandard:[-1,0,-1],hoverLarge:[0,1,0],hoverSmallCargo:[1,2,1],hoverCargo:[2,3,2],heliOneMan:[-1,1,-1],heliSmall:[-1,1,-1],
+  heliStandard:[0,2,0],heliTransport:[0,2,0]
 };
 const PARTS=["tire","turret","searchlight","pod","rack","carrier","station"];
 

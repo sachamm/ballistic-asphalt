@@ -2,6 +2,11 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Enabled ten-wheel trucks, drag racers, car trailers, tractors and semitrailers,
+  boats and personal watercraft, hovercraft, and helicopters (#28, #186).
+  Buses and trucks now use Trucker. Driving reduces the untrained penalty.
+  Bus weapon pods remain available under #680.
+
 - Radio trigger for grenades from 2039 Catalog Update (p. 32; `#27` Pack V4):
   `+$50` radio fuse option on personal grenades (gated on `catalog-2039-1989`
   and `compendium-2e-1990` radio detonators) replacing the timer so landed

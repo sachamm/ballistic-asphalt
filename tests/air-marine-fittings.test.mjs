@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {test,after,beforeEach} from "node:test";
+import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {BODIES,construction,originalConstruction} from "../module/rules/construction.mjs";
-import {BOATS_OFFERED,BOAT_PRESETS,boatBodyRow,boatDraft,boatDesign,boatGroundingCheck,torpedoSpec} from "../module/rules/boats.mjs";
-import {HELICOPTERS_OFFERED,helicopterBodyRow} from "../module/rules/helicopters.mjs";
+import {construction,originalConstruction} from "../module/rules/construction.mjs";
+import {BOATS_OFFERED,BOAT_PRESETS,boatDraft,boatDesign,boatGroundingCheck,torpedoSpec} from "../module/rules/boats.mjs";
+import {HELICOPTERS_OFFERED} from "../module/rules/helicopters.mjs";
 import {wingPair,rotorCamera,mastSight,marineNoise,keelActive,keelHazard,wingFitErrors} from "../module/rules/air-marine-fittings.mjs";
 import {chargeBlast,depthCharge,catalogTorpedo,navalStep,launchRound} from "../module/rules/naval-ordnance.mjs";
 import {seaStateFireModifier,seaStateManeuverModifier} from "../module/services/boats.mjs";
@@ -15,8 +15,6 @@ import {reopened} from "./support/data-model.mjs";
 import {resetGameplay,driver,vehicle,token,scene,command,saved} from "./support/gameplay-fixture.mjs";
 
 const boat="speedboat",heli="heliStandard";
-for(const key of [boat,heli])BODIES[key]=key===boat?boatBodyRow(key):helicopterBodyRow(key);
-after(()=>{delete BODIES[boat];delete BODIES[heli];});
 let allowed;
 beforeEach(()=>{
   resetGameplay();allowed=true;
@@ -33,8 +31,8 @@ function setup(body=boat) {
   return {a,p,fit,fire};
 }
 
-test("gates stay closed and a family change cannot silently keep a fitting",async()=>{
-  assert.equal(BOATS_OFFERED,false);assert.equal(HELICOPTERS_OFFERED,false);
+test("the Catalog setting and a family change cannot silently keep a fitting",async()=>{
+  assert.equal(BOATS_OFFERED,true);assert.equal(HELICOPTERS_OFFERED,true);
   assert.match(construction({externalKeel:true}).errors.join(),/boat or helicopter/);
   const {fit,a}=setup();allowed=false;
   await assert.rejects(fit("keel"),/does not allow/);

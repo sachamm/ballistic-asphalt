@@ -4,7 +4,8 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,token,command,scene,gun,phases} from "./support/gameplay-fixture.mjs";
 import {BODIES,FACINGS,construction} from "../module/rules/construction.mjs";
-import {BASE_FACINGS,BACK_FACINGS,LONG_FACINGS,LONG_BODIES,LONG_SOURCE,OUT_OF_ARC,isLongBody,bodyFacings,isBackHalf,facingSurface,facingHalf,oppositeFacing,facingLabel,longCounterArcs,longPlaceVisible,longAimModifier,longDefaultPlace,longCounterOffset} from "../module/rules/armor-locations.mjs";
+import {WATERCRAFT_FACINGS} from "../module/rules/boats.mjs";
+import {TRUCK_BODIES,TRUCK_FACINGS,CAR_TRAILER_LONG_BODIES,SEMI_TRAILER_LONG_BODIES,BOAT_ALL_FACINGS,YACHT_ALL_FACINGS,BASE_FACINGS,BACK_FACINGS,LONG_FACINGS,LONG_BODIES,LONG_SOURCE,OUT_OF_ARC,isLongBody,bodyFacings,isBackHalf,facingSurface,facingHalf,oppositeFacing,facingLabel,longCounterArcs,longPlaceVisible,longAimModifier,longDefaultPlace,longCounterOffset} from "../module/rules/armor-locations.mjs";
 import {facingArmorRepair,repairableArmorTargets} from "../module/rules/armor-repair.mjs";
 import {armorRecord,builtArmor,armorRecordWith,installedArmorView,ARMOR_EXCEEDS_RECORD} from "../module/rules/record-locks.mjs";
 import {phaseDamageTaken} from "../module/rules/terrain.mjs";
@@ -17,7 +18,7 @@ function longVehicle(name,person) {const actor=vehicle(name,person);Object.assig
 // A 40-foot counter on the fixture's scene: 100 pixels to the inch, half an inch wide.
 function longToken(actor,x,y,rotation) {const counter=token(actor,x,y,rotation);counter.height=8/3;return counter;}
 
-test("six places on every body there is; ten on a long body, with our names for them",()=>{
+test("armor places and long counter status for every offered body",()=>{
   assert.deepEqual([...BASE_FACINGS],["front","rear","left","right","top","underbody"]);
   assert.equal(FACINGS,BASE_FACINGS);
   assert.deepEqual([...BACK_FACINGS],["leftBack","rightBack","topBack","underbodyBack"]);
@@ -25,9 +26,12 @@ test("six places on every body there is; ten on a long body, with our names for 
   assert.deepEqual(LONG_SOURCE,{publication:"compendium-2e-1990",page:63});
   assert.deepEqual([...LONG_BODIES],["bus30","bus40","cabOverEngine","cabLongHood"]);
   for(const body of Object.keys(BODIES)) {
-    const long=LONG_BODIES.includes(body);
+    const long=[...LONG_BODIES,...CAR_TRAILER_LONG_BODIES,...SEMI_TRAILER_LONG_BODIES].includes(body);
     assert.equal(isLongBody(body),long,body);
-    assert.equal(bodyFacings(body),long?LONG_FACINGS:BASE_FACINGS,body);
+    const expected=TRUCK_BODIES.includes(body)?TRUCK_FACINGS:body==="yacht"?YACHT_ALL_FACINGS:
+      ["rowboat","dinghy","speedboat","cruiser"].includes(body)?BOAT_ALL_FACINGS:body.startsWith("watercraft")?WATERCRAFT_FACINGS:
+      long||["hoverSmallCargo","hoverCargo"].includes(body)?LONG_FACINGS:BASE_FACINGS;
+    assert.equal(bodyFacings(body),expected,body);
   }
   assert.equal(bodyFacings("bus30"),LONG_FACINGS);assert.equal(bodyFacings(undefined),BASE_FACINGS);
   assert.deepEqual(LONG_FACINGS.map(place=>facingLabel(place,true)),["front","back","front left","front right","front top","front underbody","back left","back right","back top","back underbody"]);

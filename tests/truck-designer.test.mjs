@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Truck designer, twelve armor places, armored box armor, tipping bed controls and target facings on the sheet (issue #28).
-import {test,beforeEach,after} from "node:test";
+import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
@@ -17,9 +17,6 @@ const {TRUCK_FACINGS,BASE_FACINGS,placeLabel}=await import("../module/rules/armo
 const {resetGameplay,driver,vehicle}=await import("./support/gameplay-fixture.mjs");
 const {encounter}=await import("../module/services/gameplay.mjs");
 
-BODIES.cabOverEngine=truckCabRow("cabOverEngine");
-BODIES.cabLongHood=truckCabRow("cabLongHood");
-after(()=>{delete BODIES.cabOverEngine;delete BODIES.cabLongHood;});
 
 beforeEach(resetGameplay);
 
@@ -66,8 +63,8 @@ test("vehicle sheets use craft armor places and include a semi flatbed's armored
   }
 });
 
-test("truckDesignerChoices offers truck chassis, suspension, plants, engines, beds and flags while keeping TRUCKS_OFFERED false",()=>{
-  assert.equal(TRUCKS_OFFERED,false);
+test("truckDesignerChoices offers truck chassis, suspension, plants, engines, beds and flags",()=>{
+  assert.equal(TRUCKS_OFFERED,true);
   assert.deepEqual(Object.keys(TRUCK_CAB_NAMES),["cabOverEngine","cabLongHood"]);
   assert.deepEqual(Object.keys(TRUCK_BED_NAMES),Object.keys(TRUCK_BEDS));
   const choices=truckDesignerChoices({body:"cabOverEngine",chassis:"standard",suspension:"heavy",plant:"truckRegular",bed:"open"});

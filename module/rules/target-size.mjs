@@ -3,7 +3,7 @@
 // Every attack that rolls to hit a vehicle reads this one table. A new body needs only a row here: what is added
 // at its front, at its rear or at a side, and `top` for the extra on a shot at its top.
 import {facingSurface} from "./armor-locations.mjs";
-import {BUSES_OFFERED} from "./oversized.mjs";
+import {BUSES_OFFERED,TRUCKS_OFFERED} from "./oversized.mjs";
 import {DRAG_RACERS_OFFERED} from "./drag-racing.mjs";
 import {TRAILERS_OFFERED} from "./car-trailers.mjs";
 import {RIGS_OFFERED} from "./big-rigs.mjs";
@@ -37,6 +37,10 @@ export const TRACTOR_TARGET_SIZES=Object.freeze({
 export const SEMI_TRAILER_TARGET_SIZES=Object.freeze({
   semiFlatbed:LONG_TRAILER,semiDualFlatbed:LONG_TRAILER,semiVan:LONG_TRAILER,semiReefer:LONG_TRAILER,semiTanker:LONG_TRAILER,semiDumper:LONG_TRAILER
 });
+// Ten-wheel trucks (the same page): the cab or the bed is +1 from the side, and the bed is -2 from the front, where
+// only the part that stands above the cab can be seen. Nothing is given for the cab's front or the bed's back.
+const TRUCK=row(0,0,1,0,-2);
+export const TRUCK_TARGET_SIZES=Object.freeze({cabOverEngine:TRUCK,cabLongHood:TRUCK});
 export const TARGET_SIZES=Object.freeze({
   subcompact:SMALL_CAR,compact:SMALL_CAR,
   midsize:CAR,sedan:CAR,luxury:CAR,wagon:CAR,pickup:CAR,camper:CAR,van:CAR,
@@ -44,6 +48,7 @@ export const TARGET_SIZES=Object.freeze({
   cycleLight:CYCLE,cycleMedium:CYCLE,cycleHeavy:CYCLE,
   trikeLight:row(-3,-3,-2,-2),trikeMedium:row(-2,-2,-1,-2),trikeHeavy:row(-1,-1,-1,-2),trikeXL:row(-1,-1,0,-2),
   ...(BUSES_OFFERED?BUS_TARGET_SIZES:{}),
+  ...(TRUCKS_OFFERED?TRUCK_TARGET_SIZES:{}),
   ...(DRAG_RACERS_OFFERED?DRAG_TARGET_SIZES:{}),
   ...(TRAILERS_OFFERED?CAR_TRAILER_TARGET_SIZES:{}),
   ...(RIGS_OFFERED?{...TRACTOR_TARGET_SIZES,...SEMI_TRAILER_TARGET_SIZES}:{}),
@@ -52,10 +57,6 @@ export const TARGET_SIZES=Object.freeze({
   ...(HELICOPTERS_OFFERED?HELICOPTER_TARGET_SIZES:{})
 });
 export const SIDECAR_SIZE=CYCLE;
-// Ten-wheel trucks (the same page): the cab or the bed is +1 from the side, and the bed is -2 from the front, where
-// only the part that stands above the cab can be seen. Nothing is given for the cab's front or the bed's back.
-const TRUCK=row(0,0,1,0,-2);
-export const TRUCK_TARGET_SIZES=Object.freeze({cabOverEngine:TRUCK,cabLongHood:TRUCK});
 
 // Parts aimed at with no facing: an attack ignores the chosen facing for them, so it can't decide their size.
 const PARTS_WITHOUT_FACING=Object.freeze(["turret","searchlight","rack","station","solarPanel","pintle"]);

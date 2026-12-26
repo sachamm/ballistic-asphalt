@@ -9,7 +9,6 @@
 // - A stronger chassis costs half or all of the body price again and carries a tenth or a fifth more (pp. 60, 62).
 // - A truck's cab and bed are armored apart, six places each; the bed's armor has its own price (pp. 60-62). A bus
 //   of 30 or 40 feet is armored in ten places (p. 64; module/rules/armor-locations.mjs).
-// Buses are offered; ten-wheel trucks are not offered until their movement, combat, damage and crew rules work together.
 import {finite,choice} from "./validation.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {BASE_FACINGS,BED_FACINGS,bodyFacings,isBedFacing} from "./armor-locations.mjs";
@@ -124,8 +123,7 @@ export function truckDesignerChoices(design={}) {
 export const isTruckCab=body=>Object.hasOwn(TRUCK_CABS,body);
 // A ten-wheel truck that loses control braking goes to the second crash table, not the first (p. 18).
 export const TRUCK_BRAKING_CRASH_TABLE=2;
-// Whether the designer offers the truck cabs. Off until the whole set of truck rules works in play.
-export const TRUCKS_OFFERED=false;
+export const TRUCKS_OFFERED=true;
 // Our own names for the cabs and the beds.
 export const TRUCK_CAB_NAMES=Object.freeze({cabOverEngine:"truck cab, flat front",cabLongHood:"truck cab, long hood"});
 export const TRUCK_BED_NAMES=Object.freeze({open:"open bed",box:"box bed",chilled:"chilled box bed",tank:"tank bed",tipper:"tipping bed"});
