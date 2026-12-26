@@ -189,6 +189,11 @@ test("heliSystemToggle runs firing-action transitions for retractable landing ge
   await advanceTurn(craft);
   assert.equal(craft.system.turnState.heli.bombBayState, "open");
   assert.equal(heliBombBayOpen(craft.system), true);
+  const before = craft.system.armor.underbody.value;
+  const hit = await command("damage", craft, {side: "underbody", amount: 1});
+  assert.match(hit, /armor absorbed 0; 1 penetrated; open bomb bay/);
+  assert.doesNotMatch(hit, /lifted body shell/);
+  assert.equal(craft.system.armor.underbody.value, before);
 });
 
 test("heliDamagePart, heliCrash, CACR blades, pontoon sinking and autorotation work accurately (pp. 11-12, 27, 73)", async () => {
