@@ -1892,7 +1892,7 @@ async function controlOutcome(seen,difficulty,table,state,dice,{road=true,brakin
   // Heavy-duty shock absorbers (Compendium 1990 p. 86) take one off a hazard, before the road adds to it. Hazards are
   // the checks on crash table 2; maneuvers, on table 1, are not eased. A hazard brought to D0 has no control roll.
   const shocks=table===2&&!lost?shockedHazard(difficulty,Boolean(seen.shocks)):{difficulty,eased:false};
-  if(shocks.eased&&shocks.difficulty===0&&!forceCrash)return {update:{"system.handling":seen.handling},summary:`handling ${seen.handling}; heavy-duty shock absorbers bring the D${difficulty} hazard to D0: no control roll`,difficulty:0,crash:null};
+  if(shocks.eased&&shocks.difficulty===0&&!forceCrash)return {update:{"system.handling":seen.handling},summary:`handling ${seen.handling}; heavy-duty shock absorbers bring the D${difficulty} hazard to D0: no control roll`,difficulty:0,crash:null,held:true};
   const shockNote=shocks.eased?`; heavy-duty shock absorbers took D1 off the D${difficulty} hazard`:"";
   difficulty=shocks.difficulty;
   const conditions=surface?{...seen.conditions,surface}:seen.conditions;
@@ -1932,7 +1932,8 @@ async function controlOutcome(seen,difficulty,table,state,dice,{road=true,brakin
     }
     summary += `; next movement: ${!old||crash.total>=old.total?crash.kind:`${old.kind} retained over ${crash.kind}`}`;
   }
-  return {update,summary:summary+shockNote,difficulty,crash:saved};
+  // `held`: control was kept (a lost roll whose crash is milder than one already under way saves no new crash).
+  return {update,summary:summary+shockNote,difficulty,crash:saved,held:check.success&&!forceCrash};
 }
 
 // A long body's back halves face each other too (module/rules/armor-locations.mjs).

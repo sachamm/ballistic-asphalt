@@ -291,3 +291,15 @@ test("a landing with an edge under the counter: fewer than half its wheel positi
   const next=second.car.system.turnState.airborne;
   assert.deepEqual([next.kind,next.drop,next.edges,next.takeoff,second.car.system.turnState.edgeWheels??null],["fall",1,["w1"],{turn:saved.turn,phase:saved.phase},null]);
 });
+
+test("landing askew and losing control keeps the crash that carried it, also when the new one is milder",async()=>{
+  rules();const {car}=await rig({speed:50,handling:-6});
+  await command("fallStart",car,{height:0.25});
+  const fall=car.system.turnState.airborne.id;await untilDown(car);
+  car.system.turnState.crash={kind:"skid",total:99,notBefore:0,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:-1,followup:0,travelHeading:45,direction:1};
+  // The control roll fails; the crash rolled is milder than the one under way.
+  scriptDice([1,2,2,2]);
+  const landing=await command("fallImpact",car,{fall,landingSlope:"0"});
+  assert.match(landing,/skid retained over/);assert.doesNotMatch(landing,/it kept control/);
+  assert.equal(car.system.turnState.crash?.total,99);
+});

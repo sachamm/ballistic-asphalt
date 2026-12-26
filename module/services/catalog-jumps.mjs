@@ -199,7 +199,7 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
     const parts=[askew?"D3 of it for landing askew":"",inAir?`D${inAir} of it taken in the air`:""].filter(Boolean);
     // Landing askew and keeping control, it now travels the way its counter points (p. 152): the skid or spin that
     // was carrying it another way is over. One that went onto its top has lost control.
-    const straightened=askew&&plan.on!=="top"&&control.update["system.turnState.crash"]===undefined&&actor.system.turnState?.crash!=null;
+    const straightened=askew&&plan.on!=="top"&&control.held===true&&control.update["system.turnState.crash"]===undefined&&actor.system.turnState?.crash!=null;
     if(straightened)after["system.turnState.crash"]=null;
     lines.push(`landing hazard D${plan.difficulty}${parts.length?` (${parts.join(", ")})`:""}: ${control.summary}`,hits.length?"damage queued for phase end":"no damage to apply");
     if(straightened)lines.push("it kept control, so it now travels the way its counter points: the skid or spin that carried it is over");

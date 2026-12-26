@@ -59,7 +59,7 @@ export async function lowerCounter(token,record,name=token?.name??"The vehicle")
     throw new Error(error?`${message} (the GM has the reason)`:message);
   };
   await write(to,{id:record.id,feet:round(from-to)},drop<0?"The counter's elevation was not raised to the ground it landed on, so the landing was not applied and the flight stays recorded; resolve the landing again (its damage is not queued twice)":"The counter's elevation was not lowered to the ground it fell to, so the landing was not applied and the fall stays recorded; resolve the impact again (its damage is not queued twice)");
-  return {from,to,short:round(to-ground),underLevel:to<own&&from>=own,undo:()=>write(from,before,`The counter stays ${drop<0?"raised":"lowered"} to ${to} ft elevation although the landing was not applied; resolving the impact again does not lower it twice`)};
+  return {from,to,short:round(to-ground),underLevel:to<own&&from>=own,undo:()=>write(from,before,`The counter stays ${drop<0?"raised":"lowered"} to ${to} ft elevation although the landing was not applied; resolving ${drop<0?"the landing again does not raise":"the impact again does not lower"} it twice`)};
 }
 
 // Read-only admission for a fall start.
