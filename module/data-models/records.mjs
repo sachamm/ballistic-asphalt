@@ -5,7 +5,7 @@ import {RawRulesField} from "./rules-field.mjs";
 import {RawLedgerField} from "./ledger-field.mjs";
 import {FUNDS_LEDGER_VERSION,migrateFundsRecord} from "../rules/funds-ledger.mjs";
 import {checkVehicleSave,clearCreatedService} from "../services/record-locks.mjs";
-import {RECORD_FACINGS} from "../rules/armor-locations.mjs";
+import {ARMOR_RECORD_FACINGS} from "../rules/armor-locations.mjs";
 const { NumberField, StringField, SchemaField, ArrayField, BooleanField, ObjectField, AnyField } = foundry.data.fields;
 
 const number = (options = {}) => new NumberField({
@@ -63,7 +63,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),
-      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),lightFrame:flag(),driverSideRecorded:flag(),driverSide:text(),truckRecorded:flag(),bed:text(),cabDoors:flag(),bedBox:flag()}),
+      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),lightFrame:flag(),driverSideRecorded:flag(),driverSide:text(),truckRecorded:flag(),bed:text(),cabDoors:flag(),bedBox:flag(),boatRecorded:flag(),boatTop:text(),boatDeck:flag(),jetDrive:flag(),hydrofoils:flag(),metalHydrofoils:flag(),twinHull:flag(),weightedKeel:flag()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
       // The plastic armor types (body, sidecar) and metal finishes (bodyMetal, sidecarMetal) the vehicle was built or
@@ -79,7 +79,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       originalAccessories:new SchemaField({recorded:flag(),origin:text(),sidecarKeys:flag(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
       originalGear:state(),
       originalMagazines:new SchemaField({recorded:flag(),origin:text(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
-      originalArmor:new SchemaField({recorded:flag(),origin:text(),body:text(),armorType:text(),metalFinish:text(),facings:new SchemaField(Object.fromEntries(RECORD_FACINGS.map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
+      originalArmor:new SchemaField({recorded:flag(),origin:text(),body:text(),armorType:text(),metalFinish:text(),facings:new SchemaField(Object.fromEntries(ARMOR_RECORD_FACINGS.map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
       originalSidecarArmor:new SchemaField({recorded:flag(),origin:text(),frame:text(),armorType:text(),metalFinish:text(),facings:new SchemaField(Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
       originalBedBoxArmor:new SchemaField({recorded:flag(),origin:text(),body:text(),armorType:text(),metalFinish:text(),facings:new SchemaField(Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
       // Preserve unsupported JSON values for export and fail-closed admission.
@@ -105,7 +105,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         engineMods: new ArrayField(new StringField()),
         armorType: new StringField({initial: "plastic"}),
         metalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]}),
-        wheels: number({integer: true,min: 2,max: 10,initial: 4}),
+        wheels: number({integer: true,min: 0,max: 10,initial: 4}),
         // The side the driver sits on (Classic p. 51); no rule reads it. Blank is left-seated, or a cycle, which has none.
         driverSide: new StringField({initial: "", blank: true, choices: ["", "left", "right"]}),
         budget: number({min: 0}),
@@ -120,6 +120,16 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         cabDoors: flag(),
         // Small armored weapon box on the back of an open bed (p. 62).
         bedBox: flag(),
+        // Boat & personal watercraft hull options (Compendium 1990 pp. 65-68); unused on land bodies.
+        boatTop: new StringField({initial: "none", choices: ["none", "half", "full"]}),
+        boatDeck: flag(),
+        propellers: number({integer: true, min: 0, max: 2, initial: 0}),
+        jetDrive: flag(),
+        hydrofoils: flag(),
+        metalHydrofoils: flag(),
+        twinHull: flag(),
+        weightedKeel: flag(),
+        oars: count(),
         sidecar: new StringField({initial: "", blank: true}),
         sidecarSide: new StringField({initial: "right", choices: ["left", "right"]}),
         sidecarSuspension: new StringField({initial: "light", choices: ["light", "improved", "heavy", "offroad"]}),
@@ -132,7 +142,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       // extra fields that stay at zero on every other vehicle; nothing is migrated. A ten-wheel truck has two more,
       // the back of its cab and the front of its bed, added the same way.
       armor: new SchemaField(Object.fromEntries(
-        RECORD_FACINGS.map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
+        ARMOR_RECORD_FACINGS.map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
       )),
       sidecarArmor: new SchemaField(Object.fromEntries(
         ["front", "rear", "left", "right", "top", "underbody"].map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
@@ -223,7 +233,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       energyCost: count(), shotDraw: number({min: 0, step: 0.5}), fireModifier: number({min: 0, step: 0.5}), burnDuration: count(), fireproofLess: count(), metalLossFrom: number({min: 0, max: 6, integer: true}), rockets: count(),
       rocketMagazine: flag(), podSide: text(),
       timer: new SchemaField({device:text(),at:count(),remaining:count()}),
-      automatic: flag(), pulse: flag(), twin: flag(), explosive: flag(), burst: flag(), antipersonnel: flag(), hollowPoint: flag(), foldingStock: flag(), stockFolded: flag(), softOnly: flag(), tracer: flag(), training: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(), variablePod: flag(),
+      automatic: flag(), pulse: flag(), twin: flag(), explosive: flag(), burst: flag(), antipersonnel: flag(), hollowPoint: flag(), foldingStock: flag(), stockFolded: flag(), laserScope: flag(), softOnly: flag(), tracer: flag(), training: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(), variablePod: flag(),
       automaticGroundRange:number({min:0}),
       mineTrigger:new StringField({initial:"contact",choices:["contact","remote","dual"]}),
       // A smoke dispenser loaded with tear gas (Classic p. 33), or a rocket that lays tear gas (smokeLine).

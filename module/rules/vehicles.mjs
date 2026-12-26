@@ -5,7 +5,8 @@ import {finite} from "./validation.mjs";
 import {sidecarArc} from "./cycles-trikes.mjs";
 import {BUS_LENGTHS,TRUCK_LENGTH,OVERSIZED_WHEELS,isTruckCab} from "./oversized.mjs";
 import {DRAG_BODY_SPECS,DRAG_BODY_NAMES,DRAGSTER_LENGTH,isDragster} from "./drag-racing.mjs";
-import {counterLayout,isLongBody,longCounterArcs,longCounterOffset,LONG_AIM_PLACES,TRUCK_EXTRA_FACINGS} from "./armor-locations.mjs";
+import {isBoatHull,isWatercraftFrame,isWaterBody,boatCounterSize} from "./boats.mjs";
+import {counterLayout,isLongBody,isYachtBody,longCounterArcs,longCounterOffset,LONG_AIM_PLACES,TRUCK_EXTRA_FACINGS} from "./armor-locations.mjs";
 
 // Racing bodies (Compendium 1990 p. 75): the handling class their fixed racing suspension gives, and how many
 // people they seat besides the driver. Lift-body drag racer and rail dragster are gated in BODIES by DRAG_RACERS_OFFERED.
@@ -14,14 +15,17 @@ export const RACING_BODIES=Object.freeze({formulaOne:Object.freeze({handling:6,o
 export const RACING_BODY_NAMES=Object.freeze({formulaOne:"open-wheel racer",canAm:"two-seat sports racer",sprint:"short-track racer",...DRAG_BODY_NAMES});
 export const isRacingBody=body=>Object.hasOwn(RACING_BODIES,body);
 export const RACING_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:75});
-export const vehicleFamily=body=>body.startsWith("cycle")?"cycle":body.startsWith("trike")?"trike":"car";
+export const vehicleFamily=body=>isBoatHull(body)?"boat":isWatercraftFrame(body)?"watercraft":body.startsWith("cycle")?"cycle":body.startsWith("trike")?"trike":"car";
 export function counterSize(body,gridDistance=15) {
   finite(gridDistance,"Scene grid distance",{min:Number.EPSILON});
+  if(isWaterBody(body))return boatCounterSize(body,gridDistance);
   return {width:7.5/gridDistance,height:(Object.hasOwn(BUS_LENGTHS,body)?BUS_LENGTHS[body]:isTruckCab(body)?TRUCK_LENGTH:isDragster(body)?DRAGSTER_LENGTH:vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
 }
 // The skill that drives a vehicle of this design.
 export function vehicleSkill(design) {
   const family=vehicleFamily(design.body);
+  if(family==="boat")return "boatPilot";
+  if(family==="watercraft")return "cyclist";
   return family==="cycle"||(family==="trike"&&!design.reversed)?"cyclist":"driving";
 }
 export function drivingAbility(design,person) {
@@ -34,31 +38,33 @@ export function drivingAbility(design,person) {
 export function salvoArcs(mount,body) {
   if(mount==="turret"||mount==="turretBack") {
     if(isTruckCab(body))return [...LONG_AIM_PLACES,...TRUCK_EXTRA_FACINGS];
-    return isLongBody(body)?LONG_AIM_PLACES:["front","right","rear","left"];
+    return isLongBody(body)||isYachtBody(body)?LONG_AIM_PLACES:["front","right","rear","left"];
   }
   return vehicleFamily(body)==="trike"&&["left","right"].includes(mount)?[mount,"front"]:[null];
 }
 export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide="right",blockedEnd="",salvoArc=null}={}) {
+  const splitSides=isLongBody(body)||isYachtBody(body);
   if(salvoArc) {
-    const size=isLongBody(body)?counterSize(body):null;
+    const size=splitSides?counterSize(body):null;
     if(size?!longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(salvoArc):!inArc(source,target,salvoArc))return false;
   }
   if(onSidecar)return sidecarArc(source,target,mount,sidecarSide);
   // The lower of a bus's two turrets cannot fire into the end arc beyond the higher one, and the turret on a truck's
   // cab cannot fire back past a bed that stands behind it (module/rules/turrets.mjs).
   if(blockedEnd&&(mount==="turret"||mount==="turretBack")) {
-    const size=isLongBody(body)?counterSize(body):null;
+    const size=splitSides?counterSize(body):null;
     if(size?longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(blockedEnd):inArc(source,target,blockedEnd))return false;
   }
-  // A weapon on a long vehicle fires through the arc of the place it is mounted on (Compendium 1990 pp. 59, 64):
+  // A weapon on a long vehicle or yacht fires through the arc of the place it is mounted on (Compendium 1990 pp. 59, 64, 66):
   // the front, the rear, or the front or back half of a side.
   // On a truck that is the arc of the cab's or the bed's own place (p. 61).
-  if(isLongBody(body)&&mount!=="turret"&&mount!=="turretBack"){const size=counterSize(body);return longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(mount);}
+  if(splitSides&&mount!=="turret"&&mount!=="turretBack"){const size=counterSize(body);return longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(mount);}
   const family=vehicleFamily(body);
-  if(family==="cycle"&&!["front","rear"].includes(mount))return false;
+  if((family==="cycle"||family==="watercraft")&&!["front","rear"].includes(mount))return false;
   return inArc(source,target,mount)||(family==="trike"&&["left","right"].includes(mount)&&inArc(source,target,"front"));
 }
 export function wheelPositions(design,wheels) {
+  if(isWaterBody(design?.body))return [];
   if(wheels===2)return ["front","rear"];
   if(wheels===3)return design.reversed?["front-left","front-right","rear"]:["front","rear-left","rear-right"];
   // Ten truck tires (Compendium 1990 p. 64): a single at each front corner, and four at each back corner.

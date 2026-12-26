@@ -55,6 +55,8 @@ NOT_WEAPON_USE.add("setFuseArming");
 NOT_WEAPON_USE.add("reloadFromBox");NOT_WEAPON_USE.add("takeMagazineFromBox");
 // Fitting a folding stock between encounters (#27); folding or unfolding it in play is a weapon action.
 NOT_WEAPON_USE.add("setupFoldingStock");NOT_WEAPON_USE.add("buyFoldingStock");
+// Fitting a laser scope or personal guidance between encounters, and operating/recharging a portable searchlight (#27).
+for(const action of ["setupLaserScope","buyLaserScope","configurePersonalGuidance","operatePortableSearchlight","rechargePortableSearchlight"])NOT_WEAPON_USE.add(action);
 // The GM takes armor points off into the parts inventory (#23).
 NOT_WEAPON_USE.add("removeArmor");
 // A shop's whole-armor replacement (Classic p. 52, #575).

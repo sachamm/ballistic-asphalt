@@ -203,12 +203,12 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Every grenade in Classic's list, dummy grenade, impact fuse | Same prices. Classic adds two details: paint also blocks a flash, and foam inside a car puts out every fire in it (p. 36) | – | Yes, except that throwing foam is still blocked in play (#19) | 48 |
 | Expanding ammunition for five hand weapons | New | Ammunition variants: extra damage to people and tires | Yes | 46 |
 | Folding stock | New | Changes size and accuracy, one firing action to switch | Yes | 46 |
-| Laser scope for hand weapons | New | Attachment with a to-hit bonus; sustained fire without shooting | No | 46 |
+| Laser scope for hand weapons | New | Attachment with a to-hit bonus; sustained fire without shooting | Yes (includes personal laser guidance for MPRL, PMML and rocket tripods) | 46 |
 | Infrared goggles | New | Infrared sight rules | Yes | 46 |
 | Adhesive timed mine | New | Long delay, attaches to one facing, direct damage to it | No | 46–47 |
 | Plastic explosive, whole or divided; shaped form; detonators; wired trigger | New | Blast-point explosions (shared with ramming bombs, p. 89) | No | 47 |
-| Portable searchlight | New | Searchlight rules exist; needs a hand-held mount with its own charge | Part | 47 |
-| Riot shield | New | Shield that takes hits on a roll, front only | No | 47 |
+| Portable searchlight | New | Searchlight rules exist; needs a hand-held mount with its own charge | Yes | 47 |
+| Riot shield | New | Shield that takes hits on a roll, front only | Yes | 47 |
 | Tinted goggles | New | Protection after one turn of glare | Yes | 47 |
 | Portable camera; long-range field radio | New | Carried item only | Data | 47 |
 | Spear gun and swim fins | New | Underwater movement | Part | 47 |
