@@ -129,6 +129,9 @@ export function characterEncounter({gm=true}={}) {
 export const observerVehicle=()=>({...vehicleEncounter({gm:false}),editable:false});
 
 export const FIXTURES={
+  "fake weapon fitting":()=>({...base({gm:false}),phaseStatus:null,sceneTargets:null,
+    groups:[{label:"Construction",fields:[{name:"system.mount",label:"Weapon facing / turret",type:"text",value:"front"}]}],
+    fakePorts:options("Small-bore projectile","Large-bore projectile","Dropped liquid","Rocket")}),
   "vehicle in an encounter (GM)":()=>vehicleEncounter({gm:true}),
   "vehicle in an encounter (player)":()=>vehicleEncounter({gm:false}),
   "vehicle in an encounter (observer, read-only)":observerVehicle,

@@ -2,6 +2,10 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- A fake weapon adds a port to the vehicle's public declaration. Choose the
+  class it imitates on its item sheet. Other players can spot the fake when
+  one of their counters comes within an inch.
+
 - With the Compendium enabled, a variable rocket pod can fire one to six
   rockets at one target or ground square. Choose the number before firing.
   Each rocket after the first takes another −1 to hit.

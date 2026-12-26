@@ -137,7 +137,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Entry | Against Classic | Needs | Support | Page |
 | --- | --- | --- | --- | --- |
 | Body blades, imitation blades, brush blade, bumper spikes, ram face and decoy | Same | – | Yes | 82, 84 |
-| Fake weapons, fake turrets | New | Items that show as weapons but cannot fire | No | 83, 86 |
+| Fake weapons, fake turrets | New | Items that show as weapons but cannot fire | Part, fake weapons only. Fake turrets remain | 83, 86 |
 | Firing-port cover, weapon concealment | New | Hidden weapon state in the declaration; one action to reveal | No | 82, 85 |
 | Link, smart link, extra magazine, magazine switch, weapon-control helmet | Same | – | Yes | 83–84 |
 | Mixed loads in one magazine; rotary magazine (our "round selector") | New | A magazine lists its rounds from the top down; the selector lets the firer pick | Part: vehicle weapons; the selector is fitted to new vehicles only; hand weapons and tripods hold one kind | 80–81, 84 |
