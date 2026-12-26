@@ -9252,6 +9252,35 @@ fireproofing or steel belts on a plastic-core tire, plant options, a sidecar, a 
 - Tire damage with eight tires at two corners, and the record sheet and designer controls.
 - Collisions with a long counter (#22).
 
+## Buses on the move, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 8, 9, 18 and 61. Every number was read from the page images.
+
+- A bus gains 2.5 mph a turn until it reaches 25 mph and 5 mph a turn from there, forward or in reverse (p. 61).
+- Fire that does 13 to 21 points to a bus is a D2 hazard, and 22 or more a D3 (p. 9).
+- A bus cannot use a bootlegger reversal (p. 8).
+- Solid and plastic-core truck tires take nothing from spikes (p. 61).
+- A bus that loses control uses the crash tables cars use (p. 18), so nothing changes there.
+
+No bus is offered yet; see the section above. Tests: `tests/bus-movement.test.mjs`.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+117. *Fire that does 12 points or fewer to a bus is no hazard.* The list for oversized vehicles starts at 13.
+118. *A bus cannot use a bootlegger.* Page 8 rules it out for oversized vehicles; page 18 names only the
+     tractor with a trailer. We follow page 8.
+119. *A bus may use the sideways stop.* No page rules it out.
+120. *Explosive spikes do nothing to a solid or plastic-core truck tire either*, and are still used up.
+121. *The 5 mph acceleration applies in reverse too*, by the speed without its direction.
+
+**Not built, before a bus can be offered** (added to the list above).
+- Hitting an obstacle is a D1 hazard for a bus, and solid and plastic-core truck tires take nothing from debris
+  (pp. 9, 61).
+- Off-road, a bus loses two handling classes, not three (p. 15).
+- Maneuvers drawn from the front inch of a long counter (p. 18).
+- Running over cycles and small cars (p. 19): it belongs with collisions for long counters (#22).
+- A record that holds 7, 8 or 9 wheels is only refused by the designer's sums, and a bus given a car plant
+  stops the sums instead of listing a problem. Both are for the designer controls.
+
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
 Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.

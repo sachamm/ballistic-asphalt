@@ -90,6 +90,8 @@ test("ten tires stand two in front and eight at the back, and a long bus has a l
 
 test("a bus is easier to hit from the side",()=>{
   assert.equal(targetSizeModifier({body:"minibus",firerArc:"left"}),1);
+  // A shot at the top of a bus takes no extra.
+  assert.equal(targetSizeModifier({body:"bus40",firerArc:"left",side:"top"}),2);
   for(const body of ["bus30","bus40"]){
     assert.equal(targetSizeModifier({body,firerArc:"right"}),2);
     assert.equal(targetSizeModifier({body,firerArc:"front"}),0);
