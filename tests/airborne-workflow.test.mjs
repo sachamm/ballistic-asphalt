@@ -512,7 +512,10 @@ test("a wrapper editing the submitted landing in place can't make a partial land
 
 test("crash movement in flight passes over a grounded counter",async()=>{
   const p=driver("Pilot"),q=driver("Other"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
-  const t=token(a,0,400,0);token(b,0,250,0);canvas.scene=scene;await command("start");Object.assign(a.system,{speed:40,handling:3});
+  // The grounded one is a compact, 3.75 ft tall, reached near the middle of the jump: a 40 mph jump from a
+  // 30 degree ramp is 4.3 ft up there.
+  b.system.design.body="compact";
+  const t=token(a,0,400,0);token(b,0,210,0);canvas.scene=scene;await command("start");Object.assign(a.system,{speed:40,handling:3});
   await command("jumpTakeoff",a,{angle:30});
   a.system.turnState.crash={kind:"skid",total:0,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:-3,followup:0,travelHeading:0,direction:1};
   // The skid is resolved: the counter moves on past the grounded one.
@@ -693,6 +696,8 @@ test("an area sweep from a vehicle in flight takes the airborne -2",async()=>{
 
 for(const landed of [false,true])test(`grounded special-maneuver continuation ${landed?"is blocked by a counter that has landed":"passes under a counter in flight"}`,async()=>{
   const p=driver("Pilot"),a=vehicle("A",p),fp=driver("Flyer pilot"),f=vehicle("Flyer",fp);game.actors.push(p,a,fp,f);
+  // The car on the ground is a compact, 3.75 ft tall: the flyer is 4.3 ft up at the middle of its jump.
+  a.system.design.body="compact";
   const t=token(a,0,400,0),over=token(f,0,330,0);a.system.speed=30;canvas.scene=scene;
   await command("start");a.system.handling=10;f.system.speed=0;f.system.turnState.airborne=flightOf(over);
   await command("move",a,{kind:"bootlegger",angle:15,distance:1,tokenUuid:t.uuid});

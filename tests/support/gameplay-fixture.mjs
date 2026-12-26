@@ -9,17 +9,39 @@ export const gmNotices=()=>{const list=[];ui.notifications.warn=text=>list.push(
 export class ForcedReplacement {constructor(value){this.value=value;}}
 // Foundry's operator that removes a key in an update.
 export class ForcedDeletion {}
-export function mergeValue(current,value){
-  if(value instanceof ForcedReplacement)return structuredClone(value.value);
-  if(value&&typeof value==="object"&&!Array.isArray(value)){
-    const result=current&&typeof current==="object"&&!Array.isArray(current)?structuredClone(current):{};
-    for(const [key,entry]of Object.entries(value))result[key]=mergeValue(result[key],entry);
-    return result;
+// Every document double here saves through these, as Foundry 14.371 saves (checked against the installed core for #186): a
+// dot in an object key starts a nested object, at any depth, inside a list and under ForcedReplacement too. An object
+// merges into the one already saved, so a key left out stays; a list or any other value replaces it.
+const plainObject=value=>value!==null&&typeof value==="object"&&[Object.prototype,null].includes(Object.getPrototypeOf(value));
+export function expandKeys(value) {
+  if(value instanceof ForcedReplacement)return new ForcedReplacement(expandKeys(value.value));
+  if(Array.isArray(value))return value.map(expandKeys);
+  if(!plainObject(value))return value;
+  const out={};
+  for(const [key,inner] of Object.entries(value)) {
+    const keys=key.split(".");let target=out;
+    for(const part of keys.slice(0,-1))target=target[part]!==null&&typeof target[part]==="object"?target[part]:target[part]={};
+    target[keys.at(-1)]=expandKeys(inner);
   }
-  return structuredClone(value);
+  return out;
 }
-export function setPath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=structuredClone(value);}
-export function mergePath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};const key=keys.at(-1);if(value instanceof ForcedDeletion){delete target[key];return;}target[key]=mergeValue(target[key],value);}
+function mergeInto(target,key,value) {
+  if(value instanceof ForcedDeletion){delete target[key];return;}
+  if(value instanceof ForcedReplacement){target[key]=structuredClone(value.value);return;}
+  if(!plainObject(value)){target[key]=structuredClone(value);return;}
+  const merged=plainObject(target[key])?structuredClone(target[key]):{};
+  for(const [inner,entry] of Object.entries(value))mergeInto(merged,inner,entry);
+  target[key]=merged;
+}
+export function mergePath(object,path,value) {
+  const keys=path.split(".");let target=object;
+  for(const key of keys.slice(0,-1))target=target[key]??={};
+  mergeInto(target,keys.at(-1),expandKeys(value));
+}
+// A whole update, path by path: its own keys are paths. Use this or mergePath for any new document double.
+export function saveAsFoundry(document,update){for(const [path,value] of Object.entries(update))mergePath(document,path,value);}
+// A record as Foundry creates it.
+const created=data=>structuredClone(expandKeys(data));
 export class Collection extends Array {
   get contents(){return [...this];} get size(){return this.length;} get(id){return this.find(item=>item.id===id);}
 }
@@ -56,12 +78,12 @@ class Token {
   _getMovementCostFunction(){return cost=>cost;}
 }
 export class Document {
-  constructor(type,name,system){this.id=`d${++sequence}`;this.uuid=`Actor.${this.id}`;this.type=type;this.name=name;this.documentName="Actor";this.system=structuredClone(system);this.items=new Collection();this.apps={};documents.set(this.uuid,this);}
+  constructor(type,name,system){this.id=`d${++sequence}`;this.uuid=`Actor.${this.id}`;this.type=type;this.name=name;this.documentName="Actor";this.system=created(system);this.items=new Collection();this.apps={};documents.set(this.uuid,this);}
   testUserPermission(user,level){return user.isGM||user.id==="owner"||level==="OBSERVER";}
   // Foundry's batch: every embedded change is checked before any applies.
-  async update(update){const items=(update.items??[]).map(({_id,...change})=>{const item=this.items.get(_id);if(!item)throw new Error(`No item ${_id}`);return [item,change];});for(const [path,value]of Object.entries(update))if(path!=='items')mergePath(this,path,value);for(const [item,change] of items)for(const [path,value]of Object.entries(change))mergePath(item,path,value);return this;}
+  async update(update){const items=(update.items??[]).map(({_id,...change})=>{const item=this.items.get(_id);if(!item)throw new Error(`No item ${_id}`);return [item,change];});for(const [path,value]of Object.entries(update))if(path!=='items')mergePath(this,path,value);for(const [item,change] of items)saveAsFoundry(item,change);return this;}
   toObject(){return {_id:this.id,name:this.name,type:this.type,system:structuredClone(this.system),flags:structuredClone(this.flags??{})};}
-  async createEmbeddedDocuments(type,items,options={}){for(const data of items){const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});if(options.keepId&&data._id)item.id=data._id;item.flags=structuredClone(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;item.parent=this;item.documentName="Item";documents.set(item.uuid,item);this.items.push(item);}return this.items;}
+  async createEmbeddedDocuments(type,items,options={}){for(const data of items){const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});if(options.keepId&&data._id)item.id=data._id;item.flags=created(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;item.parent=this;item.documentName="Item";documents.set(item.uuid,item);this.items.push(item);}return this.items;}
   async updateEmbeddedDocuments(type,updates){for(const update of updates)await this.items.get(update._id).update(Object.fromEntries(Object.entries(update).filter(([key])=>key!=="_id")));}
   async deleteEmbeddedDocuments(type,ids){for(let i=this.items.length-1;i>=0;i--)if(ids.includes(this.items[i].id))this.items.splice(i,1);}
   async getTokenDocument(data={}){const actor=this;return {toObject:()=>({...structuredClone(data),actorId:actor.id,fixtureActor:actor})};}
@@ -71,7 +93,7 @@ export class Document {
 }
 export function driver(name){return new Document("driver",name,{health:{value:3,max:3},bodyArmor:{value:0,max:0},driving:0,gunnery:0,computer:0,lastFired:""});}
 export function vehicle(name,person){return new Document("vehicle",name,{design:{body:"midsize",chassis:"standard",suspension:"heavy",plant:"car3",tire:"resistant",armorType:"plastic",wheels:4,budget:0},speed:0,handling:3,handlingClass:3,reflex:0,acceleration:5,topSpeed:100,power:{value:250,max:250},crew:[{actorId:person.id,role:"driver"}],tires:[{label:"Tire 1",corner:"front-left",value:9,max:9}],armor:Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,{value:20,max:20,metal:0,metalMax:0}])),turnState:{},burning:false,destroyed:false});}
-export function token(actor,x,y,rotation){const data={constructor:TokenDocument,id:`t${++sequence}`,documentName:"Token",actorLink:true,actor,parent:scene,x:positionFields.x.clean(x),y:positionFields.y.clean(y),rotation:positionFields.rotation.clean(rotation),width:0.5,height:1,elevation:0,depth:1,shape:4,level:"defaultLevel0000",_movementHistory:[],attachments:{regions:new Set()},rendered:true,movementAction:"walk",movement:{state:"completed",pending:{waypoints:[]}},toObject(){return Object.fromEntries(["x","y","rotation","width","height","elevation","depth","shape","level","_movementHistory"].map(key=>[key,structuredClone(this[key])]));},testUserPermission:user=>actor.testUserPermission(user,"OWNER"),async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,positionFields[path]?.clean(value)??value);hooks.updateToken?.(this,update);return this;}};data.object=new Token(data);data.uuid=`Scene.scene.Token.${data.id}`;documents.set(data.uuid,data);scene.tokens.push(data);return data;}
+export function token(actor,x,y,rotation){const data={constructor:TokenDocument,id:`t${++sequence}`,documentName:"Token",actorLink:true,actor,parent:scene,x:positionFields.x.clean(x),y:positionFields.y.clean(y),rotation:positionFields.rotation.clean(rotation),width:0.5,height:1,elevation:0,depth:1,shape:4,level:"defaultLevel0000",_movementHistory:[],attachments:{regions:new Set()},rendered:true,movementAction:"walk",movement:{state:"completed",pending:{waypoints:[]}},toObject(){return Object.fromEntries(["x","y","rotation","width","height","elevation","depth","shape","level","_movementHistory"].map(key=>[key,structuredClone(this[key])]));},testUserPermission:user=>actor.testUserPermission(user,"OWNER"),async update(update){for(const [path,value]of Object.entries(update))mergePath(this,path,positionFields[path]?.clean(value)??value);hooks.updateToken?.(this,update);return this;}};data.object=new Token(data);data.uuid=`Scene.scene.Token.${data.id}`;documents.set(data.uuid,data);scene.tokens.push(data);return data;}
 export async function gun(actor){await actor.createEmbeddedDocuments("Item",[{name:"Test gun",type:"weapon",system:{kind:"projectile",mount:"front",location:"equipment",weight:150,cost:1000,spaces:1,quantity:1,durability:{value:3,max:3},ammunition:{value:20,max:20},ammoCost:25,ammoWeight:2.5,toHit:7,damage:"1d6",maxRange:100,energyCost:0,fireModifier:0,burnDuration:0,automatic:false,burst:false,lastFired:"",lastTarget:"",sustained:0}}]);return actor.items[0];}
 export function command(action,actor,payload={}){
   // The native movement adapter requires its synthetic scene to be viewed.
@@ -108,32 +130,9 @@ export async function boardingFixture({harness=true}={}) {
   await command("preset",a,{preset:"safetySeat"});const seat=a.items.at(-1);await command("configureSeat",a,{itemId:seat.id,person:p.id,harness});await command("build",a);await command("start");foot.x=375;foot.y=425;
   return {p,a,car,foot,seat,payload:{targetUuid:car.uuid,side:"left"}};
 }
-// A Drawing saves as Foundry saves: a dot in an object key starts a nested object, and an object merges into the one
-// already saved (so a key left out stays), while a list or any other value replaces it.
-const plainObject=value=>value!==null&&typeof value==="object"&&Object.getPrototypeOf(value)===Object.prototype;
-function expandKeys(value) {
-  if(Array.isArray(value))return value.map(expandKeys);
-  if(!plainObject(value))return value;
-  const out={};
-  for(const [key,inner] of Object.entries(value)) {
-    const keys=key.split(".");let target=out;
-    for(const part of keys.slice(0,-1))target=plainObject(target[part])?target[part]:target[part]={};
-    const leaf=keys.at(-1),next=expandKeys(inner);
-    target[leaf]=plainObject(next)&&plainObject(target[leaf])?mergeSaved(target[leaf],next):next;
-  }
-  return out;
-}
-function mergeSaved(saved,update) {
-  for(const [key,value] of Object.entries(update))saved[key]=plainObject(value)&&plainObject(saved[key])?mergeSaved(saved[key],value):structuredClone(value);
-  return saved;
-}
-function saveAsFoundry(document,update) {
-  const expanded=expandKeys(update);
-  for(const [key,value] of Object.entries(expanded))document[key]=plainObject(value)&&plainObject(document[key])?mergeSaved(document[key],value):structuredClone(value);
-}
 export async function phases(count){let report;for(let i=0;i<count;i++)report=await command("next");return report;}
 export function roadDrawing(data) {
-  const drawing={id:`road${++sequence}`,...structuredClone(data),
+  const drawing={id:`road${++sequence}`,...created(data),
     getFlag(scope,key){return this.flags?.[scope]?.[key];},
     async setFlag(scope,key,value){saveAsFoundry(this,{flags:{[scope]:{[key]:value}}});},
     async update(update){saveAsFoundry(this,update);return this;}};
@@ -145,10 +144,9 @@ const lookupHooks=new Map();
 export function beforeLookup(uuid,hook){lookupHooks.set(uuid,hook);}
 // A journal entry as GM-only storage reads it: flags, and ownership by level.
 export class JournalDocument {
-  constructor(data){Object.assign(this,structuredClone(data));this.id=`j${++sequence}`;this.flags??={};}
+  constructor(data){Object.assign(this,created(data));this.id=`j${++sequence}`;this.flags??={};}
   getFlag(scope,key){return this.flags[scope]?.[key];}
-  // A flag saved whole still has its dotted keys expanded into nested objects, as Foundry 14.371 does (checked live for #186).
-  async update(update){for(const [path,value]of Object.entries(update))mergePath(this,path,value instanceof ForcedReplacement?new ForcedReplacement(expandKeys(value.value)):value);return this;}
+  async update(update){saveAsFoundry(this,update);return this;}
   async delete(){const index=game.journal.indexOf(this);if(index>=0)game.journal.splice(index,1);return this;}
 }
 // Foundry's FIFO semaphore (common/utils/semaphore.mjs): add(fn) runs fn after the ones before it.
@@ -161,10 +159,10 @@ export function resetGameplay(){
   documents.clear();sequence=0;carried={};phaseDebris={};saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
   globalThis.CONST={TOKEN_SHAPES:{RECTANGLE:4}};
   globalThis.foundry={documents:{RegionDocument},canvas:{placeables:{Token}},data:{fields:{NumberField,AngleField},operators:{ForcedReplacement,ForcedDeletion}},utils:{deepClone:structuredClone,Semaphore,randomID:length=>length===16?`hit${++hitIds}`:"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
-  globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:(scope,key)=>key==="carriedObstacles"?structuredClone(carried):key==="phaseDebris"?structuredClone(phaseDebris):saved,set:async(scope,key,value)=>{if(key==="carriedObstacles")carried=structuredClone(value);else if(key==="phaseDebris")phaseDebris=structuredClone(value);else saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{},journal:new Collection()};
+  globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:(scope,key)=>key==="carriedObstacles"?structuredClone(carried):key==="phaseDebris"?structuredClone(phaseDebris):saved,set:async(scope,key,value)=>{const text=JSON.parse(JSON.stringify(value));if(key==="carriedObstacles")carried=text;else if(key==="phaseDebris")phaseDebris=text;else saved=text;},register:()=>{}},ballisticAsphalt:{},journal:new Collection()};
   globalThis.JournalEntry={create:async data=>{const entry=new JournalDocument(data);game.journal.push(entry);return entry;}};
   scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection(),regions:new Collection(),levels:new Map([["defaultLevel0000",{}]]),testUserPermission:(user,level)=>Boolean(user)&&level==="LIMITED"};
-  scene.createEmbeddedDocuments=async(type,records,options={})=>type==="Region"?records.map(record=>{const region=new RegionDocument();if(record._id&&options.keepId)region.id=record._id;region.documentName="Region";region.name=record.name;region.source=structuredClone(record);scene.regions.push(region);return region;}):type==="Token"?records.map(({fixtureActor,x,y,width,height,hidden,actorLink,rotation=0})=>Object.assign(token(fixtureActor,x,y,rotation),{width,height,hidden,actorLink})):records.map(roadDrawing);
+  scene.createEmbeddedDocuments=async(type,records,options={})=>type==="Region"?records.map(record=>{const region=new RegionDocument();if(record._id&&options.keepId)region.id=record._id;region.documentName="Region";region.name=record.name;region.source=created(record);scene.regions.push(region);return region;}):type==="Token"?records.map(({fixtureActor,x,y,width,height,hidden,actorLink,rotation=0})=>Object.assign(token(fixtureActor,x,y,rotation),{width,height,hidden,actorLink})):records.map(roadDrawing);
   scene.updateEmbeddedDocuments=async(type,updates)=>{for(const {_id,...change} of updates)await scene.tokens.get(_id).update(change);};
   scene.deleteEmbeddedDocuments=async(type,ids)=>{
     if(type==="Region"){for(const id of ids){const found=scene.regions.find(region=>region.id===id);if(found)scene.regions.splice(scene.regions.indexOf(found),1);}return;}
