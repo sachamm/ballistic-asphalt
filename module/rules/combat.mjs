@@ -145,7 +145,8 @@ export function damageLayers(amount, layers, { collision = false, selections = [
     selected.forEach((component, i) => {
       finite(component.value, "Component durability", { min: 0, integer: true });
       const raw=collision&&component.impactProtection?Math.ceil(shares[i]/2):shares[i];
-      const shielded=Math.max(0,raw-(component.personalShield??0));
+      // `fireproofLess`: what an incendiary hit loses against a fireproof box (Sacha, 2026-12-25).
+      const shielded=Math.max(0,raw-(component.personalShield??0)-(component.fireproofLess??0));
       const received=collision&&component.impactArmor||!collision&&component.flameProtection?Math.floor(shielded/2):shielded;
       const loss = Math.min(component.value, received);
       changes.push({ id: component.id, value: component.value - loss });

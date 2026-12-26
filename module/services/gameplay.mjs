@@ -1841,7 +1841,7 @@ function hitInputs(actor,hit,state,exteriorBarrier=false) {
   // Component armor counts as more DP of the part it is around (Compendium 1990 p. 85); a part without any reads as it always did.
   // Against a flame weapon an insulated part takes half damage (p. 86): the hit works through twice its DP.
   const flame=flameHit(hit);
-  const component=item=>{const insulated=flame&&fireInsulated(item.system),armor=insulated?0:componentArmorShield(item.system);items[item.id]={pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0,...(armor?{armor}:{}),...(insulated?{insulated:true}:{})};return {id:`item:${item.id}`,value:insulated?insulatedValue(item.system.durability.value):item.system.durability.value+armor};};
+  const component=item=>{const insulated=flame&&fireInsulated(item.system),armor=insulated?0:componentArmorShield(item.system);items[item.id]={pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0,...(armor?{armor}:{}),...(insulated?{insulated:true}:{})};return {id:`item:${item.id}`,value:insulated?insulatedValue(item.system.durability.value):item.system.durability.value+armor,...(fireproofCase(item.system)?{fireproofBox:true}:{})};};
   // A discharger is outside the armor (Compendium 1990 p. 85): it is never a component a penetrating hit reaches.
   // A weapon in a pod is outside the armor too (p. 83): it is reached through its pod, never from inside.
   const weapons=mount=>installed.filter(item=>item.type==="weapon"&&item.system.mount===mount&&!isDischarger(item.system)&&!podded(item)).map(component);
@@ -1883,8 +1883,11 @@ function vehicleHitPlan(inputs,hit,rolls) {
   const exposure=openDoorDamage(onward,{open:inputs.open,area:hit.burst,dice:rolls.door??6});
   const armor=penetrateArmor({amount:exposure.armor,plastic:inputs.faces[side].plastic,metal:inputs.faces[side].metal,...rules,fireproofLess:fireproofLessFor(hit,inputs.armorType)});
   armor.remaining+=exposure.direct;
+  // A fireproof cooler or safe takes an incendiary round as fireproof armor does (Sacha, 2026-12-25): the round's
+  // `fireproofLess` points are lost on reaching the box, unless fireproof armor already took them from this hit.
+  const boxLess=fireproofLessFor(hit,inputs.armorType)>0&&inputs.faces[side].plastic>0&&exposure.armor>0?0:hit.fireproofLess??0;
   const interior=shields=>{
-    const shielded=layer=>layer.map(entry=>({...entry,...(shields[entry.id]?{personalShield:shields[entry.id]}:{})})),center=inputs.center.map(shielded);
+    const shielded=layer=>layer.map(entry=>({...entry,...(shields[entry.id]?{personalShield:shields[entry.id]}:{}),...(entry.fireproofBox&&boxLess?{fireproofLess:boxLess}:{})})),center=inputs.center.map(shielded);
     // A turret's gunner first, then what is left goes on as usual.
     const seat=inputs.cupola?.length&&!hit.collision?damageLayers(armor.remaining,[shielded(inputs.cupola)]):{changes:[],events:[],remaining:armor.remaining};
     const inside=interiorDamage(seat.remaining,hit.turret?{near:inputs.turret,locations:[],far:[]}:{near:inputs.near,locations:center,far:inputs.far,sideHit:!["front","rear"].includes(side)},{collision:hit.collision,location:rolls.location,selections:rolls.selections,exteriorBarrier:inputs.barrier,interiorProtection:{cage:inputs.cage,cause:hit.cause}});
