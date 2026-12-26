@@ -2643,6 +2643,15 @@ function vehicleHitPlan(inputs,hit,rolls) {
     record:{side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceRecord(side),to:{plastic:armor.plastic,metal:armor.metal},fire,far:farRecord,crew,...(passedThrough?{passedThrough:rolls.passThrough}:{}),...(inputs.pod?{pod:{die:rolls.pod??null,struck,armor:podHit?.armorLost??0,onward}}:{})}};
 }
 // What the pod die did, for the report.
+// Read the recorded hit, including on retries. Cargo doors can open on
+// several facings. The other bypasses each expose a distinct surface.
+function armorBypassText(inputs,side) {
+  if(inputs.cargoOpen)return "; open cargo door";
+  if(!inputs.bypassed?.includes(side))return "";
+  if(side==="underbody")return "; open bomb bay (no underbody armor)";
+  if(facingSurface(side)==="top")return "; top armor lost to ejection";
+  return `; lifted body shell (no ${side} armor)`;
+}
 const podText=record=>{if(!record.pod)return "";const podSide=facingSurface(record.side);return `${record.pod.die===null||record.pod.die===undefined?"":`pod die ${record.pod.die}: `}${record.pod.struck?`the ${podSide} pod is struck, its armor takes ${record.pod.armor}, ${record.pod.onward} goes on to the ${podSide===POD_TOP?"top":"side"}`:"the pod is missed"}; `;};
 async function prepareVehicleDamage(actor, hit, state) {
   finite(hit.amount,"Damage",{min:0,integer:true});
@@ -2902,13 +2911,13 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
     // A retry works the damage out again from the stored inputs and rolls, never the vehicle as it is now.
     const {inputs}=keyed.record,plan=storedPlan(actor,hit,keyed.record),record=plan.record,recorded=stepDone(actor,keyed,"damage")!==undefined;
     const {control,injuryReports,shorted}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
-    return `${actor.name}: ${record.amount} damage to ${inputs.bedBox?`armored box ${record.side}`:record.side}${recorded?" was already recorded":" (from this hit's record)"}; ${podText(record)}armor absorbed ${record.absorbed}; ${record.remaining} penetrated${inputs.cargoOpen?"; open cargo door":inputs.bypassed?.includes(record.side)?`; lifted body shell (no ${record.side} armor)`:""}${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+    return `${actor.name}: ${record.amount} damage to ${inputs.bedBox?`armored box ${record.side}`:record.side}${recorded?" was already recorded":" (from this hit's record)"}; ${podText(record)}armor absorbed ${record.absorbed}; ${record.remaining} penetrated${armorBypassText(inputs,record.side)}${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
   }
   const prep=prepared??await prepareVehicleDamage(actor,hit,state),{side,amount,open,doorRoll,exposure,armor,inputs,rolls,plan}=prep;
   // Saved before the first effect, so every retry applies the same damage.
   if(keyed){const record={...keyed.record,inputs,rolls};await saveHitRecord(keyed.key,record);keyed.record=record;}
   const {control,injuryReports,shorted}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
-  return `${actor.name}: ${amount} damage to ${inputs.bedBox?`armored box ${side}`:side}; ${podText(plan.record)}armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${plan.passedThrough?` (pass-through 1d6=${rolls.passThrough}: shot passed straight through)`:""}${inputs.cargoOpen?"; open cargo door":inputs.bypassed?.includes(side)?`; lifted body shell (no ${side} armor)`:""}${open?`; open ${inputs.sunroof?"sunroof":"door"}: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+  return `${actor.name}: ${amount} damage to ${inputs.bedBox?`armored box ${side}`:side}; ${podText(plan.record)}armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${plan.passedThrough?` (pass-through 1d6=${rolls.passThrough}: shot passed straight through)`:""}${armorBypassText(inputs,side)}${open?`; open ${inputs.sunroof?"sunroof":"door"}: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
 // Whether stored rolls hold every die the inputs call for: door die, one pick per layer, location, and interception dice for exactly the struck crew wearing a kit or vest.
 function rollsComplete(inputs,hit,rolls) {

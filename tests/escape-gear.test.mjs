@@ -159,7 +159,9 @@ test("end-to-end ejection seat: 3-phase unabortable delay even if unconscious, t
 
   // Verify top armor is bypassed on attack from above (non-turret), while turret STILL keeps top armor!
   const topBefore = car.system.armor.top.value;
-  await command("damage", car, {side: "top", amount: 5});
+  const roofHit = await command("damage", car, {side: "top", amount: 5});
+  assert.match(roofHit, /top armor lost to ejection/);
+  assert.doesNotMatch(roofHit, /lifted body shell/);
   assert.equal(car.system.armor.top.value, topBefore, "top armor bypassed (not reduced) after roof panel blown out");
   // Turret attack STILL hits top armor first!
   await command("damage", car, {side: "top", amount: 4, turret: true});
