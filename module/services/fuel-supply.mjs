@@ -28,14 +28,14 @@ export async function fuelService(actor,payload) {
   service.log??=[];
   if(payload.operation==="recharge") {
     const batteries=workingBatteries(items),{value,max}=actor.system.power;
-    if(!batteries||!(max>0))throw new Error("This vehicle has no working beam battery.");
-    if(value>=max)throw new Error("The beam battery is fully charged.");
+    if(!batteries||!(max>0))throw new Error("This vehicle has no working laser battery.");
+    if(value>=max)throw new Error("The laser battery is fully charged.");
     const {cost,minutes}=batteryRecharge(batteries),units=max-value;
     service.minutes=(service.minutes??0)+minutes;
-    service.log.push({operation:"recharge",target:`beam battery, ${units} power units`,cost,minutes,success:true});
-    await applyFundsTransaction(actor,{delta:-cost,kind:"service-recharge",label:`beam battery, ${units} power units`,insufficient:`A beam battery recharge requires $${cost} from the vehicle's service funds.`},{"system.service":service,"system.power.value":max});
+    service.log.push({operation:"recharge",target:`laser battery, ${units} power units`,cost,minutes,success:true});
+    await applyFundsTransaction(actor,{delta:-cost,kind:"service-recharge",label:`laser battery, ${units} power units`,insufficient:`A laser battery recharge requires $${cost} from the vehicle's service funds.`},{"system.service":service,"system.power.value":max});
     if(actor.system.power.value!==max)throw new Error(`${actor.name}: the recharge was not confirmed saved; check its charge and funds before trying again.`);
-    return `${actor.name}: recharged the beam battery (${units} power units) for $${cost} in ${minutes} minutes.`;
+    return `${actor.name}: recharged the laser battery (${units} power units) for $${cost} in ${minutes} minutes.`;
   }
   if(payload.operation==="upkeep") {
     // Dueltrack (1986) p. 9: a month's oil changes, tuning and small parts. Its publication must be allowed.

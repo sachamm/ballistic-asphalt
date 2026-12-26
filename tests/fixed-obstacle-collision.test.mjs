@@ -258,19 +258,19 @@ test("no ramplate effect: a rear or reversing head-on, a sideswipe, a fake rampl
   // Reversing into the obstacle with the rear.
   let f=await setup({speed:-40,dp:40,shape:rect(160,600,30,20)});await ramplate(f.car);
   let report=await f.collide({type:"head-on"});
-  assert.match(report,/on the rear \(leading face\)/);assert.match(report,each);assert.doesNotMatch(report,/ramplate/);
+  assert.match(report,/on the rear \(leading face\)/);assert.match(report,each);assert.doesNotMatch(report,/ram ?plate/);
   assert.equal(dpOf(f.tree),40-givenBy(report));
   resetGameplay();
   // A sideswipe.
   f=await setup({speed:40,dp:30,shape:rect(200,500,20,100)});await ramplate(f.car);
   report=await f.collide({type:"sideswipe",side:"right"});
-  assert.match(report,each);assert.doesNotMatch(report,/ramplate/);
+  assert.match(report,each);assert.doesNotMatch(report,/ram ?plate/);
   resetGameplay();
   // A fake ramplate, and a real one that has been destroyed.
   for(const system of [{kind:"decoyRamplate"},{durability:{value:0,max:1}}]) {
     f=await setup({dp:40});await ramplate(f.car,system);
     report=await f.collide({type:"head-on"});
-    assert.match(report,each,JSON.stringify(system));assert.doesNotMatch(report,/ramplate/);
+    assert.match(report,each,JSON.stringify(system));assert.doesNotMatch(report,/ram ?plate/);
     assert.equal(dpOf(f.tree),40-givenBy(report));
     resetGameplay();
   }

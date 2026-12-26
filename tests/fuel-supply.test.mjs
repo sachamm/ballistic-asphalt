@@ -51,7 +51,7 @@ async function gasCar({fuel=10,funds=500,battery=false,mods,engineDp=14}={}) {
   a.system.topSpeed=100;a.system.power={value:0,max:0};a.system.service={minutes:0,log:[],salvaged:[],replacements:[]};
   const engine=await part(a,"Engine",{kind:"plant",location:"frontPlant",durability:{value:engineDp,max:14},gas:{engine:"gas250",...(mods?{mods}:{})}});
   const tank=await part(a,"Fuel tank",{kind:"fuelTank",location:"equipment",durability:{value:8,max:8},gas:{tank:"armored",gallons:10,fuel,breached:false}});
-  if(battery){await part(a,"Beam battery",{kind:"laserBattery",location:"equipment",durability:{value:1,max:1}});a.system.power={value:40,max:100};}
+  if(battery){await part(a,"Laser battery",{kind:"laserBattery",location:"equipment",durability:{value:1,max:1}});a.system.power={value:40,max:100};}
   if(funds)await command("adjustServiceFunds",a,{amount:funds,note:"Start"});
   const service=payload=>command("service",a,payload);
   return {p,a,engine,tank,left:()=>fundsBalance(a.system.service),trip:(miles,speed)=>service({operation:"trip",miles,speed}),refuel:gallons=>service({operation:"refuel",gallons}),recharge:()=>service({operation:"recharge"})};
@@ -84,7 +84,7 @@ test("an engine's modifications change its mileage, and fuel comes from every us
 test("a beam battery is recharged for a flat price",async()=>{
   const f=await gasCar({battery:true});
   assert.equal(workingBatteries(f.a.items.contents),1);
-  assert.match(await f.recharge(),/recharged the beam battery \(60 power units\) for \$10 in 2 minutes/);
+  assert.match(await f.recharge(),/recharged the laser battery \(60 power units\) for \$10 in 2 minutes/);
   assert.equal(f.a.system.power.value,100);assert.equal(f.left(),490);assert.equal(f.a.system.service.minutes,2);
   await assert.rejects(f.recharge(),/fully charged/);
 });
@@ -98,7 +98,7 @@ for(const [name,options,act,reason] of [
   ["more fuel than there is room for",{fuel:8},f=>f.refuel(3),/room for 2 gallons/],
   ["a refuel that is not a number",{fuel:8},f=>f.refuel("lots"),/Gallons/],
   ["a refuel without the money",{fuel:0,funds:399},f=>f.refuel(),/require \$400/],
-  ["a recharge with no beam battery",{},f=>f.recharge(),/no working beam battery/]
+  ["a recharge with no laser battery",{},f=>f.recharge(),/no working laser battery/]
 ])test(`refused: ${name}`,async()=>{const f=await gasCar(options),before=structuredClone(f.a.system),fuel=f.tank.system.gas.fuel;await assert.rejects(act(f),reason);assert.deepEqual(f.a.system,before);assert.equal(f.tank.system.gas.fuel,fuel);});
 
 test("a stalled or ruined engine drives nowhere, but its tanks can still be filled",async()=>{
@@ -110,7 +110,7 @@ test("a stalled or ruined engine drives nowhere, but its tanks can still be fill
 
 test("a destroyed battery cannot be recharged",async()=>{
   const f=await gasCar({battery:true});f.a.items.contents.at(-1).system.durability.value=0;
-  await assert.rejects(f.recharge(),/no working beam battery/);assert.equal(f.a.system.power.value,40);
+  await assert.rejects(f.recharge(),/no working laser battery/);assert.equal(f.a.system.power.value,40);
 });
 
 test("an electric vehicle takes no fuel and its recharge is unchanged",async()=>{

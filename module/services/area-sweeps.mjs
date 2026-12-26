@@ -180,7 +180,7 @@ export async function areaSweep(actor, payload, state, user, {
       const {over} = requireOpenLine({source, target, ray, range: lineLength(muzzle, impact), state, poseOf: tokenPose, except: sweepIds, turret: isTurretMount(data.mount)});
       const obscured = cloudLineDistance({...first, ...muzzle, z: firerHeight}, {...second, ...impact, z: height3d}, clouds);
       if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared}).blocked) {
-        throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
+        throw new Error("A smoke, paint or gas cloud blocks this laser.");
       }
       return {range, distance, over, obscured, worse: over ? 1 : 0};
     });

@@ -126,7 +126,7 @@ test("the record sheet links each unavailable crew mechanism command to its visi
 
 test("every service-owned refusal the sheet explains is still raised by the mechanism commands",()=>{
   const turrets=readFileSync(new URL("../module/services/turrets.mjs",import.meta.url),"utf8");
-  for(const reason of ["Choose an installed concealed turret.","The turret mechanism is disabled.","This turret is already moving.","The turret is already in that position."])assert.ok(turrets.includes(reason),reason);
+  for(const reason of ["Choose an installed pop-up turret.","The turret mechanism is disabled.","This turret is already moving.","The turret is already in that position."])assert.ok(turrets.includes(reason),reason);
   const guards=readFileSync(new URL("../module/services/wheelguards.mjs",import.meta.url),"utf8");
   for(const reason of ["Choose an installed pair of retractable wheel guards.","The retractable wheel guards are disabled.","Replace the destroyed wheel guard before operating this pair.","This pair is already moving.","This pair is already in that position."])assert.ok(guards.includes(reason),reason);
   assert.ok(guards.includes("wheelguardPair(actor.items.contents,item.system.guardMembers,actor.system.design)"));

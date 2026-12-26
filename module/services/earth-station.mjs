@@ -9,8 +9,8 @@ import {confirmedWrite} from "./evening-out.mjs";
 // The station a shot is aimed at, chosen before any roll or write. Stowed or still being set up, it cannot be aimed at.
 export function targetStation(actor,state) {
   const station=workingStation(actor.items.contents);
-  if(!station)throw new Error("The target has no working satellite station.");
-  if(stationStatus(station,state)!=="setUp")throw new Error("The target's satellite station is not set up: stowed, it is behind the top armor.");
+  if(!station)throw new Error("The target has no working earth station.");
+  if(stationStatus(station,state)!=="setUp")throw new Error("The target's earth station is not set up: stowed, it is behind the top armor.");
   return station;
 }
 
@@ -21,9 +21,9 @@ export async function damageStation(actor,hit,progress=null) {
   if(done!==undefined) {
     const kept=stepResult(progress,"station");
     if(!isCount(kept?.durability))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-    return `${actor.name}: ${station?.name??"the satellite station"} damage was already recorded (DP ${kept.durability}).`;
+    return `${actor.name}: ${station?.name??"the earth station"} damage was already recorded (DP ${kept.durability}).`;
   }
-  if(!station||!isStation(station)||station.system.location==="cargo")throw new Error("The targeted satellite station is no longer on the vehicle.");
+  if(!station||!isStation(station)||station.system.location==="cargo")throw new Error("The targeted earth station is no longer on the vehicle.");
   const amount=finite(hit.amount,"Damage",{min:0,integer:true});
   const result=stationDamage({durability:station.system.durability.value,amount});
   // A station destroyed is no longer set up: repaired later, it has to be set up again.
@@ -36,16 +36,16 @@ export async function damageStation(actor,hit,progress=null) {
 // A crew member starts setting the station up, or stows it. Setting up takes two turns; stowing is at once. One
 // update of the station, read back.
 export async function deployStation(actor,payload,state,person,{rejectionText=error=>error?.message??String(error)}={}) {
-  if(actor.type!=="vehicle")throw new Error("Set up a satellite station on its vehicle.");
+  if(actor.type!=="vehicle")throw new Error("Set up an earth station on its vehicle.");
   if(typeof payload.setUp!=="boolean")throw new Error("Choose set up or stow.");
   const station=workingStation(actor.items.contents);
-  if(!station)throw new Error("This vehicle has no working satellite station.");
-  if(payload.itemId!==undefined&&payload.itemId!==station.id)throw new Error("Choose this vehicle's satellite station.");
+  if(!station)throw new Error("This vehicle has no working earth station.");
+  if(payload.itemId!==undefined&&payload.itemId!==station.id)throw new Error("Choose this vehicle's earth station.");
   const status=stationStatus(station,state);
-  if(payload.setUp&&status!=="stowed")throw new Error(status==="setUp"?"The satellite station is already set up.":"The satellite station is already being set up.");
-  if(!payload.setUp&&status==="stowed")throw new Error("The satellite station is already stowed.");
+  if(payload.setUp&&status!=="stowed")throw new Error(status==="setUp"?"The earth station is already set up.":"The earth station is already being set up.");
+  if(!payload.setUp&&status==="stowed")throw new Error("The earth station is already stowed.");
   const record=payload.setUp?stationSetUpRecord(state):{};
   const saved=await confirmedWrite(()=>station.update({"system.stationSetUp":new foundry.data.operators.ForcedReplacement(record)}),()=>payload.setUp?station.system.stationSetUp?.encounter===record.encounter&&station.system.stationSetUp?.at===record.at:!station.system.stationSetUp?.encounter);
-  if(!saved.saved)throw new Error(`${actor.name}: the satellite station was not ${payload.setUp?"set up":"stowed"}${saved.error?` (${rejectionText(saved.error)})`:""}; nothing changed.`);
+  if(!saved.saved)throw new Error(`${actor.name}: the earth station was not ${payload.setUp?"set up":"stowed"}${saved.error?` (${rejectionText(saved.error)})`:""}; nothing changed.`);
   return payload.setUp?`${actor.name}: ${person.name} starts setting up ${station.name}; it is ready in two turns, and then can be aimed at (${STATION_AIM_MODIFIER}) outside the top armor.`:`${actor.name}: ${person.name} stows ${station.name}; it is behind the top armor again.`;
 }

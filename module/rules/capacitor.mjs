@@ -48,8 +48,8 @@ export function surgeSlowing({speed,limit}) {
 }
 // Why capacitors cannot be triggered now, or "".
 export function surgeRefusal({electric,plantWorking,charged,count,phase}) {
-  if(!electric)return "A surge capacitor works only with an electric power plant.";
-  if(!charged)return "This vehicle has no charged surge capacitor installed.";
+  if(!electric)return "An acceleration capacitor works only with an electric power plant.";
+  if(!charged)return "This vehicle has no charged acceleration capacitor installed.";
   if(!plantWorking)return "The power plant must be working to take a capacitor's surge.";
   if(phase==="active")return "A surge is already running; wait until it is over.";
   if(!Number.isSafeInteger(count)||count<1)return "Choose how many capacitors to trigger.";

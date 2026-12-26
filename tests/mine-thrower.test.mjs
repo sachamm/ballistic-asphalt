@@ -51,7 +51,7 @@ async function range(preset="mineThrower",targetY=900) {
 }
 
 test("in play a hit lays a half-inch mine counter centred on the square; a miss lays nothing and still spends the shot",async()=>{
-  for(const [preset,kind,name] of [["mineThrower","mine","mine"],["mineThrowerImproved","improvedMine","reinforced mine"]]) {
+  for(const [preset,kind,name] of [["mineThrower","mine","mine"],["mineThrowerImproved","improvedMine","improved mine"]]) {
     resetGameplay();
     const f=await range(preset);
     assert.match(String(await f.ground(-20)),/vs 5: miss.*the mines scatter too thinly to do anything; no counter placed/);
