@@ -105,6 +105,8 @@ import {ramplateAtContact,AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AER
 import {wheelPositions,vehicleFamily} from "../rules/vehicles.mjs";
 import {medicalStatus} from "../rules/medical.mjs";
 import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired,normalRunningSpeed} from "../rules/pedestrians.mjs";
+import {freeTimer,timerText} from "../rules/weapon-timer.mjs";
+import {operationalItems} from "../services/equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {remoteMineFields} from "./remote-mine-fields.mjs";
 
@@ -620,7 +622,15 @@ function recordSheet(Base) {
         assign: function() {return this._command("crew",{person:this._input("person"),role:this._input("role")});},
         removeCrew: function(event,target) {return this._command("removeCrew",{person:target.dataset.person});},
         fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,single:target.dataset.single==="true",...salvoInput(this,target),...(target.dataset.single==="true"&&this._input(`round-${target.dataset.itemId}`)?{round:this._input(`round-${target.dataset.itemId}`),roundFor:target.dataset.itemId}:{}),...(target.dataset.raised===undefined?{}:{raised:target.dataset.raised==="true"}),aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,person:this._input("firer"),...(this._checked("carryMiss")?{carryMiss:true}:{}),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),...aimPart(this._input("targetType")),tire:this._input("tire",true)-1,searchlight:this._input("searchlightNumber",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount"),groundX:this._input("groundX",true),groundY:this._input("groundY",true)});},
-        automatic: function(event,target) {return this._command("automatic",{itemId:target.dataset.itemId,person:this._input("firer"),groundRange:this._input("automaticGroundRange",true)});},
+        automatic: function(event,target) {
+          const payload={itemId:target.dataset.itemId,person:this._input("firer"),groundRange:this._input("automaticGroundRange",true)};
+          if(target.dataset.timer) {
+            const mode=this._input("timerMode");
+            payload.timer={mode,...(mode==="delay"?{delay:this._input("timerDelay",true)}:{turn:this._input("timerTurn",true),phase:this._input("timerPhase",true)}),
+              shots:this._input("timerLimit")==="empty"?"empty":this._input("timerShots",true)};
+          }
+          return this._command("automatic",payload);
+        },
         damage: function() {return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true)});},
         damageCarrierSide: function() {const carrier=fittedCarrier(this.document.items.contents);if(!carrier)throw new Error("This vehicle has no car-top carrier.");return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true),carrier:carrier.id});},
         wheel: function(event,target) {return this._command("wheel",{tire:Number(target.dataset.tire),present:target.dataset.present==="true"});},
@@ -2035,6 +2045,7 @@ function recordSheet(Base) {
         })),
         hasEquipment: document.documentName === "Actor" && document.type === "vehicle",
         linkCommandHelp:vehicle&&inspector?linkCommandHelp({sheetId:this.id,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state,labels:linkLabels}):{},
+        timerAvailable:vehicle&&active&&inspector&&Boolean(freeTimer(operationalItems(document))),timerTurn:state.turn,timerPhase:state.phase,
         automaticGroundProfiles:vehicle&&inspector?document.items.filter(item=>item.system.kind==="projectedSpikes"&&item.system.location!=="cargo").map(item=>({name:item.name,distance:item.system.automaticGroundRange,configured:item.system.automaticGroundRange>=0.25,automatic:item.system.automatic})):[],
         // Component armor (Compendium 1990 p. 85): shown when the world allows the book, or when a part already carries some.
         // Only for a viewer who may inspect the vehicle: the rows name its weapons. A cycle shows only armor it already
@@ -2082,7 +2093,7 @@ function recordSheet(Base) {
           const explicitLink=LINK_KINDS.includes(item.system.kind);
           const deployment=explicitLink?deploymentLinkContext({sheetId:this.id,link:item,items:document.items.contents,design:document.system.design,state,labels:linkLabels}):{};
           const member=document.system.crew?.find(member=>crewPosition(member)===item.system.aimingPosition);
-          return {id:item.id,name:equipmentDisplayName(item,{inspector}),concealed:concealedRamFace(item,{inspector}),weaponOrdinal:equipmentLabels.get(item.id)?.ordinal,weaponDisplayName:equipmentLabels.get(item.id)?.name,weaponActionLabel:equipmentLabels.get(item.id)?.label,weapon,energy,mount:item.system.mount,ammo:feeds.reduce((total,feed)=>total+feed.ammunition.value,0),durability:item.system.durability.value,automatic:item.system.automatic,magazineSwitch:item.system.magazineSwitch,magazineCompatible:weapon&&!energy&&!item.system.disposable&&!item.system.rocketMagazine,
+          return {id:item.id,name:equipmentDisplayName(item,{inspector}),concealed:concealedRamFace(item,{inspector}),weaponOrdinal:equipmentLabels.get(item.id)?.ordinal,weaponDisplayName:equipmentLabels.get(item.id)?.name,weaponActionLabel:equipmentLabels.get(item.id)?.label,weapon,energy,mount:item.system.mount,ammo:feeds.reduce((total,feed)=>total+feed.ammunition.value,0),durability:item.system.durability.value,automatic:item.system.automatic,timerStatus:inspector&&item.system.timer?.device?timerText(item.system.timer):"",magazineSwitch:item.system.magazineSwitch,magazineCompatible:weapon&&!energy&&!item.system.disposable&&!item.system.rocketMagazine,
             ...(weapon&&vehicle?vehicleLauncherContext({sheetId:this.id,weapon:item,items:document.items.contents,system:document.system,state,inEncounter:active}):{}),
             paidHardware:weapon&&!energy&&!item.system.disposable&&!item.system.rocketMagazine&&vehicle&&refitRefusal(document,game.user)===null&&document.system.initialized&&!active?paidHardwareContext(document,item):null,
             ...(weapon&&vehicle&&active?weaponAvailabilityContext({sheetId:this.id,weapon:item,items:document.items.contents,vehicle:document.system,state}):{}),

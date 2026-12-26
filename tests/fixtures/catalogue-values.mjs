@@ -332,6 +332,7 @@ export const VEHICLE_ENTRIES=[
     towBar:[500,25,1,2],
     vehicleCamera:[1500,25,0.5,1],
     largeVehicleCamera:[1700,25,1,1],
+    weaponTimer:[350,0,0,1],
     surgeProtector:[250,0,0,1],
     stealthCar:[6000,150,1,1],stealthCycle:[3000,75,1,1],
     tintedWindows:[500,0,0,1]

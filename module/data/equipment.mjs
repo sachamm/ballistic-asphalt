@@ -352,6 +352,7 @@ PRESETS.computerGunner = {name:"Computer gunner",type:"component",flags:{"ballis
 // Compendium p. 88: the computer gunner's software, +1 to hit for one computer gunner until a hit on the power plant
 // scrambles it (rules/computer-gunner.mjs).
 // Compendium p. 92: the surge protector saves the parts that are lost with the power plant (rules/surge-protector.mjs).
+PRESETS.weaponTimer = {name:"Timed firing switch",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:92}}},system:{kind:"weaponTimer",cost:350,weight:0,spaces:0,durability:{value:1,max:1}}};
 PRESETS.surgeProtector = {name:"Surge protector",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:92}}},system:{kind:"surgeProtector",cost:250,weight:0,spaces:0,durability:{value:1,max:1}}};
 PRESETS.gunnerSoftware = {name:"Computer gunner software",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:88}}},system:{kind:"gunnerSoftware",cost:2500,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
 // Compendium p. 51: the surge capacitor, a burst of acceleration and top speed for an electric vehicle (rules/capacitor.mjs).

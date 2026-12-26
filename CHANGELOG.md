@@ -2,6 +2,10 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- A timed firing switch starts automatic fire at a chosen turn and phase or
+  after a delay. Choose a shot count or let the weapon run until empty.
+  Skipped shots leave the count unchanged.
+
 - Cars, cycles and trikes can use stealth equipment. It halves acceleration
   and top speed. The sheet gives the drive's hearing range, and control
   reports show how far tire noise carries.
