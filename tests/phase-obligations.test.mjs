@@ -97,7 +97,8 @@ test("queued hits, grenades, sweeps and unresolved notes are listed, and a sweep
   setSaved({...saved,pending:[{},{}],grenades:[{}],pendingSweeps:[{id:"sweep"}],reconcile:[{id:"n1",text:"Hit 1:1:1:0 stopped part-way"},{id:7,text:"ignored"},{id:"n3"}]});
   const now=obligations();
   assert.deepEqual([now.attacks,now.grenades,now.sweeps,now.unresolved],[2,1,1,["Hit 1:1:1:0 stopped part-way"]]);
-  assert.deepEqual(phaseObligationLines(now),[
+  assert.ok(!phaseObligationLines(now).some(line=>/reconcile|stopped part-way/.test(line)),"players are not shown the GM's note");
+  assert.deepEqual(phaseObligationLines(now,{gm:true}),[
     "Movement is resolved for every participant.",
     "2 hits are queued and will be applied when the phase ends.",
     "1 grenade is in flight or on a timer.",

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Classic p. 18: how a spinout and a roll end. Pure helpers.
+import {maneuverDifficulty} from "./movement.mjs";
 import {controlTarget} from "./handling.mjs";
 import {die,finite} from "./validation.mjs";
 
@@ -20,6 +21,15 @@ export const rolledReason=ending=>ending.side==="wheels"?"This vehicle can't be 
 export const vaultQuarters=inches=>inches==null?null:2*inches;
 // The tires that vault it: those on the side it goes over (direction 1 right, -1 left), and any on the center line.
 export const vaultTire=direction=>tire=>!tire.corner.endsWith(direction>0?"left":"right");
+// End over end, the tires at the leading end do: the front ones, or the back ones in reverse.
+export const flipTire=reverse=>tire=>reverse?!tire.corner.startsWith("front"):tire.corner.startsWith("front");
+// "A tight bend or a hard swerve": D4 or more (Sacha, 2026-12-25). Only the maneuver's own angle counts, not the skid in it,
+// the road, reversing or who drives: a bend of 60 degrees or more, or a swerve of 45 or more.
+export const FLIP_DIFFICULTY=4;
+export function flipsEndOverEnd({kind,angle=0}) {
+  if(!["bend","swerve","controlledSkid","controlledSwerve"].includes(kind))return false;
+  return maneuverDifficulty({kind:["swerve","controlledSwerve"].includes(kind)?"swerve":"bend",angle})>=FLIP_DIFFICULTY;
+}
 
 // A driver's attempt to end a spinout: a control roll at handling -6.
 export function spinRecovery({speed,roll}) {
