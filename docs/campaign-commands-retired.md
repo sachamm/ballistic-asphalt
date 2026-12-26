@@ -23,7 +23,8 @@ The retired code kept its records as text in flags, never in a typed field:
 
 - `flags.ballistic-asphalt.campaignUserStoreCandidate` and
   `flags.ballistic-asphalt.campaignCommandStoreCandidate` on a GM's User;
-- a request flag on some chat messages.
+- `flags.ballistic-asphalt.campaignCommandRequestCandidate` on some chat
+  messages.
 
 Foundry keeps flags it has no code for. A world that holds these records
 loads as before, and nothing in the system reads, changes or deletes them, so
@@ -34,7 +35,7 @@ console).
 
 ## History
 
-The design, contract and verification notes named `docs/campaign-*.md`
-describe the retired code as it was when each was written. They are kept as a
+The earlier design, contract and verification notes named
+`docs/campaign-*.md` (all but this record) describe the retired code as it was when each was written. They are kept as a
 record and are no longer maintained. The removed files are in the Git history
 before this change.

@@ -49,6 +49,6 @@ test("no campaign command module, test fixture or stored-record flag name is lef
   assert.deepEqual((await list("tests/fixtures")).filter(name=>/(^|\/)campaign-/.test(name)),[]);
   // The system must not read, change or clear the flags a world may still hold.
   for(const file of ["ballistic-asphalt.mjs",...shipped.filter(name=>name.endsWith(".mjs"))])
-    assert.doesNotMatch(await text(file),/campaign(User|Command)StoreCandidate/,file);
+    assert.doesNotMatch(await text(file),/campaign(User|Command)StoreCandidate|campaignCommandRequestCandidate/,file);
   assert.match(await text("docs/campaign-commands-retired.md"),/no migration is needed/);
 });
