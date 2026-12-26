@@ -37,8 +37,7 @@
   2, is a fall.
 - The vehicle designer now asks whether the driver sits on the left or the
   right (Classic p. 51). It is fixed at the first build and has no effect in
-  play. Vehicles already built count as left-seated, and can name a side until
-  their next rebuild or encounter.
+  play. Vehicles already built are left-seated. Cycles have no seat side.
 - A Climbing check now takes its grade from the map. The GM sets a climb grade
   in a Region's terrain form, on a fixed obstacle or as "Something to climb".
   Where the map has no grade, only the GM can roll, choosing one for that check.
