@@ -88,6 +88,11 @@ export function skillCheck({dice,level=-1,modifier=0}) {
   return {dice,total,success:dice!==2&&total>=7};
 }
 
+// Classic p. 39: a roll against a vehicle skill adds how far the vehicle's handling class is above 2, or takes off how
+// far it is below.
+export const VEHICLE_SKILLS=Object.freeze(["driving","cyclist"]);
+export const vehicleSkillModifier=handlingClass=>finite(handlingClass,"Handling class")-2;
+
 // Classic p. 39 Contests of Skill. The referee calls the contest, picks each
 // side's skill and modifiers, and decides whether an inconclusive contest goes
 // on. In an ordinary contest each side makes a normal skill check: a success
