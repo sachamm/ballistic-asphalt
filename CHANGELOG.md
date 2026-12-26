@@ -35,6 +35,11 @@
   stopped partway through drawing, Import Data and a player's copy of a
   vehicle failed on its funds ledger, and the lock on a built vehicle did not
   apply to a player's import.
+- A brushcutter can no longer be fitted with a ramplate (Classic p. 57). A
+  vehicle already built with both keeps them.
+- A vehicle's size modifier now follows the facing you pick as the target,
+  not the arc you fire from (Classic p. 27). Shots at a turret, searchlight,
+  cargo rack or satellite station still go by where you fire from.
 - New world setting, off by default: concussion from rams (Classic
   pp. 21-22, optional rule). Everyone in a vehicle that collides rolls two
   dice against its speed change, and a low roll stuns them.
