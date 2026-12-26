@@ -213,6 +213,8 @@ test("an unpowered jammer cannot take a firing action or block radar",async()=>{
   const start=()=>command("switchJammer",f.b,{person:f.q.id,on:true});
   f.b.system.power.value=0;
   await assert.rejects(start(),/needs power/);
+  f.b.system.power.value=0.5;
+  await assert.rejects(start(),/needs power/);
   f.b.system.power.value=10;
   const plant=f.b.items.contents.find(item=>item.system.kind==="plant");
   plant.system.gas={engine:"gas200"};
@@ -223,6 +225,20 @@ test("an unpowered jammer cannot take a firing action or block radar",async()=>{
   f.b.items.at(-1).system.durability.value=0;
   assert.equal(jammerOn(f.b,encounter()),false);
   assert.match(String(await f.fire()),/the missile is away/);
+});
+
+test("a refused meter update calls for manual correction without replaying phase effects",async()=>{
+  const f=await field("radarMissile",25,{targetParts:["radarJammer"]});
+  await command("switchJammer",f.b,{person:f.q.id,on:true});
+  const update=f.b.update;
+  f.b.update=async function(patch,...args){
+    if(patch["system.turnState.jammerUse"])return null;
+    return update.call(this,patch,...args);
+  };
+  assert.match(String(await phases(1)),/check jammer use with the GM/);
+  assert.equal(encounter().phase,2);
+  f.b.items.contents.find(item=>item.system.kind==="radarJammer").system.durability.value=0;
+  assert.match(String(await phases(1)),/device is out of service/);
 });
 
 test("a cancelled jammer debit leaves the minute available to retry",async()=>{

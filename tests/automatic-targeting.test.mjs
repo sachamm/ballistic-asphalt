@@ -356,6 +356,21 @@ test("a detector distinguishes a tracking lock from missile guidance and ignores
   }
 });
 
+test("a jamming receiver stays silent even when automatic targeting gets through",async()=>{
+  const f=await field(20,{sensor:"atadRadar",theirs:["radarJammer","radarDetector"]});
+  await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:6});
+  await command("build",f.a);await command("build",f.b);
+  await command("start");
+  await command("switchJammer",f.b,{person:f.q.id,on:true});
+  await phases(1);
+  f.place(5);
+  const Base=globalThis.Roll,rounds=f.weapon.system.ammunition.value;
+  globalThis.Roll=class extends Base {async evaluate(){await super.evaluate();this.total=5;return this;}};
+  try{assert.doesNotMatch(String(await phases(1)),/radar detector sounds/);}
+  finally{globalThis.Roll=Base;}
+  assert.equal(f.weapon.system.ammunition.value,rounds-1);
+});
+
 test("in play a radar sensor is hidden from by a working jammer, and does nothing while its own vehicle jams",async()=>{
   const f=await field(20,{sensor:"atadRadar",theirs:["radarJammer"]});
   await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:6});

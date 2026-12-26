@@ -13,6 +13,10 @@
   locks. The jammer now uses one power unit per minute of active play and
   switches off when its supply runs out. The vehicle sheet shows elapsed use.
 
+- A timed firing switch starts automatic fire at a chosen turn and phase or
+  after a delay. Choose a shot count or let the weapon run until empty.
+  Skipped shots leave the count unchanged.
+
 - Bulk ammunition boxes (Compendium, p. 88) can now also hold up to 12
   grenade-equivalents of extra hand-weapon magazines. Buy magazines into a box
   from Campaign service between encounters; anyone aboard can take a magazine

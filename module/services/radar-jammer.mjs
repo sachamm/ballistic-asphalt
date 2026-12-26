@@ -7,7 +7,7 @@ import {jammerTick,jammerFitted,jammerRecordOn,jammerRefusal} from "../rules/gui
 import {confirmedWrite} from "./evening-out.mjs";
 
 // A gas engine supplies the jammer through a laser battery (p. 83).
-export const jammerPowered=actor=>!actor.system.destroyed&&actor.system.power?.value>0&&beamPowerWorking(actor.items.contents);
+export const jammerPowered=actor=>!actor.system.destroyed&&actor.system.power?.value>=1&&beamPowerWorking(actor.items.contents);
 export const jammerOn=(actor,state)=>Boolean(actor?.type==="vehicle"&&state?.id&&jammerRecordOn(actor.system.turnState?.jammer,state.id)&&jammerFitted(actor.items.contents)&&jammerPowered(actor));
 
 // Keep the meter apart from the switch so that switching off cannot erase
@@ -17,7 +17,7 @@ export async function settleJammer(actor,state) {
   if(!jammerRecordOn(local?.jammer,state.id))return [];
   const active=jammerOn(actor,state),tick=active?jammerTick(local.jammerUse,state):null;
   if(active&&!tick)return [];
-  const cost=tick?.cost??0,remaining=actor.system.power?.value-cost,stop=!active||remaining===0;
+  const cost=tick?.cost??0,remaining=(actor.system.power?.value??0)-cost,stop=!active||remaining<1;
   const patch={};
   if(tick)patch["system.turnState.jammerUse"]=tick.meter;
   if(cost)patch["system.power.value"]=remaining;
@@ -27,10 +27,15 @@ export async function settleJammer(actor,state) {
     return (!tick||(saved?.encounter===state.id&&saved.through===tick.meter.through&&saved.phases===tick.meter.phases))&&
       (!cost||actor.system.power.value===remaining)&&(!stop||actor.system.turnState?.jammer==null);
   });
-  if(!result.saved)throw new Error("Radar jammer use was not confirmed saved. Check the vehicle's power and jammer before advancing.");
+  if(!result.saved) {
+    const expected=[tick&&("meter "+tick.meter.phases+" phases through phase stamp "+tick.meter.through),
+      cost&&("power "+remaining),stop&&"jammer off"].filter(Boolean);
+    throw new Error("Radar jammer use was not confirmed saved. Check and correct by hand to "+expected.join(", ")+".");
+  }
   const reports=[];
   if(cost)reports.push(actor.name+": radar jammer used one power unit for a minute of operation.");
-  if(stop)reports.push(actor.name+": radar jammer shut down without a working supply.");
+  if(stop)reports.push(actor.name+(jammerFitted(actor.items.contents)
+    ?": radar jammer shut down without a working supply.":": radar jammer shut down because the device is out of service."));
   return reports;
 }
 
