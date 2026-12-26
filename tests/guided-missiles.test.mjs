@@ -105,6 +105,8 @@ test("in play a radar-guided missile is not rolled for at firing; it flies 4 inc
   // Dice 6, a stationary target +1, a car from the rear -1, no range, no skill, no computer: 6 against the 6 set above.
   assert.deepEqual(modifiers(report),{stationaryTarget:1,speed:0,location:0,size:-1,visibility:0,other:0,closeRange:0});
   assert.match(report,/total 6 vs 6: hit/);
+  const credited=encounter().fight.now;
+  assert.deepEqual(credited.vehicles.find(entry=>entry.key===f.b.uuid).foe??credited.origins[0],{vehicle:f.a.uuid,person:f.p.uuid,skill:"gunnery",hand:false,...(credited.origins.length?{}:{aboard:[f.q.uuid]})},"the launcher is credited (issue #590)");
   assert.equal(encounter().missiles.length,0);
   assert.equal(f.weapon.system.ammunition.value,0,"nothing more is spent on arrival");
 });

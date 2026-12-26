@@ -38,18 +38,18 @@
 - The personal equipment and tripod weapon lists have a search box, like the
   vehicle equipment list.
 
+- At the end of a fight the game works out what everyone earned: skill points,
+  general points, prestige and confirmed kills, with the bonus for a new ace
+  (Classic pp. 38-39, 41-43). A window shows the GM the list and why each award
+  is there. The GM can correct what happened, leave an award out or add one, and
+  records it all with one button. The TV crew roll for a road fight is made when
+  the encounter ends. A fight can also be recorded later, from "Fight awards" on
+  a sheet, or dropped. Earlier confirmed kills can be entered in the campaign
+  record. Totals already on a character stay as they are.
+
 - Optional rule, off by default: people on foot can look for cover in open
   ground (AADA Atlas 4 p. 54). One die gives up to -4 to fire at them until they
   leave that square, and looking carefully slows them for the turn.
-
-- The rules for what a fight earns are in: when a vehicle counts as beaten and by
-  whom, the skill points, and the prestige (Classic pp. 38-39, 41-43). The game
-  does not use them in play yet; the GM still enters awards by hand.
-
-- A fight now keeps a record of what its awards depend on: who drove and fired,
-  who attacked whom, and whose hit beat each vehicle or downed each person on
-  foot. Hits from mines, dropped fields, clouds and missiles are credited to
-  whoever launched them. Nothing is shown or awarded from it yet.
 
 - Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
   cage", and every buy list shows the book and page after the name. A search

@@ -13667,8 +13667,7 @@ Tests: `tests/tinted-windows.test.mjs`.
 ## Awards after a fight: kills, skill points and prestige (Classic 2014 pp. 38-39, 41-43; issue #590)
 
 Read from the page images. `module/rules/fight-awards.mjs` works out the awards from the facts of a finished fight.
-Recording those facts in play, and the GM's one-step entry of the awards, are separate steps of the same issue. Until
-they are in, the GM still enters awards by hand.
+The encounter keeps those facts as it goes, and the GM checks and records the result in one step (both below).
 
 **When a vehicle is beaten.** It can neither move nor fire, it gives up, or its crew abandons it. One that can still do
 either is not beaten, and neither is one that gets away. The people in it need not be hurt. Putting down someone on
@@ -13742,6 +13741,24 @@ carries `by`, who laid it.
 14. Someone who gets back into the vehicle has not left it, and one that is working again is no longer beaten.
 
 Tests: `tests/fight-record.test.mjs`.
+
+**Recording the awards** (`module/rules/fight-proposal.mjs`, `module/services/fight-awards.mjs`,
+`module/sheets/fight-awards-window.mjs`). Ending an encounter with a fight in it opens the GM's window. It shows each
+award with its reason. The GM can change the kind of fight, whether it was seen, the sides, how each vehicle or person
+came out and who gets the credit, and the awards follow. Single awards can be left out, and the ones only the table can
+judge added. One button writes every world character in one batch, each with a campaign entry that names the fight; then
+the report is removed. A repeat after a failed save skips whoever has that entry. Confirmed kills are counted from the
+campaign entries, so characters need no new field.
+
+15. A scene with arena walls is an arena; any other fight is a road fight unless the GM says otherwise.
+16. The TV crew roll is made once, as the encounter ends, and kept. The GM may change the chance or the answer, not the
+    roll.
+17. A vehicle the GM marks as having surrendered goes to the last foe that struck it, unless the GM names another.
+18. Kills from before the game kept count are entered by the GM. They count toward an ace but bring no prestige.
+19. A confirmed kill needs a fight that counts for prestige.
+20. The last ten unrecorded fights are kept.
+
+Tests: `tests/fight-proposal.test.mjs`.
 
 ## A vehicle and the field it has just laid (Compendium, second edition, 1990, pp. 79 and 85; issue #27)
 
