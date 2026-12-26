@@ -3,6 +3,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {construction} from "../module/rules/construction.mjs";
+import {interiorComponents} from "../module/rules/grenade-interior.mjs";
 import {responseWeapon} from "../module/rules/laser-web.mjs";
 import {vehicleArc} from "../module/rules/vehicles.mjs";
 import {reopened} from "./support/data-model.mjs";
@@ -19,6 +20,10 @@ test("the standing fitting and optional shield add to the weapon, taking no extr
   }
   for(const items of [[weapon()],[weapon(),weapon(),PRESETS.sunroof],...[{spaces:3},{quantity:2},{mount:"turret"},{weaponCover:true},{componentArmor:{max:1}},{podSide:"left"},{tripodShield:{max:11}}].map(change=>[PRESETS.sunroof,weapon(change)])])
     assert.match(construction({items}).errors.join(),/standing mount/);
+});
+test("an interior grenade reaches the body gun but not the exposed standing weapon",()=>{
+  const inside=weapon({pintle:false,durability:{value:2}}),outside=weapon({durability:{value:2}});
+  assert.deepEqual(interiorComponents([inside,outside]),[inside]);
 });
 test("the half circle turns with the vehicle and includes both edges",()=>{
   const arc=(x,y,pintle=true)=>vehicleArc({x:0,y:0,rotation:90},{x,y},"right","midsize",{pintle});
