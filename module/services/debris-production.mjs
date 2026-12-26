@@ -517,14 +517,14 @@ export const explosionDebrisNote=name=>`${name} exploded: drop five debris count
 // source, so neither a retry nor a re-run after a discard scatters twice.
 const scatterSources=(state,uuid)=>Array.from({length:SCATTER_COUNT},(_,index)=>`${state.id}:explosion:${uuid}:${index}`);
 // Foundry's own uniform source when present; a value outside [0, 1) is not trusted.
-function uniformDraw() {
+export function uniformDraw() {
   let value=NaN;
   try{value=CONFIG?.Dice?.randomUniform?.();}catch{value=NaN;}
   return typeof value==="number"&&value>=0&&value<1?value:Math.random();
 }
 const tokenLevel=token=>token.toObject?.(true)?.level??token.level??null;
 // The playable board in inches (Foundry token coordinates include padding).
-function boardInches(scene,scale) {
+export function boardInches(scene,scale) {
   const rect=scene.dimensions?.sceneRect;
   const board=rect?.width&&rect?.height?{x:rect.x??0,y:rect.y??0,width:rect.width,height:rect.height}:scene.width&&scene.height?{x:0,y:0,width:scene.width,height:scene.height}:null;
   return board&&{x:board.x/scale,y:board.y/scale,width:board.width/scale,height:board.height/scale};

@@ -92,6 +92,9 @@ test("exposed cycle and open-top riders take blast and needle damage while enclo
   assert.equal(openTopThermal.fireModifier, 2);
   assert.equal(openTopThermal.burnDuration, 1);
 
+  for(const payload of ["fragmentation","thermal","smokeFire"]){
+    assert.equal(exposedRiderGrenadeEffect({payload,riderKind:"cycle",distance:0.25,roll:5}).damage,0);
+  }
   const coveredCycle = exposedRiderGrenadeEffect({payload: "fragmentation", riderKind: "cycle", distance: 1, cover: "solid", roll: 6});
   assert.equal(coveredCycle.damage, 0);
   assert.equal(coveredCycle.roll, null);

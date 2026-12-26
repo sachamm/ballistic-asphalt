@@ -15,7 +15,8 @@ export function readBreaches(entries) {
     for(const value of [x,y,angle])finite(value,"Wall opening");
     finite(width,"Wall opening width",{min:EPS});
     if(entry.faceAngle!==undefined)finite(entry.faceAngle,"Wall impact face");
-    return {x,y,angle,width,...(entry.faceAngle===undefined?{}:{faceAngle:entry.faceAngle})};
+    if(entry.run!==undefined)finite(entry.run,"Building wall",{min:0,max:3,integer:true});
+    return {x,y,angle,width,...(entry.run===undefined?{}:{run:entry.run,...(entry.double===true?{double:true}:{})}),...(entry.faceAngle===undefined?{}:{faceAngle:entry.faceAngle})};
   });
 }
 
