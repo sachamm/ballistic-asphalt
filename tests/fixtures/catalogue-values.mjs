@@ -300,6 +300,14 @@ export const VEHICLE_ENTRIES=[
     rocketTraining:[100,100,1,2,9,"0",1,0,0],
     rocketPodTraining:[225,150,2,3,9,"0",1,0,0]
   }},
+  {publication:"compendium-2e-1990",page:85,rows:{
+    armoredCooler:[250,50,2,20],
+    armoredSmallCooler:[100,30,1,10]
+  }},
+  {publication:"compendium-2e-1990",page:86,rows:{
+    smallSafe:[150,20,1,30],
+    largeSafe:[700,150,4,30]
+  }},
   {publication:"compendium-2e-1990",page:91,rows:{
     soundSystem:[1000,100,1,2]
   }},

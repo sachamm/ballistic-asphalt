@@ -11736,3 +11736,33 @@ damage for each die, no area effect, and it cannot guide rockets.
 
 Saved worlds are unchanged: these are new catalogue entries and one new optional flag. Tests:
 `tests/pulse-lasers.test.mjs`.
+
+## Armored coolers and small safes (Compendium, second edition, 1990, pp. 85-86; issue #27)
+
+Read from the page images. Four cargo boxes with damage points of their own, entered as carried gear:
+
+| Key | Our name | Price | Weight | Spaces | DP | Page |
+| --- | --- | --- | --- | --- | --- | --- |
+| `armoredCooler` | Armored drinks cooler | $250 | 50 lb | 2 | 20 | 85 |
+| `armoredSmallCooler` | Armored small cooler | $100 | 30 lb | 1 | 10 | 85 |
+| `smallSafe` | Small strongbox | $150 | 20 lb | 1 | 30 | 86 |
+| `largeSafe` | Large strongbox | $700 | 150 lb | 4 | 30 | 86 |
+
+- **Fireproof.** The page calls all four fireproof. A vehicle fire, which takes a point from every other part each
+  turn, does not burn them (`fireproofCase` in `module/rules/fire-insulation.mjs`). An explosion still destroys
+  them, as it does an insulated part.
+- **What is inside** is for the players and the GM to track: the system has no record of what a vehicle's cargo box
+  holds. The page's sizes, for reference: the small safe holds half a space (or 3 grenade-equivalents) of small
+  things, the large one 2 spaces.
+
+**Readings, for Sacha to confirm.**
+- The safes' "30 points of armor" are entered as 30 DP of the box, like the coolers' printed DP.
+- Flame weapons damage the boxes as they do any other part. Fireproof here means the vehicle's own fire does not
+  burn them, which is what fireproof armor means elsewhere in the rules.
+
+**Not entered.** The cargo safe (p. 85) weighs 12,000 lb and takes 15 spaces, so it fits only the large vehicles of
+#28; its refrigeration, air supply and self-destruct options wait with it. A cooler as a float for people in the
+water is not modelled.
+
+Saved worlds are unchanged: four new catalogue entries and one new optional flag. Tests:
+`tests/compendium-carried-gear.test.mjs`.
