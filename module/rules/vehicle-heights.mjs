@@ -34,7 +34,7 @@ export const bodyHeightFeet=body=>typeof body==="string"&&Object.hasOwn(BODY_HEI
 export function firingHeightFeet({pedestrian=false,mount="",body}={}) {
   if(pedestrian)return PERSON_HEIGHT_FT;
   const height=bodyHeightFeet(body);
-  return mount==="turret"?height:height/2;
+  return mount==="turret"||mount==="turretBack"?height:height/2;
 }
 /**
  * Feet above its counter of the point a shot is aimed at: the roof when a vehicle's turret is the target, half the

@@ -6,7 +6,7 @@
 // The service stays authoritative; this never permits or blocks a command.
 import {spendShot,rocketPodSize} from "./combat.mjs";
 import {ammunitionSupply} from "./ammunition.mjs";
-import {requireWeaponMount} from "./turrets.mjs";
+import {requireWeaponMount,isTurretMount} from "./turrets.mjs";
 import {installedWorking,beamPowerWorking,beamPowerRefusal,DROPPED_KINDS} from "./equipment.mjs";
 import {shotPower} from "./twin-laser.mjs";
 
@@ -54,6 +54,6 @@ function shotRemedy(message,data,energy) {
 // fire off is always offered; the crew member's turn is checked when sent.
 export function vehicleWeaponAutomaticBlocker({weapon}) {
   const data=weapon.system;
-  if(data.mount==="turret"&&!data.automatic)return blocker("A rotating mount cannot use automatic fire.","Fire this weapon by hand instead.");
+  if(isTurretMount(data.mount)&&!data.automatic)return blocker("A rotating mount cannot use automatic fire.","Fire this weapon by hand instead.");
   return null;
 }

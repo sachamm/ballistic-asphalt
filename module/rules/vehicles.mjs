@@ -28,7 +28,7 @@ export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide
   if(onSidecar)return sidecarArc(source,target,mount,sidecarSide);
   // A weapon on a long vehicle fires through the arc of the place it is mounted on (Compendium 1990 pp. 59, 64):
   // the front, the rear, or the front or back half of a side.
-  if(isLongBody(body)&&mount!=="turret"){const size=counterSize(body);return longCounterArcs(longCounterOffset(source,target),{length:size.height,width:size.width}).includes(mount);}
+  if(isLongBody(body)&&mount!=="turret"&&mount!=="turretBack"){const size=counterSize(body);return longCounterArcs(longCounterOffset(source,target),{length:size.height,width:size.width}).includes(mount);}
   const family=vehicleFamily(body);
   if(family==="cycle"&&!["front","rear"].includes(mount))return false;
   return inArc(source,target,mount)||(family==="trike"&&["left","right"].includes(mount)&&inArc(source,target,"front"));

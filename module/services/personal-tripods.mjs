@@ -21,7 +21,7 @@ import {shotHeightModifier} from "./aim-height.mjs";
 import {inArc,targetBearing,rayIntersection,counterCorners,movementPreview} from "../rules/geometry.mjs";
 import {isLongBody,longAim} from "../rules/armor-locations.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
-import {exposedTurret} from "../rules/turrets.mjs";
+import {BACK_TURRET,TURRET_MOUNTS,aimedTurretPlace,turretFace} from "../rules/turrets.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {
   tripodItem,tripodMagazineItem,tripodBatteryItem,tripodGearItem,chargedTripodBatteries,tripodModes,
@@ -318,7 +318,9 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       }
       const tire = part === "tire" ? finite(payload.tire ?? 0, "Tire", {min: 0, max: target.actor.system.tires.length - 1, integer: true}) : undefined;
       const waterTire = tire === undefined ? 0 : tireWaterTargeting(target, {tokenPose},tire).modifier;
-      if (part === "turret" && !exposedTurret(target.actor.items.contents)) throw new Error("The target has no exposed installed turret.");
+      // Which of a bus's two turrets: the one named, or the first that can be seen.
+      const turretAimed = part === "turret" ? aimedTurretPlace(target.actor.items.contents, payload.turretPlace === undefined ? undefined : choice(payload.turretPlace, TURRET_MOUNTS, "turret")) : null;
+      if (part === "turret" && !turretAimed) throw new Error(payload.turretPlace === BACK_TURRET ? "The target has no exposed turret toward the back of its top." : "The target has no exposed installed turret.");
       const speed = carrier ? Math.abs(carrier.system.speed) : pedestrianSpeed(actor.system);
       const targetSpeed = person ? pedestrianSpeed(target.actor.system) : Math.abs(target.actor.system.speed);
       const firerArc = facing(second, first);
@@ -374,7 +376,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         if (Number.isFinite(distance)) burstPoint = movementPreview(ray, {distance});
       }
       const sidecarSplit = !person && isCycleBody(target.actor.system.design.body) && Boolean(target.actor.system.design.sidecar && target.actor.system.sidecar?.attached) && tire === undefined && part !== "turret" && onSidecarSideStrictly(target.actor.system.sidecar.side, targetBearing(second, first));
-      return {target, person, part, side, tire, second, range, ray, crossedCloud, sustained, modifiers, burstPoint, sidecarSplit, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
+      return {target, person, part, side, tire, second, range, ray, crossedCloud, sustained, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
     };
     const shot = aim(target);
     // Projected spikes don't carry on, as for a vehicle's.
@@ -386,7 +388,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   const planKey = ({shot, carry}) => JSON.stringify([shot, carry].map(entry => entry && {...entry, target: entry.target?.uuid}));
   // Every die for `count` attacks on one target, rolled before anything is written.
   const training = trainingRound(data);
-  const strike = async ({target, person, part, side, tire, second, range, crossedCloud, modifiers, burstPoint, sidecarSplit, travelHeading}, count) => {
+  const strike = async ({target, person, part, side, tire, second, range, crossedCloud, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading}, count) => {
     const attacks = [];
     for (let i = 0; i < count; i++) {
       attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range, maxRange}));
@@ -414,11 +416,12 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
           actorUuid: target.actor.uuid,
           weapon: true,
           ...(softOnly(data) ? {softOnly: true} : {}),
-          side: part === "turret" ? "top" : side,
+          side: part === "turret" ? turretFace(target.actor.system.design.body, turretAimed) : side,
           sidecar: hitSidecar,
           tire,
           wheelDamage: tire !== undefined,
           turret: part === "turret",
+          ...(turretAimed === BACK_TURRET ? {turretPlace: BACK_TURRET} : {}),
           amount,
           dice: damage.dice,
           laser: energy,

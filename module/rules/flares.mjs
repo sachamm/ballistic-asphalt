@@ -27,7 +27,7 @@ const whole=record=>record?.whole===true;
 // Whether an illumination shell lights the scene these records come from.
 export const areaLit=(records,state)=>(records??[]).some(record=>whole(record)&&flareBurning(record,state));
 // Why an illumination launcher cannot be installed as it is, or "": it goes on top, in a turret or not.
-export const areaLightMountError=data=>areaLightShell(data)&&!["top","turret"].includes(data.mount??"front")?"An illumination launcher is mounted on top, in a turret or beside one.":"";
+export const areaLightMountError=data=>areaLightShell(data)&&!["top","turret","turretBack"].includes(data.mount??"front")?"An illumination launcher is mounted on top, in a turret or beside one.":"";
 const valid=record=>Boolean(record)&&[record.x,record.y,record.radius,record.expiresPhase].every(Number.isFinite)&&record.radius>0;
 // Whether a flare is still burning: only in the encounter it was fired in, until its last phase.
 export const flareBurning=(record,state)=>whole(record)?record.encounter===(state?.id??null):valid(record)&&record.encounter===(state?.id??null)&&phaseStamp(state)<record.expiresPhase;
