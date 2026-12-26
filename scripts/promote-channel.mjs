@@ -25,12 +25,30 @@ export function compareVersions(a,b) {
   return preA.length-preB.length;
 }
 
+/**
+ * Whether Foundry v14 would offer `next` to someone who has `current`. Foundry compares
+ * the text between dots, numerically only when both sides are numbers. "0" therefore
+ * sorts before "0-alpha", and 0.2.0 is not offered to anyone on 0.2.0-alpha.1.
+ */
+export function foundryOffersUpdate(next,current) {
+  const a=next.split("."),b=current.split(".");
+  for(let i=0;i<a.length;i++) {
+    if(b[i]===undefined)return true;
+    if(a[i]===b[i])continue;
+    const numberA=Number(a[i]),numberB=Number(b[i]);
+    if(!Number.isNaN(numberA)&&!Number.isNaN(numberB)&&numberA!==numberB)return numberA>numberB;
+    return a[i]>b[i];
+  }
+  return false;
+}
+
 /** Return where the manifest belongs, or throw when it must not go there. */
 export function channelTarget(manifest,stage,current) {
   const repository=/^https:\/\/github\.com\/([^/]+\/[^/]+)$/.exec(manifest.url)?.[1],channel=/\/channels\/(testing|stable)\//.exec(manifest.manifest)?.[1];
   const plan=releaseLinks({repository,channel,version:manifest.version,stage});
   if(manifest.id!=="ballistic-asphalt"||manifest.manifest!==plan.manifest||manifest.download!==plan.download)throw new Error("The manifest's identity or update links do not match its version and channel.");
   if(current&&compareVersions(manifest.version,current.version)<=0)throw new Error(`The ${channel} channel already offers ${current.version}. Publish a newer version instead of replacing it.`);
+  if(current&&!foundryOffersUpdate(manifest.version,current.version))throw new Error(`Foundry would not offer ${manifest.version} to anyone who has ${current.version}, because it does not see that version as newer. See docs/release-automation.md.`);
   return {path:`channels/${channel}/system.json`,plan};
 }
 

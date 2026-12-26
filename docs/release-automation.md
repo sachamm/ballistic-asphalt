@@ -87,5 +87,7 @@ channel's root manifest be copied into its channel path and committed. Preserve
 the other channel. `node scripts/promote-channel.mjs <candidate-directory>` makes that
 edit in the worktree. It first repeats `check-publishable.mjs`, then downloads the
 public archive and matches its checksum.
-It refuses an older or equal version. Keep prior public release assets immutable. Remote hosting,
+It refuses an older or equal version, and one Foundry would not offer as an update.
+Foundry sorts `0.2.0` before `0.2.0-alpha.1`, so testers on that alpha would never be
+offered `0.2.0`; `0.2.1` works. It also sorts `0.2.10-alpha.1` before `0.2.9-alpha.1`. Keep prior public release assets immutable. Remote hosting,
 draft creation, public publication and channel promotion remain deliberate actions.
