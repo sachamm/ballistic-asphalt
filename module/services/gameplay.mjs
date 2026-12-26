@@ -93,7 +93,7 @@ import {SNOW_TIRE_SOURCE,snowPatchHazard} from "../rules/snow-tires.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {ejectPods} from "./pod-ejection.mjs";
 import {targetRack,damageRack,loadRack} from "./cargo-racks.mjs";
-import {addGrenadeBox,struckBoxes,takeGrenadeFromBox} from "./grenade-box.mjs";
+import {addGrenadeBox,struckBoxes,takeGrenadeFromBox,tellGm} from "./grenade-box.mjs";
 import {boxesAboard,boxSentence,burningBoxText,reachableBoxes,struckBoxText} from "../rules/grenade-box.mjs";
 import {targetStation,damageStation,deployStation} from "./earth-station.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
@@ -1765,7 +1765,7 @@ async function hazardOnce(actor,progress,due,run,hazard=false) {
 // occupants take their own queued personal hits.
 async function damageInterior(actor,hit,progress) {
   // A box of grenades inside has no DP to lose (Classic p. 34; #16): the GM decides what the blast does to it.
-  const boxNote=boxSentence(struckBoxText(reachableBoxes(actor.items.contents)));
+  const inside=reachableBoxes(actor.items.contents),boxNote=tellGm(actor,inside,boxSentence(struckBoxText(inside)));
   const amount=finite(hit.amount,"Damage",{min:1,max:6,integer:true});
   if(stepDone(actor,progress,"interior")!==undefined) {
     const kept=stepResult(progress,"interior");
@@ -1947,8 +1947,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     await stepUpdate(actor,progress,"damage",update,`${actor.name}: this hit's damage`,undefined,progress?stepBase(actor,target=>hitFacts(hitInputs(target,hit,state))):null);
     if(!progress&&items.length)await actor.updateEmbeddedDocuments("Item",plan.items.map(entry=>({_id:entry.id,...Object.fromEntries(Object.entries(entry.to).map(([field,value])=>[ITEM_PATHS[field],value])),...gasPaths.get(entry.id)})));
   }
-  const injuryReports=[],boxes=struckBoxText(struckBoxes(actor,plan.result.events));
-  if(boxes)injuryReports.push(boxes);
+  const injuryReports=[],boxes=struckBoxes(actor,plan.result.events);
+  if(boxes.length)injuryReports.push(tellGm(actor,boxes,struckBoxText(boxes)));
   for(const {id,received,kit,vest,jacket} of record.crew??[]) {
     const person=game.actors.get(id);
     if(!person) {
@@ -2511,7 +2511,7 @@ async function advancePhase(user,payload) {
         return {_id:item.id,"system.durability.value":fire.exploded?0:Math.max(0,item.system.durability.value-1),...(fire.exploded&&item.system.componentArmor?.value?{"system.componentArmor.value":0}:{}),...(item.system.rocketPod?{"system.rockets":fire.exploded?0:Math.max(0,item.system.rockets-(item.system.durability.value>0?2:0))}:{})};
       }));
       for(const person of occupants(actor,state))summaries.push(await injurePerson(person,1,state,{vehicleFire:!fire.exploded,cause:fire.exploded?"vehicle explosion":"vehicle fire",fatal:fire.exploded}));
-      const boxes=burningBoxText(actor.name,boxesAboard(actor.items.contents));if(boxes)summaries.push(boxes);
+      const boxes=boxesAboard(actor.items.contents);if(boxes.length)summaries.push(tellGm(actor,boxes,burningBoxText(actor.name,boxes)));
     }
     const plant=actor.items.find(item=>item.system.kind==="plant");
     // A rider's 2.5 mph push (Classic p. 14) is not engine-driven, so only a

@@ -2,7 +2,7 @@
 // The cargo box of twelve grenades in play (Classic 2014, p. 34; issue #16): packing one between encounters, and
 // anyone aboard taking one grenade out, which takes their turn. The box is on the vehicle and the grenade on the
 // character, so they are two writes: the grenade leaves the box first, and goes back if it cannot be given.
-import {boxGrenade,boxContents,boxesAboard,expandBoxRounds,grenadeBoxItem,reachableBoxes,roundsWithout,roundLabel,vehiclesAboard,GRENADE_BOX_KIND} from "../rules/grenade-box.mjs";
+import {boxGrenade,boxContents,boxDetails,boxesAboard,expandBoxRounds,grenadeBoxItem,reachableBoxes,roundsWithout,roundLabel,vehiclesAboard,GRENADE_BOX_KIND} from "../rules/grenade-box.mjs";
 import {conscious} from "../rules/personal-effects.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
@@ -41,19 +41,20 @@ function boxAccess(person,{vehicleUuid,itemId,round},state) {
   if(!box)throw new Error("Choose a box of grenades packed inside the vehicle.");
   const rounds=roundsWithout(box,round),grenade=boxGrenade(round),limit=personalCarryLimit(person.system);
   if(personalLoad([...person.items.contents,grenade],limit)>limit)throw new Error(`Make room in the carried load for the grenade; the limit is ${limit} GE.`);
-  return {vehicle,box,rounds,grenade};
+  return {vehicle,box,rounds,grenade,label:roundLabel(round)};
 }
 const holds=(box,contents)=>JSON.stringify(box.system.grenadeRounds??[])===JSON.stringify(contents.grenadeRounds)&&["weight","spaces","cost"].every(key=>box.system[key]===contents[key]);
 const boxPatch=(box,contents)=>({items:[itemPatch(box,Object.fromEntries(Object.entries(contents).map(([key,value])=>[`system.${key}`,value])))]});
 
 // Moves the grenade across. Throws with nothing changed, or says exactly what is left to put right.
-async function transfer(person,{vehicle,box,rounds,grenade},refresh) {
+async function transfer(person,{vehicle,box,rounds,grenade,label},refresh) {
   const before=Object.fromEntries(["grenadeRounds","weight","spaces","cost"].map(key=>[key,structuredClone(box.system[key])])),after=boxContents(rounds);
   await savePerson(vehicle,boxPatch(box,after),()=>holds(box,after),"taking the grenade out of the box");
   try{await addPersonItem(person,grenade);}
   catch(error) {
     const stuck=await tryPerson(vehicle,boxPatch(box,before),()=>holds(box,before));
-    if(stuck)throw Object.assign(new Error(`${person.name}: ${grenade.name} left the box in ${vehicle.name} but could not be given to them or put back; the GM adds it by hand.`),{committed:true});
+    if(stuck&&!rounds.length)await refreshed(vehicle,refresh);
+    if(stuck)throw Object.assign(new Error(`${person.name}: ${label} left the box in ${vehicle.name} but could not be given to them or put back; the GM adds it by hand.`),{committed:true});
     throw error;
   }
   return rounds.length?"":` The box is empty and no longer takes weight or space.${await refreshed(vehicle,refresh)}`;
@@ -65,7 +66,7 @@ export async function takeGrenadeFromBox(person,payload,state,user,{assertMoveme
   const access=boxAccess(person,payload,state);
   if(!state.active) {
     const note=await transfer(person,access,refresh);
-    return `${person.name}: ${roundLabel(payload.round)} taken from the box in ${access.vehicle.name}.${note}`;
+    return `${person.name}: ${access.label} taken from the box in ${access.vehicle.name}.${note}`;
   }
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+5;
@@ -87,9 +88,14 @@ export async function finishGrenadeBox(person,state,{reset=false,refresh}={}) {
     if(!conscious(person.system))throw new Error("the character is incapacitated");
     const access=boxAccess(person,{vehicleUuid:operation.vehicle,itemId:operation.item,round:operation.round},state);
     const note=await transfer(person,access,refresh);
-    return `${person.name}: ${roundLabel(operation.round)} taken from the box in ${access.vehicle.name}.${note}`;
+    return `${person.name}: ${access.label} taken from the box in ${access.vehicle.name}.${note}`;
   }catch(error){return error.committed?error.message:`${person.name}: no grenade was taken from cargo; ${error.publicMessage??error.message}`;}
 }
 
+// A report line about these boxes is public, so which boxes they are and what they hold go to the GM's own notice.
+export function tellGm(actor,boxes,text) {
+  if(boxes.length)gmNotice(`${actor.name}: decide what happens to ${boxDetails(actor.items.contents,boxes)}.`);
+  return text;
+}
 // The boxes a hit's damage reached, from the hit's own list of struck parts.
 export const struckBoxes=(actor,events)=>boxesAboard(actor.items.contents).filter(item=>events.some(event=>event.id===`item:${item.id}`));

@@ -5693,7 +5693,8 @@ timer at one second until it is set.
   and picks the box passes on, as through an empty cargo space. The GM is told
   after a hit that reaches it, a blast inside the vehicle, damage past the armor of
   a car-top carrier holding it, and each end of turn at which the vehicle takes
-  fire damage. A destroyed cargo rack already asks the GM to place what fell off.
+  fire damage. The chat report is public, so which box it was and what is left in
+  it go to the GM's own notice. A destroyed cargo rack already asks the GM to place what fell off.
 - A box on a cargo rack or in a car-top carrier is outside the body. It has to be
   brought inside, between encounters, before anyone can take a grenade from it.
 

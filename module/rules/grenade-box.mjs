@@ -55,21 +55,25 @@ export function boxGrenade(token) {
   return preset;
 }
 export const roundLabel=token=>{const {type,fuse}=parseGrenadeRound(token);return `${boxGrenade(type).name}${fuse==="impact"?" (impact fuse)":""}`;};
-// The distinct grenades in a box, with how many of each.
+// The distinct grenades in a box, with how many of each. An entry that is no grenade is shown as it is recorded, so
+// that a report or a sheet never fails on it; taking from such a box is refused.
 export function boxCounts(item) {
-  const counts=new Map();for(const token of boxRounds(item))counts.set(token,(counts.get(token)??0)+1);
-  return [...counts].map(([token,count])=>({token,count,label:roundLabel(token)}));
+  const counts=new Map();for(const token of item.system.grenadeRounds??[])counts.set(token,(counts.get(token)??0)+1);
+  return [...counts].map(([token,count])=>{let label=token;try{label=roundLabel(token);}catch{}return {token,count,label};});
 }
 // The sheet's rows: each box on the vehicle that still holds grenades, or that is empty and can be removed.
-const row=item=>({id:item.id,name:item.name,left:(item.system.grenadeRounds??[]).length,contents:boxCounts(item).map(({count,label})=>`${count} ${label}`).join(", ")});
-export const boxPanel=items=>({boxes:items.filter(isGrenadeBox).map(row),types:Object.keys(SUPPORTED_LAUNCHER_GRENADES).join(", ")});
+const boxNumber=(items,item)=>items.filter(isGrenadeBox).findIndex(other=>other.id===item.id)+1;
+const row=(item,items)=>({id:item.id,name:`${item.name}, box ${boxNumber(items,item)}`,left:(item.system.grenadeRounds??[]).length,contents:boxCounts(item).map(({count,label})=>`${count} ${label}`).join(", ")});
+export const boxPanel=items=>({boxes:items.filter(isGrenadeBox).map(item=>row(item,items)),types:Object.keys(SUPPORTED_LAUNCHER_GRENADES).join(", ")});
 // The vehicles this character is aboard, sidecar seat included. An encounter counts only the vehicles in it.
 export function vehiclesAboard(person,state,actors) {
   if(representedOnFoot(person.system,Boolean(state.active)&&state.participants.includes(person.uuid)))return [];
   return personalFiringVehicles(person,state.active?state:{participants:actors.map(actor=>actor.uuid)},actors);
 }
 // What a character aboard can take: every kind of grenade in every box they can reach.
-export const takeRows=vehicles=>vehicles.flatMap(vehicle=>reachableBoxes(vehicle.items.contents).map(item=>({...row(item),vehicleUuid:vehicle.uuid,vehicle:vehicle.name,rounds:boxCounts(item)})));
+export const takeRows=vehicles=>vehicles.flatMap(vehicle=>reachableBoxes(vehicle.items.contents).map(item=>({...row(item,vehicle.items.contents),vehicleUuid:vehicle.uuid,vehicle:vehicle.name,rounds:boxCounts(item)})));
+// Which boxes a report is about, by their number on the vehicle's sheet and what is left in them: for the GM alone.
+export const boxDetails=(items,boxes)=>boxes.map(item=>{const {name,left,contents}=row(item,items);return `${name}: ${left} left (${contents})`;}).join("; ");
 // The line that hands a struck or burning box to the GM; nothing about the box is changed.
 const ruling="GM: decide what happens; nothing is changed automatically.";
 export const struckBoxText=(boxes,place="cargo space")=>boxes.length?`${boxes.length===1?"a box of grenades":`${boxes.length} boxes of grenades`} in the ${place} ${boxes.length===1?"was":"were"} in the way of this damage. ${ruling}`:"";

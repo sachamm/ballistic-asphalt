@@ -3,11 +3,12 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {resetGameplay,driver,vehicle,token,command,phases,scene,saved,owner} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,phases,scene,saved,owner,gmNotices} from "./support/gameplay-fixture.mjs";
 import {expandBoxRounds,boxContents,grenadeBoxItem,boxGrenade,boxCounts,takeRows,vehiclesAboard,struckBoxText} from "../module/rules/grenade-box.mjs";
 import {SUPPORTED_LAUNCHER_GRENADES} from "../module/rules/grenade-launcher.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {execute,encounter} from "../module/services/gameplay.mjs";
+import {struckBoxes} from "../module/services/grenade-box.mjs";
 import {damageCarrier} from "../module/services/car-top-carrier.mjs";
 beforeEach(resetGameplay);
 
@@ -147,6 +148,28 @@ test("damage that reaches the box changes nothing about it and asks the GM to de
   assert.match(report,/a box of grenades in the cargo space was in the way of this damage\. GM: decide/);
   assert.equal(f.box.system.grenadeRounds.length,12);
   assert.doesNotMatch(await command("damage",f.a,{side:"left",amount:1}),/box of grenades/);
+});
+
+test("a hit on one of two boxes tells the GM alone which box it was and what is left in it",async()=>{
+  const f=await car({rounds:["12 smoke"]});await command("addGrenadeBox",f.a,{rounds:["5 flash","7 inert:impact"]});
+  const [first,second]=f.a.items,notices=gmNotices();
+  assert.deepEqual(struckBoxes(f.a,[{id:`item:${second.id}`}]),[second]);
+  await command("start");notices.length=0;
+  const report=await command("damage",f.a,{side:"front",amount:60});
+  // The fixture's component die picks one box.
+  const told=notices.filter(text=>/box \d/.test(text));
+  assert.equal(told.length,1);
+  assert.match(told[0],/box 2: 12 left \(5 Flash charge, 7 Inert practice device \(impact fuse\)\)/);assert.doesNotMatch(told[0],/box 1|Smoke/);
+  assert.doesNotMatch(report,/Flash|Inert|box 2/);
+  assert.equal(first.system.grenadeRounds.length,12);
+});
+
+test("the last grenade, neither given nor put back, still refreshes the vehicle, and is named with its fuse",async()=>{
+  const f=await car();f.box.system.grenadeRounds=["smoke:impact"];f.a.system.initialized=true;
+  const update=f.a.update,writes=[];
+  f.g.createEmbeddedDocuments=async()=>{f.a.update=async function(change){if(change.items)return undefined;writes.push(change);return update.call(this,change);};return [];};
+  await assert.rejects(take(f.g,f,"smoke:impact"),/Smoke capsule \(impact fuse\) left the box/);
+  f.a.update=update;assert.equal(writes.some(change=>"system.topSpeed" in change),true);
 });
 
 test("a blast inside, and damage past a carrier's armor, ask the GM too",async()=>{
