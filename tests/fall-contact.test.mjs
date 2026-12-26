@@ -289,3 +289,8 @@ test("a person hit just past the edge is hit in the air: the road left behind ad
   // D3 from handling 0, with nothing added for the gravel it has left.
   assert.match(over.text,/Faller hits Below.*D3 hazard.*handling -3;/);assert.ok(person.hurt()>0);
 });
+
+test("reversing alone does not bring the impact forward",()=>{
+  const record=fallStartRecord({heightInches:0.5,speed:30,at:{turn:1,phase:1},id:"reverse"});
+  assert.equal(fallImpactDue(record,record.landing,-30),false);assert.equal(fallImpactDue(record,record.landing,-20),true);
+});

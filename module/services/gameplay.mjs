@@ -1238,6 +1238,9 @@ async function fallLanding(actor,token,fall,state,speed) {
     if(fields.length||terrain.length)reports.push(`${actor.name} did not land on its wheels; the GM resolves what is under it: ${[...new Set([...fields,...terrain])].join(", ")}`);
   }
   reports.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:at,to:outcome.end??at,halted:outcome.halted??null}));
+  // A fall does not change the counter's saved elevation, and the ground is read at that elevation.
+  const elevation=counterElevation(token);
+  if(elevation)reports.push(`${actor.name}: its counter is still saved at ${feetText(elevation)} elevation, and the ground under it was read there. If it landed on lower ground the GM sets the counter's elevation and resolves what is under it`);
   return reports;
 }
 // Resolves one road-field contact at its entry pose. Marks the field consumed
@@ -1669,9 +1672,11 @@ async function packBatteryTurn(person,state) {
   }
   return reports;
 }
-async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false}={}) {
-  // The road under a falling vehicle does nothing until it lands (#37).
-  if(actor.system.turnState?.falling!=null)road=false;
+async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false}={}) {
+  // The road under a vehicle in the air does nothing until it lands (#37): it adds nothing to the difficulty or to
+  // the crash roll. `aloft` marks a hit on the move that takes it off the ground, before the fall is saved.
+  if(actor.system.turnState?.falling!=null)aloft=true;
+  if(aloft)road=false;
   // The step's dice: kept before the write and replayed on any retry.
   const dice=stepDice(progress,step,roll);
   await refreshHandlingEquipment(actor);
@@ -1681,7 +1686,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   const facts=target=>({...controlFacts(state,travelHeading,token)(target),oil:oil(),...(road&&difficulty>0?iceFact(token,state,at):{}),brakeControl:installedWorking(target.items.contents,"brakeControl"),...shockFact(target)}),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor);
   // driven: a hazard that needs an able driver, checked after the refresh's wait; one now unable skips it (recorded), unless the step already has dice, a plan or a base.
   if(driven&&!seen.able){if(progress&&["dice","plan","base"].some(kind=>stepResult(progress,`${kind}:${step}`)!==undefined))throw new Error(`${actor.name}: the control check this hit began is no longer due (its driver changed); nothing more was applied. ${RECONCILE}`);if(progress)await keepResult(progress,step,{skipped:true});return "";}
-  const outcome=await controlOutcome(seen,difficulty,table,state,dice,{road,braking,crashModifier,forceCrash,lost,onLoss,inherit,surface,flip,design:actor.system.design}),update=outcome.update;difficulty=outcome.difficulty;
+  const outcome=await controlOutcome(seen,difficulty,table,state,dice,{road,braking,crashModifier,forceCrash,lost,onLoss,inherit,surface,flip,aloft,design:actor.system.design}),update=outcome.update;difficulty=outcome.difficulty;
   if(braking) {
     // Rapid braking is this phase's maneuver, even when control is retained.
     // Persist the effective D once, including weather/oil and working ABS.
@@ -1703,7 +1708,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
 // difference (p. 23) and crash modifier apply to this check only; the handling
 // status written stays relative to the recorded surface, which the move's
 // settle then moves to the surface it ends on.
-async function controlOutcome(seen,difficulty,table,state,dice,{road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,onLoss=null,inherit=true,surface=null,flip=false,design=null}={}) {
+async function controlOutcome(seen,difficulty,table,state,dice,{road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,onLoss=null,inherit=true,surface=null,flip=false,aloft=false,design=null}={}) {
   // Heavy-duty shock absorbers (Compendium 1990 p. 86) take one off a hazard, before the road adds to it. Hazards are
   // the checks on crash table 2; maneuvers, on table 1, are not eased. A hazard brought to D0 has no control roll.
   const shocks=table===2&&!lost?shockedHazard(difficulty,Boolean(seen.shocks)):{difficulty,eased:false};
@@ -1732,9 +1737,9 @@ async function controlOutcome(seen,difficulty,table,state,dice,{road=true,brakin
     onLoss?.();
     if(forceCrash&&check.success)summary+="; tire loss requires a crash result";
     const skill=seen.skill;
-    let crash = crashResult({table,dice: (await dice("2d6")).total,speed: seen.speed,difficulty,skill,modifier:terrainCrashModifier(conditions)+crashModifier});
+    let crash = crashResult({table,dice: (await dice("2d6")).total,speed: seen.speed,difficulty,skill,modifier:(aloft?0:terrainCrashModifier(conditions))+crashModifier});
     if (crash.followup === true) {
-      const followup = crashResult({table: 1,dice: (await dice("2d6")).total,speed: seen.speed,difficulty,skill,modifier:terrainCrashModifier(conditions)+crashModifier});
+      const followup = crashResult({table: 1,dice: (await dice("2d6")).total,speed: seen.speed,difficulty,skill,modifier:(aloft?0:terrainCrashModifier(conditions))+crashModifier});
       // Table two's no-aimed-fire restriction survives a mild table-one roll.
       crash = {...followup,fishtail: crash.angle,firePenalty:crash.firePenalty};
     }
@@ -2178,7 +2183,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   await refreshHandlingEquipment(actor);
   // A hit that carries its own hazard (a pedestrian struck, p. 15) is checked like any road hazard, whoever is at the wheel.
   const own=hit.hazard!==undefined,hazard=own?hit.hazard:hit.collision?0:damageHazard(hit.controlAmount??record.amount,{oversized:isOversizedBody(actor.system.design.body)}),driver=vehicleDriver(actor,state);
-  const control=await hazardOnce(actor,progress,hazard&&(own||driver?.system.health.value>=2),()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,progress,driven:!own,...(hit.aloft?{road:false}:{})}),Boolean(hazard));
+  const control=await hazardOnce(actor,progress,hazard&&(own||driver?.system.health.value>=2),()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,progress,driven:!own,...(hit.aloft?{aloft:true}:{})}),Boolean(hazard));
   return {control,injuryReports,shorted};
 }
 
