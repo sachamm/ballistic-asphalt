@@ -37,7 +37,7 @@ const concealable=item=>item.type==="weapon"||item.type==="component"&&item.syst
 // Ordinary turrets and imitations have the same public row, even when empty.
 // Special mechanisms (pop-up, platform, crewed) keep their own controls.
 const plainTurret=item=>item?.type==="component"&&(item.system?.kind==="fakeTurret"||
-  item.system?.kind==="turret"&&!item.system.manned&&!item.system.rocketPlatform&&!item.system.popUp);
+  item.system?.kind==="turret"&&!item.system.onSidecar&&item.system.location!=="cargo"&&!item.system.manned&&!item.system.rocketPlatform&&!item.system.popUp);
 
 // A weapon record on a vehicle the user may not inspect does not open for them.
 export const weaponConcealedFrom=(item,user)=>vehicleItem(item)&&(concealable(item)||plainTurret(item))&&!canInspectEquipment(item.parent,user);

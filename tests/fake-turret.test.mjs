@@ -32,7 +32,7 @@ test("the empty decoy and any number of imitations add weight and price without 
 });
 
 test("reserve a real roof position without granting weapon capacity",()=>{
-  for(const other of [fake(),item("sunroof"),item("turret1"),item("convertibleTop"),item("gun",{mount:"turret"})])
+  for(const other of [fake(),item("sunroof"),item("turret1"),item("convertibleTop"),item("gun",{mount:"turret"}),item("searchlight",{mount:"turret"})])
     assert.ok(construction({items:[fake(),other]}).errors.length,other.name);
   for(const change of [{mount:"left"},{mount:"turretBack"},{quantity:2},{manned:true},{onSidecar:true},{popUp:true},{universal:true},{capacity:1}])
     assert.equal(construction({items:[fake(change)]}).valid,false,JSON.stringify(change));
@@ -67,6 +67,10 @@ test("a public row and inspection permissions match a regular empty turret",()=>
     return concealEquipmentRows(rows,[part]);
   };
   assert.deepEqual(row(fake()),row(item("turret1")));
+  for(const change of [{onSidecar:true},{location:"cargo"}]) {
+    const part=Object.assign(item("turret1",change),{id:"real"}),rows=[{id:part.id,name:part.name}];
+    assert.deepEqual(concealEquipmentRows(rows,[part]),rows);
+  }
   assert.equal(row(fake())[0].name,"Turret");
   assert.deepEqual(row(fake({durability:{value:0,max:1}})),[]);
   assert.deepEqual(row(fake({location:"cargo"})),[]);
@@ -98,7 +102,7 @@ async function setup(personal="") {
   }
   await command("build",car);
   await command("start");
-  const shoot=()=>command("attack",other,{itemId:w.id,person:enemy.id,tokenUuid:b.uuid,targetUuid:a.uuid,modifier:20,targetType:"turret"});
+  const shoot=(aim={targetType:"turret"})=>command("attack",other,{itemId:w.id,person:enemy.id,tokenUuid:b.uuid,targetUuid:a.uuid,modifier:20,...aim});
   const fire=()=>command(personal,person,{itemId:person.items[0].id,targetUuid:a.uuid,targetType:"turret",modifier:20});
   return {car,other,decoy,pilot,shoot,w,fire};
 }
@@ -122,6 +126,38 @@ for(const mode of ["personalAttack","fireTripod"])test(mode+" can target the rot
   await fire();assert.equal(saved.pending[0].fakeTurret,decoy.id);
   await phases(1);
   assert.equal(decoy.system.durability.value,0);
+  assert.deepEqual(car.system.armor.top,roof);
+});
+
+test("a trike top hit also strikes its exposed imitation",async()=>{
+  const {car,decoy,shoot}=await setup();
+  Object.assign(car.system.design,{body:"trikeMedium",wheels:3});
+  const roof=structuredClone(car.system.armor.top);
+  await shoot({side:"top"});
+  assert.equal(saved.pending[0].fakeTurret,decoy.id);
+  await phases(1);
+  assert.equal(decoy.system.durability.value,0);
+  assert.deepEqual(car.system.armor.top,roof);
+});
+
+test("a hit reduced to zero damage leaves the imitation in place",async()=>{
+  const {car,decoy,shoot}=await setup();
+  const roof=structuredClone(car.system.armor.top);
+  await shoot();
+  saved.pending[0].amount=0;
+  await phases(1);
+  assert.equal(decoy.system.durability.value,1);
+  assert.deepEqual(car.system.armor.top,roof);
+});
+
+test("a removed target cannot stall the queue or redirect the hit",async()=>{
+  const {car,decoy,shoot}=await setup();
+  const roof=structuredClone(car.system.armor.top);
+  await shoot();
+  decoy.system.location="cargo";
+  assert.match(await phases(1),/no longer present/);
+  assert.equal(saved.pending.length,0);
+  assert.equal(decoy.system.durability.value,1);
   assert.deepEqual(car.system.armor.top,roof);
 });
 

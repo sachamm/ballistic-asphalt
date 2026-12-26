@@ -23,7 +23,8 @@ export function pintleHardware(items) {
     errors.push("Fit one standing mount next to a sunroof or convertible top.");
   for(const gun of guns) {
     const d=data(gun),shield=d.tripodShield?.max??0,remaining=d.tripodShield?.value??0;
-    if(!pintleCandidate(gun,items))errors.push("Choose one unlinked, exposed one- or two-space weapon with a front, rear, left or right facing for the standing mount.");
+    if(data(gun).fireInsulated)errors.push("Remove the fire insulation before fitting a standing weapon mount.");
+    else if(!pintleCandidate(gun,items))errors.push("Choose one unlinked, exposed one- or two-space weapon with a front, rear, left or right facing for the standing mount.");
     else if(!Number.isInteger(shield)||shield<0||shield>TRIPOD_GUNSHIELD_MAX_POINTS||!Number.isInteger(remaining)||remaining<0||remaining>shield)
       errors.push("A standing mount gunshield takes zero to ten points.");
     else fittings.push({type:"component",system:{kind:"pintleHardware",location:"equipment",spaces:0,
