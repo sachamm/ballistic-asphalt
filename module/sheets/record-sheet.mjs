@@ -80,6 +80,7 @@ import {plantLabel,plantChoiceLabel,tireLabel,partLabel} from "../services/desig
 import {buyListOrder} from "../rules/buy-list.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
+import { stockDesignChoices } from "../data/stock-designs.mjs";
 import {SUSPENSION_LABELS,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {inventoryRows,serviceLogRows} from "./inventory-rows.mjs";
 import {mechanicRefusal,refitRefusal} from "../rules/refit-access.mjs";
@@ -504,6 +505,7 @@ function recordSheet(Base) {
         },
         clearPreview: function() {this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;clearPreview("Preview cleared. No movement committed.",{status:"cleared"});this._refreshMovementPreview();},
         install: function() {return this._command("preset",{preset:this._input("preset")});},
+        loadStockDesign: function() {return this._command("stockDesign",{design:this._input("stockDesign")});},
         addBeamBattery: function() {return this._command("beamBattery");},
         addBoostBottle: function() {return this._command("boostBottle");},
         hirePitCrew: function() {return this._command("pitCrew",{operation:"hire",count:this._input("pitCrewCount",true),mechanic:this._input("pitCrewSkill",true)});},
@@ -2098,6 +2100,7 @@ function recordSheet(Base) {
         mechanics:game.actors.filter(actor=>actor.type==="driver"&&mechanicRefusal(actor,game.user)===null).map(actor=>({id:actor.id,name:actor.name})),
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
         presets:searchEquipment("","",{allowed:worldPublications()}),
+        ...((stockDesignAllowed=>({stockDesignAllowed,stockDesigns:stockDesignAllowed?stockDesignChoices({allowed:worldPublications()}):[]}))(vehicle&&!state.active&&!document.system.initialized&&!document.system.originalConstruction?.chassis&&mayAddEquipment(document,game.user))),
         service:vehicle?{...document.system.service,log:serviceLogRows(document),salvaged:inventoryRows(document,{sell:refitRefusal(document,game.user)===null&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
         powerSupply:vehicle&&document.system.initialized&&!powerSupplyRefusal(document.system,document.items.contents)?{full:document.system.power.value>=document.system.power.max,cost:rechargeCost({...document.system.power,cells:Boolean(document.system.design.extraCells)}),minutes:rechargeMinutes(Boolean(document.system.design.extraCells),Boolean(document.system.design.highOutputCells)),speed:document.system.topSpeed,sensors:workingSensors(document.items.contents).map(kind=>({kind,label:SENSORS[kind].label,drain:SENSORS[kind].drain}))}:null,
         fuelSupply:vehicle&&document.system.initialized?fuelSupplyView(document.system,document.items.contents):null,

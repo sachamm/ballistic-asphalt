@@ -116,7 +116,11 @@ test("the registered dialog wires the shared state into its context, render and 
     assert.deepEqual(PracticeSetup.DEFAULT_OPTIONS.classes,["ballistic-asphalt"]);
     const app=new PracticeSetup(),f=fixture();app.element=f.root;app.close=async()=>{throw new Error("close failed");};
     await runPracticeRequest(app,()=>{});
-    assert.deepEqual(await app._prepareContext({}),{base:true,practice:{pending:false,sent:true,status:"Practice request sent. The result appears in chat.",error:"",locked:true}});
+    const prepared=await app._prepareContext({});
+    assert.equal(prepared.base,true);
+    assert.deepEqual(prepared.practice,{pending:false,sent:true,status:"Practice request sent. The result appears in chat.",error:"",locked:true});
+    assert(Array.isArray(prepared.designs)&&prepared.designs.length>0);
+    assert.equal(prepared.designs.filter(entry=>entry.selected).length,1);
     const rerendered=fixture();app.element=rerendered.root;await app._onRender({},{});assert.equal(rerendered.button.disabled,true);
     app._onClose({});assert.equal(app.closed,1);assert.equal((await app._prepareContext({})).practice.locked,false);
   } finally {if(previous===undefined)delete globalThis.foundry;else globalThis.foundry=previous;}
