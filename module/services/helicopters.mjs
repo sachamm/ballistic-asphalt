@@ -305,8 +305,9 @@ async function applyCrashTable4({actor, heli, speed, difficulty, skill = 0, modi
   return {result, rotorResult, grounded, note: notes.join("; ")};
 }
 
-function groundedPatch(actor, {designFor, faultedPerformance} = {}) {
+function groundedOutcome(actor, handling, {designFor, faultedPerformance} = {}) {
   const patch = {"system.speed": 0};
+  let nextHandling = handling;
   if (actor.system.design?.grasshopper && designFor) {
     const stats = designFor(actor);
     const basePerf = faultedPerformance ? faultedPerformance(actor, stats) : stats;
@@ -315,9 +316,9 @@ function groundedPatch(actor, {designFor, faultedPerformance} = {}) {
     patch["system.acceleration"] = basePerf.acceleration;
     patch["system.topSpeed"] = basePerf.topSpeed;
     patch["system.handlingClass"] = hc;
-    if ((actor.system.handling ?? 0) > hc) patch["system.handling"] = Math.max(-6, hc);
+    nextHandling = Math.max(-6, Math.min(handling, hc));
   }
-  return patch;
+  return {patch, handling: nextHandling};
 }
 
 async function resolveHeliControl({actor, speed, handling, difficulty, skill = 0, roll, heli, isHazard = true}) {
@@ -370,15 +371,16 @@ export async function heliResolveHazard(actor, difficulty, state, {driver = null
     heli,
     isHazard: true
   });
-  const ground = ctrl.grounded ? groundedPatch(actor, {designFor, faultedPerformance}) : {};
+  const grounded = ctrl.grounded ? groundedOutcome(actor, ctrl.handling, {designFor, faultedPerformance}) : {patch: {}, handling: ctrl.handling};
+  const finalHandling = grounded.handling;
   const nextHazard = effectiveHazard > 0 && state?.active && phase
     ? hazardRecord(actor.system.turnState, phase, effectiveHazard)
     : null;
   const patch = {
     "system.turnState.heli": replace(heli),
-    "system.handling": ctrl.handling,
+    ...grounded.patch,
+    "system.handling": finalHandling,
     ...(nextHazard ? {"system.turnState.hazard": replace(nextHazard)} : {}),
-    ...ground,
     ...(ctrl.crash ? {
       "system.turnState.firePenalty": ctrl.crash.firePenalty,
       "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
@@ -387,13 +389,13 @@ export async function heliResolveHazard(actor, difficulty, state, {driver = null
   const saved = await confirmedWrite(
     () => actor.update(patch),
     () => sameFacts(actor.system.turnState?.heli ?? null, heli)
-      && (actor.system.handling ?? 0) === ctrl.handling
+      && (actor.system.handling ?? 0) === finalHandling
       && (!nextHazard || sameFacts(actor.system.turnState?.hazard ?? null, nextHazard))
       && (!ctrl.grounded || (actor.system.speed ?? 0) === 0)
       && (!ctrl.crash || actor.system.turnState?.firePenalty === ctrl.crash.firePenalty)
   );
   if (!saved.saved) throw new Error(`${actor.name}: airborne hazard outcome was not saved.`);
-  return `${actor.name}: D${effectiveHazard} hazard -> handling ${ctrl.handling}${ctrl.note}.`;
+  return `${actor.name}: D${effectiveHazard} hazard -> handling ${finalHandling}${ctrl.note}.`;
 }
 
 // Resolve an airborne helicopter/grasshopper maneuver check via Crash Table 4 (never ground Crash Table 1 skid).
@@ -410,11 +412,12 @@ export async function heliResolveManeuver(actor, difficulty, state, {driver = nu
     heli,
     isHazard: false
   });
-  const ground = ctrl.grounded ? groundedPatch(actor, {designFor, faultedPerformance}) : {};
+  const grounded = ctrl.grounded ? groundedOutcome(actor, ctrl.handling, {designFor, faultedPerformance}) : {patch: {}, handling: ctrl.handling};
+  const finalHandling = grounded.handling;
   const patch = {
     "system.turnState.heli": replace(heli),
-    "system.handling": ctrl.handling,
-    ...ground,
+    ...grounded.patch,
+    "system.handling": finalHandling,
     ...(ctrl.crash ? {
       "system.turnState.firePenalty": ctrl.crash.firePenalty,
       "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
@@ -423,12 +426,12 @@ export async function heliResolveManeuver(actor, difficulty, state, {driver = nu
   const saved = await confirmedWrite(
     () => actor.update(patch),
     () => sameFacts(actor.system.turnState?.heli ?? null, heli)
-      && (actor.system.handling ?? 0) === ctrl.handling
+      && (actor.system.handling ?? 0) === finalHandling
       && (!ctrl.grounded || (actor.system.speed ?? 0) === 0)
       && (!ctrl.crash || actor.system.turnState?.firePenalty === ctrl.crash.firePenalty)
   );
   if (!saved.saved) throw new Error(`${actor.name}: airborne maneuver outcome was not saved.`);
-  return `D${difficulty} airborne maneuver -> handling ${ctrl.handling}${ctrl.note}`;
+  return `D${difficulty} airborne maneuver -> handling ${finalHandling}${ctrl.note}`;
 }
 
 // Forced Crash Table 4 roll (e.g. helicopter decelerating > 10 mph up to 15 mph; p. 26).
@@ -446,13 +449,14 @@ export async function heliForcedCrash(actor, {speed, difficulty = 3, skill = 0, 
     delete heli.climbDeductions;
     if ("system.turnState.stopStamp" in cleanExtra) cleanExtra["system.turnState.stopStamp"] = null;
   }
-  const nextHandling = outcome.result.kind === "spinout" || outcome.result.rotorsFail || heli.rotorsFailed
+  const rawHandling = outcome.result.kind === "spinout" || outcome.result.rotorsFail || heli.rotorsFailed
     ? -6
     : (actor.system.handling ?? 0);
-  const ground = outcome.grounded ? groundedPatch(actor, {designFor, faultedPerformance}) : {};
+  const grounded = outcome.grounded ? groundedOutcome(actor, rawHandling, {designFor, faultedPerformance}) : {patch: {}, handling: rawHandling};
+  const nextHandling = grounded.handling;
   const patch = {
     ...cleanExtra,
-    ...ground,
+    ...grounded.patch,
     "system.turnState.heli": replace(heli),
     "system.turnState.firePenalty": outcome.result.firePenalty,
     "system.turnState.specialAimBlocked": outcome.result.firePenalty === null,
@@ -880,11 +884,12 @@ export async function helicopterAction(actor, action, payload, state, user, deps
     const ctrl = hazard > 0
       ? await resolveHeliControl({actor, speed: Math.abs(actor.system.speed ?? 0), handling: actor.system.handling ?? 0, difficulty: hazard, skill, roll: deps.roll, heli: next})
       : {handling: actor.system.handling ?? 0, crash: null, grounded: false, note: ""};
-    const nextHandling = next.rotorsFailed ? -6 : ctrl.handling;
-    const ground = ctrl.grounded ? groundedPatch(actor, deps) : {};
+    const rawHandling = next.rotorsFailed ? -6 : ctrl.handling;
+    const grounded = ctrl.grounded ? groundedOutcome(actor, rawHandling, deps) : {patch: {}, handling: rawHandling};
+    const nextHandling = grounded.handling;
     const patch = {
       "system.turnState.heli": replace(next),
-      ...ground,
+      ...grounded.patch,
       ...(tirePatch ? {"system.tires": tirePatch} : {}),
       ...(nextHandling !== (actor.system.handling ?? 0) ? {"system.handling": nextHandling} : {}),
       ...(ctrl.crash ? {
@@ -918,13 +923,14 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       modifier,
       roll: deps.roll
     });
-    const nextHandling = outcome.result.kind === "spinout" || outcome.result.rotorsFail || next.rotorsFailed
+    const rawHandling = outcome.result.kind === "spinout" || outcome.result.rotorsFail || next.rotorsFailed
       ? -6
       : (actor.system.handling ?? 0);
-    const ground = outcome.grounded ? groundedPatch(actor, deps) : {};
+    const grounded = outcome.grounded ? groundedOutcome(actor, rawHandling, deps) : {patch: {}, handling: rawHandling};
+    const nextHandling = grounded.handling;
     const patch = {
       "system.turnState.heli": replace(next),
-      ...ground,
+      ...grounded.patch,
       "system.turnState.firePenalty": outcome.result.firePenalty,
       "system.turnState.specialAimBlocked": outcome.result.firePenalty === null,
       ...(nextHandling !== (actor.system.handling ?? 0) ? {"system.handling": nextHandling} : {})
@@ -1122,7 +1128,10 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
         heli.diveSpeed = 0;
         heli.dustingActive = false;
         if (engineOut || design.grasshopper) heli.warmedUp = false;
-        Object.assign(update, groundedPatch(actor, {designFor, faultedPerformance}));
+        const postHandling = update["system.handling"] ?? actor.system.handling ?? 0;
+        const grounded = groundedOutcome(actor, postHandling, {designFor, faultedPerformance});
+        Object.assign(update, grounded.patch);
+        if (grounded.handling !== postHandling) update["system.handling"] = grounded.handling;
         reports.push(`${actor.name}: ${cause} touches down (speed ${sign < 0 ? -speed : speed} mph -> 0 mph; ${crashOutcome.note}).`);
       } else {
         reports.push(`${actor.name}: ${cause} slows to ${sign < 0 ? -speed : speed} mph, drops 0.5" to altitude ${heli.altitude}" (${crashOutcome.note}).`);

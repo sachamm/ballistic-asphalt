@@ -739,4 +739,34 @@ test("Codex P2 fixes: climb horizontal deduction, >10 mph decel Crash Table 4, a
   assert.match(moveMsg, /Crash Table 4.*involuntaryVeer/i);
   assert.equal(craft.system.turnState.crash ?? null, null);
   assert.equal(craft.system.turnState.heli.altitude, 2.5);
+
+  // 13. Grounding a grasshopper whose handling > ground HC caps handling cleanly without read-back mismatch or raising post-crash handling!
+  await hopper.update({
+    "system.design.suspension": "light", // ground HC 1
+    "system.speed": 40,
+    "system.handling": 4, // pre-crash > ground HC 1!
+    "system.turnState.heli.airborne": true,
+    "system.turnState.heli.altitude": 0.5,
+    "system.turnState.heli.flightPhase": "airborne"
+  });
+  // Direct heliCrash grounding (involuntaryVeer -0.5" -> altitude 0) caps handling 4 -> 1 and passes confirmedWrite!
+  queueRolls(5);
+  await command("heliCrash", hopper, {difficulty: 3, skill: 0});
+  assert.equal(hopper.system.turnState.heli.airborne, false);
+  assert.equal(hopper.system.speed, 0);
+  assert.equal(hopper.system.handling, 1);
+
+  // Hazard failing and grounding while pre-crash handling (3) > ground HC (1) and post-hazard handling (-1) < ground HC (1) keeps -1 (does NOT raise to 1)!
+  await hopper.update({
+    "system.speed": 40,
+    "system.handling": 3,
+    "system.turnState.heli.airborne": true,
+    "system.turnState.heli.altitude": 0.5,
+    "system.turnState.heli.flightPhase": "airborne"
+  });
+  queueRolls(1, 5); // D4 hazard lowers handling 3 -> -1 (at 40 mph: let's use D8 so roll fails; actually handling 3 - D8 = -5 -> control roll fails on 1)
+  await command("hazard", hopper, {difficulty: 8, phase: phaseKey(encounter())});
+  assert.equal(hopper.system.turnState.heli.airborne, false);
+  assert.equal(hopper.system.speed, 0);
+  assert.equal(hopper.system.handling, -5); // preserved post-crash -5, never raised to ground HC 1!
 });
