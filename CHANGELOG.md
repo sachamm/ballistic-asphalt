@@ -11,6 +11,10 @@
   Where the map has no grade, only the GM can roll, choosing one for that check.
 - Someone carrying an obstacle who falls unconscious or dies now drops it at
   once in their own square. Before, they kept it until the GM set it down.
+- Running or sprinting into someone's square is now a collision (Classic
+  p. 45): one roll for the combined speed, a fifth of it to each person, and
+  the runner stops for the turn. Other steps into an occupied square are still
+  refused.
 - Fix the service record of a paid mixed load, which listed a load that had
   worked as failed, with no weapon and no minutes. Loads already recorded that
   way (magazines and grenade launchers) are now listed correctly too; saved
