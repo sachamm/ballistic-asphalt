@@ -183,3 +183,67 @@ test("taking over restores a seated novice's penalty without a new reflex roll",
   assert.equal(car.system.handlingClass,base-2);
   assert.equal(car.system.turnState.reflexCheck.status,"not-rolled");
 });
+
+for(const sensor of ["radar","longRadar"])test(sensor+" driving suspends under the onboard jammer and resumes when switched off",async()=>{
+  const {car,person,base}=await build({sensor,extra:["radarJammer"]});
+  await configure(car);
+  await command("start");
+  const toggle=on=>command("switchJammer",car,{person:person.id,on});
+  const help=()=>movementAvailabilityContext({vehicle:car.system,items:car.items.contents,vehicleUuid:car.uuid,state:encounter()});
+  await toggle(true);
+  assert.match(help().speedUnavailable,/jammer/);
+  assert.equal(car.system.handlingClass,base);
+  await phases(1);
+  await assert.rejects(command("speed",car,{speed:5}),/jammer/);
+  car.system.speed=50;
+  assert.match(help().maneuverUnavailable,/driverless/);
+  await assert.rejects(command("move",car,{kind:"bend",angle:15,distance:1}),/driverless/);
+  car.system.speed=0;
+  await phases(4);
+  await toggle(false);
+  assert.equal(car.system.handlingClass,base-1);
+  assert.equal(help().speedUnavailable,"");
+  await command("speed",car,{speed:5});
+});
+
+test("infrared sustains control through jamming, and a powerless jammer cannot blind radar",async()=>{
+  const {car,person,base,find}=await build({extra:["radarJammer","irSight"]});
+  await configure(car);
+  await command("start");
+  await command("switchJammer",car,{person:person.id,on:true});
+  assert.equal(car.system.handlingClass,base-1);
+  await phases(1);
+  await command("speed",car,{speed:5});
+  find("irSight").system.durability.value=0;
+  await refreshHandlingEquipment(car);
+  assert.equal(car.system.handlingClass,base);
+  car.system.power.value=0;
+  await refreshHandlingEquipment(car);
+  assert.equal(car.system.handlingClass,base-1);
+});
+
+test("automatic jammer cutoff restores radar handling without a second switch action",async()=>{
+  const {car,person,base}=await build({extra:["radarJammer"]});
+  await configure(car);
+  await command("start");
+  car.system.power.value=1;
+  await command("switchJammer",car,{person:person.id,on:true});
+  assert.equal(car.system.handlingClass,base);
+  car.system.turnState.jammerUse={encounter:encounter().id,through:-1,phases:299};
+  await phases(1);
+  assert.equal(car.system.turnState.jammer,null);
+  assert.equal(car.system.handlingClass,base-1);
+  assert.equal(car.system.turnState.driverPenalty,1);
+});
+
+test("an old jammer record cannot blind radar in the next encounter",async()=>{
+  const {car,person,base}=await build({extra:["radarJammer"]});
+  await configure(car);
+  await command("start");
+  await command("switchJammer",car,{person:person.id,on:true});
+  await command("end");
+  await configure(car);
+  await command("start");
+  assert.equal(car.system.handlingClass,base-1);
+  await command("speed",car,{speed:5});
+});

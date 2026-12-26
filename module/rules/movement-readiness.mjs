@@ -91,7 +91,7 @@ export function vehicleSpeedBlocker({vehicle,items=[],driver=null,vehicleUuid,st
   if(wheelsDisabled(vehicle,items))return blocker("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.","The GM can record replacement wheels between encounters.");
   if(state.movementStarted)return blocker("Change speed before movement starts in this phase.","Speed can change only before any counter moves in a phase.");
   if(vehicle.autopilot?.engaged) {
-    const offline=autopilotRefusal(vehicle,items);
+    const offline=autopilotRefusal(vehicle,items,{encounterId:state.id});
     if(offline)return blocker(offline,"Restore the equipment or disengage the autopilot.");
   } else {
     const crew=driverCommandBlocker({vehicle,driver,vehicleUuid,state});if(crew)return crew;
@@ -135,7 +135,7 @@ export function vehicleManeuverBlocker({vehicle,items=[],driver=null,vehicleUuid
   const local=phaseTurnState(vehicle.turnState,state);
   if(wheelsDisabled(vehicle,items))return blocker("Missing wheels prevent steering.","Only straight movement is legal while wheels are missing.");
   if(local.crash)return blocker("Resolve the pending crash before choosing a maneuver; any remaining movement this phase must be straight.",STRAIGHT_REMEDY);
-  const controls=pilotDriving(vehicle,items)?{available:true,busy:false}:driverAtControls({vehicle,driver,vehicleUuid,state});
+  const controls=pilotDriving(vehicle,items,{encounterId:state.id})?{available:true,busy:false}:driverAtControls({vehicle,driver,vehicleUuid,state});
   if(!controls.available)return blocker("A driverless vehicle continues straight.","Without an able driver at the controls, only straight movement is legal.");
   if(controls.busy)return blocker("The driver is busy with a door or seat action.",STRAIGHT_REMEDY);
   const substitute=!vehicle.autopilot?.engaged&&substituteManeuverRefusal(vehicle,driver?.system,state);if(substitute)return blocker(substitute,STRAIGHT_REMEDY);

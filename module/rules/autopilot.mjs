@@ -4,6 +4,7 @@ import {movementSchedule} from "./movement.mjs";
 import {finite} from "./validation.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
 import {isCarTrailer} from "./car-trailers.mjs";
+import {vehicleSensors,ownRadarJammed} from "./vehicle-sensors.mjs";
 import {plantDrowned} from "./drowning.mjs";
 import {GUNNER_SOFTWARE} from "./computer-gunner.mjs";
 
@@ -19,7 +20,7 @@ function navigator(item) {
       source?.publication==="compendium-2e-1990"&&source.page===88);
 }
 
-export function autopilotRefusal(system,items) {
+export function autopilotRefusal(system,items,{encounterId,jamming=ownRadarJammed(system,items,encounterId)}={}) {
   const family=vehicleFamily(system.design.body);
   if(!["car","cycle","trike"].includes(family)||isCarTrailer(system.design.body))return "Choose a powered road vehicle.";
   if(family==="cycle"&&(!system.design.sidecar||system.sidecar?.attached===false))return "A motorcycle needs an attached sidecar.";
@@ -27,7 +28,10 @@ export function autopilotRefusal(system,items) {
   if(!has("autopilot"))return "Fit a working autopilot.";
   if(!parts.some(item=>item.system.kind==="plant"&&!plantDrowned(item)))return "The autopilot needs a working power unit.";
   if(!parts.some(navigator)||!has("mapCard"))return "Connect a working navigation computer with a local or regional map card.";
-  if(!has("irSight")&&!has("radar")&&!has("longRadar"))return "The autopilot needs radar or an infrared sight.";
+  const sensors=vehicleSensors(parts,{jamming});
+  if(!sensors.infrared&&!sensors.radar)return jamming
+    ?"The onboard jammer blocks radar. Switch it off or use a working infrared sight."
+    :"The autopilot needs radar or an infrared sight.";
   return "";
 }
 
@@ -51,8 +55,8 @@ export function pilotPenalty(items) {
   return 2-modifier;
 }
 
-export function pilotDriving(system,items) {
-  return system.autopilot?.engaged===true&&!autopilotRefusal(system,items);
+export function pilotDriving(system,items,options) {
+  return system.autopilot?.engaged===true&&!autopilotRefusal(system,items,options);
 }
 
 export function checkProgramSpeed(program,current,target) {

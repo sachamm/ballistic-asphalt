@@ -2638,7 +2638,7 @@ function computerGunnerRows(actor,state) {
 function autopilotView(actor,state) {
   const items=operationalItems(actor),program=actor.system.autopilot;
   if(!program?.engaged&&!items.some(item=>["autopilot",PILOT_SOFTWARE].includes(item.system.kind)&&item.system.location!=="cargo"))return null;
-  const active=pilotPackage(items),refusal=autopilotRefusal(actor.system,items);
+  const active=pilotPackage(items),refusal=autopilotRefusal(actor.system,items,{jamming:Boolean(state?.active&&jammerOn(actor,state))});
   return {program,refusal,penalty:pilotPenalty(items),canProgram:actor.system.initialized&&!state?.active&&!refusal,
     software:items.filter(item=>item.system.kind===PILOT_SOFTWARE&&item.system.location!=="cargo").map(item=>({
       name:item.name,id:item.id,spare:item!==active,status:item.system.durability.value<=0?"destroyed":item.system.scrambled?"scrambled, −2 HC":"+1 HC",

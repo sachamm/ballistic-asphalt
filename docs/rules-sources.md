@@ -12876,6 +12876,9 @@ and either a radar set or infrared sight. A motorcycle needs its sidecar attache
   computer's class. The first fitted driving package changes that class by +1, or −2 after a
   scramble. Extra copies do not stack. Price, damage roll, surge protection and GM restoration
   follow the gunnery package below. The existing one-point component convention applies.
+- The onboard jammer (p. 90) suppresses both radar models while powered and switched on.
+  Infrared still works. When radar is the only sensor, suspend computer driving and its HC
+  adjustment until the jammer stops, including automatic shutdown on loss of power.
 - Missing equipment suspends control. A person takes over only after disengagement. No new
   reflex roll is granted. The hit report flags damage. The table judges lane changes, clearance,
   communications, loss of positioning, detours needing a control roll and arrival. Disengage

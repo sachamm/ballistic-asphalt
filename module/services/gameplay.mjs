@@ -387,14 +387,14 @@ const occupants=(actor,state)=>[...new Set([...actor.system.crew.map(member=>mem
 function driverBlind(actor,state,driver=vehicleDriver(actor,state)) {
   return Boolean(driver)&&(crewBlinded(state,actor.uuid,driver)||personalImpairment(driver.system).blind);
 }
-const drivingByComputer=actor=>actor.system.autopilot?.engaged===true&&pilotDriving(actor.system,operationalItems(actor));
+const drivingByComputer=(actor,state)=>actor.system.autopilot?.engaged===true&&pilotDriving(actor.system,operationalItems(actor),{jamming:jammerOn(actor,state)});
 // The person at the controls, if able (Classic p. 30).
 function vehicleDriver(actor,state) {
   if(actor.system.autopilot?.engaged)return undefined;
   const person=game.actors.get(controllerId(actor.system));
   return person&&controlsAvailable(person.system)&&!outsideCrew(person,state)&&!operationBlocksDriving(person.system)&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
 }
-const hasController=(actor,state)=>drivingByComputer(actor)||vehicleDriver(actor,state)?.system.health.value>=2;
+const hasController=(actor,state)=>drivingByComputer(actor,state)||vehicleDriver(actor,state)?.system.health.value>=2;
 // Drivers with a pending personal operation, once each by UUID.
 const withOperations=actors=>[...new Map(actors.filter(actor=>actor?.type==="driver"&&actor.system.personalOperation?.encounter).map(actor=>[actor.uuid,actor])).values()];
 // Obstacle mirrors are cleaned up even when their encounter field is missing or
@@ -458,7 +458,7 @@ function prepareSpeedChange(actor,payload,state) {
   if(wheelDisabled(actor))throw new Error("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.");
   if(state.movementStarted)throw new Error("Change speed before movement starts in this phase.");
   if(actor.system.autopilot?.engaged) {
-    const refusal=autopilotRefusal(actor.system,operationalItems(actor));
+    const refusal=autopilotRefusal(actor.system,operationalItems(actor),{jamming:jammerOn(actor,state)});
     if(refusal)throw new Error(refusal);
     checkProgramSpeed(actor.system.autopilot,actor.system.speed,payload.speed);
   } else {
@@ -1649,7 +1649,7 @@ function ownMovementInputs(actor,state) {
   if(!savedLocal||typeof savedLocal!=="object"||Array.isArray(savedLocal))throw new MovementDataRejection();
   const local=savedLocal.phase===phaseKey(state)?savedLocal:{...savedLocal,phase:phaseKey(state),spent:0,maneuvered:false,maneuver:0};
   const driver=vehicleDriver(actor,state),towingTrailer=coupledTrailerActor(actor);
-  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),towing:Boolean(towingTrailer),hitchArmor:towingTrailer?(actor.system.tow?.hitchArmor??actor.system.design?.hitchArmor??0):0,local,conditions:chainedConditions(actor),items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:drivingByComputer(actor)||Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor),reflexes:orderStanding(actor,state).reflexes});
+  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),towing:Boolean(towingTrailer),hitchArmor:towingTrailer?(actor.system.tow?.hitchArmor??actor.system.design?.hitchArmor??0):0,local,conditions:chainedConditions(actor),items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:drivingByComputer(actor,state)||Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor),reflexes:orderStanding(actor,state).reflexes});
 }
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
@@ -1902,7 +1902,7 @@ function counterInFlight(token) {
 
 // Field audit, inputs taken before the first roll: speed, handling, conditions, the crash it may replace, the driver (id, eligibility, skill),
 // whether a sidecar is attached (a sidecar hazard is due only then) and the effective travel heading (given, else the counter's). applyControl adds oil at the event and working brake control.
-const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),automatic=drivingByComputer(actor),able=automatic||driver?.system.health.value>=2;return {...(stealthOn(actor,state)?{stealth:true}:{}),...(coupledTrailerActor(actor)?{towing:true}:{}),speed:actor.system.speed,handling:actor.system.handling,slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),conditions:clone(chainedConditions(actor)),crash:clone(actor.system.turnState.crash??null),sidecar:sidecarAttached(actor),driver:automatic?"autopilot":driver?.id??null,able,skill:able&&!automatic?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
+const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),automatic=drivingByComputer(actor,state),able=automatic||driver?.system.health.value>=2;return {...(stealthOn(actor,state)?{stealth:true}:{}),...(coupledTrailerActor(actor)?{towing:true}:{}),speed:actor.system.speed,handling:actor.system.handling,slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),conditions:clone(chainedConditions(actor)),crash:clone(actor.system.turnState.crash??null),sidecar:sidecarAttached(actor),driver:automatic?"autopilot":driver?.id??null,able,skill:able&&!automatic?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
 // Whether the field lies under the counter at the pose. A field the counter's vehicle laid and has not been clear of
 // counts only once the counter is in it, not while it lies flush against it.
 const fieldUnder=(token,geometry,zone,pose)=>layerSpared(zone.data,token.actor?.uuid)?zoneContact([pose],geometry.length,geometry.width,zone,-LAID_FLUSH_INSET):zoneContact([pose],geometry.length,geometry.width,zone);
@@ -2833,7 +2833,7 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       if(!hit.coat&&!hit.foam&&!hit.gas&&!hit.personalEffects&&(hit.amount??0)>0) {
         const dealt=target.type==="driver"?Math.max(0,beforeHealth-target.system.health.value):hit.amount;
         if(dealt>0) {
-          if(target.type==="vehicle"&&target.system.autopilot?.engaged)summaries.push(target.name+(drivingByComputer(target)?": autopilot reports damage":": autopilot offline after damage. Disengage for manual control"));
+          if(target.type==="vehicle"&&target.system.autopilot?.engaged)summaries.push(target.name+(drivingByComputer(target,state)?": autopilot reports damage":": autopilot offline after damage. Disengage for manual control"));
           const tagNote=await tagOnHitApplied(state,{attackerUuid:hit.attackerUuid??tagOrigin?.vehicle??tagOrigin?.person??null,targetUuid:target.uuid,damage:dealt,resolveName:async uuid=>(await fromUuid(uuid))?.name??uuid});
           if(tagNote)summaries.push(tagNote);
         }
@@ -3090,8 +3090,10 @@ async function startEncounter(user) {
     }
     await refreshHandlingEquipment(actor);
     const driver=vehicleDriver(actor,state),awake=driver?.type==="driver"&&driver.system.health.value>=2;
-    const ability=awake?driverAbility(actor,driver):{skill:0,penalty:drivingByComputer(actor)?pilotPenalty(operationalItems(actor)):0},handlingClass=actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
-    if(actor.system.autopilot?.engaged)reflexReports.push(autopilotRefusal(actor.system,operationalItems(actor))?`${actor.name}: autopilot offline, no control until disengaged or restored.`:`${actor.name}: autopilot driving, handling class ${handlingClass}.`);
+    // The reset below clears the previous encounter's jammer switch.
+    const pilotReady=actor.system.autopilot?.engaged&&pilotDriving(actor.system,operationalItems(actor),{jamming:false});
+    const ability=awake?driverAbility(actor,driver):{skill:0,penalty:pilotReady?pilotPenalty(operationalItems(actor)):0},handlingClass=actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
+    if(actor.system.autopilot?.engaged)reflexReports.push(!pilotReady?`${actor.name}: autopilot offline, no control until disengaged or restored.`:`${actor.name}: autopilot driving, handling class ${handlingClass}.`);
     let reflex=0,reflexCheck={version:1,status:"not-rolled",encounterId:state.id,reason:"driver-unavailable"};
     if(awake) {
       const result=await roll("1d6"),personalPenalty=personalReflexPenalty(driver.system),check=reflexResult(result.total,ability.skill-personalPenalty);
@@ -3159,7 +3161,7 @@ function turnStartRecovery(actor,state) {
   const mark=turnKey(state);
   if(actor.system.turnState.recovered===mark)return {};
   const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;
-  return {"system.handling":edgeHandlingCap(actor,recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill:drivingByComputer(actor)?actor.system.turnState.driverPenalty:able?driverAbility(actor,driver).skill:0,reflex:able&&!substituteOf(actor.system)?actor.system.reflex:0})),"system.turnState.recovered":mark};
+  return {"system.handling":edgeHandlingCap(actor,recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill:drivingByComputer(actor,state)?actor.system.turnState.driverPenalty:able?driverAbility(actor,driver).skill:0,reflex:able&&!substituteOf(actor.system)?actor.system.reflex:0})),"system.turnState.recovered":mark};
 }
 async function offroadWear(actor,state) {
   const results=[];
@@ -3426,7 +3428,7 @@ async function advancePhase(user,payload) {
     const engineOut=!isTrailer&&(!plant || plant.system.durability.value<=0 || plantDrowned(plant) || motiveSupply(actor.system,actor.items.contents)<=0||actor.system.ignition?.running===false);
     if(wheelDisabled(actor)&&!isTrailer)update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     // A spinning or rolling vehicle loses its 20 mph a turn instead, whoever is at the controls.
-    else if(!isTrailer&&!isHoverBody(actor.system.design?.body)&&!["spin","roll"].includes(actor.system.turnState.crash?.kind)&&((!drivingByComputer(actor)&&(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state))) || (engineOut&&!riderPush) || reverseCoasts(actor))) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
+    else if(!isTrailer&&!isHoverBody(actor.system.design?.body)&&!["spin","roll"].includes(actor.system.turnState.crash?.kind)&&((!drivingByComputer(actor,state)&&(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state))) || (engineOut&&!riderPush) || reverseCoasts(actor))) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     // Classic pp. 15-16: a vehicle in flight cannot decelerate; it keeps its
     // takeoff speed until the GM resolves the landing. A falling one keeps its speed until the impact.
     // An engine fault's forced slowing, and its own item change, go into the same update (#28).
@@ -4735,7 +4737,7 @@ async function programAutopilot(actor,payload,state) {
     report="Autopilot disengaged.";
   } else {
     if(state.active)throw new Error("Program the autopilot between encounters.");
-    const refusal=autopilotRefusal(actor.system,items);
+    const refusal=autopilotRefusal(actor.system,items,{jamming:false});
     if(refusal)throw new Error(refusal);
     requireAllowedSource("Autopilot",PILOT_SOURCE,worldPublications());
     const program=routeProgram(payload,actor.system.topSpeed);

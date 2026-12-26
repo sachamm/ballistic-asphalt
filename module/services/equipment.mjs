@@ -31,12 +31,12 @@ export async function refreshHandlingEquipment(actor) {
   if(fields&&await actor.update(fields)===undefined)throw new Error(`${actor.name}: the handling refresh was cancelled before it saved (a hook or the server refused the update); advance again to retry.`);
 }
 // The handling refresh for these items (a planned change applied), as update fields; null when nothing changes.
-export function handlingEquipmentFields(actor,items) {
+export function handlingEquipmentFields(actor,items,options) {
   const active=installedWorking(items,"activeSuspension"),bonus=equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design);
   const tires=actor.system.tires,family=vehicleFamily(actor.system.design.body);
   // Like an untrained driver's penalty, keep this separate from the car's built class.
   const prior=actor.system.turnState?.driverPenalty??0;
-  const penalty=actor.system.autopilot?.engaged?(pilotDriving(actor.system,items)?pilotPenalty(items):0):prior;
+  const penalty=actor.system.autopilot?.engaged?(pilotDriving(actor.system,items,options)?pilotPenalty(items):0):prior;
   const change=prior-penalty+bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
   return change||prior!==penalty||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0)?{...(prior!==penalty?{"system.turnState.driverPenalty":penalty}:{}),"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.handlingClass+change,"system.handling":Math.max(-6,actor.system.handling+change)}:null;
 }

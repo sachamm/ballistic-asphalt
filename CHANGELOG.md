@@ -99,7 +99,8 @@
 - Road autopilots can follow a plotted route using the usual speed and steering
   controls, even without an able driver. The sheet tracks navigation equipment,
   handling, software damage and manual takeover (Compendium pp. 87–88).
-  Players choose the maneuvers and confirm map coverage and positioning.
+  Using the vehicle's radar jammer suspends radar-only driving. Players choose
+  the maneuvers and confirm map coverage and positioning.
 
 - A live anti-theft system now stops a mechanic from removing a spent
   launcher. If removal is already complete, the mechanic can still fit
