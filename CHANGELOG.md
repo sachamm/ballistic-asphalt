@@ -438,8 +438,8 @@
 - Satellite station (Compendium, 1990, p. 90), for worlds that allow it:
   $700, 150 lb, 2 spaces, 1 damage point. A crew member sets it up in two
   turns. Set up, it is a target of its own at -2, outside the top armor.
-  It cannot share the roof with a turret, rocket platform, car-top
-  carrier or top pod.
+  No roof may hold both this station and a turret, top pod, rocket
+  platform or car-top carrier.
 - Three hand-to-hand weapons from Dueltrack (1986, p. 16), for worlds that
   allow it: a bat, a heavy chain and a cycle chain. They strike people and
   tires.
@@ -486,7 +486,7 @@
 - Beacon mines for the mine layer (Compendium, second edition, 1990,
   p. 80), for worlds that allow them. They harm nothing. A radar-guided
   missile or laser-guided rocket that passes within 3 inches is drawn onto
-  them on a 1 or 2 on one die. Hits adding up to 5 points disperse the field.
+  them on a 1d6 roll of 1 or 2. Hits adding up to 5 points disperse the field.
 - Glow paint bags for the paint bag launcher (Compendium, second edition,
   1990, p. 80), for worlds that allow them.
 - Light-reactive tinted windows (Compendium, second edition, 1990, p. 92),
@@ -710,9 +710,9 @@
   that allow it: nine guns and launchers at $1 a round and five rockets at
   half price. A hit is reported and does nothing.
 - Steep roads from Dueltrack (1986, p. 35), for worlds that allow it: the GM
-  can mark a Region as a steep road with its downhill direction. At the end
-  of each turn a vehicle climbing it loses 5 mph and one descending it gains
-  5 mph. Existing scenes are unchanged.
+  can mark a Region as a steep road with its downhill direction. When a turn
+  ends, a vehicle climbing that road slows by 5 mph and one descending it
+  picks up 5 mph. Existing scenes are unchanged.
 - Racing from Dueltrack (1986, pp. 29-30), for worlds that allow it: hire a
   pit crew, take timed pit stops for fuel and tires during an encounter, and
   record a race result's prize, prestige and skill points on a character.
@@ -855,8 +855,8 @@
   kit; a person wears one of the two at a time.
 - Seven hand-to-hand weapons from the 1992 catalogue (p. 133): an axe, a
   hatchet, a chain saw, a small knife, a machete, a spear and a sword. The
-  axe and hatchet also damage vehicle armor, and the chain saw breaks on a
-  to-hit roll of 2. A two-shot derringer from the 2039 catalogue (p. 38): the
+  axe and hatchet also damage vehicle armor, and rolling 2 to hit breaks the
+  chain saw. A two-shot derringer from the 2039 catalogue (p. 38): the
   first one carried has no bulk.
 - Four vehicle weapons from the 1992 catalogue that need only their numbers:
   a light and a heavy machine gun (p. 19), a seven-die recoilless launcher
