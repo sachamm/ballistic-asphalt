@@ -130,6 +130,42 @@ test("construction() handles boats, personal watercraft, boat plants, presets an
   assert.equal(choices.plant.includes("none"), true);
   assert.equal(choices.wheels, 0);
   assert.equal(watercraftDesignerChoices({body: "watercraftLight"}).wheels, 0);
+
+  // Additional coverage: oar-only rowboat, spoiler/oars on watercraft, topless boat top armor,
+  // yacht 2-turret vs half-top 1-turret, 1/3 facing space, gas fuel tank, and budget.
+  const oarRowboat = construction({body: "rowboat", plant: "none", items: [BOAT_PRESETS.oars]});
+  assert.equal(oarRowboat.valid, true, oarRowboat.errors.join("; "));
+  assert.equal(oarRowboat.topSpeed, 2.5);
+
+  const badWatercraftGear = construction({
+    body: "watercraftMedium",
+    plant: "boatMini",
+    items: [{type: "component", system: {kind: "spoiler", cost: 0, weight: 0, spaces: 0}}, BOAT_PRESETS.oars]
+  });
+  assert.equal(badWatercraftGear.valid, false);
+  assert(badWatercraftGear.errors.some(e => /cannot mount a spoiler/i.test(e)));
+  assert(badWatercraftGear.errors.some(e => /Oars can only be carried/i.test(e)));
+
+  const toplessArmor = construction({body: "speedboat", plant: "boatMedium", boatTop: "none", armor: {top: 5}});
+  assert.equal(toplessArmor.valid, false);
+  assert(toplessArmor.errors.some(e => /cannot carry armor on top/i.test(e)));
+
+  const t1 = {type: "component", system: {kind: "turret", mount: "turret", capacity: 2, spaces: 2, weight: 100, cost: 500}};
+  const t2 = {type: "component", system: {kind: "turret", mount: "turretBack", capacity: 2, spaces: 2, weight: 100, cost: 500}};
+  const fullYacht = construction({body: "yacht", plant: "boatLarge", propellers: 2, boatTop: "full", items: [t1, t2]});
+  assert.equal(fullYacht.valid, true, fullYacht.errors.join("; "));
+  const halfYacht = construction({body: "yacht", plant: "boatLarge", propellers: 2, boatTop: "half", items: [t1, t2]});
+  assert.equal(halfYacht.valid, false);
+  assert(halfYacht.errors.some(e => /This boat supports at most 1 turret/i.test(e)));
+
+  const overFacing = construction({body: "dinghy", plant: "boatSmall", items: [{...heavyGun, system: {...heavyGun.system, spaces: 4}}]});
+  assert.equal(overFacing.valid, false);
+  assert(overFacing.errors.some(e => /exceeds one third/i.test(e)));
+
+  const noTank = construction({body: "speedboat", plant: "gas150", budget: 1000});
+  assert.equal(noTank.valid, false);
+  assert(noTank.errors.some(e => /needs an installed fuel tank/i.test(e)));
+  assert(noTank.errors.some(e => /Budget exceeded/i.test(e)));
 });
 
 test("VehicleData schema preserves additive boat design fields and deck armor facings on round-trip", async () => {

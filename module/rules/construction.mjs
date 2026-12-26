@@ -25,7 +25,7 @@ import {DRAG_BODIES,DRAG_RACERS_OFFERED,DRAGSTER_FRONT_WEAPON_SPACES,DRAGSTER_FR
 import {slickHandlingBonus} from "./racing-slicks.mjs";
 import {BASE_FACINGS,CAB_FACINGS,bodyFacings,isBackHalf,isBedFacing,isLongBody,tallBed} from "./armor-locations.mjs";
 import {CAB_DOORS_COST,BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,TRUCK_ENGINE_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed,TRUCKS_OFFERED,TRUCK_CABS,TRUCK_REFUSED_KINDS,TRUCK_NEEDS_TRUCK_PLANT,OPEN_BED_BOX_SPACES,TIPPER_WEAPON_SPACES,CREW_SPACES,isTruckCab,truckCabRow,truckBedSums,openBedBoxSums} from "./oversized.mjs";
-import {BOATS_OFFERED,BOAT_HULLS,WATERCRAFT_FRAMES,BOAT_PLANTS,BOAT_LOCKED,BOAT_TURRET_CAPACITY,BOAT_REFUSED_KINDS,isBoatHull,isWatercraftFrame,isWaterBody,isBoatPlant,boatBodyRow,watercraftBodyRow,builtBoat,boatDesign,watercraftDesign,boatWeaponMountError} from "./boats.mjs";
+import {BOATS_OFFERED,BOAT_HULLS,WATERCRAFT_FRAMES,BOAT_PLANTS,BOAT_LOCKED,BOAT_TURRET_CAPACITY,isBoatHull,isWatercraftFrame,isWaterBody,isBoatPlant,boatBodyRow,watercraftBodyRow,builtBoat,boatDesign,watercraftDesign,boatWeaponMountError} from "./boats.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
@@ -769,8 +769,16 @@ function waterConstruction({
     if (data.onSidecar) { errors.push("Watercraft do not mount sidecars."); continue; }
     const count = finite(data.quantity ?? 1, "Quantity", {min: 1, integer: true});
     if (data.kind) equipmentKinds.push(data.kind);
-    if (data.kind === "spoiler" && data.location !== "cargo") { spoiler = true; continue; }
-    if (data.kind === "oars" && data.location !== "cargo") { oarItems += count; continue; }
+    if (data.kind === "spoiler" && data.location !== "cargo") {
+      if (watercraft) errors.push("Personal watercraft cannot mount a spoiler.");
+      else spoiler = true;
+      continue;
+    }
+    if (data.kind === "oars" && data.location !== "cargo") {
+      if (watercraft) errors.push("Oars can only be carried on rowboats and dinghies.");
+      else oarItems += count;
+      continue;
+    }
     if (fuelTankItem(item)) {
       const record = data.gas;
       if (!record || typeof record !== "object" || !Object.hasOwn(FUEL_TANKS, record.tank) || !Number.isSafeInteger(record.gallons) || record.gallons < 1) {
@@ -825,7 +833,7 @@ function waterConstruction({
   const turretCapacity = BOAT_TURRET_CAPACITY[body] ?? 0;
   const maxTurrets = body === "yacht" && boatTop === "full" ? 2 : turretCapacity > 0 && boatTop !== "none" ? 1 : 0;
   if (turrets.length > maxTurrets) {
-    errors.push(boat && boatTop === "none" ? "Mounting a turret on a boat requires a full or half boat top." : `This watercraft supports at most ${maxTurrets} turret(s).`);
+    errors.push(boat && boatTop === "none" ? "Mounting a turret on a boat requires a full or half boat top." : `This ${boat ? "boat" : "watercraft"} supports at most ${maxTurrets} turret(s).`);
   }
   for (const turret of turrets) {
     const cap = nonnegative((turret.system ?? turret).capacity ?? 0, "Turret capacity");

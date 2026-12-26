@@ -20,7 +20,7 @@
 // - The bed stands taller than the cab, so its front can be hit from ahead of the truck, and it hides the cab's
 //   back unless it is an open bed (pp. 29, 60-61).
 
-import {BOAT_BASE_FACINGS,YACHT_BASE_FACINGS,WATERCRAFT_FACINGS,isBoatHull,isWatercraftFrame,isWaterBody} from "./boats.mjs";
+import {BOAT_BASE_FACINGS,YACHT_BASE_FACINGS,WATERCRAFT_FACINGS,isBoatHull,isWatercraftFrame} from "./boats.mjs";
 
 export const BASE_FACINGS=Object.freeze(["front","rear","left","right","top","underbody"]);
 export const BACK_FACINGS=Object.freeze(["leftBack","rightBack","topBack","underbodyBack"]);

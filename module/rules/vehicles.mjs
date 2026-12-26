@@ -64,7 +64,7 @@ export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide
   return inArc(source,target,mount)||(family==="trike"&&["left","right"].includes(mount)&&inArc(source,target,"front"));
 }
 export function wheelPositions(design,wheels) {
-  if(isWaterBody(design?.body)||wheels===0)return [];
+  if(isWaterBody(design?.body))return [];
   if(wheels===2)return ["front","rear"];
   if(wheels===3)return design.reversed?["front-left","front-right","rear"]:["front","rear-left","rear-right"];
   // Ten truck tires (Compendium 1990 p. 64): a single at each front corner, and four at each back corner.
