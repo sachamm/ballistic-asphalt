@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {sidecarObstacles} from "../rules/loose-sidecar.mjs";
+import {wheelSpec} from "../rules/tire-fit.mjs";
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {foundCover} from "./open-cover.mjs";
@@ -212,7 +213,7 @@ export async function resolveTerrainEvent(actor,event,phase,{roll,rollReport,haz
       for(const [index,tire]of actor.system.tires.entries()) {
         const copy={...(tire.toObject?.()??tire)};
         if(!tire.missing&&tire.value>0) {
-          const result=await roll("1d6"),slick=Boolean(actor.system.design?.slick),damage=slickDamage(slick,debrisTireDamage(result.total));
+          const result=await roll("1d6"),slick=Boolean(wheelSpec(actor.system.design??{},index).slick),damage=slickDamage(slick,debrisTireDamage(result.total));
           copy.value=Math.max(0,tire.value-damage);damaged||=copy.value<tire.value;
           lines.push(`tire ${index+1} ${rollReport("1d6",result)} - 3${slick?", doubled for a racing slick":""}: ${tire.value-copy.value} damage`);
         }

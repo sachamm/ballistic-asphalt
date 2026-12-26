@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {equipmentInspector,LINK_KINDS,AIMING_KINDS} from "../module/rules/equipment.mjs";
 import {declaredWeaponPorts,weaponDeclaration} from "../module/rules/weapon-declaration.mjs";
-import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "../module/sheets/weapon-concealment.mjs";
+import {WEAPON_CONCEALMENT_NOTICE,seesDecoys,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "../module/sheets/weapon-concealment.mjs";
 
 class BaseSheet {
   constructor(){this.rendered=false;this.isEditable=false;this.events=[];}
@@ -38,6 +38,46 @@ const row=item=>{const explicitLink=LINK_KINDS.includes(item.system.kind),aiming
   ...(aimingAid?{aimingWeapons:[{label:"Machine gun · front"}],aimingNeedsWeapon:true,aimingSummary:"Assigned: Ace, front"}:{})};};
 const rowsFor=items=>items.map(row);
 const visibleText=rows=>JSON.stringify(rows);
+
+test("a fake port shares its declaration with a real one and never exposes the fitting",()=>{
+  const fake=component("fake","fakeWeapon","Secret decoy",{portClass:"rocket",mount:"rear",quantity:2});
+  const items=[fake,weapon("real","rocket","Real rocket",{mount:"rear"})],actor=vehicle(items);
+  assert.deepEqual(weaponDeclaration(items),weaponDeclaration([weapon("three","rocket","Three",{mount:"rear",quantity:3})]));
+  assert.deepEqual(weaponDeclaration(items,{revealDecoys:true}).map(port=>port.text),["3 × rocket, rear (2 fake)"]);
+  assert.equal(weaponsConcealed([fake]),true);
+  assert.deepEqual(concealEquipmentRows(rowsFor(items),items),[]);
+  assert.equal(weaponConcealedFrom(fake,observer),true);
+  assert.equal(weaponConcealedFrom(fake,owner),false);
+  assert.equal(weaponConcealedFrom(fake,gm),false);
+  const link=component("link","weaponLink","Link",{linkMembers:["fake"]});
+  assert.equal(concealEquipmentRows(rowsFor([link,fake]),[link,fake])[0].linkSummary,"rocket, rear");
+  const sheet=new BallisticActorSheet();sheet.document=actor;sheet._sceneTargetState=()=>({ready:false});
+  assert.equal(sheet._declaredPorts()[0].text,"3 × rocket, rear");
+});
+
+test("only a visible owned counter at most one inch away identifies a fake port",async()=>{
+  const {tokenPose}=await import("../module/services/gameplay.mjs");
+  const token=(uuid,x,isOwner)=>({actor:{uuid,type:"vehicle"},isOwner,isVisible:true,document:{
+    parent:{id:"arena",grid:{size:100,distance:15}},x,level:"road",elevation:0,
+    toObject(){return {x:this.x,y:0,width:0.5,height:1,rotation:0,level:this.level,elevation:this.elevation};}
+  }});
+  const target=token("car",0,false),viewer=token("viewer",150,true),view={ready:true,sceneId:"arena",tokens:[target,viewer]};
+  const seen=()=>seesDecoys(target.actor,view,tokenPose);
+  assert.equal(seen(),true);
+  const sheet=new BallisticActorSheet(),items=[component("fake","fakeWeapon","Decoy")];
+  sheet.document=Object.assign(vehicle(items),{uuid:"car"});sheet._sceneTargetState=()=>view;
+  const list={children:[],ownerDocument:{createElement:()=>({})},replaceChildren(...rows){this.children=rows;}};
+  sheet.element={querySelector:()=>list};sheet._refreshDeclaredPorts();
+  assert.equal(list.children[0].textContent,"small-bore projectile, front (1 fake)");
+  viewer.document.x=151;assert.equal(seen(),false);
+  sheet._refreshDeclaredPorts();
+  assert.equal(list.children[0].textContent,"small-bore projectile, front");
+  viewer.document.x=149;viewer.actor.type="driver";assert.equal(seen(),true);
+  for(const [object,key,bad] of [[viewer,"isOwner",false],[target,"isVisible",false],[viewer,"isPreview",true],[target.document,"hidden",true],[target.document,"isSecret",true],[viewer.document,"level","bridge"],[viewer.document,"elevation",15],[view,"sceneId","other"],[view,"ready",false]]) {
+    const previous=object[key];object[key]=bad;assert.equal(seen(),false,key);object[key]=previous;
+  }
+  assert.equal(seen(),true);
+});
 
 test("only the vehicle's owner or the GM sees its exact weapons",()=>{
   const actor=vehicle([weapon("gun","gun","Machine gun")]);

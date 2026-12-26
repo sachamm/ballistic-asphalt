@@ -6,13 +6,13 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {tripodFireBlocker,tripodChangeBlocker,tripodReloadBlocker,tripodReloadMagazines,tripodReloadable,personalFireBlocker,personalTurnKey} from "../module/rules/personal-readiness.mjs";
-import {tripodRowContext,tripodPurchaseContext} from "../module/sheets/tripod-controls.mjs";
+import {tripodRowContext,tripodPurchaseContext,tripodPurchase,tripodSelection} from "../module/sheets/tripod-controls.mjs";
 import {eligibleTripodPresets,TRIPOD_GUNSHIELD_MAX_POINTS} from "../module/rules/personal-tripods.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {attackNumberKeys} from "../module/sheets/attack-inputs.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,roadDrawing} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 resetGameplay();
 foundry.applications??={api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:class{},ItemSheetV2:class{}}};
@@ -40,6 +40,126 @@ async function fixture({preset="gun",deployed=true,start=true,magazine=true}={})
     change:(item,mode)=>command("changeTripod",p,{itemId:item.id,mode}),
     load:()=>command("reloadTripod",p,{itemId:weapon.id,magazineId:mag?.id})};
 }
+
+test("linked purchase charges once for both loads and the link and makes one deployable item",async()=>{
+  const p=driver("Buyer");
+  p.system.campaign={funds:4000,log:[]};
+  game.actors.push(p);
+  const values={tripodPreset:"gun",tripodGunshield:5},sheet={_input:key=>values[key]??""};
+  assert.deepEqual(tripodPurchase(sheet),{preset:"gun",gunshieldArmor:5});
+  values.tripodLinked_3="gun";
+  assert.deepEqual(tripodPurchase(sheet),{preset:["gun","gun"],gunshieldArmor:5});
+  await assert.rejects(command("buyTripod",p,{preset:["gun","rotary"]}),/at most two spaces/);
+  assert.equal(fundsBalance(p.system.campaign),4000);
+  const before=p.items.length;
+  await command("buyTripod",p,tripodPurchase(sheet));
+  assert.equal(p.items.length,before+1);
+  assert.equal(fundsBalance(p.system.campaign),700);
+  const weapon=p.items.at(-1);
+  assert.equal(weapon.system.ge,6);
+  assert.equal(weapon.system.tripodShield.value,5);
+  const offered=tripodPurchaseContext({allowed:item=>item===PRESETS.gun});
+  assert.deepEqual(offered.tripodOptions.map(entry=>entry.value),["gun"]);
+  assert.deepEqual(offered.tripodSlots,[2,3,4,5,6]);
+});
+
+test("the whole linked set must be ready before rolling, then both guns fire for one action",async()=>{
+  const f=await fixture({preset:["gun","gun"]});
+  const data=f.weapon.system;
+  data.tripodLinked[0].rounds=0;
+  let rolls=0;
+  const Base=Roll;
+  globalThis.Roll=class extends Base {async evaluate(){rolls++;return super.evaluate();}};
+  try {
+    await sameRefusal(fire(f.p,f.weapon),()=>f.shoot(),"empty second barrel");
+    assert.equal(rolls,0);
+    assert.equal(data.ammunition.value,20);
+    assert.equal(saved.pending.length,0);
+    data.tripodLinked[0].rounds=12;
+    const report=await f.shoot();
+    assert.equal(rolls,4);
+    assert.equal(report.match(/2d6 /g).length,2);
+    assert.equal(saved.pending.filter(hit=>hit.weapon).length,2);
+    assert.equal(f.weapon.system.ammunition.value,19);
+    const [other]=f.weapon.system.tripodLinked;
+    assert.equal(other.rounds,11);
+    assert.equal(other.lastFired,f.p.system.lastFired);
+    assert.equal(other.sustained,1);
+    assert.equal(other.lastTarget,f.target.uuid);
+    await assert.rejects(f.shoot(),/already/);
+    assert.equal(rolls,4);
+  } finally {globalThis.Roll=Base;}
+});
+
+test("a magazine addresses one numbered member, including two of the same type",async()=>{
+  const f=await fixture({preset:["gun","gun"],start:false});
+  f.weapon.system.ammunition.value=16;
+  f.weapon.system.tripodLinked[0].rounds=8;
+  const row=tripodRowContext({sheetId:"s",person:f.p,item:f.weapon,items:f.p.items,state:saved});
+  assert.match(row.resource,/16 \/ 20 rounds.*8 \/ 20 rounds/);
+  assert.equal(row.tripodFeeds.length,2);
+  assert.notEqual(row.tripodFeeds[0].suffix,row.tripodFeeds[1].suffix);
+  const payload=tripodSelection({dataset:{itemId:f.weapon.id,member:"1"}});
+  await command("reloadTripod",f.p,{...payload,magazineId:f.mag.id});
+  assert.equal(f.weapon.system.ammunition.value,16);
+  assert.equal(f.weapon.system.tripodLinked[0].rounds,20);
+  assert.equal(f.mag.system.ammunition.value,8);
+  await assert.rejects(command("setupTripodMagazine",f.p,{...payload,member:2}),/Tripod weapon number/);
+});
+
+test("every numbered reload reflects the shared mount's condition",async()=>{
+  const f=await fixture({preset:["gun","gun"],start:false});
+  f.weapon.system.durability.value=0;
+  f.weapon.system.tripodLinked[0].rounds=1;
+  const row=tripodRowContext({sheetId:"s",person:f.p,item:f.weapon,items:f.p.items,state:saved});
+  assert.equal(row.tripodFeeds.length,2);
+  for(const feed of row.tripodFeeds)assert.match(feed.tripodReloadUnavailable,/destroyed/);
+  await assert.rejects(command("reloadTripod",f.p,{itemId:f.weapon.id,member:1,magazineId:f.mag.id}),/operational tripod/);
+});
+
+test("smoke blocking the second weapon cancels the entire mixed volley",async()=>{
+  const f=await fixture({preset:["gun","lightLaser"],magazine:false});
+  await f.p.createEmbeddedDocuments("Item",[{name:"Battery",type:"component",system:{
+    kind:"tripodBattery",personal:true,wearMode:"carried",ge:3,power:{value:3,max:12},durability:{value:2,max:2}
+  }}]);
+  roadDrawing({x:-150,y:180,rotation:0,shape:{width:400,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"smoke",created:1,checked:[]}}}});
+  await assert.rejects(f.shoot(),/cloud blocks this laser/);
+  assert.equal(f.p.items.at(-1).system.power.value,3);
+  assert.equal(f.weapon.system.ammunition.value,20);
+  assert.notEqual(f.p.system.lastFired,personalTurnKey(saved));
+  assert.equal(saved.pending.length,0);
+});
+
+test("a mixed set buys the correct magazine and only the aimed type gets the gunner's bonuses",async()=>{
+  const f=await fixture({preset:["gun","microLauncher"],start:false});
+  f.p.system.gunnery=2;
+  const member={itemId:f.weapon.id,member:1};
+  f.weapon.system.tripodLinked[0].rounds=8;
+  await assert.rejects(command("reloadTripod",f.p,{...member,magazineId:f.mag.id}),/does not match/);
+  await command("setupTripodMagazine",f.p,member);
+  const mag=f.p.items.at(-1);
+  assert.equal(mag.system.personalProfile,"microLauncher");
+  await command("reloadTripod",f.p,{...member,magazineId:mag.id});
+  await command("start");
+  const report=await f.shoot();
+  assert.match(report,/"skill":2.*\(unaimed\).*"skill":0/);
+  assert.equal(f.weapon.system.tripodLinked[0].rounds,9);
+  assert.equal(f.weapon.system.tripodLinked[0].sustained,0);
+});
+
+test("linked beams need and spend the combined draw on the selected battery",async()=>{
+  const f=await fixture({preset:["lightLaser","lightLaser"],magazine:false});
+  await f.p.createEmbeddedDocuments("Item",[{name:"Battery",type:"component",system:{
+    kind:"tripodBattery",personal:true,wearMode:"carried",ge:3,power:{value:1,max:12},durability:{value:2,max:2}
+  }}]);
+  const battery=f.p.items.at(-1);
+  await sameRefusal(fire(f.p,f.weapon),()=>f.shoot(),"combined draw");
+  assert.equal(battery.system.power.value,1);
+  battery.system.power.value=3;
+  await f.shoot({batteryId:battery.id});
+  assert.equal(battery.system.power.value,1);
+  assert.equal(saved.pending.filter(hit=>hit.laser).length,2);
+});
 
 test("the gap: the hand-weapon action refuses a tripod weapon, and the sheet now offers the tripod action instead",async()=>{
   const f=await fixture();
@@ -197,10 +317,18 @@ test("an empty tripod weapon that takes no magazine is not told to reload, and a
   const van=vehicle("Van",drv);van.system.design.body="van";van.system.crew.push({actorId:pax.id,role:"tripodGunner"});
   pax.system.onFoot=false;pax.system.seatedVehicle=van.uuid;game.actors.push(drv,pax,foe,van);
   token(van,0,400,0);const target=token(foe,400,400,0);canvas.scene=scene;
-  await command("setupTripod",pax,{preset:"lightLaser"});const laser=pax.items.at(-1);
+  await command("setupTripod",pax,{preset:["lightLaser","lightLaser"]});const laser=pax.items.at(-1);
   van.items.unshift({id:"broken-plant",type:"component",system:{kind:"plant",location:"equipment",durability:{value:0,max:10}}});
   await command("start");
   await sameRefusal(fire(pax,laser),()=>command("fireTripod",pax,{itemId:laser.id,targetUuid:target.uuid,firingSide:"right"}),"no vehicle beam power");
+  van.items[0].system.durability.value=10;
+  van.system.power.value=1;
+  const volley=()=>command("fireTripod",pax,{itemId:laser.id,targetUuid:target.uuid,firingSide:"right",modifier:10});
+  await sameRefusal(fire(pax,laser),volley,"insufficient shared plant power");
+  assert.equal(van.system.power.value,1);
+  van.system.power.value=3;
+  await volley();
+  assert.equal(van.system.power.value,1);
 });
 
 test("the explanations read records without changing them",async()=>{
@@ -219,7 +347,7 @@ test("the template gives each tripod command a native button tied to its explana
   }
   // Fire shows only during an encounter; the magazine choice is a labelled native select.
   assert.match(template,/\{\{#if tripod\}\}.*\{\{#if \.\.\/encounterActive\}\}.*data-action="fireTripod"/);
-  assert.match(template,/<label>External magazine<select data-input="tripodMagazine_\{\{id\}\}" aria-label="External magazine for \{\{tripodLabel\}\}">/);
+  assert.match(template,/<label>External magazine<select data-input="tripodMagazine_\{\{suffix\}\}" aria-label="External magazine for \{\{tripodLabel\}\}">/);
   assert.match(template,/data-action="changeTripod" data-item-id="\{\{id\}\}" data-mode="\{\{tripodMoveMode\}\}" aria-label="\{\{tripodMoveLabel\}\}"/);
 });
 
@@ -227,16 +355,16 @@ test("the template gives each tripod command a native button tied to its explana
 test("the tripod and magazine purchase commands have handlers and native controls between encounters",()=>{
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8"),template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   for(const action of ["setupTripod","buyTripod"]) {
-    assert.match(sheet,new RegExp(`\\n        ${action}: function\\(\\) \\{return this\\._command\\("${action}",\\{preset:this\\._input\\("tripodPreset"\\),gunshieldArmor:this\\._input\\("tripodGunshield",true\\)\\}\\);\\},`),action);
+    assert.match(sheet,new RegExp(`\\n        ${action}: function\\(\\) \\{return this\\._command\\("${action}",tripodPurchase\\(this\\)\\);\\},`),action);
     assert.match(template,new RegExp(`<button type="button" data-action="${action}">`),action);
   }
   for(const action of ["setupTripodMagazine","buyTripodMagazine"]) {
-    assert.match(sheet,new RegExp(`\\n        ${action}: function\\(event,target\\) \\{return this\\._command\\("${action}",\\{itemId:target\\.dataset\\.itemId\\}\\);\\},`),action);
-    assert.match(template,new RegExp(`<button type="button" data-action="${action}" data-item-id="\\{\\{id\\}\\}" aria-label="[^"]*\\{\\{tripodLabel\\}\\}">`),action);
+    assert.match(sheet,new RegExp(`\\n        ${action}: function\\(event,target\\) \\{return this\\._command\\("${action}",tripodSelection\\(target\\)\\);\\},`),action);
+    assert.match(template,new RegExp(`<button type="button" data-action="${action}" data-item-id="\\{\\{id\\}\\}" data-member="\\{\\{member\\}\\}" data-suffix="\\{\\{suffix\\}\\}" aria-label="[^"]*\\{\\{tripodLabel\\}\\}">`),action);
   }
   // Both lists are labelled native selects, offered only between encounters; magazines only for weapons that take one.
   assert.match(template,/\{\{#unless encounterActive\}\}.*\{\{#if tripodPresets\.length\}\}.*<label>Tripod weapon<select data-input="tripodPreset">.*<label>Tripod gunshield armor<select data-input="tripodGunshield">.*\{\{\/if\}\}\{\{else\}\}/);
-  assert.match(template,/\{\{#if tripodReloads\}\}\{\{#unless \.\.\/encounterActive\}\}(?:\{\{#if tripodMagazineNote\}\}<p>\{\{tripodMagazineNote\}\}<\/p>\{\{\/if\}\})<div class="ba-buttons"><button type="button" data-action="setupTripodMagazine"/);
+  assert.match(template,/\{\{#each tripodFeeds\}\}.*\{\{#unless \.\.\/\.\.\/encounterActive\}\}(?:\{\{#if tripodMagazineNote\}\}<p>\{\{tripodMagazineNote\}\}<\/p>\{\{\/if\}\})<div class="ba-buttons"><button type="button" data-action="setupTripodMagazine"/);
   // A spoken visible label must be found in the accessible name: every aria-label on a tripod button starts with the button's text.
   const named=[...template.matchAll(/<button type="button" data-action="(?:\w*Tripod\w*)"[^>]*aria-label="([^"]*)"[^>]*>([^<]+)<\/button>/g)];
   assert.ok(named.length>=5);

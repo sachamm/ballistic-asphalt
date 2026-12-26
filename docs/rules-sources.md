@@ -4,6 +4,24 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Fake weapon
+
+Compendium, second edition (1990), p. 86. The $100, 20 lb fitting takes no space. It has the installed/disabled
+status used for similar fittings without a listed DP value. It cannot fire. Choose the class to imitate and
+the facing on the Item before building. A turret position requires an installed turret. The fake turret
+on p. 83 has separate rules and is still outstanding.
+
+At more than one inch a working imitation adds to the count of matching ports. The owner and GM can see
+which are fake. A nearby viewer sees the number of fakes in each group, without learning the real weapon
+names. Cargo and lowered pop-up turrets hide both kinds of port. This is a sheet display rule. Foundry
+still sends the underlying records to clients with access to the vehicle.
+
+For the one-inch limit we use the shortest edge-to-edge gap from a visible vehicle or person the viewer
+owns, including elevation, on the same scene level. A visible target and observer are required. Recognition
+follows current positions and is not saved as a discovery. Tests in `weapon-concealment.test.mjs`,
+`weapon-declaration.test.mjs` and `compendium-weapons.test.mjs` check both sides of the boundary, matching
+ports, visibility, mounting and refusal to fire.
+
 ## Variable rocket pod
 
 Compendium, second edition (1990), pp. 34 and 77. The table on p. 34 gives the two-inch burst and settles
@@ -6240,15 +6258,29 @@ Classic (2014), pp. 40 and 46–47, governs tripod mounts, external tripod
 magazines, gunshields and vehicle tripod gunners in `module/rules/personal-tripods.mjs`
 and `module/services/personal-tripods.mjs`. Mounting adds ten percent to the
 weapon cost, uses five GE carried and two spaces as vehicle cargo, and holds up
-to two spaces of non-dropped vehicular weapons (`tripodMountSpec` calculates
-single or linked-weapon specifications within two spaces, while `tripodWeapon`
-and service workflows currently create and fire single-weapon tripod records;
-linked multi-weapon tripod firing remains separate). External tripod magazines
+to two spaces of non-dropped vehicular weapons. External tripod magazines
 use two GE carried, sit outside the tripod's
 two-space limit and retain the $50/15 lb magazine hardware cost/weight plus
 loaded rounds. Powered tripod weapons require an operational battery on foot or
 vehicle plant power when operated by a dedicated three-space `tripodGunner`;
 normal vehicle passengers cannot operate tripod weapons.
+
+Linked tripods (#562, Classic pp. 33, 46–47, implementation reading of
+2026-12-26) pay $50 for one link, with the ten percent surcharge calculated
+on all the weapons together. One item carries the mount, shield and deployment
+position. Its first weapon sets the aimed type. Each member has its own load
+and firing history. Even identical weapons are numbered for reloading. Six
+one-third-space rockets fit. A zero-space targeting aid supplies no shot and
+cannot be a firing member.
+
+The tripod swivels as a unit, so the common firing line goes through the
+selected counter. Matching weapons aim at the chosen part. Other types fire
+at the counter on that line without a called part, gunner skill, manual
+modifier, sustained bonus or follow-through on a miss. All members must be
+ready and share an open line. One reachable battery or the carrier's plant
+must cover the entire draw. Each member rolls separately and spends its
+own shot, using one action for the volley. A failed check cancels the whole
+volley before any dice roll.
 
 Tripod firing uses Gunner skill with its p. 40 untrained −2 penalty and wounded
 −2 penalty. Optional gunshields add one GE, cost $10 and four pounds per armor
@@ -7577,13 +7609,22 @@ Decided 2026-12-25 under Sacha's direction to implement the recommended reading.
 
 ## Tire type changes and removed parts, December 23, 2026 (Issue #236)
 
-Sacha's decision recorded in issue #236 (2026-12-23):
+The service procedure follows #236 (2026-12-23). Axle choices extend that decision
+under the 2026-12-25 instruction to apply the recommended reading of edge cases.
 
-- **Tire type change.** The system records one tire type per vehicle, so a
-  change swaps the whole set. The new set costs the new tires' normal price
-  (the construction tire table, with p. 50's options) for every wheel, with
-  no p. 52 retrofit charge, and installs as a Trivial job (p. 41). It is GM
-  only, between encounters, through the GM query. The design must still pass
+- **Axles (Classic 2014 p. 50, #578).** A blank rear selection follows the front, including on existing vehicles. On four- and six-wheel cars
+  treat all wheels behind the front pair as one group. An odd type or option within either group costs one HC in
+  total. A complete set is required for vehicle-wide handling and weather benefits. Any slick exposes the vehicle
+  to slippery-surface penalties. Use the actual wheel for cost, weight, DP, spike and debris damage and wear.
+  On a Classic jump landing, check each wheel separately. A solid or plastic-core tire skips its own roll.
+  For a wheels-down fall, only surviving non-solid tires share the damage. A full solid set stays exempt.
+  Fitting a new option from storage checks its publication. Matching replacements can keep an existing option.
+  The single-tire service preserves the other positions and their damage. Replacing the last odd tire clears the loss.
+- **Tire type change.** A change swaps the selected axle or the whole set.
+  The new set costs the new tires' normal price
+  (the construction tire table, with p. 50's options) for each selected wheel, with
+  no p. 52 retrofit charge, and installs as a Trivial job (p. 41). The GM
+  client handles it between encounters. The design must still pass
   with the new tires. The charge, the new set at full DP, the stored old
   tires and the service log are saved in one ledger update, so a retry
   cannot charge twice. Repeating the request is refused ("already has these
@@ -7592,7 +7633,7 @@ Sacha's decision recorded in issue #236 (2026-12-23):
   entry with its current damage, in the shape tire salvage already stores.
   It can be transferred, sold or installed like any stored tire. A missing
   tire has nothing to store, though its wheel still gets a new tire. A stored
-  tire needs the correct body size and tire specification.
+  tire must fit the body size. A different type may be fitted to a single car wheel.
 - **Every removal path stores the old part.** Audit of the existing paths:
   - Tire and power-unit replacement need the old part salvaged first, and
     salvage already stores it with its damage.
@@ -12885,8 +12926,7 @@ option, `snowTire`, beside steelbelted, radial, off-road, fireproof and racing s
 
 **Decisions.**
 - The added price is a flat sum after every other tire option, so a fireproof tire's doubling does not double it.
-- Like the other tire options it belongs to the whole set: it is chosen at the first build, or fitted and removed
-  by the paid tire type change.
+- As with other options, choose it per axle on cars. The handling benefit requires a full set.
 - A maneuver made while on a dropped ice patch keeps the patch's D4: the page changes only the hazard of
   hitting the patch.
 - With tire chains as well, both count: D5 less in all.

@@ -65,6 +65,9 @@ export async function tipBed(actor,payload,state,user,deps) {
     control=choice(payload.control??"cab",TIPPER_CONTROLS,"tipping bed control");
     if(control==="cab") {
       person=deps.crewActor(vehicle,payload.person,"driver");
+      if(!conscious(person.system)||!controlsAvailable(person.system))throw new Error("This crew member cannot act.");
+      if(person.system.boarding?.encounter)throw new Error("This crew member is busy with a door or seat action.");
+      if(person.system.personalOperation?.encounter)throw new Error("This crew member is busy with personal equipment.");
       if(deps.barredPassenger(vehicle.system,person.id))throw new Error("Passengers cannot use vehicle controls.");
     } else {
       person=payload.person?game.actors.get(payload.person):null;

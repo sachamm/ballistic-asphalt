@@ -36,8 +36,9 @@ test("a salvaged truck tire retains its truck price and weight in cargo",t=>{
   }
 });
 
-async function garage() {
+async function garage(body="midsize") {
   const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);
+  a.system.design.body=body;
   await command("build",a);
   a.system.service={funds:5000,minutes:0,log:[],salvaged:[],replacements:[]};
   a.system.tires[0].value=2;
@@ -68,6 +69,19 @@ test("a spare is one cargo space, has its original weight, and keeps damage when
   assert.equal(designFor(a).cargoUsed,base.cargoUsed);
   assert.equal(a.system.tires[0].value,2);
   assert.equal(a.system.service.salvaged.length,0);
+});
+
+test("a sized tire keeps its size across transfer and cannot be fitted to another size",async()=>{
+  const source=await garage(),destination=await garage("luxury");
+  const size=source.part.tireSpec.size;
+  await source.transfer(destination.a);
+  const {a,install}=destination,received=a.system.service.salvaged.at(-1);
+  assert.equal(source.a.system.service.salvaged.length,0);
+  assert.equal(received.tireSpec.size,size);
+  assert.notEqual(size,tireSize(a.system.design.body));
+  await assert.rejects(command("service",a,{...install,target:"stock:"+received.inventoryId}),/wrong size/);
+  assert.equal(a.system.tires[0].missing,true);
+  assert.equal(a.system.service.salvaged.length,2);
 });
 
 test("legacy stock fits at home and gains its source size on transfer",async()=>{

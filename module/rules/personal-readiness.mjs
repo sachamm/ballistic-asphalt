@@ -9,7 +9,7 @@ import {looseSeat} from "./loose-sidecar.mjs";
 // authoritative; this never permits or blocks a command.
 import {conscious,controlsAvailable} from "./personal-effects.mjs";
 import {spendShot,rocketPodSize} from "./combat.mjs";
-import {tripodItem,tripodMagazineItem,tripodGearItem,tripodLauncherItem,chargedTripodBatteries,TRIPOD_LAUNCHER_FIRE} from "./personal-tripods.mjs";
+import {tripodItem,tripodMagazineItem,tripodGearItem,tripodMembers,tripodPower,tripodLauncherItem,chargedTripodBatteries,TRIPOD_LAUNCHER_FIRE} from "./personal-tripods.mjs";
 import {takingOffBattery,batteryBackSwap} from "./personal-gear.mjs";
 import {beamPowerWorking} from "./equipment.mjs";
 import {personalLoad,personalClip} from "./personal-equipment.mjs";
@@ -19,7 +19,6 @@ import {representedOnFoot,resting} from "./pedestrians.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {weaponUseRefusal} from "./weapon-use.mjs";
 import {carryingObstacle} from "./obstacle-carrying.mjs";
-import {shotPower} from "./twin-laser.mjs";
 
 // One personal firing action per character per turn is keyed to the encounter and turn.
 export const personalTurnKey=state=>`${state.id}:${state.turn}`;
@@ -177,23 +176,27 @@ export function tripodFireBlocker({person,weapon,items=[],state,actors=[]}) {
   if((data.quantity??1)!==1)return blocker("Use individual tripod weapon records.","Split grouped weapons into one record each.");
   if(foot&&data.wearMode!=="laidDown")return blocker("Deploy the tripod weapon before firing.","Use Deploy tripod; it takes this turn's firing action.");
   if(!foot&&(data.wearMode!=="carried"||data.storagePose?.scene))return blocker("Pick up this ground-deployed tripod before operating it from a vehicle.","Pick it up on foot, then board.");
+  const members=tripodMembers(data),power=tripodPower(members);
+  if(power&&foot&&!chargedTripodBatteries(items,power).length)return blocker("Powered tripod weapons require an operational battery with sufficient power.","Carry or deploy a charged tripod battery.");
+  if(power&&!foot&&(!beamPowerWorking(itemsOf(carrier))||carrier.system.power.value<power))return blocker("Insufficient vehicle power for this tripod laser.","The vehicle needs working laser power with enough charge.");
+  for(const member of members) {
+    const problem=tripodMemberBlocker(member,system,state);
+    if(problem)return problem;
+  }
+  return null;
+}
+
+function tripodMemberBlocker(data,system,state) {
   if(!/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(data.damage))return blocker("Use a whole number or Nd6 damage formula.","Correct the weapon's damage on its item sheet.");
-  const energy=(data.energyCost??0)>0;
   let supply;
-  if(energy&&foot) {
-    const batteries=chargedTripodBatteries(items,shotPower(data));
-    if(!batteries.length)return blocker("Powered tripod weapons require an operational battery with sufficient power.","Carry or deploy a charged tripod battery.");
-    supply=Math.floor(batteries[0].system.power.value/shotPower(data));
-  } else if(energy) {
-    if(!beamPowerWorking(itemsOf(carrier))||carrier.system.power.value<shotPower(data))return blocker("Insufficient vehicle power for this tripod laser.","The vehicle needs working laser power with enough charge.");
-    supply=Math.floor(carrier.system.power.value/shotPower(data));
-  } else if(data.rocketPod) {
+  if(data.energyCost>0)supply=1;
+  else if(data.rocketPod) {
     supply=rocketPodSize(data.durability.value,data.rockets);
     if(!supply)return blocker("This pod has no live rockets; replace it.","Replace the pod between encounters.");
   } else supply=data.ammunition.value;
   try{
     spendShot({ammunition:supply,lastFired:data.lastFired,crewLastFired:system.lastFired,turnKey:personalTurnKey(state),durability:data.durability.value});
-  }catch(error){return blocker(error.message,/empty/.test(error.message)&&tripodReloadable(weapon)?"Reload it from an external tripod magazine.":shotRemedy(error.message,data));}
+  }catch(error){return blocker(error.message,/empty/.test(error.message)&&tripodReloadable({system:data})?"Reload it from an external tripod magazine.":shotRemedy(error.message,data));}
   return null;
 }
 

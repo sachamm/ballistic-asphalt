@@ -76,8 +76,8 @@ export async function pitStop(actor,payload,state,user,{roll,designFor,refresh})
       fuel=refuel(tanks,payload.fuel==="fill"?null:finite(Number(payload.fuel),"Gallons",{min:0.01}));
     }
     const plan=pitStopPlan({gallons:fuel?.gallons??0,tires:positions.length,crew});
-    const cost=Math.round(((fuel?.cost??0)+positions.length*stats.tireCost)*100)/100;
-    return {crew,tires,stats,positions,fuel,plan,cost,facts:JSON.stringify([actor.system.tires,usableTanks(actor.items.contents),crew,actor.system.turnState?.pit??null,stats.tireCost,stats.tireDP])};
+    const cost=Math.round(((fuel?.cost??0)+positions.reduce((sum,index)=>sum+stats.wheelProfiles[index].cost,0))*100)/100;
+    return {crew,tires,stats,positions,fuel,plan,cost,facts:JSON.stringify([actor.system.tires,usableTanks(actor.items.contents),crew,actor.system.turnState?.pit??null,stats.wheelProfiles])};
   };
   const first=read();
   if(fundsBalance(actor.system.service)<first.cost)throw new Error(`This pit stop's fuel and tires require $${first.cost} from the vehicle's service funds.`);
@@ -86,14 +86,14 @@ export async function pitStop(actor,payload,state,user,{roll,designFor,refresh})
   const now=read();
   if(now.facts!==first.facts)throw new Error(`${actor.name}: its tires, fuel or crew changed while the pit stop's dice were rolled; nothing was applied.`);
   const timed=pitStopSeconds(now.plan.tasks,dice),until=state.turn+timed.seconds;
-  for(const index of now.positions)Object.assign(now.tires[index],{value:now.stats.tireDP,max:now.stats.tireDP,missing:false});
+  for(const index of now.positions)Object.assign(now.tires[index],{value:now.stats.wheelProfiles[index].dp,max:now.stats.wheelProfiles[index].dp,missing:false});
   const names=now.positions.map(index=>now.tires[index].label),work=[...(now.fuel?[`${now.fuel.gallons} gallons of fuel`]:[]),...(names.length?[`new tires: ${names.join(", ")}`]:[])].join("; ");
   const service=serviceOf(actor);
   service.log.push({operation:"pitStop",target:work,cost:now.cost,seconds:timed.seconds,dice,crew:now.crew.length,minutes:0,success:true});
   const effects={"system.service":service,"system.turnState.pit":{encounter:state.id,until,seconds:timed.seconds},...(now.positions.length?{"system.tires":now.tires}:{}),...(now.fuel?{items:now.fuel.changes.map(change=>itemPatch(actor.items.get(change.id),{"system.gas.fuel":change.fuel}))}:{})};
   const result=await applyFundsTransaction(actor,{delta:-now.cost,kind:"service-pitStop",label:work,insufficient:`This pit stop's fuel and tires require $${now.cost} from the vehicle's service funds.`},effects);
   const pit=actor.system.turnState?.pit;
-  if(result?.cancelled||pit?.encounter!==state.id||pit.until!==until||now.positions.some(index=>actor.system.tires[index].value!==now.stats.tireDP||actor.system.tires[index].missing)||(now.fuel?.changes??[]).some(change=>actor.items.get(change.id)?.system.gas?.fuel!==change.fuel))
+  if(result?.cancelled||pit?.encounter!==state.id||pit.until!==until||now.positions.some(index=>actor.system.tires[index].value!==now.stats.wheelProfiles[index].dp||actor.system.tires[index].missing)||(now.fuel?.changes??[]).some(change=>actor.items.get(change.id)?.system.gas?.fuel!==change.fuel))
     throw new Error(`${actor.name}: the pit stop was not confirmed saved; check its tires, fuel and funds before trying again.`);
   // New tires change the handling class.
   if(now.positions.length)await refresh?.(actor);

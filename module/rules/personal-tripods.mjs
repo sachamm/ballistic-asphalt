@@ -3,6 +3,8 @@ import {PRESETS} from "../data/equipment.mjs";
 import {characterSkill} from "./characters.mjs";
 import {choice,finite} from "./validation.mjs";
 import {climbHeight} from "./climbing.mjs";
+import {shotPower} from "./twin-laser.mjs";
+import {weaponType} from "./equipment.mjs";
 import {grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 
 export const TRIPOD_MAX_SPACES = 2;
@@ -55,6 +57,7 @@ export function tripodMountSpec(presetKeys, {gunshieldArmor = 0} = {}) {
   });
   const weaponSpaces = presets.reduce((sum, preset) => sum + (preset.system.spaces ?? 0), 0);
   if (weaponSpaces > TRIPOD_MAX_SPACES + 1e-9) throw new Error("A tripod mounts at most two spaces of vehicular weapons.");
+  if (keys.length > 1 && presets.some(preset => !preset.system.spaces)) throw new Error("A linked tripod needs weapons that take weapon space. A targeting aid cannot fire a shot.");
   const shieldPoints = finite(gunshieldArmor, "Tripod gunshield armor", {min: 0, max: TRIPOD_GUNSHIELD_MAX_POINTS, integer: true});
   const weaponCost = presets.reduce((sum, preset) => sum + (preset.system.cost ?? 0), 0);
   const tripodSurcharge = Math.round(weaponCost * 0.1);
@@ -86,26 +89,29 @@ export function tripodMountSpec(presetKeys, {gunshieldArmor = 0} = {}) {
 }
 
 export function tripodWeapon(presetKey, {gunshieldArmor = 0, wearMode = "carried"} = {}) {
-  if (Array.isArray(presetKey) || typeof presetKey !== "string") {
-    throw new Error("Choose a single eligible vehicular weapon preset for this tripod record.");
-  }
   choice(wearMode, ["carried", "laidDown"], "tripod position");
   const spec = tripodMountSpec(presetKey, {gunshieldArmor});
   const base = PRESETS[spec.keys[0]];
-  const supplemental = base.flags?.["ballistic-asphalt"]?.supplementalSources;
+  const linked = spec.keys.slice(1).map(profile => ({
+    profile, rounds: PRESETS[profile].system.ammunition?.value ?? 0, lastFired: "", lastTarget: "", sustained: 0
+  }));
+  const supplemental = spec.keys.flatMap((key, index) => {
+    const flags = PRESETS[key].flags?.["ballistic-asphalt"];
+    return [...(index && flags?.source ? [flags.source] : []), ...(flags?.supplementalSources ?? [])];
+  });
   // A tripod is a Classic p. 46 mount. One built around a weapon from another
   // publication carries that weapon's label, so the record shows where it is from.
   const baseSource = base.flags?.["ballistic-asphalt"]?.source;
   const source = baseSource && baseSource.publication !== "classic-2014" ? structuredClone(baseSource) : {publication: "classic-2014", page: 46};
   const {kind: _baseKind, mount: _baseMount, ...weaponMechanics} = structuredClone(base.system);
   return {
-    name: `Tripod ${base.name.toLowerCase()}`,
+    name: `Tripod ${spec.keys.map(key => PRESETS[key].name.toLowerCase()).join(" + ")}`,
     type: "weapon",
     img: base.img,
     flags: {
       "ballistic-asphalt": {
         source,
-        ...(supplemental ? {supplementalSources: structuredClone(supplemental)} : {})
+        ...(supplemental.length ? {supplementalSources: structuredClone(supplemental)} : {})
       }
     },
     system: {
@@ -115,13 +121,33 @@ export function tripodWeapon(presetKey, {gunshieldArmor = 0, wearMode = "carried
       personalProfile: spec.keys[0],
       spaces: TRIPOD_CARGO_SPACES,
       cost: spec.unloadedCost,
-      weight: (base.system.weight ?? 0) + spec.shieldWeight,
+      weight: spec.weight - spec.ammoWeight,
+      ...(linked.length ? {tripodLinked: linked} : {}),
       ge: wearMode === "laidDown" ? 0 : spec.ge,
       wearMode,
       tripodShield: {value: spec.shieldPoints, max: spec.shieldPoints}
     }
   };
 }
+
+// One physical item owns the pose, shield and cargo footprint. Its usual weapon
+// fields hold the first gun. Only changing state is saved for the others.
+export function tripodMembers(data) {
+  const linked = data.tripodLinked ?? [];
+  if (!linked.length) return [data];
+  tripodMountSpec([data.personalProfile, ...linked.map(entry => entry.profile)]);
+  return [data, ...linked.map(({profile, rounds, lastFired, lastTarget, sustained}) => {
+    const base = PRESETS[profile].system;
+    const max = base.ammunition?.max ?? 0;
+    const value = finite(rounds, "Linked weapon rounds", {integer: true, min: 0, max});
+    return {...base, kind: "tripodWeapon", personal: true, personalProfile: profile,
+      wearMode: data.wearMode, ammunition: {value, max}, lastFired, lastTarget, sustained};
+  })];
+}
+
+export const tripodPower = members => members.reduce((sum, member) => sum + shotPower(member), 0);
+export const tripodAimed = (lead, member) => lead === member ||
+  weaponType(PRESETS[lead.personalProfile].system) === weaponType(PRESETS[member.personalProfile].system);
 
 export function tripodMagazine(presetKey, {wearMode = "carried"} = {}) {
   choice(wearMode, ["carried", "laidDown"], "tripod magazine position");

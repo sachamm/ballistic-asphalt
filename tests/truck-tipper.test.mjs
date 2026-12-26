@@ -225,3 +225,18 @@ test("in play: dumping a heavy load refreshes topSpeed and excludes cab overflow
   assert.equal(truck.system.topSpeed,designFor(truck).topSpeed,"persisted topSpeed refreshed after dumping load");
   assert.ok(truck.system.topSpeed>speedBefore,`topSpeed rose from ${speedBefore} to ${truck.system.topSpeed}`);
 });
+
+test("in play: cab controls refuse unconscious, stunned or busy cab crew",async()=>{
+  const {trucker,truck}=await dumper({speed:0});
+  trucker.system.health={value:1,max:3};
+  await assert.rejects(command("tipBed",truck,{mode:"raise",person:trucker.id}),/cannot act/);
+  trucker.system.health={value:3,max:3};
+
+  trucker.system.personalEffects={...trucker.system.personalEffects,stunned:5};
+  await assert.rejects(command("tipBed",truck,{mode:"raise",person:trucker.id}),/cannot act/);
+  trucker.system.personalEffects={...trucker.system.personalEffects,stunned:0};
+
+  trucker.system.boarding={encounter:saved.id,kind:"exit",until:10};
+  await assert.rejects(command("tipBed",truck,{mode:"raise",person:trucker.id}),/busy with a door or seat action/);
+  trucker.system.boarding=null;
+});

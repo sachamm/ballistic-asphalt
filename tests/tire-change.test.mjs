@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Issue #236, Sacha's decision of 2026-12-23: a tire type change swaps the whole set; the new set costs its normal
 // price with no p. 52 retrofit charge and installs as a Trivial job (p. 41); each tire taken off becomes its
-// own inventory entry with its damage; a stored tire fits only a vehicle with the same tire type.
+// own inventory entry with its damage; a stored tire keeps its body size and options.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command,gm,owner,observer} from "./support/gameplay-fixture.mjs";
@@ -55,9 +55,6 @@ test("a tire change charges the new set with no retrofit charge, fits it at full
   assert.equal(new Set(stored.map(entry=>entry.inventoryId)).size,stored.length);
   const [record]=a.system.service.log.filter(entry=>entry.operation==="changeTires");
   assert.equal(record.retrofitCost,0);assert.equal(record.success,true);assert.deepEqual(record.stored,stored.map(entry=>entry.inventoryId));
-  // The old tires no longer match the vehicle's tire type.
-  a.system.tires[0].missing=true;
-  await assert.rejects(command("service",a,{...payload,operation:"installPart",target:`stock:${stored[0].inventoryId}`,tire:0}),/must match the vehicle's tire specification/);
   // The same request again changes nothing and charges nothing.
   await assert.rejects(command("changeTireType",a,{...payload,tire:"reinforced"}),/already has these tires/);
   assert.equal(fundsBalance(a.system.service),5000-unit*count);

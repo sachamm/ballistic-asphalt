@@ -7,7 +7,7 @@ import {
   eligibleTripodPresets, tripodMountSpec, tripodWeapon, tripodMagazine,
   tripodCarryBulk, tripodGunnery, tripodShieldInterception, activeTripodShield
 } from "../module/rules/personal-tripods.mjs";
-import {personalLoad} from "../module/rules/personal-equipment.mjs";
+import {personalLoad,personalLoadedPrice} from "../module/rules/personal-equipment.mjs";
 import {storageMove} from "../module/rules/personal-storage.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
@@ -59,7 +59,15 @@ test("tripod mount specifications enforce Classic space, cost, bulk, cargo and g
 
   assert.throws(() => tripodMountSpec("cannon"), /tripod weapon preset/);
   assert.throws(() => tripodMountSpec(["rotary", "gun"]), /at most two spaces/);
-  assert.throws(() => tripodWeapon(["gun", "gun"]), /single eligible vehicular weapon/);
+  const pair = tripodWeapon(["gun", "gun"], {gunshieldArmor: 5});
+  assert.equal(personalLoadedPrice(pair), linked.loadedCost);
+  assert.equal(pair.system.weight, linked.weight - linked.ammoWeight);
+  assert.equal(personalLoad([pair]), 6);
+  assert.equal(pair.system.spaces, 2);
+  assert.equal(pair.system.tripodLinked[0].rounds, 20);
+  assert.equal(tripodWeapon(Array(6).fill("miniRocket")).system.tripodLinked.length, 5);
+  assert.throws(() => tripodWeapon(Array(7).fill("miniRocket")), /at most two spaces/);
+  assert.throws(() => tripodWeapon(["targetingLaser", "gun"]), /targeting aid/);
   assert.throws(() => tripodMountSpec("gun", {gunshieldArmor: 11}), /Tripod gunshield armor/);
   assert.throws(() => tripodMountSpec("gun", {gunshieldArmor: -1}), /Tripod gunshield armor/);
 });

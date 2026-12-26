@@ -90,6 +90,7 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "portableShopCase",
   "cycleBlades",
   "bodyBlades",
+  "fakeWeapon",
   "fakeBlades"
 ]);
 
