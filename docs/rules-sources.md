@@ -222,16 +222,18 @@ its line of fire in 3D, and a cloud matters only where that line actually
 passes through it. This replaces the earlier reading (Issue #210) that
 counted every cloud on the firer's level and none on any other.
 
-Classic gives no heights for weapons or clouds. Sacha confirmed these house
-values:
+Classic gives no heights for weapons or clouds. Sacha first confirmed house
+values of 3 ft for a vehicle's body and 5 ft for a turret, on every vehicle.
+**On December 25, 2026 Sacha replaced them with heights by body** (#37; see
+"Vehicle heights by body" below). The values now are:
 
-- A weapon fires from above its counter's own elevation: 3 ft for a
-  body-mounted weapon on a car, trike or cycle; 5 ft for a turret weapon or a
-  pedestrian's weapon. A hand weapon or tripod fired from inside a vehicle uses
-  the body height, 3 ft.
-- The point aimed at sits at the same heights for its target: 3 ft on a
-  vehicle (5 ft when its turret is targeted), 5 ft on a pedestrian, and the
-  firer's own elevation for a ground square.
+- A weapon fires from above its counter's own elevation: half its vehicle's
+  height for a body-mounted weapon, the vehicle's roof for a turret weapon,
+  and 5 ft for a pedestrian's weapon. A hand weapon or tripod fired from
+  inside a vehicle uses half that vehicle's height.
+- The point aimed at sits at the same heights for its target: half the
+  vehicle's height (its roof when its turret is targeted), 5 ft on a
+  pedestrian, and the firer's own elevation for a ground square.
 - Every cloud, whatever its kind, fills its footprint from the floor of the
   level it was laid on (`Level.elevation.bottom`) up to 10 ft above that
   floor. A cloud with no recorded level, or recorded on every level of a
@@ -257,11 +259,13 @@ throws and launches and searchlight beams, so every line through a cloud
 follows one rule:
 
 - A grenade is thrown or launched from the firer heights above: 5 ft for a
-  pedestrian's throw or a hand-held launcher, 3 ft for a throw from inside a
-  vehicle, and a vehicle launcher's mount height (3 ft, or 5 ft in a turret).
+  pedestrian's throw or a hand-held launcher, half the vehicle's height for a
+  throw from inside one, and a vehicle launcher's mount height (half the
+  vehicle's height, or its roof in a turret).
   Its line ends at the target square, taken at the firer's own elevation.
 - A searchlight shines from its mount height. Lamps record no mount, so a
-  searchlight uses the 3 ft body height unless it is recorded as turret-mounted.
+  searchlight uses half the vehicle's height unless it is recorded as
+  turret-mounted.
   The beam ends at the target's point, and the smoke-only check that refuses
   blinding through smoke uses the same 3D line.
 
@@ -1854,14 +1858,12 @@ replaces the earlier rule that a vehicle in the air passes over everything.
   the table finishes in that time, and it moves evenly between phases. A 1"
   fall is 15 ft up at the start, 11.25 ft after two phases, 7.5 after three,
   3.75 after four and down after five (`fallHeightFeet`).
-- *What it can hit.* A vehicle is 3 ft high and a person on foot 5 ft: the
-  heights Sacha confirmed for lines of fire (#225). A wall, fixed obstacle,
-  crash barrier or rubble is as high as its Region's saved elevation range.
-  **Sacha's ruling, December 25, 2026, pending separate work:** vehicles are
-  to use the Catalog From Hell's heights by body everywhere, lines of fire
-  included. That is not built here. Every vehicle's height in these rules is
-  read through `vehicleHeightFeet` (`module/rules/cloud-lines.mjs`), which
-  returns 3 ft for now, so that work can set the values in one place.
+- *What it can hit.* A vehicle is as high as its body (3.75 ft to 11.25 ft;
+  see "Vehicle heights by body") and a person on foot 5 ft. A wall, fixed
+  obstacle, crash barrier or rubble is as high as its Region's saved elevation
+  range. Until Sacha's ruling of December 25, 2026 was built, every vehicle
+  was 3 ft high. Every vehicle's height in these rules is read through
+  `vehicleHeightFeet` (`module/rules/cloud-lines.mjs`).
 - *Where the ground is.* A counter saved at the same elevation as the falling
   one stands on the ground below the drop, because many scenes save no
   elevations. Counters saved at different elevations are compared by those.
@@ -1938,7 +1940,8 @@ Our readings, for Sacha to confirm or change:
    rams them with the face that leads, a T-bone at its own speed. A falling
    vehicle that lost control still makes the D3 hazard check; a rolling or
    vaulting one does not.
-2. A vaulting vehicle is treated as 3 ft high however it is turned.
+2. A vaulting vehicle is treated as being as high as its body however it is
+   turned.
 3. The landing after a jump cut short still uses the takeoff speed and the
    full jump's hazard, as the landing rule already reads them from the record.
 4. A vault that hits something goes on at the speed it was left with. Whether
@@ -2261,6 +2264,69 @@ without ground are still the GM's: a fall cannot be recorded while the flight
 record exists, so jump-then-fall is not wired. Landing without a
 recorded takeoff keeps the PR #103 shortcut, using the sheet angle and the
 current speed.
+
+## Vehicle heights by body, December 25, 2026
+
+Sacha's ruling (#37, 2026-12-25): use the Catalog From Hell's vehicle heights
+everywhere, lines of fire included, in place of the single 3 ft. The source is
+Uncle Albert's Catalog From Hell (1992), p. 154, read from the page image and
+turned into feet at 15 ft to the inch. The rules are in
+`module/rules/vehicle-heights.mjs`; tests are in
+`tests/vehicle-heights.test.mjs`. Heights are always on: they are not part of
+the optional jumping rule set below and do not depend on the world allowing
+the publication.
+
+| Height | Bodies |
+| --- | --- |
+| 3.75 ft | cycles, trikes, subcompact, compact; the three racing bodies; a sidecar, as its cycle |
+| 5.625 ft | mid-size, sedan, luxury, station wagon |
+| 7.5 ft | pickup, camper, van; minibus |
+| 11.25 ft | ten-wheel truck cabs; 30 ft and 40 ft buses |
+
+The page lists the first three rows' car, cycle and trike bodies, and
+ten-wheelers. **Sacha's rulings of the same day** set the rest: the racing
+bodies and sidecars at 3.75 ft, the minibus at 7.5 ft, the two long buses at
+11.25 ft, and a person on foot stays 5 ft. The page's 15 ft for an 18-wheeler
+waits for that vehicle.
+
+**Where a weapon fires from and where a shot is aimed (Sacha's ruling).**
+Body weapons, and shots at the body or any part other than the turret, sit at
+half the vehicle's height. Turret weapons, and shots at the turret, sit at the
+roof. A compact gives 1.9 ft and 3.75 ft, a mid-size car 2.8 ft and 5.6 ft, a
+van 3.75 ft and 7.5 ft.
+
+**Firing over a vehicle (p. 154; Sacha's ruling: add it).** A vehicle in the
+line of fire normally blocks the shot. A turret weapon may fire over one that
+is shorter than both the firing vehicle and the target, at -2. The check is
+`canShootOver`, applied in `requireOpenLine`
+(`module/services/shot-conditions.mjs`) to aimed and automatic vehicle fire
+and to area sweeps; the report shows the modifier as `shootOver`.
+
+Readings of ours on that rule, for Sacha to confirm:
+
+1. "Taller" compares tops: each counter's saved elevation plus its height. A
+   compact on a deck 10 ft up is taller than a van on the road.
+2. The target may be a person on foot (5 ft) as well as a vehicle. A ground
+   square is never fired at over a vehicle.
+3. Several vehicles in the line can all be fired over if each is shorter; the
+   -2 is taken once.
+4. People on foot in the line still block. The page speaks only of vehicles.
+5. Only a vehicle's turret weapon qualifies. Hand weapons and tripods do not,
+   and neither does a missed shot that carries on to the next target or a
+   guided missile already in flight.
+6. A body with no height recorded here (a custom one, or a record with no
+   body) counts as 3.75 ft.
+
+What changes in play. On one level, shots between vehicles that can be built
+today (none taller than 7.5 ft) measure the same smoke as before, because
+every height stays under the 10 ft top of a cloud. A ten-wheeler's or long
+bus's turret, at 11.25 ft, will sit above it once those can be played. Between levels the smoke measured changes by a fraction
+of an inch. A falling or vaulting vehicle now has to be 3.75 ft up to
+clear a cycle or compact and 7.5 ft up to clear a van; before, 3 ft cleared
+any vehicle.
+
+Saved worlds are unchanged: a height is worked out from the body whenever it
+is needed, and no record stores one.
 
 ## Catalog From Hell jumping and falling (optional rule set), December 25, 2026
 
@@ -7367,8 +7433,8 @@ Implementation choices:
 - Walls are classified as for concussion: see-through when sight is None or
   Limited, or Proximity or Distance with a sight threshold; solid otherwise.
 - The cloud check traces from the blast, on the floor of the grenade's own
-  level, to a person's eyes: 5 ft above their counter for someone on foot, the
-  vehicle body height for people aboard. Any length of smoke or paint on that
+  level, to a person's eyes: 5 ft above their counter for someone on foot, half
+  the vehicle's height for people aboard. Any length of smoke or paint on that
   line blocks it, the smoke a burnt-out oil fire leaves included; burning oil
   does not.
 - Automatic fire keeps exactly what the searchlight rules give it (no blinded

@@ -177,9 +177,9 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
     const shape=tokenPose(other),distance=rayIntersection(ray,counterCorners(shape.pose,shape.length,shape.width));
     if(distance>0&&distance<range)throw new Error(`${other.name??other.actor.name} blocks the light.`);
   }
-  // Issue #229: the beam is traced in 3D from the lamp's mount height (a searchlight records no mount, so the 3 ft
-  // body height unless it is turret-mounted) to the target's point (#225 heights).
-  const beam=volumes=>cloudLineDistance({...first,z:counterElevation(source)+firingHeight({mount:light.system.mount})},{...second,z:counterElevation(target)+targetHeight({pedestrian})},volumes);
+  // Issue #229: the beam is traced in 3D from the lamp's mount height (a searchlight records no mount, so half the
+  // vehicle's height unless it is turret-mounted; #37) to the target's point (#225 heights).
+  const beam=volumes=>cloudLineDistance({...first,z:counterElevation(source)+firingHeight({mount:light.system.mount,vehicle:source.actor})},{...second,z:counterElevation(target)+targetHeight({pedestrian,vehicle:target.actor})},volumes);
   const obscured=beam(sceneCloudVolumes(source.parent,scale,roadZones)),smoke=beam(sceneCloudVolumes(source.parent,scale,roadZones,{kinds:["smoke"]}));
   // Reject before rolling; searchlightAttempt repeats the check.
   if(mode==="blind"&&smoke>1e-9)throw new Error("A searchlight cannot blind through smoke.");

@@ -186,6 +186,7 @@ import {ICE_DIFFICULTY,meltedIce} from "../rules/ice.mjs";
 import {isDischarger,dischargersLost,burstChargeOf,burstChargeOffset,chargeClearsOwnVehicle} from "../rules/dischargers.mjs";
 import {fallHeightFeet,firstMeeting,heightMeetsRange,heightsMeet,splitTravel,jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet,PERSON_HEIGHT_FT} from "../rules/fall-contact.mjs";
 import {vehicleHeightFeet} from "../rules/cloud-lines.mjs";
+import {SHOOT_OVER_MODIFIER} from "../rules/vehicle-heights.mjs";
 import {edgeSupport,edgesBehind,landingEdges,settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {dropLanding,readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
@@ -4066,8 +4067,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const first=missile?{...tokenPose(source).pose,x:missile.pose.x,y:missile.pose.y}:tokenPose(source).pose,second=ground?point:automaticSolution?.pose??tokenPose(target).pose,impact=automaticSolution?.point??second;
   // Issue #225: the line of fire is traced in 3D from the weapon's height to the target point's.
   const clouds=sceneClouds(source.parent,tokenPose(source).scale,shared);
-  const firerHeight=counterElevation(source)+firingHeight({mount:data.mount});
-  const aimedHeight=(ground?counterElevation(source):counterElevation(target))+targetHeight({pedestrian,part:payload.targetType??"body",ground});
+  const firerHeight=counterElevation(source)+firingHeight({mount:data.mount,vehicle:source.actor});
+  const aimedHeight=(ground?counterElevation(source):counterElevation(target))+targetHeight({pedestrian,part:payload.targetType??"body",ground,vehicle:ground?null:target.actor});
   const obscured=cloudLineDistance({...first,z:firerHeight},{...impact,z:aimedHeight},clouds);
   if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
   const range=automaticSolution?.range??Math.hypot(second.x-first.x,second.y-first.y);
@@ -4126,7 +4127,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(payload.targetType==="turret"&&!topPod&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
   const trikeTopAutoTurret=trikeTopShot&&exposedTurret(target.actor.items.contents);
   const firingRay=automaticSolution?.ray??{...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
-  requireOpenLine({source,target:ground?null:target,ray:firingRay,range,state,poseOf:token=>obstructionPose(token,shared),except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source)});
+  // A turret weapon may fire over a shorter vehicle at a taller target, at -2 (Catalog From Hell p. 154). A miss that
+  // carries on does not, and neither does a guided missile already in flight.
+  const {over:shotOver}=requireOpenLine({source,target:ground?null:target,ray:firingRay,range,state,poseOf:token=>obstructionPose(token,shared),except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source),turret:!missile&&passed===null&&data.mount==="turret"});
   const previousTurn=`${state.id}:${state.turn-1}`;
   // A miss that carries on wasn't aimed at this target, so it earns no sustained fire.
   const sustained=passed===null&&data.lastTarget===target.uuid&&data.lastFired===previousTurn?data.sustained:0;
@@ -4155,6 +4158,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const surface=missile?0:firingSurface(actor,source,{state,tokenPose,roadZones});
   if(surface)modifiers.surface=surface;
   if(passed!==null)modifiers.missedShot=MISSED_SHOT_MODIFIER;
+  if(shotOver)modifiers.shootOver=SHOOT_OVER_MODIFIER;
   // Everything the dice and damage routing read is taken here, so the key holds it.
   const sidecarSplit=!targetingSidecar&&targetIsCycle&&Boolean(target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached)&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
   // A burst's point and the bystanders it reaches, as planned: the key compares them.
@@ -4791,7 +4795,7 @@ async function missileFlight(state,afterSave=[]) {
     }
     if(!step.arrived) {
       // The chaff a radar-guided missile flies through counts against its roll when it arrives.
-      if(missile.kind===RADAR_GUIDED){const {scale}=tokenPose(source),z=counterElevation(source)+firingHeight({mount:weapon.system.mount});missile.chaff=(missile.chaff??0)+cloudLineDistance({x:missile.pose.x,y:missile.pose.y,z},{x:step.x,y:step.y,z},sceneCloudVolumes(source.parent,scale,roadZones,{state,kinds:[CHAFF_KIND]}));}
+      if(missile.kind===RADAR_GUIDED){const {scale}=tokenPose(source),z=counterElevation(source)+firingHeight({mount:weapon.system.mount,vehicle:source.actor});missile.chaff=(missile.chaff??0)+cloudLineDistance({x:missile.pose.x,y:missile.pose.y,z},{x:step.x,y:step.y,z},sceneCloudVolumes(source.parent,scale,roadZones,{state,kinds:[CHAFF_KIND]}));}
       missile.pose={x:step.x,y:step.y};missile.flown+=1;
       if(missileSpent(missile.flown)){await lost("is out of fuel");continue;}
       if(unseen()){await lost("is lost, because its firer can no longer see it");continue;}

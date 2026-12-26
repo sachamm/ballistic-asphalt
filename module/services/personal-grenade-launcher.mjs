@@ -242,8 +242,8 @@ async function fireLauncher(actor,payload,state,user,deps) {
     const fromVehicle=now?vehicleLauncherModifiers({speed:carrier.system.speed??0,role:now.role,maneuver:now.local.maneuver??0,firePenalty:now.local.firePenalty??0,airborne:airborneFireModifier(now.local)}):{};
     const surface=now?firingSurface(carrier,token,{state:current,tokenPose:deps.tokenPose,roadZones:deps.roadZones}):0;
     if(surface)fromVehicle.surface=surface;
-    // Issue #229: launched from a pedestrian's 5 ft, or a vehicle's 3 ft body, traced in 3D to the target square.
-    const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,height:firingHeight({pedestrian:!seat})});
+    // Issue #229: launched from a pedestrian's 5 ft, or half a vehicle's height (#37), traced in 3D to the target square.
+    const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,height:firingHeight({pedestrian:!seat,vehicle:carrier})});
     const vision=personalVision(actor,{night:current.nightCombat}),lit=grenadeSearchlight(current,{scene,point:target,night:vision.night,...(carrier?{firerVehicleUuid:carrier.uuid}:{}),tokenPose:deps.tokenPose});
     return {...planPersonalLauncherShot(planned,{origin,target,skill:personalGunnery(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse,aboard:fromVehicle}),lit};
   };
