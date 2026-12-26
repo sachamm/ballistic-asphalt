@@ -7,6 +7,7 @@
 // stays authoritative; this never permits or blocks a command.
 // Each reason is the service's exact refusal. Remedies are generic rule
 // statements; they never predict a later phase, distance or speed outcome.
+import {autopilotRefusal,pilotDriving} from "./autopilot.mjs";
 import {changeSpeed,consumeMovement,movementSchedule} from "./movement.mjs";
 import {operationBlocksDriving} from "./grenade-readiness.mjs";
 import {installedWorking} from "./equipment.mjs";
@@ -89,8 +90,13 @@ export function vehicleSpeedBlocker({vehicle,items=[],driver=null,vehicleUuid,st
   if(cycleDown(local))return blocker(FALLEN_REASON);
   if(wheelsDisabled(vehicle,items))return blocker("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.","The GM can record replacement wheels between encounters.");
   if(state.movementStarted)return blocker("Change speed before movement starts in this phase.","Speed can change only before any counter moves in a phase.");
-  const crew=driverCommandBlocker({vehicle,driver,vehicleUuid,state});if(crew)return crew;
-  const substitute=substituteSpeedRefusal(vehicle,driver?.system,state);if(substitute)return blocker(substitute);
+  if(vehicle.autopilot?.engaged) {
+    const offline=autopilotRefusal(vehicle,items,{encounterId:state.id});
+    if(offline)return blocker(offline,"Restore the equipment or disengage the autopilot.");
+  } else {
+    const crew=driverCommandBlocker({vehicle,driver,vehicleUuid,state});if(crew)return crew;
+  }
+  const substitute=!vehicle.autopilot?.engaged&&substituteSpeedRefusal(vehicle,driver?.system,state);if(substitute)return blocker(substitute);
   try{
     // Holding the current speed needs no acceleration and cannot reverse, so
     // only the once-per-turn limit can refuse it.
@@ -129,10 +135,10 @@ export function vehicleManeuverBlocker({vehicle,items=[],driver=null,vehicleUuid
   const local=phaseTurnState(vehicle.turnState,state);
   if(wheelsDisabled(vehicle,items))return blocker("Missing wheels prevent steering.","Only straight movement is legal while wheels are missing.");
   if(local.crash)return blocker("Resolve the pending crash before choosing a maneuver; any remaining movement this phase must be straight.",STRAIGHT_REMEDY);
-  const controls=driverAtControls({vehicle,driver,vehicleUuid,state});
+  const controls=pilotDriving(vehicle,items,{encounterId:state.id})?{available:true,busy:false}:driverAtControls({vehicle,driver,vehicleUuid,state});
   if(!controls.available)return blocker("A driverless vehicle continues straight.","Without an able driver at the controls, only straight movement is legal.");
   if(controls.busy)return blocker("The driver is busy with a door or seat action.",STRAIGHT_REMEDY);
-  const substitute=substituteManeuverRefusal(vehicle,driver?.system,state);if(substitute)return blocker(substitute,STRAIGHT_REMEDY);
+  const substitute=!vehicle.autopilot?.engaged&&substituteManeuverRefusal(vehicle,driver?.system,state);if(substitute)return blocker(substitute,STRAIGHT_REMEDY);
   const allowance=movementSchedule(vehicle.speed)[state.phase-1],phase={allowance,spent:local.spent,maneuvered:local.maneuvered};
   // Ordinary maneuvers take a one-inch move; a pivot takes the complete half-move at 5 mph.
   const attempt=(distance,kind)=>{try{consumeMovement(phase,{distance,kind,speed:vehicle.speed});return null;}catch(error){return error.message;}};

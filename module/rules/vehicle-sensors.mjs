@@ -3,6 +3,7 @@
 // vehicle's weapons take no night modifier. Radar takes one off a penalty for bad sight. Both run off the power
 // unit and stop with it. Pure helpers only; our readings are in docs/rules-sources.md.
 import {finite} from "./validation.mjs";
+import {jammerFitted,jammerRecordOn} from "./guided-missiles.mjs";
 import {beamPowerWorking} from "./equipment.mjs";
 
 export const IR_SIGHT_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:89});
@@ -24,6 +25,11 @@ const data=item=>item.system??item;
 const fitted=(items,kind)=>items.some(item=>data(item).kind===kind&&data(item).location!=="cargo"&&!data(item).onSidecar&&(data(item).durability?.value??0)>0);
 // The kinds of sensor that are fitted and have power: the power unit works, and a combustion engine has its battery.
 export const workingSensors=items=>beamPowerWorking(items)?SENSOR_KINDS.filter(kind=>fitted(items,kind)):[];
+// Only the vehicle's own working, powered jammer blinds its radar.
+export function ownRadarJammed(system,items,encounterId=system.turnState?.reflexCheck?.encounterId) {
+  return Boolean(encounterId&&jammerRecordOn(system.turnState?.jammer,encounterId)&&
+    jammerFitted(items)&&!system.destroyed&&system.power?.value>=1&&beamPowerWorking(items));
+}
 // What the vehicle's sensors do for its weapons now.
 // `jamming`: the vehicle's own radar jammer is on, and its radar does not work (p. 90).
 export function vehicleSensors(items,{jamming=false}={}) {

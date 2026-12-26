@@ -272,11 +272,14 @@ export const VEHICLE_ENTRIES=[
     heavyShocks:[0,0,0,1]
   }},
   {publication:"compendium-2e-1990",page:87,rows:{
+    autopilot:[9000,50,0,1],
     antiTheft:[1000,0,0,1],
     atadLaser:[4000,0,0,1],
     atadRadar:[4000,0,0,1]
   }},
   {publication:"compendium-2e-1990",page:88,rows:{
+    mapCard:[20,0,0,1],
+    autopilotSoftware:[2500,0,0,1],
     navigationUnit:[500,0,0,1],
     ammoBox:[50,10,1,5],
     camouflageNet:[35,20,0.5,1],
