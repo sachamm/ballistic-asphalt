@@ -31,6 +31,7 @@ import {
 } from "../rules/personal-tripods.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
+import {firingPoint,counterParts,chooseLine,lineHeading,outOfArc} from "../rules/line-of-fire.mjs";
 import {chargeCampaign} from "./funds.mjs";
 import {addPersonItem,itemPatch,savePerson} from "./person-update.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
@@ -281,6 +282,9 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     const sourceShape = tokenPose(source);
     const first = sourceShape.pose;
     const local = carrier ? localState(carrier, state) : {};
+    // Classic p. 25: from aboard, the line starts at the middle of the side fired through.
+    const firingSide = carrier ? choice(payload.firingSide ?? "left", ["left", "right"], "firing side") : null;
+    const muzzle = firingPoint(sourceShape, firingSide ?? "");
     // The shot at `target`, read only; `carried` is where a miss at another target enters this one's counter
     // (Classic p. 37), as for hand weapons.
     const aim = (target, carried = null) => {
@@ -295,22 +299,30 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       }
       const part = carried ? "body" : choice(payload.targetType ?? (person ? "pedestrian" : projectedSpikes ? "tire" : "body"), person ? ["body", "pedestrian"] : projectedSpikes ? ["tire"] : ["body", "tire", "turret", "rider"], "target part");
       const second = tokenPose(target).pose;
-      const impact = carried?.point ?? second;
-      const range = carried?.range ?? Math.hypot(second.x - first.x, second.y - first.y);
-      if (range > maxRange) throw new Error(`Target exceeds this tripod weapon's maximum range of ${maxRange} inches.`);
-      if (carrier && !carried && !inArc(first, second, choice(payload.firingSide ?? "left", ["left", "right"], "firing side"))) {
-        throw new Error("Fire through the selected vehicle side arc.");
-      }
-      const origin = {x: first.x * sourceShape.scale, y: first.y * sourceShape.scale};
-      const destination = {x: impact.x * sourceShape.scale, y: impact.y * sourceShape.scale};
-      // Arena walls (#12), as for hand weapons.
-      const wallRefusal = arenaWallFireRefusal(wallsAt(source), origin, destination, {part, target: person ? wallStance(target.actor.system) : {}, firer: carrier ? {} : wallStance(actor.system)});
-      if (wallRefusal) throw new Error(wallRefusal);
-      if (wallBlocksSight(wallsAt(source), origin, destination)) {
-        throw new Error("A wall blocks the line of fire.");
-      }
-      const ray = carried?.ray ?? {...first, rotation: Math.atan2(second.x - first.x, first.y - second.y) * 180 / Math.PI};
-      requireOpenLine({source, target, ray, range, state, poseOf: tokenPose, except: new Set(carried ? [carried.passed] : []), only: carried ? levelWith(source) : undefined});
+      const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
+      const poses = new Map(), poseOf = token => {if (!poses.has(token)) poses.set(token, tokenPose(token)); return poses.get(token);};
+      // Any part of the target's counter will do: its middle first.
+      const {impact, range, ray, crossedCloud} = chooseLine(carried ? [carried.point] : counterParts(tokenPose(target)), impact => {
+        const range = carried?.range ?? Math.hypot(impact.x - muzzle.x, impact.y - muzzle.y);
+        if (range > maxRange) throw new Error(`Target exceeds this tripod weapon's maximum range of ${maxRange} inches.`);
+        if (firingSide && !carried && !inArc(first, impact, firingSide)) {
+          throw outOfArc("Fire through the selected vehicle side arc.");
+        }
+        const origin = {x: muzzle.x * sourceShape.scale, y: muzzle.y * sourceShape.scale};
+        const destination = {x: impact.x * sourceShape.scale, y: impact.y * sourceShape.scale};
+        // Arena walls (#12), as for hand weapons.
+        const wallRefusal = arenaWallFireRefusal(wallsAt(source), origin, destination, {part, target: person ? wallStance(target.actor.system) : {}, firer: carrier ? {} : wallStance(actor.system)});
+        if (wallRefusal) throw new Error(wallRefusal);
+        if (wallBlocksSight(wallsAt(source), origin, destination)) {
+          throw new Error("A wall blocks the line of fire.");
+        }
+        const ray = carried?.ray ?? {...first, ...muzzle, rotation: lineHeading(muzzle, impact)};
+        requireOpenLine({source, target, ray, range, state, poseOf, except: new Set(carried ? [carried.passed] : []), only: carried ? levelWith(source) : undefined});
+        // Issue #225: traced in 3D, from a pedestrian's 5 ft (a tripod fired from a vehicle shoots from half its height, #37) to the target point.
+        const crossedCloud = cloudLineDistance({...first, ...muzzle, z: counterElevation(source) + firingHeight({pedestrian: !carrier, vehicle: carrier})}, {...second, ...impact, z: counterElevation(target) + targetHeight({pedestrian: person, part, vehicle: target.actor})}, clouds);
+        if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
+        return {impact, range, ray, crossedCloud};
+      });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
       const long = !person && isLongBody(target.actor.system.design.body) ? longAim(second, first, {length: tokenPose(target).length, width: tokenPose(target).width}, carried ? undefined : payload.side) : null;
       const side = person ? "front" : long ? long.side : carried ? facing(second, first) : choice(payload.side ?? facing(second, first), ["front", "rear", "left", "right"], "target facing");
@@ -334,10 +346,6 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         approaching: headingsApproaching(first.rotation,second.rotation)
       });
       if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
-      // Issue #225: traced in 3D, from a pedestrian's 5 ft (a tripod fired from a vehicle shoots from half its height, #37) to the target point.
-      const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
-      const crossedCloud = cloudLineDistance({...first, z: counterElevation(source) + firingHeight({pedestrian: !carrier, vehicle: carrier})}, {...impact, z: counterElevation(target) + targetHeight({pedestrian: person, part, vehicle: target.actor})}, clouds);
-      if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
       const cloudMeasures = cloudSteps(crossedCloud);
       const sustained = !carried && data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === target.uuid ? data.sustained ?? 0 : 0;
       const vision = personalVision(actor, {night: state.nightCombat});
@@ -378,7 +386,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         if (Number.isFinite(distance)) burstPoint = movementPreview(ray, {distance});
       }
       const sidecarSplit = !person && isCycleBody(target.actor.system.design.body) && Boolean(target.actor.system.design.sidecar && target.actor.system.sidecar?.attached) && tire === undefined && !rider && part !== "turret" && onSidecarSideStrictly(target.actor.system.sidecar.side, targetBearing(second, first));
-      return {target, person, part, ...(rider ? {rider: rider.id} : {}), side, tire, second, range, ray, crossedCloud, sustained, modifiers, burstPoint, sidecarSplit, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
+      return {target, person, part, ...(rider ? {rider: rider.id} : {}), side, tire, second, muzzle, impact, range, ray, crossedCloud, sustained, modifiers, burstPoint, sidecarSplit, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
     };
     const shot = aim(target);
     // Projected spikes don't carry on, as for a vehicle's.
@@ -483,7 +491,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     state.pending.push(...hits);
     await saveEncounter(state);
   }
-  const smoke = flame ? await layFlameSmoke(source, tokenPose(target).pose, latest) : "";
+  const smoke = flame ? await layFlameSmoke(source, shot.impact, latest, shot.muzzle) : "";
   const carriedReport = !rolled.missed || !carry ? "" : carry.none ? ` The miss goes no further: ${carry.none}.` : ` The miss carries on to ${carry.target.name ?? carry.target.actor.name}: ${carriedOn.report}`;
   return `${actor.name}, ${weapon.name} → ${target.name ?? target.actor.name}: ${rolled.report}${carriedReport}${smoke}`;
 }

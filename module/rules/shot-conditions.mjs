@@ -15,15 +15,21 @@ export const sightInWeather=(night,weather)=>Math.min(finite(night,"Night modifi
 export const FIRING_SURFACE_MODIFIER=-1;
 export const firingSurfaceModifier=({gravel=false,oil=false,airborne=false}={})=>!airborne&&(gravel||oil)?FIRING_SURFACE_MODIFIER:0;
 
+const HAIR=1e-6;
 // The first counter between the firer and the target, or null. `counters` hold {pose,length,width,pedestrian}; `range`
 // is where the line ends. A pedestrian's counter can overlap another: one within the firing counter, or no nearer than the target's edge, stands beside the line's end and blocks nothing.
 export function firstBlocking({ray,range,counters,source=null,target=null}) {
-  const edge=shape=>rayIntersection(ray,counterCorners(shape.pose,shape.length,shape.width));
-  const beside=shape=>pointInPolygon(ray,counterCorners(shape.pose,shape.length,shape.width));
+  // The line can start on the firing counter's edge, where another counter touches it. A hair ahead tells a vehicle the
+  // line goes into from one it leaves; a hair behind tells a person touching that edge from one standing within it.
+  const angle=ray.rotation*Math.PI/180,shifted=by=>({...ray,x:ray.x+Math.sin(angle)*by,y:ray.y-Math.cos(angle)*by}),ahead=shifted(HAIR),behind=shifted(-HAIR);
+  const corners=shape=>counterCorners(shape.pose,shape.length,shape.width);
+  const edge=shape=>rayIntersection(behind,corners(shape))-HAIR,beside=shape=>pointInPolygon(behind,corners(shape));
   const leaves=source?edge(source):0,reaches=target?Math.min(range,edge(target)):range;
   for(const counter of counters) {
-    const distance=edge(counter);
-    if(counter.pedestrian?!beside(counter)&&distance>=(Number.isFinite(leaves)?leaves-1e-9:0)&&distance<reaches-1e-9:distance>0&&distance<range)return counter;
+    if(counter.pedestrian) {
+      const distance=edge(counter);
+      if(!beside(counter)&&distance>=(Number.isFinite(leaves)?leaves-1e-9:0)&&distance<reaches-1e-9)return counter;
+    } else if(rayIntersection(ahead,corners(counter))+HAIR<range-1e-9)return counter;
   }
   return null;
 }

@@ -6,6 +6,7 @@ import {grenadeSchedule} from "../rules/grenades.mjs";
 import {personalGunnery} from "../rules/personal-equipment.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {firingSurface} from "./shot-conditions.mjs";
+import {firingPoint} from "../rules/line-of-fire.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {firingHeight} from "../rules/cloud-lines.mjs";
 import {cloudSteps} from "../rules/combat.mjs";
@@ -208,7 +209,7 @@ async function firingPosition(actor,payload,state,user,deps) {
     if(!aboard(actor,state))throw new Error(LEFT_POSITION);
     const seat=firingSeat(actor,state,deps);if(seat.carrier!==first.carrier||seat.role!==first.role)throw new Error(LEFT_POSITION);
     const shape=deps.tokenPose(token);
-    return {token,seat,pose:{x:shape.pose.x,y:shape.pose.y,rotation:shape.pose.rotation,scale:shape.scale}};
+    return {token,seat,pose:{x:shape.pose.x,y:shape.pose.y,rotation:shape.pose.rotation,length:shape.length,width:shape.width,scale:shape.scale}};
   }
   await personalEquipmentContext(actor,payload,state,user,{...deps,tokenFor:async(...args)=>token=await deps.tokenFor(...args)});
   if(aboard(actor,state))throw new Error(LEFT_POSITION);
@@ -229,10 +230,11 @@ async function fireLauncher(actor,payload,state,user,deps) {
   if(!scene)throw new Error("Fire the grenade launcher from a counter in the current encounter.");
   const item=firingChecks(actor,payload),data=item.system,key=`${state.id}:${state.turn}`;
   if(data.lastFired===key)throw new Error("This launcher has already fired this turn.");
-  const origin={x:pose.x,y:pose.y},target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
+  // p. 25: hand weapons in a car, truck or sidecar fire through one side, from its middle; a cycle's driver fires any way.
+  const side=seat&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&seat.role==="driver")?choice(payload.firingSide||"left",["left","right"],"firing side"):null;
+  const origin=side?firingPoint({pose,length:pose.length,width:pose.width},side):{x:pose.x,y:pose.y},target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*pose.scale>scene.width||scene.height&&target.y*pose.scale>scene.height)throw new Error("Choose a target square within the scene.");
-  // p. 25: hand weapons in a car, truck or sidecar fire through one side; a cycle's driver fires any way.
-  if(seat&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&seat.role==="driver")&&!inArc(pose,target,choice(payload.firingSide||"left",["left","right"],"firing side")))throw new Error("Fire through the selected vehicle side arc.");
+  if(side&&!inArc(pose,target,side))throw new Error("Fire through the selected vehicle side arc.");
   // The shot is planned from the launcher as it was before firing; the same plan is made again
   // from the latest encounter, scene and equipment just before the grenade is recorded.
   const planned=JSON.parse(JSON.stringify(data));

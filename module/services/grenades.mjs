@@ -21,6 +21,8 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {firingSurface} from "./shot-conditions.mjs";
+import {firingPoint} from "../rules/line-of-fire.mjs";
+import {isLongBody} from "../rules/armor-locations.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {operationalItems} from "./equipment.mjs";
 import {phaseStamp,hazardTiming,hazardState,zoneDistance,zoneContact,tirePoint} from "../rules/hazards.mjs";
@@ -745,7 +747,8 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const consumed=consumeGrenadeRound(data);
   spendShot({ammunition:1,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:`${state.id}:${state.turn}`,durability:data.durability.value});
   await assertMovementComplete(state);
-  const source=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(source),scene=source.parent,origin={x:shape.pose.x,y:shape.pose.y};
+  // The launcher fires from its own side of the counter, as any weapon does (Classic p. 25).
+  const source=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(source),scene=source.parent,origin=firingPoint(shape,data.mount,{long:isLongBody(actor.system.design.body)});
   const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*shape.scale>scene.width||scene.height&&target.y*shape.scale>scene.height)throw new Error("Choose a target square within the scene.");
   const range=Math.hypot(target.x-origin.x,target.y-origin.y),maxRange=data.maxRange??1000;

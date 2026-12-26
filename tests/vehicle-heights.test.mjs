@@ -76,8 +76,10 @@ async function line({shooter="van",between="compact",target="van",mount="turret"
   const weapon=await gun(a);weapon.system.mount=mount;
   if(mount==="turret")await a.createEmbeddedDocuments("Item",[{name:"Turret",type:"component",system:{kind:"turret",durability:{value:1,max:1}}}]);
   const source=token(a,400,1200,0),aimed=token(b,400,600,0),middle=token(c,400,900,0);canvas.scene=scene;
-  if(foot){const walker=driver("Bystander");walker.system.onFoot=true;walker.system.pedestrian={pace:"stationary"};game.actors.push(walker);token(walker,400,1050,0);}
+  let bystander;if(foot){const walker=driver("Bystander");walker.system.onFoot=true;walker.system.pedestrian={pace:"stationary"};game.actors.push(walker);bystander=token(walker,400,1100,0);}
   await command("start");
+  // In front of the turret's middle, close enough to hide the whole target.
+  if(bystander){bystander.x=412.5;bystander.y=1170;}
   return {weapon,middle,fire:()=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:aimed.uuid,person:p.id,side:"rear"})};
 }
 

@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Classic p. 25: where a line of fire starts and what it may be drawn to (Sacha's ruling of 2026-12-25, issue #34).
+// A turret weapon fires from the middle of its counter and any other weapon from the middle of the side it is mounted
+// on. The line may end at any part of the target's counter.
+import {counterPoint} from "./geometry.mjs";
+
+const SIDES=Object.freeze({front:[0.5,0],rear:[-0.5,0],left:[0,-0.5],right:[0,0.5]});
+// A long vehicle's side has two places, so each fires from the middle of its own half (Compendium 1990 pp. 59, 64).
+const LONG_SIDES=Object.freeze({...SIDES,left:[0.25,-0.5],right:[0.25,0.5],leftBack:[-0.25,-0.5],rightBack:[-0.25,0.5]});
+
+// The point a weapon fires from. `counter` is {pose,length,width} in inches. Anything without a side of its own (a
+// turret, a person on foot, a cycle's driver) fires from the middle.
+export function firingPoint({pose,length,width},mount="",{long=false}={}) {
+  const sides=long?LONG_SIDES:SIDES;
+  if(!Object.hasOwn(sides,mount))return {x:pose.x,y:pose.y};
+  const [forward,right]=sides[mount];
+  return counterPoint(pose,forward*length,right*width);
+}
+
+// The parts of a counter a line is tried to: its middle first, then points at most a quarter inch apart over the whole
+// counter out to its corners, the nearest to the middle first. They lie a hair inside the edge, so each is a part of it.
+export const PART_SPACING=0.25;
+export function counterParts({pose,length,width}) {
+  const steps=size=>{const count=Math.max(2,2*Math.ceil(size/PART_SPACING/2-1e-9));return Array.from({length:count+1},(_,index)=>(index/count-0.5)*size*0.999);};
+  const offsets=steps(length).flatMap(forward=>steps(width).map(right=>({forward,right,reach:Math.hypot(forward,right)})));
+  offsets.sort((a,b)=>a.reach-b.reach||b.forward-a.forward||a.right-b.right);
+  return offsets.map(({forward,right},index)=>index?counterPoint(pose,forward,right):{x:pose.x,y:pose.y});
+}
+
+export function outOfArc(message) {const error=new Error(message);error.outOfArc=true;return error;}
+
+// The first part `attempt(point)` can be fired at. It throws when a line is refused, and returns {worse:true} for one
+// that works at a cost: that is used only when no other part is free of it. When every part is refused the first
+// refusal is given, but one about something in the way comes before one about the arc.
+export function chooseLine(points,attempt) {
+  let costly=null,refusal=null;
+  for(const point of points) {
+    try {
+      const line=attempt(point);
+      if(!line.worse)return line;
+      costly??=line;
+    } catch(error) {
+      if(error?.wallsUnreadable)throw error;
+      if(!refusal||(refusal.outOfArc&&!error?.outOfArc))refusal=error;
+    }
+  }
+  if(costly)return costly;
+  throw refusal??new Error("There is nothing to aim at.");
+}
+// The heading from one point to another, north at zero and clockwise.
+export const lineHeading=(from,to)=>Math.atan2(to.x-from.x,from.y-to.y)*180/Math.PI;
