@@ -10,7 +10,7 @@ import {gasEngineOf} from "../rules/gasoline.mjs";
 import {plantPrice} from "../rules/construction.mjs";
 import {METAL_FINISHES} from "../rules/metal-finish.mjs";
 import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
-import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, pedestrianTerrainHere, liveGrenadeChoices, vehicleWaterNames, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
+import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, openCoverHere, pedestrianTerrainHere, liveGrenadeChoices, vehicleWaterNames, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {stopDetails} from "../services/hit-store.mjs";
 import {mayAddEquipment,mayRemoveEquipment} from "../services/wheelguards.mjs";
@@ -397,6 +397,7 @@ function recordSheet(Base) {
         standUp: function() {return this._command("standUp");},
         climbDitch: function() {return this._command("climbDitch");},
         climb: function(event,target) {return this._command("climb",{direction:target.dataset.direction});},
+        lookForCover: function() {return this._command("lookForCover",{care:this._input("lookCare")});},
         personalCover: function() {return this._command("personalCover",{cover:this._input("personalCover")});},
         meleeAttack: function() {return this._command("meleeAttack",{targetUuid:game.user.targets.first()?.document.uuid,mode:this._input("meleeMode"),itemId:this._input("meleeWeapon"),...(this._input("meleeTarget")==="tire"?{tire:this._input("meleeTire",true)-1}:{}),modifier:this._input("meleeModifier",true),objectAvailable:this.element.querySelector('[data-input="meleeObjectAvailable"]')?.checked});},
         setupPersonal: function() {return this._command("setupPersonal",{preset:this._input("personalPreset"),initialMode:this._input("personalInitialMode"),grenadeDelay:this._input("grenadeDelay",true),impactFuse:this.element.querySelector('[data-input="grenadeImpactFuse"]')?.checked});},
@@ -2055,6 +2056,7 @@ function recordSheet(Base) {
         personalCoverChoices:document.type==="driver"?[["open","Open ground"],["rubble","Rubble / partial concealment"],["peeking","Peeking from solid cover"],["safe","Fully protected by solid cover"]].map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.cover??"open")})):[],
         pedestrianDirections:[[-1,-1,"Northwest"],[0,-1,"North"],[1,-1,"Northeast"],[-1,0,"West"],[1,0,"East"],[-1,1,"Southwest"],[0,1,"South"],[1,1,"Southeast"]].map(([dx,dy,label])=>({dx,dy,label})),
         ...(document.type==="driver"?skillCheckAvailabilityContext({sheetId:this.id,person:document,state}):{}),
+        openCover:document.type==="driver"?openCoverHere(this._characterToken()):null,
         ...(document.type==="driver"?(()=>{const token=this._characterToken();return pedestrianControlsContext({sheetId:this.id,person:document,state,paces:offeredPaces(document.system),rubbleOnScene:rubbleOnScene(token),terrainHere:token?pedestrianTerrainHere(token):null});})():{}),
         ...(document.type==="driver"?(()=>{const token=this._characterToken();return obstacleCarryContext({sheetId:this.id,person:document,state,choices:token?locatedChoices(obstacleChoices(token,{gm:game.user.isGM}),token.parent):null,...carriedStatus(document,{gm:game.user.isGM}),sceneId:token?.parent?.id,offScene:Boolean(token)&&offEncounterScene(token,state),corrections:game.user.isGM?locatedCorrections(obstacleCorrections(document,token?.parent??canvas.scene)):[],gm:game.user.isGM});})():{}),
         campaign:document.system.campaign,campaignFunds:document.type==="driver"?fundsDisplay(document.system.campaign):null,

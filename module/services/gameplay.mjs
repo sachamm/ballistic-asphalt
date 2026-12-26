@@ -145,6 +145,7 @@ import {cycleBalance,cycleDown,fallenRecord,markFallenRefusal,FALLEN_REASON} fro
 import {walkCycle} from "./walk-cycle.mjs";
 import {gmFall} from "./personal-falls.mjs";
 import {climb,dropKnockedOut,noteKnockedOut} from "./climbing.mjs";
+import {openCoverContext,registerOpenGroundCover} from "./open-cover.mjs";
 import {bodyHeight,vehicleBodyHeight,climbedFeet,climbRange,fieldGround,fieldReachesClimber,inWayOfClimb,lowestPoint,reachTo} from "./climb-height.mjs";
 import {boardingAction,stopPickUp,finishBoarding,finishIgnition,jumpFromVehicle,linkedFoot} from "./boarding.mjs";
 import {openDoorDamage} from "../rules/boarding.mjs";
@@ -435,6 +436,8 @@ const facing = (source,target) => {
 export function liveGrenadeChoices(token,state=encounter()) {
   try{const pose=tokenPose(token).pose,level=levelOf(token)??null;return (state.grenades??[]).filter(grenade=>!grenadePickupRefusal(grenade,{scene:token.parent.id,level,center:pose}));}catch{return [];}
 }
+// Looking for cover, for the sheet (#15); null while the optional rule is off.
+export const openCoverHere=token=>openCoverContext(token,{tokenPose,posture:pedestrianPosture});
 // The water and ditches under a pedestrian's square, with its pose, for the sheet (#278); null when they can't be
 // read, so the sheet says nothing rather than guess.
 export function pedestrianTerrainHere(token) {
@@ -637,7 +640,7 @@ export function registerGameplay() {
   // Open sheets list only the publications the world allows (#27).
   // The Catalog jump rules' switch is listed only while its book is allowed, so it is registered again on a change.
   registerPublicationSettings(()=>{try{registerCatalogJumps(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the jump rules setting was not registered again",error);}refreshSheets();});
-  registerRamConcussion();
+  registerRamConcussion();registerOpenGroundCover(refreshSheets);
   registerCatalogJumps(refreshSheets);
   // Copies of carried obstacle Regions: GM-writable, player-readable.
   // Open character sheets show obstacle choices, carried state and the GM's
@@ -3215,7 +3218,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="stopPickUp")return stopPickUp(actor,payload,encounter(),user);
   if(OBSTACLE_ACTIONS.includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
-  if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones,collisionDeps:pedestrianDeps});
+  if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch","lookForCover"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones,collisionDeps:pedestrianDeps});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll);
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
   owned(actor,user);

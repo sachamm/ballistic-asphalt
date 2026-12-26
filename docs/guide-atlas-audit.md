@@ -152,7 +152,8 @@ In suggested order:
 1. **Missed shots, Classic p. 37:** a base rule that is still outstanding, so it
    comes before anything optional. Handed to
    [issue #37](https://github.com/sachamm/ballistic-asphalt/issues/37).
-2. **Looking for cover:** [issue #15](https://github.com/sachamm/ballistic-asphalt/issues/15).
+2. **Looking for cover:** [issue #15](https://github.com/sachamm/ballistic-asphalt/issues/15). Built as an optional
+   rule; see "Looking for cover in open ground" in [rules-sources.md](rules-sources.md).
 3. **Endless road, traffic, uncontrolled drivers, reinforcements, woods, brush,
    holes, ceilings and event scoring:** [issue #311](https://github.com/sachamm/ballistic-asphalt/issues/311),
    opened because no other issue fits.

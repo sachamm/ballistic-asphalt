@@ -6566,10 +6566,10 @@ the page images.
 | 15 ft | 1d-2 | 1d |
 | 30 ft | 1d | 1d+1 |
 
-**Our reading, awaiting Sacha:** every fall by a person uses the climbing rule, so one height always does the same
+**Our reading:** *decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.* Every fall by a person uses the climbing rule, so one height always does the same
 damage. The older numbers are not used.
 
-**Where it applies. These choices are ours too, and await Sacha.**
+**Where it applies.** *Decided the same way.*
 - *Over a scene edge.* Someone on foot who steps over an edge onto its drop side falls its height, lands prone and has no
   further movement that turn. The middle of their square decides. Their counter goes down to the ground below, as a
   vehicle's does. Someone up a climb is above the ground's edges.
@@ -6586,6 +6586,39 @@ what to record.
 
 Code: `module/services/personal-falls.mjs`, used by `climbing.mjs` and `pedestrians.mjs`. Tests:
 `tests/personal-falls.test.mjs`.
+
+### Looking for cover in open ground (optional, AADA Atlas 4 p. 54; issue #15)
+
+A world setting, off by default, because the rule comes from one scenario in a later book. The page was read from its
+image. Someone on foot rolls one die to find cover in cleared ground.
+
+| Die | Fire at them |
+|---|---|
+| 1 or 2 | no change |
+| 3 or 4 | -1 |
+| 5 | -2 |
+| 6 or more | -4 |
+
+Keeping to half speed that turn adds 1 to the die, and quarter speed adds 2.
+
+**Our readings.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+The page says no more than the above.
+- *One look a turn, and one in each square.* Otherwise someone standing still would soon always find the best cover.
+- *The cover is where they looked.* It counts until they leave that square, and again if they come back before looking
+  anywhere else.
+- *It adds to lying prone* (-1), as rubble does. Like rubble it counts against fire and not hand-to-hand strikes. It gives
+  nothing against blasts, and nothing where rubble or the GM's cover choice already counts.
+- *Half and quarter speed* are shares of the character's own running speed, for the whole turn and rounded down to whole
+  squares: two squares and one for an ordinary runner. Squares already moved this turn count, and a look that allows
+  fewer is refused. Standing still allows the most careful look.
+- *It takes no firing action*, and they needn't lie down.
+- *The GM decides where there is anything to hide behind.* Recording any scene cover for a person, open ground included,
+  ends the cover they found.
+
+The die is rolled first, the facts are read again, and one confirmed write saves the result with its square. A new
+encounter starts without it.
+
+Pure rules: `module/rules/open-cover.mjs`. Service: `module/services/open-cover.mjs`. Tests: `tests/open-cover.test.mjs`.
 
 ## Contests of skill
 
