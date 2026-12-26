@@ -517,49 +517,31 @@ export function classifyCollision(firstInput, secondInput, {
   const relativeHeading = Math.abs(normalizeAngle(headingB - headingA + 180) - 180);
   const opposite = relativeHeading > 90 + 1e-6;
 
-  const isSide = face => face === "left" || face === "right";
-  const leadingA = leadingEndFace(first.pose, headingA);
-  const trailingA = leadingA === "front" ? "rear" : "front";
-  const leadingB = leadingEndFace(second.pose, headingB);
-  const trailingB = leadingB === "front" ? "rear" : "front";
-
-  let type;
-  let rammer = null;
-
-  if (isSide(faceA) && isSide(faceB)) {
-    type = "sideswipe";
-  } else if (!isSide(faceA) && isSide(faceB)) {
-    type = "t-bone";
-    rammer = "A";
-  } else if (isSide(faceA) && !isSide(faceB)) {
-    type = "t-bone";
-    rammer = "B";
-  } else if (faceA === leadingA && faceB === leadingB) {
-    type = "head-on";
-  } else if (faceA === leadingA && faceB === trailingB) {
-    type = "rear-end";
-    rammer = "A";
-  } else if (faceB === leadingB && faceA === trailingA) {
-    type = "rear-end";
-    rammer = "B";
+  // Figure 9 (Classic p. 19): the travel directions give the approach
+  // sector. For nearly parallel travel, the contact normal distinguishes
+  // the two end arcs from a scrape along either flank. A corner alone
+  // cannot tell a shallow sideswipe from a broadside ram.
+  const alongA=dot(forwardVector(headingA),contact.normal);
+  const alongB=-dot(forwardVector(headingB),contact.normal);
+  const border=Math.abs(Math.abs(relativeHeading-90)-45)<1e-7;
+  const across=relativeHeading>45&&relativeHeading<135;
+  let type,rammer=null;
+  // Both trailing ends moving apart give no approach vector. Preserve
+  // the existing fallback for a manually positioned pair in that case.
+  const trailing=(pose,heading)=>leadingEndFace(pose,heading)==="front"?"rear":"front";
+  if(!opposite&&faceA===trailing(first.pose,headingA)&&faceB===trailing(second.pose,headingB)){
+    type="rear-end";
+    rammer=Math.abs(speedA)===Math.abs(speedB)?null:Math.abs(speedA)>Math.abs(speedB)?"A":"B";
+  } else if(across||border) {
+    type="t-bone";
+    rammer=Math.abs(alongA)>Math.abs(alongB)?"A":"B";
+  } else if(Math.max(Math.abs(alongA),Math.abs(alongB))<Math.SQRT1_2) {
+    type="sideswipe";
+  } else if(opposite) {
+    type="head-on";
   } else {
-    type = opposite ? "head-on" : "rear-end";
-    if (type === "rear-end") {
-      const toB = sub(second.pose, first.pose);
-      const projA = dot(forwardVector(headingA), toB);
-      const projB = dot(forwardVector(headingB), scale(toB, -1));
-      if (projA > projB + 1e-6) {
-        rammer = "A";
-      } else if (projB > projA + 1e-6) {
-        rammer = "B";
-      } else if (Math.abs(speedA) > Math.abs(speedB) + 1e-6) {
-        rammer = "A";
-      } else if (Math.abs(speedB) > Math.abs(speedA) + 1e-6) {
-        rammer = "B";
-      } else {
-        rammer = null;
-      }
-    }
+    type="rear-end";
+    rammer=alongA>alongB?"A":"B";
   }
 
   const headingAngleToNormal = (heading, normalVec) => {
@@ -574,6 +556,7 @@ export function classifyCollision(firstInput, secondInput, {
 
   return {
     type,
+    border,
     faceA,
     faceB,
     rammer,

@@ -4,9 +4,9 @@
 // them, and none is saved on an Item. Each was read on the printed page the entry cites.
 const VEHICLE={
   gun:["MG"],rotary:["Vulcan machine gun","VMG"],cannon:["AC"],recoilless:["RR"],antiArmor:["ATG"],lightGun:["LMG"],heavyGun:["HMG"],heavyRecoilless:["HRR"],
-  dartGun:["FG"],scatterGun:["Vehicular shotgun","VS"],heavyCannon:["Blast cannon","BC"],spikeProjector:["SG"],grenadeLauncher:["GL"],
+  dartGun:["FG"],scatterGun:["Vehicular shotgun","VS"],heavyCannon:["Blast cannon","BC"],needleGun:["Gauss gun","GG"],spikeProjector:["SG"],grenadeLauncher:["GL"],
   illuminationLauncher:["Starshell launcher","SL"],oilGun:["OG"],paintGun:["PG"],mineThrower:["Mine-flinger","MF"],mineThrowerImproved:["Mine-flinger","MF"],
-  rocket:["HR"],lightRocket:["LtR"],mediumRocket:["MR"],miniRocket:["MNR"],superRocket:["SR"],rocketPod:["Six-Shooter","MFR"],microLauncher:["Micromissile launcher","MML"],launcher:["RL"],
+  rocket:["HR"],lightRocket:["LtR"],mediumRocket:["MR"],miniRocket:["MNR"],superRocket:["SR"],rocketPod:["Six-Shooter","MFR"],variablePod:["Variable fire rocket pod","VFRP"],microLauncher:["Micromissile launcher","MML"],launcher:["RL"],
   radarMissile:["RGM"],wireMissile:["WGM"],plantShortRocket:["Anti-power-plant rocket","APPR"],
   lightLaser:["LL"],mediumLaser:["ML"],heavyLaser:["HL"],xrayLaser:["XL"],heavyXrayLaser:["HXL"],twinLaser:["TwL"],targetingLaser:["TL"],
   flame:["FT"],heavyFlame:["HDFT"],lightFlame:["LFT"],
@@ -42,6 +42,8 @@ const LOADS={
   highTemperature:["HT ammo"],training:["Paint pellet ammunition"],glowPaint:["Glow-in-the-dark paint"],
   dummyMines:["Fake mines"],wideTriggerMines:["Spider mines"],flatChargeMines:["TDX mines"]
 };
+// Classic pp. 40-42 skill headings where our display label differs.
+const SKILLS={driving:["Driver"],gunnery:["Gunner"],handgunner:["Handgunner"]};
 // An entry made from another (a turret made universal, a laser made infrared, a mine dropper with fuses) answers to
 // that entry's terms too.
 const MADE_FROM=[[/^pulse([A-Z].*)$/,[]],[/^infrared([A-Z].*)$/,["IR"]],[/^(?:universal|remote|dual)([A-Z].*)$/,[]],[/^(.+)ProximityFuse$/,[]],[/^(.+)PaintProof$/,["No-paint"]]];
@@ -57,5 +59,6 @@ function terms(table,key,preset) {
 }
 export const vehicleTerms=(key,preset)=>terms(VEHICLE,key,preset);
 export const personalTerms=(key,preset)=>terms(PERSONAL,key,preset);
+export const skillTerms=key=>Object.hasOwn(SKILLS,key)?SKILLS[key]:[];
 // The keys named above, for the check that each is still in its catalogue.
-export const TERM_KEYS=Object.freeze({vehicle:Object.keys(VEHICLE),personal:Object.keys(PERSONAL),loads:Object.keys(LOADS)});
+export const TERM_KEYS=Object.freeze({vehicle:Object.keys(VEHICLE),personal:Object.keys(PERSONAL),loads:Object.keys(LOADS),skills:Object.keys(SKILLS)});

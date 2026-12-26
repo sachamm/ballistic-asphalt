@@ -4,6 +4,22 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Variable rocket pod
+
+Compendium, second edition (1990), pp. 34 and 77. The table on p. 34 gives the two-inch burst and settles
+the price discrepancy on p. 77. At $35 each, 30 rockets add $1,050 and 225 lb to the empty pod. That matches
+both the loaded pod ($3,050, 425 lb) and a full spare magazine ($1,100, 240 lb).
+
+Choose one to six rockets before firing at one target or ground square. They come from the same magazine.
+Roll for each in order, subtracting the number already launched in this action. A miss that continues to
+another target keeps that deduction. Ground misses scatter individually. Each hit deals its own die of damage.
+The disposable pod's loss of rockets with damage and its combined control roll apply only to that pod.
+
+Only the standard round is offered. Linked, automatic and sweep fire use one rocket. Assigning rockets to
+different targets in one arc and resolving guided salvos remain in #658. Tests cover the catalogue and
+firing action in `compendium-weapons.test.mjs`, ground bursts in `ground-burst.test.mjs` and continuing
+misses in `missed-shots.test.mjs`.
+
 ## Weapons that make a burning vehicle explode
 
 Classic (2014) p. 30 names them: any flamethrower, flaming oil jet, rocket or missile weapon, or anti-tank gun. The
@@ -1188,8 +1204,7 @@ formula is introduced.
 - p. 18: every collision is one of the four types, and the type is decided with
   common sense when "front" or "side" is unclear. The command accepts "auto" for
   the type and for each facing. It then uses the classification from the saved
-  token poses and signed speeds above. That classification is an implementation
-  convention; it is not a reproduction of the Figure 9 arcs.
+  token poses and signed speeds above. The sector tests below follow Figure 9.
 - p. 20: when a collision sits on the border between two types, the defender
   decides. An explicit GM selection therefore always wins over geometry, and
   the report lists any field where the GM selection and the geometry differ,
@@ -1211,7 +1226,7 @@ formula is introduced.
 - p. 20: later phases in which the same vehicles remain in contact are not new
   collisions. A resolved collision records the vehicle pair and its tokens in
   the encounter state. A repeat collision command for that pair is rejected
-  before dice or writes while the record stands. Each phase end drops records whose counters no longer touch, or whose tokens
+  before dice or writes unless a fresh impact is detected. Each phase end drops records whose counters no longer touch, or whose tokens
   are missing, fail to resolve, no longer represent the recorded vehicles, or are
   on different scenes. The references are resolved before any phase-end effect
   is applied. At most 64 pairs are recorded. A full list rejects a new pair
@@ -1223,27 +1238,62 @@ formula is introduced.
   with the signed final speeds, and a repeated command is refused so nothing
   applies twice. The GM adjudicates the remaining effects. Duplicate pairs and
   overlong saved lists stop mutation for GM review.
-- Limit: the command does not tell a genuine second impact between vehicles
-  that are still touching apart from continued contact. Classic p. 20 treats a
-  vehicle hitting "something else" as a new collision, but a same-pair second
-  impact during contact, or a separation and fresh contact within one phase,
-  needs its own design. That is deferred to a later, separately designed slice.
-  Until then the GM adjudicates it with the damage tools.
+### Vehicle impacts, December 25, 2026 (#580-582, #22, Q73)
 
-Not implemented, and still open under Issue #22:
+These readings implement the preference for automatic outcomes. The sector
+limits, movement comparisons and order of damage come from Classic 2014.
+The choices for counter geometry, simultaneous contacts and odd points are
+implementation decisions.
 
-- Conforming movement (pp. 19–20). The conforming vehicle pivots on a corner that
-  its driver selects from Figure 10 until regular movement ends the contact. The
-  extracted text gives no corner choices because Figure 10 is an image, so the
-  pivot is not automated. The `conformCollisionPoses` deflection helpers stay
-  unwired and the GM positions counters.
-- Collisions that involve more than two vehicles at once. Classic pp. 18–21
-  define only two-party collisions, and p. 20 treats hitting something else
-  during contact as a new pairwise collision. No source procedure was found for
-  simultaneous multi-vehicle impacts, so this needs a design decision.
-- Live Foundry v14 verification, including the canvas preview's rendering. The
-  sheet and canvas previews are described below.
+- **Figure 9, pp. 18-20.** Use the angle between travel headings, reversing a
+  backing vehicle's heading. Between 45 and 135 degrees the approach is across
+  the other vehicle. The vehicle aimed more directly along the contact normal
+  is the rammer. Near parallel or opposed headings, contact along the flank
+  gives a sideswipe. At an end, use rear-end or head-on respectively. At 45
+  or 135 degrees the defender picks the type. Keep the physical armor places
+  separate from travel direction. Two trailing ends placed together moving
+  apart have no clear approach and retain the manual-placement fallback.
+- **Movement, pp. 19-21.** The counter moved into contact has the phase.
+  With no observed placement use the faster vehicle still due to move, with
+  the commanding vehicle first on a tie. Compare departure DMs strictly.
+  The rear rammer needs the greater DM, as does a T-boned vehicle moving
+  when struck. In a sideswipe the lighter mover may slide parallel to the
+  other flank. A fishtail from that check swings the rear away from contact.
+  A stopped vehicle cannot continue. End a disallowed move using the phase
+  allowance at the new speed, without counting waived inches as travel.
+- **Conforming, Figures 9-10.** During a continuing straight push the struck
+  counter moves with the rammer. For a T-bone pivot the nearer end away,
+  taking the front on a central hit, around the opposite end's corner.
+  Turn only as far as the advancing counter requires. A hit with no further
+  rammer movement gives no free displacement. Block a push through another
+  vehicle or a fixed obstacle. The GM positions the pair at an intervening
+  contact. Choosing a different pivot, pushes during a maneuver, and road
+  effects on the displaced vehicle remain outside this implementation.
+- **Fresh impacts, p. 20.** Save the two shapes after resolution and after
+  a push. A turn or inward translation that increases overlap by more than
+  half a pixel diagonal (the Token rounding limit) is a new blow.
+  Sliding, changing armor halves, or a repeated command alone adds nothing.
+  During a run-over the larger counter can keep moving across the smaller
+  one in later phases. Increasing overlap remains part of that same hit
+  until the pair separates (Compendium 1990 p. 19, L12 below).
+  Observed separation ends an applied contact. Phase end also checks for
+  separation, including older records without measurements. An interrupted
+  pair stays protected against replay.
+- **Q73.** Resolve one pair at a time. The active GM records ground
+  placements in order and uses the fraction along each sweep to order
+  contacts within a placement. The earliest unresolved pair in a connected
+  pile-up goes first. Only a tie lets the GM choose the first pair.
+  Recompute each collision at the speeds and damage then saved. This uses
+  saved token updates, not animation frames. Pre-existing contact without
+  a recorded approach has no recoverable chronology. The GM still places
+  vehicles at contact and initiates each collision.
+- **Damage, pp. 29-30.** Repeatedly divide remaining collision points among
+  surviving exposed components of the current face. Assign indivisible
+  points in the existing component order on each pass. Only a cleared face
+  passes damage onward. A part receives a single combined loss in the result.
 
+Tests in `tests/vehicle-impact.test.mjs` cover the boundaries, motion,
+contact order and new blows. Live Foundry verification is tracked by #186.
 
 ### Sheet collision preview (issue #22)
 
@@ -1431,14 +1481,19 @@ A player's own move resolves it; no GM is needed. The GM's control stays for cor
 - P8. *A vehicle already recorded as touching the object is put back at the object and charged nothing* when its
   move drives at it again (p. 20).
 
+**Crash movement (#588, decided 2026-12-25 under Sacha's standing instruction).** Classic pp. 15–16, 20–22.
+The ground part of a crash move ends at the first fixed obstacle, arena wall or crash barrier it reaches.
+A roll still ignores road hazards. During a skid the impact uses the original travel direction and speed.
+After the skid the remaining distance uses the new direction and reduced speed. If the skid brings the
+vehicle to rest, it covers no further ground. The collision hazard uses
+the speed at impact and competes with the saved follow-up crash in the usual way. Keep the lower of the
+speed left by the skid and that left by the collision. A scrape during a crash leaves the counter where it
+met the face, without turning it along the object.
+
 **Limits.**
-- Only ordinary moves do this on the ground. A crash result's own movement (a skid or roll along the ground) that
-  reaches an obstacle is still reported for the GM's collision control.
 - A maneuver's own control roll is made first, at the maneuver's speed. A vehicle that loses control in it, or on
   the way to the object, still has its crash resolved by the game (Sacha, 2026-12-25: prefer what the game can
   work out over leaving it to the GM); it is only not turned along the face, and its crash result moves it next.
-- What the rules already refuse is still left to the GM, with the reason: damage that would pass a part outside
-  the armor, for one.
 - A slide that the obstacle's own outline or another vehicle would block stops short of it, by the same instruction
   of Sacha's: the counter is turned along the face and goes as far as is clear, measured in steps of a fiftieth
   of an inch, and the report says what stopped it. With no room even to turn, the counter stays where it met the
@@ -1470,8 +1525,12 @@ have, a jump covers ground in proportion to the speed left, and a stopped vehicl
   carried through the air) is not turned along a face.* Its crash is resolved and its move ends at the object.
 - A3. *The impact uses the vehicle's speed over the ground*, as for any hit in the air; the height of the hit adds
   nothing.
-- A4. *An object with no saved height is still the GM's to decide*, as before: the game cannot tell whether it is
-  hit.
+- A4. *Use the Region's bottom and top when both are set and the top is higher.* For a fixed obstacle,
+  arena wall or crash barrier without that range, the GM enters its height in feet when tagging it
+  (`heightFeet` in the terrain flag, separate from climbing distance). Measure up from a saved bottom or
+  down from a lone top. With neither bound, measure from elevation zero. This is our reading for #589,
+  decided 2026-12-25 under Sacha's standing instruction. No standard object height is assumed.
+  A legacy tag with no usable height still needs a GM decision until edited. Damage preserves the height.
 - A5. *A vehicle that comes down inside an object's outline* (it was passing over a low wall when it dropped to the
   wall's height) is judged against the outline's nearest face, like any other contact.
 
@@ -1506,7 +1565,7 @@ uses the person's place along the side. The canvas preview draws the half. The r
 `module/rules/run-over.mjs`; the GM collision command rolls its die with the damage, and the sheet preview says
 when a die will decide. Tests: `tests/long-counter-collisions.test.mjs`.
 
-No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
+Buses are now offered together (`BUSES_OFFERED = true`, December 26, 2026; Q175, after live Foundry v14 checks passed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186) comment 8087688347).
 
 **Our readings** (L1 to L12). Decided as written under Sacha's standing instruction of 2026-12-25 (build the recommendation for open details; raise only what is major).
 - L1. *The half of a long side that is struck is the one the point of contact lies on.* The pages give the ten
@@ -1535,10 +1594,7 @@ No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
   over the small vehicle is not a second collision.
 
 **Limits.**
-- Each share is checked before anything is written: one that would pass a part outside the armor stops the whole
-  collision for the GM, as an ordinary collision's damage does. The check reads the vehicle as it stands before
-  the collision; once the shares are being applied it is not made again, so a collision is never stopped half
-  applied by what an earlier share did inside.
+- Each share is checked before anything is written and read again as applied. Exterior excess follows #580.
 - Against a fixed obstacle the GM cannot name the half; the nearer one is always used (L4).
 - A vehicle run over takes its shares one after another. If one fails to save, the collision is reported as
   interrupted with its numbers, as any collision is, and is not repeated.
@@ -2069,10 +2125,19 @@ replaces the earlier rule that a vehicle in the air passes over everything.
   scene with no elevations saved therefore keeps the counter where it is,
   which is where the reading above already puts the ground. When the fall
   would end below that floor the GM is told how far and sets the elevation
-  if the ground really is lower. The landing does not change the counter's
-  scene level; when it ends below that level's floor the GM is told to move
-  the counter to the level it landed on. A wall the vehicle came down onto that stands wholly above the
+  if the ground really is lower. A wall the vehicle came down onto that stands wholly above the
   landing elevation is still reported to the GM.
+- *Landing level (#623, December 26, 2026).* In the live check for #186,
+  part 6, Foundry 14.371 kept the original level when a counter fell from
+  30 ft to 15 ft. Our reading for falls and jumps is to take the highest
+  floor at or below the arrival elevation. Keep the current level if it
+  ties for highest or there is no eligible floor. Otherwise scene order
+  breaks ties. Save level, elevation and the landing mark together and
+  read them back before checking edges on the new level. A pedestrian who
+  steps off an edge checks only roofs on that same destination level. Restore all three
+  if the landing fails. A counter already below every floor keeps its level.
+  See `landingLevel` in `module/rules/falls.mjs` and the tests in
+  `tests/fall-contact.test.mjs` and `tests/catalog-falls.test.mjs`.
 - *A vault.* Page 18 gives only the 1 to 6 inches it flies. **Sacha's ruling,
   December 25, 2026:** it follows the arc of a 45 degree launch, so its height
   in inches is the distance flown times (1 − distance flown ÷ whole distance).
@@ -2177,7 +2242,7 @@ changed:
 
 Left to the GM, with a message: every crossing on the path of a jump whose
 record was saved after a hit but before its arc was kept; a solid
-Region with no saved bottom or top elevation, whose height is unknown; a person in
+Region with neither a usable elevation range nor a saved height (older obstacle tags or rubble); a person in
 cover; a drop the edge rules already leave to the GM (corners the rules do
 not name together, or edges of different heights); a vault saved before its
 inches were kept.
@@ -2705,9 +2770,9 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     between phases is met only if it is still there on the next move or at
     the landing.
 
-Not built yet: long ramps do not change speed; the counter's scene level is
-not moved when it lands on another level (#623, waiting for a live
-observation); and the list above under "Not built".
+The landing level follows the same rule as a fall (#623), including jumps
+onto higher ground. Long ramps still do not change speed. See also the
+list above under "Not built".
 
 ## Catalog From Hell falls and edge drops in play, December 25, 2026
 
@@ -2754,10 +2819,14 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
 21. A vehicle that stops stuck on the edge stops where its move ended, at
     0 mph, and keeps its record of the positions off. If it later moves and
     still has more than half off at the end of that move, it goes over (with
-    the even chance again at 2.5 mph or less). "Any collision will knock it
-    over" is not automatic yet: the report tells the GM to record its fall
-    (#610). The page's "roll 2 dice and pray" for other cases is left
-    to the GM, as the page leaves it.
+    the even chance again at 2.5 mph or less). A collision with a vehicle or
+    fixed object knocks it over immediately. A pedestrian contact does not.
+    This is our reading of Catalog p. 150 for #610, decided 2026-12-25 under
+    Sacha's standing instruction. The fall starts in the collision phase at
+    the speed left by the impact, straight down if stopped. The saved wheel
+    positions identify the edge Walls. Count each Wall once and use their
+    common drop height. Missing or conflicting heights leave the wheel record
+    for the GM to check. Unspecified situations on that page stay with the GM.
 22. Every wheel position counts, whether or not its tires are left; the later
     book does not exempt a bare corner as Classic's ruling does.
 23. A side-first or end-first drop has no separate outcome under this rule
@@ -4604,8 +4673,8 @@ Implementation readings. *Decided December 25, 2026, under Sacha's standing inst
 - **Load.** An empty frame cannot exceed its own load, and the cycle's chassis
   load does not count the sidecar, so in practice the design check comes down
   to the body rule and any errors the vehicle already has.
-- **Sale.** A stored frame has no DP rating, so it sells for a quarter of the
-  base price it was bought at (#236).
+- **Sale.** A stored frame has no DP rating, so it sells for half the
+  base price it was bought at (Classic p. 52; see the #236 sale section below).
 
 **Sidecar lock.** Sacha (2026-12-23) made the sidecar frame and its
 suspension paid changes, locked the way #23 locks the power unit type. The
@@ -4673,18 +4742,20 @@ Implementation readings. *Decided December 25, 2026, under Sacha's standing inst
   and wheel, as the frame purchase prices it.
 - **Sale.** An empty stored frame sells as a bought one does.
 
-**Selling a stored sidecar.** The price was agreed with the orchestrator for #23,
-extending Sacha's #236 rule (a quarter of the list price, scaled by damage). A
+**Selling a stored sidecar.** The price was agreed with the orchestrator for #23
+and now follows Classic p. 52 (Q166, 2026-12-25): each piece is worth its list
+price less the shop price of its repair, and sells for half of that. A
 stored sidecar that carries armor or parts sells as the sum of its pieces. The
 code is `storedSidecarSaleQuote` in `module/rules/inventory-sale.mjs`, and
-each line is a quarter of a list price:
+each line is half of a salvage value:
 - **Frame.** The frame with its suspension and wheel, which has no DP rating.
 - **Armor.** Each facing's plastic and metal armor, priced at full points.
   The per-point price is the one the sidecar armor purchase uses: the frame's
   armor cost times the plastic type's factor or the metal finish's factor
-  (#246), with no retrofit charge. That amount is scaled by current points
-  over full points.
-- **Parts.** Each mounted part, scaled by its own DP, as it would sell alone.
+  (#246), with no retrofit charge. The repair is $50 for each missing point
+  times the plastic type's repair multiplier or the metal repair multiplier for
+  its finish (pp. 48, 52).
+- **Parts.** Each mounted part, valued by its own DP, as it would sell alone.
   A weapon's price is its hardware price, without loaded ammunition.
   An armored accessory is priced with the sidecar's plastic type and metal
   finish (p. 49).
@@ -4727,22 +4798,29 @@ Implementation choices. *Decided December 25, 2026, under Sacha's standing instr
   charge, so a change to light suspension costs $0.
 - **Retrofit charge.** It always applies, including when the vehicle returns
   to its first-build suspension.
-- **Sale.** A stored kit has no DP rating, so it sells for a quarter of its
-  base price (#236).
+- **Sale.** A stored kit has no DP rating, so it sells for half its
+  base price (Classic p. 52).
 - **Frame cost.** A kit records the frame cost it was priced for. It fits
   only a cycle or sidecar of that frame cost, so a kit transferred to another
   vehicle cannot fit a dearer frame than it was paid for. Tests are in `tests/suspension-upgrade.test.mjs`.
 
-Issue #236 selling from the parts inventory (Sacha's decision of 2026-12-23;
-the rules give no resale procedure). Anything bought, and anything taken off a
-vehicle, waits in that vehicle's parts inventory. From there the GM can install
-it or sell it. A sale pays a quarter of the part's list price, scaled by its
-current DP over its full DP (`inventorySaleQuote`,
-`module/rules/inventory-sale.mjs`). Sacha confirmed that the price is the
-part's list price without the ten-percent retrofit charge, scaled by current
-DP over full DP; that a part with no DP rating sells for the full quarter;
-and that the money is credited to that vehicle's service funds through the
-funds ledger as an idempotent transaction. Implementation readings.
+Issue #236 selling from the parts inventory (Sacha's decision of 2026-12-23).
+Anything bought, and anything taken off a vehicle, waits in that vehicle's parts
+inventory. From there the owner or the GM can install it or sell it.
+
+**Sale price: Classic p. 52 (Q166, Sacha, 2026-12-25).** This overrides the
+first #236 ruling. That ruling (a quarter of the list price, scaled by current
+DP over full DP) was made on 2026-12-23 in the belief that the rules gave no
+resale figure. Page 52 does give one, in our words: a part's salvage value is
+its original price less what repairing it would cost, and a part sells for half
+of that salvage value. The rules-check entry `campaign.salvage-prices` (#34)
+found the figure. So a sale now pays half of (list price minus repair cost)
+(`inventorySaleQuote` and `salvageRepairCost`,
+`module/rules/inventory-sale.mjs`). An undamaged part sells for half its list
+price where it sold for a quarter. Sacha's other #236 points stand: the price is
+the part's list price without the ten-percent retrofit charge, and the money is
+credited to that vehicle's service funds through the funds ledger as an
+idempotent transaction. Implementation readings.
 *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 
 - **List price.** This is the price the campaign purchase quote gives for the
@@ -4751,13 +4829,35 @@ funds ledger as an idempotent transaction. Implementation readings.
   An ammunition entry's list price is its own price. A part whose price cannot
   be worked out for that vehicle is not offered for sale, and the reason is
   shown.
-- **Damage.** A destroyed part (0 DP) sells for nothing. Amounts are rounded
-  to the cent.
+- **Repair cost.** This is the full shop price of mending everything the part
+  has lost, as p. 52 prices repairs: for a part rated in DP, a tenth of its list
+  price for one hit lost, three tenths for two, half for three, and so on; for
+  stored armor, $50 for each missing point times the armor's repair multiplier
+  (p. 48) or the metal repair multiplier for its finish. It is the shop's whole
+  price, not the owner's two thirds, because salvage values a part as it stands,
+  and the page sets the value against the repair's own cost.
+- **Unrepairable kinds.** Parts p. 41 does not let a mechanic repair (tires,
+  computers), and fuel tanks where Dueltrack's repair is not allowed, are still
+  valued by the general p. 52 scale, since the page gives that scale for any
+  component.
+- **Special repair prices.** Where the shop's repair has its own price, the
+  salvage value uses it, as the shop repair (#575) does. A fuel tank, where the
+  world allows Dueltrack's repair, costs a tenth of the empty tank's price for
+  each missing point. A plant's points that a surge capacitor damaged cost half
+  (Compendium 1990 p. 51).
+- **No DP rating.** Nothing to repair, so half the list price.
+- **Damage.** A destroyed part (0 DP) has no repair on p. 41 (it must be
+  replaced), so it is worth nothing and sells for nothing. Armor worn to 0 can
+  still be patched, so it is valued by its patching price. A repair dearer than
+  the part leaves it worth nothing; a value never goes below nothing. Amounts
+  are rounded to the cent.
+- **Not built.** Buying a damaged part at its salvage value, and a burned wreck
+  being worthless (p. 52), are not built.
 
 How it is written:
 - **Payment.** The money goes to that vehicle's service funds. The ledger
   credit, the removal of the entry and the sale's service-log record (list
-  price, condition, amount and the part as sold) are one actor update. A sale
+  price, repair cost, salvage value, condition, amount and the part as sold) are one actor update. A sale
   is therefore its own idempotency marker: once it is saved, the entry is gone
   and a repeat is refused.
 - **Who and when.** The vehicle's owner or the GM sells (owners since
@@ -4769,6 +4869,95 @@ How it is written:
 Tests are in `tests/inventory-sale.test.mjs`. Moving a part to another of the
 player's vehicles stays the existing transfer, followed by a normal
 installation.
+
+Issue #575 shop repairs, bay hire and whole-armor replacement (Classic p. 52;
+the repair prices themselves are p. 52's, with p. 48's armor repair
+multipliers). In our words, the page says a repair's price covers parts and
+labor. Owners who do the work themselves take a third off. Many shops rent
+their bays to owners for $50 an hour. A vehicle's entire armor can instead be
+replaced for its cost under the building rules plus 10%. Before this, every
+repair was the owner's mechanic's roll at the do-it-yourself price. The Campaign
+service form now has a place of work (`serviceVenue`, `module/rules/maintenance.mjs`):
+- **Own mechanic and tools.** As before: one roll restores 1 DP, or 3 armor
+  points, at two thirds of the shop price.
+- **A shop repairs it** (`venue: "shop"`). The shop charges the whole p. 52
+  price for every missing point and restores the part or armor layer to full
+  in one job. There is no roll, no mechanic and none of the owner's time
+  (`repairPartsCost` with `shop`, `shopRepairCost`).
+- **Own mechanic in a hired bay** (`venue: "bay"`). The owner's mechanic rolls
+  as usual with the shop's garage tools. The bay costs $50 an hour of the job's
+  recorded time (`bayFee`) whether the roll succeeds or not. Parts are paid only
+  on a success, at the do-it-yourself price.
+- **Replace the whole armor** (`armorReplacementPlan`,
+  `module/rules/armor-replacement.mjs`; the "Replace the whole armor at a shop"
+  button under Paid armor). It costs the building price of every installed
+  plastic and metal point on the body and an attached sidecar, as the paid
+  armor purchase prices them before any retrofit charge, plus 10%, rounded to
+  the dollar (p. 52's rounding). Every facing goes back to its full points. The
+  payment, the armor, the stored old armor and the service record are one actor
+  update.
+
+Implementation readings. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
+- **What a shop does.** It repairs damage only. Jury-rigging, salvage,
+  installation and the other jobs stay with the owner's mechanic, since the
+  page prices only repairs. A shop can't mend a destroyed component, which p. 41
+  says must be replaced; armor worn to nothing can still be patched.
+- **Shop time.** The page gives no time for a shop's work. A shop repair is
+  recorded with no minutes, because the service minutes count the owner's
+  mechanic's time.
+- **Fuel tanks and capacitor damage.** A shop charges Dueltrack's tenth of the
+  empty tank's price for every missing point of a tank, where the world allows
+  that repair. Points a surge capacitor damaged still cost half (Compendium 1990
+  p. 51). They are the first points mended, as they are for the owner's mechanic.
+- **What a bay covers.** Repairs, jury-rigging, salvage, reloads and launcher
+  replacement: the jobs of the general service form. The other jobs (installing,
+  armor removal, sidecar removal and so on) keep their own tool choice. The
+  bay's tools are the garage (+2) whatever tools are chosen. The fee is the
+  job's time at $50 an hour, prorated to the minute, so a Mechanic +3's
+  30-minute job costs $25. Funds must cover the fee and the parts before the
+  roll.
+- **Whole armor.** "Entire armor" means every facing's plastic and metal on the
+  body, and on the sidecar while it is attached. Armor on accessories
+  (wheelguards, hubs, component armor) has its own records and is not
+  included. The old armor comes off into the parts inventory with its damage,
+  as #236 stores every removed part: one stored armor entry for each facing and
+  layer that has intact points left. Armor with no intact points is gone.
+  The replacement is refused while paid armor waits in stock, since those
+  points would land on armor being replaced. It is also refused when no armor
+  is damaged, since nothing would be gained. There is no roll, because the shop
+  does the work.
+
+Tests are in `tests/shop-repair.test.mjs`.
+
+Issue #592, slice A: repairing the armor on fitted parts. Component armor
+(Compendium 1990 p. 85), an armored hub's armor (p. 85), a weapon pod's armor
+(p. 83) and a car-top carrier's armor on each side (p. 88) had no repair job,
+so the GM set the points by hand. Those pages give no repair of their own, so
+the armor is patched the way any vehicle armor is (Classic pp. 41, 48, 52, in
+our words). It is a Medium job restoring up to 3 points a roll, at $50 a point
+times the armor's repair multiplier, with a third off for the owner's mechanic.
+A shop (#575) mends it all at its full price, and a hired bay works as for any
+repair. The targets are in the Campaign service form's Target list
+(`partArmorRepair`, `repairablePartArmorTargets`,
+`module/rules/part-armor-repair.mjs`).
+
+Implementation readings. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
+- **Repair multiplier.** An armored hub carries the vehicle's armor type
+  (p. 85), so it takes that type's multiplier (p. 48). Component armor, pod
+  armor and carrier armor are priced on their pages as plain armor of their
+  own, so their multiplier is 1.
+- **Linked sets.** Linked weapons share the space for component armor. Each
+  weapon takes damage separately, so a repair restores only the selected
+  weapon's armor. The sheet shows its current and fitted points.
+- **Not repaired.** A decoy hub carries no armor, and a pod torn off the vehicle
+  is not on it; refit them instead. A repaired hub with armor counts as working
+  again.
+
+Paid fitting, changing or removal of this gear after the first build (the rest
+of #592) is not in this slice: after the build it is still the GM's change, and
+the GM settles its price by hand. Tests are in `tests/part-armor-repair.test.mjs`.
 
 Successful stored-part installation and campaign component removal now refresh
 saved acceleration, powered speed limit and derived handling from current equipment
@@ -6067,8 +6256,9 @@ the GM, as for the hand-weapon power pack.
   - The battery takes what its DP allow and the rest of the hit goes on to the
     wearer, as with the worn medical kit and field radio. The page says the
     battery is hit "instead"; read strictly, the wearer would take nothing.
-    **Open for Sacha:** we recommend keeping it as built, so that every worn
-    item works the same way.
+    **Decided (2026-12-25, PM under Sacha's authorization; flagged in final
+    summary to Sacha):** keep as built, so that every worn item works the same
+    way (Q167).
   - The fire die is rolled when the turn that saw the battery struck
     ends, once for each hit that struck it. The burn damage starts at the
     end of the next turn, so the wearer has a turn to take it off.
@@ -6303,14 +6493,27 @@ in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
   is broken and must be replaced, so it can't be set up again or jury-rigged;
   links whose weapons are all on one side stay whole), disables detached
   sidecar vehicular weapons and refreshes cycle HC and speed ratings.
+- **Loose sidecar (Classic 2014 pp. 7-8, 15-18, 22-23, 53, #577).** The half-inch square starts flush with
+  the chosen side. It keeps the departure heading, even in reverse. Release comes after movement, so it first
+  travels at the end of the following phase. Count its footprint as an ordinary road obstacle for a vehicle
+  entering it at that level and elevation. The counter stays there at rest until the encounter ends. A saved
+  release lacking coordinates resumes beside the cycle when it has one counter on the encounter scene.
+  A missing scene pauses that sidecar. Deleting its cycle actor retires the counter and reports the loss.
+  At turn end roll two dice on the first crash table at the incoming speed, without driver or difficulty shifts.
+  Apply the usual five mph coast loss, or the normal twenty for a continuing spin or roll. Resolve the crash
+  on the next scheduled travel, including skid slowdown, follow-up skid, spin, rolling damage or vault landing.
+  A worse continuing crash takes precedence over a lesser new roll. Keep the passenger aboard, using the
+  sidecar's position, arcs, speed and crash limits for hand fire. Its weapons stay disabled.
+  These readings follow the 2026-12-25 direction to automate edge cases. A failed marker move applies no damage.
+  If a crash stops during writes to separate documents, a retry reports the interruption and skips that crash
+  so damage cannot be applied twice. The GM checks for outstanding effects in that case.
   `cycleBladePass` resolves adjacent pedestrian passes at 20+ mph (1–3 on 1d6
   hits for `Math.floor(speed / 20)` damage and a D2 hazard), and cycle rolls
   destroy installed `cycleBlades`.
 - **Verification limits:** `tests/cycles-trikes-gameplay.test.mjs` covers pure
   rules, construction, schema fields and saved encounter workflows; sheet UI,
-  live Foundry verification, dedicated sidecar tire targeting, automated
-  detached-sidecar Crash Table 1 resolution, sidecar passenger ejection on
-  jettison, and cycle-blade ram/path-wide adjacency remain separate follow-up
+  live Foundry verification, dedicated sidecar tire targeting,
+  and cycle-blade ram/path-wide adjacency remain separate follow-up
   items.
 
 ## Pedestrian stairs movement
@@ -6642,20 +6845,54 @@ damage. The older numbers are not used.
 - *Over a scene edge.* Someone on foot who steps over an edge onto its drop side falls its height, lands prone and has no
   further movement that turn. The middle of their square decides. Their counter goes down to the ground below, as a
   vehicle's does. Someone up a climb is above the ground's edges.
-- *Jumping down from a climb*, from any height reached. There is no check. The damage is that of a fall, but they land
+- *Jumping down to the ground from a climb*, from any height reached. There is no check. The damage is that of a fall, but they land
   standing, as someone jumping from a vehicle may move the next turn (p. 45). It is the whole turn's movement and firing
   action.
 - *The GM's* **Fall from a height**, for anything the map doesn't show. The GM gives the feet. In an encounter the person
   lands prone and comes off any climb; between encounters only the injury is applied.
-- *Not automatic yet (issue #621, with the reasons):* climbing up an edge from below, dropping onto a vehicle, and taking a
-  cycle over an edge, which is refused.
 
-**How it is saved.** The dice are rolled first and the facts are read again. The person's record is then written once, and
-the injury is queued in one save of the encounter, so it can't apply twice. If that save fails, the report tells the GM
-what to record.
+**How it is saved (#621).** The landing and any rolled injury share the person's update. The encounter
+saves the injury and a receipt together. If that write fails, the next command checks the receipt before
+queuing the saved amount. The receipt remains after the injury is applied, so a failed cleanup on the
+person cannot make them take damage twice. This also covers the GM's correction in an encounter.
 
 Code: `module/services/personal-falls.mjs`, used by `climbing.mjs` and `pedestrians.mjs`. Tests:
 `tests/personal-falls.test.mjs`.
+
+### Climbing an edge and dropping onto a vehicle (#621, December 26, 2026)
+
+**Our reading of the edge.** A Wall with a drop can carry one of the usual climb grades
+(Classic, p. 40). Begin on its low side where an adjacent step would cross the Wall.
+Use its full drop as the height. At the top, a step across the lip raises the saved
+elevation in the same counter update. The person stands on the ground again there.
+A grade prevents walking straight up the drop. Ungraded edges keep their old behaviour.
+
+**Dropping onto a vehicle.** Truck Stop, section 8, and Sunday Drivers, second edition,
+p. 7. Use the square's centre after stepping off a ledge or directly below a person jumping
+from a climb. Choose the highest roof between the road and the starting height. The GM's
+fall and a lost grip while climbing still give an ordinary fall.
+
+Roll two dice. A bus needs 4, a pickup or van 6, a compact or subcompact 8 and other cars 7.
+For a fixed truck we treat its cab as a tractor (5) and its bed as a trailer (4, or 6 for a
+tank). A ten-wheeler has no separate trailer to hit on the way down. Rain or fog costs one.
+Speed in either direction costs one from 20 mph and three from 35 mph. We continue that
+progression by two per further 10 mph. A successful drop is noticed except on a bus where
+a 1 on one die goes unnoticed.
+
+Success leaves the person prone at roof height. Use the existing five-phase stand action.
+The landing point turns and moves with that particular counter until the person jumps
+down or the GM puts them on the ground. Walking about a large roof, attacks through
+the roof and holding on during maneuvers are separate boarding rules. A miss puts
+the person prone behind the vehicle. Keep the injury rule above for the full
+distance to the road. The person's armor cannot absorb it.
+
+For a jump **off** a moving roof we use the moving vehicle exit (Classic, p. 45).
+Use the speed at departure, reducing its magnitude by 10 mph for impact. Do not
+add a second injury for height. The same off-road limitation as a jump from a
+seat applies. From a stopped roof use the usual jump down from that height.
+
+See the rules and service in `roof-landing.mjs` and the tests in
+`tests/personal-falls.test.mjs` and `tests/walk-cycle.test.mjs`.
 
 ### Looking for cover in open ground (optional, AADA Atlas 4 p. 54; issue #15)
 
@@ -7289,6 +7526,22 @@ Code: `module/rules/metal-finish.mjs`, `penetrateArmor` in
 `tests/metal-finish.test.mjs`, `tests/metal-finish-change.test.mjs`, and the
 guard metal repair cases in `tests/gameplay.test.mjs`.
 
+## Spare tires and body fit (Classic 2014 p. 50, #576)
+
+Decided 2026-12-25 under Sacha's direction to implement the recommended reading.
+
+- A stored tire can travel as cargo. Each one aboard consumes one space and
+  contributes its own weight and value to construction. The same inventory
+  entry holds its damage in storage, aboard and during transfer. Loading
+  costs nothing. Unload before selling or transferring. Fitting a carried
+  tire consumes that entry and frees its cargo space.
+- The two shared sizes are luxury with station wagon, and pickup with camper
+  and van. Each other body uses its own size. Size affects fit only. The
+  physical size is recorded on removal and follows the tire between stores.
+  Older unsized stock can still be fitted locally under the previous matching
+  rule. Loading or transferring such a tire records the current vehicle's
+  size. Editing a built design cannot change its original body for service.
+
 ## Tire type changes and removed parts, December 23, 2026 (Issue #236)
 
 Sacha's decision recorded in issue #236 (2026-12-23):
@@ -7306,8 +7559,7 @@ Sacha's decision recorded in issue #236 (2026-12-23):
   entry with its current damage, in the shape tire salvage already stores.
   It can be transferred, sold or installed like any stored tire. A missing
   tire has nothing to store, though its wheel still gets a new tire. A stored
-  tire fits only a vehicle with the same tire specification (the existing
-  installation check).
+  tire needs the correct body size and tire specification.
 - **Every removal path stores the old part.** Audit of the existing paths:
   - Tire and power-unit replacement need the old part salvaged first, and
     salvage already stores it with its damage.
@@ -7501,8 +7753,9 @@ Tests: `tests/record-locks.test.mjs`.
 
 **Sacha's ruling (2026-12-24).** Armor can be changed after the build phase. A
 built vehicle's points come off into the parts inventory with their damage,
-as issue #236 stores removed parts. They sell at a quarter of their price,
-scaled by the damage. Stored armor reuses #241's stored armor entry. The
+as issue #236 stores removed parts. They sell for half of their price less the
+shop price of patching their missing points (Classic p. 52; this replaced the
+quarter price of #236 on 2026-12-25, Q166). Stored armor reuses #241's stored armor entry. The
 earlier refusal to install stored armor was our own choice, not one of
 Sacha's rulings: it guarded against armor of another type going on outside a
 type change. So stored armor now goes back on a vehicle with the same armor
@@ -7532,7 +7785,8 @@ So both directions are Medium, up to three points per successful roll
     - the inventory entry.
   - The entry is `Stored <type> armor (<facing>, <n> points)`. Its
     durability is its intact points over its points. It is priced at the
-    layer's per-point price, so a sale pays a quarter, scaled by the damage.
+    layer's per-point price; a sale pays half of that less the patching price
+    of its missing points (Classic p. 52).
   - It is refused in these cases:
     - before the first build, when armor is still a design choice;
     - for a non-GM who doesn't own both the vehicle and the mechanic;
@@ -8312,9 +8566,10 @@ confirmed as built:
 - landing on the front tips onto the top and landing on the back tips onto the
   wheels, whichever end went over first.
 
-**The coordinator's reading of "scale in a similar way".** **Open for Sacha,**
-because it supplies damage and times the book does not print. We recommend
-keeping it: one formula gives every printed damage row too. The printed fall
+**The coordinator's reading of "scale in a similar way".** **Decided
+(2026-12-25, PM under Sacha's authorization; flagged in final summary to
+Sacha):** keep as built (Q169), because one formula gives every printed damage
+row too. The printed fall
 table (Classic p. 16) is the ram damage (p. 21) at the speed of the falling car.
 A landing speed of 22 × √(height in inches) mph, rounded down to 5 mph and
 looked up as a ram, reproduces all 16 printed damage rows. The printed times fit
@@ -9091,7 +9346,9 @@ A trip's use is rounded up to a whole unit, because charge is
 kept in whole units. Driving during an encounter uses none: a one-second turn
 at top speed is a few hundredths of a percent of the charge.
 
-*Open for Sacha* (we recommend keeping the formula): the page also says a vehicle goes about 200 miles at 60% of top
+**Decided (2026-12-25, PM under Sacha's authorization; flagged in final summary
+to Sacha):** keep the printed formula as built (Q168). The page also says a
+vehicle goes about 200 miles at 60% of top
 speed. Its formula gives 167, and the formula is what we use. The extra drain above
 a power unit's top speed waits until something can take a vehicle past it. Where a
 recharge is for sale is left to the GM.
@@ -9897,7 +10154,8 @@ after the rolls. No new field is stored and no migration is needed.
   built. They differ from the quarter-price sale Sacha ruled on 2026-12-23.
   Sacha settled this on December 25, 2026: a salvaged
   engine follows the quarter-price ruling (see "Sacha's answers for the large
-  vehicles").
+  vehicles"). Since 2026-12-25 (Q166) that sale is Classic p. 52's half of
+  the salvage value; see the #236 sale section.
 - See “Engine wear on trips” above for checks between encounters.
 - No live Foundry check was possible; the sheet controls are listed on #186.
 
@@ -10171,6 +10429,7 @@ Sacha answered the four open questions on #28 with "all recommended":
    [#22](https://github.com/sachamm/ballistic-asphalt/issues/22). The design rules can go ahead.
 3. **Races.** Race starts, laps and the finishing order stay with the GM.
 4. **Salvaged engines.** They follow the quarter-price ruling of December 23, 2026, not Dueltrack's 50% and 80%.
+   (Since Q166 on December 25, 2026, the inventory sale is Classic p. 52's half of salvage value; engines follow it.)
 
 Not settled: target sizes ([#293](https://github.com/sachamm/ballistic-asphalt/issues/293)), and readings 1 to 96
 above, which stay in use but unconfirmed. (Later: readings 1 to 137 were confirmed; see "Sacha's rulings on readings
@@ -10465,8 +10724,9 @@ Saved worlds are unchanged: no field is added. Tests: `tests/engine-mod-change.t
 Source: Compendium (1990) pp. 50–51, 54, 60–61, 63–64 and 85–91. The numbers were read from the page images.
 
 **The designer and the sheet.**
-- One switch, `BUSES_OFFERED` in `module/rules/oversized.mjs`, puts the three bus bodies in the body table. It is
-  off. With it on, the designer lists the buses where the GM allows the Compendium.
+- One switch, `BUSES_OFFERED` in `module/rules/oversized.mjs`, puts the three bus bodies in the body table. It was
+  kept off until live Foundry checks passed, and is now on (December 26, 2026; Q175, see "Offering buses" below).
+  With it on, the designer lists the buses where the GM allows the Compendium.
 - For a bus the designer lists a standard, heavy or extra-heavy chassis, the one suspension its price includes, the
   five truck plants, the truck tire types, and ten wheels. Of the tire options it shows steel belts and
   fireproofing only.
@@ -10579,8 +10839,13 @@ Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
 A second set of answers came the same day ("all open questions ... use your recommendations"), so these stand as
 Sacha's rulings of December 25, 2026:
 
-- **Offering buses:** all three buses are offered together; the minibus is not offered ahead of the larger two.
-  Buses stay off until then.
+- **Offering buses (Q175):** all three buses are offered together; the minibus is not offered ahead of the larger
+  two. Enabled on December 26, 2026 (`BUSES_OFFERED = true` in `module/rules/oversized.mjs`) after live Foundry
+  v14 checks passed for buses, long counters and the `#543` run-over follow-through fix (PR `#647`, `e6d6db60`,
+  verified in [#186](https://github.com/sachamm/ballistic-asphalt/issues/186) comment 8087688347). The three buses
+  joined `BODIES`, `TARGET_SIZES`, `BUNK_BODIES` and the original stock designs (`module/data/stock-designs.mjs`).
+  Weapon pods on a bus remain refused until `#28` builds them, and ten-wheel trucks stay off (`TRUCKS_OFFERED =
+  false`).
 - **The lower turret's blind area:** the lower of a bus's two turrets cannot fire into the bus's own end arc that
   lies beyond the higher turret (the front arc when the higher turret is the front one, the back arc otherwise).
 - **Which turret is higher:** the builder picks; the front one unless they say otherwise.
@@ -10744,7 +11009,9 @@ possible; the sheet lists are on #186.
      share*: 15% less for the single carburetor, 10% less for the multi-barrel one, 5% more for the tuned exhaust,
      10% more for the hand-balanced build. The page names the modifications and nothing else; a truck engine has no
      power factors. Price and mileage change as on a car engine.
-     **Open for Sacha:** we recommend keeping it, since the page allows the parts but prints no figure for them.
+     **Decided (2026-12-25, PM under Sacha's authorization; flagged in final
+     summary to Sacha):** keep as built (Q170), since the page allows the parts
+     but prints no figure for them.
 156. *Either carburetor may be fitted.* The page says "carburetors".
 157. *A truck engine takes no other turbocharger and no supercharger.* The page names three modifications and calls
      the truck turbocharger the one part that improves a truck engine's performance.
@@ -10838,9 +11105,8 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- An open bed shedding its load, the tipping bed's raising and lowering, and the armored box on an open bed
-  (weapons on an open bed are refused until then).
-- Doors in the back of a cab (p. 61).
+- The tipping bed's raising and lowering, and the armored box on an open bed (weapons on an open bed are
+  refused until then).
 - Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
 - The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
 
@@ -10873,6 +11139,27 @@ Sacha's standing instruction of 2026-12-25 on edge cases.
      table.
 199. *Terrain and repair.* Where a rule asks for the front or back armor of a vehicle as a whole, the bed's front
      counts with the front and the cab's back with the back. Repair lists the twelve places by their truck names.
+
+## A truck's open bed shedding its load, and cab back doors, December 26, 2026 (Issue #28)
+
+Compendium 1990 p. 61. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided under Sacha's
+standing instruction of 2026-12-25 on edge cases.
+
+200. *When the die is thrown.* An open bed carrying five or more spaces past its safe load is checked at every
+     maneuver and every hazard of D3 or more, by the difficulty the control check is made at: a D2 bend that rain
+     makes D3 throws the die, and a D3 hazard that heavy shock absorbers ease to D2 does not. Braking is a speed
+     change, not a maneuver, and throws no die; nor does a hazard met in the air. The die is thrown whether or
+     not control is kept, including at a jump or Catalog fall landing (Classic `jumping.mjs` and Catalog
+     `catalog-jumps.mjs`, carrying dropped cargo in the landing's vehicle write and replaying the saved dice or
+     queued landing on a retry).
+201. *The chance.* One in six for each full five spaces over the safe load, so thirty or more over always falls.
+202. *What falls.* Two dice give the spaces that may stay. Loose cargo is taken in the order it is listed: an item,
+     counted with any magazines packed with it, stays whole while it still fits in what may stay, and falls whole when it does not, so less than the dice may
+     remain. People riding on the bed are not thrown off by this. What falls is marked as dropped in the same write
+     as the control check and leaves the truck's sums. Putting it on the road as an obstacle, and what the fall
+     does to it, is left to the GM for now: counters for dropped cargo are not built (issue #593).
+203. *Doors in the back of a cab* are a price on a truck with a bed, with no weight and no space. They are
+     allowed with a tank bed, which the page only advises against. No rule in play reads them.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
@@ -11650,7 +11937,9 @@ was read from the page image.
   replaced with a fresh one. A stripped tire that is later destroyed, or whose wheel is shot off, still counts,
   and the bare corner's own loss is added. The other reading, a loss the vehicle keeps for good even on new
   tires, was not taken.
-  **Open for Sacha:** we recommend keeping it as built, since the loss comes from the stripped tire.
+  **Decided (2026-12-25, PM under Sacha's authorization; flagged in final
+  summary to Sacha):** keep as built (Q171), since the loss comes from the
+  stripped tire.
 - The handling class drops when the fourth point lands. The handling status is not reset and there is no hazard.
 - Fireproofing is allowed at double the price, as for any tire. The page forbids only the three other options. It
   may also be a racing slick, which the page does not forbid.
@@ -11681,7 +11970,8 @@ was read from the page image.
   The rule was taken, because it is stated as the rule and gives every row: 15 mph safe, 20 D1, 25 D2, 30 D3,
   35 D5, 40 D7 and 2 to each tire, 45 D9 and a die, 50 D11 and a die plus 3. Taking the list instead would make
   the brakes help only at 15, 20 and 50 mph.
-  **Open for Sacha:** we recommend keeping the rule.
+  **Decided (2026-12-25, PM under Sacha's authorization; flagged in final
+  summary to Sacha):** keep the rule as built (Q172).
 - The 2036 catalogue's earlier version (p. 27: 20 mph free, 40 mph or more straight to the crash table) is not
   used; the Compendium's replaces it.
 - The price counts the wheels the vehicle was built with. A sidecar's wheel is not counted, because this system
@@ -11849,11 +12139,27 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
 
 - "As each turn starts" is phase 1 of the turn. The owner presses "Computer gunner fires" then; it is not fired by
   the system on its own. In the turn of the order it may fire in any phase.
-- The order is kept until someone cancels it or the encounter ends. The page ends it when the target leaves the
-  weapon's arc, its line of sight or the map. Here such a shot is refused and nothing is fired, but the order is
-  not struck out, so the gunner fires again without a new order if the target comes back. The other reading
-  needs the order cancelled by hand.
-  **Open for Sacha:** we recommend following the page, with the game ending the order; see [#597](https://github.com/sachamm/ballistic-asphalt/issues/597).
+- The order is kept until someone cancels it, the encounter ends, or its target leaves the weapon's arc, the
+  gunner's line of sight or the map, as the page says. *Decided by Sacha (Q173, December 25, 2026): follow the page;
+  [#597](https://github.com/sachamm/ballistic-asphalt/issues/597).* The game strikes the order out and says so in the
+  report; the gunner needs a new order to fire again, even if the target comes back.
+  - The order is checked at the end of every phase, after that phase's movement, with the phase's other automatic
+    fire, and again when the owner presses "Computer gunner fires". A target that leaves and comes back within one
+    phase has not left. When the button finds the order ended, nothing is fired.
+  - "The map" is the encounter's scene. The target has left it when its counter is gone, is on another scene, or
+    has its middle off the scene's edge.
+  - "Its arc of fire" is the arc of any working weapon the gunner fires: in a linked set, the order holds while one
+    weapon can still bear on any part of the target's counter, as for a shot.
+  - "Line of sight" is checked against walls, as for the wire-guided missile above: the order holds while a line
+    from a weapon that bears on the target reaches some part of the target's counter past every wall. Smoke and
+    other clouds do not end it; they change the roll as usual. Someone on foot who gets into a vehicle is out of sight.
+  - A target that is already out of arc, sight or the map when the order is given is refused: such an order would
+    end at once.
+  - When the gunner has no working weapon, or its own vehicle has no counter on the scene, nothing is checked: the
+    shot itself is refused then. An order whose end cannot be saved stays; the GM is told, and the phase end goes on.
+  - Give the order from the vehicle counter that will fire. The order records that counter so the phase check
+    and the shot use the same arc and sight. If the counter disappears, give a new order from its replacement.
+    For older orders without a recorded counter, the phase check requires exactly one on the encounter scene.
 - A target can also be given by firing the gunner's weapon at it. Only the spoken order is built.
 - Its shot is worked as an automatic weapon's is: skill 0, no sustained-fire bonus, and a searchlight that
   blinds the crew does not blind it. The page says only "a gunner with skill 0".
@@ -11954,10 +12260,30 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
   the encounter starts, before anyone moves. What is already inside then, or when its range is changed, has not
   come in and is not fired on. A counter that leaves and returns has come in again.
 - When more than one has come in, the weapon fires at the nearest it is allowed to fire on.
-- The objects are the encounter's vehicles and pedestrians on foot. Debris, obstacles, dropped weapons and
-  grenades do not set it off; the GM rules on those.
-  **Open:** the page has any solid object bigger than a basketball set it off, so we recommend that the game does
-  that; see [#594](https://github.com/sachamm/ballistic-asphalt/issues/594).
+- **Solid objects ([#594](https://github.com/sachamm/ballistic-asphalt/issues/594), December 26, 2026).**
+  Under Sacha's standing instruction to settle edge cases, the same sensor watches vehicles, people on foot and
+  solid counters. Either the watcher or the object can move. A newly placed counter can also draw fire.
+  - Count debris, movable obstacles (including fallen cargo and pods), rubble, fixed obstacles, crash barriers
+    and bunkers on the vehicle's level. A Region marked as an immovable road hazard represents a hole. Arena
+    walls bound the line of fire. Neither is treated as a separate target.
+  - Count each mine or spike field as one solid counter, including plates, dummies and beacons. Skip spent or
+    expired fields. Smoke, liquids, ice on the road and chaff are surface or visibility effects. Ignore grenade
+    markers regardless of how large the marker looks. Neither sensor detects hidden Regions or Drawings.
+    Submerged mines and spikes still work on contact without being revealed by a targeting report.
+  - For the size comparison use ten actual inches as the approximate diameter of a basketball. A counter must
+    exceed it along at least one dimension. Measure the map bounds of a Region, or the sides of a field, with
+    15 feet to the tabletop inch. Only tagged counters with readable shapes are considered.
+  - Aim at the center of a rectangular counter. For another outline, use the interior point used for carrying
+    obstacles. A direct shot treats the object as stationary with no special size or location modifier. A miss
+    does not scatter. A flare round aimed at an object makes a direct attack, so a laser sensor must see
+    the object and no light marker is placed. Weapons that lay a field still use their own placement rules. Guided missiles cannot
+    be connected. A laser-guided rocket fired automatically has no guiding beam and misses as usual.
+  - Hits burst as usual. Direct damage reduces a fixed obstacle's DP after the shot is spent. At zero it loses
+    its terrain tag. Damage to beacon mines counts toward their usual dispersal. The other counters have no DP
+    to deduct and stay in place. Shooting an ordinary mine field does not set it off.
+  - The new object checks run on the opening and phase-end snapshots. In a continuing encounter saved before
+    this change, a solid counter missing from the old snapshot will count as new on the first check.
+  - The command tests are in `tests/automatic-targeting.test.mjs`. The live check is tracked in #186.
 - Range is measured between the centers of the two counters, as for any shot.
 - The shot is automatic fire: skill 0, no targeting computer, no sustained-fire bonus.
 - Each connected weapon fires by itself. Connected weapons in one link share a $1,000 sensor but are not fired
@@ -12807,6 +13133,39 @@ as the component `solarPanel`: $1,000, 100 lb, 2 spaces, 1 DP. Each number was r
 Saved worlds are unchanged: `panelDeploy` is a new field, empty on every existing item. Tests:
 `tests/solar-panel.test.mjs`.
 
+## Magnetic needle gun (#27)
+
+Source: Compendium, second edition (1990), p. 76. Hidden in a world until its GM allows the publication. Entered
+as the weapon `needleGun`: to hit 6, 3 dice, 3 DP, $10,000, 300 lb, 2 spaces, 10 rounds at $50 and 10 lb each,
+area effect. Each number was read from the page image. It is declared as a small-bore projectile weapon. The
+book's own name for it is a search term only.
+
+**The rule.** Every shot spends a round and also draws half a power unit from the vehicle's power plant or laser
+battery. Helpers are in `module/rules/shot-draw.mjs`; the weapon field is `shotDraw`.
+
+- It fires only while the vehicle's power supply works, by the same test as a laser: a working power plant, and
+  on a gasoline-engined vehicle a working laser battery as well.
+- It fires only while the vehicle has at least half a unit left. Refused, it spends neither round nor power.
+- The draw is taken for an aimed shot, an automatic shot, a linked volley and an area sweep alike. A linked
+  volley needs enough power for all its lasers and needle guns together.
+- Stored power stays in whole units. When a half unit is needed and none is in hand, a whole unit leaves the
+  store and the other half is kept on the vehicle for the next draw. One unit is therefore two shots, and a half
+  unit in hand is one more shot even with an empty store.
+- A recharge between encounters fills the store and leaves no half unit in hand.
+
+**Decided** under Sacha's standing instruction of December 25, 2026 (build the recommendation for edge cases):
+
+- The half unit is kept beside the store, not by storing power in halves. Every other power rule (trips,
+  recharge prices, laser shots) keeps working in whole units, and the store never shows more than the vehicle has.
+- A laser cannot use the half unit in hand: it needs its whole units from the store. A volley of lasers and needle
+  guns together uses the half in hand for the needle guns first.
+- A player cannot edit the half unit in hand on a built vehicle, as with stored power.
+- The weapon takes only its own round: the book lists no other ammunition for it.
+- The power draw applies whatever fires the weapon, including a computer gunner or an automatic setting.
+
+Saved worlds are unchanged: `shotDraw` on weapons and `powerCredit` on vehicles are new fields that start at
+nothing. Tests: `tests/needle-gun.test.mjs` and the needle gun cases in `tests/link-readiness.test.mjs`.
+
 ## Bulk ammunition box (#27)
 
 Source: Compendium, second edition (1990), p. 88. Hidden in a world until its GM allows the publication. Entered
@@ -13315,7 +13674,10 @@ between turns, so letting go needs no action.
 - **Terrain when walking a cycle (#598).** *Decided December 25, 2026, under Sacha's standing instruction to automate over leaving outcomes to the GM.* Both counters follow what they can cross rather than refusing every non-ground Region:
   - **The cycle** crosses surfaces (`paved`, `shoulder`, `gravel`, `offroad`), passive markers (`slope`, `banked`, `ramp`, `climb`), `debris`, loose `obstacle`s, `curb`s, ditches under 2 ft wide, and water up to 3 ft deep (a cycle already in water over 3 ft deep may still be walked, as in the on-foot water rule). Its road-zone pass resolves debris/obstacle tire damage, curb/ditch/water hazards, and engine drowning past its depth limit; `settleSurfaceRegion` updates its surface at the end. It is refused only where a cycle clearly cannot go: `rubble` (Classic p. 37, though one placed in rubble can walk clear of it), `fixedObstacle`s (including low and heavy arena walls), `crashBarrier`s, pedestrian `bunker`s, ditches 2 ft wide or more, and entering water over 3 ft deep.
   - **The walker** follows the on-foot movement rules: low arena walls, debris, loose obstacles, curbs, rubble (recording `rubbleTurn`), water up to 3 ft deep (or out of deeper water; walking a cycle is already 1 square a turn in phase 1, like rubble, so 1½–3 ft water does not slow it further), and ditches (leaving one 2 ft wide or more still requires having climbed out first). Entering a heavy arena wall, other fixed obstacle, crash barrier, pedestrian bunker, or water over 3 ft deep is refused.
-  - Another counter, the scene border, or a scene edge still stops the walk before anything moves.
+  - Another counter or the scene border stops the walk. A cycle cannot be pushed up a ledge.
+    Going down (#621), use the same wheel or end checks as for a moving cycle, at the walk's
+    2.5 mph. The cycle falls independently of its helper, whose square centre determines
+    whether the helper falls too. A falling cycle leaves the road effects below it alone.
 
 **How it is saved.** One write records the walker's turn, and one moves both counters together. Each is read back: if the
 counters did not move, nothing is spent. Saved worlds need no change.
@@ -13916,9 +14278,47 @@ inch away.
   nothing is laid.
 - *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:* the page speaks of ground near an enemy; the system strays every missed ground shot.
   Spikes that would come down off the scene, or with a wall, a vehicle or a person in the way, leave no counter.
-- Burst weapons can't be aimed at the ground yet, so there is nothing of theirs to stray. That is left for after the alpha (issue #574).
+- Burst weapons aimed at the ground: see the next section.
 
 Rules: `module/rules/grenades.mjs`. Tests: `tests/ground-scatter.test.mjs`.
+
+## A burst weapon aimed at the ground (Classic 2014 pp. 27-28, 34-35; issue #574)
+
+Read from the page images. Page 27 lets a firer aim a burst weapon at the ground, to reach people near a point with
+its burst, and gives that shot the ground's bonus. A miss lands by the grenade scatter rules. Page 28 gives the burst
+itself: one die to each person on foot in the burst radius who is not behind an intact wall or vehicle, and nothing
+to walls or vehicles.
+
+- A weapon with a burst radius (rockets, recoilless rifles, cannon and the like) may be aimed at a ground square on
+  the scene. It takes the same modifiers as any ground shot: +4 for the ground, +1 because the point does not move,
+  and the firer's own.
+- A hit bursts on the square. Who it reaches, and who is under cover, is worked out with the shot, by the same rules
+  as a burst on a vehicle it hits.
+- A miss strays by the grenade direction and distance tables, as projected spikes do (previous section), and bursts
+  where it comes down. A shot past the weapon's range reaches nothing.
+- Each rocket of a pod that is aimed at the ground is rolled for, and bursts, by itself.
+
+**Decisions.** *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases and to prefer automatic resolution.*
+
+- A shot that strays into a wall, a vehicle or a person on foot on its line from the weapon goes off against the first
+  of them, a hair short of it on the firer's side, and bursts there. What it ran into takes no damage of its own: the
+  roll missed, and the burst does nothing to walls or vehicles. A person it runs into is in reach of the burst.
+- A shot that strays off the scene still bursts where it lands. It reaches anyone on the scene within its radius;
+  nobody is kept off the scene to reach. (A grenade that lands off the scene is left to the GM; this is a shot whose
+  burst the system can work out.)
+- A gun firing explosive rounds is not a burst weapon (Compendium 1990 p. 80: the round bursts, the gun does not),
+  so it is not aimed at the ground. Neither is a custom burst weapon with no burst radius set.
+- A guided missile is fired at a vehicle only, as decided in its own section. A laser-guided rocket is not aimed at
+  the ground either: it needs its guiding beam on a target, and a bare square cannot be lit.
+- Incendiary warheads burst on the ground as any other warhead: their fire modifier counts only on a vehicle they
+  hit. Nothing is left burning on the square.
+- Who the burst reaches is judged at the firer's own level and ground height, as for any ground shot. A square on
+  another level, such as the road under a bridge, is not told apart.
+- The page also lets a burst be aimed in front of a vehicle with both vehicles' speed modifiers. The target vehicle's
+  speed is not counted for a ground square: the free modifier can carry it, as the rules check (#34) noted.
+
+Code: `aimShot`, `strike`, `strayStop` and `resolveShot` in `module/services/gameplay.mjs`. Tests:
+`tests/ground-burst.test.mjs`.
 
 ## A sidecar's top armor (Classic 2014 p. 52; issue #34)
 

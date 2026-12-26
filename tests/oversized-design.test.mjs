@@ -19,8 +19,9 @@ test("the pages' numbers: tires, plants, engines, cabs, beds and buses",()=>{
   assert.equal(OVERSIZED_WHEELS,10);assert.equal(OVERSIZED_HANDLING_CLASS,1);
 });
 
-test("none of these bodies can be chosen for a vehicle yet, and the two long buses are the long bodies",()=>{
-  for(const body of [...Object.keys(BUS_BODIES),...Object.keys(TRUCK_CABS)]){assert.equal(Object.hasOwn(BODIES,body),false,body);assert.equal(isOversizedBody(body),true);}
+test("buses are offered, ten-wheel truck cabs stay out of BODIES, and the two long buses are the long bodies",()=>{
+  for(const body of Object.keys(BUS_BODIES)){assert.equal(Object.hasOwn(BODIES,body),true,body);assert.equal(isOversizedBody(body),true);}
+  for(const body of Object.keys(TRUCK_CABS)){assert.equal(Object.hasOwn(BODIES,body),false,body);assert.equal(isOversizedBody(body),true);}
   assert.match(OVERSIZED_UNAVAILABLE,/cannot be built yet/);
   assert.deepEqual(Object.keys(BUS_BODIES).filter(isLongBody),["bus30","bus40"]);
   assert.equal(isBusBody("minibus"),true);assert.equal(isTruckCab("minibus"),false);assert.equal(isTruckCab("cabLongHood"),true);assert.equal(isOversizedBody("van"),false);

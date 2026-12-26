@@ -3,8 +3,7 @@
 // jettisoning a sidecar (Classic p. 53) and checking cycle or body blades
 // against a pedestrian the vehicle passed (pp. 53, 57). Each follows its
 // service's checks in order for what the vehicle's record, its items and the
-// encounter decide. The target, adjacency, a passenger still aboard the
-// sidecar and other counters' unfinished movement are checked when the command
+// encounter decide. The target, adjacency and other counters' unfinished movement are checked when the command
 // is sent. The services stay authoritative; this never permits or blocks one.
 import {isCycleBody} from "./cycles-trikes.mjs";
 import {installedWorking} from "./equipment.mjs";

@@ -174,6 +174,8 @@ Object.assign(PRESETS, {
   dartGun: compendiumWeapon(76,"Flechette gun",6,"1d6+1",700,100,1,2,20,10,2.5,{areaEffect: true,softOnly: true}),
   scatterGun: compendiumWeapon(76,"Vehicle shotgun",6,"2",950,90,1,2,10,5,1,{areaEffect: true}),
   heavyCannon: compendiumWeapon(76,"Heavy cannon",7,"4d6",4500,500,4,5,10,100,10,{burst: true,burstRadius: 2}),
+  // Magnetic needle gun (p. 76): a round and half a power unit for every shot (module/rules/shot-draw.mjs).
+  needleGun: compendiumWeapon(76,"Magnetic needle gun",6,"3d6",10000,300,2,3,10,50,10,{areaEffect: true,shotDraw: 0.5}),
   // The fire table on p. 31 has no row for either X-ray beam, so neither has a
   // fire modifier. They have no infrared version (p. 78).
   xrayLaser: compendiumWeapon(78,"X-ray laser",7,"4d6",15000,750,3,3,0,0,0,{kind: "laser",energyCost: 4,areaEffect: true}),
@@ -297,7 +299,8 @@ PRESETS.wireMissile = compendiumWeapon(77,"Wire-guided missile",6,"3d6",2000,100
 // Their 2-inch burst radius is on the weapon list (p. 34).
 // Plant-shorting rocket (p. 77; its burst radius is in the p. 34 list): module/rules/plant-short.mjs.
 PRESETS.plantShortRocket = compendiumWeapon(77,"Plant-shorting rocket",9,"1d6-1",500,40,1,1,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true,plantShort: true,burstRadius: 1});
-for(const key of ["radarMissile","wireMissile","plantShortRocket"])PRESETS[key].flags["ballistic-asphalt"].supplementalSources=[{publication:COMPENDIUM,page:34,fields:["burstRadius"]}];
+PRESETS.variablePod = compendiumWeapon(77,"Variable rocket pod",9,"1d6",2000,200,3,5,30,35,7.5,{burst: true,explosive: true,repairClass: "rocket",variablePod: true,burstRadius: 2});
+for(const key of ["radarMissile","wireMissile","plantShortRocket","variablePod"])PRESETS[key].flags["ballistic-asphalt"].supplementalSources=[{publication:COMPENDIUM,page:34,fields:["burstRadius"]}];
 PRESETS.radarJammer = {name:"Radar jammer",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radarJammer",cost:3000,weight:0,spaces:0,requiresPlant:true,durability:{value:1,max:1}}};
 // Paint-proof windshield (p. 90): a paint cloud does nothing to the vehicle (module/rules/paint-proofing.mjs).
 PRESETS.paintWindshield = {name:"Paint-proof windshield",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"paintWindshield",cost:1000,weight:0,spaces:0,durability:{value:1,max:1}}};

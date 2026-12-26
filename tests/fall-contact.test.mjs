@@ -4,7 +4,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {fallHeightFeet,jumpHeightFeet,heightMeetsRange,heightsMeet,splitTravel,vaultHeightFeet,vehicleMet} from "../module/rules/fall-contact.mjs";
-import {fallImpactDue,fallStartRecord} from "../module/rules/falls.mjs";
+import {fallImpactDue,fallStartRecord,landingLevel} from "../module/rules/falls.mjs";
 import {airborneRemaining,flightAtSpeed,readAirborne} from "../module/rules/airborne.mjs";
 import {airborneSummary} from "../module/sheets/airborne-status.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
@@ -421,16 +421,42 @@ test("a counter already below the scene's floor is lowered as far as it fell",as
   assert.match(await command("fallImpact",car),/its counter is lowered from -5 ft to -20 ft elevation, the ground it fell to\./);assert.equal(counter.elevation,-20);
 });
 
-test("a fall from an upper level's floor lowers the counter and tells the GM its level is unchanged",async()=>{
+test("the highest floor at or below the landing wins, keeping a tied current level",()=>{
+  const floors=new Map([["deck",30],["a",10],["bottom",-15],["b",10]]);
+  assert.equal(landingLevel(floors,30,"a"),"deck");
+  assert.equal(landingLevel(floors,15,"deck"),"a");
+  assert.equal(landingLevel(floors,15,"b"),"b");
+  assert.equal(landingLevel(floors,-5,"b"),"bottom");
+  assert.equal(landingLevel(floors,-20,"b"),"b");
+  assert.equal(landingLevel(new Map(),0,null),null);
+});
+
+test("a fall from Deck changes elevation and scene level in one update (#186 part 6)",async()=>{
   const {car,counter}=await rig();scene.levels.set("upperLevel000000",{elevation:{bottom:30}});counter.level="upperLevel000000";counter.elevation=30;
   await fall(car,1);while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
+  const patches=[],update=counter.update.bind(counter);
+  counter.update=async data=>{if("elevation" in data||"level" in data)patches.push(data);return update(data);};
   const landed=await command("fallImpact",car);
-  assert.equal(counter.elevation,15);assert.equal(counter.level,"upperLevel000000");
-  assert.match(landed,/its counter is lowered from 30 ft to 15 ft elevation, the ground it fell to\. That is below the floor of its scene level, which is not changed: the GM moves the counter to the level it landed on/);
+  assert.deepEqual([counter.elevation,counter.level],[15,"defaultLevel0000"]);
+  assert.deepEqual(patches.map(p=>[p.elevation,p.level,p["flags.ballistic-asphalt.landedFall"].feet]),[[15,"defaultLevel0000",15]]);
+  assert.match(landed,/its counter is lowered from 30 ft to 15 ft elevation, the ground it fell to, on level defaultLevel0000/);
+});
+
+test("a stripped level change restores the old elevation and removes the mark before retry",async()=>{
+  const {car,counter}=await rig();scene.levels.set("deck",{elevation:{bottom:30}});counter.level="deck";counter.elevation=30;
+  await fall(car,1);while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
+  const update=counter.update.bind(counter);
+  counter.update=({level,...rest})=>update(rest);
+  await assert.rejects(command("fallImpact",car),/landing was not applied/);
+  assert.deepEqual([counter.elevation,counter.level,counter.flags["ballistic-asphalt"].landedFall],[30,"deck",null]);
+  const queued=saved.pending.length;counter.update=update;
+  await command("fallImpact",car);
+  assert.deepEqual([counter.elevation,counter.level,saved.pending.length],[15,"defaultLevel0000",queued]);
 });
 
 test("a landing whose counter cannot be lowered is not applied, and a repeat lowers it once",async()=>{
   const {car,counter}=await rig();counter.elevation=30;
+  scene.levels.set("deck",{elevation:{bottom:30}});counter.level="deck";
   await fall(car,1);while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
   const gm=gmNotices(),move=counter.update;
   counter.update=async data=>{if("elevation" in data)throw new Error("token lost");return move.call(counter,data);};
@@ -442,6 +468,7 @@ test("a landing whose counter cannot be lowered is not applied, and a repeat low
   const write=car.update.bind(car);
   car.update=async data=>"system.turnState.falling" in data?car:write(data);
   await assert.rejects(command("fallImpact",car),/record could not be removed/);
+  assert.equal(counter.level,"deck");
   assert.equal(counter.elevation,30);assert.equal(counter.flags?.["ballistic-asphalt"]?.landedFall??null,null);assert.notEqual(car.system.turnState.falling,null);
 
   // It cannot be put back either: it stays lowered and marked, and the repeat does not lower it again.
@@ -450,6 +477,7 @@ test("a landing whose counter cannot be lowered is not applied, and a repeat low
   assert.equal(counter.elevation,15);
   car.update=write;counter.update=move;
   const landed=await command("fallImpact",car);
+  assert.equal(counter.level,"defaultLevel0000");
   assert.equal(counter.elevation,15);assert.equal(car.system.turnState.falling,null);assert.equal(saved.pending.length,queued);
   assert.doesNotMatch(landed,/is lowered from/);
 });
@@ -499,4 +527,14 @@ test("the landing checks only the descent since the last move: someone it was al
   await fall(car,5);assert.equal(counter.y,300);assert.equal(high.hurt(),0);
   while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
   assert.doesNotMatch(await command("fallImpact",car),/hits High/);assert.equal(high.hurt(),0);
+});
+
+test("a tag height without native elevations clears a low barrier and hits a taller object",async()=>{
+  const {car}=await rig();
+  region("Low",7.6,0.1,{kind:"crashBarrier",heightFeet:2});
+  const post=region("High",7.3,0.1,{kind:"fixedObstacle",dp:20,heightFeet:60});
+  const [first]=await fall(car,1);
+  assert.doesNotMatch(first.text,/Low|no height saved/);
+  assert.match(first.text,/High: the falling vehicle hits it/);
+  assert.deepEqual(post.source.flags["ballistic-asphalt"].terrain,{kind:"fixedObstacle",dp:10,heightFeet:60});
 });

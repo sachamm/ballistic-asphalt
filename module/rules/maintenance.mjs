@@ -8,14 +8,47 @@ const TOOLS = {improvised:-2,mini:-1,basic:0,portable:1,garage:2};
 // Classic p. 48 repair multipliers differ from construction prices.
 export const ARMOR_REPAIR_MULTIPLIERS={plastic:1,fireproof:2,reflective:2,reflectiveFireproof:4};
 
-export function repairPartsCost({value,max,armor=false,armorMultiplier=1,originalCost=0}) {
+// Classic p. 52, in our words: a repair's printed price covers parts and labor. The vehicle's own mechanic saves a
+// third of it; a shop charges all of it and mends the whole loss at once.
+export const OWN_WORK_SHARE=2/3;
+export const SHOP_SHARE=1;
+// A shop's bay hired for the owner's own work: $50 an hour (p. 52), charged for the job's recorded time.
+export const BAY_HOURLY_FEE=50;
+export const SERVICE_VENUES=Object.freeze(["own","bay","shop"]);
+export const bayFee=minutes=>Math.round(finite(minutes,"Job time",{min:0})*BAY_HOURLY_FEE/60*100)/100;
+// Where a service job is done: "own" (the vehicle's mechanic with the chosen tools), "bay" (that mechanic in a hired
+// shop bay, with the shop's garage tools) or "shop" (the shop repairs it, with no roll by the owner's mechanic).
+const VENUE_ACTIONS={own:null,bay:["repair","juryRig","salvage","reload","replaceDisposable"],shop:["repair"]};
+export function serviceVenue(venue,action) {
+  venue=choice(venue||"own",SERVICE_VENUES,"place of work");
+  const allowed=VENUE_ACTIONS[venue];
+  if(allowed&&!allowed.includes(action))throw new Error(venue==="shop"
+    ?"A shop's paid repair covers repairing damage only; have your own mechanic do other work."
+    :"A hired bay covers repairs, jury-rigging, salvage, reloads and launcher replacement; do other work with your own tools.");
+  return venue;
+}
+
+// `shop`: the shop's price for restoring every missing point; otherwise one roll's work (1 DP, or 3 armor points)
+// at the do-it-yourself price.
+export function repairPartsCost({value,max,armor=false,armorMultiplier=1,originalCost=0,shop=false}) {
   finite(value,"Current durability",{min:0,integer:true});finite(max,"Installed durability",{min:1,integer:true});
   finite(originalCost,"Original component price",{min:0});finite(armorMultiplier,"Armor price multiplier",{min:Number.EPSILON});
   if(value>max)throw new Error("Current durability exceeds its installed value.");
   if(!armor&&originalCost===0)throw new Error("Record the original component price before repairing it.");
-  const missing=max-value,restored=Math.min(missing,armor?3:1);
-  const quote=damage=>Math.round((armor?damage*50*armorMultiplier:(damage?2*damage-1:0)*originalCost/10)*2/3*100);
+  const missing=max-value,restored=shop?missing:Math.min(missing,armor?3:1),share=shop?SHOP_SHARE:OWN_WORK_SHARE;
+  const quote=damage=>Math.round((armor?damage*50*armorMultiplier:(damage?2*damage-1:0)*originalCost/10)*share*100);
   return {restored,cost:(quote(missing)-quote(missing-restored))/100};
+}
+
+// A shop's price for mending all of a component's lost DP when its first `discounted` points cost `share` of the usual
+// price (a surge capacitor's damage to its plant, Compendium 1990 p. 51). Each point is priced as the step it is in the
+// p. 52 scale, so with nothing discounted this is repairPartsCost's shop price.
+export function shopRepairCost({value,max,originalCost,discounted=0,share=1}) {
+  const whole=current=>repairPartsCost({value:current,max,originalCost,shop:true}).cost;
+  if(!discounted)return whole(value);
+  let total=0;
+  for(let current=value,step=0;current<max;current++,step++)total+=(whole(current)-whole(current+1))*(step<discounted?share:1);
+  return Math.round(total*100)/100;
 }
 
 export function maintenanceRequirements({skill=-1,difficulty,tools="basic",wounded=false}) {
@@ -49,7 +82,8 @@ export function serviceDifficulty({action,type="component",kind="accessory",repa
   throw new Error("This component has no supported repair procedure.");
 }
 
-export function restoreDurability({value,max,juryRigged=false,action="repair",armor=false,success}) {
+// `shop`: a shop's repair, which restores every missing point.
+export function restoreDurability({value,max,juryRigged=false,action="repair",armor=false,success,shop=false}) {
   finite(value,"Current durability",{min:0,integer:true});finite(max,"Installed durability",{min:1,integer:true});
   choice(action,["repair","juryRig"],"restoration action");
   if(value>max)throw new Error("Current durability exceeds its installed value.");
@@ -57,5 +91,5 @@ export function restoreDurability({value,max,juryRigged=false,action="repair",ar
   if(action==="juryRig"&&value!==0)throw new Error("Jury-rigging requires a destroyed component.");
   if(action==="repair"&&value===0&&!armor)throw new Error("A destroyed component requires replacement or jury-rigging.");
   if(value===max)throw new Error("This component is undamaged.");
-  return {value:success?(action==="juryRig"?1:Math.min(max,value+(armor?3:1))):value,juryRigged:juryRigged||(success&&action==="juryRig")};
+  return {value:success?(action==="juryRig"?1:shop?max:Math.min(max,value+(armor?3:1))):value,juryRigged:juryRigged||(success&&action==="juryRig")};
 }

@@ -132,6 +132,7 @@ export function pedestrianActionRefusal(system,action,state,{participant}) {
   const data=system.pedestrian??{};
   // Part of the way up something, only climbing moves this character, so there is no pace to set; at the top they may move about on it (#15).
   const up=climbRecord(data,state);
+  if(up?.roof&&["movePedestrian","pedestrianPace"].includes(action))return "You are on a vehicle. Stand up and use Jump down to leave it.";
   if(up&&(["walkCycle","climbDitch"].includes(action)||partWayUp(data,state)&&["movePedestrian","dropProne","standUp","pedestrianPace"].includes(action)))return offGroundRefusal(up);
   if(action==="dropProne"&&resting(data))return "Finish resting before another action.";
   // A ditch climb is a five-phase commitment like standing up: no step, stance or pace change until it ends, and

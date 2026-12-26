@@ -2,6 +2,10 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- With the Compendium enabled, a variable rocket pod can fire one to six
+  rockets at one target or ground square. Choose the number before firing.
+  Each rocket after the first takes another −1 to hit.
+
 - After a landing under the optional Catalog from Hell rule the game now does
   three things the GM had to do by hand. A jump onto higher ground raises the
   counter's elevation. A vehicle that lands askew and keeps control stops
@@ -13,6 +17,10 @@
   the vehicle is in the air (a hit, a collision) no longer has its own control
   roll. Its difficulty is kept, shown on the sheet, and added to the landing's
   single hazard, as the book has it. Classic jumps and falls are unchanged.
+
+- New from the Compendium (p. 76): the magnetic needle gun, a three-dice
+  area-effect gun that spends half a power unit as well as a round on every
+  shot. It cannot fire without a working power supply and power to draw.
 
 - New from the Compendium (p. 88): the bulk ammunition box. It carries up to
   two full loads of rounds for one weapon in a fireproof 5-point box. Between
@@ -175,6 +183,10 @@
   ram or a scrape lands on the cab or the bed by where the cab ends; weapons
   fire from their own section; a truck that loses control braking goes to the
   second crash table.
+- A truck's open bed loaded past its safe figure may shed its load at a D3
+  maneuver or hazard (#28, trucks still unoffered): the die, what stays and
+  what falls are resolved with the control check. Doors in the back of a cab
+  are in the designer's sums.
 - Truck combustion engines and the truck turbocharger are built for buses:
   four engines rated by the weight they move, with fuel, tanks, faults and
   mileage as for a car engine. Buses are still not offered in the designer.

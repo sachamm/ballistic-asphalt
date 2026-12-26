@@ -22,7 +22,7 @@ results. A settings menu creates two original cars and a practice arena.
 The designer supports car, cycle and trike construction relationships. The first
 gameplay workflow is a car duel. Collision values are calculated; the GM places
 counters at contact. The collision type and facings can come from the counters,
-and continued contact is not counted again. The GM adjudicates conforming movement. Read the
+and continued contact is not counted again. Straight follow-through can push or pivot the other counter. Read the
 [quick start](docs/quick-start.md) for controls and supported workflows.
 
 Automated rules and saved-workflow tests pass. Live testing on Foundry 14.370 includes two connected

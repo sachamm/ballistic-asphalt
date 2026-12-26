@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Buses and the ground under them, and a bus record in play (issue #28; Compendium 1990 pp. 9, 15, 61 and 64). The
-// designer does not offer a bus yet, so these tests put one body in the body table for this process only.
-import test,{after} from "node:test";
+// Buses and the ground under them, and a bus record in play (issue #28; Compendium 1990 pp. 9, 15, 61 and 64).
+import test from "node:test";
 import assert from "node:assert/strict";
-import {BODIES} from "../module/rules/construction.mjs";
-import {busBodyRow,oversizedTerrain} from "../module/rules/oversized.mjs";
+import {oversizedTerrain} from "../module/rules/oversized.mjs";
 import {LONG_FACINGS} from "../module/rules/armor-locations.mjs";
 import {terrainEventResolver} from "../module/rules/terrain-scene.mjs";
 import {terrainHandling} from "../module/rules/conditions.mjs";
 import {resetGameplay,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
 
-BODIES.bus40=busBodyRow("bus40");
-after(()=>{delete BODIES.bus40;});
 const pose={x:0,y:0,rotation:0};
 const steps=(kind,options)=>terrainEventResolver({speed:30,...options}).next({contact:{id:"r",kind,region:{name:"R"},startedInside:false},index:1,pose,first:true}).steps.map(step=>step.type==="hazard"?`D${step.difficulty}`:step.type);
 

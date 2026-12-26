@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A bus's second turret (issue #28; Compendium 1990 p. 64; Sacha, 2026-12-25). The designer does not offer a bus
-// yet, so these tests put the bodies in the body table for this process only.
-import test,{after} from "node:test";
+// A bus's second turret (issue #28; Compendium 1990 p. 64; Sacha, 2026-12-25).
+import test from "node:test";
 import assert from "node:assert/strict";
-import {BODIES,construction} from "../module/rules/construction.mjs";
-import {BUS_BODIES,busBodyRow} from "../module/rules/oversized.mjs";
+import {construction} from "../module/rules/construction.mjs";
+import {BUS_BODIES} from "../module/rules/oversized.mjs";
 import {LONG_FACINGS} from "../module/rules/armor-locations.mjs";
 import {BACK_TURRET,aimedTurretPlace,installedTurret,requireWeaponMount,turretFace,turretPlace,vehiclePurchaseMounts} from "../module/rules/turrets.mjs";
 import {resetGameplay,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
 
-for(const body of Object.keys(BUS_BODIES))BODIES[body]=busBodyRow(body);
-after(()=>{for(const body of Object.keys(BUS_BODIES))delete BODIES[body];});
 const gun=(mount,spaces=1)=>({type:"weapon",system:{kind:"projectile",mount,location:"equipment",spaces,weight:0,cost:0,quantity:1}});
 const turret=(capacity,extra={})=>({type:"gear",system:{kind:"turret",capacity,spaces:0,weight:0,cost:0,location:"equipment",quantity:1,durability:{value:1,max:1},...extra}});
 const build=(body,items)=>construction({body,plant:"truckRegular",tire:"standard",crew:1,items});

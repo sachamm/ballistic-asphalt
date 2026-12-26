@@ -36,7 +36,7 @@ table gives $20 and 5 lbs. Classic p. 33 prints the first pair, so Classic is un
 old value. A Compendium profile needs a decision.
 
 The variable rocket pod's price for each shot is also misprinted: p. 77 gives $55, but the loaded prices beside it only add
-up at $35, which the [2039 update](catalog-2039.md) prints (p. 6). Use $35.
+up at $35. Both the table on p. 34 and the [2039 update](catalog-2039.md) (p. 6) give $35.
 
 Everything else compared is the same in both books: the crash tables for cars and cycles, hazards, road conditions,
 banked curves, jumps, the fall table's times and dice, collisions and the temporary speed table, debris and obstacles,
@@ -49,7 +49,7 @@ weapons.
 | --- | --- | --- | --- | --- |
 | Every vehicle weapon in Classic (pp. 55–56), including infrared lasers | Same | – | Yes | 34–35, 76–80 |
 | Flechette gun | New | Damage only to people and tires | Yes | 76 |
-| Magnetic needle gun | New | Projectile weapon that also draws plant or battery power | No | 76 |
+| Magnetic needle gun | New | Projectile weapon that also draws plant or battery power | Yes | 76 |
 | Vehicle shotgun | New | – | Data | 76 |
 | Blast cannon | New | – | Data | 76 |
 | Bomb, cluster bomb | New | Aircraft; two burst rings | No | 76 |
@@ -60,7 +60,7 @@ weapons.
 | Plant-shorting rocket | New | Electric plant loses all power on any plant damage | Yes | 77 |
 | Radar-guided and wire-guided missiles | New | Missile counter that moves over several phases and needs line of sight | Part: both missiles; no armor-piercing ones, none on platforms or in magazines | 77 |
 | Anti-aircraft missile | New | Separate to-hit number for flying targets | No | 77 |
-| Variable rocket pod | New | One to six rockets in one action, split targets, growing penalty | No | 77 |
+| Variable rocket pod | New | One to six rockets in one action, split targets, growing penalty | Part, one target (#658 for splitting) | 34, 77 |
 | Torpedoes: three sizes, fast, homing and wire-guided options, proximity fuse | New | Boats (#28); moving underwater counter | No | 78, 81 |
 | Underwater laser tuning | New | Boats (#28) | No | 78 |
 | X-ray laser, two sizes | New | – | Data | 78 |

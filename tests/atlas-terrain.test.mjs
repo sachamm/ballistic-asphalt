@@ -188,9 +188,13 @@ test("dense wet woods cap vehicle speed at 20 mph and slow pedestrians to half s
   // Pedestrian stepping into woods moves at half speed (noted in report).
   const pedReport=await command("movePedestrian",w2,{dx:0,dy:-1,tokenUuid:f2.uuid,phase:phaseKey(saved)});
   assert.match(pedReport,/half speed in dense wet woods/);
-  // Once inside dense wet woods, accelerating above 20 mph is refused.
+  // Once inside dense wet woods, accelerating above 20 mph is refused, while reverse acceleration
+  // still uses the vehicle's own reverse ratio rather than 20 / 5 = 4 mph (#311 Codex review).
   saved.turn++;saved.movementStarted=false;c2.system.turnState.speedChangedTurn="";
-  await assert.rejects(command("speed",c2,{speed:25}),/powered limit/);
+  await assert.rejects(command("speed",c2,{speed:25}),/Dense wet woods cap vehicle speed at 20 mph/);
+  c2.system.speed=-2.5;c2.system.turnState.lastDirection=-1;c2.system.turnState.speedChangedTurn="";
+  await command("speed",c2,{speed:-5});
+  assert.equal(c2.system.speed,-5);
 });
 
 test("woods range penalty and light brush penalty/laser-block work in combat when Road Atlases is allowed",async()=>{
@@ -245,6 +249,20 @@ test("pit edge fires at first contact before a later mine detonates, and road ho
   assert.match(edgeReport,/touched after Edge Pit; not applied/);
   assert.equal(saved.pending.length,0,"mine between first pit contact and end of move did not detonate");
 
+  // Pit boundary at y=495 vs oil slick boundary at y=494 (both between consecutive samples on a 1" move):
+  // refined pit contact still precedes the oil slick (#311 Codex review).
+  resetGameplay();allow(ROAD_ATLAS_PUBLICATION);
+  const pTight=driver("Pilot"),carTight=vehicle("Car",pTight);game.actors.push(pTight,carTight);carTight.system.speed=50;
+  const counterTight=token(carTight,150,500,0);
+  terrainRegion("Near Pit",{kind:"pit"},[rect(190,410,70,85)]);
+  const nearOil=roadDrawing({x:150,y:474,rotation:0,shape:{width:50,height:20},flags:{"ballistic-asphalt":{hazard:{kind:"oil",encounter:"pending",created:0,checked:[]}}}});
+  canvas.scene=scene;await command("start");
+  nearOil.flags["ballistic-asphalt"].hazard.encounter=saved.id;
+  carTight.system.handling=-6;
+  const tightReport=await command("move",carTight,{kind:"straight",distance:1,tokenUuid:counterTight.uuid,phase:phaseKey(saved)});
+  assert.match(tightReport,/Near Pit \(pit edge\): .*plunges into Near Pit/);
+  assert.match(tightReport,/oil.*touched after Near Pit; not applied/);
+
   // Auto-fall (> 50% overlap mid-move) also halts before a later mine detonates.
   resetGameplay();allow(ROAD_ATLAS_PUBLICATION);
   const p2=driver("Pilot"),car2=vehicle("Car",p2);game.actors.push(p2,car2);car2.system.speed=50;
@@ -285,7 +303,7 @@ test("pool/pit edge and road hole trigger fall checks during vehicle movement wh
   terrainRegion("Pool",{kind:"pit"},[rect(100,350,200,130)]);
   canvas.scene=scene;await command("start");
   const report=await command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)});
-  assert.match(report,/Pool \(pit edge\): 55% of the counter overlaps the opening; falls in automatically/);
+  assert.match(report,/Pool \(pit edge\): 51% of the counter overlaps the opening; falls in automatically/);
 
   // Road hole covering whole car at end of 1" move (8 squares > 6 -> automatic fall).
   resetGameplay();allow(ROAD_ATLAS_PUBLICATION);
@@ -353,6 +371,17 @@ test("shootCeiling enforces heavy arena walls, smoke clouds and light brush on t
   scene.regions.splice(scene.regions.indexOf(brush),1);
   roadDrawing({x:150,y:450,rotation:0,shape:{width:200,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"smoke",encounter:saved.id,created:0,expires:5,checked:[]}}}});
   await assert.rejects(command("shootCeiling",a,{tokenUuid:tA.uuid,itemId:laser.id,person:p1.id,x:2.25,y:2.5,phase:phaseKey(saved)}),/blocks this laser/);
+  // Infrared laser fires through smoke, but cloud attenuation reduces 2d6 (6) below 5 DP so ceiling holds (#311 Codex review).
+  await a.createEmbeddedDocuments("Item",[{name:"IR Laser",type:"weapon",system:{kind:"laser",infrared:true,mount:"front",toHit:7,damage:"2d6",energyCost:1,maxRange:20,durability:{value:3,max:3}}}]);
+  const irLaser=a.items.at(-1);
+  const irReport=await command("shootCeiling",a,{tokenUuid:tA.uuid,itemId:irLaser.id,person:p1.id,x:2.25,y:2.5,phase:phaseKey(saved)});
+  assert.match(irReport,/attenuated from 6.*under 5 DP threshold; ceiling holds/);
+  assert.equal(saved.pending.length,0);
+  // Crew restrictions: passengers cannot fire vehicle weapons at ceilings (#311 Codex review).
+  const guest=driver("Guest");game.actors.push(guest);
+  a.system.crew.push({actorId:guest.id,role:"passenger"});
+  saved.turn++;
+  await assert.rejects(command("shootCeiling",a,{tokenUuid:tA.uuid,itemId:irLaser.id,person:guest.id,x:2.25,y:2.5,phase:phaseKey(saved)}),/Passengers cannot fire vehicle weapons/);
 });
 
 test("walkCycle ignores saved hole/pit when Road Atlases is off and refuses them when allowed (#311 pre-review)",async()=>{

@@ -30,6 +30,8 @@ export function terrainRegionData(raw) {
   // incline that cannot launch is still read, and refused at takeoff; saving
   // a new tag (terrainTagAdmission) admits only a launch angle.
   if(kind==="ramp")return {kind,angle:finite(raw.angle,"Ramp angle (degrees)",{min:0,max:90})};
+  const height=(kind==="fixedObstacle"||kind==="crashBarrier")&&given(raw.heightFeet)?{heightFeet:positive(raw.heightFeet,"Obstacle height (feet)")}:{};
+  if(kind==="crashBarrier")return {kind,...height};
   // An arena wall (Classic p. 5; #12) is a fixed obstacle with the wall option.
   if(kind==="fixedObstacle") {
     const dp=finite(raw.dp,"Fixed obstacle DP",{min:1,integer:true});
@@ -40,9 +42,9 @@ export function terrainRegionData(raw) {
     // How hard it is to climb (Sacha, 2026-12-25; #15). None saved, as on every older Region, means no grade.
     const climb=raw.climb===undefined||raw.climb===null||raw.climb===""?{}:{climb:climbGrade(raw.climb),...climbHeight(raw)};
     if(!climb.climb&&given(raw.climbFeet))throw new RangeError("A height to climb needs a climb grade.");
-    if(raw.wall===undefined||raw.wall===null||raw.wall==="")return {kind,dp,...dm,...climb};
+    if(raw.wall===undefined||raw.wall===null||raw.wall==="")return {kind,dp,...dm,...climb,...height};
     if(climb.climb)throw new RangeError("An arena wall takes no climb grade: a low wall is crossed without climbing, and a heavy wall can't be climbed.");
-    return {kind,dp,wall:choice(raw.wall,["low","heavy"],"arena wall type"),...dm};
+    return {kind,dp,wall:choice(raw.wall,["low","heavy"],"arena wall type"),...dm,...height};
   }
   if(kind==="climb")return {kind,climb:climbGrade(raw.climb),...climbHeight(raw)};
   // Classic p. 23: some obstacles, such as potholes, cannot be carried.
@@ -166,17 +168,27 @@ export function waterTurnDeceleration({speed,depths,suspension="standard"}) {
   return {depthFeet,stalled:false,loss:effect.speedLossPerTurn,speed:Math.sign(speed)*Math.max(0,Math.abs(speed)-effect.speedLossPerTurn)};
 }
 
+// A complete Region range takes precedence. Otherwise keep a supplied bound,
+// measuring from zero only when the Region gives neither elevation (#589).
+export function obstacleRange({bottom=null,top=null}={},heightFeet=null) {
+  if(Number.isFinite(bottom)&&Number.isFinite(top)&&top>bottom)return {bottom,top};
+  if(!Number.isFinite(heightFeet)||heightFeet<=0)return null;
+  const base=bottom??(top===null?0:top-heightFeet);
+  return {bottom:base,top:base+heightFeet};
+}
+
 // Admission for a GM's terrain tag on one Region: the same validation and
 // shape conversion the movement engine applies (sceneTerrainRegions), so a
 // tag admitted here is one the engine reads. Returns {terrain, problem}: the
 // stored flag, or the reason it is refused. The configuration form and the
 // service both word a refusal with terrainTagRefusal.
-export function terrainTagAdmission(source,raw) {
+export function terrainTagAdmission(source,raw,{damage=false}={}) {
   try {
     // A numeric ramp angle is held to the launch range first, so 100 degrees
     // gets the same message as 60.
     if(raw?.kind==="ramp"&&Number.isFinite(raw.angle)&&launchAngleProblem(raw.angle))return {terrain:null,problem:launchAngleProblem(raw.angle)};
     const terrain=terrainRegionData(raw);
+    if(!damage&&["fixedObstacle","crashBarrier"].includes(terrain.kind)&&!obstacleRange(source?.elevation??{},terrain.heightFeet))return {terrain:null,problem:"Enter the obstacle height in feet or set the Region’s bottom and top elevations."};
     if(terrain.kind==="ramp"){const problem=launchAngleProblem(terrain.angle);if(problem)return {terrain:null,problem};}
     const [bad]=sceneTerrainRegions([{id:"region",name:"Region",shapes:source?.shapes,outline:source?.outline,terrain}],1).unsupported;
     return bad?{terrain:null,problem:bad.reason}:{terrain,problem:null};

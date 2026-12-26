@@ -104,13 +104,15 @@ export const VEHICLE_ENTRIES=[
   {publication:"compendium-2e-1990",page:76,rows:{
     dartGun:[700,100,1,2,6,"1d6+1",20,10,2.5],
     scatterGun:[950,90,1,2,6,"2",10,5,1],
-    heavyCannon:[4500,500,4,5,7,"4d6",10,100,10]
+    heavyCannon:[4500,500,4,5,7,"4d6",10,100,10],
+    needleGun:[10000,300,2,3,6,"3d6",10,50,10]
   }},
   {publication:"compendium-2e-1990",page:77,rows:{
     oilGun:[1000,250,3,3,5,"0",10,25,5],
     illuminationLauncher:[500,100,1,2,7,"0",5,50,5],
     mineThrower:[2250,275,3,3,5,"2d6",5,50,5],mineThrowerImproved:[2250,275,3,3,5,"2d6+3",5,100,10],
     paintGun:[1000,250,3,3,5,"0",10,25,5],
+    variablePod:[2000,200,3,5,9,"1d6",30,35,7.5],
     radarMissile:[3000,100,1,1,7,"3d6",1,0,0],
     plantShortRocket:[500,40,1,1,9,"1d6-1",1,0,0],
     wireMissile:[2000,100,1,2,6,"3d6",1,0,0]

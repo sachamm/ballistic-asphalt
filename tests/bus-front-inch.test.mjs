@@ -1,18 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // A long counter maneuvers as its front inch does, and a person on foot aims at one half of its side
 // (Compendium 1990 pp. 18, 59, 64; issue #28).
-import test,{after} from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import {movementPreview,byFrontInch,counterPoint} from "../module/rules/geometry.mjs";
 import {specialPreview} from "../module/rules/special-movement.mjs";
 import {longAim,LONG_FACINGS} from "../module/rules/armor-locations.mjs";
 import {resetGameplay,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
-
-// Buses are not offered yet: the table gets one for this file only.
-import {BODIES} from "../module/rules/construction.mjs";
-import {busBodyRow} from "../module/rules/oversized.mjs";
-BODIES.bus40=busBodyRow("bus40");
-after(()=>{delete BODIES.bus40;});
 
 const near=(a,b)=>Math.abs(a-b)<1e-9;
 const same=(a,b)=>assert.ok(near(a.x,b.x)&&near(a.y,b.y)&&near(a.rotation,b.rotation),`${JSON.stringify(a)} is not ${JSON.stringify(b)}`);

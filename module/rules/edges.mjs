@@ -72,6 +72,13 @@ export function edgeCrossing(edge,p,q) {
   return offAfter?1:-1;
 }
 
+// A climber can reach an edge from the low side when a legal quarter-inch step crosses it uphill.
+export function edgeClimbs(edges,pose) {
+  const steps=[-0.25,0,0.25];
+  return edges.filter(edge=>edge.climb&&steps.some(dx=>steps.some(dy=>edgeCrossing(edge,pose,{x:pose.x+dx,y:pose.y+dy})===-1)))
+    .map(edge=>({id:"edge:"+edge.id,name:"edge "+edge.id,climb:edge.climb,climbFeet:edge.height*15}));
+}
+
 const KEYS=Object.freeze({
   car:[["front-left,front-right","front"],["rear-left,rear-right","rear"],["front-left,rear-left","side","left"],["front-right,rear-right","side","right"]],
   trike:[["rear-left,rear-right","rear"],["front,rear-left","side","left"],["front,rear-right","side","right"]],
@@ -171,6 +178,22 @@ export function positionsOverEdges(edges,points) {
   }
   return names.filter(name=>over[group[name]]!==undefined).map(corner=>({corner,edge:direct[corner]??over[group[corner]]}));
 }
+// Catalog p. 150 (#610). Only a vehicle actually stuck on the edge is knocked
+// off it. Multiple wheel positions may refer to the same drop.
+export function stuckEdgeDrop(value,scene,edges) {
+  const wheels=readEdgeWheels(value);
+  if(!wheels?.stuck)return null;
+  if(wheels.scene!==scene)throw new Error("the recorded edge is in another scene");
+  const ids=[...new Set(wheels.off.map(entry=>entry.edge))];
+  const heights=ids.map(id=>{
+    const edge=edges.find(entry=>entry.id===id);
+    if(!edge)throw new Error("Wall "+id+" is missing or no longer an edge on this level");
+    return edge.height;
+  });
+  if(new Set(heights).size!==1)throw new Error("the recorded edges have different heights");
+  return {edges:ids,height:heights[0]};
+}
+
 // The saved record of wheel positions over an edge under that rule set: {scene, off: [{corner, edge}], stuck}.
 // `stuck`: the vehicle stopped on the edge when it would have fallen.
 export function readEdgeWheels(value) {

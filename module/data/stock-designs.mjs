@@ -4,6 +4,8 @@
 // scratch for this project and verified against construction().
 import {INSTALLABLE_PRESETS} from "./equipment.mjs";
 import {BODIES,FACINGS,PLASTIC_CORE,PLASTIC_CORE_SOURCE,construction} from "../rules/construction.mjs";
+import {bodyFacings} from "../rules/armor-locations.mjs";
+import {BUS_BODY_NAMES,OVERSIZED_SOURCE,isBusBody} from "../rules/oversized.mjs";
 import {RACING_BODY_NAMES,RACING_SOURCE,isRacingBody} from "../rules/vehicles.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
@@ -29,12 +31,15 @@ const BODY_LABELS=Object.freeze({
   wagon:"Station wagon",pickup:"Pickup",camper:"Camper",van:"Van",
   cycleLight:"Light cycle",cycleMedium:"Medium cycle",cycleHeavy:"Heavy cycle",
   trikeLight:"Light trike",trikeMedium:"Medium trike",trikeHeavy:"Heavy trike",trikeXL:"Extra-heavy trike",
-  ...Object.fromEntries(Object.entries(RACING_BODY_NAMES).map(([key,label])=>[key,label[0].toUpperCase()+label.slice(1)]))
+  ...Object.fromEntries(Object.entries(RACING_BODY_NAMES).map(([key,label])=>[key,label[0].toUpperCase()+label.slice(1)])),
+  ...Object.fromEntries(Object.entries(BUS_BODY_NAMES).map(([key,label])=>[key,label[0].toUpperCase()+label.slice(1)]))
 });
 
 export const bodyDisplayName=body=>BODY_LABELS[body]??String(body);
 
 const armorMap=(front=0,rear=0,left=0,right=0,top=0,underbody=0)=>Object.freeze({front,rear,left,right,top,underbody});
+const longArmorMap=(front=0,rear=0,left=0,right=0,top=0,underbody=0,leftBack=left,rightBack=right,topBack=top,underbodyBack=underbody)=>
+  Object.freeze({front,rear,left,right,top,underbody,leftBack,rightBack,topBack,underbodyBack});
 const guard=(guardCorner,plastic,{metal=0,armorType="plastic"}={})=>({
   preset:"wheelguard",guardCorner,armorType,guardArmor:{value:plastic,max:plastic},guardMetal:{value:metal,max:metal},guardConfigured:true,guardRaised:true
 });
@@ -45,7 +50,7 @@ export const DEFAULT_PRACTICE_DESIGN="tarmacPacer";
 export const STOCK_DESIGNS=Object.freeze({
   // --- Budget & Light Classic Designs ---
   tinSprocket:Object.freeze({
-    name:"Tin Sprocket",
+    name:"Pewter Pinion",
     role:"Budget light cycle with a nose-mounted machine gun and standard tires.",
     design:{body:"cycleLight",chassis:"standard",suspension:"heavy",plant:"cycle1",tire:"standard",wheels:2,driverSide:""},
     crew:1,gunners:0,passengers:0,
@@ -147,7 +152,7 @@ export const STOCK_DESIGNS=Object.freeze({
     ]
   }),
   brimstoneSaloon:Object.freeze({
-    name:"Brimstone Saloon",
+    name:"Hearth Saloon",
     role:"Mid-tier four-door sedan sporting a two-space turret recoilless rifle, front bumper spikes and rear flaming oil.",
     design:{body:"sedan",chassis:"heavy",suspension:"heavy",plant:"car4",tire:"resistant",wheels:4,steelbelt:true,armorType:"fireproof"},
     crew:1,gunners:0,passengers:0,
@@ -193,7 +198,7 @@ export const STOCK_DESIGNS=Object.freeze({
     ]
   }),
   kilnBastion:Object.freeze({
-    name:"Kiln Bastion",
+    name:"Kiln Redoubt",
     role:"Reversed extra-heavy trike mounting a turret medium laser, front machine gun and solid tires.",
     design:{body:"trikeXL",chassis:"extraHeavy",suspension:"heavy",plant:"cycle5",tire:"solid",wheels:3,reversed:true},
     crew:1,gunners:0,passengers:0,
@@ -216,7 +221,7 @@ export const STOCK_DESIGNS=Object.freeze({
     ]
   }),
   mesaCaravan:Object.freeze({
-    name:"Mesa Caravan",
+    name:"Mesa Wayfarer",
     role:"Two-crew armored camper with a turret rotary machine gun, forward rocket launcher, rear flaming oil and fireproof armor.",
     design:{body:"camper",chassis:"extraHeavy",suspension:"heavy",plant:"car5",tire:"solid",wheels:6,armorType:"fireproof"},
     crew:2,gunners:1,passengers:0,
@@ -282,6 +287,43 @@ export const STOCK_DESIGNS=Object.freeze({
       {preset:"smoke",mount:"rear"},{preset:"aimComputer"},{preset:"brakeControl"},
       guard("rear-left",9,{armorType:"reflective"}),guard("rear-right",9,{armorType:"reflective"})
     ]
+  }),
+
+  // --- Compendium (1990) Bus Designs ---
+  depotShuttle:Object.freeze({
+    name:"Depot Shuttle",
+    role:"Armored minibus with a roof turret machine gun, rear smokescreen and ten reinforced truck tires.",
+    design:{body:"minibus",chassis:"standard",suspension:"heavy",plant:"truckSmall",tire:"reinforced",wheels:10},
+    crew:2,gunners:1,passengers:0,
+    armor:armorMap(36,30,28,28,12,10),
+    items:[
+      {preset:"turret2"},{preset:"gun",mount:"turret"},
+      {preset:"smoke",mount:"rear"},{preset:"extinguisher"}
+    ]
+  }),
+  causewayCoach:Object.freeze({
+    name:"Causeway Coach",
+    role:"Thirty-foot highway coach carrying a turret autocannon, forward machine gun and ten-facing plastic armor.",
+    design:{body:"bus30",chassis:"heavy",suspension:"heavy",plant:"truckRegular",tire:"resistant",wheels:10},
+    crew:2,gunners:1,passengers:0,
+    armor:longArmorMap(40,32,26,26,12,10,24,24,10,8),
+    items:[
+      {preset:"turret3"},{preset:"cannon",mount:"turret"},
+      {preset:"gun",mount:"front"},{preset:"spikes",mount:"rear"},
+      {preset:"extinguisher"}
+    ]
+  }),
+  viaductLiner:Object.freeze({
+    name:"Viaduct Liner",
+    role:"Forty-foot armored liner pairing a raised front laser turret with a rear machine-gun turret and reflective plating.",
+    design:{body:"bus40",chassis:"heavy",suspension:"heavy",plant:"truckLarge",tire:"resistant",wheels:10,steelbelt:true,armorType:"reflective",higherTurret:"turret"},
+    crew:2,gunners:1,passengers:0,
+    armor:longArmorMap(45,35,30,30,14,10,28,28,12,10),
+    items:[
+      {preset:"turret3"},{preset:"lightLaser",mount:"turret"},
+      {preset:"turret2",mount:"turretBack"},{preset:"gun",mount:"turretBack"},
+      {preset:"oil",mount:"rear"},{preset:"improvedExtinguisher"}
+    ]
   })
 });
 
@@ -327,6 +369,7 @@ export function evaluateStockDesign(entry) {
 export function stockDesignSources(entry) {
   const design=entry.design??{},sources=[];
   if(isRacingBody(design.body))sources.push({name:bodyDisplayName(design.body),source:RACING_SOURCE});
+  if(isBusBody(design.body))sources.push({name:bodyDisplayName(design.body),source:OVERSIZED_SOURCE});
   if(design.slick)sources.push({name:"A racing slick tire",source:SLICK_SOURCE});
   if(design.snowTire)sources.push({name:"A snow tire",source:SNOW_TIRE_SOURCE});
   if(design.tire===PLASTIC_CORE)sources.push({name:"A plastic-core tire",source:PLASTIC_CORE_SOURCE});
@@ -388,8 +431,8 @@ export function stockDesignChoices({allowed}={}) {
 export function stockDesignActorData(entry) {
   const design={...DEFAULT_DESIGN_FIELDS,...clone(entry.design)};
   if(design.body.startsWith("cycle"))design.driverSide="";
-  // Write all six standard facings so loading a cycle onto a car zeroes unused sides cleanly.
-  const armor=Object.fromEntries(FACINGS.map(face=>{
+  // Write every facing the target body uses (six for standard bodies, ten for long buses).
+  const armor=Object.fromEntries(bodyFacings(design.body).map(face=>{
     const max=entry.armor?.[face]??0,metalMax=entry.metal?.[face]??0;
     return [face,{value:max,max,metal:metalMax,metalMax}];
   }));

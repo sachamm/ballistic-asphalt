@@ -9,14 +9,15 @@ import {
   pitOverlapFraction,pitEdgeResult,ceilingAtPoint,ceilingSquare,ceilingAttackResult,ceilingTargetsInSquare
 } from "../rules/atlas-terrain.mjs";
 import {SLOPE_SOURCE,slopeAtPoint,steepSlopeSideways} from "../rules/slope.mjs";
-import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,firstContact} from "../rules/terrain-scene.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {attackModifiers,attackResult,spendShot,beamThroughCloud,cloudSteps} from "../rules/combat.mjs";
 import {ammunitionSupply,consumeAmmunition} from "../rules/ammunition.mjs";
-import {shotPower,damageFormula} from "../rules/twin-laser.mjs";
+import {shotPower,damageFormula,cloudBonusLoss} from "../rules/twin-laser.mjs";
 import {DROPPED_KINDS,aimingBonus} from "../rules/equipment.mjs";
 import {vehicleArc} from "../rules/vehicles.mjs";
-import {isTurretMount,turretBlockedEnd,turretBlockedMessage,turretGunnerBonus} from "../rules/turrets.mjs";
+import {isTurretMount,turretBlockedEnd,turretBlockedMessage,turretGunnerBonus,turretGunnerRefusal} from "../rules/turrets.mjs";
+import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {paintPenalty} from "../rules/field-guns.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
@@ -79,22 +80,31 @@ export function planAtlasMoveEvents(actor,token,samples,{tokenPose,arrival=false
     }
   }
 
-  // 2. Pool or pit edges (Atlas 4, p. 50): sampled continuously along `samples` after the start pose.
-  // The immediate Control Roll fires at the first sample with positive overlap <= 50%, and an auto-fall fires at
-  // the first sample > 50% (so an edge contact before a later hazard halts at the edge if the roll fails, and a
-  // vehicle that passes the edge roll still auto-falls if the same move carries > 50% over the opening).
+  // 2. Pool or pit edges (Atlas 4, p. 50): refined with `firstContact` along `samples` so boundary order
+  // matches mines and other hazards between consecutive samples. The immediate Control Roll fires at the
+  // refined first positive overlap (<= 50%), and an auto-fall fires at the refined first crossing > 50%.
   const pits=regions.filter(region=>region.kind==="pit");
+  const refine=(predicate,startMatches)=>{
+    if(!startMatches)return firstContact(samples,predicate);
+    if(predicate(samples[1]))return {index:0,pose:samples[0]};
+    const later=firstContact(samples.slice(1),predicate);
+    return later?{index:later.index+1,pose:later.pose}:null;
+  };
   for(const pit of pits) {
-    let firstEdge=null,firstAuto=null;
-    for(let i=1;i<samples.length;i++) {
-      const fraction=pitOverlapFraction(samples[i],geometry,pit.points);
-      if(fraction<=EPSILON)continue;
-      if(fraction>0.5+EPSILON){firstAuto={fraction,index:i,pose:samples[i]};break;}
-      if(!firstEdge)firstEdge={fraction,index:i,pose:samples[i]};
-    }
+    const overlapAt=pose=>pitOverlapFraction(pose,geometry,pit.points);
+    const overlapsPit=pose=>overlapAt(pose)>EPSILON,overHalfPit=pose=>overlapAt(pose)>0.5+EPSILON;
+    const startFrac=overlapAt(samples[0]),startOverlap=startFrac>EPSILON,startAuto=startFrac>0.5+EPSILON;
+    const autoHit=refine(overHalfPit,startAuto);
+    let edgeHit=null;
+    if(!startAuto)edgeHit=refine(overlapsPit,startOverlap);
+    else if(!overHalfPit(samples[1])&&overlapsPit(samples[1]))edgeHit={index:1,pose:samples[1]};
+    else if(!overlapsPit(samples[1])){const later=firstContact(samples.slice(1),overlapsPit);if(later)edgeHit={index:later.index+1,pose:later.pose};}
     const order=regions.indexOf(pit);
-    if(firstEdge&&(!firstAuto||firstEdge.index<firstAuto.index))events.push({atlas:{kind:"pit",region:pit,fraction:firstEdge.fraction,pose:firstEdge.pose},index:firstEdge.index,order});
-    if(firstAuto)events.push({atlas:{kind:"pit",region:pit,fraction:firstAuto.fraction,pose:firstAuto.pose},index:firstAuto.index,order});
+    if(edgeHit&&(!autoHit||edgeHit.index<autoHit.index)) {
+      const fraction=overlapAt(edgeHit.pose);
+      if(fraction<=0.5+EPSILON)events.push({atlas:{kind:"pit",region:pit,fraction,pose:edgeHit.pose},index:edgeHit.index,order});
+    }
+    if(autoHit)events.push({atlas:{kind:"pit",region:pit,fraction:overlapAt(autoHit.pose),pose:autoHit.pose},index:autoHit.index,order});
   }
   return events;
 }
@@ -114,7 +124,8 @@ export async function resolveAtlasMoveEvent(actor,entry,halted,{roll,rollReport,
     if(check.fell)return {halted:true,name:region.name,pose,reports:[`${actor.name}, ${region.name} (road hole): covers ${squares} quarter-inch squares; ${rollReport("1d6",rolled)} < ${squares}, falls into the hole (GM resolves the drop)`]};
     return {halted:false,reports:[`${actor.name}, ${region.name} (road hole): covers ${squares} quarter-inch squares; ${rollReport("1d6",rolled)}, clears the hole`]};
   }
-  const edge=pitEdgeResult(entry.fraction),pct=Math.round(edge.fraction*100);
+  const edge=pitEdgeResult(entry.fraction);
+  const pct=edge.outcome==="auto-fall"?Math.max(51,Math.round(edge.fraction*100)):Math.max(1,Math.round(edge.fraction*100));
   if(edge.outcome==="auto-fall") {
     return {halted:true,name:region.name,pose,reports:[`${actor.name}, ${region.name} (pit edge): ${pct}% of the counter overlaps the opening; falls in automatically (GM resolves the drop)`]};
   }
@@ -162,6 +173,11 @@ export async function shootCeiling(actor,payload,state,user,{
   requireWeaponPower(actor,data);
   requireWeaponMount(actor.items.contents,data);
   const gunner=crewActor(actor,payload.person||controllerId(actor.system)||null,"gunner",{firing:true});
+  if(barredPassenger(actor.system,gunner.id))throw new Error("Passengers cannot fire vehicle weapons.");
+  if(barredSidecarRider(actor.system,gunner.id)&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
+  const turretRefusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,gunner.id,weapon);
+  if(turretRefusal)throw new Error(turretRefusal);
+  if(data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   const local=localState(actor,state);
   if(local.specialAimBlocked&&actor.system.speed!==0)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if(local.firePenalty===null)throw new Error("The crash prevents aimed fire this turn.");
@@ -216,7 +232,8 @@ export async function shootCeiling(actor,payload,state,user,{
   const attackDie=await roll("2d6");
   const outcome=attackResult({dice:attackDie.total,toHit:data.toHit,modifiers,range,maxRange:data.maxRange??Infinity});
   const damageRoll=outcome.hit?await roll(damageFormula(data)):null;
-  const collapse=outcome.hit?ceilingAttackResult({damage:damageRoll.total,dp:ceiling.dp}):{collapsed:false,dp:ceiling.dp,debrisDamage:null};
+  const dealt=outcome.hit?(energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:damageRoll.total,dice:damageRoll.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:damageRoll.total):0;
+  const collapse=outcome.hit?ceilingAttackResult({damage:dealt,dp:ceiling.dp}):{collapsed:false,dp:ceiling.dp,debrisDamage:null};
 
   const hits=[],debrisReports=[];
   if(collapse.collapsed) {
@@ -251,6 +268,7 @@ export async function shootCeiling(actor,payload,state,user,{
 
   const head=`${actor.name} (${weapon.name}) shoots ceiling ${ceiling.name} at (${Number(targetPoint.x.toFixed(2))}, ${Number(targetPoint.y.toFixed(2))}): 2d6 ${attackDie.total} -> ${outcome.total} vs ${outcome.required}`;
   if(!outcome.hit)return `${head}, miss.`;
-  if(!collapse.collapsed)return `${head}, hit for ${damageRoll.total} (under ${collapse.dp} DP threshold; ceiling holds).`;
-  return `${head}, hit for ${damageRoll.total} (>= ${collapse.dp} DP): ceiling debris falls! ${debrisReports.length?debrisReports.join("; "):"No targets in that 1-inch square."}`;
+  const damageText=dealt!==damageRoll.total?`${dealt} (attenuated from ${damageRoll.total})`:`${dealt}`;
+  if(!collapse.collapsed)return `${head}, hit for ${damageText} (under ${collapse.dp} DP threshold; ceiling holds).`;
+  return `${head}, hit for ${damageText} (>= ${collapse.dp} DP): ceiling debris falls! ${debrisReports.length?debrisReports.join("; "):"No targets in that 1-inch square."}`;
 }

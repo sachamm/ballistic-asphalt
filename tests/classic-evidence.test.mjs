@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {checkEvidence, checkTarget, evidenceDigest, evidenceScope, loadRegister, reconcile} from "../scripts/check-classic-register.mjs";
-import {mentionsOption} from "../scripts/classic-worksheet.mjs";
+import {mentionsOption} from "../scripts/check-classic-facts.mjs";
 import {reopenCurbConflict} from "./support/classic-register.mjs";
 
 const data = await loadRegister();

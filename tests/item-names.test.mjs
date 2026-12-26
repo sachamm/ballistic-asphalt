@@ -4,26 +4,31 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {INSTALLABLE_PRESETS,PRESETS,AMMUNITION_VARIANTS,searchEquipment} from "../module/data/equipment.mjs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
-import {TERM_KEYS,personalTerms,vehicleTerms} from "../module/data/also-called.mjs";
+import {TERM_KEYS,personalTerms,skillTerms,vehicleTerms} from "../module/data/also-called.mjs";
+import {SKILLS} from "../module/rules/characters.mjs";
 import {buyListSearch} from "../module/rules/buy-list.mjs";
 import {allowedPublications,presetListLabel,sourceOf,withdrawalOf,OPTIONAL_PUBLICATIONS} from "../module/rules/publications.mjs";
 
 const everything=allowedPublications(Object.fromEntries(OPTIONAL_PUBLICATIONS.map(id=>[id,true])));
 // Entries that are sold. A withdrawn entry is in no list (see tests/mine-thrower.test.mjs).
 const SOLD=Object.entries(INSTALLABLE_PRESETS).filter(([,preset])=>!withdrawalOf(preset));
+const SKILL_ROWS=Object.entries(SKILLS).map(([key,name])=>[key,{name,system:{}}]);
 const find=(query,type="")=>searchEquipment(query,type,{allowed:everything}).map(entry=>entry.value);
 const findPersonal=query=>buyListSearch(Object.entries(PERSONAL_PRESETS),query,personalTerms).map(([key])=>key);
+const findSkill=query=>buyListSearch(SKILL_ROWS,query,skillTerms).map(([key])=>key);
 
 test("every other term belongs to an entry or load that is still in its catalogue",()=>{
   const loads=new Set(Object.values(PRESETS).map(preset=>preset.flags["ballistic-asphalt"].ammunition?.variant).filter(Boolean));
   assert.deepEqual(TERM_KEYS.vehicle.filter(key=>!INSTALLABLE_PRESETS[key]),[]);
   assert.deepEqual(TERM_KEYS.personal.filter(key=>!PERSONAL_PRESETS[key]),[]);
   assert.deepEqual(TERM_KEYS.loads.filter(key=>!loads.has(key)),[]);assert.ok(Object.keys(AMMUNITION_VARIANTS).length);
+  assert.deepEqual(TERM_KEYS.skills.filter(key=>!SKILLS[key]),[]);
 });
 
 test("each entry is found by its own name and by each of its other terms",()=>{
   for(const [key,preset] of SOLD)for(const query of [preset.name,...vehicleTerms(key,preset)])assert.ok(find(query).includes(key),`${key}: ${query}`);
   for(const [key,preset] of Object.entries(PERSONAL_PRESETS))for(const query of [preset.name,...personalTerms(key,preset)])assert.ok(findPersonal(query).includes(key),`${key}: ${query}`);
+  for(const [key,name] of Object.entries(SKILLS))for(const query of [name,...skillTerms(key)])assert.ok(findSkill(query).includes(key),`${key}: ${query}`);
 });
 
 test("another term is only searched: no name or list label shows it, and no item carries it",()=>{
@@ -35,6 +40,7 @@ test("another term is only searched: no name or list label shows it, and no item
       assert.equal(JSON.stringify(preset).includes(`"${term}"`),false,key);
     }
   }
+  for(const [key,name] of Object.entries(SKILLS))for(const term of skillTerms(key))assert.notEqual(name.toLowerCase(),term.toLowerCase(),key);
 });
 
 test("names are unique within each list, and each label ends with its book and page",()=>{

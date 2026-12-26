@@ -10,14 +10,14 @@ import {positionsOverEdges,readEdgeWheels,traceWheelPositions} from "../module/r
 import {splitTravel} from "../module/rules/fall-contact.mjs";
 import {airborneSummary} from "../module/sheets/airborne-status.mjs";
 import {edgeWheelsSummary} from "../module/sheets/edge-status.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,Collection} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
 
 const CATALOG="catalog-from-hell-1992",CARS=["front-left","front-right","rear-left","rear-right"],at={turn:1,phase:1};
 let walls=0;
 beforeEach(()=>{resetGameplay();walls=0;scene.walls=new Collection();});
 const rules=({allowed=true,on=true}={})=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===`publication-${CATALOG}`?allowed:key==="catalogJumps"?on:get(scope,key);};
-function edgeWall(c,{dir=2,height=1}={}) {
-  const source={_id:`w${++walls}`,c,dir,levels:[],move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:height}}};
+function edgeWall(c,{dir=2,height=1,levels=[]}={}) {
+  const source={_id:`w${++walls}`,c,dir,levels,move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:height}}};
   scene.walls.push({id:source._id,toObject:()=>structuredClone(source)});
 }
 // A 1" by 0.5" counter centred at (0.25", 8.5") facing north (or where `y` puts its top edge, in pixels).
@@ -191,7 +191,8 @@ test("at 2.5 mph a vehicle that would go over has an even chance of stopping, st
   scriptDice([3]);
   // 2.5 mph moves a quarter inch in one phase of the turn.
   for(;turns<6;turns++){try{report=await command("move",car,move(counter,{distance:0.25}));break;}catch(error){if(!/movement/i.test(error.message))throw error;await command("skipMovement",car).catch(()=>{});await command("next");}}
-  assert.match(report,/more than half its wheel positions are off the edge at 2\.5 mph: 1d6 3, it stops, stuck on the edge \(1-3\); its speed is 0\. A collision knocks it over/);
+  assert.match(report,/more than half its wheel positions are off the edge at 2\.5 mph: 1d6 3, it stops, stuck on the edge \(1-3\); its speed is 0\. A collision with a vehicle or fixed object knocks it over/);
+  assert.match(edgeWheelsSummary(car.system.turnState.edgeWheels),/vehicle or fixed object/);
   assert.deepEqual([car.system.speed,car.system.turnState.edgeWheels.stuck,car.system.turnState.edgeWheels.off.length,car.system.turnState.airborne??null],[0,true,4,null]);
 });
 
@@ -225,7 +226,7 @@ test("a vehicle stuck on the edge: backing off drops the mark, and a fall the GM
   // The GM clears a record left by a counter moved by hand.
   assert.match(await command("edgeCornerClear",car),/no wheel position is recorded over an edge any more/);
   assert.equal(car.system.turnState.edgeWheels??null,null);
-  // Knocked over while stuck: the fall the GM records is from that edge and ends the wheel record.
+  // A manual fall still works for an exceptional drop from the same edge.
   car.system.speed=0;car.system.turnState.edgeWheels={scene:"scene",off:CARS.map(corner=>({corner,edge:"w1"})),stuck:true};
   await command("fallStart",car,{height:0.25});
   assert.deepEqual([car.system.turnState.airborne.edges,car.system.turnState.edgeWheels??null],[["w1"],null]);
@@ -251,12 +252,33 @@ async function untilDown(car) {
 
 test("a jump that lands on higher ground raises its counter's elevation, once",async()=>{
   rules();const {car,counter}=await rig({speed:120});
+  scene.levels.set("deck",{name:"Upper deck",elevation:{bottom:30}});
   await command("jumpTakeoff",car,{angle:45,drop:-2});
   const flight=car.system.turnState.airborne.id;await untilDown(car);
   scriptDice([6,6,6,6,6,6,6,6]);
+  const update=car.update.bind(car);
+  car.update=async()=>{throw new Error("refused");};
+  await assert.rejects(command("jumpLanding",car,{landingSlope:"0",flight}),/flight record could not be removed/);
+  assert.deepEqual([counter.level,counter.elevation,car.system.turnState.airborne.id],["defaultLevel0000",0,flight]);
+  car.update=update;
   const landing=await command("jumpLanding",car,{landingSlope:"0",flight});
   assert.match(landing,/its counter is raised from 0 ft to 30 ft elevation, the ground it landed on/);assert.doesNotMatch(landing,/the GM raises/);
   assert.deepEqual([counter.elevation,car.system.turnState.airborne??null],[30,null]);
+  assert.equal(counter.level,"deck");
+  assert.match(landing,/on level Upper deck/);
+});
+
+test("only the arrival level's edge catches wheels as the vehicle lands",async()=>{
+  rules();const {car,counter}=await rig({speed:40,y:700});
+  scene.levels.set("deck",{elevation:{bottom:30}});scene.levels.set("middle",{elevation:{bottom:20}});
+  counter.level="deck";counter.elevation=30;
+  for(const level of ["deck","middle"])edgeWall([-100,750,200,750],{levels:[level]});
+  await command("fallStart",car,{height:0.25});
+  const fall=car.system.turnState.airborne.id;await untilDown(car);
+  scriptDice([6,6,6]);
+  await command("fallImpact",car,{fall,landingSlope:"0"});
+  assert.deepEqual([counter.level,counter.elevation],["middle",26.25]);
+  assert.deepEqual(car.system.turnState.edgeWheels.off,[{corner:"front-left",edge:"w2"},{corner:"front-right",edge:"w2"}]);
 });
 
 test("landing askew and keeping control ends the skid: it travels the way its counter points",async()=>{
@@ -319,4 +341,163 @@ test("wheels over an edge at a landing are judged by what lies between them, not
   assert.deepEqual(positionsOverEdges([wall("east",{x:1,y:-5},{x:1,y:5},{x:1,y:0})],wheels(1,1)).map(entry=>entry.corner),["rear-right","front-right"]);
   // Wholly beyond an edge, or wholly before it: no edge is under it.
   assert.deepEqual(positionsOverEdges([wall("east",{x:1,y:-5},{x:1,y:5},{x:1,y:0})],wheels(3,1)),[]);
+});
+
+// Catalog p. 150 (#610). A stopped vehicle may be either participant.
+function stuck(car,edge="w1") {
+  car.system.turnState.edgeWheels={scene:"scene",off:CARS.map(corner=>({corner,edge})),stuck:true};
+}
+async function collisionPair({side=false}={}) {
+  rules();edgeWall([-100,800,300,800],{height:2.25});
+  const p=driver("A pilot"),q=driver("B pilot"),a=vehicle("A",p),b=vehicle("B",q);
+  game.actors.push(p,q,a,b);
+  const source=token(a,0,800,0),target=token(b,side?50:0,side?800:700,0);
+  canvas.scene=scene;await command("start");
+  a.system.speed=40;b.system.speed=0;a.system.handling=b.system.handling=6;
+  stuck(b);
+  return {a,b,source,target,hit:()=>command("collision",a,{tokenUuid:source.uuid,targetUuid:target.uuid,type:"auto",sideA:"auto",sideB:"auto"})};
+}
+
+test("a rear-end knocks the stuck target over once, at its new speed and in the same write",async()=>{
+  const {b,target,hit}=await collisionPair(),update=b.update.bind(b),writes=[];
+  b.update=async patch=>{if("system.speed" in patch||patch["system.turnState.airborne"])writes.push(patch);return update(patch);};
+  const report=await hit(),turn=b.system.turnState,fall=readCatalogFlight(turn.airborne);
+  assert.match(report,/collision knocks B off the edge.*falls 2\.25"/);
+  assert.ok(b.system.speed>0);
+  assert.deepEqual([fall.kind,fall.launchSpeed,fall.counter,fall.takeoff,fall.edges],["fall",b.system.speed,target.uuid,at,["w1"]]);
+  assert.equal(turn.edgeWheels,null);assert.equal(writes.length,1);
+  assert.equal(writes[0]["system.speed"],b.system.speed);
+  await assert.rejects(hit(),/not a new collision/);
+  assert.equal(writes.length,1);
+});
+
+test("a sideswipe knocks a stationary target straight down even without a speed change",async()=>{
+  const {b,hit}=await collisionPair({side:true});
+  await hit();
+  assert.equal(b.system.turnState.airborne.launchSpeed,0);
+  assert.equal(b.system.turnState.edgeWheels,null);
+});
+
+test("the moving participant saves its fall together with the end of its move",async()=>{
+  const {a,b,hit,source}=await collisionPair();stuck(a);
+  delete b.system.turnState.edgeWheels.stuck;
+  await hit();
+  const turn=a.system.turnState;
+  assert.equal(turn.spent,1);assert.equal(turn.waivedMovement.distance,1);
+  assert.equal(turn.airborne.counter,source.uuid);
+  assert.ok(b.system.turnState.edgeWheels);assert.equal(b.system.turnState.airborne??null,null);
+});
+
+test("conflicting heights keep the record and report the specific problem",async()=>{
+  const {b,hit}=await collisionPair();
+  edgeWall([-100,790,300,790],{height:1});
+  b.system.turnState.edgeWheels.off[0].edge="w2";
+  assert.match(await hit(),/different heights.*GM checks the fall/);
+  assert.ok(b.system.turnState.edgeWheels.stuck);assert.equal(b.system.turnState.airborne??null,null);
+  assert.equal(saved.collisionContacts[0].status,"applied");
+});
+
+test("a cancelled fall write keeps the contact interrupted so the damage will not repeat",async()=>{
+  const {b,hit}=await collisionPair({side:true}),update=b.update.bind(b);
+  b.update=patch=>patch["system.turnState.airborne"]?undefined:update(patch);
+  await assert.rejects(hit(),/fall was not saved.*interrupted/);
+  assert.equal(saved.collisionContacts[0].status,"applying");
+  await assert.rejects(hit(),/Repeating it would apply effects twice/);
+  assert.ok(b.system.turnState.edgeWheels.stuck);
+});
+
+for(const type of ["head-on","sideswipe"])test("a fixed-object "+type+" starts a confirmed fall even if the optional setting has changed",async()=>{
+  rules({on:false});edgeWall([-100,900,300,900],{height:1.5});
+  const {car,counter}=await rig();stuck(car);
+  const wall=barrier(780);
+  const report=await command("obstacleCollision",car,{tokenUuid:counter.uuid,regionId:wall.id,type,side:type==="head-on"?"auto":"right"});
+  assert.match(report,/collision knocks Drop off the edge/);
+  assert.doesNotMatch(report,/finishes the phase sliding/);
+  const turn=car.system.turnState,fall=readCatalogFlight(turn.airborne);
+  assert.deepEqual([turn.edgeWheels,fall.edges,fall.drop,fall.launchSpeed,car.system.speed],[null,["w1"],1.5,type==="head-on"?0:40,type==="head-on"?0:40]);
+  assert.equal(saved.collisionContacts[0].status,"applied");
+});
+
+function barrier(y) {
+  const wall=new RegionDocument();
+  wall.name="Rail";wall.documentName="Region";wall.uuid="Scene.scene.Region."+wall.id;
+  Object.assign(wall.source,{name:wall.name,shapes:[{type:"rectangle",x:0,y,width:80,height:20,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"crashBarrier",heightFeet:5}}}});
+  scene.regions.push(wall);return wall;
+}
+
+test("an airborne rammer keeps its original flight while a stuck target starts a new fall",async()=>{
+  const {a,b,source,target,hit}=await collisionPair();
+  a.system.turnState.airborne={...catalogFall({at,height:1,speed:40,edges:["e"]}),id:"older",counter:source.uuid};
+  await hit();
+  assert.equal(a.system.turnState.airborne.id,"older");
+  assert.equal(b.system.turnState.airborne.counter,target.uuid);
+  assert.deepEqual(b.system.turnState.airborne.edges,["w1"]);
+});
+
+test("a missing edge never substitutes another Wall's height",async()=>{
+  const {b,hit}=await collisionPair();stuck(b,"gone");
+  assert.match(await hit(),/Wall gone is missing.*GM checks the fall/);
+  assert.ok(b.system.turnState.edgeWheels.stuck);
+  assert.equal(b.system.turnState.airborne??null,null);
+});
+
+test("driving into a barrier while stuck starts one fall and never repeats the low-speed edge check",async()=>{
+  rules();edgeWall([-100,910,300,910],{height:2});
+  const {car,counter}=await rig({speed:2.5});stuck(car);barrier(770);
+  const report=await command("move",car,move(counter,{distance:0.25}));
+  assert.match(report,/collision knocks Drop off the edge/);
+  assert.doesNotMatch(report,/stuck on the edge|already recorded|collision tools/);
+  assert.equal(car.system.turnState.airborne.drop,2);
+  assert.equal(car.system.turnState.edgeWheels,null);
+});
+
+test("both stuck participants fall, each with its own counter and drop height",async()=>{
+  const {a,b,source,target,hit}=await collisionPair();
+  edgeWall([-100,900,300,900],{height:1});stuck(a,"w2");
+  // The basic fixture returns the same encounter ID for every no-argument call.
+  let sequence=0;foundry.utils.randomID=()=>"record"+(++sequence);
+  const report=await hit();
+  assert.match(report,/knocks A off the edge.*knocks B off the edge/);
+  const first=a.system.turnState.airborne,second=b.system.turnState.airborne;
+  assert.deepEqual([first.counter,first.drop,second.counter,second.drop],[source.uuid,1,target.uuid,2.25]);
+  assert.notEqual(first.id,second.id);
+});
+
+test("a failed second fall keeps the first and blocks another impact",async()=>{
+  const {a,b,hit}=await collisionPair();stuck(a);
+  const update=b.update.bind(b);
+  b.update=patch=>patch["system.turnState.airborne"]?undefined:update(patch);
+  await assert.rejects(hit(),/interrupted/);
+  const first=a.system.turnState.airborne.id;
+  assert.ok(first);assert.ok(b.system.turnState.edgeWheels.stuck);
+  await assert.rejects(hit(),/Repeating it would apply effects twice/);
+  assert.equal(a.system.turnState.airborne.id,first);
+});
+
+test("a wheel record from another scene cannot borrow the height of a local Wall",async()=>{
+  const {b,hit}=await collisionPair();
+  b.system.turnState.edgeWheels.scene="elsewhere";
+  assert.match(await hit(),/another scene.*GM checks the fall/);
+  assert.equal(b.system.turnState.airborne??null,null);
+  assert.ok(b.system.turnState.edgeWheels.stuck);
+});
+
+test("a flight already in progress keeps its own landing information",async()=>{
+  const {b,target,hit}=await collisionPair();
+  stuck(b,"gone");
+  b.system.turnState.airborne={...catalogFall({at,height:1,speed:0,edges:["e"]}),id:"older",counter:target.uuid};
+  assert.match(await hit(),/flight is already recorded.*B is still in flight.*comes down/);
+  assert.equal(b.system.turnState.airborne.id,"older");
+});
+
+test("a reversing rubble scrape starts a fall without reporting a slide or changing direction",async()=>{
+  rules();edgeWall([-100,900,300,900],{height:1.5});
+  const {car,counter}=await rig({speed:-10});stuck(car);
+  const rubble=barrier(780);
+  rubble.source.flags["ballistic-asphalt"].terrain={kind:"rubble"};
+  const report=await command("rubbleCollision",car,{tokenUuid:counter.uuid,regionId:rubble.id,type:"sideswipe",side:"right"});
+  assert.match(report,/stays at contact.*collision knocks Drop off the edge/);
+  assert.doesNotMatch(report,/sliding along the rubble/);
+  assert.equal(car.system.speed,-10);
+  assert.equal(readCatalogFlight(car.system.turnState.airborne).launchSpeed,10);
 });

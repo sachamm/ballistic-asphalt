@@ -29,6 +29,8 @@ import {targetPanel} from "./solar-panel.mjs";
 import {targetCarrier} from "./car-top-carrier.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {looseSeat} from "../rules/loose-sidecar.mjs";
+import {firingCounter} from "./loose-sidecar.mjs";
 import {personalFiringVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
@@ -45,15 +47,16 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting before firing.");
   if(personalLoad(actor.items.contents,personalCarryLimit(actor.system))>personalCarryLimit(actor.system))throw new Error(`Reduce this loadout to ${personalCarryLimit(actor.system)} GE before firing.`);
   const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
+  const loose=!foot&&looseSeat(actor,state);
   let carrier,role;
   if(foot) {
     if(!state.participants.includes(actor.uuid))throw new Error("Include this pedestrian in the encounter first.");
     if(["sprint","crawl"].includes(ped.pace))throw new Error("Sprinting or crawling characters cannot fire.");
   } else {
-    const vehicles=personalFiringVehicles(actor,state,game.actors);
+    const vehicles=loose?game.actors.filter(vehicle=>vehicle.uuid===loose.cycleUuid):personalFiringVehicles(actor,state,game.actors);
     if(vehicles.length!==1)throw new Error("Record this character's occupied vehicle before firing a hand weapon from it.");
     carrier=vehicles[0];role=carrier.system.crew.find(member=>member.actorId===actor.id)?.role??"sidecarPassenger";
-    if(carrier.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
+    if(!loose&&carrier.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
   }
   const weapon=actor.items.get(payload.itemId),data=weapon?.system;
   if(data?.kind==="tripodWeapon")throw new Error("Use the tripod firing action for tripod-mounted weapons.");
@@ -73,13 +76,13 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   spendShot({ammunition:data.personalBeam?availablePower:data.ammunition.value,lastFired:data.lastFired,crewLastFired:actor.system.lastFired,turnKey:personalTurnKey(state),durability:data.durability.value});
   if(!data.personalBeam&&data.ammunition.value<barrels)throw new Error("There are not enough shells for both barrels.");
   await assertMovementComplete(state);
-  const source=await tokenFor(carrier??actor,carrier?payload.carrierTokenUuid:payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
+  const source=loose?firingCounter(loose,state,carrier):await tokenFor(carrier??actor,carrier?payload.carrierTokenUuid:payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
   if(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||target.actor.uuid===actor.uuid)throw new Error("Target another vehicle or pedestrian in this scene.");
   const key=`${state.id}:${state.turn}`;
   // The whole shot, read only, from the scene and the encounter as they are when it is called.
   const plan=state=>{
     if(payload.carryMiss)requireBuildingScenario(state);
-    const first=tokenPose(source).pose,local=carrier?localState(carrier,state):{};
+    const first=tokenPose(source).pose,local=loose?{firePenalty:loose.crash?.firePenalty}:carrier?localState(carrier,state):{};
     // Classic p. 25: from aboard, the line starts at the middle of the side fired through; a cycle's driver and someone on foot fire from the middle.
     const firingSide=carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")?choice(payload.firingSide??"left",["left","right"],"firing side"):null;
     const muzzle=firingPoint(tokenPose(source),firingSide??"");
@@ -136,7 +139,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const stationTarget=part==="station"?targetStation(target.actor,state):part==="solarPanel"?targetPanel(target.actor,state):null;
       // A car-top carrier is struck on the side aimed at, which must be in view like the body's (Compendium 1990 p. 88).
       const carrierTarget=part==="carrier"?targetCarrier(target.actor,side):null;
-      const speed=carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed=person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
+      const speed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed=person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
       const firerArc=facing(second,first),targetArc=facing(first,second),relative=effectiveTargetSpeed({firerSpeed:speed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
       if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
       const sustained=!carried&&data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?data.sustained??0:0;
@@ -153,7 +156,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       // Fired from aboard a vehicle in flight: -2, as for its own weapons.
       const airborne=carrier?airborneFireModifier(local):0;
       if(airborne)modifiers.airborne=airborne;
-      const surface=carrier?firingSurface(carrier,source,{state,tokenPose,roadZones}):0;
+      const surface=carrier?firingSurface(loose?{system:{turnState:{},conditions:{}}}:carrier,source,{state,tokenPose,roadZones}):0;
       if(surface)modifiers.surface=surface;
       // Classic p. 37: a pedestrian firing from rubble is braced.
       const braced=foot?rubbleBraced(actor.system,{inRubble:pedestrianInRubble(source,{tokenPose})}):0;
@@ -181,7 +184,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   };
   const {shot,carry}=planned,rolled=await strike(shot),carriedOn=rolled.missed&&carry&&!carry.none?await strike(carry):null;
   const latest=encounter();
-  if(!latest.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==state.phase||planKey(plan(latest))!==planKey(planned))throw new Error("The shot changed while the dice were rolled, so nothing was spent. Check the target and fire again.");
+  if(loose&&JSON.stringify(looseSeat(actor,latest))!==JSON.stringify(loose)||!latest.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==state.phase||planKey(plan(latest))!==planKey(planned))throw new Error("The shot changed while the dice were rolled, so nothing was spent. Check the target and fire again.");
   const {sustained}=shot,hits=[rolled.hit,carriedOn?.hit].filter(Boolean);
   await weapon.update({...(data.personalBeam?(pack&&energy?{}:{"system.personalPower.value":data.personalPower.value-1}):{"system.ammunition.value":data.ammunition.value-barrels}),"system.lastFired":key,"system.lastTarget":target.uuid,"system.sustained":Math.min(2,sustained+1)});
   if(energy&&pack)await pack.update({"system.power.value":pack.system.power.value-data.powerPerShot});

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Truck combustion engines and the truck turbocharger (issue #28; Compendium 1990 p. 61). The designer does not
-// offer a bus yet, so these tests put one body in the body table for this process only.
-import test,{after} from "node:test";
+// Truck combustion engines and the truck turbocharger (issue #28; Compendium 1990 p. 61).
+import test from "node:test";
 import assert from "node:assert/strict";
-import {BODIES,construction,BOTTLE_NOT_FOR_TRUCK_ENGINE} from "../module/rules/construction.mjs";
-import {busBodyRow,busDesignerChoices,oversizedAcceleration,oversizedDesign,TRUCK_ENGINES} from "../module/rules/oversized.mjs";
+import {construction,BOTTLE_NOT_FOR_TRUCK_ENGINE} from "../module/rules/construction.mjs";
+import {busDesignerChoices,oversizedAcceleration,oversizedDesign,TRUCK_ENGINES} from "../module/rules/oversized.mjs";
 import {ENGINE_MODS,GAS_ENGINES,TRUCK_ENGINE_MODS,TRUCK_GAS_ENGINES,engineTakesMod,fuelTankPart,gasEngine,gasEngineName,gasEngineSource,isCarEngine,isGasEngine,isTruckEngine} from "../module/rules/gasoline.mjs";
 import {engineModChange} from "../module/rules/engine-mod-change.mjs";
 import {engineMileage} from "../module/rules/fuel-supply.mjs";
@@ -12,8 +11,6 @@ import {partPurchaseQuote,purchasedPlantPart} from "../module/rules/purchases.mj
 import {LONG_FACINGS} from "../module/rules/armor-locations.mjs";
 import {ownLimits} from "../module/services/engine-boost.mjs";
 
-BODIES.bus40=busBodyRow("bus40");
-after(()=>{delete BODIES.bus40;});
 const ten=points=>Object.fromEntries(LONG_FACINGS.map(place=>[place,points]));
 const tank=(gallons=20)=>fuelTankPart("light",gallons);
 const bus=(extra={})=>construction({body:"bus40",plant:"truckGasLarge",tire:"standard",armor:ten(10),crew:1,passengers:10,items:[tank()],...extra});

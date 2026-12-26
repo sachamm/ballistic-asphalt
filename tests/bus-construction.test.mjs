@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Buses in the designer's sums (issue #28; Compendium 1990 pp. 29, 60-61 and 64). The designer does not offer a bus
-// yet, so these tests put the three bodies in the body table for this process only.
-import test,{after} from "node:test";
+// Buses in the designer's sums (issue #28; Compendium 1990 pp. 29, 60-61 and 64).
+import test from "node:test";
 import assert from "node:assert/strict";
 import {BODIES,construction} from "../module/rules/construction.mjs";
-import {BUS_BODIES,BUS_REFUSED_KINDS,busBodyRow} from "../module/rules/oversized.mjs";
+import {BUS_BODIES,BUS_REFUSED_KINDS} from "../module/rules/oversized.mjs";
 import {seatedGuard,seatedGuardSlot,freeGuardSlot,guardForTire,guardPair,guardPositionRefusal,tirePair,wheelguardPair} from "../module/rules/wheelguards.mjs";
 import {hubFaces} from "../module/rules/armored-hubs.mjs";
 import {tireChainsCost,tireChainsWeight} from "../module/rules/tire-chains.mjs";
@@ -12,14 +11,11 @@ import {LONG_FACINGS} from "../module/rules/armor-locations.mjs";
 import {counterSize,wheelPositions} from "../module/rules/vehicles.mjs";
 import {TARGET_SIZES,targetSizeModifier} from "../module/rules/target-size.mjs";
 
-const offered=Object.keys(BODIES);
-for(const body of Object.keys(BUS_BODIES))BODIES[body]=busBodyRow(body);
-after(()=>{for(const body of Object.keys(BUS_BODIES))delete BODIES[body];});
 const ten=points=>Object.fromEntries(LONG_FACINGS.map(place=>[place,points]));
 const bus=(extra={})=>construction({body:"bus40",plant:"truckRegular",tire:"standard",armor:ten(10),crew:1,passengers:10,...extra});
 
-test("no bus is offered by the designer yet",()=>{
-  for(const body of Object.keys(BUS_BODIES)){assert.equal(offered.includes(body),false);assert.equal(Object.hasOwn(TARGET_SIZES,body),false);}
+test("all three bus bodies are offered by the designer and carry target sizes",()=>{
+  for(const body of Object.keys(BUS_BODIES)){assert.equal(Object.hasOwn(BODIES,body),true,body);assert.equal(Object.hasOwn(TARGET_SIZES,body),true,body);}
 });
 
 test("a 40-foot bus is priced, weighed and timed from the truck tables",()=>{
