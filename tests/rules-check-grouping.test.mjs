@@ -2,14 +2,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
+import {readWorksheet} from "../scripts/classic-worksheet.mjs";
 
 const read = async name => JSON.parse(await readFile(new URL(`../docs/${name}`, import.meta.url), "utf8"));
 const grouping = await read("rules-check-grouping.json");
-const worksheet = await read("classic-procedures.json");
+const worksheet = JSON.parse(await readWorksheet());
 const page = await readFile(new URL("../docs/rules-check-proposal.md", import.meta.url), "utf8");
 const count = (list, key, value) => list.filter(entry => entry[key] === value).length;
 
-test("the proposed grouping places every worksheet entry exactly once, in worksheet order", () => {
+test("the proposed grouping places every worksheet entry exactly once, in the worksheet's ID order", () => {
   assert.deepEqual(grouping.entries.map(entry => entry.id), worksheet.procedures.map(entry => entry.id));
   const groups = new Set(grouping.groups.map(group => group.id));
   assert.equal(groups.size, grouping.groups.length);
