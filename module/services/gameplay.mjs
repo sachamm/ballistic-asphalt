@@ -190,7 +190,7 @@ import {fieldReachesLevel,fieldLevelData,levelsMeet} from "../rules/field-levels
 import {ICE_DIFFICULTY,meltedIce} from "../rules/ice.mjs";
 import {isDischarger,dischargersLost,burstChargeOf,burstChargeOffset,chargeClearsOwnVehicle} from "../rules/dischargers.mjs";
 import {blastPartDamage} from "../rules/grenade-payloads.mjs";
-import {fallHeightFeet,firstMeeting,heightMeetsRange,heightsMeet,splitTravel,jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet,PERSON_HEIGHT_FT} from "../rules/fall-contact.mjs";
+import {catalogDropFeet,catalogHeightFeet,fallHeightFeet,firstMeeting,heightMeetsRange,heightsMeet,splitTravel,jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet,PERSON_HEIGHT_FT} from "../rules/fall-contact.mjs";
 import {CLOUD_DEPTH_FT} from "../rules/cloud-lines.mjs";
 import {SHOOT_OVER_MODIFIER,vaultQuartersFlown} from "../rules/vehicle-heights.mjs";
 import {edgeSupport,edgesBehind,landingEdges,settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
@@ -205,6 +205,8 @@ import {wornArmoredVest,wornFlakJacket,personalInterception} from "../rules/pers
 import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,batteryIgnites,batteryFireChecks,PACK_BATTERY} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding,settleFlightReach} from "./jumping.mjs";
+import {catalogFlightOf,catalogJumpsOn,planCatalogLanding,planCatalogTakeoff,recordCatalogTakeoff,registerCatalogJumps,resolveCatalogLanding} from "./catalog-jumps.mjs";
+import {catalogLandingDue,isCatalogFlight} from "../rules/catalog-airborne.mjs";
 import {landedFeet,planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
 import {readFalling,requireStillFalling} from "../rules/falls.mjs";
 import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightAtSpeed,flightComplete,flightEnd,offGround,readAirborne} from "../rules/airborne.mjs";
@@ -629,8 +631,10 @@ export function registerGameplay() {
   };
   game.settings.register(ID,"encounter",{scope: "world",config: false,type: Object,default: {active: false,id: "",turn: 1,phase: 1,participants: [],pending: []},onChange: refreshSheets});
   // Open sheets list only the publications the world allows (#27).
-  registerPublicationSettings(refreshSheets);
+  // The Catalog jump rules' switch is listed only while its book is allowed, so it is registered again on a change.
+  registerPublicationSettings(()=>{try{registerCatalogJumps(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the jump rules setting was not registered again",error);}refreshSheets();});
   registerRamConcussion();
+  registerCatalogJumps(refreshSheets);
   // Copies of carried obstacle Regions: GM-writable, player-readable.
   // Open character sheets show obstacle choices, carried state and the GM's
   // corrections. Every trigger goes through refreshObstacleSheets, which
@@ -1231,6 +1235,7 @@ function aloftNote(...actors) {
     try {
       const fall=readFalling(turn.falling),flight=readAirborne(turn.airborne);
       if(fall)return ` ${entry.name} is still falling: it ${on} and lands in turn ${fall.landing.turn}, phase ${fall.landing.phase}, as before, with the same landing damage.`;
+      if(isCatalogFlight(flight))return ` ${entry.name} is still in flight: it ${on} and comes down at the end of turn ${flight.expectedLanding.turn}, phase ${flight.expectedLanding.phase}, as before; the GM resolves the landing then.`;
       if(flight){const left=airborneRemaining(flightAtSpeed(flight,speed));return ` ${entry.name} is still in flight: it ${on}${left?`, with ${left}" of its jump left, in proportion to its speed`:""}; the GM resolves the landing when its distance is flown.`;}
     } catch {return ` ${entry.name}'s flight or fall record is unsupported; the GM reviews it.`;}
     if(turn.crash?.kind==="vault"&&turn.crash.started)return ` ${entry.name} is still vaulting: it ${on}. No rule or ruling says whether the rest of a vault is cut short, so the GM decides.`;
@@ -1545,6 +1550,8 @@ export function vehicleWaterNames(token) {
 export function takeoffMarkerAngle(token) {
   try{const ramp=token?rampUnder(token,{tokenPose}):null;return ramp&&!ramp.conflict&&ramp.angle!=null?ramp.angle:"";}catch{return "";}
 }
+// Whether a vehicle has finished the movement it has in this phase (one with none has).
+const movedThisPhase=(actor,state)=>{const {turnState={},speed}=actor.system;return (turnState.phase===phaseKey(state)?turnState.spent??0:0)>=movementSchedule(speed)[state.phase-1]-1e-8;};
 // The other vehicles' counters on the scene, for contact: saved shape and elevation, and how high one falling is now.
 function vehiclesNear(token,state) {
   return token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>{
@@ -1552,8 +1559,9 @@ function vehiclesNear(token,state) {
     let falling;try{falling=readFalling(turnState.falling);}catch{throw new Error(`${other.actor.name}'s saved fall record is unsupported; the GM reviews it before any counter moves past it.`);}
     const allowance=falling?movementSchedule(speed)[state.phase-1]:0,moved=falling&&allowance>0&&turnState.phase===phaseKey(state)?Math.min(1,(turnState.spent??0)/allowance):0;
     // One in a jump is as high as its arc puts it; where the arc is not known it is passed under, as before.
-    let aloft=null;if(counterInFlight(other)){try{const flight=readAirborne(turnState.airborne);aloft=flight?jumpHeightFeet(flight,flight.flownInches):null;}catch{aloft=null;}}
-    return {document:other,...tokenPose(other),name:other.name??other.actor.name,height:vehicleBodyHeight(other),...(elevation?{elevation}:{}),...(counterInFlight(other)?(aloft===null?{airborne:true}:{fall:{dropFeet:0,feet:aloft}}):{}),
+    // A Catalog jump is as high as its phases have left it, above the ground it will land on.
+    let aloft=null,drop=0;if(counterInFlight(other)){try{const flight=readAirborne(turnState.airborne);if(isCatalogFlight(flight)){aloft=catalogHeightFeet(flight,phaseStamp(state),movedThisPhase(other.actor,state));drop=catalogDropFeet(flight);}else aloft=flight?jumpHeightFeet(flight,flight.flownInches):null;}catch{aloft=null;}}
+    return {document:other,...tokenPose(other),name:other.name??other.actor.name,height:vehicleBodyHeight(other),...(elevation?{elevation}:{}),...(counterInFlight(other)?(aloft===null?{airborne:true}:{fall:{dropFeet:drop,feet:aloft}}):{}),
       ...(falling?{fall:{dropFeet:falling.heightInches*15,feet:fallHeightFeet(falling.heightInches,phaseStamp(state)-phaseStamp(falling.departure)+moved)}}:{})};
   });
 }
@@ -1706,6 +1714,20 @@ function takeoffRequest(actor,payload) {
   else if(tokens.length>1)throw new Error("This vehicle has several counters; choose the one taking off.");
   return {counter:token?.uuid??null,ramp:token&&!angleEntered(payload)?rampUnder(token,{tokenPose}):null};
 }
+// Whether a landing request is a Catalog one: a Catalog flight is saved, or none is and the world uses those rules
+// (which have no landing without a recorded takeoff).
+const catalogLanding=actor=>actor.system.turnState?.airborne!=null?Boolean(catalogFlightOf(actor)):catalogJumpsOn();
+// What a Catalog jump's landing reads and rolls with (catalog-jumps.mjs).
+const catalogLandingDeps=(actor,counter,local,state)=>{
+  const heading=headingOfTravel(actor,local.heading,counter??undefined);
+  return {roll,pick:randomIndex,saveEncounter,encounter,counter,replace,refresh:refreshHandlingEquipment,travelHeading:heading,
+    weight:()=>designFor(actor).weight,moved:()=>movedThisPhase(actor,state),
+    water:()=>Boolean(counter&&vehicleWater(counter,{tokenPose}).length),
+    // Askew: a crash is carrying it along a heading other than the one its counter points.
+    askew:()=>{const travel=local.crash?.travelHeading;if(!Number.isFinite(travel))return false;const turn=Math.abs(((travel-heading)%360+540)%360-180);return turn>0.5;},
+    facts:target=>clone({...controlFacts(state,heading,counter)(target),oil:counter?oilAt(counter,state):false,...(counter?iceFact(counter,state):{}),brakeControl:installedWorking(target.items.contents,"brakeControl"),...shockFact(target)}),
+    control:(seen,difficulty,dice,{table,lost=false})=>controlOutcome(seen,difficulty,table,state,dice,{lost,design:actor.system.design})};
+};
 // What a jump landing reads before its write (jumping.mjs), deep-copied.
 const landingRules=(state,heading)=>({
   roll,refresh:refreshHandlingEquipment,
@@ -3321,8 +3343,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(["skipMovement","jumpTakeoff","jumpLanding","fallStart","fallImpact"].includes(action))requireGM(user);
   if(action==="fallStart")planFallStart(actor,payload,state);
   if(action==="fallImpact")planFallImpact(actor,payload,state);
-  if(action==="jumpTakeoff")planJumpTakeoff(actor,payload,localState(actor,state),state,takeoffRequest(actor,payload).ramp);
-  if(action==="jumpLanding")planJumpLanding(actor,payload);
+  // A jump takes off under the rules the world uses now, and lands under the ones it took off with (#37).
+  if(action==="jumpTakeoff")(catalogJumpsOn()?planCatalogTakeoff:planJumpTakeoff)(actor,payload,localState(actor,state),state,takeoffRequest(actor,payload).ramp);
+  if(action==="jumpLanding"){if(catalogLanding(actor))planCatalogLanding(actor,payload,state,movedThisPhase(actor,state));else planJumpLanding(actor,payload);}
   const admission=["move","attack"].includes(action)?liveActionAdmission(actor,payload,state,user):null,readmit=admission?.check;
   // A legacy omitted source selects once. Later active-Token ordering must not
   // let preparation or effects silently switch away from the admitted Token.
@@ -3380,7 +3403,13 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(smallTree&&actor.system.speed>0&&brushcutterClearsSmallTree(actor.items.contents))return `${actor.name}: the front brush blade mows down the small tree; no D${difficulty} hazard.`;
     return applyControl(actor,difficulty,2,state,headingOfTravel(actor,local.heading));
   }
-  if(action==="jumpTakeoff"){const {counter,ramp}=takeoffRequest(actor,payload);return recordJumpTakeoff(actor,payload,local,state,counter,ramp);}
+  if(action==="jumpTakeoff"){const {counter,ramp}=takeoffRequest(actor,payload);
+    if(!catalogJumpsOn())return recordJumpTakeoff(actor,payload,local,state,counter,ramp);
+    // The ramp changes the speed: speed-dependent equipment is refreshed after.
+    const report=await recordCatalogTakeoff(actor,payload,local,state,counter,ramp);
+    try{await refreshHandlingEquipment(actor);}catch(caught){return `${report} The takeoff is saved, but refreshing handling equipment failed (${rejectionText(caught)}); refresh the vehicle before play.`;}
+    return report;
+  }
   if(action==="fallStart")return recordFallStart(actor,payload,state);
   // A held landing check can stop the vehicle: speed-dependent equipment is refreshed after.
   if(action==="fallImpact"){
@@ -3401,7 +3430,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // The flight's counter, read before the landing; its ground is resolved after.
     const counter=flightOf(actor)?flightCounter(actor):null;
     await settleFlightReach(actor);
-    const report=await resolveJumpLanding(actor,payload,state,landingRules(state,headingOfTravel(actor,local.heading)));
+    const report=catalogLanding(actor)?await resolveCatalogLanding(actor,payload,state,catalogLandingDeps(actor,counter,local,state)):await resolveJumpLanding(actor,payload,state,landingRules(state,headingOfTravel(actor,local.heading)));
     if(!counter||flightOf(actor))return report;
     let ground;
     try {
@@ -3496,11 +3525,11 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
     const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,travelling,{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(skid?{kind:"bend",angle:Math.min(90,Math.abs(skid.angle))}:payload)})}`:"";
     // A move that reached a fixed obstacle on the ground: the game resolves the crash (issue #22). The maneuver's own
-    // control roll comes first, at the speed and heading of the maneuver; a vehicle that lost control in it is not
-    // driven on into the obstacle by the game, and the GM resolves that contact.
+    // control roll comes first, at the speed and heading of the maneuver. A vehicle that lost control in it, or on
+    // the way, still has the crash resolved; it is only not turned along the face.
     let struck=null;
-    if(!airborne&&zoneOutcome.obstacle&&!(travel&&!travel.ground)&&JSON.stringify(actor.system.turnState?.crash??null)===crashAtMove) {
-      const crash=struck=await strikeObstacle(actor,token,travel?.ground??path,zoneOutcome,state,user);
+    if(!airborne&&zoneOutcome.obstacle&&!(travel&&!travel.ground)) {
+      const crash=struck=await strikeObstacle(actor,token,travel?.ground??path,zoneOutcome,state,user,null,JSON.stringify(actor.system.turnState?.crash??null)!==crashAtMove);
       // Resolved here, so the contact's own line no longer sends the GM to the collision tools.
       if(crash.resolved)road.forEach((text,index)=>{if(text.startsWith(`${actor.name}, ${zoneOutcome.obstacle.name}`))road[index]=text.replace("; resolve it with the collision tools","");});
       road.push(...crash.reports);
@@ -3521,7 +3550,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
       const firePenalty=[-1,-3,-6,null][index];
       await actor.update({"system.turnState.firePenalty":firePenalty,"system.turnState.deceleration":{amount:[0,5,5,10][index],at:phaseStamp(state)+1},"system.turnState.crash":replace({kind:"skid",total:0,notBefore:phaseStamp(state)+1,distance:payload.skid,deceleration:0,tireDamage:["0","0","1","2"][index],firePenalty,followup:0,travelHeading:travelHeadingOf(geometry.pose,actor.system.speed),direction:Math.sign(payload.angle)||1,controlled:true})});
     }
-    const flight=airborne?(flightComplete(airborne)?`jump distance complete; the GM resolves the landing`:`in flight, ${airborne.flownInches}/${flightEnd(airborne)} inches flown`):"";
+    const flight=isCatalogFlight(airborne)?(done=>catalogLandingDue(airborne,{stamp:phaseStamp(state),moved:done})?"the jump comes down at the end of this phase; the GM resolves the landing":`in flight, ${feetText(catalogHeightFeet(airborne,phaseStamp(state),done))} above ${airborne.drop<0?"the height it took off at":"the ground it will land on"}${done?" after this phase's climb or fall":""}; it comes down at the end of turn ${airborne.expectedLanding.turn}, phase ${airborne.expectedLanding.phase}`)(spent.spent>=spent.allowance-1e-8):airborne?(flightComplete(airborne)?`jump distance complete; the GM resolves the landing`:`in flight, ${airborne.flownInches}/${flightEnd(airborne)} inches flown`):"";
     const reports=[flight,bankNote,control,...road,...specialReports,...surfaceReports].filter(Boolean);
     // Recorded last, so a failed write cannot skip the move's road effects.
     // Without a count of the counter's changes the record could never be used (evening-out
@@ -3980,7 +4009,7 @@ async function resolveCrash(actor,payload,state,user) {
   // Crash travel in flight counts toward the jump distance and ends with it.
   requireFlightCounter(actor,token);
   const flying=counterInFlight(token),flight=flying?flightAtSpeed(readAirborne(local.airborne),actor.system.speed):null;
-  if(flight&&flightComplete(flight))throw new Error("The jump distance is complete; the GM resolves the landing before the crash moves on.");
+  if(flight&&flightComplete(flight,phaseStamp(state)))throw new Error(isCatalogFlight(flight)?"The jump has come down; the GM resolves the landing before the crash moves on.":"The jump distance is complete; the GM resolves the landing before the crash moves on.");
   const falling=readFalling(local.falling);if(falling)requireStillFalling(falling,phaseStamp(state));
   if(crash.notBefore>phaseStamp(state))throw new Error("This crash takes effect in the next phase with movement; finish any remaining straight movement first.");
   if(crash.kind==="skid"&&local.skidPhase===phaseKey(state))throw new Error("A vehicle may skid only once per phase.");
@@ -4007,7 +4036,7 @@ async function resolveCrash(actor,payload,state,user) {
   // collision. A vault passes over ground counters and is left to the GM.
   const flown=crash.kind==="fishtail"?0:distance,vaulting=crash.kind==="vault";
   // A vault's height along its inches (Sacha's ruling of 2026-12-25); one saved before the inches were kept has none.
-  const arc=flying?(flown>0?jumpTravel(path,flight,flown):null):vaulting&&!falling&&flownInches!=null?vaultTravel(path,{inches:flownInches,before:flownInches-crash.remaining,distance,heightAt:flownTo=>vehicleBodyHeight(token,{quarters:vaultQuartersFlown(flownTo),endOverEnd:Boolean(crash.flip)})}):null;
+  const arc=flying?(flown>0?jumpTravel(path,flight,flown,phaseStamp(state)):null):vaulting&&!falling&&flownInches!=null?vaultTravel(path,{inches:flownInches,before:flownInches-crash.remaining,distance,heightAt:flownTo=>vehicleBodyHeight(token,{quarters:vaultQuartersFlown(flownTo),endOverEnd:Boolean(crash.flip)})}):null;
   let parts=flying||(vaulting&&!falling)?arc:travelOf(actor,token,path,state,{spent:local.spent,distance:flown,kind:crash.kind});
   const rubbleHalt=parts?.ground?forcedRubbleStop(token,parts.ground,{tokenPose}):null;
   if(rubbleHalt){path=rubbleHalt.path;result={...rubbleHalt.pose};parts={ground:path};}
@@ -5333,7 +5362,7 @@ async function collideFixedObstacle(actor,payload,state,user,mode="obstacle",{au
 const OBSTACLE_SLIDE_CLEARANCE_PX=1;
 // In the air (aloft: the fall and how far along it the contact came) the same applies, except that what the slide
 // meets is judged by the vehicle's height, and a vehicle already tumbling out of control is not turned along a face.
-async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null) {
+async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null,tumbling=false) {
   const {regionId,name}=outcome.obstacle,at=outcome.end,shape={...tokenPose(token),pose:at};
   // The way it travelled: the line from where the move began to where it met the object, which is not the way a
   // drifting counter faces. A move that had not left its place uses its facing.
@@ -5361,11 +5390,17 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null) {
   reports.unshift(`${actor.name}, ${name}: ${what}; the counter is placed where it met the obstacle`);
   // A scrape slides on only along a face still standing, at the speed kept, by a vehicle still under control.
   let holds;try{holds=Boolean(fixedObstacleRegion(token,regionId));}catch{holds=true;}
-  if(impact.type!=="sideswipe"||!holds||actor.system.speed!==speedBefore||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){settled();return {resolved:true,reports,travelled};}
-  if(aloft&&(aloft.tumbling||crashBefore!=="null")){settled();reports.push(`${actor.name} is tumbling out of control, so it is not turned along ${name}: its move ends there`);return {resolved:true,reports,travelled};}
-  const rest=Math.hypot(path.at(-1).x-at.x,path.at(-1).y-at.y),[start,end]=slideAlongFace(shape,impact,rest,{clearance:OBSTACLE_SLIDE_CLEARANCE_PX/shape.scale,reversing:speedBefore<0});
-  const blocked=slideBlock(token,[start,end],region,state,shape);
-  if(blocked){reports.push(`${actor.name}: the slide along ${name} is not made (${blocked}); the GM places the counter`);return {resolved:true,reports,travelled};}
+  if(impact.type!=="sideswipe"||!holds){settled();return {resolved:true,reports,travelled};}
+  if(tumbling||aloft&&(aloft.tumbling||crashBefore!=="null")){settled();reports.push(`${actor.name} is ${aloft?"tumbling ":""}out of control, so it is not turned along ${name}: its move ends there`);return {resolved:true,reports,travelled};}
+  if(actor.system.speed!==speedBefore||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){settled();return {resolved:true,reports,travelled};}
+  const rest=Math.hypot(path.at(-1).x-at.x,path.at(-1).y-at.y),[start,full]=slideAlongFace(shape,impact,rest,{clearance:OBSTACLE_SLIDE_CLEARANCE_PX/shape.scale,reversing:speedBefore<0});
+  // Something in the way of the slide stops it short (Sacha, 2026-12-25: what the game can work out is not left to
+  // the GM). With no room even to turn along the face, the counter stays where it met the object.
+  const later=part=>aloft.fraction+(1-aloft.fraction)*part,block=slideBlock(token,[start,full],region,state,shape,aloft&&(part=>fallBody(token,aloft.fall,later(part))));
+  if(block&&!block.upTo){settled();reports.push(block.unread?`${actor.name}: the way along ${name} could not be checked (${block.reason}), so the counter stays where it met it. The GM may move the counter`:`${actor.name}: ${block.reason}, so there is no room to turn along ${name}; the counter stays where it met it. The GM may move the counter`);return {resolved:true,reports,travelled};}
+  const end=block?block.upTo:full;
+  // The part of the planned slide actually made: the fall's heights run on only that far.
+  const covered=rest>0?Math.hypot(end.x-start.x,end.y-start.y)/rest:1;
   try {
     await updatePose(token,end,shape.scale);
     // Read back: a slide the counter did not make touches nothing along it.
@@ -5373,16 +5408,17 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null) {
     if(Math.hypot(now.x-end.x,now.y-end.y)>savedPositionTolerance(shape.scale)||Math.abs(((now.rotation-end.rotation)%360+540)%360-180)>1e-6)throw new Error("the counter did not move to the end of the slide");
     const slid={};
     // The rest of the fall is spent on the slide: its heights run on from the height at contact.
-    const later=part=>aloft.fraction+(1-aloft.fraction)*part,rest0=aloft?{...aloft.fall,feetAt:part=>aloft.fall.feetAt(later(part)),...(aloft.fall.heightAt?{heightAt:part=>aloft.fall.heightAt(later(part))}:{})}:null,moved={};
+    const rest0=aloft?{...aloft.fall,feetAt:part=>aloft.fall.feetAt(later(part*covered)),...(aloft.fall.heightAt?{heightAt:part=>aloft.fall.heightAt(later(part*covered))}:{})}:null,moved={};
     const along=rest>0?(aloft?await fallContacts(actor,token,{air:[start,end],fall:rest0},state,{...aloft.options,placed:moved}):await processZones(actor,token,[start,end],state,slid)):[];
     if(moved.end)slid.end=moved.end;
-    if(slid.halted||slid.end&&(slid.end.x!==end.x||slid.end.y!==end.y))await updatePose(token,slid.end,shape.scale);
+    const earlier=Boolean(slid.halted||slid.end&&(slid.end.x!==end.x||slid.end.y!==end.y));
+    if(earlier)await updatePose(token,slid.end,shape.scale);
     Object.assign(outcome,{halted:slid.halted??null,end:slid.end??end});
     // What the slide met may have changed the encounter (a mine gone off, a field's record): keep it.
     if(rest>0)await saveEncounter(state);
     const stop=slid.end??end;travelled.push(start,stop);
     const went=rest>0?Math.hypot(stop.x-start.x,stop.y-start.y):0;
-    reports.push(`${actor.name} is turned along ${name} and slides ${Math.round(went*100)/100} in. along it`,...along);
+    reports.push(`${actor.name} is turned along ${name} and slides ${Math.round(went*100)/100} in. along it${block&&!earlier?`, stopping short: ${block.reason}. The GM may move the counter`:""}`,...along);
   } catch(error){
     // Wherever the counter was left, the GM finishes the placement: the halt stays recorded.
     try{outcome.end=tokenPose(token).pose;}catch{}
@@ -5390,14 +5426,20 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null) {
   }
   return {resolved:true,reports,travelled};
 }
-// What stops a slide before it is made: the obstacle itself or another vehicle in the way. Null when clear.
-function slideBlock(token,slide,region,state,{length,width}) {
-  const samples=sampleMovementPath(slide);
-  if(samples.some(pose=>polygonsOverlapInterior(counterCorners(pose,length,width),region.points)))return "the obstacle is in the way";
-  try {
-    const other=vehiclesNear(token,state).find(entry=>!entry.airborne&&samples.some(pose=>overlaps(counterCorners(pose,length,width),counterCorners(entry.pose,entry.length,entry.width))));
-    return other?`${other.document.hidden?"another counter":other.name} is in the way`:null;
-  } catch(error){return rejectionText(error);}
+// What stops a slide: the obstacle itself or another vehicle in the way. Null when the whole slide is clear; else
+// the reason and how far the counter gets (upTo, the last clear place; null when it cannot even turn along the face).
+// In the air (bodyAt gives the falling body at each part of the slide) only a vehicle at its height is in the way.
+const SLIDE_STEP_IN=0.02;
+function slideBlock(token,[start,end],region,state,{length,width},bodyAt=null) {
+  const steps=Math.max(1,Math.ceil(Math.hypot(end.x-start.x,end.y-start.y)/SLIDE_STEP_IN)),at=index=>({x:start.x+(end.x-start.x)*index/steps,y:start.y+(end.y-start.y)*index/steps,rotation:start.rotation});
+  let others;try{others=vehiclesNear(token,state).filter(entry=>bodyAt||!entry.airborne);}catch(error){return {reason:rejectionText(error),upTo:null,unread:true};}
+  for(let index=0;index<=steps;index++) {
+    const corners=counterCorners(at(index),length,width);
+    const other=others.find(entry=>overlaps(corners,counterCorners(entry.pose,entry.length,entry.width))&&(!bodyAt||heightsMeet(bodyAt(index/steps),{elevation:entry.elevation??0,...entry.fall},entry.height)));
+    const reason=polygonsOverlapInterior(corners,region.points)?"the obstacle is in the way":other?`${other.document.hidden?"another counter":other.name} is in the way`:null;
+    if(reason)return {reason,upTo:index?at(index-1):null};
+  }
+  return null;
 }
 async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automatic=false,moving={}) {
   if(!automatic)requireGM(user);

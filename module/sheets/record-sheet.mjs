@@ -133,6 +133,8 @@ import {damageModifier} from "../rules/collision.mjs";
 import {airborneSummary,fallingSummary} from "./airborne-status.mjs";
 import {edgeCornerSummary,edgeLandingSummary,cycleFallMarkOffered} from "./edge-status.mjs";
 import {jumpAngleValue} from "./jump-angle.mjs";
+import {catalogJumpsOn} from "../services/catalog-jumps.mjs";
+import {isCatalogFlight} from "../rules/catalog-airborne.mjs";
 import {weaponDeclaration,knownWeapons} from "../rules/weapon-declaration.mjs";
 import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "./weapon-concealment.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
@@ -461,12 +463,12 @@ function recordSheet(Base) {
         cycleBladePass: function() {return this._command("cycleBladePass",{targetUuid:game.user.targets.first()?.document.uuid});},
         takeControl: function() {return this._command("takeControl",{person:this._input("substitute")});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
-        jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:jumpAngleValue(this.element.querySelector(`[data-input="jumpAngle"]`)),tokenUuid:this._tokenUuid()||undefined});},
+        jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:jumpAngleValue(this.element.querySelector(`[data-input="jumpAngle"]`)),...(input=>input?{drop:input.value}:{})(this.element.querySelector(`[data-input="jumpDrop"]`)),tokenUuid:this._tokenUuid()||undefined});},
         smallTreeHazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true),smallTree:true});},
         jumpLanding: function() {
           // Name the recorded flight, if any, so a repeated request after it lands is refused.
           const airborne=this.document.system.turnState?.airborne,takeoff=airborne?.takeoff;
-          return this._command("jumpLanding",{angle:jumpAngleValue(this.element.querySelector(`[data-input="jumpAngle"]`)),slope:this._input("jumpSlope"),flight:airborne?.id??(takeoff?`${takeoff.turn}:${takeoff.phase}`:null)});
+          return this._command("jumpLanding",{angle:jumpAngleValue(this.element.querySelector(`[data-input="jumpAngle"]`)),slope:this._input("jumpSlope"),...(input=>input?{landingSlope:input.value}:{})(this.element.querySelector(`[data-input="jumpLandingSlope"]`)),flight:airborne?.id??(takeoff?`${takeoff.turn}:${takeoff.phase}`:null)});
         },
         fallStart: function() {return this._command("fallStart",{height:this._input("fallHeight",true)});},
         // Name the recorded fall, so a repeated request after its impact is refused.
@@ -1912,7 +1914,9 @@ function recordSheet(Base) {
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
         sceneSourceHelpId:`${this.id}-scene-source-help`,sceneSourceStatusId:`${this.id}-scene-source-status`,sceneSources:vehicle?this._sourcePresentation():null,
-        jumpMarkerAngle:vehicle&&game.user?.isGM?this._jumpMarkerAngle():"",collisionPreviewId:`${this.id}-collision-preview`,fixedObstacles:vehicle&&game.user?.isGM&&active?this._fixedObstacleView():null,
+        jumpMarkerAngle:vehicle&&game.user?.isGM?this._jumpMarkerAngle():"",
+        // The Catalog From Hell jump controls (#37): for a jump saved under those rules, or with none saved while the world uses them.
+        jumpCatalog:vehicle&&game.user?.isGM?(flight=>flight!=null?isCatalogFlight(flight):catalogJumpsOn())(document.system.turnState?.airborne):false,collisionPreviewId:`${this.id}-collision-preview`,fixedObstacles:vehicle&&game.user?.isGM&&active?this._fixedObstacleView():null,
         ditchFalls:vehicle&&game.user?.isGM&&active?this._ditchFallView():null,
         rubbleCollisions:vehicle&&game.user?.isGM&&active?this._rubbleCollisionView():null,
         tripHelpId:`${this.id}-trip-help`,tripStatusId:`${this.id}-trip-status`,tripErrorId:`${this.id}-trip-error`,tripInputError:this._tripMassError??"",tripStatus,tripUnsupported:Boolean(tripError),

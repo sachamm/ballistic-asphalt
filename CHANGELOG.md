@@ -2,6 +2,14 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New optional rule for the GM: jumps from Uncle Albert's Catalog from Hell
+  (pp. 150-154). It is off by default and is listed in the settings once the
+  world allows that book. When on, a ramp takes some speed and gives a climb,
+  the vehicle rises and falls phase by phase, and the landing's damage and
+  hazard come from how fast it is falling and how it is pitched. Classic's
+  jump stays the default, and a jump already in the air finishes under the
+  rules it took off with. Falls and drops over an edge still use Classic.
+
 - The personal equipment and tripod weapon lists have a search box, like the
   vehicle equipment list.
 
