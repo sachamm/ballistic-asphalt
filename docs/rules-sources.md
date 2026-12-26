@@ -10141,7 +10141,7 @@ Source: Compendium (1990) pp. 59, 64 and 82. Every number was read from the page
 
 No bus is offered yet. Tests: `tests/bus-weapons.test.mjs`.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 122. *Each of the ten places takes up to a third of the body's spaces in weapons*, as each of a car's six does.
 123. *The top and the underbody have front and back halves for weapons too*, as they have for armor.
 124. *On a minibus a dropped weapon cannot go at the front*; its sides are not halved.
@@ -10270,7 +10270,7 @@ Source: Compendium (1990) pp. 50–51, 54, 60–61, 63–64 and 85–91. The num
 
 Tests: `tests/bus-designer.test.mjs`, `tests/bus-construction.test.mjs`, `tests/bus-ground.test.mjs`.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 138. *A wheelguard on a bus is a car's wheelguard*: $10 and 4 lb a point, 40 lb at most, struck on a 1 to 4. The
      page gives no figures for a truck's.
 139. *The three a side are one at the front wheel and one for each pair at the back.* A sample truck in the same
@@ -10316,7 +10316,7 @@ see is refused, and a place seen from outside its arc takes -2. With no place na
 whose arc holds the firer. The sheet's personal facing list adds the two back halves when the world holds a long
 vehicle.
 
-**Readings recorded for Sacha.**
+**Our readings, confirmed by Sacha December 25, 2026.**
 
 147. *A long counter backing up also turns by its front inch.* The page speaks of maneuvers in general. The other
      reading turns a reversing bus by its back inch.
@@ -10351,7 +10351,7 @@ Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
   154). Each is now a ruling, whatever its section's heading says. No code changed.
 - **A second turret on a bus** is to be built, with a restricted firing arc for each turret.
 - **Race laps:** the GM gets a control to correct a lap count by hand; see "Correcting a count" below.
-- Readings from 155 on stay in use but unconfirmed.
+- Readings from 155 on are not covered here; each one's own section says where it stands.
 
 A second set of answers came the same day ("all open questions ... use your recommendations"), so these stand as
 Sacha's rulings of December 25, 2026:
@@ -10378,7 +10378,8 @@ section covers the second mount. The arcs and the choice of the higher turret fo
 - An aimed shot at a turret names the front or the back one. The sheet's aim lists offer "Back turret (bus)".
 - Fire through the top of a bus reaches turret weapons as below.
 
-**Readings (unconfirmed).**
+**Our readings.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 163. Front and back. The page says only that there are two and one is higher. We place one toward the front of the
      top and one toward the back, since two turrets on one spot could not both turn.
 164. On a 30-foot or 40-foot bus the front turret sits on the front half of the top and the back turret on the back
