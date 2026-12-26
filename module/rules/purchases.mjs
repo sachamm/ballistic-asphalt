@@ -7,7 +7,7 @@ import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shock
 import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,wheelProfile,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
-import {FRONT_SLICK_REFUSAL,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
+import {FRONT_SLICK_REFUSAL,dragsterEnginePosition,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
 import {BUS_NEEDS_TRUCK_PLANT,TRUCK_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,isBusBody,isOversizedBody,isTruckCab,isTruckPlant,truckArmorRate} from "./oversized.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
@@ -71,7 +71,7 @@ function bodyTurretCapacity(body) {
 
 export function tireUnitProfile(design,spec={},{index=null,axle=null}={}) {
   const body=choice(design?.body,Object.keys(BODIES),"body");
-  const frontDragster=isDragster(body)&&(axle==="front"||(index!==null&&index<2));
+  const frontDragster=isDragster(body)&&(axle==="front"||(index!==null&&index<2)||(axle!=="rear"&&index===null&&spec.cycle===true));
   const isCycle=body.startsWith("cycle")||frontDragster;
   if(spec.cycle!==undefined&&Boolean(spec.cycle)!==isCycle)throw new Error("The tire specification does not match the vehicle family.");
   const tire=choice(spec.tire??design.tire,Object.keys(TIRES),"tire");
@@ -87,7 +87,7 @@ export function tireUnitProfile(design,spec={},{index=null,axle=null}={}) {
   const refusal=tireOptionRefusal({tire,steelbelt,radial,offroad,slick,snowTire});
   if(refusal)throw new Error(refusal);
   if(isDragRacer(body)&&slick&&(axle==="front"||(index!==null&&index<2)))throw new Error(FRONT_SLICK_REFUSAL);
-  const small=axle==="rear"&&isDragster(body)?false:isSmallWheel(body,index??(axle==="front"?0:2));
+  const small=axle==="rear"&&isDragster(body)?false:frontDragster?true:isSmallWheel(body,index??(axle==="front"?0:2));
   // Buses and truck cabs use truck tires (Compendium 1990 pp. 60-61): their own prices, with steel belts and fireproofing only.
   const truck=isOversizedBody(body);
   if(truck&&(radial||offroad||slick||snowTire))throw new Error("Truck tires are not made as radial, off-road, racing or snow tires.");
@@ -703,15 +703,16 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
 // the design's type. Its inventory entry carries arrivesCharged until installed.
 // `typeLabel` names an electric plant of another type for the player.
 export function purchasedPlantPart(design,plant=design?.plant,engineMods=[],typeLabel=plant) {
+  const location=isDragster(design?.body)&&dragsterEnginePosition(design)==="rear"?"rearPlant":"frontPlant";
   // A combustion engine (Compendium 1990 pp. 52-53; issue #28) names its engine and modifications as play reads them.
   if(isGasEngine(plant)) {
     const engine=gasEngine(plant,engineMods);
     if(engine.errors.length)throw new Error(engine.errors.join(" "));
-    return {name:isTruckEngine(plant)?`Engine (${TRUCK_ENGINE_NAMES[plant]})`:`Engine (${gasEngineSize(plant)} cu in)`,type:"component",arrivesCharged:true,flags:{"ballistic-asphalt":{source:{...gasEngineSource(plant)}}},system:{kind:"plant",plant,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:engine.dp,max:engine.dp},gas:{engine:plant,mods:[...engine.mods]}}};
+    return {name:isTruckEngine(plant)?`Engine (${TRUCK_ENGINE_NAMES[plant]})`:`Engine (${gasEngineSize(plant)} cu in)`,type:"component",arrivesCharged:true,flags:{"ballistic-asphalt":{source:{...gasEngineSource(plant)}}},system:{kind:"plant",plant,location,weight:0,cost:0,spaces:0,durability:{value:engine.dp,max:engine.dp},gas:{engine:plant,mods:[...engine.mods]}}};
   }
   if(isTruckPlant(plant)){const dp=TRUCK_PLANTS[plant][3];return {name:plant===design?.plant?"Power unit":`Power unit (${TRUCK_PLANT_NAMES[plant]})`,type:"component",arrivesCharged:true,flags:{"ballistic-asphalt":{source:{...OVERSIZED_SOURCE}}},system:{kind:"plant",plant,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:dp,max:dp}}};}
   const plantKey=choice(plant,Object.keys(PLANTS),"power plant"),plantDP=cellsPlant({weight:0,spaces:0,dp:PLANTS[plantKey][3]},design).dp+highOutputPlant(0,{highOutputCells:plantKey.startsWith("cycle")&&design?.highOutputCells}).dp;
-  return {name:plantKey===design?.plant?"Power unit":`Power unit (${typeLabel})`,type:"component",arrivesCharged:true,system:{kind:"plant",plant:plantKey,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:plantDP,max:plantDP}}};
+  return {name:plantKey===design?.plant?"Power unit":`Power unit (${typeLabel})`,type:"component",arrivesCharged:true,system:{kind:"plant",plant:plantKey,location,weight:0,cost:0,spaces:0,durability:{value:plantDP,max:plantDP}}};
 }
 
 // The charge an installed part sets on the vehicle: full capacity for a bought

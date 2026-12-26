@@ -2,6 +2,10 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Racing slicks fitted to one end only (front pair or rear wheels) on a four-
+  or six-wheel vehicle now grant +1 handling class (Compendium, p. 54), with
+  off-road terrain taking back that +1.
+
 - New gated Compendium racing bodies (p. 75, gated behind
   `DRAG_RACERS_OFFERED = false` until live Foundry v14 verification on `#186`):
   the lift-body drag racer and rail dragster. Includes 20 mph/turn base

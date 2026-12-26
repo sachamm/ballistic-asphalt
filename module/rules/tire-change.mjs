@@ -80,8 +80,8 @@ export function tireTypeChange(design,tires,request={}) {
   if(!positions.length)throw new Error("There are no tires on that axle.");
   if(positions.every(index=>sameType(spec,wheelSpec(design,index))))throw new Error("The vehicle already has these tires.");
   if(positions.some(index=>tires[index].wheelLost))throw new Error("The GM must adjudicate and record wheel replacement before the tires are changed.");
-  const layout=refitLayout(design,axle,spec),unit=tireUnitProfile(design,spec,{axle});
-  return {spec,layout,positions,unit,count:positions.length,total:roundCurrency(unit.cost*positions.length),removed:positions.filter(index=>!tires[index].missing).map(index=>({tire:tires[index],index}))};
+  const layout=refitLayout(design,axle,spec),units=positions.map(index=>tireUnitProfile(design,spec,{index})),unit=units[0];
+  return {spec,layout,positions,unit,units,count:positions.length,total:roundCurrency(units.reduce((sum,entry)=>sum+entry.cost,0)),removed:positions.filter(index=>!tires[index].missing).map(index=>({tire:tires[index],index}))};
 }
 
 // The record sheet's offer: the tire types and options with the vehicle's own

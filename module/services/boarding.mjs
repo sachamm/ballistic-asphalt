@@ -310,7 +310,12 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
       // Compendium 1990 p. 75: raising or lowering the hinged body shell takes 5 full seconds (25 phases), during
       // which the car has no front or side armor.
       await confirmedUpdate(vehicle,{"system.doors.shell":moving},document=>shellState(document.system.doors)===moving,"The body shell state");
-      await person.update({"system.boarding":replace({...base,action,open:payload.open,shell:true,outside,at:phaseStamp(state)+SHELL_PHASES})});
+      try {
+        await person.update({"system.boarding":replace({...base,action,open:payload.open,shell:true,outside,at:phaseStamp(state)+SHELL_PHASES})});
+      } catch(error) {
+        await vehicle.update({"system.doors.shell":current}).catch(()=>{});
+        throw error;
+      }
     } else {
       if(Boolean(vehicle.system.doors?.[side])===payload.open)throw new Error("The door is already in that position.");
       await person.update({"system.boarding":replace({...base,action,open:payload.open,outside,at:phaseStamp(state)+5})});

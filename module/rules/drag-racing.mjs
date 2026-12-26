@@ -63,10 +63,11 @@ export function isSmallWheel(body,index=0) {
 // Compendium 1990 p. 75: if engine power factors exceed twice the loaded vehicle weight in pounds,
 // base acceleration is 20 mph/turn for a lift-body drag racer or rail dragster.
 export function dragRacerAcceleration(body,power,weight,baseAcceleration) {
+  if(!isDragRacer(body))return baseAcceleration;
   nonnegative(power,"Power factors");
   finite(weight,"Weight",{min:Number.EPSILON});
   nonnegative(baseAcceleration,"Base acceleration");
-  return isDragRacer(body)&&power>2*weight?DRAG_ACCELERATION:baseAcceleration;
+  return power>2*weight?DRAG_ACCELERATION:baseAcceleration;
 }
 
 // Compendium 1990 p. 75 maneuver limits (unmodified difficulty).

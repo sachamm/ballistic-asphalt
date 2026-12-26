@@ -21,7 +21,8 @@ import {targetSizeModifier} from "../module/rules/target-size.mjs";
 import {bodyPlatformCapacity,turretBlockedEnd,turretBlockedMessage} from "../module/rules/turrets.mjs";
 import {bodyHeightFeet,LOW_HEIGHT_FT} from "../module/rules/vehicle-heights.mjs";
 import {tireSize} from "../module/rules/tire-fit.mjs";
-import {tireUnitProfile} from "../module/rules/purchases.mjs";
+import {tireUnitProfile,purchasedPlantPart} from "../module/rules/purchases.mjs";
+import {reopened} from "./support/data-model.mjs";
 import {fitStoredTire,removedTireEntry,tireTypeChange} from "../module/rules/tire-change.mjs";
 import {maintenanceAttempt} from "../module/rules/maintenance.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
@@ -343,4 +344,46 @@ test("lift-body drag racer hinged body shell takes 5 seconds, exposes front/side
   assert.match(frontClosed,/armor absorbed 4; 0 penetrated/);
   assert.equal(funny.system.armor.front.value,frontBeforeClosedHit-4);
   void foeTok;
+});
+
+test("pre-review regressions: dragster all-axle refit, rear plant purchase, one-end slick on midsize, data-model round-trip, and shell rollback",async()=>{
+  // 1. Non-slick axle:"all" tire change on a rail dragster profiles front as cycle weight and rear as car weight.
+  const allChange=tireTypeChange(baseDesign("dragster"),[{value:4,max:4},{value:4,max:4},{value:4,max:4},{value:4,max:4}],{tire:"reinforced",steelbelt:true,axle:"all"});
+  assert.equal(allChange.count,4);
+  assert.equal(allChange.units.length,4);
+  assert.equal(allChange.units[0].weight,wheelProfile({tire:"reinforced",steelbelt:true},true,false).weight);
+  assert.equal(allChange.units[1].weight,wheelProfile({tire:"reinforced",steelbelt:true},true,false).weight);
+  assert.equal(allChange.units[2].weight,wheelProfile({tire:"reinforced",steelbelt:true},false,false).weight);
+  assert.equal(allChange.units[3].weight,wheelProfile({tire:"reinforced",steelbelt:true},false,false).weight);
+  assert.equal(allChange.total,4*150);
+  // 2. Replacement plant purchase for a rear-engined dragster preserves rearPlant location.
+  assert.equal(purchasedPlantPart(baseDesign("dragster",{enginePosition:"rear"}),"car3").system.location,"rearPlant");
+  assert.equal(purchasedPlantPart(baseDesign("dragster",{enginePosition:"front"}),"car3").system.location,"frontPlant");
+  // 3. One-end racing slicks on an ordinary midsize car add +1 HC (p. 54) and lose -1 off-road.
+  const midPlain=construction(baseDesign("midsize"));
+  const midRearSlick=construction(baseDesign("midsize",{rearTires:{tire:"standard",slick:true}}));
+  assert.equal(midRearSlick.handlingClass,midPlain.handlingClass+1);
+  assert.equal(terrainHandling({body:"midsize",wheels:4,suspension:"heavy",tire:"standard",rearTires:{tire:"standard",slick:true}},{surface:"offroad"}),-4);
+  // 4. Data-model round-trip preserves design.enginePosition, doors.shell, and boarding.shell.
+  const reopenedVehicle=await reopened("vehicle",{design:{body:"dragster",enginePosition:"front"},doors:{shell:"raising"}});
+  assert.equal(reopenedVehicle.design.enginePosition,"front");
+  assert.equal(reopenedVehicle.doors.shell,"raising");
+  const reopenedDriver=await reopened("driver",{boarding:{action:"door",shell:true,open:true}});
+  assert.equal(reopenedDriver.boarding.shell,true);
+  // 5. If person.update fails while starting a shell raise, vehicle.system.doors.shell rolls back to closed.
+  canvas.scene=scene;
+  const pilot=driver("Rollback Pilot"),funny=vehicle("Rollback Car",pilot);
+  Object.assign(funny.system.design,baseDesign("funnyCar"));
+  funny.system.initialized=false;
+  for(const item of [...funny.items])funny.items.splice(funny.items.indexOf(item),1);
+  game.actors.push(pilot,funny);
+  const tok=token(funny,1000,1000,0);
+  await command("build",funny);
+  await command("start");
+  funny.system.speed=0;
+  const origUpdate=pilot.update.bind(pilot);
+  pilot.update=async()=>{throw new Error("simulated person write failure");};
+  await assert.rejects(command("door",pilot,{targetUuid:tok.uuid,side:"left",open:true}),/simulated person write failure/);
+  pilot.update=origUpdate;
+  assert.equal(funny.system.doors.shell,"closed");
 });

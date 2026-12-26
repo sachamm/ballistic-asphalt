@@ -14851,8 +14851,9 @@ until live Foundry v14 verification passes on `#186`.
 - **Mixed tires and rear-only racing slicks:** rail dragsters fit motorcycle
   tires in front (half weight, cycle tire size) and car tires in back (full
   weight). Neither drag-racing body may fit racing slicks on its front wheels;
-  slicks on the rear axle alone add +1 handling class (p. 54), and off-road
-  terrain takes back only that +1.
+  slicks on one end alone (front pair or rear wheels) add +1 handling class on
+  any four- or six-wheel vehicle (Compendium p. 54, completing reading 37), and
+  off-road terrain takes back only that +1.
 - **Rail dragster counter and front-inch turning:** counter size is 22.5 ft by
   7.5 ft (1.5 in by 0.5 in), which automatically uses `byFrontInch` in
   `module/rules/geometry.mjs` so turning-key maneuvers align with the front inch.
@@ -14875,7 +14876,9 @@ until live Foundry v14 verification passes on `#186`.
   without altering the intact armor stored on the lifted shell, while rear
   armor still protects. Entering, leaving or jumping out requires the shell to
   be fully raised (`"open"`). Cancelling mid-way reverts `"raising"` to
-  `"closed"` and `"lowering"` to `"open"`. Mechanic repair rolls (`repair` and
+  `"closed"` and `"lowering"` to `"open"`. Compendium p. 75 imposes no separate
+  speed cap while the shell is raised (only the loss of front and side armor).
+  Mechanic repair rolls (`repair` and
   `repairFault`, not salvage, jury-rig, reload or shop repairs) gain +1.
 
 Rules: `module/rules/drag-racing.mjs`, `module/rules/racing-slicks.mjs`,
