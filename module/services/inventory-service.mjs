@@ -21,6 +21,8 @@ import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {inventorySaleQuote,saleVehicle} from "../rules/inventory-sale.mjs";
+import {DUELTRACK} from "../rules/engine-repair.mjs";
+import {worldPublications} from "./publications.mjs";
 import {STORED_ARMOR_KIND} from "../rules/armor-type-change.mjs";
 import {assertRefitRequester} from "../rules/refit-access.mjs";
 import {installStoredArmor} from "./armor-removal.mjs";
@@ -402,7 +404,7 @@ export async function sellInventory(actor,payload,state,user) {
   const source=serviceCopy(actor),index=source.salvaged.findIndex(part=>part.inventoryId===payload.target.slice(6));
   if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
   const entry=source.salvaged[index];
-  const {listPrice,condition,repairCost,salvageValue,price,lines}=inventorySaleQuote(entry,saleVehicle(actor));
+  const {listPrice,condition,repairCost,salvageValue,price,lines}=inventorySaleQuote(entry,saleVehicle(actor,{tankRepair:worldPublications().has(DUELTRACK)}));
   // A stored sidecar sells as the sum of its frame, armor and mounted parts; each line is logged.
   const worth=({listPrice,repairCost})=>repairCost===null?"nothing, as it is destroyed":repairCost?`$${listPrice} list price less $${repairCost} repair`:`$${listPrice} list price`;
   const lineText=line=>`${line.label} $${line.price} (half of ${worth(line)}${line.condition.rated?`, ${line.condition.value}/${line.condition.max} ${line.unit}`:""})`;

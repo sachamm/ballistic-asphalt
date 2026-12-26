@@ -7,7 +7,10 @@
 // repair and sells for half its list price. Pure helpers only.
 import {partPurchaseQuote} from "./purchases.mjs";
 import {finite} from "./validation.mjs";
-import {ARMOR_REPAIR_MULTIPLIERS,repairPartsCost} from "./maintenance.mjs";
+import {ARMOR_REPAIR_MULTIPLIERS,shopRepairCost} from "./maintenance.mjs";
+import {capacitorDamage,capacitorRepair} from "./capacitor.mjs";
+import {fuelTankItem,fuelTankPrice} from "./gasoline.mjs";
+import {tankRepairCost} from "./engine-repair.mjs";
 import {metalRepairMultiplier} from "./metal-finish.mjs";
 import {STORED_ARMOR_KIND} from "./armor-type-change.mjs";
 import {REMOVAL_PENDING,sidecarCarries,storedSidecarArmor} from "./sidecar-removal.mjs";
@@ -56,21 +59,25 @@ function armorPointsRepair(missing,{layer="plastic",armorType="plastic",metalFin
 // The full shop price of mending what this entry has lost (p. 52). Stored armor is priced by the point; any other
 // part by the share of its list price for the DP it has lost. A component at 0 DP has no repair (it must be replaced,
 // p. 41), so it is `null`: such a part has no salvage value.
-export function salvageRepairCost(entry,listPrice,condition=saleCondition(entry)) {
+export function salvageRepairCost(entry,listPrice,condition=saleCondition(entry),{tankRepair=false}={}) {
   if(!condition.rated||condition.value>=condition.max)return 0;
   const stored=entry?.system?.kind===STORED_ARMOR_KIND?entry.storedArmor:null;
   if(stored)return armorPointsRepair(Math.floor(condition.max)-Math.floor(condition.value),{layer:stored.layer==="metal"?"metal":"plastic",armorType:stored.armorType??"plastic",metalFinish:stored.metalFinish});
   if(condition.value<=0)return null;
+  const max=Math.max(1,Math.floor(condition.max)),value=Math.min(max,Math.floor(condition.value));
+  // A fuel tank is mended at Dueltrack's tenth of the empty tank's price a point, where the world allows that repair.
+  if(tankRepair&&fuelTankItem(entry))return Math.round(tankRepairCost(fuelTankPrice(entry))*(max-value)*100)/100;
   if(!(listPrice>0))return 0;
-  const max=Math.max(1,Math.floor(condition.max));
-  return repairPartsCost({value:Math.min(max,Math.floor(condition.value)),max,originalCost:listPrice,shop:true}).cost;
+  // Points a surge capacitor damaged on a plant cost half (Compendium 1990 p. 51), as a shop charges for them.
+  return shopRepairCost({value,max,originalCost:listPrice,discounted:capacitorDamage(entry),share:capacitorRepair(entry).share});
 }
 
 // Half of the list price less the repair cost, never below nothing.
 const salvageValueOf=(listPrice,repairCost)=>repairCost===null?0:roundCurrency(Math.max(0,listPrice-repairCost));
 
-// The vehicle facts a stored part's list price is quoted from (a vehicle actor or its data).
-export const saleVehicle=actor=>({design:actor.system.design,armor:actor.system.armor});
+// The vehicle facts a stored part's list price is quoted from (a vehicle actor or its data). `tankRepair`: whether the
+// world allows Dueltrack's fuel tank repair, which then prices a damaged tank's repair.
+export const saleVehicle=(actor,{tankRepair=false}={})=>({design:actor.system.design,armor:actor.system.armor,tankRepair});
 
 // The sale: list price, condition, repair cost, salvage value and the amount credited.
 export function inventorySaleQuote(entry,vehicle) {
@@ -78,7 +85,7 @@ export function inventorySaleQuote(entry,vehicle) {
   if(refusal)throw new Error(refusal);
   if(entry.system.kind==="sidecarFrame"&&sidecarCarries(entry))return storedSidecarSaleQuote(entry,vehicle);
   const listPrice=inventoryListPrice(entry,vehicle),condition=saleCondition(entry);
-  const repairCost=salvageRepairCost(entry,listPrice,condition),salvageValue=salvageValueOf(listPrice,repairCost);
+  const repairCost=salvageRepairCost(entry,listPrice,condition,{tankRepair:vehicle?.tankRepair===true}),salvageValue=salvageValueOf(listPrice,repairCost);
   return {listPrice,condition,repairCost,salvageValue,price:roundCurrency(salvageValue*SALE_FRACTION)};
 }
 

@@ -4768,8 +4768,14 @@ idempotent transaction. Implementation readings.
   price, not the owner's two thirds, because salvage values a part as it stands,
   and the page sets the value against the repair's own cost.
 - **Unrepairable kinds.** Parts p. 41 does not let a mechanic repair (tires,
-  computers), and fuel tanks without Dueltrack's repair, are still valued by the
-  general p. 52 scale, since the page gives that scale for any component.
+  computers), and fuel tanks where Dueltrack's repair is not allowed, are still
+  valued by the general p. 52 scale, since the page gives that scale for any
+  component.
+- **Special repair prices.** Where the shop's repair has its own price, the
+  salvage value uses it, as the shop repair (#575) does. A fuel tank, where the
+  world allows Dueltrack's repair, costs a tenth of the empty tank's price for
+  each missing point. A plant's points that a surge capacitor damaged cost half
+  (Compendium 1990 p. 51).
 - **No DP rating.** Nothing to repair, so half the list price.
 - **Damage.** A destroyed part (0 DP) has no repair on p. 41 (it must be
   replaced), so it is worth nothing and sells for nothing. Armor worn to 0 can

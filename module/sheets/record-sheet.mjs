@@ -358,7 +358,8 @@ function recordSheet(Base) {
         confirmPhaseEnd: function() {return this._command("confirmPhaseEnd");},
         build: function() {return this._command("build");},
         recordTripMass: function() {const mass=this._tripMassInput();if(mass!==undefined)return this._command("recordTripMass",{mass});},
-        service: function() {return this._command("service",{operation:this._input("serviceOperation"),target:this._input("serviceTarget"),person:this._input("mechanic"),tools:this._input("serviceTools"),venue:this._input("serviceVenue")||"own",tire:this._input("serviceTire",true)-1,destinationUuid:this._input("serviceDestination")});},
+        // A shop's repair takes no mechanic of the owner's (Classic p. 52): none is sent, so none is admitted.
+        service: function() {const venue=this._input("serviceVenue")||"own";return this._command("service",{operation:this._input("serviceOperation"),target:this._input("serviceTarget"),...(venue==="shop"?{}:{person:this._input("mechanic")}),tools:this._input("serviceTools"),venue,tire:this._input("serviceTire",true)-1,destinationUuid:this._input("serviceDestination")});},
         replaceAllArmor: function() {return this._command("service",{operation:"replaceAllArmor"});},
         raceAward: function() {return this._command("raceAward",{finish:this._input("raceFinish"),totalValue:this._input("raceValue",true),gasEvent:this._checked("raceGas"),escapedFire:this._checked("raceFire")});},
         recordCampaign: function() {return this._command("recordCampaign",{kind:this._input("campaignKind"),amount:this._input("campaignAmount",true),skill:this._input("characterSkill"),note:this._input("campaignNote")});},
