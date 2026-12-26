@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Campaign jobs for external fittings (#592). Only positive changes to a
 // particular part are billable. Removing a part cannot pay for new armor.
+import {FOIL_KIND,foilJob,fittedFoils} from "./oversized-foils.mjs";
 import {ARMOR} from "./construction.mjs";
 import {HUB_KIND,HUB_SOURCE,hubConstruction,hubPositions,installedHubs} from "./armored-hubs.mjs";
 import {DECOY_GUARD} from "./wheelguards.mjs";
@@ -19,13 +20,14 @@ const increase=(now,was=0)=>Math.max(0,now-was);
 const layer=(max,old)=>({max,value:Math.min(max,(old?.value??0)+increase(max,old?.max))});
 const hubs=items=>installedHubs(items).filter(item=>!item.system.onSidecar);
 const slot=data=>{
+  if(data.kind===FOIL_KIND)return [data.kind,data.foilNumber,data.foilArmor.max];
   if(data.kind===HUB_KIND)return [data.kind,data.guardCorner,Boolean(data.guardFake),data.armorType,data.guardArmor.max];
   if(data.kind===POD_KIND)return [data.kind,data.mount,data.capacity,Boolean(data.rocketOnly),Boolean(data.ejector),data.guardArmor?.max??0];
   return [data.kind,data.capacity,...CARRIER_FACES.map(face=>carrierArmorMax(data,face))];
 };
 // Use positions and the installed specification, never wear or generated ids.
 export function externalSlots(items) {
-  return [...hubs(items),...installedPods(items),fittedCarrier(items)].filter(Boolean).map(item=>JSON.stringify(slot(item.system)));
+  return [...fittedFoils(items),...hubs(items),...installedPods(items),fittedCarrier(items)].filter(Boolean).map(item=>JSON.stringify(slot(item.system)));
 }
 
 function fitting(old,name,system,source) {
@@ -127,7 +129,7 @@ export function fittedItems(items,patches,removed) {
   return [...kept,...patches.filter(change=>!change._id)];
 }
 
-export const externalOrder=order=>["configureWheelHub","configureWeaponPods","configureCarrier","podWeapon"].includes(order.job);
+export const externalOrder=order=>["configureAirfoils","configureWheelHub","configureWeaponPods","configureCarrier","podWeapon"].includes(order.job);
 export function externalRefitPlan(items,system,order,publications,designFor,original) {
   const patches=[],removed=[];
   let base=0,extra=0;
@@ -141,7 +143,8 @@ export function externalRefitPlan(items,system,order,publications,designFor,orig
       if(!original.external.includes(JSON.stringify(slot(patch.system))))extra+=price;
     }
   };
-  if(order.job==="configureWheelHub")hubJob(items,system.design,order,job);
+  if(order.job==="configureAirfoils")foilJob(items,system.design,order,job);
+  else if(order.job==="configureWheelHub")hubJob(items,system.design,order,job);
   else if(order.job==="configureWeaponPods")podJob(items,order,job);
   else if(order.job==="configureCarrier")carrierJob(items,order,job);
   else moveWeapon(items,order,job);
@@ -156,7 +159,7 @@ export function externalRefitPlan(items,system,order,publications,designFor,orig
     if(faults.length||after.usedSpaces>before.usedSpaces||after.cargoUsed>before.cargoUsed)throw new Error((faults.length?faults:after.errors).join(" "));
   }
   const target=order.job==="podWeapon"?items.find(entry=>id(entry)===order.itemId)
-    :{type:"component",system:{kind:order.job==="configureWheelHub"?"armor":order.job==="configureCarrier"?CARRIER_KIND:POD_KIND}};
+    :{type:"component",system:{kind:order.job==="configureAirfoils"?FOIL_KIND:order.job==="configureWheelHub"?"armor":order.job==="configureCarrier"?CARRIER_KIND:POD_KIND}};
   const {difficulty}=installationProcedure(target),surcharge=money(extra*0.1);
   return {patches,removed,label:job.label,base:money(base),surcharge,total:money(base+surcharge),difficulty,original};
 }

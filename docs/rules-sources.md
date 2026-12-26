@@ -143,6 +143,30 @@ The sending and receiving sets draw five and two power units an hour respectivel
 fractions over the five phases of each second and carry them between encounters. Time spent
 outside play and switching operators at a shared console during a fight remain table decisions.
 
+## Airfoils and water gear (#27)
+
+The 2039 Catalog Update (1989) supplies these four entries. Vehicle availability still follows #28.
+
+- **p. 9.** A boat spends its $500 stern decoy (50 lb, half a space, 2 DP) to place a half-inch
+  square astern. A homing torpedo entering 20 inches switches targets on 1–4 on a d6.
+  Destroying that target forces straight travel for five phases. The drop uses the existing
+  firing action. Guidance and damage are rules for the gated naval system. No live torpedo
+  movement or automatic interaction with the scene marker is offered yet.
+- **p. 28.** Airfoils come in $1,500, 150 lb pairs with no interior space cost. A tractor takes
+  one pair, a bus, truck or trailer two. A coupled rig needs all six intact. Each foil has 4 DP
+  and may carry up to ten plastic points at $5 and 2 lb each. Aim at one at −2. A complete
+  set lowers maneuver difficulty by one at 60 mph and above. D0 skips the control roll.
+- **p. 30.** A life jacket costs $75 and takes 2 GE. A character with Swimming at base level
+  or higher (Compendium, second edition, 1990, p. 42) needs a check only in a major storm
+  or hurricane. Roll 2d6 each minute and report drowning on 2. For an untrained wearer the
+  sheet prompts the GM hourly. The available Boat Wars preview omits the cited p. 20 table.
+- **p. 31.** Either 3 GE diving set includes fins. The $400 set supplies four hours of air.
+  The $1,000 version also serves as standard body armor. Record surface and dive transitions
+  explicitly. A hit on an immersed wearer checks for a tank leak on 1 on a d6. Use the damage
+  reaching the suit after interception and before body armor. Divide 20 seconds by that amount
+  to cap remaining air. A leaking tank continues to drain ashore. The GM advances time outside
+  encounters and records servicing. Exhaustion leaves surfacing and breath holding to the table.
+
 ## Launcher settings, drag chutes and loss triggers (#27)
 
 **2036 Update (1986), printed pp. 14–15.** Both launchers accept ordered
@@ -9520,7 +9544,7 @@ bought, improved and rolled like any other. Labels are ours.
 - The bonus Animal handling gives when fighting an animal is not applied: animals are not in the system.
 
 **Not entered.** The skills with numbers of their own (acrobatics, archery, blades, bodybuilding, explosives,
-stealth, swimming) and the four vehicle skills need rules first and stay on the work list.
+stealth) and the four vehicle skills need rules first and stay on the work list.
 
 Rules: `module/rules/characters.mjs`. Tests: `tests/referee-skills.test.mjs`.
 

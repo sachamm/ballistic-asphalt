@@ -79,6 +79,7 @@ for(const action of ["setupLaserScope","buyLaserScope","configurePersonalGuidanc
 NOT_WEAPON_USE.add("cutPlastique");
 // Putting on or taking off swim fins (#27).
 NOT_WEAPON_USE.add("changeSwimFins");
+NOT_WEAPON_USE.add("waterGear");
 // Gyroslugger shell preparation, reloading and under-rifle attachment (#27); fireGyroslugger is a weapon action.
 for(const action of ["attachUnderRifle","setupGyroShell","buyGyroShell","loadGyroslugger","reloadGyroslugger"])NOT_WEAPON_USE.add(action);
 // The GM takes armor points off into the parts inventory (#23).

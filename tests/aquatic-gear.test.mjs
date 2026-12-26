@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {personalLoad} from "../module/rules/personal-equipment.mjs";
+import {rupture,TANK_PHASES} from "../module/rules/aquatic-gear.mjs";
+import {advanceWaterGear,aquaticPanel,waterGear} from "../module/services/aquatic-gear.mjs";
+import {publicationSettingKey} from "../module/rules/publications.mjs";
+import {resetGameplay,scene,driver,vehicle,token,command,phases,saved,owner,RegionDocument} from "./support/gameplay-fixture.mjs";
+
+let person;
+beforeEach(()=>{
+  resetGameplay();
+  person=driver("Swimmer");game.actors.push(person);
+  const get=game.settings.get;
+  game.settings.get=(s,k)=>k===publicationSettingKey("catalog-2039-1989")||get(s,k);
+});
+const gear=(job,extra={})=>command("waterGear",person,{job,...extra});
+const position=mode=>gear("immersion",{mode});
+const pass=(seconds,weather="calm")=>gear("time",{seconds,weather});
+async function fit(preset) {
+  await command("setupPersonal",person,{preset});
+  const unit=person.items.at(-1),itemId=unit.id;
+  if(preset==="armoredDivingGear")await command("wearPersonalArmor",person,{itemId});
+  else await gear("wear",{itemId,mode:"worn"});
+  return unit;
+}
+
+test("the jacket carries its bulk, prompts hourly for nonswimmers, and uses Swimming at base level",async()=>{
+  const unit=await fit("lifeJacket");
+  assert.equal(personalLoad(person.items.contents),2);
+  await position("surface");
+  await assert.rejects(command("removePersonal",person,{itemId:unit.id}),/worn water/);
+  assert.match(await pass(3599),/no check/);
+  assert.match(await pass(1),/1 hourly/);
+  person.system.campaign={skills:[{key:"swimming",level:0}]};
+  assert.match(await pass(3600),/no check/);
+  assert.match(aquaticPanel(person,{}).protection,/No drowning/);
+  assert.match(await pass(59,"hurricane"),/no check/);
+  const rolls=[];
+  const report=await advanceWaterGear(person,{seaState:"majorStorm"},formula=>{rolls.push(formula);return {total:2};},5);
+  assert.deepEqual(rolls,["2d6"]);
+  assert.match(report[0],/Drowning/);
+  assert.equal(person.system.waterExposure.drowning,true);
+  await assert.rejects(waterGear(person,{job:"immersion",mode:"dry"},{},owner,{}),/resolve drowning/);
+  await position("surface");assert.equal(person.system.waterExposure.drowning,false);
+});
+
+test("an encounter storm checks at 300 phases and boarding ends a dive without spending air",async()=>{
+  await fit("lifeJacket");const tank=await fit("divingGear");
+  person.system.campaign={skills:[{key:"swimming",level:0}]};
+  await position("surface");
+  const state={active:true,id:"storm",turn:1,phase:1,seaState:"majorStorm"};
+  assert.deepEqual(await advanceWaterGear(person,state,null,299),[]);
+  assert.match((await advanceWaterGear(person,{...state,phase:2},()=>({total:4})))[0],/Safe/);
+  await position("diving");
+  person.system.onFoot=false;
+  await advanceWaterGear(person,{...state,phase:3});
+  assert.equal(tank.system.airPhases,TANK_PHASES);
+  assert.equal(person.system.waterExposure.mode,"dry");
+});
+test("a leaking tank loses air each phase aboard a participating vehicle",async()=>{
+  const tank=await fit("divingGear"),car=vehicle("Transport",person);
+  tank.system.leaking=true;tank.system.airPhases=50;
+  person.system.onFoot=false;person.system.seatedVehicle=car.uuid;
+  game.actors.push(car);token(car,400,400,0);canvas.scene=scene;
+  await command("start");
+  assert.ok(saved.participants.includes(car.uuid)&&!saved.participants.includes(person.uuid));
+  await phases(2);assert.equal(tank.system.airPhases,48);
+});
+test("four-hour tank clock pauses at the surface and exhaustion leaves a diver submerged",async()=>{
+  const tank=await fit("divingGear");
+  assert.equal(personalLoad(person.items.contents),3);
+  assert.equal(tank.system.airPhases,TANK_PHASES);
+  await position("diving");await pass(14399);await position("surface");await pass(100);
+  assert.equal(tank.system.airPhases,5);
+  await position("diving");
+  assert.match(await pass(1),/no tank air/);
+  assert.equal(person.system.waterExposure.mode,"diving");
+  assert.doesNotMatch(await pass(1),/no tank air/);
+  await assert.rejects(gear("refill",{itemId:tank.id}),/ashore/);
+  await position("dry");
+  await assert.rejects(position("diving"),/with air/);
+  await assert.rejects(waterGear(person,{job:"refill",itemId:tank.id},{},owner,{}),/GM|Own/);
+  await gear("refill",{itemId:tank.id});
+  assert.equal(tank.system.airPhases,TANK_PHASES);
+});
+
+test("armored gear shares one armor record, one tank and one 3 GE load",async()=>{
+  const tank=await fit("armoredDivingGear");
+  assert.equal(person.system.bodyArmorType,"standard");
+  assert.equal(personalLoad(person.items.contents),3);
+  await assert.rejects(fit("divingGear"),/Only one/);
+  await position("diving");
+  await assert.rejects(command("wearPersonalArmor",person,{}),/ashore/);
+  token(person,0,400,0);canvas.scene=scene;
+  await command("start");
+  await command("finishPedestrianMove",person);
+  saved.pending.push({actorUuid:person.uuid,weapon:true,amount:2,travelHeading:0});
+  const Roll=globalThis.Roll;
+  globalThis.Roll=class {async evaluate(){return {total:1,dice:[{results:[{result:1,active:true}]}]};}};
+  try{assert.match(await phases(1),/Leak/);}finally{globalThis.Roll=Roll;}
+  assert.equal(person.system.bodyArmor.value,1);
+  assert.equal(tank.system.durability.value,1);
+  assert.equal(tank.system.airPhases,49);
+  assert.equal(tank.system.leaking,true);
+  await position("dry");await command("finishPedestrianMove",person);await phases(1);
+  assert.equal(tank.system.airPhases,48);
+});
+
+test("only a 1 ruptures a tank and a second hit cannot restore air",async()=>{
+  assert.equal(rupture({airPhases:500},2,2),null);
+  assert.equal(rupture({airPhases:500},3,1).airPhases,100/3);
+  assert.equal(rupture({airPhases:7},2,1).airPhases,7);
+  const tank=await fit("divingGear");
+  await position("diving");
+  const state={active:true,id:"test",turn:1,phase:2};
+  await advanceWaterGear(person,state);await advanceWaterGear(person,state);
+  assert.equal(tank.system.airPhases,TANK_PHASES-1);
+});
+
+test("included fins give the same deep-water step without buying separate fins",async()=>{
+  await fit("divingGear");
+  token(person,150,200,0);canvas.scene=scene;
+  const region=new RegionDocument();
+  region.name="Pool";region.documentName="Region";region.uuid="Scene.scene.Region."+region.id;
+  Object.assign(region.source,{name:"Pool",shapes:[{type:"rectangle",x:200,y:0,width:400,height:600,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"water",depthFeet:6}}}});
+  scene.regions.push(region);
+  await command("start");
+  assert.match(await command("movePedestrian",person,{dx:1,dy:0}),/swimming at 7\.5 mph/);
+});

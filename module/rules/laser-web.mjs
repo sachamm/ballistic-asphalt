@@ -110,7 +110,7 @@ export function beamContacts(vehicle,items,hit) {
     const turret=installedTurret(items,hit.turretPlace);
     return turret?[external(turret.id)]:[];
   }
-  const part=hit.searchlight||hit.rack||hit.station;
+  const part=hit.foil||hit.searchlight||hit.rack||hit.station;
   if(part)return [external(part)];
   const face=facingSurface(hit.side),pod=workingPodOn(items,face);
   if(hit.pod)return pod?[external(pod.id)]:[];
@@ -214,7 +214,7 @@ export function webWeapons(vehicle,items,side) {
 }
 
 export const bodyLaserHit=hit=>hit.laser===true&&!hit.sidecar&&!hit.wheelDamage&&!hit.turret&&!hit.pod&&
-  !hit.pintle&&!hit.searchlight&&!hit.rack&&!hit.station&&!hit.carrier&&!hit.rider&&!hit.bedBox&&!hit.interior&&!hit.personalBurst;
+  !hit.pintle&&!hit.foil&&!hit.searchlight&&!hit.rack&&!hit.station&&!hit.carrier&&!hit.rider&&!hit.bedBox&&!hit.interior&&!hit.personalBurst;
 
 // A new screen can cut one line of a split salvo while another stays clear.
 // All hits of a rocket, including its burst, use its own guiding line.
