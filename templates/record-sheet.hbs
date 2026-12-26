@@ -575,6 +575,17 @@
       {{/each}}</ul>
     </section>
     {{/if}}
+    {{#if catalogFittings.length}}
+    <section class="ba-panel"><h2>Vehicle fittings</h2>
+      <ul class="ba-list">{{#each catalogFittings}}
+        <li><strong>{{name}}</strong>{{#if note}}<span>{{note}}</span>{{/if}}
+          {{#unless ../encounterActive}}{{#if job}}
+            <button type="button" data-action="catalogFitting" data-job="{{job}}" data-item-id="{{id}}">{{action}}</button>
+          {{/if}}{{/unless}}
+        </li>
+      {{/each}}</ul>
+    </section>
+    {{/if}}
     {{#if fireInsulation.length}}<section class="ba-panel"><h2>Fire insulation</h2><p>A jacket around one part: $150 and 25 lb for each space of the part, and one space of its own. The part takes no damage from a vehicle fire and half from flame weapons; an insulated weapon cannot set the vehicle alight or make it explode. A part has insulation or component armor, not both.</p><ul class="ba-list">{{#each fireInsulation}}<li><strong>{{name}}</strong><span>{{#if insulated}}insulated{{else}}not insulated{{/if}}</span>{{#unless ../encounterActive}}{{#if insulated}}<button type="button" data-action="configureFireInsulation" data-item-id="{{id}}" data-insulated="false">Remove insulation</button>{{else}}<button type="button" data-action="configureFireInsulation" data-item-id="{{id}}" data-insulated="true">Fit insulation</button>{{/if}}{{/unless}}</li>{{/each}}</ul></section>{{/if}}
     {{#if componentArmor.length}}<section class="ba-panel"><h2>Component armor</h2><p>Armor around one part: $5 and 2 lb a point for each space of the part, and one space of its own. It is lost before the part is damaged. Each mount takes one armored weapon, or one linked set of identical weapons: every weapon of the set gets the same points, the set is priced by its total space, and its armor takes one space.</p><ul class="ba-list">{{#each componentArmor}}<li><strong>{{name}}</strong><span>{{#if fitted}}{{left}} of {{fitted}} points left{{else}}none fitted{{/if}}</span>{{#unless ../encounterActive}}<label>Armor points (0 to {{max}})<input type="number" min="0" max="{{max}}" step="1" value="{{fitted}}" data-component-armor data-input="componentArmor_{{id}}"></label><button type="button" data-action="configureComponentArmor" data-item-id="{{id}}">Save component armor</button>{{#if set}}<button type="button" data-action="configureComponentArmor" data-item-id="{{id}}" data-linked="true">Save for all {{set}} identical linked weapons</button>{{/if}}{{/unless}}</li>{{/each}}</ul></section>{{/if}}
     {{#if wheelguards.length}}<section class="ba-panel"><h2>Wheel guards</h2><ul class="ba-list">{{#each wheelguards}}<li><strong>{{name}}</strong><span>{{corner}} · {{remaining}}</span>{{#unless ../encounterActive}}<label>Guarded wheel position<select data-guard-corner data-input="guardCorner_{{id}}">{{#each positions}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>{{#unless decoy}}<label>Installed guard armor<input type="number" min="0" step="1" value="{{plastic}}" data-guard-plastic data-input="guardPlastic_{{id}}"></label><label>Installed guard metal<input type="number" min="0" step="1" value="{{metal}}" data-guard-metal data-input="guardMetal_{{id}}"></label>{{/unless}}<button type="button" data-action="configureWheelguard" data-item-id="{{id}}">Save wheel guard construction</button>{{/unless}}</li>{{/each}}</ul></section>{{/if}}

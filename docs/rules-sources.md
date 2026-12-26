@@ -4,6 +4,35 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Pickup, turret and vehicle gun fittings (#27)
+
+The 2035 Catalog (1985), printed p. 26, prices enclosing a pickup at $500 and
+200 lb. We treat this as the complete conversion price and match the shell to
+the vehicle's plastic armor finish using the usual multipliers. Its value and weight
+follow the current finish. The pickup retains its frame, chassis and suspension
+costs. Both bodies have a 6,500 lb base load limit. On success it uses the camper
+body for cargo protection, 17 interior spaces, seven cargo spaces and armor at
+$30 and 14 lb per plain point (also Classic 2014, p. 48). The new rates apply
+to design value and future purchases. Conversion preserves paid armor and damage.
+
+Printed p. 24 distinguishes buying a universal mount ($1,000 extra) from
+converting an installed turret or rocket platform ($1,500 total). We value
+the fitted hardware as on a new mount and charge the remaining $500 as labor.
+The existing 90° elevation check applies. The restriction on gunner-occupied
+turrets remains. Sidecar frames with integral mounts use separate body choices.
+
+The 2036 Catalog Update (1986), printed p. 32, adds suppression to the machine
+gun and rotary machine gun at half the unloaded gun price, with no added mass
+or space. The fitting leaves weapon and ammunition identity intact. A shot
+reports maximum sound and flash distances of one inch and half an inch
+respectively. Players judge individual observers at the table. The range note is public.
+Weapon declarations and chat recipients stay the same. We apply the
+usual 10% campaign surcharge when adding a suppressor after construction.
+A salvaged gun retains its suppressor. The inventory sale uses the combined
+hardware price before the usual repair deduction and half-value calculation
+(Classic 2014, p. 52). Neither ammunition nor installation charges contribute.
+All three jobs use the campaign accessory installation procedure.
+
 ## Rocket boosters and jump jets
 
 Compendium, second edition (1990), pp. 89 and 91. A land vehicle buys a charge in 10 lb steps at $50 a step.
@@ -223,7 +252,9 @@ sheet presentation only, since clients can receive the underlying records.
 Use the usual turret target. One status point records whether the imitation is still
 there. The first damaging hit removes it from view along with its ports. The guns stay
 on the equipment list for bookkeeping. Even simultaneous shots at the same decoy
-leave the roof intact. See `tests/fake-turret.test.mjs`.
+leave the roof intact. Enemy fire still causes the usual handling hazard (Classic,
+printed p. 15). A grouped volley uses its combined damage once. See
+`tests/fake-turret.test.mjs`.
 
 ## Fake weapon
 
