@@ -55,7 +55,7 @@ test("the launcher and its magazine are loaded in firing order, and paid grenade
 });
 
 test("on foot it fires the next grenade from its deployed tripod with Gunner skill, past a hand weapon's range",async()=>{
-  const {p,item}=await gunner();p.system.campaign.skills=[{key:"gunnery",level:2},{key:"handgunner",level:5}];
+  const {p,item}=await gunner();p.system.gunnery=2;p.system.campaign.skills=[{key:"handgunner",level:5}];
   await assert.rejects(command("fireTripod",p,{itemId:item.id}),error=>error.message===TRIPOD_LAUNCHER_FIRE);
   assert.equal(tripodFireBlocker({person:p,weapon:item,items:p.items,state:saved,actors:game.actors}).reason,TRIPOD_LAUNCHER_FIRE);
   assert.match(await fire(p,item,{y:30}),/launched smoke grenade \(to hit 7/);
