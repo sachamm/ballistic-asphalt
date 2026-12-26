@@ -13,7 +13,7 @@ import {wornArmoredVest,wornFlakJacket,personalInterception} from "../rules/pers
 import {wornPortableKit,fieldRadioItem,packBatteryItem,backUnitStrikeOn,batteryFireChecks} from "../rules/personal-gear.mjs";
 import {activeTripodShield,tripodShieldInterception} from "../rules/personal-tripods.mjs";
 import {activeRiotShield,riotShieldInterception} from "../rules/riot-shield.mjs";
-import {activePortableFlamethrower,pftInterception,PFT_STRIKE_MAX} from "../rules/anti-aircraft-pft.mjs";
+import {activePortableFlamethrower,pftInterception,pftExplosionHeading,PFT_STRIKE_MAX} from "../rules/anti-aircraft-pft.mjs";
 import {stepDone,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 import {drivenVehicle} from "./driver-injury.mjs";
 import {savePerson,tryPerson} from "./person-update.mjs";
@@ -21,7 +21,7 @@ const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
 
-export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,fromFront=false,vehicleEffect="full",kitInterceptionDie,pftInterceptionDie,pftExplodeDie,jacketInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,riotShieldInterceptionDie,pose=null,progress=null,inputs=null}={}) {
+export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,fromFront=false,vehicleEffect="full",kitInterceptionDie,pftInterceptionDie,pftExplodeDie,pftHeading=null,onPftExplode=null,jacketInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,riotShieldInterceptionDie,pose=null,progress=null,inputs=null}={}) {
   finite(amount,"Injury",{min:0,integer:true});
   // The person as the injury is worked out from, before any wait (stepBase).
   const base=progress?stepBase(person,target=>[inputs?.(target)??null,target.system.onFoot??null,target.system.pedestrian?.encounter??null]):null;
@@ -117,7 +117,12 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   const worn=person.items.get(person.system.wornArmor);
   if(worn?.system.kind==="personalArmor")change(worn,{"system.durability.value":result.armor});
   await stepUpdate(person,progress,step,{"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(down?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{}),...(gear.size?{items:[...gear].map(([id,paths])=>itemChange(id,paths))}:{})},`${person.name}: the injury`,undefined,base);
-  return `${person.name}: ${shieldReport?`${shieldReport}; `:""}${riotShieldReport?`${riotShieldReport}; `:""}${kitReport?`${kitReport}; `:""}${pftReport?`${pftReport}; `:""}${jacketReport?`${jacketReport}; `:""}${vestReport?`${vestReport}; `:""}${suitReport?`${suitReport}; `:""}${physicalImpact&&person.system.bodyArmorType==="impact"&&!bypassArmor?`impact-adjusted injury ${protectedHit.amount}; `:""}${protectionRoll!==null?`armor fire protection 1d6 ${protectionRoll}, ${protectedHit.amount?"exposed":"protected"}; `:""}${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.`;
+  let pftSmokeReport="";
+  if(pftExploded&&onPftExplode) {
+    const heading=pftHeading??pftExplosionHeading((await new Roll("1d6").evaluate()).total);
+    pftSmokeReport=await onPftExplode(person,heading,state)??"";
+  }
+  return `${person.name}: ${shieldReport?`${shieldReport}; `:""}${riotShieldReport?`${riotShieldReport}; `:""}${kitReport?`${kitReport}; `:""}${pftReport?`${pftReport}; `:""}${jacketReport?`${jacketReport}; `:""}${vestReport?`${vestReport}; `:""}${suitReport?`${suitReport}; `:""}${physicalImpact&&person.system.bodyArmorType==="impact"&&!bypassArmor?`impact-adjusted injury ${protectedHit.amount}; `:""}${protectionRoll!==null?`armor fire protection 1d6 ${protectionRoll}, ${protectedHit.amount?"exposed":"protected"}; `:""}${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.${pftSmokeReport}`;
 }
 
 export async function expireMedical(state) {
@@ -131,12 +136,12 @@ export async function expireMedical(state) {
   return reports;
 }
 
-export async function medicalAction(patient,action,payload,state,user,roll) {
+export async function medicalAction(patient,action,payload,state,user,roll,{onPftExplode=null}={}) {
   if(patient?.type!=="driver"||!patient.testUserPermission(user,"OWNER"))throw new Error("Own the character record to record treatment.");
   if(!user.isGM)throw new Error("The GM resolves injuries, treatment access and recovery time.");
   if(action==="injurePerson") {
     const kind=choice(payload.kind??(payload.physicalImpact?"impact":"ordinary"),["ordinary","impact","environmentalFire","vehicleFire","flamethrower"],"personal injury kind");
-    return injurePerson(patient,payload.amount,state,{bypassArmor:payload.bypassArmor===true,physicalImpact:kind==="impact",vehicleFire:kind==="vehicleFire",environmentalFire:kind==="environmentalFire",flamethrower:kind==="flamethrower",weaponHit:["ordinary","flamethrower"].includes(kind),cause:`GM ${kind}`});
+    return injurePerson(patient,payload.amount,state,{bypassArmor:payload.bypassArmor===true,physicalImpact:kind==="impact",vehicleFire:kind==="vehicleFire",environmentalFire:kind==="environmentalFire",flamethrower:kind==="flamethrower",weaponHit:["ordinary","flamethrower"].includes(kind),onPftExplode,cause:`GM ${kind}`});
   }
   const medical=copy(patient.system.medical);
   if(action==="endResponsiveness") {

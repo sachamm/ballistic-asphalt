@@ -263,3 +263,73 @@ test("outer-layer absorption prevents PFT explosion and smoke; empty PFT takes D
   assert.equal(emptyCarrier.system.health.value,2,"wearer took 1 overflow damage and survived");
   assert.equal(scene.drawings.contents.length,drawingsBefore,"empty PFT produces no explosion smoke cloud");
 });
+
+test("Codex P2 regressions: direct-hit pedestrian keeps burst hit, vehicle burst centers on perimeter impact, and GM injurePerson lays PFT explosion smoke",async()=>{
+  allow();
+  const shooter=driver("AA Shooter"),targetPed=driver("DirectPed"),pilot=driver("BusPilot"),nearFront=driver("NearFront"),farRear=driver("FarRear"),gmFlamer=driver("GmFlamer");
+  shooter.system.campaign={general:0,fundsBase:5000,ledger:{},ledgerVersion:1,prestige:0,months:0,skillPoints:[],skills:[{key:"handgunner",level:4}],log:[]};
+  const car=vehicle("WideCar",pilot);
+  car.system.armor.left={value:40,max:40,metal:0,metalMax:0};
+  game.actors.push(shooter,targetPed,pilot,car,nearFront,farRear,gmFlamer);
+
+  await command("setupPersonal",shooter,{preset:"antiAircraftMissile"});
+  const aa1=shooter.items.at(-1);
+  await command("setupPersonal",gmFlamer,{preset:"portableFlamethrower"});
+  const gmPft=gmFlamer.items.at(-1);
+
+  token(shooter,100,200,0);
+  const directPedTok=token(targetPed,300,200,0);
+  const gmFlamerTok=token(gmFlamer,100,500,0);
+  canvas.scene=scene;
+  await command("start");
+  await command("pedestrianPace",targetPed,{pace:"stationary"});
+  await command("pedestrianPace",gmFlamer,{pace:"stationary"});
+  await command("finishPedestrianMove",shooter);
+  await command("finishPedestrianMove",targetPed);
+  await command("finishPedestrianMove",gmFlamer);
+
+  // 1. Direct hit on pedestrian retains BOTH direct hit AND burst hit in state.pending
+  fixedRoll(6);
+  const pedShot=await command("personalAttack",shooter,{itemId:aa1.id,targetUuid:directPedTok.uuid});
+  assert.match(pedShot,/Burst:/);
+  const pendingPed=game.settings.get("ballistic-asphalt","encounter").pending.filter(h=>h.actorUuid===targetPed.uuid);
+  assert.equal(pendingPed.length,2,"directly hit pedestrian receives both direct hit and burst hit");
+
+  // 2. GM injurePerson command exploding a PFT places the random smoke cloud too
+  const drawingsBefore=scene.drawings.contents.length;
+  const gmRolls=[1,1,3];let gi=0;
+  globalThis.Roll=class{constructor(f){this.formula=f;}async evaluate(){const v=gmRolls[gi++]??1;this.total=v;this.dice=[{results:[{result:v,active:true}]}];return this;}};
+  const gmReport=await command("injurePerson",gmFlamer,{amount:1,kind:"ordinary"});
+  assert.match(gmReport,/explodes fatally/);
+  assert.match(gmReport,/Random smoke cloud placed at 60°/);
+  assert.equal(gmPft.system.durability.value,0);
+  assert.equal(scene.drawings.contents.length,drawingsBefore+1,"GM injurePerson places explosion smoke cloud");
+  assert.equal(scene.drawings.contents.at(-1).rotation,60);
+
+  // 3. Vehicle burst centers on perimeter impact point (not center)
+  // Car at x=400 (center x=4.25", left edge x=4.0", right edge x=4.5"), shooter at x=100 (left side -> strikes left edge x=4.0").
+  // NearFront at x=210 (center x=2.35", 1.65" from left edge <= 2" burst, 1.90" from center -> hit),
+  // FarRear at x=615 (center x=6.40", 2.40" from left edge > 2" burst, whereas only 2.15" from center -> NOT hit!).
+  await command("next"); // clear pending
+  await command("end");
+  const shooter2=driver("AA Perimeter");
+  shooter2.system.campaign={general:0,fundsBase:5000,ledger:{},ledgerVersion:1,prestige:0,months:0,skillPoints:[],skills:[{key:"handgunner",level:4}],log:[]};
+  game.actors.push(shooter2);
+  await command("setupPersonal",shooter2,{preset:"antiAircraftMissile"});
+  const aa2=shooter2.items.at(-1);
+  token(shooter2,100,800,0);
+  const carTok=token(car,400,800,0);
+  token(nearFront,200,800,0); // 1.75" from left edge (inside 2" from perimeter, would be >2" from center x=4.25!)
+  token(farRear,600,800,0);   // 2.25" from left edge (outside 2" from perimeter, would be <=2" from center x=4.25!)
+  await command("start");
+  await command("pedestrianPace",nearFront,{pace:"stationary"});
+  await command("pedestrianPace",farRear,{pace:"stationary"});
+  await command("finishPedestrianMove",shooter2);
+  await command("finishPedestrianMove",nearFront);
+  await command("finishPedestrianMove",farRear);
+  fixedRoll(6);
+  await command("personalAttack",shooter2,{itemId:aa2.id,targetUuid:carTok.uuid,side:"left"});
+  const pendingVeh=game.settings.get("ballistic-asphalt","encounter").pending;
+  assert.ok(pendingVeh.some(h=>h.actorUuid===nearFront.uuid),"pedestrian within 2 inches of struck perimeter is hit by burst");
+  assert.ok(!pendingVeh.some(h=>h.actorUuid===farRear.uuid),"pedestrian past 2 inches from struck perimeter (even if within 2 inches of center) is not hit");
+});

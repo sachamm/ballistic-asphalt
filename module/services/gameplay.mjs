@@ -2221,6 +2221,13 @@ async function injuryProtection(person,amount,options,dice=roll) {
 // protection: one already kept with an earlier step (the sidecar's damage).
 // recovery: what the GM applies by hand on a stop (a sidecar's names its hazard).
 // aboard: whether a sidecar passenger is still in the seat (checked with the protection).
+async function layDirectPftExplosionSmoke(person,heading,state) {
+  const token=encounterCounters(person,state)[0]??game.scenes?.contents?.flatMap(s=>s.tokens?.contents??[]).find(t=>t.actor?.uuid===person.uuid);
+  if(!token?.parent)return " Explosion smoke cloud could not be placed (no scene counter).";
+  const field=flameSmokeField(token,{bearing:heading,center:tokenPose(token).pose},state);
+  const {placed}=await placeField(field,state);
+  return placed?` Random smoke cloud placed at ${heading}°.`:` Explosion smoke cloud could not be placed.`;
+}
 async function placePftExplosionSmoke(person,kept,state,progress) {
   const smokeStep=`pftSmoke-${person.id}`;
   if(progress&&stepResult(progress,smokeStep))return "";
@@ -3769,7 +3776,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(OBSTACLE_ACTIONS.includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
   if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch","lookForCover"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones,collisionDeps:pedestrianDeps});
-  if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll);
+  if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll,{onPftExplode:layDirectPftExplosionSmoke});
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
   owned(actor,user);
   const state=encounter();

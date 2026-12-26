@@ -21,8 +21,8 @@ import {sceneCloudVolumes} from "./cloud-lines.mjs";
 import {climbRange,lowestPoint} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {finite,choice} from "../rules/validation.mjs";
-import {inArc,targetBearing} from "../rules/geometry.mjs";
-import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,outOfArc} from "../rules/line-of-fire.mjs";
+import {inArc,targetBearing,movementPreview} from "../rules/geometry.mjs";
+import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,outOfArc,reachesCounter} from "../rules/line-of-fire.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {handOpening,roofPerson,targetRoofPerson} from "../rules/convertible-top.mjs";
 import {targetRider} from "./cycles-trikes.mjs";
@@ -198,7 +198,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   };
   const planned=plan(state),planKey=({shot,carry})=>JSON.stringify([shot,carry].map(entry=>entry&&{...entry,target:entry.target?.uuid,lightTarget:entry.lightTarget?.id,rackTarget:entry.rackTarget?.id,stationTarget:entry.stationTarget?.id,carrierTarget:entry.carrierTarget?.id}));
   // Every die is rolled before anything is written.
-  const strike=async({person,part,roofTarget,rider,side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,distance,crossed,fromFront,modifiers,automaticHit,sidecarSplit,travelHeading,target,toHit,second})=>{
+  const strike=async({person,part,roofTarget,rider,side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,distance,ray,crossed,fromFront,modifiers,automaticHit,sidecarSplit,travelHeading,target,toHit,second})=>{
     let result,guideNote="";
     if(data.laserGuided) {
       const spotterBeam=hasPersonalGuidanceBeam(state,target.uuid,key);
@@ -220,8 +220,10 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       hit={actorUuid:roofTarget??target.actor.uuid,weapon:true,side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(portableFlamethrowerItem(weapon)?{flamethrower:true}:{}),...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
     }
     if(result.hit&&antiAircraftMissileItem(weapon)&&burstHits) {
-      const burst=await burstHits(source.parent,second,ANTI_AIRCRAFT_BURST_RADIUS,state,{levels:blastLevels(levelOf(target)),ignoreOriginVehicle:!person});
-      extraHits=burst.hits.filter(entry=>entry.actorUuid!==target.actor.uuid);
+      const hitDist=!person?reachesCounter(ray,{...tokenPose(target),pose:second}):NaN;
+      const burstPoint=!person&&Number.isFinite(hitDist)?movementPreview(ray,{distance:hitDist}):second;
+      const burst=await burstHits(source.parent,burstPoint,ANTI_AIRCRAFT_BURST_RADIUS,state,{levels:blastLevels(levelOf(target)),ignoreOriginVehicle:!person});
+      extraHits=burst.hits;
       if(burst.reports.length)burstNote=` Burst: ${burst.reports.join("; ")}.`;
     }
     const rollText=result.guided?(result.beam?`guided 2d6 ${result.dice} vs ${result.required}: ${result.hit?"hit":"miss"}`:"no guidance beam: miss"):automaticHit?"automatic point-blank hit":`2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"hit":"miss"}`;
