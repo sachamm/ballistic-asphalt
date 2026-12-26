@@ -16,7 +16,7 @@ import {pedestrianTerrainAt,waterStepEffect,ditchesLeft,ditchStepRefusal,WATER_N
 export const WALK_STEP=0.25;
 const EDGE=1e-8;
 // Terrain kinds a walked cycle can cross freely; debris, loose obstacles and curbs resolve through the cycle's zone pass.
-export const WALK_CYCLE_PASSABLE=Object.freeze(["paved","shoulder","gravel","offroad","slope","banked","ramp","climb","debris","obstacle","curb"]);
+export const WALK_CYCLE_PASSABLE=Object.freeze(["paved","shoulder","gravel","offroad","slope","banked","ramp","climb","debris","obstacle","curb","woods","brush","ceiling"]);
 // The square falls in the phase of the movement chart's 2.5 mph row.
 export const walkingPhase=state=>movementSchedule(CYCLE_PUSH_SPEED*4)[state.phase-1]>0;
 
@@ -70,6 +70,7 @@ export function walkedCycleTerrainRefusal(regions,path,shape) {
     if(kind==="fixedObstacle")return `${name} is in the way; a cycle can't be walked through a fixed obstacle.`;
     if(kind==="crashBarrier")return `${name} is in the way; a cycle can't be walked through a crash barrier.`;
     if(kind==="bunker")return `${name} is a pedestrian bunker; a cycle can't be walked into it.`;
+    if(kind==="hole"||kind==="pit")return `${name} is an open ${kind==="hole"?"hole":"pit"}; a cycle can't be walked across it.`;
     return `${name} is in the way; a cycle can't be walked across it.`;
   }
   return null;

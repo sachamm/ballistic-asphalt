@@ -5,6 +5,7 @@ import {TERRAIN_REGION_KINDS,obstacleDmLabel,DEFAULT_OBSTACLE_DM,ditchCrossingRe
 import {choice,finite} from "./validation.mjs";
 import {launchAngleProblem,MAX_FALL_INCHES} from "./jumping.mjs";
 import {slopeMph} from "./slope.mjs";
+import {ceilingDp} from "./atlas-terrain.mjs";
 import {CLIMBING_TASKS} from "./characters.mjs";
 import {sweptPoses,normalizeAngle,counterCorners,counterPoint} from "./geometry.mjs";
 
@@ -60,9 +61,12 @@ export function terrainRegionData(raw) {
   // the map, and the mph a turn it takes from a climbing vehicle and gives a descending one (the printed 5 when
   // none is given).
   if(kind==="slope") {
+    if(raw.steepSideways!==undefined&&typeof raw.steepSideways!=="boolean")throw new RangeError("Steep sideways slope must be true or false.");
     const direction=finite(raw.direction,"Downhill direction (degrees)",{min:0,max:360});
-    return {kind,direction:direction===360?0:direction,mph:slopeMph(raw.mph)};
+    return {kind,direction:direction===360?0:direction,mph:slopeMph(raw.mph),...(raw.steepSideways===true?{steepSideways:true}:{})};
   }
+  // #311: shootable ceiling (Road Atlas 3, p. 48): 5 DP single-attack threshold by default.
+  if(kind==="ceiling")return {kind,dp:ceilingDp(raw.dp)};
   return {kind};
 }
 

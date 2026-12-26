@@ -8,6 +8,10 @@ import {normalizeAngle} from "./geometry.mjs";
 import {finite} from "./validation.mjs";
 
 export const SLOPE_SOURCE=Object.freeze({publication:"dueltrack-1986",page:35});
+// Optional extreme-slope sideways rule (Road Atlas 4, p. 48; #311): more than 15° from straight up or down
+// forces an immediate Crash Table 1 roll, and again on each move until aligned or off the slope.
+export const STEEP_SIDEWAYS_SOURCE=Object.freeze({publication:"road-atlases",page:48});
+export const STEEP_SLOPE_MAX_ANGLE=15;
 // The printed change for a steep road. The GM may mark a Region with another whole multiple of 5 mph.
 export const SLOPE_MPH=5;
 export const SLOPE_MPH_MAX=30;
@@ -43,9 +47,22 @@ export function slopeAtPoint(regions,pose) {
   if(!matches.length)return null;
   // A Region listed twice is named once.
   const named=[...new Map(matches.map(({id,name})=>[id,{id,name}])).values()];
-  const settings=new Set(matches.map(region=>`${normalizeAngle(region.direction)}|${slopeMph(region.mph)}`));
+  const settings=new Set(matches.map(region=>`${normalizeAngle(region.direction)}|${slopeMph(region.mph)}|${region.steepSideways===true}`));
   if(settings.size>1)return {conflict:true,regions:named};
-  return {conflict:false,regions:named,direction:normalizeAngle(matches[0].direction),mph:slopeMph(matches[0].mph)};
+  return {conflict:false,regions:named,direction:normalizeAngle(matches[0].direction),mph:slopeMph(matches[0].mph),...(matches[0].steepSideways===true?{steepSideways:true}:{})};
+}
+
+// Smallest angle [0, 90] between a vehicle's long axis and the slope's straight up/down axis (Atlas 4, p. 48).
+export function slopeSidewaysAngle({direction},rotation) {
+  finite(direction,"Downhill direction (degrees)");finite(rotation,"Counter rotation");
+  let diff=Math.abs(normalizeAngle(direction-rotation));
+  if(diff>180)diff=360-diff;
+  return diff>90?180-diff:diff;
+}
+
+// True when a steep-sideways slope Region catches a counter turned more than 15 degrees off straight up or down.
+export function steepSlopeSideways(slope,rotation) {
+  return Boolean(slope?.steepSideways)&&slopeSidewaysAngle(slope,rotation)>STEEP_SLOPE_MAX_ANGLE+1e-9;
 }
 
 // The speed after one turn on the slope. `speed` is signed (negative in reverse) and `rotation` is the counter's

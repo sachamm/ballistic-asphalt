@@ -26,7 +26,15 @@ export const TERRAIN_REGION_KINDS = [
   // #28: a steep road that changes speed each turn (Dueltrack 1986 p. 35).
   "slope",
   // #15: something to climb that has no other terrain effect; it only holds a climb grade (Classic p. 40).
-  "climb"
+  "climb",
+  // #311: optional road-atlas terrain (off by default behind the Road Atlases world setting):
+  // dense wet woods (Atlas 3 p. 46), light brush (Atlas 6 p. 46), road hole (Atlas 1 p. 25),
+  // pool/pit edge (Atlas 4 p. 50), and shootable ceiling (Atlas 3 p. 48).
+  "woods",
+  "brush",
+  "hole",
+  "pit",
+  "ceiling"
 ];
 
 export const HIT_LOCATIONS = ["front", "rear", "left", "right", "top", "underbody"];

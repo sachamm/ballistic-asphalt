@@ -12,7 +12,8 @@ import {explosiveRound,metalLossThreshold,EXPLOSIVE_ROUND_RADIUS} from "../rules
 import {beamPowerWorking} from "../rules/equipment.mjs";
 import {personalLoad,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
-import {personalVision} from "../rules/personal-vision.mjs";
+import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
+import {vegetationShotEffect} from "./atlas-terrain.mjs";
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
@@ -316,7 +317,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
       const poses = new Map(), poseOf = token => {if (!poses.has(token)) poses.set(token, tokenPose(token)); return poses.get(token);};
       // Any part of the target's counter will do: its middle first.
-      const {impact, range, distance, ray, crossedCloud} = chooseLine(carried ? [carried.point] : counterParts(tokenPose(target)), spot => {
+      const {impact, range, distance, ray, crossedCloud, vegetation} = chooseLine(carried ? [carried.point] : counterParts(tokenPose(target)), spot => {
         // Arc and range go by the spot itself; the line ends a hair inside the counter.
         const impact = carried ? spot : justInside(spot, second), range = carried?.range ?? lineLength(muzzle, spot), distance = climbRange(source, target, range);
         if (firingSide && !carried && !inArc(first, spot, firingSide)) {
@@ -336,7 +337,10 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         // Issue #225: traced in 3D, from a pedestrian's 5 ft (a tripod fired from a vehicle shoots from half its height, #37) to the target point.
         const crossedCloud = cloudLineDistance({...first, ...muzzle, z: lowestPoint(source) + firingHeight({pedestrian: !carrier, vehicle: carrier})}, {...second, ...impact, z: lowestPoint(target) + targetHeight({pedestrian: person, part, vehicle: target.actor})}, clouds);
         if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke, paint or gas cloud blocks this laser.");
-        return {impact, range, distance, ray, crossedCloud};
+        const irGoggles = wornVision(actor).some(item => visionFeatures(item.system.personalVision).infrared && !item.system.painted);
+        const vegetation = vegetationShotEffect(source, muzzle, impact, {laser: energy, radarOrIr: irGoggles, tokenPose});
+        if (vegetation.blocked) throw new Error(vegetation.blocked);
+        return {impact, range, distance, ray, crossedCloud, vegetation};
       });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
       const long = !person && isLongBody(target.actor.system.design.body) ? longAim(second, first, counterLayout(target.actor.system.design.body, tokenPose(target).length, tokenPose(target).width, target.actor.system.design.bed), carried ? undefined : payload.side) : null;
@@ -384,6 +388,8 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint - cloudMeasures,
         other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" ? (long ? long.modifier : inArc(second, first, side) ? 0 : -2) : 0) + (projectedSpikes ? -4 : 0)
       });
+      if (vegetation?.rangeModifier !== null && vegetation?.rangeModifier !== undefined) modifiers.range = vegetation.rangeModifier;
+      if (vegetation?.brushModifier) modifiers.brush = vegetation.brushModifier;
       if (waterTire) modifiers.water = waterTire;
       // Classic p. 37: only universal turrets and hand weapons escape the limit on
       // steep shots, so a tripod's vehicular weapon keeps it.

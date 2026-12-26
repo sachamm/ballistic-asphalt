@@ -14,7 +14,8 @@ import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainM
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {slickDamage} from "../rules/racing-slicks.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
-import {slopeAtPoint,SLOPE_SOURCE} from "../rules/slope.mjs";
+import {slopeAtPoint,SLOPE_SOURCE,STEEP_SIDEWAYS_SOURCE} from "../rules/slope.mjs";
+import {ATLAS_TERRAIN_KINDS,ROAD_ATLAS_SOURCE} from "../rules/atlas-terrain.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
@@ -587,6 +588,8 @@ async function writeTerrainRegion(region,data,{before,confirm,operation,also}) {
     terrain=admission.terrain;
     // A steep road comes from a publication the world may hide (#28). A saved tag stays; only a new save is refused.
     if(terrain.kind==="slope")requireAllowedSource("A steep road",SLOPE_SOURCE,worldPublications());
+    if(terrain.kind==="slope"&&terrain.steepSideways)requireAllowedSource("Steep-slope sideways checks",STEEP_SIDEWAYS_SOURCE,worldPublications());
+    if(ATLAS_TERRAIN_KINDS.includes(terrain.kind))requireAllowedSource(`Road-atlas terrain (${terrain.kind})`,ROAD_ATLAS_SOURCE,worldPublications());
   }
   if(terrainTagRecord(region)!==before)throw new Error(TERRAIN_CHANGED);
   // Replace the whole flag: a merging update would keep another kind's values.

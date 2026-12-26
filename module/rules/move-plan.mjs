@@ -16,6 +16,7 @@ import {jumpTravel,splitTravel,vehicleMet} from "./fall-contact.mjs";
 import {blindedManeuverDifficulty} from "./searchlights.mjs";
 import {sceneTerrainRegions,waterUnder,waterManeuverRefusal,WATER_MANEUVER_CAP} from "./terrain-scene.mjs";
 import {rubbleEntered,vehicleRubbleRefusal} from "./rubble-vehicles.mjs";
+import {woodsUnder,woodsSpeedRefusal,WOODS_MAX_SPEED} from "./atlas-terrain.mjs";
 import {surfaceAlong,straddleDifficulty} from "./surface-footprint.mjs";
 import {bankAtPoint,BANKED_MANEUVERS} from "./banking.mjs";
 
@@ -24,7 +25,7 @@ import {bankAtPoint,BANKED_MANEUVERS} from "./banking.mjs";
 export class MovePlanRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
-export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,support=null,elevation=0,height,reversed=false,slick=false,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false,reflexes},payload) {
+export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,atlasAllowed=false,support=null,elevation=0,height,reversed=false,slick=false,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false,reflexes},payload) {
   finite(phase,"Phase",{min:1,max:5,integer:true});
   // Breaking off a forced sideways stop is planned as the bend it is priced as; only its path differs.
   const skid=payload.kind===TURN_INTO_SKID?turnIntoSkid(local.special,geometry.pose.rotation,stamp):null;
@@ -88,6 +89,11 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   if(groundPath&&terrainRegions.length) {
     const rubble=rubbleEntered(groundPath,geometry,sceneRegions);
     if(rubble.length)throw new MovePlanRejection("rubble-entry",vehicleRubbleRefusal(rubble.map(region=>region.name)));
+    // Optional Road Atlas 3 (p. 46) rule (#311): dense wet woods cap vehicle speed at 20 mph.
+    if(atlasAllowed&&Math.abs(speed)>WOODS_MAX_SPEED) {
+      const woods=woodsUnder(sceneRegions,groundPath,geometry);
+      if(woods.length)throw new MovePlanRejection("woods-speed",woodsSpeedRefusal(woods.map(region=>region.name)));
+    }
   }
   // A field marked flush is one this vehicle laid and has not been clear of: lying against it is not being on it.
   const under=(poses,zone)=>zoneContact(poses,geometry.length,geometry.width,zone,zone.flush?-LAID_FLUSH_INSET:0);
