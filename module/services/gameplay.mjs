@@ -3453,6 +3453,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // counter: an update a hook cancels leaves it where it was. The landing
     // pose and scene level are read together, before any later await.
     const landed=payload.kind!=="straight"?(()=>{const end=path.at(-1),saved=tokenPose(token);return Math.hypot(saved.pose.x-end.x,saved.pose.y-end.y)<=savedPositionTolerance(saved.scale)&&Math.abs(((saved.pose.rotation-end.rotation)%360+540)%360-180)<=1e-6?{snapshot:poseSnapshot(token),stamp:tokenStamp(token)}:null;})():null;
+    // The crash state before anything along the move is resolved: a loss of control on the way to an obstacle, or in
+    // the maneuver itself, leaves that obstacle to the GM.
+    const crashAtMove=JSON.stringify(actor.system.turnState?.crash??null);
     // A flight move touches no ground; it is resolved where it lands. Nor does the part of a move spent falling.
     const zoneOutcome={},road=airborne?(travel?.air?await fallContacts(actor,token,travel,state,{what:"jumping"}):crossingNotes(actor,token,path,state,"jump")):await travelContacts(actor,token,travel??{ground:path},state,zoneOutcome,special?.kind==="bootlegger"?{speedAt:()=>BOOTLEGGER_IMPACT_SPEED}:skid?{headingAt:()=>skid.travelHeading}:{});
     // The move itself is saved by now; the encounter save confirms its own write.
@@ -3460,7 +3463,6 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     try{await saveEncounter(state);}
     catch(error){clearPreview();throw amendError(error,text=>`${actor.name}: the move is saved (movement spent and counter moved), but the encounter's record of it was not: ${text.replace(/\.$/,"")}. Do not repeat the move: the GM checks this phase and the road effects along the move first.`,"the encounter save failed (the GM has the reason)");}
     clearPreview();
-    const crashAtMove=JSON.stringify(actor.system.turnState?.crash??null);
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
     const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,travelling,{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(skid?{kind:"bend",angle:Math.min(90,Math.abs(skid.angle))}:payload)})}`:"";
     // A move that reached a fixed obstacle on the ground: the game resolves the crash (issue #22). The maneuver's own
@@ -3474,13 +3476,14 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
       road.push(...crash.reports);
     }
     // The maneuver's own control difficulty is kept with it: a later loss of control on reaching water uses it.
+    // (A move with a drop planned after its ground leg is a ground move once a crash ended it at an obstacle.)
     // A crash the game resolved at an obstacle ends the move there, and with it a special maneuver's first stage:
     // the maneuver is not begun.
     const specialReports=special?(struck?.resolved?[`${actor.name}: the crash at ${zoneOutcome.obstacle.name} ends the maneuver; it is not carried on`]:await beginSpecial(actor,{...special,controlDifficulty:difficulty},state,travelHeadingOf(geometry.pose,actor.system.speed))):[];
     // The surface is settled after this move's maneuver control check, which
     // used the worst surface along the move (#245); the recorded one changes here.
     // A move a hazard stopped on the ground, before its drop, is a ground move and settles its surface.
-    const surfaceReports=airborne||(travel&&!(travel.ground&&zoneOutcome.halted))?[]:await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
+    const surfaceReports=airborne||(travel&&!(travel.ground&&(zoneOutcome.halted||struck?.resolved)))?[]:await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
     // Scene edges (#209), checked along the move's path once it is settled.
     if(!airborne)surfaceReports.push(...await settleEdges(actor,token,{path:struck?.travelled??path,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,roll,hazard:difficulty=>applyControl(actor,difficulty,2,state,travelling)}));
     if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash&&!struck?.resolved) {

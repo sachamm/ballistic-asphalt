@@ -211,7 +211,10 @@ test("a wall that stops the car short of a drop: the edge beyond it is not gone 
   region("Wall",{kind:"fixedObstacle",dp:60},0,440,600,20);
   const source={_id:"w1",c:[0,430,600,430],dir:2,levels:[],move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:1}}};
   scene.walls=new Collection();scene.walls.push({id:"w1",toObject:()=>structuredClone(source)});
+  region("Field",{kind:"offroad"},0,300,600,400);
   const report=await move(1);
   assert.match(report,/Car, head-on with Wall/);assert.doesNotMatch(report,/edge|fall/i);
+  // The move had a drop planned after its ground leg; ended by the crash, it is a ground move and settles its surface.
+  assert.match(report,/road surface Paved to Open country/);
   assert.equal(counter.y,460);assert.equal(car.system.turnState.falling??null,null);
 });
