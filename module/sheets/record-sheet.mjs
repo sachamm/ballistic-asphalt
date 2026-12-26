@@ -74,6 +74,7 @@ import {LONG_FACINGS,TRUCK_FACINGS,bodyFacings,facingLabel,isLongBody,isTruckBod
 import {BACK_TURRET,higherTurret,isTurretMount,vehiclePurchaseMounts} from "../rules/turrets.mjs";
 import {guardsAtPosition,guardPair} from "../rules/wheelguards.mjs";
 import {BUS_BODY_NAMES,OVERSIZED_SOURCE,TRUCK_BED_NAMES,TRUCK_CAB_NAMES,TRUCK_PLANT_NAMES,TRUCKS_OFFERED,busDesignerChoices,isBusBody,isOversizedBody,isTruckCab,isTruckPlant,truckDesignerChoices} from "../rules/oversized.mjs";
+import {SEA_STATES,boatDesignerChoices,boatDraft,isBoatHull,isWaterBody,isWatercraftFrame,watercraftDesignerChoices} from "../rules/boats.mjs";
 import {TIPPER_MAX,tipperTurnsLeft} from "../rules/tipping-bed.mjs";
 import {tireStripped} from "../rules/tires.mjs";
 import {splitAxles,wheelSpec} from "../rules/tire-fit.mjs";
@@ -2031,7 +2032,27 @@ function recordSheet(Base) {
       const oversizedAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:OVERSIZED_SOURCE}}},worldPublications());
       const busChoices=vehicle&&isBusBody(document.system.design.body)?busDesignerChoices(document.system.design):null;
       const truckChoices=vehicle&&isTruckCab(document.system.design.body)?truckDesignerChoices(document.system.design):null;
+      const waterChoices=vehicle&&isBoatHull(document.system.design.body)?boatDesignerChoices(document.system.design):vehicle&&isWatercraftFrame(document.system.design.body)?watercraftDesignerChoices(document.system.design):null;
       const oversizedChoices=busChoices??truckChoices;
+      const boatStatus=vehicle&&isWaterBody(document.system.design.body)?(()=>{
+        const b=document.system.turnState?.boat??{};
+        const seaKey=state.seaState??"calm";
+        const draft=boatDraft(document.system.design.body,{hydrofoils:Boolean(document.system.design.hydrofoils),foilsRaised:Boolean(b.foilsRaised),weightedKeel:Boolean(document.system.design.weightedKeel)});
+        return {
+          draft,
+          foilsRaised:Boolean(b.foilsRaised),
+          waterSpaces:b.waterSpaces??0,
+          floodStage:b.floodStage??"dry",
+          bilgePumpOn:Boolean(b.bilgePumpOn),
+          anchorDeployed:Boolean(b.anchor?.deployed),
+          anchorBottomed:Boolean(b.anchor?.bottomed),
+          seaAnchorDeployed:Boolean(b.seaAnchor?.deployed),
+          aground:Boolean(b.aground),
+          capsized:Boolean(b.capsized),
+          seaState:seaKey,
+          seaLabel:SEA_STATES[seaKey]?.label??"Calm seas"
+        };
+      })():null;
       const hasBedBox=vehicle&&isTruckCab(document.system.design.body)&&document.system.design.bed==="open"&&Boolean(document.system.design.bedBox);
       const armorSections=vehicle&&(document.system.design.sidecar||hasBedBox)?[{value:"body",label:"Vehicle body"},...(document.system.design.sidecar?[{value:"sidecar",label:"Sidecar"}]:[]),...(hasBedBox?[{value:"bedBox",label:"Open-bed armored box (6 base facings)"}]:[])]:[];
       const tipper=vehicle&&active&&isTruckCab(document.system.design.body)&&document.system.design.bed==="tipper"?(()=>{
@@ -2089,6 +2110,8 @@ function recordSheet(Base) {
         movementPreviewStatusId:`${this.id}-movement-preview`,movementPreviewHelpId:`${this.id}-movement-preview-help`,movementPreviewText:this._movementPreviewText(),
         name: document.name,
         notes: document.system.notes,
+        waterChoices,
+        boatStatus,
         reflexEvidence:vehicle?reflexEvidence(document.system):null,
         aerodynamicItem:document.documentName==="Item"&&AERO_KINDS.includes(document.system.kind),
         aeroMetal:document.system.aeroMetal,
