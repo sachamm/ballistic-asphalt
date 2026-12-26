@@ -6622,10 +6622,8 @@ async function detonateMines(actor,payload,state,user,radio=null) {
 }
 
 // One vehicle update (Foundry v14: one database write, all or none); damage and fields follow it.
-async function commitShots(actor,entries,state,{deployment=null,note="",scheduledAuto=false,response=false,contact=false,feed=null}={}) {
-  const contacts=response?[]:incomingFire(entries).map(({defender,attacker})=>({defender,attacker,actor:defender.actor}));
-  const results=entries.map(({shot,rolled})=>resolveShot(actor,feed?{...shot,sharedFeed:feed}:shot,rolled,state)),items=new Map();
-  const hits=orderedLaserHits(entries,results);
+async function saveFiringAction(actor,entries,results,state,{deployment,note,scheduledAuto,feed}) {
+  const items=new Map();
   const merge=(id,patch)=>{const item=items.get(id)??{_id:id};for(const [path,value] of Object.entries(patch))setPatch(item,path,value);items.set(id,item);};
   for(const result of results) {
     const data=result.weapon.system;
@@ -6669,6 +6667,17 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
     }
   }
   await saveVehicle(actor,update,units);
+  return note;
+}
+async function commitShots(actor,entries,state,{deployment=null,note="",scheduledAuto=false,response=false,contact=false,feed=null}={}) {
+  const contacts=response?[]:incomingFire(entries).map(({defender,attacker})=>({defender,attacker,actor:defender.actor}));
+  const results=entries.map(({shot,rolled})=>resolveShot(actor,feed?{...shot,sharedFeed:feed}:shot,rolled,state));
+  const hits=orderedLaserHits(entries,results);
+  // A missile arrives on its own. Launch already paid for it and cleared sustained fire.
+  // Repeating that write can return undefined in Foundry or overwrite a later firing action.
+  if(!(entries.length===1&&entries[0].shot.missile)) {
+    note=await saveFiringAction(actor,entries,results,state,{deployment,note,scheduledAuto,feed});
+  }
   // From here the vehicle update has landed: every failure keeps that status.
   // What this vehicle's shots were aimed at and hit is its own work, or its gunner's (issue #590).
   entries.forEach(({shot},index)=>{
