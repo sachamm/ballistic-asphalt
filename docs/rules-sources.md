@@ -15023,3 +15023,71 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 
 Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/folding-stock.mjs`. Service:
 `module/services/folding-stock.mjs`. Tests: `tests/hollow-point-folding-stock.test.mjs`.
+
+
+## Car trailers, hitches and towing (Compendium, second edition, 1990, pp. 11, 16–17, 29, 58–59; issue #28)
+
+All thirteen car trailer bodies are gated behind `TRAILERS_OFFERED = false` in
+`module/rules/car-trailers.mjs` until live Foundry v14 verification passes on
+`#186` (matching `BUSES_OFFERED`, `TRUCKS_OFFERED` and `DRAG_RACERS_OFFERED`).
+Numbers verified from the scanned pages (`012.png`, `017.png`–`020.png`,
+`030.png`, `059.png`–`060.png`).
+
+- **Thirteen car trailer bodies:** mini cargo trailer (`trailerMini`, 2
+  motorcycle tires, 3.75 ft / 1/4" counter, small-car target size) and 6', 10',
+  15', 20', 25' and 30' box and flatbed trailers (car tires: 2 wheels on 6'–10',
+  4 wheels on 15'–20', 8 wheels on 25'–30'; 20'+ trailers use 10 armor
+  locations and +2 side target size; 20'+ box trailers may mount two turrets
+  with higher/lower arc blocking). Trailers have no power unit and no required
+  driver.
+- **Chassis and tongue DP:** Light chassis decreases and Heavy chassis
+  increases base tongue DP by 50% rounded down (so base 1 stays 1 on Light);
+  Extra-Heavy doubles tongue DP.
+- **Van conversions (`trailerConversion`):** Chilled (`reefer`, +60% cost,
+  +15% weight rounded up, -15% spaces rounded up), Tanker (`tanker`, +150%
+  cost, +60% weight rounded up, -15% spaces rounded up; requires at least 20
+  plastic or 4 metal armor per facing; leaks 1 space/mile per 5 plastic points
+  under 20), and Dumper (`dumper`, +75% cost, 2x weight, unchanged spaces, max
+  1/6 spaces of weapons, no top armor, no turret). Refused on flatbeds.
+- **Flatbed trailers:** underbody armor only (1 location on 6'–15', 2 on
+  20'–30'); weapons require an optional 4-space rear armored box (`bedBox`, $9
+  and 5 lb per armor point in the trailer's armor material/finish, 6 base
+  facings).
+- **Towing hitches, releases and hitch armor (`design.hitch`,
+  `design.hitchRelease`, `design.hitchArmor`):** Light ($250 / 10 lb / 2,000 lb
+  load / 1 DP), Standard ($350 / 20 lb / 6,000 lb / 1 DP), Heavy ($500 / 30 lb
+  / 12,000 lb / 2 DP), and Extra-Heavy ($650 / 40 lb / 20,000 lb / 3 DP).
+  Explosive release (+$400, breaks hitch on trigger) or quick release (+$900,
+  reusable); triggering in play (`releaseTrailer`) uses a firing action. Hitch
+  armor ($15 and 4 lb/pt in the towing vehicle's armor type, max 40 lb)
+  absorbs targeted hitch/tongue fire first, caps towing maneuvers at D3, and is
+  destroyed immediately if the trailer jackknifes.
+- **Towing performance, movement, Crash Table 3 and loose trailers:**
+  - Coupled trailer weight counts in the towing vehicle's acceleration and top
+    speed without counting against its chassis load limit; mismatched tires on
+    the trailer subtract 1 from the towing vehicle's HC.
+  - Coupled trailer counter follows the towing counter automatically on ground
+    moves (1/2" tongue triangle; jackknife angle `90° - atan(0.5) ≈ 63.435°`).
+    Jackknifing destroys hitch armor immediately; on a fishtail, roll 1d6
+    (1–2 breaks coupling) immediately, and on a maneuver, roll after 2
+    consecutive jackknifed phases.
+  - Towing refuses bootlegger reversals, caps reverse speed at 20 mph (with
+    unskilled reverse swerve helper), routes control loss to Crash Table 3
+    (p. 11), and overbraking (>30 mph/turn) forces Crash Table 3 plus 2d6 tire
+    damage to both vehicles.
+  - A moving trailer released or broken loose takes `1d6` per 10 mph
+    (rounded down) to the tongue with excess to the underbody, makes an HC -1
+    control check, and decelerates 15 mph at the end of each turn while taking
+    tongue-ground damage until stopped.
+
+Rules: `module/rules/car-trailers.mjs`, `module/rules/trailer-movement.mjs`,
+`module/rules/handling.mjs`, `module/rules/armor-locations.mjs`,
+`module/rules/vehicles.mjs`, `module/rules/target-size.mjs`,
+`module/rules/vehicle-heights.mjs`, `module/rules/turrets.mjs`,
+`module/rules/tire-fit.mjs`, `module/rules/drag-racing.mjs`,
+`module/rules/move-plan.mjs`, `module/rules/construction.mjs`,
+`module/rules/purchases.mjs`, `module/rules/armor-replacement.mjs`,
+`module/rules/record-locks.mjs`.
+Services & UI: `module/services/trailers.mjs`, `module/services/gameplay.mjs`,
+`module/data-models/records.mjs`, `module/sheets/record-sheet.mjs`.
+Tests: `tests/car-trailers.test.mjs`, `tests/weapon-use.test.mjs`.

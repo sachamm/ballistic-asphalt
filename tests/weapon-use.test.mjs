@@ -43,6 +43,8 @@ NOT_WEAPON_USE.add("pickUpCycle");NOT_WEAPON_USE.add("walkCycle");NOT_WEAPON_USE
 NOT_WEAPON_USE.add("recoverSpin");
 // A driver with the better reflexes lets others at the same speed go first (Classic p. 8).
 NOT_WEAPON_USE.add("holdMovement");
+// Car trailer coupling, release and hitch/tongue damage (#28).
+NOT_WEAPON_USE.add("coupleTrailer");NOT_WEAPON_USE.add("releaseTrailer");NOT_WEAPON_USE.add("damageHitch");
 NOT_WEAPON_USE.add("purchaseSidecar");
 NOT_WEAPON_USE.add("purchaseSuspension");
 // The GM takes a sidecar off its cycle into the parts inventory (#23).

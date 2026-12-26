@@ -7,6 +7,7 @@ import {SPECIAL_MANEUVERS,specialManeuver,specialPreview,TURN_INTO_SKID,turnInto
 import {conditionDifficulty,weatherDifficulty} from "./conditions.mjs";
 import {slickSlip} from "./racing-slicks.mjs";
 import {dragManeuverRefusal} from "./drag-racing.mjs";
+import {towingManeuverRefusal} from "./trailer-movement.mjs";
 import {ICE_DIFFICULTY} from "./ice.mjs";
 import {aerodynamicDifficulty} from "./equipment.mjs";
 import {zoneContact,LAID_FLUSH_INSET} from "./hazards.mjs";
@@ -27,7 +28,7 @@ import {bankAtPoint,BANKED_MANEUVERS} from "./banking.mjs";
 export class MovePlanRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
-export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,atlasAllowed=false,support=null,elevation=0,height,reversed=false,slick=false,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false,reflexes},payload) {
+export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,atlasAllowed=false,support=null,elevation=0,height,reversed=false,slick=false,towing=false,hitchArmor=0,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false,reflexes},payload) {
   finite(phase,"Phase",{min:1,max:5,integer:true});
   // Breaking off a forced sideways stop is planned as the bend it is priced as; only its path differs.
   const skid=payload.kind===TURN_INTO_SKID?turnIntoSkid(local.special,geometry.pose.rotation,stamp):null;
@@ -82,6 +83,9 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // Compendium 1990 p. 75: lift-body drag racers and rail dragsters cap unmodified maneuver difficulty by speed.
   const dragRefusal=dragManeuverRefusal(body,speed,{kind:payload.kind,baseDifficulty:base});
   if(dragRefusal)throw new MovePlanRejection("drag-maneuver",dragRefusal);
+  // Compendium 1990 pp. 16, 59: vehicles towing a trailer cannot bootlegger, and hitch armor caps maneuvers at D3.
+  const towRefusal=towingManeuverRefusal({towing,hitchArmor,kind:payload.kind,baseDifficulty:base});
+  if(towRefusal)throw new MovePlanRejection("towing-maneuver",towRefusal);
   if(payload.kind!=="straight"&&base>WATER_MANEUVER_CAP&&terrainRegions.length) {
     // A special maneuver's later stages are checked now, along the path its
     // continuation will take (as continueSpecial previews it, on the travel

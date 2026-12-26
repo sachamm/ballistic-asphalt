@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {isOversizedBody} from "./oversized.mjs";
 import {isDragster} from "./drag-racing.mjs";
+import {isCarTrailer,isMiniTrailer,trailerWheels} from "./car-trailers.mjs";
 
 // Classic p. 50. Wheel order follows wheelPositions: two front, then all rear.
 export const TIRE_FLAGS=["steelbelt","radial","offroad","tireFireproof","slick","snowTire"];
 export const tireType=spec=>({tire:spec?.tire??"",...Object.fromEntries(TIRE_FLAGS.map(key=>[key,Boolean(spec?.[key])]))});
-export const tireSize=(body,index=null)=>isOversizedBody(body)?"truck":isDragster(body)&&index!==null&&index<2?"cycle":["luxury","wagon"].includes(body)?"luxury":["pickup","camper","van"].includes(body)?"pickup":body;
-export const splitAxles=design=>[4,6].includes(design.wheels??4)&&!isOversizedBody(design.body)&&!/^(cycle|trike)/.test(design.body);
+export const tireSize=(body,index=null)=>isOversizedBody(body)?"truck":isMiniTrailer(body)||(isDragster(body)&&index!==null&&index<2)?"cycle":["luxury","wagon"].includes(body)?"luxury":["pickup","camper","van"].includes(body)?"pickup":body;
+export const splitAxles=design=>[4,6].includes(design.wheels??4)&&!isOversizedBody(design.body)&&!isCarTrailer(design.body)&&!/^(cycle|trike)/.test(design.body);
 export function wheelSpec(design,index) {
   if(!splitAxles(design))return design;
   return design.wheelTires?.find(entry=>entry.index===index)??(index>=2&&design.rearTires?.tire?design.rearTires:design);
 }
 export function wheelSpecs(design) {
-  const length=isOversizedBody(design.body)?10:/^cycle/.test(design.body)?2:/^trike/.test(design.body)?3:
+  const length=isCarTrailer(design.body)?trailerWheels(design.body):isOversizedBody(design.body)?10:/^cycle/.test(design.body)?2:/^trike/.test(design.body)?3:
     [2,3,4,6,10].includes(design.wheels)?design.wheels:4;
   return Array.from({length},(_,index)=>wheelSpec(design,index));
 }

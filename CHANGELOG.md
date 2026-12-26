@@ -2,6 +2,18 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New gated Compendium car trailer bodies and towing rules (pp. 11, 16–17, 29,
+  58–59; gated behind `TRAILERS_OFFERED = false` until live Foundry v14
+  verification on `#186`): all thirteen car trailer bodies (mini cargo trailer
+  and 6'–30' box and flatbed trailers), van conversions (chilled, tanker with
+  minimum armor and leak rates, dumper with 1/6 weapon cap and no top/turret),
+  flatbed 4-space armored weapon box, chassis-modified tongue DP, 10 armor
+  locations and dual turrets on 20'+ box trailers, towing hitches (light
+  through extra-heavy, explosive and quick-release, and hitch armor),
+  Crash Table 3, linked two-counter movement following and jackknife checks,
+  towing braking/reversing limits, and loose-trailer impact and turn-end
+  deceleration.
+
 - Racing slicks fitted to one end only (front pair or rear wheels) on a four-
   or six-wheel vehicle now grant +1 handling class (Compendium, p. 54), with
   off-road terrain taking back that +1.

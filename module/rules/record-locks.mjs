@@ -114,8 +114,8 @@ export function vehicleUpdateRefusal(actor,changes,user,options={}) {
   const keptService=serviceUnchanged(actor,changes,options);
   if(!keptService&&touches(paths,["service"]))return LOCKED_SERVICE;
   if(!actor.system?.initialized)return null;
-  // The rear choice is editable throughout design. Only refits change it after the build.
-  if(touches(paths,["design.rearTires","design.enginePosition"]))return LOCKED_VEHICLE_RECORD;
+  // The rear choice and structural/towing design choices are editable throughout design; only refits or GM change them after the build.
+  if(touches(paths,["design.rearTires","design.enginePosition","design.trailerConversion","design.hitch","design.hitchRelease","design.hitchArmor"]))return LOCKED_VEHICLE_RECORD;
   if(embeddedChange(changes)||touches(paths,VEHICLE_RECORD_FIELDS))return LOCKED_VEHICLE_RECORD;
   if(paths.some(path=>/^(armor|sidecarArmor|bedBoxArmor)(\.|$)/.test(path))||touches(paths,[...CALCULATED_VEHICLE_FIELDS,...LIVE_VEHICLE_FIELDS]))return LOCKED_VEHICLE_FIELD;
   return null;
