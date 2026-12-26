@@ -1895,6 +1895,7 @@ function recordSheet(Base) {
     _moveInput() {const kind=this._input("maneuver");return movementInputPayload(kind,Object.fromEntries(movementNumberKeys(kind).map(key=>[key,this._input(key,true)])));}
     _boardingInput() {return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked};}
     _usesSceneTarget(action,payload) {
+      if(action==="tipBed")return this.document?.type==="driver";
       if(["meleeAttack","personalAttack","fireTripod","usePortableExtinguisher","collision","cycleBladePass","door","board","disembark","changeDriver","pickUpCycle","walkCycle","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
       if(action!=="attack"||payload.targetType==="ground")return false;
       const selected=this.document.items?.get(payload.itemId);

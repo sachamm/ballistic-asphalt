@@ -112,7 +112,8 @@ test("when a truck is in the world, other vehicles and pedestrians gain cabBack 
 
 test("template includes armored box target option, armor sections and tipping bed controls, and designDraft reads bedBoxArmor",async()=>{
   const template=await readFile(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/value="bedBox">Armored weapon box \(open-bed truck\)/);
+  assert.match(template,/data-input="targetType">[^]*?value="bedBox">Armored weapon box \(open-bed truck\)/);
+  assert.doesNotMatch(template,/data-input="personalTarget">[^<]*(?:<option[^>]*>[^<]*<\/option>)*<option value="bedBox">/);
   assert.match(template,/data-tipper-controls/);
   assert.match(template,/data-tipper-outside/);
   assert.match(template,/data-action="tipBed"/);
@@ -184,6 +185,8 @@ test("tipBed sheet action dispatches cab crew payload from truck and targetUuid 
 
   const ped=driver("Loader");
   const pedSheet=sheetFor(ped);
+  assert.equal(truckSheet._usesSceneTarget("tipBed",{control:"cab",mode:"raise"}),false,"cab tipBed does not require a scene target");
+  assert.equal(pedSheet._usesSceneTarget("tipBed",{mode:"lower"}),true,"bed-side tipBed requires an unambiguous scene target");
   pedSheet._command=(action,payload)=>{calls.push({action,payload});return Promise.resolve("ok");};
   game.user.targets={first:()=>({document:{uuid:"Scene.s1.Token.t1"}})};
   BallisticActorSheet.DEFAULT_OPTIONS.actions.tipBed.call(pedSheet,null,{dataset:{mode:"lower"}});
