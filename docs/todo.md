@@ -244,7 +244,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   incapacitated carriers and orphan recovery follow separately. Live Foundry
   verification remains separate.
 - [x] Let a cycle's rider push it backward at 2.5 mph without the engine (Classic p. 14);
-  other cycle reverse speeds stay refused. Pedestrians walking a cycle have no source.
+  other cycle reverse speeds stay refused. Someone on foot can walk a riderless
+  cycle or push it back, by Sacha's house rule.
 - [x] Add graded Climbing checks for trees, fences and GM-graded buildings to the
   ordinary skill check. Climbing time, distance and falls stay GM-adjudicated.
 - [x] Add GM-called ordinary and quick contests of skills between two characters,

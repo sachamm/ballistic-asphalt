@@ -2799,12 +2799,10 @@ unpowered end-of-turn slowdown doesn't stop it; only a missing or incapacitated
 rider does. It is
 reached from a stop through the ordinary full-turn stop before reversing
 direction, which p. 14 applies to all reverse travel. Reverse maneuvers stay
-one difficulty class higher. Interpretations for confirmation: the push needs
-a rider aboard (the cycle's driver, as for any speed change), and it is a
-speed of exactly 2.5 mph rather than "up to". A pedestrian walking a cycle
-beside it has no Classic procedure and is not supported yet: Sacha chose on
-2026-12-25 to allow it at a set speed, as a house rule, and has still to choose
-the speed.
+one difficulty class higher. Sacha confirmed three readings on 2026-12-25: the
+push needs a rider aboard (the cycle's driver, as for any speed change), it is a
+speed of exactly 2.5 mph rather than "up to", and it needs no engine or fuel.
+Someone on foot can move a cycle too; see "Walking a cycle".
 
 Classic pp. 53-54 govern the shared cycle tire specifications for trikes, the
 reversed-trike three-point HC maximum, front-pair wheel placement, regular-trike
@@ -11554,7 +11552,7 @@ damaged such that it can't be ridden, which a roll will do".
 - A conscious person standing in a square beside it can pick it up. It takes 30 turns, and they can do nothing else
   meanwhile. They don't need a place in its crew. They can stop early, but the time is lost.
 - It is then upright and running, or only upright if it has no fuel. Getting on is the usual one turn beside it.
-- It can't be picked up if it rolled, landed upside down, was destroyed, lost a wheel or its last tire at one end, or
+- It can't be picked up if it rolled, landed upside down, was destroyed, lost a wheel (a lost tire is not enough), or
   has no working power plant. If one of these happens during the work, the work ends.
 
 **Our readings, for Sacha to confirm or change.** The game had no way for a cycle to be down without rolling.
@@ -11579,6 +11577,39 @@ Pure rules: `module/rules/fallen-cycle.mjs`. Services: `module/services/boarding
 
 **Two people on foot colliding (p. 45).** Sacha chose on December 25, 2026 to automate it. The page leaves out how one
 starts, its type and its speed; those wait on Sacha's answers, and nothing is built yet.
+
+## Walking a cycle (house rule; issue #15)
+
+The book only has a rider pushing their own cycle back (Classic 2014 p. 14), which stays as it is. **Sacha's ruling,
+December 25, 2026:** someone on foot beside a cycle that nobody is on can also walk it forward or push it back, at
+2.5 mph.
+
+**Who.** One conscious, standing person in a square beside the cycle, on either side, and on the same scene level. They
+don't need a place in its crew, but must control both counters. The cycle must be stopped, on its wheels and able to
+roll, with nobody on it, dead or alive. No engine or fuel is needed.
+
+**What happens.** The cycle moves one quarter-inch square along the way it faces, forward or back, and the walker moves
+with it. The movement chart's 2.5 mph row puts that square in phase 1, after anyone faster.
+
+**Meanwhile.** It is the walker's whole move and their firing action for the turn, so they can't shoot, fight or move
+again. They can't be sprinting, crawling, resting, carrying an obstacle or busy with other gear. Nothing is held
+between turns, so letting go needs no action.
+
+**Getting on.** From the next turn, in the usual way: a turn beside it, then the usual start if its engine is off.
+
+**Our readings.**
+- A cycle is walked once a turn, whoever does it.
+- It isn't turned while it is walked: the page's push has no turn either.
+- One that has fallen has to be picked up first. One that rolled, landed upside down or lost a wheel can't be walked.
+  A lost tire or a dead power plant doesn't matter.
+- Mines, spikes, oil and the like on the way affect the cycle and the walker as in any other move.
+- It is refused when another counter, the scene's border, a scene edge, or terrain other than road, gravel, off-road
+  ground, a slope or a banked turn is in the way. The GM moves the counters there.
+
+**How it is saved.** One write records the walker's turn, and one moves both counters together. Each is read back: if the
+counters did not move, nothing is spent. Saved worlds need no change.
+
+Pure rules: `module/rules/walk-cycle.mjs`. Service: `module/services/walk-cycle.mjs`. Tests: `tests/walk-cycle.test.mjs`.
 
 ## Rulings by Sacha, 2026-12-25 (issue #27)
 
@@ -11797,3 +11828,33 @@ damage for each die, no area effect, and it cannot guide rockets.
 
 Saved worlds are unchanged: these are new catalogue entries and one new optional flag. Tests:
 `tests/pulse-lasers.test.mjs`.
+
+## Armored coolers and small safes (Compendium, second edition, 1990, pp. 85-86; issue #27)
+
+Read from the page images. Four cargo boxes with damage points of their own, entered as carried gear:
+
+| Key | Our name | Price | Weight | Spaces | DP | Page |
+| --- | --- | --- | --- | --- | --- | --- |
+| `armoredCooler` | Armored drinks cooler | $250 | 50 lb | 2 | 20 | 85 |
+| `armoredSmallCooler` | Armored small cooler | $100 | 30 lb | 1 | 10 | 85 |
+| `smallSafe` | Small strongbox | $150 | 20 lb | 1 | 30 | 86 |
+| `largeSafe` | Large strongbox | $700 | 150 lb | 4 | 30 | 86 |
+
+- **Fireproof.** The page calls all four fireproof. A vehicle fire, which takes a point from every other part each
+  turn, does not burn them (`fireproofCase` in `module/rules/fire-insulation.mjs`). An explosion still destroys
+  them, as it does an insulated part.
+- **What is inside** is for the players and the GM to track: the system has no record of what a vehicle's cargo box
+  holds. The page's sizes, for reference: the small safe holds half a space (or 3 grenade-equivalents) of small
+  things, the large one 2 spaces.
+
+**Readings, for Sacha to confirm.**
+- The safes' "30 points of armor" are entered as 30 DP of the box, like the coolers' printed DP.
+- Flame weapons damage the boxes as they do any other part. Fireproof here means the vehicle's own fire does not
+  burn them, which is what fireproof armor means elsewhere in the rules.
+
+**Not entered.** The cargo safe (p. 85) weighs 12,000 lb and takes 15 spaces, so it fits only the large vehicles of
+#28; its refrigeration, air supply and self-destruct options wait with it. A cooler as a float for people in the
+water is not modelled.
+
+Saved worlds are unchanged: four new catalogue entries and one new optional flag. Tests:
+`tests/compendium-carried-gear.test.mjs`.

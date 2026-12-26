@@ -32,7 +32,7 @@ export function pickUpRefusal({family,vehicle,items,wheelsOut}) {
   if(turnState?.rolledTo&&!turnState.rolledTo.drivable)return rolledReason(turnState.rolledTo);
   if(turnState?.upsideDown===true)return "This cycle landed upside down and can't be ridden until the GM records it righted.";
   if(!cycleDown(turnState))return "This cycle hasn't fallen over.";
-  if(wheelsOut)return "This cycle has lost a wheel or tire and can't be ridden.";
+  if(wheelsOut)return "This cycle has lost a wheel and can't be ridden.";
   if(!installedWorking(items,"plant"))return "This cycle's power plant is destroyed, so it can't be ridden.";
   return null;
 }
