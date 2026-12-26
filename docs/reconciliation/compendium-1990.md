@@ -172,8 +172,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Amphibious conversion | New | Boats (#28) | No | 87 |
 | Anti-theft system | New | Dischargers | Yes. Outside entry triggers automatically. GM records other intrusions. Workshop removal includes spent launchers. Very Hard disarming between encounters | 87 |
 | Automatic targeting sensor | New | Reaction fire at a set range; laser, radar or sonar types | Part: laser and radar; no sonar | 87 |
-| Autopilot and its software | New | Computer-driven movement with its own handling | Part: mapped road program, onboard jamming, sensor and sidecar checks, movement, HC, recovery and scrambling. Route choices and positioning at the table, no gunner response link | 87–88 |
-| Computer gunner and its software | New | Non-character gunner with orders and a skill of 0 | Part: the gunner and its to-hit software; no roll for confused orders or automatic return fire | 88 |
+| Autopilot and its software | New | Computer-driven movement with its own handling | Part: mapped road program, onboard jamming, sensor and sidecar checks, movement, HC, recovery and scrambling. Optional gunner response to vehicle shots. Route choices, positioning and other incoming attacks at the table | 87–88 |
+| Computer gunner and its software | New | Non-character gunner with orders and a skill of 0 | Part: the gunner and its to-hit software; autopilot response link for vehicle shots, no roll for confused orders | 88 |
 | Radio blocker | New | Radio and radar rules | No | 87–88 |
 | Bulk ammunition box | New | Armored cargo container for ammunition | Yes (vehicle weapon rounds and 12 GE of hand-weapon magazines) | 88 |
 | Bumper trigger | New | Weapons fire on contact, before collision damage | No | 88 |

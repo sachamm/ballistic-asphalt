@@ -22,6 +22,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   configureWheelguard: "Wheel guard corner and armor configuration",
   toggleWheelguardPair: "Timed retractable wheel guard pair raise/lower action",
   assignAiming: "Aiming hardware crew and weapon assignment",
+  connectGunnerResponse: "Connect a computer gunner to the autopilot for immediate return fire",
   autopilot: "Program the route and speeds for computer driving",
   antiTheft: "Connect and arm anti-theft dischargers",
   configureLaserWeb: "Set a laser sensor location, weapons and mechanism positions",
@@ -159,6 +160,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["jettisonSidecar"];
     } else if (kind === "searchlight") {
       readyActions = ["operateSearchlight"];
+    } else if (kind === "gunnerResponse") {
+      readyActions = ["connectGunnerResponse"];
     } else if (kind === "autopilot") {
       readyActions = ["autopilot"];
     } else if (kind === "computerGunner") {

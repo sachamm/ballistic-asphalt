@@ -134,6 +134,10 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- A $500 autopilot link lets a computer gunner answer an incoming vehicle shot
+  immediately, even on a miss. The gunner keeps its standing order and still
+  checks for friendly targets and weapons already fired (Compendium p. 87).
+
 - Road autopilots can follow a plotted route using the usual speed and steering
   controls, even without an able driver. The sheet tracks navigation equipment,
   handling, software damage and manual takeover (Compendium pp. 87–88).
