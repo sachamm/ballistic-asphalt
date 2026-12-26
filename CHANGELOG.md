@@ -51,6 +51,12 @@
   the next command.
 - At the top of a climb nobody can step along the outside of what they climbed
   or onto a heavy arena wall any more. Part of the way up, pace can't be changed.
+- A vehicle is no longer harmed by a field it has just laid behind or beside
+  itself, as Sacha ruled on 2026-12-25. A parked car that dropped a flame
+  cloud or burning oil used to be burned by it. Once the vehicle has driven
+  clear of the field, coming back into it harms it as it does anyone else.
+  A drop from the front, top or underbody still lands under the vehicle and
+  affects it. Fields already on a scene are unchanged.
 - Beacon mines (Compendium, 1990, p. 80), as Sacha ruled on 2026-12-25: a
   guided rocket drawn off to the mines now bursts there, on people on foot
   within its burst. The mine layer with remote control can be bought holding

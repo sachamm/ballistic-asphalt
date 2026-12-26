@@ -33,7 +33,7 @@ import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {registerRamConcussion,rollRamConcussion,applyRamConcussion} from "./ram-concussion.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
-import { zoneContact, zoneEffect, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
+import { zoneContact, zoneEffect, layerSpared, laidClearRecord, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {performService} from "./maintenance.mjs";
 import {garageToolsNote} from "../rules/refit-access.mjs";
@@ -1012,6 +1012,8 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   const fields=roadZones(token.parent,geometry.scale,state,{token}).map(zone=>{
     // Mines with a proximity fuse (Compendium 1990 p. 81) answer the whole counter, not only its tires, and are inert until armed.
     const mine=["mine","improvedMine"].includes(zone.data.kind),fused=mine&&fusedField(zone.data),proximity=fused?Math.max(FUSE_NEAR_INCHES,zoneProximity(zone.data.kind,zone.data.load)):zoneProximity(zone.data.kind,zone.data.load);
+    // The vehicle that laid a field behind or beside itself is not touched by it until it has been clear of it once.
+    if(layerSpared(zone.data,actor.uuid))return {zone,mine,proximity,ignored:true,release:!zoneContact([samples.at(-1)],geometry.length,geometry.width,zone,0)};
     if(["mine","improvedMine","spikes"].includes(zone.data.kind)&&path.length<2)return {zone,mine,proximity,ignored:true};
     if(fused&&!fuseArmed(zone.data,state))return {zone,mine,proximity,ignored:true};
     // Remote-only mines go off only by remote control (Classic p. 32), and a field already gone off never goes off again.
@@ -1030,6 +1032,12 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
     const noop=checkedBefore&&!(fused&&direct);
     return {zone,mine,fused,proximity,noop,contact:direct??close,adjacent:!direct&&Boolean(close),near};
   });
+  // A layer now clear of its own field loses its protection from it. If that cannot be saved the GM is told, and
+  // the field goes on sparing it.
+  for(const {zone} of fields.filter(field=>field.release)) {
+    const kept=await confirmedWrite(()=>zone.drawing.setFlag(ID,"hazard",{...zone.data,laidBy:""}),()=>!layerSpared(zone.drawing.getFlag(ID,"hazard"),actor.uuid));
+    if(!kept.saved)gmNotice(`${actor.name} is clear of the ${roadNames[zone.data.kind]??"field"} it laid, but that could not be recorded${kept.error?` (${rejectionText(kept.error)})`:""}; the field still spares it.`);
+  }
   fields.forEach((field,order)=>{
     field.order=order;
     // Direct contact cut off by the first terrain stop (deterministic): the
@@ -5749,7 +5757,7 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   }
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};
   if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ammunition ${weapon.system.ammunition.value}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...laidClearRecord(fieldKind,shot.mount,actor.uuid),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ammunition ${weapon.system.ammunition.value}.`};
 }
 
 // The ice a napalm mine's blast melts (Compendium 1990 p. 79): patches within the mine burst's radius of the counter's centre, on a level it reaches.
@@ -5816,6 +5824,8 @@ async function cloudBombBursts(state) {
     }
     for(const token of scene.tokens?.contents??[]) {
       const actor=token.actor;if(actor?.type!=="vehicle"||actor.system.destroyed||!state.participants.includes(actor.uuid)||!fieldReachesLevel(zone.levels,levelOf(token)))continue;
+      // The vehicle that laid the cloud behind or beside itself and has not been clear of it since is spared.
+      if(layerSpared(zone.data,actor.uuid))continue;
       const shape=tokenPose(token);
       if(zoneContact([shape.pose],shape.length,shape.width,zone))vehicles.push({actor,pose:shape.pose});
     }

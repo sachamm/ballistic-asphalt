@@ -11383,7 +11383,8 @@ our name for the page's cloud bomb (key `cloudBomb`).
 - "After two phases": laid in phase 1, it bursts at the end of phase 3.
 - "Like a flame cloud": two dice are rolled once for each armor facing and once for each tire of every vehicle whose
   counter is in or touching the cloud, with wheel shrouds and hubs taking tire damage first, exactly as a flame
-  cloud's damage is applied. The vehicle that dropped it is not spared if it is still touching the cloud.
+  cloud's damage is applied. The vehicle that dropped it was first not spared while still touching the cloud; it now
+  is, until it has been clear of the cloud once (see "A vehicle and the field it has just laid").
 - People on foot in or touching the cloud take two dice each, whatever stands between them and its centre.
 - The 2-inch burst is measured from the cloud's centre. It gives one die to each person on foot within it who is not
   already in the cloud, with cover worked out as for any burst. Vehicles take nothing from it.
@@ -11572,7 +11573,7 @@ and is never used up by a crossing. Helpers are in `module/rules/beacon-mines.mj
 drawn off to the field: yes to both. Both are built as described above. The other decisions listed here were
 confirmed the same day.
 
-**Our readings of the ruling, marked for Sacha.** The page says only that the mines are switched on when dropped
+**Our readings of the ruling, decided under Sacha's standing instruction of December 25, 2026.** The page says only that the mines are switched on when dropped
 or by radio.
 - Which it is goes by the layer: the plain layer and the dual-trigger layer lay them working; the layer with remote
   control only lays them switched off. There is no choice at the moment of laying.
@@ -11634,7 +11635,7 @@ Helpers are in `module/rules/proximity-fuses.mjs`; `zoneEffect` takes `fused`.
 above, within what the page allows: between fights only, and as an Easy job for a mechanic. Different times for the
 mines of one layer were not asked for and are not built. The other decisions listed here were confirmed the same day.
 
-**Our readings of the ruling, marked for Sacha.** The page says only that the time "can be adjusted between combats"
+**Our readings of the ruling, decided under Sacha's standing instruction of December 25, 2026.** The page says only that the time "can be adjusted between combats"
 and that this is an Easy job.
 - The page gives no shortest or longest time. Ours is a whole number of phases, at least 1, so that mines never arm
   in the phase they are laid; the form stops at 99.
@@ -12467,7 +12468,7 @@ entered the same way, with that book's page: `lightGunExplosiveRounds` ($40 and 
 - The catalogue's guns get the rounds on that rule.
 - The burst reaches half an inch, as the text on p. 80 says (confirmed). The list on p. 34 prints a quarter inch.
 
-**Our reading of the ruling, marked for Sacha.** The catalogue's sentence does not say which die, or how much is
+**Our reading of the ruling, decided under Sacha's standing instruction of December 25, 2026.** The catalogue's sentence does not say which die, or how much is
 lost. We took the plainest reading, the one the metal armor rule already uses for burst weapons: every damage die of
 the hit that shows 5 or 6 takes one point of metal armor, where a plain round needs a 6. The half-die burst is
 rolled only against people on foot and takes no metal armor.
@@ -12678,7 +12679,7 @@ Read from the page images: the weapon's row on p. 78 and its line in the fire ta
   `module/rules/twin-laser.mjs`). It applies to the plain, infrared, pulse and pulse infrared versions alike: the
   page gives none of them a power figure of its own. Every place that checks or spends a shot's power reads it: the
   readiness checks for a vehicle's weapons, links and crew weapons, aimed and automatic fire, sweeps
-  and tripod weapons. Our reading: a weapon altered to draw less than 2 keeps its own lower figure.
+  and tripod weapons. Our reading, decided under Sacha's standing instruction of December 25, 2026: a weapon altered to draw less than 2 keeps its own lower figure.
 - Confirmed: a pulse twin laser on its last point does one die and three: the single tube's one die and two, plus
   the pulse option's point a die. The page gives no number for it.
 - Confirmed: the infrared loss on a single tube is a point for its die and one more for each half inch, as for the
@@ -12723,7 +12724,7 @@ does a point less to fireproof armor, and an incendiary warhead loses its extra 
   passed on to what lies behind the box.
 - The points are lost once for a hit, however many boxes it reaches; a box with no damage points left takes none
   off. If fireproof armor on the struck side already took them, the box takes the
-  rest in full. Our reading.
+  rest in full. Our reading, decided under Sacha's standing instruction of December 25, 2026.
 - A box is struck by a shot when it is carried as cargo, as other carried gear is. Cargo on a cycle is not reached
   by shots in this system, so this does not arise there.
 - The vehicle's own fire still does not burn the boxes.
@@ -12840,7 +12841,7 @@ discharger's does and at the same time, the end of the phase it is fired in (`bu
 (`chargeOnly`; `HAND_GRENADE_BLASTS`). Nothing saved changes: vehicles, grenades and charges already in a world
 are read as before.
 
-**Readings, for Sacha to confirm.**
+**Readings, decided under Sacha's standing instruction of December 25, 2026.**
 1. What gets past the armor is halved once, before anything inside is struck, so a crew member reached through
    the armor takes from the halved amount too. What is left after the parts goes on to the far armor as it is.
 2. A cycle within 1 inch is struck as a vehicle. Its exposed rider is not also struck as a person on foot; the
@@ -12876,7 +12877,7 @@ Read from the page image. A plate of spikes carried under a vehicle and dropped 
 the dropped weapons, cannot go on a tripod and lies hidden when it lands wholly in water, as tire spikes do. Each
 is a one-use item, replaced rather than reloaded, like a single rocket.
 
-**Readings, for Sacha to confirm.**
+**Readings, decided under Sacha's standing instruction of December 25, 2026.**
 - The dropping vehicle is spared by the same record that spares a spike layer from its own drop. The page's one
   exception, being rammed onto its own plate, is not modelled apart from that: a vehicle that leaves its plate and
   later comes back onto it, by its own driving or by being pushed, is struck like any other.
@@ -13026,7 +13027,7 @@ to another target, carries the earlier runs on in its new record, so none is los
 the lights' last records (`lightRuns`, `lightExposure`). The list joins the record's digest only when present, so
 records saved before it stay valid; such a record tells of its own target only.
 
-**Readings, for Sacha to confirm.**
+**Readings, decided under Sacha's standing instruction of December 25, 2026.**
 1. Any light that reaches the vehicle darkens the windows, a tracking light as much as a blinding one. The page
    says "exposure" without naming the blinding use.
 2. A vehicle lit by a searchlight is still lit for those shooting at it: the windows help only the occupants.
@@ -13040,3 +13041,39 @@ records saved before it stay valid; such a record tells of its own target only.
 6. They protect the occupants from searchlights only. Flash grenades and other blinding are unchanged.
 
 Tests: `tests/tinted-windows.test.mjs`.
+
+## A vehicle and the field it has just laid (Compendium, second edition, 1990, pp. 79 and 85; issue #27)
+
+Found live on #186: a parked car that laid a flame cloud flush behind itself lost 3 on every facing and tire when
+the cloud lit, and one that laid burning oil lost 2 from its underbody.
+
+**What the pages say.** Read from the page images. The flame cloud and burning oil entries (p. 79) say what the
+field does to vehicles in it or passing through it and name no exception for the vehicle that laid it. The
+discharger entry (p. 85) says a dropped-weapon discharger may affect the vehicle that fires it unless it is mounted
+on a side or the back. So a drop from the rear or a side is meant to lie clear of its own vehicle, and one from the
+front, top or underbody is not.
+
+**Sacha's ruling, December 25, 2026.** The vehicle that lays a field is not touched by it at the moment it is laid,
+but is if it later moves into it.
+
+**The rule.** A field laid from the rear, the left or the right names the vehicle that laid it (`laidBy` on the
+field's record; `laidClearRecord`, `layerSpared` in `module/rules/hazards.mjs`). While it is named, the field does
+nothing to that vehicle: no hazard, no fire, no damage, and no share in a bursting smoke cloud's burst. The first
+time the vehicle ends a move or a phase with its counter clear of the field, the name is removed (`processZones`
+in `module/services/gameplay.mjs`). From then on the field treats it as any other vehicle.
+
+**Readings, decided under Sacha's standing instruction of December 25, 2026.**
+1. "Moves into it" is read as coming into contact after having been clear of the field. A vehicle that has never
+   been clear of its own field, such as one parked flush against it, stays untouched.
+2. A weapon on the front that is fired while reversing drops behind the direction of travel and counts as a rear
+   drop, as it already does for where the field lands.
+3. A drop from the front, the top or the underbody is not protected: p. 85 says it may affect its own vehicle.
+4. Mines and spikes are unchanged. They already record the vehicle that laid them and never go off under it.
+5. Counters thrown or fired to a point (the mine thrower, cloud streamers, grenades) are unchanged: they are aimed,
+   not laid beside the vehicle.
+6. People on foot are unchanged; only the vehicle that laid the field is protected.
+7. If the removal of the name cannot be saved, the GM is told and the field goes on sparing the vehicle.
+
+**Saved worlds.** Fields already on a scene carry no name and behave as before.
+
+Tests: `tests/own-field.test.mjs`.
