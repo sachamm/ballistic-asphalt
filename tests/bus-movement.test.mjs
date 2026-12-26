@@ -31,6 +31,9 @@ test("solid and plastic-core truck tires take nothing from spikes",()=>{
   for(const tire of [{solid:true},{plasticCore:true}]) {
     assert.equal(zoneEffect("spikes",{roll:1,truck:true,...tire}).tireDamage,"0");
     assert.equal(zoneEffect("spikes",{roll:1,truck:true,load:"explosive",...tire}).tireDamage,"0");
+    assert.equal(zoneEffect("spikes",{roll:1,truck:true,...tire}).tireHalf,false);
+    // Explosive spikes are still used up.
+    assert.equal(zoneEffect("spikes",{roll:1,truck:true,load:"explosive",...tire}).consumed,true);
     // The same tire on a car takes half.
     assert.equal(zoneEffect("spikes",{roll:1,...tire}).tireDamage,"1d6");assert.equal(zoneEffect("spikes",{roll:1,...tire}).tireHalf,true);
     // A mine is not spikes.
@@ -67,4 +70,20 @@ test("in play a bus speeds up by its own steps",async()=>{
   await assert.rejects(command("speed",fast,{speed:32.5}),/Acceleration limit exceeded/);
   await command("speed",fast,{speed:30});
   assert.equal(fast.system.speed,30);
+});
+
+test("in play 12 points of fire leave a bus's handling alone and 13 take two off it",async()=>{
+  const {resetGameplay,driver,vehicle,token,command}=await import("./support/gameplay-fixture.mjs");
+  const {LONG_FACINGS}=await import("../module/rules/armor-locations.mjs");
+  resetGameplay();
+  const person=driver("Coach driver"),bus=vehicle("Coach",person);
+  Object.assign(bus.system.design,{body:"bus40",plant:"truckRegular",tire:"standard",wheels:10});
+  bus.system.armor=Object.fromEntries(LONG_FACINGS.map(place=>[place,{value:60,max:60,metal:0,metalMax:0}]));
+  game.actors.push(person,bus);token(bus,1000,1000,0).height=8/3;
+  await command("start");
+  const before=bus.system.handling;
+  assert.doesNotMatch(await command("damage",bus,{side:"left",amount:12}),/handling/);
+  assert.equal(bus.system.handling,before);
+  assert.match(await command("damage",bus,{side:"leftBack",amount:13}),/handling/);
+  assert.equal(bus.system.handling,before-2);
 });
