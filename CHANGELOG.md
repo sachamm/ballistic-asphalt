@@ -2,6 +2,16 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Truck Stop residuals (1983, secs. 3, 7, 10; `#27` Pack V4): optional
+  `truck-stop-1983` world publication setting; luxury bus seating (3 spaces,
+  200 lb, $500 per seat on buses); flat campaign recharging rates by vehicle
+  size ($20 cycle, $50 car, $100 oversized; 10 minutes, alongside Classic's
+  unit-rate default); over-5× mass collision placement, speed, and hazard
+  outcomes across head-on, rear-end, sideswipe, and T-bone impacts; and GM
+  fixed artillery support (10-turn reload, 8d6 direct / 3d6 3" burst, 30 lb /
+  $150 shells, 12-mile range, base to-hit 13 with cumulative +1 spotter bonus
+  down to 6 stationary or 9 moving at 30 mph or less).
+
 - Dueltrack residuals (1986, p. 12, pp. 14–17, back cover; `#27` Pack V4):
   explicit HC 8–9 control table columns (safe across all speeds up to 300 mph);
   metal armor wreck salvage (Easy, 1 point lost), same-body/facing reuse (Easy),

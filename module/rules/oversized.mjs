@@ -79,11 +79,14 @@ export const OVERSIZED_CHASSIS=rows({standard:[0,0],heavy:[0.5,0.1],extraHeavy:[
 // Plastic armor types and their price and weight factors, as on any vehicle.
 const ARMOR_FACTORS=rows({plastic:[1,1],fireproof:[2,1],reflective:[1.1,1.1],reflectiveFireproof:[2.5,1.1]});
 // Each person in the crew takes two spaces and 150 lb; each bus passenger, with luggage and aisle, two spaces and
-// 200 lb (pp. 62, 64).
+// 200 lb (pp. 62, 64). Luxury bus seating (Truck Stop sec. 3) takes 3 spaces, 200 lb and $500 per passenger.
 export const CREW_SPACES=2;
 export const CREW_WEIGHT=150;
 export const BUS_PASSENGER_SPACES=2;
 export const BUS_PASSENGER_WEIGHT=200;
+export const LUXURY_BUS_PASSENGER_SPACES=3;
+export const LUXURY_BUS_PASSENGER_WEIGHT=200;
+export const LUXURY_BUS_PASSENGER_COST=500;
 
 export const isBusBody=body=>Object.hasOwn(BUS_BODIES,body);
 export const isTruckPlant=plant=>Object.hasOwn(TRUCK_PLANTS,plant);
@@ -203,12 +206,12 @@ const points=(armor,places,name)=>places.reduce((sum,place)=>sum+finite(armor?.[
 // A whole design's totals and problems. `body` is a bus body or a truck cab; a cab takes a `bed` ("" for none).
 // `armor` is the body's or cab's points by place and `bedArmor` the bed's. `used` is the space its other parts
 // take in the body or cab, `bedUsed` in the bed, and `otherWeight` and `otherCost` what those parts add.
-export function oversizedDesign({body,chassis="standard",plant,engineMods=[],tire="standard",steelbelt=false,tireFireproof=false,bed="",armor={},bedArmor={},armorType="plastic",crew=1,passengers=0,used=0,bedUsed=0,otherWeight=0,otherCost=0}={}) {
+export function oversizedDesign({body,chassis="standard",plant,engineMods=[],tire="standard",steelbelt=false,tireFireproof=false,bed="",armor={},bedArmor={},armorType="plastic",crew=1,passengers=0,luxuryPassengers=0,used=0,bedUsed=0,otherWeight=0,otherCost=0}={}) {
   if(!isBusBody(body)&&!isTruckCab(body))throw new RangeError(`Invalid oversized body: ${body}`);
   const bus=isBusBody(body),[bodyCost,bodyWeight,load,spaces,armorCost,armorWeight]=(bus?BUS_BODIES:TRUCK_CABS)[body];
   const [chassisCost,chassisLoad]=OVERSIZED_CHASSIS[choice(chassis,Object.keys(OVERSIZED_CHASSIS),"chassis")];
   const [costFactor,weightFactor]=ARMOR_FACTORS[choice(armorType,Object.keys(ARMOR_FACTORS),"armor type")];
-  for(const [value,name] of [[crew,"Crew"],[passengers,"Passengers"]])finite(value,name,{min:0,integer:true});
+  for(const [value,name] of [[crew,"Crew"],[passengers,"Passengers"],[luxuryPassengers,"Luxury passengers"]])finite(value,name,{min:0,integer:true});
   for(const [value,name] of [[used,"Used spaces"],[bedUsed,"Used bed spaces"],[otherWeight,"Other weight"],[otherCost,"Other cost"]])finite(value,name,{min:0});
   const errors=[];
   // A truck engine carries its modifications in its own price, weight, spaces and rated load. Its fuel tank is one
@@ -230,8 +233,10 @@ export function oversizedDesign({body,chassis="standard",plant,engineMods=[],tir
   if(bus&&crew<1)errors.push("A bus needs a driver.");
   if(!bus&&crew<1)errors.push("A truck needs a driver.");
   if(!bus&&passengers>0)errors.push("Truck passengers are not built yet; count everyone in the cab as crew.");
-  const people=crew*CREW_WEIGHT+passengers*BUS_PASSENGER_WEIGHT,seats=crew*CREW_SPACES+passengers*BUS_PASSENGER_SPACES;
-  const cost=bodyCost*(1+chassisCost)+plantCost+OVERSIZED_WHEELS*wheel.cost+bodyPoints*armorCost*costFactor+(carried?carried[0]:0)+bedPoints*BED_ARMOR.cost*costFactor+otherCost;
+  if(!bus&&luxuryPassengers>0)errors.push("Luxury bus seating fits only a bus.");
+  const luxuryCount=bus?luxuryPassengers:0;
+  const people=crew*CREW_WEIGHT+passengers*BUS_PASSENGER_WEIGHT+luxuryCount*LUXURY_BUS_PASSENGER_WEIGHT,seats=crew*CREW_SPACES+passengers*BUS_PASSENGER_SPACES+luxuryCount*LUXURY_BUS_PASSENGER_SPACES;
+  const cost=bodyCost*(1+chassisCost)+plantCost+OVERSIZED_WHEELS*wheel.cost+bodyPoints*armorCost*costFactor+(carried?carried[0]:0)+bedPoints*BED_ARMOR.cost*costFactor+luxuryCount*LUXURY_BUS_PASSENGER_COST+otherCost;
   // One weight, to the next whole pound, for the report, the limits and the top speed alike.
   const weight=Math.ceil(-1e-9+bodyWeight+plantWeight+OVERSIZED_WHEELS*wheel.weight+bodyPoints*armorWeight*weightFactor+(carried?carried[1]:0)+bedPoints*BED_ARMOR.weight*weightFactor+people+otherWeight);
   // A bed has no load of its own: the cab's chassis carries it all (p. 61).

@@ -41,6 +41,8 @@ import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.m
 import {registerRamConcussion,rollRamConcussion,applyRamConcussion} from "./ram-concussion.mjs";
 import {registerLowTechCampaign,lowTechCampaignOn,configureLowTechMount,rotateRingMount} from "./low-tech-campaign.mjs";
 import {articulatedMountModifier,lowTechBodySkin,lowTechPassThrough,lowTechInteriorBurstCrew,mountedOnLowTechMount,ringMountBlocksOtherVehicular} from "../rules/low-tech-campaign.mjs";
+import {TRUCK_STOP_SOURCE,massiveCollisionOutcome,massiveCollisionNote} from "../rules/truck-stop.mjs";
+import {fireArtillery} from "./truck-stop.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
 import { MINE_KINDS, zoneContact, zoneEffect, layerSpared, laidClearRecord, LAID_FLUSH_INSET, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
@@ -3112,6 +3114,7 @@ async function buildVehicle(actor,state) {
   for(const [key,name] of Object.entries({...BOOSTER_NAMES,extraCells:EXTRA_CELLS_NAME}))if(!actor.system.initialized&&actor.system.design[key])requireAllowedSource(name,PLANT_BOOSTER_SOURCE,worldPublications());
   // High-output cells are from the 2036 Catalog Update (p. 22).
   if(!actor.system.initialized&&actor.system.design.highOutputCells){requireAllowedSource(HIGH_OUTPUT_NAME,HIGH_OUTPUT_SOURCE,worldPublications());if(isGasEngine(actor.system.design.plant))throw new Error(HIGH_OUTPUT_FAMILY);}
+  if(!actor.system.initialized&&Number(actor.system.design.luxuryPassengers??0)>0)requireAllowedSource("Luxury bus seating",TRUCK_STOP_SOURCE,worldPublications());
   const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||actor.items.some(item=>item.system.kind==="plant"));
   // A built vehicle keeps its power unit type unless a paid purchase changes it.
   const installedPlant=actor.system.initialized?installedPlantType(actor.system.design,actor.system.installedPlant):actor.system.design.plant;
@@ -4252,6 +4255,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="configurePintle")return configurePintle(actor,payload,state,mayAddEquipment(actor,user));
   if(action==="configureLowTechMount")return configureLowTechMount(actor,payload,state,user,{allowed:mayAddEquipment(actor,user),designFor:items=>designFor(actor,items),refresh:()=>refreshCargoWeight(actor)});
   if(action==="rotateRingMount")return rotateRingMount(actor,payload,state,user);
+  if(action==="fireArtillery")return fireArtillery(actor,payload,state,user,{roll,rollReport,saveEncounter});
   if(action==="configureWeaponCover")return configureWeaponCover(actor,payload,state,{allowed:mayAddEquipment(actor,user),designFor,refresh:refreshCargoWeight});
   if(action==="configureFireInsulation")return configureFireInsulation(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureGuardPair")return configureGuardPair(actor,payload,state);
@@ -7171,9 +7175,13 @@ export function collisionPreview(actor,{tokenUuid,targetUuid,...selection}={}) {
     const target=foundry.utils.fromUuidSync(targetUuid);
     if(pedestrianTarget(target))return {ready:true,text:pedestrianPlanText(actor,target,planPedestrianCollision(actor,source,target,selection,state).plan)};
     const {mover,simultaneous,sourceShape,targetShape,selected,sideA,sideB,input,runOver,longA,longB,nameA:placeA,nameB:placeB}=planVehicleCollision(actor,source,target,selection,state);
-    const result=collisionResult(input),finalSpeedA=collisionFinalSpeed(actor.system.speed,result.speedA),finalSpeedB=collisionFinalSpeed(target.actor.system.speed,result.speedB);
+    const result=collisionResult(input);
+    const massive=worldPublications().has(TRUCK_STOP_SOURCE.publication)?massiveCollisionOutcome({type:selected.type,mover,rammer:"A",weightA:input.weightA,weightB:input.weightB,speedA:input.speedA,speedB:input.speedB}):{applies:false};
+    if(massive.applies){result.speedA=massive.speedA;result.speedB=massive.speedB;result.hazardA=massive.hazardA;result.hazardB=massive.hazardB;}
+    const finalSpeedA=collisionFinalSpeed(actor.system.speed,result.speedA),finalSpeedB=collisionFinalSpeed(target.actor.system.speed,result.speedB);
+    const movement=massive.applies?{finish:mover===massive.heavy?massive.heavyFinishes:false,push:mover===massive.heavy&&massive.push}:null;
     return {ready:true,text:collisionPlanText({nameA:actor.name,nameB:target.actor.name,selected,result,sideA:placeA,sideB:placeB,ramplateA:input.ramplateA,ramplateB:input.ramplateB,
-      spikesA:Boolean(result.dice.count&&bumperSpikesAtContact(actor.items.contents,sideA)),spikesB:Boolean(result.dice.count&&bumperSpikesAtContact(target.actor.items.contents,sideB)),finalSpeedA,finalSpeedB,runOver})+(runOver?" If the smaller vehicle escapes the run-over roll, use this movement result.":"")+movementReport(actor,target.actor,mover,selected.type,result,null,simultaneous),
+      spikesA:Boolean(result.dice.count&&bumperSpikesAtContact(actor.items.contents,sideA)),spikesB:Boolean(result.dice.count&&bumperSpikesAtContact(target.actor.items.contents,sideB)),finalSpeedA,finalSpeedB,runOver})+(runOver?" If the smaller vehicle escapes the run-over roll, use this movement result.":"")+massiveCollisionNote(massive,actor.name,target.actor.name)+movementReport(actor,target.actor,mover,selected.type,result,null,simultaneous,movement),
       // The same plan for the canvas, on the source counter's scene.
       overlay:{sceneId:source.parent.id,...collisionOverlay({sourceShape,targetShape,scale:sourceShape.scale,sideA,sideB,selected,result,finalSpeedA,finalSpeedB,longA,longB})}};
   } catch(error) {return {ready:false,text:rejectionText(error)+"."};}
@@ -7182,8 +7190,8 @@ export function collisionPreview(actor,{tokenUuid,targetUuid,...selection}={}) {
 // The optional concussion roll for one vehicle's people, from how much its speed changed.
 const ramConcussionFor=(vehicle,change,state)=>rollRamConcussion({vehicle,people:occupants(vehicle,state),driverId:controllerId(vehicle.system),sidecarRider:sidecarRiderId(vehicle),change,phase:state.phase,roll});
 const collisionFinalSpeed=(speed,result)=>(Math.sign(speed||1)*result)||0;
-function movementReport(a,b,mover,type,result,over,simultaneous) {
-  const {finish,push}=impactMovement(type,result,mover,over);
+function movementReport(a,b,mover,type,result,over,simultaneous,override=null) {
+  const {finish,push}=override??impactMovement(type,result,mover,over);
   const who=mover==="A"?a:b;
   return (simultaneous?" Simultaneous contact. The GM chooses which pair goes first.":"")+
     " "+who.name+(finish?type==="sideswipe"?" may finish this move along the other vehicle.":push?" may finish this move, pushing the other vehicle ahead.":" may finish this move.":"'s move ends here.");
@@ -7305,6 +7313,9 @@ async function collide(actor,payload,state,user) {
   // Run over (Compendium 1990 p. 19): one die. The small vehicle stops and takes twice its damage, shared over the
   // whole vehicle; the big one adds a hazard to its own and drives on over the counter.
   const overDie=runOver?await roll("1d6"):null,over=overDie&&runOverRoll(overDie.total)?runOver.over:null;
+  const massive=!over&&worldPublications().has(TRUCK_STOP_SOURCE.publication)?massiveCollisionOutcome({type:selected.type,mover,rammer:"A",weightA:input.weightA,weightB:input.weightB,speedA:input.speedA,speedB:input.speedB}):{applies:false};
+  if(massive.applies){result.speedA=massive.speedA;result.speedB=massive.speedB;result.hazardA=massive.hazardA;result.hazardB=massive.hazardB;}
+  const massiveReport=massiveCollisionNote(massive,actor.name,target.actor.name);
   const flat=over==="A"?actor:over==="B"?target.actor:null,flatShares=flat?runOverShares(over==="A"?result.damageA:result.damageB,bodyFacings(flat.system.design.body)):[];
   // Being stopped never makes its hazard less than the ordinary collision's.
   if(over==="A"){result.speedA=0;result.hazardA=Math.max(result.hazardA,Math.ceil(input.speedA/10));result.hazardB+=runOver.hazard;}
@@ -7336,7 +7347,7 @@ async function collide(actor,payload,state,user) {
   // never applies twice. Later saves of this encounter object carry the record.
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,target.actor.uuid],tokens:[source.uuid,target.uuid],scene:source.parent.id,turn:state.turn,phase:state.phase});
   await saveEncounter(state);
-  const movement=impactMovement(selected.type,result,mover,over),flightReports=[];
+  const movement=massive.applies?{finish:mover===massive.heavy?massive.heavyFinishes:false,push:mover===massive.heavy&&massive.push}:impactMovement(selected.type,result,mover,over),flightReports=[];
   // Each vehicle is struck by the other (issue #590).
   for(const [from,to] of [[actor,target.actor],[target.actor,actor]])noteStruck({vehicle:from.uuid,person:null,skill:null,hand:false},to.uuid);
   try {
@@ -7355,8 +7366,8 @@ async function collide(actor,payload,state,user) {
     else await damageVehicle(target.actor,hitB,state,preparedB);
     await applyRamConcussion(stunA);await applyRamConcussion(stunB);
     const swipe=selected.type==="sideswipe";
-    await applyControl(actor,result.hazardA,2,state,headingA,{token:source,fishtailDirection:swipe?awayFrom(sideA):null});
-    await applyControl(target.actor,result.hazardB,2,state,headingB,{token:target,fishtailDirection:swipe?awayFrom(sideB):null});
+    if(result.hazardA>0)await applyControl(actor,result.hazardA,2,state,headingA,{token:source,fishtailDirection:swipe?awayFrom(sideA):null});
+    if(result.hazardB>0)await applyControl(target.actor,result.hazardB,2,state,headingB,{token:target,fishtailDirection:swipe?awayFrom(sideB):null});
     for(const [vehicle,speed,role,counter,shape] of [[actor,finalSpeedA,"A",source,sourceShape],[target.actor,finalSpeedB,"B",target,targetShape]]){
       const drop=collisionDrop(vehicle,counter,shape.scale,state,speed);
       // Foundry can return undefined for an empty diff as well as a
@@ -7401,7 +7412,7 @@ async function collide(actor,payload,state,user) {
   const sideswipe=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"} direction)`:"";
   const derived=selected.derived.filter(field=>field!=="opposite"||selected.type==="sideswipe");
   const geometryReport=geometry?` Counter geometry: ${geometry.type}${geometry.type==="sideswipe"?` (${geometry.opposite?"opposite":"same"} direction)`:""}, facings ${placeLabel(geometry.faceA,actor.system.design.body)}/${placeLabel(geometry.faceB,target.actor.system.design.body)}.${derived.length?` Taken from geometry: ${derived.join(", ")}.`:""}${selected.differences.length?` GM selection differs on ${selected.differences.map(entry=>{const show=value=>entry.field==="opposite"?`${value?"opposite":"same"} direction`:entry.field==="rammer"?(value==="A"?actor.name:target.actor.name):value;return `${entry.field} (${show(entry.selected)}; geometry ${show(entry.geometry)})`;}).join(", ")}.`:""}`:"";
-  return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${placeA}/${placeB}; ${spikeReport?`${spikeReport}; `:""}${result.damageA}/${result.damageB} damage, final speeds ${finalSpeedA}/${finalSpeedB} mph.${overReport}${stunReport} Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. ${over?"The counters are left as they are: the larger vehicle passes over the smaller.":movementReport(actor,target.actor,mover,selected.type,result,over,false).trim()}${flightReports.join("")}`;
+  return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${placeA}/${placeB}; ${spikeReport?`${spikeReport}; `:""}${result.damageA}/${result.damageB} damage, final speeds ${finalSpeedA}/${finalSpeedB} mph.${overReport}${massiveReport}${stunReport} Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. ${over?"The counters are left as they are: the larger vehicle passes over the smaller.":movementReport(actor,target.actor,mover,selected.type,result,over,false,massive.applies?movement:null).trim()}${flightReports.join("")}`;
 }
 // The remaining sections of the fixed-obstacle Region on the token's scene,
 // in tabletop inches. None when it is absent, untagged, out of the token's
