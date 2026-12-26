@@ -93,3 +93,10 @@ test("an injury recorded before this rule existed is not rolled for",async()=>{
   const {p,a}=await ride();p.system.health.value=2;p.system.medical={log:[{action:"injury",health:2,encounter:saved.id,at:1}]};
   assert.doesNotMatch(await phases(1),report);assert.equal(marks(a).length,0);
 });
+
+test("in the air the road below adds nothing",async()=>{
+  const {p,a}=await ride();const before=a.system.handling;a.system.conditions={...a.system.conditions,weather:"heavyRain"};
+  assert.match(await hurt(p,1),report);assert.equal(a.system.handling,before-4);
+  a.system.handling=before;p.system.health.value=3;a.system.turnState.airborne={distance:1};
+  assert.match(await hurt(p,1),report);assert.equal(a.system.handling,before-2);
+});

@@ -2985,7 +2985,7 @@ export async function execute(command,user) {
 }
 // The D2 hazard of an injured driver (Classic pp. 15 and 30). `queued`: at a phase end, after the phase's shots.
 // A queued hit stopped part-way finds the vehicle as it left it: the hazard waits until that hit is settled or discarded.
-const injuredDrivers=async(state,queued=false,reports=[])=>state.hitStarted&&state.pending?.length?reports:driverInjuryHazards(state,{sidecarAttached,control:(vehicle,difficulty,also)=>applyControl(vehicle,difficulty,2,state,undefined,{also,queued})},reports);
+const injuredDrivers=async(state,queued=false,reports=[])=>state.hitStarted&&state.pending?.length?reports:driverInjuryHazards(state,{sidecarAttached,control:(vehicle,difficulty,also)=>applyControl(vehicle,difficulty,2,state,undefined,{also,queued,aloft:offGround(vehicle.system.turnState)})},reports);
 // Whatever a command did to a driver, the hazard follows before the next command. The command itself is done, so a
 // hazard that could not be saved is only reported, and rolled after the next command.
 async function injuryHazards() {
