@@ -162,3 +162,27 @@ test("a drift into a wall beside the car is judged by the way the car travels, a
   // Beside the wall's west face (x = 215 px) with a pixel to spare.
   assert.equal(counter.x+50,214);
 });
+
+// A wall along the north, open country under the place where the car meets it, and optionally a car parked beside the
+// wall farther east: clear of the planned move, but in the way of the slide.
+async function scrapeOnField({parked=false}={}) {
+  const {car,counter,move}=await moving({speed:80,rotation:70});
+  region("Wall",{kind:"fixedObstacle",dp:30},0,480,900,20);region("Field",{kind:"offroad"},190,300,700,400);
+  if(parked){const other=driver("Other"),stopped=vehicle("Parked",other);game.actors.push(other,stopped);token(stopped,415,476,90);}
+  return {car,counter,report:await move(2)};
+}
+
+test("a finished scrape settles the surface where the slide ended",async()=>{
+  const {report}=await scrapeOnField();
+  assert.match(report,/Car is turned along Wall and slides 1\.72 in\. along it/);
+  assert.match(report,/road surface Paved to Open country/);
+});
+
+test("a slide another vehicle blocks is left to the GM, and so is the surface under the counter",async()=>{
+  const {car,counter,report}=await scrapeOnField({parked:true});
+  assert.match(report,/Car, sideswipe with Wall: 20 mph impact on the left/);
+  assert.match(report,/Car: the slide along Wall is not made \(Parked is in the way\); the GM places the counter/);
+  assert.doesNotMatch(report,/turned along Wall|road surface Paved to/);
+  // The crash itself stands: the counter is where it met the wall, still at its own heading and speed.
+  assert.equal(counter.rotation,70);assert.equal(car.system.speed,80);assert.notEqual(car.system.conditions?.surface,"offroad");
+});

@@ -5258,17 +5258,18 @@ async function strikeObstacle(actor,token,path,outcome,state,user) {
     impact=obstacleImpact(shape,heading,region.points);
     await updatePose(token,at,shape.scale);
   } catch(error) {return {resolved:false,reports:[left(`not resolved by the game (${rejectionText(error)})`)]};}
-  // The counter now stands at the object: the move ended there unless a scrape carries it on.
-  Object.assign(outcome,{halted:null,end:at});
+  // The counter stands at the object. The move counts as settled there (its surface taken from that place) only once
+  // nothing is left for the GM to place: until then the halt stays recorded and the surface waits.
+  const settled=()=>Object.assign(outcome,{halted:null,end:at});
   const speedBefore=actor.system.speed,crashBefore=JSON.stringify(actor.system.turnState?.crash??null),reports=[];
   try{reports.push((await collideFixedObstacle(actor,{tokenUuid:token.uuid,regionId,type:impact.type,side:impact.side??"auto"},state,user,"obstacle",{automatic:true})).replace(/ The GM positions the counter\.$/,"").replace(/\.$/,""));}
   // A refusal for continued contact settles it: nothing is left for the GM's collision tools.
-  catch(error){const text=rejectionText(error);return {resolved:/Continued contact is not a new collision/.test(text),reports:[`${actor.name}, ${name}: the counter is placed where it met the obstacle; ${text}`]};}
+  catch(error){const text=rejectionText(error),continued=/Continued contact is not a new collision/.test(text);if(continued)settled();return {resolved:continued,reports:[`${actor.name}, ${name}: the counter is placed where it met the obstacle; ${text}`]};}
   const what=impact.type==="head-on"?`met at ${Math.round(impact.angle)} degrees to its face, head-on`:`met at ${Math.round(impact.angle)} degrees to its face, a scrape`;
   reports.unshift(`${actor.name}, ${name}: ${what}; the counter is placed where it met the obstacle`);
   // A scrape slides on only along a face still standing, at the speed kept, by a vehicle still under control.
   let holds;try{holds=Boolean(fixedObstacleRegion(token,regionId));}catch{holds=true;}
-  if(impact.type!=="sideswipe"||!holds||actor.system.speed!==speedBefore||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore)return {resolved:true,reports};
+  if(impact.type!=="sideswipe"||!holds||actor.system.speed!==speedBefore||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){settled();return {resolved:true,reports};}
   const rest=Math.hypot(path.at(-1).x-at.x,path.at(-1).y-at.y),[start,end]=slideAlongFace(shape,impact,rest,{clearance:OBSTACLE_SLIDE_CLEARANCE_PX/shape.scale,reversing:speedBefore<0});
   const blocked=slideBlock(token,[start,end],region,state,shape);
   if(blocked){reports.push(`${actor.name}: the slide along ${name} is not made (${blocked}); the GM places the counter`);return {resolved:true,reports};}
@@ -5280,8 +5281,13 @@ async function strikeObstacle(actor,token,path,outcome,state,user) {
     Object.assign(outcome,{halted:slid.halted??null,end:slid.end??end});
     // What the slide met may have changed the encounter (a mine gone off, a field's record): keep it.
     if(rest>0)await saveEncounter(state);
-    reports.push(`${actor.name} is turned along ${name} and slides ${Math.round(rest*100)/100} in. along it`,...along);
-  } catch(error){reports.push(`${actor.name}: the slide along ${name} was not finished (${rejectionText(error)}); the GM places the counter`);}
+    const stop=slid.end??end,went=rest>0?Math.hypot(stop.x-start.x,stop.y-start.y):0;
+    reports.push(`${actor.name} is turned along ${name} and slides ${Math.round(went*100)/100} in. along it`,...along);
+  } catch(error){
+    // Wherever the counter was left, the GM finishes the placement: the halt stays recorded.
+    try{outcome.end=tokenPose(token).pose;}catch{}
+    reports.push(`${actor.name}: the slide along ${name} was not finished (${rejectionText(error)}); the GM places the counter`);
+  }
   return {resolved:true,reports};
 }
 // What stops a slide before it is made: the obstacle itself or another vehicle in the way. Null when clear.
