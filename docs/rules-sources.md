@@ -11602,10 +11602,17 @@ costs $100; it is entered as three items for people, each $100 dearer than the p
 
 - A vehicle with the windshield that touches a paint cloud is not coated, and glow paint does not mark it.
 - Paint-proof face equipment is not coated when its wearer is in a paint cloud.
+- The paint a paint grenade leaves is a paint cloud like any other, so both are proof against it too.
 
-**Decisions, for Sacha to confirm.**
-- Only clouds are stopped. A paint bag from the paint launcher still coats the vehicle, as do oil and foam: the page
-  names paint clouds.
+**Ruled by Sacha, 2026-12-25.** Asked whether the windshield stops clouds only, in Sacha's words: "paint-proof
+includes paint grenades otherwise yes". So:
+- The paint-proofing keeps off a paint grenade's paint as well as a paint cloud's, on the windshield and on treated
+  face equipment alike. This needed no change to the rule: a paint grenade, thrown or launched, lays a paint cloud
+  where it lands, and that cloud was already stopped. A test now holds it in place.
+- Otherwise only clouds are stopped. A paint bag from the paint launcher that hits the vehicle still coats it, as
+  do oil and foam.
+
+**Decisions.**
 - The paint field a paint launcher lays on a ground square counts as a paint cloud, as it does everywhere else in the
   system.
 - A paint cloud still hides a target behind it. The windshield keeps paint off; it does not let anyone see through
