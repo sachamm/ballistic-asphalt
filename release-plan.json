@@ -1,0 +1,11 @@
+{
+  "repository": "sachamm/ballistic-asphalt",
+  "version": "0.2.0-alpha.1",
+  "channel": "testing",
+  "stage": "alpha",
+  "tag": "v0.2.0-alpha.1",
+  "archive": "ballistic-asphalt-0.2.0-alpha.1.zip",
+  "url": "https://github.com/sachamm/ballistic-asphalt",
+  "manifest": "https://raw.githubusercontent.com/sachamm/ballistic-asphalt/main/channels/testing/system.json",
+  "download": "https://github.com/sachamm/ballistic-asphalt/releases/download/v0.2.0-alpha.1/ballistic-asphalt-0.2.0-alpha.1.zip"
+}

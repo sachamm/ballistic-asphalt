@@ -77,10 +77,11 @@ For repeat verification:
 
 ## Local install archive
 
-Packaging produces dist/ballistic-asphalt-0.1.1.zip and its SHA-256 checksum.
+Packaging produces dist/ballistic-asphalt-0.2.0-alpha.1.zip and its SHA-256 checksum.
 The install archive places system.json at its root and includes original system
 files, LICENSE, a quick start, licensing terms and change notes. Extract its contents
 under an isolated Foundry Data/systems/ballistic-asphalt directory. Packaging
 requires a clean identified commit and also produces matching corresponding source,
-checksums and build metadata. No public manifest/download endpoints are invented.
+checksums and build metadata. The manifest names the testing channel
+and release download, which stay empty until a release is published.
 Public release publication remains a separate decision.
