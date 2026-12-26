@@ -174,6 +174,7 @@ test("a car that rams the back half of a bus's side damages that half's armor",a
   assert.doesNotMatch(report,/Run-over die/);
   const after=armor(big.record);
   assert.ok(after.leftBack<before.leftBack);
+  await assert.rejects(command("collision",ram.record,{tokenUuid:ram.counter.uuid,targetUuid:big.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"}),/not a new collision/);
   for(const place of LONG_FACINGS.filter(place=>place!=="leftBack"))assert.equal(after[place],before[place],place);
 });
 

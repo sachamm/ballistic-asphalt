@@ -76,11 +76,15 @@ test("equal-DM rear end spends the rammer's remaining allowance without moving i
 });
 
 test("the rammer's next straight move pivots the struck vehicle and does not charge it twice",async()=>{
+  registerGameplay();
   const a=car("A",425,400),b=car("B",400,325,90);
   await start();running(a,40);running(b,0);
   await collision(a,b);
   const armor=b.actor.system.armor.right.value;
-  await advance(a,0.25);
+  // As in the chat handler, the push and both Token hooks share the GM queue.
+  await serialGM(()=>advance(a,0.25));
+  await serialGM(()=>{});
+  assert.deepEqual(saved.vehicleMeetings??[],[]);
   assert.equal(a.y,375);
   assert.ok(b.rotation<90&&b.rotation>0);
   assert.equal(b.actor.system.armor.right.value,armor);
@@ -160,4 +164,34 @@ test("a witnessed separation reopens an applied pair within the phase",async()=>
   await b.update({x:450});await serialGM(()=>{});
   await collision(a,b);
   assert.equal(saved.collisionContacts.length,1);
+});
+
+
+test("a stationary target gets no empty speed update, a cancelled real update stays interrupted",async()=>{
+  const a=car("A",400,400),b=car("B",400,325,90);
+  await start();running(a,40);running(b,0);
+  const update=b.actor.update.bind(b.actor);
+  let skipped=0;
+  b.actor.update=async patch=>{
+    if(Object.keys(patch).length===1&&patch["system.speed"]===b.actor.system.speed){skipped++;return undefined;}
+    return update(patch);
+  };
+  await collision(a,b);
+  assert.equal(skipped,0);assert.equal(saved.collisionContacts[0].status,"applied");
+  const save=a.actor.update.bind(a.actor);
+  a.actor.update=async patch=>"system.speed" in patch?undefined:save(patch);
+  b.y+=10;
+  await assert.rejects(collision(a,b),/interrupted/);
+  assert.equal(saved.collisionContacts[0].status,"applying");
+});
+
+test("an unsaved push reports the committed movement without replaying it",async()=>{
+  const a=car("A",425,400),b=car("B",400,325,90);
+  await start();running(a,40);running(b,0);
+  await collision(a,b);
+  b.update=async()=>undefined;
+  await assert.rejects(advance(a,0.25),/Do not repeat the move/);
+  assert.equal(saved.movementStarted,true);
+  assert.equal(a.actor.system.turnState.spent,0.25);
+  assert.equal(a.y,375);assert.equal(b.y,325);
 });

@@ -86,3 +86,19 @@ export function slideEndpoint(start,end,other) {
   const distance=Math.hypot(dx,dy)*Math.sign(x*dx+y*dy);
   return {...end,x:start.x+x*distance,y:start.y+y*distance};
 }
+
+
+// A corner pivot usually ends between Token pixels. Of the adjacent
+// pixel positions prefer the closest that preserves a flush contact,
+// otherwise rounding away could end the episode during the push.
+export function contactPixel(mover,other,end) {
+  if(!other.scale||!obbContact(mover,{...other,pose:end}).contact)return end;
+  const xs=[Math.floor,Math.ceil].map(round=>(round(end.x*other.scale-other.offsetX)+other.offsetX)/other.scale);
+  const ys=[Math.floor,Math.ceil].map(round=>(round(end.y*other.scale-other.offsetY)+other.offsetY)/other.scale);
+  let closest=end,best=Infinity;
+  for(const x of xs)for(const y of ys){
+    const pose={...end,x,y},distance=Math.hypot(end.x-x,end.y-y);
+    if(distance<best&&obbContact(mover,{...other,pose}).contact){best=distance;closest=pose;}
+  }
+  return closest;
+}

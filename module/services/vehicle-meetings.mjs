@@ -21,16 +21,16 @@ export function observePlacement(token,{shape,activeGM,queue,aloft}) {
   if(token.actor?.type!=="vehicle")return;
   const before=positions.get(token),after=shape(token);
   positions.set(token,after);
-  if(!activeGM())return;
+  if(!activeGM()||aloft(token.actor))return;
   const seen=readEncounter();
   if(!seen.active||seen.scene!==token.parent.id||!seen.participants.includes(token.actor.uuid))return;
   const mover=token.uuid,actor=token.actor.uuid,arrivals=[];
   for(const other of token.parent.tokens.contents) {
     if(other.actor?.type!=="vehicle"||other.actor.uuid===actor||!seen.participants.includes(other.actor.uuid))continue;
-    if(aloft(token.actor)||aloft(other.actor))continue;
+    if(aloft(other.actor))continue;
     const target=shape(other);
     if(!countersTouch(after,target))continue;
-    arrivals.push({key:contactKey(actor,other.actor.uuid),tokens:[mover,other.uuid],fraction:arrivalFraction(before,after,target),target});
+    arrivals.push({key:contactKey(actor,other.actor.uuid),tokens:[mover,other.uuid],fraction:arrivalFraction(before,after,target),other});
   }
   // Save after any command that caused this update. A conforming push
   // already recorded by that command must not start a fresh collision.
@@ -39,15 +39,18 @@ export function observePlacement(token,{shape,activeGM,queue,aloft}) {
     if(!live.active||live.id!==seen.id)return;
     const old=live.vehicleMeetings??[],pending=old.filter(row=>!row.tokens.includes(mover)||arrivals.some(hit=>hit.key===row.key));
     const batch=1+Math.max(0,...old.map(row=>row.batch));
-    for(const {key,tokens,fraction,target} of arrivals){
+    for(const {key,tokens,fraction,other} of arrivals){
       const prior=live.collisionContacts?.find(row=>row.key===key);
-      if((prior&&!isNewBlow(prior,token,after,target))||pending.some(row=>row.key===key))continue;
+      if((prior&&!isNewBlow(prior,token,shape(token),shape(other)))||pending.some(row=>row.key===key))continue;
       pending.push({key,tokens,batch,fraction});
     }
     // Separation witnessed by the active GM ends the episode immediately.
     // Interrupted effects remain guarded until phase end.
-    const records=live.collisionContacts??[],kept=records.filter(row=>
-      !row.impact||row.status!=="applied"||!row.tokens.includes(mover)||arrivals.some(hit=>hit.key===row.key));
+    const records=live.collisionContacts??[],kept=records.filter(row=>{
+      if(!row.impact||row.status!=="applied"||!row.tokens.includes(mover))return true;
+      const other=token.parent.tokens.contents.find(t=>t.uuid!==mover&&row.tokens.includes(t.uuid));
+      return !other||aloft(other.actor)||arrivals.some(hit=>hit.key===row.key);
+    });
     if(kept.length===records.length&&JSON.stringify(old)===JSON.stringify(pending))return;
     if(kept.length!==records.length)live.collisionContacts=kept;
     live.vehicleMeetings=pending;

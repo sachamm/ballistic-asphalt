@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {renewedImpact,slideEndpoint,conformToAdvance} from "./vehicle-impact.mjs";
+import {contactPixel,renewedImpact,slideEndpoint,conformToAdvance} from "./vehicle-impact.mjs";
 import {movementSchedule,maneuverDifficulty,consumeMovement} from "./movement.mjs";
 import {movementOrderRefusal} from "./movement-order.mjs";
 import {movementPreview,sweptPoses} from "./geometry.mjs";
@@ -109,14 +109,14 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // counter passes under a counter in flight until that one lands.
   const pushes=[];
   const blocking=obstacles.filter(other=>{
-    if(!other.episode||!groundPath||travel.air)return true;
+    if(!other.episode||!groundPath||travel?.air)return true;
     if(other.episode.over)return false;
     // A slide or withdrawal starts in contact but never presses farther in.
     const closes=groundPath.some(pose=>renewedImpact([geometry,other],[{...geometry,pose},other]));
     if(!closes)return false;
     if(!other.episode.push||payload.kind!=="straight")return true;
     const end=conformToAdvance(geometry,other,preview,other.episode.type,other.episode.side);
-    pushes.push({token:other.episode.token,end});
+    pushes.push({token:other.episode.token,end:contactPixel({...geometry,pose:preview},other,end)});
     return false;
   });
   const met=travel?vehicleMet(travel,{length:geometry.length,width:geometry.width,elevation,height},blocking):null;

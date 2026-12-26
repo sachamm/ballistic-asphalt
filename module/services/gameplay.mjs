@@ -618,6 +618,7 @@ function taggedDocument(document,id,overrides={}) {
 export function registerGameplay() {
   watchCounterEdits();
   Hooks.on("canvasReady",()=>rememberVehicles(canvas.scene,tokenPose));
+  Hooks.on("createToken",token=>rememberVehicles(token.parent,tokenPose));
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
   if(CONFIG.queries){CONFIG.queries[GM_QUERY]=resolveGmQuery;CONFIG.queries[TERRAIN_QUERY]=resolveTerrainQuery;}
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
@@ -625,6 +626,7 @@ export function registerGameplay() {
   // queue and holds the command lock, so no command of this browser runs during it.
   Hooks.on("ready",()=>{
     if(!game.user?.isGM)return;
+    rememberVehicles(game.scenes?.get?.(encounter().scene),tokenPose);
     const browser={locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id};
     serialGM(()=>withCommandLock(browser,async()=>{
       const report=await closeInterruptedCommands(game.messages?.contents??[],{me:game.user.id,finished:finishedCommands(browser),escape});
@@ -5339,7 +5341,7 @@ export function collisionPreview(actor,{tokenUuid,targetUuid,...selection}={}) {
     const {mover,simultaneous,sourceShape,targetShape,selected,sideA,sideB,input,runOver,longA,longB,nameA:placeA,nameB:placeB}=planVehicleCollision(actor,source,target,selection,state);
     const result=collisionResult(input),finalSpeedA=collisionFinalSpeed(actor.system.speed,result.speedA),finalSpeedB=collisionFinalSpeed(target.actor.system.speed,result.speedB);
     return {ready:true,text:collisionPlanText({nameA:actor.name,nameB:target.actor.name,selected,result,sideA:placeA,sideB:placeB,ramplateA:input.ramplateA,ramplateB:input.ramplateB,
-      spikesA:Boolean(result.dice.count&&bumperSpikesAtContact(actor.items.contents,sideA)),spikesB:Boolean(result.dice.count&&bumperSpikesAtContact(target.actor.items.contents,sideB)),finalSpeedA,finalSpeedB,runOver})+movementReport(actor,target.actor,mover,selected.type,result,null,simultaneous),
+      spikesA:Boolean(result.dice.count&&bumperSpikesAtContact(actor.items.contents,sideA)),spikesB:Boolean(result.dice.count&&bumperSpikesAtContact(target.actor.items.contents,sideB)),finalSpeedA,finalSpeedB,runOver})+(runOver?" If the smaller vehicle escapes the run-over roll, use this movement result.":"")+movementReport(actor,target.actor,mover,selected.type,result,null,simultaneous),
       // The same plan for the canvas, on the source counter's scene.
       overlay:{sceneId:source.parent.id,...collisionOverlay({sourceShape,targetShape,scale:sourceShape.scale,sideA,sideB,selected,result,finalSpeedA,finalSpeedB,longA,longB})}};
   } catch(error) {return {ready:false,text:rejectionText(error)+"."};}
@@ -5421,12 +5423,14 @@ async function collide(actor,payload,state,user) {
     await applyControl(actor,result.hazardA,2,state,headingA,{token:source,fishtailDirection:swipe?awayFrom(sideA):null});
     await applyControl(target.actor,result.hazardB,2,state,headingB,{token:target,fishtailDirection:swipe?awayFrom(sideB):null});
     for(const [vehicle,speed,role] of [[actor,finalSpeedA,"A"],[target.actor,finalSpeedB,"B"]]){
-      const patch={"system.speed":speed};
+      // Foundry can return undefined for an empty diff as well as a
+      // cancelled update. Only require a write if something must change.
+      const patch=speed===vehicle.system.speed?{}:{"system.speed":speed};
       if(role===mover&&!movement.finish){
         const local=localState(vehicle,state),allowance=movementSchedule(speed)[state.phase-1];
         if(local.spent<allowance)patch["system.turnState"]=replace({...local,...waiveMovement(local,state,allowance)});
       }
-      if(!await vehicle.update(patch))throw new Error("Collision speed and movement were not saved.");
+      if(Object.keys(patch).length&&!await vehicle.update(patch))throw new Error("Collision speed and movement were not saved.");
     }
     await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
   } catch(error) {
