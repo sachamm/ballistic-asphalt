@@ -228,21 +228,27 @@ test("woods range penalty and light brush penalty/laser-block work in combat whe
   assert.equal(woodsMods.range,-3);
 });
 
-test("road hole stops a vehicle in path order before a later mine detonates, and resolves 1d6 hole checks (#311 pre-review)",async()=>{
+test("pit edge fires at first contact before a later mine detonates, and road hole resolves 1d6 checks (#311 pre-review)",async()=>{
   allow(ROAD_ATLAS_PUBLICATION);
-  // Car at y=500..600 moves 2" north (20 mph -> phase 1 gets 1" + phase? No, 100 mph gives 2" in phase 1, or 1" move with hole at 0.5" + mine at 0.9").
-  // At 50 mph phase 1 allows 1": let's use 100 mph (2" in phase 1) with a 1" hole covering the car at y=400..500 (1" checkpoint) and a mine ahead at y=310..350.
-  const p=driver("Pilot"),car=vehicle("Car",p);game.actors.push(p,car);car.system.speed=100;
-  const counter=token(car,150,500,0);
-  terrainRegion("Bridge Hole",{kind:"hole"},[rect(100,380,200,140)]);
-  const mine=roadDrawing({x:150,y:310,rotation:0,shape:{width:60,height:40},flags:{"ballistic-asphalt":{hazard:{kind:"mine",encounter:saved.id,created:0,checked:[],charges:1}}}});
+  // Gradual entry into a pit edge: car at y=500..600 moves 1" north to y=400..500.
+  // Pit sits at x=190..260, y=410..495 (first contact at y=495 with ~10% overlap -> control roll fires BEFORE
+  // a mine at y=440..460, even though overlap stays <= 50% and deepens later).
+  const pEdge=driver("Pilot"),carEdge=vehicle("Car",pEdge);game.actors.push(pEdge,carEdge);carEdge.system.speed=50;
+  const counterEdge=token(carEdge,150,500,0);
+  terrainRegion("Edge Pit",{kind:"pit"},[rect(190,410,70,85)]);
+  const midMine=roadDrawing({x:150,y:440,rotation:0,shape:{width:50,height:20},flags:{"ballistic-asphalt":{hazard:{kind:"mine",encounter:"pending",created:0,checked:[],charges:1}}}});
   canvas.scene=scene;await command("start");
-  mine.flags["ballistic-asphalt"].hazard.encounter=saved.id;
-  // Move 1" north to y=400..500 (over hole at 1" mark) — wait: 2" straight move requires 2 separate 1" moves, so test hole at 1" mark with mine at y=395? Better: 1" move with pit (> 50% at 0.5") followed by mine at y=405!
+  midMine.flags["ballistic-asphalt"].hazard.encounter=saved.id;
+  carEdge.system.handling=-6;
+  const edgeReport=await command("move",carEdge,{kind:"straight",distance:1,tokenUuid:counterEdge.uuid,phase:phaseKey(saved)});
+  assert.match(edgeReport,/Edge Pit \(pit edge\): .*plunges into Edge Pit/);
+  assert.match(edgeReport,/touched after Edge Pit; not applied/);
+  assert.equal(saved.pending.length,0,"mine between first pit contact and end of move did not detonate");
+
+  // Auto-fall (> 50% overlap mid-move) also halts before a later mine detonates.
   resetGameplay();allow(ROAD_ATLAS_PUBLICATION);
   const p2=driver("Pilot"),car2=vehicle("Car",p2);game.actors.push(p2,car2);car2.system.speed=50;
   const counter2=token(car2,150,500,0);
-  // Pit at y=450..520 (over 50% of counter at ~0.5" along the 1" north move) and a mine beyond it at y=400..420.
   terrainRegion("Pit",{kind:"pit"},[rect(100,450,200,70)]);
   const laterMine=roadDrawing({x:150,y:400,rotation:0,shape:{width:60,height:20},flags:{"ballistic-asphalt":{hazard:{kind:"mine",encounter:"pending",created:0,checked:[],charges:1}}}});
   canvas.scene=scene;await command("start");
@@ -252,25 +258,23 @@ test("road hole stops a vehicle in path order before a later mine detonates, and
   assert.match(report,/touched after Pit; not applied/);
   assert.equal(saved.pending.length,0,"mine beyond the pit fall did not detonate");
 
-  // 1d6 road hole check (squares <= 6): 4 squares covered -> fixture rolls 3 < 4 -> falls in; 2 squares -> 3 >= 2 -> clears.
+  // 1d6 road hole check (squares <= 6): 4 squares covered -> fixture rolls 3 < 4 -> falls in.
   resetGameplay();allow(ROAD_ATLAS_PUBLICATION);
   const p3=driver("Pilot"),car3=vehicle("Car",p3);game.actors.push(p3,car3);car3.system.speed=10;
   const counter3=token(car3,150,500,0);
-  // Covers left half of car (x=150..175, y=400..500) = 4 quarter-inch squares -> fixture Roll=3 < 4 falls in!
   terrainRegion("Half Hole",{kind:"hole"},[rect(100,400,75,100)]);
   canvas.scene=scene;await command("start");
   const rollFall=await command("move",car3,{kind:"straight",distance:1,tokenUuid:counter3.uuid,phase:phaseKey(saved)});
   assert.match(rollFall,/Half Hole \(road hole\): covers 4 quarter-inch squares; 1d6 \[3\] = 3 < 4, falls into the hole/);
 
-  // Pit <= 50% overlap triggers an immediate Control Roll (passes when handling is high, plunges in when control is lost).
+  // Road hole with 2 squares covered -> fixture rolls 3 >= 2 -> clears the hole.
   resetGameplay();allow(ROAD_ATLAS_PUBLICATION);
-  const p4=driver("Pilot"),car4=vehicle("Car",p4);game.actors.push(p4,car4);car4.system.speed=50;car4.system.handling=-6;
-  const counter4=token(car4,150,500,0);
-  // Overlaps right 20% of counter (x=190..250, y=400..500) -> control roll at 50 mph, handling -6 -> control lost -> plunges in!
-  terrainRegion("Edge Pool",{kind:"pit"},[rect(190,400,60,100)]);
-  canvas.scene=scene;await command("start");car4.system.handling=-6;
-  const pitFail=await command("move",car4,{kind:"straight",distance:1,tokenUuid:counter4.uuid,phase:phaseKey(saved)});
-  assert.match(pitFail,/Edge Pool \(pit edge\): 20% overlap; .*plunges into Edge Pool/);
+  const p5=driver("Pilot"),car5=vehicle("Car",p5);game.actors.push(p5,car5);car5.system.speed=10;
+  const counter5=token(car5,150,500,0);
+  terrainRegion("Small Hole",{kind:"hole"},[rect(100,400,75,45)]);
+  canvas.scene=scene;await command("start");
+  const rollClear=await command("move",car5,{kind:"straight",distance:1,tokenUuid:counter5.uuid,phase:phaseKey(saved)});
+  assert.match(rollClear,/Small Hole \(road hole\): covers 2 quarter-inch squares; 1d6 \[3\] = 3, clears the hole/);
 });
 
 test("pool/pit edge and road hole trigger fall checks during vehicle movement when Road Atlases is allowed",async()=>{
@@ -349,4 +353,22 @@ test("shootCeiling enforces heavy arena walls, smoke clouds and light brush on t
   scene.regions.splice(scene.regions.indexOf(brush),1);
   roadDrawing({x:150,y:450,rotation:0,shape:{width:200,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"smoke",encounter:saved.id,created:0,expires:5,checked:[]}}}});
   await assert.rejects(command("shootCeiling",a,{tokenUuid:tA.uuid,itemId:laser.id,person:p1.id,x:2.25,y:2.5,phase:phaseKey(saved)}),/blocks this laser/);
+});
+
+test("walkCycle ignores saved hole/pit when Road Atlases is off and refuses them when allowed (#311 pre-review)",async()=>{
+  const setup=async(allowed)=>{
+    resetGameplay();if(allowed)allow(ROAD_ATLAS_PUBLICATION);
+    const r=driver("Rider"),h=driver("Helper"),bike=vehicle("Bike",r);h.system.pedestrian={pace:"stationary"};
+    game.actors.push(r,h,bike);Object.assign(bike.system.design,{body:"cycleMedium",wheels:2});
+    bike.system.tires=["front","rear"].map(corner=>({label:corner,corner,value:9,max:9}));bike.system.crew=[];
+    const bt=token(bike,400,400,0),ft=token(h,375,400,0);bt.width=bt.height=0.5;ft.width=ft.height=0.25;
+    terrainRegion("Open Hole",{kind:"hole"},[rect(400,340,50,50)]);
+    canvas.scene=scene;await command("start");Object.assign(ft,{x:375,y:400});
+    return {h,bt};
+  };
+  const off=await setup(false);
+  await command("walkCycle",off.h,{targetUuid:off.bt.uuid,direction:"forward"});
+  assert.equal(off.bt.y,375,"saved hole tag has no effect when Road Atlases is off");
+  const on=await setup(true);
+  await assert.rejects(command("walkCycle",on.h,{targetUuid:on.bt.uuid,direction:"forward"}),/open hole/);
 });

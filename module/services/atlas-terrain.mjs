@@ -5,7 +5,7 @@
 // crossings (Atlas 4 p. 48). All inactive unless the Road Atlases publication is allowed in world settings.
 import {
   ROAD_ATLAS_PUBLICATION,CEILING_SOURCE,WOODS_MAX_SPEED,CEILING_TO_HIT_BONUS,CEILING_DEBRIS_DAMAGE,
-  woodsUnder,woodsRangeModifier,brushLineEffect,holeOverlapSquares,holeFallCheck,
+  woodsUnder,woodsRangeModifier,brushLineEffect,holeOverlapSquares,holeFallCheck,indexedHoleCheckpoints,
   pitOverlapFraction,pitEdgeResult,ceilingAtPoint,ceilingSquare,ceilingAttackResult,ceilingTargetsInSquare
 } from "../rules/atlas-terrain.mjs";
 import {SLOPE_SOURCE,slopeAtPoint,steepSlopeSideways} from "../rules/slope.mjs";
@@ -16,7 +16,9 @@ import {ammunitionSupply,consumeAmmunition} from "../rules/ammunition.mjs";
 import {shotPower,damageFormula} from "../rules/twin-laser.mjs";
 import {DROPPED_KINDS,aimingBonus} from "../rules/equipment.mjs";
 import {vehicleArc} from "../rules/vehicles.mjs";
-import {isTurretMount,turretBlockedEnd,turretBlockedMessage} from "../rules/turrets.mjs";
+import {isTurretMount,turretBlockedEnd,turretBlockedMessage,turretGunnerBonus} from "../rules/turrets.mjs";
+import {airborneFireModifier} from "../rules/airborne.mjs";
+import {paintPenalty} from "../rules/field-guns.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {firingPoint,lineLength} from "../rules/line-of-fire.mjs";
@@ -53,26 +55,6 @@ export function vegetationShotEffect(source,muzzle,impact,{laser=false,radarOrIr
   return {blocked:null,rangeModifier,brushModifier:brush.modifier};
 }
 
-// Sampled checkpoints along `samples` at every full 1" of travel (or the end sample for moves under 1"),
-// carrying each checkpoint's fractional index into `samples` so events merge in exact path order.
-function indexedHoleCheckpoints(samples) {
-  if(!Array.isArray(samples)||samples.length<2)return [];
-  const points=[];
-  let travelled=0,nextMark=1;
-  for(let i=1;i<samples.length;i++) {
-    const a=samples[i-1],b=samples[i],seg=Math.hypot(b.x-a.x,b.y-a.y);
-    while(seg>EPSILON&&travelled+seg>=nextMark-EPSILON) {
-      const t=Math.max(0,Math.min(1,(nextMark-travelled)/seg));
-      const delta=(((b.rotation-a.rotation+180)%360)+360)%360-180;
-      points.push({index:i-1+t,pose:{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,rotation:((a.rotation+delta*t)%360+360)%360}});
-      nextMark+=1;
-    }
-    travelled+=seg;
-  }
-  if(!points.length)points.push({index:samples.length-1,pose:samples.at(-1)});
-  return points;
-}
-
 // Read-only pass: chronological hole (Atlas 1 p. 25) and pit-edge (Atlas 4 p. 50) event candidates along
 // `samples` for grounded vehicles, so `processZones` resolves them in exact path order alongside mines,
 // road fields, pedestrians, and other terrain Regions.
@@ -97,21 +79,22 @@ export function planAtlasMoveEvents(actor,token,samples,{tokenPose,arrival=false
     }
   }
 
-  // 2. Pool or pit edges (Atlas 4, p. 50): sampled continuously along `samples`.
-  // A counter that starts clear enters at its first overlap; one already overlapping is checked only if it stays
-  // overlapping after moving (and auto-falls at the earliest > 50% sample, else checks at greatest overlap).
+  // 2. Pool or pit edges (Atlas 4, p. 50): sampled continuously along `samples` after the start pose.
+  // The immediate Control Roll fires at the first sample with positive overlap <= 50%, and an auto-fall fires at
+  // the first sample > 50% (so an edge contact before a later hazard halts at the edge if the roll fails, and a
+  // vehicle that passes the edge roll still auto-falls if the same move carries > 50% over the opening).
   const pits=regions.filter(region=>region.kind==="pit");
   for(const pit of pits) {
-    const startFrac=pitOverlapFraction(samples[0],geometry,pit.points);
-    let best=0,bestIndex=-1,bestPose=null,auto=null;
+    let firstEdge=null,firstAuto=null;
     for(let i=1;i<samples.length;i++) {
       const fraction=pitOverlapFraction(samples[i],geometry,pit.points);
       if(fraction<=EPSILON)continue;
-      if(fraction>0.5+EPSILON&&!auto)auto={fraction,index:i,pose:samples[i]};
-      if(fraction>best){best=fraction;bestIndex=i;bestPose=samples[i];}
+      if(fraction>0.5+EPSILON){firstAuto={fraction,index:i,pose:samples[i]};break;}
+      if(!firstEdge)firstEdge={fraction,index:i,pose:samples[i]};
     }
-    if(auto)events.push({atlas:{kind:"pit",region:pit,fraction:auto.fraction,pose:auto.pose},index:auto.index,order:regions.indexOf(pit)});
-    else if(best>EPSILON&&(startFrac<=EPSILON||best>=startFrac-EPSILON))events.push({atlas:{kind:"pit",region:pit,fraction:best,pose:bestPose},index:bestIndex,order:regions.indexOf(pit)});
+    const order=regions.indexOf(pit);
+    if(firstEdge&&(!firstAuto||firstEdge.index<firstAuto.index))events.push({atlas:{kind:"pit",region:pit,fraction:firstEdge.fraction,pose:firstEdge.pose},index:firstEdge.index,order});
+    if(firstAuto)events.push({atlas:{kind:"pit",region:pit,fraction:firstAuto.fraction,pose:firstAuto.pose},index:firstAuto.index,order});
   }
   return events;
 }
@@ -165,6 +148,7 @@ export async function shootCeiling(actor,payload,state,user,{
   sceneClouds,lowestPoint,counterElevation,jammerOn,searchlightConditions
 }) {
   requireAllowedSource("A shootable ceiling",CEILING_SOURCE,worldPublications());
+  if(actor?.type!=="vehicle")throw new Error("Shoot a ceiling from a vehicle.");
   owned(actor,user);
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state))throw new Error("The phase has changed; refresh before acting.");
@@ -221,8 +205,10 @@ export async function shootCeiling(actor,payload,state,user,{
     range,firerSpeed:Math.abs(actor.system.speed),targetSpeed:0,effectiveSpeed:0,skill:vehicleGunnery(gunner.system),
     computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),
     visibility:sightPenalty(gunner.system,lit.blinded)+lit.night+vision.paint-cloudSteps(obscured),
-    other:CEILING_TO_HIT_BONUS+finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+(local.firePenalty??0)
+    other:CEILING_TO_HIT_BONUS+finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+(local.firePenalty??0)+airborneFireModifier(local)+paintPenalty(local,state.turn)
   });
+  const turretSeat=turretGunnerBonus(actor.items.contents,actor.system.crew,gunner.id,weapon);
+  if(turretSeat)modifiers.gunnerTurret=turretSeat;
   if(vegetation.rangeModifier!==null&&vegetation.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
   if(vegetation.brushModifier)modifiers.brush=vegetation.brushModifier;
 

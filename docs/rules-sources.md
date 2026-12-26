@@ -14130,9 +14130,10 @@ against the scanned source pages in the external library on 2026-12-26.
   beyond it do not trigger, and the GM resolves the drop.
 - **Pool or pit edge (`pit`, Road Atlas 4, p. 50).** Exact counter-to-polygon area overlap is sampled continuously along
   grounded vehicle movement (`pitOverlapFraction`, Sutherland-Hodgman clipping against the counter rectangle) and
-  resolved in path order. More than 50% overlap drops the vehicle in automatically at the earliest such sample; any
-  smaller positive overlap requires an immediate D1 Control Roll, dropping the vehicle in on failure. When Road Atlases
-  is allowed, both `hole` and `pit` are refused when walking a cycle.
+  resolved in path order. An immediate D1 Control Roll fires at the first sample after the start with positive overlap
+  at or below 50% (plunging in and halting on failure), and an automatic fall fires at the first sample exceeding 50%
+  overlap (if the vehicle started overlapping and remains overlapping on the move, it is checked again until clear).
+  When Road Atlases is allowed, both `hole` and `pit` are refused when walking a cycle.
 - **Shootable ceiling (`ceiling`, Road Atlas 3, p. 48).** Overhead Regions are passive to ground movement. The
   `shootCeiling` command lets a direct-fire vehicle weapon shoot a 1-inch square inside a ceiling Region at +5 to hit,
   enforcing walls, smoke/paint/gas clouds, vegetation (brush laser block and woods/brush penalties), and night/vision

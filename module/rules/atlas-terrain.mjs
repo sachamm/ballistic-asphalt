@@ -148,24 +148,27 @@ export function holeFallCheck({squares,roll=null}) {
   return {checked:true,fell:roll<squares,automatic:false,squares,roll};
 }
 
-// Checkpoints along a movement path at every full 1" of travel (plus the end pose if a move under 1" ends over a hole).
-export function holeCheckPoses(path) {
-  if(!Array.isArray(path)||path.length<2)return path?.length?[path[0]]:[];
+// Checkpoints along a sampled path at every full 1" of travel (plus the end pose for moves < 1"),
+// carrying each checkpoint's fractional index into `samples` so events merge in exact path order.
+export function indexedHoleCheckpoints(samples) {
+  if(!Array.isArray(samples)||samples.length<2)return samples?.length?[{index:0,pose:samples[0]}]:[];
   const checkpoints=[];
   let travelled=0,nextMark=1;
-  for(let i=1;i<path.length;i++) {
-    const a=path[i-1],b=path[i],seg=Math.hypot(b.x-a.x,b.y-a.y);
+  for(let i=1;i<samples.length;i++) {
+    const a=samples[i-1],b=samples[i],seg=Math.hypot(b.x-a.x,b.y-a.y);
     while(seg>EPSILON&&travelled+seg>=nextMark-EPSILON) {
       const t=Math.max(0,Math.min(1,(nextMark-travelled)/seg));
       const delta=(((b.rotation-a.rotation+180)%360)+360)%360-180;
-      checkpoints.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,rotation:((a.rotation+delta*t)%360+360)%360});
+      checkpoints.push({index:i-1+t,pose:{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,rotation:((a.rotation+delta*t)%360+360)%360}});
       nextMark+=1;
     }
     travelled+=seg;
   }
-  if(!checkpoints.length)checkpoints.push(path.at(-1));
+  if(!checkpoints.length)checkpoints.push({index:samples.length-1,pose:samples.at(-1)});
   return checkpoints;
 }
+
+export const holeCheckPoses=path=>indexedHoleCheckpoints(path).map(entry=>entry.pose);
 
 // --- Pool or pit edge (Atlas 4, p. 50) ---
 
