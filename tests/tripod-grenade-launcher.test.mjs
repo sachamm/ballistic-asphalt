@@ -55,11 +55,11 @@ test("the launcher and its magazine are loaded in firing order, and paid grenade
 });
 
 test("on foot it fires the next grenade from its deployed tripod with Gunner skill, past a hand weapon's range",async()=>{
-  const {p,item}=await gunner();p.system.skills={...p.system.skills,gunnery:{level:2}};
+  const {p,item}=await gunner();p.system.campaign.skills=[{key:"gunnery",level:2},{key:"handgunner",level:5}];
   await assert.rejects(command("fireTripod",p,{itemId:item.id}),error=>error.message===TRIPOD_LAUNCHER_FIRE);
   assert.equal(tripodFireBlocker({person:p,weapon:item,items:p.items,state:saved,actors:game.actors}).reason,TRIPOD_LAUNCHER_FIRE);
   assert.match(await fire(p,item,{y:30}),/launched smoke grenade \(to hit 7/);
-  const [grenade]=saved.grenades;assert.equal(grenade.type,"smoke");assert.equal(grenade.required,7);assert.equal(grenade.modifiers.range,-6);
+  const [grenade]=saved.grenades;assert.equal(grenade.type,"smoke");assert.equal(grenade.required,7);assert.equal(grenade.modifiers.range,-6);assert.equal(grenade.modifiers.skill,2,"Gunner, not Handgunner");
   assert.deepEqual(item.system.grenadeRounds,["paint:impact","inert"]);assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
   await assert.rejects(fire(p,item),/firing action/);
   await phases(5);assert.ok(saved.grenadeHistory.some(entry=>entry.id===grenade.id)||saved.grenades[0].status!=="flying","the shot lands through the grenade flight");
@@ -102,6 +102,9 @@ test("the sheet offers the launcher's own controls and explains a refusal",async
   const row=personalEquipmentRows(p,{id:"s"}).find(entry=>entry.id===item.id);
   assert.equal(row.tripodLauncher,true);assert.equal(row.launcherLoad,true);assert.equal(row.launcher,false);assert.equal(row.weapon,false);assert.equal(row.launcherFireable,true);assert.equal(row.launcherRange,1000);
   assert.equal(row.launcherFireUnavailable,"Deploy the tripod weapon before firing.");assert.equal(row.tripodFireUnavailable,"");
+  await command("end");await command("changeTripod",p,{itemId:item.id,mode:"laidDown"});await command("setupTripodMagazine",p,{itemId:item.id});const magazine=p.items.at(-1);
+  const spare=personalEquipmentRows(p,{id:"s"}).find(entry=>entry.id===magazine.id);
+  assert.equal(spare.launcherLoad,true);assert.equal(spare.launcherNoun,"magazine");assert.equal(spare.launcherFireable,false);assert.equal(spare.launcherPurchasable,true);assert.equal(spare.launcherCapacity,10);assert.match(spare.launcherLoadLabel,/Tripod magazine/);
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   assert.match(template,/\{\{#unless tripodLauncher\}\}\{\{#if tripodFireUnavailable\}\}/);
 });

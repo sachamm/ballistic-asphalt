@@ -195,7 +195,7 @@ export async function reloadTripod(actor, payload, state, user, deps) {
     if (magazine.system.wearMode === "laidDown") checkReach(magazine, pose, "tripod magazine");
   }
   // A launcher's grenades move in firing order, and the magazine is worth what is left in it.
-  const launcher = tripodLauncherItem(weapon) ? planTripodLauncherReload(weapon.system, magazine.system) : null;
+  const launcher = tripodLauncherItem(weapon) ? planTripodLauncherReload(weapon.system, magazine.system) : null, worth = launcher ? tripodLauncherMagazineLoad(launcher.magazine) : null;
   const transfer = Math.min(missing, magazine.system.ammunition.value);
   const loaded = weapon.system.ammunition.value + transfer, left = magazine.system.ammunition.value - transfer, key = `${state.id}:${state.turn}`;
   // The rounds, both loads and the firing action in one update of the character, read back (#35).
@@ -203,9 +203,9 @@ export async function reloadTripod(actor, payload, state, user, deps) {
     ...(state.active ? {"system.lastFired": key, "system.pedestrian.pace": "stationary"} : {}),
     items: [
       itemPatch(weapon, {"system.ammunition.value": loaded, ...(launcher ? {"system.grenadeRounds": launcher.weapon} : {})}),
-      itemPatch(magazine, {"system.ammunition.value": left, ...(launcher ? {"system.grenadeRounds": launcher.magazine, "system.cost": tripodLauncherMagazineLoad(launcher.magazine).cost, "system.weight": tripodLauncherMagazineLoad(launcher.magazine).weight} : {})})
+      itemPatch(magazine, {"system.ammunition.value": left, ...(launcher ? {"system.grenadeRounds": launcher.magazine, "system.cost": worth.cost, "system.weight": worth.weight} : {})})
     ]
-  }, () => weapon.system.ammunition.value === loaded && magazine.system.ammunition.value === left && (!launcher || JSON.stringify([weapon.system.grenadeRounds, magazine.system.grenadeRounds]) === JSON.stringify([launcher.weapon, launcher.magazine])) && (!state.active || actor.system.lastFired === key), `the reload of ${weapon.name}`);
+  }, () => weapon.system.ammunition.value === loaded && magazine.system.ammunition.value === left && (!launcher || JSON.stringify([weapon.system.grenadeRounds, magazine.system.grenadeRounds, magazine.system.cost, magazine.system.weight]) === JSON.stringify([launcher.weapon, launcher.magazine, worth.cost, worth.weight])) && (!state.active || actor.system.lastFired === key), `the reload of ${weapon.name}`);
   return `${actor.name}: loaded ${transfer} round${transfer === 1 ? "" : "s"} into ${weapon.name} from ${magazine.name}${state.active ? "; firing action used" : ""}.`;
 }
 
