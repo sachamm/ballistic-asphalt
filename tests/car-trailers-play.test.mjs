@@ -386,3 +386,79 @@ test("pre-review fixes: damageHitch requires GM, non-consecutive jackknife reset
     assert.equal(jumper.system.turnState.crash.total,15);
   } finally {globalThis.Roll=savedRoll;}
 });
+
+test("Codex P2 fixes: trailer path contacts, detach preserves spent movement, collision syncs rig speed, queued trailer tire replay",async()=>{
+  canvas.scene=scene;
+  const alice=driver("Hal");
+  const car=makeCar("Rig Lead",alice,{hitch:"standard",hitchRelease:"quickRelease",hitchArmor:0});
+  const tr=makeTrailer("Rig Tail",alice,"trailer6Van");
+  const bystander=makeCar("Bystander",alice,{hitch:""});
+  const rammer=makeCar("Rammer 2",alice,{hitch:""});
+  game.actors.push(alice,car,tr,bystander,rammer);
+  await command("build",car);
+  await command("build",tr);
+  await command("build",bystander);
+  await command("build",rammer);
+
+  const carTok=token(car,400,400,0),trTok=token(tr,400,600,0);
+  // Place bystander right beside the trailer's rear so a 1" right fishtail contacts it.
+  token(bystander,460,520,0);
+  await command("coupleTrailer",car,{trailerUuid:tr.uuid});
+  await command("start");
+  await car.update({"system.speed":20});
+  await tr.update({"system.speed":20});
+
+  // Codex P2 #1: trailer swinging into another vehicle stops at contact and reports the collision.
+  await car.update({"system.turnState.crash":{kind:"skidFishtail",table:3,total:6,distance:0.25,deceleration:0,tireDamage:"0",trailerFishtail:1,direction:1,firePenalty:-6,travelHeading:0,notBefore:0,remaining:0}});
+  const swingMsg=await command("crash",car);
+  assert.match(swingMsg,/contacts Bystander/);
+
+  // Codex P2 #2: moving rig 1" at 20 mph then releasing preserves consumed spent movement so loose trailer cannot move again in the same phase.
+  await command("end");
+  await command("coupleTrailer",car,{uncouple:true});
+  await carTok.update({x:800,y:800,rotation:0});
+  await command("coupleTrailer",car,{trailerUuid:tr.uuid});
+  await command("start");
+  await car.update({"system.speed":20});
+  await tr.update({"system.speed":20});
+  await command("move",car,{kind:"straight",distance:1});
+  await command("releaseTrailer",car,{person:alice.id});
+  assert.equal(tr.system.turnState.spent,1);
+  await assert.rejects(()=>command("move",tr,{kind:"straight",distance:0.25}),/allowance|remaining|movement/i);
+
+  // Codex P2 #3: rear-ending a 20 mph coupled trailer with a 40 mph rammer propagates resulting speed to both trailer and towing car.
+  await command("end");
+  await command("coupleTrailer",tr,{repair:true});
+  await command("coupleTrailer",car,{trailerUuid:tr.uuid});
+  const ramTok=token(rammer,trTok.x,trTok.y+trTok.height*100-1,0);
+  await command("start");
+  await rammer.update({"system.speed":40});
+  await car.update({"system.speed":20});
+  await tr.update({"system.speed":20});
+  await command("collision",rammer,{tokenUuid:ramTok.uuid,targetUuid:trTok.uuid,type:"rear-end",sideA:"front",sideB:"rear"});
+  assert.equal(car.system.speed,tr.system.speed);
+  assert.ok(car.system.speed>20);
+
+  // Codex P2 #4: queued 3-pt tire hit on coupled trailer interrupted before control completes replays cleanly without rejecting as malformed.
+  const state=game.settings.get("ballistic-asphalt","encounter");
+  const tireBefore=tr.system.tires[0].value;
+  state.pending.push({id:"q-tr-tire",actorUuid:tr.uuid,side:"left",tire:0,amount:3,wheelDamage:true,controlAmount:3,travelHeading:0});
+  await game.settings.set("ballistic-asphalt","encounter",state);
+  await command("skipMovement",rammer);
+  await command("skipMovement",car);
+  await command("skipMovement",bystander);
+  // Fail trailer's second update (damage hazard control write) once after tire update saves.
+  let failOnce=true;
+  const origUpdate=tr.update.bind(tr);
+  tr.update=async(patch)=>{
+    if(failOnce&&("system.handling" in patch||"system.turnState.hazard" in patch)){failOnce=false;throw new Error("simulated hazard write failure");}
+    return origUpdate(patch);
+  };
+  await assert.rejects(()=>command("next"),/simulated hazard write failure|not saved|pending/i);
+  tr.update=origUpdate;
+  assert.equal(tr.system.tires[0].value,tireBefore-3);
+  // Retrying next completes cleanly without malformed-record rejection or double tire damage.
+  await command("next");
+  assert.equal(tr.system.tires[0].value,tireBefore-3);
+  assert.equal(game.settings.get("ballistic-asphalt","encounter").pending.length,0);
+});

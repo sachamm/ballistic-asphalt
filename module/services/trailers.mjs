@@ -10,6 +10,7 @@ import {
 } from "../rules/trailer-movement.mjs";
 import {crashResult} from "../rules/handling.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {finite} from "../rules/validation.mjs";
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
@@ -146,6 +147,17 @@ export async function detachTrailerInPlay(towActor,trailerActor,state,{reason,ex
     const priorTr=structuredClone(trailerActor.system.tow??{});
     const nextTrailer={...priorTr,towedBy:"",loose,looseSpeed:signedSpeed,rolling:Boolean(trailerRoll)};
     const trUpdate={"system.tow":replace(nextTrailer),"system.speed":signedSpeed};
+    // Preserve movement already consumed while following the towing vehicle in this phase so detaching never grants extra phase movement.
+    if(state?.active) {
+      const currentPhase=`${state.id}:${state.turn}:${state.phase}`;
+      const towTurn=towActor.system.turnState??{};
+      const consumed=towTurn.phase===currentPhase?Math.max(0,Number(towTurn.spent??0)):0;
+      if(consumed>0) {
+        const existingSpent=trailerActor.system.turnState?.phase===currentPhase?Math.max(0,Number(trailerActor.system.turnState.spent??0)):0;
+        trUpdate["system.turnState.phase"]=currentPhase;
+        trUpdate["system.turnState.spent"]=Math.max(existingSpent,consumed);
+      }
+    }
     if(trailerRoll&&loose) {
       trUpdate["system.turnState.crash"]=replace({
         kind:"roll",total:14,angle:90,distance:0,deceleration:20,damage:"1d6",
@@ -274,12 +286,26 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
   if(fishtailShift>0) {
     nextPose=fishtailTrailerPose({trailerPose:nextPose,towPose:towShape.pose,towLength:towShape.length,trailerLength:trShape.length,shift:fishtailShift,direction:movePayload.direction??1,tongueLength:CAR_TRAILER_TONGUE_LENGTH});
   }
-  await deps.updatePose(trToken,nextPose,towShape.scale);
-  await trailer.update({"system.speed":towActor.system.speed});
+  const fullPath=sweptPoses(trShape.pose,nextPose);
+  let finalPose=nextPose,contactPath=fullPath;
   const notes=[];
+  const met=deps.vehicleContact?.(trToken,fullPath)??null;
+  if(met) {
+    const hitIndex=fullPath.findIndex(pose=>overlaps(counterCorners(pose,trShape.length,trShape.width),counterCorners(met.pose,met.length,met.width)));
+    if(hitIndex>=0){finalPose=fullPath[hitIndex];contactPath=fullPath.slice(0,hitIndex+1);}
+    notes.push(`${trailer.name} contacts ${met.name}; resolve the collision`);
+  }
+  await deps.updatePose(trToken,finalPose,towShape.scale);
+  await trailer.update({"system.speed":towActor.system.speed});
+  if(deps.travelContacts&&contactPath.length>1) {
+    const trOutcome={};
+    const roadNotes=await deps.travelContacts(trailer,trToken,contactPath,trOutcome);
+    if(trOutcome.end){finalPose=trOutcome.end;await deps.updatePose(trToken,finalPose,towShape.scale);}
+    if(roadNotes?.length)notes.push(...roadNotes);
+  }
   if(fishtailShift>0)notes.push(`${trailer.name} fishtails ${fishtailShift}"`);
   const cause=movePayload.cause==="fishtail"||fishtailShift>0?"fishtail":"maneuver";
-  const jackknifed=isJackknifed(towShape.pose.rotation,nextPose.rotation,{semi:false});
+  const jackknifed=isJackknifed(towShape.pose.rotation,finalPose.rotation,{semi:false});
   const currentPhase=deps.phaseKey?deps.phaseKey(state):`${state.id}:${state.turn}:${state.phase}`;
   const rawPrior=towActor.system.tow?.jackknifePhases??0;
   const lastPhase=towActor.system.tow?.jackknifeLastPhase??"";

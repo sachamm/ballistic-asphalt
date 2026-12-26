@@ -2059,6 +2059,12 @@ async function applyTable3Detach(actor,crash,state,{reason,heading=0,now=false}=
   return notes;
 }
 
+const trailerFollowDeps=state=>({
+  encounterCounter,tokenPose,updatePose,phaseKey,roll,damageVehicle,refreshPerformance:refreshInstalledPerformance,
+  vehicleContact:(trToken,path)=>vehicleInWay(trToken,{ground:path},state),
+  travelContacts:(trailer,trToken,path,outcome)=>travelContacts(trailer,trToken,{ground:path},state,outcome,{})
+});
+
 async function applyControl(actor, difficulty, table, state, travelHeading, {impactSpeed=null,onSpill=null,crashTable=null,fishtailDirection=null,road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false,now=false,also=null,queued=Boolean(progress)}={}) {
   // The road under a vehicle in the air does nothing until it lands (#37): it adds nothing to the difficulty or to
   // the crash roll. `aloft` marks a hit on the move that takes it off the ground, before the fall is saved.
@@ -4173,7 +4179,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // Coupled trailer counter follows the towing vehicle by the actual distance moved (Compendium 1990 pp. 16-17).
     const movedStart=path[0],movedEnd=zoneOutcome.end??path.at(-1);
     const movedDistance=movedStart&&movedEnd?Math.hypot(movedEnd.x-movedStart.x,movedEnd.y-movedStart.y):(payload.distance??1);
-    const trailerNotes=!airborne?await followCoupledTrailer(actor,token,{...payload,distance:movedDistance},state,{encounterCounter,tokenPose,updatePose,phaseKey,roll,damageVehicle,refreshPerformance:refreshInstalledPerformance}):[];
+    const trailerNotes=!airborne?await followCoupledTrailer(actor,token,{...payload,distance:movedDistance},state,trailerFollowDeps(state)):[];
     if(trailerNotes.length)road.push(...trailerNotes);
     // The move itself is saved by now; the encounter save confirms its own write.
     state.movementStarted=true;
@@ -4435,10 +4441,9 @@ async function updateTires(actor,tires,state,heading,options) {
   // Compendium 1990 p. 17: tire loss on a coupled car trailer routes hazards and Table 3 crashes to the towing vehicle.
   const towedBy=towingActorOf(actor);
   if(towedBy) {
-    const oldTires=actor.system.tires??[];
-    await stepUpdate(actor,progress,"tire",{"system.tires":tires,...(hit?.items?.length?{items:hit.items}:{})},`${actor.name}: the trailer tire damage`,hit?.value,hit?.found);
-    const summaries=[];
-    if(state.active&&state.participants.includes(towedBy.uuid)) {
+    let trailerEvents=options?.events??null;
+    if(!trailerEvents) {
+      const oldTires=actor.system.tires??[];
       const sideOf=t=>String(t?.corner??"").includes("left")?"left":"right";
       const intact=(list,side)=>list.filter(t=>sideOf(t)===side&&t.value>0&&!t.missing&&!t.wheelLost).length;
       const oldLeft=intact(oldTires,"left"),oldRight=intact(oldTires,"right");
@@ -4455,15 +4460,22 @@ async function updateTires(actor,tires,state,heading,options) {
       const loss=newlyBareSide
         ?trailerTireLoss({leftRemaining,rightRemaining,lostFirstOfPair})
         :trailerTireLoss({leftRemaining:Math.max(1,leftRemaining),rightRemaining:Math.max(1,rightRemaining),lostFirstOfPair});
-      if(loss.crashTable===3) {
+      trailerEvents={classChange:loss.crashTable===3?-3:0,handlingLost:false,forcedCrash:loss.crashTable===3,hazards:loss.hazard>0?[{corner:"trailer",difficulty:loss.hazard}]:[]};
+      await stepUpdate(actor,progress,"tire",{"system.tires":tires,...(hit?.items?.length?{items:hit.items}:{})},`${actor.name}: the trailer tire damage`,{...hit?.value,events:trailerEvents},hit?.found);
+    }
+    const summaries=[];
+    if(state.active&&state.participants.includes(towedBy.uuid)) {
+      if(trailerEvents.forcedCrash) {
+        if(stepDone(towedBy,progress,"tireCrash")!==undefined){summaries.push(`${towedBy.name}: the trailer tire-loss crash from this hit already applied`);return summaries;}
         onLoss?.();
-        await towedBy.update({"system.handlingClass":Math.min(towedBy.system.handlingClass,loss.handlingClass),"system.handling":Math.min(towedBy.system.handling,loss.handlingClass)});
-        const facts=controlFacts(state,heading)(towedBy),{update,crashRoll,crash}=await directCrash(facts,state,roll,{difficulty:6,skill:facts.skill,inherit:options?.inherit!==false,now:options?.now===true});
-        await towedBy.update(update);
-        summaries.push(`${towedBy.name}: trailer lost all tires on one side (HC ${loss.handlingClass}), Crash Table 3 ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${crash.kind==="hitchBreak"?"hitch break":crash.kind}`);
-        summaries.push(...await applyTable3Detach(towedBy,crash,state,{reason:"Crash Table 3 trailer tire loss",heading:facts.heading,now:options?.now===true}));
-      } else if(loss.hazard>0) {
-        summaries.push(`${towedBy.name} (trailer tire loss): ${await applyControl(towedBy,loss.hazard,2,state,heading,{crashTable:3,at:options?.at??null,onLoss,inherit:options?.inherit!==false,now:options?.now===true})}`);
+        const facts=controlFacts(state,heading),base=progress?stepBase(towedBy,facts):null,seen=base?.seen??facts(towedBy),dice=stepDice(progress,"tireCrash",roll);
+        const {update,crashRoll,crash}=await directCrash(seen,state,dice,{difficulty:6,skill:seen.skill,inherit:options?.inherit!==false,now:options?.now===true});
+        await dice.save();
+        await stepUpdate(towedBy,progress,"tireCrash",{"system.handlingClass":Math.min(towedBy.system.handlingClass,-3),"system.handling":Math.min(towedBy.system.handling,-3),...update},`${towedBy.name}: the trailer tire-loss crash`,undefined,base);
+        summaries.push(`${towedBy.name}: trailer lost all tires on one side (HC -3), Crash Table 3 ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${crash.kind==="hitchBreak"?"hitch break":crash.kind}`);
+        summaries.push(...await applyTable3Detach(towedBy,crash,state,{reason:"Crash Table 3 trailer tire loss",heading:seen.heading,now:options?.now===true}));
+      } else for(const hazard of trailerEvents.hazards) {
+        summaries.push(`${towedBy.name} (trailer tire loss): ${await controlOnce(towedBy,progress,`tireHazard-${hazard.corner}`,"this trailer tire-loss hazard",()=>applyControl(towedBy,hazard.difficulty,2,state,heading,{crashTable:3,at:options?.at??null,onLoss,inherit:options?.inherit!==false,now:options?.now===true,progress,step:`tireHazard-${hazard.corner}`}))}`);
       }
     }
     return summaries;
@@ -4751,7 +4763,7 @@ async function continueSpecial(actor,payload,state,user) {
   if(!flying) {
     const specEnd=zoneOutcome.end??preview;
     const specDist=Math.hypot(specEnd.x-geometry.pose.x,specEnd.y-geometry.pose.y);
-    const trNotes=await followCoupledTrailer(actor,token,{distance:specDist},state,{encounterCounter,tokenPose,updatePose,phaseKey,roll,damageVehicle,refreshPerformance:refreshInstalledPerformance});
+    const trNotes=await followCoupledTrailer(actor,token,{distance:specDist},state,trailerFollowDeps(state));
     if(trNotes.length)reports.push(...trNotes);
   }
   state.movementStarted=true;await saveEncounter(state);clearPreview();
@@ -4947,7 +4959,7 @@ async function resolveCrash(actor,payload,state,user) {
   if(!flying&&!falling) {
     const crashEnd=zoneOutcome.end??result;
     const crashDist=Math.hypot(crashEnd.x-geometry.pose.x,crashEnd.y-geometry.pose.y);
-    const trNotes=await followCoupledTrailer(actor,token,{distance:crashDist,trailerFishtail:crash.trailerFishtail??0,direction:crash.direction??1,cause:(crash.trailerFishtail??0)>0?"fishtail":"maneuver"},state,{encounterCounter,tokenPose,updatePose,phaseKey,roll,damageVehicle,refreshPerformance:refreshInstalledPerformance});
+    const trNotes=await followCoupledTrailer(actor,token,{distance:crashDist,trailerFishtail:crash.trailerFishtail??0,direction:crash.direction??1,cause:(crash.trailerFishtail??0)>0?"fishtail":"maneuver"},state,trailerFollowDeps(state));
     if(trNotes.length)road.push(...trNotes);
   }
   state.movementStarted=true;await saveEncounter(state);
@@ -6433,6 +6445,11 @@ async function collide(actor,payload,state,user) {
       else {
         if(Object.keys(patch).length&&!await vehicle.update(patch))throw new Error("Collision speed and movement were not saved.");
         flightReports.push((drop?.report??"")+aloftNote(vehicle));
+      }
+      // Propagate collision speed change to the coupled partner while the coupling remains intact (Compendium p. 17).
+      const partner=coupledTrailerActor(vehicle)??towingActorOf(vehicle);
+      if(partner&&partner.uuid!==actor.uuid&&partner.uuid!==target.actor.uuid&&partner.system.speed!==speed) {
+        if(!await partner.update({"system.speed":speed}))throw new Error("Coupled rig collision speed was not saved.");
       }
     }
     await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);

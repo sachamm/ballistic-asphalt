@@ -15511,20 +15511,22 @@ designer integration (`record-sheet.mjs`) wire the Slice 2a rules into play:
   purchase/refit parity.
 - **Linked movement, Crash Table 3 & loose trailers:** coupled trailers reject
   independent `move` commands, follow automatically on ground/crash/special
-  moves, enforce towing bootlegger and D3 armored-hitch maneuver caps in
-  `gatherVehicleMove`, cap reverse at 20 mph (excluding own coupled partner
-  from `vehiclesNear`), route trailer tire loss (persisting wheelguard/hub item
-  damage) and wheel loss to Crash Table 3, unify Table 3 detachments across
+  moves while checking their swept path for vehicle contacts and road hazards,
+  preserve consumed phase movement upon detachment, enforce towing bootlegger
+  and D3 armored-hitch maneuver caps in `gatherVehicleMove`, cap reverse at
+  20 mph (excluding own coupled partner from `vehiclesNear`), route trailer
+  tire loss (persisting wheelguard/hub item damage and replayable progress
+  metadata) and wheel loss to Crash Table 3, unify Table 3 detachments across
   `applyControl`, `updateTires`, `recoverSpin`, `lostCycleDrivers`, and jump
-  landings, apply combined mass on head-on/rear-end collisions from either
-  counter, and resolve loose-trailer impact, HC -1 control (Crash Table 2), and
-  signed-speed 15 mph turn-end deceleration (skipping double decel during roll).
+  landings, apply combined mass and propagate collision speed changes to both
+  counters of an intact rig, and resolve loose-trailer impact, HC -1 control
+  (Crash Table 2), and signed-speed 15 mph turn-end deceleration (skipping
+  double decel during roll).
 - **Explicit limits (not automated in play yet):** raising/lowering a dumper
   bed (p. 58), aimed-shot UI targeting of hitches/tongues (damage via
   `damageHitch`), automatic unskilled reverse swerve enforcement
   (`unskilledReverseSwerve`), campaign-mileage tanker leaks (`tankerLeakRate`),
-  dedicated sheet play buttons while gated behind `TRAILERS_OFFERED = false`,
-  and automatic obstacle/hazard sweep along the trailing counter's swept path.
+  and dedicated sheet play buttons while gated behind `TRAILERS_OFFERED = false`.
 
 - **Thirteen car trailer bodies:** mini cargo trailer (`trailerMini`, 2
   motorcycle tires, 3.75 ft / 1/4" counter, small-car target size) and 6', 10',
