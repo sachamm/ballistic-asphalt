@@ -113,6 +113,26 @@ test("in play a radar-guided missile is not rolled for at firing; it flies 4 inc
   assert.equal(f.weapon.system.ammunition.value,0,"nothing more is spent on arrival");
 });
 
+for(const kind of ["radarMissile","wireMissile"])test(`a ${kind} arrival resolves without writing the launcher again`,async()=>{
+  const f=await field(kind,10);
+  f.weapon.system.toHit=2;
+  await f.fire();
+  assert.equal(f.weapon.system.ammunition.value,0);
+  const update=f.a.update;
+  let attempts=0;
+  f.a.update=async function(patch,...args){
+    // Foundry 14.371 returns undefined for an update that changes nothing.
+    if(patch.items?.some(item=>item._id===f.weapon.id)){attempts++;return undefined;}
+    return update.call(this,patch,...args);
+  };
+  const before=f.b.system.armor.rear.value;
+  const report=String(await phases(3));
+  assert.equal(attempts,0);
+  assert.match(report,/reaches Target.*: hit/);
+  assert.ok(f.b.system.armor.rear.value<before);
+  assert.equal(encounter().missiles.length,0);
+});
+
 test("in play a near target costs the roll one for each full 4 inches short of 24, and a miss bursts on the ground",async()=>{
   const f=await field("radarMissile",10);
   assert.match(String(await f.fire()),/-3 for a target this near/);
