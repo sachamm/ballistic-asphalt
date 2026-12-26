@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix evening out, which Foundry worlds always refused as unavailable. If the
+  GM's page reloads after the maneuver, it is refused for that phase.
 - New world setting, off by default: concussion from rams (Classic
   pp. 21-22, optional rule). Everyone in a vehicle that collides rolls two
   dice against its speed change, and a low roll stuns them.

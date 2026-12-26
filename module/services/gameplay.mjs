@@ -167,7 +167,7 @@ import {createCommandGate,withCommandLock,finishedCommands,recordFinished} from 
 import {closeInterruptedCommands,interruptedNotice} from "./stranded-commands.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {moveOnGround,moveCounter,nearPose,poseText} from "./ground-move.mjs";
-import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite,levelOf} from "./evening-out.mjs";
+import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,watchCounterEdits,confirmedWrite,levelOf} from "./evening-out.mjs";
 import {fieldReachesLevel,fieldLevelData,levelsMeet} from "../rules/field-levels.mjs";
 import {ICE_DIFFICULTY,meltedIce} from "../rules/ice.mjs";
 import {isDischarger,dischargersLost,burstChargeOf,burstChargeOffset,chargeClearsOwnVehicle} from "../rules/dischargers.mjs";
@@ -575,6 +575,7 @@ function taggedDocument(document,id,overrides={}) {
   return view;
 }
 export function registerGameplay() {
+  watchCounterEdits();
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
   if(CONFIG.queries){CONFIG.queries[GM_QUERY]=resolveGmQuery;CONFIG.queries[TERRAIN_QUERY]=resolveTerrainQuery;}
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
@@ -3104,9 +3105,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const flight=airborne?(flightComplete(airborne)?`jump distance complete; the GM resolves the landing`:`in flight, ${airborne.flownInches}/${airborne.inches} inches flown`):"";
     const reports=[flight,bankNote,control,...road,...specialReports,...surfaceReports].filter(Boolean);
     // Recorded last, so a failed write cannot skip the move's road effects.
-    // Without a modification time the record could never be used (evening-out
+    // Without a count of the counter's changes the record could never be used (evening-out
     // fails closed), so it is not written and the result says so.
-    if(landed&&landed.stamp===null)reports.push("evening-out is not available after this maneuver (the counter has no modification time)");
+    if(landed&&landed.stamp===null)reports.push("evening-out is not available after this maneuver (changes to the counter are not being tracked)");
     else if(landed) {
       const record=maneuverRecord(phaseKey(state),token.uuid,landed.snapshot,landed.stamp);
       const result=await confirmedWrite(()=>actor.update(Object.fromEntries(Object.entries(record).map(([key,value])=>[`system.turnState.${key}`,value]))),()=>sameManeuverRecord(actor.system.turnState,record));
