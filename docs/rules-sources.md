@@ -1407,11 +1407,14 @@ No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
 - L10. *The stopped vehicle's collision hazard is one step for each 10 mph it lost*, at least D1, as for any
   speed change in a collision.
 - L11. *No run-over is rolled while either vehicle is falling, jumping or vaulting, or when the big vehicle is
-  standing still.* A parked bus that is hit drives over nothing.
+  standing still or the collision has no impact speed.* A parked bus that is hit drives over nothing.
 - L12. *After a run-over the counters are left where they are*; the continued contact is recorded, so driving on
   over the small vehicle is not a second collision.
 
 **Limits.**
+- Each share is checked before anything is written: one that would pass a part outside the armor stops the whole
+  collision for the GM, as an ordinary collision's damage does.
+- Against a fixed obstacle the GM cannot name the half; the nearer one is always used (L4).
 - A vehicle run over takes its shares one after another. If one fails to save, the collision is reported as
   interrupted with its numbers, as any collision is, and is not repeated.
 - A roll onto a long vehicle's side (a crash-table result) still damages the front half of that side only.

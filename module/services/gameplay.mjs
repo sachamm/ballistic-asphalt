@@ -4900,9 +4900,10 @@ function planVehicleCollision(actor,source,target,payload,state) {
   const massA=collisionMass(actor.system,()=>designA.weight),massB=collisionMass(target.actor.system,()=>designB.weight);
   const input={type:selected.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:massA.mass,weightB:massB.mass,opposite:selected.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
   // A bus may run a small vehicle over (Compendium 1990 p. 19). Not judged for a vehicle in the air.
-  // Only a moving vehicle drives over another: a parked bus that is hit runs nothing over.
+  // Only a moving vehicle drives over another: a parked bus that is hit runs nothing over. Nor does a contact
+  // with no impact speed, such as a rear-end between vehicles at one speed.
   const chance=[actor,target.actor].some(inAir)?null:runOverChance({type:selected.type,bodyA,bodyB});
-  const runOver=chance&&(chance.over==="B"?input.speedA:input.speedB)>0?chance:null;
+  const runOver=chance&&(chance.over==="B"?input.speedA:input.speedB)>0&&collisionResult(input).speed>0?chance:null;
   return {sourceShape,targetShape,geometry,selected,sideA,sideB,massA,massB,input,runOver,...long,nameA:facingLabel(sideA,long.longA),nameB:facingLabel(sideB,long.longB)};
 }
 // Whether a vehicle is falling, in a jump or in a vault. An unreadable record counts as in the air.
@@ -4989,6 +4990,9 @@ async function collide(actor,payload,state,user) {
   try {
     if(over!=="A")preparedA=await prepareVehicleDamage(actor,hitA,state,{exteriorBarrier:true});
     if(over!=="B")preparedB=await prepareVehicleDamage(target.actor,hitB,state,{exteriorBarrier:true});
+    // Each share is checked before anything is written, as the one hit is: damage that would pass a part outside
+    // the armor stops the whole collision for the GM.
+    for(const hit of shareHits)await prepareVehicleDamage(flat,hit,state,{exteriorBarrier:true});
   } catch(error) {
     if(error.code==="collision-exterior-excess") {
       error.details.impact={type:selected.type,actorA:actor.uuid,actorB:target.actor.uuid,sideA,sideB,formula,total:damage.total,dice:[...damage.dice],spikeA:spikesA?.total??0,spikeB:spikesB?.total??0,damageA:result.damageA,damageB:result.damageB};
@@ -5008,9 +5012,11 @@ async function collide(actor,payload,state,user) {
   await saveEncounter(state);
   try {
     await refreshHandlingEquipment(actor);
-    if(over==="A")for(const hit of shareHits)await damageVehicle(actor,hit,state);
+    // A share is read again as it is applied: an earlier share may have reached the same parts inside.
+    const applyShares=async vehicle=>{for(const hit of shareHits)await damageVehicle(vehicle,hit,state,await prepareVehicleDamage(vehicle,hit,state,{exteriorBarrier:true}));};
+    if(over==="A")await applyShares(actor);
     else await damageVehicle(actor,hitA,state,preparedA);
-    if(over==="B")for(const hit of shareHits)await damageVehicle(target.actor,hit,state);
+    if(over==="B")await applyShares(target.actor);
     else await damageVehicle(target.actor,hitB,state,preparedB);
     await applyRamConcussion(stunA);await applyRamConcussion(stunB);
     await applyControl(actor,result.hazardA,2,state,headingA);await applyControl(target.actor,result.hazardB,2,state,headingB);

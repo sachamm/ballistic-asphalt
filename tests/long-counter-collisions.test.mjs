@@ -309,3 +309,16 @@ test("no run-over die is rolled for a bus that is falling",async()=>{
   big.record.system.turnState={...(big.record.system.turnState??{}),falling:{broken:true}};
   assert.doesNotMatch(collisionPreview(big.record,{tokenUuid:big.counter.uuid,targetUuid:runabout.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"}).text,/One die decides/);
 });
+
+test("a bus touching the back of a compact at the same speed has no impact, so no run-over die",async()=>{
+  resetGameplay();canvas.scene=scene;
+  // The compact heads north just ahead of the coach's front.
+  const big=coach(),runabout=small("Runabout","compact",1000,900,0);
+  await command("build",big.record);await command("build",runabout.record);await command("start");
+  big.record.system.speed=20;runabout.record.system.speed=20;
+  const payload={tokenUuid:big.counter.uuid,targetUuid:runabout.counter.uuid,type:"rear-end",sideA:"front",sideB:"rear"};
+  const preview=collisionPreview(big.record,payload).text;
+  assert.match(preview,/Impact 0 mph: no ram damage/);assert.doesNotMatch(preview,/One die decides/);
+  assert.doesNotMatch(await command("collision",big.record,payload),/Run-over die/);
+  assert.equal(runabout.record.system.speed,20);
+});
