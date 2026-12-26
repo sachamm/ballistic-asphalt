@@ -8,6 +8,7 @@ import {partPurchaseQuote,purchasedPlantPart,tireUnitProfile,armorPurchaseQuote,
 import {facingArmorRepair,repairableArmorTargets} from "../module/rules/armor-repair.mjs";
 import {armorReplacementPlan} from "../module/rules/armor-replacement.mjs";
 import {tireSize} from "../module/rules/tire-fit.mjs";
+import {fitStoredTire} from "../module/rules/tire-change.mjs";
 import {BODIES,TRUCK_BED_LOCKED,originalConstruction} from "../module/rules/construction.mjs";
 import {truckCabRow} from "../module/rules/oversized.mjs";
 import {TRUCK_FACINGS,BASE_FACINGS} from "../module/rules/armor-locations.mjs";
@@ -89,6 +90,12 @@ test("truck tires share one oversized tire size and run through tire type change
   await command("service",a,{operation:"replaceTire",target:"tire:9",person:mech.id,tools:"basic"});
   assert.equal(a.system.tires[9].missing,false);
   assert.equal(fundsBalance(a.system.service),6700);
+
+  // Legacy bus tires saved with tireSpec.size === "bus40" still fit buses and ten-wheel trucks, not vans.
+  const legacyBusTire={tireSpec:{tire:"standard",steelbelt:false,radial:false,offroad:false,tireFireproof:false,slick:false,snowTire:false,cycle:false,size:"bus40"},system:{kind:"tire",durability:{value:8,max:8}}};
+  assert.doesNotThrow(()=>fitStoredTire({body:"bus40",tire:"standard",wheels:10},legacyBusTire,0));
+  assert.doesNotThrow(()=>fitStoredTire({body:"cabOverEngine",tire:"standard",wheels:10},legacyBusTire,0));
+  assert.throws(()=>fitStoredTire({body:"van",tire:"standard",wheels:4},legacyBusTire,0),/wrong size/);
 });
 
 test("truck plants, truck engines, 4-space turrets and resale work on ten-wheel trucks",async()=>{
@@ -220,6 +227,22 @@ test("open-bed armored box armor supports paid purchase, repair, removal, replac
   assert.equal(boxStock.length,6);
   const boxStored=a.system.service.salvaged.find(entry=>entry.storedArmor?.section==="bedBox"&&entry.storedArmor.facing==="front");
   assert.equal(boxStored.system.cost,9*11);
+
+  // Metal finish change also converts open-bed armored box metal armor together with body metal.
+  const {mech:m2,a:b}=await builtTruck({
+    design:{body:"cabOverEngine",bed:"open",bedBox:true,metalFinish:"plain"},
+    armor:{front:{max:5,metalMax:2}},
+    bedBoxArmor:{front:{max:4,metalMax:2}},
+    funds:30000
+  });
+  await command("changeArmorType",b,{section:"body",layer:"metal",armorType:"reflective",person:m2.id,tools:"basic"});
+  assert.equal(b.system.design.metalFinish,"reflective");
+  assert.equal(b.system.bedBoxArmor.front.metalMax,0);
+  assert.ok(b.system.service.armorStock.some(entry=>entry.section==="bedBox"&&entry.layer==="metal"&&entry.facing==="front"));
+
+  // Armored box services are refused when the truck has no open-bed armored box.
+  const {mech:m3,a:boxTruck}=await builtTruck({design:{body:"cabOverEngine",bed:"box",bedBox:false},armor:{front:10},funds:5000});
+  await assert.rejects(command("purchaseArmor",boxTruck,{section:"bedBox",facing:"front",layer:"plastic",points:3,person:m3.id,tools:"basic"}),/no open-bed armored box/);
 });
 
 test("first build locks truck bed, cabDoors, bedBox and bedBoxArmor against direct non-GM edits",async()=>{
