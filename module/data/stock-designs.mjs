@@ -50,7 +50,7 @@ export const DEFAULT_PRACTICE_DESIGN="tarmacPacer";
 export const STOCK_DESIGNS=Object.freeze({
   // --- Budget & Light Classic Designs ---
   tinSprocket:Object.freeze({
-    name:"Tin Sprocket",
+    name:"Pewter Pinion",
     role:"Budget light cycle with a nose-mounted machine gun and standard tires.",
     design:{body:"cycleLight",chassis:"standard",suspension:"heavy",plant:"cycle1",tire:"standard",wheels:2,driverSide:""},
     crew:1,gunners:0,passengers:0,
@@ -152,7 +152,7 @@ export const STOCK_DESIGNS=Object.freeze({
     ]
   }),
   brimstoneSaloon:Object.freeze({
-    name:"Brimstone Saloon",
+    name:"Hearth Saloon",
     role:"Mid-tier four-door sedan sporting a two-space turret recoilless rifle, front bumper spikes and rear flaming oil.",
     design:{body:"sedan",chassis:"heavy",suspension:"heavy",plant:"car4",tire:"resistant",wheels:4,steelbelt:true,armorType:"fireproof"},
     crew:1,gunners:0,passengers:0,
@@ -198,7 +198,7 @@ export const STOCK_DESIGNS=Object.freeze({
     ]
   }),
   kilnBastion:Object.freeze({
-    name:"Kiln Bastion",
+    name:"Kiln Redoubt",
     role:"Reversed extra-heavy trike mounting a turret medium laser, front machine gun and solid tires.",
     design:{body:"trikeXL",chassis:"extraHeavy",suspension:"heavy",plant:"cycle5",tire:"solid",wheels:3,reversed:true},
     crew:1,gunners:0,passengers:0,
@@ -221,7 +221,7 @@ export const STOCK_DESIGNS=Object.freeze({
     ]
   }),
   mesaCaravan:Object.freeze({
-    name:"Mesa Caravan",
+    name:"Mesa Wayfarer",
     role:"Two-crew armored camper with a turret rotary machine gun, forward rocket launcher, rear flaming oil and fireproof armor.",
     design:{body:"camper",chassis:"extraHeavy",suspension:"heavy",plant:"car5",tire:"solid",wheels:6,armorType:"fireproof"},
     crew:2,gunners:1,passengers:0,

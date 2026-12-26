@@ -72,9 +72,10 @@ encounters. Keep one power unit component; its construction cost and weight are
 already counted by the selected plant.
 
 Use the equipment search and type filter to narrow installation choices. The
-personal equipment and tripod weapon lists have a search box too. Each search
-finds an entry by its name or by the term or short form your rulebook uses, such
-as "RR", and the list shows the book and page after each name.
+personal equipment, tripod weapon and character skill lists have a search box
+too. Typing a rulebook term or design abbreviation (such as "RR") also finds the
+matching entry in the search box alongside its plain name, and the list shows
+the book and page after each name.
 The GM's **Campaign service** panel resolves repairs, one-time jury rigs and
 component salvage between encounters. Choose a mechanic, tools and installed
 target. Successful armor work restores up to three points; component work restores
