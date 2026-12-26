@@ -2,6 +2,9 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- The personal equipment and tripod weapon lists have a search box, like the
+  vehicle equipment list.
+
 - Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
   cage", and every buy list shows the book and page after the name. A search
   also finds an entry by the rulebook's own term or short form. Five skills

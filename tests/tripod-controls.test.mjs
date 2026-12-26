@@ -235,7 +235,7 @@ test("the tripod and magazine purchase commands have handlers and native control
     assert.match(template,new RegExp(`<button type="button" data-action="${action}" data-item-id="\\{\\{id\\}\\}" aria-label="[^"]*\\{\\{tripodLabel\\}\\}">`),action);
   }
   // Both lists are labelled native selects, offered only between encounters; magazines only for weapons that take one.
-  assert.match(template,/\{\{#unless encounterActive\}\}.*\{\{#if tripodPresets\.length\}\}<label>Tripod weapon<select data-input="tripodPreset">.*<label>Tripod gunshield armor<select data-input="tripodGunshield">.*\{\{\/if\}\}\{\{else\}\}/);
+  assert.match(template,/\{\{#unless encounterActive\}\}.*\{\{#if tripodPresets\.length\}\}.*<label>Tripod weapon<select data-input="tripodPreset">.*<label>Tripod gunshield armor<select data-input="tripodGunshield">.*\{\{\/if\}\}\{\{else\}\}/);
   assert.match(template,/\{\{#if tripodReloads\}\}\{\{#unless \.\.\/encounterActive\}\}(?:\{\{#if tripodMagazineNote\}\}<p>\{\{tripodMagazineNote\}\}<\/p>\{\{\/if\}\})<div class="ba-buttons"><button type="button" data-action="setupTripodMagazine"/);
   // A spoken visible label must be found in the accessible name: every aria-label on a tripod button starts with the button's text.
   const named=[...template.matchAll(/<button type="button" data-action="(?:\w*Tripod\w*)"[^>]*aria-label="([^"]*)"[^>]*>([^<]+)<\/button>/g)];
