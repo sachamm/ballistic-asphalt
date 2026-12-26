@@ -19,6 +19,7 @@ import {resetGameplay, driver, vehicle, token, scene, command, phases} from "./s
 
 const allow = (ids = Object.keys(PUBLICATIONS)) => { const s = new Set(ids), g = game.settings.get; game.settings.get = (sc, k) => [...s].some(id => k === publicationSettingKey(id)) || g(sc, k); };
 const setBeacons = async list => { const st = encounter(); st.limpetBeacons = list; await game.settings.set("ballistic-asphalt", "encounter", st); };
+const mkB = (id, car, side) => ({id, scene: scene.id, vehicleUuid: car.c.uuid, vehicleName: car.c.name, side, active: true});
 const stop = async (...a) => { for (const x of a) await command("pedestrianPace", x, {pace: "stationary"}); };
 const mkCar = async (name, x, y, rot = 0, presets = []) => {
   const p = driver(`P_${name}`), c = vehicle(name, p); game.actors.push(p, c);
@@ -78,7 +79,7 @@ test("homing beacon diverts RGM within 4 inches (self-fire immune, chains, never
   allow();
   const a = await mkCar("Shooter", 400, 3000, 0, ["radarMissile"]), b = await mkCar("OrigTarget", 400, 500, 0), c = await mkCar("BeaconCar1", 700, 2200, 0), d = await mkCar("BeaconCar2", 600, 1950, 0);
   canvas.scene = scene; await command("start");
-  await setBeacons([{id: "b0", scene: scene.id, vehicleUuid: a.c.uuid, vehicleName: a.c.name, side: "front", active: true}, {id: "b1", scene: scene.id, vehicleUuid: c.c.uuid, vehicleName: c.c.name, side: "left", active: true}, {id: "b2", scene: scene.id, vehicleUuid: d.c.uuid, vehicleName: d.c.name, side: "rear", active: true}]);
+  await setBeacons([mkB("b0", a, "front"), mkB("b1", c, "left"), mkB("b2", d, "rear")]);
   await command("attack", a.c, {itemId: a.c.items.find(i => i.type === "weapon").id, tokenUuid: a.tok.uuid, targetUuid: b.tok.uuid, person: a.p.id, side: "rear"});
   scriptDice({ones: [1]}); assert.doesNotMatch(String(await phases(1)), /drawn off/); assert.equal(encounter().missiles[0].target, b.tok.uuid);
   scriptDice({ones: [2]}); assert.match(String(await phases(1)), /BeaconCar1 \(1d6 = 2\)/);
@@ -89,7 +90,7 @@ test("homing beacon diverts RGM within 4 inches (self-fire immune, chains, never
   resetGameplay(); allow();
   const wa = await mkCar("WShooter", 400, 1600, 0, ["wireMissile"]), wb = await mkCar("WTarget", 400, 800, 0), wc = await mkCar("WBeacon", 600, 1200, 0);
   canvas.scene = scene; await command("start");
-  await setBeacons([{id: "w1", scene: scene.id, vehicleUuid: wb.c.uuid, vehicleName: wb.c.name, side: "rear", active: true}, {id: "w2", scene: scene.id, vehicleUuid: wc.c.uuid, vehicleName: wc.c.name, side: "left", active: true}]);
+  await setBeacons([mkB("w1", wb, "rear"), mkB("w2", wc, "left")]);
   await command("attack", wa.c, {itemId: wa.c.items.find(i => i.type === "weapon").id, tokenUuid: wa.tok.uuid, targetUuid: wb.tok.uuid, person: wa.p.id, side: "rear"});
   scriptDice({ones: [1, 1], twos: [6], threes: [8]});
   let wr = ""; for (let i = 0; i < 4 && encounter().missiles.length; i++) wr = String(await phases(1));
@@ -106,7 +107,7 @@ test("homing beacon boosts (+2) and chains laser-guided vehicle and personal roc
   for (const x of [beam, rkt]) await command("configureLaserGuidance", a.c, {itemId: x.id, guided: true});
   await command("configureLink", a.c, {itemId: link.id, members: [rkt.id, beam.id]});
   canvas.scene = scene; await command("start");
-  await setBeacons([{id: "s", scene: scene.id, vehicleUuid: a.c.uuid, vehicleName: a.c.name, side: "front", active: true}, {id: "1", scene: scene.id, vehicleUuid: c.c.uuid, vehicleName: c.c.name, side: "left", active: true}, {id: "2", scene: scene.id, vehicleUuid: d.c.uuid, vehicleName: d.c.name, side: "rear", active: true}]);
+  await setBeacons([mkB("s", a, "front"), mkB("1", c, "left"), mkB("2", d, "rear")]);
   scriptDice({twos: [8, 3, 8], ones: [1, 2]});
   assert.match(String(await command("attack", a.c, {itemId: link.id, tokenUuid: a.tok.uuid, targetUuid: b.tok.uuid, person: a.p.id, side: "front", aimedWeaponId: beam.id})), /Decoy2 \(1d6 = 1, 2\).*\+2 beacon vs 4: hit/);
   await phases(5);
@@ -120,7 +121,7 @@ test("homing beacon boosts (+2) and chains laser-guided vehicle and personal roc
   await command("setupPersonal", sp, {preset: "laserRifle"}); const lr = sp.items.find(i => i.system.personalProfile === "laserRifle");
   await command("configurePersonalGuidance", sp, {itemId: lr.id, role: "laser", paid: false});
   token(sp, 200, 300, 90); token(g, 200, 330, 90); canvas.scene = scene; await command("start"); await stop(sp, g);
-  await setBeacons([{id: "m", scene: scene.id, vehicleUuid: mc.c.uuid, vehicleName: mc.c.name, side: "front", active: true}]);
+  await setBeacons([mkB("m", mc, "front")]);
   scriptDice({twos: [9, 3, 7]});
   await command("aimLaserScope", sp, {itemId: lr.id, targetUuid: mc.tok.uuid, guide: true});
   assert.match(String(await command("personalAttack", g, {itemId: rl.id, targetUuid: mc.tok.uuid, targetType: "body"})), /guided 2d6 3 \+2 beacon vs 4: hit/);

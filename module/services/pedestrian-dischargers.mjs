@@ -149,11 +149,12 @@ export async function triggerPedestrianDischarger(actor,payload,state,user,deps)
   }
   const fKind=droppedFieldKind(base),fName=NAMES[fKind]??fKind,{length:zL,width:zW}=droppedFieldSize(base),scale=where.scale||(scene.grid.size*15/scene.grid.distance),heading=where.heading??0;
   const water=droppedFieldWater(opTok,{tokenPose:deps.tokenPose},{x:where.x,y:where.y,rotation:heading},{length:zL,width:zW});
-  const eff=water.touches&&WATER_DROPPED_WEAPONS.includes(base.kind)?waterDroppedWeaponEffect(base.kind,{touches:water.touches,covered:water.covered}):null;
-  if(eff&&!eff.effective)return `${actor.name}: triggered ${item.name} via ${note}; ${fName} released in water (${water.water.map(r=>r.name).join(", ")}) and has no effect.`;
+  const eff=water.touches&&WATER_DROPPED_WEAPONS.includes(base.kind)?waterDroppedWeaponEffect(base.kind,water):null;
+  if(eff&&!eff.effective)return `${actor.name}: triggered ${item.name} via ${note}; ${fName} in water (${water.water.map(r=>r.name).join(", ")}) has no effect.`;
   const dry=water.touches&&["oil","burningOil"].includes(base.kind)?water.dry:null,placement=`${state.id}:${item.id}:${state.turn}:${state.phase}`;
-  const drawing={...(eff?.hidden?{hidden:true}:{}),x:where.x*scale-zW*scale/2,y:where.y*scale-zL*scale/2,rotation:heading,shape:{type:"r",width:zW*scale,height:zL*scale},fillType:1,fillColor:COLORS[fKind]??"#737b89",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(where.level??levelOf(opTok)),flags:{[ID]:{placement,hazard:hazardState({kind:fKind,...(fieldLoad(fKind,base.fieldLoad)?{load:fieldLoad(fKind,base.fieldLoad)}:{}),...hazardTiming(fKind,state,base.fieldLoad),...(eff?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:[]},state)}}};
+  const load=fieldLoad(fKind,base.fieldLoad),hazard=hazardState({kind:fKind,...(load?{load}:{}),...hazardTiming(fKind,state,base.fieldLoad),...(eff?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:[]},state);
+  const drawing={...(eff?.hidden?{hidden:true}:{}),x:where.x*scale-zW*scale/2,y:where.y*scale-zL*scale/2,rotation:heading,shape:{type:"r",width:zW*scale,height:zL*scale},fillType:1,fillColor:COLORS[fKind]??"#737b89",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(where.level??levelOf(opTok)),flags:{[ID]:{placement,hazard}}};
   const created=await confirmedWrite(()=>scene.createEmbeddedDocuments("Drawing",[drawing]),()=>scene.drawings.contents.some(d=>d.getFlag(ID,"placement")===placement));
-  if(!created.saved){if(created.error)gmNotice(`${actor.name}: ${item.name}'s ${fName} field could not be created (${failureText(created.error)}).`);return `${actor.name}: triggered ${item.name} via ${note}, but ${fName} field could not be placed; GM places it by hand.`;}
+  if(!created.saved){if(created.error)gmNotice(`${actor.name}: ${item.name}'s ${fName} field failed (${failureText(created.error)}).`);return `${actor.name}: triggered ${item.name} via ${note}, but ${fName} field could not be placed; GM places by hand.`;}
   return `${actor.name}: triggered ${item.name} via ${note}; ${fName} field placed at (${Number(where.x.toFixed(2))}, ${Number(where.y.toFixed(2))}).`;
 }
