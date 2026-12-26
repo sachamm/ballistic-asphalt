@@ -9,7 +9,8 @@ export const TWIN_LASER_SOURCE=Object.freeze({publication:"compendium-2e-1990",p
 // What one tube does when the other is lost: plain, and with the pulse option's point a die.
 export const ONE_TUBE_DAMAGE=Object.freeze({plain:"1d6+2",pulse:"1d6+3"});
 
-export const twinLaser=data=>data?.kind==="laser"&&data.twin===true;
+// On a tripod the weapon's kind is the tripod's, and it keeps its flag.
+export const twinLaser=data=>data?.twin===true&&(data.kind==="laser"||data.kind==="tripodWeapon");
 // How many tubes work: two, one at the last point of durability, none once destroyed. Null for any other weapon.
 export function twinTubes(data) {
   if(!twinLaser(data))return null;

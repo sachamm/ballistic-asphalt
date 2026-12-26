@@ -7,6 +7,8 @@ import {PRESETS} from "../module/data/equipment.mjs";
 import {TWIN_LASER_SOURCE,ONE_TUBE_DAMAGE,twinLaser,twinTubes,damageFormula,cloudBonusLoss} from "../module/rules/twin-laser.mjs";
 import {beamThroughCloud} from "../module/rules/combat.mjs";
 import {canGuide} from "../module/rules/laser-guidance.mjs";
+import {eligibleTripodPresets,tripodWeapon} from "../module/rules/personal-tripods.mjs";
+import {readFileSync} from "node:fs";
 import {areaEffectWeapon} from "../module/rules/area-sweeps.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {ITEM_STAT_FIELDS} from "../module/rules/record-locks.mjs";
@@ -43,6 +45,20 @@ test("at its last point of durability one tube is gone and the damage drops",()=
   const laser={...structuredClone(PRESETS.laser.system),durability:{value:1,max:2}};
   assert.deepEqual([twinLaser(laser),twinTubes(laser),damageFormula(laser)],[false,null,"3d6"]);
   assert.equal(damageFormula({...structuredClone(PRESETS.gun.system),twin:true,durability:{value:1,max:3}}),PRESETS.gun.system.damage);
+});
+
+test("a twin laser on a tripod follows the same rule",()=>{
+  // The tripod record has the tripod's kind and keeps the twin flag.
+  for(const [key,one] of [["twinLaser","1d6+2"],["infraredTwinLaser","1d6+2"],["pulseTwinLaser","1d6+3"]]) {
+    assert.ok(eligibleTripodPresets().includes(key),key);
+    const data=tripodWeapon(key).system;
+    assert.deepEqual([data.kind,twinLaser(data),twinTubes(data),damageFormula(data)],["tripodWeapon",true,2,PRESETS[key].system.damage],key);
+    assert.equal(damageFormula({...data,durability:{value:1,max:3}}),one,key);
+    assert.equal(cloudBonusLoss(data),key==="infraredTwinLaser"?1:0,key);
+  }
+  const source=readFileSync(new URL("../module/services/personal-tripods.mjs",import.meta.url),"utf8");
+  assert.ok(source.includes("roll(formula)")&&source.includes("bonusLoss: cloudBonusLoss(data)"),"tripod fire uses both");
+  assert.equal(twinLaser({...tripodWeapon("laser").system}),false);
 });
 
 test("an infrared twin laser loses a point a die and one more for each half inch of cloud",()=>{
