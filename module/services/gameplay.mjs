@@ -126,8 +126,8 @@ import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
 import {endGunnerOrder,linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
 import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,orderEnd,sharedSetRefusal,softwareModifier,softwarePackages,softwareScrambles,softwareSurgeDue,SOFTWARE_KIND} from "../rules/computer-gunner.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
-import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,detectorFitted,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
-import {switchJammer,jammerOn} from "./radar-jammer.mjs";
+import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,radarBearing,detectorFitted,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
+import {switchJammer,jammerOn,settleJammer} from "./radar-jammer.mjs";
 import {CHAFF_KIND,chaffModifier} from "../rules/chaff.mjs";
 import {idleTimer,programTimer,timerDue,timerText,timerExpenditure} from "../rules/weapon-timer.mjs";
 import {atadUnit,atadConnected,atadEntered,atadSeen,atadSees,iffFriend} from "../rules/automatic-targeting.mjs";
@@ -3266,7 +3266,17 @@ async function advancePhase(user,payload) {
   // Debris and obstacles from this phase's damage (Classic pp. 22-23).
   // An explosion's five debris counters are scattered with the debris step.
   summaries.push(...Object.values(state.explosionPending??{}).map(incompleteExplosionNote));
-  summaries.push(...await phaseEndDebris(state,{scenes:()=>game.scenes?.contents??[],counter:encounterCounter,tokenPose,participants:(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)}));
+  const closingActors=(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean);
+  summaries.push(...await phaseEndDebris(state,{scenes:()=>game.scenes?.contents??[],counter:encounterCounter,tokenPose,participants:closingActors}));
+  // Earlier phase effects have already landed. A failed meter write needs
+  // reconciliation on this vehicle, not another pass through those effects.
+  for(const actor of closingActors)if(actor.type==="vehicle") {
+    try{summaries.push(...await settleJammer(actor,state));}
+    catch(error){
+      gmNotice(actor.name+" ["+actor.uuid+"]: "+failureText(error)+".");
+      summaries.push(actor.name+": check jammer use with the GM before continuing.");
+    }
+  }
   const previousTurn=state.turn;
   Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
   for(const [vehicle,until] of Object.entries(state.collapseTraps??{})){
@@ -5103,7 +5113,7 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     // Blocked, the missile stays on its launcher; the attempt is this turn's shot for the weapon and its firer.
     if(blocked)return {weapon,patch:{"system.lastFired":turnKey(state)},cost:0,hits:[],fields:[],report:()=>`${actor.name}, ${weapon.name} → ${name}:${jam} It is not fired; the firing action is used.`};
     const flight={id:foundry.utils.randomID(),actor:actor.uuid,weapon:weapon.id,name:weapon.name,kind:launch.kind,target:target.uuid,source:shot.source.uuid,pose:launch.pose,firer:launch.firer,penalty:launch.penalty,bonus:launch.bonus,radius:launch.radius,flown:0,launched:{turn:state.turn,phase:state.phase}};
-    const heard=launch.detector?` ${name}'s radar detector sounds: a missile's homing radar, ${Number(shot.range.toFixed(2))} inches away.`:"";
+    const heard=launch.detector?" "+radarWarning(name,shot,"a missile's homing radar"):"";
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost:0,hits:[],fields:[],flight,report:()=>`${actor.name}, ${weapon.name} → ${name}: the missile is away.${jam} It flies ${MISSILE_SPEED} inches at the end of each phase and is rolled for when it reaches its target${launch.penalty?` (${launch.penalty} for a target this near)`:""}.${heard}`};
   }
   if(shot.type==="fixed")return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields:shot.smoke?[flameSmokeField(shot.source,shot.smoke,state)]:[],report:({placed})=>`${actor.name}, ${weapon.name}: unaimed shot spent; ${shot.reason}.${shot.smoke?flameSmokeText(placed):""}`};
@@ -5662,6 +5672,11 @@ async function fireScheduled(actor,weapon,first,plan,state,{scheduledAuto=false}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
   return commitShots(actor,[{shot,rolled}],state,{scheduledAuto});
 }
+function radarWarning(name,shot,signal) {
+  const bearing=radarBearing(shot.second,shot.muzzle);
+  const direction=bearing===null?"same position":"bearing "+bearing+" degrees clockwise from north";
+  return name+"'s radar detector sounds: "+signal+", "+Number(shot.range.toFixed(2))+" inches away, "+direction+".";
+}
 // The end of a phase for automatic targeting (Compendium 1990 p. 87). Each connected weapon's sensor looks at the
 // counters inside its critical range and arc. One that was not there when it last looked has come in, and the weapon
 // fires at the nearest such, as automatic fire, unless it has fired this turn. What the sensor saw is kept in the
@@ -5721,8 +5736,11 @@ async function automaticTargeting(state) {
           return shot;
         };
         // One it cannot fire on (out of sight, behind a cloud) is passed over for the next nearest.
-        try{aim();}catch(error){reports.push(`${actor.name}, ${weapon.name}: automatic targeting does not fire on ${name} (${rejectionText(error)})`);continue;}
+        let lock;
+        try{lock=aim();}catch(error){reports.push(`${actor.name}, ${weapon.name}: automatic targeting does not fire on ${name} (${rejectionText(error)})`);continue;}
         if(target&&sensor==="radar"&&jammerOn(target.actor,state)){const die=(await roll("1d6")).total;if(jammerBlocks(die)){reports.push(`${actor.name}, ${weapon.name}: ${name}'s radar jammer (1d6 ${die}) hides it from automatic targeting`);continue;}}
+        if(sensor==="radar"&&target?.actor.type==="vehicle"&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state))
+          reports.push(radarWarning(name,lock,"tracking radar"));
         reports.push(...(await fireScheduled(actor,weapon,async()=>aim(),aim,state)).map(text=>`Automatic targeting: ${text}`));
         break;
       }

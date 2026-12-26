@@ -6,6 +6,9 @@
 // each phase, for as long as its fuel lasts. Its roll to hit is made when it reaches the target. Until then it must
 // keep its sight of the target; a wire-guided one also needs its firer to stay where it was and to keep sight of the
 // missile. A missile that loses any of these, or misses, comes down and bursts on the ground.
+import {normalizeAngle} from "./geometry.mjs";
+import {lineHeading} from "./line-of-fire.mjs";
+import {phaseStamp} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
 
 export const MISSILE_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:77});
@@ -58,6 +61,21 @@ export const jammerFitted=items=>fitted(items,JAMMER_KIND);
 export const detectorFitted=items=>fitted(items,DETECTOR_KIND);
 // The jammer's record on the vehicle: on in this encounter.
 export const jammerRecordOn=(record,encounterId)=>Boolean(record&&record.encounter===encounterId&&record.on===true);
+// Each completed minute of jamming costs one unit. Pauses keep the remainder
+// for this encounter. Count each closing phase only once, even on a retry.
+export const JAMMER_MINUTE=60*5;
+export function jammerTick(previous,state) {
+  const stamp=phaseStamp(state),prior=previous?.encounter===state.id?previous:null;
+  if(prior?.through>=stamp)return null;
+  const used=prior?finite(prior.phases,"Jammer phases",{min:0,max:JAMMER_MINUTE-1,integer:true}):0;
+  const phases=(used+1)%JAMMER_MINUTE;
+  return {meter:{encounter:state.id,through:stamp,phases},cost:phases===0?1:0};
+}
+// North is zero, measured clockwise from the receiving counter.
+export function radarBearing(receiver,source) {
+  const heading=lineHeading(receiver,source,null);
+  return heading===null?null:normalizeAngle(Math.round(heading));
+}
 // Whether the jammer's die stops radar from finding the vehicle.
 export const jammerBlocks=die=>finite(die,"Jammer die",{min:1,max:6,integer:true})<=JAMMER_BLOCKS;
 // Why the jammer cannot be switched this way, or "".

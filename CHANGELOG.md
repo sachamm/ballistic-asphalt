@@ -25,6 +25,10 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- Radar detectors report range and bearing for missile and automatic targeting
+  locks. The jammer now uses one power unit per minute of active play and
+  switches off when its supply runs out. The vehicle sheet shows elapsed use.
+
 - A timed firing switch starts automatic fire at a chosen turn and phase or
   after a delay. Choose a shot count or let the weapon run until empty.
   Skipped shots leave the count unchanged.
