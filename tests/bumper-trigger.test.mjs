@@ -52,6 +52,31 @@ test("vehicle contact fires both sides before impact, even with movement outstan
   await assert.rejects(collide(),/remained in contact/);
 });
 
+test("a bumper shot draws linked return fire before impact while normal gunner fire still waits for movement",async()=>{
+  const {a,b,q,source,target,first,reply,collide,toggle}=await crossing({start:false});
+  for(const preset of ["autopilot","navigationUnit","mapCard","radar","computerGunner","gunnerResponse"])
+    await command("preset",b,{preset});
+  const gunner=b.items.find(item=>item.system.kind==="computerGunner"),link=b.items.at(-1);
+  await command("linkComputerGunner",b,{itemId:gunner.id,weaponId:reply.id});
+  await command("connectGunnerResponse",b,{itemId:link.id,gunnerId:gunner.id});
+  for(const car of [a,b])await command("build",car);
+  await command("programAutopilot",b,{route:"Cross the junction",cruise:20,turning:10,passing:35,positionFix:true});
+  await command("start");
+  await toggle();
+  a.system.speed=40;b.system.speed=20;a.system.handling=b.system.handling=6;
+  await assert.rejects(command("computerGunnerFire",b,{itemId:gunner.id,tokenUuid:target.uuid,
+    targetUuid:source.uuid,contact:true}),/movement to resolve/);
+  const held={actorUuid:b.uuid,amount:1,side:"rear",queueId:"earlier"};
+  saved.pending.push(held);
+  const report=String(await collide());
+  assert.match(report,/Crossing car return fire/);
+  assert.equal(first.system.ammunition.value,19);
+  assert.equal(reply.system.ammunition.value,19);
+  assert.equal(q.system.lastFired,"");
+  assert.equal(saved.resolvedHits,2);
+  assert.deepEqual(saved.pending,[held]);
+});
+
 test("only contact shots jump the phase queue, and impact reads the damaged facing",async()=>{
   const {a,b,collide}=await crossing();
   const held={actorUuid:a.uuid,amount:1,side:"rear",queueId:"held"};

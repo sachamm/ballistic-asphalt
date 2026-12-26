@@ -5776,7 +5776,7 @@ function planAutomaticShot(actor,weapon,state,user,token,{contact=false}={}) {
   // A contact switch can go off before the remaining counters move.
   if(!contact)assertMovementSettled(state);
   ownedToken(actor,token,user);
-  const shared={settled:true};
+  const shared=contact?{settled:true}:undefined;
   const data=weapon.system;
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
@@ -5958,7 +5958,7 @@ async function detonateMines(actor,payload,state,user) {
 }
 
 // One vehicle update (Foundry v14: one database write, all or none); damage and fields follow it.
-async function commitShots(actor,entries,state,{deployment=null,note="",scheduledAuto=false,response=false,feed=null}={}) {
+async function commitShots(actor,entries,state,{deployment=null,note="",scheduledAuto=false,response=false,contact=false,feed=null}={}) {
   const contacts=response?[]:incomingFire(entries).map(({defender,attacker})=>({defender,attacker,actor:defender.actor}));
   const results=entries.map(({shot,rolled})=>resolveShot(actor,feed?{...shot,sharedFeed:feed}:shot,rolled,state)),items=new Map();
   const hits=orderedLaserHits(entries,results);
@@ -5997,7 +5997,7 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
   try{
     const reports=await followUps(actor,results,state,note,hits);
     // Only after the attack has landed. A reply cannot start a return-fire chain.
-    if(contacts.length)await answerIncomingFire(actor,contacts,state,reports);
+    if(contacts.length)await answerIncomingFire(actor,contacts,state,reports,contact);
     return reports;
   }catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.publicMessage=`${actor.name}: the vehicle update saved, but its follow-ups failed (the GM has the reason); check the damage queue and the scene.`;failure.committed=true;throw failure;}
 }
@@ -6167,7 +6167,7 @@ async function gunnerOrderWatch(state) {
 }
 // Compendium 1990 p. 87. An installed connection authorizes a single immediate
 // response through the resolving GM. No client-provided order or target is used.
-async function answerIncomingFire(shooter,contacts,state,reports) {
+async function answerIncomingFire(shooter,contacts,state,reports,contact) {
   for(const {defender,attacker,actor} of contacts) {
     if(!actor?.system.autopilot?.engaged||actor.system.destroyed||!state.participants.includes(actor.uuid))continue;
     const items=operationalItems(actor);
@@ -6186,7 +6186,7 @@ async function answerIncomingFire(shooter,contacts,state,reports) {
         if(!gunnerWeapons(items,gunner).some(weapon=>weapon.system.durability.value>0&&weapon.system.lastFired!==turnKey(state)))continue;
         assertSupportedRecord(actor);
         const report=await computerGunnerFire(actor,{itemId:gunner.id,tokenUuid:defender.uuid},state,game.user,
-          {target:attacker.uuid,eligible});
+          {target:attacker.uuid,eligible,contact});
         if(report)reports.push(actor.name+" return fire. "+report);
       } catch(error) {
         // A missing arc, empty gun or second shot cannot undo the incoming fire.
@@ -6226,7 +6226,10 @@ async function computerGunnerFire(actor,payload,state,user,response=null) {
   const aim=weapon=>{
     if(response&&(!response.eligible()||!gunnerWeapons(actor.items.contents,gunner).includes(weapon)||
       softwareModifier(actor.items.contents,gunner)!==software))throw new Error("The response connection or its firing conditions changed.");
-    return aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:order.target,targetType:"body",modifier:software},state,user,{automatic:true,computerOverride:0});
+    // Only the GM's immediate answer to contact fire can precede the end of
+    // movement. Replanning after the roll must honor the same timing.
+    const shared=response?.contact?{settled:true}:undefined;
+    return aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:order.target,targetType:"body",modifier:software},state,user,{automatic:true,computerOverride:0,shared});
   };
   // A weapon of the set that cannot fire at the target (empty, out of arc) is left out and the rest fire. When
   // none can, the first one's reason is the refusal and nothing is fired.
@@ -6238,7 +6241,7 @@ async function computerGunnerFire(actor,payload,state,user,response=null) {
   return `${gunner.name} fires${software?` (software ${software>0?"+":""}${software})`:""}. ${reports.join(" ")}`;
 }
 // After its dice a scheduled shot is planned again, with no await before its commit; a refused shot spends nothing.
-async function fireScheduled(actor,weapon,first,plan,state,{scheduledAuto=false,response=false}={}) {
+async function fireScheduled(actor,weapon,first,plan,state,{scheduledAuto=false,response=false,contact=false}={}) {
   const fail=error=>error instanceof Error?error:new Error(rejectionText(error));let shot,again;try{shot=supportedTarget(await first());}catch(error){again=fail(error);}
   const rolled=again?null:await rollShot(shot,state);
   // Losing the encounter stops the whole phase's automatic fire.
@@ -6252,7 +6255,7 @@ async function fireScheduled(actor,weapon,first,plan,state,{scheduledAuto=false,
     }
     return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${reason}; nothing was spent`];
   }
-  return commitShots(actor,[{shot,rolled}],state,{scheduledAuto,response});
+  return commitShots(actor,[{shot,rolled}],state,{scheduledAuto,response,contact});
 }
 // Anti-theft charges use the same field, burst and expenditure paths as
 // crew-fired dischargers. The system supplies the firing action.
@@ -6651,7 +6654,7 @@ async function fireBumpers(shots,state,reports) {
   for(const {actor,weapon,plan} of shots) {
     try {
       assertSupportedRecord(actor);
-      const lines=await fireScheduled(actor,weapon,plan,plan,state);
+      const lines=await fireScheduled(actor,weapon,plan,plan,state,{contact:true});
       reports.push(...lines.map(line=>"Bumper trigger: "+line));
     } catch(error) {
       if(error?.committed||!encounterHolds(state))throw error;
