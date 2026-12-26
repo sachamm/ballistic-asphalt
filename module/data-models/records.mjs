@@ -65,7 +65,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       initialized: flag(),
       // The vehicle keeps its breach and spent person-minutes across encounters and refits.
       sealBreached: flag(), reserveAirUsed: count(),
-      originalConstruction:new SchemaField({camperShell:flag(),chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),cabExtension:count(),lightFrame:flag(),windShell:flag(),windShellArmor:count(),driverSideRecorded:flag(),driverSide:text(),truckRecorded:flag(),bed:text(),cabDoors:flag(),bedBox:flag(),rigRecorded:flag(),trailerFrontWheels:count(),kingpin:text(),fifthWheelGuard:count(),sleeperAreas:count(),wheelRamps:flag(),assaultRamp:flag(),emergencyPlate:flag(),windjammer:flag(),windjammerArmor:count(),windjammerRetract:flag(),boatRecorded:flag(),boatTop:text(),boatDeck:flag(),jetDrive:flag(),hydrofoils:flag(),metalHydrofoils:flag(),twinHull:flag(),weightedKeel:flag(),hoverRecorded:flag(),thrustFans:count(),turbofans:flag(),skirtType:text(),skirts:state(),skirtFireproof:flag(),verticalStabilizer:flag(),heliRecorded:flag(),stowaway:flag(),cacr:flag(),extraMainBlades:count(),extraTailBlades:count(),improvedTail:flag(),maneuverFoils:count(),pontoons:flag(),retractableLandingGear:flag(),grasshopper:flag()}),
+      originalConstruction:new SchemaField({camperShell:flag(),chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),cabExtension:count(),lightFrame:flag(),windShell:flag(),windShellArmor:count(),driverSideRecorded:flag(),driverSide:text(),truckRecorded:flag(),bed:text(),cabDoors:flag(),bedBox:flag(),rigRecorded:flag(),trailerFrontWheels:count(),kingpin:text(),fifthWheelGuard:count(),sleeperAreas:count(),wheelRamps:flag(),assaultRamp:flag(),emergencyPlate:flag(),windjammer:flag(),windjammerArmor:count(),windjammerRetract:flag(),boatRecorded:flag(),boatTop:text(),boatDeck:flag(),jetDrive:flag(),hydrofoils:flag(),metalHydrofoils:flag(),twinHull:flag(),externalKeel:flag(),weaponWingSize:count(),wingArmor:count(),weightedKeel:flag(),hoverRecorded:flag(),thrustFans:count(),turbofans:flag(),skirtType:text(),skirts:state(),skirtFireproof:flag(),verticalStabilizer:flag(),heliRecorded:flag(),stowaway:flag(),cacr:flag(),extraMainBlades:count(),extraTailBlades:count(),improvedTail:flag(),maneuverFoils:count(),pontoons:flag(),retractableLandingGear:flag(),grasshopper:flag()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
       // The plastic armor types (body, sidecar) and metal finishes (bodyMetal, sidecarMetal) the vehicle was built or
@@ -156,6 +156,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         hydrofoils: flag(),
         metalHydrofoils: flag(),
         twinHull: flag(),
+        externalKeel: flag(), weaponWingSize: count(), wingArmor: count(),
         weightedKeel: flag(),
         oars: count(),
         // Hovercraft hull options (Compendium 1990 pp. 69-71); unused on land and water bodies.
@@ -243,6 +244,7 @@ function equipmentFields() {
     spaces: number({ min: 0 }),
     durability: resource(),
     mount: new StringField({initial: "front"}),
+    wingSide: text(), naval: state(),
     location: new StringField({initial: "equipment"}),
     kind: new StringField({initial: "accessory"}),
     quantity: number({min: 1,integer: true,initial: 1}),

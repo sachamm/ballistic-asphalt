@@ -659,6 +659,79 @@
         {{#if canMove}}<button type="button" data-action="moveCargoDoor" data-item-id="{{id}}" data-open="{{#if open}}false{{else}}true{{/if}}">{{#if open}}Close{{else}}Open{{/if}} {{side}} cargo door</button>{{/if}}
       </li>{{/each}}</ul>
     </section>{{/if}}
+    {{#with craft}}
+    <section class="ba-panel">
+      {{#if heli}}
+      <h2>Helicopter fittings</h2>
+      {{#if design.weaponWingSize}}<p>{{design.weaponWingSize}} spaces, {{wingDP}} DP and {{design.wingArmor}} armor per wing. Includes one maneuver foil set.</p>{{/if}}
+      {{#if edit}}
+      <label>Spaces per wing<input type="number" min="0" max="4" data-input="wingSize" value="{{design.weaponWingSize}}"></label>
+      <label>Armor per wing<input type="number" min="0" max="10" data-input="wingArmor" value="{{design.wingArmor}}"></label>
+      <button type="button" data-action="craftFitting" data-job="wings">Set matched wings</button>
+      <label>Equipment<select data-input="wingPart">{{#each items}}<option value="{{id}}">{{name}} {{system.wingSide}}</option>{{/each}}</select></label>
+      <label>Placement<select data-input="wingSide"><option value="">Body</option><option value="left">Left wing</option><option value="right">Right wing</option></select></label>
+      <button type="button" data-action="craftFitting" data-job="assignWing">Set placement</button>
+      <label><input type="checkbox" data-input="mastInfrared"> Infrared</label>
+      <label><input type="checkbox" data-input="mastLaser"> Targeting laser</label>
+      <label><input type="checkbox" data-input="mastLight"> Light intensification</label>
+      <button type="button" data-action="craftFitting" data-job="camera">Fit mast camera</button>
+      {{/if}}
+      {{#if camera}}
+      <p>All-around observation only. Enter heights and distances in inches.</p>
+      <label>Roof height<input type="number" min="0" step="any" data-input="mastaltitude" value="0"></label>
+      <label>Target height<input type="number" min="0" step="any" data-input="masttargetHeight" value="0"></label>
+      <label>Target distance<input type="number" min="0" step="any" data-input="mastrange" value="2"></label>
+      <label>Cover distance<input type="number" min="0" step="any" data-input="mastcoverDistance" value="1"></label>
+      <label>Cover height<input type="number" min="0" step="any" data-input="mastcoverHeight" value="0"></label>
+      <button type="button" data-action="craftFitting" data-job="observe">Check mast sight line</button>
+      {{/if}}
+      {{else}}
+      <h2>Boat fittings</h2>
+      {{#if design.externalKeel}}<p>External keel fitted. Its modifiers stop while foil-borne.</p>{{/if}}
+      {{#if edit}}
+      <button type="button" data-action="craftFitting" data-job="keel">{{#if design.externalKeel}}Remove{{else}}Fit{{/if}} external keel</button>
+      <button type="button" data-action="craftFitting" data-job="silencer">Fit propeller silencer</button>
+      <label>Charge<select data-input="chargeSize"><option value="small">Small</option><option value="large">Large</option></select></label>
+      <label>Depth (inches)<input type="number" min="0.25" step="0.25" value="1" data-input="chargeDepth"></label>
+      <label><input type="checkbox" data-input="chargeProximity"> Sonar fuse</label>
+      <label><input type="checkbox" data-input="chargeFloat"> Float at this depth with sonar fuse</label>
+      <button type="button" data-action="craftFitting" data-job="charge">Fit depth charge</button>
+      <label>Facing laser<select data-input="tuningLaser">{{#each tunable}}<option value="{{id}}">{{name}}</option>{{/each}}</select></label>
+      <button type="button" data-action="craftFitting" data-job="tune">Mount underwater and tune blue-green</button>
+      <label>Torpedo<select data-input="torpedoType"><option value="miniTorpedo">Mini</option><option value="standardTorpedo">Standard</option><option value="heavyTorpedo">Heavy</option></select></label>
+      <label>Guidance<select data-input="torpedoLaser"><option value="">Straight (mini only)</option>{{#each lasers}}<option value="{{id}}">{{name}}</option>{{/each}}</select></label>
+      <label><input type="checkbox" data-input="torpedoAP"> Armor piercing</label>
+      <button type="button" data-action="craftFitting" data-job="torpedo">Fit torpedo</button>
+      {{/if}}
+      {{#if silencer}}
+      <label>Listener distance (inches)<input type="number" min="0" step="any" value="4" data-input="noiseRange"></label>
+      <button type="button" data-action="craftFitting" data-job="listen">Check hearing and homing lock</button>
+      {{/if}}
+      {{#if ready.length}}
+      <label>Weapon<select data-input="navalWeapon">{{#each ready}}<option value="{{id}}">{{name}} {{#if system.naval.depth}}at {{system.naval.depth}}″{{/if}}</option>{{/each}}</select></label>
+      <label>Heading clockwise from north<input type="number" min="0" max="360" value="0" data-input="navalHeading"></label>
+      <label>Charge range (inches)<input type="number" min="2" max="6" step="any" value="4" data-input="chargeRange"></label>
+      <label>Other charge modifiers<input type="number" value="0" data-input="navalModifier"></label>
+      <button type="button" data-action="fireNaval">Launch with selected firer</button>
+      <label>New depth (inches)<input type="number" min="0.25" step="0.25" value="1" data-input="resetDepth"></label>
+      <button type="button" data-action="fireNaval" data-job="depth">Reset depth (firing action)</button>
+      {{/if}}
+      {{#if gm}}
+      <details><summary>Depth charge damage</summary>
+      <label>Size<select data-input="blastSize"><option value="small">Small</option><option value="large">Large</option></select></label>
+      <label>Distance from blast (inches)<input type="number" min="0" step="any" value="1" data-input="blastRange"></label>
+      <label><input type="checkbox" data-input="blastSurface"> Surface target</label>
+      <label><input type="checkbox" data-input="blastAbove"> Directly above</label>
+      <button type="button" data-action="craftFitting" data-job="blast">Check facing damage</button>
+      </details>
+      {{/if}}
+      {{#if counters.length}}
+      {{#if gm}}<label>Sonar contact distance or obstacle depth in inches<input type="number" min="0" step="any" value="0" data-input="navalContactDistance"></label>{{/if}}
+      {{#each counters}}<p>{{name}} · {{position}} {{#if ../gm}}<button type="button" data-action="navalContact" data-counter-id="{{id}}">Resolve contact</button> <button type="button" data-action="navalContact" data-job="discard" data-counter-id="{{id}}">Remove without damage</button>{{/if}}</p>{{/each}}
+      {{/if}}
+      {{/if}}
+    </section>
+    {{/with}}
     {{#if ejectors.length}}
     <section class="ba-panel"><h2>Ammunition ejectors</h2>
       <p>A continuing fire empties disarmed weapons at turn end. A driver or gunner can eject a load early as a firing action.</p>

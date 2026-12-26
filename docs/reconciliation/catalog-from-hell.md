@@ -98,10 +98,21 @@ These need no missing book.
 | Air-to-air missile; guidance and range options for missiles | Altitude, missile movement, radar | 21–22, 32–33 |
 | Fixed-wing aircraft in three classes, jets, wing types, propellers, fuel | A whole new family and its missing rulebook | 175–181 |
 | Aircraft accessories: dive brakes, drop tanks, refueling, search radar, wing-tip mounts and others. The bomb bay, foils, floats, parachutes and winch are in the Compendium for helicopters (p. 73) | The same | 112–120 |
-| Helicopter weapon wings, rotor-mast camera | Helicopters | 121–122 |
 | Airships, autogyros, car-planes, hover-planes, balloons, gliders, rocket packs | The same as fixed-wing aircraft | 122–123, 183–188 |
-| Depth charges, small torpedoes against torpedoes, laser-guided torpedoes | Underwater targets. The Compendium has the boat rules, so no missing book is needed | 15, 25–26 |
-| External keel, propeller silencer | Boats | 126, 129 |
+| Anti-homing torpedo launcher | A separate anti-torpedo system, distinct from the mini-torpedo | 26 |
+
+### Boat and helicopter fittings behind the family gates
+
+Support below describes tested rules and sheet paths. Both body families remain off pending #186.
+
+| Entry | Coverage | Support | Page |
+| --- | --- | --- | --- |
+| Helicopter weapon wings | Paired construction, load limits and foil handling. One balanced pod per side. GM tracks wing hits | Part | 121–122 |
+| Rotor-mast camera | Priced options and sight across cover. GM resolves sensor effects | Part | 121 |
+| Depth charges | Scatter, descent, timing, sonar contacts and blast bands. GM identifies contacts and applies damage | Part | 15 |
+| Mini-torpedo, laser guidance | Reuses Compendium equipment values. Phase movement and beam tracking. GM resolves contact | Part | 25–26 |
+| External keel | Hull cost, draft, handling, fire, weather and hazard changes suspended as appropriate on foils | Yes | 126 |
+| Propeller silencer | Speed, hearing and homing eligibility check. No autonomous seeker | Part | 129 |
 
 ## Only here: tanks and military equipment
 

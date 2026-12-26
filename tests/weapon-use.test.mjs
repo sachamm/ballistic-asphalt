@@ -35,7 +35,7 @@ NOT_WEAPON_USE.add("switchJammer");
 // Packing a cargo box of grenades and taking one out (#16).
 NOT_WEAPON_USE.add("addGrenadeBox");NOT_WEAPON_USE.add("takeGrenadeFromBox");
 for(const action of ["connectAtad","setAtadRange","setIffCode","restoreSoftware","crewAir","programAutopilot","douseBattery"])NOT_WEAPON_USE.add(action);
-for(const action of ["ejectPods","ejectAmmunition","detectHazard"])NOT_WEAPON_USE.add(action);
+for(const action of ["craftFitting","navalContact","ejectPods","ejectAmmunition","detectHazard"])NOT_WEAPON_USE.add(action);
 // A computer gunner fires for itself: no person uses a weapon (#27).
 NOT_WEAPON_USE.add("configureLaserWeb");
 // An alarm fires its own dischargers without a crew firing action.
