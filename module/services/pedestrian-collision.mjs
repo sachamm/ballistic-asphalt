@@ -6,7 +6,8 @@ import {firstContact} from "../rules/terrain-scene.mjs";
 import {firstMeeting} from "../rules/fall-contact.mjs";
 import {counterCorners,overlaps} from "../rules/geometry.mjs";
 import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
-import {assertContactCapacity,findContact,markContactApplied,recordContact} from "../rules/collision-contact.mjs";
+import {assertContactCapacity,findContact,markContactApplied,recordContact,longCollisionPlace,LONG_SIDE_BACKS} from "../rules/collision-contact.mjs";
+import {isLongBody,facingSurface,facingLabel} from "../rules/armor-locations.mjs";
 import {pedestrianCollision,pedestrianImpact,pedestrianImpactType,PEDESTRIAN_HAZARD} from "../rules/pedestrian-collision.mjs";
 import {climbRecord,climbText} from "../rules/climbing.mjs";
 import {ramFormula} from "../rules/collision-preview.mjs";
@@ -65,7 +66,9 @@ export function planPedestrianHit(actor,token,person,state,{pose,heading,speed,t
   const impact=pedestrianImpact(shape,box,heading);
   if(!impact)throw new Error("Position the counters at actual contact before resolving a collision.");
   assertContactCapacity(state.collisionContacts,actor.uuid,person.actor.uuid);
-  const face=side===null?impact.face:choice(side,FACINGS,"First collision facing"),kind=type??(face in {front:1,right:1,rear:1,left:1}?pedestrianImpactType(shape,face,heading):impact.type);
+  // On a long vehicle the person's place along the side names its half (Compendium 1990 p. 63; issue #22).
+  const long=isLongBody(actor.system.design.body);
+  const face=side===null?(long?longCollisionPlace(impact.face,shape,box.pose):impact.face):choice(side,long?[...FACINGS,...LONG_SIDE_BACKS]:FACINGS,"First collision facing"),kind=type??(facingSurface(face) in {front:1,right:1,rear:1,left:1}?pedestrianImpactType(shape,facingSurface(face),heading):impact.type);
   const items=actor.items.contents,mass=collisionMass(actor.system,()=>designFor(actor).weight),blade=bladeKind(actor);
   // A passing strike already made this phase used the blades on this person.
   const passed=(state.cycleBladePasses??[]).includes(bladePassKey(state,actor,person.actor));
@@ -73,14 +76,14 @@ export function planPedestrianHit(actor,token,person,state,{pose,heading,speed,t
     brushcutter:face==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"brushcutter")};
   const base=pedestrianCollision(input);
   if(!base.speed)throw new Error("A stationary vehicle does not hit anyone; there is no collision speed.");
-  return {face,input,base,bladeName:blade.blades,spikes:Boolean(bumperSpikesAtContact(items,face)),formula:ramFormula(base.dice)};
+  return {face,faceName:facingLabel(face,long),input,base,bladeName:blade.blades,spikes:Boolean(bumperSpikesAtContact(items,face)),formula:ramFormula(base.dice)};
 }
 
 const fraction=value=>value===1/3?"1/3":value===2/3?"2/3":String(value);
 /** The plan as the GM reads it before rolling. */
-export function pedestrianPlanText(actor,person,{face,input,base,bladeName,spikes,formula}) {
+export function pedestrianPlanText(actor,person,{face,faceName=face,input,base,bladeName,spikes,formula}) {
   const extra=[spikes&&"bumper spikes add a doubled 1d6",input.ramplate&&"the ramplate doubles it and halves the vehicle's own",input.blades&&`+2 for ${bladeName}`,input.brushcutter&&"+2 for the brushcutter"].filter(Boolean);
-  return `Ready: ${actor.name} hits ${nameOf(person)}, a pedestrian: ${input.type} on the ${face} facing at ${base.speed} mph; ${formula}, times ${fraction(input.vehicleDm)} to the person${extra.length?` (${extra.join("; ")})`:""} and times 1/5 to the vehicle, each rounded down; D${PEDESTRIAN_HAZARD} hazard, speed unchanged.`;
+  return `Ready: ${actor.name} hits ${nameOf(person)}, a pedestrian: ${input.type} on the ${faceName} facing at ${base.speed} mph; ${formula}, times ${fraction(input.vehicleDm)} to the person${extra.length?` (${extra.join("; ")})`:""} and times 1/5 to the vehicle, each rounded down; D${PEDESTRIAN_HAZARD} hazard, speed unchanged.`;
 }
 
 // Whether the collision was saved, read back from the stored encounter.
@@ -94,17 +97,17 @@ function savedOutcome(state,encounter,actor,person) {
  * resolveQueueHead, clearHitRecords.
  */
 export async function hitPedestrian(actor,token,person,plan,state,{at=null,heading,surface=null,inherit=true,hazard=true,onLoss=null,before=null,aloft=false},deps) {
-  const {face,input,spikes,formula,bladeName}=plan,{roll,rollReport}=deps,name=nameOf(person);
+  const {face,faceName=face,input,spikes,formula,bladeName}=plan,{roll,rollReport}=deps,name=nameOf(person);
   const ram=await roll(formula),spike=spikes?await roll("1d6"):null;
   const result=pedestrianCollision({...input,damageRoll:ram.total,spike:spike?.total??0}),ownDamage=frameDamage(result.vehicleDamage,actor.system.design);
   const vehicleHit={actorUuid:actor.uuid,side:face,amount:ownDamage,dice:[],collision:true,cause:"ram",...(hazard?{hazard:PEDESTRIAN_HAZARD}:{}),...(surface?{surface}:{}),travelHeading:heading,inherit,...(aloft?{aloft:true}:{}),...(at?{controlAt:{...at}}:{})};
   let excess="";
   // Damage past an armored part outside the body has no printed order: only that part of the hit is the GM's.
   if(ownDamage)try{await deps.prepareVehicleDamage(actor,vehicleHit,state,{exteriorBarrier:true});}
-  catch(error){if(error.code!=="collision-exterior-excess")throw error;vehicleHit.amount=0;excess=`; the GM applies the vehicle's ${ownDamage} damage to its ${face}, because it goes past a part outside the armor`;}
+  catch(error){if(error.code!=="collision-exterior-excess")throw error;vehicleHit.amount=0;excess=`; the GM applies the vehicle's ${ownDamage} damage to its ${faceName}, because it goes past a part outside the armor`;}
   const hits=[...(result.personDamage?[{actorUuid:person.actor.uuid,amount:result.personDamage,dice:[],collision:true,cause:"collision"}]:[]),...(vehicleHit.amount||vehicleHit.hazard?[vehicleHit]:[])];
   const extras=[spike&&`bumper spikes ${rollReport("1d6",spike)}, doubled`,input.ramplate&&"ramplate",input.blades&&`${bladeName} +2`,input.brushcutter&&"brushcutter +2"].filter(Boolean);
-  const summary=`${actor.name} hits ${name}: ${input.type} on the ${face} at ${result.speed} mph, ${rollReport(formula,ram)}${extras.length?`; ${extras.join("; ")}`:""}; ${result.personDamage} damage to ${name}, ${ownDamage} to the vehicle${hazard?`; D${PEDESTRIAN_HAZARD} hazard`:""}${excess}`;
+  const summary=`${actor.name} hits ${name}: ${input.type} on the ${faceName} at ${result.speed} mph, ${rollReport(formula,ram)}${extras.length?`; ${extras.join("; ")}`:""}; ${result.personDamage} damage to ${name}, ${ownDamage} to the vehicle${hazard?`; D${PEDESTRIAN_HAZARD} hazard`:""}${excess}`;
   let saving=false,saved=false;
   const earlier={contacts:state.collisionContacts,pending:[...state.pending]};
   const reports=[summary];

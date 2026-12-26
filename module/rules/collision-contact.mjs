@@ -5,6 +5,7 @@
 import { obbContact, classifyCollision } from "./collision-geometry.mjs";
 import { FACINGS } from "./construction.mjs";
 import { choice } from "./validation.mjs";
+import { longCounterOffset, facingHalf } from "./armor-locations.mjs";
 
 export const AUTOMATIC = "auto";
 export const COLLISION_TYPES = ["head-on", "rear-end", "t-bone", "sideswipe"];
@@ -15,15 +16,34 @@ export const MAX_CONTACTS = 64;
 /** The one contact predicate shared by admission, classification and pruning. */
 export const countersTouch = (first, second) => obbContact(first, second).contact;
 
+// The two back halves of a long vehicle's sides, which a collision can strike (Compendium 1990 p. 63).
+export const LONG_SIDE_BACKS = ["leftBack", "rightBack"];
+const MIDDLE = 1e-9;
+/**
+ * The armor place a collision strikes on a long vehicle (issue #22). Compendium
+ * 1990 p. 19 sends oversized vehicles through the car collision rules, and
+ * p. 63 splits each long side into a front and a back half. Our reading: the
+ * half is the one the point of contact lies on, and contact exactly at the
+ * middle counts as the front half. The front and the back have no halves.
+ * `counter` is {pose,length,width} and `point` a tabletop position.
+ */
+export function longCollisionPlace(face, counter, point) {
+  if (face !== "left" && face !== "right") return face;
+  return longCounterOffset(counter.pose, point).forward < -MIDDLE ? facingHalf(face, "back") : face;
+}
+
 /**
  * Classify two counters ({pose,length,width}, tabletop inches) from their
  * saved positions and signed speeds. Returns null when the counters do not
- * touch, so callers can fall back to explicit GM selection.
+ * touch, so callers can fall back to explicit GM selection. `longA` and
+ * `longB` mark a vehicle armored in ten places: its side is then named by
+ * the half the contact lies on.
  */
-export function counterCollisionGeometry(first, second, { speedA = 0, speedB = 0 } = {}) {
+export function counterCollisionGeometry(first, second, { speedA = 0, speedB = 0, longA = false, longB = false } = {}) {
   if (!countersTouch(first, second)) return null;
-  const result = classifyCollision(first, second, { speedA, speedB });
-  return { type: result.type, faceA: result.faceA, faceB: result.faceB, rammer: result.rammer, opposite: result.opposite };
+  const result = classifyCollision(first, second, { speedA, speedB }), point = result.contact.contactPoint;
+  const place = (long, face, counter) => long && point ? longCollisionPlace(face, counter, point) : face;
+  return { type: result.type, faceA: place(longA, result.faceA, first), faceB: place(longB, result.faceB, second), rammer: result.rammer, opposite: result.opposite };
 }
 
 const automatic = value => value === AUTOMATIC;
@@ -34,7 +54,7 @@ const automatic = value => value === AUTOMATIC;
  * "auto" takes the geometric value. Omitted facings keep the legacy "front"
  * default; an omitted sideswipe direction follows geometry when available.
  */
-export function selectCollision({ type, sideA, sideB, opposite, rammerConfirmed = false } = {}, geometry = null) {
+export function selectCollision({ type, sideA, sideB, opposite, rammerConfirmed = false } = {}, geometry = null, { longA = false, longB = false } = {}) {
   const derived = [];
   const take = (field, value, fallback, values, name) => {
     if (automatic(value)) {
@@ -46,8 +66,9 @@ export function selectCollision({ type, sideA, sideB, opposite, rammerConfirmed 
   };
   const selected = {
     type: take("type", type, "type", COLLISION_TYPES, "collision type"),
-    sideA: take("sideA", sideA ?? "front", "faceA", FACINGS, "First collision facing"),
-    sideB: take("sideB", sideB ?? "front", "faceB", FACINGS, "Second collision facing")
+    // On a long vehicle "left" and "right" are the front halves, and the back halves may be named too.
+    sideA: take("sideA", sideA ?? "front", "faceA", longA ? [...FACINGS, ...LONG_SIDE_BACKS] : FACINGS, "First collision facing"),
+    sideB: take("sideB", sideB ?? "front", "faceB", longB ? [...FACINGS, ...LONG_SIDE_BACKS] : FACINGS, "Second collision facing")
   };
   if (opposite === undefined || opposite === null || automatic(opposite)) {
     if (geometry) { selected.opposite = geometry.opposite; derived.push("opposite"); }

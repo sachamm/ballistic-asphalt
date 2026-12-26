@@ -2083,8 +2083,8 @@ function recordSheet(Base) {
         targetFacings:vehicle&&isLongBody(document.system.design.body)?LONG_FACINGS.map(value=>({value,label:facingLabel(value,true)})):[...FACINGS.map(value=>({value,label:value})),...(longVehicleInWorld()?LONG_FACINGS.slice(FACINGS.length).map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[])],
         // A person on foot names a long vehicle's side by its half (issue #28).
         personalBackHalves:longVehicleInWorld()?["leftBack","rightBack"].map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[],
-        // Collisions with a long counter wait for issue #22: their facings stay the six.
-        collisionFacings:FACINGS.map(value=>({value,label:value})),
+        // A collision may strike the back half of a long vehicle's side (issue #22). On a long vehicle "left" and "right" are the front halves.
+        collisionFacings:[...FACINGS.map(value=>({value,label:longVehicleInWorld()&&["left","right"].includes(value)?`${value} (front half on a long vehicle)`:value})),...(longVehicleInWorld()?["leftBack","rightBack"].map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[])],
         designChoices:vehicle?[
           {name:"body",label:"Body",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(Object.keys(BODIES).filter(key=>key===document.system.design.body||(isBusBody(key)?oversizedAllowed:!isRacingBody(key)||racingAllowed)),document.system.design.body).map(option=>isRacingBody(option.value)?{...option,label:RACING_BODY_NAMES[option.value]}:isBusBody(option.value)?{...option,label:BUS_BODY_NAMES[option.value]}:option)},
           {name:"chassis",label:"Chassis",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(busChoices?busChoices.chassis:["light","standard","heavy","extraHeavy"],document.system.design.chassis)},

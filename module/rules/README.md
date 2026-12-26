@@ -13,7 +13,8 @@ persistence remain in module/services and module/sheets.
 - target-size.mjs: what each vehicle body adds to a roll to hit it, by the firer's arc (Classic p. 27); a new body needs one row.
 - collision.mjs: impact speeds, damage modifiers and post-impact speed changes.
 - collision-geometry.mjs: OBB/swept contact detection, impact face/type classification and conforming poses.
-- collision-contact.mjs: combines GM collision choices with counter geometry and tracks continuing contacts.
+- collision-contact.mjs: combines GM collision choices with counter geometry, names the half of a long side a collision strikes, and tracks continuing contacts.
+- run-over.mjs: a bus or truck driving over a small vehicle (Compendium 1990 p. 19).
 - pedestrian-collision.mjs: a vehicle hitting a person on foot: type, speed, damage to both and accessory bonuses.
 - fixed-obstacle-collision.mjs: vehicle collisions with DP-rated fixed objects (counter/Region contact, damage cap, speed and hazard).
 - construction.mjs: loaded weight/cost, space, armor, power and design validation.
