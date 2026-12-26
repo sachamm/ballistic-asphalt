@@ -16,7 +16,8 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
-import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {counterElevation, sceneCloudVolumes} from "./cloud-lines.mjs";
+import {climbRange, climbedFeet, lowestPoint} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {targetRider} from "./cycles-trikes.mjs";
@@ -302,12 +303,12 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
       const poses = new Map(), poseOf = token => {if (!poses.has(token)) poses.set(token, tokenPose(token)); return poses.get(token);};
       // Any part of the target's counter will do: its middle first.
-      const {impact, range, ray, crossedCloud} = chooseLine(carried ? [carried.point] : counterParts(tokenPose(target)), impact => {
-        const range = carried?.range ?? Math.hypot(impact.x - muzzle.x, impact.y - muzzle.y);
-        if (range > maxRange) throw new Error(`Target exceeds this tripod weapon's maximum range of ${maxRange} inches.`);
+      const {impact, range, distance, ray, crossedCloud} = chooseLine(carried ? [carried.point] : counterParts(tokenPose(target)), impact => {
+        const range = carried?.range ?? Math.hypot(impact.x - muzzle.x, impact.y - muzzle.y), distance = climbRange(source, target, range);
         if (firingSide && !carried && !inArc(first, impact, firingSide)) {
           throw outOfArc("Fire through the selected vehicle side arc.");
         }
+        if (distance > maxRange) throw new Error(`Target exceeds this tripod weapon's maximum range of ${maxRange} inches.`);
         const origin = {x: muzzle.x * sourceShape.scale, y: muzzle.y * sourceShape.scale};
         const destination = {x: impact.x * sourceShape.scale, y: impact.y * sourceShape.scale};
         // Arena walls (#12), as for hand weapons.
@@ -316,12 +317,12 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         if (wallBlocksSight(wallsAt(source), origin, destination)) {
           throw new Error("A wall blocks the line of fire.");
         }
-        const ray = carried?.ray ?? {...first, ...muzzle, rotation: lineHeading(muzzle, impact)};
+        const ray = carried?.ray ?? {...first, ...muzzle, rotation: lineHeading(muzzle, impact, lineHeading(first, muzzle, first.rotation))};
         requireOpenLine({source, target, ray, range, state, poseOf, except: new Set(carried ? [carried.passed] : []), only: carried ? levelWith(source) : undefined});
         // Issue #225: traced in 3D, from a pedestrian's 5 ft (a tripod fired from a vehicle shoots from half its height, #37) to the target point.
-        const crossedCloud = cloudLineDistance({...first, ...muzzle, z: counterElevation(source) + firingHeight({pedestrian: !carrier, vehicle: carrier})}, {...second, ...impact, z: counterElevation(target) + targetHeight({pedestrian: person, part, vehicle: target.actor})}, clouds);
+        const crossedCloud = cloudLineDistance({...first, ...muzzle, z: lowestPoint(source) + firingHeight({pedestrian: !carrier, vehicle: carrier})}, {...second, ...impact, z: lowestPoint(target) + targetHeight({pedestrian: person, part, vehicle: target.actor})}, clouds);
         if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
-        return {impact, range, ray, crossedCloud};
+        return {impact, range, distance, ray, crossedCloud};
       });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
       const long = !person && isLongBody(target.actor.system.design.body) ? longAim(second, first, {length: tokenPose(target).length, width: tokenPose(target).width}, carried ? undefined : payload.side) : null;
@@ -353,7 +354,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       // inside a blinded vehicle fires at -10. Blinding reaches vehicle occupants only.
       const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: target.actor.uuid, firerVehicleUuid: carrier?.uuid ?? "", targetToken: target});
       const modifiers = attackModifiers({
-        range,
+        range: distance,
         firerSpeed: speed,
         targetSpeed,
         effectiveSpeed: relative,
@@ -385,7 +386,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         if (Number.isFinite(distance)) burstPoint = movementPreview(ray, {distance});
       }
       const sidecarSplit = !person && isCycleBody(target.actor.system.design.body) && Boolean(target.actor.system.design.sidecar && target.actor.system.sidecar?.attached) && tire === undefined && !rider && part !== "turret" && onSidecarSideStrictly(target.actor.system.sidecar.side, targetBearing(second, first));
-      return {target, person, part, ...(rider ? {rider: rider.id} : {}), side, tire, second, muzzle, impact, range, ray, crossedCloud, sustained, modifiers, burstPoint, sidecarSplit, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
+      return {target, person, part, ...(rider ? {rider: rider.id} : {}), side, tire, second, muzzle, impact, range, distance, ray, crossedCloud, sustained, modifiers, burstPoint, sidecarSplit, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
     };
     const shot = aim(target);
     // Projected spikes don't carry on, as for a vehicle's.
@@ -397,10 +398,10 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   const planKey = ({shot, carry}) => JSON.stringify([shot, carry].map(entry => entry && {...entry, target: entry.target?.uuid}));
   // Every die for `count` attacks on one target, rolled before anything is written.
   const training = trainingRound(data);
-  const strike = async ({target, person, part, rider, side, tire, second, range, crossedCloud, modifiers, burstPoint, sidecarSplit, travelHeading}, count) => {
+  const strike = async ({target, person, part, rider, side, tire, second, distance, crossedCloud, modifiers, burstPoint, sidecarSplit, travelHeading}, count) => {
     const attacks = [];
     for (let i = 0; i < count; i++) {
-      attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range, maxRange}));
+      attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range: distance, maxRange}));
     }
     let totalDamage = 0;
     const hits = [];
@@ -447,7 +448,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         });
       }
       if (radius && burstHits) {
-        const burst = await burstHits(source.parent, burstPoint, radius, state, {...(person ? {primary: target.actor.uuid, pose: second} : {}), half: explosiveRound(data)});
+        const burst = await burstHits(source.parent, burstPoint, radius, state, {ground: counterElevation(target), ...(person ? {primary: target.actor.uuid, pose: second, feet: climbedFeet(target)} : {}), half: explosiveRound(data)});
         hits.push(...burst.hits);
         burstReports.push(...burst.reports);
       }

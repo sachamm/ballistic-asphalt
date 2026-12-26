@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Where a miss goes next on the scene (Classic p. 37), shared by vehicle, hand and tripod weapons.
 import {nextOnLine} from "../rules/missed-shots.mjs";
-import {counterElevation} from "./cloud-lines.mjs";
+import {lowestPoint} from "./climb-height.mjs";
 import {levelOf} from "./evening-out.mjs";
 
-// Whether a counter shares another's elevation and scene level.
-export const levelWith=source=>{const elevation=counterElevation(source),level=levelOf(source);return other=>counterElevation(other)===elevation&&levelOf(other)===level;};
+// Whether a counter shares another's height (its elevation and any climb) and scene level.
+export const levelWith=source=>{const elevation=lowestPoint(source),level=levelOf(source);return other=>lowestPoint(other)===elevation&&levelOf(other)===level;};
 
 export function requireBuildingScenario(state) {
   if(state.buildingScenario!==true)throw new Error("Missed shots only carry on in a building scenario, and the GM has turned that off. Refresh and fire again.");

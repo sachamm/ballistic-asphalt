@@ -11,12 +11,16 @@ const CLOUD_KINDS=["smoke","paint","burningOil","irritant","flameCloud","flameMi
 // floor (Level.elevation.bottom). `roadZones` is gameplay's field reader, called with `state` (the current encounter
 // when omitted) and without a counter, so no level is filtered.
 export function sceneCloudVolumes(scene,scale,roadZones,{state,kinds=CLOUD_KINDS}={}) {
+  const zones=roadZones(scene,scale,state).filter(zone=>kinds.includes(zone.data.kind)).flatMap(zone=>zonePolygons(zone).map(polygon=>({polygon,levels:zone.levels})));
+  return cloudVolumes(zones,sceneLevelFloors(scene));
+}
+// The floor elevation in feet of each of a scene's levels, by id.
+export function sceneLevelFloors(scene) {
   // Scene.levels is a keyed collection: its keys are the level ids a Drawing's levels name. Foundry's Collection
   // iterates its values, so the id and level pairs are read through entries().
   const floors=new Map();
   for(const [id,level] of scene.levels instanceof Map?scene.levels.entries():[]){const bottom=level?.elevation?.bottom;floors.set(id,Number.isFinite(bottom)?bottom:0);}
-  const zones=roadZones(scene,scale,state).filter(zone=>kinds.includes(zone.data.kind)).flatMap(zone=>zonePolygons(zone).map(polygon=>({polygon,levels:zone.levels})));
-  return cloudVolumes(zones,floors);
+  return floors;
 }
 
 // The floor elevation in feet of a scene level, 0 for none or one the scene no longer has.
@@ -32,9 +36,9 @@ export function counterElevation(token) {
 }
 
 // Issue #229: the ground distance of a grenade's throw or launch line inside clouds, from `height` above the firing
-// counter (#225 heights) down to the target square at that counter's elevation. No field reader, no clouds.
-export function groundTargetCloudDistance({scene,scale,roadZones,state,token,origin,target,height}) {
+// counter (#225 heights), and `climbed` feet more for a climber, down to the target square at that counter's elevation. No field reader, no clouds.
+export function groundTargetCloudDistance({scene,scale,roadZones,state,token,origin,target,height,climbed=0}) {
   if(!roadZones)return 0;
   const floor=counterElevation(token);
-  return cloudLineDistance({...origin,z:floor+height},{...target,z:floor+targetHeight({ground:true})},sceneCloudVolumes(scene,scale,roadZones,{state}));
+  return cloudLineDistance({...origin,z:floor+climbed+height},{...target,z:floor+targetHeight({ground:true})},sceneCloudVolumes(scene,scale,roadZones,{state}));
 }

@@ -17,6 +17,7 @@ import {pedestrianSpeed} from "../rules/pedestrians.mjs";
 import {pedestrianPosture} from "./terrain-regions.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {climbRange,lowestPoint} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {SHOOT_OVER_MODIFIER} from "../rules/vehicle-heights.mjs";
 import {targetBearing} from "../rules/geometry.mjs";
@@ -158,12 +159,12 @@ export async function areaSweep(actor, payload, state, user, {
     const posture = pedestrianPosture(target, {tokenPose});
     if (posture.blocked) throw new Error(`${target.name ?? target.actor.name} is fully protected by cover.`);
     const second = tokenPose(target).pose;
-    const height3d = counterElevation(target) + targetHeight({pedestrian: true});
+    const height3d = lowestPoint(target) + targetHeight({pedestrian: true});
     // Any part of the target's counter will do: its middle first.
-    const {range, over, obscured} = chooseLine(counterParts(tokenPose(target)), impact => {
-      const range = Math.hypot(impact.x - muzzle.x, impact.y - muzzle.y);
-      if (range > (data.maxRange ?? 1000)) throw new Error(`${target.name ?? target.actor.name} is beyond maximum range.`);
+    const {range, distance, over, obscured} = chooseLine(counterParts(tokenPose(target)), impact => {
+      const range = Math.hypot(impact.x - muzzle.x, impact.y - muzzle.y), distance = climbRange(source, target, range);
       if (!vehicleArc(first, impact, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right"})) throw outOfArc(`${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
+      if (distance > (data.maxRange ?? 1000)) throw new Error(`${target.name ?? target.actor.name} is beyond maximum range.`);
       const origin = {x: muzzle.x * sourceShape.scale, y: muzzle.y * sourceShape.scale};
       const destination = {x: impact.x * sourceShape.scale, y: impact.y * sourceShape.scale};
       // Arena walls (#12): a heavy wall blocks the line, and someone lying down behind a low wall can't be hit.
@@ -180,7 +181,7 @@ export async function areaSweep(actor, payload, state, user, {
       if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared}).blocked) {
         throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
       }
-      return {range, over, obscured, worse: over ? 1 : 0};
+      return {range, distance, over, obscured, worse: over ? 1 : 0};
     });
     // Classic pp. 37, 58: as for a single target.
     const height = shotHeightModifier(source, target, {range, mount: data.mount, items: actor.items.contents});
@@ -193,7 +194,7 @@ export async function areaSweep(actor, payload, state, user, {
       ownerId: ownerKey(target.actor),
       posture,
       second,
-      range,
+      range: distance,
       obscured,
       height,
       over,

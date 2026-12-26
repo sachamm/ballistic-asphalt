@@ -3,6 +3,7 @@
 // $300, five rounds, grenade cost by type) with pp. 34-36 grenade flight and fuses.
 import {choice,finite} from "./validation.mjs";
 import {validateGrenadeRounds,grenadeRoundsCost,parseGrenadeRound} from "./grenade-launcher.mjs";
+import {FEET_PER_INCH} from "./jumping.mjs";
 
 export const PERSONAL_LAUNCHER_KIND="personalGrenadeLauncher";
 export const PERSONAL_LAUNCHER_CAPACITY=5;
@@ -60,10 +61,10 @@ export function vehicleLauncherModifiers({speed=0,role="passenger",maneuver=0,ha
 }
 // Pops the next round in load order and builds the landing-roll modifiers. Launched
 // grenades activate on firing (p. 34); range penalties follow the hand-weapon table.
-export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=0,other=0,delay=1,fuse,aboard={}}={}) {
+export function planPersonalLauncherShot(data,{origin,target,climbed=0,skill=0,visibility=0,other=0,delay=1,fuse,aboard={}}={}) {
   const {rounds}=personalLauncherRounds(data);
   if(!rounds.length)throw new Error("The grenade launcher is empty.");
-  const range=Math.hypot(finite(target?.x,"Grenade target X")-finite(origin?.x,"Launcher X"),finite(target?.y,"Grenade target Y")-finite(origin?.y,"Launcher Y"));
+  const range=Math.hypot(finite(target?.x,"Grenade target X")-finite(origin?.x,"Launcher X"),finite(target?.y,"Grenade target Y")-finite(origin?.y,"Launcher Y"),finite(climbed,"Climbed height",{min:0})/FEET_PER_INCH);
   const {toHit:required,maxRange}=personalLauncherLimits(data);
   if(range>maxRange+1e-9)throw new Error(`Hand weapons have a maximum range of ${maxRange} inches.`);
   const next=parseGrenadeRound(rounds[0]);
