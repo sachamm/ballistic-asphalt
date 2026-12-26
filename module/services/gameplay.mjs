@@ -208,6 +208,7 @@ import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,dropFromHe
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,endTurnRecovered,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
 import {aboardUuids,cycleRiders,throwGrenade,throwOutGrenade,pickUpGrenade,levelRecord,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher,rollDeviation} from "./grenades.mjs";
 import {cutPlastique,emplaceExplosive,triggerPlunger,resolveExplosives,damageDirectWeapon} from "./personal-explosives.mjs";
+import {attachUnderRifle,gyroShellEquipment,loadGyroslugger,reloadGyroslugger,fireGyroslugger} from "./gyrosluggers.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons,weaponUser,WEAPON_ACTIONS} from "../rules/weapon-use.mjs";
 import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit,rolledSide,vaultQuarters,vaultTire,flipTire,flipsEndOverEnd} from "../rules/crash-endings.mjs";
@@ -3568,6 +3569,11 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="throwOutGrenade")return throwOutGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,saveEncounter});
   if(action==="loadPersonalGrenadeLauncher")return loadPersonalGrenadeLauncher(actor,payload,encounter(),user,{readEncounter:encounter});
   if(action==="firePersonalGrenadeLauncher")return firePersonalGrenadeLauncher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,saveEncounter,readEncounter:encounter});
+  if(action==="attachUnderRifle")return attachUnderRifle(actor,payload,encounter(),user);
+  if(["setupGyroShell","buyGyroShell"].includes(action))return gyroShellEquipment(actor,action,payload,encounter(),user);
+  if(action==="loadGyroslugger")return loadGyroslugger(actor,payload,encounter(),user);
+  if(action==="reloadGyroslugger")return reloadGyroslugger(actor,payload,encounter(),user,{assertMovementComplete});
+  if(action==="fireGyroslugger")return fireGyroslugger(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,burstHits});
   if(action==="setGrenadeTimer")return setGrenadeTimer(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(["wearPersonalVision","recordPersonalPaint","cleanPersonalVision"].includes(action))return personalVisionAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="wearPersonalArmor")return wearPersonalArmor(actor,payload,encounter(),user);

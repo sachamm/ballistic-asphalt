@@ -2,6 +2,16 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New personal weapons from the Compendium (pp. 47–48): single-barrel and
+  double-barrel gyrosluggers (GS1: $1,200, 2 GE, 1 shot; GS2: $1,500, 3 GE,
+  2 shots; to-hit 8, full damage to vehicles, eligible for folding stocks and
+  laser targeting scopes), all seven gyroslugger rocket shell types (standard,
+  AP, HESH, incendiary, flare, smoke, and paint, 1/2 GE spare shells, 1-second
+  break-open reload per shell), and under-rifle launchers (URGL: $200, 1 GE,
+  to-hit 7, 1 grenade; URGS: $1,200, 1 GE, to-hit 8, 1 shell) attaching to any
+  rifle or gyroslugger (+1 GE to host, shared turn firing except GS + URGS
+  firing both in the same turn).
+
 - New aquatic personal gear from the Compendium (p. 47): speargun ($200
   unloaded, 2 GE, to-hit 8, 2 damage, 1 shot, 2-second / 10-phase reload,
   $15 standard spare spear or $20 spear with line at 1/3 GE each) and swim fins

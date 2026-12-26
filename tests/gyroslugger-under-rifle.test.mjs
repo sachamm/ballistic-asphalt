@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Compendium, second edition (1990), pp. 47-48: gyrosluggers (GS1/GS2),
+// seven rocket shell types, and under-rifle launchers (URGL/URGS) (#27).
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
+import {GYRO_SHELLS,gyroFlareDamage,planGyroLoad} from "../module/rules/gyrosluggers.mjs";
+import {personalLoad} from "../module/rules/personal-equipment.mjs";
+import {foldingStockClass} from "../module/rules/folding-stock.mjs";
+import {canFitLaserScope} from "../module/rules/laser-scope.mjs";
+import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
+import {resetGameplay,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
+
+const BOOK="compendium-2e-1990";
+const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
+const fixedRoll=value=>{
+  globalThis.Roll=class{
+    constructor(formula){this.formula=formula;}
+    async evaluate(){
+      if(/^\d+$/.test(this.formula)){this.total=Number(this.formula);this.dice=[];return this;}
+      const m=/^(\d+)d(\d+)([+-]\d+)?$/.exec(this.formula);
+      const count=m?Number(m[1]):1,sides=m?Number(m[2]):6,mod=Number(m?.[3]??0);
+      const values=Array(count).fill(Math.min(value,sides));
+      this.total=values.reduce((a,b)=>a+b,0)+mod;
+      this.dice=[{results:values.map(result=>({result,active:true}))}];
+      return this;
+    }
+  };
+};
+
+beforeEach(resetGameplay);
+
+test("presets carry printed Compendium pp. 47-48 stats, gating, folding stock & laser scope eligibility",async()=>{
+  assert.deepEqual(sourceOf(PERSONAL_PRESETS.gyroslugger1),{publication:BOOK,page:47});
+  assert.deepEqual(sourceOf(PERSONAL_PRESETS.gyroslugger2),{publication:BOOK,page:47});
+  assert.deepEqual(sourceOf(PERSONAL_PRESETS.underRifleGrenadeLauncher),{publication:BOOK,page:47});
+  assert.deepEqual(sourceOf(PERSONAL_PRESETS.underRifleGyroslugger),{publication:BOOK,page:47});
+  assert.deepEqual([PERSONAL_PRESETS.gyroslugger1.system.cost,PERSONAL_PRESETS.gyroslugger1.system.ge,PERSONAL_PRESETS.gyroslugger1.system.toHit,PERSONAL_PRESETS.gyroslugger1.system.ammunition.max],[1200,2,8,1]);
+  assert.deepEqual([PERSONAL_PRESETS.gyroslugger2.system.cost,PERSONAL_PRESETS.gyroslugger2.system.ge,PERSONAL_PRESETS.gyroslugger2.system.toHit,PERSONAL_PRESETS.gyroslugger2.system.ammunition.max],[1500,3,8,2]);
+  assert.deepEqual([PERSONAL_PRESETS.underRifleGrenadeLauncher.system.cost,PERSONAL_PRESETS.underRifleGrenadeLauncher.system.ge,PERSONAL_PRESETS.underRifleGrenadeLauncher.system.toHit,PERSONAL_PRESETS.underRifleGrenadeLauncher.system.ammunition.max],[200,1,7,1]);
+  assert.deepEqual([PERSONAL_PRESETS.underRifleGyroslugger.system.cost,PERSONAL_PRESETS.underRifleGyroslugger.system.ge,PERSONAL_PRESETS.underRifleGyroslugger.system.toHit,PERSONAL_PRESETS.underRifleGyroslugger.system.ammunition.max],[1200,1,8,1]);
+
+  assert.equal(foldingStockClass(PERSONAL_PRESETS.gyroslugger1),"longArm");
+  assert.equal(foldingStockClass(PERSONAL_PRESETS.gyroslugger2),"longArm");
+  assert.equal(canFitLaserScope(PERSONAL_PRESETS.gyroslugger1),true);
+  assert.equal(canFitLaserScope(PERSONAL_PRESETS.underRifleGyroslugger),true);
+  assert.equal(canFitLaserScope(PERSONAL_PRESETS.underRifleGrenadeLauncher),true);
+
+  // Shell pricing & half-die flare rounding
+  assert.deepEqual(Object.fromEntries(Object.entries(GYRO_SHELLS).map(([k,v])=>[k,v.cost])),{standard:100,ap:150,hesh:250,incendiary:300,flare:50,smoke:50,paint:100});
+  assert.deepEqual([1,2,3,4,5,6].map(gyroFlareDamage),[1,1,2,2,3,3]);
+
+  const shooter=driver("Shooter");game.actors.push(shooter);
+  await assert.rejects(command("setupPersonal",shooter,{preset:"gyroslugger1"}),/which this world does not allow/);
+  await assert.rejects(command("setupPersonal",shooter,{preset:"underRifleGrenadeLauncher"}),/which this world does not allow/);
+});
+
+test("under-rifle attachment adds GE to host, coexists with bayonet, enforces rifle exclusion and allows GS+URGS paired fire",async()=>{
+  allow();
+  const trooper=driver("Trooper"),pilot=driver("Pilot");
+  trooper.system.campaign={general:0,fundsBase:5000,ledger:{},ledgerVersion:1,prestige:0,months:0,skillPoints:[],skills:[{key:"handgunner",level:3}],log:[]};
+  const car=vehicle("Target Van",pilot);
+  car.system.armor.front={value:40,max:40,metal:0,metalMax:0};
+  car.system.armor.left={value:40,max:40,metal:0,metalMax:0};
+  car.system.armor.right={value:40,max:40,metal:0,metalMax:0};
+  car.system.armor.rear={value:40,max:40,metal:0,metalMax:0};
+  game.actors.push(trooper,pilot,car);
+
+  // Rifle (2 GE) + bayonet (0 GE attached) + URGL (1 GE attached) = 3 GE total
+  await command("setupPersonal",trooper,{preset:"rifle"});
+  const rifle=trooper.items.at(-1);
+  await command("setupPersonal",trooper,{preset:"blade"});
+  const blade=trooper.items.at(-1);
+  await command("setupPersonal",trooper,{preset:"underRifleGrenadeLauncher"});
+  const urgl=trooper.items.at(-1);
+  await command("attachBayonet",trooper,{itemId:blade.id,rifleId:rifle.id});
+  await command("attachUnderRifle",trooper,{itemId:urgl.id,hostId:rifle.id});
+  assert.equal(personalLoad(trooper.items.contents),3,"bayonet adds 0 GE while attached URGL adds +1 GE");
+
+  // Cannot attach URGL to a pistol
+  await command("setupPersonal",trooper,{preset:"heavyPistol"});
+  const pistol=trooper.items.at(-1);
+  await command("attachUnderRifle",trooper,{itemId:urgl.id,hostId:""});
+  await assert.rejects(command("attachUnderRifle",trooper,{itemId:urgl.id,hostId:pistol.id}),/available rifle or gyroslugger/);
+
+  // Attach URGL back to rifle, load 1 grenade, confirm firing rifle blocks URGL in same turn
+  await command("attachUnderRifle",trooper,{itemId:urgl.id,hostId:rifle.id});
+  await command("loadPersonalGrenadeLauncher",trooper,{itemId:urgl.id,paid:false,rounds:["smoke"]});
+  token(trooper,200,200,0);
+  const carTok=token(car,450,200,0);
+  canvas.scene=scene;
+  fixedRoll(5);
+  await command("start");
+  await command("finishPedestrianMove",trooper);
+  await command("personalAttack",trooper,{itemId:rifle.id,targetUuid:carTok.uuid});
+  await assert.rejects(command("firePersonalGrenadeLauncher",trooper,{itemId:urgl.id,x:4,y:2}),/already used this turn's firing action/);
+
+  // Now test GS1 + attached URGS paired fire exception (p. 48 note d)
+  await command("end");
+  const trooper2=driver("Rocketeer");
+  trooper2.system.campaign={general:0,fundsBase:5000,ledger:{},ledgerVersion:1,prestige:0,months:0,skillPoints:[],skills:[{key:"handgunner",level:3}],log:[]};
+  game.actors.push(trooper2);
+  await command("setupPersonal",trooper2,{preset:"gyroslugger1"});
+  const gs1=trooper2.items.at(-1);
+  await command("setupPersonal",trooper2,{preset:"underRifleGyroslugger"});
+  const urgs=trooper2.items.at(-1);
+  await command("attachUnderRifle",trooper2,{itemId:urgs.id,hostId:gs1.id});
+  assert.equal(personalLoad(trooper2.items.contents),3,"GS1 (2 GE) + attached URGS (1 GE) = 3 GE");
+  await command("loadGyroslugger",trooper2,{itemId:gs1.id,paid:false,shells:["ap"]});
+  await command("loadGyroslugger",trooper2,{itemId:urgs.id,paid:false,shells:["ap"]});
+  token(trooper2,200,300,0);
+
+  await command("start");
+  await command("pedestrianPace",trooper,{pace:"stationary"});
+  await command("finishPedestrianMove",trooper);
+  await command("finishPedestrianMove",trooper2);
+  // Both GS1 and its attached URGS fire in the same turn!
+  const shot1=await command("fireGyroslugger",trooper2,{itemId:gs1.id,targetUuid:carTok.uuid,side:"left"});
+  const shot2=await command("fireGyroslugger",trooper2,{itemId:urgs.id,targetUuid:carTok.uuid,side:"left"});
+  assert.match(shot1,/hit/);
+  assert.match(shot2,/hit/);
+  assert.equal(gs1.system.ammunition.value,0);
+  assert.equal(urgs.system.ammunition.value,0);
+  // Phase end applies both AP hits (each 2d6+2 @ 5 = 12, total 24 damage to left armor: 40 -> 16)
+  await command("next");
+  assert.equal(car.system.armor.left.value,40-24);
+});
+
+test("all 7 gyroslugger shell types resolve their printed rules and break-open reload takes 1 s per shell",async()=>{
+  allow();
+  const gunner=driver("Gunner"),pilot=driver("Pilot"),bystander=driver("Bystander");
+  gunner.system.campaign={general:0,fundsBase:5000,ledger:{},ledgerVersion:1,prestige:0,months:0,skillPoints:[],skills:[{key:"handgunner",level:3}],log:[]};
+  const car=vehicle("Metal Car",pilot);
+  car.system.armor.front={value:20,max:20,metal:5,metalMax:5};
+  car.system.armor.left={value:20,max:20,metal:5,metalMax:5};
+  car.system.armor.right={value:20,max:20,metal:5,metalMax:5};
+  car.system.armor.rear={value:20,max:20,metal:5,metalMax:5};
+  game.actors.push(gunner,pilot,bystander,car);
+
+  await command("setupPersonal",gunner,{preset:"gyroslugger2"});
+  const gs2=gunner.items.at(-1);
+  // Paid loading charges exact shell cost ($250 HESH + $100 Standard = $350)
+  const loadReport=await command("loadGyroslugger",gunner,{itemId:gs2.id,paid:true,shells:["hesh","standard"]});
+  assert.match(loadReport,/\$350 paid/);
+  assert.deepEqual(gs2.system.rounds,["hesh","standard"]);
+
+  // Buy two 1/2-GE spare shells (incendiary $300 + paint $100) -> 3 + 0.5 + 0.5 = 4 GE
+  await command("buyGyroShell",gunner,{shellType:"incendiary"});
+  const spareInc=gunner.items.at(-1);
+  await command("buyGyroShell",gunner,{shellType:"paint"});
+  const sparePaint=gunner.items.at(-1);
+  assert.equal(personalLoad(gunner.items.contents),4);
+
+  token(gunner,100,200,0);
+  const carTok=token(car,400,200,0);
+  token(bystander,460,200,0); // within 1" of car for burst check
+  canvas.scene=scene;
+  fixedRoll(4); // HESH rolls [4, 4]: metalLossFrom=4 removes 2 points of metal armor (5 -> 3) AND hits plastic!
+  await command("start");
+  await command("pedestrianPace",bystander,{pace:"stationary"});
+  await command("finishPedestrianMove",gunner);
+  await command("finishPedestrianMove",bystander);
+
+  // Turn 1: fire HESH shell (2d6 @ 4 = 8; two 4s strip 2 metal armor -> 3 metal left!)
+  await command("fireGyroslugger",gunner,{itemId:gs2.id,targetUuid:carTok.uuid,side:"left"});
+  for(let i=0;i<5;i++)await command("next");
+  assert.equal(car.system.armor.left.metal,3,"HESH strips metal armor on 4s (5 -> 3)");
+  assert.equal(bystander.system.health.value,3,"HESH has no burst effect");
+
+  // Turn 2: fire Standard shell (2d6 @ 4 = 8 + 1" burst to bystander!)
+  await command("finishPedestrianMove",gunner);
+  await command("fireGyroslugger",gunner,{itemId:gs2.id,targetUuid:carTok.uuid,side:"left"});
+  for(let i=0;i<5;i++)await command("next");
+  assert.ok(bystander.system.health.value<3,"Standard shell burst hits nearby bystander");
+
+  // Turn 3: break-open reload inserting BOTH spare shells takes 10 phases (2 seconds)
+  await command("finishPedestrianMove",gunner);
+  const reloading=await command("reloadGyroslugger",gunner,{itemId:gs2.id,shellIds:[spareInc.id,sparePaint.id]});
+  assert.match(reloading,/completes in 10 phases/);
+  for(let i=0;i<9;i++)await command("next");
+  assert.equal(gs2.system.ammunition.value,0,"still reloading after 9 phases");
+  await command("next");
+  assert.deepEqual(gs2.system.rounds,["incendiary","paint"],"both shells loaded after 10 phases");
+  assert.equal(gunner.items.get(spareInc.id),undefined,"spare shells consumed");
+  assert.equal(gunner.items.get(sparePaint.id),undefined);
+
+  // Turn 5: fire Incendiary (fireMod 2 / burn 1), then next turn fire Paint shell at car (paint coating + cloud)
+  await command("finishPedestrianMove",gunner);
+  const incReport=await command("fireGyroslugger",gunner,{itemId:gs2.id,targetUuid:carTok.uuid,side:"left"});
+  assert.match(incReport,/Incendiary shell/);
+  for(let i=0;i<5;i++)await command("next");
+
+  await command("finishPedestrianMove",gunner);
+  const paintReport=await command("fireGyroslugger",gunner,{itemId:gs2.id,targetUuid:carTok.uuid,side:"left"});
+  assert.match(paintReport,/coated Metal Car with paint/);
+  assert.match(paintReport,/1" x 1" paint cloud placed/);
+});
+
+test("smoke preset distance cloud and flare light shells work cleanly",async()=>{
+  allow();
+  const scout=driver("Lookout");
+  game.actors.push(scout);
+  await command("setupPersonal",scout,{preset:"gyroslugger2"});
+  const gs2=scout.items.at(-1);
+  await command("loadGyroslugger",scout,{itemId:gs2.id,paid:false,shells:["smoke","flare"]});
+  token(scout,200,200,0);
+  canvas.scene=scene;
+  await command("start");
+  await command("finishPedestrianMove",scout);
+
+  // Preset-distance smoke cloud (no roll)
+  const smokeReport=await command("fireGyroslugger",scout,{itemId:gs2.id,ground:true,preset:true,x:5,y:2});
+  assert.match(smokeReport,/preset distance burst; 1" x 1" smoke cloud placed/);
+
+  // Next turn: flare shell fired for light (20" radius within 15")
+  for(let i=0;i<5;i++)await command("next");
+  await command("finishPedestrianMove",scout);
+  const flareReport=await command("fireGyroslugger",scout,{itemId:gs2.id,mode:"light",x:6,y:2});
+  assert.match(flareReport,/flare shell fired for light.*lights 20" radius/);
+});

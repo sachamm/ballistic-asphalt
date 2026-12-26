@@ -213,8 +213,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Tinted goggles | New | Protection after one turn of glare | Yes | 47 |
 | Portable camera; long-range field radio | New | Carried item only | Data | 47 |
 | Spear gun and swim fins | New | Underwater movement | Yes | 47 |
-| Rocket pistol-carbines, one and two barrels, with seven shell types | New | Ammunition variants per shot, burst and fire effects | No | 47–48 |
-| Under-barrel launcher and under-barrel rocket shell tube | New | A weapon attached to another weapon | No | 47–48 |
+| Rocket pistol-carbines, one and two barrels, with seven shell types | New | Ammunition variants per shot, burst and fire effects | Yes | 47–48 |
+| Under-barrel launcher and under-barrel rocket shell tube | New | A weapon attached to another weapon | Yes | 47–48 |
 | Two one-shot laser tubes | New | Beam weapon with no charge | Data | 48 |
 | Four-shot rocket and eight-shot micromissile launchers | New | – | Data | 48 |
 | One-shot anti-aircraft missile | New | A different to-hit number for flying targets | No | 48 |
