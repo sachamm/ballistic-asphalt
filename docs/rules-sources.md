@@ -12353,6 +12353,7 @@ speed changes. A crash from anything else keeps page 17's timing.
 - *Our readings.* Tires lost to the braking itself are part of the speed change, so a crash they cause has the same
   timing. If the slower vehicle has no movement left in that phase, the crash waits for the next phase it moves: page 8
   lets nothing move in a phase the chart doesn't give it. A worse crash already waiting is kept, with its own timing.
+  A worse crash from another cause, before the vehicle moves, replaces the braking crash and follows page 17.
 - *Fights under way.* Each crash carries the phase it starts in (`notBefore`), and the game still goes by the saved
   one. A braking crash saved under the old timing finishes under it: a straight move in the braking phase, then the
   crash once. Nothing is migrated.
@@ -12367,7 +12368,8 @@ let either go first.
 - *Who rolls what.* Each driver's reflex roll at the start of the fight (p. 9): one die plus driving skill, with the
   body armor penalty. The whole result is compared, not just the handling bonus, so an 8 beats a 6.
 - *What the choice is.* That driver moves when they like. Until they move, or use **Let others go first** in the "This
-  phase" panel, vehicles at the same speed with slower reflexes wait. Letting them go lasts for the phase; the vehicle
+  phase" panel, vehicles at the same speed with slower reflexes wait. Letting them go lasts for the phase, or until the
+  driver changes speed; the vehicle
   still owes its movement and can take any inch of it between the others' inches. With three or more at one speed,
   each waits only for those with better reflexes who haven't let them go.
 - Nothing is asked when speeds differ, and nobody is prompted: moving is the choice. The rule also covers crash

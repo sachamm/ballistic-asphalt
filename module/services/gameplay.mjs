@@ -1423,6 +1423,7 @@ function requireMovementOrder(actor,state) {
 // A driver with the better reflexes lets the others at the same speed go first, for the rest of this phase. The
 // vehicle still owes its movement and may make it at any time.
 async function holdMovement(actor,state) {
+  if(actor.type!=="vehicle")throw new Error("Only a vehicle lets others at its speed go first.");
   const own={speed:movementSpeed(actor),onFoot:false,...orderStanding(actor,state)};
   if(own.held)return `${actor.name} has already let the others at its speed go first this phase.`;
   if(movementLeft(actor,state)<=0||!otherMovers(actor,state).some(other=>other.remaining>0&&choosesBefore(own,other)))throw new Error("No vehicle at this speed is waiting for this driver's choice.");
@@ -3287,10 +3288,10 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     let summary="";
     // Classic p. 59: a blinded driver's deceleration maneuver is at +D3.
     const blind=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:speed.difficulty>0}),substitute=substituteDifficulty(actor.system,speed.difficulty>0);
-    const changed={"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false,...turbo,...(substituteOf(actor.system)?{"system.turnState.controlsUsed":replace(controlsUsedMark(actor.system,state))}:{})};
+    const changed={"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false,...(movementHeld(local,state)?{"system.turnState.heldMove":null}:{}),...turbo,...(substituteOf(actor.system)?{"system.turnState.controlsUsed":replace(controlsUsedMark(actor.system,state))}:{})};
     const before=actor.system.speed,crashBefore=JSON.stringify(actor.system.turnState.crash??null);
     // The new speed is saved in the same write as the control check and any crash: the crash can start at once, at the new speed.
-    const also=()=>{if(actor.system.speed!==before)throw new Error("The vehicle's speed changed while it was braking; try again.");prepareSpeedChange(actor,payload,state);return changed;};
+    const also=()=>{if(phaseKey(encounter())!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");if(actor.system.speed!==before)throw new Error("The vehicle's speed changed while it was braking; try again.");prepareSpeedChange(actor,payload,state);return changed;};
     if(speed.difficulty)summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${substitute?`substitute driver, +D${substitute}; `:""}${await applyControl(actor,speed.difficulty+blind+substitute,1,state,headingOfTravel(actor,local.heading),{braking:true,now:true,also})}`;
     else await actor.update(changed);
     await refreshHandlingEquipment(actor);

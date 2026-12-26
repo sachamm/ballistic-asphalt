@@ -80,7 +80,33 @@ test("a driver knocked out can neither choose nor hold the others up",async()=>{
   await assert.rejects(quick.go(),/Alpha is at the same speed/);await slow.go();await quick.go();
 });
 
-test("a crash and a special maneuver's next stage wait their turn too",async()=>{
+test("the refusal names whoever goes first of all, whatever the encounter order",()=>{
+  const low={speed:40,onFoot:false,reflexes:2},mover=(name,speed,reflexes,onFoot=false)=>({name,speed,onFoot,remaining:1,...(onFoot?{}:{reflexes})});
+  const refuse=(...others)=>{const {code,message}=movementOrderRefusal(others,low);return [code,message.split(" ")[0]];};
+  assert.deepEqual(refuse(mover("Bravo",40,6),mover("Fast",60,1)),["movement-order","Fast"]);
+  assert.deepEqual(refuse(mover("Bravo",40,6),mover("Walker",40,0,true)),["movement-order","Walker"]);
+  assert.deepEqual(refuse(mover("Mid",40,4),mover("Top",40,6)),["movement-choice","Top"]);
+});
+
+test("changing speed ends a hold: the choice at the new speed is a new one",async()=>{
+  const [slow,quick,third]=await fight(["Alpha",40,2],["Bravo",40,6],["Charlie",35,1]);
+  await quick.hold();await command("speed",quick.actor,{speed:35});
+  await slow.go();await assert.rejects(third.go(),/Bravo is at the same speed/);await quick.go();await third.go();
+});
+
+test("a sideways stop's next inch and a crash wait for whoever goes first",async()=>{
+  const [slow,quick]=await fight(["Alpha",30,2],["Bravo",30,6]);
+  slow.actor.system.turnState.special={kind:"tStop",direction:1,initialSpeed:30,lost:0,difficulty:3,crashModifier:2,controlDifficulty:3,travelHeading:0,notBefore:0};
+  const next=()=>command("continueSpecial",slow.actor,{tokenUuid:slow.counter.uuid});
+  await assert.rejects(next(),CHOICE);await quick.hold();await next();
+  resetGameplay();
+  const [skidding,fast]=await fight(["Skid",40,6],["Fast",60,1]);
+  skidding.actor.system.turnState.crash={kind:"skid",total:2,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:-3,followup:0,travelHeading:0,notBefore:0};
+  const crash=()=>command("crash",skidding.actor,{tokenUuid:skidding.counter.uuid});
+  await assert.rejects(crash(),/Fast has movement to resolve first/);await fast.go();await fast.go();await crash();
+});
+
+test("a crash waits for the better reflexes at its speed",async()=>{
   const [slow,quick]=await fight(["Alpha",40,2],["Bravo",40,6]);
   slow.actor.system.turnState.crash={kind:"skid",total:4,distance:0.5,deceleration:5,tireDamage:"0",firePenalty:-6,followup:0,travelHeading:0,notBefore:0};
   await assert.rejects(command("crash",slow.actor,{tokenUuid:slow.counter.uuid}),CHOICE);

@@ -37,9 +37,11 @@ export function choosesBefore(other,mover) {
 // pedestrian waits only for something faster.
 export const movesBefore=(other,mover)=>other.speed>mover.speed||(!mover.onFoot&&other.onFoot&&other.speed===mover.speed)||choosesBefore(other,mover);
 
-// The refusal for a move out of order, or null. `others` also carry {name,remaining}.
+// The refusal for a move out of order, or null. `others` also carry {name,remaining}. It names whoever goes first of
+// all: the fastest, then a pedestrian, then the best reflexes.
 export function movementOrderRefusal(others,mover) {
-  const first=others.find(other=>other.remaining>0&&movesBefore(other,mover));
+  const [first]=others.filter(other=>other.remaining>0&&movesBefore(other,mover))
+    .sort((a,b)=>b.speed-a.speed||Number(Boolean(b.onFoot))-Number(Boolean(a.onFoot))||(a.onFoot?0:b.reflexes-a.reflexes));
   if(!first)return null;
   return choosesBefore(first,mover)
     ?{code:"movement-choice",message:`${first.name} is at the same speed and its driver has the better reflexes, so it chooses first: it moves, or lets the others go first.`}
