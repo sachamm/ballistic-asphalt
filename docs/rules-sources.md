@@ -9221,12 +9221,12 @@ the two books agree on these six rounds. `HELL_ROUNDS` in `module/data/equipment
 round's list and labels the entries with this book.
 
 **Not entered, because this book's rule differs from the one built.**
-- Incendiary rounds for the two guns: here the round also does 1 point less to metal armor, where the
-  Compendium's loses the point only against fireproof armor.
-- Squash-head shells for the launcher: here the metal points the shell removes go on as damage to what lies
-  behind the metal.
+- Incendiary rounds for the two guns, and squash-head shells for the launcher, were left out at first. They are
+  entered now with the Compendium's rule; see "Catalog from Hell: incendiary rounds and squash-head shells" below.
 - Incendiary warhead for the nine-die rocket: its fire numbers were not read.
-- Explosive rounds stay with Sacha, as for the Compendium's guns.
+- Explosive rounds for the two guns (p. 28). Sacha's ruling of 2026-12-25 settled them for the Compendium's guns
+  and left metal armor loss unchanged; this catalogue says the round costs metal armor a point on a 5 or 6.
+  Whether these guns get the Compendium's version too is a question for Sacha.
 
 Tests: `tests/catalogue-rounds.test.mjs`.
 
@@ -11217,3 +11217,28 @@ twice the plain shot's price and weight ($50 and 5 lb; $70 and 10 lb). Each numb
 
 Saved worlds are unchanged: `halfBurst` is a new field, empty on every existing item. Tests:
 `tests/explosive-rounds.test.mjs`.
+
+## Catalog from Hell: incendiary rounds and squash-head shells (1992, pp. 29 and 30; issue #27)
+
+The catalogue sells both for its own weapons at the Compendium's factors (half again the price, the same weight),
+but words each rule differently. Sacha ruled on 2026-12-25 that the Compendium's version governs. Each number was
+read from the page images.
+
+| Weapon | Round | Damage | A shot | Page |
+|---|---|---|---|---|
+| Light kinetic gun | Incendiary | 1 die - 1 | $30, 2.5 lb | 30 |
+| Heavy kinetic gun | Incendiary | 2 dice - 2 | $75, 5 lb | 30 |
+| Seven-die recoilless launcher | Squash-head | 7 dice, keeps its burst | $225, 15 lb | 29 |
+
+- Incendiary: fire modifier 2 for one turn, and 1 point less against fireproof armor. The catalogue's extra point
+  less against metal armor is not applied.
+- Squash-head: metal armor loses a point on each die of 4 or more. The catalogue's rule that the removed metal
+  points go on as damage to what lies behind is not applied.
+- The entries carry this catalogue's pages and need only this catalogue allowed, like its other rounds
+  (`HELL_ROUNDS` in `module/data/equipment.mjs`).
+
+**Not entered.** The incendiary warhead for the nine-die rocket (fire numbers not read); the catalogue's other
+weapons for these rounds that are not in our catalogue. The catalogue also says the two rounds can be mixed with
+plain ones; that waits for mixed loads.
+
+Saved worlds are unchanged: three new catalogue entries, nothing altered. Tests: `tests/catalogue-rounds.test.mjs`.

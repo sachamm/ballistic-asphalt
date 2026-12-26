@@ -388,8 +388,11 @@ Object.assign(AMMUNITION_VARIANTS, {
 });
 // Catalog from Hell (1992) sells the same rounds for its own weapons and prints each round's rule again, so these
 // entries carry that book's page and need only that book allowed: antipersonnel (p. 27), high-density and
-// shaped-charge (p. 29), tracer, training and armor-piercing rockets (p. 30). Its incendiary round and squash-head
-// shell differ from the Compendium's and are not entered for these weapons.
+// shaped-charge (p. 29), tracer, training and armor-piercing rockets (p. 30).
+// Its squash-head shell (p. 29) and incendiary round (p. 30) are sold at the same factors as the Compendium's but
+// word the rule differently. Sacha ruled on 2026-12-25 that the Compendium's version governs, so these weapons get
+// the round already built: the shell sends no metal points on as damage, and the incendiary round loses its point
+// against fireproof armor only, not against metal.
 // Smoke and tear gas rockets (p. 81): no damage; a line of smoke counters, two for each die of the plain rocket
 // (module/rules/smoke-rockets.mjs). Smoke costs and weighs what the plain rocket does; tear gas costs twice as much.
 Object.assign(AMMUNITION_VARIANTS, {
@@ -403,6 +406,8 @@ const HELL_ROUNDS = {
   antipersonnel: {page: 27, weapons: ["lightGun", "heavyGun"]},
   highDensity: {page: 29, weapons: ["lightGun", "heavyGun"]},
   shapedCharge: {page: 29, weapons: ["heavyRecoilless"]},
+  squashHead: {page: 29, weapons: ["heavyRecoilless"]},
+  incendiary: {page: 30, weapons: ["lightGun", "heavyGun"]},
   tracer: {page: 30, weapons: ["lightGun", "heavyGun"]},
   armorPiercing: {page: 30, weapons: ["superRocket"]},
   training: {page: 30, weapons: ["lightGun", "heavyGun", "heavyRecoilless", "superRocket"]}
