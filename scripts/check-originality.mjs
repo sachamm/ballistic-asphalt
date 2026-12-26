@@ -26,6 +26,8 @@ for(const name of files) {
 const problems=(await sharedRuns(texts,paths,{allowed:await libraryList("allowed-runs.txt")})).map(({name,run,length,line})=>`${name}:${line}: ${length} words: ${run}`);
 // The planning and comparison documents index the books by title and entry; everything else uses our own names.
 const names=await libraryList("coined-names.txt"),indexes=/^(?:docs\/(?!quick-start\.md|release-notes\/)|\.github\/)/;
-for(const {name,text}of texts)if(!indexes.test(name))for(const coined of coinedNames(text,names))problems.push(`${name}: uses the coined name "${coined}"`);
+// One file may hold the item names a buy list search answers to; the library lists which.
+const searchFile="module/data/also-called.mjs",searchable=new Set((await libraryList("search-terms.txt")).map(term=>term.toLowerCase()));
+for(const {name,text}of texts)if(!indexes.test(name))for(const coined of coinedNames(text,names))if(name!==searchFile||!searchable.has(coined.toLowerCase()))problems.push(`${name}: uses the coined name "${coined}"`);
 if(problems.length)throw new Error(`Review possible copied prose in:\n${problems.join("\n")}\nReword each one. Keep this output out of Git and GitHub, because it quotes the books.`);
 console.log(`Originality check passed for ${texts.length} files against ${paths.length} reference texts and ${names.length} coined names. Close paraphrase, numeric tables and short labels are assessed separately.`);

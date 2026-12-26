@@ -10,9 +10,32 @@
   jump stays the default, and a jump already in the air finishes under the
   rules it took off with. Falls and drops over an edge still use Classic.
 
+- Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
+  cage", and every buy list shows the book and page after the name. A search
+  also finds an entry by the rulebook's own term or short form. Five skills
+  have clearer names too. Items already on a sheet keep their saved names, and
+  no number or rule changed. Entries below use the earlier names.
+
+- Projected spikes that miss their square now land astray by the grenade tables
+  (Classic p. 27), as Sacha ruled on 2026-12-25. A miss used to leave nothing.
+
+- Lines of fire follow Classic p. 25, as Sacha ruled on 2026-12-25. A weapon
+  now fires from the middle of the side it is mounted on, and a turret from the
+  middle of the counter. A target can be fired on when any part of its counter
+  is in the arc and in view, where its middle had to be. Ranges for weapons not
+  in a turret are up to half an inch shorter on a car.
+
+- Three shooting rules from Classic pp. 27-28, as Sacha ruled on 2026-12-25. A
+  hazard met in a phase (debris, a curb, a collision, a hard landing) now takes
+  its difficulty off every shot fired from that vehicle in the same phase, as a
+  maneuver already did. A person the GM marks as peeking from solid cover is
+  shot at at -6 in all, where it was -5. A cycle's rider can be picked as a
+  target from the cycle's side, at -3 besides the cycle's size.
+
 - A sheet with an unsaved change now closes when its record is deleted. It
   used to stay on screen, and its Close button did nothing until the page
   was reloaded.
+
 - Power plants and tires show plain names on the vehicle sheet, in reports and
   on new parts: "Large" instead of "car3", with its price and power factors in
   the designer, and "Heavy-duty" instead of "reinforced". The vehicle
@@ -22,6 +45,20 @@
 - A sheet no longer creeps down the page when its record changes. With a
   section opened above the reader's place, every update from another player
   or the GM moved the page down by that section's height.
+- A climber's height now counts, as Sacha ruled on 2026-12-25. A vehicle or a
+  runner hits a climber only if the climber's feet are below its top, and passes
+  under otherwise. The height also counts for range, blasts, fire, smoke and gas.
+- A tripod weapon, its battery or magazine, or a backpack laid down on the
+  ground can no longer be used by someone up a climb, and one laid down at the
+  top stays out of reach from below. A climber can't pick up a live grenade
+  from the ground either.
+- A vehicle that is rolling or lies on its side meets a climber by the height
+  of the side that is up, as it already did in a fall or a vault.
+- Someone knocked out part of the way up a climb falls from there, hurt as by a
+  failed climb. In a saved world, one already unconscious up there falls after
+  the next command.
+- At the top of a climb nobody can step along the outside of what they climbed
+  or onto a heavy arena wall any more. Part of the way up, pace can't be changed.
 - Beacon mines (Compendium, 1990, p. 80), as Sacha ruled on 2026-12-25: a
   guided rocket drawn off to the mines now bursts there, on people on foot
   within its burst. The mine layer with remote control can be bought holding
@@ -331,6 +368,18 @@
   them on a 1 or 2 on one die. Hits adding up to 5 points disperse the field.
 - Glow paint bags for the paint bag launcher (Compendium, second edition,
   1990, p. 80), for worlds that allow them.
+- Light-reactive tinted windows (Compendium, second edition, 1990, p. 92),
+  for worlds that allow them. A searchlight blinds the occupants only in the
+  first turn its light reaches the vehicle. After that the windows are dark
+  until five turns after the last light, and the occupants' own fire at night
+  is 1 worse while they are.
+- Close-defense discharger (Compendium, second edition, 1990, p. 85), for
+  worlds that allow it, as Sacha ruled on 2026-12-25. Its charge bursts at
+  its facing at the end of the phase it is fired in: one die to everyone on
+  foot and to the armor of every vehicle within 1 inch, its own included.
+  Tires within 1 inch, and the parts behind armor the burst gets through,
+  take half, rounded up. Its own tires are spared unless it was fired from
+  the underbody.
 - Dart-burst discharger (Compendium, second edition, 1990, p. 85), for
   worlds that allow it. Its charge bursts at its facing at the end of the
   phase it is fired in: one die to each person on foot and each exposed

@@ -3,11 +3,13 @@
 import {paintPenalty} from "../rules/field-guns.mjs";
 import {barredPassenger} from "../rules/substitute-driver.mjs";
 import {attackModifiers,cloudSteps,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
-import {SEARCHLIGHT_KIND,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight} from "../rules/searchlights.mjs";
+import {SEARCHLIGHT_KIND,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight,runsToRecord,windowsPolarized,tintedWindowsFitted} from "../rules/searchlights.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {climbRange,lowestPoint} from "./climb-height.mjs";
 import {heightModifier} from "../rules/turrets.mjs";
 import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
+import {hazardInPhase} from "../rules/handling.mjs";
 import {pointInPolygon} from "../rules/terrain.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {pedestrianSpeed} from "../rules/pedestrians.mjs";
@@ -56,6 +58,13 @@ export function encounterLights(state) {
   return (state.participants??[]).map(uuid=>foundry.utils.fromUuidSync(uuid)).filter(actor=>actor?.type==="vehicle").flatMap(installedLights);
 }
 
+// Whether a vehicle's tinted windows (Compendium 1990, p. 92) are dark this turn.
+export function tintPolarized(state,vehicleUuid,lights=encounterLights(state)) {
+  if(state?.nightCombat!==true||!vehicleUuid)return false;
+  const vehicle=foundry.utils.fromUuidSync(vehicleUuid);
+  return vehicle?.type==="vehicle"&&windowsPolarized(vehicle.items.contents,lights,{encounter:String(state.id),turn:state.turn,vehicleUuid});
+}
+
 // Read-side visibility for an attack: `night` is the firer's own night entry
 // (already reduced by optics). Daylight disables every searchlight effect. The
 // returned entry is the worse of night and the encounter's weather (Classic p. 27);
@@ -63,14 +72,14 @@ export function encounterLights(state) {
 // `targetToken`: the target's counter, read for a flare's light over it.
 // `scene`: the scene fired on, read for an illumination shell; the target's own scene when not given.
 export function searchlightConditions(state,{night=0,targetActorUuid="",firerVehicleUuid="",automatic=false,targetToken=null,scene=targetToken?.parent??null}={}) {
-  if(state.nightCombat!==true)return {night:sightInWeather(night,state.firingWeather),blinded:0,tracked:false,glowing:false,flareLit:false,areaLit:false};
-  const effects=searchlightEffects(encounterLights(state),{turn:turnOf(state),targetActorUuid,firerVehicleUuid});
+  if(state.nightCombat!==true)return {night:sightInWeather(night,state.firingWeather),blinded:0,tracked:false,glowing:false,flareLit:false,areaLit:false,polarized:false};
+  const lights=encounterLights(state),effects=searchlightEffects(lights,{turn:turnOf(state),targetActorUuid,firerVehicleUuid}),polarized=tintPolarized(state,firerVehicleUuid,lights);
   // A vehicle that drove through glow paint this encounter (Compendium 1990, p. 80).
   const glowing=Boolean(targetActorUuid)&&foundry.utils.fromUuidSync(targetActorUuid)?.system?.turnState?.glowing===true;
   const inFlare=flareLitToken(state,targetToken);
   const whole=areaLitScene(state,scene);
-  const lit=searchlightVisibility({night,tracked:effects.tracked,blinded:effects.blinded,automatic,glowing,flareLit:inFlare,areaLit:whole});
-  return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked:effects.tracked,glowing,flareLit:inFlare,areaLit:whole};
+  const lit=searchlightVisibility({night,tracked:effects.tracked,blinded:effects.blinded,automatic,glowing,flareLit:inFlare,areaLit:whole,polarized});
+  return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked:effects.tracked,glowing,flareLit:inFlare,areaLit:whole,polarized:polarized&&!automatic};
 }
 
 // Read-side visibility for a grenade, which is aimed at a point (Classic p. 35),
@@ -79,7 +88,7 @@ export function searchlightConditions(state,{night=0,targetActorUuid="",firerVeh
 // removed as for any other attack on it. The thrower or gunner takes the
 // blinded -10 when its own vehicle's occupants are blinded this turn.
 export function grenadeSearchlight(state,{scene,point,night=0,firerVehicleUuid="",tokenPose}={}) {
-  if(state?.nightCombat!==true)return {night:sightInWeather(night,state?.firingWeather),blinded:0,tracked:false,flareLit:false,areaLit:false};
+  if(state?.nightCombat!==true)return {night:sightInWeather(night,state?.firingWeather),blinded:0,tracked:false,flareLit:false,areaLit:false,polarized:false};
   const lights=encounterLights(state),turn=turnOf(state);
   const tracked=(scene?.tokens?.contents??[]).some(token=>{
     const uuid=token.actor?.uuid;
@@ -91,8 +100,9 @@ export function grenadeSearchlight(state,{scene,point,night=0,firerVehicleUuid="
   // A grenade is aimed at a point, so a flare's light counts when that point is in it.
   const inFlare=flareLitPoint(state,scene,point);
   const whole=areaLitScene(state,scene);
-  const lit=searchlightVisibility({night,tracked,blinded,flareLit:inFlare,areaLit:whole});
-  return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked,flareLit:inFlare,areaLit:whole};
+  const polarized=tintPolarized(state,firerVehicleUuid,lights);
+  const lit=searchlightVisibility({night,tracked,blinded,flareLit:inFlare,areaLit:whole,polarized});
+  return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked,flareLit:inFlare,areaLit:whole,polarized};
 }
 
 // Report text for a grenade's searchlight adjustments.
@@ -104,7 +114,8 @@ export function grenadeLightNote(lit) {
 // light whose record belongs to the current turn? Daylight disables it.
 export function crewBlinded(state,vehicleUuid) {
   if(state?.nightCombat!==true||!vehicleUuid)return false;
-  return searchlightEffects(encounterLights(state),{turn:turnOf(state),firerVehicleUuid:vehicleUuid}).blinded;
+  const lights=encounterLights(state);
+  return searchlightEffects(lights,{turn:turnOf(state),firerVehicleUuid:vehicleUuid}).blinded&&!tintPolarized(state,vehicleUuid,lights);
 }
 
 // The light chosen as an attack's target part: by item ID, by its 0-based
@@ -179,7 +190,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   }
   // Issue #229: the beam is traced in 3D from the lamp's mount height (a searchlight records no mount, so half the
   // vehicle's height unless it is turret-mounted; #37) to the target's point (#225 heights).
-  const beam=volumes=>cloudLineDistance({...first,z:counterElevation(source)+firingHeight({mount:light.system.mount,vehicle:source.actor})},{...second,z:counterElevation(target)+targetHeight({pedestrian,vehicle:target.actor})},volumes);
+  const beam=volumes=>cloudLineDistance({...first,z:counterElevation(source)+firingHeight({mount:light.system.mount,vehicle:source.actor})},{...second,z:lowestPoint(target)+targetHeight({pedestrian,vehicle:target.actor})},volumes);
   const obscured=beam(sceneCloudVolumes(source.parent,scale,roadZones)),smoke=beam(sceneCloudVolumes(source.parent,scale,roadZones,{kinds:["smoke"]}));
   // Reject before rolling; searchlightAttempt repeats the check.
   if(mode==="blind"&&smoke>1e-9)throw new Error("A searchlight cannot blind through smoke.");
@@ -191,21 +202,25 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   // and any searchlight blinding them still count; the night entry does not.
   const ownBlinding=searchlightConditions(state,{firerVehicleUuid:actor.uuid}).blinded;
   const visibility=sightPenalty(operator.system,ownBlinding)+personalVision(operator,{night:false}).paint-cloudSteps(obscured);
-  const modifiers=attackModifiers({range,firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(local.firePenalty??0)+paintPenalty(local,state.turn)});
+  const modifiers=attackModifiers({range:climbRange(source,target,range),firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(local.firePenalty??0)+paintPenalty(local,state.turn)});
   // Classic p. 59 applies the normal modifiers, so p. 37's height penalty too. A light is not a weapon: no elevation limit.
-  const height=heightModifier(counterElevation(target)-counterElevation(source));
+  const height=heightModifier(lowestPoint(target)-counterElevation(source));
   if(height)modifiers.height=height;
   const dice=(await roll("2d6")).total;
   const attempt=searchlightAttempt({mode,dice,modifiers,night:true,smokeBetween:smoke>1e-9});
   const targetName=target.name??target.actor.name;
-  const record=searchlightRecord({attempt,turn,operatorId:operator.id,targetActorUuid:target.actor.uuid,targetName});
+  // Every record carries the runs of light that still count, with this target's when the light reaches it, for
+  // tinted windows (Compendium 1990, p. 92): a later miss or change of target then loses none of them.
+  const runs=runsToRecord(encounterLights(state),{encounter:String(state.id),turn:state.turn,targetActorUuid:target.actor.uuid,reached:attempt.tracked});
+  const tinted=!pedestrian&&tintedWindowsFitted(target.actor.items.contents),dark=tinted&&attempt.tracked&&runs.find(run=>run.target===target.actor.uuid).first<state.turn;
+  const record=searchlightRecord({attempt,turn,operatorId:operator.id,targetActorUuid:target.actor.uuid,targetName,runs});
   // One confirmed write. Re-read afterwards: a hook may cancel (undefined),
   // adjust the record, or throw after the database already saved it.
   let result,failure;
   try {result=await light.update({"system.searchlightState":new foundry.data.operators.ForcedReplacement(structuredClone(record))});}
   catch(error) {failure=error;}
   const stored=actor.items.get(light.id)?.system.searchlightState;
-  const outcome=attempt.blinded?`${targetName}'s occupants are blinded and lit for attackers this turn`:attempt.tracked?`${targetName} is lit for attackers this turn`:`no effect this turn`;
+  const outcome=attempt.blinded&&dark?`${targetName} is lit for attackers this turn; its tinted windows are dark, so its occupants are not blinded`:attempt.blinded?`${targetName}'s occupants are blinded and lit for attackers this turn${tinted?"; its tinted windows darken, and from next turn its occupants ignore the light":""}`:attempt.tracked?`${targetName} is lit for attackers this turn`:`no effect this turn`;
   const summary=`${actor.name}, ${light.name} (${mode==="blind"?"blinding":"tracking"}) → ${targetName}: 2d6 ${dice}, total ${attempt.total} vs ${attempt.required}: ${attempt.success?"success":"miss"}; modifiers ${JSON.stringify(attempt.modifiers)}`;
   if(!sameRecord(stored,record)) {
     // A different but valid saved record is what gameplay applies, so report

@@ -94,7 +94,7 @@ test("across a low wall: no tire shots, no hitting or firing while lying down un
   assert.equal(lowWallFireRefusal({low,part:"body"}),null,"cars get no cover");
   assert.equal(lowWallFireRefusal({low,part:"pedestrian",target:standing}),null,"standing pedestrians get no cover");
   assert.match(lowWallFireRefusal({low,part:"pedestrian",target:prone}),/lying down behind the low wall Pit wall and can't be hit/);
-  assert.equal(lowWallFireRefusal({low,part:"pedestrian",target:peeking}),null,"peeking: can be hit, at the peeking -2");
+  assert.equal(lowWallFireRefusal({low,part:"pedestrian",target:peeking}),null,"peeking: can be hit, at -6 in all");
   assert.match(lowWallFireRefusal({low,part:"body",firer:prone}),/lying down behind the low wall Pit wall can't fire over it/);
   assert.equal(lowWallFireRefusal({low,part:"body",firer:peeking}),null);
   assert.equal(lowWallFireRefusal({low,part:"body",firer:standing}),null);

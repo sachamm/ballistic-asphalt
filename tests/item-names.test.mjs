@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The names players see and the other terms a search answers to (issue #522). The naming rule is in docs/licensing.md.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {INSTALLABLE_PRESETS,PRESETS,AMMUNITION_VARIANTS,searchEquipment} from "../module/data/equipment.mjs";
+import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
+import {TERM_KEYS,personalTerms,vehicleTerms} from "../module/data/also-called.mjs";
+import {buyListSearch} from "../module/rules/buy-list.mjs";
+import {allowedPublications,presetListLabel,sourceOf,OPTIONAL_PUBLICATIONS} from "../module/rules/publications.mjs";
+
+const everything=allowedPublications(Object.fromEntries(OPTIONAL_PUBLICATIONS.map(id=>[id,true])));
+const find=(query,type="")=>searchEquipment(query,type,{allowed:everything}).map(entry=>entry.value);
+const findPersonal=query=>buyListSearch(Object.entries(PERSONAL_PRESETS),query,personalTerms).map(([key])=>key);
+
+test("every other term belongs to an entry or load that is still in its catalogue",()=>{
+  const loads=new Set(Object.values(PRESETS).map(preset=>preset.flags["ballistic-asphalt"].ammunition?.variant).filter(Boolean));
+  assert.deepEqual(TERM_KEYS.vehicle.filter(key=>!INSTALLABLE_PRESETS[key]),[]);
+  assert.deepEqual(TERM_KEYS.personal.filter(key=>!PERSONAL_PRESETS[key]),[]);
+  assert.deepEqual(TERM_KEYS.loads.filter(key=>!loads.has(key)),[]);assert.ok(Object.keys(AMMUNITION_VARIANTS).length);
+});
+
+test("each entry is found by its own name and by each of its other terms",()=>{
+  for(const [key,preset] of Object.entries(INSTALLABLE_PRESETS))for(const query of [preset.name,...vehicleTerms(key,preset)])assert.ok(find(query).includes(key),`${key}: ${query}`);
+  for(const [key,preset] of Object.entries(PERSONAL_PRESETS))for(const query of [preset.name,...personalTerms(key,preset)])assert.ok(findPersonal(query).includes(key),`${key}: ${query}`);
+});
+
+test("another term is only searched: no name or list label shows it, and no item carries it",()=>{
+  for(const [catalogue,termsOf] of [[INSTALLABLE_PRESETS,vehicleTerms],[PERSONAL_PRESETS,personalTerms]])for(const [key,preset] of Object.entries(catalogue)) {
+    const terms=termsOf(key,preset),words=new Set(`${preset.name} ${presetListLabel(preset)}`.split(/[^A-Za-z0-9-]+/));
+    for(const term of terms) {
+      assert.notEqual(preset.name.toLowerCase(),term.toLowerCase(),key);
+      if(/^[A-Z]\w*[A-Z]\w*$/.test(term))assert.equal(words.has(term),false,`${key} shows ${term}`);
+      assert.equal(JSON.stringify(preset).includes(`"${term}"`),false,key);
+    }
+  }
+});
+
+test("names are unique within each list, and each label ends with its book and page",()=>{
+  for(const catalogue of [INSTALLABLE_PRESETS,PERSONAL_PRESETS]) {
+    const names=Object.values(catalogue).map(preset=>preset.name.toLowerCase());
+    assert.deepEqual(names.filter((name,index)=>names.indexOf(name)!==index),[]);
+    for(const preset of Object.values(catalogue))assert.ok(presetListLabel(preset).startsWith(`${preset.name} · `)&&presetListLabel(preset).endsWith(` p. ${sourceOf(preset).page}`),preset.name);
+  }
+  assert.equal(presetListLabel(PRESETS.gun),"Machine gun · Classic p. 55");assert.equal(presetListLabel({name:"Homemade"}),"Homemade");
+});
+
+test("a short form finds the entries it stands for and not every name with those letters",()=>{
+  const rr=find("rr");assert.ok(rr.includes("recoilless"));
+  assert.ok(rr.every(key=>vehicleTerms(key,INSTALLABLE_PRESETS[key]).some(term=>/\bRR\b/.test(term))),rr.join(" "));
+  // The word also finds an entry with a longer short form that starts with it, or with that word in its name or kind.
+  assert.ok(find("ir").includes("irSight"));assert.deepEqual(find("ir sight"),["irSight"]);
+  assert.ok(find("hd").includes("heavySmoke")&&find("hd").includes("heavyShocks"));
+  assert.deepEqual(find("RR"),rr,"capitals make no difference");
+  assert.ok(find("ramplate").includes("ramplate"));assert.ok(find("ram plate").includes("ramplate"));
+  assert.ok(findPersonal("smg").every(key=>personalTerms(key,PERSONAL_PRESETS[key]).includes("SMG")));
+  // Every word has to match, and an empty search leaves the list as it was.
+  assert.deepEqual(find("ramplate laser"),[]);assert.equal(find("  ").length,Object.keys(INSTALLABLE_PRESETS).length);
+});

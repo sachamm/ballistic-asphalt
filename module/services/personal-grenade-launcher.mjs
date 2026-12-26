@@ -6,19 +6,22 @@ import {grenadeSchedule} from "../rules/grenades.mjs";
 import {personalGunnery} from "../rules/personal-equipment.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {firingSurface} from "./shot-conditions.mjs";
+import {firingPoint} from "../rules/line-of-fire.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {firingHeight} from "../rules/cloud-lines.mjs";
+import {climbedFeet} from "./climb-height.mjs";
 import {cloudSteps} from "../rules/combat.mjs";
 import {groundTargetCloudDistance} from "./cloud-lines.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {inArc} from "../rules/geometry.mjs";
+import {hazardInPhase} from "../rules/handling.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {privateFailure,failureText} from "./gm-notice.mjs";
-import {levelOf} from "./evening-out.mjs";
+import {levelRecord} from "./grenades.mjs";
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // Key-order-independent fingerprint of a document's system data without the fields a step
 // writes, so any other edit made while a command runs (range, to-hit, storage, durability,
@@ -207,7 +210,7 @@ async function firingPosition(actor,payload,state,user,deps) {
     if(!aboard(actor,state))throw new Error(LEFT_POSITION);
     const seat=firingSeat(actor,state,deps);if(seat.carrier!==first.carrier||seat.role!==first.role)throw new Error(LEFT_POSITION);
     const shape=deps.tokenPose(token);
-    return {token,seat,pose:{x:shape.pose.x,y:shape.pose.y,rotation:shape.pose.rotation,scale:shape.scale}};
+    return {token,seat,pose:{x:shape.pose.x,y:shape.pose.y,rotation:shape.pose.rotation,length:shape.length,width:shape.width,scale:shape.scale}};
   }
   await personalEquipmentContext(actor,payload,state,user,{...deps,tokenFor:async(...args)=>token=await deps.tokenFor(...args)});
   if(aboard(actor,state))throw new Error(LEFT_POSITION);
@@ -228,10 +231,11 @@ async function fireLauncher(actor,payload,state,user,deps) {
   if(!scene)throw new Error("Fire the grenade launcher from a counter in the current encounter.");
   const item=firingChecks(actor,payload),data=item.system,key=`${state.id}:${state.turn}`;
   if(data.lastFired===key)throw new Error("This launcher has already fired this turn.");
-  const origin={x:pose.x,y:pose.y},target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
+  // p. 25: hand weapons in a car, truck or sidecar fire through one side, from its middle; a cycle's driver fires any way.
+  const side=seat&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&seat.role==="driver")?choice(payload.firingSide||"left",["left","right"],"firing side"):null;
+  const origin=side?firingPoint({pose,length:pose.length,width:pose.width},side):{x:pose.x,y:pose.y},target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*pose.scale>scene.width||scene.height&&target.y*pose.scale>scene.height)throw new Error("Choose a target square within the scene.");
-  // p. 25: hand weapons in a car, truck or sidecar fire through one side; a cycle's driver fires any way.
-  if(seat&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&seat.role==="driver")&&!inArc(pose,target,choice(payload.firingSide||"left",["left","right"],"firing side")))throw new Error("Fire through the selected vehicle side arc.");
+  if(side&&!inArc(pose,target,side))throw new Error("Fire through the selected vehicle side arc.");
   // The shot is planned from the launcher as it was before firing; the same plan is made again
   // from the latest encounter, scene and equipment just before the grenade is recorded.
   const planned=JSON.parse(JSON.stringify(data));
@@ -239,16 +243,16 @@ async function fireLauncher(actor,payload,state,user,deps) {
     // The seat is read again too: speed, a crash or a maneuver since planning changes the shot.
     const now=seat?firingSeat(actor,current,deps,checkAction):null;
     if(seat&&(now.carrier!==carrier||now.role!==seat.role))throw new Error(LEFT_POSITION);
-    const fromVehicle=now?vehicleLauncherModifiers({speed:carrier.system.speed??0,role:now.role,maneuver:now.local.maneuver??0,firePenalty:now.local.firePenalty??0,airborne:airborneFireModifier(now.local)}):{};
+    const fromVehicle=now?vehicleLauncherModifiers({speed:carrier.system.speed??0,role:now.role,maneuver:now.local.maneuver??0,hazard:hazardInPhase(now.local),firePenalty:now.local.firePenalty??0,airborne:airborneFireModifier(now.local)}):{};
     const surface=now?firingSurface(carrier,token,{state:current,tokenPose:deps.tokenPose,roadZones:deps.roadZones}):0;
     if(surface)fromVehicle.surface=surface;
     // Issue #229: launched from a pedestrian's 5 ft, or half a vehicle's height (#37), traced in 3D to the target square.
-    const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,height:firingHeight({pedestrian:!seat,vehicle:carrier})});
+    const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,climbed:climbedFeet(token),height:firingHeight({pedestrian:!seat,vehicle:carrier})});
     const vision=personalVision(actor,{night:current.nightCombat}),lit=grenadeSearchlight(current,{scene,point:target,night:vision.night,...(carrier?{firerVehicleUuid:carrier.uuid}:{}),tokenPose:deps.tokenPose});
-    return {...planPersonalLauncherShot(planned,{origin,target,skill:personalGunnery(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse,aboard:fromVehicle}),lit};
+    return {...planPersonalLauncherShot(planned,{origin,target,climbed:climbedFeet(token),skill:personalGunnery(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse,aboard:fromVehicle}),lit};
   };
   const shot=aim(state),landing=plan=>stable({round:plan.round,fuse:plan.fuse,delay:plan.delay,required:plan.required,modifiers:plan.modifiers});
-  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,...(carrier?{vehicle:carrier.uuid}:{}),scene:scene.id,...(levelOf(token)==null?{}:{level:levelOf(token)}),type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
+  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,...(carrier?{vehicle:carrier.uuid}:{}),scene:scene.id,...levelRecord(token),type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
   const recorded=current=>(current?.grenades??[]).some(entry=>entry.id===grenade.id);
   if(recorded(state))throw new Error("This launcher already has a grenade recorded this phase.");
   // A firing action spent meanwhile must refuse the shot, never look like a no-op write.

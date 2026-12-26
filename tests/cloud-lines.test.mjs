@@ -108,14 +108,14 @@ test("a same-level shot through smoke takes the same penalty as before",async()=
 });
 
 test("a shot down from an overpass counts the ground smoke near the target, not near the firer",async()=>{
-  // 33 ft to 3 ft over 4 in: below 10 ft from t = 23/30, i.e. y < 1.43 in; smoke from y 1 to 2 gives 0.43 in.
+  // 33 ft to 3 ft over the 3.5 in from the front at y 4: below 10 ft from t = 23/30, i.e. y < 1.32 in; smoke from y 1 to 2 gives 0.32 in.
   assert.equal(await shot({y:100,height:100},{firerElevation:30}),-1);
   assert.equal(await shot({y:300,height:100},{firerElevation:30}),0);
 });
 
 test("a shot up to an overpass counts the ground smoke it starts in",async()=>{
-  // 3 ft to 33 ft: below 10 ft until y > 3.57 in; smoke from y 3 to 4 gives 0.43 in.
-  assert.equal(await shot({y:300,height:100},{targetElevation:30}),-1);
+  // 3 ft to 33 ft: below 10 ft until y 3.18 in; smoke from y 3 to 4 gives 0.82 in.
+  assert.equal(await shot({y:300,height:100},{targetElevation:30}),-2);
   // Smoke recorded on the overpass level fills 30-40 ft, which the climbing line reaches only near the target.
   assert.equal(await shot({y:300,height:100,level:UPPER},{targetElevation:30}),0);
 });

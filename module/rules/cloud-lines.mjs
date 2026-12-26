@@ -26,17 +26,17 @@ export const firingHeight=({pedestrian=false,mount="",vehicle=null}={})=>firingH
 // roof when the turret is aimed at and half its height for any other part.
 export const targetHeight=({pedestrian=false,part="body",ground=false,vehicle=null}={})=>aimHeightFeet({pedestrian,part,ground,body:bodyOf(vehicle)});
 
-// Each cloud's volumes. `zones`: {polygon, levels} with levels the field's own level ids (none for every level);
-// `floors`: the scene's level ids mapped to their floor elevation. A cloud with no level, or on every level of a
-// scene that has more than one, starts at elevation 0 (a one-level scene's cloud keeps that level's floor);
-// otherwise each of its levels gives one volume from that floor. A level the scene no longer has counts as floor 0.
+// The floors a field lies on. `levels`: the field's own level ids (none for every level); `floors`: the scene's level
+// ids mapped to their floor elevation. A field with no level, or on every level of a scene that has more than one,
+// lies at elevation 0 (a one-level scene's field keeps that level's floor); otherwise it lies on each of its levels'
+// floors. A level the scene no longer has counts as floor 0.
+export function fieldFloors(levels,floors=new Map()) {
+  const own=[...(levels??[])],everywhere=!own.length||(floors.size>1&&[...floors.keys()].every(id=>own.includes(id)));
+  return everywhere?[0]:[...new Set(own.map(id=>{const floor=floors.get(id);return Number.isFinite(floor)?floor:0;}))];
+}
+// Each cloud's volumes, one from each floor it lies on. `zones`: {polygon, levels}; `floors` as above.
 export function cloudVolumes(zones,floors=new Map()) {
-  return zones.flatMap(({polygon,levels})=>{
-    const own=[...(levels??[])];
-    const everywhere=!own.length||(floors.size>1&&[...floors.keys()].every(id=>own.includes(id)));
-    const bottoms=everywhere?[0]:[...new Set(own.map(id=>{const floor=floors.get(id);return Number.isFinite(floor)?floor:0;}))];
-    return bottoms.map(bottom=>({polygon,bottom,top:bottom+CLOUD_DEPTH_FT}));
-  });
+  return zones.flatMap(({polygon,levels})=>fieldFloors(levels,floors).map(bottom=>({polygon,bottom,top:bottom+CLOUD_DEPTH_FT})));
 }
 
 // The fractions of the line where its height z(t)=z0+(z1-z0)t lies within [bottom, top].

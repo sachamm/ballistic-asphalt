@@ -214,7 +214,7 @@ test("a fitted suppressant works on one less in six against a combustion engine'
     const person=driver("Driver"),car=vehicle("Car",person);game.actors.push(person,car);token(car,400,400,0);canvas.scene=scene;
     await part(car,"Engine",{kind:"plant",location:"frontPlant",durability:{value:14,max:14},...(gas?{gas:{engine:"gas250"}}:{})});
     if(gas)await part(car,"Fuel tank",{kind:"fuelTank",location:"equipment",durability:{value:8,max:8},gas:{tank:"armored",gallons:10,fuel:10,breached:false}});
-    await part(car,"Fire suppressant",{kind:"extinguisher",location:"equipment",capacity:3,durability:{value:1,max:1}});
+    await part(car,"Fire extinguisher",{kind:"extinguisher",location:"equipment",capacity:3,durability:{value:1,max:1}});
     await command("start");car.system.burning=true;
     // Ignition 2d6, then suppressant 3, then explosion 6.
     dice({"2d6":[12],"1d6":[3,6]});

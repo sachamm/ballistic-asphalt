@@ -33,7 +33,7 @@ test("a pulse laser costs half as much again, weighs the same, adds a point a di
     assert.deepEqual([upgraded.cost-ordinary.cost,upgraded.weight-ordinary.weight,upgraded.usedSpaces-ordinary.usedSpaces],[base.system.cost/2,0,0],key);
     assert.equal(weaponDeclarationClass(pulse.system),"laser",key);
   }
-  assert.equal(PRESETS.pulseXrayLaser.name,"Pulse four-die X-ray beam");
+  assert.equal(PRESETS.pulseXrayLaser.name,"Pulse X-ray laser");
   assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.pulse&&!PRESETS[key].system.infrared).sort(),Object.keys(rows).map(pulseKey).sort());
   // Not offered: the beam that does no damage.
   assert.equal(PRESETS.pulseTargetingLaser,undefined);
@@ -59,7 +59,7 @@ test("pulse and infrared together cost two and a half times the laser's basic pr
     assert.equal(extra,key==="twinLaser"?1:0,key);
     assert.deepEqual(beamThroughCloud({distance:1,infrared:preset.system.infrared,damage:dice*4,dice,bonusLoss:extra}),{blocked:false,reduction:(dice+extra)*2,damage:dice*4-(dice+extra)*2},key);
   }
-  assert.deepEqual([PRESETS.pulseInfraredLaser.name,PRESETS.pulseInfraredTwinLaser.name,PRESETS.pulseInfraredTwinLaser.system.twin],["Pulse infrared three-die beam","Pulse infrared twin beam",true]);
+  assert.deepEqual([PRESETS.pulseInfraredLaser.name,PRESETS.pulseInfraredTwinLaser.name,PRESETS.pulseInfraredTwinLaser.system.twin],["Pulse infrared laser","Pulse infrared twin laser",true]);
   assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.pulse&&PRESETS[key].system.infrared).sort(),Object.keys(rows).map(both).sort());
   // The X-ray lasers have no infrared version, so none here either.
   assert.equal(PRESETS.pulseInfraredXrayLaser,undefined);

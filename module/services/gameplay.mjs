@@ -12,7 +12,7 @@ const COLLISION_STOPPED="The collision stopped (the GM has the reason).";
 import {copyMovementData,copyMovementItemData,sameMovementData,MovementDataRejection} from "./movement-snapshot.mjs";
 import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRules,validateCommandVersion} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
-import { controlRequirement,controlCheck, crashResult, LOST_DRIVER_DIFFICULTY,LOST_DRIVER_CRASH_MODIFIER, isPlainSkid, damageHazard, recoverHandling, reflexResult } from "../rules/handling.mjs";
+import { controlRequirement,controlCheck, crashResult, LOST_DRIVER_DIFFICULTY,LOST_DRIVER_CRASH_MODIFIER, isPlainSkid, damageHazard, hazardRecord, hazardInPhase, recoverHandling, reflexResult } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, counterPoint, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
@@ -127,6 +127,7 @@ import {startCrewOperation} from "./crew-operation.mjs";
 import {componentFireDue,componentFireMark,componentIgnites} from "../rules/component-fire.mjs";
 import {EXPLOSION_DAMAGE,inExplosion,sideToward} from "../rules/explosion-blast.mjs";
 import {FIRING_WEATHER,firingWeather} from "../rules/shot-conditions.mjs";
+import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,outOfArc,reachesCounter} from "../rules/line-of-fire.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepDice,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,legacyStepCutoff,holdLegacyHit,noteForGM,legacyHeld,holdAcknowledged,stepBase,sameFacts,RECONCILE} from "./component-hits.mjs";
@@ -137,9 +138,10 @@ import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
 import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
-import {cycleBalance,cycleDown,fallenRecord,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
+import {cycleBalance,cycleDown,fallenRecord,markFallenRefusal,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
 import {walkCycle} from "./walk-cycle.mjs";
-import {climb} from "./climbing.mjs";
+import {climb,dropKnockedOut,noteKnockedOut} from "./climbing.mjs";
+import {bodyHeight,vehicleBodyHeight,climbedFeet,climbRange,fieldGround,fieldReachesClimber,inWayOfClimb,lowestPoint,reachTo} from "./climb-height.mjs";
 import {boardingAction,stopPickUp,finishBoarding,finishIgnition,jumpFromVehicle,linkedFoot} from "./boarding.mjs";
 import {openDoorDamage} from "../rules/boarding.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
@@ -147,7 +149,7 @@ import {MINE_BURST_RADIUS} from "../rules/area-sweeps.mjs";
 import {areaSweep,selectSweepCasualties} from "./area-sweeps.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {CYCLE_PUSH_SPEED,cyclePushTarget,SIDECAR_FRAMES,isCycleBody,isTrikeBody,trikeTopTargetable,trikeExposedWheelHit,sidecarVisible,onSidecarSideStrictly,wholeCycleSidecarSplit,detachedSidecarStep} from "../rules/cycles-trikes.mjs";
-import {damageSidecar,sidecarAttached,damageCycleWeaponHit,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
+import {damageSidecar,sidecarAttached,damageCycleWeaponHit,targetRider,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
 import {personalEquipment} from "./personal-equipment.mjs";
 import {personalAttack} from "./personal-combat.mjs";
 import {personalFlare} from "./personal-flare.mjs";
@@ -165,12 +167,12 @@ import {activeTripodShield} from "../rules/personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,dropFromHelpless,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,endTurnRecovered,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
-import {throwGrenade,throwOutGrenade,pickUpGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
+import {throwGrenade,throwOutGrenade,pickUpGrenade,levelRecord,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher,rollDeviation} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons,weaponUser,WEAPON_ACTIONS} from "../rules/weapon-use.mjs";
 import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit,rolledSide,vaultQuarters,vaultTire,flipTire,flipsEndOverEnd} from "../rules/crash-endings.mjs";
 import {controllerId,substituteOf,barredPassenger,barredSidecarRider,substituteManeuverRefusal,substituteSpeedRefusal,substituteWeaponRefusal,substituteDifficulty,substituteCoasts,controlsUsedMark,substituteSeat} from "../rules/substitute-driver.mjs";
-import {grenadeFlightCounters,grenadePhaseStatus} from "../rules/grenades.mjs";
+import {grenadeFlightCounters,grenadePhaseStatus,grenadeLanding,groundShotDeviation} from "../rules/grenades.mjs";
 import {interiorComponents,interiorComponentDamage} from "../rules/grenade-interior.mjs";
 import {grenadePickupRefusal} from "../rules/grenade-pickup.mjs";
 import {operationBlocksDriving} from "../rules/grenade-readiness.mjs";
@@ -187,8 +189,10 @@ import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,watchC
 import {fieldReachesLevel,fieldLevelData,levelsMeet} from "../rules/field-levels.mjs";
 import {ICE_DIFFICULTY,meltedIce} from "../rules/ice.mjs";
 import {isDischarger,dischargersLost,burstChargeOf,burstChargeOffset,chargeClearsOwnVehicle} from "../rules/dischargers.mjs";
+import {blastPartDamage} from "../rules/grenade-payloads.mjs";
 import {catalogDropFeet,catalogHeightFeet,fallHeightFeet,firstMeeting,heightMeetsRange,heightsMeet,splitTravel,jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet,PERSON_HEIGHT_FT} from "../rules/fall-contact.mjs";
-import {SHOOT_OVER_MODIFIER,tumbleOf,turnedHeightFeet,vaultQuartersFlown} from "../rules/vehicle-heights.mjs";
+import {CLOUD_DEPTH_FT} from "../rules/cloud-lines.mjs";
+import {SHOOT_OVER_MODIFIER,vaultQuartersFlown} from "../rules/vehicle-heights.mjs";
 import {edgeSupport,edgesBehind,landingEdges,settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {dropLanding,readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
@@ -209,7 +213,7 @@ import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel
 import {climbablesAt,vehicleSlope,climbGradeAt} from "./terrain-regions.mjs";
 import {collisionRegionSources,pedestrianPosture,planTerrainRegions,solidRegions,rampUnder,resolveTerrainEvent,settleCountedTerrain,reportCountedTerrain,countTerrainUnder,surfaceReader,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
 import {rubbleChoices,selectRubbleCollision,rubbleCollision,NO_RUBBLE,CHOOSE_RUBBLE} from "../rules/rubble-vehicles.mjs";
-import {longSideHalf,selectFixedObstacleCollision,fixedObstacleCollision,crashBarrierCollision,FIXED_OBSTACLE_KINDS,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
+import {longSideHalf,obstacleImpact,slideAlongFace,selectFixedObstacleCollision,fixedObstacleCollision,crashBarrierCollision,FIXED_OBSTACLE_KINDS,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
 import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
 
 const ID = "ballistic-asphalt";
@@ -836,7 +840,7 @@ function roadZones(scene,scale,state=encounter(),{token}={}) {
   const level=token?levelOf(token):undefined;
   return (scene.drawings?.contents??[]).flatMap(drawing=>{
     const raw=drawing.getFlag(ID,"hazard"),data=raw&&hazardState(raw,state),levels=Array.from(drawing.levels??[]);
-    if(data&&token&&!fieldReachesLevel(levels,level))return [];
+    if(data&&token&&!(fieldReachesLevel(levels,level)&&fieldReachesClimber(token,data.kind,levels)))return [];
     return data?[{drawing,data,levels,pose:{x:(drawing.x+drawing.shape.width/2)/scale,y:(drawing.y+drawing.shape.height/2)/scale,rotation:drawing.rotation},length:drawing.shape.height/scale,width:drawing.shape.width/scale}]:[];
   });
 }
@@ -861,15 +865,15 @@ function burstCovered(scene,point,target,state,pose,vehiclePoses,ignoreOriginVeh
   if(lowWallShields(scene,null,point,shape.pose,target.actor.system,{where:wallsAt(target),scale:shape.scale}))return true;
   return wallBlocksSight(wallsAt(target),from,to);
 }
-// The exposed pedestrians a burst reaches, uncovered, from the scene as it is. With `levels` (a road field's), only counters on those levels (#204).
+// The exposed pedestrians a burst reaches, uncovered, from the scene as it is: one on the ground, or `feet` above it and `height` tall. With `levels` (a road field's), only counters on those levels (#204).
 // `unchecked`, when given, collects the pedestrians whose cover could not be checked (their walls can't be read, #218)
 // instead of throwing, so a burst resolved during phase end or movement carries on and leaves them to the GM.
-function burstVictims(scene,point,radius,state,{primary,pose,vehiclePoses,ignoreOriginVehicle=false,levels=null,unchecked=null}={}) {
+function burstVictims(scene,point,radius,state,{primary,pose,vehiclePoses,ignoreOriginVehicle=false,levels=null,unchecked=null,feet=0,height=0,ground=levels?fieldGround(scene,levels):undefined}={}) {
   const victims=[],seen=new Set();
   for(const token of exposedPedestrians(scene,state)) {
     if(seen.has(token.actor.uuid)||levels&&!fieldReachesLevel(levels,levelOf(token)))continue;
     const shape=tokenPose(token);if(token.actor.uuid===primary&&pose)shape.pose=pose;
-    if(zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25})>radius+1e-8)continue;
+    if(reachTo(token,zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25}),{feet,height,ground})>radius+1e-8)continue;
     let covered;
     try{covered=burstCovered(scene,point,token,state,shape.pose,vehiclePoses,ignoreOriginVehicle,levels);}
     catch(error){if(!unchecked||!error?.wallsUnreadable)throw error;unchecked.push({name:token.actor.name,reason:failureText(error)});seen.add(token.actor.uuid);continue;}
@@ -904,7 +908,7 @@ async function explosionHits(actor,state) {
     const person=feet.has(token),target=token.actor;
     if(!target||!(person||target.type==="vehicle"&&!target.system.destroyed)||seen.has(target.uuid)||levelOf(token)!==level)continue;
     let counter;try{counter=tokenPose(token);}catch(error){leave(target,error);continue;}
-    if(!inExplosion(shape,counter)||person&&target.system.pedestrian?.cover==="safe")continue;
+    if(!inExplosion(shape,counter,gap=>reachTo(token,gap,{height:bodyHeight(wreck),ground:counterElevation(wreck)}))||person&&target.system.pedestrian?.cover==="safe")continue;
     let shielded;
     try{shielded=wallBlocksSight(wallsAt(wreck),{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},{x:counter.pose.x*shape.scale,y:counter.pose.y*shape.scale});}
     catch(error){leave(target,error);continue;}
@@ -971,7 +975,7 @@ async function processPedestrianZones(actor,token,path,state) {
   // Mines with an armed proximity fuse go off when anything touches their counter (Compendium 1990 p. 81).
   const touched=roadZones(token.parent,shape.scale,state,{token}).filter(zone=>fuseArmed(zone.data,state)&&!remoteOnly(zone.data)&&!mineGoneOff(token.parent,zone.drawing,state)&&zoneContact(path,0.25-1e-8,0.25-1e-8,zone));
   if(touched.length)reports.push(...await minesGoOff(token.parent,touched,state,`touched by ${actor.name} (proximity fuse)`));
-  const oil=kinds.has("oil")||kinds.has("burningOil"),steps=oil?(actor.system.pedestrian.oilSteps??0)+1:0;
+  const oil=!climbedFeet(token)&&(kinds.has("oil")||kinds.has("burningOil")),steps=oil?(actor.system.pedestrian.oilSteps??0)+1:0;
   await actor.update({"system.pedestrian.oilSteps":steps});
   if(oil&&!actor.system.pedestrian.prone&&conscious(actor.system)) {
     const check=await roll("2d6"),target=Math.min(11,5+2*(steps-1)),fell=check.total<target;
@@ -983,7 +987,7 @@ async function processPedestrianZones(actor,token,path,state) {
 async function standOnOil(actor,state) {
   // Read from the encounter's scene itself (#158): getActiveTokens sees only the GM's canvas.
   const token=linkedFoot(actor,encounterScene(state));if(!token)return "";
-  const kinds=pedestrianRoadKinds(token,state);if(!kinds.has("oil")&&!kinds.has("burningOil"))return `${actor.name}: standing`;
+  const kinds=pedestrianRoadKinds(token,state);if(climbedFeet(token)||!kinds.has("oil")&&!kinds.has("burningOil"))return `${actor.name}: standing`;
   const check=await roll("2d6"),success=check.total>=7;
   if(!success)await actor.update({"system.pedestrian.prone":true,"system.pedestrian.pace":"stationary"});
   return `${actor.name}, standing on oil: ${rollReport("2d6",check)}, target 7; ${success?"standing":"still prone"}`;
@@ -1039,7 +1043,7 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   const people=pedestriansMet(actor,token,samples,state,arrival,meets,walkedBy);
   summaries.push(...people.notes);
   const events=orderByPosition([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index,order:candidate.order})),...fields.filter(field=>field.contact&&!field.noop).map(field=>({field,index:field.contact.index,order:field.order})),...people.events.map(event=>({...event,order:fields.length+event.order}))]);
-  let halted=null,haltedBy=null,stopPose=null,lostControl=false;
+  let halted=null,haltedBy=null,stopPose=null,lostControl=false,struck=null;
   const onLoss=()=>{lostControl=true;};
   // Control is resolved where each event happened: oil at that pose and its heading.
   const headingOf=pose=>headingAt?.(pose)??travelHeadingOf(pose,actor.system.speed);
@@ -1098,7 +1102,7 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
       lostControl=false;
       const before=crashKey();
       summaries.push(...await resolveTerrainEvent(actor,resolved,terrain.phase,deps));
-      if(resolved.halts){halted=resolved.name;haltedBy=resolved.id;stopPose=resolved.pose;await resolvePending(event);}
+      if(resolved.halts){halted=resolved.name;haltedBy=resolved.id;stopPose=resolved.pose;if(resolved.steps.some(step=>step.code==="fixed-obstacle"))struck={regionId:resolved.id,name:resolved.name};await resolvePending(event);}
       else if(lostControl||crashKey()!==before){halted=`loss of control at ${resolved.name}`;haltedBy=resolved.id;stopPose=resolved.pose;await resolvePending(event);}
       continue;
     }
@@ -1122,7 +1126,8 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   // Occupancy bookkeeping for fields not consumed or skipped: where the vehicle
   // ends, which is the stop or loss-of-control position when there is one.
   const end=stopPose??path.at(-1);
-  if(outcome)Object.assign(outcome,{end,halted});
+  // `obstacle`: the fixed obstacle or crash barrier the move stopped at, for the caller to resolve the crash.
+  if(outcome)Object.assign(outcome,{end,halted,obstacle:struck});
   for(const field of fields) {
     if(field.ignored||field.skipped||field.consumed)continue;
     const {zone,mine,proximity}=field,data=zone.data;
@@ -1157,12 +1162,8 @@ async function strikePedestrian(actor,token,{pedestrian,pose},state,{speed,headi
 }
 // Hitting things while falling or jumping (#37; Sacha's ruling of 2026-12-25). What a counter is above, in feet:
 // `fall` is splitTravel's, `fraction` how far along its move.
-// How high a vehicle's counter stands: its body's height, or its width or length while a vault or roll has it on
-// its side or on end (Sacha's ruling of 2026-12-25). A vault's own move reads it along the move (`fall.heightAt`);
-// anything else reads it as the vehicle is now.
-const turnedHeight=(token,turn)=>{const {length,width}=tokenPose(token);return turnedHeightFeet({body:token.actor?.system?.design?.body,lengthFeet:length*15,widthFeet:width*15,...turn});};
-const counterHeightFeet=token=>turnedHeight(token,tumbleOf(token.actor?.system?.turnState));
-const fallBody=(token,fall,fraction)=>({elevation:counterElevation(token),height:fall.heightAt?.(fraction)??counterHeightFeet(token),dropFeet:fall.dropFeet,feet:fall.feetAt(fraction)});
+// A vault's own move reads its height along the move (`fall.heightAt`); anything else reads it as the vehicle is now.
+const fallBody=(token,fall,fraction)=>({elevation:counterElevation(token),height:fall.heightAt?.(fraction)??vehicleBodyHeight(token),dropFeet:fall.dropFeet,feet:fall.feetAt(fraction)});
 // Where a move leaves the ground, if it does. `kind`: the crash that moves it; one tumbling records no drop.
 function travelOf(actor,token,path,state,{spent,distance,kind=null}) {
   const {scale,length,width}=tokenPose(token);
@@ -1173,7 +1174,7 @@ function peopleHit(actor,token,travel,state) {
   const {ground,air,fall}=travel;
   return [...(ground?pedestriansMet(actor,token,sampleMovementPath(ground),state).events:[]),...(air?pedestriansMet(actor,token,sampleMovementPath(air),state,false,personMeets(token,fall)).events:[])];
 }
-const personMeets=(token,fall)=>(person,fraction)=>heightsMeet(fallBody(token,fall,fraction),{elevation:counterElevation(person)},PERSON_HEIGHT_FT);
+const personMeets=(token,fall)=>(person,fraction)=>heightsMeet(fallBody(token,fall,fraction),{elevation:counterElevation(person),feet:climbedFeet(person)},PERSON_HEIGHT_FT);
 const feetText=value=>`${Math.round(value*10)/10} ft`;
 // The contacts of a divided move: what is on the ground as always, then only what the falling vehicle's height meets.
 async function travelContacts(actor,token,travel,state,outcome={},options={}) {
@@ -1245,7 +1246,7 @@ function crossingNotes(actor,token,path,state,what) {
   } catch(error) {return [`${actor.name}: what the ${what} crosses was not checked (${rejectionText(error)}); the GM checks it`];}
 }
 // Vehicles under a counter that has just come down (saved position). The GM resolves those, as on the ground.
-function vehiclesUnder(actor,token,state,mover={elevation:counterElevation(token),height:counterHeightFeet(token)}) {
+function vehiclesUnder(actor,token,state,mover={elevation:counterElevation(token),height:vehicleBodyHeight(token)}) {
   const shape=tokenPose(token),corners=counterCorners(shape.pose,shape.length,shape.width);
   return vehiclesNear(token,state).filter(other=>!other.airborne&&!findContact(state.collisionContacts,actor.uuid,other.document.actor.uuid)&&overlaps(corners,counterCorners(other.pose,other.length,other.width))&&heightsMeet(mover,{elevation:other.elevation??0,...other.fall},other.height))
     .map(other=>`${actor.name} comes down on ${other.name}; the GM resolves it with the collision control, with that counter targeted`);
@@ -1263,7 +1264,7 @@ async function fallLanding(actor,token,fall,state,speed) {
   // measured from where it was.
   const from=counterElevation(token)+landedFeet(token,fall);
   const descent=[...Array.from({length:Math.ceil(top)},(_,index)=>top-index),0],above=feet=>({...fallBody(token,body,1),elevation:from,feet});
-  const reports=[...new Set(descent.flatMap(feet=>vehiclesUnder(actor,token,state,above(feet))))],meets=person=>descent.some(feet=>heightsMeet(above(feet),{elevation:counterElevation(person)},PERSON_HEIGHT_FT));
+  const reports=[...new Set(descent.flatMap(feet=>vehiclesUnder(actor,token,state,above(feet))))],meets=person=>descent.some(feet=>heightsMeet(above(feet),{elevation:counterElevation(person),feet:climbedFeet(person)},PERSON_HEIGHT_FT));
   // A wall or obstacle is left to the GM like any other. One at the elevation the counter landed at is met as
   // ground contact below, and the collision controls offer it.
   try {
@@ -1549,19 +1550,19 @@ function vehiclesNear(token,state) {
     // One in a jump is as high as its arc puts it; where the arc is not known it is passed under, as before.
     // A Catalog jump is as high as its phases have left it, above the ground it will land on.
     let aloft=null,drop=0;if(counterInFlight(other)){try{const flight=readAirborne(turnState.airborne);if(isCatalogFlight(flight)){aloft=catalogHeightFeet(flight,phaseStamp(state),movedThisPhase(other.actor,state));drop=catalogDropFeet(flight);}else aloft=flight?jumpHeightFeet(flight,flight.flownInches):null;}catch{aloft=null;}}
-    return {document:other,...tokenPose(other),name:other.name??other.actor.name,height:counterHeightFeet(other),...(elevation?{elevation}:{}),...(counterInFlight(other)?(aloft===null?{airborne:true}:{fall:{dropFeet:drop,feet:aloft}}):{}),
+    return {document:other,...tokenPose(other),name:other.name??other.actor.name,height:vehicleBodyHeight(other),...(elevation?{elevation}:{}),...(counterInFlight(other)?(aloft===null?{airborne:true}:{fall:{dropFeet:drop,feet:aloft}}):{}),
       ...(falling?{fall:{dropFeet:falling.heightInches*15,feet:fallHeightFeet(falling.heightInches,phaseStamp(state)-phaseStamp(falling.departure)+moved)}}:{})};
   });
 }
 // The first of them a divided move runs into, or null.
-const vehicleInWay=(token,travel,state)=>{const {length,width}=tokenPose(token);return vehicleMet(travel,{length,width,elevation:counterElevation(token),height:counterHeightFeet(token)},vehiclesNear(token,state));};
+const vehicleInWay=(token,travel,state)=>{const {length,width}=tokenPose(token);return vehicleMet(travel,{length,width,elevation:counterElevation(token),height:vehicleBodyHeight(token)},vehiclesNear(token,state));};
 function movementSceneInputs(token,geometry,state) {
   // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
   // so a Region edited during preparation refuses the move like a Drawing edit.
   // The scene's unmarked-ground setting (#245) is admitted the same way.
   return copyMovementData({unmarkedGround:sceneUnmarkedGround(token.parent),zones:roadZones(token.parent,geometry.scale,state,{token}).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind,...(zone.data.dry?{dry:zone.data.dry}:{})})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null),obstacles:vehiclesNear(token,state).map(({document:_,...other})=>other),
     // The scene's edges (#37): from where this move goes over one, the vehicle is falling.
-    ...(support=>support?{support}:{})(token.actor?.type==="vehicle"?edgeSupport(token.actor,token,geometry.scale):null),...(counterElevation(token)?{elevation:counterElevation(token)}:{}),...(token.actor?.type==="vehicle"?{height:counterHeightFeet(token)}:{})});
+    ...(support=>support?{support}:{})(token.actor?.type==="vehicle"?edgeSupport(token.actor,token,geometry.scale):null),...(counterElevation(token)?{elevation:counterElevation(token)}:{}),...(token.actor?.type==="vehicle"?{height:vehicleBodyHeight(token)}:{})});
 }
 function verifyMovementScene(token,geometry,readSet) {
   if(!sameMovementData(movementSceneInputs(token,geometry,readSet.state),readSet.expected))throw new Error("Scene movement inputs changed during preparation; preview again.");
@@ -1723,6 +1724,7 @@ const landingRules=(state,heading)=>({
   // From the facts' tires.
   tireEvents:(actor,tires,facts)=>tireLossEvents(facts.tires,tires,tireOptions(actor)),
   control:(seen,difficulty,dice)=>controlOutcome(seen,difficulty,2,state,dice),
+  hazard:(actor,difficulty)=>state.active?hazardRecord(actor.system.turnState,phaseKey(state),difficulty):null,
   wheelLoss:(seen,dice)=>wheelLossCrash(seen,state,dice)
 });
 // The road conditions a control check reads, with a mark when working tire chains are fitted (Catalog from Hell
@@ -1753,7 +1755,7 @@ async function packBatteryTurn(person,state) {
   }
   return reports;
 }
-async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false,now=false,also=null}={}) {
+async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false,now=false,also=null,queued=Boolean(progress)}={}) {
   // The road under a vehicle in the air does nothing until it lands (#37): it adds nothing to the difficulty or to
   // the crash roll. `aloft` marks a hit on the move that takes it off the ground, before the fall is saved.
   if(actor.system.turnState?.falling!=null)aloft=true;
@@ -1774,6 +1776,9 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
     const local=localState(actor,state);
     Object.assign(update,{"system.turnState.phase":phaseKey(state),"system.turnState.spent":local.spent,"system.turnState.maneuvered":true,"system.turnState.maneuver":Math.max(local.maneuver??0,difficulty)});
   }
+  // A hazard met before the phase's shots counts against them (Classic pp. 27-28), with what the road added. A queued
+  // hit's comes at the phase's end, after every shot, so it isn't recorded.
+  if(table===2&&difficulty>0&&!queued&&state.active)update["system.turnState.hazard"]=replace(hazardRecord(actor.system.turnState,phaseKey(state),difficulty));
   // A queued hit's check (progress) writes its step's marker with it.
   await dice.save();
   // What the same write also saves, checked again now that the dice are in.
@@ -1850,7 +1855,7 @@ const personGear=person=>({...(wornFlakJacket(person)?{jacket:wornFlakJacket(per
 // A queued injury outside crew layers (a pedestrian, a sidecar passenger): its protection and interception dice are kept in the GM-only record before it applies, so a retry uses the same dice and stops if the protection changed.
 // The protection worn (tripod shield by item and DP) and its interception dice, in injurePerson's order.
 // With the on-foot state and encounter injurePerson reads, taken before the protection roll.
-const protectionGear=(person,pose)=>{const shield=activeTripodShield(person,pose??null);return {...personGear(person),shield:shield?{id:shield.id,value:shield.system.tripodShield.value}:null,onFoot:person.system.onFoot??null,encounter:person.system.pedestrian?.encounter??null};};
+const protectionGear=(person,pose)=>{const shield=activeTripodShield(person,pose??null,encounter());return {...personGear(person),shield:shield?{id:shield.id,value:shield.system.tripodShield.value}:null,onFoot:person.system.onFoot??null,encounter:person.system.pedestrian?.encounter??null};};
 async function injuryProtection(person,amount,options,dice=roll) {
   const gear=protectionGear(person,options.pose),rolls=options.weaponHit&&amount>0,kept={shield:null,kit:null,vest:null};
   if(rolls&&gear.shield!==null)kept.shield=(await dice("1d6")).total;
@@ -1936,6 +1941,8 @@ function vehicleHitPlan(inputs,hit,rolls) {
   const exposure=openDoorDamage(onward,{open:inputs.open,area:hit.burst,dice:rolls.door??6});
   const armor=penetrateArmor({amount:exposure.armor,plastic:inputs.faces[side].plastic,metal:inputs.faces[side].metal,...rules,fireproofLess:fireproofLessFor(hit,inputs.armorType)});
   armor.remaining+=exposure.direct;
+  // A blast that leaves only a share for the parts inside (`partScale`; the close-defense charge, Compendium 1990 p. 85).
+  if(hit.partScale)armor.remaining=blastPartDamage(armor.remaining,hit.partScale);
   // A fireproof cooler or safe takes an incendiary round as fireproof armor does (Sacha, 2026-12-25): the round's
   // `fireproofLess` points are lost on reaching the box, unless fireproof armor already took them from this hit.
   const boxLess=fireproofLessFor(hit,inputs.armorType)>0&&inputs.faces[side].plastic>0&&exposure.armor>0?0:hit.fireproofLess??0;
@@ -2115,9 +2122,9 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
         // The design is read again after the marker's wait, before any damage.
         if (!(isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide))) throw new Error(`${actor.name}: the vehicle's design changed since this hit began; nothing more was applied. Check what it applied. ${RECONCILE}`);
       }
-      const cycleReport = await damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
-      // Dischargers on the cycle's facing struck (Compendium 1990 p. 85).
-      const cycleLost = await dischargerLoss(actor, hit, hitSide, progress);
+      const cycleReport = await damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl: (target, difficulty, table, at, heading, options) => applyControl(target, difficulty, table, at, heading, {...options, queued: Boolean(progress)}), settleDependents, settleAerodynamics, refreshHandlingEquipment});
+      // Dischargers on the cycle's facing struck (Compendium 1990 p. 85); a shot at the rider strikes no facing.
+      const cycleLost = hit.rider ? null : await dischargerLoss(actor, hit, hitSide, progress);
       return cycleLost ? `${cycleReport}; ${cycleLost}` : cycleReport;
     }
     if (trikeRoute) {
@@ -2901,6 +2908,8 @@ async function advancePhase(user,payload) {
   summaries.push(...Object.values(state.explosionPending??{}).map(incompleteExplosionNote));
   summaries.push(...await phaseEndDebris(state,{scenes:()=>game.scenes?.contents??[],counter:encounterCounter,tokenPose,participants:(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)}));
   Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
+  // A climber who comes round as the timers below run down still falls from where they were knocked out.
+  await noteKnockedOut(state);
   summaries.push(...await advanceWorldEffects());
   summaries.push(...await resolveGrenades(state,{tokenPose,roll,roadZones}));
   summaries.push(...await expireMedical(state));
@@ -2973,10 +2982,19 @@ export async function execute(command,user) {
   const rolled=mechanicRolls;
   const result=await resolveCommand(command,user);
   const garage=typeof result==="string"&&mechanicRolls>rolled?garageToolsNote(command,user):null;
+  const fallen=await climberFalls();
   const dropped=OBSTACLE_ACTIONS.includes(command.action)?"":await helplessDrops(command.action);
-  if(typeof result==="string")return [result,garage,dropped].filter(Boolean).join(" ");
-  if(dropped)gmNotice(dropped);
+  if(typeof result==="string")return [result,garage,fallen,dropped].filter(Boolean).join(" ");
+  for(const report of [fallen,dropped])if(report)gmNotice(report);
   return result;
+}
+// Whatever a command did to a climber, one it left knocked out part of the way up falls before the next command.
+async function climberFalls() {
+  try {
+    const {reports,failures}=await dropKnockedOut(pedestrianDeps());
+    for(const {name,error,text} of failures){gmNotice(`${name}'s fall from a climb: ${failureText(error)}.`);reports.push(`${text} (the GM has the reason).`);}
+    return reports.join(" ");
+  } catch(error){gmNotice(`Climbers were not checked for a fall: ${failureText(error)}.`);return "";}
 }
 const OBSTACLE_ACTIONS=["pickUpObstacle","putDownObstacle","cancelObstaclePickUp","adoptCarriedObstacle","reconcileObstaclePutDown"];
 // Whatever a command did to a carrier, an obstacle they can no longer hold drops before the next command. The command
@@ -3084,13 +3102,13 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   if(action==="changeTripod")return changeTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="reloadTripod")return reloadTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
-  if(action==="fireTripod")return fireTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,burstHits,encounter,layFlameSmoke});
+  if(action==="fireTripod")return fireTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,burstHits,encounter,layFlameSmoke,occupants});
   if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
-  if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter});
+  if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter,occupants});
   if(action==="personalFlare")return personalFlare(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,rejectionText});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
   if(["door","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
-  if(action==="climb")return climb(actor,payload,encounter(),user,{climbables:person=>climbablesAt(person,encounterScene(encounter()),{tokenPose}),...pedestrianDeps()});
+  if(action==="climb")return climb(actor,payload,encounter(),user,{climbables:person=>climbablesAt(person,encounterScene(encounter()),{tokenPose}),blocker:(person,from,to)=>{const token=linkedFoot(person,encounterScene(encounter()));return token?inWayOfClimb(token,from,to,{tokenPose}):null;},...pedestrianDeps()});
   if(action==="walkCycle")return walkCycle(actor,payload,encounter(),user,{tokenFor,tokenPose,occupants,offGround,phaseKey,localState,saveEncounter,processZones,afterMove:processPedestrianZones,refresh:refreshHandlingEquipment});
   if(action==="stopPickUp")return stopPickUp(actor,payload,encounter(),user);
   if(OBSTACLE_ACTIONS.includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
@@ -3199,6 +3217,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   // In or out of an encounter: a stale record would otherwise hold its HC penalty (#209).
   if(action==="edgeCornerClear"){requireGM(user);return clearEdgeCorner(actor);}
   if(action==="edgeLandingClear"){requireGM(user);return clearEdgeLanding(actor);}
+  if(action==="cycleFallMark"){requireGM(user);return markCycleFallen(actor,state);}
   if(action==="purchaseArmor")return purchaseArmor(actor,payload,state,user,roll,(armor,sidecarArmor)=>designFor(actor,undefined,{armor,sidecarArmor}),()=>refreshInstalledPerformance(actor));
   if(action==="installArmor")return installArmor(actor,payload,state,user,roll,(armor,sidecarArmor)=>designFor(actor,undefined,{armor,sidecarArmor}),()=>refreshInstalledPerformance(actor));
   if(action==="magazine") {
@@ -3464,6 +3483,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // counter: an update a hook cancels leaves it where it was. The landing
     // pose and scene level are read together, before any later await.
     const landed=payload.kind!=="straight"?(()=>{const end=path.at(-1),saved=tokenPose(token);return Math.hypot(saved.pose.x-end.x,saved.pose.y-end.y)<=savedPositionTolerance(saved.scale)&&Math.abs(((saved.pose.rotation-end.rotation)%360+540)%360-180)<=1e-6?{snapshot:poseSnapshot(token),stamp:tokenStamp(token)}:null;})():null;
+    // The crash state before anything along the move is resolved: a loss of control on the way to an obstacle, or in
+    // the maneuver itself, leaves that obstacle to the GM.
+    const crashAtMove=JSON.stringify(actor.system.turnState?.crash??null);
     // A flight move touches no ground; it is resolved where it lands. Nor does the part of a move spent falling.
     const zoneOutcome={},road=airborne?(travel?.air?await fallContacts(actor,token,travel,state,{what:"jumping"}):crossingNotes(actor,token,path,state,"jump")):await travelContacts(actor,token,travel??{ground:path},state,zoneOutcome,special?.kind==="bootlegger"?{speedAt:()=>BOOTLEGGER_IMPACT_SPEED}:skid?{headingAt:()=>skid.travelHeading}:{});
     // The move itself is saved by now; the encounter save confirms its own write.
@@ -3473,15 +3495,28 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     clearPreview();
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
     const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,travelling,{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(skid?{kind:"bend",angle:Math.min(90,Math.abs(skid.angle))}:payload)})}`:"";
+    // A move that reached a fixed obstacle on the ground: the game resolves the crash (issue #22). The maneuver's own
+    // control roll comes first, at the speed and heading of the maneuver; a vehicle that lost control in it is not
+    // driven on into the obstacle by the game, and the GM resolves that contact.
+    let struck=null;
+    if(!airborne&&zoneOutcome.obstacle&&!(travel&&!travel.ground)&&JSON.stringify(actor.system.turnState?.crash??null)===crashAtMove) {
+      const crash=struck=await strikeObstacle(actor,token,travel?.ground??path,zoneOutcome,state,user);
+      // Resolved here, so the contact's own line no longer sends the GM to the collision tools.
+      if(crash.resolved)road.forEach((text,index)=>{if(text.startsWith(`${actor.name}, ${zoneOutcome.obstacle.name}`))road[index]=text.replace("; resolve it with the collision tools","");});
+      road.push(...crash.reports);
+    }
     // The maneuver's own control difficulty is kept with it: a later loss of control on reaching water uses it.
-    const specialReports=special?await beginSpecial(actor,{...special,controlDifficulty:difficulty},state,travelHeadingOf(geometry.pose,actor.system.speed)):[];
+    // (A move with a drop planned after its ground leg is a ground move once a crash ended it at an obstacle.)
+    // A crash the game resolved at an obstacle ends the move there, and with it a special maneuver's first stage:
+    // the maneuver is not begun.
+    const specialReports=special?(struck?.resolved?[`${actor.name}: the crash at ${zoneOutcome.obstacle.name} ends the maneuver; it is not carried on`]:await beginSpecial(actor,{...special,controlDifficulty:difficulty},state,travelHeadingOf(geometry.pose,actor.system.speed))):[];
     // The surface is settled after this move's maneuver control check, which
     // used the worst surface along the move (#245); the recorded one changes here.
     // A move a hazard stopped on the ground, before its drop, is a ground move and settles its surface.
-    const surfaceReports=airborne||(travel&&!(travel.ground&&zoneOutcome.halted))?[]:await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
+    const surfaceReports=airborne||(travel&&!(travel.ground&&(zoneOutcome.halted||struck?.resolved)))?[]:await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
     // Scene edges (#209), checked along the move's path once it is settled.
-    if(!airborne)surfaceReports.push(...await settleEdges(actor,token,{path,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,roll,hazard:difficulty=>applyControl(actor,difficulty,2,state,travelling)}));
-    if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash) {
+    if(!airborne)surfaceReports.push(...await settleEdges(actor,token,{path:struck?.travelled??path,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,roll,hazard:difficulty=>applyControl(actor,difficulty,2,state,travelling)}));
+    if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash&&!struck?.resolved) {
       const index=payload.skid*4-1;
       const firePenalty=[-1,-3,-6,null][index];
       await actor.update({"system.turnState.firePenalty":firePenalty,"system.turnState.deceleration":{amount:[0,5,5,10][index],at:phaseStamp(state)+1},"system.turnState.crash":replace({kind:"skid",total:0,notBefore:phaseStamp(state)+1,distance:payload.skid,deceleration:0,tireDamage:["0","0","1","2"][index],firePenalty,followup:0,travelHeading:travelHeadingOf(geometry.pose,actor.system.speed),direction:Math.sign(payload.angle)||1,controlled:true})});
@@ -3566,8 +3601,8 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   let frontLinked=false;
   if(group?.trikeFront) {
     const source=ownedToken(actor,docs.source,user),target=docs.target;
-    const point=payload.targetType==="ground"?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y")}:target?.documentName==="Token"&&target.parent.id===source.parent.id?tokenPose(target).pose:null;
-    frontLinked=point&&inArc(tokenPose(source).pose,point,"front")&&aimed.every(weapon=>["front","left","right"].includes(weapon.system.mount));
+    const points=payload.targetType==="ground"?[{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y")}]:target?.documentName==="Token"&&target.parent.id===source.parent.id?counterParts(tokenPose(target)):[];
+    frontLinked=points.some(point=>inArc(tokenPose(source).pose,point,"front"))&&aimed.every(weapon=>["front","left","right"].includes(weapon.system.mount));
   }
   if(group?.trikeFront&&!frontLinked)throw new Error("This ordinary trike link requires a target in the common front arc.");
   for(const weapon of linked) {
@@ -3712,6 +3747,21 @@ async function settleStoppedCrash(actor,state) {
   await actor.update({"system.turnState.crash":null,"system.turnState.rollSide":0,"system.turnState.stopStamp":turn.stopStamp??phaseStamp(state)-1,...(rolled?{"system.turnState.rolledTo":replace(rolled)}:{})});
   return [`${actor.name} stops ${crash.kind==="vault"?"and its vault is over":crash.kind==="spin"?"spinning":rolled?rolled.side==="wheels"?`rolling, on its wheels${rolled.drivable?" and drivable":" but not drivable"}`:`rolling, on its ${rolled.side}`:"before it rolls"}`];
 }
+// The one write that puts a cycle down: the fall under its own id, the engine stopped.
+function saveCycleFall(actor,state) {
+  const id=foundry.utils.randomID();
+  return confirmedWrite(()=>actor.update({"system.turnState.fallenCycle":replace(fallenRecord(state,id)),"system.turnState.riderJumped":null,"system.turnState.crash":null,"system.ignition.running":false,"system.ignition.operation":replace({})}),()=>actor.system.turnState?.fallenCycle?.id===id);
+}
+// Sacha's ruling (2026-12-25): the GM can mark any cycle as fallen. It saves what a fall saves, so the refusals, the
+// pick-up and the GM's clear control treat it the same.
+async function markCycleFallen(actor,state) {
+  const refusal=markFallenRefusal({family:vehicleFamily(actor.system.design.body),vehicle:actor.system,offGround:offGround(actor.system.turnState)});
+  if(refusal)throw new Error(refusal);
+  const result=await saveCycleFall(actor,state);
+  // GM-only, so the reason goes straight back.
+  if(!result.saved)throw new Error(`The fall was not saved${result.error?` (${failureText(result.error)})`:": the cycle's record did not read back as fallen"}; try again.`);
+  return `${actor.name}: marked as fallen by the GM; its engine is stopped, and it can be picked up and restarted.`;
+}
 // Classic p. 45: a cycle that stops with nobody able to hold it up falls over, and its engine stalls. One write, so a
 // repeated phase end finds it already down.
 async function settleCycleBalance(actor,state) {
@@ -3719,8 +3769,7 @@ async function settleCycleBalance(actor,state) {
   const outcome=cycleBalance({family:vehicleFamily(actor.system.design.body),sidecar:sidecarAttached(actor),destroyed:actor.system.destroyed,offGround:offGround(turnState),speed:actor.system.speed,turnState,riders});
   if(!outcome)return [];
   if(outcome==="settled"){await actor.update({"system.turnState.fallenCycle":null,...(actor.system.speed===0?{"system.turnState.riderJumped":null}:{})});return [];}
-  const id=foundry.utils.randomID();
-  const result=await confirmedWrite(()=>actor.update({"system.turnState.fallenCycle":replace(fallenRecord(state,id)),"system.turnState.riderJumped":null,"system.turnState.crash":null,"system.ignition.running":false,"system.ignition.operation":replace({})}),()=>actor.system.turnState?.fallenCycle?.id===id);
+  const result=await saveCycleFall(actor,state);
   return [result.saved?`${actor.name} has nobody able to hold it up and falls over; it can be picked up and restarted`:`${actor.name} has nobody able to hold it up, but its fall was not saved; it is checked again at the next phase end`];
 }
 // Facing backward after a recovered spin, faster than it can reverse: at least 5 mph slower each turn until under that.
@@ -3958,7 +4007,7 @@ async function resolveCrash(actor,payload,state,user) {
   // collision. A vault passes over ground counters and is left to the GM.
   const flown=crash.kind==="fishtail"?0:distance,vaulting=crash.kind==="vault";
   // A vault's height along its inches (Sacha's ruling of 2026-12-25); one saved before the inches were kept has none.
-  const arc=flying?(flown>0?jumpTravel(path,flight,flown,phaseStamp(state)):null):vaulting&&!falling&&flownInches!=null?vaultTravel(path,{inches:flownInches,before:flownInches-crash.remaining,distance,heightAt:flownTo=>turnedHeight(token,{quarters:vaultQuartersFlown(flownTo),endOverEnd:Boolean(crash.flip)})}):null;
+  const arc=flying?(flown>0?jumpTravel(path,flight,flown,phaseStamp(state)):null):vaulting&&!falling&&flownInches!=null?vaultTravel(path,{inches:flownInches,before:flownInches-crash.remaining,distance,heightAt:flownTo=>vehicleBodyHeight(token,{quarters:vaultQuartersFlown(flownTo),endOverEnd:Boolean(crash.flip)})}):null;
   let parts=flying||(vaulting&&!falling)?arc:travelOf(actor,token,path,state,{spent:local.spent,distance:flown,kind:crash.kind});
   const rubbleHalt=parts?.ground?forcedRubbleStop(token,parts.ground,{tokenPose}):null;
   if(rubbleHalt){path=rubbleHalt.path;result={...rubbleHalt.pose};parts={ground:path};}
@@ -4146,26 +4195,43 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(groundFieldOf(data)&&!ground&&(pedestrian||(payload.targetType??"body")!=="body"))throw new Error("Aim this weapon at a ground square or at a vehicle's body.");
   if(data.kind==="projectedSpikes"&&!ground&&!pedestrian&&payload.targetType!=="tire")throw new Error("Aim projected spikes at a tire, pedestrian or ground square.");
   if(guidance&&(ground||pedestrian||(payload.targetType??"body")!=="body"))throw new Error("A guided missile is fired at a vehicle, not at a part of it, a pedestrian or the ground.");
-  const first=missile?{...tokenPose(source).pose,x:missile.pose.x,y:missile.pose.y}:tokenPose(source).pose,second=ground?point:automaticSolution?.pose??tokenPose(target).pose,impact=automaticSolution?.point??second;
+  const first=missile?{...tokenPose(source).pose,x:missile.pose.x,y:missile.pose.y}:tokenPose(source).pose,second=ground?point:automaticSolution?.pose??tokenPose(target).pose;
+  // Classic p. 25: the line starts at the weapon's own side (a turret's at the middle) and may end at any part of the
+  // target's counter. A missile in flight, a fixed line and a ground point have one line only.
+  const muzzle=missile?{x:first.x,y:first.y}:weaponPoint(actor,source,data),outward=lineHeading(first,muzzle,first.rotation);
   // Issue #225: the line of fire is traced in 3D from the weapon's height to the target point's.
   const clouds=sceneClouds(source.parent,tokenPose(source).scale,shared);
-  const firerHeight=counterElevation(source)+firingHeight({mount:data.mount,vehicle:source.actor});
-  const aimedHeight=(ground?counterElevation(source):counterElevation(target))+targetHeight({pedestrian,part:payload.targetType??"body",ground,vehicle:ground?null:target.actor});
-  const obscured=cloudLineDistance({...first,z:firerHeight},{...impact,z:aimedHeight},clouds);
-  if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
-  const range=automaticSolution?.range??Math.hypot(second.x-first.x,second.y-first.y);
-  // A mine thrower reaches 2 inches (Compendium 1990 p. 77): a farther square is refused before any roll.
-  if(thrownMine(data)){const refusal=mineThrowRefusal(range);if(refusal)throw new Error(refusal);}
-  const arc=missile?true:vehicleArc(first,impact,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"});
-  if(!arc)throw new Error("The target is outside the weapon's firing arc.");
+  const firerHeight=lowestPoint(source)+firingHeight({mount:data.mount,vehicle:source.actor});
+  const aimedHeight=(ground?counterElevation(source):lowestPoint(target))+targetHeight({pedestrian,part:payload.targetType??"body",ground,vehicle:ground?null:target.actor});
+  const scale=tokenPose(source).scale,poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,obstructionPose(token,shared));return poses.get(token);};
+  const line=chooseLine(ground||missile||automaticSolution?[automaticSolution?.point??second]:counterParts(tokenPose(target)),part=>{
+    // Arc and range go by the part itself; the line ends a hair inside it.
+    const impact=automaticSolution?part:justInside(part,second);
+    // The range to someone up a climb is straight to their lowest point (#15); `range` stays the distance on the map.
+    const range=automaticSolution?.range??lineLength(muzzle,part),distance=ground?range:climbRange(source,target,range);
+    // A miss that carries on was already fired inside the arc. The arc comes first: only its refusal gives way to another part's.
+    if(!missile&&passed===null&&!vehicleArc(first,part,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"}))throw outOfArc("The target is outside the weapon's firing arc.");
+    // A mine thrower reaches 2 inches (Compendium 1990 p. 77): a farther square is refused before any roll.
+    if(thrownMine(data)){const refusal=mineThrowRefusal(range);if(refusal)throw new Error(refusal);}
+    const obscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},clouds);
+    if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
+    const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
+    // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at and someone lying down can't be hit.
+    const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part:payload.targetType??"body",target:pedestrian?wallStance(targetActor.system):{}});
+    if(wallRefusal)throw new Error(wallRefusal);
+    if(wallBlocksSight(wallsAt(source),origin,destination))throw new Error("A wall blocks the line of fire.");
+    const ray=automaticSolution?.ray??{...first,...muzzle,rotation:lineHeading(muzzle,impact,outward)};
+    // A turret weapon may fire over a shorter vehicle at a taller target, at -2 (Catalog From Hell p. 154). A miss that
+    // carries on does not, and neither does a guided missile already in flight.
+    const {over}=requireOpenLine({source,target:ground?null:target,ray,range:automaticSolution?.range??lineLength(muzzle,impact),state,poseOf,except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source),turret:!missile&&passed===null&&data.mount==="turret"});
+    // Firing over a vehicle costs 2; a part beyond the weapon's range can't be hit at all.
+    return {impact:{...second,...impact},obscured,range,distance,ray,over,worse:distance>(data.maxRange??Infinity)?2:over?1:0};
+  });
+  const {impact,obscured,range,distance,ray:firingRay,over:shotOver}=line;
   // Classic pp. 37, 58: a higher target is harder to hit, and a steep one is out of reach without a universal turret.
+  // Judged once, on the line chosen: another corner a little farther off doesn't make a steep shot a level one.
   // A missile in flight is not held to its launcher's mount: no height entry and no steep-shot refusal.
   const height=ground||missile?0:shotHeightModifier(source,target,{range,mount:data.mount,items:actor.items.contents});
-  const scale=tokenPose(source).scale,origin={x:first.x*scale,y:first.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
-  // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at and someone lying down can't be hit.
-  const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part:payload.targetType??"body",target:pedestrian?wallStance(targetActor.system):{}});
-  if(wallRefusal)throw new Error(wallRefusal);
-  if(wallBlocksSight(wallsAt(source),origin,destination))throw new Error("A wall blocks the line of fire.");
   const targetIsTrike=!ground&&!pedestrian&&isTrikeBody(target.actor.system.design.body);
   const targetIsCycle=!ground&&!pedestrian&&isCycleBody(target.actor.system.design.body);
   const targetingSidecar=!ground&&!pedestrian&&payload.targetType==="sidecar";
@@ -4202,16 +4268,15 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // A car-top carrier is aimed at on the side the firer sees, as the body is (Compendium 1990 p. 88).
   if(payload.targetType==="carrier"&&(ground||pedestrian||targetingSidecar))throw new Error("Select a vehicle to aim at its car-top carrier.");
   const carrierTarget=payload.targetType==="carrier"?targetCarrier(target.actor,side):null;
+  // A cycle's rider is aimed at from the cycle's side (Classic p. 27).
+  if(payload.targetType==="rider"&&(ground||pedestrian))throw new Error("Select a cycle to aim at its rider.");
+  const rider=payload.targetType==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side)):null;
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
   // A pod on top is aimed at as a turret is (Compendium 1990 p. 83).
   const topPod=payload.targetType==="turret"&&!ground&&!pedestrian&&!exposedTurret(target.actor.items.contents)?workingPodOn(target.actor.items.contents,POD_TOP):null;
   if(payload.targetType==="turret"&&!topPod&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
   const trikeTopAutoTurret=trikeTopShot&&exposedTurret(target.actor.items.contents);
-  const firingRay=automaticSolution?.ray??{...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
-  // A turret weapon may fire over a shorter vehicle at a taller target, at -2 (Catalog From Hell p. 154). A miss that
-  // carries on does not, and neither does a guided missile already in flight.
-  const {over:shotOver}=requireOpenLine({source,target:ground?null:target,ray:firingRay,range,state,poseOf:token=>obstructionPose(token,shared),except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source),turret:!missile&&passed===null&&data.mount==="turret"});
   const previousTurn=`${state.id}:${state.turn-1}`;
   // A miss that carries on wasn't aimed at this target, so it earns no sustained fire.
   const sustained=passed===null&&data.lastTarget===target.uuid&&data.lastFired===previousTurn?data.sustained:0;
@@ -4229,7 +4294,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const slopeFace=ground||pedestrian||targetingSidecar?null:target.actor.system.armor?.[payload.targetType==="turret"?"top":side];
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
-  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope});
+  const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope});
   // Point-blank range gives a mine thrower no bonus (Compendium 1990 p. 77).
   if(thrownMine(data))modifiers.range=mineThrowRangeModifier(modifiers.range);
   if(waterTire)modifiers.water=waterTire;
@@ -4242,13 +4307,13 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(passed!==null)modifiers.missedShot=MISSED_SHOT_MODIFIER;
   if(shotOver)modifiers.shootOver=SHOOT_OVER_MODIFIER;
   // Everything the dice and damage routing read is taken here, so the key holds it.
-  const sidecarSplit=!targetingSidecar&&targetIsCycle&&Boolean(target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached)&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
+  const sidecarSplit=!targetingSidecar&&!rider&&targetIsCycle&&Boolean(target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached)&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
   // A burst's point and the bystanders it reaches, as planned: the key compares them.
   let burstPoint=impact,bystanders=[];
   if(radius&&!ground) {
     // A miss that carries on bursts where its line meets the counter, which needn't be toward its center.
-    if(!pedestrian&&passed===null){const ray={...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI},distance=rayIntersection(ray,counterCorners(second,tokenPose(target).length,tokenPose(target).width));if(Number.isFinite(distance))burstPoint=movementPreview(ray,{distance});}
-    bystanders=burstVictims(source.parent,burstPoint,radius,state,pedestrian?{primary:targetActor?.uuid,pose:second}:{});
+    if(!pedestrian&&passed===null){const distance=reachesCounter(firingRay,{...tokenPose(target),pose:second});if(Number.isFinite(distance))burstPoint=movementPreview(firingRay,{distance});}
+    bystanders=burstVictims(source.parent,burstPoint,radius,state,{ground:counterElevation(target),...(pedestrian?{primary:targetActor?.uuid,pose:second,feet:climbedFeet(target)}:{})});
   }
   // A guided missile (Compendium 1990 p. 77). In flight, its roll is the one worked out here from where it is. At
   // firing, nothing is rolled: what its roll will need is noted for the flight.
@@ -4256,12 +4321,12 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // Chaff (Compendium 1990 p. 79): radar-directed fire loses 1 for each half inch of chaff on its line. A radar-guided
   // missile counts the chaff it flew through on the way as well.
   if(radarDirected||missile?.kind===RADAR_GUIDED) {
-    const chaff=chaffModifier((missile?.chaff??0)+cloudLineDistance({...first,z:firerHeight},{...impact,z:aimedHeight},sceneCloudVolumes(source.parent,scale,roadZones,{state,kinds:[CHAFF_KIND]})));
+    const chaff=chaffModifier((missile?.chaff??0)+cloudLineDistance({...first,...muzzle,z:firerHeight},{...impact,z:aimedHeight},sceneCloudVolumes(source.parent,scale,roadZones,{state,kinds:[CHAFF_KIND]})));
     if(chaff)rollModifiers.chaff=chaff;
   }
-  const launch=guidance?{kind:guidance,penalty:closePenalty(range),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:first.x,y:first.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
+  const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
   const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
-  return keyed({round,...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,first,second,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,rackTarget,stationTarget,carrierTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  return keyed({round,...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -4283,6 +4348,9 @@ function sceneClouds(scene,scale,shared) {
   if(shared)shared.clouds={scene,scale,volumes};
   return volumes;
 }
+
+// Where a vehicle weapon's line of fire starts (Classic p. 25).
+export const weaponPoint=(vehicle,source,data)=>firingPoint(tokenPose(source),data.mount,{long:isLongBody(vehicle.system.design.body)});
 
 // A possible obstruction's counter, read only; kept in `shared` for one synchronous plan.
 function obstructionPose(token,shared) {
@@ -4315,7 +4383,7 @@ async function rollShot(shot,state,{beam=false}={}) {
 // `count` attacks on one target, with their damage.
 async function strike(shot,count,state,{beam=false}={}) {
   // The weapon as planned: its key's record, not the live item.
-  const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,lightTarget,rackTarget,stationTarget,carrierTarget,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
+  const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,lightTarget,rackTarget,stationTarget,carrierTarget,rider,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
   const attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
   // A guided rocket rolls two dice with no modifiers when the beam is on the target, and cannot hit without it.
   const guided=guidedRocket(data);
@@ -4330,6 +4398,12 @@ async function strike(shot,count,state,{beam=false}={}) {
     // A rocket with a burst bursts at the field it hit, on the people on foot the burst reaches there.
     if(radius){const burst=await burstHits(source.parent,{x:beacon.x,y:beacon.y},radius,state,{levels:beacon.levels});hits.push(...burst.hits);burstReports.push(...burst.reports.map(text=>`at the beacon mines, ${text}`));}
     break;
+  }
+  // Projected spikes that miss their square land astray, as a grenade does (Classic p. 27). Bags of oil or paint and
+  // thrown mines have their own rule for a miss: nothing is laid. A shot past the weapon's range reaches nothing.
+  if(ground&&data.kind==="projectedSpikes"&&range<=(data.maxRange??Infinity)&&attacks.length&&attacks.every(attack=>!attack.hit)) {
+    const [{total,required}]=attacks,strayed=await rollDeviation(roll,groundShotDeviation({total,required}));
+    return {attacks,hits,damage,burstReports,strayed:{...grenadeLanding(shot.muzzle,shot.point,strayed.offset),text:strayed.text}};
   }
   // A targeting beam does no damage: its hit only lights the target.
   if(data.targetingLaser===true&&!ground)return {attacks,hits,damage,burstReports,lit:attacks.some(attack=>attack.hit)};
@@ -4354,7 +4428,7 @@ async function strike(shot,count,state,{beam=false}={}) {
     // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
     if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||attack.pod==="pod"})==="none"){harmless++;continue;}
     damage+=amount;
-    hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(stationTarget?{station:stationTarget.id}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
+    hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(stationTarget?{station:stationTarget.id}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders,half:explosiveRound(data)});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
@@ -4406,10 +4480,21 @@ function resolveShot(actor,shot,rolled,state) {
   }
   // A thrown mine counter (Compendium 1990 p. 77) is laid like a projected spike counter: centred on the square, on a hit only.
   const thrown=thrownMine(data),counterSize=thrown?THROWN_MINE_SIZE:0.5,counterName=thrown==="improvedMine"?"reinforced mine counter":thrown?"mine counter":"spike counter";
-  const fields=ground&&!bagField&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:counterName,at:point,data:{x:(point.x-counterSize/2)*scale,y:(point.y-counterSize/2)*scale,rotation:0,shape:{type:"r",width:scale*counterSize,height:scale*counterSize},fillType:1,fillColor:thrown?"#c34843":"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:thrown||"spikes",...(thrown&&fieldLoad(thrown,data.fieldLoad)?{load:fieldLoad(thrown,data.fieldLoad)}:{}),created:state.turn,checked:[]}}}}}]:[];
+  const strayed=rolled.strayed,stopped=strayed?strayRefusal(shot,strayed,state):"",at=strayed??point;
+  const fields=ground&&!bagField&&!stopped&&(strayed||attacks.some(attack=>attack.hit))?[{scene:source.parent,name:counterName,at,data:{x:(at.x-counterSize/2)*scale,y:(at.y-counterSize/2)*scale,rotation:0,shape:{type:"r",width:scale*counterSize,height:scale*counterSize},fillType:1,fillColor:thrown?"#c34843":"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:thrown||"spikes",...(thrown&&fieldLoad(thrown,data.fieldLoad)?{load:fieldLoad(thrown,data.fieldLoad)}:{}),created:state.turn,checked:[]}}}}}]:[];
   if(shot.smoke)fields.push(flameSmokeField(source,shot.smoke,state));
   // A missile reaching its target was paid for when it left: nothing more is spent and its launcher's turn is not used.
-  return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,beacons:rolled.beacons??[],report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${ground?(attacks.some(attack=>attack.hit)?(placed?`${counterName} placed`:`${counterName} not placed`):bagField?"the bag bursts on the way; nothing is laid":thrown?"the mines scatter too thinly to do anything; no counter placed":"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):bagField?"the bag bursts on the way; nothing is laid.":damageText({damage,hits:own,burstReports,training,harmless:rolled.harmless??0},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}${beaconText(rolled.beacons)}${shot.smoke?flameSmokeText(placed):""}`};
+  return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,beacons:rolled.beacons??[],report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${strayed?`${strayed.text} quarter-inch squares; ${stopped?`no counter placed: ${stopped}`:`${counterName} ${placed?"placed":"not placed"} at (${Number(strayed.x.toFixed(3))}, ${Number(strayed.y.toFixed(3))})`}`:ground?(attacks.some(attack=>attack.hit)?(placed?`${counterName} placed`:`${counterName} not placed`):bagField?"the bag bursts on the way; nothing is laid":thrown?"the mines scatter too thinly to do anything; no counter placed":"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):bagField?"the bag bursts on the way; nothing is laid.":damageText({damage,hits:own,burstReports,training,harmless:rolled.harmless??0},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}${beaconText(rolled.beacons)}${shot.smoke?flameSmokeText(placed):""}`};
+}
+// Why spikes that went astray leave no counter where they came down, or "": off the scene, or something solid is in the way.
+function strayRefusal({source,muzzle},to,state) {
+  const {scale,pose}=tokenPose(source),scene=source.parent,half=0.25,off=(value,size)=>value<half-1e-9||(size&&value>size/scale-half+1e-9);
+  if(off(to.x,scene.width)||off(to.y,scene.height))return "it would lie off the scene";
+  const range=Math.hypot(to.x-muzzle.x,to.y-muzzle.y);if(range<1e-6)return "";
+  const from={x:muzzle.x*scale,y:muzzle.y*scale},end={x:to.x*scale,y:to.y*scale};
+  if(arenaWallFireRefusal(wallsAt(source),from,end)||wallBlocksSight(wallsAt(source),from,end))return "a wall is in the way";
+  try{requireOpenLine({source,ray:{...pose,...muzzle,rotation:lineHeading(muzzle,to)},range,state,poseOf:tokenPose});return "";}
+  catch(error){if(!/blocks the firing line/.test(error.message))throw error;return "someone or something is in the way";}
 }
 const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`guided, 2d6 ${attack.dice} vs ${attack.required} with no modifiers: ${attack.diverted?"drawn off":attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.pod==="pod"?"the pod is hit":attack.pod==="side"?"the pod is missed and the side is struck":attack.hit?"hit":"miss"}`).join("; ");
 const damageText=({damage,hits,burstReports,training,harmless=0},queued)=>training?"training round: the hit is marked and does nothing.":harmless&&!hits.length?`no damage: ${SOFT_NOTHING}.`:`${damage} damage ${queueStatus(hits.filter(hit=>!hit.personalBurst),queued)}.${burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:""}`;
@@ -4421,7 +4506,7 @@ function carriedText({carry},{attacks,carried},queued) {
 }
 
 // An unaimed shot with nothing on its fixed line still spends its shot.
-const fixedShot=(weapon,payload,reason,source,ray)=>keyed({type:"fixed",weapon,payload,reason,...(makesFlameSmoke(weapon.system)?{source,smoke:flameSmoke(tokenPose(source),movementPreview(ray,{distance:1}))}:{})});
+const fixedShot=(weapon,payload,reason,source,ray)=>keyed({type:"fixed",weapon,payload,reason,...(makesFlameSmoke(weapon.system)?{source,smoke:flameSmoke(tokenPose(source),movementPreview(ray,{distance:1}),{x:ray.x,y:ray.y},ray.rotation)}:{})});
 // A shot's key: everything its dice, routing and writes read, documents by uuid.
 // UUIDs before serialisation: JSON.stringify calls toJSON before any replacer.
 export function keyData(value) {
@@ -4481,11 +4566,12 @@ function planAutomaticShot(actor,weapon,state,user,token) {
   validateRollFormula(data.damage);finite(data.toHit,"To hit",{min:2,integer:true});
   if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))throw new Error("This pod has no live rockets; replace it.");
   spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),automatic:true,durability:data.durability.value});
-  const source=tokenPose(token).pose,ray={...source,rotation:source.rotation+mount},candidates=[];
+  // The fixed line starts at the weapon's own side (Classic p. 25).
+  const source=tokenPose(token).pose,ray={...source,...weaponPoint(actor,token,data),rotation:source.rotation+mount},candidates=[];
   // Projected spikes land at their set distance; a smoke rocket's line runs straight out from its mount.
   if(data.kind==="projectedSpikes"||smokeLineLength(data)) {
     // The smoke line's point gives only its direction, so it is taken close to the center.
-    const point=movementPreview(ray,{distance:smokeLineLength(data)?0.01:data.automaticGroundRange}),payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"ground",groundX:point.x,groundY:point.y};
+    const point=smokeLineLength(data)?movementPreview({...ray,x:source.x,y:source.y},{distance:0.01}):movementPreview(ray,{distance:data.automaticGroundRange}),payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"ground",groundX:point.x,groundY:point.y};
     try{return aimShot(actor,payload,state,user,{automatic:true},{source:token});}
     catch(error){if(!/Ground [XY]|wall blocks|blocks the firing line/.test(error.message))throw error;return fixedShot(weapon,payload,error.message,token,ray);}
   }
@@ -4493,14 +4579,14 @@ function planAutomaticShot(actor,weapon,state,user,token) {
     if(other.id===token.id||!(other.actor?.type==="vehicle"||(other.actor?.type==="driver"&&other.actor.system.onFoot!==false&&state.participants.includes(other.actor.uuid))))continue;
     const shape=tokenPose(other);
     for(const pose of [shape.pose,...(other.actor.type==="driver"?other.actor.system.pedestrian.trace??[]:other.actor.system.turnState.trace??[])]) {
-      const range=rayIntersection(ray,counterCorners(pose,shape.length,shape.width));
+      const range=reachesCounter(ray,{...shape,pose});
       if(Number.isFinite(range))candidates.push({target:other,pose,range});
     }
   }
   candidates.sort((a,b)=>a.range-b.range);
   const candidate=candidates[0],payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"body"};
   if(!candidate)return fixedShot(weapon,payload,"no vehicle or pedestrian crossed the fixed firing line",token,ray);
-  const angle=ray.rotation*Math.PI/180,solution={...candidate,ray,point:{x:source.x+Math.sin(angle)*candidate.range,y:source.y-Math.cos(angle)*candidate.range}};
+  const angle=ray.rotation*Math.PI/180,solution={...candidate,ray,point:{x:ray.x+Math.sin(angle)*candidate.range,y:ray.y-Math.cos(angle)*candidate.range}};
   Object.assign(payload,{targetUuid:candidate.target.uuid,side:facing(candidate.pose,source)});
   try {return aimShot(actor,payload,state,user,{automatic:true,automaticSolution:solution},{source:token,target:candidate.target});}
   catch(error) {
@@ -4736,8 +4822,8 @@ function flameSmokeField(source,{bearing,center},state) {
 }
 const flameSmokeText=placed=>placed?" Its smoke cloud lies along the line of fire.":" Its smoke cloud could not be placed.";
 // The cloud of a flamethrower fired in an area sweep or from a tripod, laid once the shot is spent. Returns the report's text.
-async function layFlameSmoke(source,toward,state) {
-  const {placed,missed}=await placeField(flameSmokeField(source,flameSmoke(tokenPose(source),toward),state),state);
+async function layFlameSmoke(source,toward,state,muzzle=null,heading=undefined) {
+  const {placed,missed}=await placeField(flameSmokeField(source,flameSmoke(tokenPose(source),toward,muzzle,heading),state),state);
   return `${flameSmokeText(placed)}${missed.length?` The GM: ${missed.join("; ")}.`:""}`;
 }
 const fieldAt=field=>`the ${field.name} at (${Number(field.at.x.toFixed(3))}, ${Number(field.at.y.toFixed(3))})${field.data.rotation?`, rotated ${Number(field.data.rotation.toFixed(3))}°`:""}${field.data.hidden?", hidden":""}`,placeNote=field=>`place ${fieldAt(field)} by hand`;
@@ -4749,7 +4835,7 @@ const queueStatus=(hits,queued)=>{const sum=list=>list.reduce((total,hit)=>total
 const rejectionText=error=>String((error instanceof Error?error.message:error)??"unknown error").replace(/\.$/,"");
 // A hit as the GM would apply it: amount, target (named, with its UUID so the right document is damaged), part and kind of damage.
 function damageNote(hit) {
-  const struck=hit.personalBurst?"burst":hit.interior?"every interior component":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.rack?"cargo rack":hit.station?"satellite station":hit.carrier?`car-top carrier ${hit.side}`:hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
+  const struck=hit.personalBurst?"burst":hit.interior?"every interior component":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.rack?"cargo rack":hit.station?"satellite station":hit.carrier?`car-top carrier ${hit.side}`:hit.rider?"the cycle's rider":hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
   const kind=[hit.laser&&"laser",hit.flamethrower&&"flamethrower",hit.burst&&"burst weapon"].filter(Boolean);
   if(hit.dice?.length)kind.push(`dice ${hit.dice.join(", ")}`);
   if(hit.fireModifier)kind.push(`fire modifier ${hit.fireModifier}`);
@@ -4813,7 +4899,7 @@ function targetingInside(actor,source,weapon,state) {
   const first=tokenPose(source).pose,inside=[];
   for(const target of source.parent.tokens.contents) {
     if(target.id===source.id||!["vehicle","driver"].includes(target.actor?.type)||!state.participants.includes(target.actor.uuid)||(target.actor.type==="driver"&&target.actor.system.onFoot===false))continue;
-    const second=tokenPose(target).pose,range=Math.hypot(second.x-first.x,second.y-first.y);
+    const second=tokenPose(target).pose,range=climbRange(source,target,Math.hypot(second.x-first.x,second.y-first.y));
     if(range<=weapon.system.atadRange&&vehicleArc(first,second,weapon.system.mount,actor.system.design.body,{onSidecar:Boolean(weapon.system.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"}))inside.push({uuid:target.uuid,range,target});
   }
   return inside;
@@ -5228,13 +5314,82 @@ export function fixedObstaclePreview(actor,{tokenUuid,mode="obstacle",...selecti
     return {ready:true,text:rubble?`Ready: ${selected.type} collision with ${obstacle.name} (rubble, does not break) on the ${selected.sideName} facing at ${speed} mph; ${dice}.`:ditch?`Ready: falls into ${obstacle.name} (${obstacle.widthFeet} ft) and hits the far wall head-on with the ${selected.sideName} facing at ${speed} mph; ${dice}.`:obstacle.kind==="crashBarrier"?`Ready: ${selected.type} collision with ${obstacle.name} (crash barrier, does not break) on the ${selected.sideName} facing at ${speed} mph; ${dice}, halved${barrierRam}.`:`Ready: ${selected.type} collision with ${obstacle.name}${obstacle.wall?` (${ARENA_WALL_LABELS[obstacle.wall]}, ${obstacle.dp} DP, which a crash doesn't lower)`:""} on the ${selected.sideName} facing at ${speed} mph${selected.obstacleDmLabel?`, obstacle DM ${selected.obstacleDmLabel}`:""}; ${dice}${ram}.`};
   } catch(error) {return {ready:false,text:rejectionText(error)+"."};}
 }
-async function collideFixedObstacle(actor,payload,state,user,mode="obstacle") {
+// `automatic`: the game resolves it for a move that reached the obstacle, so the mover need not be the GM.
+async function collideFixedObstacle(actor,payload,state,user,mode="obstacle",{automatic=false,heading=null,surface=null}={}) {
   const watch={id:foundry.utils.randomID(),counts:new Map()};editWatches.add(watch);
-  try{return `${await resolveFixedObstacle(actor,payload,state,user,watch,mode)}${aloftNote(actor)}`;}
+  try{return `${await resolveFixedObstacle(actor,payload,state,user,watch,mode,automatic,{heading,surface})}${aloftNote(actor)}`;}
   finally{editWatches.delete(watch);}
 }
-async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
-  requireGM(user);
+// A move that drove into a fixed obstacle, wall or crash barrier (Classic p. 22; Sacha's rulings of 2026-12-25,
+// issue #22). The counter is put where it met the object, and the crash is resolved by the collision rules the
+// GM's control uses: head-on when it met the face at 45 degrees or steeper, a scrape when shallower. Head-on, or
+// through an object that breaks, the move ends there. A scrape along a face that holds turns the vehicle along the
+// face, and it finishes the move's distance along it. `outcome` is processZones's and is updated to where the
+// vehicle ends. Anything the rules refuse is left with the GM, with the reason.
+const OBSTACLE_SLIDE_CLEARANCE_PX=1;
+async function strikeObstacle(actor,token,path,outcome,state,user) {
+  const {regionId,name}=outcome.obstacle,at=outcome.end,shape={...tokenPose(token),pose:at};
+  // The way it travelled: the line from where the move began to where it met the object, which is not the way a
+  // drifting counter faces. A move that had not left its place uses its facing.
+  const dx=at.x-path[0].x,dy=at.y-path[0].y,heading=Math.hypot(dx,dy)>1e-6?((Math.atan2(dx,-dy)*180/Math.PI)%360+360)%360:travelHeadingOf(at,actor.system.speed);
+  const left=reason=>`${actor.name}, ${name}: ${reason}; the GM resolves it with the collision tools`;
+  let impact,region;
+  try {
+    region=fixedObstacleRegion(token,regionId);
+    if(!region)return {resolved:false,reports:[left("the obstacle could not be read for this counter")]};
+    impact=obstacleImpact(shape,heading,region.points);
+    await updatePose(token,at,shape.scale);
+  } catch(error) {return {resolved:false,reports:[left(`not resolved by the game (${rejectionText(error)})`)]};}
+  // The counter stands at the object. The move counts as settled there (its surface taken from that place) only once
+  // nothing is left for the GM to place: until then the halt stays recorded and the surface waits.
+  const settled=()=>Object.assign(outcome,{halted:null,end:at});
+  const speedBefore=actor.system.speed,crashBefore=JSON.stringify(actor.system.turnState?.crash??null),reports=[];
+  // The ground the vehicle has actually covered, for the scene-edge check: up to the object, then any slide.
+  const travelled=[path[0],at];
+  let surface=null;try{surface=surfaceReader(actor,token,{tokenPose})(at)??null;}catch{/* the recorded surface is used */}
+  try{reports.push((await collideFixedObstacle(actor,{tokenUuid:token.uuid,regionId,type:impact.type,side:impact.side??"auto"},state,user,"obstacle",{automatic:true,heading,surface})).replace(/ The GM positions the counter\.$/,"").replace(/\.$/,""));}
+  // A refusal for continued contact settles it: nothing is left for the GM's collision tools.
+  catch(error){const text=rejectionText(error),continued=/Continued contact is not a new collision/.test(text);if(continued)settled();return {resolved:continued,reports:[`${actor.name}, ${name}: the counter is placed where it met the obstacle; ${text}`]};}
+  const what=impact.type==="head-on"?`met at ${Math.round(impact.angle)} degrees to its face, head-on`:`met at ${Math.round(impact.angle)} degrees to its face, a scrape`;
+  reports.unshift(`${actor.name}, ${name}: ${what}; the counter is placed where it met the obstacle`);
+  // A scrape slides on only along a face still standing, at the speed kept, by a vehicle still under control.
+  let holds;try{holds=Boolean(fixedObstacleRegion(token,regionId));}catch{holds=true;}
+  if(impact.type!=="sideswipe"||!holds||actor.system.speed!==speedBefore||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){settled();return {resolved:true,reports,travelled};}
+  const rest=Math.hypot(path.at(-1).x-at.x,path.at(-1).y-at.y),[start,end]=slideAlongFace(shape,impact,rest,{clearance:OBSTACLE_SLIDE_CLEARANCE_PX/shape.scale,reversing:speedBefore<0});
+  const blocked=slideBlock(token,[start,end],region,state,shape);
+  if(blocked){reports.push(`${actor.name}: the slide along ${name} is not made (${blocked}); the GM places the counter`);return {resolved:true,reports,travelled};}
+  try {
+    await updatePose(token,end,shape.scale);
+    // Read back: a slide the counter did not make touches nothing along it.
+    const now=tokenPose(token).pose;
+    if(Math.hypot(now.x-end.x,now.y-end.y)>savedPositionTolerance(shape.scale)||Math.abs(((now.rotation-end.rotation)%360+540)%360-180)>1e-6)throw new Error("the counter did not move to the end of the slide");
+    const slid={};
+    const along=rest>0?await processZones(actor,token,[start,end],state,slid):[];
+    if(slid.halted||slid.end&&(slid.end.x!==end.x||slid.end.y!==end.y))await updatePose(token,slid.end,shape.scale);
+    Object.assign(outcome,{halted:slid.halted??null,end:slid.end??end});
+    // What the slide met may have changed the encounter (a mine gone off, a field's record): keep it.
+    if(rest>0)await saveEncounter(state);
+    const stop=slid.end??end;travelled.push(start,stop);
+    const went=rest>0?Math.hypot(stop.x-start.x,stop.y-start.y):0;
+    reports.push(`${actor.name} is turned along ${name} and slides ${Math.round(went*100)/100} in. along it`,...along);
+  } catch(error){
+    // Wherever the counter was left, the GM finishes the placement: the halt stays recorded.
+    try{outcome.end=tokenPose(token).pose;}catch{}
+    reports.push(`${actor.name}: the slide along ${name} was not finished (${rejectionText(error)}); the GM places the counter`);
+  }
+  return {resolved:true,reports,travelled};
+}
+// What stops a slide before it is made: the obstacle itself or another vehicle in the way. Null when clear.
+function slideBlock(token,slide,region,state,{length,width}) {
+  const samples=sampleMovementPath(slide);
+  if(samples.some(pose=>polygonsOverlapInterior(counterCorners(pose,length,width),region.points)))return "the obstacle is in the way";
+  try {
+    const other=vehiclesNear(token,state).find(entry=>!entry.airborne&&samples.some(pose=>overlaps(counterCorners(pose,length,width),counterCorners(entry.pose,entry.length,entry.width))));
+    return other?`${other.document.hidden?"another counter":other.name} is in the way`:null;
+  } catch(error){return rejectionText(error);}
+}
+async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automatic=false,moving={}) {
+  if(!automatic)requireGM(user);
   const ditch=mode==="ditch",rubble=mode==="rubble";
   // The encounter this command was validated against; the live setting must
   // still match it when the collision starts writing.
@@ -5244,6 +5399,10 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
   // Sacha's ruling of 2026-12-24 (#12): a crash barrier can't be broken. Like a ditch wall or rubble it takes no
   // damage and is not written; the vehicle takes half its crash damage.
   const barrier=!ditch&&!rubble&&obstacle.kind==="crashBarrier",immovable=ditch||rubble||barrier;
+  // A crash the game resolves for a player's own move is written by the GM whose client runs the command, as its
+  // other effects are. Checked before anything is written.
+  const writer=automatic?game.user:user;
+  if(!writer?.isGM)throw new Error(TERRAIN_GM_ONLY);
   watch.region=document?.uuid;
   // One guard for every write. The fingerprint covers every input the outcome
   // depends on, in parts: the token (identity, vehicle, pose, size, elevation,
@@ -5455,7 +5614,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
   try {
     // A ditch or rubble is not written: its far wall or the rubble takes no damage.
     if(!immovable&&!obstacle.wall)await commit("the obstacle's remaining DP was saved",["region"],async()=>{
-      await configureTerrainRegion(taggedDocument(document,watch.id),terrain,user,{confirm:false});
+      await configureTerrainRegion(taggedDocument(document,watch.id),terrain,writer,{confirm:false});
       const saved=document.toObject(true).flags?.[ID]?.terrain;
       if(terrain?saved?.kind!==terrain.kind||saved?.dp!==terrain.dp:saved!==undefined&&saved!==null)throw new Error(`${obstacle.name}: the obstacle's remaining DP did not save.`);
     },{region:regionAfter()});
@@ -5466,8 +5625,9 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
     if(stun.entries.some(entry=>entry.phases)){await applyRamConcussion(stun);completed="the concussion was applied";}
     // The control roll uses the speed before the collision (p. 20); the guard keeps it.
     // A crash travels the way the vehicle was moving: backwards when reversing.
-    const travelHeading=travelHeadingOf(shape.pose,initialSpeed);
-    await commit("the control roll",["handling"],vehicle=>applyControl(vehicle,result.hazard,2,state,travelHeading,{token:source}));
+    // A crash met in a move is checked on the way the vehicle was travelling and on the surface where it met the object.
+    const travelHeading=moving.heading??travelHeadingOf(shape.pose,initialSpeed);
+    await commit("the control roll",["handling"],vehicle=>applyControl(vehicle,result.hazard,2,state,travelHeading,{token:source,...(moving.surface?{surface:moving.surface}:{})}));
     // A sideswipe keeps its speed and writes nothing.
     // A stop records its time, as other stops do, so a full stationary turn is
     // recognised later; it also ends any pending T-stop or bootlegger.
@@ -5612,8 +5772,8 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   // A bursting charge becomes a grenade of its payload lying at its burst point, due at the end of this phase, so
   // its blast is rolled and queued once with the other grenades. Its id holds no random part: a retry adds nothing.
   if(shot.charge) {
-    const stamp=phaseStamp(state),level=levelOf(token);
-    const grenade={id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:charge`,actor:actor.uuid,scene:token.parent.id,...(level==null?{}:{level}),type:shot.charge,fuse:"timer",status:"landed",placed:true,activatedAt:stamp,landsAt:stamp,detonatesAt:stamp,position:{x:center.x,y:center.y},charge:weapon.id,...(chargeClearsOwnVehicle(shot.mount)?{clearOf:token.uuid}:{})};
+    const stamp=phaseStamp(state);
+    const grenade={id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:charge`,actor:actor.uuid,scene:token.parent.id,...levelRecord(token),type:shot.charge,fuse:"timer",status:"landed",placed:true,activatedAt:stamp,landsAt:stamp,detonatesAt:stamp,position:{x:center.x,y:center.y},charge:weapon.id,mount:shot.mount,own:token.uuid,...(chargeClearsOwnVehicle(shot.mount)?{clearOf:token.uuid}:{})};
     return {weapon,patch,cost:0,hits:[],fields:[],grenade,report:()=>`${actor.name}, ${weapon.name}: the charge on the ${shot.mount} goes off; its burst resolves at the end of this phase; ammunition ${weapon.system.ammunition.value}.`};
   }
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};
@@ -5676,8 +5836,8 @@ async function cloudBombBursts(state) {
     // People on foot: two dice in or touching the cloud, whatever stands between them and its centre; one die for
     // the others within the burst radius of its centre, unless something covers them as from any burst.
     const touching=token=>zoneDistance(tokenPose(token).pose,zone)<=0.125+1e-8;
-    const inCloud=exposedPedestrians(scene,state).filter(token=>fieldReachesLevel(zone.levels,levelOf(token))&&touching(token)).map(token=>({token,actor:token.actor.uuid,name:token.actor.name}));
-    const struck=new Set(inCloud.map(entry=>entry.actor)),nearby=burstVictims(scene,zone.pose,CLOUD_BOMB_BURST_RADIUS,state,{levels:zone.levels}).filter(entry=>!struck.has(entry.actor)&&!touching(entry.token));
+    const inCloud=exposedPedestrians(scene,state).filter(token=>fieldReachesLevel(zone.levels,levelOf(token))&&fieldReachesClimber(token,zone.data.kind,zone.levels)&&touching(token)).map(token=>({token,actor:token.actor.uuid,name:token.actor.name}));
+    const struck=new Set(inCloud.map(entry=>entry.actor)),nearby=burstVictims(scene,zone.pose,CLOUD_BOMB_BURST_RADIUS,state,{levels:zone.levels,height:CLOUD_DEPTH_FT}).filter(entry=>!struck.has(entry.actor)&&!(touching(entry.token)&&fieldReachesClimber(entry.token,zone.data.kind,zone.levels)));
     for(const {actor,name,inside} of [...inCloud.map(entry=>({...entry,inside:true})),...nearby.map(entry=>({...entry,inside:false}))]) {
       const formula=inside?CLOUD_BOMB_DAMAGE:"1d6",damage=await roll(formula);
       state.pending.push({actorUuid:actor,amount:damage.total,dice:damage.dice,personalBurst:true,cause:"bursting smoke cloud"});

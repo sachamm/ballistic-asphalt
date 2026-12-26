@@ -49,13 +49,16 @@ export function searchlightAttempt({mode,dice,modifiers={},night=false,smokeBetw
 // so a save that a hook changed is invalid for effects, for the once-per-turn
 // limit and for the command's report alike. Unrelated extra fields are ignored.
 export const SEARCHLIGHT_RECORD_FIELDS=Object.freeze(["turn","mode","operatorId","targetActorUuid","targetName","dice","total","required","tracked","blinded"]);
-const digestOf=record=>JSON.stringify(SEARCHLIGHT_RECORD_FIELDS.map(key=>record[key]??null));
+// `runs` (tinted windows, below) joins the digest only when a record carries it, so a record saved before it
+// existed keeps its digest.
+const digestOf=record=>JSON.stringify([...SEARCHLIGHT_RECORD_FIELDS.map(key=>record[key]??null),...(record.runs===undefined?[]:[record.runs])]);
 
 // The persisted per-turn record on the light. It lapses when the turn changes.
-export function searchlightRecord({attempt,turn,operatorId,targetActorUuid,targetName}) {
+export function searchlightRecord({attempt,turn,operatorId,targetActorUuid,targetName,runs}) {
   if(typeof turn!=="string"||!turn)throw new Error("Searchlight records need the encounter turn.");
   if(typeof targetActorUuid!=="string"||!targetActorUuid)throw new Error("Searchlight records need a target.");
-  const record={turn,mode:attempt.mode,operatorId:String(operatorId??""),targetActorUuid,targetName:String(targetName??""),dice:attempt.dice,total:attempt.total,required:attempt.required,tracked:attempt.tracked,blinded:attempt.blinded};
+  if(runs!==undefined&&(!Array.isArray(runs)||!runs.length||!runs.every(validRun)))throw new Error("A searchlight record's runs of light must each name a target and its first and last turn.");
+  const record={turn,mode:attempt.mode,operatorId:String(operatorId??""),targetActorUuid,targetName:String(targetName??""),dice:attempt.dice,total:attempt.total,required:attempt.required,tracked:attempt.tracked,blinded:attempt.blinded,...(runs===undefined?{}:{runs:runs.map(run=>({target:run.target,first:run.first,last:run.last}))})};
   return {...record,digest:digestOf(record)};
 }
 
@@ -77,6 +80,9 @@ export function searchlightStatus(record,{active=false,turn=""}={}) {
   return `${record.blinded?"blinded":record.tracked?"lit":"missed"} ${record.targetName} (${status})`;
 }
 
+// One run of light on one target, as a record keeps it: the turn it began and the last turn a light reached it.
+const validRun=run=>Boolean(run)&&typeof run==="object"&&typeof run.target==="string"&&run.target!==""&&Number.isSafeInteger(run.first)&&Number.isSafeInteger(run.last)&&run.first>=0&&run.first<=run.last;
+
 const activeRecord=(item,turn)=>{
   if(!workingSearchlight(item))return null;
   const record=system(item).searchlightState;
@@ -93,6 +99,55 @@ export function searchlightEffects(lights,{turn,targetActorUuid="",firerVehicleU
   };
 }
 
+// Tinted windows (Compendium 1990, p. 92): $500, no weight or space. Light on the vehicle darkens them. The light has
+// its full effect in the turn it first falls on the vehicle; from the next turn its occupants ignore it, and the
+// windows stay dark until five turns after the last light. While they are dark, the occupants' own night penalty is
+// 1 worse. Our readings are in docs/rules-sources.md.
+export const TINT_KIND="tintedWindows";
+export const TINT_HOLD_TURNS=5;
+export const TINT_NIGHT_PENALTY=-1;
+// Fitted and working: not packed as cargo, not on a sidecar, not destroyed.
+export const tintedWindowsFitted=items=>(items??[]).some(item=>system(item).kind===TINT_KIND&&system(item).location!=="cargo"&&!system(item).onSidecar&&(system(item).durability?.value??1)>0);
+// A record's turn key is the encounter's id and the turn number.
+const turnParts=key=>{const at=typeof key==="string"?key.lastIndexOf(":"):-1;return at>0&&/^\d+$/.test(key.slice(at+1))&&Number.isSafeInteger(Number(key.slice(at+1)))?{encounter:key.slice(0,at),turn:Number(key.slice(at+1))}:null;};
+// The runs of light that still count at `turn` of `encounter`, by target: for each the turn it began and the last
+// turn a light reached the target. A run ends when five turns pass without light. They are read from every
+// light's last saved record: each record carries the runs that counted when it was written (`runs`), so a light
+// that has since missed, turned to another target or been destroyed loses none of them. A record saved without
+// runs still tells of its own target.
+export function lightRuns(lights,{encounter,turn}={}) {
+  const runs=new Map();
+  if(typeof encounter!=="string"||!encounter||!Number.isSafeInteger(turn))return runs;
+  const join=({target,first,last})=>{
+    if(last>turn||turn>last+TINT_HOLD_TURNS)return;
+    const had=runs.get(target);
+    runs.set(target,had?{first:Math.min(had.first,first),last:Math.max(had.last,last)}:{first,last});
+  };
+  for(const item of lights??[]) {
+    const data=system(item),record=data.kind===SEARCHLIGHT_KIND?data.searchlightState:null,at=turnParts(record?.turn);
+    if(!at||at.encounter!==encounter||at.turn>turn||!validSearchlightRecord(record,record.turn))continue;
+    if(Array.isArray(record.runs))for(const run of record.runs){if(validRun(run)&&run.last<=at.turn)join(run);}
+    else if(record.tracked===true)join({target:record.targetActorUuid,first:at.turn,last:at.turn});
+  }
+  return runs;
+}
+// The run of light on one target that still counts, or null.
+export const lightExposure=(lights,{encounter,turn,targetActorUuid=""}={})=>targetActorUuid?lightRuns(lights,{encounter,turn}).get(targetActorUuid)??null:null;
+// The runs to save in a light's new record at `turn`: those still counting, and the target's own, begun or carried
+// on, when the light reaches it (`reached`). Undefined when there is none, so such a record is as it always was.
+export function runsToRecord(lights,{encounter,turn,targetActorUuid="",reached=false}={}) {
+  const runs=lightRuns(lights,{encounter,turn});
+  if(reached&&targetActorUuid)runs.set(targetActorUuid,{first:runs.get(targetActorUuid)?.first??turn,last:turn});
+  const list=[...runs].map(([target,run])=>({target,first:run.first,last:run.last})).sort((a,b)=>a.target<b.target?-1:a.target>b.target?1:0);
+  return list.length?list:undefined;
+}
+// Whether a vehicle's tinted windows are dark at `turn`: light fell on it in an earlier turn of a run still counting.
+export function windowsPolarized(items,lights,{encounter,turn,vehicleUuid=""}={}) {
+  if(!tintedWindowsFitted(items))return false;
+  const run=lightExposure(lights,{encounter,turn,targetActorUuid:vehicleUuid});
+  return Boolean(run)&&run.first<turn;
+}
+
 // Visibility adjustment for one attack. A tracked target removes the night
 // entry entirely, including the reduced -1 for night optics. Blindness affects
 // a character, so automatic fire (which ignores personal impairment) is exempt.
@@ -102,9 +157,12 @@ export const glowNight=night=>finite(night,"Night modifier")<-1?-1:0;
 // `flareLit`: the target is in a burning flare's light (Compendium 1990, p. 81), which cuts the entry to -1.
 // `areaLit`: an illumination shell lights the whole play area (Compendium 1990, p. 77), which removes the entry.
 // A target with more than one of these takes the mildest entry.
-export function searchlightVisibility({night=0,tracked=false,blinded=false,automatic=false,glowing=false,flareLit=false,areaLit=false}={}) {
+// `polarized`: the firer's own tinted windows are dark (Compendium 1990, p. 92): the blinding light is ignored and
+// whatever night entry is left is 1 worse. Like blindness it is the crew's, so automatic fire is exempt.
+export function searchlightVisibility({night=0,tracked=false,blinded=false,automatic=false,glowing=false,flareLit=false,areaLit=false,polarized=false}={}) {
   finite(night,"Night modifier");
-  return {night:tracked||areaLit?0:Math.max(glowing?glowNight(night):night,flareLit?flareNight(night):night),blinded:blinded&&!automatic?SEARCHLIGHT_BLINDED_PENALTY:0};
+  const dark=polarized&&!automatic,entry=tracked||areaLit?0:Math.max(glowing?glowNight(night):night,flareLit?flareNight(night):night);
+  return {night:dark&&entry<0?entry+TINT_NIGHT_PENALTY:entry,blinded:blinded&&!dark&&!automatic?SEARCHLIGHT_BLINDED_PENALTY:0};
 }
 
 // Shooting the light: its DP takes the damage. p. 59 does not route excess

@@ -138,9 +138,9 @@ test("twice the damage is shared evenly over the vehicle's places",()=>{
 
 test("the plan says when a die will decide a run-over",()=>{
   const input={type:"head-on",speedA:30,speedB:20,weightA:11050,weightB:3000},result=collisionResult(input);
-  const text=runOver=>collisionPlanText({nameA:"Coach",nameB:"Runabout",selected:{type:"head-on",derived:[],differences:[]},result,sideA:"front",sideB:"front",finalSpeedA:30,finalSpeedB:0,runOver});
-  assert.match(text({over:"B",hazard:3}),/One die decides whether Coach runs Runabout over: on 3 to 6 Runabout stops, takes twice its damage shared over the whole vehicle, and Coach drives over its counter with a D3 hazard added/);
-  assert.match(text({over:"A",hazard:1}),/whether Runabout runs Coach over/);
+  const text=runOver=>collisionPlanText({nameA:"Coach",nameB:"Hatchback",selected:{type:"head-on",derived:[],differences:[]},result,sideA:"front",sideB:"front",finalSpeedA:30,finalSpeedB:0,runOver});
+  assert.match(text({over:"B",hazard:3}),/One die decides whether Coach runs Hatchback over: on 3 to 6 Hatchback stops, takes twice its damage shared over the whole vehicle, and Coach drives over its counter with a D3 hazard added/);
+  assert.match(text({over:"A",hazard:1}),/whether Hatchback runs Coach over/);
   assert.doesNotMatch(text(null),/One die decides/);
 });
 
@@ -179,15 +179,15 @@ test("a car that rams the back half of a bus's side damages that half's armor",a
 
 test("a bus that meets a compact head-on runs it over on a 3: it stops, and twice its damage is shared out",async()=>{
   resetGameplay();canvas.scene=scene;
-  const big=coach(),runabout=small("Runabout","compact",1000,900,180);
+  const big=coach(),runabout=small("Hatchback","compact",1000,900,180);
   await command("build",big.record);await command("build",runabout.record);await command("start");
   big.record.system.speed=30;runabout.record.system.speed=20;
   const before=armor(runabout.record),busBefore=armor(big.record);
-  assert.match(collisionPreview(big.record,{tokenUuid:big.counter.uuid,targetUuid:runabout.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"}).text,/One die decides whether Coach runs Runabout over/);
+  assert.match(collisionPreview(big.record,{tokenUuid:big.counter.uuid,targetUuid:runabout.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"}).text,/One die decides whether Coach runs Hatchback over/);
   // The fixture's dice all show 3.
   const report=await command("collision",big.record,{tokenUuid:big.counter.uuid,targetUuid:runabout.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"});
   assert.match(report,/^head-on: 50 mph impact on facings front\/front/);
-  assert.match(report,/Run-over die 3: Runabout is run over\. It stops and takes twice its damage/);
+  assert.match(report,/Run-over die 3: Hatchback is run over\. It stops and takes twice its damage/);
   assert.match(report,/Coach drives on over its counter with a D3 hazard added/);
   assert.match(report,/The counters are left as they are/);
   assert.equal(runabout.record.system.speed,0);
@@ -201,7 +201,7 @@ test("a bus that meets a compact head-on runs it over on a 3: it stops, and twic
 
 test("on a 1 or 2 the same collision is an ordinary one",async()=>{
   resetGameplay();canvas.scene=scene;
-  const big=coach(),runabout=small("Runabout","compact",1000,900,180);
+  const big=coach(),runabout=small("Hatchback","compact",1000,900,180);
   await command("build",big.record);await command("build",runabout.record);await command("start");
   big.record.system.speed=30;runabout.record.system.speed=20;
   const Dice=globalThis.Roll;
@@ -221,7 +221,7 @@ test("on a 1 or 2 the same collision is an ordinary one",async()=>{
 test("a sideswipe between a bus and a compact rolls no run-over die",async()=>{
   resetGameplay();canvas.scene=scene;
   // Side by side, both heading north: the compact's right edge on the coach's left edge, level with its front half.
-  const big=coach(),runabout=small("Runabout","compact",950,1010,0);
+  const big=coach(),runabout=small("Hatchback","compact",950,1010,0);
   await command("build",big.record);await command("build",runabout.record);await command("start");
   big.record.system.speed=40;runabout.record.system.speed=20;
   const report=await command("collision",big.record,{tokenUuid:big.counter.uuid,targetUuid:runabout.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"});
@@ -281,7 +281,7 @@ test("a person on foot touching the back of a bus's left side is a hit on its ba
 
 test("a compact that drives head-on into a parked bus is not run over",async()=>{
   resetGameplay();canvas.scene=scene;
-  const big=coach(),runabout=small("Runabout","compact",1000,900,180);
+  const big=coach(),runabout=small("Hatchback","compact",1000,900,180);
   await command("build",big.record);await command("build",runabout.record);await command("start");
   runabout.record.system.speed=20;
   const payload={tokenUuid:runabout.counter.uuid,targetUuid:big.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"};
@@ -291,18 +291,18 @@ test("a compact that drives head-on into a parked bus is not run over",async()=>
 
 test("resolved from the small car's record, a moving bus still runs it over",async()=>{
   resetGameplay();canvas.scene=scene;
-  const big=coach(),runabout=small("Runabout","compact",1000,900,180);
+  const big=coach(),runabout=small("Hatchback","compact",1000,900,180);
   await command("build",big.record);await command("build",runabout.record);await command("start");
   big.record.system.speed=30;runabout.record.system.speed=20;
   const report=await command("collision",runabout.record,{tokenUuid:runabout.counter.uuid,targetUuid:big.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"});
-  assert.match(report,/Run-over die 3: Runabout is run over/);
+  assert.match(report,/Run-over die 3: Hatchback is run over/);
   assert.match(report,/Coach drives on over its counter with a D3 hazard added/);
   assert.equal(runabout.record.system.speed,0);
 });
 
 test("no run-over die is rolled for a bus that is falling",async()=>{
   resetGameplay();canvas.scene=scene;
-  const big=coach(),runabout=small("Runabout","compact",1000,900,180);
+  const big=coach(),runabout=small("Hatchback","compact",1000,900,180);
   await command("build",big.record);await command("build",runabout.record);await command("start");
   big.record.system.speed=30;runabout.record.system.speed=20;
   // An unreadable fall record counts as in the air.
@@ -313,7 +313,7 @@ test("no run-over die is rolled for a bus that is falling",async()=>{
 test("a bus touching the back of a compact at the same speed has no impact, so no run-over die",async()=>{
   resetGameplay();canvas.scene=scene;
   // The compact heads north just ahead of the coach's front.
-  const big=coach(),runabout=small("Runabout","compact",1000,900,0);
+  const big=coach(),runabout=small("Hatchback","compact",1000,900,0);
   await command("build",big.record);await command("build",runabout.record);await command("start");
   big.record.system.speed=20;runabout.record.system.speed=20;
   const payload={tokenUuid:big.counter.uuid,targetUuid:runabout.counter.uuid,type:"rear-end",sideA:"front",sideB:"rear"};

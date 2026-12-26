@@ -276,7 +276,8 @@ none, only the GM can make the roll.
 Set the **Height to climb** beside the grade to use climbing in an encounter.
 Someone on foot beside it then has **Climb up** and **Climb down** on their
 sheet, one check a turn, 3.75 ft for each success. A bad miss is a fall. The GM
-can put a climber on the ground at any time.
+can put a climber on the ground at any time. A vehicle or runner passes under a
+climber whose feet are above it, and hits a lower one.
 
 The GM can mark debris, obstacles, water, ditches, rubble and fixed obstacles
 with Foundry Regions. Draw a Region of any Foundry shape, or several shapes, as
@@ -455,6 +456,8 @@ beside it targets it and selects **Pick up fallen cycle** in **Vehicle doors,
 seats & ignition**. After 30 seconds it is upright and running, and anyone
 helpless on it is moved off. The helper can do nothing else meanwhile, but can
 select **Stop picking up the cycle**. A cycle that rolled can't be picked up.
+The GM can also put any stopped cycle down with **Mark cycle as fallen** on its
+sheet, and stand one up with **Clear edge landing, roll or fall**.
 
 To move a stopped cycle that nobody is on, stand beside it, target it and select
 **Walk cycle forward** or **Push cycle back** in phase 1. It moves one square and

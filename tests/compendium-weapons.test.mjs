@@ -99,7 +99,7 @@ test("the lists show them only in a world that allows the Compendium, marked wit
   assert.equal(searchEquipment().some(entry=>keys.includes(entry.value)),false);
   const shown=searchEquipment("","weapon",{allowed:allowedPublications({[BOOK]:true})}).filter(entry=>keys.includes(entry.value));
   assert.deepEqual(shown.map(entry=>entry.value).sort(),keys);
-  for(const entry of shown)assert.match(entry.label,/ · Compendium 1990$/);
+  for(const entry of shown)assert.match(entry.label,/ · Compendium 1990 p\. \d+$/);
   assert.equal(sourceLabel(sourceOf(PRESETS.scatterGun)),"Compendium, second edition (1990), p. 76");
 });
 
@@ -152,7 +152,7 @@ test("a portable launcher is equipped loaded, refilled by the rocket, and has no
 // maximum range decides.
 test("at 12 inches the heavy flame projector hits and the light one, past its 5 inches, cannot",async()=>{
   const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Flame car",p),b=vehicle("Target car",q);
-  game.actors.push(p,q,a,b);token(a,0,1200,0);const target=token(b,0,0,180);canvas.scene=scene;
+  game.actors.push(p,q,a,b);token(a,0,1250,0);const target=token(b,0,0,180);canvas.scene=scene;
   allow();
   await command("preset",a,{preset:"heavyFlame"});const heavy=a.items.at(-1);
   await command("preset",a,{preset:"lightFlame"});const light=a.items.at(-1);
@@ -171,7 +171,7 @@ test("at 12 inches the heavy flame projector hits and the light one, past its 5 
 
 test("a tripod around a Compendium weapon needs the publication allowed",async()=>{
   const person=driver("Tripod gunner");game.actors.push(person);
-  await assert.rejects(command("setupTripod",person,{preset:"lightFlame"}),/Light flame projector comes from Compendium, second edition \(1990\), which this world does not allow/);
+  await assert.rejects(command("setupTripod",person,{preset:"lightFlame"}),/Light flamethrower comes from Compendium, second edition \(1990\), which this world does not allow/);
   assert.equal(person.items.length,0);
   allow();
   await command("setupTripod",person,{preset:"lightFlame"});

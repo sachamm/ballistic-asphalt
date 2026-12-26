@@ -1,5 +1,9 @@
 # Rule sources and provenance
 
+Equipment names follow [the naming rule](licensing.md#names-shown-to-players). Sections written before 2026-12-26
+use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
+`module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
+
 ## Weapons that make a burning vehicle explode
 
 Classic (2014) p. 30 names them: any flamethrower, flaming oil jet, rocket or missile weapon, or anti-tank gun. The
@@ -1362,6 +1366,70 @@ Code: `fixedObstacleCollision`, `crashBarrierCollision` and
 `terrainRegionData` in `module/rules/terrain-scene.mjs`; the
 `obstacleCollision` command. Tests: `tests/fixed-obstacle-collision.test.mjs`,
 `tests/obstacle-preview.test.mjs`.
+
+### A move that drives into a fixed object: resolved by the game, December 25, 2026 (Issue #22)
+
+Source: Classic 2014 pp. 20-22 for the collision itself, as built above. What the vehicle does next follows
+Sacha's instruction and rulings.
+
+**Sacha's instruction, December 25, 2026.** Fixed obstacles on the ground are to work by very simple, intuitive
+physics, and the same is then to apply to vehicles in the air.
+
+**Sacha's rulings, December 25, 2026** (the three choices of the proposal, confirmed through the coordinating
+thread).
+- *Head-on or glancing is decided by angle.* A vehicle that meets the object's face at 45 degrees or steeper hits
+  it head-on. At a shallower angle it scrapes along it (a sideswipe).
+- *After breaking through, the move ends where the object stood for that phase.* From the next phase the vehicle
+  drives on at its new speed.
+- *A scrape along a face that holds turns the vehicle to lie along the face*, and it finishes that phase's move
+  along it, the way it was heading. While it stays touching, no new collision is charged (p. 20).
+
+**The four cases.**
+
+| The vehicle meets the object | The object holds | The object breaks |
+| --- | --- | --- |
+| Head-on | It stops at the object. | The object is gone; the vehicle is slowed (p. 21 table) and its move ends there. |
+| At a shallow angle | It keeps its speed, is turned along the face and slides on. | The object is gone; it keeps its speed and heading, and its move ends there. |
+
+**In the system.** When an ordinary move reaches a fixed obstacle, an arena wall or a crash barrier, the counter is
+put where it met the object and the collision is resolved at once by the same rules as the GM's control
+(`strikeObstacle` in `module/services/gameplay.mjs`). `obstacleImpact` in
+`module/rules/fixed-obstacle-collision.mjs` reads the angle, and `slideAlongFace` places a scraping counter.
+A player's own move resolves it; no GM is needed. The GM's control stays for corrections. Tests:
+`tests/obstacle-crash.test.mjs`.
+
+**Our readings, for Sacha to confirm or change** (P1 to P8).
+- P1. *The face met is the nearest one, and of faces as near as each other the one the vehicle is driving at.*
+  Where two such faces meet, as at a corner, the one squarer to its travel counts.
+- P2. *Exactly 45 degrees is head-on.*
+- P3. *The angle is taken from the way the vehicle travels*: the straight line from where the move began to where
+  it met the object. One backing up is judged by that line and hits with its back, and one drifting is judged by
+  its drift, not by the way it faces.
+- P4. *In a scrape the side of the counter toward the face is the side struck.*
+- P5. *The slide covers what was left of that move's distance*, measured straight from where the vehicle met the
+  object to where the move would have ended.
+- P6. *After the slide the counter lies beside the face with one pixel to spare*, so that driving on along the
+  wall next phase is not a new collision and steering into it again is.
+- P7. *A vehicle that loses control in the crash does not slide*: its crash result moves it.
+- P8. *A vehicle already recorded as touching the object is put back at the object and charged nothing* when its
+  move drives at it again (p. 20).
+
+**Limits.**
+- Only ordinary moves do this. A crash result's own movement that reaches an obstacle is still reported for the
+  GM's collision control, as is an obstacle reached after an earlier loss of control in the same move.
+- A maneuver's own control roll is made first, at the maneuver's speed. A vehicle that loses control in it is not
+  taken on into the obstacle by the game; the GM resolves that contact.
+- What the rules already refuse is still left to the GM, with the reason: damage that would pass a part outside
+  the armor, for one.
+- A slide that the obstacle's own outline or another vehicle would block is not made; the GM places the counter.
+  What the slide crosses (road fields, people on foot, other terrain) is resolved as for any move, and a second
+  fixed object met during the slide goes to the GM.
+- A special maneuver (a bootlegger or a sideways stop) whose first stage ends in a crash the game resolved is not
+  begun, and a controlled skid is not carried on: the crash ended the move.
+- The crash's control roll uses the way the vehicle was travelling and the surface where it met the object. The
+  scene's edges are checked only along the ground the vehicle actually covered.
+- A vehicle in the air is not covered yet: see "Hitting things while falling or jumping".
+- Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
 ### Collisions with a long counter, and running small vehicles over, December 25, 2026 (Issue #22)
 
@@ -3218,7 +3286,8 @@ expiry, blast range, wheel triggers and loaded construction values.
 Projected spikes use Classic (2014), p. 55. Aimed ground fire uses p. 26's ground
 target modifier and creates a half-inch spike field on a hit, with ordinary p. 32
 spike contact behavior. Coordinates are tabletop inches from the scene origin;
-the complete counter must fit inside the scene. A missed shot places no field.
+the complete counter must fit inside the scene. A missed shot lands astray: see
+"A missed shot at the ground".
 Direct tire shots receive both the ordinary tire targeting modifier and the
 weapon's additional -4 penalty, and queue one-die tire damage without damaging
 armor. Armor targets are rejected before ammunition is spent. Pedestrian targets
@@ -4903,8 +4972,8 @@ Rendered Classic pp. 27–28, 44–45 and 55 support individual pedestrian targe
 their three-point targeting penalty, prone/cover adjustments, phase-end injury
 and minimum one point on a successful weapon hit. The occupied quarter-inch
 square supplies the firing point. GM scene-cover choices distinguish open ground,
-prone rubble (five-point penalty), peeking from solid cover (two), and complete
-protection. Prone open-ground targets impose one additional point. Scene walls
+prone rubble (five-point penalty), peeking from solid cover (three, so -6 with the
+pedestrian's own), and complete protection. Prone open-ground targets impose one additional point. Scene walls
 and vehicle obstruction also retain their ordinary line-of-fire checks. Seated
 tokens cannot be selected as exposed pedestrian targets. Projected spikes apply
 their extra four-point direct-fire penalty, roll ordinary damage and create no
@@ -5036,7 +5105,8 @@ that distance on the fixed mount center line from the current vehicle pose,
 rather than tracking an aimed world point or choosing a tire. This is a declared
 implementation profile, not an additional published automatic-fire instruction.
 The normal ground modifier and actual hit roll determine whether a half-inch
-field is placed. A miss, wall/vehicle obstruction or off-scene destination spends
+field is placed on its square; a miss strays ("A missed shot at the ground").
+A wall/vehicle obstruction or off-scene destination spends
 the scheduled shot without placing a field. Unconfigured legacy automatic
 projectors skip with a report and can be switched off/reconfigured; they cannot
 block the phase or silently invent a firing distance. Turrets retain the ordinary
@@ -6286,19 +6356,23 @@ a 10 take them 11.25 ft up in three turns. A 3 then misses by 5: they fall 11.25
 This covers climbing falls only. Falling damage to people in general is still open (see "Explicit GM personal-fall
 amount").
 
-**Our readings, for Sacha to confirm or change.**
+**Sacha's rulings on the first version, December 25, 2026.**
+1. Someone knocked out part of the way up falls from the height reached, hurt as by a failed climb.
+2. A climber's lowest point, against a vehicle's height, decides whether they collide, and it counts for range, blasts,
+   fire and smoke. See "A climber's height" below.
+3. The readings below stand.
+
+**Our readings, all confirmed by Sacha on December 25, 2026.**
 - *The last climb* is shorter when the height isn't a multiple of 3.75 ft.
 - *Starting.* The climber stands, not sprinting, resting, carrying an obstacle or on stairs, and hasn't moved or fired
   this turn. A failure on the ground is never a fall.
-- *Part of the way up* they can't step, drop prone, board a vehicle or handle an obstacle. They may still fire in a turn
-  without a check.
+- *Part of the way up* they can't step, change pace or drop prone. They may still fire in a turn without a check.
 - *At the top* they may step about on what they climbed, and onto anything climbable of the same height that joins it.
-  Water, ditches and rubble on the ground don't affect those steps. Leaving it means climbing down. This is how a fence is crossed:
-  up, a step across, and down.
-- *Others.* Nobody runs into a climber from the ground, and a vehicle's path past one is reported for the GM instead of
-  being applied. Range, blasts, fire and smoke ignore the height.
-- *Knocked out.* Someone who passes out up there stays where they are until the GM decides. The GM's **Put on the ground**
-  takes any climber down without a roll or damage.
+  Each step passes over it and ends on it or at its edge, so nobody walks along its outside. A heavy arena wall stops
+  them, as on the ground. Water, ditches and rubble below don't affect those steps. Leaving it means climbing down. This
+  is how a fence is crossed: up, a step across, and down.
+- *Off the ground at all*, part of the way up or at the top, they can't board a vehicle, handle an obstacle or walk a cycle.
+- *The GM's* **Put on the ground** takes any climber down without a roll or damage.
 - *Between encounters* no height is kept.
 - *No height on the map* refuses the climb before any roll. A Region saved with only a grade keeps working for the plain
   check.
@@ -6307,7 +6381,59 @@ amount").
 movement and firing action, and any fall. The injury is queued in one save of the encounter, so it can't apply twice; if
 that save fails, the report tells the GM the amount to record.
 
-Pure rules: `module/rules/climbing.mjs`. Service: `module/services/climbing.mjs`. Tests: `tests/climbing.test.mjs`.
+#### Knocked out part of the way up
+
+They fall as soon as the command or phase end that knocked them out is done, and land prone. The dead land without a
+roll. Someone only stunned holds on, and someone at the top lies where they are. In a world saved before this rule, a
+climber already unconscious part of the way up falls after the next command. One save of the encounter records the fall
+and queues the injury; the landing is then written. If that write fails it is tried again after the next command, and
+nothing is rolled or applied twice.
+
+#### A climber's height
+
+Sacha's ruling 2 above. A climber's lowest point is the height they have climbed, over their counter's own elevation. They
+are 5 ft tall from there, as in lines of fire. Heights are compared only where someone is up a climb; everything else is
+as it was.
+
+- *Vehicles.* A vehicle on the ground hits a climber whose lowest point is below its top, exactly as it hits anyone on
+  foot. Otherwise it passes under, and the report says so. Its top is that of the side that is up: a vehicle rolling or
+  left on its side is as high as its counter is wide ("Hitting things while falling or jumping", reading 2), and a roll
+  makes its next quarter turn as it moves. That height
+  also counts for its explosion, for a blast that reaches it from a climber, and for whether it is in a climber's way. A
+  falling, jumping or vaulting vehicle hits a climber where their heights meet.
+- *Runners* are 5 ft tall, so they run into someone 3.75 ft up and pass under anyone higher. Walkers may pass under too.
+- *Smoke, gas and fire* reach 10 ft above the floor they lie on, as clouds do for lines of fire. That covers tear gas,
+  paint, burning oil, flame clouds and bursting smoke clouds. A climber is in one if their lowest point is below its top
+  and their head above its floor, by the elevation saved on their counter.
+- *Lines of fire* run to and from the climber's real height, through clouds or over them. The penalty for a higher
+  target and the limit on steep shots (p. 37) count it. A miss at or by a climber doesn't carry on, as it wasn't level.
+
+**Our readings where the rules had no height. Not yet confirmed.**
+- *Range* to or from a climber is the straight line between the two lowest points, at 15 ft to the inch. A steep shot's
+  limit still uses the distance on the map, as p. 37 does. A throw or launch by a climber is measured the same way, and
+  they can't set a grenade down on the ground by hand.
+- *Blasts.* A grenade, mine or exploding vehicle is on the ground, and its reach is measured in a straight line to the
+  nearest part of the climber, counting the elevation saved on the counter it came from or went off at. A mine
+  or cloud bomb on the road is at its level's floor. A missile that comes down short counts as on the ground under the climber. A burst on a climber, or
+  a grenade still in their hands, is at their lowest point, so people below may be out of its reach. An exploding vehicle and a bursting cloud are as tall as they are.
+- *What lies on the ground* (oil, spikes, mines, ice) does nothing to someone up a climb. A mine's burst still can.
+- *Hand to hand.* A blow, or a vehicle's blades in passing, needs the two heights to meet.
+- *Equipment laid down* (a tripod weapon, its battery or magazine, or a backpack) is worked and picked up only at the
+  height it was laid down at, and a tripod's gunshield covers only someone at that height. It can be laid down at the top
+  of a climb but not part of the way up. A live grenade on the ground is out of a climber's reach. As with a climber, no
+  height is kept after the encounter.
+- *Hit but awake*, a climber holds on.
+- *In the way.* A climb is refused, before any roll, if it would bring the climber into someone's space. After a fall
+  onto a person or a vehicle, anyone in the same space may step clear, or head away from its middle if one step
+  isn't enough.
+
+**Not changed.** Vehicles, people and walls between two others still block a shot or shield from a blast at any height,
+except that a turret fires over shorter vehicles (#37), and a climber counts as tall as they stand there.
+A thrown grenade still lands on the ground, not on top of what was climbed.
+
+Pure rules: `module/rules/climbing.mjs`. Services: `module/services/climbing.mjs` and
+`module/services/climb-height.mjs`. Tests: `tests/climbing.test.mjs`, `tests/climber-height.test.mjs` and
+`tests/climber-fire.test.mjs`.
 
 ## Contests of skill
 
@@ -8135,7 +8261,7 @@ Pure rules: `module/rules/missed-shots.mjs`. Scene side:
 **Pedestrians block the line of fire** (p. 25), as vehicles already did. This
 covers vehicle, hand and tripod weapons and area sweeps. Only on-foot
 participants of the encounter count.
-- The line is the one the system already traces for vehicles, center to center.
+- The line is the shot's own: see "Where a line of fire starts and ends".
 - A pedestrian's counter can overlap a vehicle's. One within the firing
   counter, or no nearer than the target's edge, blocks nothing.
 - The targets of one area sweep don't shield one another.
@@ -10393,7 +10519,8 @@ A discharger is a single charge fixed to the outside of one facing: 5 lb, no spa
 
 **Not built.**
 - The flame cloud discharger waits for flame clouds (step 7).
-- The flechette charge and the point-defense charge are grenades with their own burst rules and are not entered.
+- The flechette charge and the point-defense charge are grenades with their own burst rules and were not entered
+  here; both came later (the dart-burst and close-defense dischargers below).
 - Dischargers on a sidecar are refused. Corner mounts wait for corner mounts in general.
 - Larger vehicles than the system has now would hold more on their longer facings by the same rule.
 
@@ -11465,9 +11592,8 @@ within 2 inches, nothing else. The same cover applies: a vehicle or wall between
 - Its record keeps the kind of the smoke discharger with `burstCharge` set; nothing reads that kind when it fires.
 
 **Not built.**
-- The point-defense charge (p. 85): 1d in a 1 inch burst, half to tires and vehicle parts, the firing vehicle's
-  armor included. The page does not say what the burst does to other vehicles' armor or how the halves round, and
-  no burst here damages vehicle parts by halves. Left for Sacha's reading.
+- The point-defense charge (p. 85) was left for Sacha's reading. It came later as the close-defense discharger;
+  see its section below.
 
 Tests: `tests/dart-discharger.test.mjs`.
 
@@ -12223,6 +12349,8 @@ jump meets them. A falling or vaulting vehicle hits those whose height it is at,
 on. People a jump's path crosses are named for the GM until the height of a jump is ruled. See "Hitting things while
 falling or jumping".
 
+**Someone up a climb** is hit only if their lowest point is below the vehicle's top; see "A climber's height".
+
 **Left to the GM, with a message.** A person in cover; a person already under the counter when the move begins; a
 person a jump's path crosses; anyone past the point where control was lost. The GM's vehicle
 collision control now takes a person on foot as its target and resolves the same hit. The GM also moves the person's
@@ -12265,6 +12393,23 @@ damaged such that it can't be ridden, which a roll will do".
 **Left to the GM.** Anything else that would knock a cycle over, and what a fallen cycle's weapons can bear on. The GM
 can stand a cycle up at once with **Clear edge landing, roll or fall**.
 
+**The GM marks a cycle as fallen.** *Sacha's ruling, December 25, 2026 (question 72):* the GM can mark any cycle as
+fallen, or clear the mark. The GM's **Mark cycle as fallen** control saves exactly what a fall saves, so the refusals,
+the 30-turn pick-up and the clear control treat it the same.
+
+*The coordinator's readings, not Sacha's words.*
+- Cycles only. "Any cycle" includes one with a sidecar and one with a conscious rider aboard.
+- It is refused, with the reason, for a cycle that is moving, is already fallen, or has rolled or landed upside down.
+- Marking does no damage and stops the engine, as falling does. A conscious rider stays aboard and gets off in the
+  usual way; the pick-up can't start until they have.
+
+*Our choices.*
+- A destroyed cycle and one off the ground (in a jump or fall) are refused too, and so is one whose crash is still
+  being resolved, since a roll would leave it unrideable.
+- The control works outside an encounter, like the clear control.
+- A cycle the GM stood up can be marked again.
+- The sheet shows the control to the GM for any cycle the mark could apply to once it is stopped and on the ground.
+
 **How it is saved.** One write records the fall under its own id, and one stands the cycle up and restarts it. A repeated
 phase end finds either already done. The fall is kept across a new encounter's start. Saved worlds need no change.
 
@@ -12288,7 +12433,7 @@ damage modifier at 1/5. It leaves out how one starts, its type and its speed.
 **Example.** Two people running at each other at 12.5 mph meet at 25 mph, so one die is rolled: a 5 or 6 costs each of
 them 1 point. At 17.5 mph each it is 35 mph and two dice.
 
-**Our readings, for Sacha to confirm or change.**
+**Our readings, all confirmed by Sacha on December 25, 2026.**
 - *Direction.* A person has no facing, so the way they are going is that of their last step, if it was within the last
   five phases and they haven't stopped, fired or finished moving since. Someone who can't move now (unconscious,
   resting, getting up, boarding or busy with a task) counts as standing still. Within 45 degrees of the runner's own way is
@@ -12298,7 +12443,8 @@ them 1 point. At 17.5 mph each it is 35 mph and two dice.
 - *Staying in contact.* As on p. 20, two people still beside each other after a collision don't collide again. That ends
   at the end of a phase in which they have parted.
 - *Who.* Anyone alive on foot in the encounter, lying down or unconscious included. The step stays refused into a dead
-  person, someone in complete cover or peeking, and someone outside the encounter.
+  person, someone in complete cover or peeking, and someone outside the encounter. Someone up a climb is hit only if
+  their lowest point is below the runner's 5 ft ("A climber's height").
 - *Not running.* Someone carrying an obstacle, and a step through rubble.
 - *Deep water* halves the speeds counted, as it does the movement.
 - If a step reaches several people, the first one reached is hit.
@@ -12741,10 +12887,48 @@ angle corrected, D1 for each 15 degrees, so D6 for a full 90.
 Pure rules: `module/rules/special-movement.mjs` (`turnIntoSkid`), planned by `module/rules/move-plan.mjs`. Tests:
 `tests/crash-endings.test.mjs`.
 
-## Point-defense charge: rounding (issue #27)
+## Close-defense discharger (Compendium, second edition, 1990, p. 85; issue #27)
 
-Sacha's ruling, December 25, 2026: where the point-defense charge halves a number, the half rounds up. How it
-treats armor is not yet answered, so the charge is not built.
+Read from the page image. Hidden in a world until its GM allows the publication. Name ours; the page calls it a
+point-defense charge.
+
+| Key | Our name | Price | Weight | Space | Page |
+| --- | --- | --- | --- | --- | --- |
+| `closeDefenseDischarger` | Close-defense discharger | $100 | 5 lb | none | 85 |
+
+**Sacha's rulings, December 25, 2026.** Where the charge halves a number, the half rounds up. Armor takes the
+whole die; only tires and vehicle parts take half.
+
+**The rule.** It is a discharger like the others: one shot, fixed to one facing, counted against that facing's
+limit, knocked off when the facing is hit. Fired, it lays no field. Its charge bursts where the dart-burst
+discharger's does and at the same time, the end of the phase it is fired in (`burstCharge: "closeDefense"`;
+`BURST_CHARGES` in `module/rules/dischargers.mjs`). One die is rolled for the burst
+(`closeDefense` in `module/rules/grenade-payloads.mjs`; `blast` in `module/services/grenades.mjs`):
+
+- Each person on foot within 1 inch takes the die.
+- Each vehicle within 1 inch takes the die on the armor of the side facing the burst. Half of what gets past
+  that armor goes on to the parts inside (`partScale` on the hit; `vehicleHitPlan` in
+  `module/services/gameplay.mjs`).
+- Each tire within 1 inch takes half the die.
+- The vehicle that fired it takes the die on the armor of the facing the charge was on. Its own tires are left
+  out, unless the charge was on the underbody; then each of its tires within 1 inch takes half.
+- A vehicle or wall between the burst and a target shields it, as for a grenade.
+
+**How it is stored.** The charge is a blast payload of its own that no hand grenade or launcher round can carry
+(`chargeOnly`; `HAND_GRENADE_BLASTS`). Nothing saved changes: vehicles, grenades and charges already in a world
+are read as before.
+
+**Readings, for Sacha to confirm.**
+1. What gets past the armor is halved once, before anything inside is struck, so a crew member reached through
+   the armor takes from the halved amount too. What is left after the parts goes on to the far armor as it is.
+2. A cycle within 1 inch is struck as a vehicle. Its exposed rider is not also struck as a person on foot; the
+   page names riders only for the dart charge.
+3. A charge on the top strikes the top armor and no tire.
+4. A fixed obstacle with DP or a building wall within 1 inch takes the die, as from a fragmentation grenade.
+5. Metal armor loses a point on a die of 5 or 6, as from any other burst.
+6. The burst point and the timing are the dart-burst discharger's (see its decisions above).
+
+Tests: `tests/close-defense-discharger.test.mjs`.
 
 ## Spike plates (Compendium, second edition, 1990, p. 80; issue #27)
 
@@ -12753,7 +12937,7 @@ Read from the page image. A plate of spikes carried under a vehicle and dropped 
 | Key | Our name | Price | Weight | Spaces | DP | Page |
 | --- | --- | --- | --- | --- | --- | --- |
 | `spikePlate` | Underbody spike plate | $200 | 50 lb | 1 | 4 | 80 |
-| `fakeSpikePlate` | Dummy underbody spike plate | $50 | 10 lb | 1 | 1 | 80 |
+| `fakeSpikePlate` | Fake underbody spike plate | $50 | 10 lb | 1 | 1 | 80 |
 
 - **Dropping it** is a firing action. The plate is a half-inch square counter centred under the vehicle that drops
   it (`aimDrop` in `module/services/gameplay.mjs`). That vehicle is not harmed by it as it drives off.
@@ -12812,7 +12996,125 @@ driver sits inside a body rather than astride. A sidecar has no driver, so it ha
 Saved worlds load as before: one new design field, blank (which means left) by default, and two new fields in the build
 record. Nothing is migrated. Tests: `tests/driver-side.test.mjs` and `tests/refit-followups.test.mjs`.
 
+## Small targets and hazards in a shot (Classic 2014 pp. 15, 26-28; issue #34)
+
+Read from the page images. **Sacha's rulings, December 25, 2026,** on questions the rules check raised in its firing group.
+
+**Head up behind cover (p. 27): -6.** Someone wholly behind solid cover with their head up to fire is shot at at -6 in
+all: the pedestrian's -3 and 3 more for the GM's "peeking" mark, which was 2. Lying down or standing makes no
+difference. A melee strike is not a shot and keeps its -2.
+
+**A hazard costs the shot its difficulty (pp. 27-28).** A hazard the vehicle meets comes off every shot fired from it
+later in the same phase, as a maneuver's difficulty already did. This covers vehicle, hand and tripod weapons, area
+sweeps, grenades thrown or launched from aboard, and searchlights. The report shows it as `hazard`.
+- The difficulty is the one the control roll used: road conditions add to it and heavy-duty shock absorbers take from it.
+- Debris, obstacles, curbs, collisions, tire losses, jump landings and a hazard the GM enters all count.
+- Damage from the phase's own fire doesn't: page 25 applies all of a phase's fire together at its end, after the shots.
+- *Our readings, open for Sacha:* two hazards in one phase add up, and a hazard adds to a maneuver, since page 26 makes
+  all the modifiers cumulative. As for maneuvers, it counts for everyone firing from the vehicle, not only the driver.
+
+**A cycle's rider as a target (p. 27): -3, from the side only.** The attack forms for vehicle, hand and tripod weapons
+have a "Cycle rider" target part. It needs the cycle's left or right facing with the firer in that side's arc. The cycle's size (-2 from the side)
+counts too, as in the page's own example of a cycle's tire.
+- A hit strikes the rider with no roll on the side table (p. 26). What is left over can still reach a sidecar on the
+  far side, and the hit is a hazard for the cycle by its damage, as when the table picks the driver.
+- A shot at the rider isn't split with a sidecar on the near side, as one at a tire isn't.
+- *Our readings, open for Sacha:* a rider is a person, so a hand weapon does its full damage even if it can't hurt a
+  vehicle, and the automatic hit on a parked vehicle at point-blank range doesn't apply. Antipersonnel rounds don't
+  double, since that is for people on foot. A trike has no rider to aim at: its driver sits inside.
+- A lamppost (-6) and a building (+10) wait for the buildings work.
+
+Saved worlds load as before. A vehicle's turn state gains a `hazard` note with its phase, and it means nothing in any
+other phase. Rules: `module/rules/handling.mjs`, `module/rules/pedestrians.mjs` and `module/rules/combat.mjs`.
+Tests: `tests/shot-rulings.test.mjs`.
+
+## Where a line of fire starts and ends (Classic 2014 p. 25; issue #34)
+
+Read from the page image. **Sacha's ruling, December 25, 2026:** follow the book. Until then every line ran from the
+middle of the firing counter to the middle of the target's.
+
+**Start.** A turret weapon fires from the middle of its counter. Any other vehicle weapon fires from the middle of the
+side it is mounted on. On a long vehicle each half of a side has its own middle (Compendium 1990 pp. 59, 64). A hand or
+tripod weapon fired from aboard starts at the side it is fired through. A cycle's driver and a person on foot fire from
+their own middle.
+
+**End.** Any part of the target's counter that is in the weapon's arc and that nothing hides. The system tries the
+target's middle first, then points a quarter inch apart or less over the whole counter, corners included, the nearest to the middle
+first. The first free line is the shot. A line that costs something (firing over a lower vehicle at -2, or beyond the
+weapon's range) is used only when no other is free. A target is refused only when every part is.
+
+- The range, the clouds crossed, walls, a miss that carries on, a burst's place and a flamethrower's smoke all follow
+  this line. A front weapon's range is therefore half an inch shorter on a car than before.
+- The arc is still drawn from the middle of the firing counter, as the page's picture has it. Which side of the target
+  is struck, and the -2 for a side out of its arc, still go by the two middles.
+- An unaimed shot runs straight out from the middle of the weapon's side and strikes what it meets there. Automatic
+  projected spikes land at their set distance from that side.
+- A guided missile starts from the weapon's side. In flight it keeps one line, to the target's middle.
+- Launched grenades start at the launcher's side too. Thrown grenades and searchlights are not weapons on a side and
+  keep the counter's middle, and so does automatic targeting's watch distance (Compendium 1990 p. 87).
+- *Our reading, open for Sacha:* the range ends at the point aimed at, so usually the target's middle. The page does
+  not say which part of the target to measure to.
+
+Nothing saved changes. Rules: `module/rules/line-of-fire.mjs` and `module/rules/shot-conditions.mjs`.
+Tests: `tests/line-of-fire.test.mjs`.
+
+## A missed shot at the ground (Classic 2014 pp. 27, 34-35; issue #34)
+
+Read from the page images. **Sacha's ruling, December 25, 2026:** it strays as a grenade does. Until then it landed
+nowhere.
+
+Projected spikes that miss their square, aimed or automatic, roll on the grenade direction and distance tables, with a
+separate distance roll for each way they are off. The spike counter goes where they land. How far depends on how much
+the roll missed by. The grenade limits hold: never behind the weapon, and two squares at most for a square under an
+inch away.
+
+- A natural 2 always misses. It strays by the table's row for a miss by one when its total would have been enough.
+- The oil and paint bag launchers and the mine thrower keep their own printed rule for a miss (Compendium 1990 p. 77):
+  nothing is laid.
+- *Our readings, open for Sacha:* the page speaks of ground near an enemy; the system strays every missed ground shot.
+  Spikes that would come down off the scene, or with a wall, a vehicle or a person in the way, leave no counter.
+- Burst weapons can't be aimed at the ground yet, so there is nothing of theirs to stray.
+
+Rules: `module/rules/grenades.mjs`. Tests: `tests/ground-scatter.test.mjs`.
+
 ## A sidecar's top armor (Classic 2014 p. 52; issue #34)
 
 Page 52 likens a sidecar to a small car without a top, and its next sentence gives it armor in all six of the normal
 places. **Sacha's ruling, December 25, 2026:** six places, top included, as built. No code change.
+
+## Light-reactive tinted windows (Compendium, second edition, 1990, p. 92; issue #27)
+
+Read from the page image. Hidden in a world until its GM allows the publication. Name ours.
+
+| Key | Our name | Price | Weight | Space | Page |
+| --- | --- | --- | --- | --- | --- |
+| `tintedWindows` | Light-reactive tinted windows | $500 | none | none | 92 |
+
+**The rule.** A searchlight has its full effect on the vehicle in the first turn its light falls there. From the
+next turn the windows are dark and the occupants ignore the light: they are not blinded, so their fire does not
+take the blinded penalty and the driver's maneuvers are not harder. The windows stay dark until five turns after
+the last light. While they are dark, the occupants' own penalty for firing at night is 1 worse
+(`windowsPolarized`, `searchlightVisibility` in `module/rules/searchlights.mjs`; `tintPolarized`,
+`searchlightConditions`, `crewBlinded` in `module/services/searchlights.mjs`).
+
+**How it is stored.** Nothing new is written to the vehicle with the windows. A light already saves one record
+each turn it is used. That record now also lists the runs of light that still count, one for each target: the turn
+the run began and the last turn a light reached the target (`runs`; `runsToRecord`). A light that misses, or turns
+to another target, carries the earlier runs on in its new record, so none is lost. The windows' state is read from
+the lights' last records (`lightRuns`, `lightExposure`). The list joins the record's digest only when present, so
+records saved before it stay valid; such a record tells of its own target only.
+
+**Readings, for Sacha to confirm.**
+1. Any light that reaches the vehicle darkens the windows, a tracking light as much as a blinding one. The page
+   says "exposure" without naming the blinding use.
+2. A vehicle lit by a searchlight is still lit for those shooting at it: the windows help only the occupants.
+3. The extra 1 at night applies only where the occupants' shot has a night penalty left. A target that is itself
+   lit by a searchlight or an illumination shell draws none, so there is nothing to make worse. Automatic fire is
+   not the crew's and is exempt, as it is from blinding.
+4. The five turns are counted from the last turn a light reached the vehicle, so the windows are dark through the
+   fifth turn after it and clear in the sixth. Light within those turns continues the run and never blinds.
+5. Any vehicle may have them, cycles included; the page names no body. They have 1 DP, as other gear with none
+   printed, and do nothing packed as cargo or fitted to a sidecar.
+6. They protect the occupants from searchlights only. Flash grenades and other blinding are unchanged.
+
+Tests: `tests/tinted-windows.test.mjs`.

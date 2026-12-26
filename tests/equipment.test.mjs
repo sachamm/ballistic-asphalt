@@ -44,10 +44,10 @@ test("roll frame construction follows family facings and bare metal armor weight
 
 const classic=preset=>preset.flags["ballistic-asphalt"].source.publication==="classic-2014";
 test("equipment search combines words and kind while separating components",()=>{
-  assert.deepEqual(searchEquipment("  FOUR-die   BEAM ","weapon").map(choice=>choice.value),["heavyLaser","infraredHeavyLaser"]);
+  assert.deepEqual(searchEquipment("  HEAVY   Laser ","weapon").map(choice=>choice.value),["heavyLaser","infraredHeavyLaser"]);
   assert.equal(searchEquipment("laser").length,8);
-  assert.equal(searchEquipment("beam","component").length,0);
-  assert.deepEqual(searchEquipment("enhanced","component").map(choice=>choice.value),["improvedExtinguisher"]);
+  assert.equal(searchEquipment("machine","component").length,0);
+  assert.deepEqual(searchEquipment("improved","component").map(choice=>choice.value),["improvedExtinguisher"]);
   assert.equal(searchEquipment("does not exist").length,0);
   // Without a world's choices only Classic is listed; with every publication allowed, the whole table.
   assert.equal(searchEquipment().length,Object.values(INSTALLABLE_PRESETS).filter(classic).length);
