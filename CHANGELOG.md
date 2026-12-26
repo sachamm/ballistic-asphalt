@@ -83,6 +83,11 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- Vehicles can connect an anti-theft system to one-shot dischargers.
+  Opening a door from outside or boarding can set them off while the
+  motor is stopped. The GM can record other intrusions. A mechanic can
+  attempt to disarm the system without the key between encounters.
+
 - A laser sensor can now raise or conceal a pop-up turret and raise or
   retract paired wheelguards. Choose each position before the encounter.
   The mechanisms move in five phases without using a crew action.

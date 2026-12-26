@@ -12048,6 +12048,36 @@ and guided rockets is worked out exactly as before.
 
 Tests: `tests/laser-guidance.test.mjs`.
 
+## Anti-theft system (issue #27, December 26, 2026)
+
+Compendium 1990 p. 87 puts the controller at $1,000 with no added weight or
+space. Buy its dischargers separately under p. 85. We use one point for the
+controller's working state. Connect one or more installed charges before
+building or arming. A refitted controller starts off with its wiring cleared.
+
+- An owner or GM represents someone with the key or combination. The sheet
+  stores only the armed setting and item IDs. A running motor suspends the
+  response even at a standstill. Ignition defaults to running. Switch it
+  off to protect a parked vehicle. A dead
+  power unit or stalled engine does not suppress the controller.
+- An accepted attempt to open a door from outside or board through an open
+  door triggers the armed system. Normal permission, position and timing
+  checks still apply. The GM can record other entry attempts, forced doors
+  or equipment dismantling on the encounter counter. Those controls resolve
+  the alarm alone. They grant no access and remove no parts.
+- Each surviving loaded charge fires once from its own mount, even if two
+  controllers share it. Use the regular field or phase-end burst procedure.
+  No crew action is spent on the response. A charge already committed to
+  automatic fire stays on its schedule.
+- For disarming without the key, use the Very Hard Mechanic job (Classic
+  2014 p. 41) between encounters. Record time on either outcome. Failure
+  leaves the setting alone. Resolve forced dismantling in an encounter.
+  Routine workshop removal requires any live protection to be switched off
+  or suspended first.
+
+Tests cover entry, dischargers, service, permissions and saved equipment in
+`tests/anti-theft.test.mjs` and `tests/catalogue-round-trip.test.mjs`.
+
 ## Laser response sensors (issue #27, December 26, 2026)
 
 The 1990 Compendium image on p. 86 gives a price of $100 per sensor and
