@@ -23,7 +23,10 @@ export class FightAwards extends HandlebarsApplicationMixin(ApplicationV2) {
     if(!game.user?.isGM){ui.notifications?.warn("Only the GM records what a fight earned.");return null;}
     const reports=fightReports();if(!reports.length){ui.notifications?.info("No finished fight has awards waiting.");return null;}
     const app=foundry.applications.instances?.get(ID)??new FightAwards();
-    app.fight=reports.some(entry=>entry.id===fight)?fight:reports.at(-1).id;
+    for(const id of drafts.keys())if(!reports.some(entry=>entry.id===id))drafts.delete(id);
+    const chosen=reports.some(entry=>entry.id===fight)?fight:reports.at(-1).id;
+    if(app.fight!==chosen)app.openPeople=new Set();
+    app.fight=chosen;
     app.render({force:true});return app;
   }
 

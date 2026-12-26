@@ -79,6 +79,40 @@ test("the form shows the corrections and reads them back",()=>{
   assert.throws(()=>correctionsFrom(facts,{"table.0":"1.5"}),/whole number/);
 });
 
+test("a recorded result with no credit stays so, and only the GM gives it to the last foe that struck",()=>{
+  const facts=report();facts.vehicles[1].out={reason:"abandoned",by:null};
+  assert.equal(row(proposeAwards(facts),"ann").kills,0);
+  assert.equal(row(proposeAwards(facts,change(facts,edit=>{edit.vehicles[1].by="A";})),"ann").kills,1);
+});
+
+test("what is left to salvage follows the corrected result",()=>{
+  const salvage=(facts,result)=>row(proposeAwards(facts,change(facts,edit=>{edit.vehicles[1].result=result;})),"ann").lines.some(line=>line.key==="salvage");
+  assert.deepEqual([salvage(report(),"helpless"),salvage(report(),"destroyed")],[true,false]);
+  const wreck=report();wreck.vehicles[1].out.reason="destroyed";wreck.vehicles[1].salvageable=false;
+  assert.deepEqual([salvage(wreck,"destroyed"),salvage(wreck,"surrendered")],[false,true]);
+});
+
+test("a skill picked before its amount stays picked and awards nothing",()=>{
+  const facts=report(),read=correctionsFrom(facts,{"adjust.0.specific":0,"adjust.0.skill":"gunnery"});
+  assert.equal(fightAwardsView(facts,read).people[0].adjust.skills.find(entry=>entry.selected).value,"gunnery");
+  assert.deepEqual(row(proposeAwards(facts,read),"ann").totals,row(proposeAwards(facts),"ann").totals);
+});
+
+test("leaving out the kill that made an ace takes the ace away",()=>{
+  const facts=report();facts.people[0].kills=4;
+  const lines=row(proposeAwards(facts),"ann").lines;assert.ok(lines.some(line=>line.key==="ace"));
+  const without=row(proposeAwards(facts,{dropped:[{person:"ann",ref:lines.find(line=>line.key==="kill").ref}]}),"ann");
+  assert.ok(!without.lines.some(line=>line.key==="ace"));assert.equal(without.kills,0);
+});
+
+test("a crew follows its vehicle's corrected side, and one member can be given another",()=>{
+  const facts=report();for(const [index,side] of ["friendly","hostile"].entries()){facts.vehicles[index].side=side;facts.people[index].side=side;facts.people[index].ride=facts.vehicles[index].id;}
+  const read=correctionsFrom(facts,{"vehicle.0.side":"red"});
+  assert.equal(fightAwardsView(facts,read).people[0].side,"","shown as their vehicle's");
+  assert.equal(proposeAwards(facts,read).winner,"red");assert.equal(row(proposeAwards(facts,read),"ann").winner,true);
+  assert.equal(row(proposeAwards(facts,correctionsFrom(facts,{"vehicle.0.side":"red","person.0.side":"friendly"})),"ann").winner,false);
+});
+
 test("every field the window reads is in its template, and the sheet offers the window",()=>{
   const template=readFileSync(new URL("../templates/fight-awards.hbs",import.meta.url),"utf8"),sheet=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   for(const name of ["kind","seen","chance","fight","vehicle.{{index}}.side","vehicle.{{index}}.result","vehicle.{{index}}.by","person.{{index}}.side","person.{{index}}.fate","person.{{index}}.result","person.{{index}}.by","keep.{{../index}}.{{ref}}","judged.{{../index}}.{{key}}","table.{{index}}","adjust.{{index}}.prestige","adjust.{{index}}.general","adjust.{{index}}.specific","adjust.{{index}}.skill"])assert.ok(template.includes(`name="${name}"`),name);

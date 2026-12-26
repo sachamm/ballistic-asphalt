@@ -40,7 +40,7 @@ import {garageToolsNote} from "../rules/refit-access.mjs";
 import {pedestrianTerrainAt} from "../rules/pedestrian-water.mjs";
 import {adjustServiceFunds,withFundsScope,assertCommandFresh} from "./funds.mjs";
 import {recordingFight,noteAttack,noteStruck,noteQueued,noteDiscarded,vehicleSource,noteCrewDie,fightToReport} from "./fight-record.mjs";
-import {recordFightAwards,dropFightReport} from "./fight-awards.mjs";
+import {recordFightAwards,dropFightReport,fightReports} from "./fight-awards.mjs";
 import {configureMagazines} from "./ammunition.mjs";
 import {loadRounds} from "./mixed-loads.mjs";
 import {ammunitionSupply,consumeAmmunition,firingRound} from "../rules/ammunition.mjs";
@@ -3130,7 +3130,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
   if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
   if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
-  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);const report=fightToReport(state);if(report)noteCrewDie((await roll("1d6")).total);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();const markers=await clearLightMarkers(state);if(report)Hooks.callAll?.(`${ID}.fightEnded`,state.id);return ["Encounter ended.",...(report?["The GM can now check and record what the fight earned."]:[]),...recovery.map(entry=>entry.reason),...(markers?[markers]:[])].join(" ");}
+  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);if(fightToReport(state))noteCrewDie((await roll("1d6")).total);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();const markers=await clearLightMarkers(state);const report=fightReports().some(entry=>entry.id===state.id);if(report)Hooks.callAll?.(`${ID}.fightEnded`,state.id);return ["Encounter ended.",...(report?["The GM can now check and record what the fight earned."]:[]),...recovery.map(entry=>entry.reason),...(markers?[markers]:[])].join(" ");}
   if(action==="recordFightAwards")return recordFightAwards(payload,user);
   if(action==="dropFightReport")return dropFightReport(payload,user);
   // While a saved phase-end step waits on the advance, the old phase is over:

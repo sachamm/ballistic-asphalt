@@ -2,7 +2,7 @@
 // The awards proposed after a fight, with the GM's corrections (issue #590; Classic 2014 pp. 38-39, 41-43). The proposal
 // is worked out from the saved facts each time, so a correction to a fact changes every award that hangs on it.
 import {choice,finite} from "./validation.mjs";
-import {FIGHT_KINDS,DEATHS,OUT_REASONS,JUDGED_AWARDS,TABLE_PRESTIGE_MAX,WITNESS_CHANCE,witnessed,fightAwards,awardTotals} from "./fight-awards.mjs";
+import {FIGHT_KINDS,DEATHS,OUT_REASONS,JUDGED_AWARDS,TABLE_PRESTIGE_MAX,WITNESS_CHANCE,witnessed,fightAwards,awardTotals,aceMilestones} from "./fight-awards.mjs";
 
 export const SEEN=Object.freeze({roll:"By the TV crew roll",yes:"Seen",no:"Not seen"});
 // How a vehicle, or someone on foot, came out of the fight.
@@ -12,11 +12,14 @@ export const FATES=Object.freeze({alive:"Alive",...Object.fromEntries(Object.ent
 
 /** A report's facts as the form shows them before any correction. */
 export function recordedCorrections(report) {
-  const from=out=>out?.by?out.by.vehicle??out.by.person??"":"";
+  // A result already recorded keeps its credit, also when that is nobody's. One the GM adds starts from the last foe to strike.
+  const from=by=>by?.vehicle??by?.person??"",credit=entry=>from(entry.out?entry.out.by:entry.foe);
+  // Someone who came in a vehicle has its side, whatever that is corrected to, unless theirs is another.
+  const sideOf=entry=>report.vehicles.some(vehicle=>vehicle.id===entry.ride&&vehicle.side===entry.side)?"":entry.side;
   return {
     kind:report.kind??"road",seen:Number.isInteger(report.crewDie)?"roll":"no",chance:WITNESS_CHANCE,
-    vehicles:report.vehicles.map(entry=>({id:entry.id,side:entry.side,result:entry.out?.reason??"standing",by:from(entry.out)||(entry.foe?.vehicle??entry.foe?.person??"")})),
-    people:report.people.map(entry=>({id:entry.id,side:entry.side,result:entry.out?"downed":"standing",by:from(entry.out)||(entry.foe?.vehicle??entry.foe?.person??""),fate:entry.dead?"ordinary":"alive"})),
+    vehicles:report.vehicles.map(entry=>({id:entry.id,side:entry.side,result:entry.out?.reason??"standing",by:credit(entry)})),
+    people:report.people.map(entry=>({id:entry.id,side:sideOf(entry),result:entry.out?"downed":"standing",by:credit(entry),fate:entry.dead?"ordinary":"alive"})),
     dropped:[],extra:[]
   };
 }
@@ -41,17 +44,15 @@ export function correctedFacts(report,corrections) {
   const kind=choice(changes.kind,Object.keys(FIGHT_KINDS),"kind of fight"),seen=choice(changes.seen,Object.keys(SEEN),"answer about the TV crew");
   if(kind==="road"&&seen==="roll"&&!Number.isInteger(report.crewDie))throw new Error("No TV crew roll was saved for this fight. Choose whether it was seen.");
   const counts=kind==="arena"||(seen==="roll"?witnessed({kind,die:report.crewDie,chance:changes.chance}):seen==="yes");
-  const moved=new Map();
   const vehicleFacts=report.vehicles.map(entry=>{
     const change=cars.get(entry.id);if(!change)return entry;
     const result=choice(change.result,Object.keys(VEHICLE_RESULTS),"result of a vehicle"),side=sideText(change.side),beaten=Object.hasOwn(OUT_REASONS,result);
-    if(side!==entry.side)for(const id of entry.crew)if((people.get(id)?.ride??entry.id)===entry.id)moved.set(id,side);
-    return {...entry,side,left:result==="escaped",out:beaten?{reason:result,by:credited(entry,change.by,vehicles,people),aboard:entry.out?.aboard??entry.foe?.aboard??entry.aboard}:null,salvageable:beaten&&(entry.out?entry.salvageable:result!=="destroyed")};
+    return {...entry,side,left:result==="escaped",out:beaten?{reason:result,by:credited(entry,change.by,vehicles,people),aboard:entry.out?.aboard??entry.foe?.aboard??entry.aboard}:null,salvageable:beaten&&(entry.out?.reason===result?entry.salvageable:result!=="destroyed")};
   });
   const personFacts=report.people.map(entry=>{
     const change=persons.get(entry.id);if(!change)return entry;
     const result=choice(change.result,Object.keys(FOOT_RESULTS),"result of a person"),fate=choice(change.fate,Object.keys(FATES),"fate of a person"),side=sideText(change.side);
-    return {...entry,side:side===entry.side&&moved.has(entry.id)?moved.get(entry.id):side,left:result==="left",out:result==="downed"?{by:credited(entry,change.by,vehicles,people)}:null,dead:fate!=="alive",death:fate==="alive"?"ordinary":fate};
+    return {...entry,side,left:result==="left",out:result==="downed"?{by:credited(entry,change.by,vehicles,people)}:null,dead:fate!=="alive",death:fate==="alive"?"ordinary":fate};
   });
   return {kind,counts,vehicles:vehicleFacts,people:personFacts,attacks:report.attacks};
 }
@@ -81,8 +82,10 @@ export function proposeAwards(report,corrections={}) {
       const name=[line.key,line.type,line.skill??"",line.label].join("|"),n=(seen.get(name)??0)+1;seen.set(name,n);
       const ref=`${name}|${n}`;return {...line,ref,kept:!out.has(ref)};
     });
-    const kept=lines.filter(line=>line.kept),kills=row.kills-lines.filter(line=>line.key==="kill"&&!line.kept).length;
-    return {...row,lines,kills,totals:awardTotals(kept)};
+    // Leaving out a kill can take away the ace it made.
+    const kills=row.kills-lines.filter(line=>line.key==="kill"&&!line.kept).length,reached=aceMilestones(entry.kills??0,kills).map(line=>line.key);
+    const shown=lines.filter(line=>!["ace","doubleAce"].includes(line.key)||reached.includes(line.key));
+    return {...row,lines:shown,kills,totals:awardTotals(shown.filter(line=>line.kept))};
   })};
 }
 
@@ -96,7 +99,9 @@ export function correctionsFrom(report,values) {
     for(const [name,value] of Object.entries(values))if(name.startsWith(start)&&!value)dropped.push({person:person.id,ref:name.slice(start.length)});
     for(const [key,{label,min,max}] of Object.entries(JUDGED_AWARDS)){const name=`judged.${index}.${key}`,amount=min===max?(values[name]?min:0):number(name,label);if(amount)extra.push({person:person.id,key,amount});}
     const table=number(`table.${index}`,"The table's vote");if(table)extra.push({person:person.id,key:"table",amount:table});
-    for(const type of ["prestige","general","specific"]){const amount=number(`adjust.${index}.${type}`,"GM's adjustment");if(amount)extra.push({person:person.id,key:"adjust",type,amount,...(type==="specific"?{skill:text(`adjust.${index}.skill`)}:{})});}
+    for(const type of ["prestige","general","specific"]){const amount=number(`adjust.${index}.${type}`,"GM's adjustment");const skill=type==="specific"?text(`adjust.${index}.skill`):"";
+      // A skill picked before its amount is typed is kept with 0, which awards nothing.
+      if(amount||skill&&skill!=="driving")extra.push({person:person.id,key:"adjust",type,amount,...(type==="specific"?{skill}:{})});}
   });
   return {
     kind:has("kind")?text("kind"):base.kind,seen:has("seen")?text("seen"):base.seen,chance:has("chance")?number("chance","Chance of a TV crew"):base.chance,

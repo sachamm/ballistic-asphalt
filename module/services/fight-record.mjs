@@ -77,8 +77,8 @@ async function bringUpToDate() {
 export const noteAttack=(by,target)=>{if(by&&target)notes.push({kind:"attack",by,target});};
 /** The TV crew roll for the fight that is about to end. */
 export const noteCrewDie=die=>{notes.push({kind:"crewDie",die});};
-/** Whether the running encounter has a fight that will leave a report. */
-export const fightToReport=state=>foughtAtAll(state.fight?.now);
+/** Whether the running encounter may leave a report: it has a fight, or an attack its next save takes in. */
+export const fightToReport=state=>foughtAtAll(state.fight?.now)||notes.some(note=>note.kind==="attack");
 /** Harm done at once, without a queued hit. */
 export const noteStruck=(by,target)=>{if(by&&target)notes.push({kind:"struck",by,target});};
 /** The queue's first hit is dropped by the GM: it strikes nobody. */

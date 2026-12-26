@@ -38,13 +38,14 @@ function awardUpdate(actor,row,report,proposal) {
   const campaign=actor.system.campaign??{},general=(campaign.general??0)+row.totals.general,skillPoints=structuredClone([...(campaign.skillPoints??[])]);
   if(general<0)throw new Error(`${actor.name}: the general skill points cannot go below 0.`);
   for(const [skill,points] of Object.entries(row.totals.specific)) {
+    if(!points)continue;
     if(["running","mechanic"].includes(choice(skill,Object.keys(SKILLS),"skill")))throw new Error(`${SKILLS[skill]} does not earn skill-specific points.`);
     const entry=skillPoints.find(item=>item.key===skill);
     if((entry?.points??0)+points<0)throw new Error(`${actor.name}: the points toward ${SKILLS[skill]} cannot go below 0.`);
     if(entry)entry.points+=points;else skillPoints.push({key:skill,points});
   }
   // kind, amount and note are what the campaign history shows.
-  const entry={action:"fightAward",fight:report.id,kind:"prestige",amount:row.totals.prestige,skill:null,note:`${FIGHT_KINDS[proposal.kind]}${report.scene?` on ${report.scene}`:""}${row.winner?", won":""}: ${totalsText(row)}`,
+  const entry={action:"fightAward",fight:report.id,kind:"prestige",amount:row.totals.prestige,skill:null,note:`${FIGHT_KINDS[proposal.kind]}${report.scene?` on ${report.scene}`:""}${row.winner?", won":""}: ${totalsText(row)||"no change"}`,
     confirmedKills:row.kills,awards:row.lines.filter(line=>line.kept).map(({type,amount,key,label,skill})=>({type,amount,key,label,...(skill?{skill}:{})}))};
   return {"system.campaign.general":general,"system.campaign.prestige":(campaign.prestige??0)+row.totals.prestige,"system.campaign.skillPoints":skillPoints,"system.campaign.log":[...structuredClone([...(campaign.log??[])]),entry]};
 }
