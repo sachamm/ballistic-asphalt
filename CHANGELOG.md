@@ -2,6 +2,9 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- A sheet no longer creeps down the page when its record changes. With a
+  section opened above the reader's place, every update from another player
+  or the GM moved the page down by that section's height.
 - Fix retrying a phase-end hit after one of its saves was cancelled or failed.
   In Foundry the retry always stopped with "the target changed since this
   hit's plan was saved", so the GM had to apply the rest by hand and discard
