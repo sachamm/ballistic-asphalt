@@ -7,8 +7,7 @@ import {armorLossFlags,bumperSpikesAtContact,dependentDestructions,STATUS_KINDS}
 import {PRESETS} from "../module/data/equipment.mjs";
 import {partPurchaseQuote} from "../module/rules/purchases.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
-import {resetGameplay,driver,vehicle,token,gun,command,scene,documents} from "./support/gameplay-fixture.mjs";
-import {worldSnapshot} from "./support/architecture-capture.mjs";
+import {resetGameplay,driver,vehicle,token,gun,command,scene} from "./support/gameplay-fixture.mjs";
 import {designFor} from "../module/services/gameplay.mjs";
 beforeEach(resetGameplay);
 
@@ -89,7 +88,6 @@ async function spikedCollision({barrier=false}={}) {
   for(const actor of [a,b])await actor.createEmbeddedDocuments("Item",[{type:"component",name:"Fixture ballast",system:{kind:"cargo",location:"cargo",weight:500,spaces:0,cost:0,durability:{value:1,max:1}}}]);
   await command("preset",a,{preset:"bumperSpikesFront"});
   for(const actor of [a,b])assert(designFor(actor).weight>=4001&&designFor(actor).weight<=8000);
-  // Car B's bare front leaves an exterior excess no automatic rule distributes.
   if(barrier){await gun(b);await gun(b);const [weak,strong]=b.items.filter(item=>item.type==="weapon");weak.system.durability.value=1;strong.system.durability.value=20;b.system.armor.front.value=0;}
   const source=token(a,400,400,0),target=token(b,400,400,180);canvas.scene=scene;
   await command("start");
@@ -119,13 +117,11 @@ test("rear spikes add nothing to a front contact",async()=>{
   assert.equal(beforeB-b.system.armor.front.value,4);
 });
 
-test("a blocked spiked collision records the spike die and writes nothing, so it is not retried",async()=>{
-  const {a,formulas,payload}=await spikedCollision({barrier:true});
-  const before=worldSnapshot();let writes=0;
-  for(const record of new Set(documents.values()))record.update=async()=>{writes++;throw new Error("Unexpected write before collision decision");};
-  game.settings.set=async()=>{writes++;throw new Error("Unexpected setting write before collision decision");};
-  await assert.rejects(command("collision",a,payload),error=>error.code==="collision-exterior-excess"&&error.details.impact.spikeA===5&&error.details.impact.spikeB===0&&error.details.impact.damageB===9&&/Car A bumper spikes 1d6 \[5\] = 5; planned damage 4\/9/.test(error.message)&&/do not repeat/.test(error.message));
-  assert.deepEqual(formulas,["1d6","1d6"]);assert.equal(writes,0);assert.deepEqual(worldSnapshot(),before);
+test("bumper spikes contribute to redistributed exterior damage",async()=>{
+  const {a,b,formulas,payload}=await spikedCollision({barrier:true});
+  assert.match(await command("collision",a,payload),/4\/9 damage/);
+  assert.deepEqual(formulas,["1d6","1d6"]);
+  assert.deepEqual([...b.items.filter(i=>i.type==="weapon").map(i=>i.system.durability.value)],[0,12]);
 });
 
 test("depleting the rear facing destroys rear spikes but leaves front spikes working",async()=>{

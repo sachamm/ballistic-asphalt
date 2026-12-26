@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {catalogAltitude,catalogFall,catalogLanding,isCatalogFall,readCatalogFlight} from "../module/rules/catalog-airborne.mjs";
 import {readAirborne} from "../module/rules/airborne.mjs";
 import {edgeFallsAt} from "../module/rules/catalog-flight.mjs";
-import {readEdgeWheels,traceWheelPositions} from "../module/rules/edges.mjs";
+import {positionsOverEdges,readEdgeWheels,traceWheelPositions} from "../module/rules/edges.mjs";
 import {splitTravel} from "../module/rules/fall-contact.mjs";
 import {airborneSummary} from "../module/sheets/airborne-status.mjs";
 import {edgeWheelsSummary} from "../module/sheets/edge-status.mjs";
@@ -241,4 +241,82 @@ test("one that stops on a slanting edge records the wheel positions off where it
   assert.deepEqual([traceWheelPositions(input).fall.index,Object.keys(traceWheelPositions(input).off).length],[1,3]);
   const through=traceWheelPositions({...input,stop:false});
   assert.deepEqual([through.fall.index,Object.keys(through.off).length,through.went],[1,4,[]]);
+});
+
+// Phases pass, the GM waiving the movement, until the flight's landing phase is behind it.
+async function untilDown(car) {
+  const {expectedLanding:down}=car.system.turnState.airborne,due=(down.turn-1)*5+down.phase-1;
+  while((saved.turn-1)*5+saved.phase-1<=due){await command("skipMovement",car).catch(()=>{});await command("next");}
+}
+
+test("a jump that lands on higher ground raises its counter's elevation, once",async()=>{
+  rules();const {car,counter}=await rig({speed:120});
+  await command("jumpTakeoff",car,{angle:45,drop:-2});
+  const flight=car.system.turnState.airborne.id;await untilDown(car);
+  scriptDice([6,6,6,6,6,6,6,6]);
+  const landing=await command("jumpLanding",car,{landingSlope:"0",flight});
+  assert.match(landing,/its counter is raised from 0 ft to 30 ft elevation, the ground it landed on/);assert.doesNotMatch(landing,/the GM raises/);
+  assert.deepEqual([counter.elevation,car.system.turnState.airborne??null],[30,null]);
+});
+
+test("landing askew and keeping control ends the skid: it travels the way its counter points",async()=>{
+  rules();const {car}=await rig({speed:50});
+  await command("fallStart",car,{height:0.25});
+  const fall=car.system.turnState.airborne.id;await untilDown(car);
+  car.system.turnState.crash={kind:"skid",total:0,notBefore:0,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:-1,followup:0,travelHeading:45,direction:1};
+  scriptDice([6,6,6]);
+  const landing=await command("fallImpact",car,{fall,landingSlope:"0"});
+  // D1 for a quarter inch a phase, D3 for landing askew.
+  assert.match(landing,/landing hazard D4 \(D3 of it for landing askew\): .*it kept control, so it now travels the way its counter points: the skid or spin that carried it is over/);
+  assert.deepEqual([car.system.turnState.crash??null,car.system.turnState.airborne??null],[null,null]);
+});
+
+test("a landing with an edge under the counter: fewer than half its wheel positions over it are recorded, more than half take it over",async()=>{
+  rules();
+  // It comes down with its front pair past an edge that runs under its middle.
+  const first=await rig({speed:40,y:700});edgeWall([-100,750,200,750],{height:1});
+  await command("fallStart",first.car,{height:0.25});
+  let fall=first.car.system.turnState.airborne.id;await untilDown(first.car);
+  scriptDice([6,6,6]);
+  assert.match(await command("fallImpact",first.car,{fall,landingSlope:"0"}),/it came down with wheel positions over an edge: front-left \(Wall w1\), front-right \(Wall w1\); 2 of 4 off, and it goes over once more than half are/);
+  assert.deepEqual([first.car.system.turnState.edgeWheels,first.car.system.turnState.airborne??null],[{scene:"scene",off:[{corner:"front-left",edge:"w1"},{corner:"front-right",edge:"w1"}]},null]);
+  // On a slanting edge with three positions past it, it goes straight over: a new fall from that edge.
+  resetGameplay();walls=0;scene.walls=new Collection();rules();
+  const second=await rig({speed:40,y:660});edgeWall([-100,720,200,820],{height:1});
+  await command("fallStart",second.car,{height:0.25});
+  fall=second.car.system.turnState.airborne.id;await untilDown(second.car);
+  scriptDice([6,6,6]);
+  const landing=await command("fallImpact",second.car,{fall,landingSlope:"0"});
+  assert.match(landing,/it came down with wheel positions over an edge: front-left \(Wall w1\), front-right \(Wall w1\), rear-right \(Wall w1\); more than half its wheel positions are off the edge \(Wall w1, 1"\): it goes over and falls 1"/);
+  const next=second.car.system.turnState.airborne;
+  assert.deepEqual([next.kind,next.drop,next.edges,next.takeoff,second.car.system.turnState.edgeWheels??null],["fall",1,["w1"],{turn:saved.turn,phase:saved.phase},null]);
+});
+
+test("landing askew and losing control keeps the crash that carried it, also when the new one is milder",async()=>{
+  rules();const {car}=await rig({speed:50,handling:-6});
+  await command("fallStart",car,{height:0.25});
+  const fall=car.system.turnState.airborne.id;await untilDown(car);
+  car.system.turnState.crash={kind:"skid",total:99,notBefore:0,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:-1,followup:0,travelHeading:45,direction:1};
+  // The control roll fails; the crash rolled is milder than the one under way.
+  scriptDice([1,2,2,2]);
+  const landing=await command("fallImpact",car,{fall,landingSlope:"0"});
+  assert.match(landing,/skid retained over/);assert.doesNotMatch(landing,/it kept control/);
+  assert.equal(car.system.turnState.crash?.total,99);
+});
+
+test("wheels over an edge at a landing are judged by what lies between them, not by an edge's whole line",()=>{
+  const wall=(id,a,b,normal)=>({id,height:1,a,b,normal});
+  const wheels=(x,y)=>({"rear-left":{x:x-0.2,y:y-0.2},"rear-right":{x:x+0.2,y:y-0.2},"front-left":{x:x-0.2,y:y+0.2},"front-right":{x:x+0.2,y:y+0.2}});
+  // The inner corner of a pit (its west and north rims): one wheel in the pit is one wheel off, not three.
+  const pit=[wall("west",{x:1,y:1},{x:1,y:3},{x:1,y:0}),wall("north",{x:1,y:1},{x:3,y:1},{x:0,y:1})];
+  assert.deepEqual(positionsOverEdges(pit,wheels(1.03,1.01)).map(entry=>entry.corner),["front-right"]);
+  // The outer corner of a ledge (its east and south rims): three wheels hang over it, the far one included.
+  const ledge=[wall("east",{x:1,y:0},{x:1,y:1},{x:1,y:0}),wall("south",{x:0,y:1},{x:1,y:1},{x:0,y:1})];
+  assert.deepEqual(positionsOverEdges(ledge,wheels(1.03,1.01)),[{corner:"rear-right",edge:"east"},{corner:"front-left",edge:"south"},{corner:"front-right",edge:"east"}]);
+  // Past the end of an edge, on the same ground as the rest: nothing is off.
+  assert.deepEqual(positionsOverEdges([wall("east",{x:1,y:0},{x:1,y:0.5},{x:1,y:0})],wheels(1,1)),[]);
+  // Square across one long edge: the two beyond it.
+  assert.deepEqual(positionsOverEdges([wall("east",{x:1,y:-5},{x:1,y:5},{x:1,y:0})],wheels(1,1)).map(entry=>entry.corner),["rear-right","front-right"]);
+  // Wholly beyond an edge, or wholly before it: no edge is under it.
+  assert.deepEqual(positionsOverEdges([wall("east",{x:1,y:-5},{x:1,y:5},{x:1,y:0})],wheels(3,1)),[]);
 });

@@ -12,7 +12,7 @@ import {OBSTACLE_DMS,DEFAULT_OBSTACLE_DM} from "../rules/terrain.mjs";
 const ID="ballistic-asphalt";
 export const TERRAIN_KIND_LABELS=Object.freeze({
   "":"No terrain",debris:"Debris",obstacle:"Obstacle",rubble:"Rubble",water:"Water",ditch:"Ditch",
-  fixedObstacle:"Fixed obstacle",paved:"Paved surface",gravel:"Gravel surface",offroad:"Open country (off-road surface)",ramp:"Ramp",bunker:"Pedestrian bunker (the notch)",
+  fixedObstacle:"Fixed obstacle",paved:"Paved surface",shoulder:"Road shoulder surface",gravel:"Gravel surface",offroad:"Open country (off-road surface)",ramp:"Ramp",bunker:"Pedestrian bunker (the notch)",
   curb:"Curb",crashBarrier:"Crash barrier (cannot be broken)",banked:"Banked turn",slope:"Steep road (changes speed)",climb:"Something to climb (no other effect)"
 });
 // The extra inputs each kind reads; every other input is hidden and disabled.
@@ -93,7 +93,7 @@ export function terrainRegionFormView({source,isGM,values=null}) {
     ignored,problem,
     options,
     values:{depthFeet:current.depthFeet??"",widthFeet:current.widthFeet??"",hasRamp:checked(current.hasRamp),immovable:checked(current.immovable),dp:current.dp??"",wall:String(current.wall??""),wallOptions:[["","Not an arena wall"],["low","Low wall"],["heavy","Heavy wall"]].map(([value,label])=>({value,label,selected:value===String(current.wall??"")})),dm:String(current.dm||DEFAULT_OBSTACLE_DM),dmOptions:OBSTACLE_DMS.map(value=>({value,label:value===DEFAULT_OBSTACLE_DM?`${value} (default)`:value,selected:value===String(current.dm||DEFAULT_OBSTACLE_DM)})),angle:current.angle??"",direction:current.direction??"",steep:checked(current.steep),downhill:current.downhill??"",slopeMph:current.slopeMph??"",climbOptions:climbOptions(current.climb,"Not climbable"),climbGradeOptions:climbOptions(current.climbGrade,"Choose a grade"),climbFeet:current.climbFeet??"",climbHeight:current.climbHeight??""},
-    show:{water:kind==="water",ditch:kind==="ditch",obstacle:kind==="obstacle",fixedObstacle:kind==="fixedObstacle",ramp:kind==="ramp",curb:kind==="curb",crashBarrier:kind==="crashBarrier",banked:kind==="banked",slope:kind==="slope",climb:kind==="climb"}
+    show:{water:kind==="water",ditch:kind==="ditch",obstacle:kind==="obstacle",fixedObstacle:kind==="fixedObstacle",ramp:kind==="ramp",shoulder:kind==="shoulder",curb:kind==="curb",crashBarrier:kind==="crashBarrier",banked:kind==="banked",slope:kind==="slope",climb:kind==="climb"}
   };
 }
 

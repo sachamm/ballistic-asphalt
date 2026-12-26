@@ -12,6 +12,8 @@ import {plasticUnit,STORED_ARMOR_KIND} from "../module/rules/armor-type-change.m
 import {serviceBlocker} from "../module/rules/service-readiness.mjs";
 import {inventorySaleQuote,saleVehicle} from "../module/rules/inventory-sale.mjs";
 import {serviceLogRows} from "../module/sheets/inventory-rows.mjs";
+import {serviceAvailabilityText} from "../module/sheets/service-availability.mjs";
+import {encounter} from "../module/services/gameplay.mjs";
 beforeEach(()=>{resetGameplay();ui.notifications.warn=()=>{};});
 
 test("a shop charges the whole p. 52 price and mends every missing point; the owner's mechanic pays two thirds a roll",()=>{
@@ -92,6 +94,29 @@ test("in a hired bay the owner's mechanic rolls with garage tools, and the bay i
   assert.equal(fundsBalance(a.system.service),before-50);
   assert.equal(weapon.system.durability.value,2);
   await assert.rejects(command("service",a,{operation:"installPart",target:"stock:none",person:p.id,venue:"bay"}),/A hired bay covers repairs/);
+});
+
+test("an exact balance pays for the bay and the parts, though the sum is not exact in floating point",async()=>{
+  // $106.67 of parts (an $800 part's second hit, less a third) and $25 of bay hire add up to 131.67000000000002.
+  const {p,a,weapon}=await damagedCar({funds:131.67});
+  await weapon.update({"system.cost":800,"system.durability.value":1});
+  assert.equal(serviceBlocker({vehicle:a,user:gm,active:false,operation:"repair",target:weapon.id,tools:"basic",venue:"bay",items:a.items.contents,system:a.system,mechanic:p}),null);
+  assert.match(await command("service",a,{operation:"repair",target:weapon.id,person:p.id,venue:"bay"}),/repair succeeded.*\$25 bay hire; \$106\.67 for parts\./);
+  assert.equal(fundsBalance(a.system.service),0);
+});
+
+test("a hired bay is paid for salvage too, and the shop's explanation ignores the selected mechanic",async()=>{
+  const {p,a,weapon}=await damagedCar();
+  assert.match(await command("service",a,{operation:"salvage",target:weapon.id,person:p.id,venue:"bay"}),/salvage succeeded.*\$25 bay hire\./);
+  assert.equal(fundsBalance(a.system.service),1975);
+  assert.equal(a.system.service.salvaged.length,1);
+  const {a:car,weapon:gunOnCar}=await damagedCar();
+  await gunOnCar.update({"system.durability.value":1});
+  // A mechanic from outside the crew, on a rules profile this system does not support.
+  const other=driver("Outside mechanic");other.system.mechanic=3;other.system.rules={profileVersion:99};game.actors.push(other);
+  const view=venue=>serviceAvailabilityText({vehicle:car,user:gm,active:false,encounterRules:encounter().rules,selection:{mechanic:other.id,target:gunOnCar.id,operation:"repair",destination:"",tire:"1",tools:"basic",venue},actors:game.actors,resolveUuid:()=>null,designFor:()=>({})});
+  assert.match(view("own"),/Unsupported rules profile/);
+  assert.equal(view("shop"),"");
 });
 
 test("the bay's hire is checked against the funds before the roll",async()=>{

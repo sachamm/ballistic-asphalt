@@ -266,6 +266,8 @@ Object.assign(PRESETS, {
   // fire does not burn. What is kept in one is the players' and the GM's to track.
   armoredCooler: carriedGear(85, "Armored refrigerator", 250, 50, 2, 20, {fireproofCase: true}),
   armoredSmallCooler: carriedGear(85, "Small armored refrigerator", 100, 30, 1, 10, {fireproofCase: true}),
+  // Bulk ammunition box (p. 88): 5 DP, fireproof; holds two loads of rounds for one weapon (module/rules/ammo-box.mjs).
+  ammoBox: carriedGear(88, "Bulk ammunition box", 50, 10, 1, 5, {fireproofCase: true, ammoStore: {box: true, weapon: "", rounds: []}}),
   smallSafe: carriedGear(86, "Small safe", 150, 20, 1, 30, {fireproofCase: true}),
   largeSafe: carriedGear(86, "Large safe", 700, 150, 4, 30, {fireproofCase: true}),
   vehicleCamera: carriedGear(92, "Vehicle camera", 1500, 25, 0.5),

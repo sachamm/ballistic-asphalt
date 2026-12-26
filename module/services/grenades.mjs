@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {paintPenalty} from "../rules/field-guns.mjs";
-import {turretGunnerBonus,turretGunnerRefusal,isTurretMount,turretBlockedEnd,TURRET_BLOCKED} from "../rules/turrets.mjs";
+import {turretGunnerBonus,turretGunnerRefusal,isTurretMount,turretBlockedEnd,turretBlockedMessage} from "../rules/turrets.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {jammerOn} from "./radar-jammer.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
@@ -23,7 +23,7 @@ import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {firingSurface} from "./shot-conditions.mjs";
 import {firingPoint} from "../rules/line-of-fire.mjs";
-import {isLongBody} from "../rules/armor-locations.mjs";
+import {mountLayout} from "../rules/armor-locations.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {operationalItems} from "./equipment.mjs";
 import {phaseStamp,hazardTiming,hazardState,zoneDistance,zoneContact,tirePoint} from "../rules/hazards.mjs";
@@ -116,7 +116,7 @@ async function aimOnFoot(actor,payload,state,user,deps,check) {
   if(placed&&grenadeFirstImpact(origin,target,obstacles(scene,deps.tokenPose,null,blastLevels(levelOf(token)))))throw new Error("A solid object blocks placement into that adjacent square.");
   // Issue #229: the throw line is traced in 3D from a pedestrian's 5 ft.
   const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,climbed,height:firingHeight({pedestrian:true})});
-  const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose}),modifiers={range:rangeModifier,skill:grenadeSkill(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
+  const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose,firer:actor}),modifiers={range:rangeModifier,skill:grenadeSkill(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
   return {checked,token,scene,origin,target,placed,modifiers,lit};
 }
 export async function throwGrenade(actor,payload,state,user,deps) {
@@ -186,7 +186,7 @@ async function aimFromVehicle(actor,payload,state,user,deps,check) {
   if(!plan.inRange)throw new Error("Thrown grenades reach at most five inches.");
   // Issue #229: thrown from inside the vehicle, from half its height (#37).
   const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,height:firingHeight({vehicle:carrier})});
-  const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:carrier.uuid,tokenPose:deps.tokenPose});
+  const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:carrier.uuid,tokenPose:deps.tokenPose,firer:actor});
   const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,skill:grenadeSkill(actor.system),maneuver:-(local.maneuver??0)||0,...(hazardInPhase(local)?{hazard:-hazardInPhase(local)}:{}),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
   // Thrown from a vehicle in flight: -2, as for its own weapons.
   const airborne=airborneFireModifier(local);if(airborne)modifiers.airborne=airborne;
@@ -767,12 +767,12 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   spendShot({ammunition:1,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:`${state.id}:${state.turn}`,durability:data.durability.value});
   await assertMovementComplete(state);
   // The launcher fires from its own side of the counter, as any weapon does (Classic p. 25).
-  const source=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(source),scene=source.parent,origin=firingPoint(shape,data.mount,{long:isLongBody(actor.system.design.body)});
+  const source=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(source),scene=source.parent,origin=firingPoint(shape,data.mount,mountLayout(actor.system.design.body));
   const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*shape.scale>scene.width||scene.height&&target.y*shape.scale>scene.height)throw new Error("Choose a target square within the scene.");
   const range=Math.hypot(target.x-origin.x,target.y-origin.y),maxRange=data.maxRange??1000;
   if(range>maxRange)throw new Error(`Target exceeds this grenade launcher's maximum range of ${maxRange} inches.`);
-  if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)}))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?TURRET_BLOCKED:"The target is outside the weapon's firing arc.");
+  if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)}))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The target is outside the weapon's firing arc.");
   const fuse=consumed.fuse;
   if(payload.fuse!==undefined&&payload.fuse!==fuse)throw new Error(`The next loaded grenade uses a ${fuse} fuse; load impact-fused rounds explicitly.`);
   const delay=finite(payload.delay??1,"Grenade delay",{min:1,max:5,integer:true});
@@ -780,7 +780,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount,vehicle:actor})});
   // The vehicle's infrared sight and radar help its launcher as they do its other weapons (Compendium 1990 pp. 89-90).
   const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)}),vision=personalVision(gunner,{night:state.nightCombat});vision.night=sensedNight(vision.night,sensors);
-  const lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:actor.uuid,tokenPose});lit.night=radarSight(lit.night,sensors);
+  const lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:actor.uuid,tokenPose,firer:gunner});lit.night=radarSight(lit.night,sensors);
   const computer=aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0});
   const modifiers={
     range:range<1?4:-Math.floor(range/4),

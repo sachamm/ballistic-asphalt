@@ -13,7 +13,7 @@ import {construction} from "../module/rules/construction.mjs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {designFor} from "../module/services/gameplay.mjs";
 import {injurePerson} from "../module/services/medical.mjs";
-import {scene, driver, vehicle, token, command, phases, resetGameplay} from "./support/gameplay-fixture.mjs";
+import {saved, scene, driver, vehicle, token, command, phases, resetGameplay} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 
 beforeEach(() => resetGameplay());
@@ -240,6 +240,8 @@ test("vehicle tripod operation requires a dedicated three-space tripodGunner rat
   const report = await command("fireTripod", pax, {itemId: tripod.id, targetUuid: target.uuid, firingSide: "right", modifier: 10});
   assert.match(report, /hit/);
   assert.equal(tripod.system.ammunition.value, 19);
+  // A tripod gunner's shot is a vehicle weapon's, not a hand weapon's, for what the fight earns.
+  assert.deepEqual(saved.fight.now.origins, [{vehicle: van.uuid, person: pax.uuid, skill: "gunnery", hand: false}]);
 
   // Vehicle tripod beam requires an operational installed plant, not a cargo spare
   await command("next");

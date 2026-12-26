@@ -549,9 +549,9 @@ test("personal weapon attack against a sidecar cycle applies size modifier and w
   await command("damage", cycle, {side: "front", amount: 20, collision: true});
   assert.equal(scRider.system.health.value, 3, "cycle collision via prepareVehicleDamage must not injure the sidecar passenger");
 
-  // Jettison rejects while an occupied sidecar passenger is aboard
+  // The injured driver still cannot trigger the release.
   await cycle.createEmbeddedDocuments("Item", [structuredClone(CYCLE_ACCESSORIES.jettisonJoining)]);
-  await assert.rejects(command("jettisonSidecar", cycle, {}), /Disembark the sidecar passenger/);
+  await assert.rejects(command("jettisonSidecar", cycle, {}), /This crew member cannot act/);
 
   // Personal weapon with vehicleEffect: "none" deals 0 damage to both cycle and sidecar (deterministic roll)
   await ped.createEmbeddedDocuments("Item", [{

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {looseSeat} from "./loose-sidecar.mjs";
 // Read-side explanations for a character's personal combat commands. These run
 // the same checks as the personal fire, reload and skill-check services, in
 // the same order, for everything that depends only on the character, its
@@ -8,7 +9,7 @@
 // authoritative; this never permits or blocks a command.
 import {conscious,controlsAvailable} from "./personal-effects.mjs";
 import {spendShot,rocketPodSize} from "./combat.mjs";
-import {tripodItem,tripodMagazineItem,tripodGearItem,chargedTripodBatteries} from "./personal-tripods.mjs";
+import {tripodItem,tripodMagazineItem,tripodGearItem,tripodLauncherItem,chargedTripodBatteries,TRIPOD_LAUNCHER_FIRE} from "./personal-tripods.mjs";
 import {takingOffBattery,batteryBackSwap} from "./personal-gear.mjs";
 import {beamPowerWorking} from "./equipment.mjs";
 import {personalLoad,personalClip} from "./personal-equipment.mjs";
@@ -60,9 +61,11 @@ export function personalFireBlocker({person,weapon,items=[],state,actors=[]}) {
     if(!state.participants.includes(person.uuid))return blocker("Include this pedestrian in the encounter first.","Ask the GM to add this character to the encounter.");
     if(["sprint","crawl"].includes(ped.pace))return blocker("Sprinting or crawling characters cannot fire.","Choose a pace other than sprinting or crawling.");
   } else {
-    const vehicles=personalFiringVehicles(person,state,actors);
+    const seat=looseSeat(person,state);
+    const vehicles=seat?actors.filter(actor=>actor.uuid===seat.cycleUuid):personalFiringVehicles(person,state,actors);
     if(vehicles.length!==1)return blocker("Record this character's occupied vehicle before firing a hand weapon from it.",seatRemedy);
-    if(vehicles[0].system.destroyed)return blocker("Resolve escape from the destroyed vehicle first.");
+    if(seat?.crash?.firePenalty===null)return blocker("The vehicle's current movement prevents aimed fire.");
+    if(!seat&&vehicles[0].system.destroyed)return blocker("Resolve escape from the destroyed vehicle first.");
   }
   const data=weapon.system;
   if(data.kind==="tripodWeapon")return blocker("Use the tripod firing action for tripod-mounted weapons.");
@@ -170,6 +173,7 @@ export function tripodFireBlocker({person,weapon,items=[],state,actors=[]}) {
   }
   const data=weapon.system;
   if(!tripodItem(weapon))return blocker("Choose a tripod-mounted vehicular weapon.");
+  if(tripodLauncherItem(weapon))return blocker(TRIPOD_LAUNCHER_FIRE);
   if((data.quantity??1)!==1)return blocker("Use individual tripod weapon records.","Split grouped weapons into one record each.");
   if(foot&&data.wearMode!=="laidDown")return blocker("Deploy the tripod weapon before firing.","Use Deploy tripod; it takes this turn's firing action.");
   if(!foot&&(data.wearMode!=="carried"||data.storagePose?.scene))return blocker("Pick up this ground-deployed tripod before operating it from a vehicle.","Pick it up on foot, then board.");

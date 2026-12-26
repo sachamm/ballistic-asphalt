@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Bulk ammunition boxes between encounters (Compendium 1990, p. 88; issue #27): buying rounds into a box, and a
+// mechanic's trivial job of moving rounds from a box to a magazine. performService has checked the requester and
+// that no encounter is running. Each is one update of the vehicle, which owns the box and the weapon: the payment
+// or the job's record, the box and the weapon are saved together or not at all.
+import {PRESETS} from "../data/equipment.mjs";
+import {planBoxFill,planBoxDraw,boxStore,isAmmoBox} from "../rules/ammo-box.mjs";
+import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
+import {characterSkill} from "../rules/characters.mjs";
+import {portableShopReport} from "../rules/portable-shop.mjs";
+import {requireAllowedPreset} from "../rules/publications.mjs";
+import {worldPublications} from "./publications.mjs";
+import {resolvePortableShop} from "./portable-shop.mjs";
+import {applyFundsTransaction} from "./funds.mjs";
+import {itemPatch} from "./person-update.mjs";
+import {assertSupportedRecord} from "./rule-admission.mjs";
+
+const same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+const replace=value=>new foundry.data.operators.ForcedReplacement(value);
+const boxPatch=(box,fields)=>itemPatch(box,{"system.ammoStore":replace(fields.ammoStore),"system.cost":fields.cost,"system.weight":fields.weight});
+const boxSaved=(actor,box,fields)=>{const now=actor.items.get(box.id);return Boolean(now)&&same(boxStore(now),fields.ammoStore)&&now.system.cost===fields.cost&&now.system.weight===fields.weight;};
+const serviceOf=actor=>{const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});service.log??=[];return service;};
+
+// Buying rounds into a box, paid from the vehicle's service funds. No mechanic is needed to pack a box.
+export async function fillAmmoBox(actor,payload,{designFor,recalculate}={}) {
+  assertSupportedRecord(actor);
+  const box=actor.items.get(payload.target),weapon=actor.items.get(payload.weapon);
+  if(!isAmmoBox(box))throw new Error("Choose a bulk ammunition box.");
+  if(weapon?.type!=="weapon"||weapon.system.personal)throw new Error("Choose the vehicle weapon the rounds are for.");
+  const plan=planBoxFill(box,weapon,{round:payload.round,count:["number","string"].includes(typeof payload.count)?Number(payload.count):NaN});
+  // A round from a book this world has not allowed is not sold.
+  requireAllowedPreset(PRESETS[plan.key],worldPublications());
+  if(designFor) {
+    const proposed=actor.items.contents.map(item=>{
+      const copy=typeof item.toObject==="function"?item.toObject():{...item,system:{...item.system}};
+      if(item.id===box.id)copy.system={...copy.system,...plan.fields};
+      return copy;
+    });
+    const stats=designFor(proposed);
+    if(stats.weight>stats.maxLoad)throw new Error(`These rounds would take the vehicle over its maximum load (${stats.weight} lb > ${stats.maxLoad} lb).`);
+  }
+  const service=serviceOf(actor);
+  service.log.push({operation:"fillAmmoBox",target:plan.label,itemId:box.id,cost:plan.cost,minutes:0,success:true});
+  const saved=await applyFundsTransaction(actor,{delta:-plan.cost,kind:"service-fillAmmoBox",label:plan.label,insufficient:`${plan.label} cost $${plan.cost} from the vehicle's service funds.`},{"system.service":service,items:[boxPatch(box,plan.fields)]});
+  if(!saved||saved.cancelled||!boxSaved(actor,box,plan.fields))throw new Error(`${actor.name}: the rounds were not confirmed in the box; check the box and the funds before trying again.`);
+  if(actor.system.initialized&&recalculate)await recalculate();
+  return `${actor.name}: bought ${plan.label} into ${box.name} for $${plan.cost}; the box and its rounds now weigh ${plan.fields.weight} lb.`;
+}
+
+// A mechanic moves rounds from a box to a magazine: a trivial job, free. A failed job moves nothing.
+export async function reloadFromBox(actor,payload,person,roll,recalculate) {
+  const pick=()=>({box:actor.items.get(payload.box),weapon:actor.items.get(payload.target)});
+  const planOf=({box,weapon})=>{
+    if(weapon?.type!=="weapon"||weapon.system.personal)throw new Error("Choose the vehicle weapon to reload.");
+    if((weapon.system.quantity??1)!==1)throw new Error("Split grouped weapons into individual records first.");
+    return planBoxDraw(box,weapon,{round:payload.round,count:payload.count===undefined||payload.count===null||payload.count===""?undefined:Number(payload.count)});
+  };
+  planOf(pick());
+  const skill=characterSkill(person.system,"mechanic"),wounded=person.system.health.value===2;
+  maintenanceRequirements({skill,difficulty:"trivial",tools:payload.tools,wounded});
+  const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
+  const attempt=maintenanceAttempt({skill,difficulty:"trivial",tools,dice:(await roll("2d6")).total,wounded});
+  // Read again after the rolls; the update is built from this read with no wait before it is saved.
+  const {box,weapon}=pick();let plan;
+  try{plan=planOf({box,weapon});}catch(error){throw new Error(`The box or the weapon changed while the job was being rolled; nothing was moved. ${error.message}`);}
+  const service=serviceOf(actor);
+  service.minutes=(service.minutes??0)+attempt.minutes;
+  service.log.push({operation:"reloadFromBox",target:weapon.name,itemId:weapon.id,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),rounds:plan.label,cost:0,...attempt});
+  const saved=await applyFundsTransaction(actor,{delta:0,kind:"service-reloadFromBox",label:weapon.name},{"system.service":service,...(attempt.success?{items:[boxPatch(box,plan.fields),itemPatch(weapon,plan.weaponPatch)]}:{})});
+  if(!saved||saved.cancelled||(attempt.success&&!boxSaved(actor,box,plan.fields)))throw new Error(`${weapon.name}: the reload from the box was not confirmed saved; check the box and the weapon before trying again.`);
+  if(attempt.success&&actor.system.initialized&&recalculate)await recalculate();
+  const result=attempt.success?`${plan.label} moved from ${box.name}`:`the job failed, and nothing was moved from ${box.name}`;
+  return `${weapon.name}: ${result}; ${attempt.total} against ${attempt.threshold}; ${attempt.minutes} minutes recorded${portableShopReport(portableShop)}.`;
+}

@@ -3,9 +3,8 @@
 // collision is one of four types, the defender settles border cases, and later
 // phases in which the same vehicles remain in contact are not new collisions.
 import { obbContact, classifyCollision } from "./collision-geometry.mjs";
-import { FACINGS } from "./construction.mjs";
 import { choice } from "./validation.mjs";
-import { longCounterOffset, facingHalf } from "./armor-locations.mjs";
+import { RECORD_FACINGS, longCounterOffset, contactPlace, contactPlaces } from "./armor-locations.mjs";
 
 export const AUTOMATIC = "auto";
 export const COLLISION_TYPES = ["head-on", "rear-end", "t-bone", "sideswipe"];
@@ -18,32 +17,35 @@ export const countersTouch = (first, second) => obbContact(first, second).contac
 
 // The two back halves of a long vehicle's sides, which a collision can strike (Compendium 1990 p. 63).
 export const LONG_SIDE_BACKS = ["leftBack", "rightBack"];
-const MIDDLE = 1e-9;
 /**
  * The armor place a collision strikes on a long vehicle (issue #22). Compendium
  * 1990 p. 19 sends oversized vehicles through the car collision rules, and
  * p. 63 splits each long side into a front and a back half. Our reading: the
  * half is the one the point of contact lies on, and contact exactly at the
  * middle counts as the front half. The front and the back have no halves.
- * `counter` is {pose,length,width} and `point` a tabletop position.
+ * `counter` is {pose,length,width} and `point` a tabletop position. `layout` is the counter's layout
+ * (counterLayout in armor-locations.mjs) for a truck, whose sides divide where its cab ends; without one the
+ * counter divides at its middle.
  */
-export function longCollisionPlace(face, counter, point) {
-  if (face !== "left" && face !== "right") return face;
-  return longCounterOffset(counter.pose, point).forward < -MIDDLE ? facingHalf(face, "back") : face;
+export function longCollisionPlace(face, counter, point, layout = null) {
+  return contactPlace(face, longCounterOffset(counter.pose, point).forward, layout ?? { length: counter.length, width: counter.width });
 }
+// The places a collision on a long vehicle may be given by name, besides the four faces.
+const namedPlaces = long => contactPlaces(long);
 
 /**
  * Classify two counters ({pose,length,width}, tabletop inches) from their
  * saved positions and signed speeds. Returns null when the counters do not
  * touch, so callers can fall back to explicit GM selection. `longA` and
- * `longB` mark a vehicle armored in ten places: its side is then named by
- * the half the contact lies on.
+ * `longB` mark a vehicle armored in ten places or more: its side is then named
+ * by the half the contact lies on. Each is true, or the counter's layout for a
+ * truck.
  */
 export function counterCollisionGeometry(first, second, { speedA = 0, speedB = 0, longA = false, longB = false } = {}) {
   if (!countersTouch(first, second)) return null;
   const result = classifyCollision(first, second, { speedA, speedB }), point = result.contact.contactPoint;
-  const place = (long, face, counter) => long && point ? longCollisionPlace(face, counter, point) : face;
-  return { type: result.type, faceA: place(longA, result.faceA, first), faceB: place(longB, result.faceB, second), rammer: result.rammer, opposite: result.opposite };
+  const place = (long, face, counter) => long && point ? longCollisionPlace(face, counter, point, long === true ? null : long) : face;
+  return { ...(result.border?{border:true}:{}), type: result.type, faceA: place(longA, result.faceA, first), faceB: place(longB, result.faceB, second), rammer: result.rammer, opposite: result.opposite };
 }
 
 const automatic = value => value === AUTOMATIC;
@@ -55,6 +57,7 @@ const automatic = value => value === AUTOMATIC;
  * default; an omitted sideswipe direction follows geometry when available.
  */
 export function selectCollision({ type, sideA, sideB, opposite, rammerConfirmed = false } = {}, geometry = null, { longA = false, longB = false } = {}) {
+  if(geometry?.border&&automatic(type))throw new Error("The approach is exactly on a collision arc boundary. Ask the defender which type applies and select it.");
   const derived = [];
   const take = (field, value, fallback, values, name) => {
     if (automatic(value)) {
@@ -67,8 +70,8 @@ export function selectCollision({ type, sideA, sideB, opposite, rammerConfirmed 
   const selected = {
     type: take("type", type, "type", COLLISION_TYPES, "collision type"),
     // On a long vehicle "left" and "right" are the front halves, and the back halves may be named too.
-    sideA: take("sideA", sideA ?? "front", "faceA", longA ? [...FACINGS, ...LONG_SIDE_BACKS] : FACINGS, "First collision facing"),
-    sideB: take("sideB", sideB ?? "front", "faceB", longB ? [...FACINGS, ...LONG_SIDE_BACKS] : FACINGS, "Second collision facing")
+    sideA: take("sideA", sideA ?? "front", "faceA", namedPlaces(longA), "First collision facing"),
+    sideB: take("sideB", sideB ?? "front", "faceB", namedPlaces(longB), "Second collision facing")
   };
   if (opposite === undefined || opposite === null || automatic(opposite)) {
     if (geometry) { selected.opposite = geometry.opposite; derived.push("opposite"); }
@@ -102,6 +105,13 @@ export const CONTACT_STATUSES = ["applying", "applied"];
 export const FIXED_OBSTACLE_CONTACT = "fixedObstacle";
 export const regionReference = (sceneId, regionId) => `Scene.${sceneId}.Region.${regionId}`;
 
+const validShape=shape=>Number.isFinite(shape?.length)&&shape.length>0&&Number.isFinite(shape.width)&&shape.width>0
+  &&[shape.pose?.x,shape.pose?.y,shape.pose?.rotation].every(Number.isFinite);
+const validImpact=impact=>impact&&Array.isArray(impact.shapes)&&impact.shapes.length===2&&impact.shapes.every(validShape)
+  &&COLLISION_TYPES.includes(impact.type)&&["A","B"].includes(impact.mover)&&[null,"A","B"].includes(impact.over)
+  &&typeof impact.push==="boolean"&&typeof impact.finish==="boolean"&&(!impact.push||impact.finish)
+  &&[impact.sideA,impact.sideB].every(side=>RECORD_FACINGS.includes(side));
+
 /** Validate the saved list. A malformed record stops mutation for GM review. */
 export function readContacts(records) {
   if (records === undefined || records === null) return [];
@@ -114,6 +124,7 @@ export function readContacts(records) {
       && record.key === contactKey(...record.actors)
       && Number.isInteger(record.turn) && Number.isInteger(record.phase)
       && CONTACT_STATUSES.includes(record.status)
+      && (record.impact===undefined||record.kind===undefined&&validImpact(record.impact))
       && (record.operation === undefined || (typeof record.operation === "string" && record.operation.length > 0))
       && (record.kind === undefined ? record.region === undefined : (record.kind === FIXED_OBSTACLE_CONTACT && typeof record.region === "string" && record.region.length > 0
         && typeof record.scene === "string" && record.scene.length > 0
@@ -139,7 +150,7 @@ export function assertContactCapacity(records, a, b) {
 
 /**
  * Classic p. 20: while a recorded pair stays in contact, a later contact is
- * continued contact, not a new collision. Only phase-end separation clears
+ * continued contact, not a new collision. Separation or a new blow ends
  * the record. An interrupted collision ("applying") is reported as such, so
  * the GM adjudicates its remaining effects instead of repeating it.
  */

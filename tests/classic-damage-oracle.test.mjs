@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {penetrateArmor,interiorDamage,DamageDecisionRequired} from "../module/rules/combat.mjs";
+import {penetrateArmor,interiorDamage} from "../module/rules/combat.mjs";
 import {ARMOR_CASES,REFLECTION_STAGE_CASES,INTERNAL_CASES,EXTERIOR_BARRIER_CASE,CAGE_STAGE_CASES} from "./fixtures/classic-2014-damage.mjs";
 function checkArmor(input,expected) {
   const result=penetrateArmor(input);
@@ -13,9 +13,12 @@ test("source layered reflection acts on surviving reflective nonmetal after plai
 for(const {id,amount,layout,options,expected}of INTERNAL_CASES)test(`source selected damage routing: ${id}`,()=>{
   const result=interiorDamage(amount,layout,options);assert.deepEqual(result.changes,expected.changes);assert.equal(result.remaining,expected.remaining);
 });
-test("source collision exterior barrier requires adjudication before approving inward damage",()=>{
+test("source collision exterior barrier redistributes excess without inward damage",()=>{
   const c=EXTERIOR_BARRIER_CASE,before=structuredClone(c.layout);
-  assert.throws(()=>interiorDamage(c.amount,c.layout,c.options),error=>error instanceof DamageDecisionRequired&&error.code==="collision-exterior-excess"&&error.details.excess===1);
+  const result=interiorDamage(c.amount,c.layout,c.options);
+  assert.deepEqual(result.changes,[{id:"fragile",value:0},{id:"strong",value:2}]);
+  assert.deepEqual(result.events,[{id:"fragile",loss:1},{id:"strong",loss:3}]);
+  assert.equal(result.remaining,0);
   assert.deepEqual(c.layout,before);assert.equal(c.layout.locations[0][0].value,c.protectedValue);
 });
 for(const {cause,expected}of CAGE_STAGE_CASES)test(`source cage protection follows exposed weapons for ${cause}`,()=>{

@@ -3,6 +3,7 @@
 // hit things on the way down if they intersect with the fall/jump"). Its height comes from the fall table (Classic
 // p. 16); vehicles and people are as tall as the heights confirmed for lines of fire (#225): 3 ft and 5 ft.
 // The readings are in docs/rules-sources.md, "Hitting things while falling or jumping".
+import {arrivalFraction} from "./vehicle-impact.mjs";
 import {FEET_PER_INCH,fallProfile,MAX_FALL_INCHES} from "./jumping.mjs";
 import {personHeightFeet,vehicleHeightFeet} from "./cloud-lines.mjs";
 import {counterCorners,normalizeAngle,overlaps} from "./geometry.mjs";
@@ -121,10 +122,28 @@ export function heightMeetsRange(mover,{bottom=null,top=null}={}) {
 export function vehicleMet({ground,air,fall},{length,width,elevation=0,height},obstacles) {
   const touches=(pose,other)=>overlaps(counterCorners(pose,length,width),counterCorners(other.pose,other.length,other.width));
   const body=other=>({elevation:other.elevation??0,...other.fall});
-  return obstacles.find(other=>!other.airborne&&(
-    (ground??[]).some(pose=>touches(pose,other)&&(!other.fall||heightsMeet({elevation,height},body(other),heightOf(other))))||
-    (air??[]).some((pose,index,poses)=>{const fraction=index/Math.max(1,poses.length-1);return touches(pose,other)&&heightsMeet({elevation,height:fall.heightAt?.(fraction)??height,dropFeet:fall.dropFeet,feet:fall.feetAt(fraction)},body(other),heightOf(other));})
-  ))??null;
+  // Resolve pairs by first touch, independent of scene collection order.
+  let first=null,earliest=Infinity;
+  for(const other of obstacles) {
+    if(other.airborne)continue;
+    if(ground?.length&&(!other.fall||heightsMeet({elevation,height},body(other),heightOf(other)))){
+      for(let i=0;i<ground.length&&i<=earliest+1;i++){
+        if(!touches(ground[i],other))continue;
+        const at=i===0?0:i-1+arrivalFraction({pose:ground[i-1]},{pose:ground[i],length,width},other);
+        if(at<earliest){first=other;earliest=at;}
+        break;
+      }
+    }
+    if(air?.length){
+      const index=air.findIndex((pose,i,poses)=>{
+        const fraction=i/Math.max(1,poses.length-1);
+        return touches(pose,other)&&heightsMeet({elevation,height:fall.heightAt?.(fraction)??height,dropFeet:fall.dropFeet,feet:fall.feetAt(fraction)},body(other),heightOf(other));
+      });
+      const at=(ground?.length??0)+index;
+      if(index>=0&&at<earliest){first=other;earliest=at;}
+    }
+  }
+  return first;
 }
 
 /** The first point on sampled poses where `touches(pose, fraction)` holds: {index, pose, fraction}, or null. */

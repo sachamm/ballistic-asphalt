@@ -147,7 +147,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Manned turrets, two sizes, fixed and pop-up | New | Crew position inside a turret, exposed after top armor | Part: the three-space size; the four-space waits for large vehicles | 82 |
 | Magazine shared by two weapons | New | Linked pair drawing on one supply | No | 83 |
 | Rocket magazines; free-choice magazine | New | Several single-shot rockets feeding one mount; ammunition choice per shot | Part: rocket magazines | 84 |
-| External weapon pods, four sizes, and the rocket version | New | Own armor, a hit roll by pod size, paired mounting, ejection, speed penalty | Part: side pairs and a top pod, with collisions, rolls, aimed shots and ejection; the GM places the ejected pod's obstacle; none on cycles | 82–84 |
+| External weapon pods, four sizes, and the rocket version | New | Own armor, a hit roll by pod size, paired mounting, ejection, speed penalty | Part: side pairs and a top pod, with collisions, rolls, aimed shots and ejection; lost pods leave obstacle counters (#593); none on cycles | 82–84 |
 | Rotating rocket rack, three sizes | New | Turret that uses no internal space | Yes | 82, 84 |
 | Standing weapon mount | New | Exposed gunner, half-circle arc, sunroof or open top | No | 84 |
 | Laser guidance link | New | Laser hit first, then a separate roll per rocket | Yes | 83 |
@@ -174,7 +174,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Autopilot and its software | New | Computer-driven movement with its own handling | No | 87–88 |
 | Computer gunner and its software | New | Non-character gunner with orders and a skill of 0 | Part: the gunner and its to-hit software; no roll for confused orders, no autopilot bonus | 88 |
 | Radio blocker | New | Radio and radar rules | No | 87–88 |
-| Bulk ammunition box | New | Armored cargo container for ammunition | No | 88 |
+| Bulk ammunition box | New | Armored cargo container for ammunition | Part: vehicle weapon rounds; hand-weapon magazines not built | 88 |
 | Bumper trigger | New | Weapons fire on contact, before collision damage | No | 88 |
 | Camouflage net | New | Carried item; hiding is a referee matter | Data | 88 |
 | Roof carrier, three sizes, and a dummy | New | Own armor on five sides, speed penalty, cargo only | Part: the three sizes, their armor, the speed loss and the hit; no dummy carrier and no explosive bolts | 88 |
@@ -209,7 +209,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Plastic explosive, whole or divided; shaped form; detonators; wired trigger | New | Blast-point explosions (shared with ramming bombs, p. 89) | No | 47 |
 | Portable searchlight | New | Searchlight rules exist; needs a hand-held mount with its own charge | Part | 47 |
 | Riot shield | New | Shield that takes hits on a roll, front only | No | 47 |
-| Tinted goggles | New | Protection after one turn of glare | No | 47 |
+| Tinted goggles | New | Protection after one turn of glare | Yes | 47 |
 | Portable camera; long-range field radio | New | Carried item only | Data | 47 |
 | Spear gun and swim fins | New | Underwater movement | Part | 47 |
 | Rocket pistol-carbines, one and two barrels, with seven shell types | New | Ammunition variants per shot, burst and fire effects | No | 47–48 |

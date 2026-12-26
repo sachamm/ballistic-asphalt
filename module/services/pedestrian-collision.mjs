@@ -6,8 +6,8 @@ import {firstContact} from "../rules/terrain-scene.mjs";
 import {firstMeeting} from "../rules/fall-contact.mjs";
 import {counterCorners,overlaps} from "../rules/geometry.mjs";
 import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
-import {assertContactCapacity,findContact,markContactApplied,recordContact,longCollisionPlace,LONG_SIDE_BACKS} from "../rules/collision-contact.mjs";
-import {isLongBody,facingSurface,facingLabel} from "../rules/armor-locations.mjs";
+import {assertContactCapacity,findContact,markContactApplied,recordContact,longCollisionPlace} from "../rules/collision-contact.mjs";
+import {counterLayout,isLongBody,counterFace,contactPlaces,placeLabel} from "../rules/armor-locations.mjs";
 import {pedestrianCollision,pedestrianImpact,pedestrianImpactType,PEDESTRIAN_HAZARD} from "../rules/pedestrian-collision.mjs";
 import {climbRecord,climbText} from "../rules/climbing.mjs";
 import {heightsTouch} from "./climb-height.mjs";
@@ -16,7 +16,6 @@ import {collisionMass} from "../rules/trip-mass.mjs";
 import {frameDamage} from "../rules/body-options.mjs";
 import {bumperSpikesAtContact,installedWorking,ramplateAtContact} from "../rules/equipment.mjs";
 import {bladeKind,bladePassKey} from "../rules/cycle-command-readiness.mjs";
-import {FACINGS} from "../rules/construction.mjs";
 import {choice} from "../rules/validation.mjs";
 import {levelOf} from "./evening-out.mjs";
 import {pendingHitKey} from "./component-hits.mjs";
@@ -69,8 +68,8 @@ export function planPedestrianHit(actor,token,person,state,{pose,heading,speed,t
   if(!impact)throw new Error("Position the counters at actual contact before resolving a collision.");
   assertContactCapacity(state.collisionContacts,actor.uuid,person.actor.uuid);
   // On a long vehicle the person's place along the side names its half (Compendium 1990 p. 63; issue #22).
-  const long=isLongBody(actor.system.design.body);
-  const face=side===null?(long?longCollisionPlace(impact.face,shape,box.pose):impact.face):choice(side,long?[...FACINGS,...LONG_SIDE_BACKS]:FACINGS,"First collision facing"),kind=type??(facingSurface(face) in {front:1,right:1,rear:1,left:1}?pedestrianImpactType(shape,facingSurface(face),heading):impact.type);
+  const long=isLongBody(actor.system.design.body)&&counterLayout(actor.system.design.body,shape.length,shape.width,actor.system.design.bed);
+  const face=side===null?(long?longCollisionPlace(impact.face,shape,box.pose,long):impact.face):choice(side,contactPlaces(long),"First collision facing"),kind=type??(counterFace(face) in {front:1,right:1,rear:1,left:1}?pedestrianImpactType(shape,counterFace(face),heading):impact.type);
   const items=actor.items.contents,mass=collisionMass(actor.system,()=>designFor(actor).weight),blade=bladeKind(actor);
   // A passing strike already made this phase used the blades on this person.
   const passed=(state.cycleBladePasses??[]).includes(bladePassKey(state,actor,person.actor));
@@ -78,7 +77,7 @@ export function planPedestrianHit(actor,token,person,state,{pose,heading,speed,t
     brushcutter:face==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"brushcutter")};
   const base=pedestrianCollision(input);
   if(!base.speed)throw new Error("A stationary vehicle does not hit anyone; there is no collision speed.");
-  return {face,faceName:facingLabel(face,long),input,base,bladeName:blade.blades,spikes:Boolean(bumperSpikesAtContact(items,face)),formula:ramFormula(base.dice)};
+  return {face,faceName:placeLabel(face,actor.system.design.body),input,base,bladeName:blade.blades,spikes:Boolean(bumperSpikesAtContact(items,face)),formula:ramFormula(base.dice)};
 }
 
 const fraction=value=>value===1/3?"1/3":value===2/3?"2/3":String(value);
@@ -103,13 +102,10 @@ export async function hitPedestrian(actor,token,person,plan,state,{at=null,headi
   const ram=await roll(formula),spike=spikes?await roll("1d6"):null;
   const result=pedestrianCollision({...input,damageRoll:ram.total,spike:spike?.total??0}),ownDamage=frameDamage(result.vehicleDamage,actor.system.design);
   const vehicleHit={actorUuid:actor.uuid,side:face,amount:ownDamage,dice:[],collision:true,cause:"ram",...(hazard?{hazard:PEDESTRIAN_HAZARD}:{}),...(surface?{surface}:{}),travelHeading:heading,inherit,...(aloft?{aloft:true}:{}),...(at?{controlAt:{...at}}:{})};
-  let excess="";
-  // Damage past an armored part outside the body has no printed order: only that part of the hit is the GM's.
-  if(ownDamage)try{await deps.prepareVehicleDamage(actor,vehicleHit,state,{exteriorBarrier:true});}
-  catch(error){if(error.code!=="collision-exterior-excess")throw error;vehicleHit.amount=0;excess=`; the GM applies the vehicle's ${ownDamage} damage to its ${faceName}, because it goes past a part outside the armor`;}
+  if(ownDamage)await deps.prepareVehicleDamage(actor,vehicleHit,state);
   const hits=[...(result.personDamage?[{actorUuid:person.actor.uuid,amount:result.personDamage,dice:[],collision:true,cause:"collision"}]:[]),...(vehicleHit.amount||vehicleHit.hazard?[vehicleHit]:[])];
   const extras=[spike&&`bumper spikes ${rollReport("1d6",spike)}, doubled`,input.ramplate&&"ram plate",input.blades&&`${bladeName} +2`,input.brushcutter&&"brushcutter +2"].filter(Boolean);
-  const summary=`${actor.name} hits ${name}: ${input.type} on the ${faceName} at ${result.speed} mph, ${rollReport(formula,ram)}${extras.length?`; ${extras.join("; ")}`:""}; ${result.personDamage} damage to ${name}, ${ownDamage} to the vehicle${hazard?`; D${PEDESTRIAN_HAZARD} hazard`:""}${excess}`;
+  const summary=`${actor.name} hits ${name}: ${input.type} on the ${faceName} at ${result.speed} mph, ${rollReport(formula,ram)}${extras.length?`; ${extras.join("; ")}`:""}; ${result.personDamage} damage to ${name}, ${ownDamage} to the vehicle${hazard?`; D${PEDESTRIAN_HAZARD} hazard`:""}`;
   let saving=false,saved=false;
   const earlier={contacts:state.collisionContacts,pending:[...state.pending]};
   const reports=[summary];

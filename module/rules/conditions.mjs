@@ -5,7 +5,7 @@ import {isOversizedBody} from "./oversized.mjs";
 import {TIRE_CHAINS_EASE} from "./tire-chains.mjs";
 import {SNOW_TIRE_EASE} from "./snow-tires.mjs";
 
-export const SURFACES={paved:"Paved",gravel:"Gravel",offroad:"Open country"};
+export const SURFACES={paved:"Paved",shoulder:"Road shoulder",gravel:"Gravel",offroad:"Open country"};
 export const WEATHER={dry:"Dry",lightRain:"Light rain",heavyRain:"Heavy rain",lightSnow:"Light snow",heavySnow:"Heavy snow",ice:"Ice / packed snow"};
 export const BANKS={flat:"Level",left:"Inside to vehicle's left",right:"Inside to vehicle's right",steepLeft:"Steep, inside to left",steepRight:"Steep, inside to right"};
 export function roadConditions(data={}) {
@@ -33,7 +33,7 @@ export function conditionDifficulty(data,{kind="hazard",angle=0,drift=0}={}) {
   const {surface,weather,bank}=roadConditions(data);
   let value=weatherPart(data,weather);
   if(surface==="gravel")value++;
-  if(kind!=="hazard"&&kind!=="straight"&&surface==="offroad")value++;
+  if(kind!=="hazard"&&kind!=="straight"&&(surface==="offroad"||surface==="shoulder"))value++;
   if(kind==="straight")return 0;
   if(bank!=="flat") {
     const inside=bank.toLowerCase().endsWith("left")?-1:1,strength=bank.startsWith("steep")?2:1;

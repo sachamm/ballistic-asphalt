@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { counterCorners, normalizeAngle, sweptPoses } from "./geometry.mjs";
 import { choice, die, finite, nonnegative } from "./validation.mjs";
-import { LONG_FACINGS, facingSurface } from "./armor-locations.mjs";
+import { RECORD_FACINGS, facingSurface } from "./armor-locations.mjs";
 
 const EPSILON = 1e-9;
 
 export const TERRAIN_REGION_KINDS = [
   "paved",
+  // #583 (Classic p. 6): road shoulder surface that adds D1 to maneuvers only, not hazards.
+  "shoulder",
   "gravel",
   "offroad",
   "water",
@@ -522,8 +524,9 @@ export function phaseDamageTaken(before, after) {
   let phaseDamage = 0, metalArmorLost = 0, wholeWheelLost = false;
   for (const key of ["armor", "sidecarArmor"]) {
     // A long body's back halves are part of the same sides (module/rules/armor-locations.mjs).
-    for (const place of LONG_FACINGS) {
-      const side = facingSurface(place), was = before[key]?.[place], now = after[key]?.[place];
+    for (const place of RECORD_FACINGS) {
+      // A truck's cab back faces backward and its bed front forward.
+      const side = place === "cabBack" ? "rear" : place === "bedFront" ? "front" : facingSurface(place), was = before[key]?.[place], now = after[key]?.[place];
       if (!was || !now) continue;
       const plastic = loss(was.plastic, now.plastic), metal = loss(was.metal, now.metal);
       phaseDamage += plastic + metal; metalArmorLost += metal;
@@ -782,7 +785,7 @@ export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "sta
     contact => ["fixedObstacle", "crashBarrier"].includes(contact.kind) && (contact.entered || contact.contactAfterStart)
   );
   const endingSurfaces = contacts.filter(
-    contact => ["paved", "gravel", "offroad"].includes(contact.kind) && contact.endedInside
+    contact => ["paved", "shoulder", "gravel", "offroad"].includes(contact.kind) && contact.endedInside
   );
 
   return {

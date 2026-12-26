@@ -174,11 +174,27 @@ test("in play: a scene with arena walls is an arena",async()=>{
 test("in play: a save that fails part-way is completed by recording again, never doubled",async()=>{
   const {ann,bob}=await finishedDuel(),[facts]=fightReports(),payload={fight:facts.id,corrections:{seen:"yes"}},batch=Actor.implementation.updateDocuments;
   Actor.implementation.updateDocuments=async updates=>{await batch(updates.slice(0,1));throw new Error("connection lost");};
-  await assert.rejects(command("recordFightAwards",null,payload),/not confirmed saved for Bob \(connection lost\)/);
+  await assert.rejects(command("recordFightAwards",null,payload),error=>{
+    assert.match(error.message,/not confirmed saved for Bob \(connection lost\)/);
+    assert.match(error.publicMessage,/not confirmed saved for Bob \(the GM has the reason\)/,"the shared chat card leaves the reason out");return true;
+  });
   assert.equal(ann.system.campaign.prestige,5);assert.equal(fightReports().length,1);
   Actor.implementation.updateDocuments=batch;
   assert.match(await command("recordFightAwards",null,payload),/Recorded before: Ann/);
   assert.equal(ann.system.campaign.prestige,5);assert.equal(bob.system.campaign.prestige,-1);assert.deepEqual(fightReports(),[]);
+});
+
+test("in play: a report that cannot be removed keeps the reason off the shared card, and nobody is awarded twice",async()=>{
+  const {ann}=await finishedDuel(),[facts]=fightReports(),payload={fight:facts.id,corrections:{seen:"yes"}},set=game.settings.set;
+  const hidden=pattern=>error=>{assert.match(error.message,/setting refused/);assert.match(error.publicMessage,pattern);assert.doesNotMatch(error.publicMessage,/setting refused/);return true;};
+  game.settings.set=async()=>{throw new Error("setting refused");};
+  try {
+    await assert.rejects(command("dropFightReport",null,{fight:facts.id}),hidden(/could not be confirmed dropped \(the GM has the reason\)/));
+    await assert.rejects(command("recordFightAwards",null,payload),hidden(/awards are saved, but .*\(the GM has the reason\)/));
+  } finally{game.settings.set=set;}
+  assert.equal(ann.system.campaign.prestige,5);assert.equal(fightReports().length,1);
+  assert.match(await command("recordFightAwards",null,payload),/Recorded before: Ann/);
+  assert.equal(ann.system.campaign.prestige,5);assert.deepEqual(fightReports(),[]);
 });
 
 test("in play: a balance may not go below 0, and then nobody is changed",async()=>{

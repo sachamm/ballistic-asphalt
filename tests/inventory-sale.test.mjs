@@ -47,6 +47,12 @@ test("a repair dearer than the part leaves it worth nothing",()=>{
   assert.equal(salvageRepairCost({storedArmor:{section:"body",facing:"front",layer:"metal",armorType:"metal",metalFinish:"reflective",points:4},system:{kind:"storedArmor",durability:{value:3,max:4}}},100),250);
   // Armor worn to nothing can still be patched, so it is not "destroyed": its repair is priced.
   assert.equal(salvageRepairCost(armor("plastic",0),100),500);
+  // A surge capacitor's damage to a plant costs half to mend (Compendium 1990 p. 51): 1 of 2 lost points here.
+  assert.equal(salvageRepairCost({system:{kind:"plant",durability:{value:1,max:3},capacitor:{damage:1}}},1000),200);
+  // A fuel tank, where Dueltrack's repair is allowed: a tenth of the $250 empty tank a point, so 3 points cost $75.
+  const tank={system:{kind:"fuelTank",gas:{tank:"armored",gallons:10},durability:{value:5,max:8}}};
+  assert.equal(salvageRepairCost(tank,250,undefined,{tankRepair:true}),75);
+  assert.equal(salvageRepairCost(tank,250),125,"without that repair, the general scale (five tenths for 3 hits)");
 });
 
 test("entries being installed or transferred, and parts without a list price, are refused",()=>{

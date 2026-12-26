@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The computer gunner (Compendium 1990, p. 88; issue #27 step 10): a machine that fires one weapon, or one set of
 // linked weapons, as a gunner of skill 0. It fires only at a target someone in the vehicle gives it, at once and
-// then at the start of each later turn, until it is told to stop. Pure helpers only; our readings are in
+// then at the start of each later turn, until it is told to stop or its target leaves the map, the weapon's arc or
+// its line of sight. Pure helpers only; our readings are in
 // docs/rules-sources.md.
 import {LINK_KINDS} from "./equipment.mjs";
 
@@ -47,6 +48,20 @@ export function joinRefusal(items,gunner,weapon) {
 export function gunnerOrder(orders,gunnerId,encounterId) {
   const order=orders?.[gunnerId];
   return order&&order.encounter===encounterId&&typeof order.target==="string"&&order.target?order:null;
+}
+// Why an order ends of itself (p. 88; issue #597): its target has left the map, the arc of fire of every weapon the
+// gunner fires, or the gunner's line of sight. "" while it holds. One reason is given, the first that applies.
+export const ORDER_ENDS=Object.freeze({map:"has left the map",arc:"is out of its weapon's arc of fire",sight:"is out of its line of sight"});
+export function orderEnd({onMap=true,inArc=true,inSight=true}={}) {
+  if(!onMap)return "map";
+  if(!inArc)return "arc";
+  if(!inSight)return "sight";
+  return "";
+}
+// The report when an order ends of itself.
+export function orderEndText({vehicle,gunner,target,end}) {
+  if(!Object.hasOwn(ORDER_ENDS,end))throw new RangeError("Unknown reason for a computer gunner's order to end.");
+  return `${vehicle}: ${target||"its target"} ${ORDER_ENDS[end]}, so ${gunner} stops firing at it. It needs a new order to fire again.`;
 }
 // Why the gunner cannot fire now, or "". It fires in the turn it is told to, and after that only as each turn starts.
 export function gunnerFireRefusal({order,turn,phase}) {
