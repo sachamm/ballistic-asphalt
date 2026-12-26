@@ -125,9 +125,9 @@ export function pedestrianActionRefusal(system,action,state,{participant}) {
   if(system.boarding?.encounter)return "Finish the pending door or boarding action first.";
   if(system.personalOperation?.encounter)return "Finish the pending personal equipment action first.";
   const data=system.pedestrian??{};
-  // Part of the way up something, only climbing moves this character; at the top they may move about on it (#15).
+  // Part of the way up something, only climbing moves this character, so there is no pace to set; at the top they may move about on it (#15).
   const up=climbRecord(data,state);
-  if(up&&(["walkCycle","climbDitch"].includes(action)||partWayUp(data,state)&&["movePedestrian","dropProne","standUp"].includes(action)))return offGroundRefusal(up);
+  if(up&&(["walkCycle","climbDitch"].includes(action)||partWayUp(data,state)&&["movePedestrian","dropProne","standUp","pedestrianPace"].includes(action)))return offGroundRefusal(up);
   if(action==="dropProne"&&resting(data))return "Finish resting before another action.";
   // A ditch climb is a five-phase commitment like standing up: no step, stance or pace change until it ends, and
   // it starts only in a phase without moving, while not resting or standing up.

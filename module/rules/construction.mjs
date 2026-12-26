@@ -18,7 +18,7 @@ import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./gren
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {BASE_FACINGS,bodyFacings,isBackHalf,isLongBody} from "./armor-locations.mjs";
-import {BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed} from "./oversized.mjs";
+import {BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,TRUCK_ENGINE_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed} from "./oversized.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
@@ -29,8 +29,9 @@ import {dischargerErrors} from "./dischargers.mjs";
 import {ATAD_KIND,atadSensorCost} from "./automatic-targeting.mjs";
 import {componentArmorBuild,componentArmorErrors,componentArmorFitted,componentArmorShared} from "./component-armor.mjs";
 import {fireInsulated,fireInsulationBuild,fireInsulationCovered,fireInsulationErrors} from "./fire-insulation.mjs";
-import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,tankSpaces} from "./gasoline.mjs";
+import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,isTruckEngine,tankSpaces} from "./gasoline.mjs";
 
+export const BOTTLE_NOT_FOR_TRUCK_ENGINE="A boost bottle does not work with a truck engine.";
 // Every power unit a design can name: the electric plants and the combustion engines (Compendium 1990 pp. 52-53).
 export const isPlantKey=key=>Object.hasOwn(PLANTS,key)||isGasEngine(key);
 // A power unit's price: an electric plant's, or a combustion engine's with its modifications.
@@ -202,11 +203,12 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const frameCost = baseCost * (lightFrame ? LIGHT_FRAME_COST : 1), frameWeight = baseWeight * (lightFrame ? LIGHT_FRAME_WEIGHT : 1);
   // A combustion engine carries its modifications in its own price, weight, spaces and power (Compendium 1990 pp. 52-53).
   // An electric plant has none: modifications left in a design from an engine it no longer names are not read.
-  const gas=!bus&&isGasEngine(plant),engine=gas?gasEngine(plant,engineMods):null;
+  // A truck engine goes in a bus and a car engine in anything else; the wrong kind is summed without an engine.
+  const truckEngine=isTruckEngine(plant),gas=isGasEngine(plant)&&truckEngine===bus,engine=gas?gasEngine(plant,engineMods):null;
   // A truck plant is rated by the heaviest vehicle it moves, not in power factors (p. 61).
   // A bus given another plant is summed without one, and a truck plant in another body gives no power.
-  const plantLoad = bus && truckPlant ? TRUCK_PLANTS[plant][4] : 0;
-  const [barePlantCost, ownPlantWeight, ownPlantSpaces, ownPlantDP, barePower] = truckPlant?[...TRUCK_PLANTS[plant].slice(0,4),0]:bus?[0,0,0,0,0]:engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:PLANTS[plant];
+  const plantLoad = !bus ? 0 : engine ? engine.load : truckPlant ? TRUCK_PLANTS[plant][4] : 0;
+  const [barePlantCost, ownPlantWeight, ownPlantSpaces, ownPlantDP, barePower] = engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:truckPlant?[...TRUCK_PLANTS[plant].slice(0,4),0]:bus||truckEngine?[0,0,0,0,0]:PLANTS[plant];
   // Platinum catalysts and superconductors (Compendium 1990 p. 51) add to an electric plant's price and power factors.
   // They do nothing for a combustion engine, which has its own list: a vehicle built with them and later given an engine keeps working.
   // Extra power cells (same page) add to an electric plant's price, weight, spaces, damage points and power units.
@@ -399,8 +401,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const plates=items.map(item=>item.system??item).filter(data=>data.location!=="cargo"&&spikePlate(data.kind,data.fieldLoad));
   if(plates.length&&(cycle||body==="trikeLight"||(trike&&reversed)||body==="subcompact"))errors.push(SPIKE_PLATE_BODY_REFUSAL);
   if(plates.some(data=>data.mount!=="underbody"))errors.push(SPIKE_PLATE_MOUNT_REFUSAL);
-  if(bus&&!truckPlant)errors.push(BUS_NEEDS_TRUCK_PLANT);
+  if(bus&&!truckPlant&&!truckEngine)errors.push(BUS_NEEDS_TRUCK_PLANT);
   if(!bus&&truckPlant)errors.push(TRUCK_PLANT_NEEDS_BUS);
+  if(!bus&&truckEngine)errors.push(TRUCK_ENGINE_NEEDS_BUS);
   if(bus) {
     // Dropped weapons stay off the front half of a bus (p. 64): on a long bus they go at the rear or on a back
     // half, and on a minibus anywhere but the front.
@@ -421,6 +424,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // A boost bottle feeds a combustion engine (Compendium 1990 p. 53).
   if(items.some(item=>(item.system??item).kind==="boostBottle")) {
     if(!gas)errors.push("A boost bottle needs a combustion engine.");
+    // A truck engine's one performance part is its own turbocharger (p. 61).
+    else if(truckEngine)errors.push(BOTTLE_NOT_FOR_TRUCK_ENGINE);
     if(items.some(item=>(item.system??item).kind==="boostBottle"&&((item.system??item).location==="cargo"||(item.system??item).onSidecar)))errors.push("Install a boost bottle in the main vehicle, not in cargo or on a sidecar.");
   }
   let sidecarResult = null;
@@ -536,7 +541,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(shopCases.reduce((total,data)=>total+(data.quantity??1),0)>4)errors.push("A portable shop has only four cases.");
   // Installed or in cargo space, a bunk needs the larger body (Compendium 1990 p. 90).
   if(!BUNK_BODIES.includes(body)&&items.some(item=>(item.system??item).kind==="bunk"))errors.push("Passenger bunks fit only a van or a larger vehicle.");
-  if (!gas && !bus && !truckPlant && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
+  if (!gas && !bus && !truckPlant && !truckEngine && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
   if (slick && (radial || offroad)) errors.push(SLICK_ALONE);
   if (slick && snowTire) errors.push(SNOW_NOT_SLICK);

@@ -69,7 +69,7 @@ test("modification limits are reported",()=>{
   assert.throws(()=>gasEngine("gas100",["turbo","turbo"]),/once/);
   assert.throws(()=>gasEngine("gas100",["warp"]),/engine modification/);
   assert.throws(()=>gasEngine("car3"),/combustion engine/);
-  assert.deepEqual(Object.keys(ENGINE_MODS),["carburetor","multibarrel","headers","blueprinting","turbo","variableTurbo","supercharger","turboSupercharger"]);
+  assert.deepEqual(Object.keys(ENGINE_MODS),["carburetor","multibarrel","headers","blueprinting","turbo","variableTurbo","supercharger","turboSupercharger","truckTurbo"]);
 });
 
 test("acceleration follows the electric steps and top speed uses 240",()=>{

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {paintPenalty} from "../rules/field-guns.mjs";
-import {turretGunnerBonus,turretGunnerRefusal} from "../rules/turrets.mjs";
+import {turretGunnerBonus,turretGunnerRefusal,isTurretMount,turretBlockedEnd,TURRET_BLOCKED} from "../rules/turrets.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {jammerOn} from "./radar-jammer.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {grenadeSkill,grenadeRangeModifier,vehicleGrenadeThrow,grenadeTimerSetting,grenadeSchedule,grenadePhaseStatus,grenadeDeviation,grenadeDirection,grenadeSquares,grenadePlacement,grenadeLanding,grenadeBounce,grenadeClampBehindThrower,grenadeFirstImpact} from "../rules/grenades.mjs";
-import {GRENADE_BLASTS,grenadeBlastDamage} from "../rules/grenade-payloads.mjs";
+import {GRENADE_BLASTS,grenadeBlastDamage,blastPartScale} from "../rules/grenade-payloads.mjs";
+import {DISCHARGER_FACINGS} from "../rules/dischargers.mjs";
 import {interiorBlastPayload} from "../rules/grenade-interior.mjs";
 import {grenadePickupRefusal,timerEndsWhileHeld} from "../rules/grenade-pickup.mjs";
 import {cycleRiderBlastPlan,foamGrenadeEffect,FOAM_GRENADE} from "../rules/grenade-interactions.mjs";
@@ -21,11 +22,15 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {firingSurface} from "./shot-conditions.mjs";
+import {firingPoint} from "../rules/line-of-fire.mjs";
+import {isLongBody} from "../rules/armor-locations.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {operationalItems} from "./equipment.mjs";
 import {phaseStamp,hazardTiming,hazardState,zoneDistance,zoneContact,tirePoint} from "../rules/hazards.mjs";
 import {firingHeight,cloudLineDistance} from "../rules/cloud-lines.mjs";
-import {groundTargetCloudDistance,sceneCloudVolumes,counterElevation,levelFloor} from "./cloud-lines.mjs";
+import {counterElevation,groundTargetCloudDistance,sceneCloudVolumes,levelFloor} from "./cloud-lines.mjs";
+import {climbedFeet,lowestPoint,reachTo} from "./climb-height.mjs";
+import {FEET_PER_INCH} from "../rules/jumping.mjs";
 import {counterCorners,counterPoint,targetBearing,inArc} from "../rules/geometry.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
@@ -49,7 +54,8 @@ function ready(actor,itemId) {
   return item;
 }
 // A grenade records the level of the counter it was thrown or fired from (#206); it keeps it through its flight.
-const levelRecord=token=>{const level=levelOf(token);return level==null?{}:{level};};
+// The scene level and saved elevation of the counter a grenade came from; neither is written when it has none.
+export const levelRecord=token=>{const level=levelOf(token),elevation=counterElevation(token);return {...(level==null?{}:{level}),...(elevation?{elevation}:{})};};
 // With `levels` (a grenade's blastLevels), only walls and counters on those levels count.
 function walls(scene,levels=[]) {
   const segments=[],scale=scene.grid.size*15/scene.grid.distance;
@@ -100,13 +106,14 @@ async function aimOnFoot(actor,payload,state,user,deps,check) {
   if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
   const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent,origin={x:pose.x,y:pose.y};
   const checked=check(pose,token);if(checked?.settled)return {checked,token,scene,origin};
-  const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})},range=Math.hypot(target.x-origin.x,target.y-origin.y);
+  const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})},climbed=climbedFeet(token),range=Math.hypot(target.x-origin.x,target.y-origin.y,climbed/FEET_PER_INCH);
   const rangeModifier=grenadeRangeModifier(range);
   if(scene.width&&target.x*pose.scale>scene.width||scene.height&&target.y*pose.scale>scene.height)throw new Error("Choose a target square within the scene.");
-  const placed=grenadePlacement(origin,target);
+  // Nobody up a climb can set one down on the ground: it is thrown.
+  const placed=!climbed&&grenadePlacement(origin,target);
   if(placed&&grenadeFirstImpact(origin,target,obstacles(scene,deps.tokenPose,null,blastLevels(levelOf(token)))))throw new Error("A solid object blocks placement into that adjacent square.");
   // Issue #229: the throw line is traced in 3D from a pedestrian's 5 ft.
-  const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,height:firingHeight({pedestrian:true})});
+  const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,climbed,height:firingHeight({pedestrian:true})});
   const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose}),modifiers={range:rangeModifier,skill:grenadeSkill(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
   return {checked,token,scene,origin,target,placed,modifiers,lit};
 }
@@ -129,6 +136,7 @@ export async function pickUpGrenade(actor,payload,state,user,deps) {
   if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))throw new Error("Only a person on foot can pick up a live grenade.");
   const now=state.active?phaseStamp(state):null;let grenade=null;
   const aimed=await aimOnFoot(actor,payload,state,user,deps,(pose,token)=>{
+    if(climbedFeet(token))throw new Error("The grenade is on the ground, out of reach from up a climb.");
     grenade=(state.grenades??[]).find(entry=>entry.id===payload.grenadeId)??null;
     const refusal=grenadePickupRefusal(grenade,{scene:token.parent.id,level:levelOf(token)??null,center:pose});if(refusal)throw new Error(refusal);
     return timerEndsWhileHeld(grenade,now)?{settled:true,pose}:null;
@@ -137,7 +145,7 @@ export async function pickUpGrenade(actor,payload,state,user,deps) {
   // The action is spent first, so a refused update leaves the grenade as it was;
   // a hook-cancelled update resolves to undefined (docs/architecture.md, Trust boundary).
   if(await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"})===undefined)throw new Error("The pick-up was cancelled before the action saved; nothing changed.");
-  for(const key of ["modifiers","position","coverOrigin","landingDice","landingTotal","landingReport","flightCounters","required","heldBy","vehicle","fromVehicle","thrownOut","level"])delete grenade[key];
+  for(const key of ["modifiers","position","coverOrigin","landingDice","landingTotal","landingReport","flightCounters","required","heldBy","vehicle","fromVehicle","thrownOut","level","elevation"])delete grenade[key];
   Object.assign(grenade,{actor:actor.uuid,scene:scene.id,...levelRecord(token),pickedUp:true});
   if(aimed.checked?.settled) {
     const at={x:aimed.origin.x,y:aimed.origin.y};
@@ -275,6 +283,12 @@ function struckName(scene,impact,solid) {
   }
   return solid.find(segment=>segment.id===impact.id)?.name||"a wall";
 }
+// The dice for how far and which way something strays (Classic pp. 34-35), with a separate distance roll for each way it is off.
+export async function rollDeviation(roll,profile) {
+  const directionRoll=await roll("1d6"),longShort=directionRoll.total>=5?(await roll("1d6")).total:2,direction=grenadeDirection(directionRoll.total,longShort),distances={acrossSquares:0,alongSquares:0};
+  const rolls=[];for(const [axis,key]of [["across","acrossSquares"],["along","alongSquares"]])if(direction[axis]){const result=await roll(profile.formula);distances[key]=grenadeSquares(profile,result.total);rolls.push(`${axis} ${profile.formula} [${result.dice.join(", ")}] = ${result.total}${distances[key]===result.total?"":`, counted as ${distances[key]}`}`);}
+  return {offset:{...direction,...distances},text:`direction ${directionRoll.total}${directionRoll.total>=5?`, long/short die ${longShort}`:""}; ${rolls.join("; ")}`};
+}
 async function land(grenade,scene,deps) {
   let position=grenade.target,report="placed in the chosen square";
   if(!grenade.placed) {
@@ -287,9 +301,8 @@ async function land(grenade,scene,deps) {
       return `${grenade.type} grenade: ${grenade.landingReport}; ${grenade.fuse==="impact"?"its impact fuse sets it off at once":"an occupant may throw it out before its timer runs out"}.`;
     }
     if(!profile.exact) {
-      const directionRoll=await deps.roll("1d6"),longShort=directionRoll.total>=5?(await deps.roll("1d6")).total:2,direction=grenadeDirection(directionRoll.total,longShort),distances={acrossSquares:0,alongSquares:0};
-      const rolls=[];for(const [axis,key]of [["across","acrossSquares"],["along","alongSquares"]])if(direction[axis]){const result=await deps.roll(profile.formula);distances[key]=grenadeSquares(profile,result.total);rolls.push(`${axis} ${profile.formula} [${result.dice.join(", ")}] = ${result.total}`);}
-      position=grenadeLanding(grenade.origin,grenade.target,{...direction,...distances});report=`landing 2d6 ${attack.total}, total ${total} vs ${required}; direction ${directionRoll.total}${directionRoll.total>=5?`, long/short die ${longShort}`:""}; ${rolls.join("; ")}`;
+      const strayed=await rollDeviation(deps.roll,profile);
+      position=grenadeLanding(grenade.origin,grenade.target,strayed.offset);report=`landing 2d6 ${attack.total}, total ${total} vs ${required}; ${strayed.text}`;
     }else report=`landing natural 12, total ${total}; exact square`;
   }
   // Each fifth of the actual path meets the other counters where they stood during
@@ -356,10 +369,12 @@ export function aboardUuids(scene,state) {
 // rider's cycle) never suppresses an exposed one met later.
 // A discharger's bursting charge (Compendium 1990 p. 85) is recorded as a grenade of its payload with `charge` set.
 const grenadeLabel=grenade=>grenade.charge?"discharger charge":`${grenade.type} grenade`;
+// A grenade lies on the ground, except one still in the hands of someone up a climb.
+const heldFeet=(grenade,scene)=>grenade.heldBy?climbedFeet(scene.tokens.contents.find(token=>token.actor?.uuid===grenade.heldBy)):0;
 async function blast(grenade,scene,state,deps) {
   // A blast already recorded on an obstacle (a phase end resolved again after a
   // failed save) keeps its roll for every target.
-  const profile=GRENADE_BLASTS[grenade.type],damage=recordedBlastRoll(scene,grenade)??await deps.roll("1d6"),point=grenade.position,origin=grenade.coverOrigin??point,levels=blastLevels(grenade.level),segments=obstacles(scene,deps.tokenPose,null,levels),struck=new Set(),aboard=aboardUuids(scene,state),reports=[],hits=[];
+  const profile=GRENADE_BLASTS[grenade.type],damage=recordedBlastRoll(scene,grenade)??await deps.roll("1d6"),point=grenade.position,origin=grenade.coverOrigin??point,levels=blastLevels(grenade.level),segments=obstacles(scene,deps.tokenPose,null,levels),struck=new Set(),aboard=aboardUuids(scene,state),reports=[],hits=[],feet=heldFeet(grenade,scene);
   // Only counters on the blast's level are reached (#206); a cycle's exposed riders go with its counter.
   for(const token of scene.tokens.contents) {
     const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token))||actor.type==="driver"&&(actor.system.onFoot===false||struck.has(actor.uuid)||aboard.has(actor.uuid)))continue;
@@ -367,7 +382,7 @@ async function blast(grenade,scene,state,deps) {
     if(!person) {
       const riders=cycleRiders(actor,token,state).filter(rider=>!struck.has(rider.uuid));
       if(riders.length) {
-        const plan=cycleRiderBlastPlan({payload:grenade.type,family:"cycle",distance:zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width}),covered:Boolean(grenadeFirstImpact(origin,shape.pose,others)),riders:riders.map(rider=>rider.uuid),roll:damage.total});
+        const plan=cycleRiderBlastPlan({payload:grenade.type,family:"cycle",distance:reachTo(token,zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width}),{feet,ground:grenade.elevation??0}),covered:Boolean(grenadeFirstImpact(origin,shape.pose,others)),riders:riders.map(rider=>rider.uuid),roll:damage.total});
         for(const hit of plan.hits) {
           const rider=riders.find(entry=>entry.uuid===hit.rider);struck.add(rider.uuid);
           hits.push({actorUuid:rider.uuid,amount:hit.damage,dice:damage.dice,personalBurst:true,rider:actor.uuid,cause:"grenade blast"});reports.push(`${rider.name} (exposed rider, ${actor.name}): ${hit.damage} personal damage queued`);
@@ -375,21 +390,24 @@ async function blast(grenade,scene,state,deps) {
       }
       if(struck.has(actor.uuid))continue;
     }
-    if(!radius||zoneDistance(point,{pose:shape.pose,length:person?0.25:shape.length,width:person?0.25:shape.width})>radius+1e-8||person&&grenade.heldBy!==actor.uuid&&["safe","peeking"].includes(actor.system.pedestrian?.cover))continue;
+    if(!radius||reachTo(token,zoneDistance(point,{pose:shape.pose,length:person?0.25:shape.length,width:person?0.25:shape.width}),{feet,ground:grenade.elevation??0})>radius+1e-8||person&&grenade.heldBy!==actor.uuid&&["safe","peeking"].includes(actor.system.pedestrian?.cover))continue;
     if(grenadeFirstImpact(origin,shape.pose,others)||person&&lowWallShields(scene,levels,origin,shape.pose,actor.system))continue;
     const amount=grenadeBlastDamage(grenade.type,damage.total,person?"person":"vehicle");
     struck.add(actor.uuid);
     if(person){hits.push({actorUuid:actor.uuid,amount,dice:damage.dice,personalBurst:true,cause:"grenade blast"});reports.push(`${actor.name}: ${amount} personal damage queued`);continue;}
-    const angle=targetBearing(shape.pose,point),side=angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";let total=amount;
+    // The vehicle that fired a charge is struck on the facing the charge is on, and its own tires only from the
+    // underbody (Compendium 1990 p. 85).
+    const own=Boolean(grenade.charge)&&grenade.own===token.uuid&&DISCHARGER_FACINGS.includes(grenade.mount),partScale=blastPartScale(grenade.type);
+    const angle=targetBearing(shape.pose,point),side=own?grenade.mount:angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";let total=amount;
     for(const [index,tire]of actor.system.tires.entries()) {
-      if(tire.missing||Math.hypot(tirePoint(shape.pose,tire.corner,shape.length,shape.width).x-point.x,tirePoint(shape.pose,tire.corner,shape.length,shape.width).y-point.y)>radius+1e-8)continue;
+      if(tire.missing||own&&grenade.mount!=="underbody"||Math.hypot(tirePoint(shape.pose,tire.corner,shape.length,shape.width).x-point.x,tirePoint(shape.pose,tire.corner,shape.length,shape.width).y-point.y,feet?((grenade.elevation??0)+feet-counterElevation(token))/FEET_PER_INCH:0)>radius+1e-8)continue;
       const tireDamage=grenadeBlastDamage(grenade.type,damage.total,"tire");if(!tireDamage)continue;total+=tireDamage;hits.push({actorUuid:actor.uuid,side,tire:index,wheelDamage:true,amount:tireDamage,dice:damage.dice,burst:true,controlAmount:0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, tire ${index+1}: ${tireDamage} queued`);
     }
-    hits.push({actorUuid:actor.uuid,side,amount,dice:damage.dice,burst:true,controlAmount:total,fireModifier:profile.fireModifier??0,burnDuration:profile.burnDuration??0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, ${side}: ${amount} queued`);
+    hits.push({actorUuid:actor.uuid,side,amount,dice:damage.dice,burst:true,...(partScale<1?{partScale}:{}),controlAmount:total,fireModifier:profile.fireModifier??0,burnDuration:profile.burnDuration??0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, ${side}: ${amount} queued`);
   }
   // DP-rated fixed obstacles in reach take structural damage now (issue #18). It is a world write before any hit is
   // queued; a retry finds the blast recorded on the obstacle and keeps its roll.
-  reports.push(...await blastFixedObstacles(grenade,scene,damage.total,{dice:damage.dice,segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.grenades??[]).map(entry=>entry.id))}));
+  reports.push(...await blastFixedObstacles(grenade,scene,damage.total,{dice:damage.dice,segments:grenade.clearOf?segments.filter(segment=>segment.id!==grenade.clearOf):segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.grenades??[]).map(entry=>entry.id))}));
   return {roll:damage.total,hits,report:`${grenadeLabel(grenade)}: 1d6 [${damage.dice.join(", ")}] = ${damage.total}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
 }
 const EFFECT_NAMES={unconscious:"unconscious",stunned:"stunned",blind:"blind",gasSevere:"severe gas",gasMild:"mild gas"};
@@ -407,7 +425,7 @@ const GM_REASONS={"unknown armor":"the armor on the side the blast hits could no
  */
 async function concussion(grenade,scene,state,deps,{inside=null}={}) {
   const point=grenade.position,origin=grenade.coverOrigin??point,levels=blastLevels(grenade.level),hits=[],reports=[],gm=[],seen=new Set();
-  const cause="concussion grenade";
+  const cause="concussion grenade",feet=heldFeet(grenade,scene);
   const expose=async(person,exposure,extra={})=>{
     if(exposure.status==="clear")return;
     if(exposure.status==="gm"){gm.push(`${person.name} (${GM_REASONS[exposure.reason]??exposure.reason})`);return;}
@@ -435,7 +453,7 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
       const shape=deps.tokenPose(token);
       if(actor.type==="driver") {
         if(actor.system.onFoot===false||aboard.has(actor.uuid)||seen.has(actor.uuid))continue;
-        const distance=zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25});
+        const distance=reachTo(token,zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25}),{feet,ground:grenade.elevation??0});
         if(distance>2+1e-8)continue;
         seen.add(actor.uuid);
         // The holder has no cover against their own grenade. The GM's marks:
@@ -446,7 +464,7 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
         await expose(actor,concussionExposure({kind:"onFoot",distance,bonus,shielded:["safe","peeking"].includes(marked)||shieldedFrom(token,shape.pose)}));
         continue;
       }
-      const distance=zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width});
+      const distance=reachTo(token,zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width}),{feet,ground:grenade.elevation??0});
       if(distance>2+1e-8)continue;
       const riders=cycleRiders(actor,token,state).filter(rider=>!seen.has(rider.uuid)),bonus=lineBonus(token,shape.pose);
       for(const rider of riders) {
@@ -483,7 +501,7 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
 async function flash(grenade,scene,state,deps,{inside=null}={}) {
   const where=inside?` went off inside ${inside.actor.name}`:"";
   if(state.nightCombat!==true)return {hits:[],report:`flash grenade${where}: daylight, no effect (night only).`};
-  const point=grenade.position,origin=grenade.coverOrigin??point,levels=blastLevels(grenade.level),hits=[],reports=[],seen=new Set(),cause="flash grenade";
+  const point=grenade.position,origin=grenade.coverOrigin??point,levels=blastLevels(grenade.level),hits=[],reports=[],seen=new Set(),cause="flash grenade",feet=heldFeet(grenade,scene);
   const blind=(person,exposure,extra={})=>{
     if(exposure.status!=="blinded")return;
     hits.push({actorUuid:person.uuid,personalEffects:exposure.effects,phaseOffset:1,cause,...extra});
@@ -503,14 +521,14 @@ async function flash(grenade,scene,state,deps,{inside=null}={}) {
     // height for people aboard one (#37).
     const lineOf=(token,pose,pedestrian)=>{
       if(grenadeFirstImpact(origin,pose,solid.filter(segment=>segment.id!==token.uuid))||pedestrian&&lowWallShields(scene,levels,origin,pose,token.actor.system))return "blocked";
-      return clouds.length&&cloudLineDistance({...point,z:levelFloor(scene,grenade.level)},{x:pose.x,y:pose.y,z:counterElevation(token)+firingHeight({pedestrian,vehicle:token.actor})},clouds)>1e-9?"blocked":"clear";
+      return clouds.length&&cloudLineDistance({...point,z:(grenade.elevation??levelFloor(scene,grenade.level))+feet},{x:pose.x,y:pose.y,z:lowestPoint(token)+firingHeight({pedestrian,vehicle:token.actor})},clouds)>1e-9?"blocked":"clear";
     };
     for(const token of scene.tokens.contents) {
       const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token)))continue;
       const shape=deps.tokenPose(token);
       if(actor.type==="driver") {
         if(actor.system.onFoot===false||aboard.has(actor.uuid)||seen.has(actor.uuid))continue;
-        const distance=zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25});
+        const distance=reachTo(token,zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25}),{feet,ground:grenade.elevation??0});
         if(distance>2+1e-8)continue;
         seen.add(actor.uuid);
         // The holder has nothing between them and the flash.
@@ -518,7 +536,7 @@ async function flash(grenade,scene,state,deps,{inside=null}={}) {
         blind(actor,flashExposure({distance,night:true,line,goggles:goggles(actor)}));
         continue;
       }
-      const distance=zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width});
+      const distance=reachTo(token,zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width}),{feet,ground:grenade.elevation??0});
       if(distance>2+1e-8)continue;
       const people=[...cycleRiders(actor,token,state).map(person=>[person,{rider:actor.uuid}]),...vehicleOccupants(actor,token,state).map(person=>[person,{}])].filter(([person])=>!seen.has(person.uuid));
       if(!people.length)continue;
@@ -664,7 +682,7 @@ function followHolder(grenade,scene,state,deps) {
   const token=scene.tokens.contents.find(token=>token.actor?.uuid===grenade.heldBy);
   if(!token)return `${grenade.type} grenade: its holder has no counter on its scene; it goes off where it was picked up.`;
   const pose=deps.tokenPose(token).pose;grenade.position={x:pose.x,y:pose.y};delete grenade.coverOrigin;
-  const level=levelOf(token);if(level==null)delete grenade.level;else grenade.level=level;
+  delete grenade.level;delete grenade.elevation;Object.assign(grenade,levelRecord(token));
   return "";
 }
 export async function resolveGrenades(state,deps,{endPhase=false}={}) {
@@ -745,12 +763,13 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const consumed=consumeGrenadeRound(data);
   spendShot({ammunition:1,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:`${state.id}:${state.turn}`,durability:data.durability.value});
   await assertMovementComplete(state);
-  const source=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(source),scene=source.parent,origin={x:shape.pose.x,y:shape.pose.y};
+  // The launcher fires from its own side of the counter, as any weapon does (Classic p. 25).
+  const source=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(source),scene=source.parent,origin=firingPoint(shape,data.mount,{long:isLongBody(actor.system.design.body)});
   const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*shape.scale>scene.width||scene.height&&target.y*shape.scale>scene.height)throw new Error("Choose a target square within the scene.");
   const range=Math.hypot(target.x-origin.x,target.y-origin.y),maxRange=data.maxRange??1000;
   if(range>maxRange)throw new Error(`Target exceeds this grenade launcher's maximum range of ${maxRange} inches.`);
-  if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"}))throw new Error("The target is outside the weapon's firing arc.");
+  if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)}))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?TURRET_BLOCKED:"The target is outside the weapon's firing arc.");
   const fuse=consumed.fuse;
   if(payload.fuse!==undefined&&payload.fuse!==fuse)throw new Error(`The next loaded grenade uses a ${fuse} fuse; load impact-fused rounds explicitly.`);
   const delay=finite(payload.delay??1,"Grenade delay",{min:1,max:5,integer:true});

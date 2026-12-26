@@ -90,6 +90,68 @@ function segmentDistance(a, b, c, d) {
   return Math.min(point(a, c, d), point(b, c, d), point(c, a, b), point(d, a, b));
 }
 
+// Sacha's ruling of 2026-12-25 (issue #22): a vehicle that meets a fixed object's face at 45 degrees or steeper hits
+// it head-on; at a shallower angle it scrapes along it.
+export const GLANCING_BELOW = 45;
+/**
+ * How a moving counter ({pose,length,width}) meets an obstacle polygon, from where it stands at contact and the
+ * heading it travels along (degrees, north zero, clockwise). The face met is among those within `tolerance` of
+ * the nearest: one the counter is driving at from outside if there is one, and the squarest to its travel. A counter stopped at contact may
+ * stand a hair inside the outline, where the nearest edge alone would be a side wall it is passing. Returns the collision `type`; the `angle` between the travel and the
+ * face (0 along it, 90 square to it); for a scrape the counter `side` the face lies on; `along`, the heading along
+ * the face nearest the travel; and the face's nearest `point` to the counter's centre with the unit `normal`
+ * from it toward the counter.
+ */
+export const FACE_TOLERANCE = 0.05;
+export function obstacleImpact(counter, travelHeading, polygon, { tolerance = FACE_TOLERANCE } = {}) {
+  finite(travelHeading, "Travel heading");
+  if (!Array.isArray(polygon) || polygon.length < 3) throw new RangeError("An obstacle needs an outline of three or more points.");
+  const corners = counterCorners(counter.pose, counter.length, counter.width), radians = travelHeading * Math.PI / 180;
+  const travel = { x: Math.sin(radians), y: -Math.cos(radians) };
+  // Twice the outline's signed area: its sign tells which side of an edge is outside.
+  const turn = Math.sign(polygon.reduce((sum, a, index) => { const b = polygon[(index + 1) % polygon.length]; return sum + a.x * b.y - b.x * a.y; }, 0)) || 1;
+  const faces = [];
+  polygon.forEach((a, index) => {
+    const b = polygon[(index + 1) % polygon.length], dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy);
+    if (!length) return;
+    const gap = Math.min(...corners.map((corner, at) => segmentDistance(corner, corners[(at + 1) % corners.length], a, b)));
+    const angle = Math.acos(Math.min(1, Math.abs(dx * travel.x + dy * travel.y) / length)) * 180 / Math.PI;
+    // The edge's outward normal is (dy, -dx) for a counter-clockwise outline in these axes, reversed otherwise.
+    const approached = (dy * travel.x - dx * travel.y) * turn / length < -1e-9;
+    faces.push({ gap, angle, approached, a, dx: dx / length, dy: dy / length, length });
+  });
+  if (!faces.length) throw new RangeError("An obstacle needs an outline with a length.");
+  // Only faces as near as the nearest count; among those, the ones driven at come first.
+  const nearest = Math.min(...faces.map(face => face.gap)), close = faces.filter(face => face.gap <= nearest + tolerance);
+  const pool = close.some(face => face.approached) ? close.filter(face => face.approached) : close;
+  const best = pool.reduce((first, face) => face.angle > first.angle + 1e-9 || (Math.abs(face.angle - first.angle) <= 1e-9 && face.gap < first.gap) ? face : first);
+  const centre = counter.pose, reach = Math.max(0, Math.min(best.length, (centre.x - best.a.x) * best.dx + (centre.y - best.a.y) * best.dy));
+  const point = { x: best.a.x + best.dx * reach, y: best.a.y + best.dy * reach };
+  // The face's own normal on the counter's side, so a counter standing beyond the face's end still lies along it.
+  // A centre on the face's own line takes the outline's outward side.
+  const across = (centre.x - best.a.x) * -best.dy + (centre.y - best.a.y) * best.dx;
+  const normal = Math.abs(across) <= 1e-9 ? { x: best.dy * turn, y: -best.dx * turn } : { x: -best.dy * Math.sign(across), y: best.dx * Math.sign(across) };
+  const forward = best.dx * travel.x + best.dy * travel.y >= 0 ? 1 : -1;
+  const along = ((Math.atan2(best.dx * forward, -best.dy * forward) * 180 / Math.PI) % 360 + 360) % 360;
+  const facing = counter.pose.rotation * Math.PI / 180, right = (point.x - centre.x) * Math.cos(facing) + (point.y - centre.y) * Math.sin(facing);
+  const type = best.angle >= GLANCING_BELOW - 1e-9 ? "head-on" : "sideswipe";
+  return { type, angle: best.angle, side: type === "sideswipe" ? (right >= 0 ? "right" : "left") : null, along, point, normal };
+}
+/**
+ * Where a counter lies after a scrape turns it along the face (Sacha's ruling of 2026-12-25): flush beside the
+ * face, `clearance` away, heading `along` (reversed for a vehicle backing up), then `distance` further along
+ * it. Returns the two poses.
+ */
+export function slideAlongFace(counter, impact, distance, { clearance = 0, reversing = false } = {}) {
+  nonnegative(distance, "Slide distance"); nonnegative(clearance, "Slide clearance");
+  const off = counter.width / 2 + clearance, radians = impact.along * Math.PI / 180, step = { x: Math.sin(radians), y: -Math.cos(radians) };
+  // The centre's own place along the face is kept; only its distance from the face changes.
+  const centre = counter.pose, back = (centre.x - impact.point.x) * step.x + (centre.y - impact.point.y) * step.y;
+  const rotation = (impact.along + (reversing ? 180 : 0)) % 360;
+  const start = { x: impact.point.x + step.x * back + impact.normal.x * off, y: impact.point.y + step.y * back + impact.normal.y * off, rotation };
+  return [start, { x: start.x + step.x * distance, y: start.y + step.y * distance, rotation }];
+}
+
 /**
  * The half of a long counter's side that meets an obstacle polygon (issue #22;
  * Compendium 1990 p. 63 splits each long side in two). Our reading: the half

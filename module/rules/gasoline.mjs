@@ -13,8 +13,21 @@ export const GAS_ENGINES=Object.freeze({
   gas400:[10500,1050,8,22,6300,15],gas450:[11700,1125,9,24,7800,13],gas500:[13000,1200,10,26,9500,12],
   gas700:[19000,1275,14,30,13000,10]
 });
-export const isGasEngine=key=>Object.hasOwn(GAS_ENGINES,key);
+// Truck combustion engines (p. 61), for ten-wheel trucks, tractors and buses: [price $, weight lb, spaces, DP,
+// heaviest vehicle moved in lb, base miles per gallon]. They have no power factors: like a truck's electric plant,
+// each is rated by the heaviest vehicle it moves.
+export const TRUCK_GAS_ENGINES=Object.freeze({truckGasSmall:[12000,1500,6,18,18000,12],truckGasMedium:[18000,3000,8,24,25000,10],truckGasLarge:[27500,4000,12,32,60000,8],truckGasSuper:[35000,6500,14,38,90000,5]});
+export const TRUCK_ENGINE_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:61});
+export const TRUCK_ENGINE_NAMES=Object.freeze({truckGasSmall:"truck engine, small",truckGasMedium:"truck engine, medium",truckGasLarge:"truck engine, large",truckGasSuper:"truck engine, super"});
+export const isTruckEngine=key=>Object.hasOwn(TRUCK_GAS_ENGINES,key);
+export const isCarEngine=key=>Object.hasOwn(GAS_ENGINES,key);
+// Any combustion engine: fuel, tanks, faults and fire treat a truck's as they treat a car's.
+export const isGasEngine=key=>isCarEngine(key)||isTruckEngine(key);
 export const gasEngineSize=key=>Number(choice(key,Object.keys(GAS_ENGINES),"combustion engine").slice(3));
+// Our name for an engine: a car's by its size, a truck's by its row.
+export const gasEngineName=key=>isTruckEngine(key)?TRUCK_ENGINE_NAMES[key]:`combustion engine, ${gasEngineSize(key)} cu in`;
+// Where an engine is printed.
+export const gasEngineSource=key=>isTruckEngine(key)?TRUCK_ENGINE_SOURCE:GAS_SOURCE;
 
 // [DP, weight lb per gallon of capacity, price $ per gallon of capacity, share of capacity lost per pip of the leak
 // die] (p. 52). The two baffled kinds lose a quarter as much fuel when breached.
@@ -26,7 +39,7 @@ export const FUEL_PRICE=40;
 export const GAS_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:52});
 // Our own names for the four tank types and the engine modifications.
 export const FUEL_TANK_NAMES=Object.freeze({light:"Light",reinforced:"Reinforced",baffled:"Baffled",armored:"Armored"});
-export const ENGINE_MOD_NAMES=Object.freeze({carburetor:"Single carburetor",multibarrel:"Multi-barrel carburetor",headers:"Tuned exhaust",blueprinting:"Hand-balanced build",turbo:"Turbocharger",variableTurbo:"Variable turbocharger",supercharger:"Supercharger",turboSupercharger:"Combined turbocharger and supercharger"});
+export const ENGINE_MOD_NAMES=Object.freeze({carburetor:"Single carburetor",multibarrel:"Multi-barrel carburetor",headers:"Tuned exhaust",blueprinting:"Hand-balanced build",truckTurbo:"Truck turbocharger",turbo:"Turbocharger",variableTurbo:"Variable turbocharger",supercharger:"Supercharger",turboSupercharger:"Combined turbocharger and supercharger"});
 // A new, full tank's item data.
 export function fuelTankPart(type,gallons) {
   const tank=fuelTank(type,gallons);
@@ -65,8 +78,19 @@ export const ENGINE_MODS=Object.freeze({
   supercharger:{power:40,flat:3000,perFactor:1,acceleration:5,mpg:-1,engineWeight:0.2,spaces:1,minimumSize:150},
   // 2036 Catalog Update (1986), p. 37: one unit doing both jobs. It adds no power factors: 5 mph of acceleration at
   // any speed, 5 more from 40 mph, and 20 mph of top speed. It replaces the other three, and has its own publication.
-  turboSupercharger:{power:0,flat:3500,acceleration:5,fastAcceleration:5,fastFrom:40,topSpeed:20,engineWeight:0.25,spaces:2,source:Object.freeze({publication:"catalog-2036-1986",page:37})}
+  turboSupercharger:{power:0,flat:3500,acceleration:5,fastAcceleration:5,fastFrom:40,topSpeed:20,engineWeight:0.25,spaces:2,source:Object.freeze({publication:"catalog-2036-1986",page:37})},
+  // The truck turbocharger (p. 61): a truck engine's only acceleration part. It adds no rated load; in play it
+  // changes the speeds at which a truck's acceleration steps up (TRUCK_TURBO_STEPS).
+  truckTurbo:{power:0,flat:2000,weight:50,spaces:1}
 });
+// What a truck engine takes (p. 61): either carburetor, the tuned exhaust, the hand-balanced build, and its own
+// turbocharger. A car engine takes everything else.
+export const TRUCK_ENGINE_MODS=Object.freeze(["carburetor","multibarrel","headers","blueprinting","truckTurbo"]);
+export const engineTakesMod=(key,mod)=>isTruckEngine(key)?TRUCK_ENGINE_MODS.includes(mod):mod!=="truckTurbo";
+// A truck's acceleration by speed (p. 61): [below this speed, mph a turn]. Plain: 2.5 until 25 mph, then 5. With the
+// truck turbocharger: 2.5 until 10 mph, 5 until 40 mph, then 10.
+export const TRUCK_STEPS=Object.freeze([[25,2.5],[Infinity,5]]);
+export const TRUCK_TURBO_STEPS=Object.freeze([[10,2.5],[40,5],[Infinity,10]]);
 // The publication a modification needs besides the engine's own, or null.
 export const engineModSource=mod=>ENGINE_MODS[mod]?.source??null;
 // The boost bottle: a separate one-space part, not a change to the engine (p. 53).
@@ -78,26 +102,30 @@ export const LASER_BATTERY=Object.freeze({cost:500,weight:100,spaces:1,dp:1,powe
 // bonuses. `acceleration` is the bonus that always applies (supercharger); `laggedAcceleration` is the plain
 // turbocharger's, which applies only after a full turn at maximum acceleration.
 export function gasEngine(key,mods=[]) {
-  const [cost,weight,spaces,dp,power,mpg]=GAS_ENGINES[choice(key,Object.keys(GAS_ENGINES),"combustion engine")];
+  const truck=isTruckEngine(key);
+  // A truck engine's fifth column is its rated load. Its changes of power are taken as changes of that load.
+  const [cost,weight,spaces,dp,rating,mpg]=truck?TRUCK_GAS_ENGINES[key]:GAS_ENGINES[choice(key,Object.keys(GAS_ENGINES),"combustion engine")],power=truck?0:rating;
   if(!Array.isArray(mods)||new Set(mods).size!==mods.length)throw new RangeError("List each engine modification once.");
   mods.forEach(mod=>choice(mod,Object.keys(ENGINE_MODS),"engine modification"));
   const errors=[];
   if(mods.includes("carburetor")&&mods.includes("multibarrel"))errors.push("Fit one carburetor system, not both.");
   if(mods.includes("turbo")&&mods.includes("variableTurbo"))errors.push("Fit only one turbocharger system.");
-  if(mods.includes("supercharger")&&gasEngineSize(key)<ENGINE_MODS.supercharger.minimumSize)errors.push("A supercharger needs an engine of at least 150 cubic inches.");
+  const unfit=mods.filter(mod=>!engineTakesMod(key,mod));
+  if(unfit.length)errors.push(truck?`A truck engine takes a carburetor, the tuned exhaust, the hand-balanced build and the truck turbocharger only, not: ${unfit.map(mod=>ENGINE_MOD_NAMES[mod].toLowerCase()).join(", ")}.`:"The truck turbocharger fits only a truck engine.");
+  if(!truck&&mods.includes("supercharger")&&gasEngineSize(key)<ENGINE_MODS.supercharger.minimumSize)errors.push("A supercharger needs an engine of at least 150 cubic inches.");
   if(mods.includes("turboSupercharger")&&["turbo","variableTurbo","supercharger"].some(mod=>mods.includes(mod)))errors.push("The combined turbocharger and supercharger replaces a turbocharger or a supercharger; fit it alone.");
   let percent=0,price=cost,extraWeight=0,extraSpaces=0,mileage=mpg,acceleration=0,laggedAcceleration=0,topSpeed=0;
   for(const mod of mods) {
     const part=ENGINE_MODS[mod];
     percent+=part.power;
     price+=cost*(part.price??0)+(part.flat??0)+(part.perFactor??0)*power*Math.max(0,part.power)/100;
-    extraWeight+=weight*(part.engineWeight??0);extraSpaces+=part.spaces??0;
+    extraWeight+=weight*(part.engineWeight??0)+(part.weight??0);extraSpaces+=part.spaces??0;
     // The single carburetor costs only 1 mpg on an engine whose base mileage is under 10 (p. 52).
     mileage+=mod==="carburetor"&&mpg<10?-1:part.mpg??0;
     if(part.lag)laggedAcceleration+=part.acceleration;else acceleration+=part.acceleration??0;
     topSpeed+=part.topSpeed??0;
   }
-  return {key,mods:[...mods],cost:price,weight:weight+extraWeight,spaces:spaces+extraSpaces,dp,basePower:power,power:power*(100+percent)/100,
+  return {key,mods:[...mods],cost:price,weight:weight+extraWeight,spaces:spaces+extraSpaces,dp,basePower:power,power:power*(100+percent)/100,...(truck?{load:rating*(100+percent)/100}:{}),
     mpg:Math.max(0,mileage),acceleration,laggedAcceleration,topSpeed,errors};
 }
 

@@ -261,6 +261,7 @@ export const VEHICLE_ENTRIES=[
     smokeDischarger:[50,5,0,1,7,"0",1,0,0],
     tearGasDischarger:[75,5,0,1,7,"0",1,0,0],
     dartDischarger:[50,5,0,1,7,"1d6",1,0,0],
+    closeDefenseDischarger:[100,5,0,1,7,"1d6",1,0,0],
     flameCloudDischarger:[150,5,0,1,7,"0",1,0,0]
   }},
   {publication:"compendium-2e-1990",page:86,rows:{
@@ -326,7 +327,8 @@ export const VEHICLE_ENTRIES=[
     towBar:[500,25,1,2],
     vehicleCamera:[1500,25,0.5,1],
     largeVehicleCamera:[1700,25,1,1],
-    surgeProtector:[250,0,0,1]
+    surgeProtector:[250,0,0,1],
+    tintedWindows:[500,0,0,1]
   }},
   {publication:"catalog-from-hell-1992",page:19,rows:{
     lightGun:[850,100,1,2,7,"1d6-1",20,20,2.5],

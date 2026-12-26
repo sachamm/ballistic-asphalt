@@ -105,7 +105,7 @@ async function volley({tuned=true,linkBeam=true,aimBeam=true}={}) {
 test("in play the beam hits, then each guided rocket hits on 4 or more with no modifiers",async()=>{
   const f=await volley();dice(8,4,3);
   const report=await f.fire();
-  assert.match(report,/Targeting beam[^\n]*the target is lit; no damage/);
+  assert.match(report,/Targeting laser[^\n]*the target is lit; no damage/);
   assert.match(report,/guided, 2d6 4 vs 4 with no modifiers: hit/);
   assert.match(report,/guided, 2d6 3 vs 4 with no modifiers: miss/);
   assert.equal((report.match(/modifiers \{/g)??[]).length,1,"only the laser's aim lists modifiers");

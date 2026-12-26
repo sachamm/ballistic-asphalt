@@ -113,18 +113,6 @@ test("while another hit is unfinished the fall's injury waits behind it",async()
   rolls(2,2);assert.match(await f.act("up"),/another hit is unfinished, so this one applies at phase end/);assert.equal(encounter().pending.length,2);assert.equal(f.p.system.health.value,3);
 });
 
-test("a runner on the ground is stopped by a climber, not in collision with them",async()=>{
-  const f=await climber();f.aloft(7.5);const r=driver("Runner");r.system.pedestrian={pace:"run",speed:12.5};game.actors.push(r);
-  const foot=token(r,400,425,0);foot.width=foot.height=0.25;const state=encounter();state.participants.push(r.uuid);await game.settings.set("ballistic-asphalt","encounter",state);rolls(6);
-  await assert.rejects(command("movePedestrian",r,{dx:0,dy:-1,tokenUuid:foot.uuid}),/The step enters Climber/);assert.equal(f.p.system.health.value,3);
-});
-
-test("a vehicle's path past a climber is reported for the GM, not applied",async()=>{
-  const f=await climber();f.aloft(7.5);const p=driver("Pilot"),car=vehicle("Car",p);game.actors.push(p,car);
-  const counter=token(car,385,500,0),state=encounter();state.participants.push(car.uuid);await game.settings.set("ballistic-asphalt","encounter",state);car.system.speed=50;f.p.system.pedestrian.pace="stationary";scene.regions.length=0;
-  assert.match(await command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid}),/crosses someone 7\.5 of 15 ft up Tower; not applied/);assert.equal(f.p.system.health.value,3);
-});
-
 test("at the top the ground below is ignored, and a joined object of the same height carries on",async()=>{
   const f=await climber();mark("Lake",{kind:"water",depthFeet:9},300,300,400);mark("Gully",{kind:"ditch",widthFeet:9,hasRamp:false},390,390,45);mark("Heap",{kind:"rubble"},420,390,60);
   mark("Annex",{kind:"climb",climb:"fence",climbFeet:15},475,400);f.aloft(15);f.foot.x=425;

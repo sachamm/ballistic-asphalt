@@ -71,7 +71,10 @@ damage, ammunition, power and fire state. Updates are available between
 encounters. Keep one power unit component; its construction cost and weight are
 already counted by the selected plant.
 
-Use the equipment search and type filter to narrow installation choices.
+Use the equipment search and type filter to narrow installation choices. The
+personal equipment and tripod weapon lists have a search box too. Each search
+finds an entry by its name or by the term or short form your rulebook uses, such
+as "RR", and the list shows the book and page after each name.
 The GM's **Campaign service** panel resolves repairs, one-time jury rigs and
 component salvage between encounters. Choose a mechanic, tools and installed
 target. Successful armor work restores up to three points; component work restores
@@ -124,20 +127,20 @@ fired with it through a link do not get that bonus. Bonuses do not
 stack and automatic fire receives none. Plant loss destroys dependent processors
 and suppressants; repairing the plant does not replace them.
 
-Use **Weapon trigger link** or **Coordinated trigger link** for explicit groups.
+Use **Weapon link** or **Smart link** for explicit groups.
 Select weapons or other links on its equipment row and **Save link members**.
-The coordinated version supports weapons at different locations; each must still
+A smart link supports weapons at different locations; each must still
 aim at the target. During an encounter, **Fire link** fires the selected group;
 **Fire weapon** fires a single member. Older named groups keep **Fire linked group**.
 Dropped effects may mix with other members. For unlike direct-fire weapons,
 choose **Aimed weapon type**: matching members aim at your selected target; the
 others fire immediately along their fixed lines, without aiming-aid bonuses.
 They expend ammunition/power even if no vehicle crossed their line. An unaimed
-rotating mount or projected-spike effect is not supported; choose another aimed
+turret or projected-spike effect is not supported; choose another aimed
 type or reconfigure that group.
 
-An ordinary **Weapon trigger link** can also group installed paired shroud
-actuators and concealed turrets. Configure its members between encounters, then
+An ordinary **Weapon link** can also group installed retractable wheel
+guards and pop-up turrets. Configure its members between encounters, then
 use **Raise all linked mechanisms** or **Lower all linked mechanisms** with the
 visible firing-crew selection. The row lists current positions and unavailable
 directions. One crew firing action starts all members; positions change after
@@ -276,7 +279,8 @@ none, only the GM can make the roll.
 Set the **Height to climb** beside the grade to use climbing in an encounter.
 Someone on foot beside it then has **Climb up** and **Climb down** on their
 sheet, one check a turn, 3.75 ft for each success. A bad miss is a fall. The GM
-can put a climber on the ground at any time.
+can put a climber on the ground at any time. A vehicle or runner passes under a
+climber whose feet are above it, and hits a lower one.
 
 The GM can mark debris, obstacles, water, ditches, rubble and fixed obstacles
 with Foundry Regions. Draw a Region of any Foundry shape, or several shapes, as
@@ -455,6 +459,8 @@ beside it targets it and selects **Pick up fallen cycle** in **Vehicle doors,
 seats & ignition**. After 30 seconds it is upright and running, and anyone
 helpless on it is moved off. The helper can do nothing else meanwhile, but can
 select **Stop picking up the cycle**. A cycle that rolled can't be picked up.
+The GM can also put any stopped cycle down with **Mark cycle as fallen** on its
+sheet, and stand one up with **Clear edge landing, roll or fall**.
 
 To move a stopped cycle that nobody is on, stand beside it, target it and select
 **Walk cycle forward** or **Push cycle back** in phase 1. It moves one square and

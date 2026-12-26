@@ -75,7 +75,7 @@ In this order, because each step unlocks more entries than the next. Page refere
    their 2 by 1 inch counter, the two ice dispensers with their ice patch, and the gas streamer with its three loads (p. 79). Seven
    one-shot dischargers are entered with their per-facing limit and their loss when the facing is hit (p. 85).
    The flame cloud streamer and discharger came with step 7. The flechette charge is entered as a
-   burst at its facing. Not entered: the point-defense charge.
+   burst at its facing, and the point-defense charge as the close-defense discharger.
 5. **Protection of single parts:** component armor (p. 85) and fire insulation (p. 86) are entered for weapons and the
    power plant, insulation for fuel tanks too, and armored hubs (p. 85) for wheels that face a side and, in pairs,
    for a cycle's wheels. Decoy shrouds and decoy hubs (p. 86) are entered. Not built: metal hubs.
@@ -138,7 +138,8 @@ each one with the step it belongs to.
    The ten armor locations and their arcs are built ([notes](../rules-sources.md)); no long body is offered yet.
    Long counters in collisions wait for #22, and target sizes for #293.
 4. **Ten-wheel trucks and buses** (pp. 60–62, 64). Their design rules are written and tested as pure functions
-   ([notes](../rules-sources.md)); they are not in the record or the designer yet.
+   ([notes](../rules-sources.md)); they are not in the record or the designer yet. Truck combustion engines and
+   the truck turbocharger are built, for buses first.
 5. **Two linked counters:** car trailers (pp. 16–17, 58–59), then tractors with semi-trailers (pp. 62–64).
 6. **Boats** (pp. 23–26, 65–68), then torpedoes and underwater lasers (p. 78).
 7. **Hovercraft** (pp. 19–23, 69–71): facing separate from travel direction.

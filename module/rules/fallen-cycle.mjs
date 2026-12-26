@@ -36,4 +36,22 @@ export function pickUpRefusal({family,vehicle,items,wheelsOut}) {
   if(!installedWorking(items,"plant"))return "This cycle's power plant is destroyed, so it can't be ridden.";
   return null;
 }
-export const fallenRecord=(state,id)=>({id,at:phaseStamp(state)});
+// `at` is the phase it fell in, or 0 for one the GM marks outside an encounter.
+export const fallenRecord=(state,id)=>({id,at:state?.active===false?0:phaseStamp(state)});
+/**
+ * Why the GM can't mark this vehicle as a fallen cycle, or null. Sacha's ruling (2026-12-25) lets the GM mark any cycle,
+ * so a sidecar or a conscious rider doesn't prevent it.
+ */
+export function markFallenRefusal({family,vehicle,offGround=false}) {
+  if(family!=="cycle")return "Only a cycle can be marked as fallen.";
+  const turnState=vehicle.turnState;
+  if(vehicle.destroyed)return "This cycle is destroyed.";
+  if(turnState?.rolledTo&&!turnState.rolledTo.drivable)return rolledReason(turnState.rolledTo);
+  if(turnState?.upsideDown===true)return "This cycle landed upside down; it is already marked as unrideable until the GM records it righted.";
+  if(cycleDown(turnState))return "This cycle is already marked as fallen.";
+  if(vehicle.speed!==0)return "Stop this cycle before marking it as fallen.";
+  if(offGround)return "This cycle is off the ground; mark it once it has landed.";
+  // A spin, roll or vault still to settle decides how it ends up (a roll leaves it unrideable).
+  if(turnState?.crash)return "This cycle's crash is still being resolved; mark it once that is over.";
+  return null;
+}

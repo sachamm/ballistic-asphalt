@@ -166,7 +166,7 @@ test("exposed riders and breached occupants resolve concussion, flash, and irrit
 });
 
 test("building grenade interactions require a single hit meeting wall DP and collapse dice when collapsing", () => {
-  assert.deepEqual(STRUCTURAL_BLAST_PAYLOADS, ["fragmentation", "thermal", "smokeFire"]);
+  assert.deepEqual(STRUCTURAL_BLAST_PAYLOADS, ["fragmentation","thermal","smokeFire","closeDefense"]);
 
   assert.deepEqual(
     buildingGrenadeInteraction({payload: "fragmentation", distance: 0.5, wallDp: 5}),
