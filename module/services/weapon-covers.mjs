@@ -27,6 +27,19 @@ export async function configureWeaponCover(actor,payload,state,{allowed,designFo
   return "Weapon fitting updated.";
 }
 
+// Position only. An owner can prepare the next declaration without refitting anything.
+export async function setWeaponCover(actor,payload,state) {
+  if(state.active)throw new Error("Choose the initial cover position between encounters.");
+  const weapon=actor.items.get(payload.itemId),closed=payload.closed;
+  if(!coverCandidate(weapon)||!weapon.system.weaponCover||weapon.system.durability?.value<=0)
+    throw new Error("Choose a working weapon with concealment.");
+  if(typeof closed!=="boolean")throw new Error("Choose the initial cover position.");
+  const problem=await mechanismWrite("Cover position",()=>weapon.update({"system.coverClosed":closed,"system.coverTurn":""}),
+    ()=>weapon.system.coverClosed===closed&&weapon.system.coverTurn==="");
+  if(problem)throw new Error(`Cover position ${problem}.`);
+  return "Initial cover position saved.";
+}
+
 export async function moveWeaponCover(actor,payload,key,person) {
   const weapon=actor.items.get(payload.itemId);
   const after=coverChange(weapon,payload.closed,key);

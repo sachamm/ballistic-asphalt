@@ -8,7 +8,8 @@ import {declaredWeaponPorts,knownWeapons,weaponDeclaration} from "../module/rule
 import {vehicleWeaponFireBlocker,vehicleWeaponAutomaticBlocker} from "../module/rules/weapon-readiness.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
-import {scene,driver,vehicle,token,command,resetGameplay,gun,phases,saved} from "./support/gameplay-fixture.mjs";
+import {execute} from "../module/services/gameplay.mjs";
+import {scene,driver,vehicle,token,command,resetGameplay,gun,phases,saved,owner,observer} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 function enable(){
@@ -120,6 +121,25 @@ test("reveal uses both actions without naming the gun as fired, and a later shot
   await change(true);
   assert.deepEqual(weaponDeclaration([w]),[]);
   assert.equal(knownWeapons([w],saved)[0].name,w.name);
+});
+
+test("an owner can close a built cover before the next declaration without refitting it",async()=>{
+  const {a,p,w,change}=await setup();
+  const close=user=>execute({action:"setWeaponCover",actorUuid:a.uuid,payload:{itemId:w.id,closed:true}},user);
+  await change(false);
+  await assert.rejects(close(owner),/between encounters/);
+  await command("end");
+  a.system.initialized=true;
+  const action=p.system.lastFired;
+  await assert.rejects(close(observer));
+  await assert.rejects(execute({action:"configureWeaponCover",actorUuid:a.uuid,payload:{itemId:w.id,fitted:false}},owner),/GM/);
+  assert.equal(weaponDeclaration([w]).length,1);
+  await close(owner);
+  assert.equal(w.system.weaponCover,true);
+  assert.equal(w.system.coverTurn,"");
+  assert.equal(p.system.lastFired,action);
+  await command("start");
+  assert.deepEqual(weaponDeclaration([w]),[]);
 });
 
 test("a concealed linked member stops the volley before either gun is spent",async()=>{

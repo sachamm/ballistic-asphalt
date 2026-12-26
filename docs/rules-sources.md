@@ -15261,7 +15261,9 @@ space for fractional mounts. An assembly over two spaces needs one
 more for the cover. Charge that space against the mounting position,
 including the facing limit, or against the turret or pod where it sits.
 
-Fit the cover closed. Omit that port from the public declaration and
+Fit the cover closed. Between encounters the owner can set the initial
+position without refitting it or using a firing action. Omit a closed
+port from the public declaration and
 link descriptions. Opening it restores the normal port class, subject
 to other concealment such as a lowered turret. A weapon already fired
 stays known for the encounter under the existing Classic p. 55 decision.
