@@ -43,7 +43,7 @@ test("the faster vehicle is next and the move service refuses the slower one unt
   await command("next");assert.equal(encounter().phase,2);
 });
 
-test("vehicles at the same speed are both next, in either order",async()=>{
+test("vehicles at the same speed with tied reflexes are both next, in either order",async()=>{
   const a=car("Alpha",40,0),b=car("Bravo",40,600);canvas.scene=scene;await command("start");
   assert.deepEqual(obligations().movers.map(mover=>mover.waitsFor),[[],[]]);
   assert.equal(phaseObligationLines(obligations())[0],"Next to move: Alpha (1″ left) and Bravo (1″ left).");

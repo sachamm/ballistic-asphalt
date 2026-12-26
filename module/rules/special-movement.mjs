@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite,choice} from "./validation.mjs";
-import {movementPreview,normalizeAngle,byFrontInch,isLongCounter} from "./geometry.mjs";
+import {movementPreview,normalizeAngle,byFrontInch,isLongCounter,turnAtCorner} from "./geometry.mjs";
 import {isOversizedBody} from "./oversized.mjs";
 
 export const SPECIAL_MANEUVERS=["bootlegger","tStop"];
@@ -31,6 +31,24 @@ export function specialPreview(pose,{kind,direction,length=1,width=0.5,continuin
   }
   const result=movementPreview(travel,{distance:kind==="bootlegger"?(length+width)/2+0.5:distance,kind:kind==="bootlegger"?"drift":"straight",drift:-direction*width});
   return {...result,rotation:kind==="bootlegger"?normalizeAngle(travelHeading+direction*180):pose.rotation};
+}
+
+// Classic p. 18: a sideways stop forced by a recovered spinout may be broken off by turning into the skid. The page
+// names no cost; Sacha ruled on 2026-12-25 that it is a bend of the angle corrected, D1 for each 15 degrees.
+export const TURN_INTO_SKID="turnIntoSkid";
+export function turnIntoSkid(special,rotation,stamp) {
+  if(special?.kind!=="tStop"||special.fromSpin!==true)throw new Error("Only a sideways stop forced by a spinout can be broken off by turning into the skid.");
+  if(special.notBefore>stamp)throw new Error("Turn into the skid in the next phase with movement.");
+  // Rounded, so a saved facing a hair off a chart step is not priced as the next one.
+  const angle=Math.round((normalizeAngle(special.travelHeading-rotation+180)-180)*1e4)/1e4;
+  if(!angle)throw new Error("The vehicle already faces along its skid.");
+  return {angle,difficulty:Math.ceil(Math.abs(angle)/15),travelHeading:special.travelHeading};
+}
+// The bend's inch is still along the skid; then the nose comes round about a rear corner, as in any bend.
+export function turnIntoSkidPreview(pose,{angle,travelHeading,length=1,width=0.5}) {
+  if(isLongCounter(length))return byFrontInch(pose,length,(front,inch)=>turnIntoSkidPreview(front,{angle,travelHeading,length:inch,width}));
+  const slid=movementPreview({...pose,rotation:travelHeading},{distance:1});
+  return turnAtCorner({...slid,rotation:pose.rotation},angle,length,width);
 }
 
 export function specialStep(operation,speed,distance=1) {

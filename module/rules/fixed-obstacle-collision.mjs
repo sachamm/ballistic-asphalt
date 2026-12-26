@@ -91,6 +91,27 @@ function segmentDistance(a, b, c, d) {
 }
 
 /**
+ * The half of a long counter's side that meets an obstacle polygon (issue #22;
+ * Compendium 1990 p. 63 splits each long side in two). Our reading: the half
+ * whose edge lies nearer the obstacle, and the front half when neither is.
+ * `side` is "left" or "right"; returns "front" or "back".
+ */
+export function longSideHalf(counter, side, polygon) {
+  choice(side, ["left", "right"], "counter side");
+  // Corners run front-right, front-left, rear-left, rear-right.
+  const corners = counterCorners(counter.pose, counter.length, counter.width);
+  const [front, back] = side === "left" ? [corners[1], corners[2]] : [corners[0], corners[3]];
+  const middle = { x: (front.x + back.x) / 2, y: (front.y + back.y) / 2 };
+  // A half with an end inside the obstacle touches it, however far its outline is.
+  const inside = point => polygon.reduce((within, a, index) => {
+    const b = polygon[(index + 1) % polygon.length];
+    return (a.y > point.y) !== (b.y > point.y) && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x ? !within : within;
+  }, false);
+  const reach = (a, b) => inside(a) || inside(b) ? 0 : Math.min(...polygon.map((point, index) => segmentDistance(a, b, point, polygon[(index + 1) % polygon.length])));
+  return reach(middle, back) < reach(front, middle) - 1e-9 ? "back" : "front";
+}
+
+/**
  * A counter ({pose,length,width}) touches an obstacle polygon when their
  * interiors overlap or their outlines meet within the tolerance.
  */

@@ -472,9 +472,11 @@ function recordSheet(Base) {
         evenOut: function() {return this._command("evenOut",{dx:this._input("evenOutX",true),dy:this._input("evenOutY",true)});},
         conditions: function() {return this._command("conditions",{surface:this._input("conditionSurface"),weather:this._input("conditionWeather"),bank:this._input("conditionBank")});},
         move: function() {return this._command("move",this._moveInput());},
+        turnIntoSkid: function() {return this._command("move",{kind:"turnIntoSkid",distance:1});},
         crash: function() {return this._command("crash");},
         recoverSpin: function() {return this._command("recoverSpin");},
         continueSpecial: function() {return this._command("continueSpecial");},
+        holdMovement: function() {return this._command("holdMovement");},
         skip: function() {return this._command("skipMovement");},
         preview: async function() {
           if(this._closing||!this.rendered)return;
@@ -1458,7 +1460,7 @@ function recordSheet(Base) {
       if(document?.documentName!=="Actor"||this._rulesSupported===false)return null;
       let phaseEndWaiting=false;try{phaseEndWaiting=Boolean(state?.active)&&phaseEndInProgress(state);}catch{phaseEndWaiting=true;}
       const gm=game.user.isGM,snapshot=gm?null:this._sceneTargetState();
-      const view=phaseStatusContext({sheetId:this.id,state,record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm,phaseEndWaiting,...(gm?{}:{nameOf:actor=>participantLabel(actor,snapshot)})});
+      const view=phaseStatusContext({sheetId:this.id,state,record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm,phaseEndWaiting,driverOf:actor=>game.actors?.get(controllerId(actor.system)),...(gm?{}:{nameOf:actor=>participantLabel(actor,snapshot)})});
       this._phaseStatusSignature=phaseStatusSignature(view);
       return view;
     }
@@ -1469,6 +1471,7 @@ function recordSheet(Base) {
       const set=(node,text)=>{if(node&&node.textContent!==text)node.textContent=text;};
       set(panel.querySelector("[data-phase-title]"),view.title);
       const own=panel.querySelector("[data-phase-own]");set(own,view.own);if(own)own.hidden=!view.own;
+      const hold=panel.querySelector("[data-phase-hold]");if(hold)hold.hidden=!view.hold;
       const list=panel.querySelector("[data-phase-lines]");
       if(list)list.replaceChildren(...view.lines.map(text=>{const item=list.ownerDocument.createElement("li");item.textContent=text;return item;}));
     }
@@ -1479,7 +1482,10 @@ function recordSheet(Base) {
         this._phaseStatusQueued=true;
         queueMicrotask(()=>{this._phaseStatusQueued=false;if(!this._closing&&this.rendered)this._refreshPhaseStatus();});
       };
-      this._phaseStatusHooks=[["updateActor",Hooks.on("updateActor",actor=>{if(actor&&encounter()?.participants?.includes(actor.uuid))refresh();})]];
+      // A participant, or whoever has a participating vehicle's controls: a driver knocked out loses the choice at equal
+      // speeds, and a seated driver is not a participant.
+      const concerns=actor=>{const uuids=encounter()?.participants??[];return uuids.includes(actor.uuid)||actor.type==="driver"&&uuids.some(uuid=>{const vehicle=foundry.utils.fromUuidSync(uuid);return vehicle?.type==="vehicle"&&controllerId(vehicle.system)===actor.id;});};
+      this._phaseStatusHooks=[["updateActor",Hooks.on("updateActor",actor=>{if(actor&&concerns(actor))refresh();})]];
       // The names a player sees follow the tokens they can see.
       if(!game.user.isGM)for(const event of ["canvasReady","canvasTearDown","visibilityRefresh","sightRefresh","createToken","updateToken","deleteToken","controlToken"])this._phaseStatusHooks.push([event,Hooks.on(event,refresh)]);
     }
@@ -2045,6 +2051,7 @@ function recordSheet(Base) {
         pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,spinning:vehicle&&document.system.turnState.crash?.kind==="spin"&&document.system.turnState.crash.started===true,
         airborne:vehicle?airborneSummary(document.system.turnState.airborne,document.system.speed):null,
         falling:vehicle?fallingSummary(document.system.turnState.falling):null,
+        spinStop:vehicle&&document.system.turnState.special?.kind==="tStop"&&document.system.turnState.special.fromSpin===true,
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,
         maneuverCommandHelp:vehicle&&this._rulesSupported!==false?maneuverCommandContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,state,gm:game.user.isGM}):null,
         burning:document.system.burning, destroyed:document.system.destroyed,
@@ -2083,8 +2090,8 @@ function recordSheet(Base) {
         targetFacings:vehicle&&isLongBody(document.system.design.body)?LONG_FACINGS.map(value=>({value,label:facingLabel(value,true)})):[...FACINGS.map(value=>({value,label:value})),...(longVehicleInWorld()?LONG_FACINGS.slice(FACINGS.length).map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[])],
         // A person on foot names a long vehicle's side by its half (issue #28).
         personalBackHalves:longVehicleInWorld()?["leftBack","rightBack"].map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[],
-        // Collisions with a long counter wait for issue #22: their facings stay the six.
-        collisionFacings:FACINGS.map(value=>({value,label:value})),
+        // A collision may strike the back half of a long vehicle's side (issue #22). On a long vehicle "left" and "right" are the front halves.
+        collisionFacings:[...FACINGS.map(value=>({value,label:longVehicleInWorld()&&["left","right"].includes(value)?`${value} (front half on a long vehicle)`:value})),...(longVehicleInWorld()?["leftBack","rightBack"].map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[])],
         designChoices:vehicle?[
           {name:"body",label:"Body",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(Object.keys(BODIES).filter(key=>key===document.system.design.body||(isBusBody(key)?oversizedAllowed:!isRacingBody(key)||racingAllowed)),document.system.design.body).map(option=>isRacingBody(option.value)?{...option,label:RACING_BODY_NAMES[option.value]}:isBusBody(option.value)?{...option,label:BUS_BODY_NAMES[option.value]}:option)},
           {name:"chassis",label:"Chassis",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(busChoices?busChoices.chassis:["light","standard","heavy","extraHeavy"],document.system.design.chassis)},

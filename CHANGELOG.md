@@ -56,9 +56,28 @@
   vaulting vehicle hits or clears others by these heights. A weapon fires from
   half its vehicle's height, or from the roof in a turret, and a shot is aimed
   at the same heights on its target; this matters for smoke between levels.
+- A jump that a hit in the air has shortened now keeps its arc over the shorter
+  distance, so what it then crosses is hit or cleared by height like the rest.
+  Before, each crossing was left to the GM.
+- A vaulting or rolling vehicle's height now depends on which side is up: its
+  body's height on its wheels or roof, its counter's width on its side, and
+  its counter's length when it stands on end.
 - A turret weapon can fire over a vehicle that is shorter than both the firing
   vehicle and the target, at -2 (Catalog from Hell, p. 154). Any other shot is
   still blocked by a vehicle in the line.
+- A crash caused by hard braking now takes effect in the braking phase (Classic
+  p. 8), as Sacha ruled on 2026-12-25. The vehicle no longer drives straight
+  first. Other crashes still start in the next phase the vehicle moves (p. 17).
+  A braking crash already waiting when you update finishes as it would have.
+- Vehicles at the same speed now move in order of their drivers' reflex rolls
+  (Classic p. 8), as Sacha ruled on 2026-12-25. The better driver moves first or
+  presses "Let others go first". Tied drivers roll again as the fight starts,
+  until one wins.
+- A driver who ends a spinout sideways can break off the forced sideways stop by
+  turning into the skid (Classic p. 18), as Sacha ruled on 2026-12-25: a
+  maneuver of D1 for each 15 degrees corrected. The vehicle keeps its speed.
+- Crash movement now waits for faster vehicles to move first, like any other
+  movement.
 - People on foot can climb up and down in an encounter (house rule). The GM sets
   the height beside the climb grade. One check a turn moves the climber 3.75 ft
   and is their whole move and firing action; a miss by 5 or more, or a natural
@@ -113,7 +132,9 @@
   stays where it lies. A dummy plate that harms nothing is sold too. Both
   need the Compendium allowed in the world.
 - Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
-  boxes with their own damage points, which a vehicle fire does not burn.
+  boxes with their own damage points, which a vehicle fire does not burn. An
+  incendiary round or warhead loses against them the points it loses
+  against fireproof armor, as Sacha ruled on 2026-12-25.
 - Remove the unfinished campaign command modules behind the retired "Campaign
   record review" entry. Nothing in play used them. Records a world already
   holds are left untouched and need no migration; see
