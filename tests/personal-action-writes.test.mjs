@@ -110,8 +110,9 @@ test("a helped reload starts for both characters or for neither",async()=>{
   // The reloader's own start cannot be taken back either: both are named for the GM.
   const own=p.update;let writes=0;p.update=async function(...args){return ++writes>1?undefined:own.apply(this,args);};
   const stuck=await failure(run());p.update=own;
-  assert.match(stuck.message,/^Helper: the helper's part in the reload could not be saved \(the update was refused\)\. Loader's own reload is started and could not be taken back \(the update was refused\): the GM reviews both characters before anyone reloads again\.$/);
+  assert.match(stuck.message,/^Helper: the helper's part in the reload could not be saved \(the update was refused\)\. The reload did not start, but Loader's part could not be taken back \(the update was refused\): it shows until the next phase end, and this turn's firing action is used\.$/);
   assert.equal(p.system.personalOperation.encounter,saved.id);
+  assert.match(await phases(1),/Loader: a personal action with no GM record was cleared/);assert.equal(p.system.personalOperation.encounter,undefined);assert.equal(tube.system.ammunition.value,0);
 });
 
 test("a refill whose rounds are not added says the charge was made",async()=>{

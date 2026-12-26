@@ -7,6 +7,7 @@ import {choice} from "../rules/validation.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
+import {beforeOperation,holdOperation} from "./personal-operations.mjs";
 import {gearContextRefusal,backpackPositionRefusal,backpackLoadRefusal,vestPositionRefusal} from "../rules/gear-readiness.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 import {LAY_DOWN_REFUSAL,partWayUp} from "../rules/climbing.mjs";
@@ -72,17 +73,17 @@ export async function movePersonalStorage(actor,payload,state,user,deps) {
     await store();
     return `${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:"retrieved"}; access die ${seconds}, ${seconds} seconds recorded between encounters.`;
   }
-  const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+seconds*5;
-  await savePerson(actor,{"system.personalOperation":replace({kind:"backpackStorage",owner:actor.uuid,encounter:state.id,item:parts.item.id,pack:target,previous:parts.item.system.storedIn??"",pose,at}),"system.lastFired":key,"system.pedestrian.pace":"stationary"},
+  const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+seconds*5,before=beforeOperation([actor]);
+  const operation={kind:"backpackStorage",owner:actor.uuid,encounter:state.id,item:parts.item.id,pack:target,previous:parts.item.system.storedIn??"",pose,at};
+  await savePerson(actor,{"system.personalOperation":replace(operation),"system.lastFired":key,"system.pedestrian.pace":"stationary"},
     ()=>actor.system.personalOperation?.kind==="backpackStorage"&&actor.system.personalOperation.item===parts.item.id&&actor.system.personalOperation.at===at&&actor.system.lastFired===key,"the start of the backpack access");
+  await holdOperation(before,operation,state);
   return `${actor.name}: backpack access die ${seconds}; completes in ${seconds*5} phases, retaining the old storage position until then.`;
 }
-export async function finishPersonalStorage(actor,state,{reset=false,tokenPose}={}) {
-  const operation=actor.system.personalOperation??{};if(operation.kind!=="backpackStorage")return;
-  if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
+export async function finishPersonalStorage(actor,operation,state,{tokenPose}={}) {
   let report,moved=null;
   try {
-    if(reset||operation.encounter!==state.id)throw new Error("unfinished backpack access cleared for a new encounter");
+
     if(!conscious(actor.system))throw new Error("the character is incapacitated");
     const parts=storageMove(actor.items.contents,operation.item,operation.pack);
     if((parts.item.system.storedIn??"")!==operation.previous)throw new Error("the item's storage position changed");
@@ -96,5 +97,5 @@ export async function finishPersonalStorage(actor,state,{reset=false,tokenPose}=
   // The item's new place and the finished operation in one update of the character, read back (#35). Unsaved, the access is still
   // recorded and the next phase end tries it again.
   const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(moved?{items:[itemPatch(moved,{"system.storedIn":operation.pack})]}:{})},()=>!actor.system.personalOperation?.kind&&(!moved||(moved.system.storedIn??"")===operation.pack));
-  return unsaved?`${actor.name}: the end of the backpack access ${unsaved}; it stays pending and is tried again at the next phase end.`:report;
+  return unsaved?{pending:`${actor.name}: the end of the backpack access ${unsaved}; it stays pending and is tried again at the next phase end.`}:report;
 }

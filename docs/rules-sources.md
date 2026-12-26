@@ -6157,9 +6157,9 @@ Commands and records:
   `operation:<carrier UUID>`. The carrier's `carriedObstacle` and
   `personalOperation` only mirror them for display: editing, forging or
   clearing a mirror can't create, speed up, complete or cancel anything, and a
-  mirror with no GM record is cleared. Other personal operations keep the
-  owner-trusted model pending a project decision. The store is written only
-  by the primary GM's serialised command queue.
+  mirror with no GM record is cleared. Other timed personal actions have
+  their own GM records; see "Timed personal actions" below. The store is
+  written only by the primary GM's serialised command queue.
 - Each write is read back; a write that throws after saving counts as saved,
   and a failed later write undoes earlier ones as far as they persisted. An
   operation is saved uncommitted and committed once the mirror saves, and its
@@ -6457,6 +6457,26 @@ The die is rolled first, the facts are read again, and one confirmed write saves
 encounter starts without it.
 
 Pure rules: `module/rules/open-cover.mjs`. Service: `module/services/open-cover.mjs`. Tests: `tests/open-cover.test.mjs`.
+
+### Timed personal actions are held by the GM (issue #15)
+
+A reload, a grenade's timer, moving a medical kit or radio, backpack access and taking a grenade from cargo each take some
+phases. How long they take and what they do is unchanged. The record of an unfinished one used to be only on the
+character, where its owner could edit it. Now the world setting `personalOperations`, which only GMs can write, holds it,
+as `carriedObstacles` does for moving an obstacle.
+
+- The character's `personalOperation` is a copy, for display and for the checks that they are busy. Editing, forging or
+  clearing it can't start, speed up, change, finish or cancel anything. A changed copy is put back before that character's
+  next command and at the phase end. A copy with no GM record is cleared at the phase end, and the report says so.
+- An action starts once the GM's record is saved. If that fails, the character's copy, firing action and pace are put back.
+- At its phase end the record is taken out first, so an action never runs twice. If the character's update is then refused,
+  the record goes back and the next phase end tries again.
+- All of this runs on the active GM's client in its one command queue.
+- *Existing worlds.* An encounter already under way takes over the actions its characters show, once. Nothing else is
+  migrated, and a new encounter starts with none, as before.
+- As with all world data, players' clients receive the record. It is protected from their edits, not secret.
+
+Code: `module/services/personal-operations.mjs`. Tests: `tests/personal-operations.test.mjs`.
 
 ## Contests of skill
 

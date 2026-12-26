@@ -2,6 +2,11 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Unfinished reloads, grenade timers, medical kit changes, backpack access and
+  grenades taken from cargo are now kept in the GM's records, so editing a
+  character can't finish, change or cancel one. Their times are unchanged, and
+  an encounter already under way carries on.
+
 - Optional rule, off by default: people on foot can look for cover in open
   ground (AADA Atlas 4 p. 54). One die gives up to -4 to fire at them until they
   leave that square, and looking carefully slows them for the turn.

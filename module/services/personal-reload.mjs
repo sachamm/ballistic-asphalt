@@ -8,6 +8,7 @@ import {personalReloadVehicles,personalTurnKey} from "../rules/personal-readines
 import {privately,amendError,gmNotice,failureText} from "./gm-notice.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {savePerson,tryPerson} from "./person-update.mjs";
+import {beforeOperation,holdOperation} from "./personal-operations.mjs";
 import {countersOn,encounterCounters} from "./encounter-scene.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
@@ -61,33 +62,34 @@ export async function beginPersonalReload(person,payload,state,user,{assertMovem
   const start=actor=>({"system.personalOperation":replace(operation),"system.lastFired":key,...(onFoot(actor)?{"system.pedestrian.pace":"stationary"}:{})});
   const started=actor=>actor.system.personalOperation?.owner===person.uuid&&actor.system.personalOperation.at===operation.at&&actor.system.lastFired===key;
   const before={lastFired:person.system.lastFired??"",pace:person.system.pedestrian?.pace,foot:onFoot(person)};
+  const taken=beforeOperation([person,helper].filter(Boolean));
   await savePerson(person,start(person),()=>started(person),"the start of the reload");
   if(helper) {
     try{await savePerson(helper,start(helper),()=>started(helper),"the helper's part in the reload");}
     catch(error) {
       const stuck=await tryPerson(person,{"system.personalOperation":replace({}),"system.lastFired":before.lastFired,...(before.foot&&before.pace!==undefined?{"system.pedestrian.pace":before.pace}:{})},()=>!person.system.personalOperation?.encounter&&(person.system.lastFired??"")===before.lastFired);
-      throw stuck?amendError(error,text=>`${text.replace(/; nothing changed\.$/,".")} ${person.name}'s own reload is started and ${stuck.replace("could not be saved","could not be taken back")}: the GM reviews both characters before anyone reloads again.`):error;
+      throw stuck?amendError(error,text=>`${text.replace(/; nothing changed\.$/,".")} The reload did not start, but ${person.name}'s part ${stuck.replace("could not be saved","could not be taken back")}: it shows until the next phase end, and this turn's firing action is used.`):error;
     }
   }
+  await holdOperation(taken,operation,state);
   return `${person.name}: reload started; completes in ${shell&&!helper?10:5} phases${helper?` with ${helper.name}`:""}. Both ammunition records retain their rounds until completion.`;
 }
-export async function finishPersonalReload(person,state,{tokenPose,reset=false}={}) {
-  const operation=person.system.personalOperation??{};if(operation.kind||!operation.encounter||operation.owner!==person.uuid)return;
-  if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
+// The due reload the GM's record gives, whatever the characters' own copies say (personal-operations.mjs).
+export async function finishPersonalReload(person,operation,state,{tokenPose}={}) {
   const helper=operation.helper?await fromUuid(operation.helper):null;
   let report,kept="";
   const clear=actor=>tryPerson(actor,{"system.personalOperation":replace({})},()=>!actor.system.personalOperation?.encounter&&!actor.system.personalOperation?.owner);
   try {
-    if(reset||operation.encounter!==state.id)throw new Error("unfinished action cleared for the new encounter");
+
     if(!controlsAvailable(person.system)||helper&&!controlsAvailable(helper.system))throw new Error("a reloader is incapacitated");
-    if(helper&&(helper.system.personalOperation?.owner!==person.uuid||!canHelp(person,helper,state,tokenPose)))throw new Error("the helper is no longer available");
+    if(operation.helper&&!helper||helper&&!canHelp(person,helper,state,tokenPose))throw new Error("the helper is no longer available");
     const {weapon,clip,expected}=reloadParts(person,operation),shell=weapon.system.personalProfile==="bazooka",oldType=weapon.system.clipType||"standard",oldCapacity=weapon.system.ammunition.max,oldRounds=weapon.system.ammunition.value;
     const nextBulk=weapon.system.ge+installedClipBulk(weapon.system.personalProfile,expected.system.clipType)-installedClipBulk(weapon.system.personalProfile,oldType);
     const loaded={"system.ammunition":{value:clip.system.ammunition.value,max:clip.system.ammunition.max},"system.clipType":expected.system.clipType,"system.ge":nextBulk};
     // The reloader's finished operation is cleared first, read back (#35): once the rounds have changed places the reload must not
     // be found again at the next phase end. Unsaved, nothing has changed and that phase end tries again.
     const pending=await clear(person);
-    if(pending)return `${person.name}: the end of the reload ${pending}; it stays pending and is tried again at the next phase end.`;
+    if(pending)return {pending:`${person.name}: the end of the reload ${pending}; it stays pending and is tried again at the next phase end.`};
     if(shell) {
       await privately("the reloaded weapon could not be confirmed saved",()=>weapon.update(loaded));
       // Read back (#35): a refused update loads nothing and keeps the shell; a shell that outlives a loaded weapon is named.
@@ -118,5 +120,5 @@ export async function finishPersonalReload(person,state,{tokenPose,reset=false}=
     const unsaved=await clear(actor);
     if(unsaved)stuck.push(`${actor.name}'s finished reload ${unsaved.replace("could not be saved","could not be cleared")}`);
   }
-  return stuck.length?`${report} ${stuck.join("; ")}: the GM clears it before they act again.`:report;
+  return stuck.length?`${report} ${stuck.join("; ")}: they can't act until it is cleared, which is tried again at the next phase end.`:report;
 }
