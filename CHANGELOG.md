@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A vault caused by a tight bend or hard swerve (D4 or more) now flips the
+  vehicle end over end, so its front tires take the takeoff damage (Classic
+  p. 18).
 - The mine thrower can be bought loaded with napalm mines (Compendium,
   1990, pp. 34 and 81): $60 and 5 lb a mine, or $150 and 10 lb for the
   reinforced kind. A thrown counter acts as any napalm mine counter does.
