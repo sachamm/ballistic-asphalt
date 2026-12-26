@@ -48,6 +48,13 @@ async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,roll
   const record=readEdgeCorner(actor.system.turnState?.edgeCorner);
   if(!edges.length&&!record)return reports;
   if(halted)return [...reports,`${actor.name}: automation stopped at ${halted}, so the GM checks the scene edges once the vehicle is placed`];
+  // A falling vehicle has no corner left to drop, so it goes over no edge again (p. 16). Only an edge other than
+  // the ones it fell from is reported, for the GM who decides the landing.
+  if(actor.system.turnState?.falling!=null) {
+    let known=[];try{known=readFalling(actor.system.turnState.falling).edges??[];}catch{}
+    const crossed=edges.filter(edge=>!known.includes(edge.id)&&path.slice(1).some((pose,index)=>edgeCrossing(edge,path[index],pose)===1));
+    return crossed.length?[...reports,`${actor.name}: crossed edge ${crossed.map(edge=>`Wall ${edge.id} (${inches(edge.height)})`).join(", ")} while falling; no new drop is recorded, and the GM decides whether the landing changes`]:reports;
+  }
   const at=geometry.pose;
   if(to&&Math.hypot(at.x-to.x,at.y-to.y)>savedPositionTolerance(geometry.scale))return [...reports,`${actor.name}: the counter is not where this move ended; GM checks the scene edges`];
   if(record&&record.scene!==token.parent.id)return [...reports,`${actor.name}: its ${record.corner} corner is recorded over an edge on another scene; GM checks the edges and clears the record`];
@@ -111,7 +118,7 @@ async function startDrop(actor,drop,edges,record,{state,roll,speed}) {
     side={kind:"side",side:drop.side,controlled:check.success};handling=check.handling;
     lines.push(`control roll at D3: handling ${check.handling}, ${check.target===0?"no roll needed":check.target===7?"unavoidable loss":`target ${check.target}`}, ${check.success?"held: it lands on its tires":"lost: it rolls"}`);
   }
-  const fall=fallStartRecord({heightInches:heights[0],speed,at:{turn:state.turn,phase:state.phase},id:foundry.utils.randomID(),drop:side??(drop.kind==="full"?null:{kind:drop.kind})});
+  const fall=fallStartRecord({heightInches:heights[0],speed,at:{turn:state.turn,phase:state.phase},id:foundry.utils.randomID(),drop:side??(drop.kind==="full"?null:{kind:drop.kind}),edges:drop.edges});
   // An earlier drop's slide ends: this fall's landing decides any new one.
   const also={"system.turnState.edgeSlide":null,...(handling!==null?{"system.handling":handling}:{}),...(record?{"system.turnState.edgeCorner":null,"system.handlingClass":actor.system.handlingClass+2}:{})};
   try{await writeFalling(actor,fall,"the drop was not recorded",also);}

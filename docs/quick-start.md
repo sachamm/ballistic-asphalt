@@ -450,6 +450,8 @@ scene edge are covered under Scene edges.
 For a vehicle that falls wheels down (not from a jump in progress), the GM enters
 the fall height (more than 0, up to 100 inches) and selects **Record
 fall** when it leaves support. The sheet shows the landing and impact phases.
+Until the impact is resolved the vehicle only moves straight, keeps its speed,
+and fires at -2.
 From the impact phase, **Resolve fall impact** rolls the fall table's damage. It
 splits the damage evenly among the remaining tires, gives remainders to random
 tires, and sends any excess (or everything, with no tires left) to the

@@ -186,7 +186,8 @@ import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,battery
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
 import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
-import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightComplete,readAirborne} from "../rules/airborne.mjs";
+import {readFalling,requireStillFalling} from "../rules/falls.mjs";
+import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightComplete,offGround,readAirborne} from "../rules/airborne.mjs";
 import {vehicleSlope} from "./terrain-regions.mjs";
 import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleCountedTerrain,reportCountedTerrain,countTerrainUnder,surfaceReader,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
 import {rubbleChoices,selectRubbleCollision,rubbleCollision,NO_RUBBLE,CHOOSE_RUBBLE} from "../rules/rubble-vehicles.mjs";
@@ -345,6 +346,7 @@ function prepareSpeedChange(actor,payload,state) {
   if(local.crash?.kind==="vault")throw new Error("A vaulting vehicle is out of the driver's control.");
   if(local.rolledTo&&!local.rolledTo.drivable)throw new Error(rolledReason(local.rolledTo));
   if(readAirborne(local.airborne))throw new Error("A vehicle in flight cannot accelerate or decelerate until it lands.");
+  if(readFalling(local.falling))throw new Error("A falling vehicle cannot accelerate or decelerate until it lands.");
   // A cycle's only reverse is its rider pushing it at 2.5 mph (Classic p. 14).
   const pushing=vehicleFamily(actor.system.design.body)==="cycle"&&cyclePushTarget(payload.speed)<0;
   if(wheelDisabled(actor))throw new Error("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.");
@@ -2487,7 +2489,7 @@ async function advancePhase(user,payload) {
     // Classic p. 30: one roll for a power plant, flamethrower or flaming oil jet damaged this turn.
     const fireChance=actor.system.burning?0:componentFireDue(actor.system.turnState.componentFire,turnKey(state)),fireDie=fireChance?(await roll("1d6")).total:null,componentIgnited=fireChance>0&&componentIgnites(fireChance,fireDie);
     // A combustion engine adds its own fire checks, weakens the suppressant and can explode (Compendium 1990 p. 32; #28).
-    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(item=>item.type==="weapon"&&(item.system.explosive||isNapalmField({kind:item.system.kind,load:item.system.fieldLoad}))&&!fireInsulated(item.system)&&ammunitionSupply(item.system).ammunition.value>0),update:gasUpdate,airborne:actor.system.turnState?.airborne!=null,alight:componentIgnited});
+    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(item=>item.type==="weapon"&&(item.system.explosive||isNapalmField({kind:item.system.kind,load:item.system.fieldLoad}))&&!fireInsulated(item.system)&&ammunitionSupply(item.system).ammunition.value>0),update:gasUpdate,airborne:offGround(actor.system.turnState),alight:componentIgnited});
     summaries.push(...gas.reports);
     const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:gas.extinguisher,extinguisherRoll:(await roll("1d6")).total,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll:(await roll("1d6")).total});
     if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
@@ -2536,20 +2538,20 @@ async function advancePhase(user,payload) {
     // A spinning or rolling vehicle loses its 20 mph a turn instead, whoever is at the controls.
     else if(!["spin","roll"].includes(actor.system.turnState.crash?.kind)&&(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state) || (engineOut&&!riderPush) || reverseCoasts(actor))) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     // Classic pp. 15-16: a vehicle in flight cannot decelerate; it keeps its
-    // takeoff speed until the GM resolves the landing.
+    // takeoff speed until the GM resolves the landing. A falling one keeps its speed until the impact.
     // An engine fault's forced slowing, and its own item change, go into the same update (#28).
     if(gas.speed)update["system.speed"]=gas.speed(update["system.speed"]??actor.system.speed);
     if(gas.items.length)update.items=[...(update.items??[]),...gas.items];
     // With overdrive switched off, a vehicle above its own top speed loses 15 mph a turn (p. 90). It goes first: where
     // a spent boost bottle's slowing is due as well, the greater one is already planned and the bottle adds nothing.
-    if(actor.system.turnState?.airborne==null)summaries.push(...overdriveEndTurn(actor,state,update));
+    if(!offGround(actor.system.turnState))summaries.push(...overdriveEndTurn(actor,state,update));
     // Once a boost bottle's five turns are over, a vehicle above its top speed loses 10 mph a turn (p. 53).
-    if(actor.system.turnState?.airborne==null)summaries.push(...boostEndTurn(actor,state,update));
+    if(!offGround(actor.system.turnState))summaries.push(...boostEndTurn(actor,state,update));
     // Once a capacitor's three turns are over, a vehicle above its top speed loses 10 mph a turn (p. 52).
-    if(actor.system.turnState?.airborne==null)summaries.push(...surgeEndTurn(actor,state,update));
+    if(!offGround(actor.system.turnState))summaries.push(...surgeEndTurn(actor,state,update));
     // A steep road under the counter takes speed from a climbing vehicle and gives it to a descending one (Dueltrack p. 35).
-    if(actor.system.turnState?.airborne==null)summaries.push(...slopeEndTurn(actor,update));
-    if(actor.system.turnState?.airborne!=null)delete update["system.speed"];
+    if(!offGround(actor.system.turnState))summaries.push(...slopeEndTurn(actor,update));
+    if(offGround(actor.system.turnState))delete update["system.speed"];
     await actor.update(update);
     // An explosion whose wreck update did not land (refused without an error)
     // stops here; the begun mark leaves the GM to recover it.
@@ -2558,7 +2560,7 @@ async function advancePhase(user,payload) {
     // An engine's oil slick or patch of burning fuel is laid behind it once its faults are saved (#28).
     if(gas.spills.length)summaries.push(...(gas.spillsSaved()?await placeEngineSpills(actor,gas.spills,state):[`${actor.name}: its engine's faults were not confirmed saved, so nothing was laid on the road; the GM checks the engine and places ${gas.spills.map(kind=>roadNames[kind]).join(" and ")} by hand if it is due`]));
     // A vehicle in flight is not in the water below it (and keeps its speed).
-    if(actor.system.turnState?.airborne==null)summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
+    if(!offGround(actor.system.turnState))summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
     // Drowning out (Classic p. 24): drowned in deep water, or the drying roll on leaving it.
     summaries.push(...await settleDrowning(actor,{water:()=>{if(actor.system.turnState?.airborne!=null)return [];const token=encounterCounter(actor);return token?vehicleWater(token,{tokenPose}):null;},stamp:`${state.id}:${state.turn}`,roll}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
@@ -2605,7 +2607,7 @@ async function advancePhase(user,payload) {
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
     if(actor?.type==="vehicle")summaries.push(...await returnControl(actor,state));
-    if(scheduled&&actor.system.turnState?.airborne==null&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
+    if(scheduled&&!offGround(actor.system.turnState)&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
     // After the scheduled loss, which can be what stops it.
     if(actor?.type==="vehicle")summaries.push(...await settleStoppedCrash(actor,state));
   }
@@ -3339,6 +3341,7 @@ async function recoverSpin(actor,payload,state,user) {
     const local=localState(actor,state);
     if(local.crash?.kind!=="spin"||!local.crash.started)throw new Error("Only a spinout under way can be recovered.");
     if(local.airborne!=null)throw new Error("A vehicle in flight cannot recover from a spinout.");
+    if(local.falling!=null)throw new Error("A falling vehicle cannot recover from a spinout.");
     // The same check as any other driving: conscious, not stunned, aboard and not busy.
     const driver=crewActor(actor,controllerId(actor.system)||null,"driver",{driving:true});
     const steering=substituteManeuverRefusal(actor.system,driver.system,state);if(steering)throw new Error(steering);
@@ -3440,6 +3443,8 @@ async function continueSpecial(actor,payload,state,user) {
   const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token),local=localState(actor,state),operation=local.special;
   if(!operation)throw new Error("No special maneuver is pending.");
   if(local.crash)throw new Error("Resolve the pending crash instead.");
+  // Classic p. 16: no maneuvers and no slowing while falling.
+  if(local.falling!=null)throw new Error("A falling vehicle cannot continue a special maneuver until it lands; the GM waives its movement.");
   if(operation.notBefore>phaseStamp(state))throw new Error("Continue in the next phase with movement.");
   const allowance=movementSchedule(actor.system.speed)[state.phase-1],remaining=allowance-local.spent;
   if(remaining<=0)throw new Error("Continue in the next phase with movement.");
@@ -3538,6 +3543,7 @@ async function resolveCrash(actor,payload,state,user) {
   requireFlightCounter(actor,token);
   const flying=counterInFlight(token),flight=flying?readAirborne(local.airborne):null;
   if(flight&&flightComplete(flight))throw new Error("The jump distance is complete; the GM resolves the landing before the crash moves on.");
+  const falling=readFalling(local.falling);if(falling)requireStillFalling(falling,phaseStamp(state));
   if(crash.notBefore>phaseStamp(state))throw new Error("This crash takes effect in the next phase with movement; finish any remaining straight movement first.");
   if(crash.kind==="skid"&&local.skidPhase===phaseKey(state))throw new Error("A vehicle may skid only once per phase.");
   const allowance=movementSchedule(actor.system.speed)[state.phase-1],distance=Math.min(1,allowance-local.spent,...(flight?[airborneRemaining(flight)]:[]));
@@ -3634,8 +3640,8 @@ async function resolveCrash(actor,payload,state,user) {
   const newCrash=intervening&&JSON.stringify(intervening)!==JSON.stringify(crash)&&intervening.total>=crash.total;
   if(newCrash)next=clone(intervening);
   if(next)next.notBefore=phaseStamp(state)+1;
-  // Speed is fixed in flight: no skid slowdown.
-  const speed=flight?actor.system.speed:Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-(crash.kind==="skid"?crash.deceleration:0));
+  // Speed is fixed in flight and in a fall: no skid slowdown.
+  const speed=flight||falling?actor.system.speed:Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-(crash.kind==="skid"?crash.deceleration:0));
   const followUp=next?{...next,...(newCrash?{}:{started:true})}:null;
   // The speed the crash move began at: a drop over an edge leaves with it.
   const dropSpeed=actor.system.speed;
@@ -5084,7 +5090,7 @@ async function placeEngineSpills(actor,spills,state) {
   const reports=[];
   for(const kind of spills) {
     const name=roadNames[kind],byHand=why=>`${actor.name}: its ${name} could not be placed (${why}); the GM places a 1 by 1/2 inch ${name} field behind it by hand`;
-    if(actor.system.turnState?.airborne!=null){reports.push(`${actor.name}: its ${name} falls from the vehicle in flight and has no effect`);continue;}
+    if(offGround(actor.system.turnState)){reports.push(`${actor.name}: its ${name} falls from the vehicle in flight and has no effect`);continue;}
     let token=null;try{token=encounterCounter(actor);}catch{}
     if(!token?.parent){reports.push(byHand("it has no single counter on a scene"));continue;}
     const {scale,pose,length}=tokenPose(token),{length:zoneLength,width:zoneWidth}=droppedFieldSize({kind});

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A falling vehicle can no longer change speed or maneuver, and its weapons
+  fire at -2 (Classic p. 16), as already in a jump flight. It moves straight on
+  at its speed until it lands, and goes over no edge again on the way down.
 - Fix evening out, which Foundry worlds always refused as unavailable. If the
   GM's page reloads after the maneuver, it is refused for that phase.
 - Fix three faults found in a live world: a player's sheet of a built vehicle
