@@ -186,6 +186,7 @@ import {boxPanel,takeRows,vehiclesAboard} from "../rules/grenade-box.mjs";
 import {rackPanel} from "../rules/cargo-racks.mjs";
 import {stationPanel} from "../rules/earth-station.mjs";
 import {convertibleOf,convertibleStatus} from "../rules/convertible-top.mjs";
+import {pintleOf,pintleCandidate,PINTLE_SOURCE} from "../rules/pintle.mjs";
 import {sunroofOf,sunroofStatus,throughSunroof} from "../rules/sunroof.mjs";
 import {cargoDoorView} from "../rules/cargo-door.mjs";
 import {solarPanelView} from "../rules/solar-panel.mjs";
@@ -753,6 +754,10 @@ function recordSheet(Base) {
         launchHangGlider: function() {const feet=this._input("gliderLaunchFeet");return this._command("launchHangGlider",{...(feet!==""&&feet!==undefined?{altitudeFeet:Number(feet)}:{}),heading:this._input("gliderLaunchHeading",true)});},
         maneuverHangGlider: function() {const updraft=this._input("gliderUpdraft");return this._command("maneuverHangGlider",{maneuver:this._input("gliderManeuver"),difficulty:this._input("gliderDifficulty",true),altitudeChange:this._input("gliderAltitudeChange",true),...(updraft!==""&&updraft!==undefined?{updraft:Number(updraft)}:{}),forwardDistance:this._input("gliderForward",true),headingChange:this._input("gliderHeadingChange",true)});},
         gliderTurbulence: function() {return this._command("gliderTurbulence",{helicopterBody:this._input("turbulenceHeliBody"),heliAltitude:this._input("turbulenceHeliAltitude",true)});},
+        configurePintle: function(event,target) {
+          const itemId=target.dataset.itemId,fitted=target.dataset.fitted==="true";
+          return this._command("configurePintle",{itemId,fitted,shield:fitted?this._input("pintleShield_"+itemId,true):0});
+        },
         configureWeaponCover: function(event,target) {return this._command("configureWeaponCover",{itemId:target.dataset.itemId,fitted:target.dataset.fitted==="true"});},
         setWeaponCover: function(event,target) {return this._command("setWeaponCover",{itemId:target.dataset.itemId,closed:target.dataset.closed==="true"});},
         moveWeaponCover: function(event,target) {return this._command("moveWeaponCover",{itemId:target.dataset.itemId,person:this._input("firer"),closed:target.dataset.closed==="true"});},
@@ -2207,7 +2212,7 @@ function recordSheet(Base) {
       const tripStatus=tripError||(trip?`GM-recorded departure mass: ${trip.mass} lb; ordinary collision damage modifier ${tripDmLabel}.`:'No departure mass recorded. Ordinary collisions use the legacy design estimate with full magazines.');
       const equipmentLabels=itemActionLabels(document.items?.contents.filter(item=>item.type==="weapon")??[],{noun:"Weapon",fallback:"Unnamed weapon"});
       const linkLabelItems=document.items?.contents.filter(item=>item.type==="weapon"||LINK_KINDS.includes(item.system.kind)||deploymentMechanism(item))??[];
-      const linkableItems=linkLabelItems.filter(item=>item.system.location!=="cargo");
+      const linkableItems=linkLabelItems.filter(item=>item.system.location!=="cargo"&&!item.system.pintle);
       const linkLabels=itemActionLabels(linkLabelItems,{noun:"Equipment",fallback:"Unnamed equipment"});
       // Classic p. 58: only the owner or GM can tell a decoy ram face from a real one.
       const inspector=equipmentInspector(document,game.user);
@@ -2296,12 +2301,17 @@ function recordSheet(Base) {
         carTopCarrier:vehicle&&inspector?(panel=>panel.fitted||panel.carried.length||(panel.max&&worldPublications().has(CARRIER_SOURCE.publication))?{...panel,editable:mayAddEquipment(document,game.user)||!refitRefusal(document,game.user)}:null)(carrierPanel(document.items.contents,{body:document.system.design.body,spaces:BODIES[document.system.design.body]?.[3]??0})):null,
         weaponPods:vehicle&&inspector?(pods=>pods.length||(worldPublications().has(POD_SOURCE.publication)&&bodyPodCapacity(document.system.design.body))?{pods,max:bodyPodCapacity(document.system.design.body),armorMax:POD_ARMOR_MAX,...((pair,top)=>({size:pair[0]?.size??1,armor:pair[0]?.armorMax??0,rocketOnly:pair[0]?.rocketOnly??false,ejection:pair[0]?.ejector??false,hasPair:pair.length>0,ejectable:pair.some(pod=>pod.ejector&&!pod.gone),
             canEject:pair.some(pod=>pod.ejector&&!pod.gone)||Boolean(top?.ejector&&!top.gone),top:{fitted:Boolean(top),size:top?.size??1,armor:top?.armorMax??0,rocketOnly:top?.rocketOnly??false,ejection:top?.ejector??false,ejectable:Boolean(top?.ejector&&!top.gone),turret:document.items.some(item=>item.system.kind==="turret"&&item.system.location!=="cargo")}}))(pods.filter(pod=>pod.side!=="top"),pods.find(pod=>pod.side==="top")),
-          weapons:pods.length?document.items.filter(item=>item.type==="weapon"&&item.system.location!=="cargo"&&!item.system.onSidecar&&!item.system.personal&&!isTurretMount(item.system.mount)).map(item=>({id:item.id,name:item.name,side:podded(item)?item.system.podSide:"",sides:pods.filter(pod=>!pod.gone&&pod.side!==item.system.podSide).map(pod=>pod.side)})):[]}:null)(podRows(document.items.contents)):null,
+          weapons:pods.length?document.items.filter(item=>item.type==="weapon"&&item.system.location!=="cargo"&&!item.system.onSidecar&&!item.system.personal&&!item.system.pintle&&!isTurretMount(item.system.mount)).map(item=>({id:item.id,name:item.name,side:podded(item)?item.system.podSide:"",sides:pods.filter(pod=>!pod.gone&&pod.side!==item.system.podSide).map(pod=>pod.side)})):[]}:null)(podRows(document.items.contents)):null,
         // Armored hubs (Compendium 1990 p. 85): one row for each outside wheel that faces a side, on the same terms.
         armoredHubs:vehicle&&inspector?(rows=>rows.some(row=>row.fitted)||worldPublications().has(HUB_SOURCE.publication)?rows:[])(hubRows(document.system.design,document.items.contents,ARMOR[document.system.design.armorType]?.[1]??1)):[],
         // Laser guidance (Compendium 1990 p. 83): the vehicle's lasers and rocket weapons, on the same terms.
         laserGuidance:vehicle&&inspector?(rows=>rows.some(row=>row.guided)||worldPublications().has(GUIDANCE_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&(canGuide(item)||canBeGuided(item))).map(item=>({id:item.id,name:item.name,laser:canGuide(item),guided:canGuide(item)?guidingLaser(item.system):guidedRocket(item.system)}))):[],
         // Leave the removal control available when a draft edit invalidates the fitting.
+        pintles:vehicle&&inspector?document.items.filter(item=>item.type==="weapon"&&(item.system.pintle||
+          !state.active&&!document.system.initialized&&mayAddEquipment(document,game.user)&&worldPublications().has(PINTLE_SOURCE.publication)&&
+          (sunroofOf(document.items.contents)||convertibleOf(document.items.contents))&&!pintleOf(document.items.contents)&&pintleCandidate(item,document.items.contents)))
+          .map(({id,name,system:d})=>({id,name,fitted:d.pintle,editable:!state.active&&!document.system.initialized&&mayAddEquipment(document,game.user),
+            facing:d.mount,price:150*d.spaces,weight:20*d.spaces,shield:d.tripodShield,dp:d.durability.value})):[],
         weaponCovers:vehicle&&inspector?
           document.items.filter(item=>item.type==="weapon"&&(item.system.weaponCover
             ? coverCandidate(item)||(!state.active&&mayAddEquipment(document,game.user))

@@ -268,6 +268,7 @@ export async function podWeapon(actor,payload,state,{allowed=true}={}) {
   if(side!==""&&!POD_MOUNTS.includes(side))throw new Error("Choose the left pod, the right pod, the top pod or the inside of the vehicle.");
   if(side&&!podOn(actor.items.contents,side))throw new Error(`This vehicle has no pod on the ${side}.`);
   if(side&&!workingPodOn(actor.items.contents,side))throw new Error(`The pod on the ${side} is off the vehicle; refit it first.`);
+  if(side&&item.system.pintle)throw new Error("Remove the standing mount before fitting a weapon pod.");
   if(side&&isTurretMount(item.system.mount))throw new Error("A turret weapon cannot go in a pod.");
   const proposed=actor.items.contents.map(other=>({type:other.type,system:other.id===item.id?{...other.system,podSide:side}:other.system}));
   const errors=podErrors(proposed,actor.system.design.body);

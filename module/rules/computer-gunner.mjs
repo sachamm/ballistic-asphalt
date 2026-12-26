@@ -17,7 +17,7 @@ export const isComputerGunner=item=>data(item).kind===COMPUTER_GUNNER_KIND;
 export const computerGunners=items=>items.filter(item=>isComputerGunner(item)&&data(item).location!=="cargo"&&(data(item).durability?.value??0)>0);
 // A weapon a computer gunner can be joined to.
 // A guided missile is fired by a crew member only (Compendium 1990 p. 77; rules/guided-missiles.mjs).
-export const gunnerWeapon=item=>item.type==="weapon"&&data(item).location!=="cargo"&&!data(item).personal&&!data(item).onSidecar&&!["radar","wire"].includes(data(item).missileGuidance);
+export const gunnerWeapon=item=>item.type==="weapon"&&data(item).location!=="cargo"&&!data(item).pintle&&!data(item).personal&&!data(item).onSidecar&&!["radar","wire"].includes(data(item).missileGuidance);
 // What the gunner is joined to, or null.
 export const joinedWeapon=(items,gunner)=>items.find(item=>gunnerWeapon(item)&&id(item)===data(gunner).assignedWeapon)??null;
 // The weapons it fires: its weapon, with every other member of a working link that holds it, in the link's order.

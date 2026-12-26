@@ -12,7 +12,7 @@ export function requireOpenCover(data,state) {
 
 export function coverCandidate(item) {
   const data=item?.system??item;
-  return item?.type==="weapon"&&!data.personal&&data.location!=="cargo"&&(data.quantity??1)===1&&data.spaces>0;
+  return item?.type==="weapon"&&!data.pintle&&!data.personal&&data.location!=="cargo"&&(data.quantity??1)===1&&data.spaces>0;
 }
 
 // Size the cover over the complete assembly. Component armor and a fire

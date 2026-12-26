@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {requirePintleGunner} from "../rules/pintle.mjs";
 // Service layer for optional road-atlas terrain rules (issue #311):
 // dense wet woods (Atlas 3 p. 46), light brush (Atlas 6 p. 46), road holes (Atlas 1 p. 25),
 // pool/pit edges (Atlas 4 p. 50), shootable ceilings (Atlas 3 p. 48), and steep-slope sideways
@@ -178,6 +179,7 @@ export async function shootCeiling(actor,payload,state,user,{
   requireWeaponPower(actor,data);
   requireWeaponMount(actor.items.contents,data,actor.system,state);
   const gunner=crewActor(actor,payload.person||controllerId(actor.system)||null,"gunner",{firing:true});
+  requirePintleGunner(actor,weapon,gunner,state);
   if(barredPassenger(actor.system,gunner.id))throw new Error("Passengers cannot fire vehicle weapons.");
   if(barredSidecarRider(actor.system,gunner.id)&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   const turretRefusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,gunner.id,weapon);
@@ -194,10 +196,10 @@ export async function shootCeiling(actor,payload,state,user,{
   const {regions}=sceneTerrainRegions(terrainRegionSources(source.parent,source),scale);
   const ceiling=ceilingAtPoint(regions,targetPoint);
   if(!ceiling)throw new Error("Choose a point inside a shootable ceiling Region.");
-  const muzzle=firingPoint(geometry,data.mount);
+  const muzzle=firingPoint(geometry,data.pintle?"sunroof":data.mount);
   const range=lineLength(muzzle,targetPoint);
   if(range>(data.maxRange??Infinity))throw new Error("That ceiling square is beyond the weapon's maximum range.");
-  if(!vehicleArc(geometry.pose,targetPoint,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)})) {
+  if(!vehicleArc(geometry.pose,targetPoint,data.mount,actor.system.design.body,{pintle:data.pintle,onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)})) {
     throw new Error(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"That ceiling square is outside the weapon's firing arc.");
   }
 
@@ -207,7 +209,7 @@ export async function shootCeiling(actor,payload,state,user,{
   if(wallRefusal)throw new Error(wallRefusal);
   if(wallBlocksSight(wallsAt(source),origin,destination))throw new Error("A wall blocks the line of fire.");
 
-  const firerHeight=lowestPoint(source)+firingHeight({mount:data.mount,vehicle:actor});
+  const firerHeight=lowestPoint(source)+firingHeight({mount:data.pintle?"sunroof":data.mount,vehicle:actor});
   const clouds=sceneClouds(source.parent,scale);
   const obscured=cloudLineDistance({...geometry.pose,...muzzle,z:firerHeight},{...targetPoint,z:firerHeight},clouds);
   if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke, paint or gas cloud blocks this laser.");

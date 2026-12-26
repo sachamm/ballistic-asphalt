@@ -18,6 +18,7 @@ import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,wo
 import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
 import {stationErrors} from "./earth-station.mjs";
 import {convertibleErrors,convertibleSpaces} from "./convertible-top.mjs";
+import {pintleHardware} from "./pintle.mjs";
 import {sunroofErrors} from "./sunroof.mjs";
 import {turretCapacity as bodyTurretCapacity} from "./turrets.mjs";
 import {cargoDoorErrors} from "./cargo-door.mjs";
@@ -290,6 +291,10 @@ export function construction(options) {
     return {...stats,valid:false,errors:[...stats.errors,"Only a cycle can carry a wind shell."]};
   }
   const {fittings,errors}=sharedHardware(options.items??[]);
+  const mount=pintleHardware(options.items??[]);
+  if(mount.fittings.length&&!coverFamily(vehicleFamily(options.body??"midsize")))errors.push("A standing mount requires a land vehicle with a crew opening.");
+  fittings.push(...mount.fittings);
+  errors.push(...mount.errors);
   const stats=vehicleConstruction(fittings.length?{...options,items:[...options.items,...fittings]}:options);
   if(errors.length)return {...stats,valid:false,errors:[...stats.errors,...errors]};
   if (!coverFamily(vehicleFamily(options.body??"midsize")) && options.items?.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"))
