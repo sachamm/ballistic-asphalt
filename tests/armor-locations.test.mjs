@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ten armor places for long vehicles (Compendium 1990 pp. 59, 63-64; issue #28).
-import {test,beforeEach,after} from "node:test";
+import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,token,command,scene,gun,phases} from "./support/gameplay-fixture.mjs";
 import {BODIES,FACINGS,construction} from "../module/rules/construction.mjs";
@@ -11,11 +11,7 @@ import {phaseDamageTaken} from "../module/rules/terrain.mjs";
 import {vehicleDamageRecord} from "../module/services/debris-production.mjs";
 beforeEach(resetGameplay);
 
-// No long body is offered yet. This stand-in gives the services a body to read; its numbers are a fixture's, not a
-// design rule's, and it exists only in this file's process.
 const LONG="bus40";
-BODIES[LONG]=[7000,5500,21000,60,0,40,18];
-after(()=>{delete BODIES[LONG];});
 const places=(points=20)=>Object.fromEntries(LONG_FACINGS.map(side=>[side,{value:points,max:points,metal:0,metalMax:0}]));
 function longVehicle(name,person) {const actor=vehicle(name,person);Object.assign(actor.system.design,{body:LONG,plant:"truckRegular",tire:"standard",wheels:10});actor.system.armor=places();return actor;}
 // A 40-foot counter on the fixture's scene: 100 pixels to the inch, half an inch wide.
@@ -28,7 +24,11 @@ test("six places on every body there is; ten on a long body, with our names for 
   assert.deepEqual([...LONG_FACINGS],[...BASE_FACINGS,...BACK_FACINGS]);
   assert.deepEqual(LONG_SOURCE,{publication:"compendium-2e-1990",page:63});
   assert.deepEqual([...LONG_BODIES],["bus30","bus40","cabOverEngine","cabLongHood"]);
-  for(const body of Object.keys(BODIES).filter(body=>body!==LONG)){assert.equal(isLongBody(body),false,body);assert.equal(bodyFacings(body),BASE_FACINGS);}
+  for(const body of Object.keys(BODIES)) {
+    const long=LONG_BODIES.includes(body);
+    assert.equal(isLongBody(body),long,body);
+    assert.equal(bodyFacings(body),long?LONG_FACINGS:BASE_FACINGS,body);
+  }
   assert.equal(bodyFacings("bus30"),LONG_FACINGS);assert.equal(bodyFacings(undefined),BASE_FACINGS);
   assert.deepEqual(LONG_FACINGS.map(place=>facingLabel(place,true)),["front","back","front left","front right","front top","front underbody","back left","back right","back top","back underbody"]);
   assert.deepEqual(BASE_FACINGS.map(place=>facingLabel(place)),[...BASE_FACINGS]);

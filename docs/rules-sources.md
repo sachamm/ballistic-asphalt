@@ -1465,9 +1465,16 @@ A player's own move resolves it; no GM is needed. The GM's control stays for cor
 - P8. *A vehicle already recorded as touching the object is put back at the object and charged nothing* when its
   move drives at it again (p. 20).
 
+**Crash movement (#588, decided 2026-12-25 under Sacha's standing instruction).** Classic pp. 15–16, 20–22.
+The ground part of a crash move ends at the first fixed obstacle, arena wall or crash barrier it reaches.
+A roll still ignores road hazards. During a skid the impact uses the original travel direction and speed.
+After the skid the remaining distance uses the new direction and reduced speed. If the skid brings the
+vehicle to rest, it covers no further ground. The collision hazard uses
+the speed at impact and competes with the saved follow-up crash in the usual way. Keep the lower of the
+speed left by the skid and that left by the collision. A scrape during a crash leaves the counter where it
+met the face, without turning it along the object.
+
 **Limits.**
-- Only ordinary moves do this on the ground. A crash result's own movement (a skid or roll along the ground) that
-  reaches an obstacle is still reported for the GM's collision control.
 - A maneuver's own control roll is made first, at the maneuver's speed. A vehicle that loses control in it, or on
   the way to the object, still has its crash resolved by the game (Sacha, 2026-12-25: prefer what the game can
   work out over leaving it to the GM); it is only not turned along the face, and its crash result moves it next.
@@ -1502,8 +1509,12 @@ have, a jump covers ground in proportion to the speed left, and a stopped vehicl
   carried through the air) is not turned along a face.* Its crash is resolved and its move ends at the object.
 - A3. *The impact uses the vehicle's speed over the ground*, as for any hit in the air; the height of the hit adds
   nothing.
-- A4. *An object with no saved height is still the GM's to decide*, as before: the game cannot tell whether it is
-  hit.
+- A4. *Use the Region's bottom and top when both are set and the top is higher.* For a fixed obstacle,
+  arena wall or crash barrier without that range, the GM enters its height in feet when tagging it
+  (`heightFeet` in the terrain flag, separate from climbing distance). Measure up from a saved bottom or
+  down from a lone top. With neither bound, measure from elevation zero. This is our reading for #589,
+  decided 2026-12-25 under Sacha's standing instruction. No standard object height is assumed.
+  A legacy tag with no usable height still needs a GM decision until edited. Damage preserves the height.
 - A5. *A vehicle that comes down inside an object's outline* (it was passing over a low wall when it dropped to the
   wall's height) is judged against the outline's nearest face, like any other contact.
 
@@ -1538,7 +1549,7 @@ uses the person's place along the side. The canvas preview draws the half. The r
 `module/rules/run-over.mjs`; the GM collision command rolls its die with the damage, and the sheet preview says
 when a die will decide. Tests: `tests/long-counter-collisions.test.mjs`.
 
-No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
+Buses are now offered together (`BUSES_OFFERED = true`, December 26, 2026; Q175, after live Foundry v14 checks passed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186) comment 8087688347).
 
 **Our readings** (L1 to L12). Decided as written under Sacha's standing instruction of 2026-12-25 (build the recommendation for open details; raise only what is major).
 - L1. *The half of a long side that is struck is the one the point of contact lies on.* The pages give the ten
@@ -2206,7 +2217,7 @@ changed:
 
 Left to the GM, with a message: every crossing on the path of a jump whose
 record was saved after a hit but before its arc was kept; a solid
-Region with no saved bottom or top elevation, whose height is unknown; a person in
+Region with neither a usable elevation range nor a saved height (older obstacle tags or rubble); a person in
 cover; a drop the edge rules already leave to the GM (corners the rules do
 not name together, or edges of different heights); a vault saved before its
 inches were kept.
@@ -6836,20 +6847,54 @@ damage. The older numbers are not used.
 - *Over a scene edge.* Someone on foot who steps over an edge onto its drop side falls its height, lands prone and has no
   further movement that turn. The middle of their square decides. Their counter goes down to the ground below, as a
   vehicle's does. Someone up a climb is above the ground's edges.
-- *Jumping down from a climb*, from any height reached. There is no check. The damage is that of a fall, but they land
+- *Jumping down to the ground from a climb*, from any height reached. There is no check. The damage is that of a fall, but they land
   standing, as someone jumping from a vehicle may move the next turn (p. 45). It is the whole turn's movement and firing
   action.
 - *The GM's* **Fall from a height**, for anything the map doesn't show. The GM gives the feet. In an encounter the person
   lands prone and comes off any climb; between encounters only the injury is applied.
-- *Not automatic yet (issue #621, with the reasons):* climbing up an edge from below, dropping onto a vehicle, and taking a
-  cycle over an edge, which is refused.
 
-**How it is saved.** The dice are rolled first and the facts are read again. The person's record is then written once, and
-the injury is queued in one save of the encounter, so it can't apply twice. If that save fails, the report tells the GM
-what to record.
+**How it is saved (#621).** The landing and any rolled injury share the person's update. The encounter
+saves the injury and a receipt together. If that write fails, the next command checks the receipt before
+queuing the saved amount. The receipt remains after the injury is applied, so a failed cleanup on the
+person cannot make them take damage twice. This also covers the GM's correction in an encounter.
 
 Code: `module/services/personal-falls.mjs`, used by `climbing.mjs` and `pedestrians.mjs`. Tests:
 `tests/personal-falls.test.mjs`.
+
+### Climbing an edge and dropping onto a vehicle (#621, December 26, 2026)
+
+**Our reading of the edge.** A Wall with a drop can carry one of the usual climb grades
+(Classic, p. 40). Begin on its low side where an adjacent step would cross the Wall.
+Use its full drop as the height. At the top, a step across the lip raises the saved
+elevation in the same counter update. The person stands on the ground again there.
+A grade prevents walking straight up the drop. Ungraded edges keep their old behaviour.
+
+**Dropping onto a vehicle.** Truck Stop, section 8, and Sunday Drivers, second edition,
+p. 7. Use the square's centre after stepping off a ledge or directly below a person jumping
+from a climb. Choose the highest roof between the road and the starting height. The GM's
+fall and a lost grip while climbing still give an ordinary fall.
+
+Roll two dice. A bus needs 4, a pickup or van 6, a compact or subcompact 8 and other cars 7.
+For a fixed truck we treat its cab as a tractor (5) and its bed as a trailer (4, or 6 for a
+tank). A ten-wheeler has no separate trailer to hit on the way down. Rain or fog costs one.
+Speed in either direction costs one from 20 mph and three from 35 mph. We continue that
+progression by two per further 10 mph. A successful drop is noticed except on a bus where
+a 1 on one die goes unnoticed.
+
+Success leaves the person prone at roof height. Use the existing five-phase stand action.
+The landing point turns and moves with that particular counter until the person jumps
+down or the GM puts them on the ground. Walking about a large roof, attacks through
+the roof and holding on during maneuvers are separate boarding rules. A miss puts
+the person prone behind the vehicle. Keep the injury rule above for the full
+distance to the road. The person's armor cannot absorb it.
+
+For a jump **off** a moving roof we use the moving vehicle exit (Classic, p. 45).
+Use the speed at departure, reducing its magnitude by 10 mph for impact. Do not
+add a second injury for height. The same off-road limitation as a jump from a
+seat applies. From a stopped roof use the usual jump down from that height.
+
+See the rules and service in `roof-landing.mjs` and the tests in
+`tests/personal-falls.test.mjs` and `tests/walk-cycle.test.mjs`.
 
 ### Looking for cover in open ground (optional, AADA Atlas 4 p. 54; issue #15)
 
@@ -7483,6 +7528,22 @@ Code: `module/rules/metal-finish.mjs`, `penetrateArmor` in
 `tests/metal-finish.test.mjs`, `tests/metal-finish-change.test.mjs`, and the
 guard metal repair cases in `tests/gameplay.test.mjs`.
 
+## Spare tires and body fit (Classic 2014 p. 50, #576)
+
+Decided 2026-12-25 under Sacha's direction to implement the recommended reading.
+
+- A stored tire can travel as cargo. Each one aboard consumes one space and
+  contributes its own weight and value to construction. The same inventory
+  entry holds its damage in storage, aboard and during transfer. Loading
+  costs nothing. Unload before selling or transferring. Fitting a carried
+  tire consumes that entry and frees its cargo space.
+- The two shared sizes are luxury with station wagon, and pickup with camper
+  and van. Each other body uses its own size. Size affects fit only. The
+  physical size is recorded on removal and follows the tire between stores.
+  Older unsized stock can still be fitted locally under the previous matching
+  rule. Loading or transferring such a tire records the current vehicle's
+  size. Editing a built design cannot change its original body for service.
+
 ## Tire type changes and removed parts, December 23, 2026 (Issue #236)
 
 Sacha's decision recorded in issue #236 (2026-12-23):
@@ -7500,8 +7561,7 @@ Sacha's decision recorded in issue #236 (2026-12-23):
   entry with its current damage, in the shape tire salvage already stores.
   It can be transferred, sold or installed like any stored tire. A missing
   tire has nothing to store, though its wheel still gets a new tire. A stored
-  tire fits only a vehicle with the same tire specification (the existing
-  installation check).
+  tire needs the correct body size and tire specification.
 - **Every removal path stores the old part.** Audit of the existing paths:
   - Tire and power-unit replacement need the old part salvaged first, and
     salvage already stores it with its damage.
@@ -10666,8 +10726,9 @@ Saved worlds are unchanged: no field is added. Tests: `tests/engine-mod-change.t
 Source: Compendium (1990) pp. 50–51, 54, 60–61, 63–64 and 85–91. The numbers were read from the page images.
 
 **The designer and the sheet.**
-- One switch, `BUSES_OFFERED` in `module/rules/oversized.mjs`, puts the three bus bodies in the body table. It is
-  off. With it on, the designer lists the buses where the GM allows the Compendium.
+- One switch, `BUSES_OFFERED` in `module/rules/oversized.mjs`, puts the three bus bodies in the body table. It was
+  kept off until live Foundry checks passed, and is now on (December 26, 2026; Q175, see "Offering buses" below).
+  With it on, the designer lists the buses where the GM allows the Compendium.
 - For a bus the designer lists a standard, heavy or extra-heavy chassis, the one suspension its price includes, the
   five truck plants, the truck tire types, and ten wheels. Of the tire options it shows steel belts and
   fireproofing only.
@@ -10780,8 +10841,13 @@ Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
 A second set of answers came the same day ("all open questions ... use your recommendations"), so these stand as
 Sacha's rulings of December 25, 2026:
 
-- **Offering buses:** all three buses are offered together; the minibus is not offered ahead of the larger two.
-  Buses stay off until then.
+- **Offering buses (Q175):** all three buses are offered together; the minibus is not offered ahead of the larger
+  two. Enabled on December 26, 2026 (`BUSES_OFFERED = true` in `module/rules/oversized.mjs`) after live Foundry
+  v14 checks passed for buses, long counters and the `#543` run-over follow-through fix (PR `#647`, `e6d6db60`,
+  verified in [#186](https://github.com/sachamm/ballistic-asphalt/issues/186) comment 8087688347). The three buses
+  joined `BODIES`, `TARGET_SIZES`, `BUNK_BODIES` and the original stock designs (`module/data/stock-designs.mjs`).
+  Weapon pods on a bus remain refused until `#28` builds them, and ten-wheel trucks stay off (`TRUCKS_OFFERED =
+  false`).
 - **The lower turret's blind area:** the lower of a bus's two turrets cannot fire into the bus's own end arc that
   lies beyond the higher turret (the front arc when the higher turret is the front one, the back arc otherwise).
 - **Which turret is higher:** the builder picks; the front one unless they say otherwise.
@@ -12188,10 +12254,29 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
   the encounter starts, before anyone moves. What is already inside then, or when its range is changed, has not
   come in and is not fired on. A counter that leaves and returns has come in again.
 - When more than one has come in, the weapon fires at the nearest it is allowed to fire on.
-- The objects are the encounter's vehicles and pedestrians on foot. Debris, obstacles, dropped weapons and
-  grenades do not set it off; the GM rules on those.
-  **Open:** the page has any solid object bigger than a basketball set it off, so we recommend that the game does
-  that; see [#594](https://github.com/sachamm/ballistic-asphalt/issues/594).
+- **Solid objects ([#594](https://github.com/sachamm/ballistic-asphalt/issues/594), December 26, 2026).**
+  Under Sacha's standing instruction to settle edge cases, the same sensor watches vehicles, people on foot and
+  solid counters. Either the watcher or the object can move. A newly placed counter can also draw fire.
+  - Count debris, movable obstacles (including fallen cargo and pods), rubble, fixed obstacles, crash barriers
+    and bunkers on the vehicle's level. A Region marked as an immovable road hazard represents a hole. Arena
+    walls bound the line of fire. Neither is treated as a separate target.
+  - Count each mine or spike field as one solid counter, including plates, dummies and beacons. Skip spent or
+    expired fields. Smoke, liquids, ice on the road and chaff are surface or visibility effects. Ignore grenade
+    markers regardless of how large the marker looks. Neither sensor detects hidden Regions or Drawings.
+    Submerged mines and spikes still work on contact without being revealed by a targeting report.
+  - For the size comparison use ten actual inches as the approximate diameter of a basketball. A counter must
+    exceed it along at least one dimension. Measure the map bounds of a Region, or the sides of a field, with
+    15 feet to the tabletop inch. Only tagged counters with readable shapes are considered.
+  - Aim at the center of a rectangular counter. For another outline, use the interior point used for carrying
+    obstacles. A direct shot treats the object as stationary with no special size or location modifier. A miss
+    does not scatter. Weapons that lay a field still use their own placement rules. Guided missiles cannot
+    be connected. A laser-guided rocket fired automatically has no guiding beam and misses as usual.
+  - Hits burst as usual. Direct damage reduces a fixed obstacle's DP after the shot is spent. At zero it loses
+    its terrain tag. Damage to beacon mines counts toward their usual dispersal. The other counters have no DP
+    to deduct and stay in place. Shooting an ordinary mine field does not set it off.
+  - The new object checks run on the opening and phase-end snapshots. In a continuing encounter saved before
+    this change, a solid counter missing from the old snapshot will count as new on the first check.
+  - The command tests are in `tests/automatic-targeting.test.mjs`. The live check is tracked in #186.
 - Range is measured between the centers of the two counters, as for any shot.
 - The shot is automatic fire: skill 0, no targeting computer, no sustained-fire bonus.
 - Each connected weapon fires by itself. Connected weapons in one link share a $1,000 sensor but are not fired
@@ -13581,7 +13666,10 @@ between turns, so letting go needs no action.
 - **Terrain when walking a cycle (#598).** *Decided December 25, 2026, under Sacha's standing instruction to automate over leaving outcomes to the GM.* Both counters follow what they can cross rather than refusing every non-ground Region:
   - **The cycle** crosses surfaces (`paved`, `shoulder`, `gravel`, `offroad`), passive markers (`slope`, `banked`, `ramp`, `climb`), `debris`, loose `obstacle`s, `curb`s, ditches under 2 ft wide, and water up to 3 ft deep (a cycle already in water over 3 ft deep may still be walked, as in the on-foot water rule). Its road-zone pass resolves debris/obstacle tire damage, curb/ditch/water hazards, and engine drowning past its depth limit; `settleSurfaceRegion` updates its surface at the end. It is refused only where a cycle clearly cannot go: `rubble` (Classic p. 37, though one placed in rubble can walk clear of it), `fixedObstacle`s (including low and heavy arena walls), `crashBarrier`s, pedestrian `bunker`s, ditches 2 ft wide or more, and entering water over 3 ft deep.
   - **The walker** follows the on-foot movement rules: low arena walls, debris, loose obstacles, curbs, rubble (recording `rubbleTurn`), water up to 3 ft deep (or out of deeper water; walking a cycle is already 1 square a turn in phase 1, like rubble, so 1½–3 ft water does not slow it further), and ditches (leaving one 2 ft wide or more still requires having climbed out first). Entering a heavy arena wall, other fixed obstacle, crash barrier, pedestrian bunker, or water over 3 ft deep is refused.
-  - Another counter, the scene border, or a scene edge still stops the walk before anything moves.
+  - Another counter or the scene border stops the walk. A cycle cannot be pushed up a ledge.
+    Going down (#621), use the same wheel or end checks as for a moving cycle, at the walk's
+    2.5 mph. The cycle falls independently of its helper, whose square centre determines
+    whether the helper falls too. A falling cycle leaves the road effects below it alone.
 
 **How it is saved.** One write records the walker's turn, and one moves both counters together. Each is read back: if the
 counters did not move, nothing is spent. Saved worlds need no change.

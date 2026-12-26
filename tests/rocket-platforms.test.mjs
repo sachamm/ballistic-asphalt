@@ -31,6 +31,7 @@ test("the three platforms carry the page's price, weight and capacity and take n
 
 test("each body takes the largest platform the table gives it",()=>{
   const expected={subcompact:1,trikeLight:1,compact:2,midsize:2,sedan:2,luxury:2,wagon:2,pickup:2,trikeMedium:2,trikeHeavy:2,trikeXL:2,camper:3,van:3,
+    minibus:3,bus30:3,bus40:3,
     cycleLight:0,cycleMedium:0,cycleHeavy:0,formulaOne:0,canAm:0,sprint:0};
   assert.deepEqual(Object.keys(BODIES).sort(),Object.keys(expected).sort());
   for(const [body,limit] of Object.entries(expected))assert.equal(bodyPlatformCapacity(body),limit,body);

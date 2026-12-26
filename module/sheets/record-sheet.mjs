@@ -548,6 +548,7 @@ function recordSheet(Base) {
         purchaseSuspension: function() {return this._command("purchaseSuspension",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._suspensionRequest()});},
         removeArmor: function() {return this._command("service",{operation:"removeArmor",section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseArmor: function() {return this._command("purchaseArmor",{section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        carrySpare: function(event,target) {return this._command("carrySpare",{stock:target.dataset.stock,carry:target.dataset.carry==="true"});},
         sellInventory: function(event,target) {return this._command("sellInventory",{target:`stock:${target.dataset.stock}`});},
         clearStuckTransfer: function(event,target) {return this._command("clearStuckTransfer",{target:`stock:${target.dataset.stock}`});},
         installArmor: function(event,target) {return this._command("installArmor",{stock:target.dataset.stock,person:this._input("mechanic"),tools:this._input("serviceTools")});},

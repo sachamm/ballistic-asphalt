@@ -237,32 +237,29 @@ test("the client re-renders the notice on userConnected and on a role change",as
   assert.match(main,/if\(changes&&"role" in changes\)refreshRefitNotice\(\);/);
 });
 
-// Issue #28: a long vehicle's sheet lists its ten armor places. The stand-in body exists only in this file's process.
+// Issue #28: a long vehicle's sheet lists its ten armor places.
 test("a long vehicle's sheet lists ten armor places; a car's lists six, and the back halves as targets once a long vehicle exists",async()=>{
-  const {BODIES}=await import("../module/rules/construction.mjs"),{LONG_FACINGS}=await import("../module/rules/armor-locations.mjs");
+  const {LONG_FACINGS}=await import("../module/rules/armor-locations.mjs");
   const {a}=await car({build:false});renderable(a);
   const armorGroups=context=>context.groups.map(group=>group.label).filter(label=>label.startsWith("BA.Armor"));
   let context=await sheetFor(a)._prepareContext({});
   assert.deepEqual(armorGroups(context),["front","rear","left","right","top","underbody"].map(side=>`BA.Armor.${side}`));
   assert.equal(context.facings.length,6);assert.equal(context.targetFacings.length,6);assert.equal(context.collisionFacings.length,6);
   assert.equal(context.serviceTargets.filter(target=>target.value.startsWith("armor:")).length,6);
-  BODIES.bus40=[7000,5500,21000,60,0,40,18];
-  try {
-    const p=driver("Coach driver"),bus=vehicle("Coach",p);Object.assign(bus.system.design,{body:"bus40",plant:"truckRegular",tire:"standard",wheels:10});
-    bus.system.armor=Object.fromEntries(LONG_FACINGS.map(side=>[side,{value:5,max:5,metal:0,metalMax:0}]));game.actors.push(p,bus);renderable(bus);
-    const long=await sheetFor(bus)._prepareContext({});
-    assert.deepEqual(armorGroups(long),LONG_FACINGS.map(side=>`BA.ArmorLong.${side}`));
-    assert.deepEqual(long.groups.find(group=>group.label==="BA.ArmorLong.leftBack").fields.map(field=>field.name),["system.armor.leftBack.value","system.armor.leftBack.max","system.armor.leftBack.metal","system.armor.leftBack.metalMax"]);
-    assert.deepEqual(long.facings.map(entry=>entry.label),["front","back","front left","front right","front top","front underbody","back left","back right","back top","back underbody"]);
-    assert.deepEqual(long.targetFacings,long.facings);// A collision may strike the back half of a long side (issue #22).
-    assert.deepEqual(long.collisionFacings.map(entry=>entry.value),["front","rear","left","right","top","underbody","leftBack","rightBack"]);
-    assert.deepEqual(long.collisionFacings.slice(-2).map(entry=>entry.label),["back left (long vehicle)","back right (long vehicle)"]);
-    assert.deepEqual(long.serviceTargets.filter(target=>target.value.startsWith("armor:")).map(target=>target.label).slice(6),["back left armor","back right armor","back top armor","back underbody armor"]);
-    // The car's sheet now offers the back halves as places to aim at, and nothing else of its own changes.
-    context=await sheetFor(a)._prepareContext({});
-    assert.equal(context.facings.length,6);assert.equal(armorGroups(context).length,6);
-    assert.deepEqual(context.targetFacings.slice(6).map(entry=>[entry.value,entry.label]),[["leftBack","back left (long vehicle)"],["rightBack","back right (long vehicle)"],["topBack","back top (long vehicle)"],["underbodyBack","back underbody (long vehicle)"]]);
-  } finally {delete BODIES.bus40;}
+  const p=driver("Coach driver"),bus=vehicle("Coach",p);Object.assign(bus.system.design,{body:"bus40",plant:"truckRegular",tire:"standard",wheels:10});
+  bus.system.armor=Object.fromEntries(LONG_FACINGS.map(side=>[side,{value:5,max:5,metal:0,metalMax:0}]));game.actors.push(p,bus);renderable(bus);
+  const long=await sheetFor(bus)._prepareContext({});
+  assert.deepEqual(armorGroups(long),LONG_FACINGS.map(side=>`BA.ArmorLong.${side}`));
+  assert.deepEqual(long.groups.find(group=>group.label==="BA.ArmorLong.leftBack").fields.map(field=>field.name),["system.armor.leftBack.value","system.armor.leftBack.max","system.armor.leftBack.metal","system.armor.leftBack.metalMax"]);
+  assert.deepEqual(long.facings.map(entry=>entry.label),["front","back","front left","front right","front top","front underbody","back left","back right","back top","back underbody"]);
+  assert.deepEqual(long.targetFacings,long.facings);// A collision may strike the back half of a long side (issue #22).
+  assert.deepEqual(long.collisionFacings.map(entry=>entry.value),["front","rear","left","right","top","underbody","leftBack","rightBack"]);
+  assert.deepEqual(long.collisionFacings.slice(-2).map(entry=>entry.label),["back left (long vehicle)","back right (long vehicle)"]);
+  assert.deepEqual(long.serviceTargets.filter(target=>target.value.startsWith("armor:")).map(target=>target.label).slice(6),["back left armor","back right armor","back top armor","back underbody armor"]);
+  // The car's sheet now offers the back halves as places to aim at, and nothing else of its own changes.
+  context=await sheetFor(a)._prepareContext({});
+  assert.equal(context.facings.length,6);assert.equal(armorGroups(context).length,6);
+  assert.deepEqual(context.targetFacings.slice(6).map(entry=>[entry.value,entry.label]),[["leftBack","back left (long vehicle)"],["rightBack","back right (long vehicle)"],["topBack","back top (long vehicle)"],["underbodyBack","back underbody (long vehicle)"]]);
 });
 
 test("an electric vehicle's sheet offers a fuel tank, then combustion engines once the tank is fitted",async()=>{

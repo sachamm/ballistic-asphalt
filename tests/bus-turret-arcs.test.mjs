@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The firing arcs of a bus's two turrets (issue #28; Compendium 1990 p. 64; Sacha's ruling, 2026-12-25): the lower
 // turret cannot fire into the bus's own end arc that lies beyond the higher one.
-import test,{after} from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
-import {BODIES} from "../module/rules/construction.mjs";
-import {BUS_BODIES,busBodyRow} from "../module/rules/oversized.mjs";
+import {BUS_BODIES} from "../module/rules/oversized.mjs";
 import {LONG_FACINGS} from "../module/rules/armor-locations.mjs";
 import {vehicleArc} from "../module/rules/vehicles.mjs";
 import {BACK_TURRET,TURRET_BLOCKED,higherTurret,turretBlockedEnd} from "../module/rules/turrets.mjs";
 import {resetGameplay,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
 
-for(const body of Object.keys(BUS_BODIES))BODIES[body]=busBodyRow(body);
-after(()=>{for(const body of Object.keys(BUS_BODIES))delete BODIES[body];});
 const mountItem=(mount,extra={})=>({type:"component",system:{kind:"turret",mount,location:"equipment",...extra}});
 const both=[mountItem("front"),mountItem(BACK_TURRET)];
 

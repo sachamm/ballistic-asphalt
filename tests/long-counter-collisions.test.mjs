@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Collisions with a long counter, and a big vehicle running a small one over (issue #22; Compendium 1990 pp. 9, 19
-// and 63). The designer does not offer a bus yet, so these tests put one body in the body table for this process.
-import test,{after} from "node:test";
+// and 63).
+import test from "node:test";
 import assert from "node:assert/strict";
-import {BODIES} from "../module/rules/construction.mjs";
-import {busBodyRow} from "../module/rules/oversized.mjs";
 import {LONG_FACINGS} from "../module/rules/armor-locations.mjs";
 import {longCollisionPlace,counterCollisionGeometry,selectCollision} from "../module/rules/collision-contact.mjs";
 import {runOverHazard,runOverChance,runOverRoll,runOverShares} from "../module/rules/run-over.mjs";
@@ -13,9 +11,6 @@ import {facePoints,collisionPlanText} from "../module/rules/collision-preview.mj
 import {collisionResult} from "../module/rules/collision.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 import {collisionPreview,phaseKey,registerGameplay,serialGM} from "../module/services/gameplay.mjs";
-
-BODIES.bus40=busBodyRow("bus40");
-after(()=>{delete BODIES.bus40;});
 
 // A 40-foot counter heading north (up the table), centred on the origin: its front is at y -4/3.
 const bus={pose:{x:0,y:0,rotation:0},length:8/3,width:0.5};

@@ -22,7 +22,7 @@ import {maintenanceRequirements,serviceDifficulty,serviceVenue,restoreDurability
 import {FACINGS,plantPrice} from "./construction.mjs";
 import {fuelTankItem,fuelTankPrice} from "./gasoline.mjs";
 import {DUELTRACK,tankRepairCost} from "./engine-repair.mjs";
-import {sameTireSpec} from "./tire-change.mjs";
+import {checkTireBody,fitStoredTire} from "./tire-change.mjs";
 import {magazineFeeds} from "./ammunition.mjs";
 import {mechanicToolChoice} from "./personal-tools.mjs";
 import {portableShopCases} from "./portable-shop.mjs";
@@ -78,6 +78,8 @@ function transferChecks({system,target,destination,vehicleUuid,user}) {
   const salvaged=(system.service?.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   const part=salvaged.find(part=>part.inventoryId===target.slice(6));
   if(!part)refuse("The salvaged inventory entry has changed; select it again.");
+  if(part.system?.kind==="tire")checkTireBody(system);
+  if(part.carried)refuse("Unload the spare before transferring it.");
   validateRulesContext(part.system.rules);
 }
 
@@ -87,7 +89,6 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
   const service=system.service??{minutes:0,log:[],salvaged:[]};
   const salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   const stats=designFor(),tires=system.tires;
-  const tireSpec=()=>Object.fromEntries(["tire","steelbelt","radial","offroad","tireFireproof","slick","snowTire"].map(key=>[key,system.design[key]??false]).concat([["cycle",system.design.body.startsWith("cycle")]]));
   let difficulty="trivial";
   if(operation==="installPart") {
     if(!target?.startsWith("stock:"))refuse("Choose a salvaged inventory entry.");
@@ -100,7 +101,8 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
       const tire=tires[finite(tireIndex,"Destination tire",{min:0,max:tires.length-1,integer:true})];
       if(tire.wheelLost)refuse("The GM must adjudicate and record wheel replacement before fitting a tire.");
       if(!tire.missing)refuse("Salvage the installed tire before replacing it.");
-      if(!sameTireSpec(stock.tireSpec,tireSpec()))refuse("The salvaged tire must match the vehicle's tire specification.");
+      checkTireBody(system);
+      fitStoredTire(system.design,stock);
     } else {
       difficulty=installationProcedure(stock).difficulty;
       {const full=stock.system.kind==="wheelguard"?guardPositionRefusal(system.design,items,stock.system.guardCorner):"";if(full)refuse(full);}
@@ -110,6 +112,7 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
       if(!proposed.valid)refuse(proposed.errors.join(" "));
     }
   } else {
+    checkTireBody(system);
     if(!target?.startsWith("tire:"))refuse("Choose a tire position.");
     const tire=tires[finite(Number(target.slice(5)),"Tire position",{min:0,max:tires.length-1,integer:true})];
     if(tire.wheelLost)refuse("The GM must adjudicate and record wheel replacement before servicing a tire.");
