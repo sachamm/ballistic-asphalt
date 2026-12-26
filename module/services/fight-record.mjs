@@ -13,6 +13,7 @@ import {motiveSupply} from "../rules/gasoline.mjs";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
 import {requireWeaponMount} from "../rules/turrets.mjs";
 import {shotPower} from "../rules/twin-laser.mjs";
+import {drawRefusal} from "../rules/shot-draw.mjs";
 import {wheelsDisabled} from "../rules/movement-readiness.mjs";
 import {cycleDown} from "../rules/fallen-cycle.mjs";
 import {computerGunners} from "../rules/computer-gunner.mjs";
@@ -114,7 +115,7 @@ function weaponLoaded(system,items,item,mobile) {
   if(data.personal||data.location==="cargo"||data.durability.value<=0||data.targetingLaser||(DROPPED_KINDS.includes(data.kind)&&!mobile))return false;
   if(data.onSidecar&&!(system.design?.sidecar&&system.sidecar?.attached))return false;
   try{requireWeaponMount(items,data);}catch(error){if(!/^Raise/.test(error.message))return false;}
-  try{return data.kind==="laser"?beamPowerWorking(items)&&system.power.value>=shotPower(data):ammunitionSupply(data).ammunition.value>0;}catch{return false;}
+  try{return data.kind==="laser"?beamPowerWorking(items)&&system.power.value>=shotPower(data):ammunitionSupply(data).ammunition.value>0&&!drawRefusal(items,system,data);}catch{return false;}
 }
 // Sides come from the counters' dispositions, once some counters differ. When all are alike, everyone is on their own.
 function sideReader(state) {

@@ -104,7 +104,8 @@ export const VEHICLE_ENTRIES=[
   {publication:"compendium-2e-1990",page:76,rows:{
     dartGun:[700,100,1,2,6,"1d6+1",20,10,2.5],
     scatterGun:[950,90,1,2,6,"2",10,5,1],
-    heavyCannon:[4500,500,4,5,7,"4d6",10,100,10]
+    heavyCannon:[4500,500,4,5,7,"4d6",10,100,10],
+    needleGun:[10000,300,2,3,6,"3d6",10,50,10]
   }},
   {publication:"compendium-2e-1990",page:77,rows:{
     oilGun:[1000,250,3,3,5,"0",10,25,5],

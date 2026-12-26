@@ -174,6 +174,8 @@ Object.assign(PRESETS, {
   dartGun: compendiumWeapon(76,"Flechette gun",6,"1d6+1",700,100,1,2,20,10,2.5,{areaEffect: true,softOnly: true}),
   scatterGun: compendiumWeapon(76,"Vehicle shotgun",6,"2",950,90,1,2,10,5,1,{areaEffect: true}),
   heavyCannon: compendiumWeapon(76,"Heavy cannon",7,"4d6",4500,500,4,5,10,100,10,{burst: true,burstRadius: 2}),
+  // Magnetic needle gun (p. 76): a round and half a power unit for every shot (module/rules/shot-draw.mjs).
+  needleGun: compendiumWeapon(76,"Magnetic needle gun",6,"3d6",10000,300,2,3,10,50,10,{areaEffect: true,shotDraw: 0.5}),
   // The fire table on p. 31 has no row for either X-ray beam, so neither has a
   // fire modifier. They have no infrared version (p. 78).
   xrayLaser: compendiumWeapon(78,"X-ray laser",7,"4d6",15000,750,3,3,0,0,0,{kind: "laser",energyCost: 4,areaEffect: true}),

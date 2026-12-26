@@ -17,6 +17,7 @@ import {planLinkedDeployment} from "./linked-deployments.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {fireTurnKey,vehicleWeaponFireBlocker} from "./weapon-readiness.mjs";
 import {shotPower} from "./twin-laser.mjs";
+import {weaponPower,powerAvailable,drawRefusal} from "./shot-draw.mjs";
 
 const identity=item=>item.id??item._id;
 const blocker=(reason,remedy="",memberId="")=>({reason,remedy,memberId});
@@ -40,6 +41,7 @@ const mountRemedy=message=>/^Raise/.test(message)?"":"Repair or install a turret
 function volleyMemberBlocker({weapon,items,vehicle,state}) {
   const data=weapon.system,id=identity(weapon);
   if(data.kind==="laser"&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items),id);
+  {const draw=drawRefusal(items,vehicle,data);if(draw)return blocker(...draw,id);}
   try{requireWeaponMount(items,data);}
   catch(error){return blocker(error.message,mountRemedy(error.message),id);}
   try{spendShot({ammunition:shotsLeft(vehicle,data),lastFired:data.lastFired,turnKey:fireTurnKey(state),automatic:true,durability:data.durability.value});}
@@ -55,6 +57,7 @@ function unaimedMemberBlocker({weapon,items,vehicle,state}) {
   if(data.onSidecar&&(!vehicle.design?.sidecar||!vehicle.sidecar?.attached))return blocker("A detached sidecar's weapons cannot fire.","Only weapons on an attached sidecar can fire.",id);
   if({front:0,right:90,rear:180,left:270}[data.mount]===undefined)return blocker("A turret cannot fire an unaimed fixed-line shot.","Choose this weapon's type as the aimed weapon, or link it separately between encounters.",id);
   if(data.kind==="laser"&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items),id);
+  {const draw=drawRefusal(items,vehicle,data);if(draw)return blocker(...draw,id);}
   if(data.location==="cargo")return blocker("Install this weapon before firing it.","Install it in a weapon mount between encounters.",id);
   if((data.quantity??1)!==1)return blocker("Split grouped weapons into individual records before firing them.","Each installed weapon needs its own record.",id);
   if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))return blocker("This pod has no live rockets; replace it.","",id);
@@ -87,8 +90,8 @@ export function fireLinkBlocker({link,items=[],vehicle,state,trike=false,mixed=f
 // Fire link and Fire linked group.
 function volleyBlocker({group,items,vehicle,state}) {
   for(const weapon of group.weapons){const result=volleyMemberBlocker({weapon,items,vehicle,state});if(result)return result;}
-  const energy=group.weapons.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+shotPower(weapon.system),0);
-  if(energy>vehicle.power.value)return blocker("Insufficient power for the linked volley.","The power unit needs enough charge for one shot from every linked laser.");
+  const energy=group.weapons.reduce((sum,weapon)=>sum+weaponPower(weapon.system),0);
+  if(energy>powerAvailable(vehicle))return blocker("Insufficient power for the linked volley.","The power unit needs enough charge for one shot from every linked laser and every other linked weapon that draws power.");
   const unaimed=new Set(group.unaimed.map(identity));
   for(const weapon of group.weapons) {
     const result=unaimed.has(identity(weapon))?unaimedMemberBlocker({weapon,items,vehicle,state}):vehicleWeaponFireBlocker({weapon,items,vehicle,state});
