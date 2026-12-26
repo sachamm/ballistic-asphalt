@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {isBusBody} from "./oversized.mjs";
-import {isLongBody,purchaseMounts} from "./armor-locations.mjs";
+import {isBusBody,isTruckCab} from "./oversized.mjs";
+import {isLongBody,purchaseMounts,tallBed} from "./armor-locations.mjs";
 // A bus may carry two turrets (Compendium 1990 p. 64; Sacha, 2026-12-25): one toward the front of its top and one
 // toward the back. A weapon in the back one is mounted on "turretBack", and the back turret's own item names that
 // mount too. Every other turret, and every turret in a world saved before this, is the front one: "turret".
@@ -14,7 +14,13 @@ export const turretPlace=item=>(item?.system??item)?.mount===BACK_TURRET?BACK_TU
 // turret is out of the way. Returns "front", "rear" or "" for a weapon on `mount`.
 export const higherTurret=design=>design?.higherTurret===BACK_TURRET?BACK_TURRET:"turret";
 export const TURRET_BLOCKED="The bus's higher turret stands in the way: the lower turret cannot fire into that end's arc.";
+// A ten-wheel truck (p. 61): the turret on its cab cannot fire back past a bed that stands taller than the cab, which
+// is every bed but an open one. The answer is then "cabBack", the cab's own back arc. The turret on the bed fires all
+// round, forward over the cab included (p. 62).
+export const CAB_TURRET_BLOCKED="The bed stands in the way: the cab's turret cannot fire to the back.";
+export const turretBlockedMessage=design=>isTruckCab(design?.body)?CAB_TURRET_BLOCKED:TURRET_BLOCKED;
 export function turretBlockedEnd(items,design,mount) {
+  if(isTruckCab(design?.body))return mount==="turret"&&tallBed(design.bed)?"cabBack":"";
   if(!isTurretMount(mount)||!isBusBody(design?.body))return "";
   const high=higherTurret(design);
   if(mount===high)return "";
@@ -23,7 +29,8 @@ export function turretBlockedEnd(items,design,mount) {
   return high==="turret"?"front":"rear";
 }
 // Where a bought weapon may go: the body's own mounts, and the back turret on a bus.
-export const vehiclePurchaseMounts=body=>[...purchaseMounts(body),...(isBusBody(body)?[BACK_TURRET]:[])];
+// A truck's cab also takes a weapon on its back when no tall bed stands behind it (`bed` is the design's bed).
+export const vehiclePurchaseMounts=(body,bed="")=>[...purchaseMounts(body).filter(mount=>mount!=="turret"),...(isTruckCab(body)&&!tallBed(bed)?["cabBack"]:[]),"turret",...(isBusBody(body)||isTruckCab(body)?[BACK_TURRET]:[])];
 // The armor a shot aimed at a turret must pass: the top, and on a long body the half of the top the turret sits on.
 export const turretFace=(body,place)=>place===BACK_TURRET&&isLongBody(body)?"topBack":"top";
 export const installedTurrets=items=>items.filter(item=>item.system.kind==="turret"&&item.system.location!=="cargo");
@@ -96,7 +103,8 @@ export function bodyPlatformCapacity(body) {
   if(typeof body!=="string"||body.startsWith("cycle")||["formulaOne","canAm","sprint"].includes(body))return 0;
   if(["subcompact","trikeLight"].includes(body))return 1;
   // A bus takes a platform of up to three spaces too (Compendium 1990 p. 82).
-  if(["van","camper"].includes(body)||isBusBody(body))return 3;
+  // So do a truck's cab and its bed.
+  if(["van","camper"].includes(body)||isBusBody(body)||isTruckCab(body))return 3;
   return ["compact","midsize","sedan","luxury","wagon","pickup","trikeMedium","trikeHeavy","trikeXL"].includes(body)?2:0;
 }
 // A rocket fired once and gone: a single rocket, not a pod of several and not a launcher that is reloaded.

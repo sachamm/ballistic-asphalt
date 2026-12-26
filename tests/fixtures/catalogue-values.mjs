@@ -274,6 +274,7 @@ export const VEHICLE_ENTRIES=[
   }},
   {publication:"compendium-2e-1990",page:88,rows:{
     navigationUnit:[500,0,0,1],
+    ammoBox:[50,10,1,5],
     camouflageNet:[35,20,0.5,1],
     computerGunner:[6000,10,0,1],
     gunnerSoftware:[2500,0,0,1]
@@ -462,7 +463,8 @@ export const PERSONAL_ENTRIES=[
   {publication:"compendium-2e-1990",page:47,rows:{
     portableCamera:[400,1,1],
     helmetCamera:[600,0,1],
-    fieldRadio:[500,3,1]
+    fieldRadio:[500,3,1],
+    tintedGoggles:[20,0,1]
   }},
   {publication:"compendium-2e-1990",page:48,rows:{
     portableRocketLauncher:[800,6,1,9,"2d6",4,50],

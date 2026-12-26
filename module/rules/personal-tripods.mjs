@@ -3,6 +3,7 @@ import {PRESETS} from "../data/equipment.mjs";
 import {characterSkill} from "./characters.mjs";
 import {choice,finite} from "./validation.mjs";
 import {climbHeight} from "./climbing.mjs";
+import {grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 
 export const TRIPOD_MAX_SPACES = 2;
 export const TRIPOD_CARRY_GE = 5;
@@ -15,10 +16,16 @@ export const TRIPOD_GUNSHIELD_WEIGHT_PER_POINT = 4;
 export const TRIPOD_GUNSHIELD_MAX_WEIGHT = 40;
 export const TRIPOD_GUNSHIELD_MAX_POINTS = TRIPOD_GUNSHIELD_MAX_WEIGHT / TRIPOD_GUNSHIELD_WEIGHT_PER_POINT;
 
-const EXCLUDED_KINDS = ["mine", "improvedMine", "spikes", "oil", "burningOil", "smoke", "paint", "ice", "flameCloud", "grenadeLauncher"];
+const EXCLUDED_KINDS = ["mine", "improvedMine", "spikes", "oil", "burningOil", "smoke", "paint", "ice", "flameCloud"];
 
 export const tripodItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodWeapon");
 export const tripodMagazineItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodMagazine");
+// A grenade launcher on a tripod, and its magazine: each keeps its own grenades in firing order, bought by type.
+export const tripodLauncherItem = item => tripodItem(item) && item.system.personalProfile === "grenadeLauncher";
+export const tripodLauncherMagazineItem = item => tripodMagazineItem(item) && item.system.personalProfile === "grenadeLauncher";
+export const TRIPOD_LAUNCHER_FIRE = "Use Fire grenade launcher for a grenade launcher on a tripod.";
+// What a launcher's magazine is worth and weighs with these grenades in it: the $50, 15 lb magazine and each grenade.
+export const tripodLauncherMagazineLoad = rounds => ({cost: 50 + grenadeRoundsCost(rounds), weight: 15 + grenadeRoundsWeight(rounds)});
 // A battery can also be worn as a backpack (2035 Catalog p. 33); its bulk is the same 3 GE.
 export const TRIPOD_BATTERY_MODES = Object.freeze(["carried", "laidDown", "worn"]);
 // The positions the changeTripod command can give this piece of gear.
@@ -123,6 +130,8 @@ export function tripodMagazine(presetKey, {wearMode = "carried"} = {}) {
   if (base.system.disposable) throw new Error("Disposable weapons cannot use extra tripod magazines.");
   if ((base.system.energyCost ?? 0) > 0 || !(base.system.ammunition?.max > 0)) throw new Error("This tripod weapon does not use ammunition magazines.");
   const shots = base.system.ammunition.max;
+  // A launcher's magazine is added empty; its grenades are chosen and bought in firing order.
+  const launcher = base.system.kind === "grenadeLauncher";
   return {
     name: `Tripod magazine: ${base.name}`,
     type: "component",
@@ -134,10 +143,9 @@ export function tripodMagazine(presetKey, {wearMode = "carried"} = {}) {
       personalProfile: valid,
       ge: wearMode === "laidDown" ? 0 : TRIPOD_EXTRA_MAGAZINE_GE,
       wearMode,
-      cost: 50 + shots * (base.system.ammoCost ?? 0),
-      weight: 15 + shots * (base.system.ammoWeight ?? 0),
+      ...(launcher ? {...tripodLauncherMagazineLoad([]), grenadeRounds: []} : {cost: 50 + shots * (base.system.ammoCost ?? 0), weight: 15 + shots * (base.system.ammoWeight ?? 0)}),
       spaces: 1,
-      ammunition: {value: shots, max: shots},
+      ammunition: {value: launcher ? 0 : shots, max: shots},
       durability: {value: 1, max: 1}
     }
   };

@@ -47,6 +47,8 @@ NOT_WEAPON_USE.add("purchaseSuspension");
 NOT_WEAPON_USE.add("removeSidecar");
 // A mechanic changes a fused mine layer's arming time between fights (#27).
 NOT_WEAPON_USE.add("setFuseArming");
+// A mechanic reloads a weapon from a bulk ammunition box between fights (#27).
+NOT_WEAPON_USE.add("reloadFromBox");
 // The GM takes armor points off into the parts inventory (#23).
 NOT_WEAPON_USE.add("removeArmor");
 // A shop's whole-armor replacement (Classic p. 52, #575).

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Scene edges after a move (issue #209): the move is already committed, so
 // anything unexpected becomes a GM note rather than a refusal.
-import {edgeFromWall,edgeCrossing,traceEdgeSupport,traceWheelPositions,readEdgeCorner,readEdgeWheels,supportPoints,EDGE_FLAG} from "../rules/edges.mjs";
+import {edgeFromWall,edgeCrossing,traceEdgeSupport,traceWheelPositions,positionsOverEdges,readEdgeCorner,readEdgeWheels,supportPoints,EDGE_FLAG} from "../rules/edges.mjs";
 import {edgeDeparture,edgeFallsAt,wheelPositions} from "../rules/catalog-flight.mjs";
 import {catalogFall} from "../rules/catalog-airborne.mjs";
 import {catalogJumpsOn,saveCatalogFall} from "./catalog-jumps.mjs";
@@ -200,6 +200,30 @@ async function startWheelDrop(actor,token,fall,edges,{state,speed}) {
   catch(error){return gm(error.message.replace(/\.$/,""));}
   const special=actor.system.turnState?.special;
   return `${text}: it goes over and ${saved}. It finishes this phase's movement level with the edge and drops after it; the GM resolves the landing when it comes down${special?`. Its ${special.kind==="bootlegger"?"bootlegger reversal":"sideways stop"} is not finished and does nothing more while it falls: the GM waives the movement it cannot make, and decides how the maneuver ends once the vehicle has landed`:""}`;
+}
+
+// A landing under the Catalog From Hell rule set with an edge under the counter (#37): the wheel positions over it
+// are counted where it came down. With more than half off it goes over at once, a new fall from that edge;
+// with fewer the positions are recorded, as if it had driven there. `ignore`: the edges the flight itself left,
+// which Sacha's ruling of 2026-12-25 keeps out of play until the vehicle is clear of them. No hazard is rolled for
+// positions that are off because it landed there, and there is no chance of stopping on the edge.
+export async function settleLandingEdges(actor,token,{tokenPose,state,ignore=[]}) {
+  try {
+    const turn=actor.system.turnState??{};
+    if(turn.edgeWheels!=null||turn.edgeCorner!=null||turn.airborne!=null||turn.falling!=null||turn.upsideDown===true)return [];
+    const geometry=tokenPose(token),family=vehicleFamily(actor.system.design.body),reversed=Boolean(actor.system.design.reversed),behind=edgesBehind(actor);
+    const edges=levelEdges(token,geometry.scale).edges.filter(edge=>!ignore.includes(edge.id)&&!behind.includes(edge.id));
+    const off=positionsOverEdges(edges,supportPoints(geometry.pose,geometry.length,geometry.width,{family,reversed}));
+    if(!off.length)return [];
+    const where=off.map(entry=>`${entry.corner} (Wall ${entry.edge})`).join(", ");
+    if(off.length>=edgeFallsAt(family)) {
+      const drop=await startWheelDrop(actor,token,{edges:[...new Set(off.map(entry=>entry.edge))]},edges,{state,speed:actor.system.speed});
+      return [`${actor.name}: it came down with wheel positions over an edge: ${where}; ${drop}`];
+    }
+    const next={scene:token.parent.id,off},result=await confirmedWrite(()=>actor.update({"system.turnState.edgeWheels":new foundry.data.operators.ForcedReplacement(next)}),()=>sameFacts(actor.system.turnState?.edgeWheels??null,next));
+    if(!result.saved){if(result.error)gmNotice(`${actor.name}: the record of its wheels over the edge was not saved (${failureText(result.error)}).`);return [`${actor.name}: it came down with wheel positions over an edge: ${where}; that was not saved (${result.error?"the GM has the reason":"it did not read back as written"}); GM records it`];}
+    return [`${actor.name}: it came down with wheel positions over an edge: ${where}; ${off.length} of ${wheelPositions(family)} off, and it goes over once more than half are`];
+  } catch(error){console.warn("ballistic-asphalt | landing edge check failed",error);gmNotice(`${actor.name}: scene edges not checked at its landing: ${failureText(error)}.`);return [`${actor.name}: scene edges not checked at its landing (the GM has the reason); GM checks them`];}
 }
 
 // A side, end or full drop (Sacha, 2026-12-23): the vehicle falls from the

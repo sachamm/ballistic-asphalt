@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {paintPenalty} from "../rules/field-guns.mjs";
-import {turretGunnerBonus,turretGunnerRefusal,isTurretMount,turretBlockedEnd,TURRET_BLOCKED} from "../rules/turrets.mjs";
+import {turretGunnerBonus,turretGunnerRefusal,isTurretMount,turretBlockedEnd,turretBlockedMessage} from "../rules/turrets.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {jammerOn} from "./radar-jammer.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
@@ -28,7 +28,7 @@ import {areaEffectWeapon,areaSweepDamage,validateSweepCluster,validateCasualtySe
 import {searchlightConditions} from "./searchlights.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,outOfArc} from "../rules/line-of-fire.mjs";
-import {isLongBody} from "../rules/armor-locations.mjs";
+import {mountLayout} from "../rules/armor-locations.mjs";
 import {operationalItems} from "./equipment.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
 import {wallStance} from "../rules/arena-walls.mjs";
@@ -135,7 +135,7 @@ export async function areaSweep(actor, payload, state, user, {
   const sourceShape = tokenPose(source);
   const first = sourceShape.pose;
   // Classic p. 25: the line starts at the middle of the side the weapon is mounted on, or of the counter for a turret.
-  const muzzle = firingPoint(sourceShape, data.mount, {long: isLongBody(actor.system.design.body)});
+  const muzzle = firingPoint(sourceShape, data.mount, mountLayout(actor.system.design.body));
   const targetUuids = payload.targetUuids;
   if (!Array.isArray(targetUuids) || targetUuids.length < 2) {
     throw new Error("An area-effect sweep requires at least two pedestrian targets.");
@@ -164,7 +164,7 @@ export async function areaSweep(actor, payload, state, user, {
     const {range, distance, over, obscured} = chooseLine(counterParts(tokenPose(target)), spot => {
       // Arc and range go by the spot itself; the line ends a hair inside the counter.
       const impact = justInside(spot, second), range = lineLength(muzzle, spot), distance = climbRange(source, target, range);
-      if (!vehicleArc(first, spot, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right", blockedEnd: turretBlockedEnd(actor.items.contents, actor.system.design, data.mount)})) throw outOfArc(!data.onSidecar && isTurretMount(data.mount) ? `${target.name ?? target.actor.name}: ${TURRET_BLOCKED}` : `${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
+      if (!vehicleArc(first, spot, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right", blockedEnd: turretBlockedEnd(actor.items.contents, actor.system.design, data.mount)})) throw outOfArc(!data.onSidecar && isTurretMount(data.mount) ? `${target.name ?? target.actor.name}: ${turretBlockedMessage(actor.system.design)}` : `${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
       if (distance > (data.maxRange ?? 1000)) throw new Error(`${target.name ?? target.actor.name} is beyond maximum range.`);
       const origin = {x: muzzle.x * sourceShape.scale, y: muzzle.y * sourceShape.scale};
       const destination = {x: impact.x * sourceShape.scale, y: impact.y * sourceShape.scale};
@@ -226,7 +226,7 @@ export async function areaSweep(actor, payload, state, user, {
     });
     // Classic p. 59: a tracked target takes no darkness penalty, and a gunner
     // whose vehicle's occupants are blinded fires at -10 (sweeps are never automatic).
-    const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: entry.actorUuid, firerVehicleUuid: actor.uuid, targetToken: foundry.utils.fromUuidSync(entry.id)});
+    const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: entry.actorUuid, firerVehicleUuid: actor.uuid, targetToken: foundry.utils.fromUuidSync(entry.id), firer: gunner});
     lit.night = radarSight(lit.night, sensors);
     const modifiers = attackModifiers({
       range: entry.range,

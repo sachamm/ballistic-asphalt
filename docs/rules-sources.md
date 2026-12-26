@@ -2693,9 +2693,9 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     between phases is met only if it is still there on the next move or at
     the landing.
 
-Not built yet, and said so on the sheet: the landing does not turn the vehicle to its counter's heading; a
-landing with some wheels over an edge does not start a new fall by itself;
-long ramps do not change speed; and the list above under "Not built".
+Not built yet: long ramps do not change speed; the counter's scene level is
+not moved when it lands on another level (#623, waiting for a live
+observation); and the list above under "Not built".
 
 ## Catalog From Hell falls and edge drops in play, December 25, 2026
 
@@ -2771,6 +2771,28 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     forced crash result) is not a hazard and is resolved at once. Handling
     recovers at the end of each turn as usual, as the page says. Classic
     jumps and falls roll hazards when they happen, as before.
+28. **After the landing, in place of GM steps** (Sacha, 2026-12-25: "prefer
+    automated solutions over gm-fiat"). A landing on higher ground raises the
+    counter's saved elevation by the rise, in the same way a fall lowers it,
+    and puts it back if the landing's own write fails.
+29. A vehicle that lands askew and keeps control goes on along the heading
+    of its counter (p. 152): the skid or spin that carried it is ended with
+    the landing's write. One that loses control, or goes onto its top, keeps
+    its crash.
+30. A landing with an edge under the counter counts the wheel positions over
+    each edge that passes between its wheels. More than half: it goes over at
+    once, a new fall from that edge, starting in the phase the landing is
+    resolved. Fewer: they are recorded, as if it had driven there. No hazard
+    is rolled for positions that are off because it landed there, and there
+    is no chance of stopping on the edge; the page gives neither for a
+    landing. The edges the flight itself left stay under Sacha's ruling of
+    2026-12-25 (ignored until the vehicle is clear). A vehicle that landed on
+    its top, or already has a corner or wheel record, is left to the GM. An edge
+    is as long as it is drawn: a wheel is over it when the way to that wheel
+    from another wheel crosses the edge onto its drop side, so a wheel past
+    the end of an edge or beside the inner corner of a pit stays on the
+    ground, and the far wheel of a vehicle hanging over an outer corner is
+    off.
 
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 
@@ -6132,6 +6154,25 @@ the GM, as for the hand-weapon power pack.
   - A hit outside an encounter makes no fire check. A battery destroyed while
     alight still burns its wearer until it is taken off.
 
+**The grenade launcher on a tripod (Issue #15, December 25, 2026).** Page 46
+lets a tripod hold up to two spaces of any vehicular weapon and leaves out only
+dropped weapons, so the two-space grenade launcher qualifies. It costs $1,100 on
+its tripod and is added empty. It is loaded, and fired, with the same commands as
+the hand-held launcher, but as a vehicle weapon on a tripod: ten grenades, the
+vehicle launcher's range and Gunner skill. On foot it must be deployed and beside
+the shooter; in a vehicle its tripod gunner fires it through one side. An extra
+magazine is $50, 15 lb and 2 GE plus the grenades put in it, and a reload moves
+grenades to the launcher in firing order. `tests/tripod-grenade-launcher.test.mjs`
+covers it. Details the page leaves open are ours.
+*Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
+- The launcher and its magazines are sold empty, and each grenade is paid for by
+  type, as for the vehicle's launcher.
+- From a vehicle it takes the vehicle's maneuver, hazard and crash penalties but
+  not the hand weapon's penalty for a moving vehicle, nor the one for a vehicle
+  in the air. Other tripod weapons are treated the same way.
+- Hand-held launcher clips do not fit it.
+
 `tests/tripod-battery.test.mjs` covers the battery. `tests/personal-tripods.test.mjs` covers
 pure rules, construction accounting and saved encounter workflows; sheet UI and
 live Foundry verification remain separate.
@@ -6582,7 +6623,7 @@ Other falls use the same damage; see "Falling damage to people" below.
   them, as on the ground. Water, ditches and rubble below don't affect those steps. Leaving it means climbing down. This
   is how a fence is crossed: up, a step across, and down.
 - *Off the ground at all*, part of the way up or at the top, they can't board a vehicle, handle an obstacle or walk a cycle.
-- *The GM's* **Put on the ground** takes any climber down without a roll or damage.
+- *The GM's* **Put on the ground** is a correction: it takes any climber down without a roll or damage.
 - *Between encounters* no height is kept.
 - *No height on the map* refuses the climb before any roll. A Region saved with only a grade keeps working for the plain
   check.
@@ -6634,9 +6675,11 @@ as it was.
   of a climb but not part of the way up. A live grenade on the ground is out of a climber's reach. As with a climber, no
   height is kept after the encounter.
 - *Hit but awake*, a climber holds on.
-- *In the way.* A climb is refused, before any roll, if it would bring the climber into someone's space. After a fall
-  onto a person or a vehicle, anyone in the same space may step clear, or head away from its middle if one step
-  isn't enough.
+- *In the way.* A climb up is refused, before any roll, if it would bring the climber into someone's space. Nobody can
+  bar the way down: climbing or jumping down goes ahead, hurts nobody below, and leaves the two in the same space. As
+  after a fall onto a person or a vehicle, anyone there may then step clear, or head away from its middle if one step
+  isn't enough. If what they climbed is gone from the map, they jump down. So no climber waits for the GM (Sacha,
+  December 25, 2026: prefer automatic outcomes).
 
 **Not changed.** Vehicles, people and walls between two others still block a shot or shield from a blast at any height,
 except that a turret fires over shorter vehicles (#37), and a climber counts as tall as they stand there.
@@ -6669,10 +6712,11 @@ damage. The older numbers are not used.
   vehicle's does. Someone up a climb is above the ground's edges.
 - *Jumping down from a climb*, from any height reached. There is no check. The damage is that of a fall, but they land
   standing, as someone jumping from a vehicle may move the next turn (p. 45). It is the whole turn's movement and firing
-  action, and it is refused if someone is in the way below.
+  action.
 - *The GM's* **Fall from a height**, for anything the map doesn't show. The GM gives the feet. In an encounter the person
   lands prone and comes off any climb; between encounters only the injury is applied.
-- *Left to the GM:* walking a cycle over an edge, climbing up an edge from below, and dropping onto a vehicle.
+- *Not automatic yet (issue #621, with the reasons):* climbing up an edge from below, dropping onto a vehicle, and taking a
+  cycle over an edge, which is refused.
 
 **How it is saved.** The dice are rolled first and the facts are read again. The person's record is then written once, and
 the injury is queued in one save of the encounter, so it can't apply twice. If that save fails, the report tells the GM
@@ -6807,7 +6851,7 @@ timer at one second until it is set.
   after a hit that reaches it, a blast inside the vehicle, damage past the armor of
   a car-top carrier holding it, and each end of turn at which the vehicle takes
   fire damage. The chat report is public, so which box it was and what is left in
-  it go to the GM's own notice. A destroyed cargo rack already asks the GM to place what fell off.
+  it go to the GM's own notice. A destroyed cargo rack leaves a cargo obstacle (#593).
 - A box on a cargo rack or in a car-top carrier is outside the body. It has to be
   brought inside, between encounters, before anyone can take a grenade from it.
 
@@ -10767,6 +10811,121 @@ possible; the sheet lists are on #186.
      10 mph step keeps 5 after one turn of the fault, and every smaller step is gone. (Numbered 173 because 163 to
      172 are the second turret's.)
 
+## Ten-wheel trucks in the designer's sums, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 29, 59–62, 64, 82 and 103. Every number was read from the page images.
+
+A ten-wheel truck is a cab with a load bed fixed behind it. The record's body is the cab (`cabOverEngine` or
+`cabLongHood`) and a new design field, `bed`, names the bed (`open`, `box`, `chilled`, `tank`, `tipper`, or
+blank for a bare cab). The designer's own sums (`construction`) now work for one.
+
+- **Twelve armor places.** The cab and the bed are armored apart, six places each (pp. 60, 62). The truck record
+  sheet (p. 103) lists ten: the front, the back, and a front and a back section for each side, the top and the
+  underbody. Those are the ten fields a long bus already uses, read here as the cab's front, sides, top and
+  underbody, the bed's sides, top and underbody, and the bed's back. Two more are new: the cab's back (`cabBack`)
+  and the bed's front (`bedFront`).
+- **The bed.** It has its own price and weight and no load of its own. Its armor is $30 and 14 lb a point whatever
+  the bed. An open bed is armored underneath only, a tipping bed has no top, and a tank bed needs 20 points in each
+  place (p. 61). Its spaces are the truck's cargo area.
+- **The counter** is 22.5 feet long and 7.5 wide. The front third is the cab.
+- **Arcs.** The cab's four arcs meet at the cab's middle and the bed's four at the bed's middle, each running
+  through its own section's corners (p. 61's diagram). A weapon fires through the arc of its own place.
+- **Weapons.** A cab mounts them on its front and sides. Its back takes one only with an open bed or none, since
+  any other bed stands taller than the cab. A bed mounts them on its sides and back, never its front (pp. 61–62).
+  A tipping bed gives at most 5 of its spaces to weapons.
+- **Turrets.** The cab takes one and so does the bed, each of up to four spaces, or a rocket platform of up to three
+  (p. 82). An open bed and a tipping bed carry none (pp. 61–62). The cab's turret cannot fire into the cab's back
+  arc while a bed other than an open one stands behind it; the bed's turret fires all round (pp. 61–62).
+- **To hit** (p. 29): +1 at the cab or the bed from the side, and -2 at the bed from the front.
+- **What can be seen.** The bed's front shows over the cab to a firer ahead of the truck. The cab's back shows to
+  a firer behind it only with an open bed or none.
+- **Height** (#37): both cabs are already 11.25 ft in `module/rules/vehicle-heights.mjs`.
+
+**No truck is offered.** `TRUCKS_OFFERED` in `module/rules/oversized.mjs` is off, the body table does not list
+the cabs, and the tests put them in for the test process only. Saved worlds are unchanged: the two armor places and
+the `bed` field are new optional fields that stay empty on every other vehicle, and nothing is migrated.
+
+Rules: `module/rules/oversized.mjs`, `module/rules/armor-locations.mjs`, `module/rules/construction.mjs`.
+Tests: `tests/truck-construction.test.mjs`.
+
+**Our readings** (numbered on). *Decided December 25, 2026, under Sacha's standing instruction to follow our
+recommendation on edge cases.*
+174. *The cab is 7.5 feet of a 22.5-foot counter.* The page gives every bed as 15 feet and no length for a cab; its
+     diagram draws the cab at about a third of the whole. A bare cab keeps the same counter: the frame and the back
+     wheels are still there.
+175. *Each section's arcs follow its own diagonals*, as a car's do. The diagram's lines are drawn loosely and do
+     not all pass through the corners.
+176. *The cab's back and the bed's front are armor places of their own.* The pages name six places for each
+     section; the record sheet has no line for these two.
+177. *A tall bed is every bed but the open one*, the tipping bed included. It hides the cab's back, blocks the
+     cab's turret to the back and can be hit from ahead.
+178. *Nothing is added or taken at the cab's front, the cab's back or the bed's back.* The page lists the side and
+     the bed's front only.
+179. *A bed's armor is of the cab's armor type*, and metal on a bed weighs five times its 14 lb and is priced by
+     the metal's own factor. This carries reading 110 on.
+180. *Streamlining, sloped armor and a lightweight frame are the cab's.* They change the cab's price and spaces and
+     the price of the cab's armor, not the bed.
+181. *A weapon on the bed takes the bed's spaces*, with its extra magazines and its own armor, and so does the
+     turret on the bed. A weapon in the bed's turret rides in the turret, and its extra magazines are in the bed.
+     What is fixed to the bed must fit in the bed. A place on the bed takes up to a third of the bed's spaces, as a
+     place on the cab takes a third of the cab's (reading 122).
+182. *A cab and a bed may each mount weapons on their top and underbody too*, as any body may and as reading 123
+     has for a bus. The page names a cab's front and sides and a bed's sides and back, and rules out only a
+     cab's back and a bed's front. A weapon on a top or an underbody has no arc on the counter, as on any vehicle.
+183. *The cab turret's blind area is the cab's own back arc*: the quarter behind the cab's middle.
+184. *A turret is four spaces at most.* Page 62 puts no limit on the size of a bed's one turret; page 82's table
+     has four spaces as the largest turret made, for cabs and beds alike.
+185. *A tank bed may carry a turret.* The remark that tankers do not normally have one is about tank trailers
+     (p. 64) and is not a rule.
+186. *Everyone in the cab takes two spaces and 150 lb, and nobody rides in the bed.* This carries reading 108 on.
+187. *Cargo that a closed bed cannot hold goes in the cab*, as in any vehicle. An open bed has no limit but the
+     truck's weight; what is stacked past its 20 safe spaces is reported as `bedOverload` for the spill rule.
+188. *A roll cage on a truck counts the cab's six places.*
+189. *A bare cab is a legal truck.* Page 61 allows for a cab that carries no bed. It has no bed places to hit: a
+     shot from behind strikes the cab's back.
+190. *A truck is refused what a bus is*: a car-top carrier, active suspension, the braking computer, overdrive and
+     a heavy-duty transmission. Weapon pods are refused as not built yet: page 82 gives a cab and a bed a pod of
+     up to three spaces.
+191. *A dropped weapon may go on any place of a truck that takes a weapon.* The page keeps them off the front
+     half of a bus or a trailer only.
+
+**Not built, before a truck can be offered.**
+- An open bed shedding its load, the tipping bed's raising and lowering, and the armored box on an open bed
+  (weapons on an open bed are refused until then).
+- Doors in the back of a cab (p. 61).
+- Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
+- The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
+
+## Ten-wheel trucks under fire and in a crash, December 25, 2026 (Issue #28)
+
+Compendium 1990 pp. 18 and 60-62. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided under
+Sacha's standing instruction of 2026-12-25 on edge cases.
+
+192. *A truck's cab and bed are crossed apart.* A hit on a place of the cab reaches only what the cab holds and
+     leaves by the cab's far place; the same holds for the bed. From the cab's front the far place is the cab's
+     back, and from the bed's back it is the bed's front. A side, top or underbody leaves by its own section's
+     opposite, as on a bus.
+193. *What each section holds.* The cab holds its weapons, the power plant, the crew and passengers and the fuel
+     tank. The bed holds its weapons and the cargo. Nobody rides in the bed and no part of the plant is there, so a
+     hit through the bed reaches weapons and cargo only. A hit through a top reaches the turret of that section.
+194. *A contact on a truck's side is on the cab or the bed by where the cab ends.* The cab is the front third of
+     the counter (reading 176); a contact exactly at the join counts as the cab. Collisions with vehicles, walls
+     and pedestrians use this, and reports name the place as the cab's or the bed's.
+195. *A bare cab has no bed to strike.* Behind the cab there is only its frame: a contact on that length of a side
+     counts on the cab's side, and one from behind counts on the cab's back. A bed place cannot be named for a
+     bare cab, in a collision or as the place damage is applied to; the cab's back is judged and drawn as the
+     counter's rear face.
+196. *A weapon fires from the middle of its own section's side.* A cab side weapon's firing point is the middle of
+     the cab's side and a bed side weapon's the middle of the bed's side; the cab's back and the bed's front fire
+     from the join.
+197. *The cab's turret cannot fire back past a tall bed* (reading 184), and the message names the bed. The bed's
+     turret fires all round.
+198. *Braking.* A truck that loses control through braking goes to the second crash table where other vehicles go
+     to the first (p. 18). Only a control loss that comes from braking is moved; every other check keeps its own
+     table.
+199. *Terrain and repair.* Where a rule asks for the front or back armor of a vehicle as a whole, the bed's front
+     counts with the front and the cab's back with the back. Repair lists the twelve places by their truck names.
+
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
 Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.
@@ -11391,9 +11550,11 @@ The points on pods in rolls, collisions, aimed shots, on top and ejected came la
 - The page gives ejection no cost in actions. Here it is a firing action, as triggering any other device is.
 - Both pods of a side pair carry the ejection system, or neither. A rocket pod's ejection system is $250 too;
   only the pod itself is half price.
-- The obstacle an ejected pod leaves is not placed by the system. The report tells the GM to place one counter
-  for each pod as for a dropped weapon, beside the vehicle (behind it for a top pod) and to mark it as an obstacle.
-  **Open:** we recommend that the game places it; see [#593](https://github.com/sachamm/ballistic-asphalt/issues/593).
+- Each ejected or torn-off pod leaves one obstacle Region (#593). A side pod lands against the middle of
+  its side and a top pod against the rear. A roll uses the counter after its movement and turn. As for other
+  road obstacles, each half-inch square uses the vehicle's level and elevation and triggers tire checks and a
+  D3 hazard on entry. The encounter, vehicle and part identify the drop. If the scene write fails after the
+  loss, the report names the side to check. The firing action or crash is never repeated to place a counter.
 - Ejecting the last pod gives back the tenth of top speed. Ejecting one side pod's survivor after a roll ends the
   lone-pod handling loss.
 - A pod that is off the vehicle takes no weapon and cannot be put back during an encounter. Saving the pods again
@@ -11404,7 +11565,6 @@ The points on pods in rolls, collisions, aimed shots, on top and ejected came la
 
 **Not built.**
 - The four-space pod's bodies (none of the bodies here take one).
-- Automatic placing of the obstacle an ejected pod leaves.
 - Pods on a cycle (the table gives a cycle a one-space pod).
 - Aiming a hand weapon or a tripod weapon at a pod: only vehicle weapons can pick it.
 
@@ -12432,7 +12592,7 @@ component `cargoRack`: $150, 25 lb, no space, 3 DP.
 - The rack is a target of its own at -4, for vehicle weapons and hand weapons. Its 3 DP take the damage.
 - The hit that destroys it drops everything on it behind the vehicle, in the same write. Dropped cargo stays on
   the record marked `dropped`: it has no weight, takes no space and cannot be damaged, and its owner loads it
-  back inside, or onto a working rack, between encounters if it is picked up. The GM places it on the road.
+  back inside, or onto a working rack, between encounters if it is picked up. The cargo leaves a road obstacle.
 - A packed spare weapon takes one more space for each extra magazine packed with it, on the rack as in the bed.
 - A move is refused only for a fault it would add to the design. Cargo left on a rack that has been taken off can
   always be brought inside.
@@ -12447,12 +12607,12 @@ component `cargoRack`: $150, 25 lb, no space, 3 DP.
   the loss of the rack harms it.
 - The weight on the rack still counts toward the vehicle's load.
 - The rack itself cannot be put on a sidecar. Packed as cargo it is only a spare part.
-- Dropped cargo is an obstacle the GM places; no counter is made for it. The page says only that it is left
-  behind the vehicle.
-  **Open:** we recommend that the game places it; see [#593](https://github.com/sachamm/ballistic-asphalt/issues/593).
+- The whole load makes one half-inch square obstacle behind the targeted pickup (#593). An empty rack
+  leaves none. The queued hit saves the placement with its damage plan, so a retry can finish a missed
+  placement or recognize the saved Region even if the pickup has moved. If the target counter is gone or
+  an old hit has no unique counter, the report asks the GM to check the road.
 
 **Not built.**
-- An automatic counter or debris Region for the dropped cargo.
 - Repairing a damaged rack. No repair chart row covers it, so it is taken off and replaced.
 - The car-top carrier (Compendium p. 88) has its own section below.
 
@@ -12698,6 +12858,87 @@ as the component `solarPanel`: $1,000, 100 lb, 2 spaces, 1 DP. Each number was r
 
 Saved worlds are unchanged: `panelDeploy` is a new field, empty on every existing item. Tests:
 `tests/solar-panel.test.mjs`.
+
+## Bulk ammunition box (#27)
+
+Source: Compendium, second edition (1990), p. 88. Hidden in a world until its GM allows the publication. Entered
+as the component `ammoBox`: $50, 10 lb, 1 space, 5 DP, fireproof. Each number was read from the page image. The
+price and weight are the empty box's; what it holds is paid for and weighed on top.
+
+**The rule.** Helpers are in `module/rules/ammo-box.mjs`; the two jobs are in `module/services/ammo-box.mjs`.
+
+- A box carries up to two full loads of rounds for one weapon. Kinds of round that could share that weapon's
+  magazine can share the box; kinds that could not share a magazine cannot share a box.
+- Between encounters, rounds are bought into a box from the sheet's Campaign service section, paid from the
+  vehicle's service funds at the catalogue price. The box's price and weight go up by the rounds' own, so they
+  count against the vehicle's load at once. A purchase that would overload the vehicle is refused.
+- Between encounters, a mechanic reloads a weapon from a box as a Trivial job with no charge. It fills the
+  weapon's selected magazine with the round named, as far as the box and the magazine allow, or by a stated number.
+  A failed job moves nothing. The time is recorded like any other job.
+- The box is one of the fireproof boxes: a vehicle fire does not burn it or what it holds. It is damaged like any
+  other carried part when a hit gets inside.
+- Rounds in a whole box never count as a volatile load in a fire. Once the box is destroyed its rounds lie loose:
+  they can no longer be loaded, and volatile ones count toward a burning vehicle's explosion check like a loaded
+  volatile weapon.
+
+**Decided** under Sacha's standing instruction of December 25, 2026 (build the recommendation for edge cases):
+
+- The book fixes the weapon when the box is bought. Here it is fixed the first time rounds are bought into the
+  box, which is the same moment in play and needs no separate catalogue entry for each weapon. An emptied box
+  keeps its weapon.
+- "Two full loads" is counted from the weapon's own magazine as the catalogue sells it; extra magazines do not
+  enlarge a box.
+- The box's five points of armor are its 5 DP. Like the armored refrigerators and safes, it has no repair job.
+- A weapon sold with another round (an incendiary machine gun, say) is the same weapon to a box as the plain one.
+- Packing a box needs no mechanic and takes no recorded time; only loading a weapon from it is a job.
+- The box serves weapons that are reloaded round by round. Lasers, single-shot rockets and dischargers, rocket
+  magazines and the grenade launcher are refused, since they are reloaded in other ways here.
+- A box taken off the vehicle into the parts inventory keeps what it holds.
+- One record is one box. A grouped record (a quantity above one) is refused until it is split, since it could not
+  say which box holds what.
+- A box that fell from a cargo rack is no longer aboard: it cannot be filled or drawn from, and its rounds do not
+  count in the vehicle's fire.
+
+**Not built.** The page also lets a box hold hand-weapon magazines (12 grenade-equivalents); carried loads for
+hand weapons are not counted yet, so that use waits. Reloading from a box during an encounter is not offered:
+the book makes it a mechanic's job, and those run between fights here.
+
+Saved worlds are unchanged: `ammoStore` is a new field on parts. Tests: `tests/ammo-box.test.mjs`.
+
+## Tinted goggles (#27)
+
+Source: Compendium, second edition (1990), p. 47. Hidden in a world until its GM allows the publication. Entered
+as the personal item `tintedGoggles`: $20, no grenade-equivalents. Each number was read from the page image. The
+page says they protect the wearer against searchlights as tinted windows do (p. 92; see "Light-reactive tinted
+windows"), and that they cannot be worn with light-intensifier goggles.
+
+**The rule.** `wearsTintedGoggles` in `module/rules/personal-vision.mjs`, `gogglesPolarized` in
+`module/rules/searchlights.mjs`, and `tintedGogglesDark` in `module/services/searchlights.mjs`.
+
+- The goggles use the runs of light that tinted windows use. For a wearer in a vehicle the light that counts is
+  the light on that vehicle; for a wearer on foot it is a light on the wearer.
+- In the turn the light first falls it has its full effect. From the next turn the wearer ignores the blinding:
+  the wearer's own fire, thrown grenades and searchlight work take no -10, and a wearer who is driving is not a
+  blinded driver. Everyone else in the vehicle is blinded as before.
+- The goggles stay dark until five turns after the last light. While they are dark, the wearer's own night
+  penalty is 1 worse, where there is one.
+- The searchlight's report names the wearers whose goggles darken or are dark.
+
+**Decisions.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
+- They go over the eyes, so they cannot be worn with infrared goggles either, nor with the mask that has
+  light-intensifier goggles built in. A plain gas mask can be worn with them.
+- They give no night sight of their own.
+- Goggles put on while a run of light is already counting are dark at once if the light began in an earlier turn.
+  The system does not record when a pair was put on.
+- Dark windows and dark goggles together cost 1 at night, not 2.
+- A searchlight cannot blind a person on foot in this system, so on foot the goggles only darken: a tracking
+  light on the wearer makes the wearer's night penalty 1 worse from the next turn. The page says "exactly like" the
+  windows, and the windows darken under any light.
+- Automatic fire is not the wearer's, so the goggles change nothing for it.
+- Paint on the goggles is handled as paint on any face equipment; it does not stop them darkening.
+
+Saved worlds are unchanged: `tinted` is a new value of an existing field. Tests: `tests/tinted-goggles.test.mjs`.
 
 ## Hand flare launcher (#27)
 

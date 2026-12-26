@@ -72,9 +72,17 @@ test("a climber jumps down without a check, lands standing and is hurt by the he
   assert.match(await jump(g),/no injury from that height/);assert.deepEqual([rolled,g.p.system.health.value],[[],3]);
 });
 
-test("a jump down is refused onto someone below",async()=>{
+test("a jump down onto someone lands in their space, and either steps clear",async()=>{
   canvas.scene=scene;const f=person("Climber"),below=person("Below");f.p.system.pedestrian.pace="stationary";await command("start");aloft(f,15);rolls(1);
-  await assert.rejects(jump(f),/Below is in the way there/);assert.deepEqual(rolled,[]);assert.equal(below.p.system.health.value,3);
+  assert.match(await jump(f),/jumps down 15 ft .*lands standing.*Below is in the same space there; the climber may step clear once on the ground/);
+  assert.deepEqual([f.p.system.pedestrian.climb,f.p.system.health.value,below.p.system.health.value],[null,2,3]);
+  await step(below,0,1);assert.equal(below.foot.y,425);
+});
+
+test("a climber whose climb is gone from the map is told to jump down, and can",async()=>{
+  canvas.scene=scene;const f=person("Climber");f.p.system.pedestrian.pace="stationary";await command("start");aloft(f,3.75);rolls(1);
+  await assert.rejects(execute({action:"climb",actorUuid:f.p.uuid,payload:{direction:"down",phase:phaseNow()}},owner),/Tower can no longer be climbed from here\. Jump down instead/);
+  await jump(f);assert.equal(f.p.system.pedestrian.climb,null);
 });
 
 test("the GM's fall rolls the damage for a height, in an encounter and between them",async()=>{

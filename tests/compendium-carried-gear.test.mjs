@@ -25,6 +25,8 @@ const GEAR={
   armoredSmallCooler:[85,100,30,1,10],
   smallSafe:[86,150,20,1,30],
   largeSafe:[86,700,150,4,30],
+  // The bulk ammunition box (p. 88) prints 5; its rounds are tested in ammo-box.test.mjs.
+  ammoBox:[88,50,10,1,5],
   navigationUnit:[88,500,0,0,1],
   camouflageNet:[88,35,20,0.5,1],
   mannequin:[89,50,25,1,1],
@@ -65,7 +67,7 @@ test("construction counts their price, weight and space and nothing else",()=>{
 });
 
 test("the armored coolers and small safes are fireproof boxes: a vehicle fire does not burn them",async()=>{
-  const boxes=["armoredCooler","armoredSmallCooler","smallSafe","largeSafe"];
+  const boxes=["armoredCooler","armoredSmallCooler","smallSafe","largeSafe","ammoBox"];
   assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.fireproofCase).sort(),[...boxes].sort());
   for(const key of boxes)assert.deepEqual([fireproofCase(PRESETS[key].system),fireInsulated(PRESETS[key].system)],[true,false],key);
   assert.equal(fireproofCase(PRESETS.galley.system),false);
@@ -101,7 +103,7 @@ test("the two video cameras for people on foot: $400 and 1 GE in hand, $600 and 
     assert.deepEqual(sourceOf(preset),{publication:BOOK,page:47},key);
     assert.deepEqual([preset.type,data.kind,data.personal,data.cost,data.ge,data.personalProfile],["component","personalCamera",true,cost,ge,key],key);
   }
-  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>PERSONAL_PRESETS[key].type==="component"&&sourceOf(PERSONAL_PRESETS[key]).publication===BOOK).sort(),["fieldRadio","gasMaskPaintProof","helmetCamera","improvedArmorPaintProof","irGoggles","nightMaskPaintProof","portableCamera"]);// The field radio: tests/compendium-bunks-field-radio.test.mjs. Infrared goggles: tests/vehicle-sensors.test.mjs. Paint-proof gear: tests/paint-proofing.test.mjs.
+  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>PERSONAL_PRESETS[key].type==="component"&&sourceOf(PERSONAL_PRESETS[key]).publication===BOOK).sort(),["fieldRadio","gasMaskPaintProof","helmetCamera","improvedArmorPaintProof","irGoggles","nightMaskPaintProof","portableCamera","tintedGoggles"]);// The field radio: tests/compendium-bunks-field-radio.test.mjs. Infrared goggles: tests/vehicle-sensors.test.mjs. Paint-proof gear: tests/paint-proofing.test.mjs.
   const person=driver("Reporter");game.actors.push(person);
   await assert.rejects(command("setupPersonal",person,{preset:"portableCamera"}),/which this world does not allow/);
   allow();

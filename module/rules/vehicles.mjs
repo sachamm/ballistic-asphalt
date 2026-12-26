@@ -3,8 +3,8 @@ import {inArc} from "./geometry.mjs";
 import {characterSkill} from "./characters.mjs";
 import {finite} from "./validation.mjs";
 import {sidecarArc} from "./cycles-trikes.mjs";
-import {BUS_LENGTHS,OVERSIZED_WHEELS} from "./oversized.mjs";
-import {isLongBody,longCounterArcs,longCounterOffset} from "./armor-locations.mjs";
+import {BUS_LENGTHS,TRUCK_LENGTH,OVERSIZED_WHEELS,isTruckCab} from "./oversized.mjs";
+import {counterLayout,isLongBody,longCounterArcs,longCounterOffset} from "./armor-locations.mjs";
 
 // Racing bodies (Compendium 1990 p. 75): the handling class their fixed racing suspension gives, and how many
 // people they seat besides the driver. The funny car and the dragster are not here: their own rules are not built.
@@ -16,7 +16,7 @@ export const RACING_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:
 export const vehicleFamily=body=>body.startsWith("cycle")?"cycle":body.startsWith("trike")?"trike":"car";
 export function counterSize(body,gridDistance=15) {
   finite(gridDistance,"Scene grid distance",{min:Number.EPSILON});
-  return {width:7.5/gridDistance,height:(Object.hasOwn(BUS_LENGTHS,body)?BUS_LENGTHS[body]:vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
+  return {width:7.5/gridDistance,height:(Object.hasOwn(BUS_LENGTHS,body)?BUS_LENGTHS[body]:isTruckCab(body)?TRUCK_LENGTH:vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
 }
 // The skill that drives a vehicle of this design.
 export function vehicleSkill(design) {
@@ -30,14 +30,16 @@ export function drivingAbility(design,person) {
 }
 export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide="right",blockedEnd=""}={}) {
   if(onSidecar)return sidecarArc(source,target,mount,sidecarSide);
-  // The lower of a bus's two turrets cannot fire into the end arc beyond the higher one (module/rules/turrets.mjs).
+  // The lower of a bus's two turrets cannot fire into the end arc beyond the higher one, and the turret on a truck's
+  // cab cannot fire back past a bed that stands behind it (module/rules/turrets.mjs).
   if(blockedEnd&&(mount==="turret"||mount==="turretBack")) {
     const size=isLongBody(body)?counterSize(body):null;
-    if(size?longCounterArcs(longCounterOffset(source,target),{length:size.height,width:size.width}).includes(blockedEnd):inArc(source,target,blockedEnd))return false;
+    if(size?longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(blockedEnd):inArc(source,target,blockedEnd))return false;
   }
   // A weapon on a long vehicle fires through the arc of the place it is mounted on (Compendium 1990 pp. 59, 64):
   // the front, the rear, or the front or back half of a side.
-  if(isLongBody(body)&&mount!=="turret"&&mount!=="turretBack"){const size=counterSize(body);return longCounterArcs(longCounterOffset(source,target),{length:size.height,width:size.width}).includes(mount);}
+  // On a truck that is the arc of the cab's or the bed's own place (p. 61).
+  if(isLongBody(body)&&mount!=="turret"&&mount!=="turretBack"){const size=counterSize(body);return longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(mount);}
   const family=vehicleFamily(body);
   if(family==="cycle"&&!["front","rear"].includes(mount))return false;
   return inArc(source,target,mount)||(family==="trike"&&["left","right"].includes(mount)&&inArc(source,target,"front"));

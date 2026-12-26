@@ -11,7 +11,8 @@ import {phaseStamp} from "./hazards.mjs";
 import {HAND_GRENADE_BLASTS} from "./grenade-payloads.mjs";
 import {personalLoad} from "./personal-equipment.mjs";
 import {personalCarryLimit} from "./personal-armor.mjs";
-import {personalLauncherClip,personalLauncherItem,personalLauncherLimits,personalLauncherRounds} from "./personal-grenade-launcher.mjs";
+import {launcherSpare,personalLauncherItem,personalLauncherLimits,personalLauncherRounds} from "./personal-grenade-launcher.mjs";
+import {tripodLauncherItem,tripodLauncherMagazineItem} from "./personal-tripods.mjs";
 import {personalFiringVehicles} from "./personal-readiness.mjs";
 
 // Concussion, flash, tear gas and foam (#19 slices 1 to 4) are applied automatically.
@@ -86,14 +87,14 @@ export function vehicleTimerRefusal(person,state,actors) {
   return occupiedVehicleRefusal(person,state,actors,"setting a grenade timer in it").refusal;
 }
 
-// A hand-held grenade launcher item that can be loaded or fired.
+// A hand-held grenade launcher, or a vehicle's on a tripod, that can be loaded or fired.
 export function launcherItemRefusal(item) {
-  if(!personalLauncherItem(item)||item.type!=="weapon")return "Choose a hand-held grenade launcher.";
+  if(!(personalLauncherItem(item)||tripodLauncherItem(item))||item.type!=="weapon")return "Choose a hand-held grenade launcher.";
   return launcherRecordRefusal(item,"launcher");
 }
-// A launcher or one of its spare clips, to load between encounters.
+// A launcher or one of its spare clips or magazines, to load between encounters.
 export function launcherLoadRefusal(item) {
-  return personalLauncherClip(item)?launcherRecordRefusal(item,"clip"):launcherItemRefusal(item);
+  return launcherSpare(item)?launcherRecordRefusal(item,tripodLauncherMagazineItem(item)?"magazine":"clip"):launcherItemRefusal(item);
 }
 function launcherRecordRefusal(item,noun) {
   if(item.system.storedIn)return `Retrieve this ${noun} from its container first.`;
@@ -103,11 +104,18 @@ function launcherRecordRefusal(item,noun) {
 }
 // The launcher's own firing checks after the encounter checks. A load that
 // cannot be read and the record limits and rounds checks throw their own errors.
-export function launcherFiringRefusal(system,items,item) {
+// `foot`: the shooter is on foot; `role`: the crew role of one who is aboard. A
+// tripod's launcher needs it deployed on foot and a tripod gunner aboard (pp. 46-47).
+export function launcherFiringRefusal(system,items,item,{foot=true,role=""}={}) {
   if(!controlsAvailable(system))return "This character cannot operate weapon controls.";
   const limit=personalCarryLimit(system);
   if(personalLoad(items,limit)>limit)return `Reduce this loadout to ${limit} GE before firing.`;
   const refusal=launcherItemRefusal(item);if(refusal)return refusal;
+  if(tripodLauncherItem(item)) {
+    if(foot&&item.system.wearMode!=="laidDown")return "Deploy the tripod weapon before firing.";
+    if(!foot&&role!=="tripodGunner")return "A normal passenger cannot operate a tripod weapon in a vehicle; assign a dedicated three-space tripod gunner.";
+    if(!foot&&(item.system.wearMode!=="carried"||item.system.storagePose?.scene))return "Pick up this ground-deployed tripod before operating it from a vehicle.";
+  }
   personalLauncherLimits(item.system);personalLauncherRounds(item.system);
   return null;
 }

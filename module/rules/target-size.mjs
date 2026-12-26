@@ -4,7 +4,7 @@
 // at its front, at its rear or at a side, and `top` for the extra on a shot at its top.
 import {facingSurface} from "./armor-locations.mjs";
 
-const row=(front,rear,side,top=0)=>Object.freeze({front,rear,side,top});
+const row=(front,rear,side,top=0,bedFront=0)=>Object.freeze({front,rear,side,top,bedFront});
 
 // Sacha, 2026-12-26 (#293): the two car lines add up, so a compact from the front is -2, and pickups, campers and
 // vans are cars. The racing bodies are cars too (Compendium 1990 p. 75).
@@ -21,6 +21,10 @@ export const SIDECAR_SIZE=CYCLE;
 // Buses (Compendium 1990 p. 29): a minibus is +1 from the side, a longer bus +2. The page gives them nothing from
 // the front or rear. Kept apart from the table above, which lists the bodies the designer offers.
 export const BUS_TARGET_SIZES=Object.freeze({minibus:row(0,0,1),bus30:row(0,0,2),bus40:row(0,0,2)});
+// Ten-wheel trucks (the same page): the cab or the bed is +1 from the side, and the bed is -2 from the front, where
+// only the part that stands above the cab can be seen. Nothing is given for the cab's front or the bed's back.
+const TRUCK=row(0,0,1,0,-2);
+export const TRUCK_TARGET_SIZES=Object.freeze({cabOverEngine:TRUCK,cabLongHood:TRUCK});
 
 // Parts aimed at with no facing: an attack ignores the chosen facing for them, so it can't decide their size.
 const PARTS_WITHOUT_FACING=Object.freeze(["turret","searchlight","rack","station","solarPanel"]);
@@ -31,8 +35,11 @@ const PARTS_WITHOUT_FACING=Object.freeze(["turret","searchlight","rack","station
 // size counts for a shot at a part as well (the page's tire example; Sacha, 2026-12-26, for turrets and
 // searchlights); only a shot at the top armor itself takes the top's extra. A body with no row adds nothing.
 export function targetSizeModifier({body="",firerArc="front",side=firerArc,targetType="body"}={}) {
-  const size=targetType==="sidecar"?SIDECAR_SIZE:Object.hasOwn(TARGET_SIZES,body)?TARGET_SIZES[body]:Object.hasOwn(BUS_TARGET_SIZES,body)?BUS_TARGET_SIZES[body]:null;
+  const size=targetType==="sidecar"?SIDECAR_SIZE:Object.hasOwn(TARGET_SIZES,body)?TARGET_SIZES[body]:Object.hasOwn(BUS_TARGET_SIZES,body)?BUS_TARGET_SIZES[body]:Object.hasOwn(TRUCK_TARGET_SIZES,body)?TRUCK_TARGET_SIZES[body]:null;
   if(!size)return 0;
+  // Only a shot at the armor of a truck's bed front takes that place's own figure.
+  if(side==="bedFront"&&targetType==="body")return size.bedFront;
   const seen=PARTS_WITHOUT_FACING.includes(targetType)||["top","underbody"].includes(facingSurface(side))?firerArc:side;
-  return (seen==="front"?size.front:seen==="rear"?size.rear:size.side)+(side==="top"&&targetType==="body"?size.top:0);
+  // A truck's bed front is seen from ahead and its cab back from behind: neither is a side.
+  return (seen==="front"||seen==="bedFront"?size.front:seen==="rear"||seen==="cabBack"?size.rear:size.side)+(side==="top"&&targetType==="body"?size.top:0);
 }
