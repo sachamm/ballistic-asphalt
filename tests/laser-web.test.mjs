@@ -586,3 +586,153 @@ test("a sensor refuses illegal or overloaded corners and rechecks the mount befo
   third.system.mount="rear";
   assert.deepEqual(webWeapons(b.system,b.items.contents,"front"),[weapon.id]);
 });
+
+async function mechanismPair(options={}) {
+  const setup=await pair({start:false,guided:false,...options});
+  const {b,web}=setup;
+  const turret=await add(b,"popup1");
+  await command("configureTurret",b,{itemId:turret.id,raised:false});
+  const connect=(deployments,members=[],sensor=web)=>command("configureLaserWeb",b,
+    {itemId:sensor.id,side:"front",members,deployments});
+  return {...setup,turret,connect,raise:{itemId:turret.id,raised:true}};
+}
+
+async function guardsOn(car) {
+  const guards=[];
+  for(const corner of ["front-left","front-right"]) {
+    const guard=await add(car,"wheelguard");
+    await command("configureWheelguard",car,{itemId:guard.id,corner,plastic:5,metal:0});
+    guards.push(guard);
+  }
+  const actuator=await add(car,"guardActuator");
+  await command("configureGuardPair",car,{itemId:actuator.id,members:guards.map(item=>item.id),raised:true});
+  return {guards,actuator,retract:{itemId:actuator.id,raised:false}};
+}
+
+test("a designator alone starts opposing preset movements without a crew action",async()=>{
+  const {b,q,turret,connect,raise,fire}=await mechanismPair();
+  const {guards,actuator,retract}=await guardsOn(b);
+  await connect([raise,retract]);
+  await command("start");
+  const prior=q.system.lastFired;
+  await fire();
+  assert.equal(encounter().pending[0].webLight,true);
+  const report=await command("next");
+  assert.match(report,/raising, due in five phases/);
+  assert.match(report,/lowering, due in five phases/);
+  assert.equal(q.system.lastFired,prior);
+  assert.deepEqual(turret.system.turretOperation,{encounter:encounter().id,at:5,raised:true});
+  assert.deepEqual(actuator.system.guardOperation,{encounter:encounter().id,at:5,raised:false});
+  await phases(3);
+  assert.equal(turret.system.turretRaised,false);
+  assert.ok(guards.every(item=>item.system.guardRaised));
+  await command("next");
+  assert.equal(turret.system.turretRaised,true);
+  assert.ok(guards.every(item=>!item.system.guardRaised));
+});
+
+test("two sensors can agree on one movement while a smoke response interrupts guidance",async()=>{
+  const {b,turret,connect,raise,weapon,fire}=await mechanismPair({guided:true});
+  await connect([raise],[weapon.id]);
+  const other=await add(b,"laserWeb");
+  await assert.rejects(connect([{...raise,raised:false}],[],other),/must agree/);
+  await connect([raise],[],other);
+  await command("start");
+  await fire();
+  const report=await command("next");
+  assert.equal(report.match(/raising, due in five phases/g)?.length,1);
+  assert.match(report,/screen breaks guidance/);
+  assert.equal(b.system.armor.front.value,20);
+  assert.equal(turret.system.turretOperation.at,5);
+});
+
+test("sensor configuration validates each mechanism and supports disconnecting it",async()=>{
+  const {b,turret,connect,raise,weapon,web}=await mechanismPair();
+  const fixed=await add(b,"turret1"),loose=await add(b,"guardActuator");
+  for(const orders of [null,[null],[raise,raise],[{...raise,raised:1}],...[fixed.id,loose.id,weapon.id,"gone"].map(itemId=>[{itemId,raised:false}])])
+    await assert.rejects(connect(orders),/one position/);
+  for(const values of [{location:"cargo"},{onSidecar:true},{quantity:2}]) {
+    const original={...turret.system};
+    Object.assign(turret.system,values);
+    await assert.rejects(connect([raise]),/one position/);
+    turret.system=original;
+  }
+  await connect([raise]);
+  assert.deepEqual(web.system.webDeployments,[raise]);
+  await connect([]);
+  assert.deepEqual(web.system.webDeployments,[]);
+});
+
+test("the laser destroys a sensor with its armor before it can start a mechanism",async()=>{
+  const {b,web,turret,connect,raise,fire}=await mechanismPair({source:"laser"});
+  b.system.armor.front.value=1;
+  await connect([raise]);
+  await command("start");
+  await fire();await command("next");
+  assert.equal(web.system.durability.value,0);
+  assert.ok(!turret.system.turretOperation?.encounter);
+});
+
+test("a destroyed guard blocks its pair alone and a disabled turret cannot finish",async()=>{
+  const {b,turret,connect,raise,fire}=await mechanismPair();
+  const {guards,actuator,retract}=await guardsOn(b);
+  await connect([raise,retract]);
+  await command("start");
+  await fire();
+  guards[0].system.durability.value=0;
+  await command("next");
+  assert.ok(!actuator.system.guardOperation?.encounter);
+  assert.equal(turret.system.turretOperation.at,5);
+  turret.system.durability.value=0;
+  await phases(4);
+  assert.equal(turret.system.turretRaised,false);
+  assert.ok(!turret.system.turretOperation?.encounter);
+});
+
+test("a later contact cannot restart a moving mechanism or reverse one already in position",async()=>{
+  for(const moving of [false,true]) {
+    resetGameplay();
+    const {turret,connect,raise,fire}=await mechanismPair();
+    await connect([raise]);
+    await command("start");
+    await fire();
+    if(moving)turret.system.turretOperation={encounter:encounter().id,at:8,raised:false};
+    else turret.system.turretRaised=true;
+    const before=structuredClone(turret.system.turretOperation);
+    await command("next");
+    assert.deepEqual(turret.system.turretOperation,before);
+  }
+});
+
+test("a cancelled mechanism start is reported and does not prevent the weapon response",async()=>{
+  const {b,turret,connect,raise,weapon,fire}=await mechanismPair({guided:true});
+  await connect([raise],[weapon.id]);
+  await command("start");
+  await fire();
+  const update=b.update.bind(b);
+  b.update=patch=>patch.items?.some(item=>item._id===turret.id)?undefined:update(patch);
+  const report=await command("next");
+  assert.match(report,/GM to check the laser response mechanisms/);
+  assert.match(report,/screen breaks guidance/);
+  assert.ok(!turret.system.turretOperation?.encounter);
+});
+
+test("the sheet sends the selected positions and weapons from just the saved sensor row",async()=>{
+  const {b,web,weapon,turret}=await mechanismPair();
+  const {actuator}=await guardsOn(b);
+  const selections=[[turret.id,"raise"],[actuator.id,"lower"],["ignore",""]];
+  const row={
+    querySelector:selector=>selector==="[data-web-side]"?{value:"front"}:null,
+    querySelectorAll:selector=>selector==="[data-web-mechanism]"?
+      selections.map(([webMechanism,value])=>({dataset:{webMechanism},value})):
+      selector==="[data-web-member]:checked"?[{value:weapon.id}]:[]
+  };
+  class Sheet {}
+  foundry.applications={api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:Sheet,ItemSheetV2:Sheet}};
+  const {BallisticActorSheet}=await import("../module/sheets/record-sheet.mjs");
+  const sheet={_command:(action,payload)=>command(action,b,payload)};
+  const target={dataset:{itemId:web.id},closest:selector=>selector==="[data-web]"?row:null};
+  await BallisticActorSheet.DEFAULT_OPTIONS.actions.configureLaserWeb.call(sheet,{},target);
+  assert.deepEqual(web.system.linkMembers,[weapon.id]);
+  assert.deepEqual(web.system.webDeployments,[{itemId:turret.id,raised:true},{itemId:actuator.id,raised:false}]);
+});

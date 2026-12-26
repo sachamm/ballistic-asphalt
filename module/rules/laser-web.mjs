@@ -7,10 +7,11 @@ import {bodyFacings,counterFace,facingSurface,BASE_FACINGS} from "./armor-locati
 import {isCycleBody,isTrikeBody,cycleFrontRearLocation,trikeExposedWheelHit} from "./cycles-trikes.mjs";
 import {installedTurret,turretFace,turretPlace} from "./turrets.mjs";
 import {workingPodOn,POD_SIDES,podIntercept} from "./weapon-pods.mjs";
-import {guardForTire,wheelguardIntercept} from "./wheelguards.mjs";
+import {guardForTire,wheelguardIntercept,wheelguardPair} from "./wheelguards.mjs";
 import {hubForTire,hubFaces,hubIntercept} from "./armored-hubs.mjs";
 import {CARRIER_FACES,carrierArmor} from "./car-top-carrier.mjs";
-import {DROPPED_KINDS} from "./equipment.mjs";
+import {DROPPED_KINDS,deploymentMechanism} from "./equipment.mjs";
+import {concealedTurretBlocker,guardPairBlocker} from "./crew-readiness.mjs";
 import {cornerErrors,isCorner} from "./corner-mounts.mjs";
 import {areaLightShell,areaLightMountError} from "./flares.mjs";
 import {guidedMissile} from "./guided-missiles.mjs";
@@ -91,7 +92,7 @@ export function wiredContact(vehicle,items,hit) {
   if(wheel)possible.push(wheel.hit);
   if(cycleSideBeam(vehicle,hit))vehicle.tires.forEach((_,tire)=>possible.push({...hit,wheelDamage:true,tire}));
   return possible.some(part=>beamContacts(vehicle,items,part)
-    .some(location=>webWeapons(vehicle,items,location).length));
+    .some(location=>hasWebResponse(vehicle,items,location)));
 }
 
 // Possible first contacts, from outside in. A tire or a rider has no sensor
@@ -163,6 +164,41 @@ export function responseWeapon(item,vehicle,items) {
     (DROPPED_KINDS.includes(data.kind)&&["top","underbody"].includes(data.mount));
 }
 export const webChoice=(item,vehicle,items)=>responseWeapon(item,vehicle,items)||(item?.type==="component"&&isComputerGunner(item)&&installed(item));
+
+// Choose a destination before play. A second signal must never toggle a
+// mechanism back or restart the clock on an operation already in progress.
+export function webMechanism(item,vehicle,items) {
+  if(!item||!installed(item)||!deploymentMechanism(item)||(item.system.quantity??1)!==1)return false;
+  if(item.system.kind==="turret")return typeof item.system.turretRaised==="boolean";
+  try {
+    return wheelguardPair(items,item.system.guardMembers,vehicle.design)
+      .every(guard=>installed(guard)&&typeof guard.system.guardRaised==="boolean");
+  } catch {return false;}
+}
+
+export function webDeployments(vehicle,items,side) {
+  const orders=new Map();
+  for(const web of items.filter(item=>workingWeb(vehicle,item,side,items))) {
+    for(const {itemId,raised} of web.system.webDeployments??[]) {
+      if(typeof raised!=="boolean")continue;
+      // Fail closed on conflicting directions in an imported setup.
+      orders.set(itemId,orders.has(itemId)&&orders.get(itemId)!==raised?null:raised);
+    }
+  }
+  const ready=[];
+  for(const [itemId,raised] of orders) {
+    const item=items.find(other=>other.id===itemId);
+    if(raised===null||!webMechanism(item,vehicle,items))continue;
+    const guard=item.system.kind==="guardActuator";
+    const blocked=guard?guardPairBlocker({actuator:item,vehicle,items,raised}):
+      concealedTurretBlocker({turret:item,vehicle,raised});
+    if(!blocked)ready.push({itemId,raised,field:guard?"guardOperation":"turretOperation"});
+  }
+  return ready;
+}
+
+export const hasWebResponse=(vehicle,items,side)=>webWeapons(vehicle,items,side).length>0||
+  webDeployments(vehicle,items,side).length>0;
 
 export function webWeapons(vehicle,items,side) {
   const ids=new Set();

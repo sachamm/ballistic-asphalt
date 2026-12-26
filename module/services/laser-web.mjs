@@ -1,24 +1,53 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {WEB_SOURCE,laserWeb,webChoice,webCovered,externalWebLocations,lostWebs,wiredContact} from "../rules/laser-web.mjs";
+import {WEB_SOURCE,laserWeb,webChoice,webCovered,externalWebLocations,lostWebs,wiredContact,webMechanism,webDeployments} from "../rules/laser-web.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
+import {phaseStamp} from "../rules/hazards.mjs";
+import {startLinkedMechanisms} from "./linked-deployments.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 
 export async function configureLaserWeb(actor,payload,state,allowed) {
   if(state.active)throw new Error("Set up laser sensors between encounters.");
   if(actor.type!=="vehicle"||!allowed)throw new Error("Only the GM can change laser sensors after the first build.");
   requireAllowedSource("A laser sensor",WEB_SOURCE,worldPublications());
-  const web=actor.items.get(payload.itemId),{side,members}=payload;
+  const web=actor.items.get(payload.itemId),{side,members,deployments=[]}=payload;
   if(!laserWeb(web)||(web.system.quantity??1)!==1)throw new Error("Choose one installed laser sensor.");
   const external=externalWebLocations(actor.system,actor.items.contents).find(entry=>entry.value===side);
   if(typeof side!=="string"||!external&&!webCovered(actor.system,side))throw new Error("Choose a facing with armor or an intact external location.");
   if(!Array.isArray(members)||new Set(members).size!==members.length||
     members.some(id=>typeof id!=="string"||!webChoice(actor.items.get(id),actor.system,actor.items.contents)))
     throw new Error("Select installed response weapons or computer gunners once each.");
-  const result=await confirmedWrite(()=>web.update({"system.mount":side,"system.linkMembers":members}),
-    ()=>web.system.mount===side&&JSON.stringify(web.system.linkMembers)===JSON.stringify(members));
+  if(!Array.isArray(deployments)||deployments.some(order=>typeof order?.itemId!=="string"||
+    typeof order.raised!=="boolean"||!webMechanism(actor.items.get(order.itemId),actor.system,actor.items.contents))||
+    new Set(deployments.map(order=>order.itemId)).size!==deployments.length)
+    throw new Error("Choose one position per installed pop-up turret or configured wheelguard pair.");
+  const orders=deployments.map(({itemId,raised})=>({itemId,raised}));
+  for(const other of actor.items.contents) {
+    if(other.id===web.id||!laserWeb(other)||other.system.mount!==side)continue;
+    if(orders.some(({itemId,raised})=>other.system.webDeployments?.some(order=>order.itemId===itemId&&order.raised!==raised)))
+      throw new Error("Sensors on the same location must agree on each mechanism's position.");
+  }
+  const result=await confirmedWrite(()=>web.update({"system.mount":side,"system.linkMembers":members,"system.webDeployments":orders}),
+    ()=>web.system.mount===side&&JSON.stringify(web.system.linkMembers)===JSON.stringify(members)&&
+      web.system.webDeployments?.length===orders.length&&orders.every(({itemId,raised},i)=>
+        web.system.webDeployments[i].itemId===itemId&&web.system.webDeployments[i].raised===raised));
   if(!result.saved)throw new Error("The laser sensor setup was not confirmed saved.");
-  return web.name+" on "+(external?.label??side+" armor")+": "+(members.length?members.map(id=>actor.items.get(id).name).join(", "):"no responses selected")+".";
+  const names=[...members.map(id=>actor.items.get(id).name),...orders.map(({itemId,raised})=>
+    (raised?"raise ":"lower ")+actor.items.get(itemId).name)];
+  return web.name+" on "+(external?.label??side+" armor")+": "+(names.join(", ")||"no responses selected")+".";
+}
+
+// The sensor supplies the firing action. The normal pending operations
+// retain the old positions until their usual phase-end completion checks.
+export async function startWebDeployments(actor,location,state) {
+  const orders=webDeployments(actor.system,actor.items.contents,location);
+  if(!orders.length)return [];
+  const at=phaseStamp(state)+5;
+  const updates=orders.map(({itemId,field,raised})=>({_id:itemId,["system."+field]:{encounter:state.id,at,raised}}));
+  const reports=orders.map(({itemId,raised})=>"Laser response: "+actor.items.get(itemId).name+
+    (raised?" raising":" lowering")+", due in five phases.");
+  await startLinkedMechanisms(actor,{updates});
+  return reports;
 }
 
 // Tire and individually targeted equipment hits skip body damage and its
