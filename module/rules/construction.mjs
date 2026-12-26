@@ -19,7 +19,7 @@ import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./gren
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {BASE_FACINGS,CAB_FACINGS,bodyFacings,isBackHalf,isBedFacing,isLongBody,tallBed} from "./armor-locations.mjs";
-import {BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,TRUCK_ENGINE_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed,TRUCKS_OFFERED,TRUCK_CABS,TRUCK_REFUSED_KINDS,TRUCK_NEEDS_TRUCK_PLANT,BED_WEAPONS_NOT_BUILT,TIPPER_WEAPON_SPACES,CREW_SPACES,isTruckCab,truckCabRow,truckBedSums} from "./oversized.mjs";
+import {CAB_DOORS_COST,BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,TRUCK_ENGINE_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed,TRUCKS_OFFERED,TRUCK_CABS,TRUCK_REFUSED_KINDS,TRUCK_NEEDS_TRUCK_PLANT,BED_WEAPONS_NOT_BUILT,TIPPER_WEAPON_SPACES,CREW_SPACES,isTruckCab,truckCabRow,truckBedSums} from "./oversized.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
@@ -182,7 +182,7 @@ export function weaponSpacesByFacing(items) {
 // Classic p. 51: a cycle seats one passenger behind its driver, who adds weight but takes no space.
 export const CYCLE_PILLION = 1;
 
-export function construction({ bed = "", body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ bed = "", cabDoors = false, body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body");
   // A bus (Compendium 1990 pp. 60-61, 64) runs on ten truck tires and a truck plant, on a standard or stronger chassis.
   const bus = isBusBody(body);
@@ -409,6 +409,8 @@ export function construction({ bed = "", body = "midsize", chassis = "standard",
   handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{body,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   const errors = [...guardErrors,...tankErrors,...(engine?.errors??[])];
+  // Doors in the back of a truck's cab lead into its bed (Compendium 1990 p. 61).
+  if(cabDoors){if(!truck)errors.push("Only a truck's cab takes back doors.");else if(!bed)errors.push("Back doors in a cab need a load bed to open into.");else cost+=CAB_DOORS_COST;}
   if(gas&&!tanks)errors.push("A combustion engine needs an installed fuel tank.");
   // Only a long vehicle has a back half to mount a weapon on.
   const fitted = items.map(item => item.system ?? item).filter(data => data.location !== "cargo" && !data.onSidecar);

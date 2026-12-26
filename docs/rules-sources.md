@@ -10981,9 +10981,10 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- An open bed shedding its load, the tipping bed's raising and lowering, and the armored box on an open bed
-  (weapons on an open bed are refused until then).
-- Doors in the back of a cab (p. 61).
+- The open bed's die at the hazard of a landing from a jump or a fall: a landing resolves its hazards in its own
+  write (jumping and catalog jumps), which does not carry dropped cargo yet.
+- The tipping bed's raising and lowering, and the armored box on an open bed (weapons on an open bed are
+  refused until then).
 - Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
 - The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
 
@@ -11016,6 +11017,25 @@ Sacha's standing instruction of 2026-12-25 on edge cases.
      table.
 199. *Terrain and repair.* Where a rule asks for the front or back armor of a vehicle as a whole, the bed's front
      counts with the front and the cab's back with the back. Repair lists the twelve places by their truck names.
+
+## A truck's open bed shedding its load, and cab back doors, December 26, 2026 (Issue #28)
+
+Compendium 1990 p. 61. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided under Sacha's
+standing instruction of 2026-12-25 on edge cases.
+
+200. *When the die is thrown.* An open bed carrying five or more spaces past its safe load is checked at every
+     maneuver and every hazard of D3 or more, by the difficulty the control check is made at: a D2 bend that rain
+     makes D3 throws the die, and a D3 hazard that heavy shock absorbers ease to D2 does not. Braking is a speed
+     change, not a maneuver, and throws no die; nor does a hazard met in the air. The die is thrown whether or
+     not control is kept.
+201. *The chance.* One in six for each full five spaces over the safe load, so thirty or more over always falls.
+202. *What falls.* Two dice give the spaces that may stay. Loose cargo is taken in the order it is listed: an item,
+     counted with any magazines packed with it, stays whole while it still fits in what may stay, and falls whole when it does not, so less than the dice may
+     remain. People riding on the bed are not thrown off by this. What falls is marked as dropped in the same write
+     as the control check and leaves the truck's sums. Putting it on the road as an obstacle, and what the fall
+     does to it, is left to the GM for now: counters for dropped cargo are not built (issue #593).
+203. *Doors in the back of a cab* are a price on a truck with a bed, with no weight and no space. They are
+     allowed with a tank bed, which the page only advises against. No rule in play reads them.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 

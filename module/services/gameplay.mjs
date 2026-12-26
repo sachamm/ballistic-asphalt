@@ -90,7 +90,7 @@ import {settleDrowning,settleDrowningOutside,clearDrowned,dryOutPlants} from "./
 import {plantDrowned} from "../rules/drowning.mjs";
 import {gasEngineOf,fuelTankItem,motiveSupply,engineAccelerationRefusal,fuelTankPart,beamBatteryPart,isGasEngine,GAS_SOURCE,ENGINE_MOD_NAMES,engineModSource} from "../rules/gasoline.mjs";
 import {gasEndTurn,gasHitPaths,settleGasoline,faultedPerformance} from "./gasoline.mjs";
-import {isOversizedBody,TRUCK_BRAKING_CRASH_TABLE} from "../rules/oversized.mjs";
+import {isOversizedBody,TRUCK_BRAKING_CRASH_TABLE,SPILL_DIFFICULTY,spillChance,bedSpill} from "../rules/oversized.mjs";
 import {speedLimits,turboUpdate,boostEndTurn,openBoostBottle,surgeEndTurn} from "./engine-boost.mjs";
 import {triggerCapacitors} from "./capacitor.mjs";
 import {capacitorsFitted,capacitorsCounted,plantDpChange} from "../rules/capacitor.mjs";
@@ -115,7 +115,7 @@ import {targetStation,damageStation,deployStation} from "./earth-station.mjs";
 import {targetPanel,deployPanels} from "./solar-panel.mjs";
 import {scatteredVolatile} from "../rules/ammo-box.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
-import {insideCargo} from "../rules/cargo-racks.mjs";
+import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
 import {endGunnerOrder,linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
 import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,orderEnd,sharedSetRefusal,softwareModifier,softwarePackages,softwareScrambles,softwareSurgeDue,SOFTWARE_KIND} from "../rules/computer-gunner.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
@@ -1885,6 +1885,24 @@ async function packBatteryTurn(person,state) {
   }
   return reports;
 }
+// An overloaded open bed at a hard maneuver or hazard (Compendium 1990 p. 61): the die, and the two dice of spaces
+// that stay when the load goes. The dice are the step's own, so a retry replays them; what falls is marked dropped
+// in the same write as the control check. Braking is not a maneuver for this. `met` is the difficulty the check was
+// made at, with what the road, the weather and the equipment did to it.
+async function openBedSpill(actor,met,dice,braking) {
+  const design=actor.system.design;
+  if(braking||met<SPILL_DIFFICULTY||!isTruckBody(design.body)||design.bed!=="open")return null;
+  const over=designFor(actor).bedOverload??0,chance=spillChance(over);
+  if(!chance)return null;
+  const die=(await dice("1d6")).total;
+  const loose=actor.items.contents.filter(insideCargo),rows=loose.map(item=>({id:item.id,spaces:cargoSpacesOf(item)}));
+  const keep=die<=chance?(await dice("2d6")).total:0,result=bedSpill({over,die,keep,cargo:rows});
+  const lead=`; open bed ${over} spaces over its safe load, 1d6 ${die} against ${chance}`;
+  if(!result.falls)return {changes:[],summary:`${lead}: the load holds`};
+  const fallen=loose.filter(item=>result.fallen.includes(item.id));
+  return {changes:fallen.map(item=>itemChange(item.id,{"system.dropped":true})),
+    summary:`${lead}: the load falls, 2d6 ${keep} spaces may stay (${result.kept} do)${fallen.length?`; fallen: ${fallen.map(item=>item.name).join(", ")}. GM: place it on the road behind the truck as an obstacle`:""}`};
+}
 async function applyControl(actor, difficulty, table, state, travelHeading, {crashTable=null,fishtailDirection=null,road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false,now=false,also=null,queued=Boolean(progress)}={}) {
   // The road under a vehicle in the air does nothing until it lands (#37): it adds nothing to the difficulty or to
   // the crash roll. `aloft` marks a hit on the move that takes it off the ground, before the fall is saved.
@@ -1915,6 +1933,8 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {cra
   // driven: a hazard that needs an able driver, checked after the refresh's wait; one now unable skips it (recorded), unless the step already has dice, a plan or a base.
   if(driven&&!seen.able){if(progress&&["dice","plan","base"].some(kind=>stepResult(progress,`${kind}:${step}`)!==undefined))throw new Error(`${actor.name}: the control check this hit began is no longer due (its driver changed); nothing more was applied. ${RECONCILE}`);if(progress)await keepResult(progress,step,{skipped:true});return "";}
   const outcome=await controlOutcome(seen,difficulty,table,state,dice,{crashTable,fishtailDirection,road,braking,crashModifier,forceCrash,lost,onLoss,inherit,surface,flip,aloft,now,design:actor.system.design}),update=outcome.update;difficulty=outcome.difficulty;
+  const spill=aloft?null:await openBedSpill(actor,difficulty,dice,braking);
+  if(spill?.changes.length)update.items=[...(update.items??[]),...spill.changes];
   if(braking) {
     // Rapid braking is this phase's maneuver, even when control is retained.
     // Persist the effective D once, including weather/oil and working ABS.
@@ -1927,9 +1947,10 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {cra
   // A queued hit's check (progress) writes its step's marker with it.
   await dice.save();
   // What the same write also saves, checked again now that the dice are in.
-  if(also)Object.assign(update,also());
+  // Item changes of both are kept: what fell from the bed and what the caller saves.
+  if(also){const more=also(),items=[...(update.items??[]),...(more.items??[])];Object.assign(update,more,items.length?{items}:{});}
   await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`,undefined,base);
-  return outcome.summary;
+  return `${outcome.summary}${spill?.summary??""}`;
 }
 
 // A control check's outcome from its facts and dice, without writing.
@@ -4034,13 +4055,15 @@ async function recoverSpin(actor,payload,state,user) {
   const said=`${actor.name}: spinout recovery at handling -6, ${target===0?"no roll needed":target===7?"impossible at this speed":`1d6 ${die}, target ${target}`}`;
   // The T-stop's own control dice come before the one write below.
   const {rotation}=tokenPose(token).pose,travel=ready().crash.travelHeading,facing=spinFacing(rotation,travel);
-  let outcome=null,special=null,extra=0;
+  let outcome=null,special=null,extra=0,spill=null;
   if(check.success&&facing==="sideways") {
     const difficulty=Math.ceil(speed/10),crashModifier=Math.ceil(speed/20);
     special={kind:"tStop",fromSpin:true,direction:spinTurn(rotation,travel),initialSpeed:speed,lost:0,difficulty,crashModifier,controlDifficulty:difficulty,travelHeading:travel,notBefore:phaseStamp(state)};
     // A blinded or substitute driver finds it harder, as with any maneuver.
     extra=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:true})+substituteDifficulty(actor.system,true);
     outcome=await controlOutcome({...controlFacts(state,travel,token)(actor),crash:null},difficulty+extra,1,state,roll,{road:false,crashModifier});
+    // The T-stop is a maneuver: an overloaded open bed is checked at it (Compendium 1990 p. 61).
+    spill=await openBedSpill(actor,outcome.difficulty,roll,false);
   }
   if(JSON.stringify([ready().crash,actor.system.speed,tokenPose(token).pose])!==before)throw new Error("The vehicle changed while recovering from the spinout; try again.");
   const local=localState(actor,state),used=substituteOf(actor.system)?{controlsUsed:controlsUsedMark(actor.system,state)}:{};
@@ -4049,11 +4072,11 @@ async function recoverSpin(actor,payload,state,user) {
   if(check.success&&facing==="sideways") {
     Object.assign(turn,{special,specialAimBlocked:true,maneuvered:true});
     if(outcome.crash)Object.assign(turn,{special:null,crash:clone(outcome.crash),firePenalty:outcome.crash.firePenalty});
-    result=`the spin stops with the vehicle sideways, so it goes into a T-stop at D${special.difficulty}${extra?`+${extra}`:""}: ${outcome.summary}`;
+    result=`the spin stops with the vehicle sideways, so it goes into a T-stop at D${special.difficulty}${extra?`+${extra}`:""}: ${outcome.summary}${spill?.summary??""}`;
   } else if(check.success&&facing==="backward") {
     Object.assign(turn,{spinReverse:true,lastDirection:-1});result="the spin stops with the vehicle facing backward: it now moves in reverse";
   } else if(check.success){Object.assign(turn,{lastDirection:1});result="the spin stops and the vehicle drives on";}
-  await actor.update({"system.turnState":replace(turn),...(check.success?{"system.speed":facing==="backward"?-speed:speed}:{}),...(outcome?{"system.handling":outcome.update["system.handling"]}:{})});
+  await actor.update({"system.turnState":replace(turn),...(check.success?{"system.speed":facing==="backward"?-speed:speed}:{}),...(outcome?{"system.handling":outcome.update["system.handling"]}:{}),...(spill?.changes.length?{items:spill.changes}:{})});
   return `${said}: ${result}.`;
 }
 // Whether the assigned driver is out of it (killed, unconscious, stunned) or gone, not just busy.

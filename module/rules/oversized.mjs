@@ -47,6 +47,23 @@ export const TRUCK_CABS=rows({cabOverEngine:[10500,3000,15000,17,30,14],cabLongH
 export const TRUCK_BEDS=rows({open:[1100,750,20],box:[2300,1150,30],chilled:[3800,1350,25],tank:[6150,1900,25],tipper:[4000,2300,30]});
 // A bed's armor costs the same whatever the bed (p. 61): price and weight of one point.
 export const BED_ARMOR=Object.freeze({cost:30,weight:14});
+// An open bed loaded past its safe figure may shed its load (p. 61): at each maneuver or hazard of this difficulty
+// or more one die is thrown, and the load falls on a result up to one for each full five spaces over.
+export const SPILL_DIFFICULTY=3;
+export const SPILL_STEP=5;
+export const spillChance=over=>Number.isFinite(over)?Math.min(6,Math.floor(Math.max(0,over)/SPILL_STEP)):0;
+// What falls: `die` is the one die and `keep` the two dice of spaces that stay on the bed. `cargo` lists the loose
+// items in their order, each {id,spaces}; an item stays whole while it still fits in what is kept, and falls whole
+// when it does not.
+export function bedSpill({over,die,keep,cargo=[]}) {
+  const chance=spillChance(over);
+  if(!chance||die>chance)return {chance,falls:false,kept:null,fallen:[]};
+  let held=0;const fallen=[];
+  for(const row of cargo){if(held+row.spaces<=keep)held+=row.spaces;else fallen.push(row.id);}
+  return {chance,falls:true,kept:held,fallen};
+}
+// Doors in the back of a cab open into the bed (p. 61): a price, with no weight and no space.
+export const CAB_DOORS_COST=200;
 // A tank bed needs this many points in each of its places (p. 61).
 export const TANK_MINIMUM_ARMOR=20;
 // A tipping bed keeps all but this many spaces for cargo, and has no top (p. 61).

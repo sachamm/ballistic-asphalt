@@ -109,6 +109,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         higherTurret: new StringField({initial: "turret", choices: ["turret", "turretBack"]}),
         // The load bed behind a ten-wheel truck's cab (Compendium 1990 p. 61); blank for no bed and on every other body.
         bed: new StringField({initial: "", blank: true}),
+        // Doors in the back of a truck's cab, into its bed (p. 61).
+        cabDoors: flag(),
         sidecar: new StringField({initial: "", blank: true}),
         sidecarSide: new StringField({initial: "right", choices: ["left", "right"]}),
         sidecarSuspension: new StringField({initial: "light", choices: ["light", "improved", "heavy", "offroad"]}),
