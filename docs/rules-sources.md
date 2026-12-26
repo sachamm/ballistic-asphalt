@@ -97,6 +97,19 @@ existing building threshold, roof damage and debris rules for collapse. Only tag
 have these wall sections. Vehicle-pair contact is the existing bumper trigger path. Radio activation is a
 separate control.
 
+## Electric laser battery (Compendium, second edition, 1990, p. 83, issue #27)
+
+An electric vehicle can fit a laser battery at construction or buy one in refit. Each costs $500, weighs
+100 lb, takes one space and has 1 DP. Its 100 power units stay on the part through removal and reinstallation.
+A separate $10 service restores one battery in two minutes. Charging the plant leaves those batteries alone.
+
+The battery shares the plant's component armor and is lost with the plant. A short that empties a surviving
+plant leaves the battery charged. Only the plant powers travel. Lasers, other powered weapons and metered
+electronics (including trip sensors, jamming and remote driving controls) can draw on the reserve.
+For predictable spending we draw from working batteries in item ID order, then from the plant. A single
+volley may split the cost. The needle gun's existing half-unit credit still belongs to the weapons.
+Combustion vehicles keep their existing battery arrangement.
+
 ## Radio detonators and remote driving
 
 Compendium, second edition (1990), pp. 90-91. A $500, 1 GE handset sends a firing command.
@@ -14387,13 +14400,12 @@ same write.
 **Decisions.** Sacha confirmed the first on December 25, 2026: the short empties all the plant's power units. The
 others are decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.
 - "Loses all power" is read as the plant's stored power units, including those that extra power cells add. The page
-  says batteries are not drained; the system has no battery apart from the plant's own store.
+  excludes batteries, so a surviving electric laser battery retains its charge.
 - Only damage from the rocket's own hit counts, not its burst on people nearby.
 - It is treated as a single-shot rocket like the others: it can go on a rocket platform.
 
 **Not built.**
 - Its place in a rocket magazine, and the armor-piercing and other warheads the page lists for "all normal rockets".
-- The laser battery the page names as unaffected: it is not in the system.
 
 Saved worlds are unchanged: `plantShort` is a new field, empty on every existing item. Tests:
 `tests/plant-shorting-rocket.test.mjs`.

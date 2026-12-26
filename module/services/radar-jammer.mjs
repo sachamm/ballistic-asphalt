@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {electronicsPower,electronicsDrain,drainPatch,reserveSaved} from "../rules/laser-reserve.mjs";
 // The radar jammer in play (issue #27; Compendium 1990 p. 90). Switching it on or off is a firing action with no
 // dice: the firing action is recorded with a read-back, then the jammer's record is one update of the vehicle, read
 // back. If that update does not land, the firing action is given back.
@@ -9,7 +10,7 @@ import {jammerTick,jammerFitted,jammerRecordOn,jammerRefusal} from "../rules/gui
 import {confirmedWrite} from "./evening-out.mjs";
 
 // A gas engine supplies the jammer through a laser battery (p. 83).
-export const jammerPowered=actor=>!actor.system.destroyed&&actor.system.power?.value>=1&&beamPowerWorking(actor.items.contents);
+export const jammerPowered=actor=>!actor.system.destroyed&&electronicsPower(actor.system,actor.items.contents)>=1&&beamPowerWorking(actor.items.contents);
 export const jammerOn=(actor,state)=>Boolean(actor?.type==="vehicle"&&state?.id&&ownRadarJammed(actor.system,actor.items.contents,state.id));
 
 // Change handling in the same update as the switch, including automatic shutoff.
@@ -24,15 +25,14 @@ export async function settleJammer(actor,state) {
   if(!jammerRecordOn(local?.jammer,state.id))return [];
   const active=jammerOn(actor,state),tick=active?jammerTick(local.jammerUse,state):null;
   if(active&&!tick)return [];
-  const cost=tick?.cost??0,remaining=(actor.system.power?.value??0)-cost,stop=!active||remaining<1;
-  const patch={};
+  const cost=tick?.cost??0,remaining=electronicsPower(actor.system,actor.items.contents)-cost,stop=!active||remaining<1;
+  const plan=electronicsDrain(actor.system,actor.items.contents,cost),patch=drainPatch(plan);
   if(tick)patch["system.turnState.jammerUse"]=tick.meter;
-  if(cost)patch["system.power.value"]=remaining;
   if(stop)Object.assign(patch,{"system.turnState.jammer":null},pilotFields(actor,false));
   const result=await confirmedWrite(()=>actor.update(patch),()=>{
     const saved=actor.system.turnState?.jammerUse;
     return (!tick||(saved?.encounter===state.id&&saved.through===tick.meter.through&&saved.phases===tick.meter.phases))&&
-      (!cost||actor.system.power.value===remaining)&&(!stop||actor.system.turnState?.jammer==null);
+      reserveSaved(actor.system,actor.items.contents,plan)&&(!stop||actor.system.turnState?.jammer==null);
   });
   if(!result.saved) {
     const expected=[tick&&("meter "+tick.meter.phases+" phases through phase stamp "+tick.meter.through),

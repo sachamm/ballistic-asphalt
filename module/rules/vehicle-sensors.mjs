@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {electronicsPower} from "./laser-reserve.mjs";
 // A vehicle's infrared sight and radar (Compendium 1990, pp. 89-90; issue #27 step 10). With the infrared sight the
 // vehicle's weapons take no night modifier. Radar takes one off a penalty for bad sight. Both run off the power
 // unit and stop with it. Pure helpers only; our readings are in docs/rules-sources.md.
@@ -28,7 +29,7 @@ export const workingSensors=items=>beamPowerWorking(items)?SENSOR_KINDS.filter(k
 // Only the vehicle's own working, powered jammer blinds its radar.
 export function ownRadarJammed(system,items,encounterId=system.turnState?.reflexCheck?.encounterId) {
   return Boolean(encounterId&&jammerRecordOn(system.turnState?.jammer,encounterId)&&
-    jammerFitted(items)&&!system.destroyed&&system.power?.value>=1&&beamPowerWorking(items));
+    jammerFitted(items)&&!system.destroyed&&electronicsPower(system,items)>=1&&beamPowerWorking(items));
 }
 // What the vehicle's sensors do for its weapons now.
 // `jamming`: the vehicle's own radar jammer is on, and its radar does not work (p. 90).

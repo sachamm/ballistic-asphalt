@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {electronicsPower} from "../rules/laser-reserve.mjs";
 import {guidanceModifier} from "../rules/radio-control.mjs";
 import {firingManeuver} from "../rules/combat-accessories.mjs";
 import {requirePintleGunner} from "../rules/pintle.mjs";
@@ -14,7 +15,7 @@ import {explosiveRound} from "../rules/explosive-rounds.mjs";
 const sweepBurstNote=data=>explosiveRound(data)?" Explosive rounds: the single burst over the swept area is not worked out here; the GM applies it.":"";
 import {ammunitionSupply,firingRound} from "../rules/ammunition.mjs";
 import {damageFormula,cloudBonusLoss,shotPower} from "../rules/twin-laser.mjs";
-import {weaponPower,powerDrainUpdate} from "../rules/shot-draw.mjs";
+import {weaponPower,weaponDrain} from "../rules/shot-draw.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed} from "../rules/pedestrians.mjs";
@@ -51,11 +52,11 @@ async function spendSweep(actor, weapon, patch, cost) {
     for (const key of keys.slice(0, -1)) target = target[key] ??= {};
     target[keys.at(-1)] = value;
   }
-  const drain = powerDrainUpdate(actor.system, cost), power = cost ? drain["system.power.value"] : null;
-  await saveVehicle(actor, {...drain, items: [item]}, [{
+  const drain = weaponDrain(actor.system, actor.items.contents, cost);
+  await saveVehicle(actor, {...drain.fields, items: [item, ...drain.updates]}, [{
     id: weapon.id,
-    rows: [...(cost ? [[null, "system.power.value", power], [null, "system.powerCredit", drain["system.powerCredit"]]] : []), ...Object.entries(patch).map(([path, value]) => [weapon.id, path, value])],
-    key: ([id, path]) => id === null || /^system\.(ammunition|magazines)(\.|$)/.test(path),
+    rows: [...drain.rows, ...Object.entries(patch).map(([path, value]) => [weapon.id, path, value])],
+    key: ([id, path]) => id === null || path === "system.power.value" || /^system\.(ammunition|magazines)(\.|$)/.test(path),
     done: "fired",
     undone: "did not fire; do not deduct its ammunition"
   }]);
@@ -129,7 +130,7 @@ export async function areaSweep(actor, payload, state, user, {
   if (local.specialAimBlocked && actor.system.speed !== 0) throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if (local.firePenalty === null) throw new Error("The crash prevents aimed fire this turn.");
   spendShot({
-    ammunition: energy ? Math.floor(actor.system.power.value / Math.max(1, shotPower(data))) : ammunitionSupply(data).ammunition.value,
+    ammunition: energy ? Math.floor(electronicsPower(actor.system, actor.items.contents) / Math.max(1, shotPower(data))) : ammunitionSupply(data).ammunition.value,
     lastFired: data.lastFired,
     crewLastFired: gunner.system.lastFired,
     turnKey: `${state.id}:${state.turn}`,

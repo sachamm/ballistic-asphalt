@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {electronicsPower} from "./laser-reserve.mjs";
 // Compendium (1990), p. 92. The timer opens the ordinary automatic-fire schedule.
 import {phaseStamp} from "./hazards.mjs";
 import {choice,finite} from "./validation.mjs";
@@ -36,9 +37,9 @@ export function timerText({at,remaining}) {
 
 // The same vehicle write that spends the shot advances the timer. A miss and
 // a shot down an empty line both spend ammunition. A skipped slot never gets here.
-export function timerExpenditure(data,vehicle,scheduledAuto) {
+export function timerExpenditure(data,vehicle,scheduledAuto,items=[]) {
   const {remaining}=data.timer;
-  const empty=data.kind==="laser"?vehicle.power.value<2*shotPower(data)
+  const empty=data.kind==="laser"?electronicsPower(vehicle,items)<2*shotPower(data)
     :magazineFeeds(data).reduce((sum,feed)=>sum+feed.ammunition.value,0)<=1;
   // Other triggers can empty the weapon without using a programmed shot.
   if(empty||data.rocketPod||(scheduledAuto&&remaining===1))return {"system.automatic":false,"system.timer":idleTimer()};

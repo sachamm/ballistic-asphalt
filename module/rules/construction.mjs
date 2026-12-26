@@ -59,6 +59,7 @@ import {ATAD_KIND,atadSensorCost} from "./automatic-targeting.mjs";
 import {coverFamily,coverCandidate,installedCover} from "./weapon-covers.mjs";
 import {componentArmorBuild,componentArmorErrors,componentArmorFitted,componentArmorShared} from "./component-armor.mjs";
 import {fireInsulated,fireInsulationBuild,fireInsulationCovered,fireInsulationErrors} from "./fire-insulation.mjs";
+import {reserveItem} from "./laser-reserve.mjs";
 import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,isTruckEngine,tankSpaces} from "./gasoline.mjs";
 
 export const BOTTLE_NOT_FOR_TRUCK_ENGINE="A boost bottle does not work with a truck engine.";
@@ -343,6 +344,11 @@ export function construction(options) {
   fittings.push(...mount.fittings);
   errors.push(...mount.errors);
   const body=options.body??"midsize";
+  for(const battery of (options.items??[]).filter(reserveItem)) {
+    const data=battery.system??battery;
+    if(isGasEngine(options.plant)||isCarTrailer(body)||isSemiTrailer(body))errors.push("The electric laser reserve requires an electric power plant.");
+    if(data.location==="cargo"||data.onSidecar||(data.quantity??1)!==1)errors.push("Fit each laser reserve separately beside the main power plant.");
+  }
   errors.push(...chuteErrors(options));
   errors.push(...crewSealErrors(options.items??[],body));
   errors.push(...validateLowTechMounts({body,armor:options.armor,metal:options.metal,items:options.items??[]}));

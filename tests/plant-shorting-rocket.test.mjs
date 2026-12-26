@@ -54,12 +54,17 @@ async function range({weapon:key="plantShortRocket",armor=0,engine=false}={}) {
 const dice=()=>{globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){this.total=this.formula==="2d6"?12:this.formula==="1d6-1"?2:/^\d+$/.test(this.formula)?Number(this.formula):3;this.dice=/d/.test(this.formula)?[{results:[{result:this.total,active:true}]}]:[];return this;}};};
 
 test("in play a rocket that damages the electric plant empties it of power, and the report says so",async()=>{
-  const f=await range();dice();await f.fire();
+  const f=await range();
+  await f.b.createEmbeddedDocuments("Item",[structuredClone(PRESETS.electricLaserBattery)]);
+  const cell=f.b.items.at(-1);
+  cell.system.power.value=39;
+  dice();await f.fire();
   assert.equal(f.b.system.power.value,60,"nothing until the damage is resolved");
   const report=String(await phases(1));
   assert.equal(f.plant.system.durability.value,8);assert.equal(f.b.system.power.value,0);
   assert.match(report,/the power plant is shorted and loses all its power/);
   assert.equal(f.b.system.power.max,100,"it can be recharged as usual");
+  assert.equal(cell.system.power.value,39,"shorting the plant leaves the battery alone");
 });
 
 test("in play a rocket the armor stops shorts nothing",async()=>{

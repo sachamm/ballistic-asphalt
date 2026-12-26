@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {electronicsPower} from "./laser-reserve.mjs";
 // Read-side explanations for vehicle weapon commands. These run the same leaf
 // rules as the fire service, in the same order, for checks that depend only on
 // the vehicle, the weapon and the current turn. Target, gunner, arc, range,
@@ -39,7 +40,7 @@ export function vehicleWeaponFireBlocker({weapon,items=[],vehicle,state}) {
   if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))return blocker("This pod has no live rockets; replace it.");
   try{
     // The selected gunner's own once-per-turn limit is checked when firing.
-    spendShot({ammunition:energy?Math.floor(vehicle.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:fireTurnKey(state),automatic:true,durability:data.durability.value});
+    spendShot({ammunition:energy?Math.floor(electronicsPower(vehicle,items)/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:fireTurnKey(state),automatic:true,durability:data.durability.value});
   }catch(error){return blocker(error.message,shotRemedy(error.message,data,energy));}
   if(DROPPED_KINDS.includes(data.kind))return null;
   const local=vehicle.turnState??{};

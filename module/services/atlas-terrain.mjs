@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {electronicsPower,electronicsDrain,reserveSaved} from "../rules/laser-reserve.mjs";
 import {guidanceModifier} from "../rules/radio-control.mjs";
 import {firingManeuver} from "../rules/combat-accessories.mjs";
 import {requirePintleGunner} from "../rules/pintle.mjs";
@@ -190,7 +191,7 @@ export async function shootCeiling(actor,payload,state,user,{
   const local=localState(actor,state);
   if(local.specialAimBlocked&&actor.system.speed!==0)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if(local.firePenalty===null)throw new Error("The crash prevents aimed fire this turn.");
-  spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:turnKey(state),automatic:false,durability:data.durability.value});
+  spendShot({ammunition:energy?Math.floor(electronicsPower(actor.system,actor.items.contents)/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:turnKey(state),automatic:false,durability:data.durability.value});
 
   const source=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(source),scale=geometry.scale;
   const coordinate=(value,label)=>{if(value===""||value===null||value===undefined)throw new Error(`${label} is required.`);return finite(Number(value),label);};
@@ -267,10 +268,10 @@ export async function shootCeiling(actor,payload,state,user,{
 
   // Persist: crew firing action, then vehicle ammo/power + weapon stamp (confirmed), then queued debris hits.
   await recordCrewAction(gunner,state);
-  const powerNext=energy?Math.max(0,actor.system.power.value-shotPower(data)):actor.system.power.value;
+  const drain=electronicsDrain(actor.system,actor.items.contents,energy?shotPower(data):0);
   const ammoUpdate=energy?{}:consumeAmmunition(data);
   const itemFields={"system.lastFired":turnKey(state),...Object.fromEntries(Object.entries(ammoUpdate).map(([k,v])=>[`system.${k}`,v]))};
-  await savePerson(actor,{"system.power.value":powerNext,items:[itemPatch(weapon,itemFields)]},()=>actor.system.power.value===powerNext&&actor.items.get(weapon.id)?.system.lastFired===turnKey(state),"the ceiling shot");
+  await savePerson(actor,{...drain.fields,items:[itemPatch(weapon,itemFields),...drain.updates]},()=>reserveSaved(actor.system,actor.items.contents,drain)&&actor.items.get(weapon.id)?.system.lastFired===turnKey(state),"the ceiling shot");
   if(hits.length) {
     state.pending.push(...hits);
     await saveEncounter(state);
