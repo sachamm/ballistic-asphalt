@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The saved record of a jump flown under the optional rule set from Uncle Albert's Catalog From Hell (1992),
+// pp. 150-154 (#37). The numbers come from module/rules/catalog-flight.mjs; this file says what a flight keeps, when
+// it comes down and how high it is meanwhile. Pure: nothing here reads a document.
+// A Catalog jump is timed by phases, not by distance. The phase it leaves the ramp in is its first: it finishes that
+// phase's movement in the air and then climbs. It comes down at the end of the phase that brings its wheels to the
+// landing ground, after that phase's movement.
+import {CATALOG_FLIGHT,RAMP_ANGLES,altitudeAfter,descentTo,landingAttitude,landingCollisionSpeed,landingHazard,pitchAfter,rampTakeoff} from "./catalog-flight.mjs";
+import {phaseStamp} from "./hazards.mjs";
+import {PHASES} from "./movement.mjs";
+import {ramDice} from "./collision.mjs";
+import {choice,finite} from "./validation.mjs";
+
+// The tallest drop or rise between takeoff and landing ground that a jump is timed for, in inches.
+export const MAX_JUMP_DROP=100;
+// The slopes a landing ground may have, in degrees along the direction of travel (up is positive): the three ramp
+// angles the page builds everything from, either way, and level.
+export const CATALOG_LANDING_SLOPES=Object.freeze([-45,-30,-15,0,15,30,45]);
+const turnPhase=stamp=>({turn:Math.floor(stamp/PHASES)+1,phase:stamp%PHASES+1});
+const inchText=value=>`${Math.round(value*1000)/1000}"`;
+
+/**
+ * A new flight: the vehicle leaves a ramp of `angle` degrees at `speed` mph (either direction) in the phase `at`.
+ * `drop` is how far the ground it will land on lies below the top of the ramp, in inches (negative when higher).
+ * The record keeps the speed it flies at, its climb, and the phase it comes down in with its downward speed there.
+ */
+export function catalogTakeoff({speed,angle,at,drop=0}) {
+  if(!RAMP_ANGLES.includes(angle))throw new Error(`Under the Catalog From Hell jump rules a ramp is 15, 30 or 45 degrees, or 60, 75 or 90 for one built up from those; ${angle} degrees is none of them. Enter the takeoff angle.`);
+  const launchSpeed=Math.abs(finite(speed,"Takeoff speed",{min:-300,max:300}));
+  if(!(launchSpeed>0))throw new Error("A stationary vehicle does not leave the ramp.");
+  finite(drop,"Landing ground below the takeoff",{min:-MAX_JUMP_DROP,max:MAX_JUMP_DROP});
+  const launch=rampTakeoff({angle,speed:launchSpeed}),descent=descentTo({climb:launch.climb,surface:-drop});
+  if(!descent)throw new Error(`This jump climbs ${inchText(launch.climb)} in its first phase and never reaches ground ${inchText(-drop)} above its takeoff: it would meet the face of that ground instead. Record the jump for the ground it will come down on; the GM resolves a hit on the face with the collision tools.`);
+  const start=phaseStamp(at);
+  return {kind:"jump",rules:CATALOG_FLIGHT,angle,launchSpeed,speed:launch.speed,climb:launch.climb,drop,phases:descent.phase,downward:descent.downward,takeoff:{turn:at.turn,phase:at.phase},expectedLanding:turnPhase(start+descent.phase-1)};
+}
+
+/** Admits a saved Catalog flight. One whose numbers do not follow from its ramp, speed and drop is refused. */
+export function readCatalogFlight(value) {
+  const invalid=()=>new Error("The saved flight record is unsupported; review this vehicle's turn state before continuing.");
+  let expected;
+  try{expected=catalogTakeoff({speed:value.launchSpeed,angle:value.angle,at:value.takeoff??{},drop:value.drop});}
+  catch{throw invalid();}
+  const {id,counter,...core}=value;
+  if(id!==undefined&&(typeof id!=="string"||!id))throw invalid();
+  if(counter!==undefined&&(typeof counter!=="string"||!counter))throw invalid();
+  if(JSON.stringify(expected)!==JSON.stringify({kind:core.kind,rules:core.rules,angle:core.angle,launchSpeed:core.launchSpeed,speed:core.speed,climb:core.climb,drop:core.drop,phases:core.phases,downward:core.downward,takeoff:core.takeoff,expectedLanding:core.expectedLanding})||Object.keys(core).length!==Object.keys(expected).length)throw invalid();
+  return value;
+}
+export const isCatalogFlight=record=>record?.rules===CATALOG_FLIGHT;
+
+/** The phase stamp of the phase the flight comes down in. */
+export const catalogLandingStamp=record=>phaseStamp(record.takeoff)+record.phases-1;
+/** Whether the flight's landing phase is behind it at `stamp`. */
+export const catalogFlightOver=(record,stamp)=>stamp>catalogLandingStamp(record);
+/**
+ * Whether the landing can be resolved: its phase has passed, or it is that phase and the vehicle has finished the
+ * phase's movement (`moved`).
+ */
+export const catalogLandingDue=(record,{stamp,moved=false})=>catalogFlightOver(record,stamp)||(stamp===catalogLandingStamp(record)&&moved===true);
+/**
+ * Inches above the ground it will land on, in the phase at `stamp`. The altitude changes after a phase's movement, so
+ * while the vehicle moves it is as high as the phases before left it; `moved` says this phase's movement is done.
+ */
+export function catalogAltitude(record,stamp,moved=false) {
+  const done=Math.max(0,Math.min(record.phases,stamp-phaseStamp(record.takeoff)+(moved?1:0)));
+  return done>=record.phases?0:Math.max(0,altitudeAfter(record.climb,done)+record.drop);
+}
+/** One move in flight: straight only, and none once the landing phase is over. Returns the record unchanged. */
+export function catalogMove(record,{kind},stamp) {
+  if(kind!=="straight")throw new Error("An airborne vehicle cannot maneuver; it continues straight until it lands.");
+  if(catalogFlightOver(record,stamp))throw new Error("The jump has come down; the GM must resolve the landing before this vehicle moves again.");
+  return record;
+}
+
+/**
+ * The landing of a flight, without dice (p. 152): the pitch it comes down at, what it lands on, the hazard's
+ * difficulty and the collision speed with its dice. `slope` is the landing ground's, in degrees along the travel;
+ * `cycle` turns the other way in the air; `askew` says the counter does not point the way it travels; `water` says
+ * it lands in water. Heavy-duty shocks take their 10 mph off the collision here; their 1 off the hazard is taken
+ * where the control roll is made, like any other hazard's.
+ */
+export function catalogLanding(record,{slope=0,cycle=false,heavyShocks=false,water=false,askew=false}={}) {
+  choice(slope,CATALOG_LANDING_SLOPES,"landing slope");
+  const pitch=pitchAfter({pitch:record.angle,speed:record.speed,phases:record.phases-1,cycle});
+  const hazard=landingHazard({downward:record.downward,slope,pitch,askew}),on=landingAttitude({slope,pitch}).on;
+  const collisionSpeed=landingCollisionSpeed({downward:record.downward,onWheels:on==="wheels",heavyShocks,water});
+  return {pitch,slope,on,difference:hazard.difference,difficulty:hazard.difficulty,collisionSpeed,dice:ramDice(collisionSpeed)};
+}

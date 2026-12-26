@@ -9,6 +9,7 @@ import {counterCorners,normalizeAngle,overlaps} from "./geometry.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {traceEdgeSupport} from "./edges.mjs";
 import {arcPosition,flightEnd} from "./airborne.mjs";
+import {catalogAltitude,isCatalogFlight} from "./catalog-airborne.mjs";
 
 const EPSILON=1e-6;
 // A counter's own height, in feet: the one given with it, or the lowest class's when none is.
@@ -49,7 +50,10 @@ export function jumpHeightFeet(record,flown) {
   return Math.max(0,along*(1-along/record.inches))*Math.tan(record.angle*Math.PI/180)*FEET_PER_INCH;
 }
 /** A jump's move as travel in the air, from the flight record before it; null where its height is not known. */
-export const jumpTravel=(path,record,distance)=>jumpHeightFeet(record,record.flownInches)===null?null:{ground:null,air:path,fall:{dropFeet:0,feetAt:fraction=>jumpHeightFeet(record,Math.min(flightEnd(record),record.flownInches+distance*fraction))}};
+// A Catalog jump (#37) changes height after each phase's movement, so a move is flown at one height: the one the
+// phases before `stamp` left it at, above the ground it will land on, which lies `drop` below its takeoff.
+export const catalogHeightFeet=(record,stamp,moved=false)=>catalogAltitude(record,stamp,moved)*FEET_PER_INCH;
+export const jumpTravel=(path,record,distance,stamp)=>isCatalogFlight(record)?{ground:null,air:path,fall:{dropFeet:record.drop*FEET_PER_INCH,feetAt:()=>catalogHeightFeet(record,stamp)}}:jumpHeightFeet(record,record.flownInches)===null?null:{ground:null,air:path,fall:{dropFeet:0,feetAt:fraction=>jumpHeightFeet(record,Math.min(flightEnd(record),record.flownInches+distance*fraction))}};
 /** A vault's step as travel in the air: `before` inches already flown, `distance` on this step. */
 // `heightAt(flown)`, when given, is how tall the vehicle stands that far into its vault (it turns as it flies).
 export const vaultTravel=(path,{inches,before,distance,heightAt=null})=>({ground:null,air:path,fall:{dropFeet:0,feetAt:fraction=>vaultHeightFeet(inches,before+distance*fraction),...(heightAt?{heightAt:fraction=>heightAt(before+distance*fraction)}:{})}});

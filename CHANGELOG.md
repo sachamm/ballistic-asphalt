@@ -2,6 +2,14 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New optional rule for the GM: jumps from Uncle Albert's Catalog from Hell
+  (pp. 150-154). It is off by default and is listed in the settings once the
+  world allows that book. When on, a ramp takes some speed and gives a climb,
+  the vehicle rises and falls phase by phase, and the landing's damage and
+  hazard come from how fast it is falling and how it is pitched. Classic's
+  jump stays the default, and a jump already in the air finishes under the
+  rules it took off with. Falls and drops over an edge still use Classic.
+
 - A sheet with an unsaved change now closes when its record is deleted. It
   used to stay on screen, and its Close button did nothing until the page
   was reloaded.

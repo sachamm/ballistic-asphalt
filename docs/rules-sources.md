@@ -2437,9 +2437,9 @@ fall table above stay the default. The source is Uncle Albert's Catalog From
 Hell (1992), pp. 150-154, publication `catalog-from-hell-1992`. Every number
 was read from the page images, because the text layer loses fractions.
 
-This first part is pure rules in `module/rules/catalog-flight.mjs`, tested in
-`tests/catalog-flight.test.mjs`. Nothing in play uses them yet, no setting is
-registered and saved worlds are unchanged.
+The pure rules are in `module/rules/catalog-flight.mjs`, tested in
+`tests/catalog-flight.test.mjs`. Jumps use them in play (see "Catalog From Hell
+jumps in play" below); falls and drops over an edge do not yet.
 
 What the pages give, in our words:
 
@@ -2509,6 +2509,82 @@ rocket boosters, drag chutes and parachutes used in the air; boats and
 aquabikes; hovercraft; aircraft and helicopters; trailers (the hazard takes a
 trailer flag, but no trailer exists to set it); snowmobiles; ramplate heights.
 Vehicle heights by body (p. 154) are separate work under #37.
+
+## Catalog From Hell jumps in play, December 25, 2026
+
+The GM's world setting "Jumps from Catalog from Hell (1992) (optional rule)"
+(`catalogJumps`, off by default) turns the rule set on for jumps (#37). It is
+listed only while the world allows that publication, and it changes nothing
+unless both are on. Code: `module/rules/catalog-airborne.mjs` (the flight
+record) and `module/services/catalog-jumps.mjs` (setting, takeoff, landing),
+tested in `tests/catalog-jumps.test.mjs`. Not run in live Foundry; the steps
+are on #186.
+
+- **Which rules a jump uses.** A takeoff is recorded under the rules the world
+  uses at that moment, and the flight record carries the mark
+  (`rules: "catalog-from-hell-1992"`). A record with no mark is a Classic
+  jump. The landing follows the record, so a jump in the air when the GM
+  changes the setting finishes under the rules it took off with.
+- **Takeoff (p. 153).** One write saves the record and the speed the ramp
+  leaves the vehicle. The GM enters the ramp angle, which must be one of the
+  chart's (15, 30, 45, or 60, 75, 90 for a built-up ramp), and how far the
+  ground the vehicle will land on lies below the top of the ramp. A jump that
+  never rises to higher ground is refused: it would meet the face of it.
+- **Flight (p. 151).** The vehicle moves straight each phase and changes height
+  after its movement. Other vehicles, people and solid Regions are met only
+  where its height meets theirs. It cannot maneuver or change speed, and its
+  fire takes Classic's -2 for a vehicle in the air (the later book gives no
+  other number).
+- **Landing (p. 152).** When its landing phase's movement is done, the GM
+  chooses the slope of the landing ground and resolves it. The collision speed
+  and its dice, the hazard, and what it lands on come from the pure rules. A
+  wheels-down landing is divided among the wheel positions; past 45 degrees
+  the leading end takes it; past 60 the vehicle also goes onto its top, takes
+  a sideswipe's damage at its speed, is marked upside down and loses control
+  on crash table 1 at the landing hazard's difficulty. The damage is queued
+  for phase end like any hit, and the control result is written with the
+  removal of the flight record. The landing's id is saved with the encounter,
+  so resolving again rolls and queues nothing twice. A landing below the
+  takeoff lowers the counter's saved elevation as a fall's does.
+
+Readings taken in play (ours, for Sacha to confirm):
+
+9. The phase a vehicle leaves the ramp in is the first phase of its flight:
+   it finishes that phase's movement in the air and then climbs. The page's
+   example counts from the phase the car leaves.
+10. The landing dice are multiplied by the vehicle's weight modifier, as when
+    it hits something fixed (reading 8). Classic's fall, by Sacha's ruling of
+    2026-12-23, uses no weight modifier; the later book says "collision
+    damage" and "roll the damage normally", which we read as the usual
+    collision arithmetic.
+11. A wheel position is a corner the tires name, so two tires at one corner
+    share its part. A part goes to the tires there in order; what they cannot
+    take goes on to the underbody, as in Sacha's ruling for Classic falls.
+    Solid tires are not exempt: the later book does not say so.
+12. A landing on the leading end puts the damage on the front, or on the back
+    when reversing. A lightweight frame's extra damage applies there and on
+    the top, not to damage placed on tires.
+13. Onto its top: the sideswipe is at a quarter of its speed, rounded up to
+    5 mph, as a sideswipe with something fixed; "roll on Crash Table 1" is a
+    lost control roll on that table at the landing hazard's difficulty.
+14. Heavy-duty shocks take their 1 off the hazard where the control roll is
+    made, as for any hazard, and not on a landing that goes onto its top.
+15. "Lands at an odd angle" is read as: a crash is carrying the vehicle along
+    a heading other than the one its counter points.
+16. Water is read from the water Regions under the counter where it lands.
+17. The vehicle's height is constant through a phase's movement and changes
+    at once after it, as the page orders it. Something it steps down through
+    between phases is met only if it is still there on the next move or at
+    the landing.
+
+Not built yet, and said so on the sheet: difficulty taken in the air is rolled
+when it happens, as in Classic, instead of being added to the landing's single
+hazard; the landing does not turn the vehicle to its counter's heading; a
+landing with some wheels over an edge does not start a new fall by itself;
+long ramps do not change speed; and the list above under "Not built". Falls
+and drops over an edge still use Classic's fall table whatever the setting
+says: the edge rule (more than half the wheel positions) and falling by phase
+are the next part.
 
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 
