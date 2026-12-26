@@ -8,7 +8,7 @@ import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mj
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,wheelProfile,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
 import {FRONT_SLICK_REFUSAL,dragsterEnginePosition,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
-import {FLATBED_BOX_ARMOR,isCarTrailer,isFlatbedTrailer,isMiniTrailer,trailerTurretCapacity} from "./car-trailers.mjs";
+import {FLATBED_BOX_ARMOR,isCarTrailer,isFlatbedTrailer,isMiniTrailer,trailerArmorPlaces,trailerTurretCapacity} from "./car-trailers.mjs";
 import {BUS_NEEDS_TRUCK_PLANT,TRUCK_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,isBusBody,isOversizedBody,isTruckCab,isTruckPlant,truckArmorRate} from "./oversized.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
@@ -62,8 +62,8 @@ function vehicleMetalTotal(armor,metal,body) {
   return bodyFacings(body).reduce((sum,facing)=>sum+armorFacingPoints(armor,metal,facing,"metal"),0);
 }
 
-function bodyTurretCapacity(body) {
-  if(isCarTrailer(body))return trailerTurretCapacity(body);
+function bodyTurretCapacity(body,conversion="") {
+  if(isCarTrailer(body))return trailerTurretCapacity(body,conversion);
   if(isOversizedBody(body))return 4;
   if(body==="van")return 3;
   if(["subcompact","trikeLight"].includes(body)||body.startsWith("cycle"))return 0;
@@ -282,6 +282,7 @@ export function armorPlan(design,armor={},{metal=null,legacy=false}={}) {
     const plastic=armorFacingPoints(armor,metal,facing,"plastic");
     const metalPoints=armorFacingPoints(armor,metal,facing,"metal");
     if(cycle&&!["front","rear"].includes(facing)&&(plastic>0||metalPoints>0))throw new Error("Cycles use front and rear armor facings only.");
+    if(isCarTrailer(body)&&!trailerArmorPlaces(body,design?.trailerConversion).includes(facing)&&(plastic>0||metalPoints>0))throw new Error(isFlatbedTrailer(body)?"A flatbed trailer is armored underneath only.":"A dumper trailer has no top to armor.");
     facings[facing]={plastic,metal:metalPoints};
   }
   return {recorded:true,origin:legacy?"legacy-current":"first-build",body,armorType,metalFinish:sectionMetalFinish(design,"body"),facings};
@@ -353,6 +354,7 @@ export function armorPurchaseQuote({design,facing,layer="plastic",points,current
     ?(armorType===undefined?"metal":choice(armorType,["metal"],"armor type"))
     :choice(armorType??design.armorType??"plastic",Object.keys(ARMOR),"armor type");
   if(body.startsWith("cycle")&&!["front","rear"].includes(facing))throw new Error("Cycles use front and rear armor facings only.");
+  if(isCarTrailer(body)&&!trailerArmorPlaces(body,design?.trailerConversion).includes(facing))throw new Error(isFlatbedTrailer(body)?"A flatbed trailer is armored underneath only.":"A dumper trailer has no top to armor.");
   if(layer==="plastic"&&resolvedArmorType!==(design.armorType??"plastic"))throw new Error("Plastic armor additions must match the vehicle's installed armor material.");
   finite(points,"Armor modification points",{min:1,integer:true});
   finite(currentArmor,"Current facing armor",{min:0,integer:true});
@@ -656,7 +658,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     if(kind==="cycleBlades"&&!cycle)throw new Error("Cycle blades can only be installed on cycles.");
     if(kind==="jettisonJoining"&&(!cycle||!design.sidecar))throw new Error("A sidecar jettison joining requires a cycle with an attached sidecar.");
     if(rocketPlatform(data)){if(data.popUp)throw new Error("A rocket platform cannot be a pop-up turret.");if(finite(data.capacity,"Rocket platform capacity",{min:1,integer:true})>bodyPlatformCapacity(body))throw new Error("Rocket platform capacity exceeds this body profile.");}
-    else if(kind==="turret"&&finite(data.capacity,"Turret capacity",{min:1,integer:true})>bodyTurretCapacity(body))throw new Error("Turret capacity exceeds this body profile.");
+    else if(kind==="turret"&&finite(data.capacity,"Turret capacity",{min:1,integer:true})>bodyTurretCapacity(body,design?.trailerConversion))throw new Error("Turret capacity exceeds this body profile.");
     base=roundCurrency(finite(data.cost,"Accessory purchase price",{min:Number.EPSILON}));
   }
   if(kind!=="tire") {

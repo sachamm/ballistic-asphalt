@@ -176,6 +176,7 @@ export function towingManeuverRefusal({towing=false,hitchArmor=0,kind="straight"
 export function towingCollisionWeight({type,towWeight,trailerWeight,struck="tow"}) {
   const normalized=type==="head-on"?"headOn":type==="rear-end"?"rearEnd":type==="t-bone"?"tBone":type;
   choice(normalized,["headOn","rearEnd","tBone","sideswipe"],"collision type");
+  choice(struck,["tow","trailer"],"struck counter");
   finite(towWeight,"Towing weight",{min:0});finite(trailerWeight,"Trailer weight",{min:0});
   if(normalized==="headOn"||normalized==="rearEnd")return towWeight+trailerWeight;
   return struck==="trailer"?trailerWeight:towWeight;

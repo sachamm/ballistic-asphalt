@@ -3,10 +3,11 @@ import {cornerMounts} from "./corner-mounts.mjs";
 import {isBusBody,isTruckCab,TRUCKS_OFFERED} from "./oversized.mjs";
 import {isLongBody,purchaseMounts,tallBed} from "./armor-locations.mjs";
 import {isDragster,dragsterTurretBlockedEnd,dragsterTurretBlockedMessage} from "./drag-racing.mjs";
-import {isLongCarTrailer,isVanTrailer} from "./car-trailers.mjs";
+import {isCarTrailer,isLongCarTrailer,isVanTrailer,trailerTurretCapacity} from "./car-trailers.mjs";
 import {HOVER_TURRET_CAPACITY,isHoverBody,isOversizedHover,hoverTurretRearBlocked} from "./hovercraft.mjs";
 import {isRacingBody} from "./vehicles.mjs";
-export function turretCapacity(body) {
+export function turretCapacity(body,conversion="") {
+  if(isCarTrailer(body))return trailerTurretCapacity(body,conversion);
   if(isHoverBody(body))return HOVER_TURRET_CAPACITY[body];
   if(!body||body.startsWith("cycle")||["subcompact","trikeLight"].includes(body))return 0;
   if(isBusBody(body)||isTruckCab(body))return 4;

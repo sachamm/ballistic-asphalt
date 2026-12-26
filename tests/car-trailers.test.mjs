@@ -30,11 +30,11 @@ import {bodyFacings,isLongBody,LONG_FACINGS} from "../module/rules/armor-locatio
 import {counterSize,wheelPositions} from "../module/rules/vehicles.mjs";
 import {targetSizeModifier} from "../module/rules/target-size.mjs";
 import {bodyHeightFeet,LOW_HEIGHT_FT} from "../module/rules/vehicle-heights.mjs";
-import {BACK_TURRET,turretBlockedEnd,turretBlockedMessage,vehiclePurchaseMounts} from "../module/rules/turrets.mjs";
+import {BACK_TURRET,turretBlockedEnd,turretBlockedMessage,turretCapacity,vehiclePurchaseMounts} from "../module/rules/turrets.mjs";
 import {tireSize} from "../module/rules/tire-fit.mjs";
 import {isSmallWheel} from "../module/rules/drag-racing.mjs";
 import {planVehicleMove} from "../module/rules/move-plan.mjs";
-import {bedBoxArmorPlan,bedBoxArmorPurchaseQuote,tireUnitProfile} from "../module/rules/purchases.mjs";
+import {armorPurchaseQuote,bedBoxArmorPlan,bedBoxArmorPurchaseQuote,partPurchaseQuote,tireUnitProfile} from "../module/rules/purchases.mjs";
 import {facingArmorRepair,repairableArmorTargets} from "../module/rules/armor-repair.mjs";
 import {armorRemovalPlan} from "../module/rules/armor-removal.mjs";
 import {armorTypeChangePlan,metalUnit,plasticUnit} from "../module/rules/armor-type-change.mjs";
@@ -506,4 +506,29 @@ test("pure rules regressions: move-plan caps, skidFishtail readiness, flatbed ar
   const bigGunWithCA={_id:"w-ca",type:"weapon",system:{...structuredClone(PRESETS.gun.system),mount:"rear",spaces:4,componentArmor:{value:10,max:10}}};
   const overCABox=construction(flatbedDesign("trailer10Flatbed",{crew:0,bedBox:true,items:[bigGunWithCA]}));
   assert.ok(overCABox.errors.some(e=>e.includes(`at most ${FLATBED_BOX_SPACES} spaces`)));
+
+  // Review P2 #1: turretCapacity() returns Compendium p. 59 caps for car trailers (and 0 for mini/flatbeds/dumpers).
+  assert.equal(turretCapacity("trailerMini"),0);
+  assert.equal(turretCapacity("trailer10Flatbed"),0);
+  assert.equal(turretCapacity("trailer6Van"),1);
+  assert.equal(turretCapacity("trailer10Van"),2);
+  assert.equal(turretCapacity("trailer15Van"),3);
+  assert.equal(turretCapacity("trailer20Van"),4);
+  assert.equal(turretCapacity("trailer30Van"),4);
+  assert.equal(turretCapacity("trailer20Van","dumper"),0);
+
+  // Review P2 #2: purchases reject turrets on dumpers and reject body armor quotes outside trailerArmorPlaces.
+  const dumperDesign=vanTrailerDesign("trailer20Van",{crew:0,trailerConversion:"dumper"});
+  const turretItem={_id:"t-dump",type:"component",system:{...structuredClone(PRESETS.turret2.system),capacity:1}};
+  assert.throws(()=>partPurchaseQuote(turretItem,{design:dumperDesign}),/Turret capacity exceeds/);
+  assert.throws(()=>armorPurchaseQuote({design:dumperDesign,facing:"top",points:2}),/no top to armor/);
+  assert.throws(()=>armorPurchaseQuote({design:flatbedDesign("trailer10Flatbed",{crew:0}),facing:"front",points:2}),/armored underneath only/);
+  assert.equal(armorPurchaseQuote({design:flatbedDesign("trailer10Flatbed",{crew:0}),facing:"underbody",points:2}).points,2);
+
+  // Review P3s: struck validation, default wheelPositions for trailers, single-turret message on 15' van, no hitch emitted on trailers.
+  assert.throws(()=>towingCollisionWeight({type:"t-bone",towWeight:4000,trailerWeight:2000,struck:"bad"}),/struck counter/);
+  assert.equal(wheelPositions({body:"trailer25Van"}).length,8);
+  const twoTurretsOn15=[{_id:"t1",type:"component",system:{...structuredClone(PRESETS.turret2.system),capacity:1}},{_id:"t2",type:"component",system:{...structuredClone(PRESETS.turret2.system),capacity:1}}];
+  assert.ok(construction(vanTrailerDesign("trailer15Van",{crew:0,items:twoTurretsOn15})).errors.some(e=>e.includes("one installed turret")));
+  assert.equal("hitch" in construction(vanTrailerDesign("trailer6Van",{crew:0,hitch:"light"})),false);
 });
