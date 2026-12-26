@@ -223,7 +223,9 @@ sheet presentation only, since clients can receive the underlying records.
 Use the usual turret target. One status point records whether the imitation is still
 there. The first damaging hit removes it from view along with its ports. The guns stay
 on the equipment list for bookkeeping. Even simultaneous shots at the same decoy
-leave the roof intact. See `tests/fake-turret.test.mjs`.
+leave the roof intact. Enemy fire still causes the usual handling hazard (Classic,
+printed p. 15). A grouped volley uses its combined damage once. See
+`tests/fake-turret.test.mjs`.
 
 ## Fake weapon
 

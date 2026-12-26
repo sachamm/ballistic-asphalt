@@ -162,9 +162,50 @@ test("a removed target cannot stall the queue or redirect the hit",async()=>{
   const roof=structuredClone(car.system.armor.top);
   await shoot();
   decoy.system.location="cargo";
+  const before=car.system.handling;
   assert.match(await phases(1),/no longer present/);
+  assert.equal(car.system.handling,before);
   assert.equal(saved.pending.length,0);
   assert.equal(decoy.system.durability.value,1);
+  assert.deepEqual(car.system.armor.top,roof);
+});
+
+test("ten points against a fake turret cost D3 even though the roof takes nothing",async()=>{
+  const {car,decoy,shoot}=await setup();
+  const roof=structuredClone(car.system.armor.top),before=car.system.handling;
+  await shoot();
+  saved.pending[0].amount=10;
+  await phases(1);
+  assert.equal(car.system.handling,before-3);
+  assert.equal(decoy.system.durability.value,0);
+  assert.deepEqual(car.system.armor.top,roof);
+});
+
+test("a grouped hit applies the shared hazard once after a cancelled control save",async()=>{
+  const {car,decoy,shoot}=await setup();
+  const roof=structuredClone(car.system.armor.top),before=car.system.handling;
+  await shoot();
+  const hit=saved.pending[0];
+  Object.assign(hit,{amount:3,controlAmount:0});
+  saved.pending.push({...hit,controlAmount:6});
+  const update=car.update;
+  let losses=0;
+  car.update=async function(patch,...args){
+    if(patch.items?.some(item=>item._id===decoy.id))losses++;
+    if("system.handling" in patch)return undefined;
+    return update.call(this,patch,...args);
+  };
+  await assert.rejects(phases(1),/cancelled/);
+  assert.equal(car.system.handling,before);
+  assert.equal(decoy.system.durability.value,0);
+  assert.equal(saved.pending.length,1);
+  car.update=async function(patch,...args){
+    if(patch.items?.some(item=>item._id===decoy.id))losses++;
+    return update.call(this,patch,...args);
+  };
+  await phases(1);
+  assert.equal(car.system.handling,before-2);
+  assert.equal(losses,1);
   assert.deepEqual(car.system.armor.top,roof);
 });
 
