@@ -44,8 +44,8 @@ test("bumper spikes are limited to one armored front or rear set and exclude a r
   assert.deepEqual(spikeErrors({body:"midsize",armor:{front:10}},[spikes("rear")]),["Bumper spikes need armor on their facing."]);
   const ram={type:"component",system:{kind:"ramplate",mount:"front",durability:{value:1,max:1}}};
   // "In conjunction with" is applied to the whole vehicle, not only the same facing.
-  assert.deepEqual(spikeErrors(armored,[spikes("front"),ram]),["Bumper spikes cannot be combined with a reinforced ram face."]);
-  assert.deepEqual(spikeErrors(armored,[spikes("rear"),ram]),["Bumper spikes cannot be combined with a reinforced ram face."]);
+  assert.deepEqual(spikeErrors(armored,[spikes("front"),ram]),["Bumper spikes cannot be combined with a ram plate."]);
+  assert.deepEqual(spikeErrors(armored,[spikes("rear"),ram]),["Bumper spikes cannot be combined with a ram plate."]);
   // The decoy face is not a ramplate, and packed spares are not installed.
   assert.deepEqual(spikeErrors(armored,[spikes("front"),structuredClone(PRESETS.decoyRamplate)]),[]);
   assert.deepEqual(spikeErrors(armored,[spikes("front"),spikes("front",{location:"cargo"}),{...ram,system:{...ram.system,location:"cargo"}}]),[]);

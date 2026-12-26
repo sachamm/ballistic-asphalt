@@ -22,10 +22,10 @@ export function droppedFieldSize(data) {
 // smoke dispenser loaded with tear gas (Classic p. 33).
 export const droppedFieldKind=data=>data.kind==="smoke"&&data.gasLoad===true?"irritant":data.kind;
 export const AERO_KINDS=["spoiler","airdam"];
-export const CYCLE_AERO_REFUSAL="Cycles cannot carry aerodynamic stabilizers.";
+export const CYCLE_AERO_REFUSAL="Cycles cannot carry spoilers or air dams.";
 // How many of each stabilizer are installed (not cargo).
 export const aeroCounts=items=>Object.fromEntries(AERO_KINDS.map(kind=>[kind,items.map(item=>item.system??item).filter(data=>data.kind===kind&&data.location!=="cargo").reduce((total,data)=>total+(data.quantity??1),0)]));
-export const CUTTER_RAMPLATE_REFUSAL="A brush blade cannot be combined with a reinforced ram face.";
+export const CUTTER_RAMPLATE_REFUSAL="A brushcutter cannot be combined with a ram plate.";
 // Whether a brushcutter and a real ramplate are both installed (not cargo).
 export const cutterWithRamplate=items=>["brushcutter","ramplate"].every(kind=>items.some(item=>{const data=item.system??item;return data.kind===kind&&data.location!=="cargo";}));
 // Real and decoy ram faces both follow the front armor (Classic pp. 57-58).
@@ -34,7 +34,7 @@ export const RAM_FACE_KINDS=["ramplate","decoyRamplate"];
 // close inspection. A viewer who may not inspect the vehicle (neither its owner
 // nor the GM) sees every ram face, real or decoy, under one neutral name, so the
 // Item's chosen name and kind do not give the decoy away.
-export const CONCEALED_RAM_FACE_NAME="Ram face";
+export const CONCEALED_RAM_FACE_NAME="Ram plate";
 export const canInspectEquipment=(vehicle,user)=>Boolean(user&&(user.isGM||vehicle?.testUserPermission?.(user,"OWNER")));
 // Concealment concerns equipment on vehicles; other records show their Items as they are.
 export const equipmentInspector=(actor,user)=>actor?.type!=="vehicle"||canInspectEquipment(actor,user);

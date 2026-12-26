@@ -6,7 +6,7 @@ import {designFor} from "../module/services/gameplay.mjs";
 import {RAMPLATE_CONTACT_CASES} from "./fixtures/classic-2014-ramplate.mjs";
 beforeEach(resetGameplay);
 
-for(const participant of ["A","B"])for(const sample of RAMPLATE_CONTACT_CASES)test(`collision ramplate ${participant}: ${sample.name}`,async()=>{
+for(const participant of ["A","B"])for(const sample of RAMPLATE_CONTACT_CASES)test(`collision ram plate ${participant}: ${sample.name}`,async()=>{
   const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("Car A",p),b=vehicle("Car B",q);
   game.actors.push(p,q,a,b);
   const plated=participant==="A"?a:b;

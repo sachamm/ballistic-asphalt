@@ -65,7 +65,7 @@ test("equipment whose deletion is refused is not removed, and an actuator's whee
   // Removed, but the wheelguards cannot be recorded as raised: the removal stands and the report names them.
   car.deleteEmbeddedDocuments=remove;car.updateEmbeddedDocuments=async()=>[];
   const report=await command("removeEquipment",car,{itemId:actuator.id});
-  assert.match(report,/ removed from Car\. But its wheelguards could not be recorded as raised \(the update was refused\): the GM raises them\.$/);
+  assert.match(report,/ removed from Car\. But its wheel guards could not be recorded as raised \(the update was refused\): the GM raises them\.$/);
   assert.equal(car.items.get(actuator.id),undefined);
 });
 
@@ -95,6 +95,6 @@ test("a salvaged actuator whose record is not saved still names the wheelguards 
   const actuator=car.items.find(item=>item.system.kind==="guardActuator");
   car.updateEmbeddedDocuments=async()=>[];car.update=async()=>undefined;
   const error=await failure(command("service",car,{operation:"salvage",target:actuator.id,person:m.id,tools:"basic"}));
-  assert.match(error.message,/ was taken off Car, but the service record could not be saved \(the update was refused\)\. .* the GM adds the part by hand\. Also, its wheelguards could not be recorded as raised \(the update was refused\): the GM raises them\.$/);
+  assert.match(error.message,/ was taken off Car, but the service record could not be saved \(the update was refused\)\. .* the GM adds the part by hand\. Also, its wheel guards could not be recorded as raised \(the update was refused\): the GM raises them\.$/);
   assert.equal(error.committed,true);assert.equal(car.items.get(actuator.id),undefined);
 });

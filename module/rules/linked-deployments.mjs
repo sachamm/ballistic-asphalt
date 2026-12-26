@@ -80,9 +80,9 @@ export function planLinkedDeployment(items,rootId,{design,encounterId,stamp,rais
   dependencies.push(dependency(item,guard?["guardMembers","guardOperation"]:["popUp","turretRaised","turretOperation"]));
   if(guard){
    const guards=wheelguardPair(items,data.guardMembers,design);
-   if(guards.some(guard=>guard.system.durability.value<=0))throw new Error("Replace the destroyed wheelguard before operating this link.");
-   if(guards.some(guard=>typeof guard.system.guardRaised!=="boolean"))throw new Error("Record both wheelguard positions before operating this link.");
-   if(guards.some(guard=>guardsById.has(identity(guard))))throw new Error("Selected actuators cannot share an assigned wheelguard.");
+   if(guards.some(guard=>guard.system.durability.value<=0))throw new Error("Replace the destroyed wheel guard before operating this link.");
+   if(guards.some(guard=>typeof guard.system.guardRaised!=="boolean"))throw new Error("Record both wheel guard positions before operating this link.");
+   if(guards.some(guard=>guardsById.has(identity(guard))))throw new Error("Selected actuators cannot share an assigned wheel guard.");
    if(guards.every(guard=>guard.system.guardRaised===raised))throw new Error("A linked guard pair is already in that position.");
    for(const guard of guards)guardsById.set(identity(guard),guard);
   }else{
