@@ -203,6 +203,8 @@ import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
 import {jammerOn,jammerPowered} from "../services/radar-jammer.mjs";
 import {jammerFitted,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
 import {ATAD,ATAD_KIND,IFF_KIND,atadWeapon,atadConnected,atadCost} from "../rules/automatic-targeting.mjs";
+import {ignitionRows} from "./remote-ignition.mjs";
+import {booster,boosterMounts,remaining} from "../rules/rocket-boosters.mjs";
 import {bumperTrigger,bumperSides,bumperWeapon} from "../rules/bumper-trigger.mjs";
 import {responseLink,responseTarget} from "../rules/gunner-response.mjs";
 import {isComputerGunner,gunnerWeapon,joinedWeapon,gunnerWeapons,gunnerOrder,gunnerFireRefusal,sharedSetRefusal,softwareFor,softwareModifier,softwareFitted,softwareGunner} from "../rules/computer-gunner.mjs";
@@ -625,6 +627,14 @@ function recordSheet(Base) {
         walkCycle: function(event,target) {return this._command("walkCycle",{targetUuid:game.user.targets.first()?.document.uuid,direction:target.dataset.direction});},
         stopPickUp: function() {return this._command("stopPickUp",{});},
         jumpFromVehicle: function() {return this._command("jumpFromVehicle",this._boardingInput());},
+        pairIgnition: function(event,target) {
+          const itemId=target.dataset.itemId;
+          return this._command("pairIgnition",{itemId,receiverUuid:this._input("ignitionPair_"+itemId)});
+        },
+        sendIgnition: function(event,target) {
+          const itemId=target.dataset.itemId;
+          return this._command("sendIgnition",{itemId,command:this._input("ignitionSignal_"+itemId)});
+        },
         startVehicle: function() {return this._command("startVehicle",this._boardingInput());},
         stopVehicle: function() {return this._command("stopVehicle",this._boardingInput());},
         campaignTransaction: function() {return this._command("campaignTransaction",{kind:this._input("transactionKind"),amount:this._input("transactionAmount",true),personalUse:this.element.querySelector('[data-input="personalUse"]').checked});},
@@ -739,6 +749,15 @@ function recordSheet(Base) {
             members:[...row.querySelectorAll("[data-web-member]:checked")].map(input=>input.value),
             deployments:[...row.querySelectorAll("[data-web-mechanism]")].filter(input=>input.value)
               .map(input=>({itemId:input.dataset.webMechanism,raised:input.value==="raise"}))});
+        },
+        configureRocket: function(event,target) {
+          const row=target.closest("[data-rocket]"),read=key=>row.querySelector("[data-rocket-"+key+"]").value;
+          return this._command("configureRocket",{itemId:target.dataset.itemId,weight:Number(read("weight")),
+            burn:Number(read("burn")),mount:read("mount"),podSide:read("pod")});
+        },
+        fireRockets: function(event,target) {
+          const ids=[...target.closest("[data-rockets]").querySelectorAll("[data-ignite]:checked")].map(input=>input.value);
+          return this._command("fireRockets",{person:this._input("firer"),ids});
         },
         connectBumper: function(event,target) {
           const row=target.closest("[data-bumper]");
@@ -2069,6 +2088,7 @@ function recordSheet(Base) {
     _moveInput() {const kind=this._input("maneuver");return movementInputPayload(kind,Object.fromEntries(movementNumberKeys(kind).map(key=>[key,this._input(key,true)])));}
     _boardingInput() {return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked};}
     _usesSceneTarget(action,payload) {
+      if(action==="sendIgnition")return true;
       if(action==="tipBed")return this.document?.type==="driver";
       if(["meleeAttack","personalAttack","fireTripod","usePortableExtinguisher","collision","cycleBladePass","door","jettisonWindShell","board","disembark","changeDriver","pickUpCycle","walkCycle","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
       if(action!=="attack"||payload.targetType==="ground")return false;
@@ -2341,6 +2361,13 @@ function recordSheet(Base) {
         ...(vehicle&&this._rulesSupported&&inspector?cycleControlsContext({sheetId:this.id,vehicle:document,items:document.items.contents,state,crew:document.system.crew.map(member=>game.actors.get(member.actorId)).filter(person=>person?.type==="driver")}):{}),
         areaSweep:vehicle&&this._rulesSupported&&inspector?areaSweepContext({sheetId:this.id,items:document.items.contents,system:document.system,state,inEncounter:active,labels:equipmentLabels}):null,
         vehicleLaunchers:vehicle&&inspector&&document.items.some(vehicleLauncherItem),
+        rockets:vehicle&&this._rulesSupported&&inspector?document.items.contents.filter(booster).map(item=>{
+          const {weight,rocketBurn,mount,podSide="",rocketSpent,durability}=item.system;
+          return {id:item.id,weight,burn:rocketBurn,mount,podSide,left:remaining(item),
+            available:!rocketSpent&&durability.value>0,edit:!document.system.initialized&&!state.active,
+            mounts:boosterMounts.map(value=>({value,selected:value===mount})),
+            pods:["","left","right","top"].map(value=>({value,label:value||"Body",selected:value===podSide}))};
+        }):[],
         bumpers:vehicle&&this._rulesSupported&&inspector?bumperRows(document):[],
         responseLinks:vehicle&&inspector?responseRows(document):[],
         autopilot:vehicle&&inspector?autopilotView(document,state):null,
@@ -2425,6 +2452,7 @@ function recordSheet(Base) {
         medicalResponsive:document.system.medical?.responsive??false,
         pickingUpCycle:state.active&&document.system.boarding?.action==="pickUpCycle",
         boardingPending:document.system.boarding?.encounter?`${document.system.boarding.action==="changeDriver"?"Taking the driver's seat":document.system.boarding.action==="pickUpCycle"?"Picking up a cycle":document.system.boarding.motion?document.system.boarding.motion+" wind shell":document.system.boarding.shell?(document.system.boarding.open?"Raising body shell":"Lowering body shell"):document.system.boarding.action}: ${state.active?Math.max(0,document.system.boarding.at-phaseStamp(state))+" phases remaining":"unfinished; a new encounter cancels the action"}`:null,
+        ignitionRows:this._rulesSupported?ignitionRows(document,game.actors,game.user,globalThis.canvas?.scene?.tokens?.contents):[],
         ignitionStatus:vehicle?(document.system.ignition.operation?.encounter?"Starting":document.system.ignition.running?"Running":"Switched off"):null,
         plantDrowned:vehicle?drownedText(document.items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo")?.system,game.time?.worldTime,secondsPerHour()):"",
         openDoors:vehicle&&!isFunnyCar(document.system.design.body)?["left","right"].filter(side=>document.system.doors[side]).join(", "):null,
