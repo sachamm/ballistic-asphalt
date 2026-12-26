@@ -1667,9 +1667,16 @@ function planPushes(token,pushes,state) {
     const ground=sweptPoses(shape.pose,preview);
     const met=vehicleMet({ground},shape,vehiclesNear(other,state).filter(candidate=>candidate.document.uuid!==token.uuid));
     if(met)throw new Error("The push reaches "+met.name+". Position the counters there and resolve that pair first.");
-    for(const entry of collisionRegionSources(other.parent,other))if(FIXED_OBSTACLE_KINDS.includes(entry.terrain?.kind)){
-      const obstacle=fixedObstacleRegion(other,entry.id);
-      if(obstacle&&ground.some(pose=>counterTouchesPolygon({...shape,pose},obstacle.points)))throw new Error("The push reaches "+obstacle.name+". Resolve that contact before moving farther.");
+    // A push starts clear of the obstacle. Sweep every surviving section
+    // rather than selecting a section in contact at the starting pose.
+    const entries=collisionRegionSources(other.parent,other).filter(entry=>FIXED_OBSTACLE_KINDS.includes(entry.terrain?.kind));
+    const {regions,unsupported:[problem]}=sceneTerrainRegions(entries,shape.scale);
+    if(problem)throw new Error(`${problem.name}: ${problem.reason}`);
+    for(const obstacle of regions) {
+      // As in ordinary travel, a counter can fit exactly between the lips.
+      const reaches=pose=>obstacle.section===undefined?counterTouchesPolygon({...shape,pose},obstacle.points):
+        polygonsOverlapInterior(counterCorners(pose,shape.length,shape.width),obstacle.points);
+      if(ground.some(reaches))throw new Error("The push reaches "+obstacle.name+". Resolve that contact before moving farther.");
     }
     return {other,source,patch,preview};
   });

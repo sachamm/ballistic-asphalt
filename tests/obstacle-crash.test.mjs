@@ -106,6 +106,15 @@ test("a ram through an arena wall finishes its move and a later car can use the 
   assert.equal(next.car.system.speed,40);
 });
 
+test("a northbound ram widens an earlier diagonal cut at the front face",async()=>{
+  const {counter,move}=await moving();
+  const barrier=region("Outer wall",{kind:"fixedObstacle",wall:"heavy",dp:3,breaches:[{x:200,y:460,width:50,angle:Math.PI/4}]},0,440,600,20);
+  const report=await move(1,owner);
+  assert.match(report,/continues 0.6 in/);
+  assert.equal(terrainOf(barrier).breaches[1].x,175);
+  assert.equal(counter.y,400);
+});
+
 test("a double breach widens a centred quarter-inch gap on both sides of the car",async()=>{
   const {counter,move}=await moving();
   const barrier=region("Outer wall",{kind:"fixedObstacle",wall:"heavy",dp:3,breaches:[{x:175,y:460,width:25,angle:0}]},0,440,600,20);

@@ -21,11 +21,14 @@ export function readBreaches(entries) {
 
 // The point on the closest face and its direction. A blast inside the
 // outline opens the nearest face, a blast outside uses its point of contact.
-function nearest(points,p) {
+function nearest(points,p,faceAngle=undefined) {
+  // While widening a gap the closest boundary can be a sloped cut
+  // through the wall. Only edges on the struck face can anchor the ram.
+  const depth=faceAngle===undefined?null:q=>(q.x-p.x)*Math.cos(faceAngle)+(q.y-p.y)*Math.sin(faceAngle);
   let best=null;
   for(let i=0;i<points.length;i++) {
     const a=points[i],b=points[(i+1)%points.length],dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;
-    if(!l)continue;
+    if(!l||depth&&(Math.abs(depth(a))>EPS||Math.abs(depth(b))>EPS))continue;
     const q=mix(a,b,Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l)));
     const gap=distance(p,q);
     if(!best||gap<best.gap)best={...q,angle:Math.atan2(dy,dx),index:i,gap};
@@ -88,9 +91,10 @@ export function wallOpening(points,point,scale,{through=false,heading=null,centr
       y=centre.y+t*dy;
     }
   }
-  const axis=openingAxis(points,through?nearest(points,{x,y}):face,angle);
+  const faceAngle=through&&normal?Math.atan2(normal.y,normal.x):undefined;
+  const axis=openingAxis(points,through?nearest(points,{x,y},faceAngle)??face:face,angle);
   return {x:x*scale,y:y*scale,angle:axis,width:scale*(through?0.5:0.25),
-    ...(through&&normal?{faceAngle:Math.atan2(normal.y,normal.x)}:{})};
+    ...(faceAngle===undefined?{}:{faceAngle})};
 }
 
 // Split a simple polygon at a line. Insert crossing vertices in boundary
@@ -135,13 +139,9 @@ export function wallSections(points,breaches) {
     // A parallel return behind it must stay intact.
     const widening=cut.faceAngle!==undefined;
     for(const piece of [...solid]) {
-      const edgePoint=nearest(piece,cut),inside=pointInPolygon(cut,piece);
-      if(!inside&&edgePoint.gap>EPS) {
-        if(!widening||Math.abs(across(edgePoint))>=width/2-EPS)continue;
-        const depth=(edgePoint.x-x)*Math.cos(cut.faceAngle)+(edgePoint.y-y)*Math.sin(cut.faceAngle);
-        if(Math.abs(depth)>EPS)continue;
-      }
-      const anchor=inside?cut:edgePoint;
+      const anchor=!widening&&pointInPolygon(cut,piece)?cut:nearest(piece,cut,cut.faceAngle);
+      if(!anchor||Math.abs(across(anchor))>=width/2-EPS)continue;
+      if(!widening&&anchor!==cut&&anchor.gap>EPS)continue;
       const touches=part=>pointInPolygon(anchor,part)||nearest(part,anchor).gap<EPS;
       let middle=solid.splice(solid.indexOf(piece),1)[0];
       for(const edge of [-width/2,width/2]) {

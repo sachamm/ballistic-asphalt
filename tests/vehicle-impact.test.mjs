@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,token,command,scene,saved} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {registerGameplay,serialGM,collisionPreview} from "../module/services/gameplay.mjs";
 import {createTripMass} from "../module/rules/trip-mass.mjs";
 import {interiorDamage} from "../module/rules/combat.mjs";
@@ -183,6 +183,22 @@ test("a stationary target gets no empty speed update, a cancelled real update st
   b.y+=10;
   await assert.rejects(collision(a,b),/interrupted/);
   assert.equal(saved.collisionContacts[0].status,"applying");
+});
+
+for(const x of [50,500,175])test(`a head-on push checks the swept path against both sides of a wall gap at x=${x}`,async()=>{
+  const a=car("A",150,500),b=car("B",150,400,180);
+  const wall=new RegionDocument(),terrain={kind:"fixedObstacle",wall:"heavy",dp:80,breaches:[{x,y:370,angle:0,width:50}]};
+  Object.assign(wall.source,{name:"Wall",shapes:[{type:"rectangle",x:0,y:350,width:600,height:20,rotation:0,anchorX:0,anchorY:0,hole:false,gridBased:false}],flags:{"ballistic-asphalt":{terrain}}});
+  scene.regions.push(wall);
+  await start();running(a,40);running(b,0);
+  await collision(a,b);
+  if(x===175) {
+    await advance(a,0.5);
+    assert.equal(b.y,350);
+  } else {
+    await assert.rejects(advance(a,0.5),/The push reaches Wall/);
+    assert.deepEqual([a.y,b.y],[500,400]);
+  }
 });
 
 test("an unsaved push reports the committed movement without replaying it",async()=>{
