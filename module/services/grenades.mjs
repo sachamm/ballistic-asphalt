@@ -133,13 +133,13 @@ async function aimOnFoot(actor,payload,state,user,deps,check) {
 export async function throwGrenade(actor,payload,state,user,deps) {
   if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))return throwFromVehicle(actor,payload,state,user,deps);
   const {checked:item,token,scene,origin,target,placed,modifiers,lit}=await aimOnFoot(actor,payload,state,user,deps,()=>ready(actor,payload.itemId));
-  const schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse:item.system.grenadeFuse??"timer",placed});
+  const fuse=item.system.grenadeFuse??"timer",schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse,placed});
   const lp=limpetMineItem(item)?limpetProfile(item):null;
-  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,...levelRecord(token),type:item.system.grenadeType,fuse:item.system.grenadeFuse??"timer",...(lp?.fireModifier?{fireModifier:lp.fireModifier,burnDuration:lp.burnDuration}:{}),origin,target,placed,modifiers,...schedule,status:"flying"};
+  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,...(fuse==="radio"?{radioOwner:actor.uuid}:{}),scene:scene.id,...levelRecord(token),type:item.system.grenadeType,fuse,...(lp?.fireModifier?{fireModifier:lp.fireModifier,burnDuration:lp.burnDuration}:{}),origin,target,placed,modifiers,...schedule,status:"flying"};
   await spendGrenade(actor,item,`${state.id}:${state.turn}`,{"system.pedestrian.pace":"stationary"});
   state.grenades=[...(state.grenades??[]),grenade];await saveFlight(()=>deps.saveEncounter(state),actor.name,`${item.name} was thrown`);
   const reports=await resolveGrenades(state,deps);await saveFlight(()=>deps.saveEncounter(state),actor.name,`${item.name} was ${placed?"placed":"thrown"}`,"what it did next");
-  return `${actor.name}: ${item.name} ${placed?"placed without a landing roll":"thrown; landing roll in five phases"}${placed?"":grenadeLightNote(lit)}; ${grenade.fuse==="impact"?"impact fuse":`${item.system.grenadeDelay??1}-second timer`}. ${reports.join("; ")}`;
+  return `${actor.name}: ${item.name} ${placed?"placed without a landing roll":"thrown; landing roll in five phases"}${placed?"":grenadeLightNote(lit)}; ${grenade.fuse==="impact"?"impact fuse":grenade.fuse==="radio"?"radio trigger":`${item.system.grenadeDelay??1}-second timer`}. ${reports.join("; ")}`;
 }
 // A person on foot may pick up a live timed grenade in reach and throw it with
 // one action (Sacha, 2026-12-23): no roll to pick it up, a normal throw, and
@@ -209,10 +209,10 @@ async function throwFromVehicle(actor,payload,state,user,deps) {
   const {checked:item,carrier,token,scene,origin,target,plan,modifiers,airborne,lit}=await aimFromVehicle(actor,payload,state,user,deps,()=>ready(actor,payload.itemId));
   const fuse=item.system.grenadeFuse??"timer",schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse,placed:false});
   const lp=limpetMineItem(item)?limpetProfile(item):null;
-  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,vehicle:carrier.uuid,fromVehicle:true,scene:scene.id,...levelRecord(token),type:item.system.grenadeType,fuse,...(lp?.fireModifier?{fireModifier:lp.fireModifier,burnDuration:lp.burnDuration}:{}),origin,target,placed:false,modifiers,...schedule,status:"flying"};
+  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,...(fuse==="radio"?{radioOwner:actor.uuid}:{}),vehicle:carrier.uuid,fromVehicle:true,scene:scene.id,...levelRecord(token),type:item.system.grenadeType,fuse,...(lp?.fireModifier?{fireModifier:lp.fireModifier,burnDuration:lp.burnDuration}:{}),origin,target,placed:false,modifiers,...schedule,status:"flying"};
   await spendGrenade(actor,item,`${state.id}:${state.turn}`);
   state.grenades=[...(state.grenades??[]),grenade];await saveFlight(()=>deps.saveEncounter(state),actor.name,`${item.name} was thrown`);
-  return `${actor.name}: ${item.name} thrown from ${carrier.name}${plan.moving?" (moving vehicle -2)":""}${airborne?" (airborne -2)":""}${grenadeLightNote(lit)}; landing roll in five phases; ${fuse==="impact"?"impact fuse":`${item.system.grenadeDelay??1}-second timer`}.`;
+  return `${actor.name}: ${item.name} thrown from ${carrier.name}${plan.moving?" (moving vehicle -2)":""}${airborne?" (airborne -2)":""}${grenadeLightNote(lit)}; landing roll in five phases; ${fuse==="impact"?"impact fuse":fuse==="radio"?"radio trigger":`${item.system.grenadeDelay??1}-second timer`}.`;
 }
 // A live timed grenade dropped inside a vehicle (Classic p. 35, natural 2 or 3)
 // may be grabbed and thrown out by one of its occupants before its timer runs
@@ -235,6 +235,9 @@ export async function throwOutGrenade(actor,payload,state,user,deps) {
     for(const key of Object.keys(grenade))delete grenade[key];
     Object.assign(grenade,before);
     throw Object.assign(reasonedError(error,reason=>`${actor.name}: the action is used, but throwing the grenade out was not saved (${reason}). The grenade is still recorded inside ${carrier.name} with its timer running: do not repeat the action; the GM moves or resolves it by hand.`),{committed:true});
+  }
+  if(grenade.fuse==="radio") {
+    return `${actor.name}: grabbed the ${grenade.type} grenade inside ${carrier.name} and threw it out${plan.moving?" (moving vehicle -2)":""}${airborne?" (airborne -2)":""}${grenadeLightNote(lit)}; landing roll in five phases; radio trigger remains live.`;
   }
   const left=grenade.detonatesAt-now;
   return `${actor.name}: grabbed the ${grenade.type} grenade inside ${carrier.name} and threw it out${plan.moving?" (moving vehicle -2)":""}${airborne?" (airborne -2)":""}${grenadeLightNote(lit)}; landing roll in five phases; its timer keeps running${left<GRENADE_FLIGHT_PHASES?` and runs out before it lands, so it comes down and goes off at the end of ${left===0?"this phase":`the phase ${left} phase${left===1?"":"s"} from now`}`:""}.`;
@@ -282,7 +285,7 @@ export async function finishGrenadeSetting(actor,operation) {
   let report,set=null;
   try {
     if(!controlsAvailable(actor.system))throw new Error("unfinished timer setting interrupted");
-    const item=ready(actor,operation.item);if(item.system.grenadeFuse==="impact"||item.system.grenadeDelay!==operation.previous)throw new Error("the grenade fuse changed");
+    const item=ready(actor,operation.item);if(item.system.grenadeFuse!=="timer"||item.system.grenadeDelay!==operation.previous)throw new Error("the grenade fuse changed");
     set=item;report=`${actor.name}: timer now ${operation.delay} seconds; grenade remains inactive.`;
   }catch(error){report=`${actor.name}: timer setting cancelled; ${error.message}.`;}
   // The new timer and the finished operation in one update of the character, read back (#35). Unsaved, the setting is still recorded
@@ -318,7 +321,7 @@ async function land(grenade,scene,deps,salvoRolls=null) {
     if(profile.disaster) {
       const carrier=scene.tokens.contents.find(token=>token.actor?.uuid===grenade.vehicle),pose=carrier?deps.tokenPose(carrier).pose:grenade.origin;
       grenade.position={x:pose.x,y:pose.y};grenade.insideVehicle=grenade.vehicle;grenade.status="landed";grenade.landingReport=`landing natural ${attack.total}, dropped inside the throwing vehicle`;
-      return `${grenade.type} grenade: ${grenade.landingReport}; ${grenade.fuse==="impact"?"its impact fuse sets it off at once":"an occupant may throw it out before its timer runs out"}.`;
+      return `${grenade.type} grenade: ${grenade.landingReport}; ${grenade.fuse==="impact"?"its impact fuse sets it off at once":grenade.fuse==="radio"?"an occupant may throw it out before it is triggered by radio":"an occupant may throw it out before its timer runs out"}.`;
     }
     if(!profile.exact) {
       const strayed=await rollDeviation(deps.roll,profile);
@@ -723,6 +726,15 @@ function followHolder(grenade,scene,state,deps) {
   delete grenade.level;delete grenade.elevation;Object.assign(grenade,levelRecord(token));
   return "";
 }
+export async function detonateRadioGrenade(grenade,scene,state,deps) {
+  const queued=state.pending.length;
+  const report=await detonate(grenade,scene,state,deps);
+  noteQueued(grenadeSource(grenade),state.pending.slice(queued));
+  state.grenades=(state.grenades??[]).filter(entry=>entry.id!==grenade.id);
+  state.grenadeHistory=[...(state.grenadeHistory??[]),{...grenade,completedAt:phaseStamp(state)}].slice(-50);
+  return report;
+}
+
 export async function resolveGrenades(state,deps,{endPhase=false}={}) {
   const reports=[],completed=new Set(),salvoRolls=new Map();
   for(const entry of [...(state.grenadeHistory??[]),...(state.grenades??[])]) {

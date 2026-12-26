@@ -73,7 +73,7 @@ The Compendium page lists what each of these needs.
 | Foils for trucks, buses and trailers | Fitting, armor, aimed hits and maneuver benefit on buses. Other bodies retain their #28 gates | Part | 28 |
 | Life jacket | Swimmer checks and hourly reminders. The GM resolves nonswimmers using Boat Wars p. 20 | Part | 30 |
 | Diving gear, plain or armored | Fins, armor, tank time and leaks. Record immersion on the character sheet | Yes | 31 |
-| Radio trigger for a grenade | The radio detonator | No | 32 |
+| Radio trigger for a grenade | The radio detonator | Yes | 32 |
 | Derringer | Nothing new. The Compendium gives only its weight (p. 49) | Data | 38 |
 
 ## Misprint found in the Compendium

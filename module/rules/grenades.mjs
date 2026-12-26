@@ -8,6 +8,9 @@ export const GRENADE_MAX_THROW_RANGE=5;
 export const GRENADE_FLIGHT_PHASES=5;
 export const GRENADE_TIMER_SETTING_PHASES=5;
 export const GRENADE_IMPACT_FUSE_COST=50;
+export const GRENADE_RADIO_TRIGGER_COST=50;
+export const GRENADE_RADIO_TRIGGER_SOURCE=Object.freeze({publication:"catalog-2039-1989",page:32});
+export const GRENADE_FUSES=Object.freeze(["timer","impact","radio"]);
 export function grenadeSkill(system) {
   const level=characterSkill(system,"handgunner");return Math.max(0,level)-(system.health.value===2?2:0);
 }
@@ -19,32 +22,38 @@ export function grenadeRangeModifier(range,{maxRange=GRENADE_MAX_THROW_RANGE}={}
   return penalty?-penalty:0;
 }
 export function grenadeFuseConfig({fuse="timer",delay=1,baseCost=0}={}) {
-  choice(fuse,["timer","impact"],"grenade fuse");
+  choice(fuse,GRENADE_FUSES,"grenade fuse");
   finite(delay,"Grenade delay",{min:1,max:5,integer:true});
   finite(baseCost,"Grenade base cost",{min:0});
   const impactFuseCost=fuse==="impact"?GRENADE_IMPACT_FUSE_COST:0;
-  return {fuse,delay,impactFuseCost,totalCost:baseCost+impactFuseCost};
+  const radioTriggerCost=fuse==="radio"?GRENADE_RADIO_TRIGGER_COST:0;
+  return {fuse,delay,impactFuseCost,...(fuse==="radio"?{radioTriggerCost}:{}),totalCost:baseCost+impactFuseCost+radioTriggerCost};
 }
 export function grenadeTimerSetting(state,{fuse="timer",delay=1,currentDelay=1}={}) {
-  choice(fuse,["timer","impact"],"grenade fuse");
+  choice(fuse,GRENADE_FUSES,"grenade fuse");
   finite(delay,"Grenade delay",{min:1,max:5,integer:true});
   finite(currentDelay,"Current grenade delay",{min:1,max:5,integer:true});
   if(fuse==="impact")throw new Error("An impact fuse replaces the timer.");
+  if(fuse==="radio")throw new Error("A radio trigger replaces the timer.");
   const startedAt=phaseStamp(state);
   return {startedAt,completesAt:startedAt+GRENADE_TIMER_SETTING_PHASES,delay,previous:currentDelay,unchanged:delay===currentDelay};
 }
 export function grenadeSchedule(state,{delay=1,fuse="timer",placed=false,flightPhases=GRENADE_FLIGHT_PHASES}={}) {
-  choice(fuse,["timer","impact"],"grenade fuse");finite(delay,"Grenade delay",{min:1,max:5,integer:true});
+  choice(fuse,GRENADE_FUSES,"grenade fuse");finite(delay,"Grenade delay",{min:1,max:5,integer:true});
   finite(flightPhases,"Grenade flight phases",{min:0,integer:true});
   const activatedAt=phaseStamp(state),landsAt=activatedAt+(placed?0:flightPhases),stopsAt=activatedAt+delay*5;
-  return {activatedAt,landsAt,detonatesAt:fuse==="impact"?landsAt:Math.floor(stopsAt/5)*5+4};
+  return {activatedAt,landsAt,detonatesAt:fuse==="radio"?null:fuse==="impact"?landsAt:Math.floor(stopsAt/5)*5+4};
 }
 export function grenadePhaseStatus(grenade,state,{endPhase=false}={}) {
   choice(grenade.status,["flying","landed","detonated"],"grenade status");
-  choice(grenade.fuse,["timer","impact"],"grenade fuse");
+  choice(grenade.fuse,GRENADE_FUSES,"grenade fuse");
   finite(grenade.landsAt,"Grenade landing phase",{min:0,integer:true});
-  finite(grenade.detonatesAt,"Grenade detonation phase",{min:0,integer:true});
   const now=phaseStamp(state);
+  if(grenade.fuse==="radio") {
+    const shouldLand=grenade.status==="flying"&&grenade.landsAt<=now;
+    return {now,shouldLand,shouldDetonate:false,phasesUntilLanding:Math.max(0,grenade.landsAt-now),phasesUntilDetonation:null};
+  }
+  finite(grenade.detonatesAt,"Grenade detonation phase",{min:0,integer:true});
   // A timer that runs out in flight (a grenade thrown out of a vehicle late in
   // its timer) brings it down at that phase end, where it goes off.
   const shouldLand=grenade.status==="flying"&&(grenade.landsAt<=now||Boolean(endPhase)&&grenade.fuse==="timer"&&grenade.detonatesAt<=now);
@@ -87,7 +96,7 @@ export function grenadeLanding(origin,target,{across=0,along=0,acrossSquares=0,a
   return {x:target.x+(dx*forward-dy*lateral)/range,y:target.y+(dy*forward+dx*lateral)/range};
 }
 export function grenadeBounce(impact,{incoming,normal,distanceDie,fuse="timer"}) {
-  point(impact);point(incoming);point(normal);die(distanceDie);choice(fuse,["timer","impact"],"grenade fuse");
+  point(impact);point(incoming);point(normal);die(distanceDie);choice(fuse,GRENADE_FUSES,"grenade fuse");
   if(fuse==="impact")return {x:impact.x,y:impact.y};
   const magnitude=Math.hypot(incoming.x,incoming.y),size=Math.hypot(normal.x,normal.y);
   if(!magnitude||!size)throw new Error("A bounce needs a flight direction and surface normal.");
@@ -174,7 +183,7 @@ export function recordGrenadeFlightObstacles(history,{stamp,origin,target,activa
   return {history:[...history,...recorded],recorded};
 }
 export function resolveGrenadeFlightHistory(origin,target,history,{distanceDie=1,fuse="timer"}={}) {
-  point(origin);point(target);die(distanceDie);choice(fuse,["timer","impact"],"grenade fuse");
+  point(origin);point(target);die(distanceDie);choice(fuse,GRENADE_FUSES,"grenade fuse");
   if(!Array.isArray(history))throw new Error("Flight obstacle history must be an array.");
   if(!history.length)return {impacted:false,impact:null,position:{x:target.x,y:target.y},bounced:false,crossedIds:[]};
   for(const entry of history) {
@@ -269,21 +278,21 @@ export function evaluateGrenadeRetrieval(actorPosition,grenade,state,{onFoot=tru
   const hasPosition=grenade.position!=null;
   if(hasPosition||grenade.status==="landed")point(grenade.position);
   if(!Array.isArray(segments))throw new Error("Obstacle segments must be an array.");
-  const fuse=choice(grenade.fuse??"timer",["timer","impact"],"grenade fuse");
-  const detonatesAt=finite(grenade.detonatesAt,"Grenade detonation stamp",{min:0,integer:true});
+  const fuse=choice(grenade.fuse??"timer",GRENADE_FUSES,"grenade fuse");
+  const detonatesAt=fuse==="radio"?null:finite(grenade.detonatesAt,"Grenade detonation stamp",{min:0,integer:true});
   finite(reach,"Retrieval reach",{min:0});
   finite(actionPhases,"Retrieval action phases",{min:1,integer:true});
   finite(requiredGe,"Grenade bulk",{min:0});
   if(carryRemaining!==Infinity)finite(carryRemaining,"Remaining carry capacity");
   const currentStamp=phaseStamp(state);
-  const remainingPhases=detonatesAt-currentStamp;
+  const remainingPhases=fuse==="radio"?Infinity:detonatesAt-currentStamp;
   const reachDistance=hasPosition?Math.max(Math.abs(actorPosition.x-grenade.position.x),Math.abs(actorPosition.y-grenade.position.y)):null;
   const withinReach=hasPosition&&reachDistance<=reach+1e-8;
   const reachTarget=hasPosition?(grenade.coverOrigin?point(grenade.coverOrigin):grenade.position):null;
   const blocker=hasPosition&&segments.length?grenadeFirstImpact(actorPosition,reachTarget,segments):null;
   const inert=grenade.type==="inert";
-  const detonatesBeforeCompletion=!inert&&remainingPhases<=actionPhases;
-  const detonatesThisTurn=!inert&&Math.floor(detonatesAt/5)<=Math.floor(currentStamp/5);
+  const detonatesBeforeCompletion=fuse!=="radio"&&!inert&&remainingPhases<=actionPhases;
+  const detonatesThisTurn=fuse!=="radio"&&!inert&&Math.floor(detonatesAt/5)<=Math.floor(currentStamp/5);
   const safe=fuse!=="impact"&&(inert||(!detonatesBeforeCompletion&&!detonatesThisTurn));
   const risk=fuse==="impact"?"impact-fuse":inert?"inert":remainingPhases<=0?"detonated":detonatesBeforeCompletion?"detonates-during-retrieval":detonatesThisTurn?"detonates-before-rethrow":"safe";
   const reasons=[];

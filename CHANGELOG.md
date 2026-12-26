@@ -2,6 +2,13 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Radio trigger for grenades from 2039 Catalog Update (p. 32; `#27` Pack V4):
+  `+$50` radio fuse option on personal grenades (gated on `catalog-2039-1989`
+  and `compendium-2e-1990` radio detonators) replacing the timer so landed
+  grenades wait silently until remotely triggered via `radioSignal` with a
+  carried detonator transmitter (using the existing radio roll, range penalty,
+  and retry cooldown rules).
+
 - Sunday Drivers residuals (2nd ed. 1982, pp. 3–5, 11, 22; `#27` Pack V4):
   optional `sunday-drivers-1982` world publication setting; pedestrian-carried
   mines ($50, 2 GE, 5 lb) and spikes ($20, 2 GE, 5 lb) with on-foot
