@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {execute,encounter,phaseKey} from "../../module/services/gameplay.mjs";
 import {watchCounterEdits} from "../../module/services/evening-out.mjs";
-export const documents=new Map();export let saved;let carried={},phaseDebris={};export let scene;export let hooks;let sequence=0;
+export const documents=new Map();export let saved;let carried={},phaseDebris={},operations={};export let scene;export let hooks;let sequence=0;
 export function setSaved(value){saved=structuredClone(value);}
 export const gm={id:"gm",isGM:true};export const owner={id:"owner",isGM:false};export const observer={id:"observer",isGM:false};
 // Collects the executing client's GM notices (reasons kept out of public reports) until the next reset.
@@ -156,10 +156,10 @@ class Semaphore {
 }
 let hitIds=0;
 export function resetGameplay(){
-  documents.clear();sequence=0;carried={};phaseDebris={};saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
+  documents.clear();sequence=0;carried={};phaseDebris={};operations={};saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
   globalThis.CONST={TOKEN_SHAPES:{RECTANGLE:4}};
   globalThis.foundry={documents:{RegionDocument},canvas:{placeables:{Token}},data:{fields:{NumberField,AngleField},operators:{ForcedReplacement,ForcedDeletion}},utils:{deepClone:structuredClone,Semaphore,randomID:length=>length===16?`hit${++hitIds}`:"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
-  globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:(scope,key)=>key==="carriedObstacles"?structuredClone(carried):key==="phaseDebris"?structuredClone(phaseDebris):saved,set:async(scope,key,value)=>{const text=JSON.parse(JSON.stringify(value));if(key==="carriedObstacles")carried=text;else if(key==="phaseDebris")phaseDebris=text;else saved=text;},register:()=>{}},ballisticAsphalt:{},journal:new Collection()};
+  globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:(scope,key)=>key==="carriedObstacles"?structuredClone(carried):key==="phaseDebris"?structuredClone(phaseDebris):key==="personalOperations"?structuredClone(operations):saved,set:async(scope,key,value)=>{const text=JSON.parse(JSON.stringify(value));if(key==="carriedObstacles")carried=text;else if(key==="phaseDebris")phaseDebris=text;else if(key==="personalOperations")operations=text;else saved=text;},register:()=>{}},ballisticAsphalt:{},journal:new Collection()};
   // Foundry's batch over world actors: every id is looked up before anything is saved.
   globalThis.Actor={implementation:{updateDocuments:async updates=>{const rows=updates.map(({_id,...change})=>{const actor=game.actors.get(_id);if(!actor)throw new Error(`No actor ${_id}`);return [actor,change];});for(const [actor,change] of rows)await actor.update(change);return rows.map(([actor])=>actor);}}};
   globalThis.JournalEntry={create:async data=>{const entry=new JournalDocument(data);game.journal.push(entry);return entry;}};
