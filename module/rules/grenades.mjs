@@ -59,6 +59,11 @@ export function grenadeDeviation({dice,total,required=9,fromVehicle=false}) {
   const [formula,minimum]=missed<=0?["1d6-3",0]:missed<=1?["1d6-1",1]:missed<=2?["1d6+1",0]:missed<=3?["2d6-2",1]:missed<=5?["2d6+3",0]:["3d6",8];
   return {disaster:false,exact:false,formula,minimum};
 }
+// A shot at the ground that misses strays as a grenade does (Classic p. 27; Sacha's ruling of 2026-12-25, issue #34).
+// A roll of 2 always misses, so it strays by the first row for a miss even when its total would have been enough.
+export function groundShotDeviation({total,required}) {
+  return grenadeDeviation({dice:2,total:Math.min(total,required-1),required});
+}
 export function grenadeDirection(direction,longShort=2) {
   die(direction);die(longShort);
   return {across:[1,5].includes(direction)?1:[2,6].includes(direction)?-1:0,along:direction===3?-1:direction===4?1:direction>=5?(longShort%2===0?1:-1):0};
