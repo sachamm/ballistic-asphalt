@@ -10702,3 +10702,31 @@ number was read from the page image. The page's loaded cost and weight ($750, 12
 
 Saved worlds are unchanged: `areaLight` is a new field, empty on every existing item. Tests:
 `tests/illumination-launcher.test.mjs`.
+
+## Paint-proof windshield (Compendium, second edition, 1990, p. 90; issue #27)
+
+Entered as the component `paintWindshield`: $1,000, no weight, no space. The same treatment on a mask or helmet
+costs $100; it is entered as three items for people, each $100 dearer than the plain one:
+`gasMaskPaintProof`, `nightMaskPaintProof` and `improvedArmorPaintProof`. Each number was read from the page image.
+
+**The rule.** Helpers are in `module/rules/paint-proofing.mjs`.
+
+- A vehicle with the windshield that touches a paint cloud is not coated, and glow paint does not mark it.
+- Paint-proof face equipment is not coated when its wearer is in a paint cloud.
+
+**Decisions, for Sacha to confirm.**
+- Only clouds are stopped. A paint bag from the paint launcher still coats the vehicle, as do oil and foam: the page
+  names paint clouds.
+- The paint field a paint launcher lays on a ground square counts as a paint cloud, as it does everywhere else in the
+  system.
+- A paint cloud still hides a target behind it. The windshield keeps paint off; it does not let anyone see through
+  the cloud.
+- "Helmets" is read as the six-point armor's helmet, the one helmet in the system that covers the face. Night
+  goggles and infrared goggles are neither masks nor helmets, so they are not sold treated.
+- The treatment is sold as part of a new item. Treating a mask the character already owns is not built; the old
+  one can be sold and the treated one bought.
+- The page gives the windshield no damage points. It carries the 1 DP that other parts without weight or space
+  carry, and it stops working if that is lost.
+
+Saved worlds are unchanged: `paintProof` is a new field, empty on every existing item. Tests:
+`tests/paint-proofing.test.mjs`.

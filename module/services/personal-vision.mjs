@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {wornVision,builtinMask} from "../rules/personal-vision.mjs";
+import {paintProofGear} from "../rules/paint-proofing.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {visionItemRefusal,visionPositionRefusal} from "../rules/gear-readiness.mjs";
 import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
 export async function markPersonalPaint(actor) {
-  const items=[...wornVision(actor),...(builtinMask(actor)?[actor.items.get(actor.system.wornArmor)].filter(Boolean):[])].filter(item=>!item.system.painted);
+  // Paint-proof face equipment (Compendium 1990 p. 90) is not coated.
+  const worn=[...wornVision(actor),...(builtinMask(actor)?[actor.items.get(actor.system.wornArmor)].filter(Boolean):[])],items=worn.filter(item=>!item.system.painted&&!paintProofGear(item));
   // Every coated item in one update of the character, read back (#35).
   if(items.length) {
     const unsaved=await tryPerson(actor,{items:items.map(item=>itemPatch(item,{"system.painted":true}))},()=>items.every(item=>item.system.painted===true));
     if(unsaved)return `${actor.name}: paint on worn face equipment ${unsaved}; the GM records it by hand.`;
   }
-  return items.length?`${actor.name}: paint recorded on worn face equipment; night enhancement lost while coated.`:"";
+  return items.length?`${actor.name}: paint recorded on worn face equipment; night enhancement lost while coated.`:worn.length&&worn.every(paintProofGear)?`${actor.name}: paint-proof face equipment; the paint does nothing.`:"";
 }
 export async function personalVisionAction(actor,action,payload,state,user,deps) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change face equipment.");

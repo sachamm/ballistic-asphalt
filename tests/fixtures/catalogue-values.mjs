@@ -274,6 +274,7 @@ export const VEHICLE_ENTRIES=[
     longRadar:[10000,100,1,1],
     radarJammer:[3000,0,0,1],
     radarDetector:[300,0,0,1],
+    paintWindshield:[1000,0,0,1],
     gunTraining:[1000,150,1,3,7,"0",20,1,2.5],
     rotaryTraining:[2000,350,2,3,6,"0",20,1,5],
     cannonTraining:[6500,500,3,4,6,"0",10,1,10],
@@ -426,6 +427,9 @@ export const PERSONAL_ENTRIES=[
     portableMicroLauncher:[900,5,1,8,"1d6",8,30],
     beamTube:[2000,3,1,6,"3d6",0,0],
     lightBeamTube:[1500,2,1,6,"2d6",0,0]
+  }},
+  {publication:"compendium-2e-1990",page:90,rows:{
+    gasMaskPaintProof:[130,1,1],nightMaskPaintProof:[500,1,1],improvedArmorPaintProof:[1600,0,6]
   }},
   {publication:"compendium-2e-1990",page:80,rows:{
     lightPistolAntipersonnel:[75,1,1,8,"1",8,5],

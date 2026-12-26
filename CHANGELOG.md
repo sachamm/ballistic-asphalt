@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Paint-proof windshield (Compendium, 1990, p. 90), for worlds that allow
+  it: $1,000, no weight or space. A paint cloud does nothing to a vehicle
+  that has one. A gas mask, a combined mask or the six-point armor's
+  helmet can be bought with the same treatment for $100 more.
 - Illumination launcher (Compendium, 1990, p. 77), for worlds that allow
   it: $500, 100 lb, 1 space, 2 damage points, 5 shells, mounted on top.
   A shell needs no target. It removes the night penalty over the whole
