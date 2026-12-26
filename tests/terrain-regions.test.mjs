@@ -187,9 +187,11 @@ test("a fixed obstacle reached first is reported and nothing behind it is applie
   terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,430,30,20)]);
   terrainRegion("Scrap",{kind:"debris"},[rect(160,405,30,10)]);
   const report=await move(1);
-  assert.match(report,/Car, Wall \(fixed obstacle\): contact with a fixed obstacle \(30 DP\); resolve it with the collision tools/);
+  assert.match(report,/Car, Wall \(fixed obstacle\): contact with a fixed obstacle \(30 DP\); Car, Scrap/);
+  assert.match(report,/Car, head-on with Wall: 10 mph impact on the front/);
   assert.match(report,/Car, Scrap \(debris\): also touched after Wall/);
-  assert.equal(car.system.turnState.terrainDebrisPhase,undefined);assert.equal(car.system.handling,3);
+  // The crash into the wall is resolved by the game (issue #22): stopping from 10 mph is a D1 hazard.
+  assert.equal(car.system.turnState.terrainDebrisPhase,undefined);assert.equal(car.system.handling,2);
 });
 
 test("water and polygon Regions use the vehicle's suspension, and blown tires are not rolled",async()=>{
@@ -285,7 +287,8 @@ test("re-entering a concave water Region after a fixed-obstacle stop is not appl
   // The Marsh was under the car as the move began, so touching it again after the stop has no effect to report.
   assert.doesNotMatch(report,/Marsh/);
   assert.match(report,/Car, Heap \(fixed obstacle\): contact with a fixed obstacle/);
-  assert.equal(car.system.handling,3);
+  // The crash into the heap is resolved by the game (issue #22): stopping from 10 mph is a D1 hazard.
+  assert.equal(car.system.handling,2);
   const plan=terrainMovementPlan([{id:"d",kind:"ditch",region:{name:"d",widthFeet:1},startedInside:true,entered:true,entries:1}],{speed:30});
   assert.deepEqual(plan.steps,[]);
 });
@@ -325,7 +328,8 @@ test("after a terrain stop, oil under the saved final pose does not add to earli
   const report=await move(1);
   assert.match(report,/Car, oil: touched after Wall; not applied/);
   assert.match(report,/Car, Pothole \(obstacle\): D3 hazard; handling 0/);
-  assert.equal(car.system.handling,0);
+  // The crash into the wall adds its own D1 (issue #22).
+  assert.equal(car.system.handling,-1);
 });
 
 test("oil at an earlier terrain contact still adds D2 when a stop follows (PR #106 review)",async()=>{
@@ -336,7 +340,8 @@ test("oil at an earlier terrain contact still adds D2 when a stop follows (PR #1
   const report=await move(1);
   assert.match(report,/Car, Pothole \(obstacle\): D3 hazard; handling -2/);
   assert.match(report,/Car, Wall \(fixed obstacle\): contact with a fixed obstacle/);
-  assert.equal(car.system.handling,-2);
+  // The crash into the wall adds its own D1, and the oil its D2 on that hazard too (issue #22).
+  assert.equal(car.system.handling,-5);
 });
 
 test("a tire lost to debris before a wall is not modified by oil beyond the wall (PR #106 review)",async()=>{
@@ -355,8 +360,9 @@ test("a tire lost to debris before a wall is not modified by oil beyond the wall
     return {report,handling:car.system.handling};
   };
   const dry=await run(false),oiled=await run(true);
-  assert.equal(dry.handling,0);
-  assert.equal(oiled.handling,0);
+  // The crash into the wall adds its own D1 (issue #22).
+  assert.equal(dry.handling,-1);
+  assert.equal(oiled.handling,dry.handling);
   assert.match(oiled.report,/Car, oil: touched after Wall; not applied/);
 });
 
@@ -440,7 +446,8 @@ test("chronology: an early terrain stop suppresses every later terrain and road-
   assert.match(report,/Car, Heap \(fixed obstacle\): contact with a fixed obstacle/);
   assert.match(report,/Car, tire spikes: touched after Heap; not applied/);
   assert.match(report,/Car, Pothole \(obstacle\): also touched after Heap; not applied/);
-  assert.deepEqual(car.system.tires.map(tire=>tire.value),[9,9,9,9]);assert.equal(car.system.handling,3);
+  // The crash into the wall is resolved by the game (issue #22): stopping from 10 mph is a D1 hazard.
+  assert.deepEqual(car.system.tires.map(tire=>tire.value),[9,9,9,9]);assert.equal(car.system.handling,2);
 });
 
 test("chronology: losing control at one event suppresses later events in the move",async()=>{

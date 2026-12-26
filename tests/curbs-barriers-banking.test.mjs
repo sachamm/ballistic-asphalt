@@ -149,11 +149,13 @@ test("bumper spikes are not rolled against a crash barrier, so they add nothing 
   assert.match(report,new RegExp(`impact 3d6 \\[3, 3, 3\\] = 9; ${Math.floor(full/2)} damage taken, half the ${full} of its crash damage`));
 });
 
-test("a move that reaches a crash barrier stops there for the collision tools",async()=>{
+test("a move that reaches a crash barrier crashes into it there (issue #22)",async()=>{
   const {car,move}=await moving();
   terrainRegion("Armco",{kind:"crashBarrier"},[rect(0,440,600,20)]);
-  assert.match(await move(),/Armco \(crash barrier\): contact with a crash barrier, which does not break; resolve it with the collision tools/);
-  assert.equal(car.system.handling,3);
+  const report=await move();
+  assert.match(report,/Armco \(crash barrier\): contact with a crash barrier, which does not break; Car, Armco/);
+  assert.match(report,/Car, head-on with Armco \(crash barrier\)/);
+  assert.equal(car.system.speed,0);assert.ok(car.system.handling<3);
 });
 
 // --- Banked turns ---
