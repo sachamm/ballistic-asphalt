@@ -15534,3 +15534,43 @@ Rules & schema: `module/rules/car-trailers.mjs`,
 `module/rules/armor-type-change.mjs`, `module/rules/record-locks.mjs`,
 `module/services/record-locks.mjs`, `module/data-models/records.mjs`.
 Tests: `tests/car-trailers.test.mjs`.
+
+## Helicopters and grasshoppers pure rules and integration (Compendium, second edition, 1990, pp. 11–12, 26–27, 29, 38, 41, 72–74, 76–77; issue #28, Track C)
+
+Pure rules in `module/rules/helicopters.mjs`, integrated with `construction.mjs`, `characters.mjs` (`helicopterPilot`),
+`vehicles.mjs`, `turrets.mjs`, `weapon-pods.mjs`, `target-size.mjs`, `vehicle-heights.mjs`, `tires.mjs`,
+`record-locks.mjs`, and `module/data-models/records.mjs`. Tested in `tests/helicopters.test.mjs`. New bodies remain
+gated behind `HELICOPTERS_OFFERED = false` until gameplay services, sheet UI, and live Foundry v14 checks on `#186`
+are complete. Full Aeroduel aircraft (airplanes, airships, autogyros, gliders) stay blocked on `#24`.
+
+- **Bodies, plants and performance (p. 72).** Four bodies (`heliOneMan`, `heliSmall`, `heliStandard`, `heliTransport`)
+  and four dedicated fuel-cell helicopter plants (`heliMini` 5,000 PF through `heliSuper` 20,000 PF). Maximum loaded
+  weight is strictly the power plant's power factors; acceleration is `5 mph` for `1x <= PF/W < 1.5x` and `10 mph`
+  for `PF/W >= 1.5x` (0 / no liftoff below `1x`); top speed is `floor((300 * PF / (PF + W)) / 2.5) * 2.5` (+10 mph
+  with retracted landing gear; CACR caps max speed at 250 mph). Power burn follows `(PU * currentSpeed) / (20000 * (maxSpeed / 100))`.
+- **Armor, weapons, accessories and grasshoppers (pp. 72–74, 76–77).** Six standard armor facings (mixing plastic and
+  metal forbidden); single bottom-mounted turret protected by underbody armor; back-mounted weapons draw from cargo
+  space when the helicopter has cargo space; aircraft-only bombs and cluster bombs (p. 76) and anti-aircraft missiles
+  (p. 77); stowaway one-seat option, bomb bay, CACR, extra rotor blades (up to +3, +1 HC at 4+ main & tail without
+  CACR), improved tail assembly, maneuver foils (1 set +1 HC > 60 mph, 2 sets also -D1 > 60 mph), personal and cargo
+  parachutes, pontoons, retractable landing gear (3 wheels, 6 DP each, +10 mph retracted), rotor armor (max 10 non-metal
+  pts per rotor), skid stretchers, skids, winch (4,000 lb, 1"/0.5"/0.25" reel speeds), and grasshopper conversions
+  (+$15,000, +1 plant space, eligible car/hover/boat/trike bodies, `heliMini`/`heliSmall` plants only, air HC 2,
+  5/3 rotor DP, underbody pop-up turret only).
+- **Flight movement, 3D combat, Crash Table 4 and Rotor Failure (pp. 11–12, 26–27, 38, 41).** `helicopterPilot` skill
+  (p. 41; untrained characters refused from starting or flying), 1/4" altitude tracking, climb (1/2" forward -> 1/4"
+  climb, max 1/2"/turn), regular descent (1/2"/turn), diving (+5 mph per 1/2" drop, max +10 mph/turn), pull-out
+  (-5 mph/turn), D3 maneuver cap, backward flight up to 20 mph (+D1/+D2), safe 5/10 mph vs forced-crash 15 mph
+  deceleration, Free-Fall Damage Table (p. 27), 3D horizontal+vertical range modifiers and steep vertical firing arcs
+  (p. 38), Crash Table 4 (`helicopterCrashResult`), and Rotor Failure Table (`rotorFailureCheck`).
+
+**Readings, decided 2026-12-26 under Sacha's standing instruction:**
+- *Helicopter target size on top/underbody (p. 29):* p. 29 gives One-Man/Small helicopters `-1` front/back and `+1`
+  everywhere else, and Standard/Transport `+2` from top, bottom, or side (`0` front/back). `targetSizeModifier` returns
+  the explicit `top` / `underbody` figure directly for helicopter body shots rather than adding `top` onto `firerArc`.
+- *Helicopter turret capacity (p. 72):* p. 72 states turrets mount on the bottom and otherwise follow land rules; we map
+  turret capacities across the four sizes (`heliOneMan`: 1, `heliSmall`: 2, `heliStandard`: 3, `heliTransport`: 4) and
+  set `turretFace` to `"underbody"`.
+- *Grasshopper integration in `construction()` (p. 74):* grasshoppers use the land/water/hover base body's construction
+  with `grasshopper: true`, `+$15,000`, `+1` interior space, `heliMini`/`heliSmall` plant, and return air performance
+  in the `grasshopper` summary block alongside ground/water performance.

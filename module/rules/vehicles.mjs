@@ -8,6 +8,7 @@ import {DRAG_BODY_SPECS,DRAG_BODY_NAMES,DRAGSTER_LENGTH,isDragster} from "./drag
 import {TRAILER_LENGTHS,isCarTrailer,trailerWheels} from "./car-trailers.mjs";
 import {isBoatHull,isWatercraftFrame,isWaterBody,boatCounterSize} from "./boats.mjs";
 import {isHoverBody,isOversizedHover,hoverCounterSize} from "./hovercraft.mjs";
+import {isHelicopterBody,helicopterCounterSize} from "./helicopters.mjs";
 import {counterLayout,isLongBody,isYachtBody,longCounterArcs,longCounterOffset,LONG_AIM_PLACES,TRUCK_EXTRA_FACINGS} from "./armor-locations.mjs";
 
 // Racing bodies (Compendium 1990 p. 75): the handling class their fixed racing suspension gives, and how many
@@ -17,16 +18,18 @@ export const RACING_BODIES=Object.freeze({formulaOne:Object.freeze({handling:6,o
 export const RACING_BODY_NAMES=Object.freeze({formulaOne:"open-wheel racer",canAm:"two-seat sports racer",sprint:"short-track racer",...DRAG_BODY_NAMES});
 export const isRacingBody=body=>Object.hasOwn(RACING_BODIES,body);
 export const RACING_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:75});
-export const vehicleFamily=body=>isHoverBody(body)?"hovercraft":isBoatHull(body)?"boat":isWatercraftFrame(body)?"watercraft":body.startsWith("cycle")?"cycle":body.startsWith("trike")?"trike":"car";
+export const vehicleFamily=body=>isHelicopterBody(body)?"helicopter":isHoverBody(body)?"hovercraft":isBoatHull(body)?"boat":isWatercraftFrame(body)?"watercraft":body.startsWith("cycle")?"cycle":body.startsWith("trike")?"trike":"car";
 export function counterSize(body,gridDistance=15) {
   finite(gridDistance,"Scene grid distance",{min:Number.EPSILON});
   if(isWaterBody(body))return boatCounterSize(body,gridDistance);
   if(isHoverBody(body))return hoverCounterSize(body,gridDistance);
+  if(isHelicopterBody(body))return helicopterCounterSize(body,gridDistance);
   return {width:7.5/gridDistance,height:(Object.hasOwn(BUS_LENGTHS,body)?BUS_LENGTHS[body]:isTruckCab(body)?TRUCK_LENGTH:isDragster(body)?DRAGSTER_LENGTH:Object.hasOwn(TRAILER_LENGTHS,body)?TRAILER_LENGTHS[body]:vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
 }
 // The skill that drives a vehicle of this design.
 export function vehicleSkill(design) {
   const family=vehicleFamily(design.body);
+  if(family==="helicopter")return "helicopterPilot";
   if(family==="hovercraft")return "hoverPilot";
   if(family==="boat")return "boatPilot";
   if(family==="watercraft")return "cyclist";
@@ -73,6 +76,7 @@ export function wheelPositions(design,wheels) {
     const pairs=Math.max(1,Math.floor((wheels??trailerWheels(design.body))/2));
     return Array.from({length:pairs},()=>["rear-left","rear-right"]).flat();
   }
+  if(isHelicopterBody(design?.body))return design.retractableLandingGear?["front","rear-left","rear-right"]:[];
   if(isWaterBody(design?.body)||isHoverBody(design?.body))return [];
   if(wheels===2)return ["front","rear"];
   if(wheels===3)return design.reversed?["front-left","front-right","rear"]:["front","rear-left","rear-right"];
