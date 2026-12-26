@@ -92,6 +92,12 @@ export async function installMetalPlate(actor, payload, person, roll, designFor,
     if (stats.weight + addedWeight > stats.maxLoad + 1e-6) {
       throw new Error(`Installing ${plan.points} metal armor point${plan.points === 1 ? "" : "s"} (${addedWeight} lbs) exceeds the vehicle's maximum load.`);
     }
+    const nextArmor = {armor: foundry.utils.deepClone(actor.system.armor), sidecarArmor: foundry.utils.deepClone(actor.system.sidecarArmor), bedBoxArmor: foundry.utils.deepClone(actor.system.bedBoxArmor)};
+    nextArmor[plan.field][plan.facing].metalMax = (Number(nextArmor[plan.field][plan.facing].metalMax) || 0) + plan.points;
+    nextArmor[plan.field][plan.facing].metal = (Number(nextArmor[plan.field][plan.facing].metal) || 0) + plan.points;
+    const currentErrors = new Set(stats.errors ?? []);
+    const addedErrors = (designFor(undefined, nextArmor).errors ?? []).filter(error => !currentErrors.has(error));
+    if (addedErrors.length) throw new Error(addedErrors.join(" "));
   }
   const attempt = maintenanceAttempt({
     skill: characterSkill(person.system, "mechanic"),

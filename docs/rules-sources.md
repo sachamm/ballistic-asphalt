@@ -16283,7 +16283,7 @@ Gated behind `dueltrack-1986` (verified against `dueltrack/017.png`; table `1-2`
 
 Gated behind `dueltrack-1986` (verified against rendered pages 13, 15–18, and 42 of `car-wars-1302-dueltrack.pdf`).
 
-- **Control table columns for HC 8 and HC 9 (back cover).** `handling.mjs` exports `MAX_CLASSIC_CONTROL_HANDLING` (7), `MAX_CONTROL_HANDLING` (9), and `controlHandlingColumns({dueltrack})`. Handling statuses 8 and 9 are safe (`0`) at every printed speed band up to 300 mph while preserving Classic/Compendium thresholds and speed modifiers for HC 6 and below; `controlRequirement`, `controlCheck`, and `recoverHandling` operate without clamping at 7.
+- **Control table columns for HC 8 and HC 9 (back cover).** `handling.mjs` documents and exports `MAX_CLASSIC_CONTROL_HANDLING` (7), `MAX_CONTROL_HANDLING` (9), and `controlHandlingColumns({dueltrack})`. Handling statuses 8 and 9 resolve as safe (`0`) at every printed speed band up to 300 mph in `controlTarget` (with Classic/Compendium thresholds and speed modifiers retained for HC 6 and below), and `controlRequirement`, `controlCheck`, and `recoverHandling` operate without clamping at 7.
 - **Metal armor salvage, reuse, conversion, and scrap patching (p. 12).** Pure rules in `module/rules/dueltrack-metal.mjs` and service operations in `module/services/dueltrack-metal.mjs` (`salvageMetalPlate`, `installMetalPlate`, `patchMetalArmor`, dispatched through `service`):
   - Salvaging intact metal armor from a facing is an Easy mechanic job that automatically destroys 1 point during removal and stores the remaining points and total weight.
   - Fitting salvaged metal armor onto the same vehicle body/frame and matching facing is an Easy mechanic job with no weight loss.

@@ -86,10 +86,13 @@ export function validateLowTechMounts({body = "midsize", armor = {}, metal = {},
     errors.push("A vehicle may fit at most one ring mount.");
   }
   if (rings.length > 0) {
-    const topPlastic = Number(typeof armor?.top === "number" ? armor.top : (armor?.top?.max ?? armor?.top?.value ?? 0)) || 0;
-    const topMetal = Number(typeof metal?.top === "number" ? metal.top : (armor?.top?.metalMax ?? armor?.top?.metal ?? 0)) || 0;
-    if (topPlastic > 0 || topMetal > 0) {
-      errors.push("A vehicle with a ring mount may not carry top armor.");
+    for (const topFace of ["top", "topBack", "cabTop", "bedTop"]) {
+      const topPlastic = Number(typeof armor?.[topFace] === "number" ? armor[topFace] : (armor?.[topFace]?.max ?? armor?.[topFace]?.value ?? 0)) || 0;
+      const topMetal = Number(typeof metal?.[topFace] === "number" ? metal[topFace] : (armor?.[topFace]?.metalMax ?? armor?.[topFace]?.metal ?? 0)) || 0;
+      if (topPlastic > 0 || topMetal > 0) {
+        errors.push("A vehicle with a ring mount may not carry top armor.");
+        break;
+      }
     }
   }
   return errors;

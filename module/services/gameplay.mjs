@@ -2461,7 +2461,7 @@ function vehicleHitPlan(inputs,hit,rolls) {
     const inside=interiorDamage(seat.remaining,hit.turret?{near:inputs.turret,locations:[],far:[]}:{near:inputs.near,locations:center,far:inputs.far,sideHit:!isEndFacing(side)},{collision:hit.collision,location:rolls.location,selections:rolls.selections,interiorProtection:{cage:inputs.cage,cause:hit.cause},fireproofLess:boxLess});
     const events=[...seat.events,...inside.events],changes=[...seat.changes,...inside.changes];
     // Dueltrack p. 17: a burst-effect weapon that reaches the crew compartment hits every remaining crew member for full burst damage.
-    if(inputs.lowTech&&!hit.collision&&hit.weapon&&hit.burst) {
+    if(inputs.lowTech&&!hit.collision&&hit.weapon&&hit.burst&&!hit.turret) {
       const struckCrewIds=events.filter(event=>event.id.startsWith("crew:")&&event.received>0).map(event=>event.id.slice(5));
       const allCrewEntries=[...inputs.center.flat(),...(inputs.cupola??[])].filter(entry=>typeof entry?.id==="string"&&entry.id.startsWith("crew:"));
       const allCrewIds=allCrewEntries.map(entry=>entry.id.slice(5));
@@ -4661,6 +4661,7 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
     frontLinked=points.some(point=>inArc(tokenPose(source).pose,point,"front"))&&aimed.every(weapon=>["front","left","right"].includes(weapon.system.mount));
   }
   if(group?.trikeFront&&!frontLinked)throw new Error("This ordinary trike link requires a target in the common front arc.");
+  if(linked.length>1&&linked.some(weapon=>mountedOnLowTechMount(actor.items.contents,weapon.id)?.kind==="ringMount"))throw new Error("A ring-mounted weapon cannot be fired together with another vehicular weapon.");
   for(const weapon of linked) {
     const data=weapon.system;
     requireWeaponPower(actor,data);
@@ -5592,11 +5593,16 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(!automatic&&gunner) {
     const lowMount=mountedOnLowTechMount(actor.items.contents,weapon.id);
     const crewRole=actor.system.crew.find(member=>member.actorId===gunner.id)?.role;
+    const gunnerTurn=`${turnKey(state)}:${gunner.id}`;
     if(lowMount?.kind==="articulatedMount") {
       const mountMod=articulatedMountModifier(crewRole);
       if(mountMod)modifiers.articulatedMount=mountMod;
     }
-    if(lowMount?.kind==="ringMount"&&ringMountBlocksOtherVehicular(actor.system.turnState?.ringMountGunner===`${turnKey(state)}:${gunner.id}`)) {
+    if(lowMount?.kind==="ringMount") {
+      if(ringMountBlocksOtherVehicular(actor.system.turnState?.otherVehicularGunner===gunnerTurn)) {
+        throw new Error("A gunner who fired another vehicular weapon this turn may not also fire a ring-mounted weapon.");
+      }
+    } else if(ringMountBlocksOtherVehicular(actor.system.turnState?.ringMountGunner===gunnerTurn)) {
       throw new Error("A gunner firing a ring-mounted weapon may fire no other vehicular weapon this turn.");
     }
   }
@@ -6237,6 +6243,15 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
   if(feed)note=items.get(feed.id).system.sharedMagazine.lost?"Shared magazine destroyed.":`Shared magazine: ${feed.left} rounds left.`;
   for(const {_id,...patch} of deployment?.updates??[])merge(_id,Object.fromEntries(Object.entries(patch).map(([path,value])=>[path,new foundry.data.operators.ForcedReplacement(value)])));
   const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...powerDrainUpdate(actor.system,cost),items:[...items.values()]};
+  // Track ring-mount vs other vehicular gunners this turn (Dueltrack p. 14).
+  for(const {shot} of entries) {
+    if(shot.automatic)continue;
+    const gunner=crewActor(actor,shot.payload?.person,"driver");
+    if(!gunner)continue;
+    const lowMount=mountedOnLowTechMount(actor.items.contents,shot.weapon?.id);
+    if(lowMount?.kind==="ringMount")update["system.turnState.ringMountGunner"]=`${turnKey(state)}:${gunner.id}`;
+    else update["system.turnState.otherVehicularGunner"]=`${turnKey(state)}:${gunner.id}`;
+  }
   // A weapon fired once its expenditure landed: only then is its damage or field given to the GM.
   const units=[...results.map(result=>({id:result.weapon.id,rows:[...(result.cost?[[null,"system.power.value",update["system.power.value"]],[null,"system.powerCredit",update["system.powerCredit"]]]:[]),...Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])],key:([id,path])=>id===null||/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),done:"fired",undone:"did not fire; do not deduct its ammunition",notes:[...(result.hits.length?[`apply its damage by hand: ${result.hits.map(damageNote).join(", ")}`]:[]),...result.fields.map(placeNote)]})),...mechanismUnits(actor,deployment?.updates??[])];
   // The common ammunition write determines whether both shots landed.

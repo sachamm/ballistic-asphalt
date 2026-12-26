@@ -325,6 +325,23 @@ test("linked ring mount turns its weapon facing 90 degrees per turn, and articul
   saved.turn = 3;
   const gunnerReport = await command("attack", car, {itemId: articGun.id, tokenUuid: from.uuid, targetUuid: to.uuid, person: g.id, side: "front"});
   assert.doesNotMatch(gunnerReport, /articulatedMount/);
+  // Ring-mount exclusion rule (both orders):
+  // Order 1: Gunner fires ring-mounted weapon -> cannot also fire another vehicular weapon this turn (even if lastFired were cleared).
+  saved.turn = 4;
+  await command("attack", car, {itemId: ringGun.id, tokenUuid: from.uuid, targetUuid: to.uuid, person: g.id, side: "front"});
+  g.system.lastFired = "";
+  await assert.rejects(
+    command("attack", car, {itemId: articGun.id, tokenUuid: from.uuid, targetUuid: to.uuid, person: g.id, side: "front"}),
+    /ring-mounted weapon may fire no other vehicular weapon/
+  );
+  // Order 2: Gunner fires another vehicular weapon -> cannot also fire the ring-mounted weapon this turn.
+  saved.turn = 5;
+  await command("attack", car, {itemId: articGun.id, tokenUuid: from.uuid, targetUuid: to.uuid, person: g.id, side: "front"});
+  g.system.lastFired = "";
+  await assert.rejects(
+    command("attack", car, {itemId: ringGun.id, tokenUuid: from.uuid, targetUuid: to.uuid, person: g.id, side: "front"}),
+    /fired another vehicular weapon this turn may not also fire a ring-mounted weapon/
+  );
   // Live designFor respects lowTechCampaign setting.
   lowTechEnabled = true;
   car.system.design.body = "van";
