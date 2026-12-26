@@ -3,9 +3,10 @@ import {inArc} from "./geometry.mjs";
 import {characterSkill} from "./characters.mjs";
 import {finite} from "./validation.mjs";
 import {sidecarArc} from "./cycles-trikes.mjs";
-import {BUS_LENGTHS,TRUCK_LENGTH,OVERSIZED_WHEELS,isTruckCab} from "./oversized.mjs";
+import {BUS_LENGTHS,TRUCK_LENGTH,OVERSIZED_WHEELS,isTruckCab,isOversizedBody} from "./oversized.mjs";
 import {DRAG_BODY_SPECS,DRAG_BODY_NAMES,DRAGSTER_LENGTH,isDragster} from "./drag-racing.mjs";
 import {TRAILER_LENGTHS,isCarTrailer,trailerWheels} from "./car-trailers.mjs";
+import {RIGS_OFFERED,TRACTOR_LENGTH,SEMI_TRAILER_LENGTH,isTractorBody,isSemiTrailer,semiTrailerWheels} from "./big-rigs.mjs";
 import {isBoatHull,isWatercraftFrame,isWaterBody,boatCounterSize} from "./boats.mjs";
 import {isHoverBody,isOversizedHover,hoverCounterSize} from "./hovercraft.mjs";
 import {isHelicopterBody,helicopterCounterSize} from "./helicopters.mjs";
@@ -24,10 +25,11 @@ export function counterSize(body,gridDistance=15) {
   if(isWaterBody(body))return boatCounterSize(body,gridDistance);
   if(isHoverBody(body))return hoverCounterSize(body,gridDistance);
   if(isHelicopterBody(body))return helicopterCounterSize(body,gridDistance);
-  return {width:7.5/gridDistance,height:(Object.hasOwn(BUS_LENGTHS,body)?BUS_LENGTHS[body]:isTruckCab(body)?TRUCK_LENGTH:isDragster(body)?DRAGSTER_LENGTH:Object.hasOwn(TRAILER_LENGTHS,body)?TRAILER_LENGTHS[body]:vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
+  return {width:7.5/gridDistance,height:(Object.hasOwn(BUS_LENGTHS,body)?BUS_LENGTHS[body]:isTruckCab(body)?TRUCK_LENGTH:isTractorBody(body)?TRACTOR_LENGTH:isSemiTrailer(body)?SEMI_TRAILER_LENGTH:isDragster(body)?DRAGSTER_LENGTH:Object.hasOwn(TRAILER_LENGTHS,body)?TRAILER_LENGTHS[body]:vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
 }
 // The skill that drives a vehicle of this design.
 export function vehicleSkill(design) {
+  if(isTractorBody(design?.body)||(RIGS_OFFERED&&isOversizedBody(design?.body)&&!isSemiTrailer(design?.body)))return "trucker";
   const family=vehicleFamily(design.body);
   if(family==="helicopter")return "helicopterPilot";
   if(family==="hovercraft")return "hoverPilot";
@@ -38,7 +40,14 @@ export function vehicleSkill(design) {
 export function drivingAbility(design,person) {
   const key=vehicleSkill(design);
   const level=characterSkill(person,key);
-  return {key,skill:Math.max(0,level)-(person.health.value===2?2:0),penalty:level<0?(key==="cyclist"?3:2):0};
+  const injury=person.health.value===2?2:0;
+  // Compendium 1990 p. 42: Trucker gives its bonus with no penalty; without Trucker, Driving avoids the extra -2 HC
+  // (-2 HC with Driver, -4 HC without either), while Trucker skill bonuses still require Trucker itself.
+  if(key==="trucker") {
+    const penalty=level>=0?0:characterSkill(person,"driving")>=0?2:4;
+    return {key,skill:Math.max(0,level)-injury,penalty};
+  }
+  return {key,skill:Math.max(0,level)-injury,penalty:level<0?(key==="cyclist"?3:2):0};
 }
 // Compendium p. 77. A fixed mount already enforces one arc, except for a
 // trike's side guns. Try each possible arc separately for a turret.
@@ -72,6 +81,11 @@ export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide
   return inArc(source,target,mount)||(family==="trike"&&["left","right"].includes(mount)&&inArc(source,target,"front"));
 }
 export function wheelPositions(design,wheels) {
+  if(isSemiTrailer(design?.body)) {
+    const front=design.trailerFrontWheels!==undefined?Number(design.trailerFrontWheels):Math.max(0,(wheels??8)-8);
+    const frontCorners=front===4?["front-left","front-right","front-left","front-right"]:front===2?["front-left","front-right"]:[];
+    return [...frontCorners,...Array.from({length:4},()=>["rear-left","rear-right"]).flat()];
+  }
   if(isCarTrailer(design?.body)) {
     const pairs=Math.max(1,Math.floor((wheels??trailerWheels(design.body))/2));
     return Array.from({length:pairs},()=>["rear-left","rear-right"]).flat();

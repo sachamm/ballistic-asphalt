@@ -2,6 +2,26 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New gated Compendium tractor and 40-foot trailer rules, construction and
+  schema (pp. 18–19, 29, 42, 62–64, 82; gated behind `RIGS_OFFERED = false`
+  until live Foundry v14 verification on `#186`): all four tractor bodies
+  (standard/sleeper cabover and longnose, solo HC 0 / coupled HC 1, Heavy
+  suspension included, Standard/Heavy/Extra-Heavy chassis, Regular/Large/Super
+  truck plants and Large/Super truck gas engines only, 10 matching truck tires,
+  sleeper 3-space areas, 8-DP fifth wheel at -6 to hit and $150/DP repair,
+  plastic fifth wheel guard up to 200 lb with D3 maneuver cap), all six
+  40-foot trailer bodies (flatbed, dual-level flatbed, box, chilled, tank and
+  dumper at $40 / 18 lb armor across 10 locations, 8 rear truck tires on semis
+  or +2/+4 front on 10-/12-wheel full trailers, 5-DP landing legs at -5 to hit,
+  standard/explosive/quick-release kingpins, wheel and assault ramps with
+  vehicle-as-cargo space formula, dual turrets, front fixed weapon and
+  front-half dropped weapon bans, flatbed 6-space rear box at $11 / 5 lb and
+  overload spill checks, tanker 20-plastic/4-metal minimum, dumper 10-space
+  weapon cap), semi-trailer emergency plate, tractor windjammer with mileage
+  table, retract mechanism and turret front-arc block, `trucker` skill (-2 HC
+  with Driver, -4 without), 90° jackknife, 2.5 mph ultra-slow moves, loose semi
+  vs full trailer profiles, and big-rig steamrollering.
+
 - New personal weapons from the Compendium (pp. 31, 48–49): one-shot
   anti-aircraft missile launcher ($1,000, 5 GE, 4d6, to-hit 7 vs aerial
   targets / 11 vs grounded targets, 1 shot disposable, 2" burst, full damage
@@ -106,6 +126,10 @@
   pistols, rifles, shotguns and SMGs (+1 GE and +1 to hit unfolded on pistols;
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
+
+- A $500 autopilot link lets a computer gunner answer an incoming vehicle shot
+  immediately, even on a miss. The gunner keeps its standing order and still
+  checks for friendly targets and weapons already fired (Compendium p. 87).
 
 - Road autopilots can follow a plotted route using the usual speed and steering
   controls, even without an able driver. The sheet tracks navigation equipment,
