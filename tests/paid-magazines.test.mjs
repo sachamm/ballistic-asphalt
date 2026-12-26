@@ -42,6 +42,20 @@ test("an extra magazine is bought for $55 and fitted empty to its weapon as a Tr
   assert.ok(!a.items.some(item=>item.system.kind==="magazine"),"no separate item is created");
 });
 
+test("a new feed resizes an installed cover but a selector needs no extra material",async()=>{
+  const {a,weapon,buy}=await armed({build:false});
+  const get=game.settings.get;
+  game.settings.get=(s,k)=>k==="publication-compendium-2e-1990"?true:get(s,k);
+  await command("configureWeaponCover",a,{itemId:weapon.id,fitted:true});
+  await command("build",a);
+  const before=designFor(a),quote=magazinePurchaseQuote(weapon,"magazine");
+  assert.deepEqual([quote.base,quote.weight,quote.total],[300,65,330]);
+  assert.equal(magazinePurchaseQuote(weapon,"selector").total,275);
+  await buy("magazine");
+  assert.equal(fundsBalance(a.system.service),670);
+  assert.equal(designFor(a).weight-before.weight,65+weapon.system.ammoWeight*weapon.system.ammunition.max);
+});
+
 test("a magazine selector costs $275 at Easy; a failed roll keeps it paid and one selector at a time is bought",async()=>{
   const {p,a,weapon,buy}=await armed({mechanic:0});
   assert.match(await buy("selector"),/\$275, including \$25 retrofit surcharge/);

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {installedCover} from "./weapon-covers.mjs";
 import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import {metalFactors,metalFinish,sectionMetalFinish} from "./metal-finish.mjs";
 import {AERO_KINDS,CYCLE_AERO_REFUSAL,weaponType} from "./equipment.mjs";
@@ -192,15 +193,17 @@ export function fitMagazineHardware(weapon,hardware,id) {
 // The p. 52 ten-percent charge applies unless the hardware fills a vacant original slot: the weapon slot's original
 // hardware outnumbers what its weapons now carry plus hardware already bought and waiting (pending).
 export function magazinePurchaseQuote(weapon,hardware,{original=null,installed=[],pending=0}={}) {
-  fitMagazineHardware(weapon,hardware,"quote-check");
+  const fittedData=fitMagazineHardware(weapon,hardware,"quote-check");
+  // The paid fitting includes any extra material needed to enclose the feed.
+  const before=installedCover(weapon.system),after=installedCover(fittedData);
   const spec=MAGAZINE_HARDWARE[hardware],key=magazineHardwareKey(weapon,hardware);
   const plan=activePlan(original)??{slots:[]};
   const originalCount=plan.slots.find(slot=>slot.key===key)?.count??0;
   const fitted=installed.filter(item=>item.type==="weapon"&&item.system.location!=="cargo"&&!item.system.personal&&weaponDesignKey(item)===weaponDesignKey(weapon)).reduce((sum,item)=>sum+hardwareCount(item.system,hardware)*(item.system.quantity??1),0);
   const originalMatch=fitted+finite(pending,"Pending magazine hardware",{min:0,integer:true})<originalCount;
-  const base=spec.cost,surcharge=originalMatch?0:roundCurrency(base*0.1);
+  const base=spec.cost+after.cost-before.cost,surcharge=originalMatch?0:roundCurrency(base*0.1);
   const {difficulty,batchSize}=installationProcedure({type:"component",system:{kind:spec.kind}});
-  return {category:"magazine",hardware,key,base,ammunition:0,surcharge,originalMatch,total:roundCurrency(base+surcharge),weight:spec.weight,installDifficulty:difficulty,batchSize,installSupported:true};
+  return {category:"magazine",hardware,key,base,ammunition:0,surcharge,originalMatch,total:roundCurrency(base+surcharge),weight:spec.weight+after.weight-before.weight,installDifficulty:difficulty,batchSize,installSupported:true};
 }
 
 export function weaponPurchaseQuote(item,original,installed) {

@@ -63,7 +63,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),
-      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),lightFrame:flag(),windShell:flag(),windShellArmor:count(),driverSideRecorded:flag(),driverSide:text(),truckRecorded:flag(),bed:text(),cabDoors:flag(),bedBox:flag(),boatRecorded:flag(),boatTop:text(),boatDeck:flag(),jetDrive:flag(),hydrofoils:flag(),metalHydrofoils:flag(),twinHull:flag(),weightedKeel:flag(),hoverRecorded:flag(),thrustFans:count(),turbofans:flag(),skirtType:text(),skirts:state(),skirtFireproof:flag(),verticalStabilizer:flag(),heliRecorded:flag(),stowaway:flag(),cacr:flag(),extraMainBlades:count(),extraTailBlades:count(),improvedTail:flag(),maneuverFoils:count(),pontoons:flag(),retractableLandingGear:flag(),grasshopper:flag()}),
+      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),lightFrame:flag(),windShell:flag(),windShellArmor:count(),driverSideRecorded:flag(),driverSide:text(),truckRecorded:flag(),bed:text(),cabDoors:flag(),bedBox:flag(),rigRecorded:flag(),trailerFrontWheels:count(),kingpin:text(),fifthWheelGuard:count(),sleeperAreas:count(),wheelRamps:flag(),assaultRamp:flag(),emergencyPlate:flag(),windjammer:flag(),windjammerArmor:count(),windjammerRetract:flag(),boatRecorded:flag(),boatTop:text(),boatDeck:flag(),jetDrive:flag(),hydrofoils:flag(),metalHydrofoils:flag(),twinHull:flag(),weightedKeel:flag(),hoverRecorded:flag(),thrustFans:count(),turbofans:flag(),skirtType:text(),skirts:state(),skirtFireproof:flag(),verticalStabilizer:flag(),heliRecorded:flag(),stowaway:flag(),cacr:flag(),extraMainBlades:count(),extraTailBlades:count(),improvedTail:flag(),maneuverFoils:count(),pontoons:flag(),retractableLandingGear:flag(),grasshopper:flag()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
       // The plastic armor types (body, sidecar) and metal finishes (bodyMetal, sidecarMetal) the vehicle was built or
@@ -108,7 +108,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         engineMods: new ArrayField(new StringField()),
         armorType: new StringField({initial: "plastic"}),
         metalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]}),
-        wheels: number({integer: true,min: 0,max: 10,initial: 4}),
+        wheels: number({integer: true,min: 0,max: 12,initial: 4}),
         // The side the driver sits on (Classic p. 51); no rule reads it. Blank is left-seated, or a cycle, which has none.
         driverSide: new StringField({initial: "", blank: true, choices: ["", "left", "right"]}),
         budget: number({min: 0}),
@@ -129,6 +129,18 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         hitch: new StringField({initial: "", blank: true, choices: ["", "light", "standard", "heavy", "extraHeavy"]}),
         hitchRelease: new StringField({initial: "", blank: true, choices: ["", "explosive", "quickRelease"]}),
         hitchArmor: count(),
+        // Tractor and 40-foot trailer options (Compendium 1990 pp. 62-64); unused on other bodies.
+        trailerFrontWheels: number({integer: true, min: 0, max: 4, initial: 0, choices: [0, 2, 4]}),
+        kingpin: new StringField({initial: "standard", choices: ["standard", "explosive", "quickRelease"]}),
+        fifthWheelGuard: count(),
+        sleeperAreas: count(),
+        wheelRamps: flag(),
+        assaultRamp: flag(),
+        emergencyPlate: flag(),
+        windjammer: flag(),
+        windjammerArmor: number({integer: true, min: 0, max: 10, initial: 0}),
+        windjammerRetract: flag(),
+        windjammerState: state(),
         // Boat & personal watercraft hull options (Compendium 1990 pp. 65-68); unused on land bodies.
         boatTop: new StringField({initial: "none", choices: ["none", "half", "full"]}),
         boatDeck: flag(),
