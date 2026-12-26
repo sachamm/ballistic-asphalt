@@ -208,8 +208,10 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     }
     // A roll frame is part of the body: it comes out only as scrap.
     if(key==="rollCage")continue;
+    if(key==="electricLaserBattery")item.system.power.value=37;
     await serve(car,pilot,"salvage",item.id);
     await serve(car,pilot,"installPart",`stock:${car.system.service.salvaged.at(-1).inventoryId}`);refitted++;
+    if(key==="electricLaserBattery")assert.equal(car.items.at(-1).system.power.value,37);
     await reopen(car);
     if(charge) {
       const unit=car.items.at(-1);
@@ -220,7 +222,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[213,396]);
+  assert.deepEqual([repaired,refitted],[213,397]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

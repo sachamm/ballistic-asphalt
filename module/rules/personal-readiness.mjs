@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {electronicsPower} from "./laser-reserve.mjs";
 import {looseSeat} from "./loose-sidecar.mjs";
 // Read-side explanations for a character's personal combat commands. These run
 // the same checks as the personal fire, reload and skill-check services, in
@@ -181,7 +182,7 @@ export function tripodFireBlocker({person,weapon,items=[],state,actors=[]}) {
   if(!foot&&(data.wearMode!=="carried"||data.storagePose?.scene))return blocker("Pick up this ground-deployed tripod before operating it from a vehicle.","Pick it up on foot, then board.");
   const members=tripodMembers(data),power=tripodPower(members);
   if(power&&foot&&!chargedTripodBatteries(items,power).length)return blocker("Powered tripod weapons require an operational battery with sufficient power.","Carry or deploy a charged tripod battery.");
-  if(power&&!foot&&(!beamPowerWorking(itemsOf(carrier))||carrier.system.power.value<power))return blocker("Insufficient vehicle power for this tripod laser.","The vehicle needs working laser power with enough charge.");
+  if(power&&!foot&&(!beamPowerWorking(itemsOf(carrier))||electronicsPower(carrier.system,itemsOf(carrier))<power))return blocker("Insufficient vehicle power for this tripod laser.","The vehicle needs working laser power with enough charge.");
   for(const member of members) {
     const problem=tripodMemberBlocker(member,system,state);
     if(problem)return problem;

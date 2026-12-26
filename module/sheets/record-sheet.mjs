@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {reserveItem,workingReserves,reserveCharge,reserveOrder} from "../rules/laser-reserve.mjs";
 import {aquaticPanel} from "../services/aquatic-gear.mjs";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",throwOutGrenade:"grenade-input",pickUpGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
 import {surgeHeld} from "../rules/surge-protector.mjs";
 import {powerSupplyRefusal,rechargeCost,rechargeMinutes} from "../rules/power-supply.mjs";
+import {TRUCK_STOP_SOURCE,truckStopRechargeCost} from "../rules/truck-stop.mjs";
 import {fuelSupplyView} from "../rules/fuel-supply.mjs";
 import {DUELTRACK,engineCareView} from "../rules/engine-repair.mjs";
-import {gasEngineOf} from "../rules/gasoline.mjs";
+import {gasEngineOf,LASER_BATTERY} from "../rules/gasoline.mjs";
 import {plantPrice} from "../rules/construction.mjs";
 import {METAL_FINISHES} from "../rules/metal-finish.mjs";
 import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
@@ -726,6 +728,7 @@ function recordSheet(Base) {
         purchaseBoostBottle: function() {return this._command("purchaseEnginePart",{person:this._input("mechanic"),tools:this._input("serviceTools"),part:"boostBottle"});},
         openBoostBottle: function() {return this._command("openBoostBottle",{person:this._input("firer")});},
         triggerCapacitors: function() {return this._command("triggerCapacitors",{person:this._input("firer"),count:this._input("capacitorCount",true)});},
+        rechargeReserve: function(event,target) {return this._command("service",{operation:"rechargeReserve",target:target.dataset.itemId});},
         rechargeCapacitors: function() {return this._command("service",{operation:"rechargeCapacitor"});},
         ejectPods: function(event,target) {return this._command("ejectPods",{person:this._input("firer"),group:target.dataset.group==="top"?"top":"sides"});},
         switchJammer: function(event,target) {return this._command("switchJammer",{person:this._input("firer"),on:target.dataset.on==="true"});},
@@ -746,6 +749,7 @@ function recordSheet(Base) {
         changeEngineMod: function() {const [fit,mod]=String(this._input("engineModChange")).split(":");return this._command("changeEngineMod",{person:this._input("mechanic"),tools:this._input("serviceTools"),mod,fit:fit==="fit"});},
         changeTireType: function() {return this._command("changeTireType",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._tireChangeRequest()});},
         rechargePower: function() {return this._command("service",{operation:"recharge"});},
+        rechargePowerTruckStop: function() {return this._command("service",{operation:"recharge",pricing:"truckStop"});},
         repairEngineFault: function() {return this._command("service",{operation:"repairFault",target:this._input("engineFaultEngine"),fault:this._input("engineFault"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         payEngineUpkeep: function() {return this._command("service",{operation:"upkeep",months:this._input("upkeepMonths",true)});},
         refuelTanks: function() {return this._command("service",{operation:"refuel",gallons:this._input("refuelGallons")});},
@@ -2647,7 +2651,9 @@ function recordSheet(Base) {
         presets:searchEquipment("","",{allowed:worldPublications()}),
         ...((stockDesignAllowed=>({stockDesignAllowed,stockDesigns:stockDesignAllowed?stockDesignChoices({allowed:worldPublications()}):[]}))(vehicle&&!state.active&&!document.system.initialized&&!document.system.originalConstruction?.chassis&&mayAddEquipment(document,game.user))),
         service:vehicle?{...document.system.service,log:serviceLogRows(document),salvaged:inventoryRows(document,{sell:refitRefusal(document,game.user)===null&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
-        powerSupply:vehicle&&document.system.initialized&&!powerSupplyRefusal(document.system,document.items.contents)?{full:document.system.power.value>=document.system.power.max,cost:rechargeCost({...document.system.power,cells:Boolean(document.system.design.extraCells)}),minutes:rechargeMinutes(Boolean(document.system.design.extraCells),Boolean(document.system.design.highOutputCells)),speed:document.system.topSpeed,sensors:workingSensors(document.items.contents).map(kind=>({kind,label:SENSORS[kind].label,drain:SENSORS[kind].drain}))}:null,
+        laserReserves:vehicle&&inspector&&this._rulesSupported?reserveRows(document):[],
+        powerSupply:vehicle&&document.system.initialized&&!powerSupplyRefusal(document.system,document.items.contents)?{full:document.system.power.value>=document.system.power.max,cost:rechargeCost({...document.system.power,cells:Boolean(document.system.design.extraCells)}),minutes:rechargeMinutes(Boolean(document.system.design.extraCells),Boolean(document.system.design.highOutputCells)),speed:document.system.topSpeed,sensors:workingSensors(document.items.contents).map(kind=>({kind,label:SENSORS[kind].label,drain:SENSORS[kind].drain})),truckStop:worldPublications().has(TRUCK_STOP_SOURCE.publication)?truckStopRechargeCost(document.system.design.body,{cells:Boolean(document.system.design.extraCells),highOutput:Boolean(document.system.design.highOutputCells)}):null}:null,
+        luxuryBusSeating:vehicle&&((isBusBody(document.system.design.body)&&worldPublications().has(TRUCK_STOP_SOURCE.publication))||Number(document.system.design.luxuryPassengers??0)>0)?{locked:Boolean(document.system.initialized||document.system.originalConstruction?.chassis)}:null,
         fuelSupply:vehicle&&document.system.initialized?fuelSupplyView(document.system,document.items.contents):null,
         engineCare:vehicle&&document.system.initialized?engineCare(document):null,
         serviceHelpId:`${this.id}-service-unavailable`,
@@ -3068,6 +3074,15 @@ function overdriveView(actor,state) {
   const slowing=due&&overdriveSlowing({speed:actor.system.speed,topSpeed:own.topSpeed})!==null;
   return {engaged,slowing,topSpeed:with_.topSpeed,acceleration:with_.acceleration,ownTopSpeed:directionLimit(actor.system.speed,own.topSpeed),reverse:actor.system.speed<0};
 }
+function reserveRows(actor) {
+  const items=actor.items.contents,working=workingReserves(actor.system,items);
+  return items.filter(reserveItem).sort(reserveOrder).map((item,index)=>{
+    const value=reserveCharge(item),online=working.includes(item);
+    return {id:item.id,label:item.name+" "+(index+1),value,capacity:LASER_BATTERY.powerUnits,offline:!online,
+      recharge:online&&actor.system.initialized&&value<LASER_BATTERY.powerUnits};
+  });
+}
+
 // The solar panel view with what the between-encounters charge step needs: whether there is charge to add.
 function solarChargeView(view,power) {
   if(!view)return null;

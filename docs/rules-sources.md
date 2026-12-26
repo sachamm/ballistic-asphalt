@@ -155,6 +155,19 @@ existing building threshold, roof damage and debris rules for collapse. Only tag
 have these wall sections. Vehicle-pair contact is the existing bumper trigger path. Radio activation is a
 separate control.
 
+## Electric laser battery (Compendium, second edition, 1990, p. 83, issue #27)
+
+An electric vehicle can fit a laser battery at construction or buy one in refit. Each costs $500, weighs
+100 lb, takes one space and has 1 DP. Its 100 power units stay on the part through removal and reinstallation.
+A separate $10 service restores one battery in two minutes. Charging the plant leaves those batteries alone.
+
+The battery shares the plant's component armor and is lost with the plant. A short that empties a surviving
+plant leaves the battery charged. Only the plant powers travel. Lasers, other powered weapons and metered
+electronics (including trip sensors, jamming and remote driving controls) can draw on the reserve.
+The sheet lists batteries in item ID order. We draw from working batteries in that order, then from the plant. A single
+volley may split the cost. The needle gun's existing half-unit credit still belongs to the weapons.
+Combustion vehicles keep their existing battery arrangement.
+
 ## Radio detonators and remote driving
 
 Compendium, second edition (1990), pp. 90-91. A $500, 1 GE handset sends a firing command.
@@ -14469,13 +14482,12 @@ same write.
 **Decisions.** Sacha confirmed the first on December 25, 2026: the short empties all the plant's power units. The
 others are decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.
 - "Loses all power" is read as the plant's stored power units, including those that extra power cells add. The page
-  says batteries are not drained; the system has no battery apart from the plant's own store.
+  excludes batteries, so a surviving electric laser battery retains its charge.
 - Only damage from the rocket's own hit counts, not its burst on people nearby.
 - It is treated as a single-shot rocket like the others: it can go on a rocket platform.
 
 **Not built.**
 - Its place in a rocket magazine, and the armor-piercing and other warheads the page lists for "all normal rockets".
-- The laser battery the page names as unaffected: it is not in the system.
 
 Saved worlds are unchanged: `plantShort` is a new field, empty on every existing item. Tests:
 `tests/plant-shorting-rocket.test.mjs`.
@@ -16556,3 +16568,17 @@ pp. 6, 17–20, 22–23, 29–30, and 200–202 (hidden behind the
   while Classic grenade launchers retain Classic's 5-phase flight. Indirect
   fire (which cites the missing *Car Wars Tanks* pp. 32–34) is not
   implemented.
+
+### Truck Stop (1983) residuals (issue #27 Pack V4)
+
+Optional publication setting `truck-stop-1983` (`module/rules/publications.mjs`,
+off by default) gates the Truck Stop-only rules from `docs/reconciliation/truck-stop.md`:
+
+- **Luxury bus seating (sec. 3; `module/rules/oversized.mjs`, `module/rules/construction.mjs`, `module/data-models/records.mjs`):**
+  Additive `design.luxuryPassengers` field (bus-only; refused on non-buses and locked after build). Each luxury passenger seat takes 3 spaces, 200 lb (including passenger and luggage), and $500.
+- **Recharging prices by vehicle size (sec. 10; `module/rules/truck-stop.mjs`, `module/services/power-supply.mjs`):**
+  Optional `pricing: "truckStop"` mode on the `recharge` service charges flat full-recharge rates ($20 cycle/trike, $50 car, $100 oversized; 10 minutes; station capacity constant `TRUCK_STOP_RECHARGE_MAX_VEHICLES = 2` exported for GM campaign tracking) while keeping Classic's $1 per 5 units rate as the default.
+- **Over-5× mass collision rules (sec. 7; `module/rules/truck-stop.mjs`, `module/services/gameplay.mjs`):**
+  When `truck-stop-1983` is allowed and one vehicle's effective collision mass strictly exceeds five times the other's (and the smaller vehicle was not already run over), `massiveCollisionOutcome` applies Truck Stop's speed, hazard, and movement-finish outcomes and emits GM tabletop placement/3"-drop guidance in both collision preview and resolution reports for head-on, rear-end, sideswipe, and T-bone impacts (including the 20 mph stop vs. 25+ mph 3" drop / −50 mph split when a light vehicle T-bones a heavy one).
+- **Fixed artillery piece (sec. 10; `module/rules/truck-stop.mjs`, `module/services/truck-stop.mjs`):**
+  GM action `fireArtillery` tracks per-battery 10-turn reload intervals (`state.artillery`), 12-mile range without range modifiers, 30 lb / $150 shell specs, 8d6 direct and 3d6 3"-radius burst rolls, base to-hit 13, and cumulative +1 spotter fire on repeated spotted shots against the same target (reset on switching targets or unspotted/fast-target fire) down to minimum 6 (stationary) or 9 (moving at 30 mph or less; targets above 30 mph receive no spotter bonus).
