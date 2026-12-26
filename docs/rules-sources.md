@@ -6298,19 +6298,13 @@ pure deterministic helpers in `module/rules/grenades.mjs`; implementation
 conventions where Classic leaves operational detail open are explicitly
 distinguished below:
 
-- **Moving-vehicle grenade throws (`vehicleVelocityVector`, `vehicleGrenadeThrow`,
-  `vehicleGrenadeLanding`):** Classic p. 35 establishes the `-2` moving-vehicle
+- **Moving-vehicle grenade throws (`vehicleGrenadeThrow`):** Classic p. 35 establishes the `-2` moving-vehicle
   throw penalty, point-blank (`< 1"`) `+4` and ordinary `-Math.floor(range / 4)`
   range modifiers, five-inch thrown range, no automatic adjacent-square
-  placement from a vehicle, and natural 2–3 inside-vehicle mishaps. Classic
-  pp. 7–8 and 34 establish the 10 mph = 1 inch per turn (5-phase / 1-second)
-  scale. Adding the vehicle's flight-window velocity carry
-  (`(speed / 10) * (phases / 5)` along vehicle heading, enabled by default via
-  `applyVelocity: true`), computing relative throw range and scatter around
-  `carriedOrigin` (with short-scatter clamped at `carriedOrigin`, including
-  zero-relative-range drops onto `carriedOrigin`), and placing natural 2–3
-  mishaps at `carriedOrigin` are explicit implementation choices for this
-  profile rather than verbatim Classic formulas.
+  placement from a vehicle, and natural 2–3 inside-vehicle mishaps. Sacha's
+  ruling, December 25, 2026 (#17): grenades target a square or object, and the
+  speed of the thrower's vehicle is irrelevant to where they go. Only the
+  printed `-2` depends on it.
 - **In-flight solid-object history (`grenadeFlightSegment`,
   `recordGrenadeFlightObstacles`, `resolveGrenadeFlightHistory`):** Classic
   pp. 34–35 establish five-phase flight, reflected timer-fuse bounces
@@ -6358,16 +6352,15 @@ attached-sidecar passenger) in an active encounter. Sources and choices:
   current maneuver and crash fire penalties apply, as they do for the vehicle
   grenade launcher.
 - Range, deviation axes and the never-behind-the-thrower clamp use the counter
-  centre at the moment of the throw (`vehicleGrenadeThrow` with
-  `applyVelocity: false`). The optional velocity-carry convention in that helper
-  is an implementation choice that Classic does not state, so it stays unused.
-  The thrower's own counter is not treated as a solid object along the flight.
+  centre at the moment of the throw. The vehicle's speed never carries the
+  grenade along (Sacha's ruling, December 25, 2026, #17). The rules helper once
+  had an option for that; no throw in play ever used it, and it is removed, so
+  a grenade saved in flight needs no change. The thrower's own counter is not treated as a solid object along the flight.
 - Classic gives no mechanical outcome for the inside-vehicle mishap. A natural
   2 or 3 records the grenade as inside the vehicle at the counter's current
   position. Sacha decided its effects on 2026-12-23; see "Grenades dropped
   inside the vehicle" below.
-- Not yet covered: velocity carry (live in-flight obstacle history is described
-  below) and status payloads gated on #19. Picking up a grenade from the ground
+- Live in-flight obstacle history is described below. Picking up a grenade from the ground
   is described under "Picking up a live grenade" below. `tests/grenade-vehicle-throws.test.mjs`
   covers the saved workflow in the gameplay fixture. It has not been verified
   live in Foundry v14.
