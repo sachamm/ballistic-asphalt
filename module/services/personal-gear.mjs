@@ -8,6 +8,7 @@ import {GRENADE_BOX_KIND} from "../rules/grenade-box.mjs";
 import {finishAmmoBoxMagazine} from "./ammo-box.mjs";
 import {AMMO_BOX_MAGAZINE_KIND} from "../rules/ammo-box.mjs";
 import {portableKitChange,fieldRadioItem} from "../rules/personal-gear.mjs";
+import {SWIM_FINS_KIND,swimFinsChange} from "../rules/swim-fins.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {resting,representedOnFoot} from "../rules/pedestrians.mjs";
@@ -18,6 +19,29 @@ function kitChange(actor,itemId,mode) {
   const plan=portableKitChange(actor.items.contents,itemId,mode),capacity=personalCarryLimit(actor.system);
   if(personalLoad(plan.proposed,capacity)>capacity)throw new Error("Make room in the carried load before changing this kit's mode.");
   return plan;
+}
+function finsChange(actor,itemId,mode) {
+  const plan=swimFinsChange(actor.items.contents,itemId,mode),capacity=personalCarryLimit(actor.system);
+  if(personalLoad(plan.proposed,capacity)>capacity)throw new Error("Make room in the carried load before removing swim fins.");
+  return plan;
+}
+export async function changeSwimFins(actor,payload,state,user,{assertMovementComplete}) {
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change swim fins.");
+  const {fins,ge,phases}=finsChange(actor,payload.itemId,payload.mode);
+  if(!state.active){await savePerson(actor,{items:[itemPatch(fins,{"system.wearMode":payload.mode,"system.ge":ge})]},()=>fins.system.wearMode===payload.mode&&fins.system.ge===ge,`${fins.name}'s new position`);return `${actor.name}: ${fins.name} ${payload.mode}; ${phases/5}-second change recorded between encounters.`;}
+  if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
+  const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
+  const vehicles=foot?[]:game.actors.filter(other=>other.type==="vehicle"&&state.participants.includes(other.uuid)&&other.system.crew.some(member=>member.actorId===actor.id)&&(!actor.system.seatedVehicle||actor.system.seatedVehicle===other.uuid));
+  if(foot?!state.participants.includes(actor.uuid):vehicles.length!==1)throw new Error("Include this pedestrian or occupied vehicle in the encounter.");
+  if(!conscious(actor.system)||actor.system.personalOperation?.encounter||actor.system.boarding?.encounter||resting(actor.system.pedestrian??{})||actor.system.pedestrian?.standingUntil>phaseStamp(state))throw new Error("Finish the pending action, standing or rest before changing equipment.");
+  if(actor.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
+  await assertMovementComplete(state);
+  const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+phases,before=beforeOperation([actor]);
+  const operation={kind:SWIM_FINS_KIND,owner:actor.uuid,encounter:state.id,item:fins.id,mode:payload.mode,previous:fins.system.wearMode??"carried",at};
+  await savePerson(actor,{"system.personalOperation":replace(operation),"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{})},
+    ()=>actor.system.personalOperation?.kind===SWIM_FINS_KIND&&actor.system.personalOperation.item===fins.id&&actor.system.personalOperation.at===at&&actor.system.lastFired===key,`the start of the change to ${fins.name}`);
+  await holdOperation(before,operation,state);
+  return `${actor.name}: ${payload.mode==="worn"?"putting on":"removing"} ${fins.name}; completes in ${phases} phases.`;
 }
 export async function changePortableKit(actor,payload,state,user,{assertMovementComplete}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change carried equipment.");
@@ -44,6 +68,17 @@ export async function finishPersonalGear(actor,operation,state,{tokenPose,refres
   if(operation.kind==="backpackStorage")return finishPersonalStorage(actor,operation,state,{tokenPose});
   if(operation.kind===GRENADE_BOX_KIND)return finishGrenadeBox(actor,operation,state,{refresh:refreshVehicle});
   if(operation.kind===AMMO_BOX_MAGAZINE_KIND)return finishAmmoBoxMagazine(actor,operation,state,{refresh:refreshVehicle});
+  if(operation.kind===SWIM_FINS_KIND) {
+    let report,changed=null;
+    try {
+      if(!conscious(actor.system))throw new Error("the character is incapacitated");
+      const {fins,ge}=finsChange(actor,operation.item,operation.mode);
+      if((fins.system.wearMode??"carried")!==operation.previous)throw new Error("the swim fins' recorded position changed");
+      changed={item:fins,ge};report=`${actor.name}: ${fins.name} now ${operation.mode}, ${ge} GE.`;
+    }catch(error){report=`${actor.name}: swim fins change cancelled; ${error.message}.`;}
+    const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(changed?{items:[itemPatch(changed.item,{"system.wearMode":operation.mode,"system.ge":changed.ge})]}:{})},()=>!actor.system.personalOperation?.encounter&&(!changed||(changed.item.system.wearMode===operation.mode&&changed.item.system.ge===changed.ge)));
+    return unsaved?{pending:`${actor.name}: the end of the swim fins change ${unsaved}; it stays pending and is tried again at the next phase end.`}:report;
+  }
   let report,changed=null;
   try {
     if(operation.kind!=="portableKit")throw new Error("it is not a known action");

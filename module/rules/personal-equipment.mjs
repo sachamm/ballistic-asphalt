@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {attachedRifle} from "./personal-blades.mjs";
 import {portableKitItem,portableKitBulk,validatePortableKits} from "./personal-gear.mjs";
+import {swimFinsItem,swimFinsBulk,validateSwimFins} from "./swim-fins.mjs";
 import {validatePersonalStorage,containerItem,containerBulk} from "./personal-storage.mjs";
 import {tripodGearItem,tripodCarryBulk,tripodMembers,tripodAmmoLoad} from "./personal-tripods.mjs";
 import {finite,choice} from "./validation.mjs";
@@ -14,6 +15,7 @@ export const EXTENDED_CLIPS=["smg","rifle","antiVehicleRifle","heavyAntiVehicleR
 // $50 plus its grenades, one GE; extended, $80 and two GE); other clips are described full.
 // Compendium p. 48 prices these launchers' rockets one at a time and lists no spare load to carry.
 export const NO_SPARE_LOAD=Object.freeze(["portableRocketLauncher","portableMicroLauncher"]);
+export const spareForProfile=profile=>profile==="linedSpear"?"speargun":profile;
 export function personalClip(profile,type="standard",{rounds=[]}={}) {
   const weapon=PERSONAL_PRESETS[choice(profile,Object.keys(PERSONAL_PRESETS),"weapon profile")];
   if(NO_SPARE_LOAD.includes(profile))throw new Error("No spare load is listed for this launcher. Refill it between encounters.");
@@ -26,8 +28,8 @@ export function personalClip(profile,type="standard",{rounds=[]}={}) {
   if(weapon.system.disposable)throw new Error("Replace disposable weapons rather than reloading them.");
   choice(type,["standard","extended"],"clip type");
   if(type==="extended"&&!EXTENDED_CLIPS.includes(baseProfile(profile)))throw new Error("This weapon has no extended clip in the selected profile.");
-  const variant=baseProfile(profile)!==profile,shell=profile==="bazooka",capacity=weapon.system.ammunition.max*(type==="extended"?2:1),cost=(shell?0:type==="extended"?80:50)+capacity*weapon.system.ammoCost;
-  return {name:shell?"Spare bazooka shell":`${type==="extended"?"Extended":"Standard"} clip: ${weapon.name}`,type:"component",img:weapon.img,flags:{"ballistic-asphalt":{source:variant?structuredClone(weapon.flags["ballistic-asphalt"].source):{publication:"classic-2014",page:shell?47:45}}},system:{personal:true,kind:shell?"personalShell":"personalClip",personalProfile:profile,clipType:type,ge:shell?1:(baseProfile(profile)==="smg"?1:0.5)*(type==="extended"?2:1),cost,ammunition:{value:capacity,max:capacity},durability:{value:1,max:1}}};
+  const variant=baseProfile(profile)!==profile,bazooka=profile==="bazooka",spear=profile==="speargun",shell=bazooka||spear,capacity=weapon.system.ammunition.max*(type==="extended"?2:1),cost=(shell?0:type==="extended"?80:50)+capacity*weapon.system.ammoCost;
+  return {name:bazooka?"Spare bazooka shell":spear?"Spare spear":`${type==="extended"?"Extended":"Standard"} clip: ${weapon.name}`,type:"component",img:weapon.img,flags:{"ballistic-asphalt":{source:variant||spear?structuredClone(weapon.flags["ballistic-asphalt"].source):{publication:"classic-2014",page:bazooka?47:45}}},system:{personal:true,kind:shell?"personalShell":"personalClip",personalProfile:profile,clipType:type,ge:bazooka?1:spear?1/3:(baseProfile(profile)==="smg"?1:0.5)*(type==="extended"?2:1),cost,ammunition:{value:capacity,max:capacity},durability:{value:1,max:1}}};
 }
 export const installedClipBulk=(profile,type)=>type==="extended"?(["smg","grenadeLauncher"].includes(baseProfile(profile))?1:0.5):0;
 export const personalPresetAmmoNote=system=>system.ammunition?.value>0?" loaded":system.ammunition?.max>0?" empty":"";
@@ -36,9 +38,9 @@ export const personalLoadedPrice=({system:data})=>data.cost+(data.tripodLinked?.
 export const DERRINGER_EXTRA_BULK=0.25;
 export function personalLoad(items,capacity=6) {
   finite(capacity,"Carrying capacity",{min:0});
-  validatePersonalStorage(items);validatePortableKits(items);for(const item of items)attachedRifle(item,items);
+  validatePersonalStorage(items);validatePortableKits(items);validateSwimFins(items);for(const item of items)attachedRifle(item,items);
   const derringers=items.filter(item=>item.system.personal&&!item.system.storedIn&&item.system.personalProfile==="derringer").reduce((sum,item)=>sum+finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
-  return Math.max(0,derringers-1)*DERRINGER_EXTRA_BULK+items.filter(item=>item.system.personal&&!item.system.storedIn&&!item.system.attachedTo).reduce((sum,item)=>sum+(containerItem(item)?containerBulk(item):portableKitItem(item)?portableKitBulk(item.system.wearMode??"carried"):tripodGearItem(item)?tripodCarryBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
+  return Math.max(0,derringers-1)*DERRINGER_EXTRA_BULK+items.filter(item=>item.system.personal&&!item.system.storedIn&&!item.system.attachedTo).reduce((sum,item)=>sum+(containerItem(item)?containerBulk(item):portableKitItem(item)?portableKitBulk(item.system.wearMode??"carried"):swimFinsItem(item)?swimFinsBulk(item.system.wearMode??"carried"):tripodGearItem(item)?tripodCarryBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
 }
 export function personalGunnery(system) {
   const level=characterSkill(system,"handgunner");return (level<0?-2:level)-(system.health.value===2?2:0);

@@ -12,7 +12,7 @@ import {spendShot,rocketPodSize} from "./combat.mjs";
 import {tripodItem,tripodMagazineItem,tripodGearItem,tripodMembers,tripodPower,tripodLauncherItem,chargedTripodBatteries,TRIPOD_LAUNCHER_FIRE} from "./personal-tripods.mjs";
 import {takingOffBattery,batteryBackSwap} from "./personal-gear.mjs";
 import {beamPowerWorking} from "./equipment.mjs";
-import {personalLoad,personalClip} from "./personal-equipment.mjs";
+import {personalLoad,personalClip,spareForProfile} from "./personal-equipment.mjs";
 import {personalLauncherItem,personalLauncherRounds} from "./personal-grenade-launcher.mjs";
 import {personalCarryLimit} from "./personal-armor.mjs";
 import {representedOnFoot,resting} from "./pedestrians.mjs";
@@ -113,14 +113,14 @@ export function personalReloadBlocker({person,weapon,spares=[],state,actors=[]})
   if(weapon.type!=="weapon"||!data.personal||data.durability.value<=0)return blocker("The weapon or loaded spare is unavailable.",data.durability.value<=0?"This weapon is destroyed. Repair or replace it between encounters.":"");
   // A launcher whose load order does not match its count cannot give up its clip.
   if(personalLauncherItem(weapon)){try{personalLauncherRounds(data);}catch(error){return blocker(error.message,"Set its load again between encounters.");}}
-  if(data.personalProfile==="bazooka"&&data.ammunition.value>0&&spares.some(clip=>compatibleSpare(data,clip)))return blocker("The bazooka is already loaded.","Fire it before loading another shell.");
+  if(["bazooka","speargun"].includes(data.personalProfile)&&data.ammunition.value>0&&spares.some(clip=>compatibleSpare(data,clip)))return blocker(`The ${data.personalProfile==="bazooka"?"bazooka":"speargun"} is already loaded.`,`Fire it before loading another ${data.personalProfile==="bazooka"?"shell":"spear"}.`);
   return null;
 }
 
 // Mirrors the reload service's spare compatibility check for one spare.
 function compatibleSpare(data,clip) {
   if(clip.system.storedIn||!clip.system.personal||clip.system.durability.value<=0||!["personalClip","personalShell"].includes(clip.system.kind))return false;
-  if(clip.system.personalProfile!==data.personalProfile||clip.system.ammunition.value<=0)return false;
+  if(spareForProfile(clip.system.personalProfile)!==data.personalProfile||clip.system.ammunition.value<=0)return false;
   try{return clip.system.ammunition.max===personalClip(data.personalProfile,clip.system.clipType||"standard").system.ammunition.max;}
   catch{return false;}
 }

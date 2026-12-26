@@ -14,6 +14,12 @@
   jackknife rules, towing braking/reversing helpers, schema fields and record
   locks (play services and sheet integration follow in Part 2b).
 
+- New aquatic personal gear from the Compendium (p. 47): speargun ($200
+  unloaded, 2 GE, to-hit 8, 2 damage, 1 shot, 2-second / 10-phase reload,
+  $15 standard spare spear or $20 spear with line at 1/3 GE each) and swim fins
+  ($50, 1 GE when carried, 0 GE when worn, 2 seconds to put on, 1 second to
+  remove together, enabling 7.5 mph swimming in water over 3 feet deep).
+
 - New personal explosives from the Compendium (pp. 46–47 & 89): limpet mine
   ($60, 1 GE, throwable like an explosive grenade without sticking, or
   emplaced by hand with up to a 15-minute timer for standard 2" burst plus

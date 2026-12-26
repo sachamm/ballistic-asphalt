@@ -35,14 +35,22 @@ export function pedestrianTerrainAt(regions,pose) {
 
 const listed=(entries,key)=>entries.map(entry=>`${entry.name} (${entry[key]} ft)`).join(", ");
 export const HALF_SPEED_NOTE="half speed in water over 1½ ft deep (house rule)";
+export const SWIM_FINS_NOTE="swimming at 7.5 mph with swim fins (Compendium p. 47)";
 export const NO_HALF_STEP_LEFT="In water over 1½ ft deep a pedestrian moves at half speed (house rule), and no half-speed step remains this phase.";
+export const NO_SWIM_STEP_LEFT="Swimming at 7.5 mph with swim fins leaves no step in this phase.";
 
-// A step's water effect from the squares it leaves and enters: {refusal, halved, water}. `water` names the Regions
-// that decided it, for reports.
-export function waterStepEffect(from,to) {
-  if(to.depthFeet>WATER_NO_ENTRY_FEET&&from.depthFeet<=WATER_NO_ENTRY_FEET)
-    return {refusal:`A pedestrian can't enter water over 3 ft deep (house rule). Water: ${listed(to.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET),"depthFeet")}.`,halved:false,water:to.water};
-  if(from.depthFeet>WATER_NO_ENTRY_FEET)return {refusal:null,halved:true,water:from.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET)};
+// A step's water effect from the squares it leaves and enters: {refusal, halved, swimming, water}. `water` names the Regions
+// that decided it, for reports. Wearing swim fins (Compendium p. 47) allows entering and swimming in water over 3 ft deep at 7.5 mph.
+export function waterStepEffect(from,to,{swimFins=false}={}) {
+  if(to.depthFeet>WATER_NO_ENTRY_FEET) {
+    if(swimFins)return {refusal:null,halved:false,swimming:true,water:to.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET)};
+    if(from.depthFeet<=WATER_NO_ENTRY_FEET)
+      return {refusal:`A pedestrian can't enter water over 3 ft deep (house rule). Water: ${listed(to.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET),"depthFeet")}.`,halved:false,water:to.water};
+  }
+  if(from.depthFeet>WATER_NO_ENTRY_FEET) {
+    if(swimFins)return {refusal:null,halved:false,swimming:true,water:from.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET)};
+    return {refusal:null,halved:true,water:from.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET)};
+  }
   if(to.depthFeet>WATER_HALF_SPEED_FEET)return {refusal:null,halved:true,water:to.water.filter(region=>region.depthFeet>WATER_HALF_SPEED_FEET)};
   return {refusal:null,halved:false,water:[]};
 }

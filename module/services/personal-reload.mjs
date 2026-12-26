@@ -2,7 +2,7 @@
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
-import {personalClip,installedClipBulk} from "../rules/personal-equipment.mjs";
+import {personalClip,installedClipBulk,spareForProfile} from "../rules/personal-equipment.mjs";
 import {tripodItem} from "../rules/personal-tripods.mjs";
 import {personalLauncherItem,personalLauncherClip,personalLauncherRounds} from "../rules/personal-grenade-launcher.mjs";
 import {personalReloadVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
@@ -41,18 +41,18 @@ function reloadParts(person,operation) {
   const expected=personalClip(weapon.system.personalProfile,clip.system.clipType||"standard");
   // A launcher and its clip must each show the grenades they hold; a record that does not match is refused.
   if(personalLauncherItem(weapon)){if(!personalLauncherClip(clip))throw new Error("Choose a compatible loaded spare.");personalLauncherRounds(weapon.system);personalLauncherRounds(clip.system);}
-  if(clip.system.personalProfile!==weapon.system.personalProfile||clip.system.ammunition.max!==expected.system.ammunition.max||clip.system.ammunition.value<=0)throw new Error("Choose a compatible loaded spare.");
-  if(weapon.system.personalProfile==="bazooka"&&weapon.system.ammunition.value>0)throw new Error("The bazooka is already loaded.");
+  if(spareForProfile(clip.system.personalProfile)!==weapon.system.personalProfile||clip.system.ammunition.max!==expected.system.ammunition.max||clip.system.ammunition.value<=0)throw new Error("Choose a compatible loaded spare.");
+  if(["bazooka","speargun"].includes(weapon.system.personalProfile)&&weapon.system.ammunition.value>0)throw new Error(`The ${weapon.system.personalProfile==="bazooka"?"bazooka":"speargun"} is already loaded.`);
   return {weapon,clip,expected};
 }
 export async function beginPersonalReload(person,payload,state,user,{assertMovementComplete,tokenPose}) {
   if(!person?.testUserPermission(user,"OWNER"))throw new Error("Own this character to reload.");
   if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   available(person,state);occupiedVehicle(person,state);
-  const {weapon}=reloadParts(person,{weapon:payload.itemId,clip:payload.clipId}),shell=weapon.system.personalProfile==="bazooka";
+  const {weapon}=reloadParts(person,{weapon:payload.itemId,clip:payload.clipId}),bazooka=weapon.system.personalProfile==="bazooka",shell=bazooka||weapon.system.personalProfile==="speargun";
   let helper;
   if(payload.person) {
-    if(!shell)throw new Error("A helper shortens only the bazooka reload.");
+    if(!bazooka)throw new Error("A helper shortens only the bazooka reload.");
     helper=game.actors.get(payload.person);if(helper?.id===person.id||!helper?.testUserPermission(user,"OWNER"))throw new Error("Choose another owned helper.");
     available(helper,state);if(!canHelp(person,helper,state,tokenPose))throw new Error("The helper must be adjacent or seated in the same vehicle.");
   }
@@ -85,7 +85,7 @@ export async function finishPersonalReload(person,operation,state,{tokenPose}={}
 
     if(!controlsAvailable(person.system)||helper&&!controlsAvailable(helper.system))throw new Error("a reloader is incapacitated");
     if(operation.helper&&!helper||helper&&!canHelp(person,helper,state,tokenPose))throw new Error("the helper is no longer available");
-    const {weapon,clip,expected}=reloadParts(person,operation),shell=weapon.system.personalProfile==="bazooka",oldType=weapon.system.clipType||"standard",oldCapacity=weapon.system.ammunition.max,oldRounds=weapon.system.ammunition.value;
+    const {weapon,clip,expected}=reloadParts(person,operation),shell=["bazooka","speargun"].includes(weapon.system.personalProfile),oldType=weapon.system.clipType||"standard",oldCapacity=weapon.system.ammunition.max,oldRounds=weapon.system.ammunition.value;
     const nextBulk=weapon.system.ge+installedClipBulk(weapon.system.personalProfile,expected.system.clipType)-installedClipBulk(weapon.system.personalProfile,oldType);
     const loaded={"system.ammunition":{value:clip.system.ammunition.value,max:clip.system.ammunition.max},"system.clipType":expected.system.clipType,"system.ge":nextBulk};
     // The reloader's finished operation is cleared first, read back (#35): once the rounds have changed places the reload must not
