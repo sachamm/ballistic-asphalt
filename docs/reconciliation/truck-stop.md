@@ -54,10 +54,10 @@ profile should start from the Compendium.
 
 | Entry | Needs | Support | Section |
 | --- | --- | --- | --- |
-| Luxury bus seating | A roomier seat with its own price | Data | 3 |
-| Where vehicles end up when one weighs over five times the other | A separate rule for each kind of collision, with small vehicles dropped from a height | No | 7 |
-| Fixed artillery piece | Fire every ten turns at any range, helped by a spotter | No | 10 |
-| Recharging prices by vehicle size | Campaign costs | Data | 10 |
+| Luxury bus seating | A roomier seat with its own price | Yes | 3 |
+| Where vehicles end up when one weighs over five times the other | A separate rule for each kind of collision, with small vehicles dropped from a height | Yes | 7 |
+| Fixed artillery piece | Fire every ten turns at any range, helped by a spotter | Yes | 10 |
+| Recharging prices by vehicle size | Campaign costs | Yes | 10 |
 | Fortified truck stop: gates, walls, turrets, minefield | A location to stage; the map itself is missing | Part | 10 |
 
 ## Rule notes for the basic game

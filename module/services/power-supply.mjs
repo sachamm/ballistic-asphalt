@@ -11,6 +11,9 @@ import {assertSupportedRecord} from "./rule-admission.mjs";
 import {gasEngineOf} from "../rules/gasoline.mjs";
 import {fuelService} from "./fuel-supply.mjs";
 import {solarCharge} from "./solar-panel.mjs";
+import {TRUCK_STOP_SOURCE,truckStopRechargeCost} from "../rules/truck-stop.mjs";
+import {requireAllowedSource} from "../rules/publications.mjs";
+import {worldPublications} from "./publications.mjs";
 
 export const POWER_OPERATIONS=Object.freeze(["recharge","trip","refuel","upkeep","refillBoost","rechargeCapacitor","solarCharge"]);
 export async function powerService(actor,payload,roll) {
@@ -29,15 +32,18 @@ export async function powerService(actor,payload,roll) {
   const {value,max}=actor.system.power,service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.log??=[];
   // Extra power cells (Compendium 1990 p. 51): a dearer, longer recharge, and trips worked from the plant's own units.
-  const cells=builtCells(actor.system.design).extraCells,RECHARGE_MINUTES=rechargeMinutes(cells,builtHighOutput(actor.system.design).highOutputCells),own=ownCapacity(max,actor.system.design);
+  const cells=builtCells(actor.system.design).extraCells,highOutput=builtHighOutput(actor.system.design).highOutputCells,RECHARGE_MINUTES=rechargeMinutes(cells,highOutput),own=ownCapacity(max,actor.system.design);
   if(payload.operation==="recharge") {
     if(value>=max)throw new Error("The power unit is fully charged.");
-    const cost=rechargeCost({value,max,cells}),units=max-value;
-    service.minutes=(service.minutes??0)+RECHARGE_MINUTES;
-    service.log.push({operation:"recharge",target:`${units} power units`,cost,minutes:RECHARGE_MINUTES,success:true});
+    const truckStopPricing=payload.pricing==="truckStop";
+    if(truckStopPricing)requireAllowedSource("Truck Stop recharging rates",TRUCK_STOP_SOURCE,worldPublications());
+    const flat=truckStopPricing?truckStopRechargeCost(actor.system.design.body,{cells,highOutput}):null;
+    const cost=flat?flat.cost:rechargeCost({value,max,cells}),minutes=flat?flat.minutes:RECHARGE_MINUTES,units=max-value;
+    service.minutes=(service.minutes??0)+minutes;
+    service.log.push({operation:"recharge",target:`${units} power units${flat?` (${flat.vehicleClass} flat rate)`:""}`,cost,minutes,success:true});
     await applyFundsTransaction(actor,{delta:-cost,kind:"service-recharge",label:`${units} power units`,insufficient:`A recharge requires $${cost} from the vehicle's service funds.`},{"system.service":service,"system.power.value":max,"system.powerCredit":0});
     if(actor.system.power.value!==max)throw new Error(`${actor.name}: the recharge was not confirmed saved; check its charge and funds before trying again.`);
-    return `${actor.name}: recharged ${units} power units for $${cost} in ${RECHARGE_MINUTES} minutes.`;
+    return `${actor.name}: recharged ${units} power units for $${cost} in ${minutes} minutes${flat?` (Truck Stop ${flat.vehicleClass} flat rate)`:""}.`;
   }
   const speed=finite(payload.speed,"Speed"),miles=finite(payload.miles,"Miles"),{topSpeed}=actor.system;
   // An infrared sight or a radar set left on draws power by the hour (Compendium 1990 pp. 89-90).
