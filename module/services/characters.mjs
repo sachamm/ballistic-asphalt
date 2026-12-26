@@ -10,6 +10,7 @@ import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
 import {vehicleSkillChoice} from "./vehicle-skill.mjs";
 import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
+import {confirmedKills} from "../rules/fight-record.mjs";
 import {worldPublications} from "./publications.mjs";
 const settle=value=>Math.round(value*1e6)/1e6;
 
@@ -133,7 +134,7 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
   }
   if(action==="recordCampaign") {
     if(!user.isGM)throw new Error("Only the GM records campaign awards and transactions.");
-    const kind=choice(payload.kind,["funds","months","general","specific","prestige"],"campaign entry");
+    const kind=choice(payload.kind,["funds","months","general","specific","prestige","kills"],"campaign entry");
     const amount=finite(payload.amount,"Amount",{integer:kind!=="funds"});
     const note=String(payload.note??"").trim();if(!note)throw new Error("Describe the campaign award or transaction.");
     if(kind==="specific") {
@@ -142,9 +143,12 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
       const entry=campaign.skillPoints.find(entry=>entry.key===key)??{key,points:0};
       if(entry.points+amount<0)throw new Error("The skill-point balance cannot be negative.");
       if(!campaign.skillPoints.includes(entry))campaign.skillPoints.push(entry);entry.points+=amount;
+    } else if(kind==="kills") {
+      // Kills from before the game kept count of them. They bring no prestige themselves (Classic p. 42; issue #590).
+      if(confirmedKills(actor.system)+amount<0)throw new Error("The number of confirmed kills cannot be negative.");
     } else if(kind!=="funds") {if(kind!=="prestige"&&campaign[kind]+amount<0)throw new Error("The campaign balance cannot be negative.");campaign[kind]+=amount;}
     // A funds entry is a ledger change; applyFundsTransaction refuses a negative balance.
-    campaign.log.push({action,kind,amount,skill:payload.skill??null,note});
+    campaign.log.push({action,kind,amount,skill:payload.skill??null,note,...(kind==="kills"?{confirmedKills:amount}:{})});
     await applyFundsTransaction(actor,{delta:kind==="funds"?amount:0,kind:"campaign-entry",label:note,insufficient:"The campaign balance cannot be negative."},{"system.campaign":campaign});
     return `${actor.name}: campaign entry recorded.`;
   }
