@@ -2,6 +2,8 @@
 import {conscious} from "../rules/personal-effects.mjs";
 import {finishGrenadeSetting} from "./grenades.mjs";
 import {finishPersonalStorage} from "./personal-storage.mjs";
+import {finishGrenadeBox} from "./grenade-box.mjs";
+import {GRENADE_BOX_KIND} from "../rules/grenade-box.mjs";
 import {portableKitChange,fieldRadioItem} from "../rules/personal-gear.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
@@ -30,8 +32,8 @@ export async function changePortableKit(actor,payload,state,user,{assertMovement
     ()=>actor.system.personalOperation?.kind==="portableKit"&&actor.system.personalOperation.item===kit.id&&actor.system.personalOperation.at===at&&actor.system.lastFired===key,`the start of the change to ${kit.name}`);
   return `${actor.name}: changing ${kit.name} to ${payload.mode}; completes in ten phases, retaining its old bulk and protection until then.`;
 }
-export async function finishPersonalGear(actor,state,{reset=false,tokenPose}={}) {
-  const operation=actor.system.personalOperation??{};if(operation.kind==="grenadeSetting")return finishGrenadeSetting(actor,state,{reset});if(operation.kind==="backpackStorage")return finishPersonalStorage(actor,state,{reset,tokenPose});// Obstacle operations run once a phase, from finishRecordedObstacleOperations.
+export async function finishPersonalGear(actor,state,{reset=false,tokenPose,refreshVehicle}={}) {
+  const operation=actor.system.personalOperation??{};if(operation.kind==="grenadeSetting")return finishGrenadeSetting(actor,state,{reset});if(operation.kind==="backpackStorage")return finishPersonalStorage(actor,state,{reset,tokenPose});if(operation.kind===GRENADE_BOX_KIND)return finishGrenadeBox(actor,state,{reset,refresh:refreshVehicle});// Obstacle operations run once a phase, from finishRecordedObstacleOperations.
   if(operation.kind==="obstacleCarry")return;if(operation.kind!=="portableKit")return;
   if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
   let report,changed=null;

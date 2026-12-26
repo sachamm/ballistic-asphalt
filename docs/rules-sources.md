@@ -5647,6 +5647,39 @@ own copy isn't offered. Whether an inconclusive contest continues is left to
 the GM, who rolls it again.
 `tests/skill-contests.test.mjs` drives the command path.
 
+## Cargo box of twelve grenades
+
+Source: Classic (2014) p. 34, checked on the rendered page. A box of 12 grenades
+carried as cargo is 50 lb and one space, and getting a grenade out of cargo takes
+one turn. The page says nothing else about the box. Sacha ruled on 2026-12-25
+(#16, 3B) on the rest:
+
+- The box keeps its full weight and space until it is empty, then has neither.
+- Anyone aboard can take one grenade out per turn. In an encounter this is a
+  five-phase operation that uses the character's firing action, like a reload, so
+  a driver doing it is away from the controls. Between encounters it is immediate.
+- When the box's cargo space is hit, or the vehicle burns, the report tells the GM
+  to decide what happens. Nothing is applied to the box automatically.
+
+`module/rules/grenade-box.mjs` holds the helpers and
+`module/services/grenade-box.mjs` the two actions. The box is a cargo Item listing
+its grenades (`grenadeRounds`), with the vehicle launcher's payload names, prices
+and `:impact` surcharge. The grenade taken out is the ordinary hand grenade, its
+timer at one second until it is set.
+
+*Choices made here, not from the page:*
+
+- No price is given for the box, so it costs what its grenades cost, bought from
+  the vehicle's service funds.
+- It is packed full, between encounters, with any mix of supported grenades.
+- No damage points are given, so it has none: damage that reaches the cargo space
+  and picks the box passes on, as through an empty cargo space. The GM is told
+  after a hit that reaches it, a blast inside the vehicle, damage past the armor of
+  a car-top carrier holding it, and each end of turn at which the vehicle takes
+  fire damage. A destroyed cargo rack already asks the GM to place what fell off.
+- A box on a cargo rack or in a car-top carrier is outside the body. It has to be
+  brought inside, between encounters, before anyone can take a grenade from it.
+
 ## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
 
 Classic (2014), pp. 7–8 and 34–35, supplies the sourced rules underlying the

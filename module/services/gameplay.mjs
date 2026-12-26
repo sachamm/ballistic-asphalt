@@ -92,6 +92,8 @@ import {SNOW_TIRE_SOURCE,snowPatchHazard} from "../rules/snow-tires.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {ejectPods} from "./pod-ejection.mjs";
 import {targetRack,damageRack,loadRack} from "./cargo-racks.mjs";
+import {addGrenadeBox,struckBoxes,takeGrenadeFromBox} from "./grenade-box.mjs";
+import {boxesAboard,burningBoxText,reachableBoxes,struckBoxText} from "../rules/grenade-box.mjs";
 import {targetStation,damageStation,deployStation} from "./earth-station.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo} from "../rules/cargo-racks.mjs";
@@ -1758,11 +1760,13 @@ async function hazardOnce(actor,progress,due,run,hazard=false) {
 // component takes the full roll in one step; armor is not involved, and the
 // occupants take their own queued personal hits.
 async function damageInterior(actor,hit,progress) {
+  // A box of grenades inside has no DP to lose (Classic p. 34; #16): the GM decides what the blast does to it.
+  const boxes=struckBoxText(reachableBoxes(actor.items.contents)),boxNote=boxes?` ${boxes}`:"";
   const amount=finite(hit.amount,"Damage",{min:1,max:6,integer:true});
   if(stepDone(actor,progress,"interior")!==undefined) {
     const kept=stepResult(progress,"interior");
     if(!plain(kept)||!Array.isArray(kept.items))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-    return `${actor.name}: the interior blast damage was already recorded (${kept.items.length} component${kept.items.length===1?"":"s"}).`;
+    return `${actor.name}: the interior blast damage was already recorded (${kept.items.length} component${kept.items.length===1?"":"s"}).${boxNote}`;
   }
   const plan=interiorComponentDamage(interiorComponents(actor.items.contents),amount);
   const gasPaths=gasHitPaths(actor,plan.map(entry=>({id:entry.id,loss:entry.from.durability-entry.to.durability})),hit,encounter());
@@ -1772,7 +1776,7 @@ async function damageInterior(actor,hit,progress) {
   await stepUpdate(actor,progress,"interior",plan.length?{items:plan.map(entry=>itemChange(entry.id,paths(entry)))}:{},`${actor.name}: the interior blast damage`,{items:plan.map(({id,from,to})=>({id,from,to}))},progress?stepBase(actor,reached):null);
   await refreshHandlingEquipment(actor);
   const parts=plan.map(entry=>`${entry.name} ${entry.from.armor!==undefined?`component armor ${entry.from.armor} → ${entry.to.armor}, `:""}DP ${entry.from.durability} → ${entry.to.durability}${entry.to.durability?"":" (destroyed)"}`);
-  return `${actor.name}: ${amount} interior blast damage to every interior component${parts.length?`; ${parts.join("; ")}`:"; no interior component with DP left"}.`;
+  return `${actor.name}: ${amount} interior blast damage to every interior component${parts.length?`; ${parts.join("; ")}`:"; no interior component with DP left"}.${boxNote}`;
 }
 async function damageVehicle(actor, hit, state, prepared, progress=null) {
   if (hit.interior === true) return damageInterior(actor, hit, progress);
@@ -1939,7 +1943,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     await stepUpdate(actor,progress,"damage",update,`${actor.name}: this hit's damage`,undefined,progress?stepBase(actor,target=>hitFacts(hitInputs(target,hit,state))):null);
     if(!progress&&items.length)await actor.updateEmbeddedDocuments("Item",plan.items.map(entry=>({_id:entry.id,...Object.fromEntries(Object.entries(entry.to).map(([field,value])=>[ITEM_PATHS[field],value])),...gasPaths.get(entry.id)})));
   }
-  const injuryReports=[];
+  const injuryReports=[],boxes=struckBoxText(struckBoxes(actor,plan.result.events));
+  if(boxes)injuryReports.push(boxes);
   for(const {id,received,kit,vest,jacket} of record.crew??[]) {
     const person=game.actors.get(id);
     if(!person) {
@@ -2150,6 +2155,12 @@ async function buildVehicle(actor,state) {
   return `${fresh?"Initialized":"Recalculated"} ${actor.name}: ${stats.weight} lb, $${stats.cost}, acceleration ${stats.acceleration}, top speed ${stats.topSpeed} mph.`;
 }
 
+// Acceleration and top speed after cargo weight changes, during an encounter too.
+async function refreshCargoWeight(actor) {
+  if(!actor.system.initialized)return;
+  const {acceleration,topSpeed}=faultedPerformance(actor,designFor(actor));
+  await actor.update({"system.acceleration":acceleration,"system.topSpeed":topSpeed});
+}
 async function refreshInstalledPerformance(actor) {
   if(!actor.system.initialized)return;
   const items=operationalItems(actor),driverPenalty=actor.system.turnState?.driverPenalty??0;
@@ -2193,7 +2204,7 @@ async function startEncounter(user) {
   // start stops setup at the next actor rather than after all of them.
   const stillStarting=()=>{if(!primaryGM())throw new Error("The active GM changed while the encounter was being set up; actors set up so far keep their reset. Start the encounter again.");const saved=encounter();if(saved.active||(saved.id??"")!==(previous.id??""))throw new Error("Another encounter started while this one was being set up; actors set up so far keep their reset. End it before starting another.");};
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter)){stillStarting();await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});}
-  for(const person of withOperations([...game.actors,...actors])){stillStarting();await finishPersonalReload(person,state,{tokenPose,reset:true});stillStarting();await finishPersonalGear(person,state,{reset:true,tokenPose});}
+  for(const person of withOperations([...game.actors,...actors])){stillStarting();await finishPersonalReload(person,state,{tokenPose,reset:true});stillStarting();await finishPersonalGear(person,state,{reset:true,tokenPose,refreshVehicle:refreshCargoWeight});}
   // Unfinished obstacle handling is cancelled; its reports (cleanup failures included) join the start summary.
   stillStarting();
   const obstacleReports=await finishRecordedObstacleOperations(state,{reset:true,tokenPose,people:withObstacleMirrors([...game.actors,...actors])});
@@ -2496,6 +2507,7 @@ async function advancePhase(user,payload) {
         return {_id:item.id,"system.durability.value":fire.exploded?0:Math.max(0,item.system.durability.value-1),...(fire.exploded&&item.system.componentArmor?.value?{"system.componentArmor.value":0}:{}),...(item.system.rocketPod?{"system.rockets":fire.exploded?0:Math.max(0,item.system.rockets-(item.system.durability.value>0?2:0))}:{})};
       }));
       for(const person of occupants(actor,state))summaries.push(await injurePerson(person,1,state,{vehicleFire:!fire.exploded,cause:fire.exploded?"vehicle explosion":"vehicle fire",fatal:fire.exploded}));
+      const boxes=burningBoxText(actor.name,boxesAboard(actor.items.contents));if(boxes)summaries.push(boxes);
     }
     const plant=actor.items.find(item=>item.system.kind==="plant");
     // A rider's 2.5 mph push (Classic p. 14) is not engine-driven, so only a
@@ -2564,7 +2576,7 @@ async function advancePhase(user,payload) {
   const participants=(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean);
   for(const person of withOperations([...game.actors,...participants])) {
     const report=await finishPersonalReload(person,state,{tokenPose});if(report)summaries.push(report);
-    const gear=await finishPersonalGear(person,state,{tokenPose});if(gear)summaries.push(gear);
+    const gear=await finishPersonalGear(person,state,{tokenPose,refreshVehicle:refreshCargoWeight});if(gear)summaries.push(gear);
   }
   // Obstacle operations run from the GM's record even if a mirror was edited.
   summaries.push(...await finishRecordedObstacleOperations(state,{tokenPose,people:withObstacleMirrors([...game.actors,...participants])}));
@@ -2692,6 +2704,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="changeVest")return changeVest(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="changeBackpack")return changeBackpack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="movePersonalStorage")return movePersonalStorage(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll});
+  if(action==="takeGrenadeFromBox")return takeGrenadeFromBox(actor,payload,encounter(),user,{assertMovementComplete,refresh:refreshCargoWeight});
   if(action==="changePortableKit")return changePortableKit(actor,payload,encounter(),user,{assertMovementComplete});
   if(action==="usePortableExtinguisher")return usePortableExtinguisher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll});
   if(action==="refillPortableExtinguisher")return refillPortableExtinguisher(actor,payload,encounter(),user);
@@ -2767,6 +2780,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="configureWheelHub")return configureWheelHub(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureWeaponPods")return configureWeaponPods(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="podWeapon")return podWeapon(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
+  if(action==="addGrenadeBox")return addGrenadeBox(actor,payload,state,user,{allowed:mayAddEquipment(actor,user),designFor,refresh:refreshInstalledPerformance});
   if(action==="loadRack")return loadRack(actor,payload,state,{designFor,rejectionText});
   if(action==="configureCarrier"){const report=await configureCarrier(actor,payload,state,{allowed:mayAddEquipment(actor,user),designFor});let note="";try{await refreshInstalledPerformance(actor);}catch(error){note=` Its top speed was not refreshed (${rejectionText(error)}); the GM refreshes the vehicle.`;}return report+note;}
   if(action==="configureFireInsulation")return configureFireInsulation(actor,payload,state,{allowed:mayAddEquipment(actor,user)});

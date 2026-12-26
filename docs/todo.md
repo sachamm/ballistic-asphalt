@@ -171,6 +171,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   verification remains open).
 - [x] Add the p. 47 walkie-talkie as carried gear with its price, bulk and range;
   Classic gives it no action or procedure to automate.
+- [x] Add the p. 34 cargo box of 12 grenades: packing, one-turn retrieval by
+  anyone aboard, and GM prompts when it is hit or the vehicle burns (live
+  verification remains open).
 - [x] Verify deterministic grenade flight/timer clocks, natural-roll deviation,
   independent scatter distances, adjacent placement and reflected bounce helpers.
   Saved delivery, fuses, effect resolution and inventory controls remain below.
