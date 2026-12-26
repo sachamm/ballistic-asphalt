@@ -221,6 +221,7 @@ import {wallOpening} from "../rules/wall-breaches.mjs";
 import {wallStance,arenaWallCrashNote,ARENA_WALL_LABELS} from "../rules/arena-walls.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
 import {atlasTerrainAllowed,woodsCapAt,vegetationShotEffect,planAtlasMoveEvents,resolveAtlasMoveEvent,settleSteepSlopeSideways,shootCeiling} from "./atlas-terrain.mjs";
+import {atlasRoadSection,reinforcementClockCommand,reinforcementClockOnNewTurn,bystanderDriverCommand,eventScoreboardCommand,tagOnHitApplied} from "./atlas-scenarios.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,wornFlakJacket,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,batteryIgnites,batteryFireChecks,PACK_BATTERY} from "../rules/personal-gear.mjs";
@@ -2637,7 +2638,17 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       if(state.hitStarted!==key){state.hitStarted=key;await saveEncounter(state);}
       const poseOf=()=>{const activeTokens=target.getActiveTokens(false,true),token=recordedEncounterScene(state)?linkedFoot(target,encounterScene(state)):activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];if(!token)return null;const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};};
       const targetPose=target.type==="driver"?poseOf():null;
-      summaries.push(hit.coat?await applyCoatHit(target,hit,progress):hit.foam?await applyFoamHit(target,hit,progress):hit.gas||hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,hit.amount,state,{...(hit.collision?{physicalImpact:true}:{weaponHit:true}),flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:hit.collision?hit.cause??"collision":"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));}
+      const tagOrigin=state.fight?.now?.origins?.[0]??null,beforeHealth=target.type==="driver"?target.system.health.value:null;
+      summaries.push(hit.coat?await applyCoatHit(target,hit,progress):hit.foam?await applyFoamHit(target,hit,progress):hit.gas||hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,hit.amount,state,{...(hit.collision?{physicalImpact:true}:{weaponHit:true}),flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:hit.collision?hit.cause??"collision":"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));
+      // Optional Road Atlas 3 (p. 46) Tag scoreboard: damaging the marked target passes the mark (#311).
+      if(!hit.coat&&!hit.foam&&!hit.gas&&!hit.personalEffects&&(hit.amount??0)>0) {
+        const dealt=target.type==="driver"?Math.max(0,beforeHealth-target.system.health.value):hit.amount;
+        if(dealt>0) {
+          const tagNote=await tagOnHitApplied(state,{attackerUuid:tagOrigin?.vehicle??tagOrigin?.person??hit.attackerUuid??null,targetUuid:target.uuid,damage:dealt,resolveName:async uuid=>(await fromUuid(uuid))?.name??uuid});
+          if(tagNote)summaries.push(tagNote);
+        }
+      }
+      }
     } catch(error) {
       // A stop leaves its note; an entry-guard failure or a GM no longer active leaves the queue to the active GM.
       if(error.guard||!primaryGM()){error.publicMessage??=handoffMessage(key);throw error;}
@@ -3295,6 +3306,8 @@ async function advancePhase(user,payload) {
   }
   // Laps are counted from where each vehicle counter now stands, and saved with the phase (issue #28).
   if(state.race)summaries.push(...raceAtPhaseEnd(state,raceCounters(state.race.scene),{turn:state.turn,phase:state.phase}));
+  // Optional Road Atlas 6 (p. 46) reinforcement clock checked automatically at due turn starts (#311).
+  if(state.phase===1&&state.reinforcementClock?.active)summaries.push(...await reinforcementClockOnNewTurn(state,{roll,rollReport}));
   await settleContacts(state,contactTokens);
   await saveEncounter(state);
   summaries.push(...reconciliationNotes(state));
@@ -3395,6 +3408,27 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const scene=game.scenes?.get?.(encounterSceneId(state))??canvas.scene??null;
     const report=action==="startRace"?startRace(state,payload,{scene,scale:scene?scene.grid.size*15/scene.grid.distance:NaN,counters:scene?raceCounters(scene.id):[]}):action==="correctRace"?correctRace(state,payload):endRace(state);
     await saveEncounter(state);return report;
+  }
+  // Optional Road Atlas GM scenario tools (issue #311): endless road & oncoming traffic, reinforcement clock,
+  // and optional Jousting/Tag event scoreboard. All inactive unless Road Atlases is allowed in world settings.
+  if(action==="atlasRoadSection"||action==="reinforcementClock"||action==="eventScoreboard") {
+    requireGM(user);const state=encounter();
+    if(!state.active)throw new Error("Use road-atlas scenario tools during an active encounter.");
+    if(payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
+    const report=action==="atlasRoadSection"
+      ?await atlasRoadSection(state,payload,{roll,rollReport})
+      :action==="reinforcementClock"
+        ?await reinforcementClockCommand(state,payload,{roll,rollReport})
+        :await eventScoreboardCommand(state,payload,{resolveName:async uuid=>(await fromUuid(uuid))?.name??uuid});
+    await saveEncounter(state);return report;
+  }
+  // Optional Road Atlas 4 (p. 53) uncontrolled/bystander driver roll for a vehicle (GM-only, #311).
+  if(action==="bystanderDriver") {
+    requireGM(user);const state=encounter();
+    if(!state.active)throw new Error("Roll for a bystander driver during an active encounter.");
+    if(payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
+    const vehicle=await fromUuid(actorUuid);
+    return bystanderDriverCommand(vehicle,payload,state,{roll,rollReport,topSpeedOf:v=>speedLimits(v,state).topSpeed});
   }
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user,payload);
