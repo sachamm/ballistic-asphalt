@@ -7,6 +7,7 @@ import {phaseStamp} from "./hazards.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
 import {isHelicopterBody, HELICOPTER_CLOUD_DISPERSAL} from "./helicopters.mjs";
 import {controlRequirement} from "./handling.mjs";
+import {movementSchedule} from "./movement.mjs";
 
 export const ESCAPE_GEAR_SOURCE = Object.freeze({publication: "compendium-2e-1990", page: 85});
 export const HANG_GLIDER_SOURCE = Object.freeze({publication: "compendium-2e-1990", page: 86});
@@ -297,7 +298,8 @@ export function planHangGliderMove(flight, {
   headingChange = 0,
   dive = false,
   now = null,
-  turnKey = ""
+  turnKey = "",
+  phase = null
 } = {}) {
   if (!flight?.active || flight.mode !== "glider") throw new Error("Character is not flying a hang glider.");
   if (now !== null && flight.maneuverPhase === now) {
@@ -312,6 +314,7 @@ export function planHangGliderMove(flight, {
   nonnegative(updraft, "Updraft climb allowance");
   nonnegative(forwardDistance, "Forward distance");
   finite(headingChange, "Heading change");
+  if (phase !== null) finite(phase, "Phase", {min: 1, max: 5, integer: true});
 
   const sameTurn = Boolean(turnKey) && flight.maneuverTurn === turnKey;
   let climbThisTurn = sameTurn ? (flight.climbThisTurn ?? 0) : 0;
@@ -327,14 +330,22 @@ export function planHangGliderMove(flight, {
 
   let maneuverDifficulty = difficulty;
   if (maneuver === "straight") {
+    if (headingChange !== 0) throw new Error("Straight flight cannot change heading; choose Veer to turn.");
     maneuverDifficulty = 0;
   } else if (maneuver === "dive") {
     if (altitudeChange >= 0) throw new Error("A dive must lose altitude.");
+    if (headingChange !== 0) throw new Error("A dive cannot change heading; choose Veer to turn.");
     maneuverDifficulty = forwardDistance >= 2 ? 1 : 0;
   } else if (maneuver === "veer") {
     if (difficulty < 1 || difficulty > 3) throw new Error("A Veer maneuver has difficulty D1 to D3.");
+    if (headingChange === 0) throw new Error("A Veer maneuver requires a non-zero heading change.");
+    const maxAngle = difficulty * 15;
+    if (Math.abs(headingChange) > maxAngle) {
+      throw new Error(`A D${difficulty} Veer changes heading by at most ${maxAngle}° (requested ${Math.abs(headingChange)}°).`);
+    }
   } else if (maneuver === "drift") {
     if (![1, 3].includes(difficulty)) throw new Error("A Drift maneuver has difficulty D1 (shift) or D3 (steep drift).");
+    if (headingChange !== 0) throw new Error("A Drift maneuver shifts sideways without changing heading; choose Veer to turn.");
   }
 
   let nextSpeed = currentSpeed;
@@ -375,6 +386,17 @@ export function planHangGliderMove(flight, {
       }
       descentThisTurn = roundThousandth(descentThisTurn + drop);
     }
+  }
+
+  const scheduleSpeed = Math.min(300, Math.max(0, Math.round(nextSpeed / 2.5) * 2.5));
+  const schedule = movementSchedule(scheduleSpeed);
+  const phaseAllowance = phase !== null ? schedule[phase - 1] : Math.max(...schedule);
+  if (forwardDistance > phaseAllowance + 1e-9) {
+    throw new Error(
+      phase !== null
+        ? `Forward distance (${forwardDistance}") exceeds the glider's Phase ${phase} movement allowance (${phaseAllowance}" at ${nextSpeed} mph).`
+        : `Forward distance (${forwardDistance}") exceeds the glider's per-phase movement allowance (${phaseAllowance}" at ${nextSpeed} mph).`
+    );
   }
 
   const nextAltitude = roundThousandth(Math.max(0, (flight.altitude ?? 0) + altitudeChange));

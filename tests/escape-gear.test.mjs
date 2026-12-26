@@ -176,10 +176,13 @@ test("pure rules: climb, transitions, parachute landing math, cloning scan limit
 
   const stalledGlider = {...glider, speed: HANG_GLIDER_STALL_SPEED, stalled: true};
   assert.throws(() => planHangGliderMove(stalledGlider, {maneuver: "straight", altitudeChange: 0}), /stalled.*must immediately dive/i);
-  const dived = planHangGliderMove(stalledGlider, {maneuver: "dive", altitudeChange: -1, forwardDistance: 2});
+  const dived = planHangGliderMove(stalledGlider, {maneuver: "dive", altitudeChange: -1, forwardDistance: 1});
   assert.equal(dived.flight.speed, 25);
   assert.equal(dived.flight.stalled, false);
-  assert.equal(dived.maneuverDifficulty, 1);
+  assert.equal(dived.maneuverDifficulty, 0);
+  const fastDive = planHangGliderMove({...glider, speed: 50}, {maneuver: "dive", altitudeChange: -1, forwardDistance: 2, phase: 1});
+  assert.equal(fastDive.flight.speed, 60);
+  assert.equal(fastDive.maneuverDifficulty, 1);
 
   // Overhead helicopter rotor wash turbulence hazard (Compendium p. 86 & p. 73).
   assert.equal(helicopterTurbulenceHazard({helicopterBody: "heliOneMan", heliPos: {x: 0, y: 0}, heliAltitude: 5, gliderPos: {x: 0, y: 0}, gliderAltitude: 4}).triggered, false);
@@ -477,13 +480,13 @@ test("round-2 pre-review regressions: horizontal glider token motion, non-GM ele
   tok.elevation = 60;
   await asPlayer("launchHangGlider", flyer, {heading: 90});
   const startX = tok.x;
-  await asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 2, altitudeChange: -0.5});
+  await asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 1, altitudeChange: -0.5});
   assert.ok(tok.x > startX, `expected glider token x (${tok.x}) to advance east from ${startX}`);
   assert.equal(tok.elevation, Math.round(3.5 * 15), "token elevation reflects 3.5 inches");
 
-  // Second gentle descent in the same turn exceeds 0.5"/turn cap!
+  // Second gentle descent in the same turn exceeds 0.5"/turn cap (and Phase 2 has 0" forward allowance at 20 mph)!
   await command("next");
-  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 1, altitudeChange: -0.25}), /Gentle descent is limited to 0\.5 inches per turn/i);
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 0, altitudeChange: -0.25}), /Gentle descent is limited to 0\.5 inches per turn/i);
   await command("end");
 
   // Unknown helicopter body returns no turbulence; insufficient service funds refuses $300 replacement; pending ejection cleared on end.
@@ -510,6 +513,115 @@ test("round-2 pre-review regressions: horizontal glider token motion, non-GM ele
   await assert.rejects(command("service", car, {operation: "replaceEjectionSeat", target: seat.id}), /\$300/);
 });
 
+test("codex review regressions: movement bounds, heading validation, GM updraft guard, recoverable ejection, synthetic token lookup, and climbed launch height", async () => {
+  const player = {id: "p-user", isGM: false};
+  const asPlayer = (action, actor, payload = {}) => execute({action, actorUuid: actor.uuid, payload: {phase: phaseKey(encounter()), ...payload}}, player);
+
+  // 1-3 & 6: Climbed launch height, movement allowance bounds, heading validation, and GM updraft guard.
+  const flyer = driver("ClimberFlyer");
+  flyer.system.onFoot = true;
+  flyer.testUserPermission = () => true;
+  game.actors.push(flyer);
+  await command("setupPersonal", flyer, {preset: "hangGlider"});
+  const tok = token(flyer, 200, 200, 0);
+  tok.elevation = 0;
+  canvas.scene = scene;
+  await command("start");
+  const encId = encounter().id;
+  // Place climber atop a 60 ft building via system.pedestrian.climb (token elevation remains 0).
+  await flyer.update({"system.pedestrian": {climb: {encounter: encId, region: "r1", name: "Tower", height: 60, top: 60, roof: true}}});
+  const climbLaunch = await asPlayer("launchHangGlider", flyer, {heading: 90});
+  assert.match(climbLaunch, /launched hang glider from 60 ft/i);
+  assert.equal(flyer.system.escapeFlight.altitude, 4);
+  assert.equal(flyer.system.pedestrian.climb, null, "climb height transferred to flight and cleared so it is not counted twice");
+  assert.equal(tok.elevation, 60, "token elevation synced to launched height");
+
+  // Unbounded forward distance (1000" or 2" at 20 mph in Phase 1 where allowance is 1") is refused.
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 1000}), /exceeds the glider's Phase 1 movement allowance/i);
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 2}), /exceeds the glider's Phase 1 movement allowance/i);
+  // Straight, dive, and drift reject non-zero headingChange; Veer rejects 0 or > difficulty*15.
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", headingChange: 180}), /Straight flight cannot change heading/i);
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "dive", altitudeChange: -0.5, headingChange: 15}), /dive cannot change heading/i);
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "drift", difficulty: 1, headingChange: 15}), /Drift maneuver shifts sideways without changing heading/i);
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "veer", difficulty: 1, headingChange: 30}), /D1 Veer changes heading by at most 15/i);
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "veer", difficulty: 1, headingChange: 0}), /non-zero heading change/i);
+  // Non-GM cannot declare an updraft!
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", altitudeChange: 0.5, updraft: 0.5}), /Only the GM can declare a hang glider updraft/i);
+  // Valid Veer D1 with -15° and 1" forward succeeds in Phase 1; Phase 2 has 0" allowance at 20 mph.
+  await asPlayer("maneuverHangGlider", flyer, {maneuver: "veer", difficulty: 1, headingChange: -15, forwardDistance: 1});
+  assert.equal(flyer.system.escapeFlight.heading, 75);
+  await command("next");
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 1}), /Phase 2 movement allowance \(0"/i);
+  await command("end");
+
+  // 4. Recoverable launch: if occupant save fails once on due phase, seat stays pending and retry launches occupant!
+  resetGameplay();
+  allowCompendium();
+  const pilot = driver("RetryPilot");
+  const car = vehicle("RetryCar", pilot);
+  game.actors.push(pilot, car);
+  await command("preset", car, {preset: "ejectionSeat"});
+  const seat = car.items.find(item => item.system.kind === "ejectionSeat");
+  await command("configureEjectionSeat", car, {itemId: seat.id, person: pilot.id});
+  await command("build", car);
+  token(car, 300, 300, 90);
+  canvas.scene = scene;
+  await command("start");
+  await command("fireEjectionSeat", car, {itemId: seat.id, person: pilot.id});
+  await command("next", car);
+  await command("next", car);
+  const origUpdate = pilot.update.bind(pilot);
+  let failOnce = true;
+  pilot.update = async patch => {
+    if (failOnce && patch["system.escapeFlight"]) {
+      failOnce = false;
+      throw new Error("Simulated occupant write failure");
+    }
+    return origUpdate(patch);
+  };
+  const {finishEjectionSeats} = await import("../module/services/escape-gear.mjs");
+  const stateNow = encounter();
+  stateNow.phase = 4; // due phase stamp 3
+  await assert.rejects(finishEjectionSeats(car, stateNow, {scene}), /Simulated occupant write failure/);
+  assert.equal(seat.system.ejectionState.spent, false, "seat stays unspent when occupant launch update fails");
+  assert.ok(seat.system.ejectionState.pending, "pending countdown preserved for retry");
+  const retryReports = await finishEjectionSeats(car, stateNow, {scene});
+  assert.equal(retryReports.length, 1);
+  assert.match(retryReports[0], /ejected RetryPilot/i);
+  assert.equal(seat.system.ejectionState.spent, true);
+  assert.equal(pilot.system.escapeFlight.active, true);
+
+  // 5. Multiple vehicle tokens sharing a base actorId: synthetic copy uses its OWN token x/y/rotation, not another copy's!
+  resetGameplay();
+  allowCompendium();
+  const synthPilot = driver("SynthPilot");
+  const baseCar = vehicle("SharedCar", synthPilot);
+  const copyCar = vehicle("SharedCarCopy", synthPilot);
+  copyCar.id = baseCar.id; // same base actor ID!
+  copyCar.isToken = true;
+  game.actors.push(synthPilot, baseCar, copyCar);
+  await command("preset", copyCar, {preset: "ejectionSeat"});
+  const copySeat = copyCar.items.find(item => item.system.kind === "ejectionSeat");
+  await command("configureEjectionSeat", copyCar, {itemId: copySeat.id, person: synthPilot.id});
+  await command("build", copyCar);
+  const otherTok = token(baseCar, 1000, 1000, 270);
+  otherTok.actorId = baseCar.id;
+  otherTok.actorLink = false;
+  const ownTok = token(copyCar, 300, 300, 45);
+  ownTok.actorId = baseCar.id;
+  ownTok.actorLink = false;
+  copyCar.token = ownTok;
+  canvas.scene = scene;
+  await command("start");
+  await command("fireEjectionSeat", copyCar, {itemId: copySeat.id, person: synthPilot.id});
+  const st = encounter();
+  st.phase = 4;
+  await finishEjectionSeats(copyCar, st, {scene});
+  assert.equal(synthPilot.system.escapeFlight.heading, 45, "uses synthetic actor's own token heading (45°), not other copy's (270°)");
+  const placedPilotTok = scene.tokens.find(t => t.actor === synthPilot);
+  assert.equal(placedPilotTok.x, 300, "places ejectee at synthetic vehicle's x=300, not other copy's x=1000");
+});
+
 test("record-sheet template exposes ejection seat and escape flight UI controls", async () => {
   const {readFileSync} = await import("node:fs");
   const hbs = readFileSync(new URL("../templates/record-sheet.hbs", import.meta.url), "utf8");
@@ -518,6 +630,7 @@ test("record-sheet template exposes ejection seat and escape flight UI controls"
   assert.match(hbs, /data-action="configureEjectionSeat"/);
   assert.match(hbs, /data-action="replaceEjectionSeat"/);
   assert.match(hbs, /data-escape-flight/);
+  assert.match(hbs, /\{\{#if gm\}\}<label>Updraft \(inches, GM\)/);
   assert.match(hbs, /data-action="launchHangGlider"/);
   assert.match(hbs, /data-action="maneuverHangGlider"/);
   assert.match(hbs, /data-action="gliderTurbulence"/);

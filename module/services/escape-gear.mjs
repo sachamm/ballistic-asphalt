@@ -24,8 +24,10 @@ import {
 import {phaseStamp} from "../rules/hazards.mjs";
 import {conscious} from "../rules/personal-effects.mjs";
 import {pedestrianSize, representedOnFoot} from "../rules/pedestrians.mjs";
+import {climbHeight} from "../rules/climbing.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
+import {lowestPoint} from "./climb-height.mjs";
 import {savePerson, itemPatch} from "./person-update.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {injurePerson} from "./medical.mjs";
@@ -94,27 +96,27 @@ export async function finishEjectionSeats(vehicle, state, {tokenPose, scene, hea
     let baseAltitude = pending.altitude ?? 0;
     let vehicleToken = null;
     if (scene) {
-      vehicleToken = scene.tokens?.find(t => t.actorId === vehicle.id || t.actor === vehicle) ?? null;
+      vehicleToken = vehicle.isToken
+        ? (vehicle.token ?? scene.tokens?.find(t => t.actor === vehicle || (vehicle.token?.id && t.id === vehicle.token.id)) ?? null)
+        : (scene.tokens?.find(t => t.actor === vehicle || (t.actorLink !== false && t.actorId === vehicle.id)) ?? null);
       if (vehicleToken) {
         const rawRot = tokenPose ? tokenPose(vehicleToken).pose.rotation : (vehicleToken.rotation ?? heading);
         heading = headingOf ? headingOf(vehicle, rawRot, vehicleToken) : (pending.heading ?? rawRot);
         baseAltitude = Math.max(0, (vehicleToken.elevation ?? 0) / 15);
       }
     }
-    const spentState = {pending: null, spent: true};
-    const seatWrite = await confirmedWrite(
-      () => seat.update({"system.ejectionState": replace(spentState)}),
-      () => seat.system.ejectionState?.spent === true && !seat.system.ejectionState?.pending
-    );
-    if (!seatWrite.saved) {
-      reports.push(`${vehicle.name}: ${seat.name} ejection could not be confirmed saved; check the seat record.`);
-      continue;
-    }
-    const stillAboard = person?.type === "driver"
+    const alreadyLaunched = person?.type === "driver"
+      && person.system.escapeFlight?.active === true
+      && person.system.escapeFlight?.encounter === state.id
+      && person.system.escapeFlight?.seatId === seat.id
+      && person.system.escapeFlight?.vehicleUuid === vehicle.uuid;
+    const stillAboard = !alreadyLaunched
+      && person?.type === "driver"
       && !representedOnFoot(person.system, state.participants.includes(person.uuid))
       && (!person.system.seatedVehicle || person.system.seatedVehicle === vehicle.uuid);
+    let flight = alreadyLaunched ? person.system.escapeFlight : null;
     if (stillAboard) {
-      const flight = startEscapeClimb({
+      flight = startEscapeClimb({
         encounter: state.id,
         now: phaseStamp(state),
         escapeMode: mode,
@@ -134,10 +136,21 @@ export async function finishEjectionSeats(vehicle, state, {tokenPose, scene, hea
         () => person.system.escapeFlight?.active === true && person.system.onFoot === true,
         `${person.name}'s ejection launch`
       );
+    }
+    const spentState = {pending: null, spent: true};
+    const seatWrite = await confirmedWrite(
+      () => seat.update({"system.ejectionState": replace(spentState)}),
+      () => seat.system.ejectionState?.spent === true && !seat.system.ejectionState?.pending
+    );
+    if (!seatWrite.saved) {
+      reports.push(`${vehicle.name}: ${seat.name} ejection could not be confirmed saved; check the seat record.`);
+      continue;
+    }
+    if (stillAboard || alreadyLaunched) {
       if (!state.participants.includes(person.uuid)) state.participants.push(person.uuid);
       if (scene && vehicleToken && !person.isToken) {
         const existing = scene.tokens?.find(t => t.actorLink && (t.actorId === person.id || t.actor === person));
-        const elev = Math.round(flight.altitude * 15);
+        const elev = Math.round((flight?.altitude ?? baseAltitude) * 15);
         if (existing) {
           await existing.update?.({x: vehicleToken.x, y: vehicleToken.y, elevation: elev}).catch(() => {});
         } else if (person.getTokenDocument && scene.createEmbeddedDocuments) {
@@ -270,19 +283,17 @@ export async function launchHangGlider(person, payload, state, user, {tokenFor} 
   const glider = person.items.contents.find(item => personalHangGliderItem(item) && !item.system.storedIn && (item.system.durability?.value ?? 0) > 0);
   if (!glider) throw new Error("Carry an intact hang glider to launch.");
   const hasOverride = payload.altitudeFeet !== undefined && payload.altitudeFeet !== "" && payload.altitudeFeet !== null && Number.isFinite(Number(payload.altitudeFeet));
+  let tok = null;
   let altitudeFeet;
   if (hasOverride) {
     if (!user.isGM) {
       throw new Error("Only the GM can override launch elevation; players launch from their token's recorded altitude.");
     }
     altitudeFeet = Number(payload.altitudeFeet);
+    if (tokenFor) tok = await tokenFor(person, payload.tokenUuid, user).catch(() => null);
   } else {
-    let tokenElevation = 0;
-    if (tokenFor) {
-      const tok = await tokenFor(person, payload.tokenUuid, user);
-      tokenElevation = tok?.toObject?.(true)?.elevation ?? tok?.elevation ?? 0;
-    }
-    altitudeFeet = tokenElevation;
+    if (tokenFor) tok = await tokenFor(person, payload.tokenUuid, user);
+    altitudeFeet = tok ? lowestPoint(tok) : climbHeight(person.system.pedestrian, state);
   }
   const flight = hangGliderLaunch({
     altitudeFeet,
@@ -290,7 +301,20 @@ export async function launchHangGlider(person, payload, state, user, {tokenFor} 
     encounter: state.id,
     now: phaseStamp(state)
   });
-  await savePerson(person, {"system.escapeFlight": replace(flight)}, () => person.system.escapeFlight?.active === true && person.system.escapeFlight?.mode === "glider", `${person.name}'s hang glider launch`);
+  const hadClimb = Boolean(person.system.pedestrian?.climb);
+  const patch = {
+    "system.escapeFlight": replace(flight),
+    ...(hadClimb ? {"system.pedestrian.climb": null} : {})
+  };
+  await savePerson(
+    person,
+    patch,
+    () => person.system.escapeFlight?.active === true && person.system.escapeFlight?.mode === "glider" && (!hadClimb || !person.system.pedestrian?.climb),
+    `${person.name}'s hang glider launch`
+  );
+  if (tok?.update) {
+    await tok.update({elevation: Math.round(flight.altitude * 15)}).catch(() => {});
+  }
   return `${person.name}: launched hang glider from ${altitudeFeet} ft (${flight.altitude}") at ${flight.speed} mph (HC ${flight.handling}, heading ${flight.heading}°).`;
 }
 
@@ -304,17 +328,22 @@ export async function maneuverHangGlider(person, payload, state, user, {roll, sc
     throw new Error("This character must be in an active encounter to maneuver.");
   }
   if (!conscious(person.system)) throw new Error("This character cannot act.");
+  const requestedUpdraft = Number(payload.updraft ?? 0);
+  if (requestedUpdraft > 0 && !user.isGM) {
+    throw new Error("Only the GM can declare a hang glider updraft.");
+  }
   const flight = activeEscapeFlight(person.system, state);
   const plan = planHangGliderMove(flight, {
     maneuver: payload.maneuver ?? "straight",
     difficulty: Number(payload.difficulty ?? 0),
     altitudeChange: Number(payload.altitudeChange ?? 0),
-    updraft: Number(payload.updraft ?? 0),
+    updraft: user.isGM ? requestedUpdraft : 0,
     forwardDistance: Number(payload.forwardDistance ?? 0),
     headingChange: Number(payload.headingChange ?? 0),
     dive: payload.dive === true,
     now: phaseStamp(state),
-    turnKey: `${state.id}:${state.turn}`
+    turnKey: `${state.id}:${state.turn}`,
+    phase: state.phase
   });
   let controlNote = "";
   let lostControl = false;
