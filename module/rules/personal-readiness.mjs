@@ -18,6 +18,7 @@ import {representedOnFoot,resting} from "./pedestrians.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {weaponUseRefusal} from "./weapon-use.mjs";
 import {carryingObstacle} from "./obstacle-carrying.mjs";
+import {shotPower} from "./twin-laser.mjs";
 
 // One personal firing action per character per turn is keyed to the encounter and turn.
 export const personalTurnKey=state=>`${state.id}:${state.turn}`;
@@ -176,12 +177,12 @@ export function tripodFireBlocker({person,weapon,items=[],state,actors=[]}) {
   const energy=(data.energyCost??0)>0;
   let supply;
   if(energy&&foot) {
-    const batteries=chargedTripodBatteries(items,data.energyCost);
+    const batteries=chargedTripodBatteries(items,shotPower(data));
     if(!batteries.length)return blocker("Powered tripod weapons require an operational battery with sufficient power.","Carry or deploy a charged tripod battery.");
-    supply=Math.floor(batteries[0].system.power.value/data.energyCost);
+    supply=Math.floor(batteries[0].system.power.value/shotPower(data));
   } else if(energy) {
-    if(!beamPowerWorking(itemsOf(carrier))||carrier.system.power.value<data.energyCost)return blocker("Insufficient vehicle power for this tripod beam weapon.","The vehicle needs working beam power with enough charge.");
-    supply=Math.floor(carrier.system.power.value/data.energyCost);
+    if(!beamPowerWorking(itemsOf(carrier))||carrier.system.power.value<shotPower(data))return blocker("Insufficient vehicle power for this tripod beam weapon.","The vehicle needs working beam power with enough charge.");
+    supply=Math.floor(carrier.system.power.value/shotPower(data));
   } else if(data.rocketPod) {
     supply=rocketPodSize(data.durability.value,data.rockets);
     if(!supply)return blocker("This pod has no live rockets; replace it.","Replace the pod between encounters.");

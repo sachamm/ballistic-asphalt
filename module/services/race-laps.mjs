@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // A race's start/finish line and lap count, kept in the encounter (issue #28). The rules are in
 // module/rules/race-laps.mjs.
-import {newRace,raceStep,raceStandings} from "../rules/race-laps.mjs";
+import {newRace,raceStep,raceStandings,correctLaps,lapChoices} from "../rules/race-laps.mjs";
 import {regionOutlinePoints} from "../rules/terrain-scene.mjs";
 import {regionOutline} from "./terrain-regions.mjs";
 
@@ -37,6 +37,16 @@ export function endRace(state) {
   return `Race ended. ${order.length?order.map(entry=>`${entry.name}: ${entry.label}`).join("; "):"No vehicle was entered"}.`;
 }
 
+// The GM corrects one vehicle's lap count by hand. Only the encounter's race record changes.
+export function correctRace(state,payload) {
+  if(!state.race)throw new Error("No race is being run.");
+  let result;
+  try{result=correctLaps(state.race,String(payload.vehicle??""),String(payload.standing??""),{turn:state.turn,phase:state.phase});}
+  catch(error){if(!(error instanceof RangeError))throw error;throw new Error(error.message);}
+  state.race=result.race;
+  return result.report;
+}
+
 // At a phase end: every vehicle counter on the race's scene is looked at once. Only the encounter state changes,
 // so the count is saved with the phase itself and a phase end that is run again counts nothing twice.
 export function raceAtPhaseEnd(state,counters,stamp) {
@@ -50,5 +60,7 @@ export function raceView(state,key) {
   const race=state?.active?state.race:null;
   if(!race)return null;
   const order=raceStandings(race);
-  return {laps:race.laps,lapsText:`${race.laps} lap${race.laps===1?"":"s"}`,line:race.name||"the line",heading:race.heading,order,own:order.find(entry=>entry.key===key)??null};
+  // What the GM's correction control lists: every entry, and every count a vehicle can be given.
+  const correction={vehicles:order.map(entry=>({value:entry.key,label:`${entry.name}: ${entry.label}`,selected:entry.key===key})),standings:lapChoices(race)};
+  return {correction,laps:race.laps,lapsText:`${race.laps} lap${race.laps===1?"":"s"}`,line:race.name||"the line",heading:race.heading,order,own:order.find(entry=>entry.key===key)??null};
 }

@@ -1662,3 +1662,14 @@ test("an invalid draft does not hold a deleted record's sheet open",async()=>{
   Object.assign(sheet.document,{id:"gone",collection:new Map()});
   await sheet.close();assert.equal(sheet.rendered,false);assert.equal(reports,0);assert.equal(sheet.savedPatches,undefined);
 });
+test("a re-render reopens the reader's sections before the scroll position is put back",()=>{
+  const {sheet}=renderFixture(),seen=[];
+  const section=(label,open)=>({open,querySelector:()=>({textContent:label})});
+  const fresh=[section("Movement",false),section("Notes",true),section("New section",false)];
+  const newElement={ownerDocument:{activeElement:null},querySelectorAll:selector=>selector==="details"?fresh:[]};
+  sheet._detailsState=new Map([["Movement",true],["Notes",false]]);
+  BaseSheet.prototype._syncPartState=()=>{seen.push(fresh.map(details=>details.open));};
+  try{sheet._syncPartState("record",newElement,{},{scrollPositions:[]});}finally{delete BaseSheet.prototype._syncPartState;}
+  // Foundry's own step restores scrollTop; by then the page has its final height.
+  assert.deepEqual(seen,[[true,false,false]]);
+});

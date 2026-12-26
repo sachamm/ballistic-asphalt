@@ -74,6 +74,15 @@ async function flightScene() {
   return {crossing,into:()=>{crossing.y=400;},away:()=>{crossing.y=800;}};
 }
 
+for(const [label,change] of [["hidden",other=>{other.hidden=true;}],["since removed",other=>scene.deleteEmbeddedDocuments("Token",[other.id])]])
+  test(`a struck counter that is ${label} is reported as a vehicle, with no name or id`,async()=>{
+    const {crossing,into}=await flightScene();
+    into();await phases(4);await change(crossing);await phases(1);
+    const {landingReport}=saved.grenadeHistory[0];
+    assert.match(landingReport,/solid-object impact at a vehicle during flight phase 3/);
+    assert.doesNotMatch(landingReport,/Crossing car/);assert.ok(!landingReport.includes(crossing.uuid));
+  });
+
 test("a counter that crosses the path mid-flight deflects the grenade even after it moves on",async()=>{
   const {crossing,into,away}=await flightScene();
   await phases(2);into();await phases(1);away();
@@ -81,7 +90,7 @@ test("a counter that crosses the path mid-flight deflects the grenade even after
   assert.ok(saved.grenades[0].flightCounters.every(entry=>entry.counters.every(item=>item.id===crossing.uuid)));
   await phases(2);
   const record=saved.grenadeHistory[0];
-  assert.deepEqual(record.position,{x:3.25,y:4.5});assert.match(record.landingReport,new RegExp(`solid-object impact at ${crossing.uuid.replaceAll(".","\\.")} during flight phase 3`));
+  assert.deepEqual(record.position,{x:3.25,y:4.5});assert.match(record.landingReport,/solid-object impact at Crossing car during flight phase 3/);assert.ok(!record.landingReport.includes(crossing.uuid));
   assert.doesNotMatch(record.landingReport,/no counter record/);
 });
 

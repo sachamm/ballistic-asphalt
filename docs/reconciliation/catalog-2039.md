@@ -1,9 +1,9 @@
 # 2039 Catalog Update (1989)
 
-Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the owned scan with Classic (2014)
+Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the book with Classic (2014)
 and with the [1990 Compendium](compendium-1990.md). The [index](README.md) explains the columns.
 
-**Coverage.** Every page was read from the page image. Printed page = PDF page − 1. The scan is complete. Numbers were
+**Coverage.** Every page was read from the page image. Printed page = PDF page − 1. The copy is complete. Numbers were
 compared by eye. The book says its rules replace earlier ones.
 
 This is the last catalogue before the Compendium, which reprints nearly all of it. As with the

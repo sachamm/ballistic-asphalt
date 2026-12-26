@@ -28,5 +28,5 @@ and the index while preserving existing review records. Source changes fail
 checksum validation instead of silently carrying reviews onto different bytes.
 The [scan audit](scan-audit.md) summarizes the page maps, completeness and mismatches found so far.
 Add subsequent section/page findings to the ledger and record implemented rules
-in [rules-sources.md](rules-sources.md). Use [the acquisition checklist](third-party-references.md)
-for books whose full references remain unavailable.
+in [rules-sources.md](rules-sources.md). Use [the reference editions list](third-party-references.md)
+for titles without a full reference.

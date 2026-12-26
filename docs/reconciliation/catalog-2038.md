@@ -1,9 +1,9 @@
 # 2038 Catalog Update (1988)
 
-Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the owned scan with Classic (2014)
+Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the book with Classic (2014)
 and with the [1990 Compendium](compendium-1990.md). The [index](README.md) explains the columns.
 
-**Coverage.** Every equipment page (printed pp. 2–38) was read from the page image. Printed page = PDF page − 1. The scan
+**Coverage.** Every equipment page (printed pp. 2–38) was read from the page image. Printed page = PDF page − 1. The copy
 lacks p. 40, the second half of the index, so no equipment is missing. Numbers were compared by eye. The book says its
 rules replace earlier ones.
 

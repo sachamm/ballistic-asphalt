@@ -2,7 +2,7 @@
   "name": "ballistic-asphalt",
   "version": "0.2.0-alpha.1",
   "private": true,
-  "description": "An independent, unofficial implementation of classic Car Wars for Foundry VTT.",
+  "description": "An independent, unofficial system for Foundry VTT, compatible with the classic Car Wars rules. Not affiliated with or endorsed by Steve Jackson Games.",
   "type": "module",
   "license": "GPL-3.0-only",
   "engines": {

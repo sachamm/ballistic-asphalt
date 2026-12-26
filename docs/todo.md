@@ -162,18 +162,17 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   carrying/running/reflex penalties, impact protection and actual heavy-armor fire rolls.
 - [x] Add worn fireproof suits, cumulative environmental exposure, timed damage,
   direct-flame reduction and single-application crew penetration/overflow.
-- [ ] Complete carried/medical gear, blades and grenade flight/fuses;
-  ordinary firearms and body armor do not cover these.
+- [x] Complete carried/medical gear, blades and grenade flight/fuses;
+  ordinary firearms and body armor do not cover these (#16; its live Foundry
+  checks passed on December 25, 2026).
 - [x] Add the p. 47 hand-held grenade launcher: ordered five-round loads, paid
   rounds, spare five- or ten-round clips with the one-turn reload (p. 45), on-foot
   firing through the shared grenade flight/landing/fuse lifecycle
-  and firing from a vehicle at the p. 34 hand-weapon penalties (live
-  verification remains open).
+  and firing from a vehicle at the p. 34 hand-weapon penalties.
 - [x] Add the p. 47 walkie-talkie as carried gear with its price, bulk and range;
   Classic gives it no action or procedure to automate.
 - [x] Add the p. 34 cargo box of 12 grenades: packing, one-turn retrieval by
-  anyone aboard, and GM prompts when it is hit or the vehicle burns (live
-  verification remains open).
+  anyone aboard, and GM prompts when it is hit or the vehicle burns.
 - [x] Verify deterministic grenade flight/timer clocks, natural-roll deviation,
   independent scatter distances, adjacent placement and reflected bounce helpers.
   Saved delivery, fuses, effect resolution and inventory controls remain below.
@@ -306,23 +305,23 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   listings, including rulebooks, catalogues, guides, magazines and maps/scenarios.
 - [x] Record Sacha's confirmed starting collection and prioritize it. Other titles
   remain unconfirmed; exact physical printings and additional expansion sets await audit.
-- [x] Locate official digital editions and acquire public previews for the starting
+- [x] Locate official digital editions and public previews for the starting
   collection: 25 PDF listings/previews, full Classic rules already available.
-- [x] Broaden the search to third-party archives and acquire 19 reference PDFs;
-  record edition findings, text extraction status and checksums outside Git.
-- [ ] Finish the [remaining reference acquisitions](third-party-references.md),
+- [x] Record the [exact editions](third-party-references.md) the rules follow; keep
+  text extraction status and checksums outside Git.
+- [ ] Fill the [remaining reference gaps](third-party-references.md):
   Aeroduel, Boat Wars and a working Vehicle Guide 3 first, then Best of ADQ and atlases 5/7. Expansion Sets 7/8
   can wait; original Pocket Box, first Compendium and Crash City can be dropped.
 - [x] OCR image-only and poor-text references and prepare information-only copies:
   [46 sources, 737 OCR pages and source-linked ingestion chunks](reference-ingestion.md).
 - [x] Prepare Sacha's supplied Catalog from Hell as information-only text and
   per-book ingestion chunks, with printed/PDF page references and distinct joke-equipment flags.
-- [x] Centralize originals, OCR, ingestion copies and acquisition research in
+- [x] Centralize references, OCR and ingestion copies in
   `C:\Users\sacha\Projects\references\ballistic-asphalt`; update internal paths and indexes.
-- [x] Audit acquired scans for completeness and printed/PDF page mappings;
+- [x] Audit the references for completeness and printed/PDF page mappings;
   verify numeric data and filtering decisions against rendered pages before implementation.
   All 21 full PDFs and 25 previews were viewed; the [scan audit](scan-audit.md) has the results. The numeric check covers
-  figures the system already uses. Check any new figure against its page before entering it. Vehicle Guide 3 needs a better copy.
+  figures the system already uses. Check any new figure against its page before entering it. Vehicle Guide 3 is incomplete.
 - [x] Reconcile the owned Compendium and 2035/2036/2038/2039 catalogues first, then
   audit the other owned supplements for additional mechanics and equipment. Keep
   differing editions in explicit profiles rather than replacing Classic (2014).
@@ -343,7 +342,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   [guide and road atlas audit](guide-atlas-audit.md). Vehicle Guide 3 has missing pages, Road Atlases 5
   and 7 and Expansion Sets 7 and 8 are only previews, and there is no copy of Best of ADQ.
 - [x] Establish an [external publication/section/page ledger](coverage-ledger.md)
-  with explicit review states, acquisition gaps, source checksums and separate
+  with explicit review states, missing titles, source checksums and separate
   preview identities; continue filling it as each source is audited.
 
 ## Verification and release follow-up

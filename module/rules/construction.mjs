@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import {metalFactors} from "./metal-finish.mjs";
 import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import { finite, choice, nonnegative } from "./validation.mjs";

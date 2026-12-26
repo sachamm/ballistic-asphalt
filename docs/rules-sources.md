@@ -2959,13 +2959,11 @@ physical ownership do not establish that a section has been implemented or check
 
 Sacha subsequently confirmed a starting physical collection; see
 [sourcebooks.md](sourcebooks.md). The [digital reference index](digital-editions.md)
-links the matching publisher listings and 25 free previews acquired outside Git.
+links the matching publisher listings and their 25 free previews.
 Preview coverage is partial and is not recorded as a complete rulebook reference.
 
-Sacha explicitly broadened the reference search beyond publisher-hosted copies
-to third-party scans, archives and mirrors for the owned collection. The
-[acquisition record](third-party-references.md) documents 19 downloaded PDFs,
-edition mismatches, image-only files and remaining gaps. Acquisition and OCR do
+The [reference editions list](third-party-references.md) records the exact editions,
+edition differences and titles without a full reference. Having a reference does
 not establish rules accuracy: verify page coverage and numbers against rendered
 pages before adding mechanics or data, and keep reference files outside Git.
 
@@ -2981,7 +2979,7 @@ copyright; 2041 catalogue). Its local extraction includes equipment, tournament
 restriction notes, jumping/falling, vehicle design and weapon summaries. Printed
 pages in selected content are PDF pages minus two. Joke equipment has a separate
 chunk profile and review flag; military and other vehicle-family content still
-requires edition/profile reconciliation. This acquisition adds no implemented rules.
+requires edition/profile reconciliation. It adds no implemented rules.
 
 The first additional Classic batch in module/data/equipment.mjs uses pp. 55-56
 for seven direct-fire presets, p. 58 for enhanced suppressant and the large
@@ -5807,9 +5805,8 @@ the rule-computed landing roll and maximum range, and offers Fire only for a
 launcher with a valid, nonempty load; the timer input is checked only when the next
 round is timer-fused.
 
-Not yet covered: firing a hand-held launcher from inside a vehicle (the p. 34
-hand-weapon vehicle penalties and the p. 35 thrown-grenade mishap are not assumed
-to transfer), status payloads (#19), and live Foundry verification.
+The launcher's live Foundry checks passed on December 25, 2026 (14.371): clips and
+their reload, firing from a vehicle (#16), and the status payloads (#19).
 `tests/personal-grenade-launcher.test.mjs` covers the rules, saved workflows,
 sheet input grouping and failed-write recovery.
 
@@ -9865,9 +9862,21 @@ Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
   a car's 15-foot counter), 117 (fire of 12 points or fewer is no hazard to a bus), 118 (a bus cannot bootleg), and
   129 to 137 (the order and charges for changing an electric vehicle to combustion; the prices, no refunds, Hard
   jobs and the failed-job rule for a single engine change).
-- **Readings from 138 on are not covered** and stay in use but unconfirmed.
+- **Readings from 138 on are not covered** and stay in use but unconfirmed. (Later the same day: readings 138 to
+  154 were confirmed; see below.)
 - **Race starts and laps.** The earlier answer left them to the GM. Sacha now asks for a simple way to automate
   them; see "Race laps over a start/finish line" below.
+
+## Sacha's rulings on readings 138 to 154, December 25, 2026 (Issue #28)
+
+Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
+
+- **Readings 138 to 154 are confirmed as built** ("yes"): the bus controls, wheelguards and accessories (138 to
+  146), long counters turning by their front inch and fire from people on foot (147 to 150), and race laps (151 to
+  154). Each is now a ruling, whatever its section's heading says. No code changed.
+- **A second turret on a bus** is to be built, with a restricted firing arc for each turret.
+- **Race laps:** the GM gets a control to correct a lap count by hand; see "Correcting a count" below.
+- Readings from 155 on stay in use but unconfirmed.
 
 ## Race laps over a start/finish line, December 25, 2026 (Issue #28)
 
@@ -9909,8 +9918,14 @@ finish in the same phase are reported as level for the GM to separate.
 154. *Vehicles finishing in the same phase share a place, and the next finisher takes the place after them* (two
      level in 1st, then 3rd).
 
+**Correcting a count** (Sacha, December 25, 2026: yes to a GM control). On a sheet, while a race runs, the GM picks
+an entered vehicle and sets it to not yet over the line, to a number of laps completed, or to finished. A vehicle
+finished by hand takes the place after the finishers so far. A vehicle taken out of the finishers gives its place
+back: those placed after it move up one, and a vehicle level with it keeps the place. Counting carries on from the
+corrected figure at the next phase end. Only the encounter's race record changes.
+
 **Limits.** The page's faster ways to play a long race (a second, ten seconds or a lap at a time) are not built.
-The GM cannot yet correct a vehicle's lap count by hand. No live Foundry check was possible; steps are on #186.
+No live Foundry check was possible; steps are on #186.
 
 Rules: `module/rules/race-laps.mjs`. Service: `module/services/race-laps.mjs`. Tests:
 `tests/race-laps.test.mjs`.
@@ -9976,7 +9991,8 @@ round's list and labels the entries with this book.
 **Not entered, because this book's rule differs from the one built.**
 - Incendiary rounds for the two guns, and squash-head shells for the launcher, were left out at first. They are
   entered now with the Compendium's rule; see "Catalog from Hell: incendiary rounds and squash-head shells" below.
-- Incendiary warhead for the nine-die rocket: its fire numbers were not read.
+- Incendiary warhead for the nine-die rocket: left out at first because its fire numbers were not read. Entered
+  now; see "Catalog from Hell: incendiary rounds and squash-head shells" below.
 - Explosive rounds for the two guns (p. 28) were left out at first. Sacha ruled on 2026-12-25 that every explosive
   round takes metal armor off on a 5 or 6, and they are entered now: see "Explosive rounds" below.
 
@@ -11776,7 +11792,8 @@ type", so those come from Classic's two mines: $50 and 5 lb for an ordinary mine
 - A hit lays a half-inch mine counter centred on the square. It then acts as any dropped mine counter does.
 - A miss lays nothing: the mines land too far apart to matter. The shot is still spent.
 
-**Decisions, for Sacha to confirm.**
+**Decisions.** Sacha confirmed the first on December 25, 2026: mines thrown onto a square do not scatter on a hit.
+The others are still for Sacha to confirm.
 - A hit puts the counter on the chosen square with no scatter roll. The page points to the grenade scatter rule
   "to determine where the mines land" and also says a miss does nothing, so scatter has nothing left to place. If
   Sacha reads it the other way, a miss would lay the counter on a scattered square.
@@ -11813,7 +11830,8 @@ number was read from the page image. The page's loaded cost and weight ($750, 12
 - A marker over the firing vehicle carries the record.
 - It is mounted on top, in a turret or not. Any other mount is a design fault. It does not use up the turret's place.
 
-**Decisions, for Sacha to confirm.**
+**Decisions.** Sacha confirmed the first on December 25, 2026: the shell's light lasts the encounter. The others
+are still for Sacha to confirm.
 - The light lasts for the rest of the encounter. The page gives no duration. Catalog from Hell (1992, p. 20) gives
   90 seconds, which is longer than most encounters, and a 20 inch radius on a larger map; this entry follows the
   Compendium, so neither limit is applied.
@@ -11880,7 +11898,8 @@ same write.
 - The same holds for a cycle, whose hits take their own route, and for the rocket fired from a tripod.
 - The plant is not otherwise harmed beyond the damage it took, and is recharged as usual.
 
-**Decisions, for Sacha to confirm.**
+**Decisions.** Sacha confirmed the first on December 25, 2026: the short empties all the plant's power units. The
+others are still for Sacha to confirm.
 - "Loses all power" is read as the plant's stored power units, including those that extra power cells add. The page
   says batteries are not drained; the system has no battery apart from the plant's own store.
 - Only damage from the rocket's own hit counts, not its burst on people nearby.
@@ -12227,11 +12246,19 @@ read from the page images.
 - The entries carry this catalogue's pages and need only this catalogue allowed, like its other rounds
   (`HELL_ROUNDS` in `module/data/equipment.mjs`).
 
-**Not entered.** The incendiary warhead for the nine-die rocket (fire numbers not read); the catalogue's other
+**The nine-die rocket's incendiary warhead (p. 32). Sacha's ruling, December 25, 2026: as printed.** Read from a
+close-up of the page image: fire modifier 6 and burn duration 4 for this rocket. Entered as
+`superRocketIncendiaryWarhead`: nine dice and nine, $30,000 (twice the rocket) and 225 lb (half again). The rule
+is the Compendium's incendiary warhead (p. 81), which the catalogue's matches: a point a die that fireproof armor
+does not take. The rocket keeps its burst. An incendiary rocket is not also armor-piercing: each is a separate
+entry, so the two cannot be combined.
+
+**Not entered.** The catalogue's other
 weapons for these rounds that are not in our catalogue. The catalogue also says the two rounds can be mixed with
 plain ones; that waits for mixed loads.
 
-Saved worlds are unchanged: three new catalogue entries, nothing altered. Tests: `tests/catalogue-rounds.test.mjs`.
+Saved worlds are unchanged: three new catalogue entries, and a fourth with the warhead; nothing altered. Tests:
+`tests/catalogue-rounds.test.mjs`.
 
 ## Mixed loads and the choice of round (Compendium, second edition, 1990, pp. 80-81 and 84; issue #27)
 
@@ -12259,7 +12286,7 @@ a shot, burst, fire values and the round's marks) laid over the weapon's live re
 area sweeps and dropped weapons all fire the round on top and remove it from the list in the same write that
 spends the shot. `loadRounds` (`module/services/mixed-loads.mjs`) loads a magazine.
 
-**Decisions, for Sacha to confirm.**
+**Decisions, confirmed by Sacha on December 25, 2026.**
 - A weapon takes the rounds the catalogue sells for that weapon, and only those. A custom weapon, or one altered so
   that the catalogue no longer recognises it (laser-guided rounds, for one), holds one kind.
 - Rounds the pages bar from mixing with ordinary rounds stay alone in their magazine: sabot shells, glow paint,
@@ -12305,7 +12332,7 @@ on foot in it.
   (`burnOnFoot` in `module/services/gameplay.mjs`, `footBurnDue` in `module/rules/flame-clouds.mjs`).
 - A cloud not yet alight, and the smoke left afterwards, do no harm.
 
-**Decisions, for Sacha to confirm.**
+**Decisions, confirmed by Sacha on December 25, 2026.**
 - When: on walking into the burning cloud, or on being found in it when it lights, and again once a turn (five
   phases) while they stay. This is how vehicles are burned here; the page gives no timing.
 - Walking out and back in is burned again.
@@ -12382,18 +12409,24 @@ Read from the page images: the weapon's row on p. 78 and its line in the fire ta
 - **Pulse** (`pulseTwinLaser`, half as much again): two dice and eight, the page's own example, with no area effect
   and no guiding.
 
-**Readings, for Sacha to confirm.**
-- A pulse twin laser on its last point does one die and three: the single tube's one die and two, plus the pulse
-  option's point a die. The page gives no number for it.
-- One tube draws the same 3 power units as two. The page changes only the damage.
-- The infrared loss on a single tube is a point for its die and one more for each half inch, as for the whole weapon.
-- A twin laser can be tuned to guide rockets like any other laser (not its pulse version). The page does not say
-  otherwise.
+**Sacha's rulings, December 25, 2026.** Sacha answered each of these readings.
+- **Changed: one tube draws 2 power units.** The page changes only the damage, and the weapon was first built to
+  draw 3 either way. Sacha ruled that with one tube left a shot draws 2 (`shotPower`, `ONE_TUBE_POWER` in
+  `module/rules/twin-laser.mjs`). It applies to the plain, infrared, pulse and pulse infrared versions alike: the
+  page gives none of them a power figure of its own. Every place that checks or spends a shot's power reads it: the
+  readiness checks for a vehicle's weapons, links and crew weapons, aimed and automatic fire, sweeps
+  and tripod weapons. Our reading: a weapon altered to draw less than 2 keeps its own lower figure.
+- Confirmed: a pulse twin laser on its last point does one die and three: the single tube's one die and two, plus
+  the pulse option's point a die. The page gives no number for it.
+- Confirmed: the infrared loss on a single tube is a point for its die and one more for each half inch, as for the
+  whole weapon.
+- Confirmed: a twin laser can be tuned to guide rockets like any other laser (not its pulse version).
 - The pulse infrared twin laser (`pulseInfraredTwinLaser`, $25,000) follows Sacha's ruling of December 25, 2026
   that the two options add. It does two dice and eight, and through a cloud loses what the infrared twin laser does.
 
 Saved worlds are unchanged: new catalogue entries (three, and a fourth with the pulse infrared ruling) and one new
-optional flag (`twin`). Tests:
+optional flag (`twin`). The power ruling needs no migration either: the weapon's stored 3 power units stay as
+saved, and the lower draw is worked out from its remaining durability when it fires. Tests:
 `tests/twin-laser.test.mjs`.
 
 ## Armored coolers and small safes (Compendium, second edition, 1990, pp. 85-86; issue #27)
@@ -12414,10 +12447,16 @@ Read from the page images. Four cargo boxes with damage points of their own, ent
   holds. The page's sizes, for reference: the small safe holds half a space (or 3 grenade-equivalents) of small
   things, the large one 2 spaces.
 
-**Readings, for Sacha to confirm.**
-- The safes' "30 points of armor" are entered as 30 DP of the box, like the coolers' printed DP.
+**Sacha's ruling, December 25, 2026.** The safes' "30 points of armor" are entered as 30 DP of the box, like the
+coolers' printed DP: confirmed.
+
+**Reading, with Sacha.**
 - Flame weapons damage the boxes as they do any other part. Fireproof here means the vehicle's own fire does not
-  burn them, which is what fireproof armor means elsewhere in the rules.
+  burn them, which is what fireproof armor means elsewhere in the rules. Asked on December 25, 2026, Sacha said
+  the boxes should take flame-weapon damage as fireproof armor does. Page 50 gives fireproof armor no reduction:
+  it takes full damage from every weapon, flamethrowers named among them, and only stops the fire roll until it is
+  breached. The game does the same, so nothing is changed here; the one lower number, an incendiary round's point
+  less against fireproof armor (p. 81), is not applied to the boxes. Passed back to Sacha.
 
 **Not entered.** The cargo safe (p. 85) weighs 12,000 lb and takes 15 spaces, so it fits only the large vehicles of
 #28; its refrigeration, air supply and self-destruct options wait with it. A cooler as a float for people in the
@@ -12425,6 +12464,11 @@ water is not modelled.
 
 Saved worlds are unchanged: four new catalogue entries and one new optional flag. Tests:
 `tests/compendium-carried-gear.test.mjs`.
+
+## Point-defense charge: rounding (issue #27)
+
+Sacha's ruling, December 25, 2026: where the point-defense charge halves a number, the half rounds up. How it
+treats armor is not yet answered, so the charge is not built.
 
 ## The driver's seat side (Classic 2014 pp. 25 and 50-51; issue #34)
 

@@ -5,6 +5,15 @@
 - A sheet with an unsaved change now closes when its record is deleted. It
   used to stay on screen, and its Close button did nothing until the page
   was reloaded.
+- Power plants and tires show plain names on the vehicle sheet, in reports and
+  on new parts: "Large" instead of "car3", with its price and power factors in
+  the designer, and "Heavy-duty" instead of "reinforced". The vehicle
+  equipment, personal equipment and tripod weapon lists are sorted by kind and
+  price. Saved designs, items and every number are unchanged.
+
+- A sheet no longer creeps down the page when its record changes. With a
+  section opened above the reader's place, every update from another player
+  or the GM moved the page down by that section's height.
 - Beacon mines (Compendium, 1990, p. 80), as Sacha ruled on 2026-12-25: a
   guided rocket drawn off to the mines now bursts there, on people on foot
   within its burst. The mine layer with remote control can be bought holding
@@ -15,11 +24,16 @@
   In Foundry the retry always stopped with "the target changed since this
   hit's plan was saved", so the GM had to apply the rest by hand and discard
   the hit. It now carries on from where it stopped.
+- The landing report of an impact grenade names the vehicle or arena wall it
+  struck in flight, where it used to print an internal id. A hidden vehicle is
+  reported only as "a vehicle".
 - A mechanic can change the arming time of a mine layer's proximity fuses
   between fights (Compendium, 1990, p. 81), as Sacha ruled on 2026-12-25: an
   Easy job in the vehicle's service panel, from the usual 2 phases to any
   whole number from 1 to 99. Layers already saved keep the usual 2 phases.
 
+- In a race the GM can correct a vehicle's lap count by hand: not yet over the
+  line, a number of laps completed, or finished.
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.
@@ -79,7 +93,9 @@
   options, at two and a half times the laser's basic price.
 - The twin laser (Compendium, 1990, p. 78): two dice and six, dropping to one
   die and two on its last point of durability. It is also sold as an infrared
-  and as a pulse laser. It needs the Compendium allowed in the world.
+  and as a pulse laser. It needs the Compendium allowed in the world. With one
+  tube left a shot draws 2 power units instead of 3, in every version, as
+  Sacha ruled on 2026-12-25.
 - Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
   boxes with their own damage points, which a vehicle fire does not burn.
 - Remove the unfinished campaign command modules behind the retired "Campaign
@@ -128,7 +144,9 @@
 - Catalog from Hell weapons can be bought with incendiary rounds (both
   kinetic guns) and squash-head shells (the seven-die recoilless launcher),
   for worlds that allow that catalogue. The Compendium's version of each
-  rule applies, as Sacha ruled on 2026-12-25.
+  rule applies, as Sacha ruled on 2026-12-25. The nine-die rocket can be
+  bought with an incendiary warhead (Catalog from Hell, 1992, p. 32), with
+  the page's fire modifier 6 and burn duration 4.
 - Explosive rounds now take a point of metal armor on each damage die of 5
   or 6, as Sacha ruled on 2026-12-25; before, only a 6 did. Guns already
   bought follow the rule from their next shot, and nothing saved is changed.
