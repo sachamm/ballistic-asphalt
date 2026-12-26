@@ -7,6 +7,7 @@
 // turn, whoever or whatever fires it. A laser sensor does not see through smoke or paint; a radar sensor does not
 // find what a jammer hides. A vehicle that answers the identifier with the right password is not fired on.
 import {finite} from "./validation.mjs";
+import {interiorPoint} from "./obstacle-carrying.mjs";
 
 export const ATAD_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:87});
 export const IFF_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:89});
@@ -46,6 +47,20 @@ export const atadCost=items=>ATAD.cost+atadSensorCost(items);
 // What the sensor remembers for a weapon: the counters inside when it last looked at this range, or undefined when
 // it has not looked at this range since it was set.
 export const atadSeen=(entry,range)=>entry&&entry.range===range&&Array.isArray(entry.uuids)?entry.uuids:undefined;
+// Compendium p. 87 (#594). Use ten real inches across as the basketball limit, at 15 feet per inch.
+// Measure a solid counter, never the area of a cloud, slick, grenade marker or other annotation.
+const largeEnough=span=>Number.isFinite(span)&&span>10/(12*15);
+export function atadRegionPoint({kind,points,wall,immovable}) {
+  if(!["debris","obstacle","rubble","fixedObstacle","crashBarrier","bunker"].includes(kind)||wall||immovable)return null;
+  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+  for(const {x,y} of points) {
+    left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+  }
+  if(!largeEnough(Math.max(right-left,bottom-top)))return null;
+  // Aim at the centre when possible, and inside even a concave obstacle.
+  return interiorPoint(points);
+}
+export const atadSolidField=({data,length,width})=>["mine","improvedMine","spikes"].includes(data.kind)&&largeEnough(Math.max(length,width));
 // The counters that have come inside since the unit last looked, nearest first. `inside`: [{uuid,range}] now;
 // `before`: the uuids that were inside then, or undefined when it has not looked yet (nothing has "come in").
 export function atadEntered(before,inside) {
