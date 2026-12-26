@@ -148,6 +148,14 @@ export function windowsPolarized(items,lights,{encounter,turn,vehicleUuid=""}={}
   return Boolean(run)&&run.first<turn;
 }
 
+// Tinted goggles (Compendium 1990, p. 47) protect their wearer as tinted windows protect a vehicle's occupants. They
+// are dark at `turn` when light fell, in an earlier turn of a run still counting, on what the wearer is in: the
+// vehicle carrying them (`carrierUuid`), or the wearer on foot (`wearerUuid`).
+export function gogglesPolarized(lights,{encounter,turn,carrierUuid="",wearerUuid=""}={}) {
+  const run=lightExposure(lights,{encounter,turn,targetActorUuid:carrierUuid||wearerUuid});
+  return Boolean(run)&&run.first<turn;
+}
+
 // Visibility adjustment for one attack. A tracked target removes the night
 // entry entirely, including the reduced -1 for night optics. Blindness affects
 // a character, so automatic fire (which ignores personal impairment) is exempt.
@@ -157,7 +165,7 @@ export const glowNight=night=>finite(night,"Night modifier")<-1?-1:0;
 // `flareLit`: the target is in a burning flare's light (Compendium 1990, p. 81), which cuts the entry to -1.
 // `areaLit`: an illumination shell lights the whole play area (Compendium 1990, p. 77), which removes the entry.
 // A target with more than one of these takes the mildest entry.
-// `polarized`: the firer's own tinted windows are dark (Compendium 1990, p. 92): the blinding light is ignored and
+// `polarized`: the firer's own tinted windows or tinted goggles are dark (Compendium 1990, pp. 92 and 47): the blinding light is ignored and
 // whatever night entry is left is 1 worse. Like blindness it is the crew's, so automatic fire is exempt.
 export function searchlightVisibility({night=0,tracked=false,blinded=false,automatic=false,glowing=false,flareLit=false,areaLit=false,polarized=false}={}) {
   finite(night,"Night modifier");

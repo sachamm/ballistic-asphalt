@@ -3,7 +3,7 @@
 import {paintPenalty} from "../rules/field-guns.mjs";
 import {barredPassenger} from "../rules/substitute-driver.mjs";
 import {attackModifiers,cloudSteps,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
-import {SEARCHLIGHT_KIND,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight,runsToRecord,windowsPolarized,tintedWindowsFitted} from "../rules/searchlights.mjs";
+import {SEARCHLIGHT_KIND,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight,runsToRecord,windowsPolarized,tintedWindowsFitted,gogglesPolarized} from "../rules/searchlights.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {climbRange,lowestPoint} from "./climb-height.mjs";
@@ -16,7 +16,7 @@ import {pedestrianSpeed} from "../rules/pedestrians.mjs";
 import {pedestrianPosture} from "./terrain-regions.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
-import {personalVision} from "../rules/personal-vision.mjs";
+import {personalVision,wearsTintedGoggles} from "../rules/personal-vision.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 import {sightInWeather} from "../rules/shot-conditions.mjs";
@@ -65,15 +65,28 @@ export function tintPolarized(state,vehicleUuid,lights=encounterLights(state)) {
   return vehicle?.type==="vehicle"&&windowsPolarized(vehicle.items.contents,lights,{encounter:String(state.id),turn:state.turn,vehicleUuid});
 }
 
+// Whether a person's tinted goggles (Compendium 1990, p. 47) are dark this turn. `vehicleUuid`: the vehicle the
+// person is in, or "" on foot.
+export function tintedGogglesDark(state,person,vehicleUuid="",lights=encounterLights(state)) {
+  if(state?.nightCombat!==true||!person||!wearsTintedGoggles(person))return false;
+  return gogglesPolarized(lights,{encounter:String(state.id),turn:state.turn,carrierUuid:vehicleUuid,wearerUuid:person.uuid});
+}
+// People in a vehicle, or the person on foot, whose tinted goggles a light on `target` darkens.
+function tintedWearers(target) {
+  if(target?.type==="driver")return wearsTintedGoggles(target)?[target]:[];
+  return (target?.system?.crew??[]).map(member=>game.actors.get(member.actorId)).filter(person=>person&&wearsTintedGoggles(person));
+}
+
 // Read-side visibility for an attack: `night` is the firer's own night entry
 // (already reduced by optics). Daylight disables every searchlight effect. The
 // returned entry is the worse of night and the encounter's weather (Classic p. 27);
 // a light lifts only the night's.
 // `targetToken`: the target's counter, read for a flare's light over it.
 // `scene`: the scene fired on, read for an illumination shell; the target's own scene when not given.
-export function searchlightConditions(state,{night=0,targetActorUuid="",firerVehicleUuid="",automatic=false,targetToken=null,scene=targetToken?.parent??null}={}) {
+// `firer`: the person firing, read for tinted goggles.
+export function searchlightConditions(state,{night=0,targetActorUuid="",firerVehicleUuid="",automatic=false,targetToken=null,scene=targetToken?.parent??null,firer=null}={}) {
   if(state.nightCombat!==true)return {night:sightInWeather(night,state.firingWeather),blinded:0,tracked:false,glowing:false,flareLit:false,areaLit:false,polarized:false};
-  const lights=encounterLights(state),effects=searchlightEffects(lights,{turn:turnOf(state),targetActorUuid,firerVehicleUuid}),polarized=tintPolarized(state,firerVehicleUuid,lights);
+  const lights=encounterLights(state),effects=searchlightEffects(lights,{turn:turnOf(state),targetActorUuid,firerVehicleUuid}),polarized=tintPolarized(state,firerVehicleUuid,lights)||tintedGogglesDark(state,firer,firerVehicleUuid,lights);
   // A vehicle that drove through glow paint this encounter (Compendium 1990, p. 80).
   const glowing=Boolean(targetActorUuid)&&foundry.utils.fromUuidSync(targetActorUuid)?.system?.turnState?.glowing===true;
   const inFlare=flareLitToken(state,targetToken);
@@ -87,7 +100,7 @@ export function searchlightConditions(state,{night=0,targetActorUuid="",firerVeh
 // lies on that object's counter (an interpretation), so the night entry is
 // removed as for any other attack on it. The thrower or gunner takes the
 // blinded -10 when its own vehicle's occupants are blinded this turn.
-export function grenadeSearchlight(state,{scene,point,night=0,firerVehicleUuid="",tokenPose}={}) {
+export function grenadeSearchlight(state,{scene,point,night=0,firerVehicleUuid="",tokenPose,firer=null}={}) {
   if(state?.nightCombat!==true)return {night:sightInWeather(night,state?.firingWeather),blinded:0,tracked:false,flareLit:false,areaLit:false,polarized:false};
   const lights=encounterLights(state),turn=turnOf(state);
   const tracked=(scene?.tokens?.contents??[]).some(token=>{
@@ -100,7 +113,7 @@ export function grenadeSearchlight(state,{scene,point,night=0,firerVehicleUuid="
   // A grenade is aimed at a point, so a flare's light counts when that point is in it.
   const inFlare=flareLitPoint(state,scene,point);
   const whole=areaLitScene(state,scene);
-  const polarized=tintPolarized(state,firerVehicleUuid,lights);
+  const polarized=tintPolarized(state,firerVehicleUuid,lights)||tintedGogglesDark(state,firer,firerVehicleUuid,lights);
   const lit=searchlightVisibility({night,tracked,blinded,flareLit:inFlare,areaLit:whole,polarized});
   return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked,flareLit:inFlare,areaLit:whole,polarized};
 }
@@ -111,11 +124,12 @@ export function grenadeLightNote(lit) {
 }
 
 // Read-side: are this vehicle's occupants, its driver included, blinded by a
-// light whose record belongs to the current turn? Daylight disables it.
-export function crewBlinded(state,vehicleUuid) {
+// light whose record belongs to the current turn? Daylight disables it. `person`: the occupant asked about, whose
+// tinted goggles may spare them.
+export function crewBlinded(state,vehicleUuid,person=null) {
   if(state?.nightCombat!==true||!vehicleUuid)return false;
   const lights=encounterLights(state);
-  return searchlightEffects(lights,{turn:turnOf(state),firerVehicleUuid:vehicleUuid}).blinded&&!tintPolarized(state,vehicleUuid,lights);
+  return searchlightEffects(lights,{turn:turnOf(state),firerVehicleUuid:vehicleUuid}).blinded&&!tintPolarized(state,vehicleUuid,lights)&&!tintedGogglesDark(state,person,vehicleUuid,lights);
 }
 
 // The light chosen as an attack's target part: by item ID, by its 0-based
@@ -200,7 +214,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   const size=pedestrian?0:targetSizeModifier({body:target.actor.system.design.body,firerArc});
   // All normal modifiers except darkness: the operator's own impairment, paint
   // and any searchlight blinding them still count; the night entry does not.
-  const ownBlinding=searchlightConditions(state,{firerVehicleUuid:actor.uuid}).blinded;
+  const ownBlinding=searchlightConditions(state,{firerVehicleUuid:actor.uuid,firer:operator}).blinded;
   const visibility=sightPenalty(operator.system,ownBlinding)+personalVision(operator,{night:false}).paint-cloudSteps(obscured);
   const modifiers=attackModifiers({range:climbRange(source,target,range),firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(local.firePenalty??0)+paintPenalty(local,state.turn)});
   // Classic p. 59 applies the normal modifiers, so p. 37's height penalty too. A light is not a weapon: no elevation limit.
@@ -231,5 +245,8 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
     throw new Error(because(result===undefined?"the update was cancelled":"the saved record was changed"));
   }
   if(failure)gmNotice(`${actor.name}, ${light.name}: the searchlight update reported an error after saving: ${errorText(failure)}.`);
-  return `${summary}; ${outcome}.${failure?" The update reported an error after saving (the GM has the reason); the saved record matches this roll.":""}`;
+  // Tinted goggles (Compendium 1990, p. 47) on anyone the light reached: dark from the turn after it first fell.
+  const wearers=attempt.tracked?tintedWearers(target.actor):[],run=runs?.find(entry=>entry.target===target.actor.uuid);
+  const goggles=!wearers.length||dark?"":run.first<state.turn?`; tinted goggles are dark (${wearers.map(person=>person.name).join(", ")})${attempt.blinded?": not blinded":""}`:`; tinted goggles darken (${wearers.map(person=>person.name).join(", ")}): from next turn the light is ignored`;
+  return `${summary}; ${outcome}${goggles}.${failure?" The update reported an error after saving (the GM has the reason); the saved record matches this roll.":""}`;
 }

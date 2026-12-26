@@ -311,7 +311,7 @@ const occupants=(actor,state)=>[...new Set([...actor.system.crew.map(member=>mem
 // A blinded driver (Classic p. 59): a searchlight on the vehicle's occupants
 // or the driver's own blindness, such as a flash (Sacha, 2026-12-24, Q3).
 function driverBlind(actor,state,driver=vehicleDriver(actor,state)) {
-  return Boolean(driver)&&(crewBlinded(state,actor.uuid)||personalImpairment(driver.system).blind);
+  return Boolean(driver)&&(crewBlinded(state,actor.uuid,driver)||personalImpairment(driver.system).blind);
 }
 // The person at the controls, if able: the assigned driver, or the substitute who took over (Classic p. 30).
 function vehicleDriver(actor,state) {
@@ -4385,7 +4385,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // The vehicle's infrared sight takes away the night entry; its radar takes one off bad sight (Compendium 1990 pp. 89-90).
   const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)});vision.night=sensedNight(vision.night,sensors);
   // Classic p. 59: a searchlight-tracked target draws no darkness penalty; a blinded crew fires at -10.
-  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic,targetToken:ground?null:target,scene:source.parent});
+  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic,targetToken:ground?null:target,scene:source.parent,firer:automatic?null:gunner});
   lit.night=radarSight(lit.night,sensors);
   // Sloped armor (Compendium 1990 p. 51): -1 to hit the body or a turret, unless the facing aimed at has no armor left.
   const slopeFace=ground||pedestrian||targetingSidecar?null:target.actor.system.armor?.[payload.targetType==="turret"?turretFace(target.actor.system.design.body,turretAimed):side];
