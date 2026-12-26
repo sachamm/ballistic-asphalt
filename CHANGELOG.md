@@ -12,6 +12,9 @@
   In Foundry the retry always stopped with "the target changed since this
   hit's plan was saved", so the GM had to apply the rest by hand and discard
   the hit. It now carries on from where it stopped.
+- The landing report of an impact grenade names the vehicle or arena wall it
+  struck in flight, where it used to print an internal id. A hidden vehicle is
+  reported only as "a vehicle".
 - A mechanic can change the arming time of a mine layer's proximity fuses
   between fights (Compendium, 1990, p. 81), as Sacha ruled on 2026-12-25: an
   Easy job in the vehicle's service panel, from the usual 2 phases to any
