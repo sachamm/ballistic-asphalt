@@ -115,6 +115,14 @@ test("a northbound ram widens an earlier diagonal cut at the front face",async()
   assert.equal(counter.y,400);
 });
 
+test("a ram widens a gap through the full depth of a thick wall with narrow remnants",async()=>{
+  const {counter,move}=await moving();
+  const barrier=region("Outer wall",{kind:"fixedObstacle",wall:"heavy",dp:3,breaches:[{x:175,y:460,width:25,angle:0}]},137.5,385,75,75);
+  const report=await move(1,owner);
+  assert.equal(counter.y,400,report);
+  assert.equal(terrainOf(barrier).breaches.length,2);
+});
+
 test("a double breach widens a centred quarter-inch gap on both sides of the car",async()=>{
   const {counter,move}=await moving();
   const barrier=region("Outer wall",{kind:"fixedObstacle",wall:"heavy",dp:3,breaches:[{x:175,y:460,width:25,angle:0}]},0,440,600,20);
@@ -130,6 +138,7 @@ test("a car hitting the end of a narrow wall cannot drive down the whole wall",a
   const report=await move(1,owner);
   assert.equal(terrainOf(barrier).breaches.length,1);
   assert.match(report,/still touches Divider/);
+  assert.doesNotMatch(report,/resolve it with the collision tools/);
   assert.ok(counter.y>=434&&counter.y<=436,String(counter.y));
 });
 
@@ -174,6 +183,16 @@ test("a shallow hit on a wall that holds: the car keeps its speed, is turned alo
   await command("next");
   const next=await command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)});
   assert.doesNotMatch(next,/Wall/);assert.equal(car.system.speed,40);
+});
+
+test("a breaching sideswipe slides along the wall that remains",async()=>{
+  const {car,counter,move}=await moving({speed:80,rotation:50});
+  const wall=region("Wall",{kind:"fixedObstacle",wall:"heavy",dp:1,breaches:[{x:184,y:490,width:25,angle:0}]},0,470,900,20);
+  const report=await move(1);
+  assert.equal(terrainOf(wall).breaches.length,2);
+  assert.match(report,/is turned along Wall and slides/);
+  assert.equal(counter.rotation,90);
+  assert.equal(car.system.speed,80);
 });
 
 test("a shallow hit that breaks the object: the car keeps its speed and its heading, and the move ends there",async()=>{
@@ -286,6 +305,23 @@ test("a breakthrough before a drop resumes the airborne leg and checks high obst
     if(tower)assert.match(report,/head-on with Tower: 20 mph/);
     else assert.ok(car.system.turnState.falling);
   }
+});
+
+test("a second breach short of a blocking car does not resume the drop beyond it",async()=>{
+  const {car,counter,move}=await moving();
+  const first=region("First",{kind:"fixedObstacle",wall:"heavy",dp:3},0,480,600,10);
+  region("Second",{kind:"fixedObstacle",wall:"heavy",dp:1},0,460,600,10);
+  const source={_id:"w1",c:[0,430,600,430],dir:2,levels:[],move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:1}}};
+  scene.walls=new Collection();scene.walls.push({id:"w1",toObject:()=>structuredClone(source)});
+  const pilot=driver("Other"),stopped=vehicle("Parked",pilot);
+  // The lane was clear during admission. A parked car enters it before the continuation.
+  game.actors.push(pilot,stopped);
+  const parked=token(stopped,900,350,0),save=first.update;
+  first.update=async patch=>{const result=await save(patch);parked.x=150;return result;};
+  const report=await move(1);
+  assert.equal(report.match(/breaks through/g)?.length,2,report);
+  assert.ok(counter.y>=450&&counter.y<455,report);
+  assert.equal(car.system.turnState.falling??null,null);
 });
 
 test("a wall that stops the car short of a drop: the edge beyond it is not gone over",async()=>{

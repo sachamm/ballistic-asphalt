@@ -135,7 +135,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
         const impact=point(target.impact)?target.impact:grenade.position;
         const nearest=regions.map(section=>({section,distance:polygonDistance(impact,section.points).distance})).sort((a,b)=>a.distance-b.distance)[0];
         if(!nearest||point(target.impact)&&nearest.distance>1e-7){skip="opening";return undefined;}
-        const cut=wallOpening(nearest.section.points,impact,scale);
+        const cut=wallOpening(nearest.section.points,impact,scale,{outline:nearest.section.wallOutline});
         result="an arena wall, quarter-inch breach at the impact";
         return {...current,breaches:[...(current.breaches??[]),cut]};
       }

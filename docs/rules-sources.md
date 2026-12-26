@@ -8675,8 +8675,10 @@ check that the formula reproduces the 16 printed damage rows),
   struck face and a double across the vehicle's direction of travel. At an
   end or the side of a gap, measure along the local wall run and clip the
   opening at the edge. An end-on ram opens only that end. A car straddling
-  an existing gap widens both lips along its centreline. Remaining pieces
-  still count for movement, shots, sight and blast cover. A breakthrough
+  an existing gap widens both lips along its centreline. Measure thickness
+  on the original wall, even between nearby holes. At a bend, stop the cut
+  at the back of the struck run so a return behind it still blocks fire.
+  A scrape that opens a gap still slides along the surviving wall. A breakthrough
   uses the fixed object's temporary speed rule with the saved DM (default
   1) and checks the hazard for speed lost. A moving car still under control
   finishes the unused part of its declared move, including any drop beyond

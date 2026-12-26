@@ -26,6 +26,31 @@ test("quarter-inch cuts leave the return of a concave wall intact",()=>{
   assert.throws(()=>readBreaches([{...cut,x:NaN}]),/opening/);
 });
 
+test("a corner cut stops at the opposite face even where the bridge joins the runs",()=>{
+  const u=[[0,100],[400,100],[400,120],[20,120],[20,200],[400,200],[400,220],[0,220]].map(([x,y])=>({x,y}));
+  for(const outline of [u,u.toReversed()])for(const width of [25,50]) {
+    const corner={x:30,y:100,width,angle:0};
+    const {solid,open}=wallSections(outline,[corner]);
+    assert.ok(inside(open,30,110));
+    assert.ok(inside(solid,30,210));
+    assert.ok(inside(solid,15,165));
+    assert.ok(!inside(open,30,210));
+    const scene=fixture().scene,doc=scene.regions.contents[0];
+    doc.flags["ballistic-asphalt"].terrain.breaches=[corner];
+    doc.toObject=()=>({flags:doc.flags,shapes:[{type:"polygon",points:outline.flatMap(p=>[p.x,p.y]),hole:false}]});
+    assert.ok(arenaWallFireRefusal({scene},{x:30,y:180},{x:30,y:240}));
+    assert.equal(arenaWallFireRefusal({scene},{x:30,y:90},{x:30,y:150}),null);
+  }
+});
+
+test("a later cut on the opposite run opens its full width, even at a split line",()=>{
+  const u=[[0,100],[400,100],[400,120],[20,120],[20,200],[400,200],[400,220],[0,220]].map(([x,y])=>({x,y}));
+  for(const x of [187.5,212.5]) {
+    const {solid}=wallSections(u,[cut,{x,y:220,width:25,angle:0}]);
+    for(const dx of [-12,12])assert.equal(inside(solid,x+dx,210),false);
+  }
+});
+
 test("both faces of short returns and bridges open across their thickness",()=>{
   for(const shape of [
     [[0,0],[4,0],[4,0.2],[0.2,0.2],[0.2,2],[0,2]],

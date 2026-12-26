@@ -275,8 +275,9 @@ export function sceneTerrainRegions(sources,scale) {
     try {
       const data=terrainRegionData(source.terrain);
       if(data.breaches?.length) {
-        const {solid}=wallSections(regionPoints(source,1),data.breaches);
-        for(const [section,points] of solid.entries())regions.push({id,name,...data,section,points:points.map(({x,y})=>({x:x/scale,y:y/scale}))});
+        const outline=regionPoints(source,1),scaled=points=>points.map(({x,y})=>({x:x/scale,y:y/scale}));
+        const {solid}=wallSections(outline,data.breaches),wallOutline=scaled(outline);
+        for(const [section,points] of solid.entries())regions.push({id,name,...data,section,wallOutline,points:scaled(points)});
       } else regions.push({id,name,...data,points:regionPoints(source,scale)});
     } catch(error) {
       if(!(error instanceof RangeError))throw error;

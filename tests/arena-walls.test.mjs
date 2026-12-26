@@ -406,6 +406,18 @@ test("grenades at an end cap and inside a previous gap only open the struck neig
   assert.equal(terrainOf(barrier).breaches.length,3);
 });
 
+test("a grenade cuts through a narrow surviving piece using the original wall thickness",async()=>{
+  canvas.scene=scene;
+  const barrier=wall("heavy",rect(0,100,400,60),"Thick wall",3);
+  const hit=x=>blastFixedObstacles({id:"hit"+x,type:"fragmentation",position:{x,y:0.8}},scene,4,{scale:100});
+  await hit(1);await hit(1.55);
+  const blocked=x=>wallsOnLine(arenaWallRegions({scene}),{x,y:80},{x,y:180}).heavy.length>0;
+  assert.ok(blocked(127.5));
+  await hit(1.275);
+  assert.equal(terrainOf(barrier).breaches.length,3);
+  assert.deepEqual([114,127.5,141].map(blocked),[true,false,true]);
+});
+
 test("two queued blasts at one spot report a single opening",async()=>{
   canvas.scene=scene;
   const barrier=wall("heavy",rect(0,100,600,20),"Long wall",3);

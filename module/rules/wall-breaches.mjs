@@ -36,47 +36,48 @@ function nearest(points,p,faceAngle=undefined) {
   return best;
 }
 
-// Measure inward from the midpoint to the first opposite boundary. A
-// short return on an L or U can have a much longer neighbour without
-// being an end cap. Only a face narrower than its depth is a cap.
-function isEndCap(points,face) {
-  const n=points.length,a=points[face.index],b=points[(face.index+1)%n];
+// Read the thickness from the original Region. A narrow remnant between
+// two holes still has the same front and back faces as the unbroken run.
+function measureFace(points,index) {
+  const n=points.length,a=points[index],b=points[(index+1)%n];
   const mid=mix(a,b,0.5),length=distance(a,b),dx=(b.x-a.x)/length,dy=(b.y-a.y)/length;
   const turn=Math.sign(points.reduce((area,p,i)=>{
     const q=points[(i+1)%n];
     return area+p.x*q.y-p.y*q.x;
   },0));
   const along=p=>(p.x-mid.x)*dx+(p.y-mid.y)*dy;
-  let depth=Infinity;
+  const inward=p=>turn*((p.y-mid.y)*dx-(p.x-mid.x)*dy);
+  let depth=Infinity,parallel=false;
   for(let i=0;i<n;i++) {
-    if(i===face.index)continue;
+    if(i===index)continue;
     const p=points[i],q=points[(i+1)%n],s=along(p),t=along(q);
     if(s*t>0||Math.abs(t-s)<EPS)continue;
-    const opposite=mix(p,q,s/(s-t));
-    const d=turn*((opposite.y-mid.y)*dx-(opposite.x-mid.x)*dy);
-    if(d>EPS)depth=Math.min(depth,d);
-  }
-  return Number.isFinite(depth)&&depth>length+EPS;
-}
-
-function openingAxis(points,face,angle) {
-  let length=0,axis=face.angle;
-  if(isEndCap(points,face))for(const offset of [0,-1,1]) {
-    const i=(face.index+offset+points.length)%points.length;
-    const a=points[i],b=points[(i+1)%points.length],size=distance(a,b);
-    if(size>length+EPS) {
-      length=size;
-      axis=Math.atan2(b.y-a.y,b.x-a.x);
+    const d=inward(mix(p,q,s/(s-t)));
+    if(d>EPS&&d<depth) {
+      depth=d;
+      parallel=Math.abs(inward(p)-inward(q))<EPS;
     }
   }
-  // Preserve the approach angle for a ram crossing the wall (45 degrees
-  // or steeper). A ram down its length can only open the near end.
-  return Math.abs(Math.cos(angle-axis))>=Math.SQRT1_2-EPS?angle:axis;
+  return {length,depth,along,inward,parallel,angle:Math.atan2(dy,dx)};
+}
+
+function wallRun(outline,point,faceAngle) {
+  const face=nearest(outline,point,faceAngle)??nearest(outline,point);
+  let run=measureFace(outline,face.index);
+  // Only a face narrower than its inward depth is an end cap. A square
+  // pillar keeps the struck face. A cap uses the longer adjacent run.
+  if(Number.isFinite(run.depth)&&run.depth>run.length+EPS) {
+    for(const offset of [-1,1]) {
+      const neighbour=measureFace(outline,(face.index+offset+outline.length)%outline.length);
+      if(neighbour.length>run.length+EPS)run=neighbour;
+    }
+  }
+  return run;
 }
 
 // Inputs in tabletop inches. A ram cuts a path along its direction of
 // travel so an oblique impact does not leave the car caught on the far lip.
-export function wallOpening(points,point,scale,{through=false,heading=null,centre=null,normal=null}={}) {
+export function wallOpening(points,point,scale,{through=false,heading=null,centre=null,normal=null,outline=points}={}) {
   const face=nearest(points,point);
   const angle=through&&heading!=null?heading*Math.PI/180:face.angle;
   let {x,y}=face;
@@ -85,14 +86,17 @@ export function wallOpening(points,point,scale,{through=false,heading=null,centr
     // projection used to locate a scrape lies off that line on a diagonal.
     const dx=Math.sin(angle),dy=-Math.cos(angle),dot=dx*normal.x+dy*normal.y;
     if(Math.abs(dot)>EPS) {
-      const t=((point.x-centre.x)*normal.x+(point.y-centre.y)*normal.y)/dot;
+      const t=((face.x-centre.x)*normal.x+(face.y-centre.y)*normal.y)/dot;
       // Keep the actual centre even if it lies in a previous gap.
       x=centre.x+t*dx;
       y=centre.y+t*dy;
     }
   }
   const faceAngle=through&&normal?Math.atan2(normal.y,normal.x):undefined;
-  const axis=openingAxis(points,through?nearest(points,{x,y},faceAngle)??face:face,angle);
+  const run=wallRun(outline,{x,y},faceAngle);
+  // A crossing ram follows the vehicle. An end-on ram and a grenade
+  // measure the opening along the run, including hits on a previous lip.
+  const axis=through&&Math.abs(Math.cos(angle-run.angle))>=Math.SQRT1_2-EPS?angle:run.angle;
   return {x:x*scale,y:y*scale,angle:axis,width:scale*(through?0.5:0.25),
     ...(faceAngle===undefined?{}:{faceAngle})};
 }
@@ -126,33 +130,45 @@ function split(points,offset,along) {
   return pieces;
 }
 
+// Keep the part inside each half-plane. The split can produce several
+// fragments on either side for concave Regions.
+function clip(pieces,solid,offset,along) {
+  return pieces.flatMap(piece=>{
+    const parts=piece.some(p=>offset(p)<-EPS)&&piece.some(p=>offset(p)>EPS)?split(piece,offset,along):[piece];
+    return parts.filter(part=>{
+      if(part.some(p=>offset(p)>EPS))return true;
+      solid.push(part);
+      return false;
+    });
+  });
+}
+
 // The map draws exactly the polygons the collision and sight tests omit.
-// Replaying the list against the original outline also keeps the Region
-// editable, without writing several replacement Region documents.
+// Bound the cut by the struck run's faces before cutting its width. A
+// strip near the bend of a U can otherwise include the opposite arm.
 export function wallSections(points,breaches) {
   const solid=[points],open=[];
   for(const cut of breaches) {
     const {x,y,angle,width}=cut,dx=Math.cos(angle),dy=Math.sin(angle);
     const across=p=>(p.x-x)*dx+(p.y-y)*dy,along=p=>(p.y-y)*dx-(p.x-x)*dy;
-    // A ram may straddle both lips of a prior opening. Use one common
-    // centreline and an anchor on each piece of the same struck face.
-    // A parallel return behind it must stay intact.
-    const widening=cut.faceAngle!==undefined;
+    const run=wallRun(points,cut,cut.faceAngle);
+    const planes=[[p=>width/2+across(p),along],[p=>width/2-across(p),along]];
+    if(run.parallel)planes.unshift([run.inward,run.along],[p=>run.depth-run.inward(p),run.along]);
+    // A single saved opening that no longer lies on its Region has no effect.
+    if(cut.faceAngle===undefined&&!pointInPolygon(cut,points)&&nearest(points,cut).gap>EPS)continue;
     for(const piece of [...solid]) {
-      const anchor=!widening&&pointInPolygon(cut,piece)?cut:nearest(piece,cut,cut.faceAngle);
-      if(!anchor||Math.abs(across(anchor))>=width/2-EPS)continue;
-      if(!widening&&anchor!==cut&&anchor.gap>EPS)continue;
-      const touches=part=>pointInPolygon(anchor,part)||nearest(part,anchor).gap<EPS;
-      let middle=solid.splice(solid.indexOf(piece),1)[0];
-      for(const edge of [-width/2,width/2]) {
-        const parts=split(middle,p=>across(p)-edge,along);
-        const at=parts.findIndex(touches);
-        if(at<0)throw new RangeError("The opening could not be located on its wall.");
-        middle=parts.splice(at,1)[0];
-        solid.push(...parts);
+      if(planes.some(([offset])=>!piece.some(p=>offset(p)>EPS)))continue;
+      // For a tapered wall there is no parallel back face. Keep the cut
+      // local to the contiguous material at the strike.
+      const anchor=nearest(piece,cut,cut.faceAngle);
+      if(!run.parallel&&(!anchor||Math.abs(across(anchor))>=width/2-EPS||
+        (cut.faceAngle===undefined&&anchor.gap>EPS&&!pointInPolygon(cut,piece))))continue;
+      let parts=solid.splice(solid.indexOf(piece),1);
+      for(const [offset,order] of planes)parts=clip(parts,solid,offset,order);
+      for(const part of parts) {
+        if(run.parallel||pointInPolygon(cut,part)||nearest(part,anchor).gap<=EPS)open.push(part);
+        else solid.push(part);
       }
-      open.push(middle);
-      if(!widening)break;
     }
   }
   return {solid,open};

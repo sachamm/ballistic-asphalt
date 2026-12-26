@@ -3808,7 +3808,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
       if(crash.reachedEnd&&travel?.air) {
         await updatePose(token,travel.air.at(-1),geometry.scale);
         road.push(...await travelContacts(actor,token,{...travel,ground:null},state,zoneOutcome,{user,opened:crash.opened}));
-        crash.travelled.push(...travel.air.slice(1));
+        if(zoneOutcome.end===travel.air.at(-1))crash.travelled.push(...travel.air.slice(1));
+        else crash.travelled.push(zoneOutcome.end);
         zoneOutcome.departed=true;
         await saveEncounter(state);
       }
@@ -5784,16 +5785,20 @@ async function collide(actor,payload,state,user) {
   const geometryReport=geometry?` Counter geometry: ${geometry.type}${geometry.type==="sideswipe"?` (${geometry.opposite?"opposite":"same"} direction)`:""}, facings ${placeLabel(geometry.faceA,actor.system.design.body)}/${placeLabel(geometry.faceB,target.actor.system.design.body)}.${derived.length?` Taken from geometry: ${derived.join(", ")}.`:""}${selected.differences.length?` GM selection differs on ${selected.differences.map(entry=>{const show=value=>entry.field==="opposite"?`${value?"opposite":"same"} direction`:entry.field==="rammer"?(value==="A"?actor.name:target.actor.name):value;return `${entry.field} (${show(entry.selected)}; geometry ${show(entry.geometry)})`;}).join(", ")}.`:""}`:"";
   return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${placeA}/${placeB}; ${spikeReport?`${spikeReport}; `:""}${result.damageA}/${result.damageB} damage, final speeds ${finalSpeedA}/${finalSpeedB} mph.${overReport}${stunReport} Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. ${over?"The counters are left as they are: the larger vehicle passes over the smaller.":movementReport(actor,target.actor,mover,selected.type,result,over,false).trim()}${flightReports.join("")}`;
 }
-// The fixed-obstacle Region `regionId` on the token's scene, converted to
-// tabletop inches, or null when it is absent, untagged, out of the token's
+// The remaining sections of the fixed-obstacle Region on the token's scene,
+// in tabletop inches. None when it is absent, untagged, out of the token's
 // elevation range or not a fixed obstacle. An unsupported shape throws.
-function fixedObstacleRegion(token,regionId,kind="fixedObstacle",shape=tokenPose(token)) {
+function fixedObstacleSections(token,regionId,kind,shape) {
   // The fixed-obstacle collision also resolves a crash barrier (#12).
   const kinds=kind==="fixedObstacle"?FIXED_OBSTACLE_KINDS:[kind];
   const entry=collisionRegionSources(token.parent,token).find(source=>source.id===regionId&&kinds.includes(source.terrain?.kind));
-  if(!entry)return null;
+  if(!entry)return [];
   const {regions,unsupported:[problem]}=sceneTerrainRegions([entry],shape.scale);
   if(problem)throw new Error(`${problem.name}: ${problem.reason}`);
+  return regions;
+}
+function fixedObstacleRegion(token,regionId,kind="fixedObstacle",shape=tokenPose(token)) {
+  const regions=fixedObstacleSections(token,regionId,kind,shape);
   // A breached wall can have several separate pieces with the same document id.
   return regions.length<2?regions[0]??null:regions.find(part=>counterTouchesPolygon(shape,part.points,{tolerance:savedPositionTolerance(shape.scale)}))??null;
 }
@@ -5923,10 +5928,12 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null,tum
   const what=impact.type==="head-on"?`met at ${Math.round(impact.angle)} degrees to its face, head-on`:`met at ${Math.round(impact.angle)} degrees to its face, a scrape`;
   reports.unshift(`${actor.name}, ${name}: ${what}; the counter is placed where it met the obstacle`);
   // A scrape slides on only along a face still standing, at the speed kept, by a vehicle still under control.
-  let holds;try{holds=Boolean(fixedObstacleRegion(token,regionId));}catch{holds=true;}
+  // A fresh opening may clear the touching corner while the rest of the
+  // face still guides the slide.
+  let holds;try{holds=fixedObstacleSections(token,regionId,"fixedObstacle",shape).length>0;}catch{holds=true;}
   const through=crossing.breakThrough&&actor.system.speed!==0&&!actor.system.destroyed;
   if((!aloft&&catalogFallSaved(actor))||(!through&&(impact.type!=="sideswipe"||!holds))){settled();return {resolved:true,reports,travelled};}
-  if(tumbling||aloft&&(aloft.tumbling||crashBefore!=="null")){settled();reports.push(`${actor.name} is ${aloft?"tumbling ":""}out of control, so it is not turned along ${name}: its move ends there`);return {resolved:true,reports,travelled};}
+  if(tumbling||aloft&&(aloft.tumbling||crashBefore!=="null")){settled();reports.push(`${actor.name} is ${aloft?"tumbling ":""}out of control, so ${through?"it cannot continue through":"it is not turned along"} ${name}: its move ends there`);return {resolved:true,reports,travelled};}
   if((!through&&actor.system.speed!==speedBefore)||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){settled();return {resolved:true,reports,travelled};}
   const rest=Math.hypot(path.at(-1).x-at.x,path.at(-1).y-at.y),[start,full]=through?[at,path.at(-1)]:slideAlongFace(shape,impact,rest,{clearance:OBSTACLE_SLIDE_CLEARANCE_PX/shape.scale,reversing:speedBefore<0});
   // Something in the way of the slide stops it short (Sacha, 2026-12-25: what the game can work out is not left to
@@ -5959,12 +5966,12 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null,tum
       outcome.reachedEnd=!block&&!earlier&&!slid.obstacle;
       visited.add(regionId);
       if(!aloft&&slid.obstacle&&visited.has(slid.obstacle.regionId)) {
-        along.push(`${actor.name} still touches ${slid.obstacle.name} at the edge of the opening and stops there`);
+        obstacleReport(along,actor,slid,{resolved:true,reports:[`${actor.name} still touches ${slid.obstacle.name} at the edge of the opening and stops there`]});
       } else if(!aloft&&slid.obstacle) {
         const next=await strikeObstacle(actor,token,[start,end],slid,state,user,null,false,null,visited);
         obstacleReport(along,actor,slid,next);
         if(next.travelled)travelled.push(...next.travelled.slice(1));
-        Object.assign(outcome,{halted:slid.halted,end:slid.end,reachedEnd:next.reachedEnd});
+        Object.assign(outcome,{halted:slid.halted,end:slid.end,reachedEnd:Boolean(!block&&next.reachedEnd)});
       }
     }
     if(through)reports.push(`${actor.name} continues ${Math.round(went*100)/100} in. through the opening${block&&!earlier?`, stopping short (${block.reason})`:""}`,...along);
@@ -6153,7 +6160,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
   if(result.breach) {
     const wall=document.toObject(true).flags[ID].terrain;
     const impact=obstacleImpact(shape,travelHeading,obstacle.points);
-    const opening=wallOpening(obstacle.points,impact.point,shape.scale,{through:result.breakThrough,heading:travelHeading,centre:moving.crossing?.at??shape.pose,normal:impact.normal});
+    const opening=wallOpening(obstacle.points,impact.point,shape.scale,{outline:obstacle.wallOutline,through:result.breakThrough,heading:travelHeading,centre:moving.crossing?.at??shape.pose,normal:impact.normal});
     terrain={...wall,breaches:[...(wall.breaches??[]),opening]};
   }
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id,operation:watch.id});
