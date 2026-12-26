@@ -1542,24 +1542,32 @@ test("the phase summary is replaced in place when another participant updates, a
     const title=text(""),own=text(""),list={items:[],ownerDocument:{createElement:()=>({textContent:""})},replaceChildren(...items){this.items=items;}};
     const panel={querySelector:selector=>({"[data-phase-title]":title,"[data-phase-own]":own,"[data-phase-lines]":list})[selector]};
     const sheet=new BallisticActorSheet();sheet.id="sheet";sheet.document=slow;sheet.element={querySelector:selector=>selector==="[data-phase-status]"?panel:null};
+    // A player sees token names, and only those Scene target would show them.
+    slow.isOwner=true;const mark=(actor,name)=>({isVisible:true,actor,document:{id:name,uuid:`Token.${name}`,parent:{id:"s"},name,displayName:50}}),shown=mark(fast,"Red coupe");
+    sheet._sceneTargetState=()=>({ready:true,sceneId:"s",tokens:[shown,mark(slow,"Slow van")],targeted:[],isGM:false,displayModes:{ALWAYS:50}});
     const rendered=sheet._phaseStatusView();
-    assert.equal(rendered.own,"This vehicle still has 1″ to move, after Fast.");
+    assert.equal(rendered.own,"This vehicle still has 1″ to move, after Red coupe.");assert.doesNotMatch(JSON.stringify(rendered),/Fast/);
     sheet._bindPhaseStatus();sheet._bindPhaseStatus();
-    assert.deepEqual([...hooks.values()].map(hook=>hook.event),["updateActor"],"bound once");
-    const [{callback}]=hooks.values();
+    const events=[...hooks.values()].map(hook=>hook.event);assert.deepEqual(events,["updateActor","canvasReady","canvasTearDown","visibilityRefresh","sightRefresh","createToken","updateToken","deleteToken","controlToken"],"bound once");
+    const [{callback}]=hooks.values(),sight=[...hooks.values()].find(hook=>hook.event==="sightRefresh").callback;
     // A record outside the encounter and an unchanged participant change nothing.
     callback(outsider);callback(fast);await Promise.resolve();
     assert.equal(own.textContent,"");assert.equal(list.items.length,0);
+    // Losing sight of the other token takes its name off the panel without a render.
+    shown.isVisible=false;sight();await Promise.resolve();
+    assert.equal(own.textContent,"This vehicle still has 1″ to move, after another participant.");
     // Fast finishes moving: two updates in one tick make one replacement.
     fast.system.turnState={phase:"e:1:1",spent:1};let replaced=0;const replace=list.replaceChildren.bind(list);list.replaceChildren=(...items)=>{replaced++;replace(...items);};
     callback(fast);callback(fast);await Promise.resolve();
     assert.equal(replaced,1);
     assert.equal(title.textContent,"Turn 1, phase 1");
     assert.equal(own.textContent,"This vehicle is next to move: 1″ still to resolve this phase.");assert.equal(own.hidden,false);
-    assert.deepEqual(list.items.map(item=>item.textContent),["Next to move: Slow (1″ left).","The phase cannot end until this is resolved: movement by Slow."]);
+    assert.deepEqual(list.items.map(item=>item.textContent),["Next to move: Slow van (1″ left).","The phase cannot end until this is resolved: movement by Slow van."]);
     // An unsupported record shows no panel and binds nothing new.
     const unsupported=new BallisticActorSheet();unsupported.document=slow;unsupported._rulesSupported=false;assert.equal(unsupported._phaseStatusView(),null);
-    const item=new BallisticActorSheet();item.document={documentName:"Item",type:"weapon"};item._bindPhaseStatus();assert.equal(hooks.size,1);
+    const item=new BallisticActorSheet();item.document={documentName:"Item",type:"weapon"};item._bindPhaseStatus();assert.equal(hooks.size,events.length);
+    game.user={isGM:true};assert.match(sheet._phaseStatusView().lines[0],/Slow \(/,"the GM keeps the record's own name");
+    const referee=new BallisticActorSheet();referee.document=slow;referee._bindPhaseStatus();assert.equal(hooks.size,events.length+1,"the GM's names do not follow the tokens");for(const [event,id]of referee._phaseStatusHooks)Hooks.off(event,id);game.user={isGM:false};
     sheet.isEditable=false;await sheet.close();
     assert.equal(hooks.size,0,"the hook is removed when the sheet closes");
     slow.system.turnState={phase:"e:1:1",spent:1};callback(slow);await Promise.resolve();

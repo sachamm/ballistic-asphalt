@@ -1468,14 +1468,20 @@ from ending.
   next to move, how much movement it still has to resolve, and whom it waits for.
   It is a polite status region, so a screen reader announces it when it changes.
 - **Everyone.** The list names who is next to move and who follows, with the
-  movement each still owes. It then lists queued hits, grenades in flight or on a
-  timer, and each unresolved result waiting for the GM to reconcile, using the
-  note's saved text. The last line says what blocks the phase advance: unresolved
+  movement each still owes. It then lists queued hits and grenades in flight or on
+  a timer. The GM also sees each unresolved result waiting to be reconciled, with
+  the note's saved text; a player's panel leaves it out. The last line says what
+  blocks the phase advance: unresolved
   movement or an area-sweep casualty selection. A phase end that was saved
   part-way replaces that line.
+- **Names** (Sacha, December 25, 2026). The GM sees Actor names. A player sees
+  token names, by Scene target's rules: a token whose name they are not shown is
+  "a vehicle" or "a person", and one they cannot see in the viewed scene is
+  "another participant". Owners always see their own token's name.
 - **Freshness.** Another participant's record can change without rendering this
   sheet. The panel recomputes on every participant `updateActor` and replaces its
-  text in place, without a render and without moving focus. An encounter change
+  text in place, without a render and without moving focus. A player's panel also
+  follows token, sight and scene changes, for the names. An encounter change
   already re-renders every sheet.
 
 `module/rules/phase-obligations.mjs` is Foundry-free and uses the services' own
@@ -1497,8 +1503,9 @@ panel states the order of movement, not whether a particular move is legal.
 
 Limits. The panel does not predict crash movement, special maneuvers, contact or
 any typed value; those stay with their own explanations and the command. The
-summary reads the encounter setting, which every client receives, so it adds no
-new disclosure. No live Foundry render, screen reader or human check was done.
+names and the GM's note are only hidden from a player's view: Foundry still sends
+the encounter setting and the records to every client, so they are not
+confidential. No live Foundry render, screen reader or human check was done.
 
 ## Tripod weapon controls
 

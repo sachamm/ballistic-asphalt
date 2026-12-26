@@ -59,7 +59,7 @@ import {gmEncounterHelpContext,gmEncounterControlText} from "./gm-encounter-avai
 import {sweepCasualtyViews,sweepCasualtyPayload} from "./sweep-casualties.mjs";
 import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
-import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
+import {participantLabel,sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
 import {terrainRegionSources} from "../services/terrain-regions.mjs";
 import {phaseEndRecoveryControls,phaseEndInProgress} from "../services/debris-production.mjs";
@@ -1414,7 +1414,8 @@ function recordSheet(Base) {
       const document=this.document;
       if(document?.documentName!=="Actor"||this._rulesSupported===false)return null;
       let phaseEndWaiting=false;try{phaseEndWaiting=Boolean(state?.active)&&phaseEndInProgress(state);}catch{phaseEndWaiting=true;}
-      const view=phaseStatusContext({sheetId:this.id,state,record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm:game.user.isGM,phaseEndWaiting});
+      const gm=game.user.isGM,snapshot=gm?null:this._sceneTargetState();
+      const view=phaseStatusContext({sheetId:this.id,state,record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm,phaseEndWaiting,...(gm?{}:{nameOf:actor=>participantLabel(actor,snapshot)})});
       this._phaseStatusSignature=phaseStatusSignature(view);
       return view;
     }
@@ -1430,13 +1431,14 @@ function recordSheet(Base) {
     }
     _bindPhaseStatus() {
       if(this._phaseStatusHooks||this.document?.documentName!=="Actor"||!["vehicle","driver"].includes(this.document.type))return;
-      const refresh=actor=>{
-        if(this._closing||!this.rendered||this._phaseStatusQueued)return;
-        const state=encounter();if(!state?.active||!actor||!state.participants?.includes(actor.uuid))return;
+      const refresh=()=>{
+        if(this._closing||!this.rendered||this._phaseStatusQueued||!encounter()?.active)return;
         this._phaseStatusQueued=true;
         queueMicrotask(()=>{this._phaseStatusQueued=false;if(!this._closing&&this.rendered)this._refreshPhaseStatus();});
       };
-      this._phaseStatusHooks=[["updateActor",Hooks.on("updateActor",refresh)]];
+      this._phaseStatusHooks=[["updateActor",Hooks.on("updateActor",actor=>{if(actor&&encounter()?.participants?.includes(actor.uuid))refresh();})]];
+      // The names a player sees follow the tokens they can see.
+      if(!game.user.isGM)for(const event of ["canvasReady","canvasTearDown","visibilityRefresh","sightRefresh","createToken","updateToken","deleteToken","controlToken"])this._phaseStatusHooks.push([event,Hooks.on(event,refresh)]);
     }
     _bindMovementAvailability() {
       if(this._movementAvailabilityHooks||this.document?.type!=="vehicle")return;
@@ -1939,7 +1941,7 @@ function recordSheet(Base) {
         weaponsConcealed:vehicle&&weaponsConcealed(document.items?.contents,{inspector}),
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,buildingScenario:state.buildingScenario===true,firingWeatherChoices:Object.entries(FIRING_WEATHER).map(([value,label])=>({value,label,selected:value===(state.firingWeather??"clear")})),personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         // A stopped hit's reason is read from the GM-only hit store (shown on the GM's sheet only).
-        reconcileNotes:Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],
+        reconcileNotes:game.user.isGM&&Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],
         vehicle, gm:game.user.isGM, active,carrierFitted:Boolean(vehicle&&fittedCarrier(document.items.contents)),removeAllowed:mayRemoveEquipment(document,game.user),addAllowed:mayAddEquipment(document,game.user),presetAllowed:mayAddEquipment(document,game.user)||game.user.isGM||refitRefusal(document,game.user)===null, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},phaseStatus:this._phaseStatusView(state),...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,
         profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],

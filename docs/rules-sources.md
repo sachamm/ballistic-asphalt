@@ -5212,11 +5212,12 @@ units, one light-laser shot each. It can be carried or set on the ground beside
 the tripod (no bulk while there). Recharging ($10, five minutes) is recorded by
 the GM, as for the hand-weapon power pack.
 
-- **Our reading, for Sacha to confirm or change.** The page has only the light
-  laser. A larger beam draws its own power units a shot from the same twelve.
-- **Open.** A world with Classic alone still has no battery. The nearest
-  Classic entry is the hand-weapon power pack, which has the same price and
-  bulk but is written for three hand weapons, so it is not accepted here.
+- **Our reading, confirmed by Sacha (December 25, 2026).** The page has only the
+  light laser. A larger beam draws its own power units a shot from the same twelve.
+- **Decided by Sacha (December 25, 2026).** A world with Classic alone has no
+  battery. The nearest Classic entry is the hand-weapon power pack, which has the
+  same price and bulk but is written for three hand weapons, so it does not run
+  tripods. A world that wants powered tripods allows the 2035 Catalog.
 - **Worn on the back (Issue #27, December 25, 2026).** The battery can be worn
   as a backpack. A hit on its wearer strikes it first on a 1 or 2 on one die.
   It has 2 DP. A struck battery catches fire on a 1 on one die, and alight it
