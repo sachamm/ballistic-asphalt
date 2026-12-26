@@ -188,7 +188,22 @@ test("tipBed sheet action dispatches cab crew payload from truck and targetUuid 
   assert.equal(truckSheet._usesSceneTarget("tipBed",{control:"cab",mode:"raise"}),false,"cab tipBed does not require a scene target");
   assert.equal(pedSheet._usesSceneTarget("tipBed",{mode:"lower"}),true,"bed-side tipBed requires an unambiguous scene target");
   pedSheet._command=(action,payload)=>{calls.push({action,payload});return Promise.resolve("ok");};
-  game.user.targets={first:()=>({document:{uuid:"Scene.s1.Token.t1"}})};
-  BallisticActorSheet.DEFAULT_OPTIONS.actions.tipBed.call(pedSheet,null,{dataset:{mode:"lower"}});
+  const prevTargets=game.user.targets;
+  try {
+    game.user.targets=Object.assign(new Set([{document:{uuid:"Scene.s1.Token.t1"}}]),{first:()=>({document:{uuid:"Scene.s1.Token.t1"}})});
+    BallisticActorSheet.DEFAULT_OPTIONS.actions.tipBed.call(pedSheet,null,{dataset:{mode:"lower"}});
+  } finally {
+    game.user.targets=prevTargets;
+  }
   assert.deepEqual(calls[1],{action:"tipBed",payload:{targetUuid:"Scene.s1.Token.t1",mode:"lower"}});
+});
+
+test("reversed flag stays unlocked on an initialized non-truck with no originalConstruction chassis",async()=>{
+  const p=driver("Driver"),car=vehicle("LegacyCar",p);
+  car.system.initialized=true;
+  car.system.originalConstruction={};
+  renderable(car);
+  game.actors.push(p,car);
+  const ctx=await sheetFor(car)._prepareContext({});
+  assert.equal(ctx.designFlags.find(f=>f.name==="reversed")?.locked,false);
 });
