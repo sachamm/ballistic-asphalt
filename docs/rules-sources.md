@@ -1415,13 +1415,17 @@ A player's own move resolves it; no GM is needed. The GM's control stays for cor
   move drives at it again (p. 20).
 
 **Limits.**
-- Only ordinary moves do this. A crash result's own movement that reaches an obstacle is still reported for the
-  GM's collision control, as is an obstacle reached after an earlier loss of control in the same move.
-- A maneuver's own control roll is made first, at the maneuver's speed. A vehicle that loses control in it is not
-  taken on into the obstacle by the game; the GM resolves that contact.
+- Only ordinary moves do this on the ground. A crash result's own movement (a skid or roll along the ground) that
+  reaches an obstacle is still reported for the GM's collision control.
+- A maneuver's own control roll is made first, at the maneuver's speed. A vehicle that loses control in it, or on
+  the way to the object, still has its crash resolved by the game (Sacha, 2026-12-25: prefer what the game can
+  work out over leaving it to the GM); it is only not turned along the face, and its crash result moves it next.
 - What the rules already refuse is still left to the GM, with the reason: damage that would pass a part outside
   the armor, for one.
-- A slide that the obstacle's own outline or another vehicle would block is not made; the GM places the counter.
+- A slide that the obstacle's own outline or another vehicle would block stops short of it, by the same instruction
+  of Sacha's: the counter is turned along the face and goes as far as is clear, measured in steps of a fiftieth
+  of an inch, and the report says what stopped it. With no room even to turn, the counter stays where it met the
+  object. Touching the other vehicle is not made a collision by the slide. The GM may still move the counter.
   What the slide crosses (road fields, people on foot, other terrain) is resolved as for any move, and a second
   fixed object met during the slide goes to the GM.
 - A special maneuver (a bootlegger or a sideways stop) whose first stage ends in a crash the game resolved is not
@@ -1457,9 +1461,7 @@ have, a jump covers ground in proportion to the speed left, and a stopped vehicl
 **Limits.**
 - Flights with no known height (a jump or vault saved before its arc was kept) still only name what they cross.
 - Coming straight down onto an object at the landing is reported at the landing, as before.
-- Sacha's instruction of 2026-12-25 is to prefer what the game can work out over leaving it to the GM. Two ground
-  cases still go to the GM and are to be automated next: a slide another vehicle or the object's own outline
-  blocks, and an obstacle reached after control was lost in the maneuver itself.
+- A slide in the air stops short of another vehicle only when that vehicle is at the sliding vehicle's height.
 - The rest of a vault after a hit is the GM's to decide, as before.
 - Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 

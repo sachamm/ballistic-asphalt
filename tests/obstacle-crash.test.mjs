@@ -179,13 +179,22 @@ test("a finished scrape settles the surface where the slide ended",async()=>{
   assert.match(report,/road surface Paved to Open country/);
 });
 
-test("a slide another vehicle blocks is left to the GM, and so is the surface under the counter",async()=>{
+test("a slide another vehicle blocks stops short of it, and the surface is settled where the counter stopped",async()=>{
   const {car,counter,report}=await scrapeOnField({parked:true});
   assert.match(report,/Car, sideswipe with Wall: 20 mph impact on the left/);
-  assert.match(report,/Car: the slide along Wall is not made \(Parked is in the way\); the GM places the counter/);
-  assert.doesNotMatch(report,/turned along Wall|road surface Paved to/);
-  // The crash itself stands: the counter is where it met the wall, still at its own heading and speed.
-  assert.equal(counter.rotation,70);assert.equal(car.system.speed,80);assert.notEqual(car.system.conditions?.surface,"offroad");
+  assert.match(report,/Car is turned along Wall and slides 1\.39 in\. along it, stopping short: Parked is in the way\. The GM may move the counter/);
+  assert.doesNotMatch(report,/the GM places the counter|collision tools/);assert.match(report,/road surface Paved to Open country/);
+  // Turned along the wall, its front just short of the parked car's back (x = 390 px), at its own speed.
+  assert.equal(counter.rotation,90);assert.equal(car.system.speed,80);
+  const front=counter.x+25+50;assert.ok(front<=390&&front>=386,String(front));
+});
+
+test("a car that lost control in the maneuver still has its crash at the wall resolved, and is not turned along it",async()=>{
+  const {car,counter}=await moving({rotation:60});
+  region("Wall",{kind:"fixedObstacle",dp:30},0,480,900,20);car.system.handling=-6;
+  const report=await command("move",car,{kind:"bend",angle:15,distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)});
+  assert.match(report,/with Wall/);assert.doesNotMatch(report,/collision tools|is turned along/);
+  assert.ok(car.system.turnState.crash);
 });
 
 test("the owning player's own move on the sheet resolves the crash, the wall's damage included",async()=>{
