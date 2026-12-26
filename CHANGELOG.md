@@ -2,18 +2,15 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
-- New Dueltrack low-tech personal weapons (1986, p. 16): bow ($50, 2 GE,
-  to-hit 7, 1d6−2, 1-turn reload, $2 arrows at 10/GE), crossbow ($75, 3 GE,
-  to-hit 6, 1d6−3, 2-turn reload, $2 bolts at 10/GE), tripod-mounted
-  anti-vehicle crossbow ($100, 6 GE carried / 0 GE deployed, to-hit 7, 2d6
-  full vehicle damage, $5 bolts at 5/GE, 4-turn solo / 2-turn assisted reload,
-  shifted 4" point-blank / 8" normal / 12" −1 range bands), pike ($80, 3 GE,
-  to-hit 8, 1d6−3, 2-square reach, set vs. charge 7+ / 2d6, mounted charge
-  8+ / 1d6 per 25 mph up to 3d6 breaking above 50 mph), thrown bricks ($5,
-  1 GE, to-hit 8, 1d6−4, 5" max range), and fire bomb ($25, 1 GE,
-  to-hit 9, impact ignition into a 3/4" burning square dealing 1d6 to
-  pedestrians and half damage to vehicles with a +4 fire modifier when the
-  engine or fuel tank is damaged).
+- New Dueltrack low-tech personal weapons (1986, p. 16): bow ($50, 2 GE, 7+,
+  1d6−2, 1-turn reload, $2 arrows @ 10/GE), crossbow ($75, 3 GE, 6+, 1d6−3,
+  2-turn reload, $2 bolts @ 10/GE), tripod anti-vehicle crossbow ($100, 6 GE
+  carried / 0 GE deployed, 7+, 2d6 full vehicle damage, $5 bolts @ 5/GE,
+  4-turn solo / 2-turn helper reload, shifted 4"/8"/12" range bands), pike
+  ($80, 3 GE, 8+, 1d6−3, 2-square reach, set vs. charge 7+ / 2d6, mounted
+  charge 8+ / 1d6 per 25 mph up to 3d6 breaking >50 mph), bricks ($5, 1 GE,
+  8+, 1d6−4, 5" range), and fire bomb ($25, 1 GE, 9+, impact 3/4" burning
+  square, 1d6 ped / half veh, +4 fire vs. engine or fuel tank).
 
 - New sourcebook personal tactical hardware from the 2036 Catalog Update
   (p. 33), 2038 Catalog Update (p. 37), and Catalog from Hell (p. 141):

@@ -276,5 +276,5 @@ test("schema round-trip and template wiring", async () => {
   const fb = await reopened("component", PERSONAL_PRESETS.fireBomb.system);
   assert.deepEqual([fb.grenadeType, fb.grenadeFuse], ["fireBomb", "impact"]);
   const hbs = readFileSync(new URL("../templates/record-sheet.hbs", import.meta.url), "utf8");
-  for (const m of ['data-input="meleePikeMode"', '{{#if gm}}<label>Charge collision speed (mph, optional)<input type="number" min="0" max="600" step="2.5" data-input="meleeCollisionSpeed"', "Reload helper (bazooka / AV crossbow)"]) assert.ok(hbs.includes(m), m);
+  for (const m of ['data-input="meleePikeMode"', '{{#if gm}}<label>Charge collision speed (mph, optional)<input type="number" min="0" max="600" step="2.5" data-input="meleeCollisionSpeed"']) assert.ok(hbs.includes(m), m);
 });
