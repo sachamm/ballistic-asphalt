@@ -1,0 +1,42 @@
+{
+ "schemaVersion": 1,
+ "license": "GPL-3.0-only",
+ "checker": "Claude (Fable 5.2), independent rules checker for #34; wrote none of the checked code",
+ "grouping": "docs/rules-check-grouping.json",
+ "limits": "Partial. No share of the rules may be derived until every counted item has a result. A result holds for the commit named for its group; a later change to that rule makes it stale until rechecked. The checker's notes on what the book says are kept in the external reference library.",
+ "results": {
+  "matches": "Matches the book",
+  "ruling": "Follows Sacha's ruling",
+  "differs": "Differs from the book",
+  "partly": "Partly built",
+  "not-built": "Not built",
+  "needs-ruling": "Needs a ruling",
+  "could-not-check": "Could not check"
+ },
+ "groups": {
+  "setup": {"commit": "ddda87765cdd0c774bda43c9b192bac02af8170f", "checkedOn": "2026-12-25", "pagesRead": [5, 6, 62]}
+ },
+ "entries": {
+  "foundation.dice-resolution": {"result": "matches", "pages": [5], "code": ["module/data/equipment.mjs (damage expressions)", "module/rules/explosive-rounds.mjs halfBurstDamage"], "evidence": "Ran halfBurstDamage for 1 to 6: 1, 1, 2, 2, 3, 3. Sacha's ruling of 2026-12-25 that the half die rounds up agrees with the page.", "note": "Adding up the dice is Foundry's own Roll and was not run here."},
+  "setup.encounter-initialization": {"result": "matches", "pages": [5], "code": ["module/services/gameplay.mjs (encounter start: one reflex die per driver; handling set to class plus reflex)", "module/rules/handling.mjs reflexResult"], "evidence": "tests/reflex-record.test.mjs, tests/classic-reflex-oracle.test.mjs"},
+  "terrain.heavy-map-wall": {"result": "matches", "pages": [5], "code": ["module/rules/arena-walls.mjs"], "evidence": "tests/arena-walls.test.mjs", "note": "A crash does not lower the wall's 80 DP; the page does not say either way."},
+  "terrain.pedestrian-shelter": {"result": "matches", "pages": [5], "code": ["module/rules/arena-walls.mjs inBunker"], "evidence": "tests/arena-walls.test.mjs"},
+  "terrain.low-map-wall": {"result": "ruling", "pages": [5], "code": ["module/rules/arena-walls.mjs lowWallFireRefusal"], "evidence": "tests/arena-walls.test.mjs", "ruling": "docs/rules-sources.md, Arena walls and pedestrian bunkers (2026-12-24): 80 DP, no tire shots across it, lying down means no firing and no being hit unless peeking at -2."},
+  "setup.wall-configuration": {"result": "matches", "pages": [5], "code": ["module/rules/arena-walls.mjs ARENA_WALLS"], "evidence": "tests/arena-walls.test.mjs", "note": "The GM marks each wall low or heavy, which covers the swap."},
+  "scenario.race-course-completion": {"result": "not-built", "pages": [5], "code": [], "note": "No lap or finish tracking. The race result the GM can record comes from a later book."},
+  "terrain.crash-barrier-impact": {"result": "ruling", "pages": [5], "code": ["module/rules/fixed-obstacle-collision.mjs crashBarrierCollision"], "evidence": "tests/curbs-barriers-banking.test.mjs", "ruling": "docs/rules-sources.md, Crash barriers (2026-12-24): unbreakable, half the crash damage rounded down, a head-on hit stops the car."},
+  "scenario.pursuit-fork": {"result": "not-built", "pages": [5], "code": []},
+  "scenario.pursuit-debris-scatter": {"result": "not-built", "pages": [5, 6], "code": [], "note": "module/rules/debris-scatter.mjs covers an exploding car only."},
+  "terrain.shoulder-treatment": {"result": "partly", "pages": [6], "code": ["module/rules/terrain-scene.mjs SURFACE_KINDS"], "evidence": "tests/terrain-surfaces.test.mjs", "note": "There is no shoulder surface. A GM can mark the shoulder as paved (no effect) or gravel; gravel adds D1 to hazards as well as maneuvers, which the shoulder option does not. Leaving it for an off-road Region works."},
+  "setup.vehicle-record-conventions": {"result": "matches", "pages": [6], "code": ["module/rules/construction.mjs construction, performance"], "evidence": "tests/classic-construction-oracle.test.mjs (loaded cases). The checker recomputed the page's example car by hand from the printed design values: price, weight, spaces, acceleration, top speed and handling class all agree with the printed line.", "note": "The record sheet's layout on screen was not looked at; see #186."},
+  "scenario.novice-arena": {"result": "not-built", "pages": [62], "code": []},
+  "scenario.arena-budget-team-scoring": {"result": "not-built", "pages": [62], "code": []},
+  "scenario.two-vehicle-pursuit": {"result": "not-built", "pages": [62], "code": []},
+  "scenario.car-vs-cycle-pursuit": {"result": "not-built", "pages": [62], "code": []},
+  "governance.referee-discretion": {"result": "ruling", "pages": [6], "code": [], "ruling": "docs/planning/system-implementation.md, One writer (2026-12-22): writes need an active GM. The page says a referee is never necessary.", "note": "Not counted."},
+  "scenario.encounter-configuration": {"result": "matches", "pages": [62], "code": [], "note": "Not counted. Advice; nothing in the system contradicts it."},
+  "terrain.custom-map-layout": {"result": "matches", "pages": [62], "code": [], "note": "Not counted. Advice; the GM draws Regions on any scene."},
+  "terrain.building-map-records": {"result": "matches", "pages": [62], "code": [], "note": "Not counted. Advice; building rules are checked in group 10."},
+  "terrain.offroad-map-records": {"result": "matches", "pages": [62], "code": [], "note": "Not counted. Advice; off-road rules are checked in group 4."}
+ }
+}
