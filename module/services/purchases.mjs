@@ -11,7 +11,7 @@ import {FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_COR
 import {bodyFacings} from "../rules/armor-locations.mjs";
 // A section's armor places: a long body's ten for the body (Compendium 1990 p. 63), six otherwise.
 const sectionFacings=(design,section)=>section==="sidecar"?FACINGS:bodyFacings(design?.body);
-import {ENGINE_MODS,ENGINE_MOD_NAMES,GAS_SOURCE,beamBatteryPart,engineModSource,fuelTankPart,isGasEngine} from "../rules/gasoline.mjs";
+import {ENGINE_MODS,ENGINE_MOD_NAMES,GAS_SOURCE,beamBatteryPart,engineModSource,fuelTankItem,fuelTankPart,isGasEngine} from "../rules/gasoline.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,originalEnginePlan,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
@@ -220,8 +220,9 @@ export function plantPurchaseRequest(actor,payload={}) {
   // A combustion engine (Compendium 1990 pp. 52-53; issue #28), with the modifications asked for. A replacement of
   // the design's own engine keeps the design's modifications unless others are named.
   requireAllowedSource("A combustion engine",GAS_SOURCE,worldPublications());
-  // Its tank must already be in the vehicle, and a tank is fitted only beside a combustion engine.
-  if(!isGasEngine(design.plant))throw new Error("An electric vehicle cannot be changed to a combustion engine through the paid services: its fuel tank cannot be fitted first. The GM rebuilds the vehicle instead.");
+  // An electric vehicle is changed to combustion in two steps: its fuel tank first, then the engine. The design
+  // needs the tank before the engine passes.
+  if(!isGasEngine(design.plant)&&!actor.items.some(item=>fuelTankItem(item)&&item.system.location!=="cargo"))throw new Error(ELECTRIC_NEEDS_TANK);
   const mods=engineModList(payload.mods,plant===design.plant?design.engineMods??[]:[]);
   // A modification from another book needs that book too, unless the design already carries it.
   for(const mod of mods)if(engineModSource(mod)&&!(design.engineMods??[]).includes(mod))requireAllowedSource(ENGINE_MOD_NAMES[mod],engineModSource(mod),worldPublications());
@@ -237,9 +238,12 @@ export function engineModList(mods,fallback=[]) {
 
 // A fuel tank or a beam battery for a combustion-engined vehicle (Compendium 1990 pp. 52 and 83; issue #28), bought
 // and installed like any accessory. A tank is priced empty and arrives empty; fuel is bought by the gallon.
+export const ELECTRIC_NEEDS_TANK="Fit a fuel tank first: an electric vehicle is changed to a combustion engine by buying its tank, then the engine.";
 export function enginePartRequest(actor,payload={}) {
-  if(!isGasEngine(actor.system.design.plant))throw new Error("Fuel tanks, beam batteries and boost bottles are fitted only to a combustion-engined vehicle.");
   const kind=choice(payload.part,["fuelTank","beamBattery","boostBottle"],"engine part");
+  // A fuel tank may go into an electric vehicle, as the first step of changing it to combustion. A beam battery and
+  // a boost bottle work only beside an engine.
+  if(!isGasEngine(actor.system.design.plant)&&kind!=="fuelTank")throw new Error("Beam batteries and boost bottles are fitted only to a combustion-engined vehicle.");
   const part=kind==="fuelTank"?fuelTankPart(payload.tank,finite(Number(payload.gallons),"Tank capacity",{min:1,integer:true})):kind==="boostBottle"?boostBottlePart():beamBatteryPart();
   requireAllowedSource(kind==="fuelTank"?"A fuel tank":kind==="boostBottle"?"A boost bottle":"A beam battery",part.flags["ballistic-asphalt"].source,worldPublications());
   if(kind==="fuelTank")part.system.gas.fuel=0;

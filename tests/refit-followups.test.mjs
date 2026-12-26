@@ -262,3 +262,22 @@ test("a long vehicle's sheet lists ten armor places; a car's lists six, and the 
     assert.deepEqual(context.targetFacings.slice(6).map(entry=>[entry.value,entry.label]),[["leftBack","back left (long vehicle)"],["rightBack","back right (long vehicle)"],["topBack","back top (long vehicle)"],["underbodyBack","back underbody (long vehicle)"]]);
   } finally {delete BODIES.bus40;}
 });
+
+test("an electric vehicle's sheet offers a fuel tank, then combustion engines once the tank is fitted",async()=>{
+  const {a,p}=await car({funds:20000});renderable(a);
+  const get=game.settings.get;game.settings.get=(scope,key)=>key==="publication-compendium-2e-1990"?true:get(scope,key);
+  const garage={person:p.id,tools:"garage"};
+  let context=await sheetFor(a)._prepareContext({});
+  // The tank is offered; the beam battery and boost bottle wait for an engine.
+  assert.equal(context.enginePartPurchase.gas,false);assert.equal(context.enginePartPurchase.tanks.length,4);
+  await command("service",a,{operation:"salvage",target:a.items.find(item=>item.system.kind==="plant").id,...garage});
+  context=await sheetFor(a)._prepareContext({});
+  assert.equal(context.plantPurchase.types.some(type=>type.value.startsWith("gas")),false);assert.equal(context.plantPurchase.mods,null);
+  await command("purchaseEnginePart",a,{part:"fuelTank",tank:"light",gallons:15,...garage});
+  context=await sheetFor(a)._prepareContext({});
+  assert.equal(context.plantPurchase.types.some(type=>type.value==="gas200"),true);assert.equal(context.plantPurchase.types.some(type=>type.value==="car3"),true);
+  assert.ok(context.plantPurchase.mods.length>0);
+  await command("purchasePlant",a,{...garage,plant:"gas200"});
+  context=await sheetFor(a)._prepareContext({});
+  assert.equal(context.enginePartPurchase.gas,true);
+});

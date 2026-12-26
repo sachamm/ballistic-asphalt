@@ -47,6 +47,10 @@
 - The mine thrower can be bought loaded with napalm mines (Compendium,
   1990, pp. 34 and 81): $60 and 5 lb a mine, or $150 and 10 lb for the
   reinforced kind. A thrown counter acts as any napalm mine counter does.
+- An electric vehicle can now be changed to a combustion engine through the
+  paid services: buy and fit a fuel tank, salvage the power unit, then buy the
+  engine. The sheet offers the tank to an electric vehicle and lists the
+  engines once the tank is fitted. Saved vehicles are unchanged.
 - Groundwork for long vehicles (Compendium, 1990, pp. 59, 63-64): the
   vehicle record can hold ten armor places, with a front and a back half
   for each side, the top and the underbody. No long vehicle can be built

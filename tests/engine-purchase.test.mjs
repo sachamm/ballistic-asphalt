@@ -189,11 +189,30 @@ test("refused: what the paid services will not sell",async()=>{
   assert.equal(plantPurchaseRequest(f.a,{plant:"car3"}).part.system.plant,"car3");
 });
 
-test("an electric vehicle is not sold a combustion engine, a tank or a beam battery",async()=>{
+test("an electric vehicle is changed to a combustion engine by fitting its tank, then the engine",async()=>{
   const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);await command("build",a);allow(true);
   a.system.service={funds:20000,minutes:0,log:[],salvaged:[],replacements:[]};
-  await assert.rejects(command("purchaseEnginePart",a,{part:"beamBattery",person:p.id,tools:"garage"}),/only to a combustion-engined vehicle/);
-  await command("service",a,{operation:"salvage",target:a.items.find(item=>item.system.kind==="plant").id,person:p.id,tools:"garage"});
-  await assert.rejects(command("purchasePlant",a,{person:p.id,tools:"garage",plant:"gas200"}),/cannot be changed to a combustion engine/);
+  const garage={person:p.id,tools:"garage"};
+  // A beam battery and a boost bottle work only beside an engine.
+  for(const part of ["beamBattery","boostBottle"])await assert.rejects(command("purchaseEnginePart",a,{part,...garage}),/only to a combustion-engined vehicle/);
+  await command("service",a,{operation:"salvage",target:a.items.find(item=>item.system.kind==="plant").id,...garage});
+  // No engine before its tank, and no money moves.
+  await assert.rejects(command("purchasePlant",a,{...garage,plant:"gas200"}),/Fit a fuel tank first/);
   assert.equal(fundsBalance(a.system.service),20000);
+  // The tank: $30 and a tenth more, as a part the original design did not have.
+  assert.match(await command("purchaseEnginePart",a,{part:"fuelTank",tank:"light",gallons:15,...garage}),/\$33, including \$3 retrofit surcharge/);
+  assert.equal(a.system.design.plant,"car3");
+  // The engine: $5,500 and a tenth more. The design now names it.
+  assert.match(await command("purchasePlant",a,{...garage,plant:"gas200"}),/\$6050, including \$550 retrofit surcharge/);
+  assert.equal(a.system.design.plant,"gas200");assert.equal(gasEngineOf(a.items.contents).system.gas.engine,"gas200");
+  assert.equal(fundsBalance(a.system.service),20000-33-6050);
+  // It runs once fuel is aboard, and no longer holds an electric plant's power units.
+  assert.match(await command("service",a,{operation:"refuel",gallons:10,...garage}),/10 of 15 gallons aboard/);
+  assert.equal(a.system.power.max,0);
+  // A tank packed as cargo does not count as fitted.
+  const b=vehicle("Other car",p);game.actors.push(b);await command("build",b);
+  b.system.service={funds:20000,minutes:0,log:[],salvaged:[],replacements:[]};
+  await command("service",b,{operation:"salvage",target:b.items.find(item=>item.system.kind==="plant").id,...garage});
+  await b.createEmbeddedDocuments("Item",[{name:"Packed tank",type:"component",system:{kind:"fuelTank",location:"cargo",gas:{tank:"light",gallons:5,fuel:0},weight:0,cost:0,spaces:0,quantity:1,durability:{value:2,max:2}}}]);
+  await assert.rejects(command("purchasePlant",b,{...garage,plant:"gas200"}),/Fit a fuel tank first/);
 });

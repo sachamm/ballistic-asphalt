@@ -8752,10 +8752,9 @@ is needed.
     battery.* The battery is its own part.
 
 **Limits.**
-- An electric vehicle cannot be changed to a combustion engine this way. The
-  design needs a tank before the engine passes, and a tank is fitted only
-  beside a combustion engine. The other direction works once the tanks and
-  batteries are out. *Open for Sacha.*
+- An electric vehicle is changed to a combustion engine in two steps: see
+  "Changing an electric vehicle to a combustion engine" below. The other
+  direction works once the tanks and batteries are out.
 - A vehicle built with tanks before this change recorded them under one
   shared key, so a replacement tank for it pays the retrofit charge.
 - The modifications of an installed engine still cannot be changed one at a
@@ -9335,6 +9334,29 @@ This covers the first two items of the movement list above. No bus is offered ye
 - The designer and sheet controls: offering the bodies, truck tires and truck plants, a back half as a mount, and
   problems listed instead of the sums stopping when a bus is given a car plant.
 - The minibus's counter length (reading 113).
+
+## Changing an electric vehicle to a combustion engine, December 25, 2026 (Issue #28)
+
+No page gives a procedure. The parts and prices are the Compendium's (1990, pp. 52–53); the retrofit charge and
+the jobs are those of any bought part (Classic pp. 41 and 52).
+
+- A fuel tank may now be bought for an electric vehicle and fitted beside its plant. It does nothing until an
+  engine is fitted.
+- With a tank fitted and the electric plant salvaged, a combustion engine may be bought. Fitting it changes the
+  design's power unit, as buying a plant of another type already did.
+- A beam battery and a boost bottle are still sold only to a vehicle that has its engine.
+- The sheet offers the tank to an electric vehicle with a line that says what to do, and lists the engines once the
+  tank is in and the plant is out.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+129. *The tank goes in first.* The design must have a tank before an engine passes the designer's sums, so the
+     order is tank, then plant out, then engine.
+130. *Both the tank and the engine pay the retrofit charge*, as parts the original design did not have.
+131. *The electric plant's power units go with it.* An engine fitted in place of an electric plant leaves the
+     vehicle with none until a beam battery is bought.
+
+Saved worlds are unchanged: no field is added. Tests: `tests/engine-purchase.test.mjs`,
+`tests/refit-followups.test.mjs`. No live Foundry check was possible; the sheet controls are listed on #186.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
