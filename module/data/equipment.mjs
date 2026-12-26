@@ -402,6 +402,13 @@ PRESETS.heavyBrakes = {name:"Heavy-duty brakes",type:"component",flags:{"ballist
 // burst radii. Military entries (p. 6) carry flags["ballistic-asphalt"].military = true. Hidden in a world until
 // its GM allows the publication.
 const HELL = "catalog-from-hell-1992";
+// Side and rear mounts use the corresponding roof turret's space (pp. 48–49).
+for(const [capacity,cost,weight,spaces] of [[1,750,75,1],[2,1125,100,2],[3,1875,150,2],[4,2625,200,2]]) {
+  PRESETS["sponson"+capacity]={name:capacity+"-space side or rear turret",type:"component",
+    flags:{"ballistic-asphalt":{source:{publication:HELL,page:48}}},
+    system:{kind:"sponson",mount:"left",capacity,cost,weight,spaces,durability:{value:1,max:1}}};
+}
+PRESETS.retractableBlade = {name:"Retractable brush blade",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:46}}},system:{...PRESETS.brushcutter.system,retractableBlade:true,turretRaised:false,cost:250,weight:30,spaces:1}};
 // Tire chains (Catalog from Hell p. 89): $25 and 5 lb a tire, priced by construction.
 PRESETS.tireChains = {name:"Tire chains",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:89}}},system:{kind:"tireChains",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 // Cargo rack for a pickup (Catalog from Hell p. 79): eight cargo spaces outside the body, a target of its own.

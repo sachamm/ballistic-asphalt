@@ -14,7 +14,7 @@ import {heightsTouch} from "./climb-height.mjs";
 import {ramFormula} from "../rules/collision-preview.mjs";
 import {collisionMass} from "../rules/trip-mass.mjs";
 import {frameDamage} from "../rules/body-options.mjs";
-import {bumperSpikesAtContact,installedWorking,ramplateAtContact} from "../rules/equipment.mjs";
+import {brushcutterClearsSmallTree,bumperSpikesAtContact,installedWorking,ramplateAtContact} from "../rules/equipment.mjs";
 import {bladeKind,bladePassKey} from "../rules/cycle-command-readiness.mjs";
 import {choice} from "../rules/validation.mjs";
 import {levelOf} from "./evening-out.mjs";
@@ -74,7 +74,7 @@ export function planPedestrianHit(actor,token,person,state,{pose,heading,speed,t
   // A passing strike already made this phase used the blades on this person.
   const passed=(state.cycleBladePasses??[]).includes(bladePassKey(state,actor,person.actor));
   const input={type:kind,speed:Math.abs(speed),vehicleDm:mass.modifier,ramplate:Boolean(ramplateAtContact(items,face)),blades:installedWorking(items,blade.kind)&&!passed,
-    brushcutter:face==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"brushcutter")};
+    brushcutter:face==="front"&&brushcutterClearsSmallTree(items)};
   const base=pedestrianCollision(input);
   if(!base.speed)throw new Error("A stationary vehicle does not hit anyone; there is no collision speed.");
   return {face,faceName:placeLabel(face,actor.system.design.body),input,base,bladeName:blade.blades,spikes:Boolean(bumperSpikesAtContact(items,face)),formula:ramFormula(base.dice)};

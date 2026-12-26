@@ -103,6 +103,7 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "ramplate",
   "decoyRamplate",
   "bumperSpikes",
+  "sponson",
   "brushcutter",
   "portableShopCase",
   "cycleBlades",
@@ -132,7 +133,9 @@ function classifyPreset(presetId, preset) {
       supportedPayloads = Object.freeze(Object.keys(SUPPORTED_LAUNCHER_GRENADES));
     }
   } else if (preset?.type === "component") {
-    if (PASSIVE_COMPONENT_KINDS.has(kind)) {
+    if(kind==="brushcutter"&&preset.system.retractableBlade) {
+      readyActions=["toggleConcealedTurret","passive"];
+    } else if (PASSIVE_COMPONENT_KINDS.has(kind)) {
       readyActions = ["passive"];
     } else if (kind === "carriedGear" || kind === "bunk" || kind === "hangGlider") {
       readyActions = ["carried"];

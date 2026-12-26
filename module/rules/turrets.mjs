@@ -103,6 +103,8 @@ export function requireWeaponMount(items,data,system,state) {
     if(!attachedTurret(system))throw new Error("Turret fire requires an attached turret sidecar.");
     return;
   }
+  if(data.sponson&&!items.some(item=>item.system.kind==="sponson"&&item.system.mount===data.mount&&item.system.location!=="cargo"&&item.system.durability.value>0))
+    throw new Error("This weapon needs its working side or rear turret.");
   if(!isTurretMount(data.mount))return;
   const turret=installedTurret(items,data.mount);
   if(!turret||turret.system.durability.value<=0)throw new Error("Turret fire requires an operational installed mount.");

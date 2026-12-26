@@ -17,7 +17,9 @@ export const POD_SIDES=Object.freeze(["left","right"]);
 export const POD_TOP="top";
 export const POD_MOUNTS=Object.freeze([...POD_SIDES,POD_TOP]);
 // Price and weight of one pod by the spaces of weapons it holds.
-export const POD_SIZES=Object.freeze({1:Object.freeze({cost:500,weight:150}),2:Object.freeze({cost:1000,weight:250}),3:Object.freeze({cost:2000,weight:400}),4:Object.freeze({cost:3000,weight:600})});
+export const POD_SIZES=Object.freeze({1:Object.freeze({cost:500,weight:150}),2:Object.freeze({cost:1000,weight:250}),3:Object.freeze({cost:2000,weight:400}),4:Object.freeze({cost:3000,weight:600}),
+  // Catalog from Hell pp. 44, 91. No ordinary chassis has this capacity.
+  5:Object.freeze({cost:4500,weight:750})});
 // Pod armor, a point; and the most one pod's armor may weigh.
 export const POD_ARMOR_COST=10;
 export const POD_ARMOR_WEIGHT=4;
@@ -86,7 +88,7 @@ export function bodyPodCapacity(body) {
 }
 // The price and weight of one pod with its armor. A rocket pod is half the price and weight and has no armor.
 export function podConstruction(item) {
-  const record=data(item),size=POD_SIZES[finite(record.capacity,"Pod size",{min:1,max:4,integer:true})];
+  const record=data(item),size=POD_SIZES[finite(record.capacity,"Pod size",{min:1,max:5,integer:true})];
   const points=finite(record.guardArmor?.max??0,"Pod armor",{min:0,integer:true});
   if(points>POD_ARMOR_MAX)throw new Error(`Pod armor exceeds its ${POD_ARMOR_WEIGHT_LIMIT} lb limit.`);
   if(record.rocketOnly&&points)throw new Error("A rocket pod carries no armor.");
@@ -96,7 +98,7 @@ export function podConstruction(item) {
 // The pod is struck in place of the side when the die shows its spaces or less.
 export function podIntercept(die,capacity) {
   finite(die,"Pod die",{min:1,max:6,integer:true});
-  return die<=finite(capacity,"Pod size",{min:1,max:4,integer:true});
+  return die<=finite(capacity,"Pod size",{min:1,max:5,integer:true});
 }
 // Damage to a struck pod: its armor first, then its weapons in the order listed, then whatever is left goes on to
 // the vehicle's side. `weapons`: [{id,value}] with each weapon's remaining damage points.
