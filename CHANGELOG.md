@@ -47,6 +47,10 @@
   2 GE, to-hit 7, unlimited ammo, 5" max range, −2 vs riot shields, blocked
   by vehicular armor, and armor-modified 1d6 stun/unconsciousness table).
 
+- Set each smoke or chaff rocket's distance before a fight, deploy or cut
+  loose a rear drag chute, and connect automatic weapons to damage sensors
+  or crew deadman switches (2036 Update pp. 14–15, 38 and 2038 Update p. 14).
+
 - The 2035 Catalog (pp. 24, 26) adds paid pickup conversions and universal
   turret refits. The 2036 Update (p. 32) adds suppressors for vehicle machine
   guns and rotary machine guns, with sound and flash ranges in attack reports.
