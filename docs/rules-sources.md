@@ -2319,9 +2319,9 @@ Readings of ours on that rule, for Sacha to confirm:
 What changes in play. On one level, shots between vehicles that can be built
 today measure the same smoke as before, because every height stays under the
 10 ft top of a cloud. Between levels the smoke measured changes by a fraction
-of an inch. A falling or vaulting vehicle now clears a cycle or compact it
-would also have cleared before only if it is 3.75 ft up, and hits a van from
-up to 7.5 ft.
+of an inch. A falling or vaulting vehicle now has to be 3.75 ft up to
+clear a cycle or compact and 7.5 ft up to clear a van; before, 3 ft cleared
+any vehicle.
 
 Saved worlds are unchanged: a height is worked out from the body whenever it
 is needed, and no record stores one.
