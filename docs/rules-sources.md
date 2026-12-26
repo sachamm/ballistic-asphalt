@@ -12610,6 +12610,41 @@ as the component `solarPanel`: $1,000, 100 lb, 2 spaces, 1 DP. Each number was r
 Saved worlds are unchanged: `panelDeploy` is a new field, empty on every existing item. Tests:
 `tests/solar-panel.test.mjs`.
 
+## Tinted goggles (#27)
+
+Source: Compendium, second edition (1990), p. 47. Hidden in a world until its GM allows the publication. Entered
+as the personal item `tintedGoggles`: $20, no grenade-equivalents. Each number was read from the page image. The
+page says they protect the wearer against searchlights as tinted windows do (p. 92; see "Light-reactive tinted
+windows"), and that they cannot be worn with light-intensifier goggles.
+
+**The rule.** `wearsTintedGoggles` in `module/rules/personal-vision.mjs`, `gogglesPolarized` in
+`module/rules/searchlights.mjs`, and `tintedGogglesDark` in `module/services/searchlights.mjs`.
+
+- The goggles use the runs of light that tinted windows use. For a wearer in a vehicle the light that counts is
+  the light on that vehicle; for a wearer on foot it is a light on the wearer.
+- In the turn the light first falls it has its full effect. From the next turn the wearer ignores the blinding:
+  the wearer's own fire, thrown grenades and searchlight work take no -10, and a wearer who is driving is not a
+  blinded driver. Everyone else in the vehicle is blinded as before.
+- The goggles stay dark until five turns after the last light. While they are dark, the wearer's own night
+  penalty is 1 worse, where there is one.
+- The searchlight's report names the wearers whose goggles darken or are dark.
+
+**Decisions.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
+- They go over the eyes, so they cannot be worn with infrared goggles either, nor with the mask that has
+  light-intensifier goggles built in. A plain gas mask can be worn with them.
+- They give no night sight of their own.
+- Goggles put on while a run of light is already counting are dark at once if the light began in an earlier turn.
+  The system does not record when a pair was put on.
+- Dark windows and dark goggles together cost 1 at night, not 2.
+- A searchlight cannot blind a person on foot in this system, so on foot the goggles only darken: a tracking
+  light on the wearer makes the wearer's night penalty 1 worse from the next turn. The page says "exactly like" the
+  windows, and the windows darken under any light.
+- Automatic fire is not the wearer's, so the goggles change nothing for it.
+- Paint on the goggles is handled as paint on any face equipment; it does not stop them darkening.
+
+Saved worlds are unchanged: `tinted` is a new value of an existing field. Tests: `tests/tinted-goggles.test.mjs`.
+
 ## Hand flare launcher (#27)
 
 Source: 2038 Catalog Update (1988), p. 33. Hidden in a world until its GM allows the publication. Entered as the
