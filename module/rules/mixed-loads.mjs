@@ -16,12 +16,17 @@ export const MIXED_LOAD_SOURCE=Object.freeze({publication:"compendium-2e-1990",p
 // The round selector: price and weight for each feed it is fitted to; no space.
 export const ROUND_SELECTOR=Object.freeze({cost:500,weight:10});
 // What a round may change about its weapon. Everything else belongs to the weapon.
-export const ROUND_FIELDS=Object.freeze(["damage","toHit","ammoCost","ammoWeight","burst","burstRadius","fireModifier","burnDuration","fireproofLess","metalLossFrom","antipersonnel","tracer","training","burstCloud","smokeLine","gasLoad","flare","halfBurst","fieldLoad","groundField","explosive","proximityFuse"]);
+export const ROUND_FIELDS=Object.freeze(["damage","toHit","ammoCost","ammoWeight","burst","burstRadius","fireModifier","burnDuration","fireproofLess","metalLossFrom","antipersonnel","tracer","training","burstCloud","smokeLine","gasLoad","flare","halfBurst","fieldLoad","groundField","fieldGun","explosive","proximityFuse"]);
 // Entries sold as a weapon with its round that are not in the variant table: [weapon, name of the round].
 const OTHER_ROUNDS=Object.freeze({
   oilGunFlaming:["oilGun","flaming oil bags"],
   oilGunIce:["oilGun","ice bags"],
+  oilGunSand:["oilGun","sand bags"],
   paintGunGlow:["paintGun","glow paint bags"],
+  paintGunSand:["paintGun","sand bags"],
+  smokeHotSmoke:["smoke","hot smoke"],
+  heavySmokeHotSmoke:["heavySmoke","hot smoke"],
+  smokeStreamerHotSmoke:["smokeStreamer","hot smoke"],
   mineProximityFuse:["mine","proximity fuses"],
   improvedMineProximityFuse:["improvedMine","proximity fuses"],
   heavyMineProximityFuse:["heavyMine","proximity fuses"]

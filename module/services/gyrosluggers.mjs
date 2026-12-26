@@ -36,8 +36,9 @@ import {chargeCampaign} from "./funds.mjs";
 import {savePerson,tryPerson,itemPatch,addPersonItem} from "./person-update.mjs";
 import {beforeOperation,holdOperation} from "./personal-operations.mjs";
 import {confirmedWrite,levelOf} from "./evening-out.mjs";
-import {sceneCloudVolumes} from "./cloud-lines.mjs";
-import {lowestPoint} from "./climb-height.mjs";
+import {sceneCloudVolumes,sceneHotSmokeVolumes,groundTargetHotSmokeDistance} from "./cloud-lines.mjs";
+import {hotSmokeBlocksIr} from "../rules/sand-and-hot-smoke.mjs";
+import {lowestPoint,climbedFeet} from "./climb-height.mjs";
 import {pedestrianPosture} from "./terrain-regions.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {grenadeSearchlight} from "./searchlights.mjs";
@@ -258,7 +259,8 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
     const preset=payload.preset===true&&shell.cloud==="smoke";
     let hit=true,rollText="preset distance burst";
     if(!preset) {
-      const vision=personalVision(actor,{night:state.nightCombat});
+      const hotCrossed=roadZones?groundTargetHotSmokeDistance({scene,scale,roadZones,state,token:source,origin,target:point,climbed:climbedFeet(source),height:firingHeight({pedestrian:!carrier,vehicle:carrier})}):0;
+      const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)});
       const lit=grenadeSearchlight(state,{scene,point,night:vision.night,firerVehicleUuid:carrier?.uuid,tokenPose,firer:actor});
       const modifiers=attackModifiers({
         range:distance,firerSpeed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed:0,effectiveSpeed:0,
@@ -286,7 +288,10 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   if(wallBlocksSight(wallsAt(source),{x:origin.x*scale,y:origin.y*scale},{x:impact.x*scale,y:impact.y*scale}))throw new Error("A wall blocks the line of fire.");
 
   const clouds=roadZones?sceneCloudVolumes(scene,scale,roadZones,{state,kinds:["smoke","paint","irritant"]}):[];
-  const crossed=cloudLineDistance({...origin,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier})},{...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,vehicle:target.actor})},clouds);
+  const hotClouds=roadZones?sceneHotSmokeVolumes(scene,scale,roadZones,{state}):[];
+  const from3={...origin,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier})},to3={...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,vehicle:target.actor})};
+  const crossed=cloudLineDistance(from3,to3,clouds);
+  const hotCrossed=cloudLineDistance(from3,to3,hotClouds);
   const posture=person?pedestrianTarget(target.actor.system,pedestrianPosture(target,{tokenPose})):{blocked:false,modifier:0};
   if(posture.blocked)throw new Error("Target pedestrian is behind complete solid cover.");
   const speed=carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system);
@@ -308,7 +313,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   if(!person&&(long?!long.visible:Math.abs(((targetBearing(impact,origin)-sideBearing+540)%360)-180)>90))throw new Error("The requested armor facing is hidden.");
   if(part==="tire"){const gearRefusal=heliRetractedWheelRefusal(target.actor);if(gearRefusal)throw new Error(gearRefusal);}
   const tire=part==="tire"?finite(payload.tire??0,"Tire index",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
-  const vision=personalVision(actor,{night:state.nightCombat});
+  const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)});
   const lit=grenadeSearchlight(state,{scene,point:impact,night:vision.night,firerVehicleUuid:carrier?.uuid,tokenPose,firer:actor});
   const braced=foot?rubbleBraced(actor.system,pedestrianPosture(source,{tokenPose})):0;
   const sustained=data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?Math.min(2,data.sustained??0):0;

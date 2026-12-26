@@ -528,6 +528,7 @@ Object.assign(AMMUNITION_VARIANTS, {
   smokeMines: {label: "smoke mines", page: 35, source: Object.freeze({publication: HELL, page: 35}), weapons: ["mine"], perDie: 0, ammoCost: 45, ammoWeight: 5, damage: "0", fieldLoad: "smoke"},
   paintMines: {label: "paint mines", page: 35, source: Object.freeze({publication: HELL, page: 35}), weapons: ["mine"], perDie: 0, ammoCost: 45, ammoWeight: 5, damage: "0", fieldLoad: "paint"},
   tearGasMines: {label: "tear gas mines", page: 35, source: Object.freeze({publication: HELL, page: 35}), weapons: ["mine"], perDie: 0, ammoCost: 125, ammoWeight: 5, damage: "0", fieldLoad: "irritant"},
+  hotSmokeMines: {label: "hot smoke mines", page: 35, source: Object.freeze({publication: HELL, page: 35}), weapons: ["mine"], perDie: 0, ammoCost: 55, ammoWeight: 5, damage: "0", fieldLoad: "hotSmoke"},
   // A plain mine's damage, set off from half an inch away (improvedMine p. 81; heavyMine Catalog from Hell p. 15).
   wideTriggerMines: {label: "wide-trigger mines", page: 81, weapons: ["improvedMine"], perDie: 0, ammoCost: 150, ammoWeight: 10, damage: "2d6", fieldLoad: "wideTrigger"},
   // 1d+3 to tires, 1d-2 to the underbody.
@@ -557,7 +558,9 @@ Object.assign(AMMUNITION_VARIANTS, {
   distanceSmoke: {label:"preset-distance smoke", source:{publication:"catalog-2036-1986",page:14}, weapons:["microLauncher","launcher"], damage:"0", noBurst:true, burstCloud:"smoke", costFactor:1, weightFactor:1},
   distanceChaff: {label:"preset-distance chaff", source:{publication:"catalog-2036-1986",page:15}, weapons:["microLauncher","launcher"], damage:"0", noBurst:true, burstCloud:"chaff", costFactor:1, weightFactor:1, byWeapon:{launcher:{ammoCost:30,ammoWeight:5}}},
   smokeRocket: {label: "smoke warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 1, weightFactor: 1, noBurst: true, smokeLine: true},
-  tearGasRocket: {label: "tear gas warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 2, weightFactor: 1, noBurst: true, smokeLine: true, gasLoad: true}
+  tearGasRocket: {label: "tear gas warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 2, weightFactor: 1, noBurst: true, smokeLine: true, gasLoad: true},
+  // Hot smoke rockets (Catalog from Hell p. 38): 1.5x shot cost, same weight; lays a hot smoke line that blocks IR lasers and sights.
+  hotSmokeRocket: {label: "hot smoke warhead", page: 38, source: Object.freeze({publication: HELL, page: 38}), weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 1.5, weightFactor: 1, noBurst: true, smokeLine: true, fieldLoad: "hotSmoke"}
 });
 // Flare rounds for the twin-die rocket launcher (p. 81): $20 and 5 lb a round. Fired at a target: to hit 10, one
 // die less two, fire modifier 2 with no burn duration. Fired at a ground point: light (module/rules/flares.mjs).
@@ -650,6 +653,22 @@ for (const [key, label, page, groundField, ammoCost] of [["oilGunFlaming", "flam
   preset.name = `${preset.name}, ${label}`;
   preset.flags["ballistic-asphalt"] = {source: {publication: COMPENDIUM, page}};
   Object.assign(preset.system, {groundField, ammoCost});
+  PRESETS[key] = preset;
+}
+// Sand bags for oil and paint guns (Catalog from Hell p. 38): $10 and 5 lb each; lays a 1/2" x 1/2" sand counter.
+for (const [baseKey, key, fieldGun] of [["oilGun", "oilGunSand", "oil"], ["paintGun", "paintGunSand", "paint"]]) {
+  const preset = structuredClone(PRESETS[baseKey]);
+  preset.name = `${preset.name}, sand bags`;
+  preset.flags["ballistic-asphalt"] = {source: {publication: HELL, page: 38}};
+  Object.assign(preset.system, {groundField: "sand", fieldGun, ammoCost: 10, ammoWeight: 5});
+  PRESETS[key] = preset;
+}
+// Hot smoke loads for smokescreen dispensers and gas streamers (Catalog from Hell p. 38): 1.5x shot cost, same weight.
+for (const [baseKey, key] of [["smoke", "smokeHotSmoke"], ["heavySmoke", "heavySmokeHotSmoke"], ["smokeStreamer", "smokeStreamerHotSmoke"]]) {
+  const preset = structuredClone(PRESETS[baseKey]);
+  preset.name = `${preset.name}, hot smoke`;
+  preset.flags["ballistic-asphalt"] = {source: {publication: HELL, page: 38}};
+  Object.assign(preset.system, {fieldLoad: "hotSmoke", ammoCost: preset.system.ammoCost * 1.5});
   PRESETS[key] = preset;
 }
 

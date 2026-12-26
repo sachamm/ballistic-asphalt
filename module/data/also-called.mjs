@@ -30,7 +30,7 @@ const VEHICLE={
   bunk:["Passenger accommodations"],cargoRack:["Pickup rack"],compactTelevision:["CTV"],
   ejectionSeat:["Escape seat"],ejectionSeatNoGlider:["Ejection seat option 1"],ejectionSeatParachute:["Ejection seat option 2","Parachute ejection seat"],hangGlider:["Glider"],
   // Single entries sold with a load of their own.
-  paintGunGlow:["Glow-in-the-dark paint","PG"],oilGunFlaming:["OG"],oilGunIce:["OG"]
+  paintGunGlow:["Glow-in-the-dark paint","PG"],oilGunFlaming:["OG"],oilGunIce:["OG"],oilGunSand:["OG"],paintGunSand:["PG"],smokeHotSmoke:["SS"],heavySmokeHotSmoke:["HDSS"],smokeStreamerHotSmoke:["GS"]
 };
 const PERSONAL={
   personalDetector:["Hazard detector"],

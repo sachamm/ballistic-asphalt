@@ -445,10 +445,23 @@ export const VEHICLE_ENTRIES=[
     mineSmokeMines:[500,150,2,2,7,"0",10,45,5],
     minePaintMines:[500,150,2,2,7,"0",10,45,5],
     mineTearGasMines:[500,150,2,2,7,"0",10,125,5],
+    mineHotSmokeMines:[500,150,2,2,7,"0",10,55,5],
     spikesIncendiarySpikes:[100,25,1,4,7,"1d6-1",10,50,5]
   }},
   {publication:"catalog-from-hell-1992",page:38,rows:{
-    heavyMineProximityFuse:[1500,250,4,3,7,"3d6",10,300,20]
+    heavyMineProximityFuse:[1500,250,4,3,7,"3d6",10,300,20],
+    oilGunSand:[1000,250,3,3,5,"0",10,10,5],
+    paintGunSand:[1000,250,3,3,5,"0",10,10,5],
+    smokeHotSmoke:[250,25,1,4,7,"0",10,15,5],
+    heavySmokeHotSmoke:[500,50,2,4,7,"0",10,60,20],
+    smokeStreamerHotSmoke:[100,50,1,1,7,"0",2,75,25],
+    miniRocketHotSmokeRocket:[75,20,1/3,1,9,"0",1,0,0],
+    lightRocketHotSmokeRocket:[112.5,25,0.5,1,9,"0",1,0,0],
+    mediumRocketHotSmokeRocket:[210,50,1,2,9,"0",1,0,0],
+    rocketHotSmokeRocket:[300,100,1,2,9,"0",1,0,0],
+    rocketPodHotSmokeRocket:[675,150,2,3,9,"0",1,0,0],
+    microLauncherHotSmokeRocket:[750,100,1,2,8,"0",10,30,2.5],
+    launcherHotSmokeRocket:[1000,200,2,2,8,"0",10,52.5,5]
   }},
   {publication:"catalog-from-hell-1992",page:46,rows:{retractableBlade:[250,30,1,1]}},
   {publication:"catalog-from-hell-1992",page:48,rows:{

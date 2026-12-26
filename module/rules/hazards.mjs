@@ -11,13 +11,14 @@ export function phaseStamp({turn, phase}) {
 // 1992, pp. 15, 34-35, 38; #27). The load is kept on the weapon (`fieldLoad`) and on the field it lays (`load`);
 // anything else is the plain round.
 export const MINE_KINDS=Object.freeze(["mine","improvedMine","heavyMine"]);
-export const CHEMICAL_MINE_LOADS=Object.freeze(["smoke","paint","irritant"]);
+export const CHEMICAL_MINE_LOADS=Object.freeze(["smoke","paint","irritant","hotSmoke"]);
 export const ANTIPERSONNEL_MINE_WEIGHT_LB=50;
 export const FIELD_LOADS=Object.freeze({
   spikes:["explosive","incendiary","plate","fakePlate"],
-  mine:["dummy","napalm","beacon","antipersonnel","smoke","paint","irritant"],
+  mine:["dummy","napalm","beacon","antipersonnel","smoke","paint","irritant","hotSmoke"],
   improvedMine:["wideTrigger","flatCharge","napalm"],
   heavyMine:["wideTrigger"],
+  smoke:["hotSmoke"],
   burningOil:["highTemperature"],
   paint:["glow"]
 });
@@ -64,7 +65,7 @@ export const LAYER_CLEAR_MOUNTS=Object.freeze(["rear","left","right"]);
 export const LAID_FLUSH_INSET=0.02;
 export const laidClearRecord=(kind,mount,uuid)=>LAYER_CLEAR_MOUNTS.includes(mount)&&![...MINE_KINDS,"spikes"].includes(kind)&&typeof uuid==="string"&&uuid?{laidBy:uuid}:{};
 export const layerSpared=(data,uuid)=>typeof uuid==="string"&&uuid!==""&&data?.laidBy===uuid;
-export const ZONE_KINDS=["mine","improvedMine","heavyMine","spikes","oil","burningOil","smoke","paint","irritant","ice","chaff","chute",FLAME_CLOUD,FLAME_MIST];
+export const ZONE_KINDS=["mine","improvedMine","heavyMine","spikes","oil","burningOil","smoke","paint","irritant","ice","chaff","chute","sand",FLAME_CLOUD,FLAME_MIST];
 export function tirePoint(pose,corner,length,width) {
   choice(corner,["front","rear","front-left","front-right","rear-left","rear-right"],"wheel position");
   const forward=(corner.startsWith("front")?1:-1)*length/2;
@@ -85,7 +86,7 @@ export function zoneDistance(point,zone) {
 // centre). Once burning oil has burned out to smoke, the smoke covers the
 // whole field. A field saved without `dry` covers its whole rectangle.
 // `zone` is a road zone ({pose, length, width, kind} or {..., data}).
-export const WATER_LIMITED_ZONES=["oil","burningOil"];
+export const WATER_LIMITED_ZONES=["oil","burningOil","ice"];
 export function zonePolygons(zone,padding=0) {
   const kind=zone.kind??zone.data?.kind,dry=zone.dry??zone.data?.dry;
   if(Array.isArray(dry)&&WATER_LIMITED_ZONES.includes(kind))return dry.map(cell=>counterCorners({...counterPoint(zone.pose,cell.forward,cell.right),rotation:zone.pose.rotation},cell.length+padding*2,cell.width+padding*2));
@@ -119,9 +120,10 @@ export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,plasticCore=f
   // vehicle tires, nothing to underbody or other vehicle components.
   if(loaded==="antipersonnel")return {road:0,hazard:0,tireDamage:triggered?"1d6":"0",tireHalf:false,underbodyDamage:"0",consumed:triggered,burst:triggered,burstDamage:"2d6",burstRiders:true,fireModifier:0,burnDuration:0,painted:false};
   // Chemical mines (Catalog from Hell p. 35): no blast damage; when triggered, place a 1" by 1" cloud of smoke, paint,
-  // or tear gas centered on the mine counter.
+  // tear gas or hot smoke centered on the mine counter.
   if(kind==="mine"&&CHEMICAL_MINE_LOADS.includes(loaded)) {
-    return {road:0,hazard:0,tireDamage:"0",tireHalf:false,underbodyDamage:"0",consumed:triggered,burst:false,fireModifier:0,burnDuration:0,painted:triggered&&loaded==="paint",cloud:triggered?{kind:loaded}:null};
+    const cloudKind=loaded==="hotSmoke"?"smoke":loaded;
+    return {road:0,hazard:0,tireDamage:"0",tireHalf:false,underbodyDamage:"0",consumed:triggered,burst:false,fireModifier:0,burnDuration:0,painted:triggered&&cloudKind==="paint",cloud:triggered?{kind:cloudKind,...(loaded==="hotSmoke"?{load:"hotSmoke"}:{})}:null};
   }
   // Heavy mine dropper (Catalog from Hell p. 15): 3d6 underbody, 2d6 to tires and pedestrians within 1"; with
   // wide-trigger (spider) mines, 2d6+1 underbody and 1d6+1 to tires and pedestrians within 1".

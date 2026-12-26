@@ -23,7 +23,8 @@ import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/p
 import {phaseStamp} from "../rules/hazards.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {LAY_DOWN_REFUSAL, partWayUp} from "../rules/climbing.mjs";
-import {counterElevation, sceneCloudVolumes} from "./cloud-lines.mjs";
+import {counterElevation, sceneCloudVolumes, sceneHotSmokeVolumes} from "./cloud-lines.mjs";
+import {hotSmokeBlocksIr} from "../rules/sand-and-hot-smoke.mjs";
 import {climbRange, climbedFeet, climbPose, lowestPoint, requireSameHeight} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
@@ -417,10 +418,11 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       const part = carried ? "body" : choice(payload.targetType ?? (person ? "pedestrian" : projectedSpikes ? "tire" : "body"), person ? ["body", "pedestrian"] : projectedSpikes ? ["tire"] : ["body", "tire", "turret", "rider", "pintle", "sunroof", "convertible"], "target part");
       const second = tokenPose(target).pose;
       const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
+      const hotClouds = sceneHotSmokeVolumes(source.parent, sourceShape.scale, roadZones);
       const poses = new Map(), poseOf = token => {if (!poses.has(token)) poses.set(token, tokenPose(token)); return poses.get(token);};
       // Any part of the target's counter will do: its middle first.
       const points = carried ? [carried.point] : sharedSpot ? [sharedSpot] : counterParts(tokenPose(target));
-      const {impact, range, distance, ray, crossedCloud, vegetation} = chooseLine(points, spot => {
+      const {impact, range, distance, ray, crossedCloud, hotCrossed, vegetation} = chooseLine(points, spot => {
         // Arc and range go by the spot itself; the line ends a hair inside the counter.
         const impact = carried ? spot : justInside(spot, second), range = carried?.range ?? lineLength(muzzle, spot), distance = climbRange(source, target, range);
         if (firingSide && !carried && !inArc(first, spot, firingSide)) {
@@ -439,11 +441,14 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         requireOpenLine({source, target, ray, range: carried?.range ?? lineLength(muzzle, impact), state, poseOf, except: new Set(carried ? [carried.passed] : []), only: carried ? levelWith(source) : undefined});
         // Issue #225: traced in 3D, from a pedestrian's 5 ft (a tripod fired from a vehicle shoots from half its height, #37) to the target point.
         const crossedCloud = cloudLineDistance({...first, ...muzzle, z: lowestPoint(source) + firingHeight({pedestrian: !carrier, vehicle: carrier})}, {...second, ...impact, z: lowestPoint(target) + targetHeight({pedestrian: person, part, vehicle: target.actor})}, clouds);
-        if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke, paint or gas cloud blocks this laser.");
-        const irGoggles = wornVision(actor).some(item => visionFeatures(item.system.personalVision).infrared && !item.system.painted);
+        const hotCrossed = cloudLineDistance({...first, ...muzzle, z: lowestPoint(source) + firingHeight({pedestrian: !carrier, vehicle: carrier})}, {...second, ...impact, z: lowestPoint(target) + targetHeight({pedestrian: person, part, vehicle: target.actor})}, hotClouds);
+        if (energy && beamThroughCloud({distance: crossedCloud, infrared: data.infrared, hotSmokeDistance: hotCrossed}).blocked) {
+          throw new Error(hotSmokeBlocksIr(hotCrossed) && data.infrared ? "Hot smoke blocks this infrared laser." : "A smoke, paint or gas cloud blocks this laser.");
+        }
+        const irGoggles = !hotSmokeBlocksIr(hotCrossed) && wornVision(actor).some(item => visionFeatures(item.system.personalVision).infrared && !item.system.painted);
         const vegetation = vegetationShotEffect(source, muzzle, impact, {laser: energy, radarOrIr: irGoggles, tokenPose});
         if (vegetation.blocked) throw new Error(vegetation.blocked);
-        return {impact, range, distance, ray, crossedCloud, vegetation};
+        return {impact, range, distance, ray, crossedCloud, hotCrossed, vegetation};
       });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
       const long = !person && isLongBody(target.actor.system.design.body) ? longAim(second, first, counterLayout(target.actor.system.design.body, tokenPose(target).length, tokenPose(target).width, target.actor.system.design.bed), carried ? undefined : payload.side) : null;
@@ -477,7 +482,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
       const cloudMeasures = cloudSteps(crossedCloud);
       const sustained = aimed && !carried && data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === target.uuid ? data.sustained ?? 0 : 0;
-      const vision = personalVision(actor, {night: state.nightCombat});
+      const vision = personalVision(actor, {night: state.nightCombat, irBlocked: hotSmokeBlocksIr(hotCrossed)});
       // Classic p. 59: a tracked target takes no darkness penalty; a tripod gunner
       // inside a blinded vehicle fires at -10. Blinding reaches vehicle occupants only.
       const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: target.actor.uuid, firerVehicleUuid: carrier?.uuid ?? "", targetToken: target, firer: actor});
@@ -521,7 +526,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         if (Number.isFinite(distance)) burstPoint = movementPreview(ray, {distance});
       }
       const sidecarSplit = !person && isCycleBody(target.actor.system.design.body) && Boolean(target.actor.system.design.sidecar && target.actor.system.sidecar?.attached) && tire === undefined && !rider && part !== "turret" && onSidecarSideStrictly(target.actor.system.sidecar.side, targetBearing(second, first));
-      return {target, person, part, mountHit:turretAimed?decoyContact(target.actor.items.contents,turretAimed):pintleContact(target.actor,part,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state), roofTarget, ...(rider ? {rider: rider.id} : {}), side, tire, second, muzzle, impact, range, distance, ray, crossedCloud, fromFront: person && hitFromFront(second, first), sustained, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
+      return {target, person, part, mountHit:turretAimed?decoyContact(target.actor.items.contents,turretAimed):pintleContact(target.actor,part,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state), roofTarget, ...(rider ? {rider: rider.id} : {}), side, tire, second, muzzle, impact, range, distance, ray, crossedCloud, hotCrossed, fromFront: person && hitFromFront(second, first), sustained, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
     };
     const shot = aim(target);
     // Projected spikes don't carry on, as for a vehicle's.
@@ -533,7 +538,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
   const planKey = ({shot, carry}) => JSON.stringify([shot, carry].map(entry => entry && {...entry, target: entry.target?.uuid}));
   // Every die for `count` attacks on one target, rolled before anything is written.
   const training = trainingRound(data);
-  const strike = async ({target, person, part, mountHit, roofTarget, rider, side, tire, second, muzzle, impact, distance, crossedCloud, fromFront, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading}, count) => {
+  const strike = async ({target, person, part, mountHit, roofTarget, rider, side, tire, second, muzzle, impact, distance, crossedCloud, hotCrossed, fromFront, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading}, count) => {
     const attacks = [];
     let guideNote = "";
     if (data.laserGuided) {
@@ -571,7 +576,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         if (radius && burstHits) { const burst = await burstHits(source.parent, divPose, radius, state, {ground: counterElevation(divTok)}); hits.push(...burst.hits); burstReports.push(...burst.reports); }
         continue;
       }
-      const rolledAmount = energy ? beamThroughCloud({distance: crossedCloud, infrared: data.infrared, damage: damage.total, dice: damage.dice.length, bonusLoss: cloudBonusLoss(data)}).damage : damage.total;
+      const rolledAmount = energy ? beamThroughCloud({distance: crossedCloud, infrared: data.infrared, hotSmokeDistance: hotCrossed, damage: damage.total, dice: damage.dice.length, bonusLoss: cloudBonusLoss(data)}).damage : damage.total;
       const amount = person || roofTarget ? onFootDamage(Math.max(1, rolledAmount), data) : rolledAmount;
       // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
       const hitSidecar = turretAimed===SIDECAR_TURRET||amount > 0 && sidecarSplit && wholeCycleSidecarSplit((await roll("1d6")).total) === "sidecar";

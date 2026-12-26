@@ -28,6 +28,7 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {firingPoint,lineLength} from "../rules/line-of-fire.mjs";
 import {cloudLineDistance,firingHeight} from "../rules/cloud-lines.mjs";
+import {hotSmokeBlocksIr} from "../rules/sand-and-hot-smoke.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {sightPenalty} from "../rules/personal-effects.mjs";
@@ -165,7 +166,7 @@ export async function shootCeiling(actor,payload,state,user,{
   owned,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,localState,crewActor,
   controllerId,requireWeaponPower,requireWeaponMount,operationalItems,exposedPedestrians,travelHeadingOf,
   roll,rollReport,saveEncounter,turnKey,recordCrewAction,wallsAt,arenaWallFireRefusal,wallBlocksSight,
-  sceneClouds,lowestPoint,counterElevation,jammerOn,searchlightConditions
+  sceneClouds,sceneHotClouds,lowestPoint,counterElevation,jammerOn,searchlightConditions
 }) {
   requireAllowedSource("A shootable ceiling",CEILING_SOURCE,worldPublications());
   if(actor?.type!=="vehicle")throw new Error("Shoot a ceiling from a vehicle.");
@@ -214,16 +215,19 @@ export async function shootCeiling(actor,payload,state,user,{
 
   const firerHeight=lowestPoint(source)+firingHeight({mount:data.pintle?"sunroof":data.mount,vehicle:actor});
   const clouds=sceneClouds(source.parent,scale);
+  const hotClouds=sceneHotClouds?sceneHotClouds(source.parent,scale):[];
   const obscured=cloudLineDistance({...geometry.pose,...muzzle,z:firerHeight},{...targetPoint,z:firerHeight},clouds);
-  if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke, paint or gas cloud blocks this laser.");
+  const hotObscured=cloudLineDistance({...geometry.pose,...muzzle,z:firerHeight},{...targetPoint,z:firerHeight},hotClouds);
+  if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared,hotSmokeDistance:hotObscured}).blocked)throw new Error(hotSmokeBlocksIr(hotObscured)&&data.infrared?"Hot smoke blocks this infrared laser.":"A smoke, paint or gas cloud blocks this laser.");
 
+  const irBlocked=hotSmokeBlocksIr(hotObscured);
   const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)});
-  const gunnerIr=wornVision(gunner).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted);
-  const vegetation=vegetationShotEffect(source,muzzle,targetPoint,{laser:energy,radarOrIr:sensors.radar||sensors.infrared||gunnerIr,tokenPose,regions});
+  const gunnerIr=!irBlocked&&wornVision(gunner).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted);
+  const vegetation=vegetationShotEffect(source,muzzle,targetPoint,{laser:energy,radarOrIr:sensors.radar||(!irBlocked&&sensors.infrared)||gunnerIr,tokenPose,regions});
   if(vegetation.blocked)throw new Error(vegetation.blocked);
 
-  const vision=personalVision(gunner,{night:state.nightCombat,automatic:false});
-  vision.night=sensedNight(vision.night,sensors);
+  const vision=personalVision(gunner,{night:state.nightCombat,automatic:false,irBlocked});
+  vision.night=sensedNight(vision.night,sensors,{irBlocked});
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:"",firerVehicleUuid:actor.uuid,automatic:false,targetToken:null,scene:source.parent,firer:gunner});
   lit.night=radarSight(lit.night,sensors);
 
@@ -243,7 +247,7 @@ export async function shootCeiling(actor,payload,state,user,{
   const attackDie=await roll("2d6");
   const outcome=attackResult({dice:attackDie.total,toHit:data.toHit,modifiers,range,maxRange:data.maxRange??Infinity});
   const damageRoll=outcome.hit?await roll(damageFormula(data)):null;
-  const dealt=outcome.hit?(energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:damageRoll.total,dice:damageRoll.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:damageRoll.total):0;
+  const dealt=outcome.hit?(energy?beamThroughCloud({distance:obscured,infrared:data.infrared,hotSmokeDistance:hotObscured,damage:damageRoll.total,dice:damageRoll.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:damageRoll.total):0;
   const collapse=outcome.hit?ceilingAttackResult({damage:dealt,dp:ceiling.dp}):{collapsed:false,dp:ceiling.dp,debrisDamage:null};
 
   const hits=[],debrisReports=[];

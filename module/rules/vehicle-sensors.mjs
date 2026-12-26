@@ -37,8 +37,8 @@ export function vehicleSensors(items,{jamming=false}={}) {
   const working=workingSensors(items);
   return {infrared:working.includes(IR_SIGHT_KIND),radar:!jamming&&(working.includes(RADAR_KIND)||working.includes(LONG_RADAR_KIND))};
 }
-// The firer's own night entry: nothing with the infrared sight.
-export const sensedNight=(night,sensors)=>sensors?.infrared?0:finite(night,"Night modifier");
+// The firer's own night entry: nothing with the infrared sight unless hot smoke blocks infrared (Catalog from Hell p. 38).
+export const sensedNight=(night,sensors,{irBlocked=false}={})=>!irBlocked&&sensors?.infrared?0:finite(night,"Night modifier");
 // The entry for bad sight (night, fog, heavy rain), one better with radar.
 export const radarSight=(entry,sensors)=>sensors?.radar&&finite(entry,"Sight modifier")<0?Math.min(0,entry+RADAR_RELIEF):entry;
 // Power units the chosen sensors draw over a trip of `hours`, rounded up to a unit. `kinds` are the ones left on.

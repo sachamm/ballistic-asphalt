@@ -40,7 +40,8 @@ import {savePerson, tryPerson, itemPatch} from "./person-update.mjs";
 import {afflictionUpdate} from "./personal-effects.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {firingSurface} from "./shot-conditions.mjs";
-import {groundTargetCloudDistance} from "./cloud-lines.mjs";
+import {groundTargetCloudDistance, groundTargetHotSmokeDistance} from "./cloud-lines.mjs";
+import {hotSmokeBlocksIr} from "../rules/sand-and-hot-smoke.mjs";
 import {climbedFeet} from "./climb-height.mjs";
 import {grenadeSearchlight, grenadeLightNote} from "./searchlights.mjs";
 import {levelRecord, resolveGrenades} from "./grenades.mjs";
@@ -402,11 +403,13 @@ export async function fireRifleGrenade(actor, payload, state, user, deps) {
     if (!inArc(deps.tokenPose(token).pose, target, firingSide)) throw new Error("Fire through the selected vehicle side arc.");
   }
 
-  const crossed = groundTargetCloudDistance({
+  const lineArgs = {
     scene, scale, roadZones: deps.roadZones, state, token, origin, target, climbed,
     height: firingHeight({pedestrian: !carrier, vehicle: carrier})
-  });
-  const vision = personalVision(actor, {night: state.nightCombat});
+  };
+  const crossed = groundTargetCloudDistance(lineArgs);
+  const hotCrossed = groundTargetHotSmokeDistance(lineArgs);
+  const vision = personalVision(actor, {night: state.nightCombat, irBlocked: hotSmokeBlocksIr(hotCrossed)});
   lit = grenadeSearchlight(state, {scene, point: target, night: vision.night, firerVehicleUuid: carrier?.uuid ?? "", tokenPose: deps.tokenPose, firer: actor});
   const otherMod = finite(payload.modifier ?? 0, "Grenade modifier", {min: -30, max: 30})
     + laserScopeModifier(weapon)
