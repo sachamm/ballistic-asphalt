@@ -67,6 +67,8 @@ import {aimingBonus,volleyAimingBonuses,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts
 import {assignTurretGunner,assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,configureWheelHub,configureLaserGuidance,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
 import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
+import {bodyLaserHit,laserWeb,webWeapons} from "../rules/laser-web.mjs";
+import {configureLaserWeb} from "./laser-web.mjs";
 import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
 import {throughWheelArmor,weakestFacing,FLAME_CLOUD,FLAME_CLOUD_DAMAGE,footBurnDue} from "../rules/flame-clouds.mjs";
 import {isNapalmField,underFire,iceInBlast} from "../rules/napalm-mines.mjs";
@@ -119,6 +121,8 @@ import {addGrenadeBox,struckBoxes,takeGrenadeFromBox,tellGm} from "./grenade-box
 import {boxesAboard,boxSentence,burningBoxText,reachableBoxes,struckBoxText} from "../rules/grenade-box.mjs";
 import {targetStation,damageStation,deployStation} from "./earth-station.mjs";
 import {cargoSideOpen} from "../rules/cargo-door.mjs";
+import {sunroofStatus,targetSunroof} from "../rules/sunroof.mjs";
+import {operateSunroof} from "./sunroof.mjs";
 import {moveCargoDoor} from "./cargo-door.mjs";
 import {targetPanel,deployPanels} from "./solar-panel.mjs";
 import {scatteredVolatile} from "../rules/ammo-box.mjs";
@@ -2229,13 +2233,14 @@ function hitInputs(actor,hit,state) {
   // it has no front or side armor; the armor stays intact on the lifted shell.
   // A cargo opening also bypasses the plate on exit. Its side can have
   // two armor locations, but neither loses points when the door is open.
+  const sunroof=side==="top"&&hit.amount>0&&!hit.collision&&sunroofStatus(installed,state).open;
   const cargoOpen=cargoSideOpen(installed,data.design.body,side,state);
   const bypassed=[side,opposite].filter(f=>shellArmorExposed(data.design.body,data.doors,f)||cargoSideOpen(installed,data.design.body,f,state));
   const face=f=>bypassed.includes(f)?{plastic:0,metal:0,metalMax:0}:{plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax};
   const turret=reached.flatMap(weapons);
   // Weapons on an open bed sit inside its armored box: an ordinary open-bed hit reaches exposed cargo, never the box's weapons.
   const boxShielded=bedHit&&data.design.bed==="open"&&Boolean(data.design.bedBox);
-  return {side,...(cargoOpen?{cargoOpen}:{}),open:!cargoOpen&&hit.amount>0&&!isFunnyCar(data.design.body)&&Boolean(data.doors?.[side])&&!hit.collision,...(bypassed.length?{bypassed}:{}),armorType:data.design.armorType,tireFireproof:hit.tire==null?allTires(data.design,"tireFireproof"):Boolean(wheelSpec(data.design,hit.tire).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
+  return {side,...(cargoOpen?{cargoOpen}:{}),...(sunroof?{sunroof}:{}),open:sunroof||!cargoOpen&&hit.amount>0&&!isFunnyCar(data.design.body)&&Boolean(data.doors?.[side])&&!hit.collision,...(bypassed.length?{bypassed}:{}),armorType:data.design.armorType,tireFireproof:hit.tire==null?allTires(data.design,"tireFireproof"):Boolean(wheelSpec(data.design,hit.tire).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
     near:boxShielded?[]:surface==="top"?turret:surface==="underbody"?[]:weapons(side),center:side==="rear"||side==="cabBack"?[...internals].reverse():internals,...(truck?{opposite}:{}),far:boxShielded?[]:surface==="underbody"?turret:surface==="top"?[]:weapons(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:false,items,gear,turn:state.turn,...(pod?{pod}:{}),...(cupola?{cupola}:{})};
 }
@@ -2495,7 +2500,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
   // Saved before the first effect, so every retry applies the same damage.
   if(keyed){const record={...keyed.record,inputs,rolls};await saveHitRecord(keyed.key,record);keyed.record=record;}
   const {control,injuryReports,shorted}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
-  return `${actor.name}: ${amount} damage to ${inputs.bedBox?`armored box ${side}`:side}; ${podText(plan.record)}armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${inputs.cargoOpen?"; open cargo door":inputs.bypassed?.includes(side)?`; lifted body shell (no ${side} armor)`:""}${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+  return `${actor.name}: ${amount} damage to ${inputs.bedBox?`armored box ${side}`:side}; ${podText(plan.record)}armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${inputs.cargoOpen?"; open cargo door":inputs.bypassed?.includes(side)?`; lifted body shell (no ${side} armor)`:""}${open?`; open ${inputs.sunroof?"sunroof":"door"}: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
 // Whether stored rolls hold every die the inputs call for: door die, one pick per layer, location, and interception dice for exactly the struck crew wearing a kit or vest.
 function rollsComplete(inputs,hit,rolls) {
@@ -2671,7 +2676,7 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       const poseOf=()=>{const activeTokens=target.getActiveTokens(false,true),token=recordedEncounterScene(state)?linkedFoot(target,encounterScene(state)):activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];if(!token)return null;const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};};
       const targetPose=target.type==="driver"?poseOf():null;
       const tagOrigin=state.fight?.now?.origins?.[0]??null,beforeHealth=target.type==="driver"?target.system.health.value:null;
-      summaries.push(hit.coat?await applyCoatHit(target,hit,progress):hit.foam?await applyFoamHit(target,hit,progress):hit.gas||hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,hit.amount,state,{...(hit.collision?{physicalImpact:true}:{weaponHit:true}),fromFront:hit.fromFront===true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:hit.collision?hit.cause??"collision":"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));
+      if(!hit.webLight)summaries.push(hit.coat?await applyCoatHit(target,hit,progress):hit.foam?await applyFoamHit(target,hit,progress):hit.gas||hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,hit.amount,state,{...(hit.collision?{physicalImpact:true}:{weaponHit:true}),fromFront:hit.fromFront===true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:hit.collision?hit.cause??"collision":"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));
       // Optional Road Atlas 3 (p. 46) Tag scoreboard: damaging the marked target passes the mark (#311).
       if(!hit.coat&&!hit.foam&&!hit.gas&&!hit.personalEffects&&(hit.amount??0)>0) {
         const dealt=target.type==="driver"?Math.max(0,beforeHealth-target.system.health.value):hit.amount;
@@ -2711,6 +2716,10 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       error.publicMessage??=primaryGM()?stopPublicMessage(key,false):handoffMessage(key);
       await stopNote(key,target?.name??"A removed actor",error);throw error;
     }
+    // The hit is settled and cannot be replayed by a queue retry. Fire from
+    // surviving gear before advancing to any rocket following this beam.
+    if(target?.type==="vehicle"&&bodyLaserHit(hit)&&!target.system.destroyed)
+      summaries.push(...await answerLaser(target,hit,state));
 }
 
 async function buildVehicle(actor,state) {
@@ -3627,6 +3636,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="setIffCode")return setIffCode(actor,payload,state);
   if(action==="configureWheelguard")return configureWheelguard(actor,payload,state);
   if(action==="configureComponentArmor")return configureComponentArmor(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
+  if(action==="configureLaserWeb")return configureLaserWeb(actor,payload,state,mayAddEquipment(actor,user));
   if(action==="configureLaserGuidance")return configureLaserGuidance(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureWheelHub")return configureWheelHub(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureWeaponPods")return configureWeaponPods(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
@@ -3758,7 +3768,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","takeControl","recoverSpin","openBoostBottle","switchStealth","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","takeControl","recoverSpin","openBoostBottle","switchStealth","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -3768,6 +3778,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="ditchFall") return collideFixedObstacle(actor,payload,state,user,"ditch");
   if(action==="rubbleCollision") return collideFixedObstacle(actor,payload,state,user,"rubble");
   if(action==="recoverSpin") return recoverSpin(actor,payload,state,user);
+  if(action==="sunroof")return operateSunroof(actor,payload,state,crewActor(actor,payload.person,"driver"),occupants(actor,state));
   if(action==="holdMovement") return holdMovement(actor,state);
   if(action==="takeControl") return takeControl(actor,payload,state,user);
   if(action==="detonateMines") return detonateMines(actor,payload,state,user);
@@ -4865,7 +4876,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const targetingBedBox=!ground&&!pedestrian&&payload.targetType==="bedBox";
   if(targetingBedBox&&(!isTruckBody(target.actor.system.design.body)||target.actor.system.design.bed!=="open"||!target.actor.system.design.bedBox))throw new Error("The target has no armored box on an open bed.");
   // Turrets and searchlights are separate target parts, not an armor facing.
-  const partTarget=["turret","searchlight","rack","station","solarPanel"].includes(payload.targetType);
+  const partTarget=["turret","searchlight","rack","station","solarPanel","sunroof"].includes(payload.targetType);
   // A pickup's cargo rack is aimed at as a part of its own (Catalog from Hell p. 79).
   if(payload.targetType==="rack"&&(ground||pedestrian))throw new Error("Select a vehicle to target its cargo rack.");
   const rackTarget=payload.targetType==="rack"?targetRack(target.actor):null;
@@ -4901,6 +4912,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const carrierTarget=payload.targetType==="carrier"?targetCarrier(target.actor,side):null;
   // A cycle's rider is aimed at from the cycle's side (Classic p. 27).
   if(payload.targetType==="rider"&&(ground||pedestrian))throw new Error("Select a cycle to aim at its rider.");
+  if(payload.targetType==="sunroof"&&(ground||pedestrian))throw new Error("Choose a vehicle with an occupied sunroof.");
+  const roofTarget=payload.targetType==="sunroof"?targetSunroof(target.actor,occupants(target.actor,state),state):null;
   const rider=payload.targetType==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side)):null;
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
@@ -4929,7 +4942,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const slopeSide=payload.targetType==="turret"&&!ground&&!pedestrian&&!targetingSidecar&&!targetingBedBox?turretFace(target.actor.system.design.body,turretAimed):side;
   const slopeFace=ground||pedestrian||targetingSidecar||targetingBedBox||cargoSideOpen(target.actor.items.contents,target.actor.system.design.body,slopeSide,state)?null:target.actor.system.armor?.[slopeSide];
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
-  const sizeMod=ground||pedestrian||targetingBedBox?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
+  const sizeMod=ground||pedestrian||roofTarget||targetingBedBox?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
   const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope});
   if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
   // Point-blank range gives a mine thrower no bonus (Compendium 1990 p. 77).
@@ -4972,7 +4985,10 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
     ...(makesFlameSmoke(data)?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{})});
   const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
   const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
-  return keyed({round,...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  const beamPath=energy&&!ground&&!pedestrian&&guidingLaser(data)?{
+    from:{x:muzzle.x,y:muzzle.y,z:firerHeight},to:{x:impact.x,y:impact.y,z:aimedHeight},infrared:!!data.infrared
+  }:null;
+  return keyed({round,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -5092,7 +5108,17 @@ async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
     return {attacks,hits,damage,burstReports,strayed:{...grenadeLanding(shot.muzzle,shot.point,strayed.offset),text:strayed.text}};
   }
   // A targeting beam does no damage: its hit only lights the target.
-  if(data.targetingLaser===true&&!ground)return {attacks,hits,damage,burstReports,lit:attacks.some(attack=>attack.hit)};
+  if(data.targetingLaser===true&&!ground) {
+    const lit=attacks.some(attack=>attack.hit),vehicle=shot.target?.actor;
+    // A designator has no damage packet. Queue its signal only when a sensor
+    // can use it, without sending a zero-point attack through the damage rules.
+    if(lit&&vehicle?.type==="vehicle"&&(payload.targetType??"body")==="body"&&
+      !trikeTopAutoTurret&&!rider&&tire===undefined&&
+      webWeapons(vehicle.system,vehicle.items.contents,side).length&&
+      (!sidecarSplit||wholeCycleSidecarSplit((await roll("1d6")).total)!=="sidecar"))
+      hits.push({actorUuid:targetActor,side,laser:true,webLight:true,amount:0});
+    return {attacks,hits,damage,burstReports,lit};
+  }
   // A training round's hit rolls and queues nothing.
   if(trainingRound(data)&&!ground)return {attacks,hits,damage,burstReports,training:attacks.some(attack=>attack.hit)};
   // A bag of oil or paint that hits a vehicle does no damage: it coats the facing it strikes (Compendium 1990 p. 77).
@@ -5114,9 +5140,12 @@ async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
     // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
     if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||payload.targetType==="bedBox"||attack.pod==="pod"})==="none"){harmless++;continue;}
     damage+=amount;
-    if(!shot.object)hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),...(pedestrian&&hitFromFront(tokenPose(shot.target).pose,tokenPose(source).pose)?{fromFront:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?aimedFace??"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(aimedPlace===BACK_TURRET&&payload.targetType==="turret"&&!topPod?{turretPlace:BACK_TURRET}:{}),...(payload.targetType==="bedBox"?{bedBox:true}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:shot.target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(payload.targetType==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
+    if(!shot.object)hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),...(pedestrian&&payload.targetType!=="sunroof"&&hitFromFront(tokenPose(shot.target).pose,tokenPose(source).pose)?{fromFront:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?aimedFace??"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(aimedPlace===BACK_TURRET&&payload.targetType==="turret"&&!topPod?{turretPlace:BACK_TURRET}:{}),...(payload.targetType==="bedBox"?{bedBox:true}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:shot.target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(payload.targetType==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders,half:explosiveRound(data)});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
+  // Keep the burst with its rocket, including when a pod splits its targets.
+  if(guided&&beam&&shot.target?.actor?.type==="vehicle"&&shot.target.actor.items.contents.some(laserWeb))
+    for(const hit of hits)hit.guidedTarget=targetActor;
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
   return {attacks,hits,damage,burstReports,...(harmless?{harmless}:{}),...(beaconHits.length?{beacons:beaconHits}:{})};
 }
@@ -5475,6 +5504,20 @@ async function detonateMines(actor,payload,state,user) {
 // One vehicle update (Foundry v14: one database write, all or none); damage and fields follow it.
 async function commitShots(actor,entries,state,{deployment=null,note="",scheduledAuto=false}={}) {
   const results=entries.map(({shot,rolled})=>resolveShot(actor,shot,rolled,state)),items=new Map();
+  // Scope interruption to this volley and this target. The link may list
+  // rockets before its designator. Other attacks retain their order.
+  for(const [index,{shot}] of entries.entries()) {
+    if(!shot.beamPath||shot.automatic||shot.target?.actor?.type!=="vehicle")continue;
+    const target=shot.target.actor;
+    const signal=results[index].hits.find(hit=>bodyLaserHit(hit)&&hit.actorUuid===target.uuid&&
+      webWeapons(target.system,target.items.contents,hit.side).length);
+    if(!signal)continue;
+    const following=results.flatMap(result=>result.hits).filter(hit=>hit.guidedTarget===target.uuid);
+    if(!following.length)continue;
+    const id=foundry.utils.randomID();
+    signal.webBeam={id,...shot.beamPath};
+    for(const hit of following)hit.followBeam=id;
+  }
   const merge=(id,patch)=>{const item=items.get(id)??{_id:id};for(const [path,value] of Object.entries(patch))setPatch(item,path,value);items.set(id,item);};
   for(const result of results) {
     const data=result.weapon.system;
@@ -5500,6 +5543,13 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
 }
 async function followUps(actor,results,state,note) {
   const hits=results.flatMap(result=>result.hits),missed=[],unplaced=new Set(),unqueued=new Set();
+  for(const signal of hits.filter(hit=>hit.webBeam)) {
+    const first=hits.findIndex(hit=>hit.followBeam===signal.webBeam.id);
+    if(first>=0&&first<hits.indexOf(signal)){
+      hits.splice(hits.indexOf(signal),1);
+      hits.splice(first,0,signal);
+    }
+  }
   // Queued only while the encounter holds. After any save, resolved or rejected, each hit's id found in the queue confirms it.
   if(hits.length&&!encounterHolds(state)){hits.forEach(hit=>unqueued.add(hit));missed.push(`the damage was not queued (the encounter moved on); apply it by hand: ${hits.map(damageNote).join(", ")}`);}
   else if(hits.length) {
@@ -5704,6 +5754,45 @@ async function fireScheduled(actor,weapon,first,plan,state,{scheduledAuto=false}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
   return commitShots(actor,[{shot,rolled}],state,{scheduledAuto});
 }
+async function answerLaser(actor,hit,state) {
+  const responses=()=>webWeapons(actor.system,actor.items.contents,hit.side);
+  const ids=responses();
+  if(!ids.length)return [];
+  const tokens=encounterCounters(actor,state);
+  if(tokens.length!==1)return [actor.name+": GM to resolve the laser response with the correct counter"];
+  const token=tokens[0],reports=[],beam=hit.webBeam;
+  const blocked=()=>beam&&!beam.infrared&&cloudLineDistance(beam.from,beam.to,sceneClouds(token.parent,tokenPose(token).scale))>1e-9;
+  const clear=beam&&!blocked();
+  for(const id of ids) {
+    const weapon=actor.items.get(id);
+    const plan=()=>{
+      if(actor.system.destroyed||!responses().includes(id)||actor.items.get(id)!==weapon||foundry.utils.fromUuidSync(token.uuid)!==token)
+        throw new Error("the sensor, counter or response weapon is unavailable");
+      const data=weapon.system;
+      if(data.automatic)throw new Error("the automatic schedule controls this weapon");
+      requireWeaponMount(actor.items.contents,data);
+      if(!DROPPED_KINDS.includes(data.kind))return planAutomaticShot(actor,weapon,state,game.user,token);
+      spendShot({ammunition:ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),durability:data.durability.value});
+      return aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:token});
+    };
+    try{reports.push(...(await fireScheduled(actor,weapon,plan,plan,state)).map(line=>"Laser response: "+line));}
+    catch(error){
+      gmNotice(actor.name+": "+weapon.name+" laser response: "+failureText(error)+".");
+      reports.push(actor.name+": GM to check the laser response for "+weapon.name);
+    }
+  }
+  if(clear&&blocked()&&state.pending.some(entry=>entry.followBeam===beam.id)) {
+    state.pending=state.pending.filter(entry=>entry.followBeam!==beam.id);
+    const saved=await confirmedWrite(()=>saveEncounter(state),()=>{
+      const current=encounter();
+      return current.id===state.id&&!current.pending.some(entry=>entry.followBeam===beam.id);
+    });
+    if(!saved.saved)throw new Error(actor.name+": a laser screen broke guidance but cancelling the following rocket hits was not confirmed. The GM must check the queue before continuing.");
+    reports.push(actor.name+": the screen breaks guidance. The following rockets miss.");
+  }
+  return reports;
+}
+
 function radarWarning(name,shot,signal) {
   const bearing=radarBearing(shot.second,shot.muzzle);
   const direction=bearing===null?"same position":"bearing "+bearing+" degrees clockwise from north";

@@ -14,6 +14,8 @@ import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtS
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,workingPods} from "./weapon-pods.mjs";
 import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
 import {stationErrors} from "./earth-station.mjs";
+import {sunroofErrors} from "./sunroof.mjs";
+import {turretCapacity as bodyTurretCapacity} from "./turrets.mjs";
 import {cargoDoorErrors} from "./cargo-door.mjs";
 import {panelErrors} from "./solar-panel.mjs";
 import {areaLightMountError} from "./flares.mjs";
@@ -673,7 +675,8 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   if (cycle && FACINGS.slice(2).some(face => (armor[face] ?? 0) || (metal[face] ?? 0) || mountSpaces[face])) errors.push("Cycles use front and rear armor and weapon mounts only.");
   if ((body === "pickup" || body === "van") && chassis === "extraHeavy" && wheels !== 6) errors.push("This chassis requires six wheels.");
   // A bus takes a turret of up to four spaces (Compendium 1990 p. 82).
-  const turretCapacity = oversized ? 4 : body === "van" ? 3 : ["subcompact","trikeLight"].includes(body) || cycle ? 0 : ["compact","trikeMedium"].includes(body) ? 1 : 2;
+  const turretCapacity = bodyTurretCapacity(body);
+  errors.push(...sunroofErrors(items,body));
   // A solar panel goes on any vehicle that can carry a turret (Compendium 1990 p. 91).
   errors.push(...cargoDoorErrors(items,body));
   errors.push(...panelErrors(items,{turret:turretCapacity>0}));

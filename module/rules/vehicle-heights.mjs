@@ -36,7 +36,7 @@ export const bodyHeightFeet=body=>typeof body==="string"&&Object.hasOwn(BODY_HEI
 export function firingHeightFeet({pedestrian=false,mount="",body}={}) {
   if(pedestrian)return PERSON_HEIGHT_FT;
   const height=bodyHeightFeet(body);
-  return mount==="turret"||mount==="turretBack"?height:height/2;
+  return mount==="turret"||mount==="turretBack"||mount==="sunroof"?height:height/2;
 }
 /**
  * Feet above its counter of the point a shot is aimed at: the roof when a vehicle's turret is the target, half the
@@ -46,7 +46,7 @@ export function aimHeightFeet({pedestrian=false,part="body",ground=false,body}={
   if(ground)return 0;
   if(pedestrian)return PERSON_HEIGHT_FT;
   const height=bodyHeightFeet(body);
-  return part==="turret"?height:height/2;
+  return part==="turret"||part==="sunroof"?height:height/2;
 }
 
 export const SHOOT_OVER_MODIFIER=-2;
