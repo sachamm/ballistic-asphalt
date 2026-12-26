@@ -71,7 +71,10 @@ damage, ammunition, power and fire state. Updates are available between
 encounters. Keep one power unit component; its construction cost and weight are
 already counted by the selected plant.
 
-Use the equipment search and type filter to narrow installation choices.
+Use the equipment search and type filter to narrow installation choices. The
+personal equipment and tripod weapon lists have a search box too. Each search
+finds an entry by its name or by the term or short form your rulebook uses, such
+as "RR", and the list shows the book and page after each name.
 The GM's **Campaign service** panel resolves repairs, one-time jury rigs and
 component salvage between encounters. Choose a mechanic, tools and installed
 target. Successful armor work restores up to three points; component work restores
@@ -124,20 +127,20 @@ fired with it through a link do not get that bonus. Bonuses do not
 stack and automatic fire receives none. Plant loss destroys dependent processors
 and suppressants; repairing the plant does not replace them.
 
-Use **Weapon trigger link** or **Coordinated trigger link** for explicit groups.
+Use **Weapon link** or **Smart link** for explicit groups.
 Select weapons or other links on its equipment row and **Save link members**.
-The coordinated version supports weapons at different locations; each must still
+A smart link supports weapons at different locations; each must still
 aim at the target. During an encounter, **Fire link** fires the selected group;
 **Fire weapon** fires a single member. Older named groups keep **Fire linked group**.
 Dropped effects may mix with other members. For unlike direct-fire weapons,
 choose **Aimed weapon type**: matching members aim at your selected target; the
 others fire immediately along their fixed lines, without aiming-aid bonuses.
 They expend ammunition/power even if no vehicle crossed their line. An unaimed
-rotating mount or projected-spike effect is not supported; choose another aimed
+turret or projected-spike effect is not supported; choose another aimed
 type or reconfigure that group.
 
-An ordinary **Weapon trigger link** can also group installed paired shroud
-actuators and concealed turrets. Configure its members between encounters, then
+An ordinary **Weapon link** can also group installed retractable wheel
+guards and pop-up turrets. Configure its members between encounters, then
 use **Raise all linked mechanisms** or **Lower all linked mechanisms** with the
 visible firing-crew selection. The row lists current positions and unavailable
 directions. One crew firing action starts all members; positions change after

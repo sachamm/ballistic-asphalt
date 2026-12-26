@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// A move that drives into a fixed obstacle is resolved by the game (issue #22; Classic p. 22 and Sacha's rulings of
+// 2026-12-25): head-on at 45 degrees or steeper, a scrape when shallower; the move ends at an object met head-on or
+// broken; a scrape along a face that holds turns the vehicle along it.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {obstacleImpact,slideAlongFace,GLANCING_BELOW} from "../module/rules/fixed-obstacle-collision.mjs";
+import {phaseKey} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,RegionDocument,mergePath,Collection} from "./support/gameplay-fixture.mjs";
+import {press} from "./support/sheet-press.mjs";
+
+beforeEach(resetGameplay);
+
+// A wall across the table north of y = 0, and a counter one inch long and half an inch wide.
+const wall=[{x:-3,y:-1},{x:3,y:-1},{x:3,y:0},{x:-3,y:0}];
+const counter=(x,y,rotation)=>({pose:{x,y,rotation},length:1,width:0.5});
+const near=(value,expected)=>assert.ok(Math.abs(value-expected)<1e-6,`${value} is not ${expected}`);
+
+test("45 degrees or steeper to the face is head-on; shallower is a scrape",()=>{
+  assert.equal(GLANCING_BELOW,45);
+  const square=obstacleImpact(counter(0,0.5,0),0,wall);
+  assert.deepEqual([square.type,square.side],["head-on",null]);near(square.angle,90);
+  // Heading 30 degrees east of north meets the face at 60 degrees: head-on.
+  assert.equal(obstacleImpact(counter(0,0.6,30),30,wall).type,"head-on");
+  assert.equal(obstacleImpact(counter(0,0.6,45),45,wall).type,"head-on");
+  assert.equal(obstacleImpact(counter(0,0.6,46),46,wall).type,"sideswipe");
+  const east=obstacleImpact(counter(0,0.6,70),70,wall);
+  assert.deepEqual([east.type,east.side],["sideswipe","left"]);near(east.angle,20);near(east.along,90);
+  const west=obstacleImpact(counter(0,0.6,290),290,wall);
+  assert.deepEqual([west.type,west.side],["sideswipe","right"]);near(west.along,270);
+  assert.deepEqual(east.normal,{x:0,y:1});
+});
+
+test("a vehicle backing into a face is judged by the way it travels",()=>{
+  // Facing south-south-west and reversing: it travels 20 degrees east of north... toward the wall.
+  const backing=obstacleImpact(counter(0,0.6,200),20,wall);
+  assert.equal(backing.type,"head-on");
+  // Facing west-south-west and reversing east-north-east: a scrape, with the wall on the counter's own right.
+  const scrape=obstacleImpact(counter(0,0.6,250),70,wall);
+  assert.deepEqual([scrape.type,scrape.side],["sideswipe","right"]);
+});
+
+test("the face met is the one driven at, whichever way the outline was drawn and even a hair inside it",()=>{
+  const post=[{x:-0.15,y:-0.2},{x:0.15,y:-0.2},{x:0.15,y:0},{x:-0.15,y:0}];
+  for(const outline of [post,[...post].reverse()])for(const y of [0.5,0.49,0.51])assert.equal(obstacleImpact(counter(0,y,0),0,outline).type,"head-on");
+  assert.throws(()=>obstacleImpact(counter(0,0.5,0),0,[{x:0,y:0},{x:1,y:0}]),/outline/);
+});
+
+test("a scrape leaves the counter flush beside the face, heading along it, and carries it the rest of the move",()=>{
+  const body=counter(0.2,0.6,70),impact=obstacleImpact(body,70,wall);
+  const [start,end]=slideAlongFace(body,impact,0.5,{clearance:0.01});
+  near(start.x,0.2);near(start.y,0.26);assert.equal(start.rotation,90);
+  near(end.x,0.7);near(end.y,0.26);assert.equal(end.rotation,90);
+  // Backing up, the counter faces the other way along the same line.
+  assert.equal(slideAlongFace(body,impact,0.5,{reversing:true})[1].rotation,270);
+  assert.throws(()=>slideAlongFace(body,impact,-1),/Slide distance/);
+});
+
+function region(name,terrain,x,y,width,height) {
+  const document=new RegionDocument();
+  document.name=name;document.documentName="Region";document.uuid=`Scene.scene.Region.${document.id}`;
+  Object.assign(document.source,{name,shapes:[{type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain}}});
+  document.update=async update=>{for(const [path,value]of Object.entries(update))mergePath(document.source,path,value);return document;};
+  document.unsetFlag=async(scope,key)=>{delete document.source.flags?.[scope]?.[key];return document;};
+  scene.regions.push(document);return document;
+}
+// A car with its counter's top-left corner at (150, 500) px on a 100 px inch.
+async function moving({speed=40,rotation=0}={}) {
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
+  const counter=token(car,150,500,rotation);canvas.scene=scene;await command("start");
+  car.system.speed=speed;car.system.handling=6;
+  return {car,counter,move:(distance=1,user)=>command("move",car,{kind:"straight",distance,tokenUuid:counter.uuid,phase:phaseKey(saved)},user)};
+}
+const terrainOf=document=>document.source.flags["ballistic-asphalt"]?.terrain;
+
+test("head-on into a wall that holds: the car stops at the wall and both take the damage",async()=>{
+  const {car,counter,move}=await moving();
+  const barrier=region("Wall",{kind:"fixedObstacle",dp:30},0,440,600,20);
+  // A player's own move resolves it, wall damage included; no GM click is needed.
+  const front=car.system.armor.front.value,report=await move(1,owner);
+  assert.match(report,/Car, Wall: met at 90 degrees to its face, head-on; the counter is placed where it met the obstacle/);
+  // The fixture's dice all show 3: three dice at 40 mph give 9, times a damage modifier of 2/3.
+  assert.match(report,/Car, head-on with Wall: 40 mph impact on the front \(leading face\); impact 3d6 \[3, 3, 3\] = 9; 6 damage given, 6 taken by each\. Wall has 24 DP left; the vehicle stops\. Final speed 0 mph, D4 hazard/);
+  assert.doesNotMatch(report,/collision tools|The GM positions the counter/);
+  // The counter's front edge is on the wall's near face (y = 460 px), not through it.
+  assert.deepEqual([counter.x,counter.y,counter.rotation],[150,460,0]);
+  assert.equal(car.system.speed,0);assert.equal(car.system.armor.front.value,front-6);
+  assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:24});
+  assert.deepEqual(saved.collisionContacts.map(record=>[record.region,record.status]),[[barrier.id,"applied"]]);
+});
+
+test("head-on through a post that breaks: the move ends where it stood and the car goes on slower",async()=>{
+  const {car,counter,move}=await moving();
+  const post=region("Post",{kind:"fixedObstacle",dp:2},160,440,30,20);
+  const report=await move(1,owner);
+  assert.match(report,/6 damage given, 2 taken by each\. Post is destroyed and its fixed-obstacle tag is removed; the vehicle continues at its Temporary Speed against obstacle DM 1\. Final speed 20 mph, D2 hazard/);
+  assert.deepEqual([counter.x,counter.y],[150,460]);
+  assert.equal(car.system.speed,20);assert.equal(terrainOf(post),undefined);
+  // Next phase it drives on over where the post stood (its speed is set back up so that phase has movement).
+  await command("next");car.system.speed=40;
+  assert.doesNotMatch(await command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)}),/Post/);
+  assert.ok(counter.y<460);
+});
+
+test("a shallow hit on a wall that holds: the car keeps its speed, is turned along the wall and slides on",async()=>{
+  const {car,counter,move}=await moving({rotation:70});
+  const barrier=region("Wall",{kind:"fixedObstacle",dp:30},0,480,900,20);
+  const report=await move(1);
+  assert.match(report,/Car, Wall: met at 20 degrees to its face, a scrape/);
+  // A scrape counts a quarter of the speed: 10 mph, one die less two.
+  assert.match(report,/Car, sideswipe with Wall: 10 mph impact on the left; impact 1d6-2 \[3\] = 1; .*the vehicle finishes the phase sliding along it\. Final speed 40 mph, D1 hazard/);
+  assert.match(report,/Car is turned along Wall and slides 0\.72 in\. along it/);
+  // Heading east now, lying beside the wall's near face (y = 500 px) with a pixel to spare.
+  assert.equal(counter.rotation,90);assert.equal(car.system.speed,40);
+  assert.equal(counter.y+50-25,501);
+  assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:30});
+  // Driving on along the wall next phase is no new crash.
+  await command("next");
+  const next=await command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)});
+  assert.doesNotMatch(next,/Wall/);assert.equal(car.system.speed,40);
+});
+
+test("a shallow hit that breaks the object: the car keeps its speed and its heading, and the move ends there",async()=>{
+  const {car,counter,move}=await moving({rotation:70});
+  const rail=region("Rail",{kind:"fixedObstacle",dp:1},0,480,900,20);
+  // One die less two must give at least 1 to break a 1 DP rail: the fixture's 3 gives 1, times 2/3, rounded down, is 0.
+  const Dice=globalThis.Roll;
+  globalThis.Roll=class extends Dice{async evaluate(){await super.evaluate();if(this.formula==="1d6-2"){this.total=4;this.dice=[{results:[{result:6,active:true}]}];}return this;}};
+  let report;try{report=await move(1);}finally{globalThis.Roll=Dice;}
+  assert.match(report,/Rail is destroyed/);assert.doesNotMatch(report,/is turned along/);
+  assert.equal(counter.rotation,70);assert.equal(car.system.speed,40);assert.equal(terrainOf(rail),undefined);
+});
+
+test("driving on into the same wall is continued contact: the counter stays at the wall and nothing is charged",async()=>{
+  const {car,counter,move}=await moving();
+  const barrier=region("Wall",{kind:"fixedObstacle",dp:30},0,440,600,20);
+  await move(1);
+  // Still against the wall next phase, driving at it again at a crawl: continued contact, not a second crash.
+  await command("next");car.system.speed=40;
+  const report=await command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)});
+  assert.match(report,/the counter is placed where it met the obstacle; .*Continued contact is not a new collision/);
+  assert.deepEqual([counter.x,counter.y],[150,460]);
+  assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:24});assert.equal(car.system.speed,40);
+});
+
+test("a counter running along a long wall scrapes the face it touches, not the wall's far end",()=>{
+  // Heading east with its left side on the wall's south face; the wall's west end, far behind, faces its travel.
+  const graze=obstacleImpact(counter(1,0.25,90),90,wall);
+  assert.deepEqual([graze.type,graze.side],["sideswipe","left"]);near(graze.angle,0);
+  // Heading west along it, the same face is on its right.
+  assert.deepEqual(obstacleImpact(counter(1,0.25,270),270,wall).side,"right");
+});
+
+test("a drift into a wall beside the car is judged by the way the car travels, and scrapes",async()=>{
+  // Facing north; a wall along its right side, a quarter inch away. A drift of a quarter inch to the right over one
+  // inch forward travels 14 degrees off the wall's face.
+  const {car,counter,move}=await moving();
+  region("Wall",{kind:"fixedObstacle",dp:30},215,0,20,900);
+  const report=await command("move",car,{kind:"drift",drift:0.25,distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)});
+  assert.match(report,/Car, Wall: met at \d+ degrees to its face, a scrape/);
+  assert.match(report,/Car, sideswipe with Wall: 10 mph impact on the right/);
+  assert.equal(car.system.speed,40);assert.equal(counter.rotation,0);
+  // Beside the wall's west face (x = 215 px) with a pixel to spare.
+  assert.equal(counter.x+50,214);
+});
+
+// A wall along the north, open country under the place where the car meets it, and optionally a car parked beside the
+// wall farther east: clear of the planned move, but in the way of the slide.
+async function scrapeOnField({parked=false}={}) {
+  const {car,counter,move}=await moving({speed:80,rotation:70});
+  region("Wall",{kind:"fixedObstacle",dp:30},0,480,900,20);region("Field",{kind:"offroad"},190,300,700,400);
+  if(parked){const other=driver("Other"),stopped=vehicle("Parked",other);game.actors.push(other,stopped);token(stopped,415,476,90);}
+  return {car,counter,report:await move(2)};
+}
+
+test("a finished scrape settles the surface where the slide ended",async()=>{
+  const {report}=await scrapeOnField();
+  assert.match(report,/Car is turned along Wall and slides 1\.72 in\. along it/);
+  assert.match(report,/road surface Paved to Open country/);
+});
+
+test("a slide another vehicle blocks is left to the GM, and so is the surface under the counter",async()=>{
+  const {car,counter,report}=await scrapeOnField({parked:true});
+  assert.match(report,/Car, sideswipe with Wall: 20 mph impact on the left/);
+  assert.match(report,/Car: the slide along Wall is not made \(Parked is in the way\); the GM places the counter/);
+  assert.doesNotMatch(report,/turned along Wall|road surface Paved to/);
+  // The crash itself stands: the counter is where it met the wall, still at its own heading and speed.
+  assert.equal(counter.rotation,70);assert.equal(car.system.speed,80);assert.notEqual(car.system.conditions?.surface,"offroad");
+});
+
+test("the owning player's own move on the sheet resolves the crash, the wall's damage included",async()=>{
+  const {car,counter}=await moving();
+  const barrier=region("Wall",{kind:"fixedObstacle",dp:30},0,440,600,20);
+  const move=await press(car,"move",{maneuver:"straight",distance:1});
+  assert.equal(move.status,"complete",move.text);
+  assert.match(move.text,/Car, head-on with Wall: 40 mph impact on the front/);assert.doesNotMatch(move.text,/Only a GM|interrupted/);
+  assert.equal(car.system.speed,0);assert.equal(counter.y,460);assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:24});
+});
+
+test("a special maneuver stopped by a crash at an obstacle is not begun",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
+  const counter=token(car,150,500,0);car.system.speed=30;canvas.scene=scene;await command("start");car.system.handling=10;
+  region("Wall",{kind:"fixedObstacle",dp:60},0,440,600,20);
+  const report=await command("move",car,{kind:"bootlegger",angle:15,distance:1,tokenUuid:counter.uuid});
+  assert.match(report,/with Wall/);assert.match(report,/Car: the crash at Wall ends the maneuver; it is not carried on/);
+  assert.equal(car.system.turnState.special??null,null);
+});
+
+test("a wall that stops the car short of a drop: the edge beyond it is not gone over",async()=>{
+  const {car,counter,move}=await moving();
+  region("Wall",{kind:"fixedObstacle",dp:60},0,440,600,20);
+  const source={_id:"w1",c:[0,430,600,430],dir:2,levels:[],move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:1}}};
+  scene.walls=new Collection();scene.walls.push({id:"w1",toObject:()=>structuredClone(source)});
+  region("Field",{kind:"offroad"},0,300,600,400);
+  const report=await move(1);
+  assert.match(report,/Car, head-on with Wall/);assert.doesNotMatch(report,/edge|fall/i);
+  // The move had a drop planned after its ground leg; ended by the crash, it is a ground move and settles its surface.
+  assert.match(report,/road surface Paved to Open country/);
+  assert.equal(counter.y,460);assert.equal(car.system.turnState.falling??null,null);
+});

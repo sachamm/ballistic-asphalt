@@ -2,6 +2,9 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- The personal equipment and tripod weapon lists have a search box, like the
+  vehicle equipment list.
+
 - Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
   cage", and every buy list shows the book and page after the name. A search
   also finds an entry by the rulebook's own term or short form. Five skills
@@ -44,11 +47,16 @@
   ground can no longer be used by someone up a climb, and one laid down at the
   top stays out of reach from below. A climber can't pick up a live grenade
   from the ground either.
+- A vehicle that is rolling or lies on its side meets a climber by the height
+  of the side that is up, as it already did in a fall or a vault.
 - Someone knocked out part of the way up a climb falls from there, hurt as by a
   failed climb. In a saved world, one already unconscious up there falls after
   the next command.
 - At the top of a climb nobody can step along the outside of what they climbed
   or onto a heavy arena wall any more. Part of the way up, pace can't be changed.
+- Fix the pale marker of an illumination shell or a flare staying on the
+  scene after its encounter ended. The light itself already ended with the
+  encounter; the marker now goes with it.
 - Beacon mines (Compendium, 1990, p. 80), as Sacha ruled on 2026-12-25: a
   guided rocket drawn off to the mines now bursts there, on people on foot
   within its burst. The mine layer with remote control can be bought holding

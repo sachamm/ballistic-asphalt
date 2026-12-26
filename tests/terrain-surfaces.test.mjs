@@ -96,14 +96,17 @@ test("scenes without surface Regions leave the GM's road conditions alone",async
   assert.equal(car.system.conditions.surface,"offroad");assert.equal(car.system.handlingClass,0);
 });
 
-test("a terrain stop earlier in the move leaves the surface for the GM to set",async()=>{
+test("a move stopped by a wall settles the surface where the vehicle is placed (issue #22)",async()=>{
   const {car,move}=await moving();
   // A fixed obstacle: planned moves into rubble are refused since #13.
   terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,470,30,20)]);terrainRegion("Field",{kind:"offroad"},[END]);
   const report=await move();
   assert.match(report,/Wall \(fixed obstacle\): contact with a fixed obstacle/);
-  assert.match(report,/Car: road surface left as Paved; automation stopped at Wall, so the GM sets the surface once the vehicle is placed/);
-  assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);
+  // The game resolves the crash and places the counter at the wall, so the surface under it is read there.
+  assert.match(report,/Car, head-on with Wall: 10 mph impact on the front/);
+  assert.doesNotMatch(report,/automation stopped at Wall/);assert.doesNotMatch(report,/collision tools/);
+  assert.match(report,/road surface Paved to Open country/);
+  assert.equal(car.system.speed,0);
 });
 
 test("a maneuver crossing from road onto a field takes the off-road +D1, the straddle +D1 and the off-road handling penalty (#245)",async()=>{
