@@ -10717,6 +10717,8 @@ costs $100; it is entered as three items for people, each $100 dearer than the p
 **Decisions, for Sacha to confirm.**
 - Only clouds are stopped. A paint bag from the paint launcher still coats the vehicle, as do oil and foam: the page
   names paint clouds.
+- The paint field a paint launcher lays on a ground square counts as a paint cloud, as it does everywhere else in the
+  system.
 - A paint cloud still hides a target behind it. The windshield keeps paint off; it does not let anyone see through
   the cloud.
 - "Helmets" is read as the six-point armor's helmet, the one helmet in the system that covers the face. Night

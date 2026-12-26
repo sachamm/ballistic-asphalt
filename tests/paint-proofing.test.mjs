@@ -42,12 +42,12 @@ test("a windshield counts while fitted and whole",()=>{
 });
 
 // A car with a half-inch paint cloud straight ahead of it.
-async function ahead(parts=[]) {
+async function ahead(parts=[],load) {
   allow();
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
   for(const preset of parts)await command("preset",a,{preset});
   await command("build",a);
-  roadDrawing({x:0,y:300,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{checked:[],kind:"paint"}}}});
+  roadDrawing({x:0,y:300,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{checked:[],kind:"paint",...(load?{load}:{})}}}});
   await command("start");a.system.speed=10;
   return {a,go:()=>command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1})};
 }
@@ -62,6 +62,16 @@ test("in play a paint cloud coats a car without the windshield and does nothing 
   assert.equal(proof.a.system.turnState.paintedUntil??0,0);assert.notEqual(proof.a.system.turnState.glowing,true);
 });
 
+test("in play a glow paint cloud marks a car without the windshield and not one with it",async()=>{
+  const bare=await ahead([],"glow");
+  assert.match(String(await bare.go()),/glow paint coating recorded/);
+  assert.equal(bare.a.system.turnState.glowing,true);
+  resetGameplay();
+  const proof=await ahead(["paintWindshield"],"glow");
+  assert.match(String(await proof.go()),/paint-proof windshield; the paint cloud does nothing/);
+  assert.notEqual(proof.a.system.turnState.glowing,true);assert.equal(proof.a.system.turnState.paintedUntil??0,0);
+});
+
 test("in play a broken windshield no longer keeps the paint off",async()=>{
   const f=await ahead(["paintWindshield"]);
   f.a.items.find(item=>item.system.kind===PAINT_WINDSHIELD_KIND).system.durability.value=0;
@@ -69,19 +79,41 @@ test("in play a broken windshield no longer keeps the paint off",async()=>{
   assert.equal(f.a.system.turnState.paintedUntil,4);
 });
 
-test("in play a paint-proof mask stays clean in a paint cloud; ordinary goggles worn with it are still coated",async()=>{
+// A walker one step from a quarter-inch paint cloud, wearing the listed face equipment.
+async function walker(presets) {
   allow();
   const p=driver("Paint walker");p.system.pedestrian={pace:"run"};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;
-  await command("setupPersonal",p,{preset:"gasMaskPaintProof"});const mask=p.items.at(-1);
-  await command("wearPersonalVision",p,{itemId:mask.id,mode:"worn"});
+  const items=[];
+  for(const preset of presets){await command("setupPersonal",p,{preset});items.push(p.items.at(-1));await command("wearPersonalVision",p,{itemId:items.at(-1).id,mode:"worn"});}
   await command("start");
   roadDrawing({x:37.5,y:437.5,rotation:0,shape:{width:25,height:25},flags:{"ballistic-asphalt":{hazard:{kind:"paint"}}}});
-  await command("movePedestrian",p,{dx:1,dy:0});
-  assert.notEqual(mask.system.painted,true);
-  assert.equal(await markPersonalPaint(p),`${p.name}: paint-proof face equipment; the paint does nothing.`);
-  // Ordinary goggles beside it are coated as before.
-  const goggles={id:"g",system:{personal:true,personalVision:"goggles",wearMode:"worn",durability:{value:1,max:1}}};
-  const wearer={name:"Two items",system:{},items:{filter:test=>[mask,goggles].filter(test),get:()=>null},update:async patch=>{for(const item of patch.items??[])if(item._id==="g")goggles.system.painted=item["system.painted"]??item.system?.painted;}};
-  await markPersonalPaint(wearer).catch(()=>{});
-  assert.notEqual(mask.system.painted,true);
+  return {p,items,step:()=>command("movePedestrian",p,{dx:1,dy:0})};
+}
+
+test("in play a paint-proof mask stays clean in a paint cloud, where a plain one is coated",async()=>{
+  const plain=await walker(["gasMask"]);
+  assert.match(String(await plain.step()),/paint recorded on worn face equipment/);
+  assert.equal(plain.items[0].system.painted,true);
+  resetGameplay();
+  const proof=await walker(["gasMaskPaintProof"]);
+  assert.match(String(await proof.step()),/paint-proof face equipment; the paint does nothing/);
+  assert.notEqual(proof.items[0].system.painted,true);
+});
+
+test("in play ordinary goggles worn with a paint-proof mask are still coated",async()=>{
+  const {items:[mask,goggles],step}=await walker(["gasMaskPaintProof","nightGoggles"]);
+  assert.match(String(await step()),/paint recorded on worn face equipment/);
+  assert.notEqual(mask.system.painted,true);assert.equal(goggles.system.painted,true);
+});
+
+test("in play the six-point armor's paint-proof helmet stays clean, where the plain helmet is coated",async()=>{
+  for(const [preset,coated] of [["improvedArmor",true],["improvedArmorPaintProof",false]]) {
+    resetGameplay();allow();
+    const p=driver("Armored walker");game.actors.push(p);
+    await command("setupPersonal",p,{preset});const armor=p.items.at(-1);
+    Object.assign(p.system,{bodyArmorType:"improved",bodyArmor:{value:6,max:6},wornArmor:armor.id});
+    const report=await markPersonalPaint(p);
+    assert.match(report,coated?/paint recorded on worn face equipment/:/paint-proof face equipment; the paint does nothing/,preset);
+    assert.equal(armor.system.painted===true,coated,preset);
+  }
 });
