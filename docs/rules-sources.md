@@ -11907,11 +11907,27 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
 
 - "As each turn starts" is phase 1 of the turn. The owner presses "Computer gunner fires" then; it is not fired by
   the system on its own. In the turn of the order it may fire in any phase.
-- The order is kept until someone cancels it or the encounter ends. The page ends it when the target leaves the
-  weapon's arc, its line of sight or the map. Here such a shot is refused and nothing is fired, but the order is
-  not struck out, so the gunner fires again without a new order if the target comes back. The other reading
-  needs the order cancelled by hand.
-  **Open for Sacha:** we recommend following the page, with the game ending the order; see [#597](https://github.com/sachamm/ballistic-asphalt/issues/597).
+- The order is kept until someone cancels it, the encounter ends, or its target leaves the weapon's arc, the
+  gunner's line of sight or the map, as the page says. *Decided by Sacha (Q173, December 25, 2026): follow the page;
+  [#597](https://github.com/sachamm/ballistic-asphalt/issues/597).* The game strikes the order out and says so in the
+  report; the gunner needs a new order to fire again, even if the target comes back.
+  - The order is checked at the end of every phase, after that phase's movement, with the phase's other automatic
+    fire, and again when the owner presses "Computer gunner fires". A target that leaves and comes back within one
+    phase has not left. When the button finds the order ended, nothing is fired.
+  - "The map" is the encounter's scene. The target has left it when its counter is gone, is on another scene, or
+    has its middle off the scene's edge.
+  - "Its arc of fire" is the arc of any working weapon the gunner fires: in a linked set, the order holds while one
+    weapon can still bear on any part of the target's counter, as for a shot.
+  - "Line of sight" is checked against walls, as for the wire-guided missile above: the order holds while a line
+    from a weapon that bears on the target reaches some part of the target's counter past every wall. Smoke and
+    other clouds do not end it; they change the roll as usual. Someone on foot who gets into a vehicle is out of sight.
+  - A target that is already out of arc, sight or the map when the order is given is refused: such an order would
+    end at once.
+  - When the gunner has no working weapon, or its own vehicle has no counter on the scene, nothing is checked: the
+    shot itself is refused then. An order whose end cannot be saved stays; the GM is told, and the phase end goes on.
+  - Give the order from the vehicle counter that will fire. The order records that counter so the phase check
+    and the shot use the same arc and sight. If the counter disappears, give a new order from its replacement.
+    For older orders without a recorded counter, the phase check requires exactly one on the encounter scene.
 - A target can also be given by firing the gunner's weapon at it. Only the spoken order is built.
 - Its shot is worked as an automatic weapon's is: skill 0, no sustained-fire bonus, and a searchlight that
   blinds the crew does not blind it. The page says only "a gunner with skill 0".
@@ -13974,9 +13990,47 @@ inch away.
   nothing is laid.
 - *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:* the page speaks of ground near an enemy; the system strays every missed ground shot.
   Spikes that would come down off the scene, or with a wall, a vehicle or a person in the way, leave no counter.
-- Burst weapons can't be aimed at the ground yet, so there is nothing of theirs to stray. That is left for after the alpha (issue #574).
+- Burst weapons aimed at the ground: see the next section.
 
 Rules: `module/rules/grenades.mjs`. Tests: `tests/ground-scatter.test.mjs`.
+
+## A burst weapon aimed at the ground (Classic 2014 pp. 27-28, 34-35; issue #574)
+
+Read from the page images. Page 27 lets a firer aim a burst weapon at the ground, to reach people near a point with
+its burst, and gives that shot the ground's bonus. A miss lands by the grenade scatter rules. Page 28 gives the burst
+itself: one die to each person on foot in the burst radius who is not behind an intact wall or vehicle, and nothing
+to walls or vehicles.
+
+- A weapon with a burst radius (rockets, recoilless rifles, cannon and the like) may be aimed at a ground square on
+  the scene. It takes the same modifiers as any ground shot: +4 for the ground, +1 because the point does not move,
+  and the firer's own.
+- A hit bursts on the square. Who it reaches, and who is under cover, is worked out with the shot, by the same rules
+  as a burst on a vehicle it hits.
+- A miss strays by the grenade direction and distance tables, as projected spikes do (previous section), and bursts
+  where it comes down. A shot past the weapon's range reaches nothing.
+- Each rocket of a pod that is aimed at the ground is rolled for, and bursts, by itself.
+
+**Decisions.** *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases and to prefer automatic resolution.*
+
+- A shot that strays into a wall, a vehicle or a person on foot on its line from the weapon goes off against the first
+  of them, a hair short of it on the firer's side, and bursts there. What it ran into takes no damage of its own: the
+  roll missed, and the burst does nothing to walls or vehicles. A person it runs into is in reach of the burst.
+- A shot that strays off the scene still bursts where it lands. It reaches anyone on the scene within its radius;
+  nobody is kept off the scene to reach. (A grenade that lands off the scene is left to the GM; this is a shot whose
+  burst the system can work out.)
+- A gun firing explosive rounds is not a burst weapon (Compendium 1990 p. 80: the round bursts, the gun does not),
+  so it is not aimed at the ground. Neither is a custom burst weapon with no burst radius set.
+- A guided missile is fired at a vehicle only, as decided in its own section. A laser-guided rocket is not aimed at
+  the ground either: it needs its guiding beam on a target, and a bare square cannot be lit.
+- Incendiary warheads burst on the ground as any other warhead: their fire modifier counts only on a vehicle they
+  hit. Nothing is left burning on the square.
+- Who the burst reaches is judged at the firer's own level and ground height, as for any ground shot. A square on
+  another level, such as the road under a bridge, is not told apart.
+- The page also lets a burst be aimed in front of a vehicle with both vehicles' speed modifiers. The target vehicle's
+  speed is not counted for a ground square: the free modifier can carry it, as the rules check (#34) noted.
+
+Code: `aimShot`, `strike`, `strayStop` and `resolveShot` in `module/services/gameplay.mjs`. Tests:
+`tests/ground-burst.test.mjs`.
 
 ## A sidecar's top armor (Classic 2014 p. 52; issue #34)
 
