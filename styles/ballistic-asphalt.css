@@ -104,6 +104,10 @@
 .ballistic-asphalt .record-equipment button { width: 100%; text-align: start; }
 /* Empty live regions stay in the accessibility tree so later text is announced. */
 .ballistic-asphalt .ba-practice-setup :is([data-practice-status],[data-practice-error]):empty { margin: 0; }
+/* Terrain Region groups stack labels, controls and hints vertically so Foundry's flex .form-group never squeezes selects below 24px (#34, #590). */
+.ballistic-asphalt .ba-terrain-region .form-group:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; margin-bottom: 0.75rem; }
+.ballistic-asphalt .ba-terrain-region .form-group :is(input:not([type="checkbox"]),select) { width: 100%; min-width: 0; }
+.ballistic-asphalt .ba-terrain-region .form-group .hint { margin: 0; }
 /* Field and request errors sit on an opaque surface, so text and edge contrast is known in both themes. */
 .ballistic-asphalt .record-body [data-practice-error]:not(:empty) { color: var(--ba-error-text); background: var(--ba-error-bg); border-inline-start: 3px solid var(--ba-error-edge); padding: 0.4rem 0.5rem; white-space: pre-wrap; }
 /* Forced colors (Windows High Contrast). Keep this block last so it overrides the palette above.
