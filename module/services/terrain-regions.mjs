@@ -581,6 +581,9 @@ async function writeTerrainRegion(region,data,{before,confirm,operation,also}) {
   if(typeof also==="function")also=also(region);
   let terrain=null;
   if(data!==null) {
+    // Editing a wall's rating on the terrain form preserves its openings.
+    const old=region.toObject(true).flags?.[ID]?.terrain;
+    if(data.wall&&old?.wall&&old.breaches&&data.breaches===undefined)data={...data,breaches:old.breaches};
     const outline=regionOutline(region),admission=terrainTagAdmission({...region.toObject(true),...(outline?{outline}:{})},data);
     // A RangeError, as terrainRegionData has always thrown for invalid data.
     if(admission.problem)throw new RangeError(terrainTagRefusal(admission.problem));

@@ -52,7 +52,7 @@ export function fixedObstacleBlastReach(payload,point,regions,{segments=[],origi
     if(!withinBlastReach(distance,radius))continue;
     // A heavy arena wall's own outline (segments tagged with its Region, #12) doesn't shield it.
     if(distance>BLAST_REACH_TOLERANCE&&grenadeFirstImpact(origin,nearest,segments.filter(segment=>segment.region!==region.id)))continue;
-    reached.push({id:region.id,name:region.name,dp:region.dp,distance});
+    reached.push({id:region.id,name:region.name,dp:region.dp,distance,...(region.section===undefined?{}:{section:region.section})});
   }
   return reached.sort((a,b)=>a.distance-b.distance||String(a.id).localeCompare(String(b.id)));
 }

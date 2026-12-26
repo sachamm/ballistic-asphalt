@@ -2,6 +2,7 @@
 // Pure conversion from saved scene Region source data to terrain rule regions.
 // No Foundry globals: callers pass plain source objects and the scene scale.
 import {TERRAIN_REGION_KINDS,obstacleDmLabel,DEFAULT_OBSTACLE_DM,ditchCrossingResult,waterTravelResult,pointInPolygon,polygonsOverlapInterior} from "./terrain.mjs";
+import {readBreaches,wallSections} from "./wall-breaches.mjs";
 import {choice,finite} from "./validation.mjs";
 import {launchAngleProblem,MAX_FALL_INCHES} from "./jumping.mjs";
 import {slopeMph} from "./slope.mjs";
@@ -41,7 +42,7 @@ export function terrainRegionData(raw) {
     if(!climb.climb&&given(raw.climbFeet))throw new RangeError("A height to climb needs a climb grade.");
     if(raw.wall===undefined||raw.wall===null||raw.wall==="")return {kind,dp,...dm,...climb};
     if(climb.climb)throw new RangeError("An arena wall takes no climb grade: a low wall is crossed without climbing, and a heavy wall can't be climbed.");
-    return {kind,dp,wall:choice(raw.wall,["low","heavy"],"arena wall type"),...dm};
+    return {kind,dp,wall:choice(raw.wall,["low","heavy"],"arena wall type"),...dm,...(raw.breaches===undefined?{}:{breaches:readBreaches(raw.breaches)})};
   }
   if(kind==="climb")return {kind,climb:climbGrade(raw.climb),...climbHeight(raw)};
   // Classic p. 23: some obstacles, such as potholes, cannot be carried.
@@ -263,7 +264,10 @@ export function sceneTerrainRegions(sources,scale) {
     const id=String(source.id??""),name=String(source.name||id||"Region");
     try {
       const data=terrainRegionData(source.terrain);
-      regions.push({id,name,...data,points:regionPoints(source,scale)});
+      if(data.breaches?.length) {
+        const {solid}=wallSections(regionPoints(source,1),data.breaches);
+        for(const [section,points] of solid.entries())regions.push({id,name,...data,section,points:points.map(({x,y})=>({x:x/scale,y:y/scale}))});
+      } else regions.push({id,name,...data,points:regionPoints(source,scale)});
     } catch(error) {
       if(!(error instanceof RangeError))throw error;
       unsupported.push({id,name,reason:error.message});

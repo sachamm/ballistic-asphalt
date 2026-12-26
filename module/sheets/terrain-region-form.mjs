@@ -55,7 +55,7 @@ export function describeTerrain(terrain) {
   const label=TERRAIN_KIND_LABELS[terrain.kind]??String(terrain.kind);
   if(terrain.kind==="water")return `${label}, ${terrain.depthFeet} ft deep`;
   if(terrain.kind==="ditch")return `${label}, ${terrain.widthFeet} ft wide${terrain.hasRamp?", with a ramp":""}`;
-  if(terrain.kind==="fixedObstacle")return `${terrain.wall?`Arena ${ARENA_WALL_LABELS[terrain.wall]??terrain.wall}`:label}, ${terrain.dp} DP${terrain.wall?"":`, DM ${terrain.dm??DEFAULT_OBSTACLE_DM}`}${terrain.climb?`, climb grade ${climbGradeText(terrain.climb)}${heightText(terrain)}`:""}`;
+  if(terrain.kind==="fixedObstacle")return `${terrain.wall?`Arena ${ARENA_WALL_LABELS[terrain.wall]??terrain.wall}`:label}, ${terrain.dp} DP${terrain.wall&&!terrain.dm?"":`, DM ${terrain.dm??DEFAULT_OBSTACLE_DM}`}${terrain.breaches?.length?`, ${terrain.breaches.length} opening${terrain.breaches.length===1?"":"s"}`:""}${terrain.climb?`, climb grade ${climbGradeText(terrain.climb)}${heightText(terrain)}`:""}`;
   if(terrain.kind==="climb")return `Something to climb, ${climbGradeText(terrain.climb)}${heightText(terrain)}`;
   if(terrain.kind==="ramp")return `${label}, ${terrain.angle} degree incline`;
   if(terrain.kind==="banked")return `${label}${terrain.steep?", steep":""}, inside toward ${terrain.direction} degrees`;

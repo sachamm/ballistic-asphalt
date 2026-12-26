@@ -11,7 +11,7 @@ import {terrainFormData,describeTerrain,terrainFormValues} from "../module/sheet
 import {phaseKey} from "../module/services/gameplay.mjs";
 import {arenaWallRegions,wallBlocksSight,lowWallShields,tabletopScale} from "../module/services/scene-walls.mjs";
 import {blastFixedObstacles} from "../module/services/grenade-obstacles.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument,mergePath,gmNotices} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 
@@ -106,13 +106,12 @@ test("a crash doesn't lower an arena wall's DP: one hit of its DP is a breach, t
   assert.deepEqual(arenaWallCrash({damageGiven:80,dp:80}),{vehicleDamage:80,breach:true,breakThrough:false});
   assert.deepEqual(arenaWallCrash({damageGiven:200,dp:80}),{vehicleDamage:80,breach:true,breakThrough:true});
   assert.deepEqual(arenaWallHit({damage:79,dp:80}),{breach:false});assert.deepEqual(arenaWallHit({damage:80,dp:80}),{breach:true});
-  // No obstacle DM is needed: this command never breaks through a wall.
-  assert.equal(selectFixedObstacleCollision({type:"head-on"},{speed:40,wall:"heavy"}).obstacleDm,null);
+  assert.equal(selectFixedObstacleCollision({type:"head-on"},{speed:40,wall:"heavy"}).obstacleDm,1);
   assert.equal(selectFixedObstacleCollision({type:"head-on"},{speed:40}).obstacleDm,1,"a plain obstacle uses its own DM, 1 by default");
   const headOn=fixedObstacleCollision({type:"head-on",speed:40,weight:6000,dp:80,wall:"heavy",damageRoll:10});
   assert.deepEqual([headOn.vehicleDamage,headOn.objectDamage,headOn.remainingDp,headOn.destroyed,headOn.stopped,headOn.finalSpeed,headOn.breach],[10,0,80,false,true,0,false]);
   const hard=fixedObstacleCollision({type:"head-on",speed:40,weight:6000,dp:80,wall:"low",damageRoll:170});
-  assert.deepEqual([hard.vehicleDamage,hard.remainingDp,hard.destroyed,hard.stopped,hard.breach,hard.breakThrough],[80,80,false,true,true,true]);
+  assert.deepEqual([hard.vehicleDamage,hard.remainingDp,hard.destroyed,hard.stopped,hard.breach,hard.breakThrough,hard.finalSpeed,hard.hazard],[80,80,false,false,true,true,20,2]);
   const swipe=fixedObstacleCollision({type:"sideswipe",speed:40,weight:6000,dp:80,wall:"heavy",damageRoll:4});
   assert.deepEqual([swipe.slides,swipe.finalSpeed,swipe.remainingDp],[true,40,80]);
 });
@@ -279,14 +278,20 @@ test("a crash into an arena wall stops the car, damages it and leaves the wall's
   await command("next");assert.ok(car.system.armor.front.value<front,"the car takes the damage it gave");
 });
 
-test("a crash doing the wall's DP is reported as a breach, and twice its DP as a break-through; the wall stays",async()=>{
-  let {barrier,collide}=await crash({dp:6}),report=await collide({type:"head-on"});
-  assert.match(report,/takes 6 or more in one hit: a breach at that spot \(Classic p\. 36\)\. The GM marks the breach/);
-  assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:6,wall:"heavy"});
-  resetGameplay();({barrier,collide}=await crash({dp:3,kind:"low"}));report=await collide({type:"head-on"});
-  assert.match(report,/The low wall Outer wall takes 6 or more in one crash, enough for the two breaches a vehicle needs to break through \(Classic pp\. 22, 36\)\. The GM adjudicates/);
-  assert.match(report,/The vehicle stops/);
-  assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:3,wall:"low"});
+test("a ram saves one or two breaches and only a double breach carries on at temporary speed",async()=>{
+  let {car,barrier,collide}=await crash({dp:6}),report=await collide({type:"head-on"});
+  assert.match(report,/quarter-inch opening/);
+  assert.equal(car.system.speed,0);
+  assert.equal(terrainOf(barrier).dp,6);
+  assert.equal(terrainOf(barrier).breaches[0].width,25);
+  const sight=x=>wallBlocksSight({scene,level:"defaultLevel0000"},{x,y:550},{x,y:425});
+  assert.equal(sight(175),false);
+  assert.equal(sight(150),true);
+  resetGameplay();({car,barrier,collide}=await crash({dp:3,kind:"low"}));report=await collide({type:"head-on"});
+  assert.match(report,/The vehicle breaks through. Final speed 20 mph, D2 hazard/);
+  assert.equal(car.system.speed,20);
+  assert.equal(terrainOf(barrier).dp,3);
+  assert.equal(terrainOf(barrier).breaches[0].width,50);
 });
 
 // ---- Grenades. A grenadier (counter centre 1.25, 3.5 in) throws an impact grenade into the next square, at
@@ -377,17 +382,18 @@ test("the low-wall shield reads the pedestrian's own level and the caller's scal
   assert.equal(lowWallShields(scene,[],origin,pose,prone,{where:{scene,level:null,elevation:0},scale:100}),false);
 });
 
-test("a grenade blast replayed against a breached arena wall reports the breach to the GM once",async()=>{
-  canvas.scene=scene;const barrier=wall("heavy",rect(100,100,50,50),"Pit wall",3),notices=gmNotices();
+test("the grenade record and opening survive a retry together, leaving intact wall on either side",async()=>{
+  canvas.scene=scene;const barrier=wall("heavy",rect(100,100,100,20),"Pit wall",3);
   const grenade={id:"g1",type:"fragmentation",position:{x:1.25,y:0.75}};
-  assert.deepEqual(await blastFixedObstacles(grenade,scene,4,{scale:100}),["Pit wall: an arena wall, breached at that spot (the GM marks the breach)"]);
-  const count=()=>notices.filter(text=>/a breach at that spot/.test(text)).length;
-  assert.equal(count(),1);
-  assert.deepEqual(await blastFixedObstacles(grenade,scene,4,{scale:100}),["Pit wall: an arena wall, breached at that spot (the GM marks the breach) (this blast was already applied)"]);
-  assert.equal(count(),1,"no second notice");
-  assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:3,wall:"heavy"});
-  // A second grenade is a new hit, and a new breach.
-  await blastFixedObstacles({...grenade,id:"g2"},scene,4,{scale:100});assert.equal(count(),2);
+  const blast=()=>blastFixedObstacles(grenade,scene,4,{scale:100});
+  assert.match((await blast())[0],/quarter-inch breach/);
+  assert.match((await blast())[0],/already applied/);
+  assert.equal(terrainOf(barrier).breaches.length,1);
+  const blocked=x=>wallsOnLine(arenaWallRegions({scene}),{x,y:75},{x,y:150}).heavy.length>0;
+  assert.deepEqual([110,125,140].map(blocked),[true,false,true]);
+  await blastFixedObstacles({...grenade,id:"g2",position:{x:1.75,y:0.75}},scene,4,{scale:100});
+  assert.equal(terrainOf(barrier).breaches.length,2);
+  assert.deepEqual([125,150,175].map(blocked),[false,true,false]);
 });
 
 // The grenadier stands at (0.125, 4.125) in and throws up the scene at (0.375, 2.5).
@@ -413,7 +419,7 @@ for(const [label,kind,prone,hit] of [["no wall",null,false,true],["a low wall an
     assert.equal(saved.pending.filter(entry=>entry.personalBurst).length,hit?1:0);
   });
 
-test("a grenade blast leaves an arena wall's DP alone; a hit of its DP or more is reported to the GM as a breach",async()=>{
+test("a blast leaves the wall DP unchanged and saves an opening only at the threshold",async()=>{
   const thrown=async(dp,kind="low")=>{
     const g=onFoot("Grenadier",100,300);g.system.bodyArmor={value:100,max:100};canvas.scene=scene;
     const barrier=wall(kind,rect(100,400,75,75),"Pit wall",dp);
@@ -423,9 +429,9 @@ test("a grenade blast leaves an arena wall's DP alone; a hit of its DP or more i
   let {barrier,report}=await thrown(80);
   assert.match(report,/Pit wall: an arena wall, unharmed \(damage under its DP has no effect and isn't tracked\)/);
   assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:80,wall:"low"});
-  resetGameplay();const notices=gmNotices();({barrier,report}=await thrown(3));
-  assert.match(report,/Pit wall: an arena wall, breached at that spot \(the GM marks the breach\)/);
-  assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:3,wall:"low"});
-  resetGameplay();assert.match((await thrown(3,"heavy")).report,/Pit wall: an arena wall, breached at that spot/,"a heavy wall's own outline doesn't shield it");
-  assert.ok(notices.some(text=>/Pit wall: the \w+ grenade blast did 3 structural damage in one hit.*a breach at that spot/.test(text)),notices.join(" | "));
+  resetGameplay();({barrier,report}=await thrown(3));
+  assert.match(report,/Pit wall: an arena wall, quarter-inch breach/);
+  assert.equal(terrainOf(barrier).dp,3);
+  assert.equal(terrainOf(barrier).breaches.length,1);
+  resetGameplay();assert.match((await thrown(3,"heavy")).report,/Pit wall: an arena wall, quarter-inch breach/,"a heavy wall's own outline doesn't shield it");
 });

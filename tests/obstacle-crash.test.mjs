@@ -89,6 +89,35 @@ test("head-on into a wall that holds: the car stops at the wall and both take th
   assert.deepEqual(saved.collisionContacts.map(record=>[record.region,record.status]),[[barrier.id,"applied"]]);
 });
 
+test("a ram through an arena wall finishes its move and a later car can use the gap",async()=>{
+  const {car,counter,move}=await moving();
+  const barrier=region("Outer wall",{kind:"fixedObstacle",wall:"heavy",dp:3},0,440,600,20);
+  const front=car.system.armor.front.value,report=await move(1,owner);
+  assert.match(report,/breaks through/);
+  assert.match(report,/continues 0.6 in/);
+  assert.deepEqual([counter.x,counter.y,car.system.speed,car.system.armor.front.value],[150,400,20,front-3]);
+  assert.equal(terrainOf(barrier).breaches.length,1);
+  const retained=structuredClone(terrainOf(barrier));
+  resetGameplay();
+  const next=await moving();
+  region("Outer wall",retained,0,440,600,20);
+  assert.doesNotMatch(await next.move(1,owner),/collision|impact|contact/);
+  assert.equal(next.counter.y,400);
+  assert.equal(next.car.system.speed,40);
+});
+
+test("a second impact beyond a breach uses the reduced speed and ends at the next obstacle",async()=>{
+  const {car,counter,move}=await moving();
+  region("Outer wall",{kind:"fixedObstacle",wall:"heavy",dp:3},0,440,600,20);
+  const post=region("Post",{kind:"fixedObstacle",dp:20},0,400,600,20);
+  const report=await move(1,owner);
+  assert.match(report,/head-on with Post: 20 mph/);
+  assert.doesNotMatch(report,/not applied|collision tools/);
+  assert.equal(counter.y,420);
+  assert.equal(car.system.speed,0);
+  assert.ok(terrainOf(post).dp<20);
+});
+
 test("head-on through a post that breaks: the move ends where it stood and the car goes on slower",async()=>{
   const {car,counter,move}=await moving();
   const post=region("Post",{kind:"fixedObstacle",dp:2},160,440,30,20);

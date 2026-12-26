@@ -37,8 +37,8 @@
       <label for="{{ids.climbFeet}}">Height to climb (feet)</label>
       <input id="{{ids.climbFeet}}" type="number" name="climbFeet" min="0" step="any" value="{{view.values.climbFeet}}" aria-describedby="{{ids.problem}}"{{#unless view.show.fixedObstacle}} disabled{{/unless}}>
       <p class="hint">Climbing beside this object uses the grade and the height. Each success climbs 3.75 ft. Without a height, only a plain Climbing check works here. An arena wall takes neither.</p>
-      <p class="hint">A fixed object has DM 1 unless you choose another. It sets a vehicle's Temporary Speed after a head-on that destroys the object. An arena wall doesn't use it.</p>
-      <p class="hint">An arena wall has 80 DP unless you enter another value. Damage under its DP isn't tracked, a hit of its DP or more is reported as a breach, and pedestrians can't climb a heavy wall. A heavy wall blocks lines of fire; a low wall doesn't, but tires can't be targeted across it.</p>
+      <p class="hint">A fixed object has DM 1 unless you choose another. It sets the speed after a vehicle hits head-on and destroys the object or breaks through an arena wall.</p>
+      <p class="hint">An arena wall has 80 DP unless you enter another value. Damage under its DP isn't tracked, a hit of its DP or more opens a gap, and pedestrians can't climb a heavy wall. A heavy wall blocks lines of fire; a low wall doesn't, but tires can't be targeted across it.</p>
     </div>
     <div class="form-group" data-terrain-field="ramp"{{#unless view.show.ramp}} hidden{{/unless}}>
       <label for="{{ids.angle}}">Ramp angle (degrees)</label>

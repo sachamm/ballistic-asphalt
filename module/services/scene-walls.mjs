@@ -65,7 +65,7 @@ export function lowWallShields(scene,levels,origin,pose,system,{where={scene,lev
 export function arenaWallSegments(where,scale,{wall="heavy"}={}) {
   return arenaWallRegions(where).filter(region=>region.wall===wall).flatMap(region=>region.points.map((point,index,points)=>{
     const next=points[(index+1)%points.length];
-    return {id:`${region.id}:${index}`,region:region.id,name:region.name,a:{x:point.x/scale,y:point.y/scale},b:{x:next.x/scale,y:next.y/scale}};
+    return {id:`${region.id}:${region.section===undefined?"":region.section+":"}${index}`,region:region.id,name:region.name,a:{x:point.x/scale,y:point.y/scale},b:{x:next.x/scale,y:next.y/scale}};
   }));
 }
 
