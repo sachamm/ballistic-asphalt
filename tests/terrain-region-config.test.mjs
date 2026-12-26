@@ -393,3 +393,23 @@ test("an overlapping write that wins is reported as an overlap, and the next sav
   await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
   assert.equal(app.terrainError,"");assert.deepEqual(tag(creek),{kind:"debris"});
 });
+
+test("tagging an obstacle without a complete elevation range requires a positive height",async()=>{
+  for(const data of [{kind:"fixedObstacle",dp:20},{kind:"fixedObstacle",wall:"low",dp:80},{kind:"crashBarrier"}]) {
+    const doc=region("Wall"),view=values=>terrainRegionFormView({source:doc.source,isGM:true,values:{...data,...values}});
+    assert.equal(view({}).needsHeight,true);
+    assert.match(view({}).problem,/obstacle height/);
+    await assert.rejects(configureTerrainRegion(doc,data,gm),/obstacle height/);
+    assert.match(view({heightFeet:"0"}).problem,/positive/);
+    const draft=view({heightFeet:"8.5"});
+    assert.equal(draft.problem,"");
+    await configureTerrainRegion(doc,terrainFormData({kind:data.kind,...draft.values}),gm);
+    assert.deepEqual(tag(doc),{...data,heightFeet:8.5});
+    const snapshot=terrainTagRecord(doc);
+    doc.source.elevation={bottom:2,top:12};
+    await assert.rejects(configureTerrainRegion(doc,data,gm,{snapshot}),{message:TERRAIN_CHANGED});
+    assert.equal(view({}).needsHeight,false);
+    await configureTerrainRegion(doc,data,gm);
+    assert.deepEqual(tag(doc),data);
+  }
+});

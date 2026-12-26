@@ -1465,9 +1465,15 @@ A player's own move resolves it; no GM is needed. The GM's control stays for cor
 - P8. *A vehicle already recorded as touching the object is put back at the object and charged nothing* when its
   move drives at it again (p. 20).
 
+**Crash movement (#588, decided 2026-12-25 under Sacha's standing instruction).** Classic pp. 15–16, 20–22.
+The ground part of a crash move ends at the first fixed obstacle, arena wall or crash barrier it reaches.
+A roll still ignores road hazards. During a skid the impact uses the original travel direction and speed.
+After the skid the remaining distance uses the new direction and reduced speed. The collision hazard uses
+the speed at impact and competes with the saved follow-up crash in the usual way. Keep the lower of the
+speed left by the skid and that left by the collision. A scrape during a crash leaves the counter where it
+met the face, without turning it along the object.
+
 **Limits.**
-- Only ordinary moves do this on the ground. A crash result's own movement (a skid or roll along the ground) that
-  reaches an obstacle is still reported for the GM's collision control.
 - A maneuver's own control roll is made first, at the maneuver's speed. A vehicle that loses control in it, or on
   the way to the object, still has its crash resolved by the game (Sacha, 2026-12-25: prefer what the game can
   work out over leaving it to the GM); it is only not turned along the face, and its crash result moves it next.
@@ -1502,8 +1508,12 @@ have, a jump covers ground in proportion to the speed left, and a stopped vehicl
   carried through the air) is not turned along a face.* Its crash is resolved and its move ends at the object.
 - A3. *The impact uses the vehicle's speed over the ground*, as for any hit in the air; the height of the hit adds
   nothing.
-- A4. *An object with no saved height is still the GM's to decide*, as before: the game cannot tell whether it is
-  hit.
+- A4. *Use the Region's bottom and top when both are set and the top is higher.* For a fixed obstacle,
+  arena wall or crash barrier without that range, the GM enters its height in feet when tagging it
+  (`heightFeet` in the terrain flag, separate from climbing distance). Measure up from a saved bottom or
+  down from a lone top. With neither bound, measure from elevation zero. This is our reading for #589,
+  decided 2026-12-25 under Sacha's standing instruction. No standard object height is assumed.
+  A legacy tag with no usable height still needs a GM decision until edited. Damage preserves the height.
 - A5. *A vehicle that comes down inside an object's outline* (it was passing over a low wall when it dropped to the
   wall's height) is judged against the outline's nearest face, like any other contact.
 
@@ -2206,7 +2216,7 @@ changed:
 
 Left to the GM, with a message: every crossing on the path of a jump whose
 record was saved after a hit but before its arc was kept; a solid
-Region with no saved bottom or top elevation, whose height is unknown; a person in
+Region with neither a usable elevation range nor a saved height (older obstacle tags or rubble); a person in
 cover; a drop the edge rules already leave to the GM (corners the rules do
 not name together, or edges of different heights); a vault saved before its
 inches were kept.
