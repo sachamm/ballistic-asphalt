@@ -114,7 +114,7 @@ function weaponLoaded(system,items,item,mobile) {
   const data=item.system;
   if(data.personal||data.location==="cargo"||data.durability.value<=0||data.targetingLaser||(DROPPED_KINDS.includes(data.kind)&&!mobile))return false;
   if(data.onSidecar&&!(system.design?.sidecar&&system.sidecar?.attached))return false;
-  try{requireWeaponMount(items,data);}catch(error){if(!/^Raise/.test(error.message))return false;}
+  try{requireWeaponMount(items,data,system);}catch(error){if(!/^Raise/.test(error.message))return false;}
   try{return data.kind==="laser"?beamPowerWorking(items)&&system.power.value>=shotPower(data):ammunitionSupply(data).ammunition.value>0&&!drawRefusal(items,system,data);}catch{return false;}
 }
 // Sides come from the counters' dispositions, once some counters differ. When all are alike, everyone is on their own.

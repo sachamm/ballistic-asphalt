@@ -92,6 +92,7 @@ import {armorReplacementPlan} from "../rules/armor-replacement.mjs";
 import {repairablePartArmorTargets} from "../rules/part-armor-repair.mjs";
 import {mechanicRefusal,refitRefusal} from "../rules/refit-access.mjs";
 import {engineModChangeRequest,armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest,suspensionUpgradeRequest} from "../services/purchases.mjs";
+import {turretFrame,sidecarName,SIDECAR_TURRET_SOURCE} from "../rules/sidecar-turrets.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS} from "../rules/cycles-trikes.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {mixedLoadContext} from "./mixed-load-view.mjs";
@@ -221,6 +222,7 @@ const equipmentGroups = [
 const TRUCK_GROUP_ORDER=["front","left","right","top","underbody","cabBack","bedFront","leftBack","rightBack","topBack","underbodyBack","rear"];
 const vehicleGroups = document => {
   const groups = groupsByType.vehicle, design = document.system?.design;
+  if(design?.sidecar)return [...groups,...FACINGS.map(side=>({label:"Sidecar "+side,rows:armorRows(side,"sidecarArmor")}))];
   if (!isLongBody(design?.body)) return groups;
   const first = groups.findIndex(group => group.label === "BA.Armor.front");
   if (isTruckBody(design?.body)) {
@@ -925,6 +927,7 @@ function recordSheet(Base) {
       const helps=[...this.element?.querySelectorAll("[data-purchase-unavailable]")??[]];
       if(!helps.length)return;
       const document=this.document,selection=Object.fromEntries(Object.entries(PURCHASE_INPUTS).map(([key,input])=>[key,this._input(input)]));
+      selection.sidecar=this._checked("purchaseSidecar");
       const texts=purchaseAvailabilityText({vehicle:document,user:game.user,state:encounter(),selection,actors:game.actors,resolveUuid:uuid=>foundry.utils.fromUuidSync(uuid),designFor:items=>designFor(document,items),accessoryPart:payload=>accessoryPurchasePart(document,payload),accessoryQuote:part=>accessoryPurchaseQuote(document,part)});
       for(const help of helps) {
         const kind=help.dataset.purchaseUnavailable,text=texts[kind]??"",button=this.element.querySelector(`[data-action="${PURCHASE_ACTIONS[kind]}"]`);
@@ -939,7 +942,7 @@ function recordSheet(Base) {
       if(!this.element?.querySelector("[data-purchase-unavailable]"))return;
       this._refreshPurchaseAvailability();
       const refresh=()=>this._refreshPurchaseAvailability();
-      for(const key of [...Object.values(PURCHASE_INPUTS),"equipmentSearch","equipmentType"])for(const input of this.element.querySelectorAll(`[data-input="${key}"]`)){input.addEventListener("input",refresh,options);input.addEventListener("change",refresh,options);}
+      for(const key of [...Object.values(PURCHASE_INPUTS),"purchaseSidecar","equipmentSearch","equipmentType"])for(const input of this.element.querySelectorAll(`[data-input="${key}"]`)){input.addEventListener("input",refresh,options);input.addEventListener("change",refresh,options);}
       // Records outside this sheet (the mechanic) can change without a render.
       for(const action of Object.values(PURCHASE_ACTIONS))this.element.querySelector(`[data-action="${action}"]`)?.addEventListener("focus",refresh,options);
     }
@@ -2354,6 +2357,10 @@ function recordSheet(Base) {
           ...(truckChoices?[{name:"bed",label:"Load bed",locked:Boolean(document.system.originalConstruction?.chassis||document.system.initialized),options:truckChoices.bed.map(value=>({value,label:value===""?"bare cab (no bed)":(TRUCK_BED_NAMES[value]??value),selected:value===(document.system.design.bed??"")}))}]:[]),
           {name:"chassis",label:"Chassis",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(oversizedChoices?oversizedChoices.chassis:["light","standard","heavy","extraHeavy"],document.system.design.chassis)},
           {name:"suspension",label:"Suspension",locked:Boolean(document.system.originalConstruction?.suspension),options:choiceOptions(oversizedChoices?oversizedChoices.suspension:["light","improved","heavy","offroad"],document.system.design.suspension).map(option=>oversizedChoices&&option.value==="heavy"?{...option,label:"included with the body"}:option)},
+          ...(vehicleFamily(document.system.design.body)==="cycle"?[
+            {name:"sidecar",label:"Sidecar frame",locked:Boolean(document.system.initialized),options:[{value:"",label:"None",selected:!document.system.design.sidecar},...frameOptions(document.system.design.sidecar)]},
+            {name:"sidecarSide",label:"Sidecar side",locked:Boolean(document.system.initialized),options:choiceOptions(["right","left"],document.system.design.sidecarSide||"right")}
+          ]:[]),
           // Fixed once built; a design whose side differs from the built one can only be set back.
           ...(vehicleFamily(document.system.design.body)==="cycle"?[]:[{name:"driverSide",label:"Driver's seat",locked:Boolean(document.system.initialized||document.system.originalConstruction?.chassis)&&builtDriverSide(document.system.design)===fixedDriverSide(document.system.design,document.system.originalConstruction),options:choiceOptions(["left","right"],document.system.design.driverSide||"left")}]),
           {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:(oversizedChoices?choiceOptions(oversizedChoices.plant.filter(key=>!isTruckEngine(key)||gasAllowed||key===document.system.design.plant),document.system.design.plant):[...choiceOptions([...Object.keys(PLANTS),...(isTruckPlant(document.system.design.plant)||isTruckEngine(document.system.design.plant)?[document.system.design.plant]:[])],document.system.design.plant),...Object.keys(GAS_ENGINES).filter(key=>gasAllowed||key===document.system.design.plant).map(key=>({value:key,label:gasEngineName(key),selected:key===document.system.design.plant}))]).map(option=>isTruckPlant(option.value)||isTruckEngine(option.value)?{...option,label:`${TRUCK_PLANT_NAMES[option.value]??gasEngineName(option.value)}${oversizedChoices?"":" (for a bus)"}`}:{...option,label:`${Object.hasOwn(PLANTS,option.value)?plantChoiceLabel(option.value):isGasEngine(option.value)?gasEngineName(option.value):option.label}${oversizedChoices?" (not for this vehicle)":""}`})},
@@ -2388,7 +2395,7 @@ function recordSheet(Base) {
         purchaseMounts:vehicle?vehiclePurchaseMounts(document.system.design.body,document.system.design.bed).map(value=>({value,label:value==="turret"?"Turret":value===BACK_TURRET?"Back turret":(text=>text[0].toUpperCase()+text.slice(1))(isCorner(value)?cornerLabel(value):placeLabel(value,document.system.design.body))})):[],
         design:vehicle?document.system.design:null,
         weapon:document.documentName==="Item"&&document.type==="weapon"&&!personalItem, resourcesLocked:state.active&&!game.user.isGM||partStatsLocked(document,game.user),partStatsLocked:partStatsLocked(document,game.user),
-        itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst","disposable","infrared","rocketPod"].map(name=>({name,checked:document.system[name]})):[]
+        itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst","disposable","infrared","rocketPod","onSidecar"].map(name=>({name,label:name==="onSidecar"?"Mount on sidecar":name,checked:document.system[name]})):[]
       };
     }
   };
@@ -2431,12 +2438,17 @@ function sidecarRemovalOffer(actor) {
 function sidecarFrameQuoteText(actor,request) {
   try {
     const {quote}=sidecarFrameRequest(actor,request);
-    return `$${quote.total}: frame with its suspension and wheel $${quote.base}, retrofit $${quote.surcharge}${quote.originalMatch?" (it refills the cycle's original sidecar fitting)":""}; Easy installation. It arrives with no armor or mounted parts.`;
+    return `$${quote.total}: frame with its suspension and wheel $${quote.base}, retrofit $${quote.surcharge}${quote.originalMatch?" (it refills the cycle's original sidecar fitting)":""}; Easy installation. ${quote.framePrice?"Includes one armor point on each face except the top.":"It arrives with no armor or mounted parts."}`;
   } catch(error) {return error.message;}
+}
+function frameOptions(current) {
+  const enabled=worldPublications().has(SIDECAR_TURRET_SOURCE.publication);
+  return Object.keys(SIDECAR_FRAMES).filter(key=>enabled||!turretFrame(key)||key===current)
+    .map(value=>({value,label:sidecarName(value).replace(/^./,c=>c.toUpperCase()),selected:value===current}));
 }
 function sidecarFrameOffer(actor) {
   return {
-    frames:Object.keys(SIDECAR_FRAMES).map(value=>({value,label:value==="heavySidecar"?"Heavy":"Light"})),
+    frames:frameOptions(),
     suspensions:Object.keys(SIDECAR_SUSPENSIONS).map(value=>({value,label:value})),
     armorTypes:Object.keys(ARMOR).map(value=>({value,label:value})),
     quote:sidecarFrameQuoteText(actor,{frame:Object.keys(SIDECAR_FRAMES)[0]})
