@@ -66,12 +66,9 @@ test("build, couple/uncouple, HC 0->1, linked follow, guard D3 cap, 2.5 mph pivo
   const alice=trucker("Alice"),tractor=makeTractor("Big Rig",alice,{fifthWheelGuard:5}),semi=makeSemi("Box 40",alice,"semiVan",{kingpin:"quickRelease",emergencyPlate:true}),car=vehicle("Sedan",alice);
   game.actors.push(alice,tractor,semi,car);
   await command("build",tractor);await command("build",semi);
+  // Cross-family, coupling, HC 0->1, linked follow, guard D3 cap, 2.5 mph pivot & GM repair.
   assert.equal(semi.items.some(i=>i.system.kind==="plant"),false);
-  assert.equal(tractor.system.handlingClass,0);
-  assert.equal(tractor.system.tow.fifthWheelDP,FIFTH_WHEEL_DP);
-  assert.equal(tractor.system.tow.fifthWheelGuard,5);
-  assert.equal(semi.system.tow.landingLegDP,LANDING_LEG_DP);
-  assert.equal(semi.system.tow.emergencyPlateDP,EMERGENCY_PLATE.dp);
+  assert.deepEqual([tractor.system.handlingClass,tractor.system.tow.fifthWheelDP,tractor.system.tow.fifthWheelGuard,semi.system.tow.landingLegDP,semi.system.tow.emergencyPlateDP],[0,FIFTH_WHEEL_DP,5,LANDING_LEG_DP,EMERGENCY_PLATE.dp]);
   await assert.rejects(()=>command("coupleTrailer",tractor,{trailerUuid:car.uuid}),/40-foot trailer/);
   car.system.design.hitch="heavy";
   await assert.rejects(()=>command("coupleTrailer",car,{trailerUuid:semi.uuid}),/fifth wheel/);
@@ -109,6 +106,7 @@ test("releaseTrailer kingpins, emergency plate vs full trailer loose resolution 
   game.actors.push(alice,bob,tractor,stdSemi,plateSemi,fullTr,targetCar);
   for(const a of [tractor,stdSemi,plateSemi,fullTr])await command("build",a);
   const tTok=token(tractor,300,300,0),sTok=token(stdSemi,300,450,0),pTok=token(plateSemi,500,450,0),tgtTok=token(targetCar,300,650,0);
+  const skipAll=async(...list)=>{for(const a of list)await command("skipMovement",a);};
   await command("coupleTrailer",tractor,{trailerUuid:stdSemi.uuid});await command("start");
   await assert.rejects(()=>command("releaseTrailer",tractor,{person:alice.id}),/explosive or quick-release kingpin/);
   await command("end");await command("coupleTrailer",tractor,{uncouple:true});
@@ -116,16 +114,15 @@ test("releaseTrailer kingpins, emergency plate vs full trailer loose resolution 
   await tractor.update({"system.speed":40,"system.turnState.turnStartSpeed":40});await plateSemi.update({"system.speed":40});
   queueRolls(6,2,1);
   assert.match(await command("releaseTrailer",tractor,{person:alice.id}),/drops onto its emergency plate/);
-  assert.equal(plateSemi.system.tow.emergencyPlateDeployed,true);assert.equal(plateSemi.system.tow.kingpinBroken,false);
-  await command("skipMovement",tractor);await command("skipMovement",plateSemi);
-  await plateSemi.update({"system.turnState.crash":null,"system.turnState.firePenalty":0});
+  assert.deepEqual([plateSemi.system.tow.emergencyPlateDeployed,plateSemi.system.tow.kingpinBroken],[true,false]);
+  await skipAll(tractor,plateSemi);await plateSemi.update({"system.turnState.crash":null,"system.turnState.firePenalty":0});
   await assert.rejects(()=>command("attack",plateSemi,{itemId:gunIds[plateSemi.name],person:bob.id,tokenUuid:pTok.uuid,targetUuid:tgtTok.uuid}),/moving loose semi-trailer cannot fire/i);
   const ub0=plateSemi.system.armor.underbody.value;
-  for(let i=0;i<5;i++){await command("skipMovement",tractor);await command("skipMovement",plateSemi);await phases(1);}
-  assert.equal(plateSemi.system.speed,10);assert.equal(plateSemi.system.armor.underbody.value,ub0);
+  for(let i=0;i<5;i++){await skipAll(tractor,plateSemi);await phases(1);}
+  assert.deepEqual([plateSemi.system.speed,plateSemi.system.armor.underbody.value],[10,ub0]);
   queueRolls(3,4,2);
   assert.match(await command("damageFifthWheel",plateSemi,{target:"emergencyPlate",amount:8}),/plate destroyed.*plate fails at 10 mph/i);
-  assert.equal(plateSemi.system.tow.emergencyPlateBroken,true);assert.equal(plateSemi.system.tow.kingpinBroken,true);assert.ok(plateSemi.system.armor.underbody.value<ub0);
+  assert.deepEqual([plateSemi.system.tow.emergencyPlateBroken,plateSemi.system.tow.kingpinBroken],[true,true]);assert.ok(plateSemi.system.armor.underbody.value<ub0);
   await command("end");
   alice.system.lastFired="";await plateSemi.update({"system.speed":0,"system.tow.loose":false});
   await command("coupleTrailer",tractor,{trailerUuid:fullTr.uuid});
@@ -133,14 +130,13 @@ test("releaseTrailer kingpins, emergency plate vs full trailer loose resolution 
   await tractor.update({"system.speed":30,"system.turnState.turnStartSpeed":30});await fullTr.update({"system.speed":30});
   queueRolls(6);
   assert.match(await command("releaseTrailer",tractor,{person:alice.id}),/full trailer.*rolls free.*slows 5 mph\/turn/i);
-  assert.equal(fullTr.system.tow.kingpinBroken,true);assert.equal(fullTr.system.tow.loose,true);
+  assert.deepEqual([fullTr.system.tow.kingpinBroken,fullTr.system.tow.loose],[true,true]);
   await assert.rejects(()=>command("damageFifthWheel",fullTr,{target:"landingLegs",amount:2}),/full trailer/);
-  await command("skipMovement",tractor);await command("skipMovement",fullTr);await targetCar.update({"system.speed":0});
+  await skipAll(tractor,fullTr);await targetCar.update({"system.speed":0});
   queueRolls(10,3);
   assert.match(await command("attack",fullTr,{itemId:gunIds[fullTr.name],person:bob.id,tokenUuid:fTok.uuid,targetUuid:tgtTok.uuid}),/MG/);
-  for(let i=0;i<5;i++){await command("skipMovement",tractor);await command("skipMovement",fullTr);await phases(1);}
-  assert.equal(fullTr.system.speed,25);await command("end");
-  assert.ok(tTok&&sTok);
+  for(let i=0;i<5;i++){await skipAll(tractor,fullTr);await phases(1);}
+  assert.equal(fullTr.system.speed,25);await command("end");assert.ok(tTok&&sTok);
 });
 
 test("retractable windjammer (5 phases), assault ramp drop/close & rampCargo",async()=>{
