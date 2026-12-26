@@ -703,7 +703,7 @@ export async function loadGrenadeLauncher(actor,payload,state,user,{designFor,re
   // Pay and record before loading, so an interruption leaves a paid load to
   // complete rather than free grenades.
   if(paid)await applyFundsTransaction(actor,{delta:-plan.addedCost,kind:"loadGrenadeLauncher",label:weapon.name,insufficient},{
-    "system.service.log":[...(actor.system.service?.log??[]),{operation:"loadGrenadeLauncher",item:weapon.name,magazineId:plan.feedId,rounds:plan.addedRounds,cost:plan.addedCost}]
+    "system.service.log":[...(actor.system.service?.log??[]),{operation:"loadGrenadeLauncher",target:weapon.name,item:weapon.name,magazineId:plan.feedId,rounds:plan.addedRounds,cost:plan.addedCost,minutes:0,success:true}]
   });
   // The load is one update of the vehicle (the launcher is its Item), read back (#35). The payment above is already saved.
   const same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);

@@ -28,6 +28,7 @@ NOT_WEAPON_USE.add("linkComputerGunner");NOT_WEAPON_USE.add("orderComputerGunner
 // Pit crews and pit stops (#28).
 NOT_WEAPON_USE.add("pitCrew");NOT_WEAPON_USE.add("pitStop");NOT_WEAPON_USE.add("raceAward");
 NOT_WEAPON_USE.add("changeTireType");
+NOT_WEAPON_USE.add("changeEngineMod");
 // Someone takes over from a driver who is out (Classic p. 30).
 NOT_WEAPON_USE.add("takeControl");NOT_WEAPON_USE.add("changeDriver");
 // A fallen cycle is picked up, or the work stopped (Classic p. 45; #15).
