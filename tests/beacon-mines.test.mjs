@@ -5,7 +5,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {zoneEffect,fieldLoad} from "../module/rules/hazards.mjs";
-import {BEACON_SOURCE,BEACON_REACH,BEACON_DIVERT_ROLL,BEACON_DISPERSAL,isBeaconField,beaconDiverts,beaconApproach,beaconsPassed,beaconTally} from "../module/rules/beacon-mines.mjs";
+import {BEACON_SOURCE,BEACON_REACH,BEACON_DIVERT_ROLL,BEACON_DISPERSAL,isBeaconField,beaconDiverts,beaconApproach,beaconsPassed,beaconTally,beaconLaidOff,beaconSwitchedOff,beaconLive} from "../module/rules/beacon-mines.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {encounter} from "../module/services/gameplay.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command,phases,roadDrawing} from "./support/gameplay-fixture.mjs";
@@ -14,7 +14,7 @@ const BOOK="compendium-2e-1990",ID="ballistic-asphalt";
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
 // Scripts the next 1d6 and 2d6 results; the rest show the fixture's 3s.
 const script=({ones=[],twos=[]}={})=>{const Base=Roll;globalThis.Roll=class extends Base{async evaluate(){await super.evaluate();const list=this.formula==="1d6"?ones:this.formula==="2d6"?twos:null;if(list?.length){const value=list.shift();this.total=value;const results=this.dice[0].results;if(results.length===1)results[0].result=value;else{results[0].result=Math.floor(value/2);results[1].result=Math.ceil(value/2);}}return this;}};};
-const beacon=(x,y)=>roadDrawing({x,y,rotation:0,shape:{width:50,height:50},flags:{[ID]:{hazard:{kind:"mine",load:"beacon",checked:[]}}}});
+const beacon=(x,y,extra={})=>roadDrawing({x,y,rotation:0,shape:{width:50,height:50},flags:{[ID]:{hazard:{kind:"mine",load:"beacon",checked:[],...extra}}}});
 const beacons=()=>scene.drawings.filter(drawing=>isBeaconField(drawing.getFlag(ID,"hazard")));
 const added=async(actor,preset)=>{await command("preset",actor,{preset});return actor.items.at(-1);};
 beforeEach(resetGameplay);
@@ -59,16 +59,18 @@ test("in play the mine layer lays a beacon field, and a car crosses one unharmed
 
 // Shooter at x 400-450, y 1200-1300 fires two guided rockets, with their beam, at a target 4 inches ahead.
 // The beacon field is 1 inch to the right of their line.
-async function volley(field=true) {
+async function volley(field=true,{off=false,walker=false}={}) {
   const p=driver("Gunner"),q=driver("Target pilot"),a=vehicle("Shooter",p),b=vehicle("Target",q);game.actors.push(p,q,a,b);allow();
   await a.createEmbeddedDocuments("Item",[{name:"Plant",type:"component",system:{kind:"plant",location:"frontPlant",durability:{value:10,max:10}}}]);
   const beam=await added(a,"targetingLaser"),first=await added(a,"mediumRocket"),second=await added(a,"mediumRocket"),link=await added(a,"weaponLink");
   for(const item of [beam,first,second])await command("configureLaserGuidance",a,{itemId:item.id,guided:true});
   await command("configureLink",a,{itemId:link.id,members:[first.id,second.id,beam.id]});
   const source=token(a,400,1200,0),target=token(b,400,800,180);canvas.scene=scene;
-  if(field)beacon(500,1000);
+  if(field)beacon(500,1000,off?{beaconOff:true}:{});
+  // Someone on foot beside the field, 1 inch from the rockets' line.
+  const w=walker?driver("Walker"):null;if(w){w.system.pedestrian={pace:"stationary"};game.actors.push(w);token(w,560,1000,0);}
   await command("start");
-  return {a,b,fire:async()=>String(await command("attack",a,{itemId:link.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:0,aimedWeaponId:beam.id}))};
+  return {a,b,w,fire:async()=>String(await command("attack",a,{itemId:link.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:0,aimedWeaponId:beam.id}))};
 }
 
 test("in play a guided rocket is drawn off on a 1 or 2 and hits the beacon mines; 5 points disperse them",async()=>{
@@ -136,14 +138,79 @@ test("in play a missile the field does not draw off flies on and is not rolled f
   assert.equal(encounter().missiles.length,1,"its one die for this field was already rolled");
 });
 
-test("in play a beacon field cannot be set off by remote control",async()=>{
+// Sacha, 2026-12-25: a rocket drawn off bursts at the field, and beacon mines can be switched on by radio.
+test("in play a rocket drawn off bursts at the beacon mines, on someone on foot beside them",async()=>{
+  const f=await volley(true,{walker:true});
+  // Beam 8; rocket 4, drawn off on a 1, 2 damage to the mines, its burst 5 on the walker; rocket 4, not drawn off, 3.
+  script({twos:[8,4,2,4,3],ones:[1,5,6]});
+  const report=await f.fire();
+  assert.match(report,/One rocket is drawn off by beacon mines \(1d6 = 1, 2 damage to them\)\./);
+  assert.match(report,/at the beacon mines, Walker: burst 1d6 \[5\] = 5/);
+  assert.equal(beacons().length,1,"2 points do not disperse it");
+  await phases(5);
+  assert.equal(f.w.system.health.value,-2,"the walker, at 3, took the 5 points");
+  assert.equal(f.b.system.armor.front.value,17,"the second rocket reached the target");
+});
+
+test("in play a rocket that is not drawn off does not burst at the field",async()=>{
+  const f=await volley(true,{walker:true});
+  script({twos:[8,4,3,4,3],ones:[5,6]});
+  const report=await f.fire();
+  assert.doesNotMatch(report,/drawn off/);assert.doesNotMatch(report,/Walker/);
+  await phases(5);assert.equal(f.w.system.health.value,3);
+});
+
+test("beacon mines from a layer with remote control only are laid switched off; any other layer lays them working",()=>{
+  assert.deepEqual([beaconLaidOff("beacon","remote"),beaconLaidOff("beacon","dual"),beaconLaidOff("beacon","contact"),beaconLaidOff("beacon",undefined),beaconLaidOff("napalm","remote"),beaconLaidOff(undefined,"remote")],[true,false,false,false,false,false]);
+  const off={kind:"mine",load:"beacon",beaconOff:true},on={kind:"mine",load:"beacon",beaconOff:false},old={kind:"mine",load:"beacon"};
+  assert.deepEqual([off,on,old].map(beaconSwitchedOff),[true,false,false]);
+  assert.deepEqual([off,on,old].map(beaconLive),[false,true,true],"a field laid before this, with no mark, is working");
+  assert.deepEqual([beaconLive({kind:"mine",beaconOff:true}),beaconSwitchedOff({kind:"mine",beaconOff:true}),beaconLive(undefined)],[false,false,false],"only beacon mines");
+  // The layer with remote control is sold holding them at the same price; the dual layer is not.
+  const data=PRESETS.remoteMineBeaconMines.system;
+  assert.deepEqual(sourceOf(PRESETS.remoteMineBeaconMines),BEACON_SOURCE);
+  assert.deepEqual([data.mineTrigger,data.fieldLoad,data.ammoCost,data.ammoWeight,data.cost,data.weight],["remote","beacon",200,5,PRESETS.remoteMine.system.cost,PRESETS.remoteMine.system.weight]);
+  assert.equal(PRESETS.dualMineBeaconMines,undefined);
+});
+
+test("in play a switched-off beacon field draws nothing",async()=>{
+  const f=await volley(true,{off:true});script({twos:[8,4,3,4,3],ones:[1,1]});
+  const report=await f.fire();
+  assert.doesNotMatch(report,/drawn off/);
+  await phases(5);assert.equal(f.b.system.armor.front.value,14,"both rockets reached the target");
+});
+
+test("in play the remote layer lays beacon mines switched off, and its vehicle switches them on by radio as a firing action",async()=>{
   allow();
-  const p=driver("Layer driver"),a=vehicle("Layer",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
-  await command("build",a);const layer=await added(a,"remoteMine");layer.system.fieldLoad="beacon";
+  const p=driver("Layer driver"),g=driver("Gunner"),a=vehicle("Layer",p);a.system.crew.gunner=g.id;game.actors.push(p,g,a);const t=token(a,0,400,0);canvas.scene=scene;
+  await command("build",a);const layer=await added(a,"remoteMineBeaconMines");
+  await command("start");await command("attack",a,{tokenUuid:t.uuid,itemId:layer.id,person:p.id});
+  const drawing=beacons()[0],field=()=>drawing.getFlag(ID,"hazard");
+  assert.equal(field().beaconOff,true);assert.equal(beaconLive(field()),false);
+  // The layer's firing action is spent this turn; someone else at the controls can switch them on at once.
+  await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/already used this turn's firing action/);
+  assert.equal(field().beaconOff,true);
+  await phases(5);
+  const report=String(await command("detonateMines",a,{fieldId:drawing.id,person:p.id}));
+  assert.match(report,/switched on the beacon mine field by radio/);
+  assert.equal(field().beaconOff,false);assert.equal(beaconLive(field()),true);assert.equal(beacons().length,1,"the counter stays");
+  assert.equal(encounter().pending?.length??0,0,"nothing is damaged");
+  await phases(5);
+  await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/already working/);
+});
+
+test("in play another vehicle cannot switch them on, and beacon mines laid working have nothing to switch",async()=>{
+  allow();
+  const p=driver("Layer driver"),q=driver("Other driver"),a=vehicle("Layer",p),b=vehicle("Other",q);game.actors.push(p,q,a,b);const t=token(a,0,400,0);token(b,300,400,0);canvas.scene=scene;
+  await command("build",a);await command("build",b);const layer=await added(a,"remoteMineBeaconMines");
   await command("start");await command("attack",a,{tokenUuid:t.uuid,itemId:layer.id,person:p.id});
   const drawing=beacons()[0];
+  await assert.rejects(command("detonateMines",b,{fieldId:drawing.id,person:q.id}),/Only the vehicle that laid/);
+  assert.equal(drawing.getFlag(ID,"hazard").beaconOff,true);
+  // A field laid working by a remote layer, as one saved before this could be: nothing to switch, nothing removed.
+  await drawing.setFlag(ID,"hazard",{...drawing.getFlag(ID,"hazard"),beaconOff:undefined});
   await phases(5);
-  await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/nothing to set off/);
+  await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/already working/);
   assert.equal(beacons().length,1);
 });
 

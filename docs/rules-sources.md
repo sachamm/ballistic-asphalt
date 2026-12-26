@@ -10990,7 +10990,8 @@ Tests: `tests/field-guns.test.mjs`.
 ## Beacon mines, December 25, 2026 (Issue #27)
 
 Source: Compendium, second edition (1990), p. 80. Hidden in a world until its GM allows the publication. Entered
-as the underbody mine layer sold holding them: $200 and 5 lb a mine.
+as the underbody mine layer sold holding them: $200 and 5 lb a mine. The same layer with remote control is sold
+holding them too, at the same price (`remoteMineBeaconMines`): Classic p. 32 prices remote-only mines as plain ones.
 
 **The rule.** The load is `beacon` on the weapon and on the field it lays. The field harms nothing that crosses it
 and is never used up by a crossing. Helpers are in `module/rules/beacon-mines.mjs`.
@@ -11000,7 +11001,11 @@ and is never used up by a crossing. Helpers are in `module/rules/beacon-mines.mj
   at the field.
 - A laser-guided rocket whose beam is on its target rolls the same die for each live beacon field within 3 inches
   of its straight flight from the firer to the target, nearest the firer first. On a 1 or 2 it hits those mines
-  and not its target.
+  and not its target. A rocket with a burst then bursts at the field: one die on each exposed person on foot
+  within its burst radius of the counter, queued for the end of the phase with the volley's other damage.
+- Beacon mines from the layer with remote control only are laid switched off and draw nothing. The vehicle that
+  laid them switches them on by radio with the command that sets off remote mines. It is a firing action, rolls
+  nothing, and leaves the counter where it is. Once on, they stay on.
 - The damage each field takes is kept in the encounter. A field that has taken 5 points or more is dispersed: it is
   recorded as gone and its counter is removed once that is saved.
 
@@ -11014,12 +11019,31 @@ and is never used up by a crossing. Helpers are in `module/rules/beacon-mines.mj
 - "Any hit (or multiple hits)" is read as hits adding up across the encounter.
 - Rockets of one volley fly together: each is rolled against every field that was live when the volley was aimed,
   even one an earlier rocket of the same volley disperses.
-- Beacon mines are active from the moment they are laid. The page also allows switching them on by radio; that is
-  not built, and the remote-control command refuses a beacon field so that it is not removed by mistake.
-- Only the plain mine layer is sold with them, as the page's price is for its 5 lb mine.
+- Only the plain mine layer, with or without remote control, is sold with them, as the page's price is for its
+  5 lb mine.
+
+**Ruled by Sacha, 2026-12-25.** Asked about switching beacon mines on by radio and about the burst of a rocket
+drawn off to the field: yes to both. Both are built as described above. The other decisions listed here were
+confirmed the same day.
+
+**Our readings of the ruling, marked for Sacha.** The page says only that the mines are switched on when dropped
+or by radio.
+- Which it is goes by the layer: the plain layer and the dual-trigger layer lay them working; the layer with remote
+  control only lays them switched off. There is no choice at the moment of laying.
+- Switching on is a firing action for whoever does it, as setting off remote mines is (Classic p. 32).
+- Radio switches them on, never off again.
+- Only the vehicle that laid them can switch them on, and only in the encounter in which they were laid, as for
+  remote mines.
+- A working beacon field given to the remote command is refused and left alone.
+- The drawn-off rocket's burst reaches people on foot as any burst does. It adds nothing to the mines' damage
+  beyond the rocket's own hit.
+
+**Saved worlds.** A beacon field already on a scene carries no switched-off mark and is read as working, as
+before, whichever layer laid it; nothing is rewritten. Only beacon mines laid by a remote-only layer from now on
+start switched off (`beaconOff` on the field). Before this, no catalogue entry sold a remote layer with beacon
+mines.
 
 **Not built.**
-- The burst of a drawn-off rocket at the field (a drawn-off missile's burst is resolved).
 - Shooting at a beacon field with other weapons: fields cannot be aimed at.
 - Mixed loads and the mine thrower, as for the other mine loads.
 

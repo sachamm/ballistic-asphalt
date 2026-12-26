@@ -2,6 +2,12 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Beacon mines (Compendium, 1990, p. 80), as Sacha ruled on 2026-12-25: a
+  guided rocket drawn off to the mines now bursts there, on people on foot
+  within its burst. The mine layer with remote control can be bought holding
+  beacon mines; it lays them switched off, and its vehicle switches them on
+  by radio as a firing action. Beacon fields already laid stay working.
+
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.
