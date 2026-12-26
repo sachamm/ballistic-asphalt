@@ -140,7 +140,7 @@ import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,re
 import {cycleBalance,cycleDown,fallenRecord,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
 import {walkCycle} from "./walk-cycle.mjs";
 import {climb,dropKnockedOut,noteKnockedOut} from "./climbing.mjs";
-import {climbedFeet,climbRange,fieldReachesClimber,inWayOfClimb,lowestPoint,reachTo} from "./climb-height.mjs";
+import {climbedFeet,climbRange,fieldGround,fieldReachesClimber,inWayOfClimb,lowestPoint,reachTo} from "./climb-height.mjs";
 import {boardingAction,stopPickUp,finishBoarding,finishIgnition,jumpFromVehicle,linkedFoot} from "./boarding.mjs";
 import {openDoorDamage} from "../rules/boarding.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
@@ -834,7 +834,7 @@ function roadZones(scene,scale,state=encounter(),{token}={}) {
   const level=token?levelOf(token):undefined;
   return (scene.drawings?.contents??[]).flatMap(drawing=>{
     const raw=drawing.getFlag(ID,"hazard"),data=raw&&hazardState(raw,state),levels=Array.from(drawing.levels??[]);
-    if(data&&token&&!(fieldReachesLevel(levels,level)&&fieldReachesClimber(token,data.kind)))return [];
+    if(data&&token&&!(fieldReachesLevel(levels,level)&&fieldReachesClimber(token,data.kind,levels)))return [];
     return data?[{drawing,data,levels,pose:{x:(drawing.x+drawing.shape.width/2)/scale,y:(drawing.y+drawing.shape.height/2)/scale,rotation:drawing.rotation},length:drawing.shape.height/scale,width:drawing.shape.width/scale}]:[];
   });
 }
@@ -862,7 +862,7 @@ function burstCovered(scene,point,target,state,pose,vehiclePoses,ignoreOriginVeh
 // The exposed pedestrians a burst reaches, uncovered, from the scene as it is: one on the ground, or `feet` above it and `height` tall. With `levels` (a road field's), only counters on those levels (#204).
 // `unchecked`, when given, collects the pedestrians whose cover could not be checked (their walls can't be read, #218)
 // instead of throwing, so a burst resolved during phase end or movement carries on and leaves them to the GM.
-function burstVictims(scene,point,radius,state,{primary,pose,vehiclePoses,ignoreOriginVehicle=false,levels=null,unchecked=null,feet=0,height=0,ground}={}) {
+function burstVictims(scene,point,radius,state,{primary,pose,vehiclePoses,ignoreOriginVehicle=false,levels=null,unchecked=null,feet=0,height=0,ground=levels?fieldGround(scene,levels):undefined}={}) {
   const victims=[],seen=new Set();
   for(const token of exposedPedestrians(scene,state)) {
     if(seen.has(token.actor.uuid)||levels&&!fieldReachesLevel(levels,levelOf(token)))continue;
@@ -5662,8 +5662,8 @@ async function cloudBombBursts(state) {
     // People on foot: two dice in or touching the cloud, whatever stands between them and its centre; one die for
     // the others within the burst radius of its centre, unless something covers them as from any burst.
     const touching=token=>zoneDistance(tokenPose(token).pose,zone)<=0.125+1e-8;
-    const inCloud=exposedPedestrians(scene,state).filter(token=>fieldReachesLevel(zone.levels,levelOf(token))&&fieldReachesClimber(token,zone.data.kind)&&touching(token)).map(token=>({token,actor:token.actor.uuid,name:token.actor.name}));
-    const struck=new Set(inCloud.map(entry=>entry.actor)),nearby=burstVictims(scene,zone.pose,CLOUD_BOMB_BURST_RADIUS,state,{levels:zone.levels,height:CLOUD_DEPTH_FT}).filter(entry=>!struck.has(entry.actor)&&!(touching(entry.token)&&fieldReachesClimber(entry.token,zone.data.kind)));
+    const inCloud=exposedPedestrians(scene,state).filter(token=>fieldReachesLevel(zone.levels,levelOf(token))&&fieldReachesClimber(token,zone.data.kind,zone.levels)&&touching(token)).map(token=>({token,actor:token.actor.uuid,name:token.actor.name}));
+    const struck=new Set(inCloud.map(entry=>entry.actor)),nearby=burstVictims(scene,zone.pose,CLOUD_BOMB_BURST_RADIUS,state,{levels:zone.levels,height:CLOUD_DEPTH_FT}).filter(entry=>!struck.has(entry.actor)&&!(touching(entry.token)&&fieldReachesClimber(entry.token,zone.data.kind,zone.levels)));
     for(const {actor,name,inside} of [...inCloud.map(entry=>({...entry,inside:true})),...nearby.map(entry=>({...entry,inside:false}))]) {
       const formula=inside?CLOUD_BOMB_DAMAGE:"1d6",damage=await roll(formula);
       state.pending.push({actorUuid:actor,amount:damage.total,dice:damage.dice,personalBurst:true,cause:"bursting smoke cloud"});

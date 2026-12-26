@@ -217,3 +217,11 @@ test("someone whose last phase unconscious ends as the phase does still falls",a
   assert.match(await phases(1),/Climber, knocked out 11\.25 of 30 ft up Tower, falls/);assert.deepEqual([f.p.system.pedestrian.climb,f.p.system.pedestrian.prone,f.p.system.health.value],[null,true,2]);
   assert.doesNotMatch(await phases(1),/falls/);assert.equal(encounter().climbDue,undefined);
 });
+
+test("fire on the ground doesn't reach a climb that starts on a rooftop",async()=>{
+  for(const [elevation,floor,burnt] of [[0,null,true],[30,null,false],[30,30,true]]) {
+    resetGameplay();const f=await climber();field("burningOil");f.aloft(3.75);f.foot.elevation=elevation;rolls(6);
+    if(floor!==null){scene.levels=new Map([["roof",{elevation:{bottom:floor}}]]);f.foot.level="roof";scene.drawings.contents.at(-1).levels=new Set(["roof"]);}
+    try{await phases(5);assert.equal(f.p.system.health.value,burnt?2:3,`${elevation} ft, floor ${floor}`);}finally{delete scene.levels;}
+  }
+});

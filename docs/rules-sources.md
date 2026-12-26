@@ -6232,8 +6232,9 @@ as it was.
   foot. Otherwise it passes under, and the report says so. Its top is `vehicleHeightFeet`. A falling or jumping vehicle
   hits a climber where their heights meet.
 - *Runners* are 5 ft tall, so they run into someone 3.75 ft up and pass under anyone higher. Walkers may pass under too.
-- *Smoke, gas and fire* reach 10 ft above the ground, the height clouds have for lines of fire. That covers tear gas,
-  paint, burning oil, flame clouds and bursting smoke clouds. A climber is in one if their lowest point is below its top.
+- *Smoke, gas and fire* reach 10 ft above the floor they lie on, as clouds do for lines of fire. That covers tear gas,
+  paint, burning oil, flame clouds and bursting smoke clouds. A climber is in one if their lowest point is below its top
+  and their head above its floor, by the elevation saved on their counter.
 - *Lines of fire* run to and from the climber's real height, through clouds or over them. The penalty for a higher
   target and the limit on steep shots (p. 37) count it. A miss at or by a climber doesn't carry on, as it wasn't level.
 
@@ -6242,8 +6243,8 @@ as it was.
   limit still uses the distance on the map, as p. 37 does. A throw or launch by a climber is measured the same way, and
   they can't set a grenade down on the ground by hand.
 - *Blasts.* A grenade, mine or exploding vehicle is on the ground, and its reach is measured in a straight line to the
-  nearest part of the climber, counting the elevation saved on the counter it came from or went off at. A cloud bomb,
-  beacon mine, delayed mine or missile saves none, so it counts as on the ground under the climber. A burst on a climber, or
+  nearest part of the climber, counting the elevation saved on the counter it came from or went off at. A mine
+  or cloud bomb on the road is at its level's floor. A missile that comes down short counts as on the ground under the climber. A burst on a climber, or
   a grenade still in their hands, is at their lowest point, so people below may be out of its reach. An exploding vehicle and a bursting cloud are as tall as they are.
 - *What lies on the ground* (oil, spikes, mines, ice) does nothing to someone up a climb. A mine's burst still can.
 - *Hand to hand.* A blow, or a vehicle's blades in passing, needs the two heights to meet.

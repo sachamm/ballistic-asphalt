@@ -4,9 +4,9 @@
 // changes only what involves someone up a climb: for anyone else each distance and reach is what it was.
 import {bodiesMeet,bodyGap,climbRecord} from "../rules/climbing.mjs";
 import {counterCorners,overlaps} from "../rules/geometry.mjs";
-import {CLOUD_DEPTH_FT,personHeightFeet,vehicleHeightFeet} from "../rules/cloud-lines.mjs";
+import {CLOUD_DEPTH_FT,fieldFloors,personHeightFeet,vehicleHeightFeet} from "../rules/cloud-lines.mjs";
 import {FEET_PER_INCH} from "../rules/jumping.mjs";
-import {counterElevation} from "./cloud-lines.mjs";
+import {counterElevation,sceneLevelFloors} from "./cloud-lines.mjs";
 import {levelOf} from "./evening-out.mjs";
 
 /** Feet from the ground under this counter to the lowest point of the climber it shows; 0 for anyone else. */
@@ -49,8 +49,9 @@ export function inWayOfClimb(token,from,to,{tokenPose}) {
 
 // What fills the air above its field, as a cloud does for lines of fire; the rest only lies on the ground.
 const RISING=["smoke","paint","irritant","burningOil","flameCloud","flameMist","chaff"];
-/** Whether a road field of this kind reaches this counter's lowest point. */
-export function fieldReachesClimber(token,kind) {
-  const climbed=climbedFeet(token);
-  return !climbed||RISING.includes(kind)&&climbed<CLOUD_DEPTH_FT;
+/** Whether a road field of this kind, on these scene levels, reaches this climber: it fills the 10 ft above its level's floor. */
+export function fieldReachesClimber(token,kind,levels) {
+  return !climbedFeet(token)||RISING.includes(kind)&&fieldFloors(levels,sceneLevelFloors(token.parent)).some(floor=>bodiesMeet(lowestPoint(token),bodyHeight(token),floor,CLOUD_DEPTH_FT));
 }
+/** The elevation of the ground a field on these levels lies on. */
+export const fieldGround=(scene,levels)=>fieldFloors(levels,sceneLevelFloors(scene))[0];
