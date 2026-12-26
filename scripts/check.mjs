@@ -5,6 +5,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import {checkUnitPilot} from "./check-unit-pilot.mjs";
+import {assetRecordProblems,bookLinkProblems,licenseLineProblems} from "./content-rules.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const files = [];
@@ -25,6 +26,15 @@ async function checkFile(path) {
 }
 
 await collect(root);
+const contents = new Map();
+for (const path of files) contents.set(relative(root, path).split(sep).join("/"), await readFile(path));
+const contentIssues = assetRecordProblems(contents);
+for (const [name, data] of contents) {
+  const text = data.toString("utf8");
+  contentIssues.push(...bookLinkProblems(name, text), ...licenseLineProblems(name, text));
+}
+assert.equal(contentIssues.length, 0, contentIssues.join("\n"));
+
 for (const path of files.filter(path => path.endsWith(".json"))) {
   JSON.parse(await readFile(path, "utf8"));
 }

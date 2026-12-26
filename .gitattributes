@@ -3,3 +3,6 @@
 *.webp binary
 *.jpg binary
 *.woff2 binary
+# Generated elsewhere and not needed to build, run or package the system.
+/.github/workflows/auto-merge.yml export-ignore
+/.github/tests export-ignore

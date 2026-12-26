@@ -11,7 +11,7 @@ runtime dependencies. The first rules profile is Classic (2014).
   updates, scene geometry, phase-end damage and encounter state.
 - module/sheets, templates, styles and lang contain presentation.
 - module/data/equipment.mjs contains neutral presets with original names and bare mechanics.
-- assets contains original geometric SVG artwork.
+- assets contains original geometric SVG artwork; SOURCES.md there records its origin.
 - scripts contains source checks, installed-core validation, staging and ZIP packaging.
 
 Vehicle Actors own installed weapon/component Items. Driver Actors remain
