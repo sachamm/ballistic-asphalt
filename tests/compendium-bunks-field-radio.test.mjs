@@ -170,8 +170,8 @@ test("the character sheet offers the radio the same wear control as the medical 
   await command("setupPersonal",person,{preset:"fieldRadio"});await command("setupPersonal",medic,{preset:"portableMedikit"});
   const rows=(who=person)=>personalEquipmentRows(who,{id:"sheet",state:saved,actors:game.actors});
   const [radio]=rows(),[kit]=rows(medic);
-  assert.deepEqual([radio.portableKit,radio.portableKitNoun,radio.portableKitBulkLabel,radio.portableKitPosition,radio.worn,radio.ge,radio.resource,radio.portableKitActionLabel],[true,"field radio","Radio","carried by hand",false,3,"Voice contact within 25 miles · 1 / 1 DP","Long-range field radio"]);
-  assert.deepEqual([kit.portableKit,kit.portableKitNoun,kit.portableKitBulkLabel,kit.portableKitActionLabel],[true,"medical kit","Kit","Wearable field medical kit"]);
+  assert.deepEqual([radio.portableKit,radio.portableKitNoun,radio.portableKitBulkLabel,radio.portableKitPosition,radio.worn,radio.ge,radio.resource,radio.portableKitActionLabel],[true,"field radio","Radio","carried by hand",false,3,"Voice contact within 25 miles · 1 / 1 DP","Field radio"]);
+  assert.deepEqual([kit.portableKit,kit.portableKitNoun,kit.portableKitBulkLabel,kit.portableKitActionLabel],[true,"medical kit","Kit","Portable medical kit"]);
   await command("changePortableKit",person,{itemId:person.items[0].id,mode:"worn"});
   assert.deepEqual([rows()[0].worn,rows()[0].portableKitPosition],[true,"worn"]);
 });
@@ -184,7 +184,7 @@ test("in an encounter the radio goes on after ten phases, and an injury on the w
   assert.match(await command("changePortableKit",person,{itemId:radio.id,mode:"worn"}),/completes in ten phases/);
   assert.deepEqual([radio.system.wearMode,person.system.personalOperation.kind,person.system.personalOperation.item],["carried","portableKit",radio.id]);
   await phases(9);assert.equal(radio.system.wearMode,"carried");
-  assert.match(await phases(1),/Long-range field radio now worn, 3 GE/);
+  assert.match(await phases(1),/Field radio now worn, 3 GE/);
   assert.deepEqual([radio.system.wearMode,radio.system.ge,person.system.personalOperation],["worn",3,{}]);
   await phases(40);
   await command("changePortableKit",person,{itemId:radio.id,mode:"carried"});

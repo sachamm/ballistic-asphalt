@@ -54,19 +54,19 @@ test("an entry from a hidden publication is refused by name and allowed once the
   const entry=PRESETS.testOptionalGun;
   assert.equal(presetAllowed(entry,allowedPublications()),false);
   assert.equal(presetAllowed(entry),false,"no set means the base publication only");
-  assert.throws(()=>requireAllowedPreset(entry,allowedPublications()),/^Error: Test Standard kinetic gun comes from Compendium, second edition \(1990\), which this world does not allow\./);
+  assert.throws(()=>requireAllowedPreset(entry,allowedPublications()),/^Error: Test Machine gun comes from Compendium, second edition \(1990\), which this world does not allow\./);
   assert.equal(requireAllowedPreset(entry,allowedPublications({[OTHER]:true})),entry);
   assert.equal(requireAllowedPreset(PRESETS.gun,allowedPublications()),PRESETS.gun);
-  assert.equal(presetListLabel(PRESETS.gun),"Standard kinetic gun");
-  assert.equal(presetListLabel(entry),"Test Standard kinetic gun · Compendium 1990");
+  assert.equal(presetListLabel(PRESETS.gun),"Machine gun · Classic p. 55");
+  assert.equal(presetListLabel(entry),"Test Machine gun · Compendium 1990 p. 76");
 });
 
 test("the equipment list leaves out hidden publications and marks allowed ones",()=>{
   const hidden=searchEquipment("test"),shown=searchEquipment("test","",{allowed:allowedPublications({[OTHER]:true})});
   assert.deepEqual(hidden,[]);
   assert.deepEqual(shown.map(entry=>entry.value).sort(),KEYS);
-  assert.equal(shown.find(entry=>entry.value==="testOptionalGun").label,"Test Standard kinetic gun · Compendium 1990");
-  assert.equal(searchEquipment("standard kinetic").some(entry=>entry.value==="gun"),true);
+  assert.equal(shown.find(entry=>entry.value==="testOptionalGun").label,"Test Machine gun · Compendium 1990 p. 76");
+  assert.equal(searchEquipment("machine gun").some(entry=>entry.value==="gun"),true);
 });
 
 test("the preset audit accepts any registered publication with a page and rejects the rest",()=>{
@@ -133,7 +133,7 @@ test("the purchase explanation gives the service's own refusal, and none once th
   allow(true);
   assert.equal(explain(worldPublications()),null);
   assert.match(await execute({action:"purchaseWeapon",actorUuid:f.car.uuid,payload},gm),/^Purchased /);
-  const bought=f.car.items.contents.find(item=>item.name==="Test Standard kinetic gun");
+  const bought=f.car.items.contents.find(item=>item.name==="Test Machine gun");
   assert.deepEqual(bought.flags["ballistic-asphalt"].source,{publication:OTHER,page:76});
 });
 
@@ -143,7 +143,7 @@ test("allowed entries install and equip with their label, and stay after the pub
   await execute({action:"preset",actorUuid:f.car.uuid,payload:{preset:"testOptionalGun"}},gm);
   await execute({action:"setupPersonal",actorUuid:f.mechanic.uuid,payload:{preset:"testOptionalPistol"}},gm);
   allow(false);
-  const gun=f.car.items.contents.find(item=>item.name==="Test Standard kinetic gun"),pistol=f.mechanic.items.contents.find(item=>item.name==="Test Two-point service pistol");
+  const gun=f.car.items.contents.find(item=>item.name==="Test Machine gun"),pistol=f.mechanic.items.contents.find(item=>item.name==="Test Heavy pistol");
   assert.equal(sourceLabel(sourceOf(gun)),"Compendium, second edition (1990), p. 76");
   assert.equal(sourceLabel(sourceOf(pistol)),"Compendium, second edition (1990), p. 48");
   await assert.rejects(execute({action:"preset",actorUuid:f.car.uuid,payload:{preset:"testOptionalGun"}},gm),REFUSED);

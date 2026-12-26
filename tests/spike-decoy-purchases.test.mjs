@@ -44,7 +44,7 @@ const lastInstall=a=>a.system.service.log.filter(entry=>entry.operation==="insta
 test("a decoy face is bought and installed at Easy through the GM purchase path",async()=>{
   const {p,a}=await car();
   const report=await command("purchaseAccessory",a,{preset:"decoyRamplate",person:p.id,tools:"basic"});
-  assert.match(report,/Purchased Decoy ram face: \$88, including \$8 retrofit surcharge/);
+  assert.match(report,/Purchased Fake ram plate: \$88, including \$8 retrofit surcharge/);
   // Mechanic 2 with basic tools needs 5 for Easy; the fixture rolls 6.
   assert.equal(lastInstall(a).threshold,5);assert.equal(lastInstall(a).success,true);
   assert.ok(a.items.some(item=>item.system.kind==="decoyRamplate"));

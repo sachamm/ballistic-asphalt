@@ -2,6 +2,12 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
+  cage", and every buy list shows the book and page after the name. A search
+  also finds an entry by the rulebook's own term or short form. Five skills
+  have clearer names too. Items already on a sheet keep their saved names, and
+  no number or rule changed. Entries below use the earlier names.
+
 - Projected spikes that miss their square now land astray by the grenade tables
   (Classic p. 27), as Sacha ruled on 2026-12-25. A miss used to leave nothing.
 
@@ -21,6 +27,7 @@
 - A sheet with an unsaved change now closes when its record is deleted. It
   used to stay on screen, and its Close button did nothing until the page
   was reloaded.
+
 - Power plants and tires show plain names on the vehicle sheet, in reports and
   on new parts: "Large" instead of "car3", with its price and power factors in
   the designer, and "Heavy-duty" instead of "reinforced". The vehicle

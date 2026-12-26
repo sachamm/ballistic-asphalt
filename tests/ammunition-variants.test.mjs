@@ -163,7 +163,7 @@ test("the Classic weapons themselves are untouched and variants are hidden until
   assert.equal(searchEquipment().some(entry=>keys.includes(entry.value)),false);
   const shown=searchEquipment("high-density","weapon",{allowed:allowedPublications({[BOOK]:true})});
   assert.deepEqual(shown.map(entry=>entry.value).sort(),["cannonHighDensity","gunHighDensity","rotaryHighDensity"]);
-  assert.equal(shown[0].label.endsWith(" · Compendium 1990"),true);
+  assert.equal(shown[0].label.endsWith(" · Compendium 1990 p. 80"),true);
   for(const key of keys)assert.deepEqual([...equipmentGateFor(key).readyActions],["standardFire"],key);
 });
 

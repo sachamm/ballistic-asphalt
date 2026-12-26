@@ -1545,7 +1545,7 @@ test("a light hit whose control check throws after the damage saved applies the 
   const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));fault(b,control,"throw","control hook failed");
   await stops(/control hook failed/);
   assert.equal(lamp.system.durability.value,2);assert.equal(saved.pending.length,1);assert.equal(saved.phase,1);assert.equal(b.system.handling,3);
-  assert.match(await next(),/Armored vehicle spotlight damage was already recorded \(DP 2\)/);
+  assert.match(await next(),/Armored searchlight damage was already recorded \(DP 2\)/);
   assert.equal(lamp.system.durability.value,2,"the light is not damaged a second time");
   assert.equal(b.system.handling,2,"the D1 hazard applies once");
   assert.equal(saved.pending.length,0);assert.equal(saved.phase,2);assert.equal(saved.resolvedHits,1);

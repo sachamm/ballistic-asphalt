@@ -23,6 +23,12 @@ test("the copied-prose check uses the external library, and skips with a message
   await mkdir(books);await mkdir(lists);
   await writeFile(join(books,"a.txt"),filler);await writeFile(join(books,"b.txt"),filler);
   const clean=check();assert.equal(clean.status,0,clean.stderr);assert.match(clean.stdout,/against 2 reference texts and 0 coined names/);
+  // An item name may stay as a search term once the library lists it as one.
+  const term=["capacitor","supercharger","Improved"].reverse().join(" ");await writeFile(join(lists,"coined-names.txt"),term);
+  assert.match(check().stderr,/module\/data\/also-called\.mjs: uses the coined name/);
+  await writeFile(join(lists,"search-terms.txt"),`${term.toLowerCase()}\nzyxw qponm`);assert.equal(check().status,0);
+  // It is allowed in that one file only.
+  await writeFile(join(lists,"coined-names.txt"),`${term}\nzyxw qponm`);assert.match(check().stderr,/tests\/originality-check\.test\.mjs: uses the coined name "zyxw qponm"/);assert.doesNotMatch(check().stderr,/also-called/);
   // The project's own README stands in for a book, so the check must report it and its line.
   await writeFile(join(books,"b.txt"),filler+await readFile(join(project,"README.md"),"utf8"));
   // This name is only in a test, and the planning documents may use such names.
