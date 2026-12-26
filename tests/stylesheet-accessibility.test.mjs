@@ -57,8 +57,8 @@ for(const [theme,selector] of [["dark",DARK],["light",LIGHT]]) test(`${theme} pa
   assert.ok(ratio(t["error-edge"],t["error-bg"])>=3,"error border from the practice and review alerts");
 });
 
-test("practice and review error alerts use the opaque error tokens rather than inherited colors",()=>{
-  const selector=".ballistic-asphalt .record-body :is([data-practice-error],[data-review-field-error]):not(:empty)";
+test("practice error alerts use the opaque error tokens rather than inherited colors",()=>{
+  const selector=".ballistic-asphalt .record-body [data-practice-error]:not(:empty)";
   assert.equal(decl(selector,"color"),"var(--ba-error-text)");
   assert.equal(decl(selector,"background"),"var(--ba-error-bg)");
   assert.equal(decl(selector,"border-inline-start"),"3px solid var(--ba-error-edge)");
@@ -96,11 +96,12 @@ test("forced-colors mode covers borders, focus rings, disabled and error states"
     assert.equal(value(selector,"color"),"GrayText");assert.equal(value(selector,"border-color"),"GrayText");
     assert.equal(value(selector,"border-style"),"dashed","disabled keeps a non-color cue");
   }
-  for(const selector of [".ballistic-asphalt .record-body button:focus",".ballistic-asphalt .record-body :is(button,input,select,textarea,summary,[data-focus-key]):focus-visible",".ballistic-asphalt .record-body .ba-banner:focus",".ballistic-asphalt .ba-campaign-review-body [data-review-heading]:focus"]){
+  for(const selector of [".ballistic-asphalt .record-body button:focus",".ballistic-asphalt .record-body :is(button,input,select,textarea,summary,[data-focus-key]):focus-visible",".ballistic-asphalt .record-body .ba-banner:focus"]){
     assert.equal(value(selector,"outline"),"3px solid Highlight",selector);assert.equal(value(selector,"box-shadow"),"none");
+    assert.equal(value(selector,"outline-offset"),"3px",`${selector}: the ring sits outside the control`);
     assert.ok(find(selector).length>0,`${selector} also has a normal-mode focus rule`);
   }
-  for(const selector of [".ballistic-asphalt .record-body :is([data-practice-error],[data-review-field-error]):not(:empty)",".ballistic-asphalt .record-body :is(p,div):is(.ba-danger,.ba-error):not(:empty)",".ballistic-asphalt .record-body .ba-save-errors:not(:empty)"])
+  for(const selector of [".ballistic-asphalt .record-body [data-practice-error]:not(:empty)",".ballistic-asphalt .record-body :is(p,div):is(.ba-danger,.ba-error):not(:empty)",".ballistic-asphalt .record-body .ba-save-errors:not(:empty)"])
     assert.equal(value(selector,"border-inline-start"),"3px solid CanvasText",`${selector} keeps an edge once its hue is gone`);
   assert.equal(value(".ballistic-asphalt .record-body :is(input,select,textarea)[aria-invalid=\"true\"]","border"),"3px double CanvasText");
   assert.equal(value(".ballistic-asphalt .ba-banner","border"),"1px solid CanvasText");
@@ -115,7 +116,7 @@ test("every element that sets a box-shadow focus band also gets a forced-colors 
 });
 
 test("system windows are clamped to the viewport and layouts avoid fixed widths for reflow",()=>{
-  const clamp=".ballistic-asphalt:where(.application,.campaign-review,.record-sheet,#ba-practice-setup):not(.minimized)";
+  const clamp=".ballistic-asphalt:where(.application,.record-sheet,#ba-practice-setup):not(.minimized)";
   assert.equal(decl(clamp,"max-width"),"calc(100vw - 1rem)");
   assert.equal(decl(clamp,"max-height"),"calc(100dvh - 1rem)");
   const content=`${clamp} > .window-content`;
@@ -142,7 +143,6 @@ test("every disclosure summary on a record is a full-size target",()=>{
   const summary=".ballistic-asphalt .record-body summary";
   assert.equal(decl(summary,"min-height"),"2.75rem","44px at the default text size, and it grows with the text");
   assert.equal(decl(summary,"padding-block"),"0.5rem");
-  assert.equal(decl(summary,"min-height"),decl(".ballistic-asphalt .ba-campaign-review-body summary","min-height"),"records and campaign review agree");
   assert.equal(decl(".ballistic-asphalt .record-body :is(button,select,input:not([type=\"checkbox\"]))","min-height"),"2.75rem");
 });
 test("a long option or value cannot make a field wider than the sheet",()=>{
@@ -176,7 +176,7 @@ test("a refusal posted to chat carries its own surface and edge, in both themes 
   assert.equal(decl(".chat-message :is(.ba-result,.ba-command)","overflow-wrap"),"anywhere");
 });
 test("a window whose content is itself the Tab stop shows the two-band focus ring",()=>{
-  const content=".ballistic-asphalt:where(.application,.campaign-review,.record-sheet,#ba-practice-setup):not(.minimized) > .window-content:focus-visible";
+  const content=".ballistic-asphalt:where(.application,.record-sheet,#ba-practice-setup):not(.minimized) > .window-content:focus-visible";
   assert.equal(decl(content,"outline"),"3px solid #faf2de");assert.equal(decl(content,"outline-offset"),"-3px","drawn inside, so the window's own clipping cannot hide it");
   assert.equal(decl(content,"box-shadow"),"inset 0 0 0 6px #202936");assert.ok(ratio("#faf2de","#202936")>=3);
   assert.equal(decl(content,"outline","@media (forced-colors: active)"),"3px solid Highlight");
