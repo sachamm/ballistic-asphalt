@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite} from "../rules/validation.mjs";
+import {guardPositionRefusal,seatedGuard} from "../rules/wheelguards.mjs";
+// A stored wheelguard goes back on its own pair of wheels, or the first at its corner that has none (issue #28).
+const guardSeated=(actor,data)=>seatedGuard(actor.system.design,actor.items.contents,data);
 import {maintenanceAttempt} from "../rules/maintenance.mjs";
 import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationProcedure,installedPlantCharge,originalEnginePlan,sidecarFrameDesign,suspensionKitDesign,suspensionUpgradeQuote} from "../rules/purchases.mjs";
 import {SIDECAR_FRAMES} from "../rules/cycles-trikes.mjs";
@@ -112,7 +115,7 @@ export function proposedInstallDesign(actor,stock,designFor) {
     return designFor([...actor.items.contents.map(item=>item.toObject()),...parts],{design:sidecarFrameDesign(stock),sidecarAttached:true,sidecarArmor:storedSidecarArmor(stock)});
   }
   if(isSuspensionKit(stock))return designFor(undefined,{design:suspensionKitDesign(stock)});
-  return designFor([...actor.items.contents.map(item=>item.toObject()),stock],plantOptions(stock));
+  return designFor([...actor.items.contents.map(item=>item.toObject()),guardSeated(actor,stock)],plantOptions(stock));
 }
 
 // The item an inventory entry becomes, without its inventory bookkeeping.
@@ -154,7 +157,7 @@ async function completeInstallation(actor,inventoryId,recalculate,stats) {
       if(parts.some(part=>!created?.some(item=>item?.id===part._id)))throw new Error(`${stock.name}: its mounted parts were not created (their creation was cancelled); ${again}.`);
     }
   } else if(!isSuspensionKit(stock)&&!actor.items.get(itemId)) {
-    const created=await privately(`${stock.name} was not created; ${again}`,()=>actor.createEmbeddedDocuments("Item",[{...installedItem(stock),_id:itemId}],{keepId:true}));
+    const created=await privately(`${stock.name} was not created; ${again}`,()=>actor.createEmbeddedDocuments("Item",[{...guardSeated(actor,installedItem(stock)),_id:itemId}],{keepId:true}));
     if(!created?.some(item=>item?.id===itemId))throw new Error(`${stock.name} was not created (its creation was cancelled); ${again}.`);
   }
   salvaged.splice(index,1);
@@ -200,7 +203,7 @@ async function assertInstallable(actor,stock,stats,designFor) {
   if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
   if(stock.system.kind==="tire")return;
   if(stock.system.onSidecar&&(!actor.system.design.sidecar||actor.system.sidecar?.attached===false))throw new Error(`${stock.name} is for the sidecar, which is detached or gone; install it once the sidecar is attached.`);
-  if(stock.system.kind==="wheelguard"&&actor.items.some(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo"&&item.system.guardCorner===stock.system.guardCorner))throw new Error("This wheel position already has a shroud.");
+  {const full=stock.system.kind==="wheelguard"?guardPositionRefusal(actor.system.design,actor.items.contents,stock.system.guardCorner):"";if(full)throw new Error(full);}
   if(stock.system.kind==="plant"&&actor.items.some(item=>item.system.kind==="plant"))throw new Error("Salvage the installed power unit first.");
   if(stock.system.kind==="plant"&&stock.system.durability.max-capacitorsCounted(stock)!==stats.plantOwnDP)throw new Error("The salvaged power unit does not match the design.");
   if(isHardware(stock)) {

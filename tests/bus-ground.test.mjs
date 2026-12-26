@@ -75,3 +75,20 @@ test("a hit through a back half reaches the weapon mounted on that half, not the
   assert.match(await command("damage",bus,{side:"leftBack",amount:12}),/2 penetrated/);
   assert.equal(back.system.durability.value,1);assert.equal(front.system.durability.value,3);
 });
+
+test("a shot at a back tire meets the wheelguard of that tire's own pair",async()=>{
+  const bus=coach();
+  await command("build",bus);
+  const guard=(name,guardSlot)=>({name,type:"component",system:{kind:"wheelguard",location:"equipment",guardCorner:"rear-left",guardSlot,guardConfigured:true,armorType:"plastic",guardArmor:{value:10,max:10},guardMetal:{value:0,max:0},weight:0,cost:0,spaces:0,quantity:1,durability:{value:1,max:1}}});
+  await bus.createEmbeddedDocuments("Item",[guard("Front pair guard",0),guard("Back pair guard",1)]);
+  const [first,second]=bus.items.contents.slice(-2);
+  await command("start");
+  // Tires 2 and 4 are the left pair nearer the front, 6 and 8 the pair behind. A die of 1 meets the guard.
+  await command("damage",bus,{side:"leftBack",tire:6,wheelDamage:true,amount:3,dice:[1]});
+  assert.equal(second.system.guardArmor.value,7);assert.equal(first.system.guardArmor.value,10);assert.equal(bus.system.tires[6].value,8);
+  await command("damage",bus,{side:"leftBack",tire:4,wheelDamage:true,amount:4,dice:[1]});
+  assert.equal(first.system.guardArmor.value,6);assert.equal(second.system.guardArmor.value,7);assert.equal(bus.system.tires[4].value,8);
+  // The right back corner has no guard: the tire takes it.
+  await command("damage",bus,{side:"rightBack",tire:7,wheelDamage:true,amount:3});
+  assert.equal(bus.system.tires[7].value,5);
+});

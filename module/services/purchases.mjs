@@ -8,7 +8,8 @@ import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
 import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE} from "../rules/construction.mjs";
-import {bodyFacings} from "../rules/armor-locations.mjs";
+import {bodyFacings,purchaseMounts} from "../rules/armor-locations.mjs";
+import {guardPositionRefusal,freeGuardSlot} from "../rules/wheelguards.mjs";
 // A section's armor places: a long body's ten for the body (Compendium 1990 p. 63), six otherwise.
 const sectionFacings=(design,section)=>section==="sidecar"?FACINGS:bodyFacings(design?.body);
 import {ENGINE_MODS,ENGINE_MOD_NAMES,GAS_SOURCE,beamBatteryPart,engineModSource,engineRuined,fuelTankItem,fuelTankPart,gasEngineOf,isGasEngine} from "../rules/gasoline.mjs";
@@ -90,8 +91,8 @@ export function accessoryPurchasePart(actor,payload) {
   }
   if(part.system.kind==="wheelguard") {
     const design=actor.system.design,corner=choice(payload.corner,[...new Set((actor.system.tires??[]).map(tire=>tire.corner))],"wheel position");
-    if(actor.items.some(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo"&&item.system.guardCorner===corner))throw new Error("This wheel position already has a shroud.");
-    Object.assign(part.system,{guardCorner:corner,armorType:design.armorType??"plastic",guardConfigured:true});
+    {const refusal=guardPositionRefusal(design,actor.items.contents,corner);if(refusal)throw new Error(refusal);}
+    Object.assign(part.system,{guardCorner:corner,guardSlot:freeGuardSlot(design,actor.items.contents,corner),armorType:design.armorType??"plastic",guardConfigured:true});
   }
   return part;
 }
@@ -130,7 +131,7 @@ export async function purchaseWeapon(actor,payload,state,user,roll,designFor,rec
   const context=purchaseContext(actor,payload,state,user);
   const part=foundry.utils.deepClone(requireAllowedPreset(PRESETS[choice(payload.preset,Object.keys(PRESETS),"weapon preset")],worldPublications()));
   if(part.type!=="weapon")throw new Error("Choose a supported weapon preset for campaign installation.");
-  part.system.mount=choice(payload.mount,["front","rear","left","right","turret"],"weapon mount");part.system.location="equipment";
+  part.system.mount=choice(payload.mount,purchaseMounts(actor.system.design.body),"weapon mount");part.system.location="equipment";
   mountOnSidecar(actor,part,payload);
   const original=actor.system.originalWeapons?.recorded?foundry.utils.deepClone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:true});
   const quote=weaponPurchaseQuote(part,original,actor.items.contents);

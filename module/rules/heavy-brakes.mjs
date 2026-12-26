@@ -9,7 +9,7 @@ export const HEAVY_BRAKES_SOURCE=Object.freeze({publication:"compendium-2e-1990"
 export const HEAVY_BRAKES_PER_WHEEL=100;
 // How much later each step of the braking table comes.
 export const HEAVY_BRAKES_SHIFT=5;
-export const heavyBrakesCost=wheels=>HEAVY_BRAKES_PER_WHEEL*finite(wheels,"Wheels",{min:2,max:6,integer:true});
+export const heavyBrakesCost=wheels=>HEAVY_BRAKES_PER_WHEEL*finite(wheels,"Wheels",{min:2,max:10,integer:true});
 const dataOf=item=>item?.system??item;
 export const heavyBrakesItem=item=>dataOf(item)?.kind===HEAVY_BRAKES_KIND;
 // Fitted and working: not packed as cargo, not on a sidecar, not destroyed.

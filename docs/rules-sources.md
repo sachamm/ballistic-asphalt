@@ -9518,6 +9518,67 @@ lists each change the engine can take with its price and job.
 Saved worlds are unchanged: no field is added. Tests: `tests/engine-mod-change.test.mjs`,
 `tests/refit-followups.test.mjs`. No live Foundry check was possible; the sheet control is listed on #186.
 
+## Bus controls, wheelguards and accessories, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 50–51, 54, 60–61, 63–64 and 85–91. The numbers were read from the page images.
+
+**The designer and the sheet.**
+- One switch, `BUSES_OFFERED` in `module/rules/oversized.mjs`, puts the three bus bodies in the body table. It is
+  off. With it on, the designer lists the buses where the GM allows the Compendium.
+- For a bus the designer lists a standard, heavy or extra-heavy chassis, the one suspension its price includes, the
+  five truck plants, the truck tire types, and ten wheels. Of the tire options it shows steel belts and
+  fireproofing only.
+- A record that names a plant of the wrong kind is no longer refused outright. A bus with a car plant or engine is
+  summed without a plant, and a truck plant in another body gives no power; each is a listed problem, and so is a
+  light chassis on a bus. A choice the
+  record already holds stays in its list, marked as not for a bus, so the sheet shows what is saved.
+- A weapon bought for a 30-foot or 40-foot bus may be mounted on the back half of its left or right side.
+- The paid services price a bus's replacement tires and plant from the truck tables.
+
+**Wheelguards and hubs.**
+- A bus takes up to three wheelguards a side (p. 64), and they never change its handling (p. 60). A wheelguard
+  item has one new optional field, `guardSlot`, for its pair of wheels. It is 0 on every guard in a saved world,
+  which is what those guards already cover; nothing is migrated.
+- A hub on a back wheel stops a shot aimed at the back half of its side as well as the front half.
+
+**Every other accessory, checked against a bus.**
+- Allowed, as on any body: streamlining, sloped armor and a lightweight frame (pp. 50–51 say any vehicle body);
+  heavy-duty brakes, heavy-duty shock absorbers and tire chains, bought for all ten wheels; spoilers and air dams;
+  a roll cage, priced for ten places on a long bus as the page's own example says (p. 86); retractable wheelguards.
+- Refused by the page: a car-top carrier (cars only, p. 88), active suspension (cars, cycles and trikes, p. 87), the
+  braking computer (not for oversized vehicles, p. 87), racing slicks, radial and off-road tires, plant options.
+- Refused by our reading: overdrive, a heavy-duty transmission and weapon pods (readings 141 to 143).
+
+Tests: `tests/bus-designer.test.mjs`, `tests/bus-construction.test.mjs`, `tests/bus-ground.test.mjs`.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+138. *A wheelguard on a bus is a car's wheelguard*: $10 and 4 lb a point, 40 lb at most, struck on a 1 to 4. The
+     page gives no figures for a truck's.
+139. *The three a side are one at the front wheel and one for each pair at the back.* A sample truck in the same
+     book carries six. Each guard records its pair of wheels and keeps it when another is destroyed or taken off; a
+     new guard takes the first pair at its corner that has none.
+140. *A bus takes four hubs for now*: one at each front wheel and one at each back corner, on the outside wheel of
+     the pair nearer the front. Page 85 allows a hub on every outside wheel, which would be six.
+141. *Overdrive is refused on a bus.* It is worked out from power factors, which a truck plant does not have.
+142. *A heavy-duty transmission is refused on a bus.* It gives a car the acceleration a bus already has.
+143. *Weapon pods are refused on a bus.* The pod table has no row for one.
+144. *The two guards of a retractable pair on a bus cover the same pair of wheels*, left and right.
+145. *Heavy-duty shock absorbers and tire chains fit a bus*, at their price for each of ten wheels. Their pages do
+     not mention oversized vehicles.
+146. *A roll cage on a minibus counts six places.* The page's "ten for a bus" is for the long buses.
+
+**Still not built, before a bus can be offered.**
+- Collisions with a long counter, and running over small vehicles (#22).
+- Maneuvers drawn from the front inch of a long counter (p. 18).
+- Hand weapons and tripod weapons aimed at a back half.
+
+**Not built, and not needed before a bus is offered.**
+- A second turret, with one set higher than the other (p. 64). A bus takes one turret.
+- A hub on the outside wheel of the second back pair (reading 140).
+- Dropped weapons mounted on a corner, up to four spaces on an oversized vehicle (p. 54), the assault ramp and the
+  side door (pp. 63, 91). No vehicle has these yet.
+- Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
+
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
 Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.

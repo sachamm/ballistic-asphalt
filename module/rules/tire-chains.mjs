@@ -13,7 +13,7 @@ export const TIRE_CHAINS_WEIGHT_PER_TIRE=5;
 export const TIRE_CHAINS_EASE=3;
 export const TIRE_CHAINS_SPEED_LOSS=10;
 export const TIRE_CHAINS_HANDLING_LOSS=1;
-const tires=wheels=>finite(wheels,"Wheels",{min:2,max:6,integer:true});
+const tires=wheels=>finite(wheels,"Wheels",{min:2,max:10,integer:true});
 export const tireChainsCost=wheels=>TIRE_CHAINS_PER_TIRE*tires(wheels);
 export const tireChainsWeight=wheels=>TIRE_CHAINS_WEIGHT_PER_TIRE*tires(wheels);
 const dataOf=item=>item?.system??item;

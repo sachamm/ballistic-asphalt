@@ -14,7 +14,7 @@ export const OVERDRIVE_SOURCE=Object.freeze({publication:"compendium-2e-1990",pa
 // $100 a wheel; 20 mph more top speed and 5 mph less acceleration, never under 2.5; 15 mph a turn lost once it is
 // switched off above the vehicle's own top speed.
 export const OVERDRIVE=Object.freeze({perWheel:100,topSpeed:20,acceleration:5,leastAcceleration:2.5,slowing:15});
-export const overdriveCost=wheels=>OVERDRIVE.perWheel*finite(wheels,"Wheels",{min:2,max:6,integer:true});
+export const overdriveCost=wheels=>OVERDRIVE.perWheel*finite(wheels,"Wheels",{min:2,max:10,integer:true});
 export const overdriveFitted=items=>fitted(items,OVERDRIVE_KIND);
 // The record is {encounter, on}. `on` true: engaged. `on` false: switched off above the vehicle's own top speed and
 // still slowing to it. Anything else, or another encounter's record: off.
