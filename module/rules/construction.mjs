@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {wheelSpecs,mismatchedAxle,splitAxles} from "./tire-fit.mjs";
 import {metalFactors} from "./metal-finish.mjs";
+import {cornerErrors,rearCorner} from "./corner-mounts.mjs";
 import {spikePlate} from "./hazards.mjs";
 import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import {tripodAmmoLoad,tripodMembers} from "./personal-tripods.mjs";
@@ -364,7 +365,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
     // A weapon mounted on a truck's bed takes the bed's space, with its magazines and its own armor (p. 61). So does
     // the turret that stands on the bed.
     // A weapon in the bed's turret rides in the turret, but its extra magazines are in the bed.
-    const inBed = truck && data.location !== "cargo" && (item.type === "weapon" ? isBedFacing(data.mount) || data.mount === BACK_TURRET : data.kind === "turret" && data.mount === BACK_TURRET);
+    const inBed = truck && data.location !== "cargo" && (item.type === "weapon" ? isBedFacing(data.mount) || rearCorner(data.mount) || data.mount === BACK_TURRET : data.kind === "turret" && data.mount === BACK_TURRET);
     const take = amount => { if (inBed) { cargoUsed += amount; bedFixed += amount; if (item.type === "weapon") bedWeaponSpaces += amount; } else usedSpaces += amount; };
     let launcherFeeds = null;
     if (launcher) {
@@ -493,7 +494,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   const activeItems = sidecarAttached ? items : mainItems;
   handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{body,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
-  const errors = [...guardErrors,...tankErrors,...(engine?.errors??[])];
+  const errors = [...cornerErrors(items,body,bed),...guardErrors,...tankErrors,...(engine?.errors??[])];
   // Doors in the back of a truck's cab lead into its bed (Compendium 1990 p. 61).
   if(cabDoors){if(!truck)errors.push("Only a truck's cab takes back doors.");else if(!bed)errors.push("Back doors in a cab need a load bed to open into.");else cost+=CAB_DOORS_COST;}
   if(gas&&!tanks)errors.push("A combustion engine needs an installed fuel tank.");
@@ -534,7 +535,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   if(truck) {
     errors.push(...bedSums.errors, ...boxSums.errors);
     const weapons = items.filter(item => item.type === "weapon" && !podded(item)).map(item => item.system ?? item).filter(data => data.location !== "cargo" && !data.onSidecar);
-    const bedWeapons = weapons.filter(data => isBedFacing(data.mount) || data.mount === BACK_TURRET);
+    const bedWeapons = weapons.filter(data => isBedFacing(data.mount) || rearCorner(data.mount) || data.mount === BACK_TURRET);
     // A cab fires forward and to its sides. Its back is covered by any bed but an open one (p. 61).
     if(tallBed(bed) && weapons.some(data => data.mount === "cabBack"))errors.push("A weapon cannot fire from the back of a cab that has a bed standing behind it.");
     // A bed fires to its sides and its back, never forward (p. 62).
@@ -787,7 +788,7 @@ function waterConstruction({
   const boat = isBoatHull(body);
   [crew, gunners, passengers].forEach(value => finite(value, "Crew count", {min: 0, integer: true}));
   nonnegative(budget, "Budget");
-  const errors = [];
+  const errors = cornerErrors(items,body);
   if (crew - gunners !== 1) errors.push("Allocate one pilot and count each gunner among the crew.");
   if (watercraft && passengers > 0) errors.push("Personal watercraft carry only the rider.");
 
