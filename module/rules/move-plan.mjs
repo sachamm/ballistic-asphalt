@@ -8,6 +8,7 @@ import {conditionDifficulty,weatherDifficulty} from "./conditions.mjs";
 import {slickSlip} from "./racing-slicks.mjs";
 import {dragManeuverRefusal} from "./drag-racing.mjs";
 import {isHoverBody} from "./hovercraft.mjs";
+import {helicopterClimbDeduction} from "./helicopters.mjs";
 import {towingManeuverRefusal} from "./trailer-movement.mjs";
 import {ICE_DIFFICULTY} from "./ice.mjs";
 import {aerodynamicDifficulty} from "./equipment.mjs";
@@ -50,7 +51,9 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   const maneuverBase=(special?.difficulty??skid?.difficulty??maneuverDifficulty({...payload,reverse:speed<0}))+(payload.kind==="straight"?0:aerodynamicDifficulty(items,speed));
   // Classic p. 59: a driver blinded by a searchlight makes every maneuver at +D3.
   const blinded=blindedManeuverDifficulty({blinded:driverBlinded,maneuver:payload.kind!=="straight"});
-  const spent=consumeMovement({allowance:movementSchedule(speed)[phase-1],spent:local.spent,maneuvered:local.maneuvered},{distance:payload.distance,kind:payload.kind,speed});
+  const climbTurnKey=typeof local.phase==="string"?local.phase.split(":").slice(0,2).join(":"):"";
+  const climbDeduct=helicopterClimbDeduction(local.heli,phase,climbTurnKey);
+  const spent=consumeMovement({allowance:Math.max(0,movementSchedule(speed)[phase-1]-climbDeduct),spent:local.spent,maneuvered:local.maneuvered},{distance:payload.distance,kind:payload.kind,speed});
   const continuing=obstacles.filter(other=>other.episode?.finish);
   const sliding=continuing.find(other=>other.episode.type==="sideswipe");
   if(sliding&&payload.kind!=="straight")throw new Error("Finish this sideswipe by sliding straight along the other vehicle.");

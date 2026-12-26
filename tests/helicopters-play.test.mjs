@@ -2,9 +2,10 @@
 // Gameplay service tests for Compendium helicopters and grasshoppers in play (#28 Track C).
 import test, {beforeEach, after} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay, vehicle, driver, command} from "./support/gameplay-fixture.mjs";
-import {execute, encounter} from "../module/services/gameplay.mjs";
+import {resetGameplay, vehicle, driver, token, command} from "./support/gameplay-fixture.mjs";
+import {execute, encounter, phaseKey} from "../module/services/gameplay.mjs";
 import {BODIES} from "../module/rules/construction.mjs";
+import {BOAT_HULLS, boatBodyRow} from "../module/rules/boats.mjs";
 import {HELICOPTER_BODIES, HELICOPTER_PRESETS, helicopterBodyRow} from "../module/rules/helicopters.mjs";
 import {
   heliHandlingBonus, heliManeuverModifier, heliHazardReduction,
@@ -15,6 +16,7 @@ const added = [];
 for (const body of Object.keys(HELICOPTER_BODIES)) {
   if (!Object.hasOwn(BODIES, body)) { BODIES[body] = helicopterBodyRow(body); added.push(body); }
 }
+if (!Object.hasOwn(BODIES, "speedboat")) { BODIES.speedboat = boatBodyRow("speedboat"); added.push("speedboat"); }
 after(() => {
   for (const body of added) delete BODIES[body];
 });
@@ -508,4 +510,130 @@ test("pre-review P2 fixes: grasshopper single coasting, reverse-flight sign, pil
   assert.equal(seaplane.system.turnState.heli.airborne, true);
   assert.equal(seaplane.system.turnState.heli.onWater, false);
   assert.equal(seaplane.system.turnState.heli.pontoonSinkTurnsLeft, null);
+});
+
+test("Codex P2 fixes: climb horizontal deduction, >10 mph decel Crash Table 4, airborne hazard Crash Table 4, grasshopper air stats, boat grasshopper no flooding, controller enforcement", async () => {
+  // 1. Flight controls reject a trained passenger/gunner when an untrained pilot sits at the controls.
+  const untrainedPilot = driver("Untrained Pilot");
+  const trainedPassenger = driver("Trained Passenger");
+  trainedPassenger.system.campaign = {skills: [{key: "helicopterPilot", level: 2}]};
+  const craft = vehicle("ControlCheck", untrainedPilot);
+  craft.system.crew.push({actorId: trainedPassenger.id, role: "passenger"});
+  game.actors.push(untrainedPilot, trainedPassenger, craft);
+  craft.system.design = {...craft.system.design, body: "heliSmall", plant: "heliSmall", wheels: 0};
+  for (const face of ["front", "rear", "left", "right", "top", "underbody"]) {
+    craft.system.armor[face] = {value: 10, max: 10, metal: 0, metalMax: 0};
+  }
+  await command("build", craft, {});
+  await command("start", craft, {});
+  await assert.rejects(
+    command("heliTakeoff", craft, {person: trainedPassenger.id}),
+    /Only the active pilot at the controls/i
+  );
+
+  // Give the actual pilot skill and make craft airborne with a scene token so move & hazard run end-to-end.
+  untrainedPilot.system.campaign = {skills: [{key: "helicopterPilot", level: 1}]};
+  const tok = token(craft, 500, 500, 0);
+  await craft.update({
+    "system.speed": 40,
+    "system.handling": 6,
+    "system.turnState.heli": {
+      airborne: true, altitude: 2, diveSpeed: 0, flightPhase: "airborne", warmedUp: true,
+      mainRotorDP: 5, mainRotorMaxDP: 5, tailRotorDP: 3, tailRotorMaxDP: 3,
+      rotorsDamaged: false, rotorsFailed: false, tailRotorLost: false,
+      skidDPs: [8, 8], pontoonDPs: [0, 0], onWater: false, pontoonSinkTurnsLeft: null,
+      gearState: "none", gearTurnsLeft: 0, bombBayState: "closed", bombBayTurnsLeft: 0,
+      winchCableDP: 10, dustingActive: false
+    }
+  });
+
+  // 2. Climb 0.5" at 40 mph (schedule [1, 1, 1, 1, 0]) deducts 1" from phase 1 so moving in phase 1 is refused!
+  const climbMsg = await command("heliAltitude", craft, {mode: "climb", amount: 0.5});
+  assert.match(climbMsg, /climbs 0\.5" to altitude 2\.5"/i);
+  assert.deepEqual(craft.system.turnState.heli.climbDeductions, [1, 0, 0, 0, 0]);
+  await assert.rejects(
+    command("move", craft, {kind: "straight", distance: 1, tokenUuid: tok.uuid, phase: phaseKey(encounter())}),
+    /remaining|allowance|movement/i
+  );
+
+  // 3. Decelerating > 10 mph (40 -> 25 = 15 mph) forces Crash Table 4 even with handling 6!
+  queueRolls(5); // Crash Table 4 roll=5 at 25 mph -> involuntaryVeer (-0.5" alt)
+  const decelMsg = await command("speed", craft, {speed: 25, phase: phaseKey(encounter())});
+  assert.match(decelMsg, /helicopter deceleration over 10 mph \(Crash Table 4\)/i);
+  assert.match(decelMsg, /involuntaryVeer/i);
+  assert.equal(craft.system.turnState.heli.altitude, 2); // 2.5 - 0.5
+
+  // 4. Airborne hazard failure routes through Crash Table 4 (NOT ground Crash Table 2 fishtail)!
+  await craft.update({"system.speed": 40, "system.handling": -3});
+  queueRolls(1, 5); // control 1d6=1 fails, Crash Table 4 2d6=5 -> involuntaryVeer (-0.5" alt)
+  const hazMsg = await command("hazard", craft, {difficulty: 3, phase: phaseKey(encounter())});
+  assert.match(hazMsg, /Crash Table 4.*involuntaryVeer/i);
+  assert.equal(craft.system.turnState.crash ?? null, null); // NO ground crash record written!
+  assert.equal(craft.system.turnState.heli.altitude, 1.5);
+
+  // 5. Grasshopper switches to air performance on liftoff and restores ground performance on landing.
+  await command("end", craft, {});
+  const hopPilot = driver("Hopper Flyer");
+  hopPilot.system.campaign = {skills: [{key: "helicopterPilot", level: 1}]};
+  const hopper = vehicle("SwitchHopper", hopPilot);
+  game.actors.push(hopPilot, hopper);
+  hopper.system.design = {...hopper.system.design, body: "midsize", chassis: "heavy", plant: "heliMini", grasshopper: true, wheels: 4};
+  for (const face of ["front", "rear", "left", "right", "top", "underbody"]) {
+    hopper.system.armor[face] = {value: 5, max: 5, metal: 0, metalMax: 0};
+  }
+  await command("build", hopper, {});
+  const groundAccel = hopper.system.acceleration;
+  const groundTop = hopper.system.topSpeed;
+  token(hopper, 700, 500, 0);
+  await command("start", hopper, {});
+  await hopper.update({
+    "system.turnState.heli": {
+      airborne: false, altitude: 0, diveSpeed: 0, flightPhase: "liftoff", warmedUp: true,
+      unfoldTurnsLeft: 0, warmupTurnsLeft: 0,
+      mainRotorDP: 5, mainRotorMaxDP: 5, tailRotorDP: 3, tailRotorMaxDP: 3,
+      rotorsDamaged: false, rotorsFailed: false, tailRotorLost: false,
+      skidDPs: [0, 0], pontoonDPs: [0, 0], onWater: false, pontoonSinkTurnsLeft: null,
+      gearState: "none", gearTurnsLeft: 0, bombBayState: "closed", bombBayTurnsLeft: 0,
+      winchCableDP: 10, dustingActive: false
+    }
+  });
+  await advanceTurn(craft, hopper);
+  assert.equal(hopper.system.turnState.heli.airborne, true);
+  assert.equal(hopper.system.handlingClass, 2); // air HC 2
+  assert.notEqual(hopper.system.topSpeed, groundTop); // air top speed, not ground
+  assert(hopper.system.acceleration <= 10 && hopper.system.acceleration < groundAccel);
+  // Landing restores ground performance!
+  await command("heliAltitude", hopper, {mode: "land"});
+  assert.equal(hopper.system.turnState.heli.airborne, false);
+  assert.equal(hopper.system.acceleration, groundAccel);
+  assert.equal(hopper.system.topSpeed, groundTop);
+
+  // 6. Airborne boat grasshopper with breached underbody takes NO hull flooding water while flying!
+  await command("end", hopper, {});
+  const boatPilot = driver("Flying Boat Pilot");
+  boatPilot.system.campaign = {skills: [{key: "helicopterPilot", level: 1}]};
+  const flyBoat = vehicle("SkySkiff", boatPilot);
+  game.actors.push(boatPilot, flyBoat);
+  flyBoat.system.design = {...flyBoat.system.design, body: "speedboat", plant: "heliSmall", grasshopper: true, wheels: 0};
+  for (const face of ["front", "rear", "left", "right", "underbody"]) {
+    flyBoat.system.armor[face] = {value: 5, max: 5, metal: 0, metalMax: 0};
+  }
+  flyBoat.system.armor.top = {value: 0, max: 0, metal: 0, metalMax: 0};
+  await command("build", flyBoat, {});
+  token(flyBoat, 900, 500, 0);
+  await command("start", flyBoat, {});
+  await flyBoat.update({
+    "system.speed": 30,
+    "system.armor.underbody.value": 0, // breached underbody!
+    "system.turnState.heli": {
+      airborne: true, altitude: 3, diveSpeed: 0, flightPhase: "airborne", warmedUp: true,
+      mainRotorDP: 5, mainRotorMaxDP: 5, tailRotorDP: 3, tailRotorMaxDP: 3,
+      rotorsDamaged: false, rotorsFailed: false, tailRotorLost: false,
+      skidDPs: [0, 0], pontoonDPs: [0, 0], onWater: false, pontoonSinkTurnsLeft: null,
+      gearState: "none", gearTurnsLeft: 0, bombBayState: "closed", bombBayTurnsLeft: 0,
+      winchCableDP: 10, dustingActive: false
+    }
+  });
+  await advanceTurn(craft, hopper, flyBoat);
+  assert.equal(flyBoat.system.turnState.boat?.waterSpaces ?? 0, 0);
 });

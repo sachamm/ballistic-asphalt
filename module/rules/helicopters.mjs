@@ -489,6 +489,37 @@ export function helicopterClimb({altitude, forwardInches, climbInches}) {
   };
 }
 
+// Distributes horizontal movement spent on a climb (2x climbInches) across remaining phases of the turn (p. 26).
+export function helicopterClimbDeductions({schedule, phase, spent = 0, climbInches}) {
+  finite(phase, "Phase", {min: 1, max: 5, integer: true});
+  nonnegative(spent, "Spent movement");
+  nonnegative(climbInches, "Climb distance");
+  if (climbInches > HELICOPTER_MAX_CLIMB_PER_TURN + 1e-9) {
+    throw new Error("A helicopter cannot climb more than 1/2\" per turn.");
+  }
+  const deductions = [0, 0, 0, 0, 0];
+  let available = 0;
+  for (let p = phase; p <= 5; p++) {
+    available += Math.max(0, (schedule[p - 1] ?? 0) - (p === phase ? spent : 0));
+  }
+  let needed = climbInches * 2;
+  if (needed > available + 1e-9) {
+    throw new Error("Insufficient remaining forward movement this turn to convert into climb (1/2\" forward per 1/4\" climb).");
+  }
+  for (let p = phase; p <= 5 && needed > 1e-9; p++) {
+    const avail = Math.max(0, (schedule[p - 1] ?? 0) - (p === phase ? spent : 0));
+    const take = Math.min(avail, needed);
+    deductions[p - 1] = Math.round(take * 4) / 4;
+    needed -= take;
+  }
+  return {deductions, available: Math.round(available * 4) / 4};
+}
+
+export function helicopterClimbDeduction(heli, phase, turnKey) {
+  if (!heli || typeof heli !== "object" || !turnKey || heli.climbTurn !== turnKey || !Array.isArray(heli.climbDeductions)) return 0;
+  return Number(heli.climbDeductions[phase - 1] ?? 0) || 0;
+}
+
 export function helicopterDiveStep({altitude, currentSpeed, diveSpeed = 0, altitudeDrop}) {
   nonnegative(altitude, "Altitude");
   nonnegative(currentSpeed, "Current speed");

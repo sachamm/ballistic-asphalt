@@ -4,9 +4,10 @@
 // `system.turnState.heli` using read-back confirmed writes.
 import {
   HELICOPTER_ACCESSORIES, HELICOPTER_BODIES, HELICOPTER_MAX_REVERSE_SPEED, HELICOPTER_SKID_DP, GRASSHOPPER_SPEC,
-  isHelicopterBody, helicopterPilotRefusal, rotorHitDamage, helicopterClimb, helicopterDiveStep,
+  isHelicopterBody, helicopterPilotRefusal, rotorHitDamage, helicopterClimb, helicopterClimbDeductions, helicopterDiveStep,
   helicopterDivePullout, helicopterFreeFallSpeed, helicopterCrashResult, rotorFailureCheck
 } from "../rules/helicopters.mjs";
+import {movementSchedule} from "../rules/movement.mjs";
 import {isWaterBody} from "../rules/boats.mjs";
 import {isHoverBody} from "../rules/hovercraft.mjs";
 import {characterSkill} from "../rules/characters.mjs";
@@ -89,6 +90,8 @@ export function preserveHelicopterState(heli) {
   if (!heli || typeof heli !== "object") return {};
   const copy = structuredClone(heli);
   delete copy.altitudeChangedTurn;
+  delete copy.climbTurn;
+  delete copy.climbDeductions;
   if (!copy.airborne) {
     copy.warmedUp = false;
     copy.flightPhase = "parked";
@@ -162,6 +165,28 @@ export function heliEffectiveTopSpeed(system, baseTopSpeed) {
   if (system?.turnState?.heli?.gearState !== "retracted" || baseTopSpeed <= 0) return baseTopSpeed;
   const raised = baseTopSpeed + HELICOPTER_ACCESSORIES.retractableLandingGear.speedBonus;
   return design.cacr ? Math.min(HELICOPTER_ACCESSORIES.cacr.maxSpeed, raised) : raised;
+}
+
+// Effective performance for helicopters and airborne grasshoppers (p. 74: airborne grasshoppers use their air
+// acceleration, air top speed and air HC 2, restoring ground/water/hover figures when landed).
+export function heliEffectivePerformance(system, stats, basePerf) {
+  const design = system?.design;
+  const airborne = Boolean(system?.turnState?.heli?.airborne);
+  if (design?.grasshopper && airborne && stats?.grasshopper) {
+    return {
+      acceleration: stats.grasshopper.airAcceleration,
+      topSpeed: stats.grasshopper.airTopSpeed,
+      handlingClass: stats.grasshopper.airHC + heliHandlingBonus(system)
+    };
+  }
+  if (isHelicopterBody(design?.body)) {
+    return {
+      acceleration: basePerf.acceleration,
+      topSpeed: heliEffectiveTopSpeed(system, basePerf.topSpeed),
+      handlingClass: null
+    };
+  }
+  return {acceleration: basePerf.acceleration, topSpeed: basePerf.topSpeed, handlingClass: null};
 }
 
 // Open bomb bay removes underbody armor until closed (p. 73).
@@ -281,6 +306,85 @@ async function resolveHeliControl({actor, speed, handling, difficulty, skill = 0
   };
 }
 
+// Resolve an airborne helicopter/grasshopper hazard via control check + Crash Table 4 (never ground Crash Table 2).
+export async function heliResolveHazard(actor, difficulty, state, {driver = null, roll}) {
+  const heli = heliStateOf(actor);
+  const heliTail = heliHazardReduction(actor);
+  const effectiveHazard = Math.max(0, difficulty - heliTail);
+  if (heliTail > 0 && effectiveHazard === 0) {
+    return `${actor.name}: improved tail assembly absorbs the D${difficulty} hazard at ${Math.abs(actor.system.speed ?? 0)} mph.`;
+  }
+  const skill = driver ? Math.max(0, characterSkill(driver.system, "helicopterPilot")) : 0;
+  const ctrl = await resolveHeliControl({
+    actor,
+    speed: Math.abs(actor.system.speed ?? 0),
+    handling: actor.system.handling ?? 0,
+    difficulty,
+    skill,
+    roll,
+    heli,
+    isHazard: true
+  });
+  const patch = {
+    "system.turnState.heli": replace(heli),
+    "system.handling": ctrl.handling,
+    ...(ctrl.crash ? {
+      "system.turnState.firePenalty": ctrl.crash.firePenalty,
+      "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
+    } : {})
+  };
+  const saved = await confirmedWrite(
+    () => actor.update(patch),
+    () => sameFacts(actor.system.turnState?.heli ?? null, heli)
+      && (actor.system.handling ?? 0) === ctrl.handling
+      && (!ctrl.crash || actor.system.turnState?.firePenalty === ctrl.crash.firePenalty)
+  );
+  if (!saved.saved) throw new Error(`${actor.name}: airborne hazard outcome was not saved.`);
+  return `${actor.name}: D${effectiveHazard} hazard -> handling ${ctrl.handling}${ctrl.note}.`;
+}
+
+// Forced Crash Table 4 roll (e.g. helicopter decelerating > 10 mph up to 15 mph; p. 26).
+export async function heliForcedCrash(actor, {speed, difficulty = 3, skill = 0, modifier = 0, extraPatch = {}, roll}) {
+  const heli = heliStateOf(actor);
+  const outcome = await applyCrashTable4({actor, heli, speed, difficulty, skill, modifier, roll});
+  const nextHandling = outcome.result.kind === "spinout" || outcome.result.rotorsFail || heli.rotorsFailed
+    ? -6
+    : (actor.system.handling ?? 0);
+  const patch = {
+    ...extraPatch,
+    "system.turnState.heli": replace(heli),
+    "system.turnState.firePenalty": outcome.result.firePenalty,
+    "system.turnState.specialAimBlocked": outcome.result.firePenalty === null,
+    ...(nextHandling !== (actor.system.handling ?? 0) ? {"system.handling": nextHandling} : {})
+  };
+  const saved = await confirmedWrite(
+    () => actor.update(patch),
+    () => sameFacts(actor.system.turnState?.heli ?? null, heli)
+      && (actor.system.handling ?? 0) === nextHandling
+      && actor.system.turnState?.firePenalty === outcome.result.firePenalty
+      && (extraPatch["system.speed"] === undefined || (actor.system.speed ?? 0) === extraPatch["system.speed"])
+  );
+  if (!saved.saved) throw new Error(`${actor.name}: Crash Table 4 outcome was not saved.`);
+  return `${outcome.note}${outcome.result.firePenalty === null ? "; no aimed fire" : outcome.result.firePenalty < 0 ? `; fire ${outcome.result.firePenalty}` : ""}`;
+}
+
+function resolveFlightController(actor, payload, state, deps) {
+  const activeId = deps.controllerId ? deps.controllerId(actor.system) : null;
+  if (payload.person && activeId && payload.person !== activeId) {
+    throw new Error("Only the active pilot at the controls can operate flight controls.");
+  }
+  const controller = deps.crewActor(actor, activeId || null, "driver", {driving: true});
+  if (payload.person && controller.id !== payload.person) {
+    throw new Error("Only the active pilot at the controls can operate flight controls.");
+  }
+  if (!conscious(controller.system) || !controlsAvailable(controller.system)) {
+    throw new Error("This pilot cannot control the helicopter.");
+  }
+  const subErr = deps.substituteSpeedRefusal?.(actor.system, controller.system, state);
+  if (subErr) throw new Error(subErr);
+  return controller;
+}
+
 export async function helicopterAction(actor, action, payload, state, user, deps) {
   requireAirVehicle(actor);
   const design = actor.system.design;
@@ -299,8 +403,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
   const key = deps.turnKey(state);
 
   if (action === "heliTakeoff") {
-    const controller = deps.crewActor(actor, payload.person, "driver");
-    if (!conscious(controller.system) || !controlsAvailable(controller.system)) throw new Error("This pilot cannot control the helicopter.");
+    const controller = resolveFlightController(actor, payload, state, deps);
     const skill = characterSkill(controller.system, "helicopterPilot");
     const skillErr = helicopterPilotRefusal(skill);
     if (skillErr) throw new Error(skillErr);
@@ -343,8 +446,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
   }
 
   if (action === "heliAltitude") {
-    const controller = deps.crewActor(actor, payload.person, "driver");
-    if (!conscious(controller.system) || !controlsAvailable(controller.system)) throw new Error("This pilot cannot control the helicopter.");
+    const controller = resolveFlightController(actor, payload, state, deps);
     const skill = characterSkill(controller.system, "helicopterPilot");
     const skillErr = helicopterPilotRefusal(skill);
     if (skillErr) throw new Error(skillErr);
@@ -371,11 +473,30 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       if (next.diveSpeed > 0) throw new Error("Pull out of the dive before climbing.");
       const motiveErr = deps.motiveCheck ? deps.motiveCheck(actor) : "";
       if (motiveErr) throw new Error(motiveErr);
-      const forwardInches = gm && payload.forwardInches !== undefined
-        ? nonnegative(payload.forwardInches, "Forward movement")
-        : Math.abs(nextSpeed) / 10;
       const climbInches = nonnegative(payload.amount ?? 0.25, "Climb distance");
-      const res = helicopterClimb({altitude: next.altitude, forwardInches, climbInches});
+      const schedule = movementSchedule(nextSpeed);
+      const currentSpent = deps.spent ? deps.spent(actor, state) : 0;
+      let res;
+      if (gm && payload.forwardInches !== undefined) {
+        const forwardInches = nonnegative(payload.forwardInches, "Forward movement");
+        res = helicopterClimb({altitude: next.altitude, forwardInches, climbInches});
+        // Still deduct as much as the schedule allows so horizontal movement stays reduced.
+        let needed = climbInches * 2;
+        const deductions = [0, 0, 0, 0, 0];
+        for (let p = state.phase; p <= 5 && needed > 1e-9; p++) {
+          const avail = Math.max(0, (schedule[p - 1] ?? 0) - (p === state.phase ? currentSpent : 0));
+          const take = Math.min(avail, needed);
+          deductions[p - 1] = Math.round(take * 4) / 4;
+          needed -= take;
+        }
+        next.climbTurn = key;
+        next.climbDeductions = deductions;
+      } else {
+        const {deductions, available} = helicopterClimbDeductions({schedule, phase: state.phase, spent: currentSpent, climbInches});
+        res = helicopterClimb({altitude: next.altitude, forwardInches: available, climbInches});
+        next.climbTurn = key;
+        next.climbDeductions = deductions;
+      }
       next.altitude = res.newAltitude;
       next.dustingActive = next.altitude > 0 && next.altitude < 1;
       message = `climbs ${climbInches}" to altitude ${next.altitude}" (${res.remainingForward}" forward remaining)`;
@@ -480,8 +601,17 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       message = `lands${onWater ? " on water" : ""}${bellyNote}`;
     }
 
+    const landedGrasshopperPatch = {};
+    if (grasshopper && !next.airborne && deps.designFor) {
+      const stats = deps.designFor(actor);
+      const basePerf = deps.faultedPerformance ? deps.faultedPerformance(actor, stats) : stats;
+      landedGrasshopperPatch["system.acceleration"] = basePerf.acceleration;
+      landedGrasshopperPatch["system.topSpeed"] = basePerf.topSpeed;
+      landedGrasshopperPatch["system.handlingClass"] = stats.handlingClass;
+    }
     const patch = {
       "system.turnState.heli": replace(next),
+      ...landedGrasshopperPatch,
       ...(nextSpeed !== (actor.system.speed ?? 0) ? {"system.speed": nextSpeed} : {}),
       ...(nextHandling !== (actor.system.handling ?? 0) ? {"system.handling": nextHandling} : {}),
       ...(crash ? {
@@ -494,6 +624,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       () => sameFacts(actor.system.turnState?.heli ?? null, next)
         && (actor.system.speed ?? 0) === nextSpeed
         && (actor.system.handling ?? 0) === nextHandling
+        && (landedGrasshopperPatch["system.acceleration"] === undefined || actor.system.acceleration === landedGrasshopperPatch["system.acceleration"])
         && (!crash || actor.system.turnState?.firePenalty === crash.firePenalty)
     );
     if (!saved.saved) throw new Error(`${actor.name}: helicopter altitude change was not saved.`);
@@ -744,11 +875,18 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
       heli.onWater = false;
       heli.pontoonSinkTurnsLeft = null;
       heli.dustingActive = true;
+      const stats = designFor ? designFor(actor) : null;
       const liftAccel = isHelicopterBody(design.body)
         ? (actor.system.acceleration ?? 5)
-        : (designFor ? (designFor(actor).grasshopper?.airAcceleration ?? 5) : 5);
+        : (stats?.grasshopper?.airAcceleration ?? 5);
       speed = Math.max(speed, liftAccel);
       update["system.speed"] = speed;
+      if (design.grasshopper && stats?.grasshopper) {
+        update["system.acceleration"] = stats.grasshopper.airAcceleration;
+        update["system.topSpeed"] = stats.grasshopper.airTopSpeed;
+        update["system.handlingClass"] = stats.grasshopper.airHC;
+        update["system.handling"] = Math.max(-6, Math.min(actor.system.handling ?? stats.grasshopper.airHC, stats.grasshopper.airHC));
+      }
       changed = true;
       reports.push(`${actor.name}: lifts off to altitude 0.25" at ${speed} mph.`);
     }
@@ -867,6 +1005,13 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
         heli.dustingActive = false;
         if (engineOut || design.grasshopper) heli.warmedUp = false;
         update["system.speed"] = 0;
+        if (design.grasshopper && designFor) {
+          const stats = designFor(actor);
+          const basePerf = faultedPerformance ? faultedPerformance(actor, stats) : stats;
+          update["system.acceleration"] = basePerf.acceleration;
+          update["system.topSpeed"] = basePerf.topSpeed;
+          update["system.handlingClass"] = stats.handlingClass;
+        }
         reports.push(`${actor.name}: ${cause} touches down (speed ${sign < 0 ? -speed : speed} mph -> 0 mph; ${crashOutcome.note}).`);
       } else {
         reports.push(`${actor.name}: ${cause} slows to ${sign < 0 ? -speed : speed} mph, drops 0.5" to altitude ${heli.altitude}" (${crashOutcome.note}).`);
