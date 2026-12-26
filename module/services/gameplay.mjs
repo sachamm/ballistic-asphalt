@@ -1229,13 +1229,13 @@ async function travelContacts(actor,token,travel,state,outcome={},options={}) {
 // People are hit in path order, as on the ground. A fixed obstacle met at a known height is resolved by the game as
 // on the ground (issue #22) when the command's user is given; otherwise, or when the game cannot, it is the GM's and
 // whatever lies past it is only reported. One with no saved top has no known height: the GM decides.
-async function fallContacts(actor,token,{air,fall},state,{headingAt=null,speedAt=null,hazard=true,what="falling",user=null,placed=null,tumbling=false}={}) {
+async function fallContacts(actor,token,{air,fall},state,{headingAt=null,speedAt=null,hazard=true,what="falling",user=null,placed=null,tumbling=false,opened=new Set()}={}) {
   const samples=sampleMovementPath(air),{scale,length,width}=tokenPose(token),met=pedestriansMet(actor,token,samples,state,false,personMeets(token,fall));
   const reports=[...met.notes],{solids,unsupported}=solidRegions(token,scale);
   reports.push(...unsupported.map(entry=>`${entry.name}: not checked while ${actor.name} is in the air (${entry.reason}); the GM checks it`));
   const walls=[];
   for(const {region,range} of solids) {
-    if(findContact(state.collisionContacts,actor.uuid,regionReference(token.parent.id,region.id)))continue;
+    if(!opened.has(region.id)&&findContact(state.collisionContacts,actor.uuid,regionReference(token.parent.id,region.id)))continue;
     const at=wanted=>firstMeeting(samples,(pose,fraction)=>polygonsOverlapInterior(counterCorners(pose,length,width),region.points)&&heightMeetsRange(fallBody(token,fall,fraction),range)===wanted);
     const hit=at(true);
     if(hit){walls.push({...hit,region});continue;}
@@ -1247,11 +1247,19 @@ async function fallContacts(actor,token,{air,fall},state,{headingAt=null,speedAt
     const name=event.region?event.region.name||event.region.id:event.pedestrian.name??event.pedestrian.actor.name;
     if(stopped){reports.push(`${actor.name}, ${name}: reached after ${stopped}; not applied. If the vehicle got this far, the GM resolves it with the collision tools`);continue;}
     if(event.region) {
+      // The same impact cannot charge damage twice. Its remaining wall
+      // still blocks this flight wherever it reaches the vehicle's height.
+      if(opened.has(event.region.id)) {
+        if(placed)placed.end=event.pose;
+        await updatePose(token,event.pose,scale);
+        reports.push(`${actor.name} reaches the intact part of ${name} and stops at the opening`);
+        break;
+      }
       const high=`${actor.name}, ${name}: the ${what} vehicle hits it ${feetText(fall.feetAt(event.fraction))} above the ground below`;
       if(user) {
         // Where it first touches is where the counter stands at contact.
         const hold={obstacle:{regionId:event.region.id,name},end:event.pose};
-        const crash=await strikeObstacle(actor,token,air,hold,state,user,{fall,fraction:event.fraction,tumbling,options:{speedAt,hazard,what,user,tumbling}});
+        const crash=await strikeObstacle(actor,token,air,hold,state,user,{fall,fraction:event.fraction,tumbling,options:{speedAt,hazard,what,user,tumbling,opened}});
         reports.push(high,...crash.reports);
         // Where the counter was left, resolved or not, is where this move ended.
         if(placed)try{placed.end=crash.resolved?hold.end:tokenPose(token).pose;}catch{/* the planned end stands */}
@@ -3656,6 +3664,15 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(!airborne&&zoneOutcome.obstacle&&!(travel&&!travel.ground)) {
       const crash=struck=await strikeObstacle(actor,token,travel?.ground??path,zoneOutcome,state,user,null,JSON.stringify(actor.system.turnState?.crash??null)!==crashAtMove);
       obstacleReport(road,actor,zoneOutcome,crash);
+      // A wall stopped the original pass over the path before the drop.
+      // Only a breakthrough that actually reached the lip resumes flight.
+      if(crash.reachedEnd&&travel?.air) {
+        await updatePose(token,travel.air.at(-1),geometry.scale);
+        road.push(...await travelContacts(actor,token,{...travel,ground:null},state,zoneOutcome,{user,opened:crash.opened}));
+        crash.travelled.push(...travel.air.slice(1));
+        zoneOutcome.departed=true;
+        await saveEncounter(state);
+      }
     }
     // The maneuver's own control difficulty is kept with it: a later loss of control on reaching water uses it.
     // (A move with a drop planned after its ground leg is a ground move once a crash ended it at an obstacle.)
@@ -3665,7 +3682,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // The surface is settled after this move's maneuver control check, which
     // used the worst surface along the move (#245); the recorded one changes here.
     // A move a hazard stopped on the ground, before its drop, is a ground move and settles its surface.
-    const surfaceReports=airborne||(travel&&!(travel.ground&&(zoneOutcome.halted||struck?.resolved)))?[]:await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
+    const surfaceReports=airborne||zoneOutcome.departed||(travel&&!(travel.ground&&(zoneOutcome.halted||struck?.resolved)))?[]:await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
     // Scene edges (#209), checked along the move's path once it is settled.
     if(!airborne)surfaceReports.push(...await settleEdges(actor,token,{path:struck?.travelled??path,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,roll,hazard:difficulty=>applyControl(actor,difficulty,2,state,travelling)}));
     if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash&&!struck?.resolved) {
@@ -5561,6 +5578,7 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null,tum
     const slid={};
     // The rest of the fall is spent on the slide: its heights run on from the height at contact.
     const rest0=aloft?{...aloft.fall,feetAt:part=>aloft.fall.feetAt(later(part*covered)),...(aloft.fall.heightAt?{heightAt:part=>aloft.fall.heightAt(later(part*covered))}:{})}:null,moved={};
+    if(through&&aloft)aloft.options.opened.add(regionId);
     const along=rest>0?(aloft?await fallContacts(actor,token,{air:[start,end],fall:rest0},state,{...aloft.options,placed:moved}):await processZones(actor,token,[start,end],state,slid)):[];
     if(moved.end)slid.end=moved.end;
     const earlier=Boolean(slid.halted||slid.end&&(slid.end.x!==end.x||slid.end.y!==end.y));
@@ -5572,6 +5590,7 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null,tum
     const went=rest>0?Math.hypot(stop.x-start.x,stop.y-start.y):0;
     if(through) {
       outcome.continued=true;
+      outcome.reachedEnd=!block&&!earlier&&!slid.obstacle;
       visited.add(regionId);
       if(!aloft&&slid.obstacle&&visited.has(slid.obstacle.regionId)) {
         along.push(`${actor.name} still touches ${slid.obstacle.name} at the edge of the opening and stops there`);
@@ -5579,7 +5598,7 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null,tum
         const next=await strikeObstacle(actor,token,[start,end],slid,state,user,null,false,visited);
         obstacleReport(along,actor,slid,next);
         if(next.travelled)travelled.push(...next.travelled.slice(1));
-        Object.assign(outcome,{halted:slid.halted,end:slid.end});
+        Object.assign(outcome,{halted:slid.halted,end:slid.end,reachedEnd:next.reachedEnd});
       }
     }
     if(through)reports.push(`${actor.name} continues ${Math.round(went*100)/100} in. through the opening${block&&!earlier?`, stopping short (${block.reason})`:""}`,...along);
@@ -5589,7 +5608,7 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null,tum
     try{outcome.end=tokenPose(token).pose;}catch{}
     reports.push(`${actor.name}: the ${through?"move through":"slide along"} ${name} was not finished (${rejectionText(error)}); the GM places the counter`);
   }
-  return {resolved:true,reports,travelled};
+  return {resolved:true,reports,travelled,reachedEnd:outcome.reachedEnd,opened:visited};
 }
 // What stops a slide: the obstacle itself or another vehicle in the way. Null when the whole slide is clear; else
 // the reason and how far the counter gets (upTo, the last clear place; null when it cannot even turn along the face).

@@ -26,6 +26,24 @@ test("quarter-inch cuts leave the return of a concave wall intact",()=>{
   assert.throws(()=>readBreaches([{...cut,x:NaN}]),/opening/);
 });
 
+test("both faces of short returns and bridges open across their thickness",()=>{
+  for(const shape of [
+    [[0,0],[4,0],[4,0.2],[0.2,0.2],[0.2,2],[0,2]],
+    [[0,0],[4,0],[4,0.2],[0.2,0.2],[0.2,1.8],[4,1.8],[4,2],[0,2]]
+  ])for(const reverse of [false,true])for(const x of [0,0.2])for(const through of [false,true]) {
+    const points=shape.map(([x,y])=>({x,y}));
+    if(reverse)points.reverse();
+    const cut=wallOpening(points,{x,y:1},100,{through,heading:x?270:90,centre:{x:x?0.7:-0.5,y:1},normal:{x:x?1:-1,y:0}});
+    const {solid,open}=wallSections(points.map(p=>({x:p.x*100,y:p.y*100})),[cut]);
+    for(const u of [1,19]) {
+      assert.ok(inside(open,u,100));
+      assert.ok(inside(solid,u,50));
+      assert.ok(inside(solid,u,150));
+    }
+    assert.ok(inside(solid,300,10));
+  }
+});
+
 test("an end-on ram or blast cannot tunnel down a thin or thick wall",()=>{
   for(const thickness of [0.2,0.6])for(const through of [false,true]) {
     const points=[{x:0,y:0},{x:0,y:4},{x:thickness,y:4},{x:thickness,y:0}];

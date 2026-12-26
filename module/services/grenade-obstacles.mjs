@@ -55,6 +55,13 @@ function recordedBlast(scene,grenade) {
   }
   return null;
 }
+// A Region update can survive a failed encounter save. Rebuild the wall
+// cover from just the cuts in place when this blast was measured. A count
+// suffices because damage only appends cuts to the Region.
+export function recordedBlastCover(scene,grenade) {
+  const record=recordedBlast(scene,grenade);
+  return new Map((record?.targets??[]).filter(target=>Number.isSafeInteger(target.openings)&&target.openings>=0).map(target=>[target.id,target.openings]));
+}
 export function recordedBlastRoll(scene,grenade) {
   const entry=recordedBlast(scene,grenade);
   return entry?{total:entry.total,dice:entry.dice}:null;
@@ -98,7 +105,10 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
       // Several pieces may be in reach. The nearest one takes the single hit.
       if(seen.has(id))return [];
       seen.add(id);
-      const region=scene.regions?.get?.(id);return region?[{id,name,distance,...(impact?{impact}:{}),shapes:region.toObject(true).shapes??[]}]:[];
+      const region=scene.regions?.get?.(id);
+      if(!region)return [];
+      const source=region.toObject(true);
+      return [{id,name,distance,...(impact?{impact,openings:source.flags?.[ID]?.terrain?.breaches?.length??0}:{}),shapes:source.shapes??[]}];
     });
     for(const target of reached)snapshots.set(target.id,JSON.stringify({shapes:target.shapes,terrain:null}));
   } catch(error) {

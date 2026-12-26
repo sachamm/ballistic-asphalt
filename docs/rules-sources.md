@@ -8395,17 +8395,22 @@ check that the formula reproduces the 16 printed damage rows),
   rating cuts half an inch. Lesser hits never add up. A structural grenade
   uses the closest reachable section and makes one opening even if several
   pieces of the same wall are in range. Saving the cut with the blast record
-  prevents a retry from cutting the wall again.
+  prevents a retry from cutting the wall again. The same blast keeps the
+  cover that was in place before its first attempt, even if saving the
+  encounter fails after the wall opens.
 - **Placement and travel.** Following Sacha's December 25, 2026 direction
   to automate the recommended reading, measure a single opening along the
   struck face and a double across the vehicle's direction of travel. At an
   end or the side of a gap, measure along the local wall run and clip the
-  opening at the edge. An end-on ram opens only that end. Remaining pieces
+  opening at the edge. An end-on ram opens only that end. A car straddling
+  an existing gap widens both lips along its centreline. Remaining pieces
   still count for movement, shots, sight and blast cover. A breakthrough
   uses the fixed object's temporary speed rule with the saved DM (default
   1) and checks the hazard for speed lost. A moving car still under control
-  finishes the unused part of its declared leg, checking contacts again at
-  its new speed. The separate collision command has no path left to spend.
+  finishes the unused part of its declared move, including any drop beyond
+  the wall, checking contacts again at its new speed. On the ground or in
+  flight, remaining material stops the counter without a second charge for
+  the same collision. The separate collision command has no path left to spend.
 - **On the map.** Openings use scene pixels on the original Region and
   follow its visibility. Choose Always to show them outside the Regions
   layer. Treat these as stationary walls. Clearing the terrain tag and

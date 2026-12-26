@@ -187,6 +187,26 @@ test("a GM edit decided before a queued blast saved is refused rather than overw
   assert.equal(flagsOf(block).terrain.dp,7);
 });
 
+for(const kind of ["heavy","low"])test(`a retry keeps pre-breach ${kind} wall cover after the Region saves but the encounter fails`,async()=>{
+  const p=driver("Grenadier"),target=driver("Sheltered");
+  for(const person of [p,target]){person.system.pedestrian={pace:"stationary"};game.actors.push(person);}
+  p.system.bodyArmor={value:100,max:100};target.system.pedestrian.prone=kind==="low";
+  token(p,100,300,0);token(target,112.5,440,0);canvas.scene=scene;
+  const wall=obstacle("Shield",3,rect(0,400,400,20));flagsOf(wall).terrain.wall=kind;
+  await command("setupPersonal",p,{preset:"blastGrenade",impactFuse:true});await command("start");
+  const item=p.items.find(entry=>entry.system.kind==="personalGrenade");
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async(scope,key,value)=>{if(!failed&&value?.grenadeHistory?.length){failed=true;throw new Error("save lost");}return set(scope,key,value);};
+  const warn=console.warn;console.warn=()=>{};
+  try{await command("throwGrenade",p,{itemId:item.id,x:1.25,y:3.75});}catch{}finally{console.warn=warn;game.settings.set=set;}
+  assert.ok(failed);
+  assert.equal(flagsOf(wall).terrain.breaches.length,1);
+  const report=await command("next");
+  assert.match(report,/Grenadier: 3 personal damage queued/);
+  assert.doesNotMatch(report,/Sheltered: 3 personal damage queued/);
+  assert.equal(flagsOf(wall).terrain.breaches.length,1);
+});
+
 test("a blast retried through the real command path after a failed save applies once and shares its roll",async()=>{
   const p=driver("Grenadier");p.system.pedestrian={pace:"stationary"};p.system.bodyArmor={value:100,max:100};game.actors.push(p);token(p,100,300,0);canvas.scene=scene;
   const surviving=obstacle("Concrete block",10,rect(100,350,30,75)),destroyed=obstacle("Crate",2,rect(140,350,30,75));

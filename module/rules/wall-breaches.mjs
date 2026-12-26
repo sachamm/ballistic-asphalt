@@ -14,7 +14,8 @@ export function readBreaches(entries) {
     const {x,y,angle,width}=entry??{};
     for(const value of [x,y,angle])finite(value,"Wall opening");
     finite(width,"Wall opening width",{min:EPS});
-    return {x,y,angle,width};
+    if(entry.faceAngle!==undefined)finite(entry.faceAngle,"Wall impact face");
+    return {x,y,angle,width,...(entry.faceAngle===undefined?{}:{faceAngle:entry.faceAngle})};
   });
 }
 
@@ -32,12 +33,32 @@ function nearest(points,p) {
   return best;
 }
 
-// At an end or the lip of an earlier opening the closest edge can be
-// the short side. Measure width along the longest local run. Looking at
-// just these three edges also works on the return of a bent wall.
+// Measure inward from the midpoint to the first opposite boundary. A
+// short return on an L or U can have a much longer neighbour without
+// being an end cap. Only a face narrower than its depth is a cap.
+function isEndCap(points,face) {
+  const n=points.length,a=points[face.index],b=points[(face.index+1)%n];
+  const mid=mix(a,b,0.5),length=distance(a,b),dx=(b.x-a.x)/length,dy=(b.y-a.y)/length;
+  const turn=Math.sign(points.reduce((area,p,i)=>{
+    const q=points[(i+1)%n];
+    return area+p.x*q.y-p.y*q.x;
+  },0));
+  const along=p=>(p.x-mid.x)*dx+(p.y-mid.y)*dy;
+  let depth=Infinity;
+  for(let i=0;i<n;i++) {
+    if(i===face.index)continue;
+    const p=points[i],q=points[(i+1)%n],s=along(p),t=along(q);
+    if(s*t>0||Math.abs(t-s)<EPS)continue;
+    const opposite=mix(p,q,s/(s-t));
+    const d=turn*((opposite.y-mid.y)*dx-(opposite.x-mid.x)*dy);
+    if(d>EPS)depth=Math.min(depth,d);
+  }
+  return Number.isFinite(depth)&&depth>length+EPS;
+}
+
 function openingAxis(points,face,angle) {
   let length=0,axis=face.angle;
-  for(const offset of [0,-1,1]) {
+  if(isEndCap(points,face))for(const offset of [0,-1,1]) {
     const i=(face.index+offset+points.length)%points.length;
     const a=points[i],b=points[(i+1)%points.length],size=distance(a,b);
     if(size>length+EPS) {
@@ -62,10 +83,14 @@ export function wallOpening(points,point,scale,{through=false,heading=null,centr
     const dx=Math.sin(angle),dy=-Math.cos(angle),dot=dx*normal.x+dy*normal.y;
     if(Math.abs(dot)>EPS) {
       const t=((point.x-centre.x)*normal.x+(point.y-centre.y)*normal.y)/dot;
-      ({x,y}=nearest(points,{x:centre.x+t*dx,y:centre.y+t*dy}));
+      // Keep the actual centre even if it lies in a previous gap.
+      x=centre.x+t*dx;
+      y=centre.y+t*dy;
     }
   }
-  return {x:x*scale,y:y*scale,angle:openingAxis(points,face,angle),width:scale*(through?0.5:0.25)};
+  const axis=openingAxis(points,through?nearest(points,{x,y}):face,angle);
+  return {x:x*scale,y:y*scale,angle:axis,width:scale*(through?0.5:0.25),
+    ...(through&&normal?{faceAngle:Math.atan2(normal.y,normal.x)}:{})};
 }
 
 // Split a simple polygon at a line. Insert crossing vertices in boundary
@@ -105,18 +130,30 @@ export function wallSections(points,breaches) {
   for(const cut of breaches) {
     const {x,y,angle,width}=cut,dx=Math.cos(angle),dy=Math.sin(angle);
     const across=p=>(p.x-x)*dx+(p.y-y)*dy,along=p=>(p.y-y)*dx-(p.x-x)*dy;
-    const touches=piece=>pointInPolygon(cut,piece)||nearest(piece,cut).gap<EPS;
-    const index=solid.findIndex(touches);
-    if(index<0)continue;
-    let middle=solid.splice(index,1)[0];
-    for(const edge of [-width/2,width/2]) {
-      const parts=split(middle,p=>across(p)-edge,along);
-      const at=parts.findIndex(touches);
-      if(at<0)throw new RangeError("The opening could not be located on its wall.");
-      middle=parts.splice(at,1)[0];
-      solid.push(...parts);
+    // A ram may straddle both lips of a prior opening. Use one common
+    // centreline and an anchor on each piece of the same struck face.
+    // A parallel return behind it must stay intact.
+    const widening=cut.faceAngle!==undefined;
+    for(const piece of [...solid]) {
+      const edgePoint=nearest(piece,cut),inside=pointInPolygon(cut,piece);
+      if(!inside&&edgePoint.gap>EPS) {
+        if(!widening||Math.abs(across(edgePoint))>=width/2-EPS)continue;
+        const depth=(edgePoint.x-x)*Math.cos(cut.faceAngle)+(edgePoint.y-y)*Math.sin(cut.faceAngle);
+        if(Math.abs(depth)>EPS)continue;
+      }
+      const anchor=inside?cut:edgePoint;
+      const touches=part=>pointInPolygon(anchor,part)||nearest(part,anchor).gap<EPS;
+      let middle=solid.splice(solid.indexOf(piece),1)[0];
+      for(const edge of [-width/2,width/2]) {
+        const parts=split(middle,p=>across(p)-edge,along);
+        const at=parts.findIndex(touches);
+        if(at<0)throw new RangeError("The opening could not be located on its wall.");
+        middle=parts.splice(at,1)[0];
+        solid.push(...parts);
+      }
+      open.push(middle);
+      if(!widening)break;
     }
-    open.push(middle);
   }
   return {solid,open};
 }

@@ -106,6 +106,15 @@ test("a ram through an arena wall finishes its move and a later car can use the 
   assert.equal(next.car.system.speed,40);
 });
 
+test("a double breach widens a centred quarter-inch gap on both sides of the car",async()=>{
+  const {counter,move}=await moving();
+  const barrier=region("Outer wall",{kind:"fixedObstacle",wall:"heavy",dp:3,breaches:[{x:175,y:460,width:25,angle:0}]},0,440,600,20);
+  const report=await move(1,owner);
+  assert.match(report,/continues 0.6 in/);
+  assert.equal(terrainOf(barrier).breaches[1].x,175);
+  assert.equal(counter.y,400);
+});
+
 test("a car hitting the end of a narrow wall cannot drive down the whole wall",async()=>{
   const {counter,move}=await moving();
   const barrier=region("Divider",{kind:"fixedObstacle",wall:"heavy",dp:3},165,60,20,400);
@@ -252,6 +261,22 @@ test("a special maneuver stopped by a crash at an obstacle is not begun",async()
   const report=await command("move",car,{kind:"bootlegger",angle:15,distance:1,tokenUuid:counter.uuid});
   assert.match(report,/with Wall/);assert.match(report,/Car: the crash at Wall ends the maneuver; it is not carried on/);
   assert.equal(car.system.turnState.special??null,null);
+});
+
+test("a breakthrough before a drop resumes the airborne leg and checks high obstacles",async()=>{
+  for(const tower of [false,true]) {
+    resetGameplay();
+    const {car,counter,move}=await moving();
+    region("Wall",{kind:"fixedObstacle",wall:"heavy",dp:3},0,440,600,20);
+    const source={_id:"w1",c:[0,430,600,430],dir:2,levels:[],move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:1}}};
+    scene.walls=new Collection();scene.walls.push({id:"w1",toObject:()=>structuredClone(source)});
+    if(tower)region("Tower",{kind:"fixedObstacle",dp:40},0,405,600,10).source.elevation={bottom:0,top:60};
+    const report=await move(1);
+    assert.match(report,/breaks through/);
+    assert.equal(counter.y,tower?415:400,report);
+    if(tower)assert.match(report,/head-on with Tower: 20 mph/);
+    else assert.ok(car.system.turnState.falling);
+  }
 });
 
 test("a wall that stops the car short of a drop: the edge beyond it is not gone over",async()=>{
