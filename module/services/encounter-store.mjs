@@ -138,6 +138,11 @@ function assertNoUnkeyedRemovals(base,ours,path="") {
   if(isPlain(base))for(const key of Object.keys(base))assertNoUnkeyedRemovals(base[key],isPlain(ours)?ours[key]:undefined,path?`${path}.${key}`:key);
 }
 
+// The fight record (fight-record.mjs) is part of the encounter, but no command edits it: it is worked out again for each
+// write, from the state saved before it and the one about to be saved. Snapshots are compared and merged without it.
+let recorder=null;
+export const setFightRecorder=fn=>{recorder=fn;};
+
 let queue=Promise.resolve();
 const serialized=task=>{const run=queue.then(task);queue=run.catch(()=>{});return run;};
 const activeGM=()=>Boolean(game.users?.activeGM)&&game.users.activeGM.id===game.user?.id;
@@ -152,6 +157,8 @@ const NOT_ACTIVE="Only the active GM saves encounter changes.";
 async function write(current,state,options) {
   const next=copy(state)??{};
   next.revision=current.revision+1;next.writeId=newWriteId();
+  const record=recorder?.(current,next);
+  if(record){if(record.fight===undefined)delete next.fight;else next.fight=copy(record.fight);}
   if(!activeGM())throw new Error(NOT_ACTIVE);
   if(writeIdOf(stored())!==current.writeId)throw new EncounterConflict("","another client saved the encounter");
   let writeError=null,confirmed=false;
@@ -159,7 +166,7 @@ async function write(current,state,options) {
   try{confirmed=json(stored())===json(next);}
   catch(readError){throw Object.assign(writeError??readError,{writeAttempted:true});}
   if(!confirmed)throw Object.assign(writeError??Object.assign(new Error("The encounter save could not be confirmed; refresh and check the encounter before continuing."),{code:"encounter-unconfirmed"}),{writeAttempted:true});
-  remember(next);
+  remember(next);record?.saved?.();
   return next;
 }
 
@@ -180,7 +187,7 @@ export function mutateEncounter(change,{options={}}={}) {
 
 // The encounter and point in it a snapshot belongs to.
 const epoch=state=>json([state.id??"",state.active===true,state.turn??null,state.phase??null]);
-const strip=({revision:_r,writeId:_w,...rest})=>rest;
+const strip=({revision:_r,writeId:_w,fight:_f,...rest})=>rest;
 // A snapshot whose last save may or may not have landed, or whose edits could
 // not be carried onto what was saved, is no longer a safe base: its next save
 // is refused instead of replaying or duplicating what it holds.
@@ -223,12 +230,13 @@ export function saveEncounter(state,options) {
     catch{retire(state);return copy(saved);}
   });
 }
+const fightOf=saved=>saved.fight===undefined?{}:{fight:copy(saved.fight)};
 function reconcile(state,submitted,saved,rebased) {
   {
     const edited=strip(copy(state));
     // An uncontested save with no edit made meanwhile keeps the caller's nested
     // objects, so a record held across the save can still be edited.
-    if(!rebased&&json(edited)===json(strip(submitted))){state.revision=saved.revision;state.writeId=saved.writeId;return copy(saved);}
+    if(!rebased&&json(edited)===json(strip(submitted))){Object.assign(state,fightOf(saved),{revision:saved.revision,writeId:saved.writeId});return copy(saved);}
     if(rebased&&epoch(edited)!==epoch(strip(submitted))){retire(state);return copy(saved);}
     // The same holds for removing an entry without identity: once carried onto
     // the latest write it would skip the stale-removal check.
@@ -237,7 +245,7 @@ function reconcile(state,submitted,saved,rebased) {
     try{carried=merge(strip(submitted),strip(saved),edited);}
     catch{retire(state);return copy(saved);}
     for(const key of Object.keys(state))delete state[key];
-    Object.assign(state,carried,{revision:saved.revision,writeId:saved.writeId});
+    Object.assign(state,carried,fightOf(saved),{revision:saved.revision,writeId:saved.writeId});
     return copy(saved);
   }
 }

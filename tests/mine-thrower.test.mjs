@@ -45,7 +45,9 @@ async function range(preset="mineThrower",targetY=900) {
   const [weapon]=await a.createEmbeddedDocuments("Item",[structuredClone(PRESETS[preset])]);
   const source=token(a,400,1200,0),target=token(b,400,targetY,180);canvas.scene=scene;await command("start");
   const countersOf=()=>[...scene.drawings].map(drawing=>({hazard:drawing.getFlag("ballistic-asphalt","hazard"),box:[drawing.x,drawing.y,drawing.shape.width,drawing.shape.height]})).filter(counter=>counter.hazard?.kind);
-  return {a,b,p,weapon,target,countersOf,
+  // Whoever laid a counter is kept with it (issue #590).
+  const by={vehicle:a.uuid,person:p.uuid,skill:"gunnery",hand:false};
+  return {a,b,p,weapon,target,countersOf,by,
     ground:(modifier,y=11,x=4.25)=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,person:p.id,targetType:"ground",groundX:x,groundY:y,modifier}),
     car:()=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:0})};
 }
@@ -58,7 +60,7 @@ test("in play a hit lays a half-inch mine counter centred on the square; a miss 
     assert.deepEqual(f.countersOf(),[],preset);assert.equal(f.weapon.system.ammunition.value,4);
     await phases(5);
     assert.match(String(await f.ground(0)),new RegExp(`vs 5: hit.*; ${name} counter placed`));
-    assert.deepEqual(f.countersOf(),[{hazard:{kind,created:2,checked:[]},box:[400,1075,50,50]}],preset);
+    assert.deepEqual(f.countersOf(),[{hazard:{kind,created:2,checked:[],by:f.by},box:[400,1075,50,50]}],preset);
     assert.equal(f.weapon.system.ammunition.value,3);
   }
 });
@@ -110,7 +112,7 @@ test("the napalm load costs what a napalm mine costs, and makes the thrower vola
 test("in play thrown napalm mines lay a napalm counter, and a car that sets it off is set alight as by any napalm mine",async()=>{
   const f=await range("mineThrowerNapalmMines",950);
   assert.match(String(await f.ground(0,10.75)),/vs 5: hit.*; mine counter placed/);
-  assert.deepEqual(f.countersOf().map(counter=>counter.hazard),[{kind:"mine",load:"napalm",created:1,checked:[]}]);
+  assert.deepEqual(f.countersOf().map(counter=>counter.hazard),[{kind:"mine",load:"napalm",created:1,checked:[],by:f.by}]);
   f.b.system.speed=10;
   const report=String(await command("move",f.b,{tokenUuid:f.target.uuid,kind:"straight",distance:1}));
   assert.match(report,/mines: direct contact; trigger 1d6 \[3\] = 3, detonated/);

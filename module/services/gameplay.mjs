@@ -39,6 +39,7 @@ import {performService} from "./maintenance.mjs";
 import {garageToolsNote} from "../rules/refit-access.mjs";
 import {pedestrianTerrainAt} from "../rules/pedestrian-water.mjs";
 import {adjustServiceFunds,withFundsScope,assertCommandFresh} from "./funds.mjs";
+import {recordingFight,noteAttack,noteStruck,noteQueued,vehicleSource} from "./fight-record.mjs";
 import {configureMagazines} from "./ammunition.mjs";
 import {loadRounds} from "./mixed-loads.mjs";
 import {ammunitionSupply,consumeAmmunition,firingRound} from "../rules/ammunition.mjs";
@@ -1346,6 +1347,8 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   summaries.push(`${actor.name}, ${plate?SPIKE_PLATE_NAME:roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:fused?`; proximity fuse${effect.consumed?", detonated":", no effect"}`:""}`);
   // The entry pose is the mine's detonation point and where own control, oil and heading are read.
   const detonation=mine&&effect.consumed?at:null,fieldControl=controlAt(at);
+  // Whoever laid the field is credited with what it does (issue #590).
+  if(effect.consumed||effect.hazard||effect.engulf||effect.tireDamage!=="0"||effect.underbodyDamage!=="0")noteStruck(zone.data.by,actor.uuid);
   // A detonating mine (p. 32) rolls all its damage first. One save then records the field as gone off, puts its vehicle hits at the head of the
   // queue and queues its burst; the hits then resolve at once, as recorded steps (resolveQueueHead). A failed save applies nothing and leaves
   // the field live; an interrupted hit, and those after it, resume at phase end, so nothing applies twice and the field never goes off again.
@@ -1378,6 +1381,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
         await ensureHitStore();
       }
       if(!await markMineSpent(zone.drawing)){const text=`${actor.name}: the mines' counter could not be marked spent before their detonation was saved; nothing was applied and the field stays live.`;throw Object.assign(new Error(text),{publicMessage:text,mineStop:true});}
+      noteQueued(zone.data.by,[...hits,...burst.hits]);
       state.pending.unshift(...hits);state.pending.push(...burst.hits);state.detonatedMines=[...(state.detonatedMines??[]),key];
       saving=true;await saveEncounter(state);saved=true;
       for(const _ of hits)await resolveQueueHead(state,summaries,hit=>hit.controlAt?{onLoss}:{});
@@ -3002,7 +3006,8 @@ async function advancePhase(user,payload) {
 // Every resolved command's report; a garage job's says so, for players and the GM alike (Sacha, 2026-12-24). Only a
 // job whose mechanic roll was made counts: finishing from a saved roll, or a purchase whose installation stopped
 // before its roll, used no tools. Commands run one at a time on the GM's queue, so the rolls counted are this job's.
-export async function execute(command,user) {
+export async function execute(command,user) {return recordingFight(command,()=>carryOut(command,user));}
+async function carryOut(command,user) {
   const rolled=mechanicRolls;
   const result=await resolveCommand(command,user);
   const garage=typeof result==="string"&&mechanicRolls>rolled?garageToolsNote(command,user):null;
@@ -4763,6 +4768,13 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   const units=[...results.map(result=>({id:result.weapon.id,rows:[...(result.cost?[[null,"system.power.value",update["system.power.value"]]]:[]),...Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])],key:([id,path])=>id===null||/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),done:"fired",undone:"did not fire; do not deduct its ammunition",notes:[...(result.hits.length?[`apply its damage by hand: ${result.hits.map(damageNote).join(", ")}`]:[]),...result.fields.map(placeNote)]})),...mechanismUnits(actor,deployment?.updates??[])];
   await saveVehicle(actor,update,units);
   // From here the vehicle update has landed: every failure keeps that status.
+  // What this vehicle's shots were aimed at and hit is its own work, or its gunner's (issue #590).
+  entries.forEach(({shot},index)=>{
+    const by=vehicleSource(actor,shot.missile?shot.missile.gunner??null:undefined),aimed=shot.ground?null:shot.target?.actor?.uuid??shot.targetActor;
+    noteAttack(by,aimed);noteQueued(by,results[index].hits);
+    if(results[index].flight)results[index].flight.gunner=by.person;
+    for(const field of results[index].fields)if(field.data.flags?.[ID]?.hazard)field.data.flags[ID].hazard.by=by;
+  });
   try{return await followUps(actor,results,state,note);}catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.publicMessage=`${actor.name}: the vehicle update saved, but its follow-ups failed (the GM has the reason); check the damage queue and the scene.`;failure.committed=true;throw failure;}
 }
 async function followUps(actor,results,state,note) {
@@ -4979,7 +4991,7 @@ async function missileFlight(state,afterSave=[]) {
     const burstAt=async(point,levels=null)=>{
       const ground=source?.parent??target?.parent??encounterScene(state);
       if(!missile.radius||!ground)return "";
-      try{const burst=await burstHits(ground,point,missile.radius,state,levels?{levels}:{});state.pending.push(...burst.hits);return burst.reports.length?`. ${burst.reports.join("; ")}`:"";}
+      try{const burst=await burstHits(ground,point,missile.radius,state,levels?{levels}:{});noteQueued({vehicle:missile.actor,person:missile.gunner??null,skill:"gunnery",hand:false},burst.hits);state.pending.push(...burst.hits);return burst.reports.length?`. ${burst.reports.join("; ")}`:"";}
       catch(error){gmNotice(`${label}: its burst on the ground could not be worked out (${rejectionText(error)}).`);return ". Its burst could not be worked out; the GM decides who it reaches";}
     };
     const lost=async why=>{drop();reports.push(`${label} ${why}; it comes down at ${at(missile.pose)} and bursts${await burstAt(missile.pose)}`);};
@@ -5228,6 +5240,8 @@ async function collide(actor,payload,state,user) {
   // never applies twice. Later saves of this encounter object carry the record.
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,target.actor.uuid],tokens:[source.uuid,target.uuid],scene:source.parent.id,turn:state.turn,phase:state.phase});
   await saveEncounter(state);
+  // Each vehicle is struck by the other (issue #590).
+  for(const [from,to] of [[actor,target.actor],[target.actor,actor]])noteStruck({vehicle:from.uuid,person:null,skill:null,hand:false},to.uuid);
   try {
     await refreshHandlingEquipment(actor);
     // A share is read again as it is applied: an earlier share may have reached the same parts inside. The check
@@ -5857,6 +5871,7 @@ async function minesGoOff(scene,due,state,why) {
     if(!effect.consumed)continue;
     const burst=await mineBlast(scene,zone,effect,state,hits,summaries);
     if(!await markMineSpent(zone.drawing)){gmNotice(`A mine counter [${zone.drawing.id}] ${why} could not be marked spent; it did not go off.`);continue;}
+    noteQueued(zone.data.by,[...hits,...burst.hits]);
     state.pending.push(...hits,...burst.hits);state.detonatedMines=[...(state.detonatedMines??[]),mineFieldKey(scene,zone.drawing)];
     marked.push(zone);reports.push(`The ${roadNames[zone.data.kind]} field ${why} goes off${summaries.length?`: ${summaries.join("; ")}`:""}`);
   }
@@ -5884,18 +5899,20 @@ async function cloudBombBursts(state) {
     const struck=new Set(inCloud.map(entry=>entry.actor)),nearby=burstVictims(scene,zone.pose,CLOUD_BOMB_BURST_RADIUS,state,{levels:zone.levels,height:CLOUD_DEPTH_FT}).filter(entry=>!struck.has(entry.actor)&&!(touching(entry.token)&&fieldReachesClimber(entry.token,zone.data.kind,zone.levels)));
     for(const {actor,name,inside} of [...inCloud.map(entry=>({...entry,inside:true})),...nearby.map(entry=>({...entry,inside:false}))]) {
       const formula=inside?CLOUD_BOMB_DAMAGE:"1d6",damage=await roll(formula);
-      state.pending.push({actorUuid:actor,amount:damage.total,dice:damage.dice,personalBurst:true,cause:"bursting smoke cloud"});
+      const hit={actorUuid:actor,amount:damage.total,dice:damage.dice,personalBurst:true,cause:"bursting smoke cloud"};
+      noteQueued(zone.data.by,[hit]);state.pending.push(hit);
       reports.push(`${name}: ${inside?"in the cloud":"near it"}, ${rollReport(formula,damage)}`);
     }
     for(const token of scene.tokens?.contents??[]) {
       const actor=token.actor;if(actor?.type!=="vehicle"||actor.system.destroyed||!state.participants.includes(actor.uuid)||!fieldReachesLevel(zone.levels,levelOf(token)))continue;
       const shape=tokenPose(token);
-      if(zoneContact([shape.pose],shape.length,shape.width,zone))vehicles.push({actor,pose:shape.pose});
+      if(zoneContact([shape.pose],shape.length,shape.width,zone))vehicles.push({actor,pose:shape.pose,by:zone.data.by});
     }
   }
   state.cloudBursts=[...done,...due.map(drawing=>drawing.id)];
   await saveEncounter(state);
-  for(const {actor,pose} of vehicles) {
+  for(const {actor,pose,by} of vehicles) {
+    noteStruck(by,actor.uuid);
     try{reports.push(...await engulfVehicle(actor,{engulf:CLOUD_BOMB_DAMAGE,label:"burst"},state,{heading:travelHeadingOf(pose,actor.system.speed),inherit:true,at:pose}));}
     catch(error){noteForGM(state,`cloudBomb:${actor.uuid}:${phaseStamp(state)}`,`${actor.name}: the bursting smoke cloud's damage could not be applied in full (${rejectionText(error)}); check the vehicle and apply the rest by hand.`);reports.push(`${actor.name}: the burst's damage could not be applied in full; the GM has the reason`);}
   }
