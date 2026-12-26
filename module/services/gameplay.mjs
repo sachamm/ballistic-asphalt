@@ -4872,13 +4872,13 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // Every die is rolled before anything is written; each shot must match the plan before its dice.
     // A laser tuned to guide is rolled first: a guided rocket in the volley hits only if that beam is on the target
     // (Compendium 1990 p. 83). The entries keep the link's own order.
-    const entries=[];let beam=false;
+    const entries=[];let beam=false;const foamCounts=new Map();
     for(const weapon of [...plan.linked].sort((a,b)=>Number(guidingLaser(b.system))-Number(guidingLaser(a.system)))) {
       const planned=plan.shots.get(weapon.id);
       // Split lines must be chosen together. check() rebuilds the whole set synchronously.
       const shot=planned.salvoShots?planned:plan.unaimedIds.has(weapon.id)?await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,feed:plan.feed,computerOverride:plan.computers.get(weapon.id)},await resolveDocs(actor,payload));
       check();if(!sameValue(shot.key,plan.shots.get(weapon.id).key))throw new Error(VOLLEY_CHANGED);
-      const rolled=await rollShot(shot,state,{beam});
+      const rolled=await rollShot(shot,state,{beam,foamCounts});
       if(guidingLaser(weapon.system)&&!plan.unaimedIds.has(weapon.id)&&!shot.ground&&rolled.attacks?.some(attack=>attack.hit))beam=true;
       entries.push({shot,rolled});
     }
@@ -5986,18 +5986,18 @@ function obstructionPose(token,shared) {
 }
 
 // Every die a shot needs, rolled before anything is written.
-async function rollShot(shot,state,{beam=false,offset=0}={}) {
+async function rollShot(shot,state,{beam=false,offset=0,foamCounts=new Map()}={}) {
   if(shot.salvoShots) {
     const groups=[];
     for(const {shot:part,guide,offset:start} of shot.salvoShots) {
-      if(!guide){groups.push({shot:part,rolled:await rollShot(part,state,{offset:start})});continue;}
+      if(!guide){groups.push({shot:part,rolled:await rollShot(part,state,{offset:start,foamCounts})});continue;}
       // The laser fires once. Its ordinary shot guides rocket one. Following
       // rockets test aim again, without more laser damage or power expenditure.
       for(let i=0;i<part.shotCount;i++) {
         const index=start+i;
         const sweep=index?await strike(guide,1,state,{sweep:true,offset:index}):null;
         const aim=sweep?.attacks[0];
-        const rolled=await strike(part,1,state,{beam:aim?.hit??beam});
+        const rolled=await strike(part,1,state,{beam:aim?.hit??beam,foamCounts});
         groups.push({shot:part,aim,rolled,signal:sweep?.hits[0],sweepPath:index?guide.beamPath:null});
       }
     }
@@ -6016,15 +6016,15 @@ async function rollShot(shot,state,{beam=false,offset=0}={}) {
     const result=await roll(WATER_PORT_DAMAGE),portDamage=Math.max(0,result.total);
     return {port:`; port roll ${die}: water backs up, ${rollReport(WATER_PORT_DAMAGE,result)}, ${portDamage} damage to the weapon`,portDamage};
   }
-  const rolled=await strike(shot,shot.shotCount,state,{beam,offset});
+  const rolled=await strike(shot,shot.shotCount,state,{beam,offset,foamCounts});
   // Keep a rocket's place in the salvo if it passes the first target. A side hit stops it.
   const missed=rolled.attacks.flatMap((attack,index)=>!attack.hit&&attack.pod!=="side"?[offset+index]:[]);
   // A guided rocket that misses is lost: it is too inaccurate to hit anything else.
-  return missed.length&&shot.carry?.type==="aimed"&&!guidedRocket(shot.key.weapon.system)&&shot.key.weapon.system.targetingLaser!==true?{...rolled,carried:await strike(shot.carry,missed.length,state,{indices:missed})}:rolled;
+  return missed.length&&shot.carry?.type==="aimed"&&!guidedRocket(shot.key.weapon.system)&&shot.key.weapon.system.targetingLaser!==true?{...rolled,carried:await strike(shot.carry,missed.length,state,{indices:missed,foamCounts})}:rolled;
 }
 
 // `count` attacks on one target, with their damage.
-async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false}={}) {
+async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,foamCounts=new Map()}={}) {
   // The weapon as planned: its key's record, not the live item.
   const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,turretPlace:aimedPlace,aimedFace,lightTarget,rackTarget,stationTarget,carrierTarget,rider,tire,side,range,arc,radius,obscured,hotObscured=0,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
   const attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
@@ -6137,14 +6137,20 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false}
       const extRolls=[];
       let nextPrior=null;
       if(targetVeh.system.burning===true) {
-        let prior=Number(state.foamHits?.[targetVeh.uuid]??0);
-        for(let i=0;i<foamHits;i++) {
-          const r=await roll("1d6"),check=foamExtinguishRoll({roll:r.total,priorHits:prior});
-          extRolls.push({...check,dice:r.dice});
-          if(check.extinguished){foam.extinguish=true;prior=0;break;}
-          prior++;
+        const tracked=foamCounts.get(targetVeh.uuid);
+        if(tracked?.extinguished) {
+          nextPrior=0;
+        } else {
+          let prior=tracked?tracked.prior:Number(state.foamHits?.[targetVeh.uuid]??0);
+          for(let i=0;i<foamHits;i++) {
+            const r=await roll("1d6"),check=foamExtinguishRoll({roll:r.total,priorHits:prior});
+            extRolls.push({...check,dice:r.dice});
+            if(check.extinguished){foam.extinguish=true;prior=0;break;}
+            prior++;
+          }
+          nextPrior=prior;
+          foamCounts.set(targetVeh.uuid,{prior,extinguished:Boolean(foam.extinguish)});
         }
-        nextPrior=prior;
       }
       if(foam.extinguish||foam.foamedUntil!==undefined)hits.push({actorUuid:targetActor,amount:0,foam,cause:"foam rocket"});
       return {attacks,hits,damage:0,burstReports,foamHits,paintProtected,extRolls,foamTargetUuid:targetVeh.uuid,foamNextPrior:nextPrior};
@@ -6264,7 +6270,7 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     const fields=foamHits>0?[{scene:source.parent,name:"foam field",at,foamEffect:{cause:"foam rocket",count:foamHits,handledVehicle:rolled.foamTargetUuid??null},data:{x:at.x*scale-wide/2,y:at.y*scale-long/2,rotation,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:"#e6eef2",fillAlpha:0.45,strokeWidth:2,...fieldLevelData(levelOf(ground?source:target)),flags:{[ID]:{hazard:hazardState({kind:FOAM_KIND,created:state.turn,checked:[]},state)}}}}]:[];
     const foamHitsUpdate=rolled.foamTargetUuid&&rolled.foamNextPrior!==null&&rolled.foamNextPrior!==undefined?{uuid:rolled.foamTargetUuid,count:rolled.foamNextPrior}:null;
     const extText=rolled.extRolls?.length?`; fire extinguish ${rolled.extRolls.map(e=>`1d6 [${e.dice.join(", ")}] = ${e.roll} vs 1–${e.threshold} (${e.extinguished?"out":"burns on"})`).join(", ")}`:"";
-    return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic||ground?"":target.uuid,"system.sustained":automatic||ground?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,beacons:rolled.beacons??[],...(foamHitsUpdate?{foamHitsUpdate}:{}),report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${foamHits>0?`${size.width} by ${size.length} inch foam counter ${placed?"placed":"could not be placed"}${!ground&&!shot.pedestrian?(rolled.paintProtected?"; paint-proof windshield prevents blinding":`; windows foamed through turn ${state.turn+3} (${queueStatus(own,queued)})`):""}${extText}.`:"miss; no foam counter placed."}`};
+    return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic||ground?"":target.uuid,"system.sustained":automatic||ground?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,beacons:rolled.beacons??[],...(foamHitsUpdate?{foamHitsUpdate}:{}),report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${foamHits>0?`${size.width} by ${size.length} inch foam counter ${placed?"placed":"could not be placed"}${rolled.foamTargetUuid?(rolled.paintProtected?"; paint-proof windshield prevents blinding":`; windows foamed through turn ${state.turn+3} (${queueStatus(own,queued)})`):""}${extText}.`:"miss; no foam counter placed."}`};
   }
   if(bagField&&bagHit) {
     // On the ground: a square field centred on the point (1"x1", or 1/2"x1/2" for sand). On a vehicle: the usual counter under it, except sand which has no effect.

@@ -283,3 +283,37 @@ test("in play cumulative foam hits reset after non-foam extinguish, rear foam di
   const driveRep=String(await command("move",b,{tokenUuid:tgt.uuid,kind:"straight",distance:1}));
   assert.doesNotMatch(driveRep,/hazard|oil|ice|mine/i);
 });
+
+test("in play a linked volley of foam launchers accumulates extinguish thresholds within one volley",async()=>{
+  allow();
+  const p=driver("Gunner"),q=driver("Target"),a=vehicle("LinkedShooter",p),b=vehicle("Burner",q);
+  game.actors.push(p,q,a,b);
+  a.system.design={body:"van",chassis:"extraHeavy",suspension:"heavy",plant:"car6",tire:"standard",armorType:"plastic",wheels:6,budget:0};
+  await a.createEmbeddedDocuments("Item",[
+    {...structuredClone(PRESETS.launcherFoamRocket),name:"Foam RL 1"},
+    {...structuredClone(PRESETS.launcherFoamRocket),name:"Foam RL 2"}
+  ]);
+  const [rl1,rl2]=a.items.contents;
+  await a.createEmbeddedDocuments("Item",[{name:"Link",type:"component",system:{kind:"weaponLink",cost:50,weight:0,spaces:0,durability:{value:1,max:1},linkMembers:[rl1.id,rl2.id]}}]);
+  const link=a.items.find(i=>i.system.kind==="weaponLink");
+  const src=token(a,400,1200,0),tgt=token(b,400,800,180);canvas.scene=scene;
+  b.system.burning=true;
+  await command("start");
+
+  // Linked volley where both rockets roll 3 on 1d6: 1st checks 1-1 (burns on), 2nd checks 1-2 (burns on), saved count is 2!
+  fixedDice(3,12);
+  const volley1=String(await command("attack",a,{itemId:link.id,tokenUuid:src.uuid,targetUuid:tgt.uuid,person:p.id,side:"front"}));
+  assert.match(volley1,/1–1 \(burns on\)/);
+  assert.match(volley1,/1–2 \(burns on\)/);
+  assert.equal(saved.foamHits[b.uuid],2,"both linked foam hits accumulate in one volley");
+
+  // Next turn linked volley with roll 4: 1st checks 1-3 (burns on), 2nd checks 1-4 (out)!
+  await phases(5);
+  fixedDice(4,12);
+  const volley2=String(await command("attack",a,{itemId:link.id,tokenUuid:src.uuid,targetUuid:tgt.uuid,person:p.id,side:"front"}));
+  assert.match(volley2,/1–3 \(burns on\)/);
+  assert.match(volley2,/1–4 \(out\)/);
+  await command("next");
+  assert.equal(b.system.burning,false);
+  assert.equal(saved.foamHits[b.uuid],undefined);
+});
