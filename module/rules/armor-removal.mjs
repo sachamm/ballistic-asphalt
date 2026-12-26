@@ -7,6 +7,7 @@
 // is worked three points per successful roll; patching armor is a Medium job. So both directions here are Medium,
 // up to three points per roll. Pure helpers only.
 import {FACINGS,originalConstruction} from "./construction.mjs";
+import {bodyFacings} from "./armor-locations.mjs";
 import {installationProcedure} from "./purchases.mjs";
 import {choice,finite} from "./validation.mjs";
 import {STORED_ARMOR_KIND,builtArmorTypes,metalUnit,plasticUnit,sectionArmorType,storedArmorEntry} from "./armor-type-change.mjs";
@@ -27,7 +28,7 @@ export function assertBuiltArmor(system) {
   builtArmorTypes(system.design,system.armorTypes);
   assertArmorWithinRecord(system);
 }
-const facingsOf=(design,section)=>section==="body"&&String(design?.body??"").startsWith("cycle")?["front","rear"]:FACINGS;
+const facingsOf=(design,section)=>section==="body"&&String(design?.body??"").startsWith("cycle")?["front","rear"]:section==="body"?bodyFacings(design?.body):FACINGS;
 function assertSection(system,section) {
   if(section==="sidecar"&&(!system.design?.sidecar||system.sidecar?.attached===false))throw new Error("This vehicle has no attached sidecar.");
 }
