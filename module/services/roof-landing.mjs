@@ -4,6 +4,7 @@
 import {behindRoof,roofCheck,roofPosition} from "../rules/roof-landing.mjs";
 import {counterPoint} from "../rules/geometry.mjs";
 import {climbRecord} from "../rules/climbing.mjs";
+import {landingDestination} from "../rules/falls.mjs";
 import {counterElevation,sceneLevelFloors} from "./cloud-lines.mjs";
 import {vehicleBodyHeight} from "./climb-height.mjs";
 import {levelOf} from "./evening-out.mjs";
@@ -13,14 +14,13 @@ import {failureText,gmNotice} from "./gm-notice.mjs";
 // Read the landing square again after all dice. Return only plain data, including the vehicle's pose.
 export function roofBelow(foot,point,feet,state,tokenPose,{edge=false}={}) {
   if(!foot)return null;
-  const scene=foot.parent,from=counterElevation(foot),floors=sceneLevelFloors(scene);
-  const lowest=floors.size?Math.min(...floors.values()):0;
-  const ground=edge&&from>=lowest?Math.max(lowest,from-feet):edge?from-feet:from;
+  const scene=foot.parent,from=counterElevation(foot),current=levelOf(foot);
+  const {to:ground,level}=edge?landingDestination(sceneLevelFloors(scene),from,current,feet):{to:from,level:current};
   const candidates=[];
   for(const token of scene.tokens) {
     const car=token.actor;
     if(car?.type!=="vehicle"||!state.participants.includes(car.uuid)||car.system.destroyed)continue;
-    if(levelOf(token)!==levelOf(foot)&&(!edge||ground===from||!floors.has(levelOf(token))))continue;
+    if(levelOf(token)!==level)continue;
     if(Math.abs(counterElevation(token)-ground)>1e-6)continue;
     const shape=tokenPose(token),position=roofPosition(shape,point);
     if(!position)continue;

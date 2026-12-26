@@ -90,7 +90,7 @@ export function steppedEdge(token,from,to,scale) {
 export async function lowerFallen(token,feet) {
   try {
     const lowered=await lowerCounter(token,{id:foundry.utils.randomID(),heightInches:feet/FEET_PER_INCH});
-    return lowered?`the counter is lowered from ${lowered.from} ft to ${lowered.to} ft elevation${lowered.underLevel?", below the floor of its scene level, so the GM moves it to the level it landed on":""}`:"";
+    return lowered?`the counter is lowered from ${lowered.from} ft to ${lowered.to} ft elevation${lowered.transfer}`:"";
   } catch(error) {
     gmNotice(`${token.name??token.actor?.name}: the counter's elevation was not lowered after a fall of ${feet} ft (${failureText(error)}); set it by hand.`);
     return "the counter's elevation was not lowered, so the GM sets it";

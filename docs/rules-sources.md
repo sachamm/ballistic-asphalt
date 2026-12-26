@@ -4,6 +4,22 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Variable rocket pod
+
+Compendium, second edition (1990), pp. 34 and 77. The table on p. 34 gives the two-inch burst and settles
+the price discrepancy on p. 77. At $35 each, 30 rockets add $1,050 and 225 lb to the empty pod. That matches
+both the loaded pod ($3,050, 425 lb) and a full spare magazine ($1,100, 240 lb).
+
+Choose one to six rockets before firing at one target or ground square. They come from the same magazine.
+Roll for each in order, subtracting the number already launched in this action. A miss that continues to
+another target keeps that deduction. Ground misses scatter individually. Each hit deals its own die of damage.
+The disposable pod's loss of rockets with damage and its combined control roll apply only to that pod.
+
+Only the standard round is offered. Linked, automatic and sweep fire use one rocket. Assigning rockets to
+different targets in one arc and resolving guided salvos remain in #658. Tests cover the catalogue and
+firing action in `compendium-weapons.test.mjs`, ground bursts in `ground-burst.test.mjs` and continuing
+misses in `missed-shots.test.mjs`.
+
 ## Weapons that make a burning vehicle explode
 
 Classic (2014) p. 30 names them: any flamethrower, flaming oil jet, rocket or missile weapon, or anti-tank gun. The
@@ -2109,10 +2125,19 @@ replaces the earlier rule that a vehicle in the air passes over everything.
   scene with no elevations saved therefore keeps the counter where it is,
   which is where the reading above already puts the ground. When the fall
   would end below that floor the GM is told how far and sets the elevation
-  if the ground really is lower. The landing does not change the counter's
-  scene level; when it ends below that level's floor the GM is told to move
-  the counter to the level it landed on. A wall the vehicle came down onto that stands wholly above the
+  if the ground really is lower. A wall the vehicle came down onto that stands wholly above the
   landing elevation is still reported to the GM.
+- *Landing level (#623, December 26, 2026).* In the live check for #186,
+  part 6, Foundry 14.371 kept the original level when a counter fell from
+  30 ft to 15 ft. Our reading for falls and jumps is to take the highest
+  floor at or below the arrival elevation. Keep the current level if it
+  ties for highest or there is no eligible floor. Otherwise scene order
+  breaks ties. Save level, elevation and the landing mark together and
+  read them back before checking edges on the new level. A pedestrian who
+  steps off an edge checks only roofs on that same destination level. Restore all three
+  if the landing fails. A counter already below every floor keeps its level.
+  See `landingLevel` in `module/rules/falls.mjs` and the tests in
+  `tests/fall-contact.test.mjs` and `tests/catalog-falls.test.mjs`.
 - *A vault.* Page 18 gives only the 1 to 6 inches it flies. **Sacha's ruling,
   December 25, 2026:** it follows the arc of a 45 degree launch, so its height
   in inches is the distance flown times (1 − distance flown ÷ whole distance).
@@ -2745,9 +2770,9 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     between phases is met only if it is still there on the next move or at
     the landing.
 
-Not built yet: long ramps do not change speed; the counter's scene level is
-not moved when it lands on another level (#623, waiting for a live
-observation); and the list above under "Not built".
+The landing level follows the same rule as a fall (#623), including jumps
+onto higher ground. Long ramps still do not change speed. See also the
+list above under "Not built".
 
 ## Catalog From Hell falls and edge drops in play, December 25, 2026
 
@@ -11107,8 +11132,6 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- The open bed's die at the hazard of a landing from a jump or a fall: a landing resolves its hazards in its own
-  write (jumping and catalog jumps), which does not carry dropped cargo yet.
 - The tipping bed's raising and lowering, and the armored box on an open bed (weapons on an open bed are
   refused until then).
 - Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
@@ -11153,7 +11176,9 @@ standing instruction of 2026-12-25 on edge cases.
      maneuver and every hazard of D3 or more, by the difficulty the control check is made at: a D2 bend that rain
      makes D3 throws the die, and a D3 hazard that heavy shock absorbers ease to D2 does not. Braking is a speed
      change, not a maneuver, and throws no die; nor does a hazard met in the air. The die is thrown whether or
-     not control is kept.
+     not control is kept, including at a jump or Catalog fall landing (Classic `jumping.mjs` and Catalog
+     `catalog-jumps.mjs`, carrying dropped cargo in the landing's vehicle write and replaying the saved dice or
+     queued landing on a retry).
 201. *The chance.* One in six for each full five spaces over the safe load, so thirty or more over always falls.
 202. *What falls.* Two dice give the spaces that may stay. Loose cargo is taken in the order it is listed: an item,
      counted with any magazines packed with it, stays whole while it still fits in what may stay, and falls whole when it does not, so less than the dice may

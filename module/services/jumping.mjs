@@ -180,8 +180,9 @@ async function landingOutcome(actor,plan,facts,dice,rules) {
   for(const tire of tireEntries(facts))rolled.push(eligible(tire)?{...tire,roll:(await dice("1d6")).total}:tire);
   const result=jumpLanding({distanceFeet:plan.launch.feet,slope:plan.slope,tires:rolled});
   // The landing uses the takeoff speed; the facts keep the current one.
-  const update={},lines=[],now={...facts,speed:plan.speed};let met=0;
+  const update={},lines=[],now={...facts,speed:plan.speed},dropped=new Set(),items=[];let met=0;
   const apply=(changes,crash=null)=>{Object.assign(update,changes);if("system.handling" in changes)now.handling=changes["system.handling"];if(crash)now.crash=crash;};
+  const checkSpill=async difficulty=>{const spill=await rules.spill?.(actor,difficulty,dice,dropped);if(spill?.changes?.length)items.push(...spill.changes);return spill?.summary??"";};
   const checks=result.tireChecks.map((check,index)=>{
     const label=facts.tires[index]?.label??`Tire ${index+1}`;
     return check.eligible?`${label} 1d6 ${check.roll}${check.damage?", 1 damage":", no damage"}`:`${label} exempt (${check.exemptReason??"not eligible"})`;
@@ -196,16 +197,16 @@ async function landingOutcome(actor,plan,facts,dice,rules) {
     if(facts.participant&&events.forcedCrash) {
       const crash=await rules.wheelLoss(now,dice);apply(crash.update,crash.saved);
       lines.push(`wheel-loss crash 2d6 ${crash.crashRoll.total}, modified ${crash.crash.total}; next movement ${(crash.saved??now.crash).kind}`);
-    } else if(facts.participant)for(const hazard of events.hazards){const control=await rules.control(now,hazard.difficulty,dice);met+=control.difficulty;apply(control.update,control.crash);lines.push(`${hazard.corner}: ${control.summary}`);}
+    } else if(facts.participant)for(const hazard of events.hazards){const control=await rules.control(now,hazard.difficulty,dice);met+=control.difficulty;apply(control.update,control.crash);lines.push(`${hazard.corner}: ${control.summary}${await checkSpill(control.difficulty)}`);}
   }
   const hazard=await rules.control({...now,speed:plan.speed},result.difficulty,dice);met+=hazard.difficulty;apply(hazard.update,hazard.crash);
   // The landing's hazards count against this phase's shots, as any other's do (Classic pp. 27-28).
   const kept=met&&rules.hazard?rules.hazard(actor,met):null;
   if(kept)update["system.turnState.hazard"]=new foundry.data.operators.ForcedReplacement(kept);
-  lines.push(`landing hazard D${result.difficulty}: ${hazard.summary}`);
+  lines.push(`landing hazard D${result.difficulty}: ${hazard.summary}${await checkSpill(hazard.difficulty)}`);
   // What each written path should read afterwards (the crash as saved, not its replacement wrapper).
   const expected={...update,...(update["system.turnState.crash"]?{"system.turnState.crash":now.crash}:{}),...(kept?{"system.turnState.hazard":kept}:{})};
-  return {update,expected,lines};
+  return {update,expected,items,lines};
 }
 
 const readPath=(document,path)=>path.split(".").reduce((value,key)=>value?.[key],document);
@@ -245,10 +246,13 @@ export async function resolveJumpLanding(actor,payload,state,rules) {
   if(!sameFacts(rules.facts(actor),facts))throw new Error(CHANGED);
   sameFlight();
   if(recorded&&!sameFacts(actor.system.turnState?.airborne?.landing??null,saved??{slope:plan.slope,dice:kept,facts}))throw new Error("The saved landing changed during the landing; nothing was applied. Refresh the sheet.");
-  const expected=JSON.parse(JSON.stringify(outcome.expected)),written=()=>Object.entries(expected).every(([path,value])=>sameFacts(readPath(actor,path)??null,value??null));
-  const update={...outcome.update,...(recorded?{"system.turnState.airborne":null}:{})};
+  const expected=JSON.parse(JSON.stringify(outcome.expected)),items=outcome.items??[];
+  const written=()=>Object.entries(expected).every(([path,value])=>sameFacts(readPath(actor,path)??null,value??null))&&items.every(change=>actor.items.get(change._id)?.system.dropped===true);
+  const update={...outcome.update,...(items.length?{items:items.map(change=>({...change}))}:{}),...(recorded?{"system.turnState.airborne":null}:{})};
   // Every written path's value before the write: unchanged everywhere means nothing was applied.
-  const before=Object.fromEntries(Object.keys(update).map(path=>[path,JSON.parse(JSON.stringify(readPath(actor,path)??null))])),unchanged=()=>Object.entries(before).every(([path,value])=>sameFacts(readPath(actor,path)??null,value));
+  const before=Object.fromEntries(Object.keys(update).filter(path=>path!=="items").map(path=>[path,JSON.parse(JSON.stringify(readPath(actor,path)??null))]));
+  const beforeItems=items.map(change=>[change._id,Boolean(actor.items.get(change._id)?.system.dropped)]);
+  const unchanged=()=>Object.entries(before).every(([path,value])=>sameFacts(readPath(actor,path)??null,value))&&beforeItems.every(([id,was])=>Boolean(actor.items.get(id)?.system.dropped)===was);
   let error=null;
   // A no-op unrecorded landing is not written (Foundry reads it as cancelled).
   if(recorded||!written()){try{await actor.update(update);}catch(caught){error=caught;}}

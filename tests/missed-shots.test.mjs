@@ -113,6 +113,16 @@ test("a cloud past the target stops a beam's miss",async()=>{
   dice(2);assert.match(await command("attack",f.a,f.payload),/can't reach Second: A smoke, paint or gas cloud blocks/);
 });
 
+test("a variable pod miss keeps its original salvo penalty on the next target",async()=>{
+  const f=await range({setup:f=>Object.assign(f.weapon.system,{variablePod:true,toHit:9})});
+  const rolled=dice(12,2,2,4,12,12,5);
+  const report=await command("attack",f.a,{...f.payload,salvo:3});
+  assert.match(report,/carries on to Second: 2d6 12, salvo -1, total 9 vs 9: hit; 2d6 12, salvo -2, total 8 vs 9: miss/);
+  assert.equal(rolled.left(),0);
+  assert.deepEqual(saved.pending.map(hit=>[hit.actorUuid,hit.amount]),[[f.b.uuid,4],[f.c.uuid,5]]);
+  assert.equal(f.weapon.system.ammunition.value,17);
+});
+
 test("each missed pod rocket carries on by itself, and each target takes one control hazard for its own damage",async()=>{
   const f=await range({setup:f=>{Object.assign(f.weapon.system,{rocketPod:true,rockets:3});}});
   // Three rockets: hit, miss, miss. Then the two misses: hit, hit.
