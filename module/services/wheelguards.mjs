@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {reflectiveMetal,sectionMetalFinish} from "../rules/metal-finish.mjs";
-import {workingWheelguards,wheelguardIntercept,wheelguardPair,operationalWheelguardPair} from "../rules/wheelguards.mjs";
+import {workingWheelguards,wheelguardIntercept,wheelguardPair,operationalWheelguardPair,guardForTire} from "../rules/wheelguards.mjs";
 import {penetrateArmor,fireproofLessFor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {reasonedError,gmNotice,failureText} from "./gm-notice.mjs";
@@ -106,8 +106,7 @@ export async function removeEquipment(actor,itemId,state,{notes=[],refresh=true}
 
 // The shroud's interception of a tire hit; it writes nothing, as the caller saves the shroud's change with the tire's in one update, so a retry never rolls or damages it twice.
 export async function interceptWheelguard(actor,index,hit,roll) {
-  const corner=actor.system.tires[index].corner;
-  const guard=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===corner);
+  const guard=guardForTire(actor.items.contents,actor.system.tires,index);
   if(!guard||!hit.wheelDamage||hit.amount===0)return {amount:hit.amount,summary:""};
   const dice=(await roll("1d6")).total;
   if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice))return {amount:hit.amount,summary:`shroud bypassed (${dice})`};

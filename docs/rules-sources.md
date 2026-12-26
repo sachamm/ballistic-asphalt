@@ -2257,6 +2257,82 @@ record exists, so jump-then-fall is not wired. Landing without a
 recorded takeoff keeps the PR #103 shortcut, using the sheet angle and the
 current speed.
 
+## Catalog From Hell jumping and falling (optional rule set), December 25, 2026
+
+Sacha asked for the later book's jumping and falling as an optional rule set
+(#37, 2026-12-25: "make it an optional rule set"). Classic's jump distances and
+fall table above stay the default. The source is Uncle Albert's Catalog From
+Hell (1992), pp. 150-154, publication `catalog-from-hell-1992`. Every number
+was read from the page images, because the text layer loses fractions.
+
+This first part is pure rules in `module/rules/catalog-flight.mjs`, tested in
+`tests/catalog-flight.test.mjs`. Nothing in play uses them yet, no setting is
+registered and saved worlds are unchanged.
+
+What the pages give, in our words:
+
+- **Takeoff (p. 153).** Leaving a ramp, a vehicle climbs a quarter inch a
+  phase plus an eighth for every step of speed, and loses 2.5 mph for every
+  step. The steps are 30 mph on a 15 degree ramp, 15 mph at 30 degrees and
+  10 mph at 45 degrees. Steeper rows (60, 75 and 90 degrees) are in the chart
+  for ramps built from those three. It leaves pitched up at the ramp's angle.
+- **Gravity (p. 151).** Every phase, after any forward movement, a vehicle in
+  the air drops a quarter inch, and a quarter inch more after every third
+  phase. A jump is the same fall taken from the takeoff climb.
+- **Pitch (p. 151).** The leading end drops 15 degrees after every third
+  phase. At 10 mph or less it drops 15 degrees at once as well. A cycle turns
+  the other way.
+- **Landing damage (p. 152).** The collision speed is 5 mph for each eighth of
+  an inch of downward speed, less 10 mph on the wheels and another 10 with
+  heavy-duty shocks; water halves it instead. A wheels-down landing divides
+  the damage among the wheel positions, and a position with no wheels left
+  passes its share to the underbody.
+- **Landing hazard (p. 152).** D1 for each quarter inch of downward speed or
+  part of one, D1 for each 15 degrees between the surface's slope and the
+  pitch, D3 when the counter does not point along its travel, every difficulty
+  taken in the air, and 1 less with heavy-duty shocks. Past 45 degrees of
+  difference the vehicle lands on its leading side; past 60 it goes over onto
+  its top.
+- **Edges (p. 150).** A vehicle falls in the phase that half its wheel
+  positions are off the edge. One with more than two positions takes a D6
+  hazard for each position that goes off before that. At 2.5 mph it has an
+  even chance of stopping on the edge.
+- **Long ramps (p. 154).** A vehicle on a ramp for more than five phases gains
+  or loses the chart's speed at the start of its 6th phase, its 11th, and so on.
+
+Readings taken where the page leaves a choice (ours, for Sacha to confirm):
+
+1. Only full steps of speed add to the climb. The page says "per 30 mph" for
+   the climb and "each full 30 mph" for the speed lost, and its examples use
+   exact multiples.
+2. A landing uses the pitch held through its phase, before the turn that
+   follows every third phase. The page's example lands in phase 15 pitched
+   30 degrees down.
+3. A vehicle with no forward speed does not rotate. The falling diagram says
+   so for a car dropped from a cable.
+4. A vehicle falls when half its wheel positions are off. The page says this
+   twice and "more than half" once.
+5. Heavy-duty shocks take their 10 mph off only when the vehicle lands on its
+   wheels, and the hazard never goes below 0.
+6. Each odd point of wheel damage goes to a position picked at random, and two
+   odd points may go to the same position.
+7. The pitch is not limited: a long fall keeps turning, and the difference
+   from the landing slope is measured the shorter way round.
+8. The landing dice are the collision table's dice for the landing's speed.
+   How the vehicle's weight changes them is left to the play work, which will
+   follow the fixed-object collision.
+
+A flight or fall keeps the rules it began under: a saved record carries a mark
+(`recordedFlightRules`), and one with no mark is a Classic flight. The rule set
+applies only when the GM has turned it on and the world allows the publication
+(`flightRuleSet`).
+
+Not built, because the vehicles or gear do not exist here yet: jump jets;
+rocket boosters, drag chutes and parachutes used in the air; boats and
+aquabikes; hovercraft; aircraft and helicopters; trailers (the hazard takes a
+trailer flag, but no trailer exists to set it); snowmobiles; ramplate heights.
+Vehicle heights by body (p. 154) are separate work under #37.
+
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 
 Pure deterministic helpers in `module/rules/grenade-interactions.mjs` (tested in
@@ -5903,18 +5979,33 @@ task: a tree is −1, a fence −2 and some buildings −3 to −5. The roll its
 the ordinary skill check from p. 39: 2d6 plus skill and modifiers, succeeding
 on 7 or more, and a natural 2 always fails. `CLIMBING_TASKS` and
 `climbingTask` in `module/rules/characters.mjs` hold the five grades. The
-existing `skillCheck` command takes an optional `climbingTask`, adds its
-modifier on top of the free additional modifier, the wounded −2 and the
-character's Climbing level, and names the task in the report. A task sent
-with any other skill is refused before rolling. The sheet's skill controls
-offer the grades and send one only with a Climbing check.
+existing `skillCheck` command adds the grade's modifier on top of the free
+additional modifier, the wounded −2 and the character's Climbing level, and
+names the grade in the report. A grade sent with any other skill is refused
+before rolling.
 
-Interpretations for confirmation: the building grade is chosen from the
-sheet like the free modifier, so the GM's p. 40 call is applied by whoever
-rolls rather than enforced as GM-only. Page 40 doesn't give a climbing
-duration, height per check or the result of a failed climb, so the check
-reports only success or failure. Moving the counter, timing and any fall
-injury stay with the GM (see "Explicit GM personal-fall amount").
+**Sacha's ruling, December 25, 2026:** the grade is set by the map maker and is
+stored on the map.
+
+- *On the map.* The GM sets a **Climb grade** in a Region's terrain form: on a
+  fixed obstacle, or as the kind **Something to climb**, which has no other
+  effect. An arena wall takes none, since page 5 already says what people do at
+  those.
+- *The check* uses the graded Region the climber's square is in, or else one it
+  touches, on their level, and names it in the report.
+- *No grade there* (our choice): a player's check is refused before rolling,
+  with a message asking for the GM. The same goes for a climber with no
+  counter, or Regions there with different grades.
+- *The GM* can choose a grade, or none, for a single roll on the sheet. Players
+  can't.
+- *Existing scenes* keep working and need no migration. Their Regions simply
+  hold no grade, so until the GM sets one the GM makes the roll.
+
+Page 40 doesn't give a climbing duration, height per check or the result of a
+failed climb, so the check reports only success or failure. Sacha chose on
+December 25, 2026 to add a house rule for those; it is proposed and not built.
+Until then, moving the counter, timing and any fall injury stay with the GM
+(see "Explicit GM personal-fall amount").
 `tests/climbing-check.test.mjs` drives the command path.
 
 ## Contests of skill
@@ -9551,6 +9642,67 @@ lists each change the engine can take with its price and job.
 Saved worlds are unchanged: no field is added. Tests: `tests/engine-mod-change.test.mjs`,
 `tests/refit-followups.test.mjs`. No live Foundry check was possible; the sheet control is listed on #186.
 
+## Bus controls, wheelguards and accessories, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 50–51, 54, 60–61, 63–64 and 85–91. The numbers were read from the page images.
+
+**The designer and the sheet.**
+- One switch, `BUSES_OFFERED` in `module/rules/oversized.mjs`, puts the three bus bodies in the body table. It is
+  off. With it on, the designer lists the buses where the GM allows the Compendium.
+- For a bus the designer lists a standard, heavy or extra-heavy chassis, the one suspension its price includes, the
+  five truck plants, the truck tire types, and ten wheels. Of the tire options it shows steel belts and
+  fireproofing only.
+- A record that names a plant of the wrong kind is no longer refused outright. A bus with a car plant or engine is
+  summed without a plant, and a truck plant in another body gives no power; each is a listed problem, and so is a
+  light chassis on a bus. A choice the
+  record already holds stays in its list, marked as not for a bus, so the sheet shows what is saved.
+- A weapon bought for a 30-foot or 40-foot bus may be mounted on the back half of its left or right side.
+- The paid services price a bus's replacement tires and plant from the truck tables.
+
+**Wheelguards and hubs.**
+- A bus takes up to three wheelguards a side (p. 64), and they never change its handling (p. 60). A wheelguard
+  item has one new optional field, `guardSlot`, for its pair of wheels. It is 0 on every guard in a saved world,
+  which is what those guards already cover; nothing is migrated.
+- A hub on a back wheel stops a shot aimed at the back half of its side as well as the front half.
+
+**Every other accessory, checked against a bus.**
+- Allowed, as on any body: streamlining, sloped armor and a lightweight frame (pp. 50–51 say any vehicle body);
+  heavy-duty brakes, heavy-duty shock absorbers and tire chains, bought for all ten wheels; spoilers and air dams;
+  a roll cage, priced for ten places on a long bus as the page's own example says (p. 86); retractable wheelguards.
+- Refused by the page: a car-top carrier (cars only, p. 88), active suspension (cars, cycles and trikes, p. 87), the
+  braking computer (not for oversized vehicles, p. 87), racing slicks, radial and off-road tires, plant options.
+- Refused by our reading: overdrive, a heavy-duty transmission and weapon pods (readings 141 to 143).
+
+Tests: `tests/bus-designer.test.mjs`, `tests/bus-construction.test.mjs`, `tests/bus-ground.test.mjs`.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+138. *A wheelguard on a bus is a car's wheelguard*: $10 and 4 lb a point, 40 lb at most, struck on a 1 to 4. The
+     page gives no figures for a truck's.
+139. *The three a side are one at the front wheel and one for each pair at the back.* A sample truck in the same
+     book carries six. Each guard records its pair of wheels and keeps it when another is destroyed or taken off; a
+     new guard takes the first pair at its corner that has none.
+140. *A bus takes four hubs for now*: one at each front wheel and one at each back corner, on the outside wheel of
+     the pair nearer the front. Page 85 allows a hub on every outside wheel, which would be six.
+141. *Overdrive is refused on a bus.* It is worked out from power factors, which a truck plant does not have.
+142. *A heavy-duty transmission is refused on a bus.* It gives a car the acceleration a bus already has.
+143. *Weapon pods are refused on a bus.* The pod table has no row for one.
+144. *The two guards of a retractable pair on a bus cover the same pair of wheels*, left and right.
+145. *Heavy-duty shock absorbers and tire chains fit a bus*, at their price for each of ten wheels. Their pages do
+     not mention oversized vehicles.
+146. *A roll cage on a minibus counts six places.* The page's "ten for a bus" is for the long buses.
+
+**Still not built, before a bus can be offered.**
+- Collisions with a long counter, and running over small vehicles (#22).
+- Maneuvers drawn from the front inch of a long counter (p. 18).
+- Hand weapons and tripod weapons aimed at a back half.
+
+**Not built, and not needed before a bus is offered.**
+- A second turret, with one set higher than the other (p. 64). A bus takes one turret.
+- A hub on the outside wheel of the second back pair (reading 140).
+- Dropped weapons mounted on a corner, up to four spaces on an oversized vehicle (p. 54), the assault ramp and the
+  side door (pp. 63, 91). No vehicle has these yet.
+- Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
+
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
 Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.
@@ -11621,7 +11773,7 @@ damaged such that it can't be ridden, which a roll will do".
 - It can't be picked up if it rolled, landed upside down, was destroyed, lost a wheel (a lost tire is not enough), or
   has no working power plant. If one of these happens during the work, the work ends.
 
-**Our readings, for Sacha to confirm or change.** The game had no way for a cycle to be down without rolling.
+**Our readings, all confirmed by Sacha on December 25, 2026.** The game had no way for a cycle to be down without rolling.
 1. *When it falls.* At the end of the phase in which it stands still with nobody able to hold it up: its last rider
    jumped off while it moved, or everyone still on it is unconscious or dead. This includes a rider knocked out while
    it is already stopped.

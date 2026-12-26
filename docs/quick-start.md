@@ -264,6 +264,11 @@ until you change their cover.
 
 ### Terrain Regions
 
+To let people climb something, set its **Climb grade** in the Region's terrain
+form, on a fixed obstacle or on a Region of kind **Something to climb**. A
+Climbing check by someone in or beside it then uses that grade. Where there is
+none, only the GM can make the roll.
+
 The GM can mark debris, obstacles, water, ditches, rubble and fixed obstacles
 with Foundry Regions. Draw a Region of any Foundry shape, or several shapes, as
 long as together they make one area with no holes (and no behaviors). A Region

@@ -7,7 +7,8 @@ import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shock
 import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mjs";
 import {snowTireCost} from "./snow-tires.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
-import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,SLICK,tireOptionRefusal,originalConstruction} from "./construction.mjs";
+import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,SLICK,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
+import {BUS_NEEDS_TRUCK_PLANT,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,TRUCK_TIRES,isBusBody,isTruckPlant} from "./oversized.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
@@ -84,7 +85,11 @@ export function tireUnitProfile(design,spec={}) {
   const refusal=tireOptionRefusal({tire,steelbelt,radial,offroad,slick,snowTire});
   if(refusal)throw new Error(refusal);
   const small=isCycle||body.startsWith("trike");
-  let [cost,weight,dp]=TIRES[tire];
+  // A bus runs on truck tires (Compendium 1990 pp. 60-61): their own prices, with steel belts and fireproofing only.
+  const truck=isBusBody(body);
+  if(truck&&(radial||offroad||slick||snowTire))throw new Error("Truck tires are not made as radial, off-road, racing or snow tires.");
+  if(truck&&tire===PLASTIC_CORE&&tireFireproof)throw new Error("A plastic-core truck tire cannot be fireproofed.");
+  let [cost,weight,dp]=(truck?TRUCK_TIRES:TIRES)[tire];
   if(small)weight/=2;
   if(steelbelt){cost*=1.5;weight*=1.5;dp=Math.floor(dp*1.25);}
   if(radial){cost*=2.5;weight*=1.2;dp--;}
@@ -242,7 +247,7 @@ function baseAccessoryKey(item,design) {
     const plantKey=data.plant||data.gas?.engine||design?.plant||"";
     // A combustion engine is told apart by its modifications too (issue #28): another set is another engine.
     if(isGasEngine(plantKey))return JSON.stringify([kind,plantKey,...engineModsOf(data,design)]);
-    return plantKey&&PLANTS[plantKey]?JSON.stringify([kind,plantKey]):JSON.stringify([kind,"",data.durability?.max??0]);
+    return plantKey&&(PLANTS[plantKey]||isTruckPlant(plantKey))?JSON.stringify([kind,plantKey]):JSON.stringify([kind,"",data.durability?.max??0]);
   }
   // A fuel tank is told apart by its type and size (issue #28).
   if(kind==="fuelTank")return JSON.stringify([kind,data.gas?.tank??"",data.gas?.gallons??0]);
@@ -544,14 +549,16 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     const named=data.plant||data.gas?.engine||design.plant;
     if(isGasEngine(named)) {
       // A combustion engine fits any vehicle whose design passes with it (Compendium 1990 p. 52; issue #28).
+      if(isBusBody(body))throw new Error(BUS_NEEDS_TRUCK_PLANT);
       const engine=gasEngine(named,engineModsOf(data,design));
       if(engine.errors.length)throw new Error(engine.errors.join(" "));
       base=roundCurrency(engine.cost);
       weight=roundCurrency(engine.weight);
     } else {
-      const plantKey=choice(named,Object.keys(PLANTS),"power plant");
-      if(small!==plantKey.startsWith("cycle"))throw new Error("The power plant does not match the vehicle family.");
-      const [plantCost,plantWeight]=PLANTS[plantKey];
+      // A bus takes a truck plant, which has no plant options (Compendium 1990 p. 61).
+      const bus=isBusBody(body),plantKey=choice(named,Object.keys(bus?TRUCK_PLANTS:PLANTS),bus?"truck plant":"power plant");
+      if(!bus&&small!==plantKey.startsWith("cycle"))throw new Error("The power plant does not match the vehicle family.");
+      const [plantCost,plantWeight]=(bus?TRUCK_PLANTS:PLANTS)[plantKey];
       // A vehicle built with platinum catalysts, superconductors or extra power cells has them on its replacement plant too (Compendium 1990 p. 51).
       // High-output cells (2036 Catalog p. 22) come with the replacement plant of a cycle or trike built with them.
       const highOutput=highOutputPlant(plantCost,{highOutputCells:small&&design?.highOutputCells});
@@ -645,6 +652,7 @@ export function purchasedPlantPart(design,plant=design?.plant,engineMods=[]) {
     if(engine.errors.length)throw new Error(engine.errors.join(" "));
     return {name:`Engine (${gasEngineSize(plant)} cu in)`,type:"component",arrivesCharged:true,flags:{"ballistic-asphalt":{source:{...GAS_SOURCE}}},system:{kind:"plant",plant,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:engine.dp,max:engine.dp},gas:{engine:plant,mods:[...engine.mods]}}};
   }
+  if(isTruckPlant(plant)){const dp=TRUCK_PLANTS[plant][3];return {name:plant===design?.plant?"Power unit":`Power unit (${TRUCK_PLANT_NAMES[plant]})`,type:"component",arrivesCharged:true,flags:{"ballistic-asphalt":{source:{...OVERSIZED_SOURCE}}},system:{kind:"plant",plant,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:dp,max:dp}}};}
   const plantKey=choice(plant,Object.keys(PLANTS),"power plant"),plantDP=cellsPlant({weight:0,spaces:0,dp:PLANTS[plantKey][3]},design).dp+highOutputPlant(0,{highOutputCells:plantKey.startsWith("cycle")&&design?.highOutputCells}).dp;
   return {name:plantKey===design?.plant?"Power unit":`Power unit (${plantKey})`,type:"component",arrivesCharged:true,system:{kind:"plant",plant:plantKey,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:plantDP,max:plantDP}}};
 }

@@ -5,12 +5,14 @@ import {TERRAIN_REGION_KINDS,obstacleDmLabel,DEFAULT_OBSTACLE_DM,ditchCrossingRe
 import {choice,finite} from "./validation.mjs";
 import {launchAngleProblem} from "./jumping.mjs";
 import {slopeMph} from "./slope.mjs";
+import {CLIMBING_TASKS} from "./characters.mjs";
 import {sweptPoses,normalizeAngle,counterCorners,counterPoint} from "./geometry.mjs";
 
 const positive=(value,name)=>{if(!Number.isFinite(value)||value<=0)throw new RangeError(`${name} must be a positive number.`);return value;};
 
 // Validate the terrain flag a GM stores on a Region. Only the parameters each
 // kind's rules read are kept; unknown keys are dropped rather than trusted.
+const climbGrade=value=>choice(value,Object.keys(CLIMBING_TASKS),"climb grade");
 export function terrainRegionData(raw) {
   if(!raw||typeof raw!=="object"||Array.isArray(raw))throw new RangeError("Terrain data must be an object with a kind.");
   const kind=choice(raw.kind,TERRAIN_REGION_KINDS,"terrain region kind");
@@ -31,9 +33,13 @@ export function terrainRegionData(raw) {
     // value the GM sets. None saved, as on every Region tagged before the
     // ruling, means DM 1; DM 1 is saved as no value, so both read the same.
     const label=raw.dm===undefined||raw.dm===null||raw.dm===""?DEFAULT_OBSTACLE_DM:obstacleDmLabel(raw.dm),dm=label===DEFAULT_OBSTACLE_DM?{}:{dm:label};
-    if(raw.wall===undefined||raw.wall===null||raw.wall==="")return {kind,dp,...dm};
+    // How hard it is to climb (Sacha, 2026-12-25; #15). None saved, as on every older Region, means no grade.
+    const climb=raw.climb===undefined||raw.climb===null||raw.climb===""?{}:{climb:climbGrade(raw.climb)};
+    if(raw.wall===undefined||raw.wall===null||raw.wall==="")return {kind,dp,...dm,...climb};
+    if(climb.climb)throw new RangeError("An arena wall takes no climb grade: a low wall is crossed without climbing, and a heavy wall can't be climbed.");
     return {kind,dp,wall:choice(raw.wall,["low","heavy"],"arena wall type"),...dm};
   }
+  if(kind==="climb")return {kind,climb:climbGrade(raw.climb)};
   // Classic p. 23: some obstacles, such as potholes, cannot be carried.
   if(kind==="obstacle") {
     if(raw.immovable!==undefined&&typeof raw.immovable!=="boolean")throw new RangeError("Obstacle immovable must be true or false.");

@@ -17,6 +17,10 @@ import {worldPublications} from "./publications.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
 import {FIXED_OBSTACLE_KINDS} from "../rules/fixed-obstacle-collision.mjs";
 import {pedestrianTarget} from "../rules/pedestrians.mjs";
+import {counterCorners} from "../rules/geometry.mjs";
+import {polygonsOverlapInterior} from "../rules/terrain.mjs";
+import {counterTouchesPolygon,savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
+import {countersOn} from "./encounter-scene.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 import {drownPlant} from "./drowning.mjs";
 import {wheelPoint,knownWheelPosition,footprintSurface,surfaceRulesApply,unmarkedGroundSetting,UNMARKED_GROUND_FLAG,DEFAULT_UNMARKED_GROUND} from "../rules/surface-footprint.mjs";
@@ -31,6 +35,18 @@ export function pedestrianInRubble(token,{tokenPose}) {
   if(token?.documentName!=="Token"||!token.parent||token.actor?.type!=="driver")return false;
   const shape=tokenPose(token),{regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
   return rubbleUnder(regions,[shape.pose]).length>0;
+}
+// The climb grade where a climber is (Sacha, 2026-12-25; #15): {task, name} from the graded Region under their square,
+// else from one it touches, on their level; or {reason} when there is none, or the Regions there disagree.
+export function climbGradeAt(actor,scene,{tokenPose}) {
+  const counters=countersOn(actor,scene);
+  if(counters.length!==1)return {reason:counters.length?`${actor.name} has more than one counter on the scene, so the map can't give a climb grade.`:`${actor.name} has no counter on the scene, so the map can't give a climb grade.`};
+  const [token]=counters,shape=tokenPose(token),{regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
+  const graded=regions.filter(region=>region.climb&&counterTouchesPolygon(shape,region.points,{tolerance:savedPositionTolerance(shape.scale)}));
+  const corners=counterCorners(shape.pose,shape.length,shape.width),under=graded.filter(region=>polygonsOverlapInterior(corners,region.points)),here=under.length?under:graded;
+  if(!here.length)return {reason:"There is nothing with a climb grade here."};
+  if(new Set(here.map(region=>region.climb)).size>1)return {reason:`The things to climb here have different grades (${here.map(region=>region.name).join(", ")}).`};
+  return {task:here[0].climb,name:here[0].name};
 }
 // A targeted pedestrian's cover and rubble modifier (see pedestrianTarget;
 // `fire: false` for melee).

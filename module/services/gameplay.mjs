@@ -66,7 +66,7 @@ import {PLANT_BOOSTER_SOURCE,BOOSTER_NAMES,EXTRA_CELLS_NAME,HIGH_OUTPUT_NAME,HIG
 import {POD_MOUNTS,POD_TOP,workingPodOn,podWeapons,podded,podIntercept,podDamage,podAimOutcome,podAimRefusal,podsTornOff} from "../rules/weapon-pods.mjs";
 import {configureWeaponPods,podWeapon} from "./equipment.mjs";
 import {fireInsulated,fireproofCase,flameHit,insulatedValue,insulatedDurability} from "../rules/fire-insulation.mjs";
-import {workingWheelguards,wheelguardIntercept} from "../rules/wheelguards.mjs";
+import {workingWheelguards,wheelguardIntercept,guardForTire,guardPair,tirePair} from "../rules/wheelguards.mjs";
 import {interceptWheelguard,interceptHub,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment,mayRemoveEquipment,REMOVE_AFTER_BUILD,mayAddEquipment,ADD_AFTER_BUILD} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehicle,mechanismUnits} from "./linked-deployments.mjs";
 import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
@@ -198,7 +198,7 @@ import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTake
 import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
 import {readFalling,requireStillFalling} from "../rules/falls.mjs";
 import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightAtSpeed,flightComplete,flightEnd,offGround,readAirborne} from "../rules/airborne.mjs";
-import {vehicleSlope} from "./terrain-regions.mjs";
+import {vehicleSlope,climbGradeAt} from "./terrain-regions.mjs";
 import {collisionRegionSources,pedestrianPosture,planTerrainRegions,solidRegions,rampUnder,resolveTerrainEvent,settleCountedTerrain,reportCountedTerrain,countTerrainUnder,surfaceReader,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
 import {rubbleChoices,selectRubbleCollision,rubbleCollision,NO_RUBBLE,CHOOSE_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {selectFixedObstacleCollision,fixedObstacleCollision,crashBarrierCollision,FIXED_OBSTACLE_KINDS,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
@@ -1270,7 +1270,7 @@ async function engulfVehicle(actor,effect,state,{control,heading,inherit,at,onLo
   for(const [index,tire] of tires.entries()) {
     if(tire.missing||!(tire.value>0))continue;
     const result=await roll(effect.engulf),amount=Math.max(0,result.total);
-    const shroud=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===tire.corner),hub=hubForTire(actor.items.contents,actor.system.tires,index),fitted=[shroud,hub].filter(Boolean),covers=fitted.filter(item=>!item.system.guardFake);
+    const shroud=guardForTire(actor.items.contents,actor.system.tires,index),hub=hubForTire(actor.items.contents,actor.system.tires,index),fitted=[shroud,hub].filter(Boolean),covers=fitted.filter(item=>!item.system.guardFake);
     const through=throughWheelArmor(amount,covers.map(layer));
     // A decoy shroud or hub (Compendium 1990 p. 86) is lost to the flame that reaches it and stops none of it:
     // the shroud is outermost; a hub is reached only by what a real shroud let through.
@@ -1926,7 +1926,7 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
   const done=stepDone(actor,progress,"tire")!==undefined?stepResult(progress,"tire")??null:undefined;
   // With its saved inputs and die: a shroud change exactly when a working shroud at the tire's corner was rolled for and intercepted, and then that shroud.
   // An armored hub is the same: tried only for a side shot at its own tire, with a second die, when damage is left.
-  const guardDue=done=>{const inputs=stepResult(progress,"plan:tire")?.inputs,dice=stepResult(progress,"dice:tire"),guard=Array.isArray(inputs?.guards)?inputs.guards.find(entry=>Array.isArray(entry)&&entry[1]===done.tire.corner):undefined,rolled=Boolean(guard&&hit.wheelDamage&&!hit.mine&&amount>0);
+  const guardDue=done=>{const inputs=stepResult(progress,"plan:tire")?.inputs,dice=stepResult(progress,"dice:tire"),guard=Array.isArray(inputs?.guards)?inputs.guards.find(entry=>Array.isArray(entry)&&entry[1]===done.tire.corner&&(entry[5]??0)===tirePair(inputs.tires,done.tire.index)):undefined,rolled=Boolean(guard&&hit.wheelDamage&&!hit.mine&&amount>0);
     const hub=Array.isArray(inputs?.hubs)?inputs.hubs.find(entry=>Array.isArray(entry)&&entry[3]===done.tire.index&&hubFaces(entry[1],hit.side)):undefined,hubOpen=Boolean(hub&&hit.wheelDamage&&!hit.mine&&amount>0&&hubFaces(hub[1],hit.side)),first=rolled?1:0;
     // With no shroud to stop the damage first, an open hub is always rolled for.
     if(!plain(inputs)||!Array.isArray(dice)||dice.length<first||dice.length>first+(hubOpen?1:0)||(hubOpen&&!rolled&&dice.length!==1))return undefined;
@@ -1939,7 +1939,7 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
   } else {
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
     // Field audit, inputs read before the interception roll: tires, handling, HC, refresh fields, design, active suspension and working shrouds.
-    const found=progress?stepBase(actor,a=>({tires:a.system.tires,hc:[a.system.handling,a.system.handlingClass],refresh:handlingEquipmentFields(a,operationalItems(a)),design:a.system.design,suspension:tireOptions(a).activeSuspension,guards:workingWheelguards(a.items.contents).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,item.system.guardMetal,item.system.armorType]),...(hubs=>hubs.length?{hubs}:{})(workingHubs(a.items.contents).filter(item=>!item.system.onSidecar).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,hubTireIndex(a.system.tires,item.system.guardCorner),item.system.armorType]))})):null;
+    const found=progress?stepBase(actor,a=>({tires:a.system.tires,hc:[a.system.handling,a.system.handlingClass],refresh:handlingEquipmentFields(a,operationalItems(a)),design:a.system.design,suspension:tireOptions(a).activeSuspension,guards:workingWheelguards(a.items.contents).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,item.system.guardMetal,item.system.armorType,guardPair(item)]),...(hubs=>hubs.length?{hubs}:{})(workingHubs(a.items.contents).filter(item=>!item.system.onSidecar).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,hubTireIndex(a.system.tires,item.system.guardCorner),item.system.armorType]))})):null;
     const dice=stepDice(progress,"tire",roll);
     // A mine's tire damage is never intercepted by a wheelguard, as for contact mines (damageTires).
     intercepted=hit.mine?{amount,summary:""}:await interceptWheelguard(actor,tireIndex,{...hit,amount},dice);
@@ -2991,7 +2991,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
   if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll);
-  if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll);
+  if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
   owned(actor,user);
   const state=encounter();
   // A single write to the vehicle's own light; no shared handling refresh.

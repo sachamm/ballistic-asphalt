@@ -22,6 +22,9 @@ export const LONG_BODIES=Object.freeze(["bus30","bus40"]);
 export const isLongBody=body=>LONG_BODIES.includes(body);
 // The body armor places a body has: six, or ten for a long body.
 export const bodyFacings=body=>isLongBody(body)?LONG_FACINGS:BASE_FACINGS;
+// Where a weapon bought for a body may be mounted from the sheet: the four sides and a turret, and on a long body
+// the back half of each long side as well (p. 64).
+export const purchaseMounts=body=>isLongBody(body)?["front","rear","left","leftBack","right","rightBack","turret"]:["front","rear","left","right","turret"];
 // The back half that goes with a front half, and the reverse.
 const BACK_OF=Object.freeze({left:"leftBack",right:"rightBack",top:"topBack",underbody:"underbodyBack"});
 const FRONT_OF=Object.freeze(Object.fromEntries(Object.entries(BACK_OF).map(([front,back])=>[back,front])));

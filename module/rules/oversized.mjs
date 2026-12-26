@@ -16,8 +16,14 @@ import {BASE_FACINGS,bodyFacings} from "./armor-locations.mjs";
 const rows=table=>Object.freeze(Object.fromEntries(Object.entries(table).map(([key,row])=>[key,Object.freeze(row)])));
 export const OVERSIZED_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:60});
 export const OVERSIZED_UNAVAILABLE="Buses and ten-wheel trucks cannot be built yet: their movement, combat and damage rules are not finished.";
-// What the designer says of a part whose rules for a bus are not written yet.
-export const BUS_NOT_BUILT="not built for buses yet.";
+// Parts a bus cannot be given, by equipment kind, with the reason the designer shows (issue #28).
+// - The pages rule three out: a car-top carrier is for cars (p. 88), active suspension is for cars, cycles and trikes
+//   (p. 87), and the braking computer is not for oversized vehicles (p. 87).
+// - Overdrive (p. 90) is worked out from power factors, which a truck plant does not have; the heavy-duty
+//   transmission (p. 89) gives a car the acceleration a bus already has; and the weapon pod table (p. 83) has no
+//   row for a bus. These three are our readings.
+export const BUS_REFUSED_KINDS=Object.freeze({carTopCarrier:"A car-top carrier fits only a car.",activeSuspension:"Active suspension is made for cars, cycles and trikes, not for a bus.",brakeControl:"The braking computer cannot be fitted to a bus.",
+  overdrive:"Overdrive is worked out from power factors, which a truck plant does not have.",heavyTransmission:"A heavy-duty transmission gives a car a truck's pulling power; a bus already has it.",weaponPod:"The weapon pod table has no size for a bus."});
 // Counter lengths in feet (p. 64 names the two long buses by their length). The page gives no length for the
 // minibus, which keeps a car's counter.
 export const BUS_LENGTHS=Object.freeze({bus30:30,bus40:40});
@@ -54,6 +60,27 @@ export const BUS_PASSENGER_SPACES=2;
 export const BUS_PASSENGER_WEIGHT=200;
 
 export const isBusBody=body=>Object.hasOwn(BUS_BODIES,body);
+export const isTruckPlant=plant=>Object.hasOwn(TRUCK_PLANTS,plant);
+// Whether the designer offers the bus bodies. They wait for collisions with a long counter and for running over
+// small vehicles (issue #22); every other bus rule is in place. Turning this on is the whole change.
+export const BUSES_OFFERED=false;
+// Our own names for the bodies and the plants.
+export const BUS_BODY_NAMES=Object.freeze({minibus:"minibus",bus30:"30-foot bus",bus40:"40-foot bus"});
+export const TRUCK_PLANT_NAMES=Object.freeze({truckSmall:"truck plant, small",truckMedium:"truck plant, medium",truckRegular:"truck plant, regular",truckLarge:"truck plant, large",truckSuper:"truck plant, super"});
+export const BUS_NEEDS_TRUCK_PLANT="A bus takes a truck power plant.";
+export const TRUCK_PLANT_NEEDS_BUS="A truck power plant fits only a bus.";
+// What the designer offers for a bus (pp. 60-62, 64): no light chassis, the one suspension its price includes,
+// the five truck plants, of the tire options only steel belts and fireproofing, and the three options any body may
+// have: streamlining, sloped armor and a lightweight frame (pp. 50-51). A choice the record already
+// holds stays in its list, so the sheet shows what is saved and the designer's problems say what is wrong with it.
+export const BUS_CHASSIS=Object.freeze(["standard","heavy","extraHeavy"]);
+export const BUS_DESIGN_FLAGS=Object.freeze(["steelbelt","tireFireproof","streamlined","sloped","lightFrame"]);
+const kept=(offered,current)=>current===undefined||current===""||offered.includes(current)?[...offered]:[...offered,current];
+export function busDesignerChoices(design={}) {
+  if(!isBusBody(design.body))throw new RangeError(`Not a bus body: ${design.body}`);
+  return {chassis:kept(BUS_CHASSIS,design.chassis),suspension:kept(["heavy"],design.suspension),plant:kept(Object.keys(TRUCK_PLANTS),design.plant),
+    flag:name=>BUS_DESIGN_FLAGS.includes(name)||Boolean(design[name]),wheels:OVERSIZED_WHEELS};
+}
 export const isTruckCab=body=>Object.hasOwn(TRUCK_CABS,body);
 export const isOversizedBody=body=>isBusBody(body)||isTruckCab(body);
 

@@ -10,7 +10,7 @@ export const HEAVY_SHOCKS_PER_TIRE=400;
 export const HEAVY_SHOCKS_WEIGHT_PER_TIRE=5;
 // How much easier each hazard is.
 export const HEAVY_SHOCKS_EASE=1;
-const tires=wheels=>finite(wheels,"Wheels",{min:2,max:6,integer:true});
+const tires=wheels=>finite(wheels,"Wheels",{min:2,max:10,integer:true});
 export const heavyShocksCost=wheels=>HEAVY_SHOCKS_PER_TIRE*tires(wheels);
 export const heavyShocksWeight=wheels=>HEAVY_SHOCKS_WEIGHT_PER_TIRE*tires(wheels);
 const dataOf=item=>item?.system??item;
