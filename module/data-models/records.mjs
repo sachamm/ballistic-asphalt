@@ -63,6 +63,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),
+      // The vehicle keeps its breach and spent person-minutes across encounters and refits.
+      sealBreached: flag(), reserveAirUsed: count(),
       originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),lightFrame:flag(),windShell:flag(),windShellArmor:count(),driverSideRecorded:flag(),driverSide:text(),truckRecorded:flag(),bed:text(),cabDoors:flag(),bedBox:flag(),rigRecorded:flag(),trailerFrontWheels:count(),kingpin:text(),fifthWheelGuard:count(),sleeperAreas:count(),wheelRamps:flag(),assaultRamp:flag(),emergencyPlate:flag(),windjammer:flag(),windjammerArmor:count(),windjammerRetract:flag(),boatRecorded:flag(),boatTop:text(),boatDeck:flag(),jetDrive:flag(),hydrofoils:flag(),metalHydrofoils:flag(),twinHull:flag(),weightedKeel:flag(),hoverRecorded:flag(),thrustFans:count(),turbofans:flag(),skirtType:text(),skirts:state(),skirtFireproof:flag(),verticalStabilizer:flag(),heliRecorded:flag(),stowaway:flag(),cacr:flag(),extraMainBlades:count(),extraTailBlades:count(),improvedTail:flag(),maneuverFoils:count(),pontoons:flag(),retractableLandingGear:flag(),grasshopper:flag()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
@@ -314,6 +316,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       discharger:flag(),
       // A discharger that bursts where it sits: the grenade payload it bursts as (module/rules/dischargers.mjs).
       burstCharge:text(),
+      // Trigger record for a deployed pedestrian discharger mount (Catalog from Hell p. 141).
+      dischargerTrigger:state(),
       burstRadius:number({min:0}),
       tripodShield:resource(),
       tripodLinked:new ArrayField(new SchemaField({profile:text(),rounds:count(),lastFired:text(),lastTarget:text(),sustained:count()})),

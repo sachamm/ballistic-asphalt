@@ -55,12 +55,14 @@ export async function beginPersonalReload(person,payload,state,user,{assertMovem
   available(person,state);occupiedVehicle(person,state);
   const {weapon,spec}=reloadParts(person,{weapon:payload.itemId,clip:payload.clipId});
   const foot=representedOnFoot(person.system,state.participants.includes(person.uuid));
-  if(spec.requiresDeployed&&foot) {
+  if(spec.requiresDeployed) {
     if(weapon.system.wearMode!=="laidDown")throw new Error("Deploy the tripod weapon before reloading.");
-    const counter=encounterCounters(person,state)[0];
-    if(counter) {
-      const shape=tokenPose(counter);
-      checkReach(weapon,{scene:counter.parent.id,level:wallsAt(counter).level,x:shape.pose.x,y:shape.pose.y,scale:shape.scale,...climbPose(counter)},"tripod weapon");
+    if(foot) {
+      const counter=encounterCounters(person,state)[0];
+      if(counter) {
+        const shape=tokenPose(counter);
+        checkReach(weapon,{scene:counter.parent.id,level:wallsAt(counter).level,x:shape.pose.x,y:shape.pose.y,scale:shape.scale,...climbPose(counter)},"tripod weapon");
+      }
     }
   }
   let helper;
@@ -100,7 +102,7 @@ export async function finishPersonalReload(person,operation,state,{tokenPose}={}
     if(!controlsAvailable(person.system)||helper&&!controlsAvailable(helper.system))throw new Error("a reloader is incapacitated");
     if(operation.helper&&!helper||helper&&!canHelp(person,helper,state,tokenPose))throw new Error("the helper is no longer available");
     const {weapon,clip,expected,spec}=reloadParts(person,operation),shell=spec.singleShot,oldType=weapon.system.clipType||"standard",oldCapacity=weapon.system.ammunition.max,oldRounds=weapon.system.ammunition.value;
-    if(spec.requiresDeployed&&representedOnFoot(person.system,state.participants.includes(person.uuid))&&weapon.system.wearMode!=="laidDown")throw new Error("the tripod weapon is no longer deployed");
+    if(spec.requiresDeployed&&weapon.system.wearMode!=="laidDown")throw new Error("the tripod weapon is no longer deployed");
     const nextBulk=weapon.system.ge+installedClipBulk(weapon.system.personalProfile,expected.system.clipType)-installedClipBulk(weapon.system.personalProfile,oldType);
     const loaded={"system.ammunition":{value:clip.system.ammunition.value,max:clip.system.ammunition.max},"system.clipType":expected.system.clipType,"system.ge":nextBulk};
     // The reloader's finished operation is cleared first, read back (#35): once the rounds have changed places the reload must not

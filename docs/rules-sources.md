@@ -177,6 +177,36 @@ open-ended run uses all programmed feeds. Another trigger spending the last roun
 switch. A disposable rocket pod empties in one shot. For a laser, the last shot is the one leaving too little
 power for another. See `tests/weapon-timer.test.mjs`.
 
+## Sealed crew compartment
+
+Compendium, second edition (1990), printed p. 90, NBC shielding. The seal has
+2 DP and adds $60,000, 50 lb and one space. It includes 12 person-hours of air.
+Each extra bottle adds the same supply for $100, 50 lb and one third of a space.
+A bottle uses the ordinary working status marker. Install one seal in a car,
+trike or oversized crew section. Cargo copies do nothing.
+
+The seal protects the interior against minor radiation and contamination from
+outside. An open door, missing escape hatch, open sunroof or lowered top interrupts protection. Penetration
+of the crew section breaks the seal even if no damage reaches the fitting.
+Using up the last armor point without excess leaves it intact. Damage through
+an opening alone and a hit in a separate truck bed do not puncture the seal.
+We group the hardware with interior cargo for damage and include it in an
+inside blast. At zero DP it cannot protect anyone.
+
+The GM records elapsed whole minutes for each interval with the same occupants
+and conditions. The filter handles breathable outside air. We treat toxic gas,
+biological or chemical contamination and airborne fallout as unsafe to draw in.
+The system switches to the shared reserve and reports any uncovered time.
+It counts living people aboard and keeps spent person-minutes on the vehicle
+through saves and refits. The GM confirms a refill and a repaired seal separately
+between encounters. These confirmations neither repair DP nor charge a fee.
+The book gives no exposure damage schedule or service price here.
+
+This check is for scenario hazards. The existing Classic p. 36 tear gas ruling
+still shelters people in cars from ordinary outside clouds even after a breach.
+Gas released inside bypasses the compartment. See [crew seal tests](../tests/crew-seal.test.mjs)
+and [tear gas tests](../tests/tear-gas.test.mjs).
+
 ## Fake turret
 
 Compendium, second edition (1990), printed p. 83. The imitation costs $250, weighs
@@ -16139,15 +16169,25 @@ Schemas: `module/data-models/records.mjs` (`DriverData.needleDrug`, `WeaponData.
 Services & UI: `module/services/cfh-personal-weapons.mjs`, `module/services/personal-combat.mjs`, `module/services/gameplay.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`.
 Tests: `tests/cfh-personal-weapons.test.mjs`.
 
+## Personal tactical hardware pack 3 (2036 Catalog Update, 1986, p. 33; 2038 Catalog Update, 1988, pp. 5, 37; Catalog from Hell, 1992, pp. 81, 141; issue #27)
+
+Gated behind `catalog-2036-1986`, `catalog-2038-1988`, and `catalog-from-hell-1992` (pedestrian dischargers also require `compendium-2e-1990`). Numbers verified from `cat2036/034.png`, `cat2038/038.png`, `cat2038/006.png`, `hell/143.png`, `hell/083.png`.
+
+- **Homing beacon (`limpetBeacon`, 2036 p. 33).** $250, 1 GE (counts as one grenade in pack/vest). Hand-attached on foot within 1/2" of an unblocked vehicle exterior facing (`emplaceLimpetBeacon`) and toggled on/off while adjacent (`toggleLimpetBeacon`, firing action). While active: `+2` to hit (`limpetBeacon: 2`, natural 2 still misses) for radar- and laser-guided weapons targeting that vehicle; `2-in-6` (`1–2` on 1d6) diversion for radar-/laser-guided weapons passing within `4"` in flight (self-fire immune, never returns to an earlier target, may divert again to another beacon, rolls to hit new target with `+2`). WGMs unaffected.
+- **Tripod wire-guided missile (`tripodWireMissile`, `tripodWireMissileReload`, 2038 p. 37).** $500 unloaded ($2,500 loaded, 1 shot at $2,000 CPS), 5 GE carried (0 GE deployed), to-hit `7`, `3d6`, 2" burst, `3 GE` ($2,000) reloads (consuming reload zeroes its GE). Launches into `state.missiles` via `fireTripod` and flies/arrives via `missileFlight` like vehicular WGM (stationary firer, conscious operator, LOS to missile/target, close-range penalty `-1` per full `4"` < `24"`, firer gunnery bonus, ground burst on miss/loss). *Readings (2026-12-26):* p. 37's "see p. 4" points to WGM on p. 5; flight speed follows Compendium p. 77 (`4"`/phase, 25 phases) per reconciliation policy; durability uses the 1 DP personal-weapon default.
+- **Pedestrian discharger mount (CfH p. 141).** Tripod mount for all ten Compendium p. 85 single-shot dischargers at `base + $25`, `2 GE` carried (`0 GE` deployed) via `setupPedestrianDischarger` / `buyPedestrianDischarger`. Setup (`changePedestrianDischarger`, `mode: "laidDown"`) takes `2 s` (`10` phases in combat via `personal-operations.mjs`) and consumes a detonator (+ wire for wired setup); takedown (`mode: "carried"`) takes a firing action while adjacent. `triggerPedestrianDischarger` fires via carried plunger within laid wire length (automatic) or remote trigger (`4+` on 2d6, `-1` per full `20"`, retryable every other turn, CfH p. 81 / Compendium pp. 90–91), placing the discharger's hazard field or end-of-phase burst charge. *Reading (2026-12-26):* remote trigger applies the p. 81 roll directly after consuming a detonator without adding a separate Compendium radio-detonator unit.
+
+Rules: `limpet-beacon.mjs`, `laser-guidance.mjs`, `personal-tripods.mjs`, `pedestrian-dischargers.mjs`, `personal-equipment.mjs`, `personal-readiness.mjs`, `personal-storage.mjs`, `weapon-use.mjs`. Schema: `records.mjs` (`WeaponData.dischargerTrigger`). Services/UI: `limpet-beacon.mjs`, `pedestrian-dischargers.mjs`, `personal-tripods.mjs`, `personal-combat.mjs`, `personal-gear.mjs`, `personal-equipment.mjs`, `gameplay.mjs`, `tripod-controls.mjs`, `record-sheet.mjs`, `record-sheet.hbs`. Tests: `tests/extra-personal-pack3.test.mjs`.
+
 ## Dueltrack low-tech personal weapons (Dueltrack, 1986, p. 16; issue #27)
 
-The six remaining personal weapons from Dueltrack p. 16 (verified against `dueltrack/017.png`) are gated behind `dueltrack-1986`. Table damage `1-2` / `1-3` follows the existing Dueltrack hand-weapon reading (`1d6-2` / `1d6-3`).
+Gated behind `dueltrack-1986` (verified against `dueltrack/017.png`; table `1-2`/`1-3` = `1d6-2`/`1d6-3`).
 
-- **Bow (`bow`):** $50 unloaded ($52 loaded), 2 GE, to-hit 7, `1d6-2`, no vehicle-armor damage; $2 spare arrows (10/GE = `0.1` GE), 1-turn (5-phase) solo reload.
-- **Crossbow (`crossbow`):** $75 unloaded ($77 loaded), 3 GE, to-hit 6, `1d6-3`, no vehicle-armor damage; $2 spare bolts (10/GE = `0.1` GE), 2-turn (10-phase) solo reload.
-- **Anti-vehicle crossbow (`avCrossbow`, "AV crossbow"):** $100 unloaded ($105 loaded), 6 GE solo unassembled (`0` GE deployed on tripod; two-carrier `3` GE split is modeled in the pure `avCrossbowCarryBulk` helper while single-actor inventories track 6 GE / 0 GE), to-hit 7, `2d6` full vehicle damage; $5 spare bolts (5/GE = `0.2` GE). Tripod deploy/fire (`changeTripod`/`fireTripod`) with shifted range bands (`0"–4"` PB `+4`, `4"–8"` `0`, `8"–12"` `-1`, etc.) and single-bolt reload (`reloadPersonal`): 4 turns (20 phases) solo, 2 turns (10 phases) with adjacent helper.
-- **Pike (`pike`):** $80, 3 GE, to-hit 8, `1d6-3`, 2-square (`0.50"`) reach. Set vs. charge (`pikeMode: "setCharge"`): requires a moving/charging target (pedestrian, exposed cycle rider, or vehicle tire), `7+` for `2d6`. Mounted charge (`pikeMode: "charge"`): non-rear arc from a moving vehicle, `8+` for `1d6`/25 mph derived collision speed (GM-only speed override) up to `3d6` (`1d6-3` under 25 mph); breaks on a hit above 50 mph (*reading, 2026-12-26:* breaks on hit rather than miss).
-- **Bricks (`bricks`):** $5, 1 GE, to-hit 8, `1d6-4`, disposable thrown weapon (`5"` max range, no vehicle-armor damage, no laser scope or spare clips).
-- **Fire bomb (`fireBomb`):** $25, 1 GE, to-hit 9, built-in impact ignition (no `$50` surcharge, no timer, not loadable into grenade launchers). Ignites a `3/4"` (`0.75"`) square immediately (`burningOil` Drawing, 5-turn burn), dealing `1d6` to pedestrians/exposed riders and half (`Math.floor(roll / 2)`) to vehicles/tires overlapping the square (interior vehicle drop deals `1d6` to occupants and half to interior components without placing an exterior burning square); adds `+4` fire modifier (`engineTankFireModifier: 4`, expiring end of current turn) and hot-hit flag when a vehicle's power plant (`plant`) or fuel tank (`fuelTank`) takes damage (external breach, cycle hit, or interior drop).
+- **Bow (`bow`):** $50 ($52 loaded), 2 GE, to-hit 7, `1d6-2`, no vehicle armor; $2 arrows (10/GE, `0.1` GE), 1-turn (5-phase) solo reload.
+- **Crossbow (`crossbow`):** $75 ($77 loaded), 3 GE, to-hit 6, `1d6-3`, no vehicle armor; $2 bolts (10/GE, `0.1` GE), 2-turn (10-phase) solo reload.
+- **Anti-vehicle crossbow (`avCrossbow`, "AV crossbow"):** $100 ($105 loaded), 6 GE solo carried (`0` GE deployed; two-carrier `3` GE split in pure `avCrossbowCarryBulk`), to-hit 7, `2d6` full vehicle damage; $5 bolts (5/GE, `0.2` GE). Tripod deploy/fire with shifted range bands (`0"–4"` `+4`, `4"–8"` `0`, `8"–12"` `-1`, etc.) and single-bolt `reloadPersonal` (4 turns solo, 2 turns with helper; deployment enforced regardless of seating).
+- **Pike (`pike`):** $80, 3 GE, to-hit 8, `1d6-3`, 2-square (`0.50"`) reach. Set vs. charge (`setCharge`): moving target (pedestrian, exposed cycle rider, tire), `7+` for `2d6`. Mounted charge (`charge`): exposed cycle rider (open/no wind shell) or open door/sunroof/convertible in non-rear arc, `8+` for `1d6`/25 mph derived travel-heading collision speed (GM-only override) up to `3d6`, breaking on a hit above 50 mph (*reading, 2026-12-26:* breaks on hit rather than miss).
+- **Bricks (`bricks`):** $5, 1 GE, to-hit 8, `1d6-4`, disposable thrown (`5"` max range, no vehicle armor, laser scope, or clips).
+- **Fire bomb (`fireBomb`):** $25, 1 GE, to-hit 9, built-in impact ignition (no `$50` surcharge, no timer, not launcher-loadable). Places an immediately burning `3/4"` (`0.75"`) `burningOil` square (5-turn burn), dealing `1d6` to pedestrians/exposed riders and half (`Math.floor(roll/2)`) to vehicles/tires (and interior components on vehicle drop, no exterior square); adds `+4` fire modifier (`engineTankFireModifier: 4`, current turn) and hot-hit flag when a power plant (`plant`) or fuel tank (`fuelTank`) takes damage.
 
-Rules/services/tests: `module/rules/dueltrack-weapons.mjs`, `module/data/personal-equipment.mjs`, `module/services/{personal-equipment,personal-reload,personal-combat,personal-tripods,melee,grenades,gameplay,gasoline,cycles-trikes}.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`, `tests/dueltrack-low-tech-weapons.test.mjs`.
+Code/tests: `module/rules/dueltrack-weapons.mjs`, `module/data/personal-equipment.mjs`, `module/services/{personal-equipment,personal-reload,personal-combat,personal-tripods,melee,grenades,gameplay,gasoline,cycles-trikes}.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`, `tests/dueltrack-low-tech-weapons.test.mjs`.

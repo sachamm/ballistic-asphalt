@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {tripodItem,tripodMembers,tripodAmmoLoad,tripodAimed,tripodMagazineItem,tripodBatteryItem,tripodLauncherItem,eligibleTripodPresets,tripodWeapon,tripodMagazine,TRIPOD_EXTRA_MAGAZINE_GE,TRIPOD_GUNSHIELD_MAX_POINTS,TRIPOD_GUNSHIELD_COST_PER_POINT,TRIPOD_GUNSHIELD_WEIGHT_PER_POINT,TRIPOD_GUNSHIELD_GE} from "../rules/personal-tripods.mjs";
+import {tripodItem,tripodMembers,tripodAmmoLoad,tripodAimed,tripodMagazineItem,tripodBatteryItem,tripodLauncherItem,eligibleTripodPresets,tripodWeapon,tripodMagazine,TRIPOD_EXTRA_MAGAZINE_GE,TRIPOD_GUNSHIELD_MAX_POINTS,TRIPOD_GUNSHIELD_COST_PER_POINT,TRIPOD_GUNSHIELD_WEIGHT_PER_POINT,TRIPOD_GUNSHIELD_GE,TWGM_PROFILE,TWGM_RELOAD_GE} from "../rules/personal-tripods.mjs";
 import {personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {buyListOrder} from "../rules/buy-list.mjs";
@@ -64,7 +64,7 @@ function magazineContext(item,items,person,state,sheetId,id,nameOf,idOf) {
   const reload=tripodReloadBlocker({person,weapon:item,items,state});
   // What a new magazine costs and weighs on the character, shown before the purchase buttons.
   let tripodMagazineNote="";
-  try{const magazine=tripodMagazine(item.system.personalProfile);tripodMagazineNote=context.tripodLauncher?`A magazine holds ${magazine.system.ammunition.max} grenades, costs $${magazine.system.cost} empty and is ${TRIPOD_EXTRA_MAGAZINE_GE} GE while carried. Load it from its own row.`:`A loaded magazine holds ${magazine.system.ammunition.max} rounds, costs $${magazine.system.cost} to buy and is ${TRIPOD_EXTRA_MAGAZINE_GE} GE while carried.`;}catch{/* A profile with no magazine: the service refuses when sent. */}
+  try{const magazine=tripodMagazine(item.system.personalProfile);tripodMagazineNote=context.tripodLauncher?`A magazine holds ${magazine.system.ammunition.max} grenades, costs $${magazine.system.cost} empty and is ${TRIPOD_EXTRA_MAGAZINE_GE} GE while carried. Load it from its own row.`:item.system.personalProfile===TWGM_PROFILE?`A spare missile holds ${magazine.system.ammunition.max} shot, costs $${magazine.system.cost} to buy and is ${TWGM_RELOAD_GE} GE while carried.`:`A loaded magazine holds ${magazine.system.ammunition.max} rounds, costs $${magazine.system.cost} to buy and is ${TRIPOD_EXTRA_MAGAZINE_GE} GE while carried.`;}catch{/* A profile with no magazine: the service refuses when sent. */}
   Object.assign(context,{
     tripodReloads:true,tripodMagazineNote,
     tripodMagazines:tripodReloadMagazines(item,items).map(entry=>({value:idOf(entry),label:`${nameOf(entry)} · ${entry.system.ammunition.value} rounds · ${position(entry)}`})),

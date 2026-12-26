@@ -9,7 +9,7 @@ import {looseSeat} from "./loose-sidecar.mjs";
 // authoritative; this never permits or blocks a command.
 import {conscious,controlsAvailable} from "./personal-effects.mjs";
 import {spendShot,rocketPodSize} from "./combat.mjs";
-import {tripodItem,tripodMagazineItem,tripodGearItem,tripodMembers,tripodPower,tripodLauncherItem,chargedTripodBatteries,TRIPOD_LAUNCHER_FIRE} from "./personal-tripods.mjs";
+import {tripodItem,tripodMagazineItem,tripodGearItem,tripodMembers,tripodPower,tripodLauncherItem,tripodMagazineMatches,chargedTripodBatteries,TRIPOD_LAUNCHER_FIRE} from "./personal-tripods.mjs";
 import {takingOffBattery,batteryBackSwap} from "./personal-gear.mjs";
 import {beamPowerWorking} from "./equipment.mjs";
 import {personalLoad,personalClip,spareForProfile} from "./personal-equipment.mjs";
@@ -115,7 +115,7 @@ export function personalReloadBlocker({person,weapon,spares=[],state,actors=[]})
   // A launcher whose load order does not match its count cannot give up its clip.
   if(personalLauncherItem(weapon)){try{personalLauncherRounds(data);}catch(error){return blocker(error.message,"Set its load again between encounters.");}}
   const reloadSpec=singleShotReloadSpec(data.personalProfile);
-  if(reloadSpec.requiresDeployed&&representedOnFoot(system,state.participants.includes(person.uuid))&&data.wearMode!=="laidDown")return blocker("Deploy the tripod weapon before reloading.","Use Deploy tripod first.");
+  if(reloadSpec.requiresDeployed&&data.wearMode!=="laidDown")return blocker("Deploy the tripod weapon before reloading.","Use Deploy tripod first.");
   if(reloadSpec.singleShot&&data.ammunition.value>0&&spares.some(clip=>compatibleSpare(data,clip)))return blocker(`The ${reloadSpec.noun} is already loaded.`, `Fire it before loading another ${data.personalProfile==="bazooka"?"shell":data.personalProfile==="speargun"?"spear":data.personalProfile==="bow"?"arrow":"bolt"}.`);
   return null;
 }
@@ -227,7 +227,7 @@ export function tripodChangeBlocker({person,item,mode,items=[],state}) {
 }
 
 // The owned external magazines that can feed this tripod weapon.
-export const tripodReloadMagazines=(weapon,items)=>items.filter(item=>tripodMagazineItem(item)&&item.system.durability.value>0&&item.system.personalProfile===weapon.system.personalProfile&&(item.system.ammunition?.value??0)>0);
+export const tripodReloadMagazines=(weapon,items)=>items.filter(item=>tripodMagazineItem(item)&&item.system.durability.value>0&&tripodMagazineMatches(weapon.system.personalProfile,item.system.personalProfile)&&(item.system.ammunition?.value??0)>0);
 
 // Whether a tripod weapon takes ammunition from an external magazine at all.
 export const tripodReloadable=weapon=>tripodItem(weapon)&&!isAvCrossbow(weapon)&&!weapon.system.disposable&&!((weapon.system.energyCost??0)>0)&&weapon.system.ammunition?.max>0;

@@ -17,6 +17,7 @@ import {hasSilencer,SILENCER_HEARING_RANGE} from "../rules/silencer.mjs";
 import {rifleNormalFireBlocked,isNeedleWeapon,needleDrugType,needlePenetrates,isStunGun,stunGunEffects,STUN_GUN_RIOT_SHIELD_PENALTY} from "../rules/cfh-personal-weapons.mjs";
 import {LASER_SCOPE_GUIDE_TO_HIT,hasLaserScope,laserScopeModifier,hasPersonalGuidanceBeam} from "../rules/laser-scope.mjs";
 import {guidedAttack} from "../rules/laser-guidance.mjs";
+import {guidedShotLimpet} from "./limpet-beacon.mjs";
 import {activeRiotShield,riotShieldFirePenalty,hitFromFront} from "../rules/riot-shield.mjs";
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -212,8 +213,8 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   };
   const planned=plan(state),planKey=({shot,carry})=>JSON.stringify([shot,carry].map(entry=>entry&&{...entry,target:entry.target?.uuid,lightTarget:entry.lightTarget?.id,rackTarget:entry.rackTarget?.id,stationTarget:entry.stationTarget?.id,carrierTarget:entry.carrierTarget?.id}));
   // Every die is rolled before anything is written.
-  const strike=async({person,part,mountHit,roofTarget,rider,side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,distance,ray,crossed,fromFront,modifiers,automaticHit,sidecarSplit,travelHeading,target,toHit,second})=>{
-    let result,guideNote="";
+  const strike=async({person,part,mountHit,roofTarget,rider,side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,distance,ray,crossed,fromFront,modifiers,automaticHit,sidecarSplit,travelHeading,target,toHit,second,muzzle})=>{
+    let result,guideNote="",diverted=null;
     if(data.laserGuided) {
       const spotterBeam=hasPersonalGuidanceBeam(state,target.uuid,key);
       let beam=spotterBeam;
@@ -222,7 +223,9 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
         beam=beamCheck.hit;
         guideNote=`laser scope guidance 2d6 ${beamCheck.dice}, total ${beamCheck.total} vs ${beamCheck.required}: ${beam?"painted":"missed"}; `;
       }
-      result=guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,range:distance,maxRange:20});
+      const limpet=await guidedShotLimpet(state,{scene:source.parent,level:levelOf(source),tokenPose,beam,from:muzzle,to:second,firingVehicleUuid:carrier?.uuid??null,targetVehicleUuid:!person&&target.actor?.type==="vehicle"?target.actor.uuid:null,roll});
+      if(limpet.diverted){diverted=limpet.diverted;guideNote+=`${limpet.note}; `;}
+      result=guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,range:distance,maxRange:20,bonus:limpet.bonus});
     } else {
       result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:toHit??data.toHit,modifiers,range:distance,maxRange:Math.min(20,data.maxRange??20)});
     }
@@ -255,11 +258,15 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
         }
       }
     } else if(result.hit){damage=await roll(data.doubleBarrel?String(2*barrels):data.damage);// A rider is a person, not a part of the vehicle; antipersonnel and hollow-point bonuses apply to pedestrians (and tires for hollow-point), not exposed riders.
-      amount=personalDamage(damage.total,{target:person||roofTarget||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider,hollowPoint:Boolean(data.hollowPoint)&&!rider});
-      if(amount>0||(data.fireModifier??0)>0){
+      amount=personalDamage(damage.total,{target:diverted?"vehicle":person||roofTarget||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider&&!diverted,hollowPoint:Boolean(data.hollowPoint)&&!rider&&!diverted});
+      if((amount>0||(data.fireModifier??0)>0)&&!diverted){
         const hitSidecar = turretAimed===SIDECAR_TURRET||sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
         hit={actorUuid:roofTarget??target.actor.uuid,...mountHit,weapon:true,side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(portableFlamethrowerItem(weapon)?{flamethrower:true}:{}),...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
       }
+    }
+    if(result.hit&&diverted&&(amount>0||(data.fireModifier??0)>0)){
+      const divTok=diverted.token,divVeh=divTok.actor,divSide=facing(tokenPose(divTok).pose,muzzle);
+      hit={actorUuid:divVeh.uuid,weapon:true,side:divSide,...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading:travelHeadingOf(divTok,divVeh.system.speed)};
     }
     if(result.hit&&antiAircraftMissileItem(weapon)&&burstHits) {
       const hitDist=!person?reachesCounter(ray,{...tokenPose(target),pose:second}):NaN;
@@ -268,7 +275,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       extraHits=burst.hits;
       if(burst.reports.length)burstNote=` Burst: ${burst.reports.join("; ")}.`;
     }
-    const rollText=result.guided?(result.beam?`guided 2d6 ${result.dice} vs ${result.required}: ${result.hit?"hit":"miss"}`:"no guidance beam: miss"):automaticHit?"automatic point-blank hit":`2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"hit":"miss"}`;
+    const rollText=result.guided?(result.beam?`guided 2d6 ${result.dice}${result.modifiers?.limpetBeacon?` +${result.modifiers.limpetBeacon} beacon`:""} vs ${result.required}: ${result.hit?"hit":"miss"}`:"no guidance beam: miss"):automaticHit?"automatic point-blank hit":`2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"hit":"miss"}`;
     return {hit,extraHits,report:`${guideNote}${rollText}; modifiers ${JSON.stringify(modifiers)}; ${stunWeapon||needleWeapon?specialNote.trim():`${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${amount} damage queued for phase end.${burstNote}`}`,missed:!result.hit};
   };
   const {shot,carry}=planned,rolled=await strike(shot),carriedOn=rolled.missed&&carry&&!carry.none?await strike(carry):null;

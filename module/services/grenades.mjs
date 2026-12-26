@@ -308,7 +308,7 @@ async function land(grenade,scene,deps) {
     if(profile.disaster) {
       const carrier=scene.tokens.contents.find(token=>token.actor?.uuid===grenade.vehicle),pose=carrier?deps.tokenPose(carrier).pose:grenade.origin;
       grenade.position={x:pose.x,y:pose.y};grenade.insideVehicle=grenade.vehicle;grenade.status="landed";grenade.landingReport=`landing natural ${attack.total}, dropped inside the throwing vehicle`;
-      return `${grenadeLabel(grenade)}: ${grenade.landingReport}; ${grenade.fuse==="impact"?"its impact fuse sets it off at once":"an occupant may throw it out before its timer runs out"}.`;
+      return `${grenade.type} grenade: ${grenade.landingReport}; ${grenade.fuse==="impact"?"its impact fuse sets it off at once":"an occupant may throw it out before its timer runs out"}.`;
     }
     if(!profile.exact) {
       const strayed=await rollDeviation(deps.roll,profile);
@@ -327,7 +327,7 @@ async function land(grenade,scene,deps) {
   position=grenadeClampBehindThrower(grenade.origin,grenade.target,position);
   if(impact&&(grenade.fuse==="impact"||Math.hypot(position.x-impact.point.x,position.y-impact.point.y)<1e-8)){const dx=grenade.origin.x-impact.point.x,dy=grenade.origin.y-impact.point.y,length=Math.hypot(dx,dy)||1;grenade.coverOrigin={x:position.x+dx/length*1e-6,y:position.y+dy/length*1e-6};}
   grenade.position=position;grenade.status="landed";grenade.landingReport=report;
-  return `${grenadeLabel(grenade)}: ${report}; landed (${position.x.toFixed(3)}, ${position.y.toFixed(3)}).`;
+  return `${grenade.type} grenade: ${report}; landed (${position.x.toFixed(3)}, ${position.y.toFixed(3)}).`;
 }
 // Crew records name world actors, so an unlinked copy of a vehicle token would
 // otherwise expose (or shelter) the same people again. A person counts as aboard

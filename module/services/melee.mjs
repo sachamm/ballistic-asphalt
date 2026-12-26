@@ -109,8 +109,9 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   if(riderWanted&&!riderTarget)throw new Error("No exposed cycle rider can be struck from this side.");
   const speedOverride=payload.collisionSpeed!==undefined&&payload.collisionSpeed!==null&&payload.collisionSpeed!=="";
   if(mountedCharge&&speedOverride&&!user.isGM)throw new Error("Only the GM may override mounted pike charge collision speed.");
-  const diff=!person?(((first.rotation-second.rotation)%360)+360)%360:0,headingDiff=Math.min(diff,360-diff);
-  const collisionSpeed=mountedCharge?(speedOverride?finite(payload.collisionSpeed,"Collision speed",{min:0,max:600}):pikeCollisionSpeed({attackerSpeed:carrier.system.speed,targetSpeed:person?pedestrianSpeed(target.actor.system):target.actor.system.speed,approaching:!person&&headingsApproaching(first.rotation,second.rotation),overtaking:!person&&headingDiff<45})):0;
+  const attackerHeading=mountedCharge?travelHeadingOf(first,carrier.system.speed):0,targetHeading=mountedCharge&&!person?travelHeadingOf(second,target.actor.system.speed):0;
+  const diff=mountedCharge&&!person?(((attackerHeading-targetHeading)%360)+360)%360:0,headingDiff=Math.min(diff,360-diff);
+  const collisionSpeed=mountedCharge?(speedOverride?finite(payload.collisionSpeed,"Collision speed",{min:0,max:600}):pikeCollisionSpeed({attackerSpeed:carrier.system.speed,targetSpeed:person?pedestrianSpeed(target.actor.system):target.actor.system.speed,approaching:!person&&headingsApproaching(attackerHeading,targetHeading),overtaking:!person&&headingDiff<45})):0;
   const pikeProfile=mode==="blade"&&isPike(held)?pikeAttackProfile({mode:pikeMode,collisionSpeed}):null;
   const vision=personalVision(actor,{night:state.nightCombat});
   // Classic p. 59: a tracked target is attacked with no darkness penalty. Melee
