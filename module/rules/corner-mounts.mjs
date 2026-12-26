@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Compendium 1990 pp. 31?33, 54?55, 64 and 79. Corners are weapon locations,
+// Compendium 1990 pp. 31–33, 54–55, 64 and 79. Corners are weapon locations,
 // never extra armor faces. A hit through either plate reaches the same Item.
 import {isLongBody} from "./armor-locations.mjs";
 import {isBusBody,isTruckCab} from "./oversized.mjs";

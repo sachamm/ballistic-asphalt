@@ -2,7 +2,8 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {PRESETS} from "../module/data/equipment.mjs";
-import {construction} from "../module/rules/construction.mjs";
+import {boatBodyRow} from "../module/rules/boats.mjs";
+import {BODIES,construction} from "../module/rules/construction.mjs";
 import {cornerDrop,cornerErrors,weaponOnFace} from "../module/rules/corner-mounts.mjs";
 import {vehiclePurchaseMounts} from "../module/rules/turrets.mjs";
 import {weaponDeclaration} from "../module/rules/weapon-declaration.mjs";
@@ -114,4 +115,30 @@ test("a timer or empty streamer cannot consume a crew action on activation",asyn
   item.system.ammunition.value=0;
   await assert.rejects(command("automatic",a,input),/empty/);
   assert.ok(!p.system.lastFired&&!item.system.automatic);assert.equal(scene.drawings.length,0);
+});
+
+test("a turret can choose a corner without moving the installed weapon",async()=>{
+  const {a,item,input}=await fit("mine","turret");
+  await command("preset",a,{preset:"turret2"});await command("start");
+  await command("attack",a,{...input,dropMount:"frontLeft"});
+  close(scene.drawings[0].x,950);close(scene.drawings[0].y,950);
+  assert.equal(item.system.mount,"turret");
+});
+test("an outward automatic line at the scene edge can be turned off before the next shot",async()=>{
+  const {a,t,item,input}=await fit("smokeStreamer","frontLeft");
+  t.x=0;t.y=0;await command("start");
+  await command("automatic",a,input);
+  assert.equal(item.system.ammunition.value,1);
+  close(scene.drawings[0].rotation,315);
+  await phases(5);
+  await command("automatic",a,input);
+  await phases(1);
+  assert.equal(item.system.automatic,false);assert.equal(item.system.ammunition.value,1);
+});
+test("watercraft refuse corners during construction",()=>{
+  // Exercise the construction path even when this body is absent from the picker.
+  const offered=Object.hasOwn(BODIES,"speedboat");
+  if(!offered)BODIES.speedboat=boatBodyRow("speedboat");
+  try{assert.match(construction({body:"speedboat",items:[mine]}).errors.join(),/cannot use the front left corner/);}
+  finally{if(!offered)delete BODIES.speedboat;}
 });

@@ -15179,11 +15179,12 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/folding-stock.mjs`. Service:
 `module/services/folding-stock.mjs`. Tests: `tests/hollow-point-folding-stock.test.mjs`.
 
-## Corner mounts (Compendium, second edition, 1990, pp. 31?33, 54?55, 64 and 79, issue #27)
+## Corner mounts (Compendium, second edition, 1990, pp. 31–33, 54–55, 64 and 79, issue #27)
 
 Checked the printed pages in the external library. The more specific limit on p. 55 applies separately
 to each corner. A car can spend two weapon spaces there. A bus gets four and can use only the back
-corners (p. 64). Cycles, sidecars, trikes and water vehicles have none. These are new positions for existing
+corners (p. 64). The same four-space limit applies to oversized truck designs, with rear weapons
+counted in the bed. Truck availability is unchanged. Cycles, sidecars, trikes and water vehicles have none. These are new positions for existing
 items, so the catalogue count stays the same. The weapon's existing mount field records its position.
 A discharger still needs a single facing and a spike plate still goes underneath.
 
