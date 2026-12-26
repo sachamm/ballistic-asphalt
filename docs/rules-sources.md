@@ -9305,6 +9305,37 @@ No bus is offered yet. Tests: `tests/bus-weapons.test.mjs`.
 - Hand weapons and tripod weapons aimed at a back half.
 - The sheet's choice of a back half as a weapon's mount.
 
+## Buses and the ground, and a bus record in play, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 9, 15 and 61. Every number was read from the page images.
+
+- Hitting an obstacle is a D1 hazard for a bus or a truck (p. 9). Its tires are damaged as any vehicle's are.
+- Debris does not damage solid or plastic-core truck tires; an obstacle does (p. 61). The D1 hazard for debris
+  stays.
+- Off-road, a bus or a truck loses two handling classes, not a car's three (p. 15).
+- A bus record builds in play as any vehicle does: ten tires at the two front corners and the two back corners, the
+  truck plant's damage points, handling class 1, and the plant's power units.
+- A hit through a back half reaches the weapons mounted on that half. This is now tested.
+
+This covers the first two items of the movement list above. No bus is offered yet. Tests:
+`tests/bus-ground.test.mjs`.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+126. *A curb is still a D3 hazard to a bus.* The oversized list names obstacle counters only, and Sacha's ruling of
+     2026-12-24 made every curb D3.
+127. *Hitting a pedestrian is still a D3 hazard to a bus.* The oversized list does not mention it.
+128. *The eight back tires share the two back corners*, so the rules for losing one tire of several at a corner
+     apply to them as they do to a six-wheeler's back pairs (p. 9).
+
+**Still not built, before a bus can be offered.**
+- Collisions with a long counter, and running over small vehicles (#22).
+- Maneuvers drawn from the front inch of a long counter (p. 18).
+- Wheelguards and hubs, a second turret, and a check of every other accessory against a bus.
+- Hand weapons and tripod weapons aimed at a back half.
+- The designer and sheet controls: offering the bodies, truck tires and truck plants, a back half as a mount, and
+  problems listed instead of the sums stopping when a bus is given a car plant.
+- The minibus's counter length (reading 113).
+
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
 Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.
