@@ -76,7 +76,9 @@ export function planJumpLanding(actor,payload) {
 export async function settleFlightReach(actor) {
   const saved=readAirborne(actor.system.turnState?.airborne),next=saved?flightAtSpeed(saved,actor.system.speed):null;
   if(!saved||next===saved||saved.landing)return;
-  await writeFlight(actor,{"system.turnState.airborne.reach":next.reach,"system.turnState.airborne.reachSpeed":next.reachSpeed},record=>record?.reach===next.reach&&record?.reachSpeed===next.reachSpeed,"The jump's new length after its hit in the air was not saved; nothing was applied. Try again.");
+  // With where on its arc the hit came (reachFrom, reachArc), when the arc is known, so its height stays known.
+  const arc=next.reachFrom===undefined?{}:{reachFrom:next.reachFrom,reachArc:next.reachArc};
+  await writeFlight(actor,Object.fromEntries(Object.entries({reach:next.reach,reachSpeed:next.reachSpeed,...arc}).map(([key,value])=>[`system.turnState.airborne.${key}`,value])),record=>record?.reach===next.reach&&record?.reachSpeed===next.reachSpeed&&Object.entries(arc).every(([key,value])=>record?.[key]===value),"The jump's new length after its hit in the air was not saved; nothing was applied. Try again.");
 }
 
 const eligible=tire=>!tire.solid&&!tire.wheelLost&&!tire.missing&&tire.value>0;

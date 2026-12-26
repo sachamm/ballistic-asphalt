@@ -2,7 +2,9 @@
 // Vehicle heights by body (#37): Catalog From Hell (1992) p. 154 and Sacha's rulings of 2026-12-25.
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {bodyHeightFeet,bodyHasHeight,firingHeightFeet,aimHeightFeet,canShootOver,SHOOT_OVER_MODIFIER,PERSON_HEIGHT_FT} from "../module/rules/vehicle-heights.mjs";
+import {bodyHeightFeet,bodyHasHeight,firingHeightFeet,aimHeightFeet,canShootOver,SHOOT_OVER_MODIFIER,PERSON_HEIGHT_FT,vaultQuartersFlown,turnedHeightFeet,tumbleOf} from "../module/rules/vehicle-heights.mjs";
+import {arcPosition,flightAtSpeed,readAirborne} from "../module/rules/airborne.mjs";
+import {jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet} from "../module/rules/fall-contact.mjs";
 import {BODIES} from "../module/rules/construction.mjs";
 import {BUS_BODIES,TRUCK_CABS} from "../module/rules/oversized.mjs";
 import {saved,scene,driver,vehicle,token,gun,command,resetGameplay} from "./support/gameplay-fixture.mjs";
@@ -131,4 +133,84 @@ test("an area sweep from a van's turret fires over a compact at people beyond it
   await assert.rejects(sweep(),/Middle blocks the firing line/);
   weapon.system.mount="turret";
   assert.match(await sweep(),/area sweep/);
+});
+
+// Which side is up (Sacha's ruling of 2026-12-25) and the arc of a jump a hit has shortened.
+test("a vault is on its wheels for its first half inch, then turns a quarter every half inch",()=>{
+  assert.deepEqual([0,0.25,0.5,0.75,1,1.5,2,2.5].map(vaultQuartersFlown),[0,0,1,1,2,3,4,5]);
+  assert.throws(()=>vaultQuartersFlown(-1),/Vault distance/);
+});
+
+test("a turned vehicle is as high as its body, its counter's width on its side, or its length on end",()=>{
+  const van={body:"van",lengthFeet:15,widthFeet:7.5};
+  assert.deepEqual([0,1,2,3,4].map(quarters=>turnedHeightFeet({...van,quarters})),[7.5,7.5,7.5,7.5,7.5]);
+  const sedan={body:"sedan",lengthFeet:15,widthFeet:7.5};
+  assert.deepEqual([0,1,2,3].map(quarters=>turnedHeightFeet({...sedan,quarters})),[5.625,7.5,5.625,7.5]);
+  assert.deepEqual([0,1,2,3].map(quarters=>turnedHeightFeet({...sedan,quarters,endOverEnd:true})),[5.625,15,5.625,15]);
+  assert.equal(turnedHeightFeet({body:"cycleMedium",lengthFeet:7.5,widthFeet:7.5,quarters:1}),7.5);
+  assert.equal(turnedHeightFeet({body:"sedan"}),5.625);
+  assert.throws(()=>turnedHeightFeet({...sedan,quarters:1.5}),/Quarter turns/);
+});
+
+test("the saved turn state says how a vehicle is turned",()=>{
+  const vault=(inches,remaining,more={})=>({crash:{kind:"vault",started:true,inches,remaining,...more}});
+  assert.deepEqual(tumbleOf(vault(4,4)),{quarters:0,endOverEnd:false});
+  assert.deepEqual(tumbleOf(vault(4,3.5)),{quarters:1,endOverEnd:false});
+  assert.deepEqual(tumbleOf(vault(4,2,{flip:true})),{quarters:4,endOverEnd:true});
+  // Not yet launched, or saved before its inches were kept: as on its wheels.
+  assert.deepEqual(tumbleOf({crash:{kind:"vault",remaining:4}}),{quarters:0,endOverEnd:false});
+  assert.deepEqual(tumbleOf({crash:{kind:"vault",started:true,remaining:2}}),{quarters:0,endOverEnd:false});
+  assert.deepEqual(tumbleOf({crash:{kind:"roll"},rollSide:3}),{quarters:3,endOverEnd:false});
+  assert.deepEqual(tumbleOf({crash:{kind:"roll"},rollSide:"x"}),{quarters:0,endOverEnd:false});
+  assert.deepEqual(tumbleOf({rolledTo:{side:"left side"}}),{quarters:1,endOverEnd:false});
+  assert.deepEqual(tumbleOf({rolledTo:{side:"roof"}}),{quarters:0,endOverEnd:false});
+  for(const state of [undefined,null,{},{crash:{kind:"skid"}}])assert.deepEqual(tumbleOf(state),{quarters:0,endOverEnd:false});
+});
+
+test("a jump a hit has shortened keeps its arc over the new length, from the point of the hit",()=>{
+  const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-6,`${actual} is not ${expected}`);
+  // 50 mph from a 30 degree ramp: 3 inches, 5.77 ft up after one inch and after two.
+  const whole={kind:"jump",angle:30,speed:50,feet:45,inches:3,flownInches:1,takeoff:{turn:1,phase:1}},peak=Math.tan(Math.PI/6)*15*2/3;
+  close(jumpHeightFeet(whole,1),peak);close(jumpHeightFeet(whole,1.5),Math.tan(Math.PI/6)*15*0.75);
+  // Slowed to 25 mph one inch in: the two inches left become one, and the rest of the arc is fitted to it.
+  const slowed=flightAtSpeed(whole,25);
+  assert.deepEqual([slowed.reach,slowed.reachSpeed,slowed.reachFrom,slowed.reachArc],[2,25,1,1]);
+  assert.equal(readAirborne(slowed),slowed);
+  close(jumpHeightFeet(slowed,1),peak);close(jumpHeightFeet(slowed,1.5),peak);close(jumpHeightFeet(slowed,1.75),Math.tan(Math.PI/6)*15*2.5*(1-2.5/3));close(jumpHeightFeet(slowed,2),0);
+  assert.equal(arcPosition(slowed,1.25),1.5);
+  // A second hit half an inch later stops it: it comes down where it is.
+  const stopped=flightAtSpeed({...slowed,flownInches:1.5},0);
+  assert.deepEqual([stopped.reach,stopped.reachSpeed,stopped.reachFrom,stopped.reachArc],[1.5,0,1.5,2]);
+  close(jumpHeightFeet(stopped,1.5),0);
+  // Sped up instead: the arc stretches.
+  const faster=flightAtSpeed(whole,100);assert.equal(faster.reach,5);close(jumpHeightFeet(faster,3),peak);close(jumpHeightFeet(faster,5),0);
+  // A record saved after a hit but before the arc was kept has no known height, and still reads.
+  const old={...whole,reach:2,reachSpeed:25};
+  assert.equal(jumpHeightFeet(old,1.5),null);assert.equal(readAirborne(old),old);
+  assert.equal(flightAtSpeed(old,10).reachFrom,undefined);
+  // The arc's two fields come together, and only with a reach.
+  for(const bad of [{...slowed,reachArc:undefined},{...whole,reachFrom:1,reachArc:1},{...slowed,reachFrom:5},{...slowed,reachArc:9}])assert.throws(()=>readAirborne(bad),/flight record is unsupported/);
+});
+
+test("a vault's move reads the vehicle's height at each point along it",()=>{
+  // An end-over-end vault of 2 inches, moved one inch from its start: flat for the first half inch, on its nose after.
+  const path=Array.from({length:21},(_,index)=>({x:0,y:10-index*0.05,rotation:0}));
+  const heightAt=flown=>turnedHeightFeet({body:"sedan",lengthFeet:15,widthFeet:7.5,quarters:vaultQuartersFlown(flown),endOverEnd:true});
+  const travel=vaultTravel(path,{inches:2,before:0,distance:1,heightAt});
+  assert.deepEqual([0,0.4,0.5,0.9,1].map(fraction=>travel.fall.heightAt(fraction)),[5.625,5.625,15,15,5.625]);
+  // Something hanging 14 ft above the road, over the second half of the move: only a vehicle on end reaches it.
+  const beam={pose:{x:0,y:9.2,rotation:0},length:0.2,width:1,elevation:0,fall:{dropFeet:0,feet:14}};
+  const mover={length:1,width:0.5,elevation:0,height:5.625};
+  assert.equal(vehicleMet(travel,mover,[beam]),beam);
+  assert.equal(vehicleMet(vaultTravel(path,{inches:2,before:0,distance:1}),mover,[beam]),null);
+});
+
+test("a shortened or lengthened jump's move follows its new arc to its new end; an old record has none",()=>{
+  const whole={kind:"jump",angle:30,speed:50,feet:45,inches:3,flownInches:1,takeoff:{turn:1,phase:1}},path=[{x:0,y:1,rotation:0},{x:0,y:0,rotation:0}];
+  const slowed=flightAtSpeed(whole,25),move=jumpTravel(path,slowed,1);
+  assert.ok(Math.abs(move.fall.feetAt(0)-jumpHeightFeet(whole,1))<1e-6);assert.equal(move.fall.feetAt(1),0);
+  // Lengthened to five inches: three inches on it is still in the air.
+  const faster={...flightAtSpeed(whole,100),flownInches:3};
+  assert.ok(jumpTravel(path,faster,1).fall.feetAt(0.5)>0);assert.equal(jumpTravel(path,{...faster,flownInches:4},1).fall.feetAt(1),0);
+  assert.equal(jumpTravel(path,{...whole,reach:2,reachSpeed:25},1),null);
 });
