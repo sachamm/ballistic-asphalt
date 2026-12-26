@@ -85,3 +85,15 @@ for(const [name,change,reason] of [
 ])test(`taking the seat is refused: ${name}`,async()=>{
   const f=await stopped();change(f);await assert.rejects(f.change(),reason);assert.equal(f.q.system.boarding?.encounter,undefined);
 });
+
+test("a driver trapped by rubble cannot be put out by starting or finishing a seat change",async()=>{
+  const f=await stopped();
+  saved.collapseTraps={[f.a.uuid]:30};
+  await assert.rejects(f.change(),/Rubble still traps the driver/);
+  delete saved.collapseTraps;
+  await f.change();
+  saved.collapseTraps={[f.a.uuid]:30};
+  assert.match(await phases(1),/rubble traps the driver/);
+  assert.equal(roles(f.a)[f.p.id],"driver");
+  assert.equal(f.p.system.onFoot,false);
+});

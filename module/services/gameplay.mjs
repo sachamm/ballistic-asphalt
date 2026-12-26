@@ -189,7 +189,7 @@ import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {adoptOperations,clearCopy,heldPeople,registerPersonalOperations,resetOperations,restoreCopies,restoreCopy,runOperation} from "./personal-operations.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,dropFromHelpless,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,endTurnRecovered,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
-import {throwGrenade,throwOutGrenade,pickUpGrenade,levelRecord,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher,rollDeviation} from "./grenades.mjs";
+import {aboardUuids,cycleRiders,throwGrenade,throwOutGrenade,pickUpGrenade,levelRecord,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher,rollDeviation} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons,weaponUser,WEAPON_ACTIONS} from "../rules/weapon-use.mjs";
 import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit,rolledSide,vaultQuarters,vaultTire,flipTire,flipsEndOverEnd} from "../rules/crash-endings.mjs";
@@ -220,6 +220,8 @@ import {dropLanding,readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {recordedEncounterScene,encounterScene,encounterSceneId,encounterCounters,sceneById} from "./encounter-scene.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal,lowWallShields} from "./scene-walls.mjs";
+import {breachCount,breachedBuilding} from "../rules/buildings.mjs";
+import {planCollapse,collapseHits,scatterCollapse} from "./building-collapse.mjs";
 import {wallOpening} from "../rules/wall-breaches.mjs";
 import {wallStance,arenaWallCrashNote,ARENA_WALL_LABELS} from "../rules/arena-walls.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
@@ -2667,6 +2669,16 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       throw error;
     }
     // The count advances with the shift in one save, so the next hit gets a new key; its notes leave with it and its record is cleared after.
+    // Check the actual roof after the queued hit (including metal armor
+    // and earlier hits). Save the exit deadline with the queue advance.
+    if(target?.type==="vehicle"&&hit.collapseTurns){
+      const roof=target.system.armor?.top;
+      if((roof?.value??0)+(roof?.metal??0)>0){
+        state.collapseTraps??={};
+        state.collapseTraps[target.uuid]=Math.max(state.collapseTraps[target.uuid]??0,phaseStamp(state)+5*hit.collapseTurns);
+        summaries.push(`${target.name}: top armor held, occupants trapped for ${hit.collapseTurns} turns`);
+      }
+    }
     state.pending.shift(); state.resolvedHits=(state.resolvedHits===undefined?0:state.resolvedHits)+1;
     if(state.hitStarted===key)state.hitStarted=null;
     settleHitNotes(state,key);
@@ -3249,6 +3261,9 @@ async function advancePhase(user,payload) {
   summaries.push(...await phaseEndDebris(state,{scenes:()=>game.scenes?.contents??[],counter:encounterCounter,tokenPose,participants:(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)}));
   const previousTurn=state.turn;
   Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
+  for(const [vehicle,until] of Object.entries(state.collapseTraps??{})){
+    if(until<=phaseStamp(state))delete state.collapseTraps[vehicle];
+  }
   // A climber who comes round as the timers below run down still falls from where they were knocked out.
   await noteKnockedOut(state);
   summaries.push(...await advanceWorldEffects());
@@ -6300,6 +6315,9 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
   const spikes=!immovable&&initial.dice.count&&bumperSpikesAtContact(actor.items.contents,selected.side)?await roll("1d6"):null;
   const signedRoll=damage.dice.reduce((sum,value)=>sum+value,0)+(initial.dice.count?initial.dice.modifier:0);
   const result=(raw=>({...raw,vehicleDamage:frameDamage(raw.vehicleDamage,actor.system.design)}))(ditch?ditchFallCollision({...fall,damageRoll:signedRoll}):rubble?rubbleCollision({...input,damageRoll:signedRoll}):barrier?crashBarrierCollision({...input,damageRoll:signedRoll}):fixedObstacleCollision({...input,damageRoll:signedRoll,spike:spikes?.total??0})),combined=result.combinedRoll;
+  const wall=result.breach?document.toObject(true).flags[ID].terrain:null;
+  const falls=wall?.collapseAt&&breachCount(wall)+(result.breakThrough?2:1)>=wall.collapseAt;
+  if(falls){result.finalSpeed=0;result.stopped=true;}
   // Optional concussion (pp. 21-22), rolled with the damage.
   const stun=await ramConcussionFor(actor,Math.abs(speed-result.finalSpeed),state);
   let hazardReport=stun.report?` ${stun.report}`:"";
@@ -6380,10 +6398,18 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
   let terrain=result.destroyed||immovable||obstacle.wall?null:terrainRegionData({...document.toObject(true).flags[ID].terrain,dp:result.remainingDp});
   const travelHeading=moving.heading??travelHeadingOf(shape.pose,initialSpeed);
   if(result.breach) {
-    const wall=document.toObject(true).flags[ID].terrain;
     const impact=obstacleImpact(shape,travelHeading,obstacle.points);
     const opening=wallOpening(obstacle.points,impact.point,shape.scale,{outline:obstacle.wallOutline,through:result.breakThrough,heading:travelHeading,centre:moving.crossing?.at??shape.pose,normal:impact.normal});
-    terrain={...wall,breaches:[...(wall.breaches??[]),opening]};
+    terrain=wall.collapseAt?breachedBuilding(wall,{...opening,run:obstacle.run,double:result.breakThrough}):{...wall,breaches:[...(wall.breaches??[]),opening]};
+  }
+  const target=falls?{id:obstacle.id,name:obstacle.name,building:wall,shapes:document.toObject(true).shapes}:null;
+  let collapse=null,fallen=[];
+  if(falls)try{
+    collapse=await planCollapse(scene,target,source.toObject(true),{tokenPose,roll,scale:shape.scale});
+    fallen=collapseHits(scene,collapse,{tokenPose,aboard:aboardUuids(scene,state),riders:(vehicle,token)=>cycleRiders(vehicle,token,state)});
+  }catch(error){
+    gmNotice(`${obstacle.name}: could not plan collapse effects: ${failureText(error)}.`);
+    collapse=null;
   }
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id,operation:watch.id});
   // Every encounter write goes through the encounter store's queue, so no
@@ -6425,6 +6451,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
     if(status!==null)throw new Error(unwithdrawn());
     throw new Error(message);
   };
+  const collapseWarning=falls?` If the building became rubble, check the queue for ${fallen.length} collapse hits (${wall.dp}d6${collapse?`, rolled ${collapse.dice.join(", ")}`:""}) and check the twelve debris counters before applying missing effects.`:"";
   const beforeAdmission=outsideSaves();
   const admitting=JSON.parse(JSON.stringify(state));
   try{await saveIfUnchanged(baseline.encounter,()=>admitting);}
@@ -6482,19 +6509,27 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
     },{speed:canonical(finalSpeed)});
     await commit("handling was refreshed after the speed change",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
   } catch(error) {
-    throw amendError(error,text=>`${text} The ${selected.type} collision of ${actor.name} with ${obstacle.name} on the vehicle's ${selected.sideName} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, ${ditch?"the far wall, which does not break":rubble?"the rubble, which does not break":barrier?"the crash barrier, which does not break":`which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.${hazardReport}${outsideRegionEdit()}`,COLLISION_STOPPED);
+    throw amendError(error,text=>`${text} The ${selected.type} collision of ${actor.name} with ${obstacle.name} on the vehicle's ${selected.sideName} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, ${ditch?"the far wall, which does not break":rubble?"the rubble, which does not break":barrier?"the crash barrier, which does not break":`which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.${hazardReport}${outsideRegionEdit()}${collapseWarning}`,COLLISION_STOPPED);
   }
-  const stale=()=>`The collision was fully applied (final speed ${finalSpeed} mph), but ${recordState()}; do not reapply any of its effects.`;
+  const stale=()=>`The collision was fully applied (final speed ${finalSpeed} mph), but ${recordState()}; do not reapply any of its effects.${collapseWarning}`;
   // Saving over an encounter someone else changed would discard their change.
   // Another writer's encounter save, even one that left the same values, counts.
   // Only encounter saves count here; the documents were last checked by the final step.
   const admittedSaves=JSON.parse(expected.remote).at(-1),encounterKept=()=>outsideSaves()===admittedSaves;
   if(liveEncounter()!==expected.encounter||!encounterKept())throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);
-  try{await saveIfUnchanged(expected.encounter,latest=>{latest.collisionContacts=markContactApplied(latest.collisionContacts,actor.uuid,reference);});}
+  try{await saveIfUnchanged(expected.encounter,latest=>{
+    latest.collisionContacts=markContactApplied(latest.collisionContacts,actor.uuid,reference);
+    if(fallen.length)latest.pending.push(...fallen);
+  });}
   catch(error){if(error===unchanged)throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);if(!unconfirmed(error)){throw amendError(error,text=>`${text} ${stale()}`,COLLISION_STOPPED);}}
   if(savedStatus()!=="applied"||liveEncounter()!==canonical(state))throw new Error(stale());
   if(!encounterKept())throw new Error(`The encounter changed while the collision record was being saved, so another change may have been saved over. ${stale()}`);
   const dropAtEdge=moving.dropped;
+  if(collapse){
+    const debris=await scatterCollapse(scene,target,collapse,watch.id);
+    return `${actor.name} strikes ${obstacle.name} (${impact}) and stops at the rubble, taking ${result.vehicleDamage} damage. Building collapsed, ${rollReport(`${obstacle.dp}d6`,{dice:collapse.dice,total:collapse.dice.reduce((sum,d)=>sum+d,0)})} queued for ${fallen.length} inside, ${debris}.${hazardReport}`;
+  }
+  if(falls)return `${actor.name} stops at ${obstacle.name}, taking ${result.vehicleDamage} damage. Building collapsed into rubble. The GM resolves ${wall.dp}d6 against the occupants and scatters debris.${hazardReport}`;
   if(ditch)return `${actor.name} falls into ${obstacle.name} (${obstacle.widthFeet} ft) and hits the far wall head-on at ${result.collisionSpeed} mph on the ${selected.sideName}; ${impact}; ${result.vehicleDamage} damage taken, the full ram damage for its speed (the wall does not break). The vehicle stops in the ditch. Final speed 0 mph, D${result.hazard} hazard.${hazardReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new fall. The GM positions the counter and adjudicates getting out of the ditch.`;
   if(rubble)return `${actor.name}, ${selected.type} with ${obstacle.name} (rubble): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.vehicleDamage} damage taken, all the ram damage it gives (the rubble does not break). ${result.stopped?"The vehicle stops against the rubble":moving.tumbling||dropAtEdge?"The vehicle stays at contact":"The vehicle finishes the phase sliding along the rubble"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${hazardReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision.`;
   if(barrier)return `${actor.name}, ${selected.type} with ${obstacle.name} (crash barrier): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.vehicleDamage} damage taken, ${ramplate?"a quarter of":"half"} the ${result.damageGiven} of its crash damage, rounded down${ramplate?": half for the barrier and half again for the front ram plate":""} (the barrier does not break). ${result.stopped?"The vehicle stops dead against the barrier":moving.tumbling||dropAtEdge?"The vehicle stays at contact":"The vehicle finishes the phase sliding along the barrier"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${hazardReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision. The GM positions the counter.`;

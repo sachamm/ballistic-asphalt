@@ -33,12 +33,12 @@ const fightAwards=()=>({
 });
 
 const terrain=({pending=false}={})=>({
-  ids:Object.fromEntries(["heading","saved","ignored","kind","problem","heightFeet","depthFeet","widthFeet","hasRamp","immovable","dp","wall","dm","climb","climbFeet","angle","direction","steep","bankHint","downhill","slopeMph","steepSideways","slopeHint","climbGrade","climbHeight","ceilingDp","status","error"].map(key=>[key,id(`terrain-${key}`)])),
+  ids:Object.fromEntries(["heading","saved","ignored","kind","problem","heightFeet","depthFeet","widthFeet","hasRamp","immovable","dp","wall","collapseAt","dm","climb","climbFeet","angle","direction","steep","bankHint","downhill","slopeMph","steepSideways","slopeHint","climbGrade","climbHeight","ceilingDp","status","error"].map(key=>[key,id(`terrain-${key}`)])),
   regionName:"Synthetic region with a long name",pending,status:"Saved.",error:"The terrain tag could not be saved. Try again.",
   view:{needsHeight:true,saved:"Saved terrain: a ditch 10 feet wide with a ramp.",ignored:`One saved value was ignored. ${LONG}`,problem:"Enter a width of 0 feet or more.",
     options:options("No terrain","Road shoulder surface","Water","Ditch","Loose obstacle","Fixed obstacle","Ramp","Curb","Crash barrier","Banked turn","Slope","Something to climb","Dense wet woods","Light brush","Road hole","Pool or pit edge","Shootable ceiling"),
-    show:{water:true,ditch:true,obstacle:true,fixedObstacle:true,ramp:true,shoulder:true,curb:true,crashBarrier:true,banked:true,slope:true,climb:true,woods:true,brush:true,hole:true,pit:true,ceiling:true},
-    values:{heightFeet:15,depthFeet:2,widthFeet:10,hasRamp:true,immovable:false,dp:80,wallOptions:options("Not a wall","Low wall","Heavy wall"),dmOptions:options("1 (default)","2","1/2"),climbOptions:options("Not climbable","Tree","Hard building"),climbFeet:15,angle:30,direction:90,steep:true,downhill:180,slopeMph:5,steepSideways:true,climbGradeOptions:options("Choose a grade","Tree","Hard building"),climbHeight:30,ceilingDp:5}}
+    show:{building:true,water:true,ditch:true,obstacle:true,fixedObstacle:true,ramp:true,shoulder:true,curb:true,crashBarrier:true,banked:true,slope:true,climb:true,woods:true,brush:true,hole:true,pit:true,ceiling:true},
+    values:{heightFeet:15,depthFeet:2,widthFeet:10,hasRamp:true,immovable:false,dp:80,collapseAt:15,wallOptions:options("Not a wall","Low wall","Heavy wall","Building footprint"),dmOptions:options("1 (default)","2","1/2"),climbOptions:options("Not climbable","Tree","Hard building"),climbFeet:15,angle:30,direction:90,steep:true,downhill:180,slopeMph:5,steepSideways:true,climbGradeOptions:options("Choose a grade","Tree","Hard building"),climbHeight:30,ceilingDp:5}}
 });
 
 // The three shapes of chat message the system writes (services/gameplay.mjs),

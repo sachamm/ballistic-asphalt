@@ -21,12 +21,14 @@
 // bursts, but the damage is decided in the terrain write queue against the
 // obstacle's DP at that moment, so a GM edit saved meanwhile is damaged rather
 // than overwritten. Failure reasons go to the GM's notice only.
-import {destructibleObjectGrenadeDamage,STRUCTURAL_BLAST_PAYLOADS} from "../rules/grenade-interactions.mjs";
+import {buildingGrenadeInteraction,destructibleObjectGrenadeDamage,STRUCTURAL_BLAST_PAYLOADS} from "../rules/grenade-interactions.mjs";
 import {arenaWallHit} from "../rules/arena-walls.mjs";
+import {buildingWalls,sharedWallPoint,breachedBuilding,breachCount} from "../rules/buildings.mjs";
+import {planCollapse} from "./building-collapse.mjs";
 import {wallOpening} from "../rules/wall-breaches.mjs";
 import {fixedObstacleBlastReach,polygonDistance} from "../rules/grenade-obstacles.mjs";
-import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
-import {terrainRegionSources,configureTerrainRegion,TERRAIN_CHANGED} from "./terrain-regions.mjs";
+import {sceneTerrainRegions,regionOutlinePoints} from "../rules/terrain-scene.mjs";
+import {terrainRegionSources,configureTerrainRegion,TERRAIN_CHANGED,sameTerrain} from "./terrain-regions.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 import {blastLevels,levelsMeet} from "../rules/field-levels.mjs";
 
@@ -56,11 +58,11 @@ function recordedBlast(scene,grenade) {
   return null;
 }
 // A Region update can survive a failed encounter save. Rebuild the wall
-// cover from just the cuts in place when this blast was measured. A count
-// suffices because damage only appends cuts to the Region.
+// cover from the cuts in place when this blast was measured. A building
+// may now be rubble, so restore its entire pre-blast terrain for this check.
 export function recordedBlastCover(scene,grenade) {
   const record=recordedBlast(scene,grenade);
-  return new Map((record?.targets??[]).filter(target=>Number.isSafeInteger(target.openings)&&target.openings>=0).map(target=>[target.id,target.openings]));
+  return new Map((record?.targets??[]).filter(target=>Number.isSafeInteger(target.openings)&&target.openings>=0).map(target=>[target.id,target.building??target.openings]));
 }
 export function recordedBlastRoll(scene,grenade) {
   const entry=recordedBlast(scene,grenade);
@@ -73,17 +75,49 @@ export function recordedBlastPosition(scene,grenade) {
   return entry?{position:entry.position,coverOrigin:entry.coverOrigin??null}:null;
 }
 
+// Work from the intact scene. A shared wall opens for both addresses
+// even when the other side of the partition was shielded from the blast.
+function buildingTargets(reached,sources,scale,grenade,roll) {
+  const buildings=sources.filter(s=>s.terrain?.collapseAt).flatMap(source=>{
+    const {unsupported}=sceneTerrainRegions([source],scale);
+    if(unsupported.length)return [];
+    return [{source,walls:buildingWalls(regionOutlinePoints(source,scale))}];
+  });
+  for(const target of [...reached]) {
+    if(!target.building||target.shared)continue;
+    const building=buildings.find(entry=>entry.source.id===target.id);
+    if(!building)continue;
+    const wall=building.walls[target.run];
+    const result=buildingGrenadeInteraction({wallDp:target.building.dp,payload:grenade.type,distance:target.distance,
+      breaches:breachCount(target.building),collapseAt:target.building.collapseAt,roll});
+    if(!result.breached)continue;
+    for(const {source,walls} of buildings) {
+      if(source.id===target.id)continue;
+      for(const other of walls) {
+        const impact=sharedWallPoint(wall.outline,other.outline,target.impact);
+        if(!impact)continue;
+        const existing=reached.find(entry=>entry.id===source.id);
+        const shared={id:source.id,name:source.name,distance:target.distance,shapes:source.shapes,impact,shared:target.id,
+          run:other.run,building:source.terrain,openings:source.terrain.breaches?.length??0};
+        if(existing)Object.assign(existing,shared);
+        else reached.push(shared);
+      }
+    }
+  }
+}
+
 // Applies one detonating grenade's blast (`roll`, its 1d6 total, with `dice`)
 // to the fixed obstacles it reaches on `scene`. `segments` are the walls and
 // vehicle counters that shield targets; `scale` is the scene's pixels per
 // inch; `live` lists the ids of the encounter's unresolved grenades (all
 // records are kept without it). Returns report lines.
-export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segments=[],scale,live=null,user=game.user}={}) {
+export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segments=[],scale,live=null,user=game.user,collapseDeps=null,collapses=[]}={}) {
   if(!structural(grenade))return [];
   const reports=[],applied=new Set(),recorded=recordedBlast(scene,grenade);
   for(const region of scene.regions?.contents??[]) {
     const entry=recordOf(region,grenade.id);if(!entry)continue;
     applied.add(region.id);
+    if(entry.collapse&&complete(entry))collapses.push({target:entry.targets.find(target=>target.id===region.id),collapse:entry.collapse});
     if(!complete(entry))gmNotice(`${region.name}: the recorded ${grenade.type} grenade blast on this obstacle is incomplete, so what it did cannot be confirmed; check its DP.`);reports.push(`${region.name}: ${typeof entry.result==="string"?`${entry.result} (this blast was already applied)`:"this blast was already applied"}`);
   }
   let reached;const snapshots=new Map();
@@ -101,41 +135,65 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
     // Each target keeps the shapes it was measured with; a retry holds the
     // Region to those, not to whatever it has become since.
     const seen=new Set();
-    reached=recorded?recorded.targets:fixedObstacleBlastReach(grenade.type,grenade.position,regions,{segments,origin:grenade.coverOrigin??grenade.position}).flatMap(({id,name,distance,impact})=>{
+    reached=recorded?recorded.targets:fixedObstacleBlastReach(grenade.type,grenade.position,regions,{segments,origin:grenade.coverOrigin??grenade.position}).flatMap(({id,name,distance,impact,run})=>{
       // Several pieces may be in reach. The nearest one takes the single hit.
       if(seen.has(id))return [];
       seen.add(id);
       const region=scene.regions?.get?.(id);
       if(!region)return [];
       const source=region.toObject(true);
-      return [{id,name,distance,...(impact?{impact,openings:source.flags?.[ID]?.terrain?.breaches?.length??0}:{}),shapes:source.shapes??[]}];
+      return [{id,name,distance,...(run===undefined?{}:{run,building:source.flags[ID].terrain}),...(impact?{impact,openings:source.flags?.[ID]?.terrain?.breaches?.length??0}:{}),shapes:source.shapes??[]}];
     });
+    if(!recorded&&reached.some(target=>target.building))buildingTargets(reached,sources,scale,grenade,roll);
     for(const target of reached)snapshots.set(target.id,JSON.stringify({shapes:target.shapes,terrain:null}));
   } catch(error) {
     gmNotice(`The fixed obstacles near a ${grenade.type} grenade blast could not be checked: ${failureText(error)}.`);
     return [...reports,"fixed obstacles near the blast could not be checked (the GM has the reason); the GM applies any blast damage to them"];
   }
-  for(const target of reached) {
+  const planned=[];
+  // Apply the hit side first. A veto on that side must not cut its neighbour.
+  for(const target of [...reached].sort((a,b)=>Number(!!a.shared)-Number(!!b.shared))) {
+    if(target.shared&&!recordOf(scene.regions.get(target.shared),grenade.id))continue;
     const region=scene.regions?.get?.(target.id),snapshot=snapshots.get(target.id);if(!region||!snapshot||applied.has(target.id))continue;
-    let outcome=null,result="",skip="";
+    let outcome=null,result="",skip="",collapse=null;
+    const building=target.building,plannedBefore=planned.length;
+    const opens=building&&(target.shared||buildingGrenadeInteraction({
+      wallDp:building.dp,payload:grenade.type,distance:target.distance,roll
+    }).breached);
+    if(opens&&breachCount(building)+1>=building.collapseAt){
+      try{collapse=await planCollapse(scene,target,grenade,{...collapseDeps,scale},planned);}
+      catch(error){
+        gmNotice(`${target.name}: could not plan the collapse: ${failureText(error)}.`);
+        reports.push(`${target.name}: final breach not applied, the GM resolves the collapse`);
+        continue;
+      }
+    }
     // Decided in the terrain write queue, against the obstacle as it then stands.
     const revise=current=>{
       if(recordOf(region,grenade.id)){skip="applied";return undefined;}
+      if((building||current?.collapseAt)&&!sameTerrain(current,building)){skip="changed";return undefined;}
       if(current?.kind!=="fixedObstacle"||!(current.dp>0)){skip="untagged";return undefined;}
       outcome=destructibleObjectGrenadeDamage({payload:grenade.type,distance:target.distance,dp:current.dp,roll});
       if(outcome.status!=="resolved"||!outcome.damage){skip="unharmed";return undefined;}
       // Save the opening and the blast record in the same Region update (#595).
       if(current.wall){
-        if(!arenaWallHit({damage:outcome.damage,dp:current.dp}).breach){skip="wall";return undefined;}
+        if(building?!opens:!arenaWallHit({damage:outcome.damage,dp:current.dp}).breach){skip="wall";return undefined;}
         // Another queued blast can renumber the pieces. Keep the point
         // reached before the write, even if another piece was nearer but shielded.
         const source=terrainRegionSources(scene).find(entry=>entry.id===target.id);
         const {regions,unsupported}=sceneTerrainRegions([{...source,terrain:current}],scale);
         if(unsupported.length)throw new Error(unsupported[0].reason);
         const impact=point(target.impact)?target.impact:grenade.position;
-        const nearest=regions.map(section=>({section,distance:polygonDistance(impact,section.points).distance})).sort((a,b)=>a.distance-b.distance)[0];
+        const nearest=regions.filter(section=>!building||section.run===target.run).map(section=>({section,distance:polygonDistance(impact,section.points).distance})).sort((a,b)=>a.distance-b.distance)[0];
         if(!nearest||point(target.impact)&&nearest.distance>1e-7){skip="opening";return undefined;}
         const cut=wallOpening(nearest.section.points,impact,scale,{outline:nearest.section.wallOutline});
+        if(building){
+          const next=breachedBuilding({...current,breaches:current.breaches??[]},{...cut,run:target.run});
+          if((next.kind==="rubble")!==Boolean(collapse))throw new Error("The collapse plan no longer matches the wall.");
+          result=collapse?`collapsed into rubble, ${building.dp}d6 [${collapse.dice.join(", ")}]`:
+            `${target.shared?"shared wall":"building"}, quarter-inch breach, ${breachCount(next)} of ${building.collapseAt} to collapse`;
+          return next;
+        }
         result="an arena wall, quarter-inch breach at the impact";
         return {...current,breaches:[...(current.breaches??[]),cut]};
       }
@@ -144,21 +202,30 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
     };
     const record=latest=>{
       const kept=blastsOf(latest).filter(entry=>!live||live.has(entry.id));
-      return {[`flags.${ID}.${BLASTS}`]:new foundry.data.operators.ForcedReplacement([...kept,{id:grenade.id,total:roll,dice:[...dice],result,position:{...grenade.position},...(point(grenade.coverOrigin)?{coverOrigin:{...grenade.coverOrigin}}:{}),targets:structuredClone(reached)}])};
+      return {[`flags.${ID}.${BLASTS}`]:new foundry.data.operators.ForcedReplacement([...kept,{id:grenade.id,total:roll,dice:[...dice],result,...(collapse?{collapse}:{}),position:{...grenade.position},...(point(grenade.coverOrigin)?{coverOrigin:{...grenade.coverOrigin}}:{}),targets:structuredClone(reached)}])};
     };
     try {
       await configureTerrainRegion(region,revise,user,{snapshot,damage:true,also:latest=>skip?{}:record(latest)});
+      if(skip==="changed"){
+        gmNotice(`${target.name}: the building changed after the blast was measured. Check the original wall against the blast roll of ${roll}.`);
+        reports.push(`${target.name}: the wall changed before its update, no damage applied`);continue;
+      }
       if(skip==="applied"){reports.push(`${target.name}: this blast was already applied`);continue;}
       if(skip==="untagged"){reports.push(`${target.name}: no longer a fixed obstacle with DP, so the blast leaves it alone`);continue;}
       if(skip==="opening"){reports.push(`${target.name}: this blast met an opening already made at the impact point`);continue;}
-      if(skip==="wall"){reports.push(`${target.name}: an arena wall, unharmed (damage under its DP has no effect and isn't tracked)`);continue;}
+      if(skip==="wall"){reports.push(`${target.name}: ${building?"building":"an arena wall"}, unharmed (damage under its DP has no effect and isn't tracked)`);continue;}
       if(skip)continue;
       if(!recordOf(region,grenade.id))throw new Error("its blast record did not read back as written");
+      if(collapse)collapses.push({target,collapse});
       reports.push(`${target.name}: ${result}`);
     } catch(error) {
+      if(building&&recordOf(region,grenade.id)?.collapse)collapses.push({target,collapse:recordOf(region,grenade.id).collapse});
       if(error?.message===TERRAIN_CHANGED&&!recordOf(region,grenade.id)){gmNotice(`${target.name}: not damaged by the ${grenade.type} grenade blast: its shape changed while the blast was being applied; apply the blast's structural damage to it.`);reports.push(`${target.name}: not damaged (the GM has the reason); the GM applies the blast's structural damage to it`);continue;}
       gmNotice(`${target.name}: the grenade blast's damage could not be confirmed saved: ${failureText(error)}.`);
       reports.push(`${target.name}: ${result?`${result}, but this`:"the blast's damage"} could not be confirmed saved (the GM has the reason); the GM checks its DP`);
+    } finally {
+      // A skipped or vetoed collapse must not reserve space in the street.
+      if(collapse&&!recordOf(region,grenade.id)?.collapse)planned.length=plannedBefore;
     }
   }
   return reports;

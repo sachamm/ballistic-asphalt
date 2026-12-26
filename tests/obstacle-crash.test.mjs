@@ -434,3 +434,12 @@ test("a skid that spends the last 10 mph stops short of an obstacle beyond its s
   assert.equal(rig.car.system.speed,0);
   assert.equal(terrainOf(wall).dp,30);
 });
+
+test("a double breach by ram counts toward collapse, stopping at new rubble",async()=>{
+  const {car,move}=await moving();
+  const store=region("Store",{kind:"fixedObstacle",wall:"heavy",dp:3,collapseAt:2,breaches:[],heightFeet:10},0,240,600,220);
+  const report=await move();
+  assert.match(report,/Building collapsed/);
+  assert.deepEqual(terrainOf(store),{kind:"rubble"});
+  assert.equal(car.system.speed,0);
+});
