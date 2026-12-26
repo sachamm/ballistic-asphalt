@@ -3,7 +3,7 @@
 // part of the encounter and is worked out again inside each of its saves, from the saved queue, the documents and the
 // attacks noted since the last save (encounter-store.mjs, setFightRecorder). A command never edits it, so it can neither
 // conflict with another command's save nor be undone by one. A fault here never stops play: the record stays as it was.
-import {updateFight,queueChange,newFight,fightFacts,foughtAtAll} from "../rules/fight-record.mjs";
+import {updateFight,queueChange,newFight,fightFacts,foughtAtAll,confirmedKills} from "../rules/fight-record.mjs";
 import {conscious} from "../rules/personal-effects.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {drivingAbility} from "../rules/vehicles.mjs";
@@ -18,6 +18,7 @@ import {cycleDown} from "../rules/fallen-cycle.mjs";
 import {computerGunners} from "../rules/computer-gunner.mjs";
 import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
 import {tripodItem} from "../rules/personal-tripods.mjs";
+import {isArenaWall} from "../rules/arena-walls.mjs";
 import {encounterScene} from "./encounter-scene.mjs";
 import {mutateEncounter,readEncounter,setFightRecorder} from "./encounter-store.mjs";
 import {gmNotice} from "./gm-notice.mjs";
@@ -77,6 +78,10 @@ async function bringUpToDate() {
 
 /** An attack made on someone, whether or not it hit. */
 export const noteAttack=(by,target)=>{if(by&&target)notes.push({kind:"attack",by,target});};
+/** The TV crew roll for the fight that is about to end. */
+export const noteCrewDie=die=>{notes.push({kind:"crewDie",die});};
+/** Whether the running encounter may leave a report: it has a fight, or an attack its next save takes in. */
+export const fightToReport=state=>foughtAtAll(state.fight?.now)||notes.some(note=>note.kind==="attack");
 /** Harm done at once, without a queued hit. */
 export const noteStruck=(by,target)=>{if(by&&target)notes.push({kind:"struck",by,target});};
 /** The queue's first hit is dropped by the GM: it strikes nobody. */
@@ -116,8 +121,6 @@ function sideReader(state) {
   const sides={1:"friendly",[-1]:"hostile",[-2]:"hostile"},mixed=new Set([...tokens.values()].filter(value=>Object.hasOwn(sides,value)).map(value=>sides[value])).size>1;
   return uuid=>mixed?sides[tokens.get(uuid)]??"":"";
 }
-// Confirmed kills recorded so far, read from the character's own campaign log.
-export const confirmedKills=system=>(system.campaign?.log??[]).reduce((sum,entry)=>sum+(Number.isInteger(entry?.confirmedKills)?entry.confirmedKills:0),0);
 
 function views(state,fight) {
   const sideOf=sideReader(state),vehicles=[],people=new Map();
@@ -132,6 +135,19 @@ function views(state,fight) {
   return {vehicles,people:[...people.values()]};
 }
 
+// The finished fights are changed only here, between encounters: the recorder takes the change into the write under way.
+let reportChange=null;
+export async function changeReports(change) {
+  let applied=false;
+  try{await mutateEncounter(state=>{if(state.active)throw new Error("Change a finished fight's report between encounters.");reportChange=reports=>{const kept=change(reports);applied=true;return kept;};});}finally{reportChange=null;}
+  if(!applied)throw new Error("The fight's report could not be changed. Try again.");
+}
+// A scene with arena walls is an arena; the GM can say otherwise.
+function fightDetails(state,taken) {
+  const scene=encounterScene(state),walled=(scene?.regions?.contents??[]).some(region=>isArenaWall((region.flags??region.toObject(true).flags)?.["ballistic-asphalt"]?.terrain));
+  return {scene:scene?.name??"",kind:walled?"arena":"road",crewDie:taken.find(note=>note.kind==="crewDie")?.die??null};
+}
+
 /**
  * The fight record to save with `next`, given the encounter saved before it. Returns {fight, saved}: `saved` is called
  * once the save is confirmed, when the attacks it took in are done with.
@@ -141,7 +157,10 @@ export function recordFight(current,next) {
   try {
     // A fight already under way when this record came in is recorded from here on.
     const fresh=current.id!==next.id||!current.active;
-    if(!next.active&&(fresh||!held.now))return {fight:current.fight};
+    if(!next.active&&(fresh||!held.now)) {
+      if(!reportChange)return {fight:current.fight};
+      const change=reportChange;reportChange=null;return {fight:{...held,reports:change(reports)}};
+    }
     let now=fresh||!held.now?newFight(next.id):held.now;
     const before=fresh?[]:current.pending??[],after=next.pending??[],settled=Math.max(0,(next.resolvedHits??0)-(current.resolvedHits??0)),discarded=taken.some(note=>note.kind==="discarded");
     const {slots,gone}=queueChange(before,after,settled),queued=taken.filter(note=>note.kind==="queued");
@@ -156,7 +175,7 @@ export function recordFight(current,next) {
     const saved=()=>{notes=notes.filter(note=>!taken.includes(note));};
     if(next.active)return {fight:now===held.now?current.fight:{now,reports},saved};
     // The encounter ends: its facts are kept for the awards until the GM records or drops them.
-    return {fight:{reports:foughtAtAll(now)?[...reports.filter(entry=>entry.id!==now.id),fightFacts(now)].slice(-REPORTS_KEPT):reports},saved};
+    return {fight:{reports:foughtAtAll(now)?[...reports.filter(entry=>entry.id!==now.id),fightFacts(now,fightDetails(current,taken))].slice(-REPORTS_KEPT):reports},saved};
   } catch(error) {
     console.error("Ballistic Asphalt fight record",error);
     return {fight:current.fight};

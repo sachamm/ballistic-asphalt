@@ -57,6 +57,7 @@ import {holdsFusedMines,fuseArmingPhases,FUSE_ARMING_LIMITS} from "../rules/prox
 import {fusedRound} from "../services/fuse-arming.mjs";
 import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "./purchase-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
+import {confirmedKills} from "../rules/fight-record.mjs";
 import {gmEncounterHelpContext,gmEncounterControlText} from "./gm-encounter-availability.mjs";
 import {sweepCasualtyViews,sweepCasualtyPayload} from "./sweep-casualties.mjs";
 import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
@@ -348,6 +349,8 @@ function recordSheet(Base) {
         start: function() {return this._command("start");},
         next: function() {return this._command("next");},
         end: function() {return this._command("end");},
+        // The window is loaded when it is first needed: it brings Foundry's own form classes with it.
+        fightAwards: async function() {const {FightAwards}=await import("./fight-awards-window.mjs");FightAwards.open();},
         discardPhaseDebris: function() {return this._command("discardPhaseDebris");},
         confirmPhaseEnd: function() {return this._command("confirmPhaseEnd");},
         build: function() {return this._command("build");},
@@ -2060,7 +2063,7 @@ function recordSheet(Base) {
         openCover:document.type==="driver"?openCoverHere(this._characterToken()):null,
         ...(document.type==="driver"?(()=>{const token=this._characterToken();return pedestrianControlsContext({sheetId:this.id,person:document,state,paces:offeredPaces(document.system),rubbleOnScene:rubbleOnScene(token),terrainHere:token?pedestrianTerrainHere(token):null});})():{}),
         ...(document.type==="driver"?(()=>{const token=this._characterToken();return obstacleCarryContext({sheetId:this.id,person:document,state,choices:token?locatedChoices(obstacleChoices(token,{gm:game.user.isGM}),token.parent):null,...carriedStatus(document,{gm:game.user.isGM}),sceneId:token?.parent?.id,offScene:Boolean(token)&&offEncounterScene(token,state),corrections:game.user.isGM?locatedCorrections(obstacleCorrections(document,token?.parent??canvas.scene)):[],gm:game.user.isGM});})():{}),
-        campaign:document.system.campaign,campaignFunds:document.type==="driver"?fundsDisplay(document.system.campaign):null,
+        campaign:document.system.campaign,confirmedKills:document.type==="driver"?confirmedKills(document.system):0,fightReports:game.user.isGM&&!state.active?state.fight?.reports?.length??0:0,campaignFunds:document.type==="driver"?fundsDisplay(document.system.campaign):null,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,
         startingSkills:document.type==="driver"?offeredSkills(worldPublications()).map(key=>[key,skillLabel(key)]).map(([key,label])=>({key,label,min:["running","climbing","areaKnowledge"].includes(key)?0:-1,level:["driving","gunnery","running","climbing","areaKnowledge"].includes(key)?0:-1})):[],
         // The GM's Contest of skills control (Classic p. 39): the other side is
