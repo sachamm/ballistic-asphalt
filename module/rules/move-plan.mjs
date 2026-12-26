@@ -23,6 +23,7 @@ import {readFalling,requireFallMovement} from "./falls.mjs";
 import {jumpTravel,splitTravel,vehicleMet} from "./fall-contact.mjs";
 import {blindedManeuverDifficulty} from "./searchlights.mjs";
 import {sceneTerrainRegions,waterUnder,waterManeuverRefusal,WATER_MANEUVER_CAP} from "./terrain-scene.mjs";
+import {isWaterBody} from "./boats.mjs";
 import {rubbleEntered,vehicleRubbleRefusal} from "./rubble-vehicles.mjs";
 import {woodsUnder,woodsSpeedRefusal,WOODS_MAX_SPEED} from "./atlas-terrain.mjs";
 import {surfaceAlong,straddleDifficulty} from "./surface-footprint.mjs";
@@ -110,7 +111,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // Compendium 1990 pp. 16, 18, 59, 62: vehicles towing a trailer cannot bootlegger, and hitch armor / fifth wheel guard cap maneuvers at D3.
   const towRefusal=towingManeuverRefusal({towing,hitchArmor,fifthWheelGuard,kind:payload.kind,baseDifficulty:base});
   if(towRefusal)throw new MovePlanRejection("towing-maneuver",towRefusal);
-  if(payload.kind!=="straight"&&base>WATER_MANEUVER_CAP&&terrainRegions.length) {
+  if(payload.kind!=="straight"&&base>WATER_MANEUVER_CAP&&terrainRegions.length&&!isWaterBody(body)) {
     // A special maneuver's later stages are checked now, along the path its
     // continuation will take (as continueSpecial previews it, on the travel
     // heading beginSpecial saves): a bootlegger's second stage, or the rest of

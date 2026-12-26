@@ -563,7 +563,7 @@ function prepareSpeedChange(actor,payload,state) {
     throw new Error(`Dense wet woods cap vehicle speed at ${woodsCap} mph.`);
   }
   // Classic pp. 8, 24: braking over D3 is a maneuver over D3, refused in water.
-  if(speed.difficulty>WATER_MANEUVER_CAP) {
+  if(speed.difficulty>WATER_MANEUVER_CAP&&!isWaterBody(actor.system.design?.body)) {
     const token=encounterCounter(actor),water=token?vehicleWater(token,{tokenPose}):[];
     if(water.length)throw new Error(waterManeuverRefusal(water.map(region=>region.name),"braking",speed.difficulty));
   }
@@ -1888,6 +1888,7 @@ function encounterCounter(actor) {
 // Names of the water Regions the token's saved counter is in, for sheet notes;
 // unreadable scenes give none (the services check again on each command).
 export function vehicleWaterNames(token) {
+  if(isWaterBody(token?.actor?.system?.design?.body))return [];
   try{return token?vehicleWater(token,{tokenPose}).map(region=>region.name):[];}catch{return [];}
 }
 // The takeoff form's default angle: the ramp marker under the counter's

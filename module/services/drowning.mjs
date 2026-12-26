@@ -8,6 +8,7 @@
 // and is read back.
 import {DRY,drownedState,drownedRecord,dryingRecord,dryingDue} from "../rules/drowning.mjs";
 import {waterTravelResult} from "../rules/terrain.mjs";
+import {isWaterBody} from "../rules/boats.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 
 const plantOf=actor=>actor?.items?.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo")??null;
@@ -21,7 +22,7 @@ const worldTime=()=>{const time=globalThis.game?.time?.worldTime;return typeof t
 
 // Whether the deepest of these water Regions is past the vehicle's depth limit.
 export function pastDepthLimit(actor,water) {
-  if(!water?.length)return false;
+  if(!water?.length||isWaterBody(actor.system.design?.body))return false;
   const depthFeet=Math.max(...water.map(region=>region.depthFeet));
   return waterTravelResult({depthFeet,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard"}).stalled;
 }
