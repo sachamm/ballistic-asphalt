@@ -1,12 +1,13 @@
 {
  "schemaVersion": 1,
  "license": "GPL-3.0-only",
- "status": "proposal-awaiting-approval",
- "approvedBy": null,
- "totalsFrozen": false,
+ "status": "approved",
+ "approvedBy": "Sacha",
+ "approvedOn": "2026-12-25",
+ "totalsFrozen": true,
  "worksheet": "docs/classic-procedures.json",
  "registerRevision": 4,
- "limits": "A proposal by the independent rules checker for #34. Nothing here is approved, frozen or checked. No percentage may be derived from it before Sacha approves the totals.",
+ "limits": "The grouping and the counted total of 336 were approved by Sacha on 2026-12-25 and are frozen. This file holds no check result. No percentage may be derived until every counted item has a result.",
  "kinds": {
   "rule": "Counted. One rule, checked on its own.",
   "table": "Counted. A table of values or a notation, checked cell by cell.",
@@ -116,11 +117,11 @@
  },
  "additions": [
   {
-   "id": "proposed.stock-designs",
+   "id": "construction.stock-designs",
    "group": "cars",
    "kind": "table",
    "pdfPages": [6, 60, 61],
-   "note": "The 16 stock designs and their listed variants. No worksheet entry holds their values. Proposed as worked examples for the design arithmetic; whether the system ships them is a separate decision."
+   "note": "The 16 stock designs and their listed variants. No worksheet entry holds their values. Added by Sacha's decision as worked examples for the design arithmetic. Shipping them is not decided."
   }
  ],
  "entries": [
