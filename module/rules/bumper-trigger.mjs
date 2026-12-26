@@ -10,7 +10,7 @@ export const bumperTrigger=item=>item?.type==="component"&&item.system.kind==="b
   item.system.location!=="cargo"&&!item.system.dropped&&!item.system.onSidecar;
 export const bumperSides=body=>isCycleBody(body)?["front","rear"]:
   bodyFacings(body).filter(side=>["front","rear","left","right","leftBack","rightBack"].includes(side));
-export {responseWeapon as bumperWeapon};
+export const bumperWeapon=responseWeapon;
 const bare=face=>face&&face.value===0&&(face.metal??0)===0;
 export const brokenBumpers=(vehicle,items)=>items.filter(item=>bumperTrigger(item)&&
   item.system.durability.value>0&&bare(vehicle.armor?.[item.system.mount])).map(item=>item.id);
