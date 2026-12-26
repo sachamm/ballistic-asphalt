@@ -11,6 +11,7 @@ import {wheelguardConstruction,wheelguardPair,guardPlacementErrors} from "./whee
 import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET,BACK_TURRET,TURRET_MOUNTS,isTurretMount,turretPlace} from "./turrets.mjs";
 import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED,builtHighOutput,highOutputPlant,HIGH_OUTPUT_FAMILY,HIGH_OUTPUT_LOCKED} from "./plant-boosters.mjs";
+import {windShellBuild,windShellClosed} from "./wind-shell.mjs";
 import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtShape,SHAPE_LOCKED,LIGHT_FRAME_COST,LIGHT_FRAME_WEIGHT,builtFrame,FRAME_LOCKED} from "./body-options.mjs";
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,workingPods} from "./weapon-pods.mjs";
 import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
@@ -164,6 +165,7 @@ function driverSideRecord(design,record) {
 export function originalConstruction(design,record={},legacy=false) {
   if(record.chassis||record.suspension) {
     if(design.chassis!==record.chassis||design.suspension!==record.suspension)throw new Error("The original chassis and suspension cannot be changed on this vehicle.");
+    if(Boolean(record.windShell)!==Boolean(design.windShell)||(record.windShellArmor??0)!==(design.windShellArmor??0))throw new Error("The original wind shell and its armor cannot be changed after construction.");
     let next={...record};
     if(!record.sidecarRecorded)next={...next,sidecarRecorded:true,...builtSidecar(design)};
     else {
@@ -227,7 +229,7 @@ export function originalConstruction(design,record={},legacy=false) {
     }
     return {...next,...driverSideRecord(design,record)};
   }
-  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),cellsRecorded:true,...builtCells(design),highOutputRecorded:true,...builtHighOutput(design),frameRecorded:true,...builtFrame(design),...(isTruckCab(design.body)?{truckRecorded:true,...builtTruck(design)}:{}),...(isWaterBody(design.body)?{boatRecorded:true,...builtBoat(design)}:{}),...(isHoverBody(design.body)?{hoverRecorded:true,...builtHovercraft(design)}:{}),...(isHelicopterBody(design.body)||Boolean(design.grasshopper)?{heliRecorded:true,...builtHelicopter(design)}:{}),...(legacy?driverSideRecord(design):{driverSideRecorded:true,driverSide:builtDriverSide(design)})};
+  return {...(design.windShell?{windShell:true,windShellArmor:design.windShellArmor??0}:{}),chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),cellsRecorded:true,...builtCells(design),highOutputRecorded:true,...builtHighOutput(design),frameRecorded:true,...builtFrame(design),...(isTruckCab(design.body)?{truckRecorded:true,...builtTruck(design)}:{}),...(isWaterBody(design.body)?{boatRecorded:true,...builtBoat(design)}:{}),...(isHoverBody(design.body)?{hoverRecorded:true,...builtHovercraft(design)}:{}),...(isHelicopterBody(design.body)||Boolean(design.grasshopper)?{heliRecorded:true,...builtHelicopter(design)}:{}),...(legacy?driverSideRecord(design):{driverSideRecorded:true,driverSide:builtDriverSide(design)})};
 }
 
 // Sacha, 2026-12-23: once a vehicle is built, its power unit type changes only by
@@ -263,7 +265,17 @@ export const CYCLE_PILLION = 1;
 // Helicopters and grasshopper conversions stay gated behind HELICOPTERS_OFFERED unless helicopter bodies are registered.
 const helicoptersAvailable = () => HELICOPTERS_OFFERED || Object.keys(HELICOPTER_BODIES).some(b => Object.hasOwn(BODIES, b));
 
-export function construction({ bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, trailerConversion = "", hitch = "", hitchRelease = "", hitchArmor = 0, towedWeight = 0, towedTireMismatch = false, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, improvedTail = false, maneuverFoils = 0, pontoons = false, retractableLandingGear = false, mainRotorArmor = 0, tailRotorArmor = 0, grasshopper = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+// A draft can change body with the shell controls still filled in. Keep the
+// totals and validation visible so the owner can clear the incompatible fit.
+export function construction(options) {
+  if ((options.windShell || options.windShellArmor) && !options.body?.startsWith("cycle")) {
+    const stats = vehicleConstruction({...options,windShell:false,windShellArmor:0});
+    return {...stats,valid:false,errors:[...stats.errors,"Only a cycle can carry a wind shell."]};
+  }
+  return vehicleConstruction(options);
+}
+
+function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, trailerConversion = "", hitch = "", hitchRelease = "", hitchArmor = 0, towedWeight = 0, towedTireMismatch = false, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, improvedTail = false, maneuverFoils = 0, pontoons = false, retractableLandingGear = false, mainRotorArmor = 0, tailRotorArmor = 0, grasshopper = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, windShell = false, windShellArmor = 0, windShellState = {}, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body");
   if (isHelicopterBody(body)) {
     const heliPlant = plant === undefined ? helicopterDefaultPlant(body) : plant;
@@ -273,6 +285,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
       crew, gunners, passengers, items, budget
     });
   }
+  const shellDesign = {body,sidecar,windShell,windShellArmor,windShellState};
   if (isWaterBody(body)) {
     const waterPlant = plant === undefined ? (grasshopper ? "heliMini" : isWatercraftFrame(body) ? "boatMini" : "boatMedium") : plant;
     return waterConstruction({
@@ -379,6 +392,9 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   }
   let weight = frameWeight + plantWeight + wheelProfiles.reduce((sum,wheel)=>sum+wheel.weight,0) + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * crew + (bus ? BUS_PASSENGER_WEIGHT : 150) * passengers + (truck ? bedSums.weight + bedSums.armorWeight + boxSums.armorWeight : 0) + (carTrailer ? boxSums.armorWeight : hitchSums.weight);
   let cost = frameCost * (1 + chassisCost + suspensionCost) + (reversed && trike ? baseCost * 0.5 : 0) + plantCost + wheelProfiles.reduce((sum,wheel)=>sum+wheel.cost,0) + (armorPoints * armorCost * costFactor + metalPoints * armorCost * metalCost) * slopeCost + (streamlined ? baseCost * STREAMLINE_COST : 0) + (wheels === 6 ? 100 : 0) + (truck ? bedSums.cost + bedSums.armorCost + boxSums.armorCost : 0) + (carTrailer ? boxSums.armorCost : hitchSums.cost);
+  const shell = windShellBuild(shellDesign, ARMOR[armorType]);
+  weight += shell.weight;
+  cost += shell.cost;
   // A gunner's turret carries one gunner inside it (Compendium 1990 p. 82): that gunner takes no room in the body.
   const mannedTurret = items.map(item => item.system ?? item).find(data => data.kind === "turret" && data.manned === true && data.location !== "cargo");
   let usedSpaces = plantSpaces + crew * 2 + tripodOperators - (mannedTurret && gunners > 0 ? GUNNER_TURRET.gunnerSpaces : 0);
@@ -530,9 +546,9 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   if(sidecarItems.some(item=>fuelTankItem(item)||(item.system??item).kind==="laserBattery"))tankErrors.push("Install fuel tanks and laser batteries in the main vehicle, not on a sidecar.");
   if (body === "van" || (body === "pickup" && weight > 5500)) handlingClass--;
   const activeItems = sidecarAttached ? items : mainItems;
-  handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{body,reversed});
+  handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{...shellDesign,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
-  const errors = [...cornerErrors(items,body,bed),...guardErrors,...tankErrors,...(engine?.errors??[])];
+  const errors = [...shell.errors,...cornerErrors(items,body,bed),...guardErrors,...tankErrors,...(engine?.errors??[])];
   // Doors in the back of a truck's cab lead into its bed (Compendium 1990 p. 61).
   if(cabDoors){if(!truck)errors.push("Only a truck's cab takes back doors.");else if(!bed)errors.push("Back doors in a cab need a load bed to open into.");else cost+=CAB_DOORS_COST;}
   if(gas&&!tanks)errors.push("A combustion engine needs an installed fuel tank.");
@@ -849,6 +865,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   if (highOutputCells && !small) errors.push(HIGH_OUTPUT_FAMILY);
   // Streamlining adds a tenth to the top speed (p. 51), kept to the 2.5 mph steps top speeds use.
   if (!carTrailer && streamlined) stats.topSpeed = streamlinedTopSpeed(stats.topSpeed);
+  if (windShellClosed(shellDesign)) stats.topSpeed = streamlinedTopSpeed(stats.topSpeed);
   // Any pod costs a tenth of the top speed (p. 83), kept to the 2.5 mph steps top speeds use.
   if (!carTrailer && workingPods(items).length) stats.topSpeed = podTopSpeed(stats.topSpeed);
   // A car-top carrier takes a tenth off as well (Compendium 1990 p. 88).

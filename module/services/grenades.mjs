@@ -12,6 +12,7 @@ import {GRENADE_BLASTS,grenadeBlastDamage,blastPartScale} from "../rules/grenade
 import {DISCHARGER_FACINGS} from "../rules/dischargers.mjs";
 import {interiorBlastPayload} from "../rules/grenade-interior.mjs";
 import {grenadePickupRefusal,timerEndsWhileHeld} from "../rules/grenade-pickup.mjs";
+import {windShellClosed} from "../rules/wind-shell.mjs";
 import {cycleRiderBlastPlan,foamGrenadeEffect,FOAM_GRENADE} from "../rules/grenade-interactions.mjs";
 import {concussionExposure,concussionOutcome} from "../rules/concussion-grenade.mjs";
 import {flashExposure} from "../rules/flash-grenade.mjs";
@@ -183,7 +184,7 @@ async function aimFromVehicle(actor,payload,state,user,deps,check) {
   const token=await deps.tokenFor(carrier,payload.carrierTokenUuid,user),scene=token.parent,shape=deps.tokenPose(token),origin={x:shape.pose.x,y:shape.pose.y};
   const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*shape.scale>scene.width||scene.height&&target.y*shape.scale>scene.height)throw new Error("Choose a target square within the scene.");
-  if(!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(shape.pose,target,choice(payload.firingSide||"left",["left","right"],"firing side")))throw new Error("Throw through the selected vehicle side arc.");
+  if(!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver"&&!windShellClosed(carrier.system.design))&&!inArc(shape.pose,target,choice(payload.firingSide||"left",["left","right"],"firing side")))throw new Error("Throw through the selected vehicle side arc.");
   const plan=vehicleGrenadeThrow(origin,target,{speed:carrier.system.speed??0});
   if(!plan.inRange)throw new Error("Thrown grenades reach at most five inches.");
   // Issue #229: thrown from inside the vehicle, from half its height (#37).

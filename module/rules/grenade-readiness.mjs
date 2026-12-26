@@ -10,6 +10,7 @@ import {representedOnFoot,resting} from "./pedestrians.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {HAND_GRENADE_BLASTS} from "./grenade-payloads.mjs";
 import {personalLoad} from "./personal-equipment.mjs";
+import {attachedUnderRifle,underRifleItem} from "./gyrosluggers.mjs";
 import {personalCarryLimit} from "./personal-armor.mjs";
 import {launcherSpare,personalLauncherItem,personalLauncherLimits,personalLauncherRounds} from "./personal-grenade-launcher.mjs";
 import {tripodLauncherItem,tripodLauncherMagazineItem} from "./personal-tripods.mjs";
@@ -112,6 +113,7 @@ export function launcherFiringRefusal(system,items,item,{foot=true,role=""}={}) 
   const limit=personalCarryLimit(system);
   if(personalLoad(items,limit)>limit)return `Reduce this loadout to ${limit} GE before firing.`;
   const refusal=launcherItemRefusal(item);if(refusal)return refusal;
+  if(underRifleItem(item)&&!attachedUnderRifle(item,items))return "Attach this under-rifle weapon to a rifle or gyroslugger first.";
   if(tripodLauncherItem(item)) {
     if(foot&&item.system.wearMode!=="laidDown")return "Deploy the tripod weapon before firing.";
     if(!foot&&role!=="tripodGunner")return "A normal passenger cannot operate a tripod weapon in a vehicle; assign a dedicated three-space tripod gunner.";

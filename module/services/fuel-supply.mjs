@@ -2,6 +2,7 @@
 // Between encounters on a combustion engine (issue #28; Compendium 1990 pp. 52 and 83): fuel burned on a trip, a
 // paid refuel and a paid beam battery recharge. performService has checked the requester. The tanks, the service
 // record and the payment are one update of the vehicle, read back before anything is reported.
+import {windShellClosed} from "../rules/wind-shell.mjs";
 import {finite} from "../rules/validation.mjs";
 import {gasEngineOf,engineStalled,engineRuined,engineFaults,quietRunningTime,breakingDown} from "../rules/gasoline.mjs";
 import {plantDrowned} from "../rules/drowning.mjs";
@@ -124,13 +125,13 @@ export async function fuelService(actor,payload,roll) {
   }
   if(engine.system.durability.value<=0||engineRuined(engine)||plantDrowned(engine))throw new Error("This vehicle has no working engine.");
   if(engineStalled(engine))throw new Error("The engine has stopped and will not start until it is repaired.");
-  const speed=finite(payload.speed,"Speed"),miles=finite(payload.miles,"Miles"),{topSpeed}=actor.system,mpg=shapedMileage(engineMileage(engine),Boolean(actor.system.design.streamlined));
+  const speed=finite(payload.speed,"Speed"),miles=finite(payload.miles,"Miles"),{topSpeed}=actor.system,mpg=shapedMileage(shapedMileage(engineMileage(engine),Boolean(actor.system.design.streamlined)),windShellClosed(actor.system.design));
   const used=tripFuel({mpg,topSpeed,speed,miles}),fuel=held();
   if(used.gallons>fuel)throw new Error(`This trip needs ${gallonsText(used.gallons)} and ${fuel} are left: about ${fuelRange({fuel,mpg,topSpeed,speed})} miles at ${speed} mph.`);
   const facts=()=>{
     const current=gasEngineOf(actor.items.contents);
     return JSON.stringify([current?.id,current?.system.gas,current?.system.durability,plantDrowned(current),
-      usableTanks(actor.items.contents),actor.system.design.streamlined,actor.system.topSpeed,actor.system.acceleration,actor.system.burning,actor.system.service]);
+      usableTanks(actor.items.contents),actor.system.design.streamlined,windShellClosed(actor.system.design),actor.system.topSpeed,actor.system.acceleration,actor.system.burning,actor.system.service]);
   };
   const before=facts(),run=await runTrip(actor,engine,{miles,speed,roll});
   if(facts()!==before)throw new Error("The engine, tanks or service record changed during the trip checks. Nothing was applied.");

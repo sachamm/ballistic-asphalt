@@ -104,6 +104,20 @@ PERSONAL_PRESETS.speargun=weapon("Speargun",2,"2",8,200,1,15,"none");
 PERSONAL_PRESETS.speargun.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:47};
 PERSONAL_PRESETS.linedSpear={name:"Spear with line",type:"component",img:"systems/ballistic-asphalt/assets/weapon.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalShell",personalProfile:"speargun",clipType:"standard",cost:20,ge:1/3,ammunition:{value:1,max:1},durability:{value:1,max:1}}};
 PERSONAL_PRESETS.swimFins={name:"Swim fins",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalSwimFins",cost:50,ge:1,wearMode:"carried",durability:{value:1,max:1}}};
+// Compendium pp. 47-48: gyrosluggers (1 and 2 barrels) and under-rifle launchers (URGL/URGS).
+// Sold unloaded because shells/grenades are bought by type (just like grenadeLauncher).
+PERSONAL_PRESETS.gyroslugger1=weapon("Gyroslugger (1 barrel)",2,"0",8,1200,1,0,"full",{kind:"personalGyroslugger",rounds:[]});
+PERSONAL_PRESETS.gyroslugger1.system.ammunition.value=0;
+PERSONAL_PRESETS.gyroslugger1.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:47};
+PERSONAL_PRESETS.gyroslugger2=weapon("Gyroslugger (2 barrels)",3,"0",8,1500,2,0,"full",{kind:"personalGyroslugger",rounds:[]});
+PERSONAL_PRESETS.gyroslugger2.system.ammunition.value=0;
+PERSONAL_PRESETS.gyroslugger2.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:47};
+PERSONAL_PRESETS.underRifleGrenadeLauncher=weapon("Under-rifle grenade launcher",1,"0",7,200,1,0,"none",{kind:"personalGrenadeLauncher",grenadeRounds:[]});
+PERSONAL_PRESETS.underRifleGrenadeLauncher.system.ammunition.value=0;
+PERSONAL_PRESETS.underRifleGrenadeLauncher.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:47};
+PERSONAL_PRESETS.underRifleGyroslugger=weapon("Under-rifle gyroslugger",1,"0",8,1200,1,0,"full",{kind:"personalGyroslugger",rounds:[]});
+PERSONAL_PRESETS.underRifleGyroslugger.system.ammunition.value=0;
+PERSONAL_PRESETS.underRifleGyroslugger.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:47};
 // 2039 Catalog Update (1989), p. 38: a two-shot pocket pistol, $30 and $1 a shot ($32 loaded). The first one carried
 // has no bulk; each further one is 1/4 GE (personalLoad).
 PERSONAL_PRESETS.derringer=weapon("Derringer",0,"2",8,30,2,1);
