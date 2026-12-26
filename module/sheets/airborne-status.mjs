@@ -2,7 +2,7 @@
 // Sheet text for a vehicle's saved flight record.
 import {airborneRemaining,flightAtSpeed,flightComplete,flightEnd,readAirborne} from "../rules/airborne.mjs";
 import {readFalling} from "../rules/falls.mjs";
-import {isCatalogFlight} from "../rules/catalog-airborne.mjs";
+import {isCatalogFall,isCatalogFlight} from "../rules/catalog-airborne.mjs";
 
 // Sheet text for a vehicle's saved fall record (issue #209).
 export function fallingSummary(value) {
@@ -22,6 +22,7 @@ export function airborneSummary(value,speed=null) {
   if(!record)return null;
   const landing=record.expectedLanding;
   // A jump under the Catalog From Hell rule set (#37) is timed by phases: it comes down when its landing phase ends.
+  if(isCatalogFall(record))return `Falling ${record.drop}" under the Catalog from Hell rules: left its support at ${record.launchSpeed} mph in turn ${record.takeoff.turn}, phase ${record.takeoff.phase}. It comes down at the end of turn ${landing.turn}, phase ${landing.phase}, after its movement in that phase, at ${record.downward}" a phase; the GM resolves the landing then. Straight movement only; no speed changes; weapon fire -2, including personal fire from aboard; dropped weapons have no effect.`;
   if(isCatalogFlight(record))return `In flight under the Catalog from Hell jump rules: left a ${record.angle} degree ramp at ${record.launchSpeed} mph in turn ${record.takeoff.turn}, phase ${record.takeoff.phase}, climbing ${record.climb}" a phase. It comes down at the end of turn ${landing.turn}, phase ${landing.phase}, after its movement in that phase, falling ${record.downward}" a phase${record.drop>0?`, onto ground ${record.drop}" below the ramp top`:record.drop<0?`, onto ground ${-record.drop}" above the ramp top`:""}; the GM resolves the landing then. Straight movement only; no speed changes or new jumps; weapon fire -2, including personal fire from aboard; dropped weapons have no effect.`;
   // Estimated at takeoff; waived or delayed movement can make the flight end later.
   const timing=landing?` Estimated at takeoff to end in turn ${landing.turn}, phase ${landing.phase}; it ends once the full distance is moved.`:"";
