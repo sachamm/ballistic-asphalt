@@ -181,6 +181,24 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   return outcome;
 }
 
+// Whoever rides the cycle: its driver, or the first person aboard who isn't in the sidecar.
+function cycleRider(actor, aboard) {
+  const entry = actor.system.crew.find(m => m.role === "driver") ?? actor.system.crew[0];
+  const astride = aboard.filter(person => person.id !== actor.system.sidecar?.passengerId);
+  return astride.find(person => person.id === entry?.actorId) ?? astride[0] ?? null;
+}
+// Classic p. 27: a cycle's rider can be aimed at, from the cycle's side only (Sacha, 2026-12-25). Throws when this
+// shot can't. `side` is the facing aimed at, `aboard` the people on the vehicle and `fromSide` whether the firer is in
+// that side's arc: from dead ahead a side is still named, but the shot is not from the side.
+export function targetRider(actor, side, aboard, fromSide) {
+  if (!isCycleBody(actor.system.design.body)) throw new Error("Only a cycle's rider can be aimed at.");
+  if (!["left", "right"].includes(side)) throw new Error("A cycle's rider can be aimed at only from the side: choose the left or right facing.");
+  if (!fromSide) throw new Error("A cycle's rider can be aimed at only from the side: the firer is not in that side's arc.");
+  const rider = cycleRider(actor, aboard);
+  if (!rider) throw new Error("Nobody is riding this cycle.");
+  return rider;
+}
+
 export async function damageCycleWeaponHit(actor, hit, state, {
   roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment
 }) {
@@ -237,9 +255,10 @@ export async function damageCycleWeaponHit(actor, hit, state, {
 
   // Side hit or front/rear penetration -> Classic p. 26 cycle side table (only ONE component hit).
   const cycleWeapons = actor.items.contents.filter(i => i.type === "weapon" && !i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0 && i.system.discharger !== true); // a discharger is outside the armor (Compendium 1990 p. 85)
-  let loc = null;
+  // A shot aimed at the rider hits the rider, with no location roll (Classic p. 27).
+  let loc = hit.rider ? {kind: "driver"} : null;
   let sideRoll = null;
-  for (let attempts = 0; attempts < 10; attempts++) {
+  for (let attempts = 0; !loc && attempts < 10; attempts++) {
     sideRoll = await roll("2d6");
     const candidate = cycleSideLocation(sideRoll.total, {weaponCount: cycleWeapons.length});
     if (candidate.kind !== "reroll") { loc = candidate; break; }
@@ -250,9 +269,8 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   const itemUpdates = [];
   if (hit.softOnly && !softCycleLocation(loc.kind)) return `${actor.name} cycle: ${[...parts, `side 2d6=${sideRoll.total} struck ${loc.kind === "plant" ? "the power plant" : "a weapon"}; ${SOFT_NOTHING}`].join("; ")}.`;
   if (loc.kind === "driver") {
-    const driverEntry = data.crew.find(m => m.role === "driver") ?? data.crew[0];
-    const aboard = occupants(actor, state).filter(p => p.id !== data.sidecar?.passengerId);
-    const person = aboard.find(p => p.id === driverEntry?.actorId) ?? aboard[0] ?? null;
+    const person = cycleRider(actor, occupants(actor, state));
+    const struck = hit.rider ? "aimed at the rider" : `side 2d6=${sideRoll?.total}`;
     if (person) {
       const nonArmorGearDp = p => (p.items?.contents ?? [])
         .filter(i => i.system?.kind !== "personalArmor" && i.id !== p.system?.wornArmor)
@@ -260,7 +278,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       const armorBefore = person.system.bodyArmor?.value ?? 0;
       const healthBefore = Math.max(0, person.system.health?.value ?? 0);
       const gearDpBefore = nonArmorGearDp(person);
-      parts.push(`side 2d6=${sideRoll.total} hit driver: ${await injurePerson(person, remaining, state, {weaponHit: true, flamethrower: hit.flamethrower === true, cause: hit.cause ?? "cycle exposure"})}`);
+      parts.push(`${struck} hit driver: ${await injurePerson(person, remaining, state, {weaponHit: true, flamethrower: hit.flamethrower === true, cause: hit.cause ?? "cycle exposure"})}`);
       const armorAfter = person.system.bodyArmor?.value ?? 0;
       const healthAfter = Math.max(0, person.system.health?.value ?? 0);
       const gearDpAfter = nonArmorGearDp(person);
@@ -268,7 +286,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       excess = healthAfter > 0 ? 0 : Math.max(0, remaining - absorbed);
     } else {
       excess = remaining;
-      parts.push(`side 2d6=${sideRoll.total}: no driver aboard`);
+      parts.push(`${struck}: no driver aboard`);
     }
   } else if (loc.kind === "plant") {
     const plant = actor.items.find(i => i.system.kind === "plant");

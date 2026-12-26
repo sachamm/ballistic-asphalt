@@ -4,6 +4,8 @@ export const MOVEMENT_NUMBERS={distance:{label:"Movement distance (inches)"},ang
 const SPECIAL=["bootlegger","tStop"],TURNS=["bend","swerve","pivot","controlledSkid","controlledSwerve"];
 const CHOICES=[["straight","Straight"],["bend","Bend"],["drift","Drift"],["swerve","Swerve"],["pivot","Pivot"],["controlledSkid","Bend and controlled skid"],["controlledSwerve","Swerve and controlled skid"],["bootlegger","Bootlegger reversal"],["tStop","Sideways emergency stop"]];
 export function movementNumberKeys(kind="straight") {
+  // Turning into the skid takes nothing from the form: the angle is the one to correct.
+  if(kind==="turnIntoSkid")return [];
   if(SPECIAL.includes(kind))return ["distance","angle"];
   if(kind==="drift")return ["distance","drift","road"];
   if(TURNS.includes(kind))return ["distance","angle",...(["controlledSkid","controlledSwerve"].includes(kind)?["skid"]:[]),"road"];

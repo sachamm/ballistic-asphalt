@@ -87,3 +87,22 @@ test("a timer grenade dropped inside a vehicle is reported where the vehicle is 
   scene.tokens.contents.find(token=>token.actor===a).y=200;await phases(5);
   const record=saved.grenadeHistory[0];assert.deepEqual(record.position,{x:4.25,y:2.5});assert.equal(scene.drawings.length,0);
 });
+
+// Sacha, 2026-12-25 (#17): a grenade targets a square or object; the speed of the thrower's vehicle is irrelevant.
+for(const [name,dice] of [["an exact landing",[6,6]],["a miss",[2,2]]])test(`${name}: a grenade from a car at 50 mph comes down where one from a parked car does`,async()=>{
+  const landings=[];
+  for(const speed of [0,50]) {
+    resetGameplay();const {p,a,item}=await seatedGrenadier("smokeGrenade",{impactFuse:true}),counter=scene.tokens.contents.find(entry=>entry.actor===a);
+    counter.y=speed?1100:1000;a.system.speed=speed;await command("start");landingDice(...dice);
+    const drive=async()=>{if(speed)await command("move",a,{kind:"straight",distance:1});};
+    await drive();
+    await command("throwGrenade",p,{itemId:item.id,x:2.25,y:10.5,firingSide:"left"});
+    assert.deepEqual(saved.grenades[0].origin,{x:4.25,y:10.5});assert.equal(saved.grenades[0].modifiers.vehicle,speed?-2:0);
+    // The car drives on for the whole flight.
+    for(let phase=0;phase<5;phase++){await command("next");await drive();}
+    assert.equal(counter.y,speed?500:1000);
+    assert.equal(saved.grenadeHistory.length,1);landings.push(saved.grenadeHistory[0].position);
+  }
+  assert.deepEqual(landings[1],landings[0]);
+  if(dice[0]===6)assert.deepEqual(landings[1],{x:2.25,y:10.5});else assert.notDeepEqual(landings[1],{x:2.25,y:10.5});
+});
