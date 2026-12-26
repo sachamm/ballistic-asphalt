@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Falls and drops over an edge in play under the optional rule set from Uncle Albert's Catalog From Hell, pp. 150-152
+// (#37). Classic's fall table and edge drops stay the default; a fall keeps the rules it began under.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {catalogAltitude,catalogFall,catalogLanding,isCatalogFall,readCatalogFlight} from "../module/rules/catalog-airborne.mjs";
+import {readAirborne} from "../module/rules/airborne.mjs";
+import {edgeFallsAt} from "../module/rules/catalog-flight.mjs";
+import {readEdgeWheels,traceWheelPositions} from "../module/rules/edges.mjs";
+import {splitTravel} from "../module/rules/fall-contact.mjs";
+import {airborneSummary} from "../module/sheets/airborne-status.mjs";
+import {edgeWheelsSummary} from "../module/sheets/edge-status.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,Collection} from "./support/gameplay-fixture.mjs";
+
+const CATALOG="catalog-from-hell-1992",CARS=["front-left","front-right","rear-left","rear-right"],at={turn:1,phase:1};
+let walls=0;
+beforeEach(()=>{resetGameplay();walls=0;scene.walls=new Collection();});
+const rules=({allowed=true,on=true}={})=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===`publication-${CATALOG}`?allowed:key==="catalogJumps"?on:get(scope,key);};
+function edgeWall(c,{dir=2,height=1}={}) {
+  const source={_id:`w${++walls}`,c,dir,levels:[],move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:height}}};
+  scene.walls.push({id:source._id,toObject:()=>structuredClone(source)});
+}
+// A 1" by 0.5" counter centred at (0.25", 8.5") facing north (or where `y` puts its top edge, in pixels).
+async function rig({body="midsize",corners=CARS,speed=40,handling=3,y=800}={}) {
+  const pilot=driver("Pilot"),car=vehicle("Drop",pilot);
+  car.system.design={...car.system.design,body,wheels:corners.length};
+  car.system.tires=corners.map((corner,index)=>({label:`Tire ${index+1}`,corner,value:9,max:9,missing:false,wheelLost:false}));
+  game.actors.push(pilot,car);const counter=token(car,0,y,0);canvas.scene=scene;await command("start");
+  Object.assign(car.system,{speed,handling});
+  return {car,counter};
+}
+const move=(counter,extra={})=>({tokenUuid:counter.uuid,kind:"straight",distance:1,...extra});
+// Each roll shows the next scripted total; the formulas asked for are kept.
+function scriptDice(values) {
+  const formulas=[],queue=[...values];
+  globalThis.Roll=class{constructor(formula){this.formula=formula;formulas.push(formula);}async evaluate(){if(!queue.length)throw Error(`Unscripted roll ${this.formula}`);const value=queue.shift();this.total=value;const count=Number(/^(\d+)d6/.exec(this.formula)?.[1]??1),each=Math.floor(value/count);this.dice=[{results:Array.from({length:count},(_,index)=>({result:each+(index<value-each*count?1:0),active:true}))}];return this;}};
+  return {formulas,remaining:()=>queue.length};
+}
+const pose=y=>({x:0.25,y,rotation:0});
+
+
+test("a fall record follows the page's worked fall: a quarter inch a phase, and a quarter more after every third",()=>{
+  const record=catalogFall({speed:50,at,height:2.25});
+  assert.deepEqual(record,{kind:"fall",rules:CATALOG,angle:0,launchSpeed:50,speed:50,climb:0,drop:2.25,phases:6,downward:0.5,takeoff:at,expectedLanding:{turn:2,phase:1}});
+  // Its height above the ground it lands on while it moves in each phase: it drops after each phase's movement.
+  assert.deepEqual(Array.from({length:7},(_,stamp)=>catalogAltitude(record,stamp)),[2.25,2,1.75,1.5,1,0.5,0]);
+  assert.equal(catalogAltitude(record,0,true),2);
+  // A fall that ends between two phases' heights comes down in the phase that reaches the ground.
+  assert.deepEqual([catalogFall({speed:50,at,height:0.25}).phases,catalogFall({speed:50,at,height:1}).phases,catalogFall({speed:50,at,height:4.5}).phases],[1,4,9]);
+  assert.equal(catalogFall({speed:50,at,height:4.5}).downward,0.75);
+  // Level at the start, nose down 15 degrees after every third phase: half an inch a phase is 20 mph, 10 on the wheels.
+  assert.deepEqual(catalogLanding(record),{pitch:-15,slope:0,on:"wheels",difference:15,difficulty:3,collisionSpeed:10,dice:{count:1,modifier:-2}});
+  // At 10 mph or less it noses down at once; with no speed it does not turn, and it still falls.
+  assert.equal(catalogLanding(catalogFall({speed:10,at,height:2.25})).pitch,-30);
+  assert.deepEqual([catalogFall({speed:0,at,height:2.25}).speed,catalogLanding(catalogFall({speed:0,at,height:2.25})).pitch],[0,0]);
+  assert.equal(catalogFall({speed:-30,at,height:1}).speed,30);
+  assert.throws(()=>catalogFall({speed:50,at,height:0}),/more than 0/);assert.throws(()=>catalogFall({speed:50,at,height:101}),/Fall height/);
+});
+
+test("a saved fall is admitted only as these rules wrote it",()=>{
+  const record={...catalogFall({speed:50,at,height:2.25,edges:["w1"]}),id:"f1",counter:"Scene.s.Token.t"};
+  assert.equal(readAirborne(record),record);assert.equal(isCatalogFall(record),true);assert.deepEqual(record.edges,["w1"]);
+  assert.throws(()=>readAirborne({...record,phases:5}),/unsupported/);
+  assert.throws(()=>readAirborne({...record,edges:[]}),/unsupported/);
+  assert.throws(()=>readAirborne({...record,extra:1}),/unsupported/);
+  // Classic never saves a fall as a flight.
+  const {rules:_,...unmarked}=record;assert.throws(()=>readAirborne(unmarked),/unsupported/);
+  assert.throws(()=>readCatalogFlight({...record,angle:30}),/unsupported/);
+  assert.match(airborneSummary(record),/^Falling 2\.25" under the Catalog from Hell rules: left its support at 50 mph in turn 1, phase 1\. It comes down at the end of turn 2, phase 1/);
+});
+
+test("the edge rule counts wheel positions: a car falls with its third, a trike with its second, a cycle with both",()=>{
+  const edge={id:"e",height:1,a:{x:-1,y:7.5},b:{x:2,y:7.5},normal:{x:0,y:-1}};
+  const car={length:1,width:0.5,family:"car",edges:[edge],fallsAt:edgeFallsAt("car")};
+  assert.deepEqual([edgeFallsAt("car"),edgeFallsAt("trike"),edgeFallsAt("cycle")],[3,2,2]);
+  // Square on: both front positions go off together and it drives on; the rear pair then takes it over.
+  const first=traceWheelPositions({...car,poses:[pose(8.5),pose(7.5)]});
+  assert.deepEqual([first.off,first.went.map(entry=>entry.corner),first.fall],[{"front-left":"e","front-right":"e"},["front-left","front-right"],null]);
+  const second=traceWheelPositions({...car,poses:[pose(7.5),pose(7.25),pose(6.5)],off:first.off});
+  assert.deepEqual([second.went,second.fall],[[],{index:2,edges:["e"]}]);
+  // One long move over it: the front pair are hazards, the fall comes at the step the rear pair cross.
+  const whole=traceWheelPositions({...car,poses:[pose(8.5),pose(7.75),pose(6.75)]});
+  assert.deepEqual([whole.went.length,whole.fall.index],[2,2]);
+  // At an angle the positions go one at a time: the third takes it over, after two hazards.
+  const slanted={id:"s",height:1,a:{x:-1,y:7.2},b:{x:2,y:8.2},normal:{x:1/Math.hypot(1,3),y:-3/Math.hypot(1,3)}};
+  const steps=Array.from({length:13},(_,index)=>pose(8.5-index*0.125)),angled=traceWheelPositions({...car,edges:[slanted],poses:steps});
+  assert.deepEqual([angled.went.map(entry=>entry.corner),Object.keys(angled.fall?angled.off:{}).length],[["front-right","front-left"],3]);
+  // Backing off the edge brings them back.
+  const back=traceWheelPositions({...car,poses:[pose(7.5),pose(8.5)],off:first.off});
+  assert.deepEqual([back.off,back.returned,back.fall],[{},["front-left","front-right"],null]);
+  // A trike's single front wheel is one hazard; its second position takes it over. A cycle's front wheel is none.
+  const trike=traceWheelPositions({...car,family:"trike",fallsAt:2,poses:[pose(8.5),pose(7.5),pose(6.5)]});
+  assert.deepEqual([trike.went.map(entry=>entry.corner),trike.fall.index],[["front"],2]);
+  const cycle=traceWheelPositions({...car,family:"cycle",fallsAt:2,poses:[pose(8.5),pose(7.5)]});
+  assert.deepEqual([cycle.off,cycle.fall],[{front:"e"},null]);
+  // One stuck on the edge with three positions off goes over at the end of a move that leaves them there.
+  const stuck={"front-left":"e","front-right":"e","rear-left":"e"};
+  assert.deepEqual(traceWheelPositions({...car,poses:[pose(7.4),pose(7.3)],off:stuck}).fall,{index:1,edges:["e"]});
+  // What a move not yet made will meet: on the ground to the edge, then level with it for the rest of the move.
+  const split=splitTravel({path:[pose(7.5),pose(7.25),pose(6.5)],support:{...car,reversed:false,off:first.off},stamp:0,allowance:1,distance:1,length:1,width:0.5});
+  assert.deepEqual([split.ground.length,split.air.length,split.fall.dropFeet,split.fall.feetAt(0),split.fall.feetAt(1)],[3,1,15,15,15]);
+  assert.deepEqual(readEdgeWheels({scene:"s",off:[{corner:"front",edge:"e"}],stuck:true}),{scene:"s",off:[{corner:"front",edge:"e"}],stuck:true});
+  assert.throws(()=>readEdgeWheels({scene:"s",off:[]}),/unsupported/);assert.equal(readEdgeWheels(null),null);
+  assert.match(edgeWheelsSummary({scene:"s",off:[{corner:"front-left",edge:"e"}]}),/front-left \(Wall e\)\. It goes over once more than half/);
+});
+
+test("in play a car takes a D6 hazard for each front position, drives on, and goes over with the rear pair",async()=>{
+  rules();const {car,counter}=await rig();edgeWall([-100,750,200,750],{height:1});
+  const dice=scriptDice([4]);
+  const first=await command("move",car,move(counter));
+  assert.match(first,/front-left wheel position over edge Wall w1; front-right wheel position over edge Wall w1; D6 hazard for the front-left wheel position: handling -3; no control roll required; D6 hazard for the front-right wheel position: handling -6; 1d6 4, control target 4, retained; 2 of 4 wheel positions off the edge/);
+  assert.deepEqual(car.system.turnState.edgeWheels,{scene:"scene",off:[{corner:"front-left",edge:"w1"},{corner:"front-right",edge:"w1"}]});
+  // No handling class penalty under this rule, and no Classic corner record or fall.
+  assert.deepEqual([car.system.handlingClass,car.system.turnState.edgeCorner??null,car.system.turnState.falling??null,car.system.turnState.airborne??null],[3,null,null,null]);
+  assert.equal(dice.remaining(),0);
+  await command("next");
+  const second=await command("move",car,move(counter));
+  assert.match(second,/more than half its wheel positions are off the edge \(Wall w1, 1"\): it goes over and falls 1" under the Catalog from Hell \(1992\) rules, coming down at the end of turn 1, phase 5/);
+  const fall=car.system.turnState.airborne;
+  assert.deepEqual([fall.kind,fall.rules,fall.drop,fall.phases,fall.edges,fall.counter,fall.takeoff],["fall",CATALOG,1,4,["w1"],counter.uuid,{turn:1,phase:2}]);
+  assert.deepEqual([car.system.turnState.edgeWheels??null,car.system.turnState.falling??null],[null,null]);
+  // It cannot change speed or maneuver, and the landing waits for the phase it comes down in.
+  await assert.rejects(command("speed",car,{change:-5}),/airborne|flight|in the air/i);
+  await assert.rejects(command("fallImpact",car,{fall:fall.id,landingSlope:"0"}),/still in flight: it comes down at the end of turn 1, phase 5/);
+  await command("next");assert.match(await command("move",car,move(counter)),/falling, 7\.5 ft above the ground it will land on after this phase's drop/);
+  await command("next");await command("next");
+  assert.match(await command("move",car,move(counter)),/the fall comes down at the end of this phase/);
+  await assert.rejects(command("fallImpact",car,{fall:"another",landingSlope:"0"}),/already landed or been replaced/);
+  scriptDice([5,1,2,3,6]);
+  const landing=await command("fallImpact",car,{fall:fall.id,landingSlope:"0"});
+  assert.match(landing,/lands its 1" fall under the Catalog from Hell \(1992\) rules, falling 0\.5" a phase, pitched 15 degrees down onto level ground \(15 degrees apart\): on its wheels; landing collision at 10 mph: 1d6-2 \[5\] = 5, x0\.67 for its weight = 3/);
+  assert.match(landing,/landing hazard D3: /);
+  assert.equal(car.system.turnState.airborne??null,null);
+  assert.equal(saved.pending.filter(hit=>hit.cause==="fall").reduce((sum,hit)=>sum+hit.amount,0),3);
+  // Resolving again finds nothing to land.
+  await assert.rejects(command("fallImpact",car,{fall:fall.id,landingSlope:"0"}),/No fall is recorded|record the takeoff or the fall first/);
+});
+
+test("with the rule set off, or the book not allowed, an edge drop is Classic's",async()=>{
+  for(const world of [{on:false},{allowed:false}]) {
+    resetGameplay();walls=0;scene.walls=new Collection();rules(world);
+    const {car,counter}=await rig();edgeWall([-100,750,200,750],{height:0.5});
+    assert.match(await command("move",car,move(counter)),/went over the edge front end first/);
+    assert.equal(car.system.turnState.falling.kind,"fall");assert.equal(car.system.turnState.airborne??null,null);
+  }
+});
+
+test("a corner or a fall recorded under Classic finishes under Classic after the rule set is switched on",async()=>{
+  const {car,counter}=await rig();edgeWall([-100,750,20,750]);
+  scriptDice([6,6,6]);
+  assert.match(await command("move",car,move(counter)),/front-left corner over edge Wall w1/);
+  assert.equal(car.system.turnState.edgeCorner.corner,"front-left");
+  rules();await command("next");
+  // Still the single-corner rule: backing is not needed, it drives on with its corner record and no wheel record.
+  await command("move",car,move(counter));
+  assert.equal(car.system.turnState.edgeWheels??null,null);
+  // A fall recorded before the switch keeps Classic's table and its own impact.
+  resetGameplay();walls=0;scene.walls=new Collection();
+  const second=await rig();
+  await command("fallStart",second.car,{height:1});
+  assert.equal(second.car.system.turnState.falling.kind,"fall");
+  rules();
+  await assert.rejects(command("fallImpact",second.car,{fall:second.car.system.turnState.falling.id}),/still falling: it lands in turn/);
+  // And one recorded now is a Catalog fall, which the fall controls land.
+  await assert.rejects(command("fallStart",second.car,{height:1}),/already recorded/);
+});
+
+test("the GM records a fall under the rule set; it lands by either control, once",async()=>{
+  rules();const {car,counter}=await rig({speed:50});
+  await assert.rejects(command("fallStart",car,{height:0}),/more than 0/);
+  const report=await command("fallStart",car,{height:0.25});
+  assert.match(report,/Drop: falls 0\.25" under the Catalog from Hell \(1992\) rules, coming down at the end of turn 1, phase 1, after its movement in that phase, at 0\.25" a phase\. Until the GM resolves the landing/);
+  const fall=car.system.turnState.airborne;assert.deepEqual([fall.kind,fall.counter,fall.edges],["fall",counter.uuid,undefined]);
+  await assert.rejects(command("fallStart",car,{height:1}),/already in the air/);
+  await assert.rejects(command("jumpTakeoff",car,{angle:30}),/already in flight/);
+  await assert.rejects(command("jumpLanding",car,{landingSlope:"0",flight:fall.id}),/still in flight/);
+  await command("move",car,move(counter));
+  scriptDice([6]);
+  // A quarter inch a phase is 10 mph, nothing on the wheels: no damage, and a D1 hazard.
+  const landing=await command("jumpLanding",car,{landingSlope:"0",flight:fall.id});
+  assert.match(landing,/lands its 0\.25" fall .* pitched level onto level ground \(0 degrees apart\): on its wheels; landing collision at 0 mph: no damage; .*landing hazard D1/);
+  assert.equal(car.system.turnState.airborne??null,null);
+});
+
+test("at 2.5 mph a vehicle that would go over has an even chance of stopping, stuck on the edge",async()=>{
+  rules();
+  // Its rear wheels a tenth of an inch short of the edge, the front pair already off.
+  const {car,counter}=await rig({speed:2.5,y:660});edgeWall([-100,750,200,750],{height:1});
+  car.system.turnState.edgeWheels={scene:"scene",off:[{corner:"front-left",edge:"w1"},{corner:"front-right",edge:"w1"}]};
+  let report,turns=0;
+  scriptDice([3]);
+  // 2.5 mph moves a quarter inch in one phase of the turn.
+  for(;turns<6;turns++){try{report=await command("move",car,move(counter,{distance:0.25}));break;}catch(error){if(!/movement/i.test(error.message))throw error;await command("skipMovement",car).catch(()=>{});await command("next");}}
+  assert.match(report,/more than half its wheel positions are off the edge at 2\.5 mph: 1d6 3, it stops, stuck on the edge \(1-3\); its speed is 0\. A collision knocks it over/);
+  assert.deepEqual([car.system.speed,car.system.turnState.edgeWheels.stuck,car.system.turnState.edgeWheels.off.length,car.system.turnState.airborne??null],[0,true,4,null]);
+});
+
+test("a fall that lands with a wheel still behind the edge it left stays there, and that edge is ignored until it is clear",async()=>{
+  rules();const {car,counter}=await rig();edgeWall([-100,720,200,820],{height:0.25});
+  scriptDice([6,6,6,6]);
+  // The front pair cross the slanting edge on the first move; then the rear right wheel, and it goes over.
+  assert.match(await command("move",car,move(counter)),/2 of 4 wheel positions off the edge/);
+  await command("next");
+  assert.match(await command("move",car,move(counter,{distance:0.375})),/it goes over and falls 0\.25"/);
+  const fall=car.system.turnState.airborne;assert.deepEqual(fall.edges,["w1"]);
+  await command("skipMovement",car);await command("next");
+  const landing=await command("fallImpact",car,{fall:fall.id,landingSlope:"0"});
+  assert.match(landing,/part of it is still over the edge it fell from \(Wall w1\)\. It stays where it landed, and that edge is ignored until it has driven clear of it/);
+  assert.deepEqual([car.system.turnState.edgesBehind,car.system.turnState.airborne??null],[["w1"],null]);
+  // Driving on does not take it over that edge again.
+  const on=await command("move",car,move(counter));
+  assert.match(on,/clear of the edge it fell from \(Wall w1\)/);
+  assert.deepEqual([car.system.turnState.airborne??null,car.system.turnState.edgeWheels??null],[null,null]);
+});

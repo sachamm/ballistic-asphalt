@@ -122,6 +122,39 @@ export function traceEdgeSupport({poses,length,width,family="car",reversed=false
   return {off:now,dropped,returned,drop:null};
 }
 
+// Under the optional rule set from Uncle Albert's Catalog From Hell (1992), p. 150 (#37), a vehicle falls once
+// `fallsAt` of its wheel positions are over an edge, and until then keeps driving with some of them off. The same
+// trace as above, stopping at the first pose where that many are off because one went over on that step. `went`
+// are the positions that went over before that (each a hazard for the caller to roll); `fall` is {index, edges}.
+// A vehicle already that far over when the move starts was stuck on the edge: it falls at the move's end unless
+// the move brought enough positions back.
+export function traceWheelPositions({poses,length,width,family="car",reversed=false,edges=[],off={},fallsAt}) {
+  const now={...off},went=[],returned=[],held=Object.keys(now).length>=fallsAt;
+  let previous=supportPoints(poses[0],length,width,{family,reversed});
+  for(let index=1;index<poses.length;index++) {
+    const points=supportPoints(poses[index],length,width,{family,reversed}),step=[];
+    for(const corner of Object.keys(points)) {
+      if(now[corner]!=null) {
+        const edge=edges.find(entry=>entry.id===now[corner]);
+        if(edge&&edgeCrossing(edge,previous[corner],points[corner])===-1){delete now[corner];returned.push(corner);}
+        continue;
+      }
+      const edge=edges.find(entry=>edgeCrossing(entry,previous[corner],points[corner])===1);
+      if(edge){now[corner]=edge.id;step.push({corner,edge:edge.id});}
+    }
+    if(Object.keys(now).length>=fallsAt&&(step.length||(held&&index===poses.length-1)))return {off:now,went,returned,fall:{index,edges:[...new Set(Object.values(now))]}};
+    went.push(...step);previous=points;
+  }
+  return {off:now,went,returned,fall:null};
+}
+// The saved record of wheel positions over an edge under that rule set: {scene, off: [{corner, edge}], stuck}.
+// `stuck`: the vehicle stopped on the edge when it would have fallen.
+export function readEdgeWheels(value) {
+  if(value==null)return null;
+  if(typeof value!=="object"||Array.isArray(value)||typeof value.scene!=="string"||!Array.isArray(value.off)||!value.off.length||!value.off.every(entry=>entry&&typeof entry.corner==="string"&&typeof entry.edge==="string")||(value.stuck!==undefined&&value.stuck!==true))throw new Error("The saved record of wheels over an edge is unsupported; the GM should review it.");
+  return {scene:value.scene,off:value.off.map(({corner,edge})=>({corner,edge})),...(value.stuck?{stuck:true}:{})};
+}
+
 // The saved single-corner record: {corner, edge (Wall id), scene (Scene id)}.
 export function readEdgeCorner(value) {
   if(value==null)return null;

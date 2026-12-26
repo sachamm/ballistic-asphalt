@@ -2,7 +2,7 @@
 // Sheet text for a corner recorded over a scene edge (#209).
 import {rolledReason} from "../rules/crash-endings.mjs";
 import {cycleDown,markFallenRefusal,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
-import {readEdgeCorner} from "../rules/edges.mjs";
+import {readEdgeCorner,readEdgeWheels} from "../rules/edges.mjs";
 import {readEdgeSlide} from "../rules/edge-drops.mjs";
 
 export function edgeCornerSummary(value) {
@@ -11,6 +11,15 @@ export function edgeCornerSummary(value) {
   catch{return "Over an edge: the saved edge-corner record is unsupported; the GM should review it.";}
   if(!record)return null;
   return `The ${record.corner} corner is over an edge (Wall ${record.edge}): HC -2 and handling no better than -6 until it is back over ground.`;
+}
+
+// The same under the optional edge rule from Catalog from Hell (#37): the wheel positions over an edge.
+export function edgeWheelsSummary(value) {
+  let record;
+  try{record=readEdgeWheels(value);}
+  catch{return "Over an edge: the saved record of wheels over an edge is unsupported; the GM should review it.";}
+  if(!record)return null;
+  return `Wheel positions over an edge: ${record.off.map(entry=>`${entry.corner} (Wall ${entry.edge})`).join(", ")}. ${record.stuck?"It is stuck on the edge: a collision knocks it over, and it goes over if it drives on with more than half still off.":"It goes over once more than half its wheel positions are off."}`;
 }
 
 // Whether the GM is offered the control that marks a cycle as fallen: a cycle not already down, rolled, upside down or
