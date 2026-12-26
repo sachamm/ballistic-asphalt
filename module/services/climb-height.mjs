@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// How high a climber is, for what reaches them (Sacha, 2026-12-25; issue #15): their lowest point and the 5 ft above it
+// decide collisions, range, blasts, fire and smoke. See docs/rules-sources.md, "A climber's height". Everything here
+// changes only what involves someone up a climb: for anyone else each distance and reach is what it was.
+import {bodiesMeet,bodyGap,climbRecord} from "../rules/climbing.mjs";
+import {counterCorners,overlaps} from "../rules/geometry.mjs";
+import {CLOUD_DEPTH_FT,personHeightFeet,vehicleHeightFeet} from "../rules/cloud-lines.mjs";
+import {FEET_PER_INCH} from "../rules/jumping.mjs";
+import {counterElevation} from "./cloud-lines.mjs";
+import {levelOf} from "./evening-out.mjs";
+
+/** Feet from the ground under this counter to the lowest point of the climber it shows; 0 for anyone else. */
+export function climbedFeet(token) {
+  const system=token?.actor?.type==="driver"?token.actor.system:null;
+  if(!system?.pedestrian?.climb||system.onFoot===false)return 0;
+  return climbRecord(system.pedestrian,game.settings.get("ballistic-asphalt","encounter"))?.height??0;
+}
+/** The lowest point of what a counter shows, in feet: its saved elevation and any climb. */
+export const lowestPoint=token=>counterElevation(token)+climbedFeet(token);
+/** How tall what a counter shows is, in feet. */
+export const bodyHeight=token=>token?.actor?.type==="vehicle"?vehicleHeightFeet(token.actor):personHeightFeet();
+
+/** The range between two counters: straight, from lowest point to lowest point, when either is up a climb. */
+export function climbRange(source,target,inches) {
+  return climbedFeet(source)||climbedFeet(target)?Math.hypot(inches,(lowestPoint(target)-lowestPoint(source))/FEET_PER_INCH):inches;
+}
+/**
+ * How far something `feet` above the ground (and `height` tall) is from what a counter shows, `inches` away on the map.
+ * Only a climber's height is counted, on either side.
+ */
+export function reachTo(token,inches,{feet=0,height=0}={}) {
+  const climbed=climbedFeet(token);
+  return feet||climbed?Math.hypot(inches,bodyGap(feet,height,climbed,bodyHeight(token))/FEET_PER_INCH):inches;
+}
+
+/**
+ * Whether what two counters show can touch, going by height. Heights are compared only when one of them is up a climb.
+ * `low`: the first one's lowest point, when it isn't where it stands now.
+ */
+export function heightsTouch(token,other,low=climbedFeet(token)) {
+  const climbed=climbedFeet(other);
+  return !low&&!climbed||bodiesMeet(low,bodyHeight(token),climbed,bodyHeight(other));
+}
+/** The counter whose space a climber would come into in going from one height to another here, or null. One they already share space with is not in the way. */
+export function inWayOfClimb(token,from,to,{tokenPose}) {
+  const square=other=>{const {pose,length,width}=tokenPose(other);return counterCorners(pose,length-1e-8,width-1e-8);},own=square(token);
+  return token.parent.tokens.contents.find(other=>other.id!==token.id&&["vehicle","driver"].includes(other.actor?.type)&&other.actor.uuid!==token.actor.uuid&&other.actor.system.onFoot!==false&&levelOf(other)===levelOf(token)
+    &&heightsTouch(token,other,to)&&!heightsTouch(token,other,from)&&overlaps(own,square(other)))??null;
+}
+
+// What fills the air above its field, as a cloud does for lines of fire; the rest only lies on the ground.
+const RISING=["smoke","paint","irritant","burningOil","flameCloud","flameMist","chaff"];
+/** Whether a road field of this kind reaches this counter's lowest point. */
+export function fieldReachesClimber(token,kind) {
+  const climbed=climbedFeet(token);
+  return !climbed||RISING.includes(kind)&&climbed<CLOUD_DEPTH_FT;
+}

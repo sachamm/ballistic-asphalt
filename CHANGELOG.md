@@ -2,6 +2,14 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- A climber's height now counts, as Sacha ruled on 2026-12-25. A vehicle or a
+  runner hits a climber only if the climber's feet are below its top, and passes
+  under otherwise. The height also counts for range, blasts, fire, smoke and gas.
+- Someone knocked out part of the way up a climb falls from there, hurt as by a
+  failed climb. In a saved world, one already unconscious up there falls after
+  the next command.
+- At the top of a climb nobody can step along the outside of what they climbed
+  or onto a heavy arena wall any more. Part of the way up, pace can't be changed.
 - Fix retrying a phase-end hit after one of its saves was cancelled or failed.
   In Foundry the retry always stopped with "the target changed since this
   hit's plan was saved", so the GM had to apply the rest by hand and discard

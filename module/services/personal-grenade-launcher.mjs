@@ -8,6 +8,7 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {firingSurface} from "./shot-conditions.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {firingHeight} from "../rules/cloud-lines.mjs";
+import {climbedFeet} from "./climb-height.mjs";
 import {cloudSteps} from "../rules/combat.mjs";
 import {groundTargetCloudDistance} from "./cloud-lines.mjs";
 import {choice,finite} from "../rules/validation.mjs";
@@ -243,9 +244,9 @@ async function fireLauncher(actor,payload,state,user,deps) {
     const surface=now?firingSurface(carrier,token,{state:current,tokenPose:deps.tokenPose,roadZones:deps.roadZones}):0;
     if(surface)fromVehicle.surface=surface;
     // Issue #229: launched from a pedestrian's 5 ft, or a vehicle's 3 ft body, traced in 3D to the target square.
-    const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,height:firingHeight({pedestrian:!seat})});
+    const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,climbed:climbedFeet(token),height:firingHeight({pedestrian:!seat})});
     const vision=personalVision(actor,{night:current.nightCombat}),lit=grenadeSearchlight(current,{scene,point:target,night:vision.night,...(carrier?{firerVehicleUuid:carrier.uuid}:{}),tokenPose:deps.tokenPose});
-    return {...planPersonalLauncherShot(planned,{origin,target,skill:personalGunnery(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse,aboard:fromVehicle}),lit};
+    return {...planPersonalLauncherShot(planned,{origin,target,climbed:climbedFeet(token),skill:personalGunnery(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse,aboard:fromVehicle}),lit};
   };
   const shot=aim(state),landing=plan=>stable({round:plan.round,fuse:plan.fuse,delay:plan.delay,required:plan.required,modifiers:plan.modifiers});
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,...(carrier?{vehicle:carrier.uuid}:{}),scene:scene.id,...(levelOf(token)==null?{}:{level:levelOf(token)}),type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};

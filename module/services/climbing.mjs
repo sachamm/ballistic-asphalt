@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Climbing up or down in an encounter (house rule: Sacha, 2026-12-25; issue #15). Every die is rolled first and the
 // facts are read again. One write then saves the height, the turn's movement and firing action, and any fall. A fall's
-// injury is queued in one save of the encounter and applies as any queued hit does.
+// injury is queued in one save of the encounter and applies as any queued hit does. A climber knocked out part of the way
+// up falls the same way, without a check (dropKnockedOut).
 import {pedestrianActionRefusal,pedestrianPhase,wholeTurnRefusal} from "../rules/pedestrians.mjs";
-import {climbFall,climbOutcome,climbRecord,climbText} from "../rules/climbing.mjs";
+import {climbFall,climbGoal,climbOutcome,climbRecord,climbText,knockedOffClimb} from "../rules/climbing.mjs";
 import {climbingTask,climbGradeText,requireUsableSkill} from "../rules/characters.mjs";
 import {choice} from "../rules/validation.mjs";
 import {worldPublications} from "./publications.mjs";
@@ -31,7 +32,7 @@ function climbTarget(up,direction,{reason,graded=[],here=[]}) {
   return here[0];
 }
 
-export async function climb(person,payload,state,user,{climbables,roll,rollReport,ensureHitStore,headStarted,saveEncounter,encounter,resolveQueueHead,clearHitRecords}) {
+export async function climb(person,payload,state,user,{climbables,blocker,roll,rollReport,ensureHitStore,headStarted,saveEncounter,encounter,resolveQueueHead,clearHitRecords}) {
   if(person?.type!=="driver"||!person.testUserPermission(user,"OWNER"))throw new Error("Own this character to climb.");
   if(payload.phase!==pedestrianPhase(state))throw new Error("The phase has changed; refresh before acting.");
   const direction=choice(payload.direction,["up","down","ground"],"climbing direction"),up=climbRecord(person.system.pedestrian,state);
@@ -49,8 +50,10 @@ export async function climb(person,payload,state,user,{climbables,roll,rollRepor
   const refusal=pedestrianActionRefusal(person.system,"climb",state,{participant})??wholeTurnRefusal(person.system,state,"climbing","Climbing");
   if(refusal)throw new Error(refusal);
   const target=climbTarget(up,direction,climbables(person)),height=up?.height??0,top=target.climbFeet,task=climbingTask(target.climb);
+  const inWay=()=>blocker(person,height,climbGoal(direction,height,top)),other=inWay();
+  if(other)throw new Error(`${other.name??other.actor.name} is in the way there; wait until they have moved.`);
   requireUsableSkill(person.system,"climbing",worldPublications());
-  const read=()=>facts([now(),person.system.health,person.system.medical?.dead,person.system.personalEffects,person.system.onFoot,person.system.boarding,person.system.personalOperation,person.system.carriedObstacle,checkTerms(person,"climbing"),climbTarget(up,direction,climbables(person)),encounter()]);
+  const read=()=>facts([now(),person.system.health,person.system.medical?.dead,person.system.personalEffects,person.system.onFoot,person.system.boarding,person.system.personalOperation,person.system.carriedObstacle,checkTerms(person,"climbing"),climbTarget(up,direction,climbables(person)),inWay()?.id??null,encounter()]);
   const seen=read(),{level,adjustment}=checkTerms(person,"climbing");
   const dice=await roll("2d6"),outcome=climbOutcome({direction,dice:dice.total,level,modifier:task.modifier+adjustment,height,top});
   const fall=outcome.falls?climbFall(height):null,injury=fall?.formula?await roll(fall.formula):null,damage=Math.max(0,injury?.total??0);
@@ -95,4 +98,49 @@ export async function climb(person,payload,state,user,{climbables,roll,rollRepor
   }
   await clearHitRecords().catch(()=>{});
   return `${reports.join("; ")}. ${rest}`;
+}
+
+/**
+ * Everyone knocked out part of the way up a climb falls from there and lands prone, hurt as by a failed climb (Sacha,
+ * 2026-12-25). One save of the encounter records the fall and queues its injury; the landing is then written, and is
+ * only written again if that failed, so a retry never rolls or hurts twice. The dead land without a roll.
+ */
+export async function dropKnockedOut(state,{roll,rollReport,ensureHitStore,headStarted,saveEncounter,encounter,resolveQueueHead,clearHitRecords}) {
+  const reports=[],failures=[];
+  for(const uuid of state?.active?state.participants:[]) {
+    const person=await fromUuid(uuid),up=person?.type==="driver"?knockedOffClimb(person.system,state):null;
+    if(!up)continue;
+    // One check a turn moves a climber, so the turn of the last one tells this fall from any later one.
+    const id=`${uuid} ${person.system.pedestrian.movementTurn??""} ${up.height}`,fell=()=>(encounter().climbFalls??[]).includes(id);
+    let hit=null,waits=false,summary=`${person.name}, knocked out ${climbText(up)}, falls ${up.height} ft and lands prone`;
+    try {
+      if(!(state.climbFalls??[]).includes(id)) {
+        const {formula}=climbFall(up.height),alive=!(person.system.health.value<0||person.system.medical?.dead===true);
+        const injury=alive&&formula?await roll(formula):null,damage=Math.max(0,injury?.total??0);
+        summary+=injury?`; ${rollReport(formula,injury)}: ${damage} damage`:alive?"; no injury from that height":"";
+        if(damage)await ensureHitStore();
+        const now=knockedOffClimb(person.system,state);
+        if(!now||now.height!==up.height)continue;
+        const earlier={climbFalls:state.climbFalls,pending:state.pending};
+        if(damage) {
+          hit={actorUuid:uuid,amount:damage,dice:[],collision:true,cause:"a fall while climbing",climbFall:id};
+          waits=headStarted(state,pendingHitKey);
+          state.pending=waits?[...state.pending,hit]:[hit,...state.pending];
+        }
+        state.climbFalls=[...(state.climbFalls??[]),id];
+        try{await saveEncounter(state);}
+        catch(error){if(!fell()){Object.assign(state,earlier);if(earlier.climbFalls===undefined)delete state.climbFalls;throw error;}}
+      }
+      const landed={...facts(person.system.pedestrian),climb:null,ditchClimb:null,prone:true,pace:"stationary",standingUntil:null};
+      const {saved,error}=await confirmedWrite(()=>person.update({"system.pedestrian":replace(facts(landed))}),()=>same(person.system.pedestrian,landed));
+      if(!saved)throw error??new Error("the landing was not saved");
+      const own=[summary];
+      if(hit&&!waits){await resolveQueueHead(state,own);await clearHitRecords().catch(()=>{});}
+      reports.push(`${own.join("; ")}${hit&&waits?"; another hit is unfinished, so this one applies at phase end":""}.`);
+    } catch(error) {
+      let recorded=false;try{recorded=fell();}catch{/* reported as not recorded */}
+      failures.push({name:person.name,error,text:recorded?`${summary}. The fall is recorded, but not all of it was applied; the rest is tried again after the next command, and any injury at phase end`:`${person.name} is knocked out part of the way up, but the fall could not be recorded; it is tried again after the next command`});
+    }
+  }
+  return {reports,failures};
 }

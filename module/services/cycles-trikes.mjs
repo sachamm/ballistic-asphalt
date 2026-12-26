@@ -20,6 +20,7 @@ import {stepDone,stepResult,stepDice,stepUpdate,itemChange,plain,isCount,isText,
 import {gasHitPaths} from "./gasoline.mjs";
 import {gasEngineOf} from "../rules/gasoline.mjs";
 import {plantShorted} from "../rules/plant-short.mjs";
+import {heightsTouch} from "./climb-height.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
@@ -428,6 +429,7 @@ export async function cycleBladePassAction(actor, payload, state, user, {
   if (!adjacent) {
     throw new Error(`The ${noun} must pass adjacent to the pedestrian to strike with ${blades}.`);
   }
+  if (!heightsTouch(source, target)) throw new Error("This pedestrian is up a climb, above the blades.");
   const speed = Math.abs(actor.system.speed);
   if (speed < 20) {
     throw new Error(`${cycle ? "Cycle" : "Body"} blades require at least 20 mph to inflict damage on an adjacent pass.`);

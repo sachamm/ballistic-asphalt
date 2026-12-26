@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// A climber's lowest point decides what reaches them, and one knocked out part way up falls (Sacha, 2026-12-25; #15).
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {bodiesMeet,bodyGap} from "../module/rules/climbing.mjs";
+import {vehicleHeightFeet} from "../module/rules/cloud-lines.mjs";
+import {pedestrianControlsContext} from "../module/sheets/pedestrian-availability.mjs";
+import {climbRange,reachTo} from "../module/services/climb-height.mjs";
+import {encounter,execute} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,owner,phases,gun,gmNotices,roadDrawing,RegionDocument} from "./support/gameplay-fixture.mjs";
+beforeEach(resetGameplay);
+
+let rolled;
+const rolls=total=>{rolled=[];globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){rolled.push(this.formula);this.total=total;this.dice=[{results:[{active:true,result:total}]}];return this;}};};
+const region=(name,terrain,x,y,width=50,height=50)=>{const made=new RegionDocument();made.id=name;made.name=name;Object.assign(made.source,{_id:name,name,shapes:[{type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain}}});scene.regions.push(made);return made;};
+const field=(kind,extra={})=>roadDrawing({x:350,y:350,rotation:0,shape:{width:100,height:100},flags:{"ballistic-asphalt":{hazard:{kind,created:1,checked:[],...extra}}}});
+const save=change=>{const state=encounter();change(state);return game.settings.set("ballistic-asphalt","encounter",state);};
+const TOP=30;
+// The climber stands at (400, 400), beside a tower on their right.
+async function climber({setup=()=>{}}={}) {
+  const p=driver("Climber");p.system.pedestrian={pace:"stationary"};p.system.campaign={general:0,funds:0,months:0,skillPoints:[],skills:[{key:"climbing",level:2}],log:[]};
+  game.actors.push(p);const foot=token(p,400,400,0);foot.width=foot.height=0.25;canvas.scene=scene;region("Tower",{kind:"climb",climb:"tree",climbFeet:TOP},425,400);
+  const extra=await setup();await command("start");Object.assign(foot,{x:400,y:400});
+  const aloft=(height,top=TOP)=>{p.system.pedestrian.climb={encounter:encounter().id,region:"Tower",name:"Tower",height,top};};
+  const act=direction=>execute({action:"climb",actorUuid:p.uuid,payload:{direction,phase:`${encounter().id}:${encounter().turn}:${encounter().phase}`}},owner);
+  return {p,foot,aloft,act,extra};
+}
+async function other(name,x,y,pace="run") {
+  const p=driver(name);p.system.pedestrian={pace,speed:12.5};game.actors.push(p);const foot=token(p,x,y,0);foot.width=foot.height=0.25;
+  await save(state=>state.participants.push(p.uuid));return {p,foot,step:(dx,dy)=>command("movePedestrian",p,{dx,dy,tokenUuid:foot.uuid})};
+}
+
+test("two bodies meet only where their heights overlap",()=>{
+  assert.equal(bodiesMeet(0,5,3.75,5),true);assert.equal(bodiesMeet(0,3.75,3.75,5),false,"feet level with the roof");assert.equal(bodiesMeet(15,5,0,3),false);
+  assert.deepEqual([bodyGap(0,0,15,5),bodyGap(15,0,0,5),bodyGap(0,10,7.5,5)],[15,10,0]);
+});
+
+test("a runner hits a climber whose feet are below the runner's 5 ft, and passes under a higher one",async()=>{
+  for(const [height,hit] of [[3.75,true],[7.5,false]]) {
+    resetGameplay();const f=await climber(),r=await other("Runner",400,425);f.aloft(height);rolls(6);
+    const report=await r.step(0,-1);
+    if(hit){assert.match(report,/runs into Climber/);assert.equal(f.p.system.health.value,2);assert.equal(f.p.system.pedestrian.climb.height,height,"a hit alone doesn't shake them off");}
+    else {assert.doesNotMatch(report,/runs into/);assert.deepEqual([r.foot.y,f.p.system.health.value],[400,3]);}
+  }
+});
+
+test("a vehicle hits a climber only if their feet are below its top",async()=>{
+  for(const [height,hit] of [[vehicleHeightFeet()-0.5,true],[vehicleHeightFeet(),false]]) {
+    resetGameplay();const f=await climber(),q=driver("Pilot"),car=vehicle("Car",q);game.actors.push(q,car);const counter=token(car,385,500,0);
+    await save(state=>state.participants.push(car.uuid));car.system.speed=50;f.aloft(height);scene.regions.length=0;rolls(6);
+    const report=await command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid});
+    if(hit){assert.match(report,/Car hits Climber/);assert.ok(f.p.system.health.value<3);}
+    else {assert.match(report,new RegExp(`Car passes under Climber, ${height} of ${TOP} ft up Tower`));assert.equal(f.p.system.health.value,3);}
+  }
+});
+
+test("someone in the way below refuses the climb down before any roll, and can step clear of a climber who fell on them",async()=>{
+  const f=await climber(),r=await other("Runner",400,400,"stationary");f.aloft(7.5);rolls(9);
+  await assert.rejects(f.act("down"),/Runner is in the way there/);assert.deepEqual(rolled,[]);
+  r.p.system.pedestrian.pace="run";f.p.system.pedestrian.climb=null;await r.step(0,1);assert.equal(r.foot.y,425);
+});
+
+test("range to a climber is straight to their feet, and the height penalty counts",async()=>{
+  const f=await climber({setup:async()=>{const q=driver("Gunner"),car=vehicle("Car",q);game.actors.push(q,car);await gun(car);const counter=token(car,375,700,0);return {q,car,counter,weapon:car.items.at(-1)};}});
+  const {q,car,counter,weapon}=f.extra,target=f.foot;
+  assert.equal(climbRange(counter,target,3),3);f.aloft(15);assert.equal(climbRange(counter,target,3),Math.hypot(3,1));
+  const fire=()=>command("attack",car,{itemId:weapon.id,tokenUuid:counter.uuid,targetUuid:target.uuid,person:q.id,side:"front",modifier:0});
+  assert.match(await fire(),/"height":-1/);
+});
+
+test("a blast on the ground reaches a climber only within its reach of their feet",async()=>{
+  const f=await climber();
+  assert.equal(reachTo(f.foot,0),0);f.aloft(15);assert.equal(reachTo(f.foot,0),1);assert.equal(reachTo(f.foot,1),Math.SQRT2);
+  assert.equal(reachTo(f.foot,0,{feet:15}),0,"a burst on the climber");assert.equal(reachTo(f.foot,0,{height:10}),1/3,"a cloud 10 ft deep");
+  for(const [height,hurt] of [[15,true],[TOP,false]]) {
+    resetGameplay();const thrower=driver("Thrower");
+    const g=await climber({setup:async()=>{thrower.system.pedestrian={pace:"stationary"};game.actors.push(thrower);Object.assign(token(thrower,325,400,0),{width:0.25,height:0.25});await command("setupPersonal",thrower,{preset:"blastGrenade",impactFuse:true});}});
+    // A person is reached within two inches: 15 ft up is one of them and 30 ft is two, and the square is half an inch off.
+    g.aloft(height);await command("throwGrenade",thrower,{itemId:thrower.items.find(item=>item.system.kind==="personalGrenade").id,x:3.5,y:4.125});
+    assert.equal(encounter().pending.some(hit=>hit.actorUuid===g.p.uuid),hurt,`${height} ft`);
+  }
+});
+
+test("burning oil, flame clouds and tear gas reach 10 ft up, and nothing on the ground does",async()=>{
+  for(const [height,reached] of [[7.5,true],[11.25,false]]) {
+    resetGameplay();const f=await climber();field("burningOil");field("irritant");f.aloft(height);rolls(6);
+    await phases(5);assert.equal(f.p.system.health.value,reached?2:3,`${height} ft`);assert.equal((f.p.system.personalEffects?.gasMild??0)>0,reached);
+  }
+});
+
+test("a step at the top meets fire that reaches it, but no oil, spikes or water",async()=>{
+  const f=await climber();field("oil");field("spikes");region("Lake",{kind:"water",depthFeet:9},300,300,400,400);f.aloft(7.5,7.5);f.p.system.pedestrian.pace="run";rolls(2);
+  const steps=async()=>{for(;;)try{return await command("movePedestrian",f.p,{dx:1,dy:0,tokenUuid:f.foot.uuid});}catch(error){if(!/No quarter-inch step/.test(error.message))throw error;await phases(1);}};
+  assert.doesNotMatch(await steps(),/oil footing|spikes|half speed/);assert.deepEqual(rolled,[]);
+  rolls(1);field("flameCloud",{sourceKind:"flameCloud",ignites:0,burnsOut:1000,expiresPhase:2000}).x=455;
+  assert.match(await steps(),/flame cloud/);
+});
+
+test("at the top nobody steps along the outside, or onto a heavy arena wall",async()=>{
+  const f=await climber();f.aloft(TOP);f.p.system.pedestrian.pace="run";const step=(dx,dy)=>command("movePedestrian",f.p,{dx,dy,tokenUuid:f.foot.uuid});
+  await assert.rejects(step(0,1),/goes along the outside of Tower\. Step onto it first/);assert.equal(f.foot.y,400);
+  region("Rampart",{kind:"fixedObstacle",dp:40,wall:"heavy"},425,390,25,40);
+  await assert.rejects(step(1,0),/can't climb the heavy wall Rampart/);
+  scene.regions.pop();await step(1,0);assert.equal(f.foot.x,425);
+});
+
+test("part of the way up there is no pace to set, and the sheet says why",async()=>{
+  const f=await climber();f.aloft(7.5);
+  await assert.rejects(command("pedestrianPace",f.p,{pace:"run",speed:12.5}),/7\.5 of 30 ft up Tower; climb down first/);assert.equal(f.p.system.pedestrian.pace,"stationary");
+  assert.match(pedestrianControlsContext({sheetId:"s",person:f.p,state:encounter()}).pedestrianHelp.pace.text,/climb down first/);
+  f.aloft(TOP);await command("pedestrianPace",f.p,{pace:"run",speed:12.5});assert.equal(f.p.system.pedestrian.pace,"run");
+});
+
+test("someone knocked out part way up falls from there; at the top, or only stunned, they stay",async()=>{
+  const f=await climber();f.aloft(11.25);f.p.system.personalEffects={unconscious:50};rolls(5);
+  assert.match(await phases(1),/Climber, knocked out 11\.25 of 30 ft up Tower, falls 11\.25 ft and lands prone; 1d6-4.*5 damage/);
+  assert.deepEqual([f.p.system.pedestrian.climb,f.p.system.pedestrian.prone,encounter().pending.length],[null,true,0]);assert.equal(rolled.filter(formula=>formula==="1d6-4").length,1);assert.ok(f.p.system.health.value<=0);
+  assert.doesNotMatch(await phases(1),/knocked out/);
+  for(const change of [g=>{g.aloft(TOP);g.p.system.personalEffects={unconscious:50};},g=>{g.aloft(7.5);g.p.system.personalEffects={stunned:50};}]) {
+    resetGameplay();const g=await climber();change(g);assert.doesNotMatch(String(await phases(1)),/falls/);assert.ok(g.p.system.pedestrian.climb);
+  }
+});
+
+test("the dead land without a roll",async()=>{
+  const f=await climber();f.aloft(15);f.p.system.health.value=-1;rolls(5);
+  assert.match(await phases(1),/falls 15 ft and lands prone\./);assert.ok(!rolled.includes("1d6-2"));assert.equal(f.p.system.health.value,-1);
+});
+
+test("a fall that can't be written is tried again without a second roll or injury",async()=>{
+  const f=await climber();f.aloft(11.25);f.p.system.health.value=1;rolls(1);const notices=gmNotices(),update=f.p.update;
+  f.p.update=async function(change,...rest){if(change["system.pedestrian"]?.value?.climb===null)throw new Error("offline");return update.call(this,change,...rest);};
+  assert.match(await phases(1),/The fall is recorded, but not all of it was applied/);assert.ok(notices.some(text=>/offline/.test(text)));assert.equal(encounter().pending.length,1);
+  f.p.update=update;assert.match(await phases(1),/falls 11\.25 ft and lands prone/);
+  assert.equal(rolled.filter(formula=>formula==="1d6-4").length,1);assert.deepEqual([f.p.system.health.value,f.p.system.pedestrian.climb,encounter().pending.length],[0,null,0]);
+});

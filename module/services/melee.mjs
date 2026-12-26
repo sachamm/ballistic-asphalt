@@ -15,6 +15,7 @@ import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 import {reasonedError} from "./gm-notice.mjs";
+import {heightsTouch} from "./climb-height.mjs";
 export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this pedestrian to make a melee attack.");
   if(!state.active||!state.participants.includes(actor.uuid)||actor.system.onFoot===false||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use an on-foot participant in the current encounter phase.");
@@ -31,6 +32,7 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   const person=target.actor.type==="driver",shape=tokenPose(target),first=tokenPose(source).pose,second=shape.pose;
   if(person&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))throw new Error("Target an on-foot encounter participant.");
   if(!meleeAdjacent(first,second,shape))throw new Error("Stand in an adjacent occupied square before striking.");
+  if(!heightsTouch(source,target))throw new Error("One of them is up a climb, out of the other's reach.");
   const scale=tokenPose(source).scale;
   if(wallBlocksSight(wallsAt(source),{x:first.x*scale,y:first.y*scale},{x:second.x*scale,y:second.y*scale}))throw new Error("A wall blocks contact.");
   // Classic p. 37's -4 is for being fired on, not for melee; prone in rubble

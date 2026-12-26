@@ -9,6 +9,7 @@ import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
 import {assertContactCapacity,findContact,markContactApplied,recordContact} from "../rules/collision-contact.mjs";
 import {pedestrianCollision,pedestrianImpact,pedestrianImpactType,PEDESTRIAN_HAZARD} from "../rules/pedestrian-collision.mjs";
 import {climbRecord,climbText} from "../rules/climbing.mjs";
+import {heightsTouch} from "./climb-height.mjs";
 import {ramFormula} from "../rules/collision-preview.mjs";
 import {collisionMass} from "../rules/trip-mass.mjs";
 import {frameDamage} from "../rules/body-options.mjs";
@@ -31,7 +32,8 @@ function personBox(token,tokenPose) {
 
 /**
  * The people on foot a sampled path hits, in the order given, and notes for those it touches but does not hit
- * automatically: anyone already under the counter as the move begins, and anyone in cover.
+ * automatically: anyone already under the counter as the move begins, and anyone in cover. A climber whose lowest point is
+ * at or above the vehicle's top is passed under (Sacha, 2026-12-25).
  * `arrival`: the counter came down here (a landing), so whoever is under it is hit (Sacha's ruling of 2026-12-25, #37).
  * `meets(person, fraction)`: whether a falling vehicle is at that person's height there; it replaces the level check.
  */
@@ -46,9 +48,9 @@ export function pedestriansOnPath(actor,token,samples,people,state,{tokenPose,ar
     // Page 20: people a vehicle stays in contact with are not hit again.
     if(!contact||findContact(state.collisionContacts,actor.uuid,person.actor.uuid))continue;
     const who=`${actor.name}, ${nameOf(person)}`;
-    if(!arrival&&!meets&&contact.index===0)notes.push(`${who}: already touching as the move began, so not a new collision`);
+    if(!meets&&!heightsTouch(token,person)){if(contact.index>0)notes.push(`${actor.name} passes under ${nameOf(person)}, ${climbText(climbRecord(person.actor.system.pedestrian,state))}`);}
+    else if(!arrival&&!meets&&contact.index===0)notes.push(`${who}: already touching as the move began, so not a new collision`);
     else if(COVERED.includes(person.actor.system.pedestrian?.cover))notes.push(`${who}: the path crosses a pedestrian in cover; not applied. If the vehicle reaches them, ${RESOLVE}`);
-    else if(climbRecord(person.actor.system.pedestrian,state))notes.push(`${who}: the path crosses someone ${climbText(climbRecord(person.actor.system.pedestrian,state))}; not applied. If the vehicle reaches them, ${RESOLVE}`);
     else events.push({pedestrian:person,index:contact.index,pose:contact.pose,order});
   }
   events.sort((first,second)=>first.index-second.index);
