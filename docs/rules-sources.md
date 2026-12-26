@@ -17,7 +17,8 @@ Within a quarter inch take the whole roll. Each doubling of range halves the ori
 rounding up at the end. Stop at two inches per point. The one-point example confirms one die through
 two inches. The carrying vehicle takes the closest band against the blast facing. Measure to the nearest
 part of each other counter for range and trace cover to its center. Apply full damage to the facing toward
-the blast, exposed riders and pedestrians.
+the blast, exposed riders and pedestrians. The carrier shields targets on its far side just like other
+intervening vehicles. Its own exposed riders still take the closest band.
 The reduction for plastic explosive on p. 47 belongs to that material. A spent unit stays spent through
 repairs and refitting. The book gives no workshop repair procedure for the unit.
 

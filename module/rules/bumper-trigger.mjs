@@ -11,18 +11,20 @@ export const bumperTrigger=item=>item?.type==="component"&&item.system.kind==="b
   item.system.location!=="cargo"&&!item.system.dropped&&!item.system.onSidecar;
 export const bumperSides=body=>isCycleBody(body)?["front","rear"]:
   bodyFacings(body).filter(side=>["front","rear","left","right","leftBack","rightBack"].includes(side));
-export const bumperWeapon=(item,vehicle,items)=>rammingBomb(item)||responseWeapon(item,vehicle,items);
+export const bumperWeapon=(item,vehicle,items)=>liveBomb(item)||responseWeapon(item,vehicle,items);
 const bare=face=>face&&face.value===0&&(face.metal??0)===0;
 export const brokenBumpers=(vehicle,items)=>items.filter(item=>bumperTrigger(item)&&
   item.system.durability.value>0&&bare(vehicle.armor?.[item.system.mount])).map(item=>item.id);
 
-export function checkBumper(vehicle,items,trigger,side,members,{allowEmpty=false}={}) {
+export function checkBumper(vehicle,items,trigger,side,members,{allowEmpty=false,saved=false}={}) {
   if(!bumperTrigger(trigger)||(trigger.system.quantity??1)!==1)throw new Error("Choose one installed bumper trigger.");
   if(!bumperSides(vehicle.design.body).includes(side))throw new Error("Choose an outside bumper facing available to this vehicle.");
   if(!Array.isArray(members)||(!allowEmpty&&!members.length)||new Set(members).size!==members.length)
     throw new Error("Arming a bumper trigger requires at least one weapon. Connect each weapon only once.");
   for(const id of members) {
-    if(typeof id!=="string"||!bumperWeapon(items.find(item=>item.id===id),vehicle,items))
+    const item=items.find(item=>item.id===id);
+    // Preserve installed links when a charge goes off. New wiring requires a live unit.
+    if(typeof id!=="string"||!(saved&&rammingBomb(item))&&!bumperWeapon(item,vehicle,items))
       throw new Error("Rewire the "+side+" bumper trigger. Choose an installed weapon that can fire automatically or clear the connection.");
     if(items.some(other=>other!==trigger&&bumperTrigger(other)&&other.system.mount===side&&other.system.linkMembers?.includes(id)))
       throw new Error("A weapon can answer only one bumper trigger on this facing.");

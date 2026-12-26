@@ -31,9 +31,12 @@ function cover(scene,source,levels,scale,tokenPose) {
     const [x,y,u,v]=wall.c;
     walls.push({id:wall.id,a:{x:x/scale,y:y/scale},b:{x:u/scale,y:v/scale}});
   }
+  // Inset the carrier by a hair so lines along the firing face stay clear,
+  // but lines through the body are blocked.
   for(const token of scene.tokens.contents) {
-    if(token.actor?.type!=="vehicle"||token.actor===source.actor||!fieldReachesLevel(levels,levelOf(token)))continue;
-    const {pose,length,width}=tokenPose(token),points=counterCorners(pose,length,width);
+    if(token.actor?.type!=="vehicle"||!fieldReachesLevel(levels,levelOf(token)))continue;
+    const {pose,length,width}=tokenPose(token),inset=token===source?1e-6:0;
+    const points=counterCorners(pose,length-inset,width-inset);
     points.forEach((a,i)=>walls.push({id:token.uuid,a,b:points[(i+1)%4]}));
   }
   return walls;

@@ -2960,7 +2960,7 @@ async function buildVehicle(actor,state) {
   // sidecar has no sidecar armor (the build clears it).
   const installedArmor=builtArmor(installedArmorView(actor.system),actor.system.initialized?actor.system.installedArmor:{});
   for(const trigger of actor.items.contents.filter(bumperTrigger))
-    checkBumper(actor.system,actor.items.contents,trigger,trigger.system.mount,trigger.system.linkMembers,{allowEmpty:!trigger.system.triggerArmed});
+    checkBumper(actor.system,actor.items.contents,trigger,trigger.system.mount,trigger.system.linkMembers,{allowEmpty:!trigger.system.triggerArmed,saved:true});
   for(const unit of actor.items.contents.filter(antiTheft))checkAlarm(actor.items.contents,unit,unit.system.linkMembers);
   const stats = designFor(actor, undefined, {sidecarAttached: Boolean(actor.system.design.sidecar)});
   if (!stats.valid) throw new Error(stats.errors.join(" "));

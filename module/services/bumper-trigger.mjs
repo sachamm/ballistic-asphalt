@@ -27,7 +27,7 @@ export async function switchBumper(actor,{itemId,armed},state,person) {
   if(previous===armed)throw new Error("The bumper trigger is already set that way.");
   if(person.system.lastFired===turn)throw new Error("This crew member has already acted this turn.");
   if(armed) {
-    checkBumper(actor.system,actor.items.contents,trigger,trigger.system.mount,trigger.system.linkMembers);
+    checkBumper(actor.system,actor.items.contents,trigger,trigger.system.mount,trigger.system.linkMembers,{saved:true});
     if(trigger.system.durability.value<=0||brokenBumpers(actor.system,[trigger]).length)
       throw new Error("The trigger or its facing armor is gone.");
   }

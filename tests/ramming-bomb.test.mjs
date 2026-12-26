@@ -21,10 +21,10 @@ test("one pool supplies all the distance bands through the outer edge",()=>{
   assert.throws(()=>bombRoll(1,[1,2,3,7]),/complete/);
 });
 
-async function setup({count=1,bumper=false}={}) {
+async function setup({count=1,bumper=false,side="front"}={}) {
   const p=driver("One"),q=driver("Two"),a=vehicle("Rammer",p),b=vehicle("Other",q);
   game.actors.push(p,q,a,b);
-  const source=token(a,400,450,0),target=token(b,400,bumper?380:300,bumper?90:0);
+  const source=token(a,400,450,side==="rear"?180:0),target=token(b,400,bumper?380:300,bumper?90:0);
   const units=[];
   for(let n=0;n<count;n++) {
     await command("preset",a,{preset:"rammingBomb"});
@@ -35,7 +35,7 @@ async function setup({count=1,bumper=false}={}) {
   if(bumper) {
     await command("preset",a,{preset:"bumperTrigger"});
     trigger=a.items.at(-1);
-    await command("connectBumper",a,{itemId:trigger.id,side:"front",members:ids});
+    await command("connectBumper",a,{itemId:trigger.id,side,members:ids});
   }
   for(const car of [a,b])await command("build",car);
   await command("start");
@@ -59,6 +59,13 @@ test("full damage to carrier and target, one crew action, single use after a rep
   await command("next");
   assert.equal(saved.pending.length,0);
   assert.ok(a.system.armor.front.value<initial);
+});
+
+test("a front charge hits the carrier but its body screens the car behind it",async()=>{
+  const {a,target,fire}=await setup();
+  await target.update({y:560});
+  await fire();
+  assert.deepEqual(saved.pending.map(h=>[h.actorUuid,h.amount]),[[a.uuid,12]]);
 });
 
 test("ownership, stale phase, movement, duplicate selection, cargo and damage are checked before spending",async()=>{
@@ -113,11 +120,41 @@ test("an exposed pedestrian takes the full band while a sheltered pedestrian is 
   assert.deepEqual(hits.map(h=>[h.actorUuid,h.amount]),[[walker.uuid,6]]);
 });
 
-test("an armed front bumper detonates on contact before collision damage",async()=>{
+test("a spent unit can remain on an installed link but cannot be newly wired",async()=>{
+  const {a,fire,units,trigger}=await setup({bumper:true});
+  await fire();
+  await command("next");
+  await command("end");
+  await command("build",a);
+  await assert.rejects(command("connectBumper",a,{itemId:trigger.id,side:"rear",members:[units[0].id]}),/Rewire/);
+});
+
+test("a cycle carrying a charge exposes its rider to the closest band",async()=>{
+  const {a,p,fire}=await setup();
+  a.system.design.body="cycleMedium";
+  p.system.seatedVehicle=a.uuid;p.system.onFoot=false;
+  await fire();
+  assert.deepEqual(saved.pending.filter(h=>h.rider===a.uuid).map(h=>[h.actorUuid,h.amount]),[[p.uuid,12]]);
+});
+
+test("a refused bumper spend leaves the bomb intact and resolves the collision",async()=>{
   const {a,b,source,target,units,trigger}=await setup({bumper:true});
-  assert.ok(itemUpdateRefusal(trigger,{"system.triggerArmed":true},owner));
   await command("switchBumper",a,{itemId:trigger.id,armed:true});
   a.system.speed=40;b.system.speed=20;a.system.handling=b.system.handling=6;
+  const notices=gmNotices(),write=a.updateEmbeddedDocuments.bind(a);
+  a.updateEmbeddedDocuments=(type,updates)=>updates.some(change=>change["system.bombSpent"])?undefined:write(type,updates);
+  const report=await command("collision",a,{tokenUuid:source.uuid,targetUuid:target.uuid,type:"auto",sideA:"auto",sideB:"auto"});
+  assert.match(report,/check the bumper trigger with the GM/);
+  assert.ok(notices.some(line=>line.includes("Check the ramming bomb charge")));
+  assert.ok(!units[0].system.bombSpent);
+  assert.equal(saved.pending.length,0);
+});
+
+for(const side of ["front","rear"])test("an armed "+side+" bumper detonates on contact before collision damage",async()=>{
+  const {a,b,source,target,units,trigger}=await setup({bumper:true,side});
+  assert.ok(itemUpdateRefusal(trigger,{"system.triggerArmed":true},owner));
+  await command("switchBumper",a,{itemId:trigger.id,armed:true});
+  a.system.speed=side==="rear"?-20:40;b.system.speed=20;a.system.handling=b.system.handling=6;
   const report=await command("collision",a,{tokenUuid:source.uuid,targetUuid:target.uuid,type:"auto",sideA:"auto",sideB:"auto"});
   assert.match(report,/Bumper trigger: .*ramming bomb/);
   assert.equal(units[0].system.bombSpent,true);
