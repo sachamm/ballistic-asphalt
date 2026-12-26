@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {readEncounter} from "./encounter-store.mjs";
 import {pilotDriving,pilotPenalty} from "../rules/autopilot.mjs";
+import {fittedFeed,sharedLosses} from "../rules/shared-magazine.mjs";
 import {atadSensors} from "../rules/automatic-targeting.mjs";
 import {lostWebs} from "../rules/laser-web.mjs";
 import {surgeLosses,surgeRestorations} from "../rules/surge-protector.mjs";
@@ -130,6 +131,8 @@ export async function settleDependents(actor,options) {
   const facingIds=facingDependentLosses(items,options),ids=[...new Set([...lost,...facingIds,...lostWebs(actor.system,items)])],plantIds=plantDependentLosses(items).filter(id=>lost.includes(id)&&!facingIds.includes(id));
   const held=new Map(surgeLosses(items,plantIds).map(update=>[update._id,update]));
   if(ids.length)await actor.updateEmbeddedDocuments("Item",ids.map(_id=>held.get(_id)??{_id,"system.durability.value":0,...((actor.items.get(_id)?.system.surgeHeld??0)>0?{"system.surgeHeld":0}:{})}));
+  const feeds=sharedLosses(actor.items.contents);
+  if(feeds.length)await actor.updateEmbeddedDocuments("Item",feeds);
   // Saved parts come back when a power plant works again.
   const back=surgeRestorations(actor.items.contents);
   if(back.length)await actor.updateEmbeddedDocuments("Item",back);
@@ -149,6 +152,8 @@ export async function configureLink(actor,payload,state) {
   if(brokenLink(link))throw new Error(BROKEN_LINK_MESSAGE);
   if(!Array.isArray(payload.members)||payload.members.some(value=>typeof value!=="string"))throw new Error("Choose installed link members.");
   const members=[...new Set(payload.members)],trike=vehicleFamily(actor.system.design.body)==="trike";
+  if(fittedFeed(link)&&(members.length!==2||members.some(id=>!link.system.sharedMagazine.pair.includes(id))))
+    throw new Error("Remove the shared magazine before changing the pair.");
   const withMembers=(system)=>actor.items.contents.map(item=>item.id===link.id?{id:item.id,type:item.type,system:{...item.system,...system}}:item);
   // The default keeps a still-valid saved aim; validation then ignores the saved
   // aim so a stale one cannot hide the real reason new members are refused.

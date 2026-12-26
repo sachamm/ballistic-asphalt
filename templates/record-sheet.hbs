@@ -299,6 +299,22 @@
 {{/if}}{{/if}}
 {{#if explicitLink}}
 <span>{{linkSummary}}</span>
+{{#if pairFeed}}
+<fieldset class="ba-link-config"><legend>Shared magazine for {{linkActionLabel}}</legend>
+{{#if pairFeed.fitted}}
+  {{#if pairFeed.lost}}Destroyed with a weapon.
+  {{else}}
+    <p>{{pairFeed.value}} of {{pairFeed.max}} rounds. Fire link spends two together. {{#if pairFeed.selected}}Shared feed selected.{{else}}Private feeds first. When both run out the pair uses this magazine.{{/if}}</p>
+    <button type="button" data-action="magazine" data-item-id="{{id}}" data-operation="{{#if pairFeed.selected}}usePrivate{{else}}useShared{{/if}}">{{#if pairFeed.selected}}Use private feeds first{{else}}Select shared magazine{{/if}}</button>
+    {{#unless ../encounterActive}}<p>To refill, choose this link for Reload in service.</p>{{/unless}}
+  {{/if}}
+  {{#unless ../encounterActive}}{{#if ../addAllowed}}<button type="button" data-action="magazine" data-item-id="{{id}}" data-operation="removeShared">Remove shared magazine</button>{{/if}}{{/unless}}
+{{else}}
+  <p>{{pairFeed.max}} rounds, one space, ${{pairFeed.cost}}, {{pairFeed.weight}} lb fully loaded.</p>
+  <button type="button" data-action="magazine" data-item-id="{{id}}" data-operation="fitShared">Fit shared magazine</button>
+{{/if}}
+</fieldset>
+{{/if}}
 {{#if hasLinkControls}}<fieldset class="ba-link-config"><legend>Link controls: {{linkActionLabel}}</legend>
 {{#unless deploymentLink}}<label>Aimed weapon type<select data-link-aimed data-input="linkAim_{{id}}"><option value="">Use saved / first direct-fire type</option>{{#each linkAimChoices}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>{{/unless}}
 {{#unless ../encounterActive}}{{#each linkChoices}}<label><input type="checkbox" value="{{value}}" data-link-member data-input="link_{{../id}}_{{value}}" {{#if checked}}checked{{/if}}> {{label}}</label>{{/each}}<button type="button" data-action="configureLink" data-item-id="{{id}}" aria-label="Save link members: {{linkActionLabel}}">Save link members</button>{{/unless}}
