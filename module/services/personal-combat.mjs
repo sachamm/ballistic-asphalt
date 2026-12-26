@@ -5,6 +5,7 @@ import {airborneFireModifier} from "../rules/airborne.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {personalLoad,personalGunnery,personalDamage} from "../rules/personal-equipment.mjs";
+import {foldingStockToHitModifier} from "../rules/folding-stock.mjs";
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
@@ -161,6 +162,9 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       // Classic p. 37: a pedestrian firing from rubble is braced.
       const braced=foot?rubbleBraced(actor.system,{inRubble:pedestrianInRubble(source,{tokenPose})}):0;
       if(braced)modifiers.braced=braced;
+      // Compendium p. 46: folding stock gives +1 to hit for unfolded pistols, -1 for folded long arms.
+      const stockMod=foldingStockToHitModifier(weapon);
+      if(stockMod)modifiers.foldingStock=stockMod;
       if(carried)modifiers.missedShot=MISSED_SHOT_MODIFIER;
       const hitSide=!person&&isCycleBody(target.actor.system.design.body)&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&!rider&&!component&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
       return {target,person,part,...(rider?{rider:rider.id}:{}),side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,range,distance,ray,sustained,modifiers,sidecarSplit:Boolean(hitSide),automaticHit:!carried&&!person&&!rider&&distance<1&&targetSpeed===0,travelHeading:travelHeadingOf(target,target.actor.system.speed)};
@@ -174,8 +178,8 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const strike=async({person,part,rider,side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,distance,modifiers,automaticHit,sidecarSplit,travelHeading,target})=>{
     const result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,range:distance,maxRange:20});
     let amount=0,damage,hit=null;
-    if(result.hit){damage=await roll(data.doubleBarrel?String(2*barrels):data.damage);// A rider is a person, not a part of the vehicle; antipersonnel rounds double only for people on foot.
-      amount=personalDamage(damage.total,{target:person||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider});}
+    if(result.hit){damage=await roll(data.doubleBarrel?String(2*barrels):data.damage);// A rider is a person, not a part of the vehicle; antipersonnel and hollow-point bonuses apply to pedestrians (and tires for hollow-point), not exposed riders.
+      amount=personalDamage(damage.total,{target:person||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider,hollowPoint:Boolean(data.hollowPoint)&&!rider});}
     if(result.hit&&amount>0){
       const hitSidecar=sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
       hit={actorUuid:target.actor.uuid,weapon:true,side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};

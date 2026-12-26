@@ -201,8 +201,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | --- | --- | --- | --- | --- |
 | The 17 ranged hand weapons, knife, power pack, armor, vests, pack, masks, night goggles, medical and tool kits, tripod, extinguisher and radio in Classic | Same | – | Yes | 46–48 |
 | Every grenade in Classic's list, dummy grenade, impact fuse | Same prices. Classic adds two details: paint also blocks a flash, and foam inside a car puts out every fire in it (p. 36) | – | Yes, except that throwing foam is still blocked in play (#19) | 48 |
-| Expanding ammunition for five hand weapons | New | Ammunition variants: extra damage to people and tires | No | 46 |
-| Folding stock | New | Changes size and accuracy, one firing action to switch | No | 46 |
+| Expanding ammunition for five hand weapons | New | Ammunition variants: extra damage to people and tires | Yes | 46 |
+| Folding stock | New | Changes size and accuracy, one firing action to switch | Yes | 46 |
 | Laser scope for hand weapons | New | Attachment with a to-hit bonus; sustained fire without shooting | No | 46 |
 | Infrared goggles | New | Infrared sight rules | Yes | 46 |
 | Adhesive timed mine | New | Long delay, attaches to one facing, direct damage to it | No | 46–47 |
