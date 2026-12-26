@@ -443,6 +443,22 @@ test("opt-in low-tech combat applies weak bodywork skin, pass-through roll and e
   }
 });
 
+test("only installed low-tech mounts let a personal weapon count as vehicle equipment", () => {
+  const rifle = {_id: "rifle", type: "weapon", system: {kind: "projectile", personal: true, ge: 2, spaces: 0, mount: "front"}};
+  const errors = (mount, item = rifle) => construction({body: "luxury", items: [mount, item]}).errors.join(" ");
+  for (const kind of ["articulatedMount", "ringMount"]) {
+    const mount = {type: "component", system: {kind, linkMembers: ["rifle"]}};
+    assert.equal(errors(mount), "");
+    assert.match(errors(mount, {...rifle, type: "component"}), /carried personal equipment/);
+    assert.match(errors(mount, {...rifle, _id: "other"}), /carried personal equipment/);
+    assert.match(errors(mount, {...rifle, system: {...rifle.system, quantity: 2}}), /carried personal equipment/);
+    assert.match(errors({...mount, system: {kind, linkMembers: ["rifle", "other"]}}), /carried personal equipment/);
+    assert.match(errors({...mount, type: "weapon"}), /carried personal equipment/);
+    mount.system.location = "cargo";
+    assert.match(errors(mount), /carried personal equipment/);
+  }
+});
+
 test("mounted personal hand weapon fires through articulated mount and low-tech reloads apply rarity multipliers", async () => {
   lowTechEnabled = true;
   const p = driver("Driver"), g = driver("Gunner"), q = driver("Target");
@@ -466,6 +482,7 @@ test("mounted personal hand weapon fires through articulated mount and low-tech 
   // Also install a rare MG (renamed to "Betsy") to verify 2x reload pricing.
   await command("preset", car, {preset: "gun"});
   const mg = car.items.at(-1);
+  await command("build", car);
   mg.name = "Betsy";
   mg.system.ammunition.value = 19;
   const from = token(car, 400, 800, 0), to = token(foe, 400, 400, 180);
