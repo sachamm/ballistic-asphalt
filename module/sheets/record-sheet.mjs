@@ -89,6 +89,7 @@ import {CAR_TRAILER_SOURCE,HITCH_NAMES,HITCH_RELEASE_NAMES,TRAILERS_OFFERED,TRAI
 import {BIG_RIG_SOURCE,KINGPIN_NAMES,RIGS_OFFERED,SEMI_TRAILER_NAMES,TRACTOR_BODY_NAMES,TRACTOR_GAS_ENGINES,TRACTOR_PLANTS,isBigRigBody,isSemiFlatbed,isSemiTrailer,isSemiVanLike,isSleeperTractor,isTractorBody,semiMaxTurrets,semiTrailerDesignerChoices,semiTrailerWheels,tractorDesignerChoices} from "../rules/big-rigs.mjs";
 import {SEA_STATES,boatDesignerChoices,boatDraft,isBoatHull,isWaterBody,isWatercraftFrame,watercraftDesignerChoices} from "../rules/boats.mjs";
 import {hoverDesignerChoices,isHoverBody} from "../rules/hovercraft.mjs";
+import {applyCraftDesigner,setCraftWheels} from "./craft-designer.mjs";
 import {hoverSheetStatus} from "../services/hovercraft.mjs";
 import {helicopterDesignerChoices,isHelicopterBody} from "../rules/helicopters.mjs";
 import {helicopterSheetStatus,isAirCapable} from "../services/helicopters.mjs";
@@ -265,7 +266,11 @@ const vehicleGroups = document => {
   const groups = groupsByType.vehicle, design = document.system?.design;
   if(design?.sidecar&&sidecarAllowedForBody(design.body))return [...groups,...FACINGS.map(side=>({label:"Sidecar "+side,rows:armorRows(side,"sidecarArmor")}))];
   const first = groups.findIndex(group => group.label === "BA.Armor.front");
-  const flatbedBox = isFlatbedTrailer(design?.body) && design?.bedBox ? FACINGS.map(side => ({label: `BA.ArmorBedBox.${side}`, rows: armorRows(side, "bedBoxArmor")})) : [];
+  if(isWaterBody(design?.body)||isHoverBody(design?.body)) {
+    const armor=bodyFacings(design.body).map(side=>({label:placeLabel(side,design.body)+" armor",rows:armorRows(side)}));
+    return [...groups.slice(0,first),...armor,...groups.slice(first+FACINGS.length)];
+  }
+  const flatbedBox = (isFlatbedTrailer(design?.body)||isSemiFlatbed(design?.body)) && design?.bedBox ? FACINGS.map(side => ({label: `BA.ArmorBedBox.${side}`, rows: armorRows(side, "bedBoxArmor")})) : [];
   if (!isLongBody(design?.body)) {
     return flatbedBox.length ? [...groups.slice(0, first + FACINGS.length), ...flatbedBox, ...groups.slice(first + FACINGS.length)] : groups;
   }
@@ -1360,7 +1365,9 @@ function recordSheet(Base) {
         if(conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
         const submitted=Object.fromEntries(Object.entries(changes).filter(([name])=>permitted.has(name)));
         if(!Object.keys(submitted).length)return {};
-        try{const patch=foundry.utils.expandObject(submitted);this.document.validate?.({changes:patch,clean:{addTypes:true,copy:false},fallback:false});
+        try{const patch=foundry.utils.expandObject(submitted);
+        if(this.document.type==="vehicle"&&!this.document.system.initialized)setCraftWheels(this.document.system.design,patch.system?.design);
+        this.document.validate?.({changes:patch,clean:{addTypes:true,copy:false},fallback:false});
         const canonical=Object.fromEntries(Object.keys(submitted).map(name=>[name,foundry.utils.getProperty(patch,name)]));drafts.begin(submitted,canonical);
         const result=await super._processSubmitData(event,form,patch,options);drafts.acknowledge(submitted,read,canonical);for(const [name,value]of Object.entries(canonical))if(Object.is(read(name),value)){this._recordBaselines?.set(name,value);const input=[...controls.querySelectorAll("input[name],select[name],textarea[name]")].find(input=>input.name===name);if(input){const current=input.type==="checkbox"?input.checked:input.type==="number"&&input.value!==""?Number(input.value):input.value;if(Object.is(current,submitted[name]))this._renderedRecordValues?.set(name,current);}}if(Object.entries(canonical).some(([name,value])=>!Object.is(read(name),value)))throw new Error(game.i18n.localize("BA.Drafts.NotSaved"));return result;}
         catch(error){drafts.fail(submitted);this._markRecordSaveFailure(error,submitted);throw error;}
@@ -2764,6 +2771,7 @@ function recordSheet(Base) {
 // Adjusts vehicle sheet designer context for gated tractor & 40-foot trailer bodies (issue #28, Track B slice 3b).
 function applyRigSheetContext(ctx,document,{vehicle,gasAllowed,rigsAllowed}) {
   if(!vehicle)return ctx;
+  applyCraftDesigner(ctx,document.system,{gasAllowed,publications:worldPublications()});
   const design=document.system.design,body=design.body,init=Boolean(document.system.initialized),lockedStruct=Boolean(document.system.originalConstruction?.chassis||init);
   const bodyChoice=ctx.designChoices?.find(c=>c.name==="body");
   if(bodyChoice) {
