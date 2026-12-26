@@ -147,25 +147,30 @@ test("landing attitude: past 45 degrees on the leading side, past 60 over onto t
   assert.equal(landingHazard({downward:0.25,slope:0,pitch:-360}).difficulty,1);
 });
 
-test("edges: a vehicle falls when half its wheel positions are off, with a D6 hazard for each before that",()=>{
+test("edges: a vehicle falls when more than half its wheel positions are off, with a D6 hazard for each before that",()=>{
   assert.deepEqual([wheelPositions("car"),wheelPositions("cycle"),wheelPositions("trike")],[4,2,3]);
+  // A car needs three over (Sacha's ruling of 2026-12-25): the first two each bring a hazard.
   assert.deepEqual(edgeDeparture({family:"car",off:1,speed:30}),{positions:4,falls:false,hazards:1,hazardDifficulty:6,stuckCheck:false});
-  // Falling ends the hazards: two positions off at once, or the second after the first, add none.
-  assert.deepEqual(edgeDeparture({family:"car",off:2,speed:30}),{positions:4,falls:true,hazards:0,hazardDifficulty:6,stuckCheck:false});
-  assert.equal(edgeDeparture({family:"car",off:2,before:1,speed:30}).hazards,0);
+  assert.deepEqual(edgeDeparture({family:"car",off:2,speed:30}),{positions:4,falls:false,hazards:2,hazardDifficulty:6,stuckCheck:false});
+  assert.deepEqual(edgeDeparture({family:"car",off:2,before:1,speed:30}),{positions:4,falls:false,hazards:1,hazardDifficulty:6,stuckCheck:false});
+  // Falling ends the hazards, however many positions went off in that move.
+  assert.deepEqual(edgeDeparture({family:"car",off:3,before:2,speed:30}),{positions:4,falls:true,hazards:0,hazardDifficulty:6,stuckCheck:false});
+  assert.equal(edgeDeparture({family:"car",off:4,speed:30}).hazards,0);
   // A position already off is not counted again.
-  assert.equal(edgeDeparture({family:"car",off:1,before:1,speed:30}).hazards,0);
-  assert.throws(()=>edgeDeparture({family:"car",off:1,before:5,speed:30}),/already off/);
+  assert.equal(edgeDeparture({family:"car",off:2,before:2,speed:30}).hazards,0);
+  // A trike falls with its second position.
   assert.deepEqual(edgeDeparture({family:"trike",off:1,speed:30}),{positions:3,falls:false,hazards:1,hazardDifficulty:6,stuckCheck:false});
   assert.equal(edgeDeparture({family:"trike",off:2,speed:30}).falls,true);
-  // A cycle has only two positions: no hazard, and it falls with the first.
-  assert.deepEqual(edgeDeparture({family:"cycle",off:1,speed:30}),{positions:2,falls:true,hazards:0,hazardDifficulty:6,stuckCheck:false});
+  // A cycle has only two positions: it falls when both are off, and takes no hazard for the first.
+  assert.deepEqual(edgeDeparture({family:"cycle",off:1,speed:30}),{positions:2,falls:false,hazards:0,hazardDifficulty:6,stuckCheck:false});
+  assert.deepEqual(edgeDeparture({family:"cycle",off:2,speed:30}),{positions:2,falls:true,hazards:0,hazardDifficulty:6,stuckCheck:false});
   assert.equal(edgeDeparture({family:"car",off:0,speed:30}).hazards,0);
   // Creeping over at 2.5 mph: an even chance of stopping on the edge. At 5 mph it falls.
-  assert.equal(edgeDeparture({family:"car",off:2,speed:2.5}).stuckCheck,true);
-  assert.equal(edgeDeparture({family:"car",off:2,speed:5}).stuckCheck,false);
-  assert.equal(edgeDeparture({family:"car",off:1,speed:2.5}).stuckCheck,false);
+  assert.equal(edgeDeparture({family:"car",off:3,speed:2.5}).stuckCheck,true);
+  assert.equal(edgeDeparture({family:"car",off:3,speed:5}).stuckCheck,false);
+  assert.equal(edgeDeparture({family:"car",off:2,speed:2.5}).stuckCheck,false);
   assert.throws(()=>edgeDeparture({family:"car",off:5,speed:30}),/Wheel positions/);
+  assert.throws(()=>edgeDeparture({family:"car",off:1,before:5,speed:30}),/already off/);
   assert.throws(()=>wheelPositions("boat"),/vehicle family/);
 });
 

@@ -2293,9 +2293,9 @@ What the pages give, in our words:
   taken in the air, and 1 less with heavy-duty shocks. Past 45 degrees of
   difference the vehicle lands on its leading side; past 60 it goes over onto
   its top.
-- **Edges (p. 150).** A vehicle falls in the phase that half its wheel
-  positions are off the edge. One with more than two positions takes a D6
-  hazard for each position that goes off before that. At 2.5 mph it has an
+- **Edges (p. 150).** A vehicle falls in the phase that more than half its
+  wheel positions are off the edge (Sacha's ruling, below). One with more than
+  two positions takes a D6 hazard for each position that goes off before that. At 2.5 mph it has an
   even chance of stopping on the edge.
 - **Long ramps (p. 154).** A vehicle on a ramp for more than five phases gains
   or loses the chart's speed at the start of its 6th phase, its 11th, and so on.
@@ -2310,8 +2310,13 @@ Readings taken where the page leaves a choice (ours, for Sacha to confirm):
    30 degrees down.
 3. A vehicle with no forward speed does not rotate. The falling diagram says
    so for a car dropped from a cable.
-4. A vehicle falls when half its wheel positions are off. The page says this
-   twice and "more than half" once.
+4. **Ruled by Sacha, 2026-12-25: more than half.** The page says "half" twice
+   and "more than half" once; the first build took half. A car falls with its
+   third wheel position off and takes a D6 hazard for each of the first two. A
+   trike has three positions, so it falls with its second, after one hazard,
+   as it did under "half". A cycle has two, so it falls when both are off; the
+   page gives hazards only to vehicles with more than two wheels, so the first
+   brings none. Neither leaves a choice.
 5. Heavy-duty shocks take their 10 mph off only when the vehicle lands on its
    wheels, and the hazard never goes below 0.
 6. Each odd point of wheel damage goes to a position picked at random, and two
