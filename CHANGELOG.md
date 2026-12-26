@@ -93,6 +93,11 @@
   and as a pulse laser. It needs the Compendium allowed in the world. With one
   tube left a shot draws 2 power units instead of 3, in every version, as
   Sacha ruled on 2026-12-25.
+- Spike plates (Compendium, 1990, p. 80): a one-use plate dropped straight
+  down from the underbody. Every tire of another vehicle that touches it
+  takes two dice, or one die for solid and plastic-core tires, and the plate
+  stays where it lies. A dummy plate that harms nothing is sold too. Both
+  need the Compendium allowed in the world.
 - Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
   boxes with their own damage points, which a vehicle fire does not burn.
 - Remove the unfinished campaign command modules behind the retired "Campaign

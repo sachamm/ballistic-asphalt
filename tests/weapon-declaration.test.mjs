@@ -17,7 +17,7 @@ test("every catalogue vehicle weapon falls under its heading (Classic pp. 55-56,
       ...["rocket","mediumRocket","lightRocket","miniRocket"].flatMap(key=>[1,2,3].map(size=>`${key}Magazine${size}`))],
     laser:["lightLaser","mediumLaser","laser","heavyLaser","infraredLightLaser","infraredMediumLaser","infraredLaser","infraredHeavyLaser","xrayLaser","heavyXrayLaser","targetingLaser","pulseLightLaser","pulseMediumLaser","pulseLaser","pulseHeavyLaser","pulseXrayLaser","pulseHeavyXrayLaser","twinLaser","infraredTwinLaser","pulseTwinLaser","pulseInfraredLightLaser","pulseInfraredMediumLaser","pulseInfraredLaser","pulseInfraredHeavyLaser","pulseInfraredTwinLaser"],
     flamethrower:["flame","heavyFlame","lightFlame"],
-    droppedSolid:["mine","improvedMine","remoteMine","dualMine","remoteImprovedMine","dualImprovedMine","spikes","chaff","heavyChaff","dartDischarger","mineProximityFuse","improvedMineProximityFuse"],
+    droppedSolid:["mine","improvedMine","remoteMine","dualMine","remoteImprovedMine","dualImprovedMine","spikes","chaff","heavyChaff","spikePlate","fakeSpikePlate","dartDischarger","mineProximityFuse","improvedMineProximityFuse"],
     droppedLiquid:["oil","burningOil","heavyOil","heavyBurningOil","iceDropper","heavyIceDropper","oilDischarger","burningOilDischarger","iceDischarger"],
     droppedGas:["paint","smoke","tearGasSmoke","heavyPaint","heavySmoke","cloudBomb","smokeStreamer","tearGasStreamer","paintStreamer","flameCloud","heavyFlameCloud","flameStreamer","flameCloudDischarger","paintDischarger","glowPaintDischarger","smokeDischarger","tearGasDischarger"]
   };

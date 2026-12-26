@@ -12470,6 +12470,48 @@ Saved worlds are unchanged: four new catalogue entries and one new optional flag
 Sacha's ruling, December 25, 2026: where the point-defense charge halves a number, the half rounds up. How it
 treats armor is not yet answered, so the charge is not built.
 
+## Spike plates (Compendium, second edition, 1990, p. 80; issue #27)
+
+Read from the page image. A plate of spikes carried under a vehicle and dropped once.
+
+| Key | Our name | Price | Weight | Spaces | DP | Page |
+| --- | --- | --- | --- | --- | --- | --- |
+| `spikePlate` | Underbody spike plate | $200 | 50 lb | 1 | 4 | 80 |
+| `fakeSpikePlate` | Dummy underbody spike plate | $50 | 10 lb | 1 | 1 | 80 |
+
+- **Dropping it** is a firing action. The plate is a half-inch square counter centred under the vehicle that drops
+  it (`aimDrop` in `module/services/gameplay.mjs`). That vehicle is not harmed by it as it drives off.
+- **Touching it.** If any part of another vehicle's counter touches the plate, every tire takes two dice, or one
+  die if the tires are solid or plastic-core. No die is rolled to see whether the spikes strike, and only a touch
+  counts, not a near pass (`zoneEffect`, `zoneProximity`, `spikePlate` in `module/rules/hazards.mjs`).
+- **It stays.** Being driven over does not use it up or damage it.
+- **The dummy** looks the same on the map and does nothing to tires.
+- **Where it fits.** On the underbody only, and not under a cycle, a light trike, a reversed trike or a subcompact
+  (`construction` in `module/rules/construction.mjs`).
+- Both need the Compendium allowed in the world.
+
+**How it is stored.** A plate is a spike field with its own load (`plate` or `fakePlate`), so it is declared with
+the dropped weapons, cannot go on a tripod and lies hidden when it lands wholly in water, as tire spikes do. Each
+is a one-use item, replaced rather than reloaded, like a single rocket.
+
+**Readings, for Sacha to confirm.**
+- The dropping vehicle is spared by the same record that spares a spike layer from its own drop. The page's one
+  exception, being rammed onto its own plate, is not modelled apart from that: a vehicle that leaves its plate and
+  later comes back onto it, by its own driving or by being pushed, is struck like any other.
+- Racing slicks take double damage from a plate, as they do from tire spikes. The page does not say.
+- Solid and plastic-core truck tires take nothing from a plate, as p. 61 says of spikes.
+- A person on foot is not harmed by a plate: the page speaks only of tires. (Tire spikes can injure a walker.)
+- A plate cannot be shot away or cleared. The page gives no way to remove one.
+- The contact report names a "spike plate" for both, so a dummy is known for what it is once someone drives over
+  it and nothing happens. Its load is kept on the map's record, which every client receives; it is hidden from
+  view, not secret.
+
+**Not entered.** The large plate and its dummy (6 DP, $350, 100 lb; dummy $75): the page allows them only on buses
+and on semitrailers longer than 20 feet, and its 1 by 1/2 inch counter waits for those vehicles (#28).
+
+Saved worlds are unchanged: two new catalogue entries and two new values of a field's existing `load`. Tests:
+`tests/spike-plate.test.mjs`.
+
 ## The driver's seat side (Classic 2014 pp. 25 and 50-51; issue #34)
 
 Read from the page images. Page 51: each vehicle has one driver, who sits on the right or the left, and the player
