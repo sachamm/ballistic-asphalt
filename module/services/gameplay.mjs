@@ -2432,7 +2432,7 @@ function vehicleHitPlan(inputs,hit,rolls) {
   const exposure=openDoorDamage(onward,{open:inputs.open,area:hit.burst,dice:rolls.door??6});
   const armor=penetrateArmor({amount:exposure.armor,plastic:inputs.faces[side].plastic,metal:inputs.faces[side].metal,...rules,fireproofLess:fireproofLessFor(hit,inputs.armorType)});
   // Penetration, before any damage scaling or direct hits through an opening.
-  const breached=inputs.crewSeal&&armor.remaining>0&&!inputs.bypassed?.includes(side);
+  const entryPenetrated=armor.remaining>0&&!inputs.bypassed?.includes(side);
   armor.remaining+=exposure.direct;
   // A blast that leaves only a share for the parts inside (`partScale`; the close-defense charge, Compendium 1990 p. 85).
   if(hit.partScale)armor.remaining=blastPartDamage(armor.remaining,hit.partScale);
@@ -2451,6 +2451,8 @@ function vehicleHitPlan(inputs,hit,rolls) {
   for(const event of result.events)if(event.id.startsWith("crew:")&&event.received>0&&personal[event.id.slice(5)]){const gear=inputs.gear[event.id.slice(5)],dice=personal[event.id.slice(5)];shields[event.id]=personalInterception({amount:event.received,kitDP:gear.kit??0,kitDie:dice.kit,kitOn:gear.kitOn??1,jacketDP:gear.jacket??0,jacketDie:dice.jacket??6,vestDP:gear.vest??0,vestDie:dice.vest}).total;}
   if(Object.keys(shields).length)result=interior(shields);
   const far=!hit.turret&&result.remaining?penetrateArmor({amount:result.remaining,plastic:inputs.faces[opposite].plastic,metal:inputs.faces[opposite].metal,...rules}):null;
+  // A shot entering through an opening may still pierce armor on its way out.
+  const breached=inputs.crewSeal&&(entryPenetrated||(far?.remaining>0&&!inputs.bypassed?.includes(opposite)));
   const items=[],crew=[];
   // `value` is the part's DP with its component armor; the armor is lost first.
   const record=(id,value)=>{const info=inputs.items[id],rockets=info?.pod?{rockets:info.rockets}:{},insulated=info?.insulated===true,armor=!insulated&&Number.isSafeInteger(info?.armor)&&info.armor>0?Math.min(info.armor,value):0,from={durability:insulated?value/2:value-armor,...rockets,...(armor?{armor}:{})};return {id,from,to:{...from},insulated};};

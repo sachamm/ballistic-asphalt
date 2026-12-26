@@ -216,11 +216,12 @@ trike or oversized crew section. Cargo copies do nothing.
 
 The seal protects the interior against minor radiation and contamination from
 outside. An open door, missing escape hatch, open sunroof or lowered top interrupts protection. Penetration
-of the crew section breaks the seal even if no damage reaches the fitting.
+of the crew section on entry or exit breaks the seal even if no damage reaches the fitting.
 Using up the last armor point without excess leaves it intact. Damage through
 an opening alone and a hit in a separate truck bed do not puncture the seal.
-We group the hardware with interior cargo for damage and include it in an
-inside blast. At zero DP it cannot protect anyone.
+We group the fitting with interior cargo for damage. An inside blast reaches
+the installed seal and spares stored inside. It misses spares on a rack, in a
+roof carrier or on the road. At zero DP the fitting cannot protect anyone.
 
 The GM records elapsed whole minutes for each interval with the same occupants
 and conditions. The filter handles breathable outside air. We treat toxic gas,
