@@ -3,7 +3,7 @@
 // plastique, shaped plastique, detonators, plunger and contact wire.
 import {
   LIMPET_MINE_KIND,PLASTIQUE_KIND,EMPLACE_MAX_REACH,
-  limpetMineItem,plastiqueItem,personalExplosiveItem,
+  limpetMineItem,limpetProfile,plastiqueItem,personalExplosiveItem,
   plastiqueQuarters,plastiqueShaped,plastiqueBlastPoints,
   plastiqueBlastRadius,blastDiceCount,plastiqueTargetDamage,
   cutPlastiquePlan,validateExplosiveDelay,
@@ -217,6 +217,7 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
     `emplacement of ${item.name}`
   );
 
+  const lp=isLimpet?limpetProfile(item):null;
   const charge={
     id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,
     actor:actor.uuid,
@@ -225,6 +226,7 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
     ...levelRecord(token),
     kind:item.system.kind,
     name:item.name,
+    ...(lp?{limpetVariant:lp.variant,directFormula:lp.directFormula,directBonus:lp.directBonus,fireModifier:lp.fireModifier,burnDuration:lp.burnDuration}:{}),
     shaped:isLimpet?false:plastiqueShaped(item),
     bp:isLimpet?0:plastiqueBlastPoints(item),
     trigger,
@@ -247,18 +249,20 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
 async function detonateLimpet(charge,scene,state,deps,point,coverOrigin,attachedToken,isEdge) {
   const breachLimits=recordedBlastCover(scene,charge);
   const levels=blastLevels(charge.level),segments=obstacles(scene,deps.tokenPose,null,levels,breachLimits),aboard=aboardUuids(scene,state);
-  const blastRoll=recordedBlastRoll(scene,charge)??await deps.roll("1d6"),directRoll=attachedToken?.actor?await deps.roll("1d6"):null;
+  const directFormula=charge.directFormula??"1d6",directBonus=charge.directBonus??1;
+  const fireFields=(charge.fireModifier??0)>0?{fireModifier:charge.fireModifier,burnDuration:charge.burnDuration??0}:{};
+  const blastRoll=recordedBlastRoll(scene,charge)??await deps.roll("1d6"),directRoll=attachedToken?.actor?await deps.roll(directFormula):null;
   const hits=[],reports=[],struck=new Set(),profile=GRENADE_BLASTS.fragmentation;
 
   if(attachedToken?.actor) {
-    const vehicle=attachedToken.actor,amount=directRoll.total+1;
+    const vehicle=attachedToken.actor,amount=directRoll.total+directBonus;
     struck.add(vehicle.uuid);
     const targetWeapon=activeDirectWeapon(vehicle,charge.targetItemId);
     if(targetWeapon) {
-      hits.push({actorUuid:vehicle.uuid,directItemId:targetWeapon.id,side:charge.side,amount,dice:directRoll.dice,burst:true,controlAmount:amount,travelHeading:travelHeadingOf(attachedToken,vehicle.system.speed),cause:"limpet mine on weapon port"});
+      hits.push({actorUuid:vehicle.uuid,directItemId:targetWeapon.id,side:charge.side,amount,dice:directRoll.dice,burst:true,controlAmount:amount,...fireFields,travelHeading:travelHeadingOf(attachedToken,vehicle.system.speed),cause:"limpet mine on weapon port"});
       reports.push(`${vehicle.name}, ${targetWeapon.name} (direct): ${amount} queued`);
     } else {
-      hits.push({actorUuid:vehicle.uuid,side:charge.side,amount,dice:directRoll.dice,burst:true,controlAmount:amount,travelHeading:travelHeadingOf(attachedToken,vehicle.system.speed),cause:"limpet mine"});
+      hits.push({actorUuid:vehicle.uuid,side:charge.side,amount,dice:directRoll.dice,burst:true,controlAmount:amount,...fireFields,travelHeading:travelHeadingOf(attachedToken,vehicle.system.speed),cause:"limpet mine"});
       reports.push(`${vehicle.name}, ${charge.side} armor: ${amount} queued`);
     }
   }
@@ -298,7 +302,7 @@ async function detonateLimpet(charge,scene,state,deps,point,coverOrigin,attached
         hits.push({actorUuid:actor.uuid,side,tire:index,wheelDamage:true,amount:tireDamage,dice:blastRoll.dice,burst:true,controlAmount:0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"limpet mine blast"});
         reports.push(`${actor.name}, tire ${index+1}: ${tireDamage} queued`);
       }
-      hits.push({actorUuid:actor.uuid,side,amount,dice:blastRoll.dice,burst:true,controlAmount:total,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"limpet mine blast"});
+      hits.push({actorUuid:actor.uuid,side,amount,dice:blastRoll.dice,burst:true,controlAmount:total,...fireFields,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"limpet mine blast"});
       reports.push(`${actor.name}, ${side}: ${amount} queued`);
     }
   }
@@ -312,8 +316,10 @@ async function detonateLimpet(charge,scene,state,deps,point,coverOrigin,attached
     hits.push(...fallen);
     reports.push(`${target.name}: ${collapse.dice.reduce((a,b)=>a+b,0)} collapse damage queued for ${fallen.length} inside, vehicles hit on top, ${debris}`);
   }
-  const directText=directRoll?`, direct 1d6+1 [${directRoll.dice.join(", ")}] = ${directRoll.total+1}`:"";
-  return {hits,report:`${charge.name}: burst 1d6 [${blastRoll.dice.join(", ")}] = ${blastRoll.total}${directText}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
+  const directExpr=directBonus?`${directFormula}+${directBonus}`:directFormula;
+  const directText=directRoll?`, direct ${directExpr} [${directRoll.dice.join(", ")}] = ${directRoll.total+directBonus}`:"";
+  const fireText=(charge.fireModifier??0)>0?` (fire modifier ${charge.fireModifier}, burn duration ${charge.burnDuration??0})`:"";
+  return {hits,report:`${charge.name}: burst 1d6 [${blastRoll.dice.join(", ")}] = ${blastRoll.total}${directText}${fireText}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
 }
 
 async function detonatePlastique(charge,scene,state,deps,point,coverOrigin,attachedToken,isEdge) {

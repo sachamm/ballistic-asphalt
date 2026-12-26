@@ -48,6 +48,7 @@ import {recordCrewAction} from "./linked-deployments.mjs";
 import {collapseHits,scatterCollapse} from "./building-collapse.mjs";
 import {blastFixedObstacles,recordedBlastRoll,recordedBlastPosition,recordedBlastCover} from "./grenade-obstacles.mjs";
 import {grenadeItemRefusal,occupiedVehicleRefusal,vehicleThrowRefusal,vehicleTimerRefusal} from "../rules/grenade-readiness.mjs";
+import {limpetMineItem,limpetProfile} from "../rules/personal-explosives.mjs";
 import {fieldReachesLevel,fieldLevelData,blastLevels,levelsMeet} from "../rules/field-levels.mjs";
 import {grenadeSource,noteQueued} from "./fight-record.mjs";
 import {levelOf} from "./evening-out.mjs";
@@ -126,7 +127,8 @@ export async function throwGrenade(actor,payload,state,user,deps) {
   if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))return throwFromVehicle(actor,payload,state,user,deps);
   const {checked:item,token,scene,origin,target,placed,modifiers,lit}=await aimOnFoot(actor,payload,state,user,deps,()=>ready(actor,payload.itemId));
   const schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse:item.system.grenadeFuse??"timer",placed});
-  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,...levelRecord(token),type:item.system.grenadeType,fuse:item.system.grenadeFuse??"timer",origin,target,placed,modifiers,...schedule,status:"flying"};
+  const lp=limpetMineItem(item)?limpetProfile(item):null;
+  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,...levelRecord(token),type:item.system.grenadeType,fuse:item.system.grenadeFuse??"timer",...(lp?.fireModifier?{fireModifier:lp.fireModifier,burnDuration:lp.burnDuration}:{}),origin,target,placed,modifiers,...schedule,status:"flying"};
   await spendGrenade(actor,item,`${state.id}:${state.turn}`,{"system.pedestrian.pace":"stationary"});
   state.grenades=[...(state.grenades??[]),grenade];await saveFlight(()=>deps.saveEncounter(state),actor.name,`${item.name} was thrown`);
   const reports=await resolveGrenades(state,deps);await saveFlight(()=>deps.saveEncounter(state),actor.name,`${item.name} was ${placed?"placed":"thrown"}`,"what it did next");
@@ -198,7 +200,8 @@ async function aimFromVehicle(actor,payload,state,user,deps,check) {
 async function throwFromVehicle(actor,payload,state,user,deps) {
   const {checked:item,carrier,token,scene,origin,target,plan,modifiers,airborne,lit}=await aimFromVehicle(actor,payload,state,user,deps,()=>ready(actor,payload.itemId));
   const fuse=item.system.grenadeFuse??"timer",schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse,placed:false});
-  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,vehicle:carrier.uuid,fromVehicle:true,scene:scene.id,...levelRecord(token),type:item.system.grenadeType,fuse,origin,target,placed:false,modifiers,...schedule,status:"flying"};
+  const lp=limpetMineItem(item)?limpetProfile(item):null;
+  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,vehicle:carrier.uuid,fromVehicle:true,scene:scene.id,...levelRecord(token),type:item.system.grenadeType,fuse,...(lp?.fireModifier?{fireModifier:lp.fireModifier,burnDuration:lp.burnDuration}:{}),origin,target,placed:false,modifiers,...schedule,status:"flying"};
   await spendGrenade(actor,item,`${state.id}:${state.turn}`);
   state.grenades=[...(state.grenades??[]),grenade];await saveFlight(()=>deps.saveEncounter(state),actor.name,`${item.name} was thrown`);
   return `${actor.name}: ${item.name} thrown from ${carrier.name}${plan.moving?" (moving vehicle -2)":""}${airborne?" (airborne -2)":""}${grenadeLightNote(lit)}; landing roll in five phases; ${fuse==="impact"?"impact fuse":`${item.system.grenadeDelay??1}-second timer`}.`;
@@ -409,7 +412,7 @@ async function blast(grenade,scene,state,deps) {
       if(tire.missing||own&&grenade.mount!=="underbody"||Math.hypot(tirePoint(shape.pose,tire.corner,shape.length,shape.width).x-point.x,tirePoint(shape.pose,tire.corner,shape.length,shape.width).y-point.y,feet?((grenade.elevation??0)+feet-counterElevation(token))/FEET_PER_INCH:0)>radius+1e-8)continue;
       const tireDamage=grenadeBlastDamage(grenade.type,damage.total,"tire");if(!tireDamage)continue;total+=tireDamage;hits.push({actorUuid:actor.uuid,side,tire:index,wheelDamage:true,amount:tireDamage,dice:damage.dice,burst:true,controlAmount:0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, tire ${index+1}: ${tireDamage} queued`);
     }
-    hits.push({actorUuid:actor.uuid,side,amount,dice:damage.dice,burst:true,...(partScale<1?{partScale}:{}),controlAmount:total,fireModifier:profile.fireModifier??0,burnDuration:profile.burnDuration??0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, ${side}: ${amount} queued`);
+    hits.push({actorUuid:actor.uuid,side,amount,dice:damage.dice,burst:true,...(partScale<1?{partScale}:{}),controlAmount:total,fireModifier:grenade.fireModifier??profile.fireModifier??0,burnDuration:grenade.burnDuration??profile.burnDuration??0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, ${side}: ${amount} queued`);
   }
   // DP-rated fixed obstacles in reach take structural damage now (issue #18). It is a world write before any hit is
   // queued; a retry finds the blast recorded on the obstacle and keeps its roll.
@@ -661,7 +664,7 @@ async function detonateInside(grenade,scene,state,deps) {
   }
   hits.push({actorUuid:carrier.uuid,interior:true,amount:damage.total,dice:damage.dice,cause});reports.push(`${carrier.name}: ${damage.total} to every interior component queued`);
   state.pending.push(...hits);grenade.blastRoll=damage.total;
-  const fire=GRENADE_BLASTS[grenade.type].fireModifier?"; GM resolves any fire":"";
+  const fire=(grenade.fireModifier??GRENADE_BLASTS[grenade.type].fireModifier)?"; GM resolves any fire":"";
   return `${grenade.type} grenade went off inside ${carrier.name}: 1d6 [${damage.dice.join(", ")}] = ${damage.total}; ${reports.join("; ")}${fire}.`;
 }
 async function detonate(grenade,scene,state,deps) {

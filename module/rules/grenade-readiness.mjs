@@ -15,6 +15,7 @@ import {personalCarryLimit} from "./personal-armor.mjs";
 import {launcherSpare,personalLauncherItem,personalLauncherLimits,personalLauncherRounds} from "./personal-grenade-launcher.mjs";
 import {tripodLauncherItem,tripodLauncherMagazineItem} from "./personal-tripods.mjs";
 import {personalFiringVehicles} from "./personal-readiness.mjs";
+import {limpetMineItem,limpetThrowable} from "./personal-explosives.mjs";
 
 // Concussion, flash, tear gas and foam (#19 slices 1 to 4) are applied automatically.
 export const GRENADE_PAYLOADS=Object.freeze(["smoke","paint","burningOil","inert",...HAND_GRENADE_BLASTS,"concussion","flash","irritant","foam"]);
@@ -43,6 +44,7 @@ export const operationBlocksDriving=system=>Boolean(system?.personalOperation?.e
 // that can be thrown or have its timer set.
 export function grenadeItemRefusal(item) {
   const data=item?.system;
+  if(limpetMineItem(item)&&!limpetThrowable(item))return "Heavy limpet mines must be emplaced by hand and cannot be thrown as grenades.";
   if(!["personalGrenade","personalLimpetMine"].includes(data?.kind)||!GRENADE_PAYLOADS.includes(data.grenadeType)||data.storedIn||data.charges.value!==1||data.durability.value<=0||(data.quantity??1)!==1)return "Choose an available individual retrieved grenade with a supported payload.";
   return null;
 }
