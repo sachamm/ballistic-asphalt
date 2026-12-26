@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A paid grenade load for a vehicle launcher is now listed in the service
+  record with its weapon and as succeeded. It was shown as "failed", with no
+  weapon name.
+
 - A cycle that stops with nobody able to hold it up now falls over. Someone
   beside it can pick it up and restart it in 30 seconds (Classic p. 45),
   unless it rolled or is too damaged to ride.
