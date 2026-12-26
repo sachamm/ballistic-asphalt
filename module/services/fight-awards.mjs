@@ -11,7 +11,7 @@ import {changeReports} from "./fight-record.mjs";
 import {readEncounter} from "./encounter-store.mjs";
 
 const lookup=uuid=>{try{return foundry.utils.fromUuidSync(uuid)??null;}catch{return null;}};
-const recorded=(actor,fight)=>(actor.system.campaign?.log??[]).some(entry=>entry?.action==="fightAward"&&entry.fight===fight);
+const recorded=(actor,fight)=>(actor.system.campaign?.log??[]).some(entry=>entry?.fight===fight);
 const signed=value=>value<0?String(value):`+${value}`;
 
 /** The finished fights whose awards are still to be recorded, oldest first. */
