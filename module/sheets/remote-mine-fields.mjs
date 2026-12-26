@@ -12,6 +12,6 @@ export function remoteMineFields(vehicle,state={}) {
     if(isBeaconField(data)&&!beaconSwitchedOff(data))return [];
     // Position and counter id tell apart fields laid in the same turn.
     const scale=scene.grid.size*15/scene.grid.distance,x=(drawing.x+(drawing.shape?.width??0)/2)/scale,y=(drawing.y+(drawing.shape?.height??0)/2)/scale;
-    return [{id:drawing.id,label:`${isBeaconField(data)?"Beacon mines, switched off":`${data.kind==="improvedMine"?"Improved mines":"Mines"}, ${data.trigger==="dual"?"remote or contact":"remote only"}`}, laid turn ${data.created}, at (${x.toFixed(2)}, ${y.toFixed(2)}) in [${drawing.id}]`}];
+    return [{id:drawing.id,...(isBeaconField(data)?{beacon:true}:{}),label:`${isBeaconField(data)?"Beacon mines, switched off":`${data.kind==="improvedMine"?"Improved mines":"Mines"}, ${data.trigger==="dual"?"remote or contact":"remote only"}`}, laid turn ${data.created}, at (${x.toFixed(2)}, ${y.toFixed(2)}) in [${drawing.id}]`}];
   });
 }

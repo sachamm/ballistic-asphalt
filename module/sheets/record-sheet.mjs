@@ -127,6 +127,8 @@ import {freeTimer,timerText} from "../rules/weapon-timer.mjs";
 import {autopilotRefusal,pilotPenalty,pilotPackage,PILOT_SOFTWARE} from "../rules/autopilot.mjs";
 import {operationalItems} from "../services/equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {guidanceOperator} from "../services/remote-guidance.mjs";
+import {carriedRadio,guidanceSet,operatorCounter} from "../rules/radio-control.mjs";
 import {remoteMineFields} from "./remote-mine-fields.mjs";
 
 import {burstSpecification} from "../rules/weapon-effects.mjs";
@@ -568,6 +570,10 @@ function recordSheet(Base) {
             ...(onVehicle?{targetVehicleUuid:targeted.uuid,side:this._input("explosiveFacing")||"front",...(weaponId?{targetItemId:weaponId}:{})}:{...(Number.isFinite(rawX)?{x:rawX}:{}),...(Number.isFinite(rawY)?{y:rawY}:{})})
           });
         },
+        radioSignal: function(event,target) {
+          const {chargeId,vehicleId,fieldId,itemId,vehicleToken}=target.dataset;
+          return this._command("radioSignal",{chargeId,vehicleId,fieldId,itemId,vehicleToken});
+        },
         triggerPlunger: function(event,target) {return this._command("triggerPlunger",{chargeId:target.dataset.chargeId});},
         emplaceLimpetBeacon(event,target){const t=game.user.targets.first()?.document?.actor;return this._command("emplaceLimpetBeacon",{itemId:target.dataset.itemId,targetVehicleUuid:t?.type==="vehicle"?t.uuid:undefined,side:this._input("explosiveFacing")||"front",active:target.dataset.active!=="false"});},
         toggleLimpetBeacon(event,target){return this._command("toggleLimpetBeacon",{beaconId:target.dataset.beaconId});},
@@ -744,6 +750,10 @@ function recordSheet(Base) {
         setAtadRange: function(event,target) {return this._command("setAtadRange",{itemId:target.dataset.itemId,person:this._input("firer"),range:rangeEntered(target)});},
         setIffCode: function(event,target) {return this._command("setIffCode",{itemId:target.dataset.itemId,code:target.closest("li").querySelector("[data-iff-code]")?.value??""});},
         douseBattery: function(event,target) {return this._command("douseBattery",{itemId:target.dataset.itemId});},
+        pairGuidance: function(event,target) {
+          const {senderId="",operatorId=""}=target.dataset;
+          return this._command("pairGuidance",{senderId,operatorId});
+        },
         programAutopilot: function(event,target) {
           return this._command("programAutopilot",target.dataset.stop?{engaged:false}:{
             route:this._input("pilotRoute"),positionFix:this._checked("positionFix"),
@@ -1738,6 +1748,7 @@ function recordSheet(Base) {
     // movement explanations, so re-render when an update changes them.
     // Malformed crew data yields no driver; the service reports it when a command is sent.
     _assignedDriver() {
+      if(this.document?.system?.guidance?.senderId)return guidanceOperator(this.document,encounter());
       try{const id=controllerId(this.document?.system);return id?game.actors?.get(id)??null:null;}
       catch{return null;}
     }
@@ -1761,7 +1772,7 @@ function recordSheet(Base) {
       if(document?.documentName!=="Actor"||this._rulesSupported===false)return null;
       let phaseEndWaiting=false;try{phaseEndWaiting=Boolean(state?.active)&&phaseEndInProgress(state);}catch{phaseEndWaiting=true;}
       const gm=game.user.isGM,snapshot=gm?null:this._sceneTargetState();
-      const view=phaseStatusContext({sheetId:this.id,state,record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm,phaseEndWaiting,driverOf:actor=>game.actors?.get(controllerId(actor.system)),...(gm?{}:{nameOf:actor=>participantLabel(actor,snapshot)})});
+      const view=phaseStatusContext({sheetId:this.id,state,record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm,phaseEndWaiting,driverOf:actor=>actor.system.guidance?.senderId?guidanceOperator(actor,state):game.actors?.get(controllerId(actor.system)),...(gm?{}:{nameOf:actor=>participantLabel(actor,snapshot)})});
       this._phaseStatusSignature=phaseStatusSignature(view);
       return view;
     }
@@ -2411,6 +2422,7 @@ function recordSheet(Base) {
         bombs,hasLiveBomb:bombs.some(bomb=>bomb.live),
         bumpers:vehicle&&this._rulesSupported&&inspector?bumperRows(document):[],
         responseLinks:vehicle&&inspector?responseRows(document):[],
+        guidance:vehicle&&inspector&&this._rulesSupported?guidanceView(document,state):null,
         autopilot:vehicle&&inspector?autopilotView(document,state):null,
         targeting:vehicle&&inspector?targetingView(document):null,softwareRows:vehicle&&inspector?softwareRows(document,state):[],surgeRows:vehicle&&inspector?document.items.contents.filter(surgeHeld).map(item=>({name:item.name,points:item.system.surgeHeld})):[],computerGunnerRows:vehicle&&inspector?computerGunnerRows(document,state):[],
         gunnerTurrets:vehicle&&inspector?document.items?.filter(item=>item.system.kind==="turret"&&item.system.manned===true&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,gunner:game.actors.get((document.system.crew??[]).find(member=>member.role==="gunner"&&member.actorId===item.system.assignedCrew)?.actorId)?.name??"No gunner",people:[{value:"",label:"No gunner",selected:!item.system.assignedCrew},...(document.system.crew??[]).filter(member=>member.role==="gunner").map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))]}))??[]:[],
@@ -2485,8 +2497,10 @@ function recordSheet(Base) {
         insideGrenades,liveGrenades,hasGrenades:document.type==="driver"&&(insideGrenades.length>0||liveGrenades.length>0||document.items.some(item=>["personalGrenade",LIMPET_MINE_KIND,"personalGrenadeLauncher"].includes(item.system.kind)||tripodLauncherItem(item)||Boolean(attachedRifleGrenade(item)))),
         hasExplosives:document.type==="driver"&&document.items.some(item=>([LIMPET_MINE_KIND,LIMPET_BEACON_KIND,PLASTIQUE_KIND].includes(item.system.kind)&&(item.system.charges?.value??0)>0)||item.system.kind===PEDESTRIAN_DISCHARGER_KIND),
         limpetBeacons:state.active?(state.limpetBeacons??[]).filter(entry=>vehicle?entry.vehicleUuid===document.uuid:true).map(entry=>({id:entry.id,label:`${entry.vehicleName} (${entry.side} facing) · ${entry.active?"active (+2 guided, 4\" 2-in-6)":"switched off"}`,active:entry.active})):[],
+        radioChoices:document.type==="driver"&&state.active&&carriedRadio(document.items.contents,"radioSender")?radioChoices(document,state):[],
+        canFitRadio:document.type==="driver"&&Boolean(carriedRadio(document.items.contents,"radioDetonator")),
         wiredExplosives:document.type==="driver"&&state.active?(state.explosives??[]).filter(entry=>entry.trigger==="wired"&&entry.actor===document.uuid).map(entry=>({id:entry.id,label:`${entry.name} (${entry.wireLength}" wire)`})):[],
-        explosivePending:(state.explosives??[]).filter(entry=>entry.actor===document.uuid).map(entry=>entry.trigger==="wired"?`${entry.name}: wired (${entry.wireLength}" wire)`:`${entry.name}: ${entry.delay}-s timer (turn ${Math.floor(entry.detonatesAt/5)+1}, phase ${entry.detonatesAt%5+1})`).join("; "),
+        explosivePending:(state.explosives??[]).filter(entry=>entry.actor===document.uuid).map(entry=>entry.trigger==="radio"?entry.name+" (radio)":entry.trigger==="wired"?`${entry.name}: wired (${entry.wireLength}" wire)`:`${entry.name}: ${entry.delay}-s timer (turn ${Math.floor(entry.detonatesAt/5)+1}, phase ${entry.detonatesAt%5+1})`).join("; "),
         grenadePending:(state.grenades??[]).filter(grenade=>grenade.actor===document.uuid).map(grenade=>{if(grenade.heldBy===document.uuid)return `${grenade.type}: in hand; goes off at the end of this phase`;const lands=grenade.fuse==="timer"?Math.min(grenade.landsAt,grenade.detonatesAt):grenade.landsAt;return `${grenade.type}: ${grenade.status}; lands turn ${Math.floor(lands/5)+1}, phase ${lands%5+1}; ${grenade.fuse==="impact"?"impact fuse":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`;}).join("; "),
         hasPortableExtinguisher:document.type==="driver"&&document.items.some(item=>item.system.kind==="personalExtinguisher"),
         personalPending:document.system.personalOperation?.encounter?`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of ${document.system.personalOperation.kind==="portableKit"?(document.items.get(document.system.personalOperation.item)?.system.kind==="personalFieldRadio"?"changing the field radio":"changing the medical kit"):document.system.personalOperation.kind===SWIM_FINS_KIND?"changing swim fins":document.system.personalOperation.kind===GYRO_RELOAD_KIND?"reloading a gyroslugger":document.system.personalOperation.kind==="backpackStorage"?"backpack access":document.system.personalOperation.kind==="grenadeSetting"?"setting a grenade timer":document.system.personalOperation.kind==="grenadeBox"?"taking a grenade from cargo":document.system.personalOperation.kind==="ammoBoxMagazine"?"taking a magazine from cargo":"reloading"} remain; ${document.system.personalOperation.kind==="grenadeSetting"&&document.system.onFoot===false?"driving stays available, other actions are unavailable":"other actions are unavailable"}.`:null,
@@ -2831,6 +2845,45 @@ function engineModOptions(chosen,engine) {
   const allowed=worldPublications();
   return Object.keys(ENGINE_MODS).filter(value=>chosen.includes(value)||(engineTakesMod(engine,value)&&(!engineModSource(value)||allowed.has(engineModSource(value).publication)))).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:chosen.includes(value)}));
 }
+function guidanceView(car,state) {
+  const link=car.system.guidance,items=car.items.contents;
+  const receiver=guidanceSet(items,"guidanceReceiver"),console=guidanceSet(items,"guidanceSender");
+  if(!link?.senderId&&!receiver&&!console)return null;
+  const choices=[];
+  if(receiver&&!state.active)for(const sender of game.actors) {
+    if(sender===car||sender.type!=="vehicle"||!sender.testUserPermission(game.user,"OWNER")||
+      !guidanceSet(sender.items.contents,"guidanceSender"))continue;
+    for(const seat of sender.system.crew) {
+      const person=game.actors.get(seat.actorId);
+      if(person&&["driver","gunner"].includes(seat.role))choices.push({id:sender.id,person:person.id,label:sender.name+" / "+person.name});
+    }
+  }
+  const operator=link?.senderId&&guidanceOperator(car,state);
+  return {console:Boolean(console),receiver:Boolean(receiver),choices,linked:Boolean(link?.senderId),
+    operator:operator?.name,person:operator?.id,active:state.active};
+}
+
+function radioChoices(person,state) {
+  const scene=operatorCounter(person,state,game.actors)?.getActiveTokens?.(false,true)?.find(t=>!state.scene||state.scene===t.parent.id)?.parent;
+  if(!scene)return [];
+  const choices=(state.explosives??[]).filter(c=>c.scene===scene.id&&c.trigger==="radio"&&c.actor===person.uuid)
+    .map(c=>{
+      const target=scene.tokens.contents.find(t=>t.actor?.uuid===c.targetVehicleUuid&&t.actor);
+      const location=target?target.actor.name+" / "+c.side:
+        Number.isFinite(c.position?.x)&&Number.isFinite(c.position?.y)?c.position.x.toFixed(2)+", "+c.position.y.toFixed(2):"check placement";
+      return {chargeId:c.id,label:c.name+" at "+location};
+    });
+  for(const token of scene.tokens.contents) {
+    const car=token.actor;
+    if(car?.type!=="vehicle"||!car.testUserPermission(game.user,"OWNER"))continue;
+    const vehicleId=car.id;
+    for(const field of remoteMineFields(car,state))if(!field.beacon)choices.push({vehicleId,fieldId:field.id,label:car.name+" / "+field.label});
+    for(const [index,item] of car.items.contents.filter(rammingBomb).entries())
+      if(item.system.kind==="radioBomb"&&liveBomb(item))choices.push({vehicleId,vehicleToken:token.uuid,itemId:item.id,label:car.name+" / Ramming bomb "+(index+1)});
+  }
+  return choices;
+}
+
 function bumperRows(actor) {
   const items=actor.items.contents;
   return items.filter(bumperTrigger).map(({id,name,system})=>{

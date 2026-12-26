@@ -12,7 +12,7 @@ import {wallOpening} from "./wall-breaches.mjs";
 import {breachedBuilding} from "./buildings.mjs";
 
 export const BOMB_SOURCE={publication:"compendium-2e-1990",page:89};
-export const rammingBomb=item=>item?.type==="component"&&item.system.kind==="rammingBomb"&&
+export const rammingBomb=item=>item?.type==="component"&&["rammingBomb","radioBomb"].includes(item.system.kind)&&
   item.system.location!=="cargo"&&!item.system.dropped&&!item.system.onSidecar&&(item.system.quantity??1)===1;
 export const liveBomb=item=>rammingBomb(item)&&!item.system.bombSpent&&item.system.durability.value>0;
 

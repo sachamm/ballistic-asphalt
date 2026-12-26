@@ -26,6 +26,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   connectGunnerResponse: "Connect a computer gunner to the autopilot for immediate return fire",
   autopilot: "Program the route and speeds for computer driving",
   remoteIgnition: "Pair a transmitter and send remote ignition commands",
+  guidance: "Pair a remote driving console and receiver between encounters",
   rammingBomb: "Detonate selected units together or connect them to a bumper trigger",
   rocketBooster: "Set the fixed burn and fire rocket boosters or jump jets",
   bumperTrigger: "Wire a bumper trigger and switch it with a firing action",
@@ -174,7 +175,9 @@ function classifyPreset(presetId, preset) {
       readyActions = ["operateSearchlight"];
     } else if (kind === "ignitionReceiver") {
       readyActions = ["remoteIgnition"];
-    } else if (kind === "rammingBomb") {
+    } else if (kind === "guidanceSender" || kind === "guidanceReceiver") {
+      readyActions = ["guidance"];
+    } else if (kind === "rammingBomb" || kind === "radioBomb") {
       readyActions = ["rammingBomb"];
     } else if (kind === "rocketBooster") {
       readyActions = ["rocketBooster"];

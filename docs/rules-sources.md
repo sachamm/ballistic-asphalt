@@ -60,6 +60,34 @@ existing building threshold, roof damage and debris rules for collapse. Only tag
 have these wall sections. Vehicle-pair contact is the existing bumper trigger path. Radio activation is a
 separate control.
 
+## Radio detonators and remote driving
+
+Compendium, second edition (1990), pp. 90-91. A $500, 1 GE handset sends a firing command.
+Roll two dice against 4 plus one for each complete 20 inches to the receiver. A miss spends
+the operator's firing action and leaves the target live. Skip one turn before trying that
+receiver again. This uses the Compendium threshold even if the later Catalog is enabled.
+
+The $50 radio upgrade is included in the $100 personal detonator (base p. 47) and the
+$150 radio-equipped ramming bomb (base pp. 89-90). Select a charge placed by the operator,
+a fitted unit in an owned vehicle or a live remote or dual mine field laid by an owned vehicle.
+That selection represents matching the frequency. Mine fields need no upgrade. The separate
+Classic p. 32 controls aboard the laying vehicle still work without a handset. Use the current
+scene counter of the person or occupied vehicle, and follow an attached charge with its target.
+Radio range does not require sight. A radio ramming bomb fires at the front like a crew command.
+
+For guidance (p. 91), each end costs $2,000. The console occupies three spaces and weighs
+200 lb. The receiving set adds neither. Pair built vehicles between encounters. Assign one
+driver or gunner at the console, leaving the controlled vehicle empty. This models one active
+operator per link, including on a console with several crew to choose from. Use that person's
+skills and firing action on the receiving sheet. The person stays aboard the sending vehicle.
+Reduce handling class by three and apply a three-point penalty to aimed fire. Both owners'
+permissions are required. Loss of either power plant disables the link and uses the existing
+plant-dependent equipment damage rules. Both vehicles participate on the encounter scene.
+
+The sending and receiving sets draw five and two power units an hour respectively. Accumulate
+fractions over the five phases of each second and carry them between encounters. Time spent
+outside play and switching operators at a shared console during a fight remain table decisions.
+
 ## Pickup, turret and vehicle gun fittings (#27)
 
 The 2035 Catalog (1985), printed p. 26, prices enclosing a pickup at $500 and
