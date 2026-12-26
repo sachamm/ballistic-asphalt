@@ -223,8 +223,8 @@ test("the terrain form's fixture fills everything its template reads",()=>{
   // A list left out renders empty, and the check then measures a control nobody sees (22 px wide, #15).
   const template=readFileSync(new URL("../templates/terrain-region-config.hbs",import.meta.url),"utf8"),context=WINDOWS["terrain for a region"].context();
   const read=path=>path.split(".").reduce((value,key)=>value?.[key],context);
-  const paths=[...new Set(template.match(/\b(?:ids|view\.show|view\.values)\.[a-zA-Z]+/g))];assert.ok(paths.length>40);
-  assert.deepEqual(paths.filter(path=>read(path)===undefined),[]);
+  const paths=[...new Set(template.match(/\b(?:ids|view\.show|view\.values)\.\w+/g))];assert.ok(paths.length>40);
+  assert.deepEqual(paths.filter(path=>path.startsWith("view.show.")?read(path)!==true:read(path)===undefined),[]);
   for(const path of paths.filter(path=>path.endsWith("Options")))assert.ok(read(path).length>1,path);
 });
 
