@@ -13361,29 +13361,47 @@ price and weight are the empty box's; what it holds is paid for and weighed on t
   they can no longer be loaded, and volatile ones count toward a burning vehicle's explosion check like a loaded
   volatile weapon.
 
+- A box can also be set to hold extra hand-weapon magazines instead of vehicle weapon rounds, up to 12
+  grenade-equivalents (`AMMO_BOX_MAGAZINE_GE`). Standard and extended clips for any clip-fed hand weapon
+  (including ammunition variants allowed in the world) may share a hand-weapon magazine box.
+- Between encounters, hand-weapon magazines are bought into a box from Campaign service (`fillAmmoBoxMagazines`),
+  paid from vehicle service funds at the clip's catalogue price (`personalClip`). Each magazine adds its price
+  and its Compendium p. 49 clip weight (20% of the weapon's weight for a standard clip, 30% for an extended clip)
+  to the box, so overloaded vehicles are refused.
+- Anyone aboard the vehicle takes a hand-weapon magazine out of an intact interior box from their own sheet
+  (`takeMagazineFromBox`), subject to their personal carrying limit: immediately between encounters, or as a
+  one-turn (five-phase) firing action during an encounter, matching a cargo box of grenades. Taking a magazine
+  out reduces the box's price and weight and refreshes vehicle performance.
+
 **Decided** under Sacha's standing instruction of December 25, 2026 (build the recommendation for edge cases):
 
-- The book fixes the weapon when the box is bought. Here it is fixed the first time rounds are bought into the
-  box, which is the same moment in play and needs no separate catalogue entry for each weapon. An emptied box
-  keeps its weapon.
+- The book fixes the weapon when the box is bought. Here it is fixed the first time rounds or hand-weapon
+  magazines are bought into the box, which is the same moment in play and needs no separate catalogue entry for
+  each weapon. A box set to a vehicle weapon refuses hand-weapon magazines, a box set to hand-weapon magazines
+  refuses vehicle weapon rounds, and an emptied box keeps its setting.
 - "Two full loads" is counted from the weapon's own magazine as the catalogue sells it; extra magazines do not
   enlarge a box.
+- Hand-weapon magazines in a box are weighed using Compendium p. 49's weapon weights (20% standard, 30% extended)
+  so cargo mass counts against the vehicle's maximum load; hand grenade launchers (whose grenades belong in the
+  12-grenade box) and single bazooka shells are refused.
+- A hand-weapon magazine box on a pickup cargo rack or in a car-top carrier cannot be reached by someone aboard
+  (`takeMagazineFromBox` requires an interior box).
 - The box's five points of armor are its 5 DP. Like the armored refrigerators and safes, it has no repair job.
 - A weapon sold with another round (an incendiary machine gun, say) is the same weapon to a box as the plain one.
-- Packing a box needs no mechanic and takes no recorded time; only loading a weapon from it is a job.
-- The box serves weapons that are reloaded round by round. Lasers, single-shot rockets and dischargers, rocket
-  magazines and the grenade launcher are refused, since they are reloaded in other ways here.
+- Packing a box needs no mechanic and takes no recorded time; only loading a vehicle weapon from it is a job.
+- The box serves vehicle weapons that are reloaded round by round. Lasers, single-shot rockets and dischargers,
+  rocket magazines and the grenade launcher are refused, since they are reloaded in other ways here.
 - A box taken off the vehicle into the parts inventory keeps what it holds.
 - One record is one box. A grouped record (a quantity above one) is refused until it is split, since it could not
   say which box holds what.
 - A box that fell from a cargo rack is no longer aboard: it cannot be filled or drawn from, and its rounds do not
   count in the vehicle's fire.
 
-**Not built.** The page also lets a box hold hand-weapon magazines (12 grenade-equivalents); carried loads for
-hand weapons are not counted yet, so that use waits. Reloading from a box during an encounter is not offered:
-the book makes it a mechanic's job, and those run between fights here.
+**Not built.** Reloading a vehicle weapon from a box during an encounter is not offered: the book makes it a
+mechanic's job, and those run between fights here.
 
-Saved worlds are unchanged: `ammoStore` is a new field on parts. Tests: `tests/ammo-box.test.mjs`.
+Saved worlds are unchanged: `ammoStore` is a new field on parts (`mode: "hand"` and `magazines` are added when
+hand-weapon magazines are stored). Tests: `tests/ammo-box.test.mjs`.
 
 ## Tinted goggles (#27)
 

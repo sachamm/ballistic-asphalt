@@ -2,6 +2,12 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Bulk ammunition boxes (Compendium, p. 88) can now also hold up to 12
+  grenade-equivalents of extra hand-weapon magazines. Buy magazines into a box
+  from Campaign service between encounters; anyone aboard can take a magazine
+  out from their character sheet (immediately between encounters, or as a
+  five-phase firing action during one).
+
 - A fake weapon adds a port to the vehicle's public declaration. Choose the
   class it imitates on its item sheet. Other players can spot the fake when
   one of their counters comes within an inch.
