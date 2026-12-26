@@ -311,6 +311,7 @@ export const VEHICLE_ENTRIES=[
     bunk:[500,100,2,1],
     overdrive:[0,0,0,1],
     radar:[2500,0,0,1],
+    radioBomb:[150,100,1,2],
     longRadar:[10000,100,1,1],
     radarJammer:[3000,0,0,1],
     radarDetector:[300,0,0,1],
@@ -343,6 +344,7 @@ export const VEHICLE_ENTRIES=[
     largeSafe:[700,150,4,30]
   }},
   {publication:"compendium-2e-1990",page:91,rows:{
+    guidanceSender:[2000,200,3,1],guidanceReceiver:[2000,0,0,1],
     rocketBooster:[500,100,1,1],
     cargoDoorLeft:[1000,500,0,1],cargoDoorRight:[1000,500,0,1],
     solarPanel:[1000,100,2,1],
@@ -538,6 +540,7 @@ export const PERSONAL_ENTRIES=[
     portableFlamethrower:[750,5,2,6,"1d6",5,25]
   }},
   {publication:"compendium-2e-1990",page:90,rows:{
+    radioSender:[500,1,1],radioDetonator:[100,0,1],
     gasMaskPaintProof:[130,1,1],nightMaskPaintProof:[500,1,1],improvedArmorPaintProof:[1600,0,6]
   }},
   {publication:"compendium-2e-1990",page:80,rows:{

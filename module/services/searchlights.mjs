@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {guidanceModifier} from "../rules/radio-control.mjs";
 // Searchlight operation (Classic p. 59): one roll, one write to the light.
 import {paintPenalty} from "../rules/field-guns.mjs";
 import {barredPassenger} from "../rules/substitute-driver.mjs";
@@ -243,7 +244,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   // and any searchlight blinding them still count; the night entry does not.
   const ownBlinding=searchlightConditions(state,{firerVehicleUuid:actor.uuid,firer:operator}).blinded;
   const visibility=sightPenalty(operator.system,ownBlinding)+personalVision(operator,{night:false}).paint-cloudSteps(obscured);
-  const modifiers=attackModifiers({range:climbRange(source,target,range),firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(local.firePenalty??0)+paintPenalty(local,state.turn)});
+  const modifiers=attackModifiers({range:climbRange(source,target,range),firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+guidanceModifier(actor.system)+(local.firePenalty??0)+paintPenalty(local,state.turn)});
   // Classic p. 59 applies the normal modifiers, so p. 37's height penalty too. A light is not a weapon: no elevation limit.
   const height=heightModifier(lowestPoint(target)-counterElevation(source));
   if(height)modifiers.height=height;

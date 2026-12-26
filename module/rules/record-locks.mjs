@@ -129,7 +129,8 @@ export function vehicleUpdateRefusal(actor,changes,user,options={}) {
   const towTouched=replacingSystem
     ?!sameValue(changes.system.tow??{},actor?._source?.system?.tow??actor?.system?.tow??{})
     :paths.some(path=>path==="tow"||path.startsWith("tow."));
-  if(towTouched)return LOCKED_VEHICLE_RECORD;
+  if(towTouched||touches(paths,["guidance","guidanceMeter"])&&!replacingSystem)return LOCKED_VEHICLE_RECORD;
+  if(replacingSystem&&["guidance","guidanceMeter"].some(key=>!sameValue(changes.system[key]??{},actor.system[key]??{})))return LOCKED_VEHICLE_RECORD;
   if(!actor.system?.initialized)return null;
   // Structural/towing design choices and GM-commanded windjammer state are locked against non-GM hand edits after the build.
   if(touches(paths,["design.rearTires","design.enginePosition","design.trailerConversion","design.hitch","design.hitchRelease","design.hitchArmor","design.trailerFrontWheels","design.kingpin","design.fifthWheelGuard","design.sleeperAreas","design.wheelRamps","design.assaultRamp","design.emergencyPlate","design.windjammer","design.windjammerArmor","design.windjammerRetract","design.windjammerState"]))return LOCKED_VEHICLE_RECORD;

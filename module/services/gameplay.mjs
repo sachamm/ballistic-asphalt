@@ -246,6 +246,9 @@ import {adoptOperations,clearCopy,heldPeople,registerPersonalOperations,resetOpe
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,dropFromHelpless,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,endTurnRecovered,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
 import {aboardUuids,cycleRiders,throwGrenade,throwOutGrenade,pickUpGrenade,levelRecord,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher,rollDeviation} from "./grenades.mjs";
+import {guidanceModifier} from "../rules/radio-control.mjs";
+import {authorizeGuidance,guidanceOperator,linkedSender,meterGuidance,pairGuidance} from "./remote-guidance.mjs";
+import {radioSignal} from "./radio-signal.mjs";
 import {cutPlastique,emplaceExplosive,triggerPlunger,resolveExplosives,damageDirectWeapon} from "./personal-explosives.mjs";
 import {LIMPET_BEACON_BONUS,limpetBeaconDiverts,limpetBeaconToHitBonus,limpetBeaconsOnPath} from "../rules/limpet-beacon.mjs";
 import {emplaceLimpetBeacon,toggleLimpetBeacon,liveLimpetBeacons,guidedShotLimpet} from "./limpet-beacon.mjs";
@@ -422,8 +425,9 @@ const drivingByComputer=(actor,state)=>actor.system.autopilot?.engaged===true&&p
 // The person at the controls, if able (Classic p. 30).
 function vehicleDriver(actor,state) {
   if(actor.system.autopilot?.engaged)return undefined;
-  const person=game.actors.get(controllerId(actor.system));
-  return person&&controlsAvailable(person.system)&&!outsideCrew(person,state)&&!operationBlocksDriving(person.system)&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
+  const sender=linkedSender(actor);
+  const person=actor.system.guidance?.senderId?guidanceOperator(actor,state):game.actors.get(controllerId(actor.system));
+  return person&&controlsAvailable(person.system)&&!outsideCrew(person,state)&&!operationBlocksDriving(person.system)&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===(sender??actor).uuid)?person:undefined;
 }
 const hasController=(actor,state)=>drivingByComputer(actor,state)||vehicleDriver(actor,state)?.system.health.value>=2;
 // Drivers with a pending personal operation, once each by UUID.
@@ -434,6 +438,11 @@ const withObstacleMirrors=actors=>[...new Map(actors.filter(actor=>actor?.type==
 
 // driving: the speed command, which a driver setting a grenade timer may still give (operationBlocksDriving).
 function crewActor(actor, id, role, {driving=false}={}) {
+  if(actor.system.guidance?.senderId) {
+    const operator=guidanceOperator(actor,encounter());
+    if(!operator||id&&id!==operator.id)throw new Error("The remote operator or guidance link is unavailable.");
+    return crewActor(linkedSender(actor),operator.id,role,{driving});
+  }
   const member = actor.system.crew.find(member => id ? member.actorId === id : member.role === role);
   const scId = sidecarRiderId(actor);
   const person = member ? game.actors.get(member.actorId) : (id && id === scId ? game.actors.get(scId) : undefined);
@@ -3182,7 +3191,9 @@ async function startEncounter(user) {
     const driver=vehicleDriver(actor,state),awake=driver?.type==="driver"&&driver.system.health.value>=2;
     // The reset below clears the previous encounter's jammer switch.
     const pilotReady=actor.system.autopilot?.engaged&&pilotDriving(actor.system,operationalItems(actor),{jamming:false});
-    const ability=awake?driverAbility(actor,driver):{skill:0,penalty:pilotReady?pilotPenalty(operationalItems(actor)):0},handlingClass=actor.system.rocketFrameBent?-6:actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
+    const ability=awake?driverAbility(actor,driver):{skill:0,penalty:pilotReady?pilotPenalty(operationalItems(actor)):0};
+    ability.penalty-=guidanceModifier(actor.system);
+    const handlingClass=actor.system.rocketFrameBent?-6:actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
     if(actor.system.autopilot?.engaged)reflexReports.push(!pilotReady?`${actor.name}: autopilot offline, no control until disengaged or restored.`:`${actor.name}: autopilot driving, handling class ${handlingClass}.`);
     let reflex=0,reflexCheck={version:1,status:"not-rolled",encounterId:state.id,reason:"driver-unavailable"};
     if(awake) {
@@ -3592,6 +3603,11 @@ async function advancePhase(user,payload) {
   // Earlier phase effects have already landed. A failed meter write needs
   // reconciliation on this vehicle, not another pass through those effects.
   for(const actor of closingActors)if(actor.type==="vehicle") {
+    if(actor.system.guidance?.senderId)try{await meterGuidance(actor,state);}
+    catch(error){
+      gmNotice(failureText(error));
+      summaries.push(actor.name+": check remote equipment power use with the GM.");
+    }
     try{summaries.push(...await settleJammer(actor,state));}
     catch(error){
       gmNotice(actor.name+" ["+actor.uuid+"]: "+failureText(error)+".");
@@ -3833,6 +3849,10 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(payload.person)assertSupportedRecord(game.actors.get(payload.person));
   if(Array.isArray(payload.targetUuids)&&payload.targetUuids.length>32)throw new Error("Too many sweep targets specified.");
   for(const uuid of [payload.destinationUuid,payload.targetUuid,...(Array.isArray(payload.targetUuids)?payload.targetUuids:[])].filter(Boolean)){const target=await fromUuid(uuid);if(target)assertSupportedRecord(target.actor??target);}
+  if(actor?.type==="vehicle"&&actor.system.guidance?.senderId) {
+    if(action==="programAutopilot"||action==="takeControl")throw new Error("Disconnect remote guidance before changing controls.");
+    if(current.active)authorizeGuidance(actor,user);
+  }
   // One guard for every weapon command, before any of them runs.
   assertMayUseWeapons(actor,action,payload,{actors:game.actors});
   assertNotSteering(actor,action,payload,encounter());
@@ -3841,6 +3861,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(action==="cutPlastique")return cutPlastique(actor,payload,encounter(),user);
   if(action==="emplaceExplosive")return emplaceExplosive(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,roll,saveEncounter});
+  if(action==="radioSignal")return radioSignal(actor,payload,encounter(),user,{...bombDeps,tokenFor,assertMovementComplete,roadZones,saveEncounter,requireEncounter,bomb:detonateBomb,mines:detonateMines});
   if(action==="triggerPlunger")return triggerPlunger(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,roll,saveEncounter});
   if(action==="emplaceLimpetBeacon")return emplaceLimpetBeacon(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,saveEncounter});
   if(action==="toggleLimpetBeacon")return toggleLimpetBeacon(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,saveEncounter});
@@ -3965,6 +3986,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="connectGunnerResponse")return connectGunnerResponse(actor,payload,state);
   if(action==="linkComputerGunner")return linkComputerGunner(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   // Automatic targeting and the friend-or-foe identifier are set up between encounters (Compendium 1990 pp. 87, 89; #27).
+  if(action==="pairGuidance")return pairGuidance(actor,payload,state,user,
+    (vehicle,person)=>controlsUpdate(vehicle,person,person?driverAbility(vehicle,person).penalty+3:0));
   if(action==="programAutopilot")return programAutopilot(actor,payload,state);
   // Scrambled gunner or driving software is put right by the GM between encounters (Compendium 1990 p. 88 gives no repair).
   if(action==="restoreSoftware") {
@@ -5519,7 +5542,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const slopeFace=ground||pedestrian||targetingSidecar||targetingBedBox||cargoSideOpen(target.actor.items.contents,target.actor.system.design.body,slopeSide,state)?null:target.actor.system.armor?.[slopeSide];
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian||roofTarget||targetingBedBox?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
-  const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":turretSidecar?"turret":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope+seaStateFireModifier(actor,state)});
+  const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":turretSidecar?"turret":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+guidanceModifier(actor.system)+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope+seaStateFireModifier(actor,state)});
   if(turretSidecar)modifiers.location=-3;
   if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
   // Point-blank range gives a mine thrower no bonus (Compendium 1990 p. 77).
@@ -6105,16 +6128,16 @@ async function mineBlast(scene,zone,effect,state,hits,summaries) {
   return burst;
 }
 // Setting off a remote or dual field is a firing action (p. 32); its damage is queued for phase end, where each hit resolves as recorded steps. See docs/rules-sources.md.
-async function detonateMines(actor,payload,state,user) {
+async function detonateMines(actor,payload,state,user,radio=null) {
   if(actor.type!=="vehicle")throw new Error("Set off mines from the vehicle that laid them.");
-  if(actor.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
+  if(!radio&&actor.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
   await assertMovementComplete(state);
-  const gunner=crewActor(actor,payload.person,"driver");
+  const gunner=radio?.person??crewActor(actor,payload.person,"driver");
   if(!gunner)throw new Error("Choose a crew member to set off the mines.");
   if(barredPassenger(actor.system,gunner.id))throw new Error("Passengers cannot use vehicle weapon controls.");
   if(!controlsAvailable(gunner.system))throw new Error("This crew member cannot operate weapon controls.");
   if(gunner.system.lastFired===turnKey(state))throw new Error("This crew member has already used this turn's firing action.");
-  const source=await tokenFor(actor,payload.tokenUuid,user),scene=source.parent,{scale}=tokenPose(source);
+  const source=radio?.source??await tokenFor(actor,payload.tokenUuid,user),scene=source.parent,{scale}=tokenPose(source);
   const zone=roadZones(scene,scale,state).find(entry=>entry.drawing.id===payload.fieldId);
   if(!zone||!["mine","improvedMine"].includes(zone.data.kind))throw new Error("Choose a mine field on this scene.");
   if(!["remote","dual"].includes(zone.data.trigger)||zone.data.layer!==actor.uuid)throw new Error("Only the vehicle that laid remote-controlled mines can set them off.");
@@ -6122,7 +6145,10 @@ async function detonateMines(actor,payload,state,user) {
   // The drawing's flags alone are not trusted: the field must match a deployment recorded in this encounter.
   if(!(state.remoteMines??[]).some(entry=>matchesRemoteDeployment(entry,{key,layer:actor.uuid,kind:zone.data.kind,trigger:zone.data.trigger})))throw new Error("These mines have no remote-control deployment recorded in this encounter for this vehicle.");
   if(mineGoneOff(scene,zone.drawing,state))throw new Error("These mines have already gone off.");
+  if(radio&&isBeaconField(zone.data))throw new Error("Beacon fields have no explosive charge.");
   if(isBeaconField(zone.data))return switchOnBeacons(actor,gunner,zone,state);
+  const attempt=radio?await radio.signal(key,zone.pose):null;
+  if(attempt&&!attempt.hit)return attempt.report;
   // Every die is rolled before the firing action is spent.
   const effect=zoneEffect(zone.data.kind,{roll:1,load:zone.data.load}),hits=[],summaries=[`${actor.name}: ${gunner.name} set off the ${roadNames[zone.data.kind]} field by remote control`];
   const burst=await mineBlast(scene,zone,effect,state,hits,summaries);
@@ -6146,7 +6172,7 @@ async function detonateMines(actor,payload,state,user) {
   // Gone off whether or not its counter can be removed: a counter left behind is never crossed or set off again.
   summaries.push(await removeMineCounter(scene,zone.drawing));
   summaries.push(...await napalmMelt(scene,zone,state));
-  return `${summaries.filter(Boolean).join("; ")}.`;
+  return (attempt?.report??"")+`${summaries.filter(Boolean).join("; ")}.`;
 }
 
 // One vehicle update (Foundry v14: one database write, all or none); damage and fields follow it.

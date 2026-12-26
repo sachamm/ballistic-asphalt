@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {guidanceModifier} from "../rules/radio-control.mjs";
 import {requirePintleGunner} from "../rules/pintle.mjs";
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {paintPenalty} from "../rules/field-guns.mjs";
@@ -244,7 +245,7 @@ export async function areaSweep(actor, payload, state, user, {
       sustained: 0,
       target: "pedestrian",
       visibility: sightPenalty(gunner.system, lit.blinded) + lit.night + vision.paint - cloudSteps(entry.obscured),
-      other: extraMod + entry.posture.modifier + (local.firePenalty ?? 0) + airborneFireModifier(local) + paintPenalty(local, state.turn) + spikePenalty
+      other: extraMod+guidanceModifier(actor.system) + entry.posture.modifier + (local.firePenalty ?? 0) + airborneFireModifier(local) + paintPenalty(local, state.turn) + spikePenalty
     });
     if (entry.height) modifiers.height = entry.height;
     if (entry.over) modifiers.shootOver = SHOOT_OVER_MODIFIER;

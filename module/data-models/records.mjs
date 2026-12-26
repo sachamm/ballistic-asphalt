@@ -94,6 +94,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       tow: state(),
       sidecar: state(),
       doors:state(),
+      guidance:new SchemaField({senderId:text(),operatorId:text()}),
+      guidanceMeter:new SchemaField({phase:text(),remainder:count()}),
       autopilot:new SchemaField({engaged:flag(),route:text(),cruise:number({min:0}),passing:number({min:0}),turning:number({min:0})}),
       ignition:new SchemaField({running:new BooleanField({initial:true}),operation:state()}),
       conditions:new SchemaField({surface:new StringField({initial:"paved"}),weather:new StringField({initial:"dry"}),bank:new StringField({initial:"flat"})}),
