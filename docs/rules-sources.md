@@ -2836,9 +2836,10 @@ use the largest value and do not stack. Automatic fire gets no aiming-aid bonus.
 Plant-dependent aiming hardware and suppressants are destroyed with their plant;
 repairing/replacing the plant does not restore that equipment. The utility
 processor's p. 58 comparison to an ordinary targeting computer is interpreted to
-include the same plant dependency. Neural-interface plant destruction is not
-invented. Ram faces are destroyed when front armor is depleted (p. 58). Cargo
-spares neither operate nor follow installed-equipment destruction. Aiming-aid
+include the same plant dependency. The neural interface survives the plant's
+destruction, because the page does not say otherwise. Sacha confirmed both
+readings on 2026-12-25 (#11). Ram faces are destroyed when front armor is
+depleted (p. 58). Cargo spares neither operate nor follow installed-equipment destruction. Aiming-aid
 durability is an installed/disabled status marker, not a fabricated independent
 damage-point specification. Their sheets omit a numeric durability control.
 Saved manual crew aiming modifiers remain available only on vehicles with no
@@ -2864,9 +2865,11 @@ shared power rejects the whole declaration. Each valid shot still rolls/spends
 separately with one crew action. Per p. 33's shared modifier instruction, the best
 applicable aiming-aid bonus among the aimed members applies to that aimed volley
 without stacking; the configured weapon must be part of it. A computer assigned
-only to a dropped effect cannot transfer a nonexistent hit bonus. This includes
-the neural interface when its particular weapon is in the linked volley; firing
-another member alone still receives no bonus from that interface.
+only to a dropped effect cannot transfer a nonexistent hit bonus. The neural
+interface is the exception: its +3 applies only to the weapon it is assigned to
+(p. 58), and the other linked weapons use the best targeting computer among them
+or nothing. Sacha ruled this on 2026-12-25 (#11). Before that, the whole volley
+shared the +3.
 
 Immediate unaimed shots use p. 31–32's fixed firing line and the movement traces
 already accumulated before the trigger is pressed; future movement is not used.
@@ -3031,9 +3034,9 @@ records one assigned occupant and whether its harness is engaged. The protected
 occupant's own collision/roll share is halved before health/body-armor loss and
 overflow; absorbed damage does not pass to another component. Other occupants
 take their full shares. Ordinary weapon damage receives no reduction. Odd shares
-round upward as an explicit interpretation because the page supplies an even
-example without an odd-damage rule. Roll-frame and seat reductions apply in
-sequence to their respective internal and individual shares. Seat durability is
+round upward because the page supplies an even example without an odd-damage
+rule; Sacha confirmed this reading on 2026-12-25 (#11). Roll-frame and seat
+reductions apply in sequence to their respective internal and individual shares. Seat durability is
 an installed/disabled marker. Timed boarding/exit (five/three turns harnessed,
 one turn without a harness) remains part of the pedestrian workflow; the current
 assignment control sets crew already seated before encounter start.
@@ -3416,6 +3419,15 @@ updates that end's aid using the damage reaching it. Cargo aids do not operate
 or follow these installed dependencies. Armor repair does not restore lost aids.
 Classic p. 54 permits only a rear spoiler on an ordinary trike; its front aid
 is rejected. Reversed trikes may use either end or both.
+
+Sacha ruled on 2026-12-25 (#11):
+- **Cycles.** A cycle cannot use either aid. The equipment list, the first build,
+  campaign purchases and installation from parts inventory all refuse them. A
+  cycle that was already built with one keeps it, with its effects, and needs no
+  migration. Once it is taken off, it cannot be refitted to a cycle. An item the
+  GM adds directly to a built cycle through Foundry counts as already fitted.
+- **Both ends.** A vehicle with both aids gets both benefits: the HC point above
+  60 mph and the easier maneuvers at 60 mph or more.
 
 Fixed wheel armor shrouds implement wheelguards on rendered Classic pp. 53–54
 and 59. Car-style guards cost $10 and weigh 4 lb per plastic point, capped at
@@ -3842,8 +3854,10 @@ Implementation readings, not yet confirmed by Sacha:
   since construction allows it only with an attached sidecar. A saved
   installation of one also blocks the removal.
 - **Links.** A link that stays on the cycle drops the sidecar's weapons, and
-  stops aiming at one of them. A link mounted on the sidecar is stored empty. The GM sets links up again after a
-  refit, because the parts' ids change.
+  stops aiming at one of them. Sacha confirmed on 2026-12-25 (#11) that removing
+  the sidecar in the workshop keeps the link, while a jettison breaks it (p. 53).
+  A link mounted on the sidecar is stored empty. The GM sets links up again
+  after a refit, because the parts' ids change.
 - **List price.** The entry is listed at the frame's price with its suspension
   and wheel, as the frame purchase prices it.
 - **Sale.** An empty stored frame sells as a bought one does.

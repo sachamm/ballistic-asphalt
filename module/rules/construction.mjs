@@ -1,6 +1,6 @@
 import {metalFactors} from "./metal-finish.mjs";
 import { finite, choice, nonnegative } from "./validation.mjs";
-import {equipmentHandling,AERO_KINDS,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
+import {equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET} from "./turrets.mjs";
@@ -157,7 +157,7 @@ export function weaponSpacesByFacing(items) {
 // Classic p. 51: a single passenger can ride behind a cycle's driver, adding weight but taking no space.
 export const CYCLE_PILLION = 1;
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body"); if(!isPlantKey(plant))choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
@@ -391,7 +391,11 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(new Set(actuatedGuards).size!==actuatedGuards.length)errors.push("A wheelguard cannot belong to two actuator pairs.");
   if(new Set(guardCorners).size!==guardCorners.length)errors.push("Install only one wheelguard at each wheel position.");
   if(trike&&!reversed&&items.some(item=>(item.system??item).kind==="airdam"&&(item.system??item).location!=="cargo"))errors.push("Only reversed trikes can carry a front aerodynamic stabilizer.");
-  for(const kind of AERO_KINDS)if(items.filter(item=>(item.system??item).kind===kind&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0)>1)errors.push("Install only one stabilizer at each end.");
+  const aeroFitted=aeroCounts(items);
+  for(const kind of AERO_KINDS)if(aeroFitted[kind]>1)errors.push("Install only one stabilizer at each end.");
+  // Sacha, 2026-12-25: no stabilizers on cycles. `mountedAero` is what a built vehicle already carries: a cycle built
+  // before this ruling keeps those, and gets no more.
+  if(cycle&&AERO_KINDS.some(kind=>aeroFitted[kind]>(mountedAero[kind]??0)))errors.push(CYCLE_AERO_REFUSAL);
   if(cycle&&items.some(item=>(item.system??item).kind==="safetySeat"&&(item.system??item).location!=="cargo"))errors.push("Cycles cannot carry restrained impact seats.");
   if(capacitors&&gas)errors.push("A surge capacitor works only with an electric power plant.");
   if(items.some(item=>(item.system??item).kind===CAPACITOR_KIND&&((item.system??item).quantity??1)!==1))errors.push("Record each surge capacitor as a separate item.");
