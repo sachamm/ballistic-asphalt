@@ -30,6 +30,7 @@ import {runOverChance,runOverRoll,runOverShares} from "../rules/run-over.mjs";
 import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,contactKey,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
+import { DEFAULT_PRACTICE_DESIGN, STOCK_DESIGNS, bodyDisplayName, requireAllowedStockDesign, stockDesignActorData, stockDesignItems } from "../data/stock-designs.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {registerRamConcussion,rollRamConcussion,applyRamConcussion} from "./ram-concussion.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
@@ -50,7 +51,7 @@ import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs";
 import {collisionPlanText,collisionOverlay,ramFormula} from "../rules/collision-preview.mjs";
-import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions,isRacingBody,RACING_SOURCE} from "../rules/vehicles.mjs";
+import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions,isRacingBody,RACING_SOURCE,counterSize} from "../rules/vehicles.mjs";
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,deepWaterDropRefusal,waterPortFlooded,WATER_PORT_DAMAGE,offroadRollDamage} from "../rules/terrain.mjs";
@@ -108,6 +109,7 @@ import {addGrenadeBox,struckBoxes,takeGrenadeFromBox,tellGm} from "./grenade-box
 import {boxesAboard,boxSentence,burningBoxText,reachableBoxes,struckBoxText} from "../rules/grenade-box.mjs";
 import {targetStation,damageStation,deployStation} from "./earth-station.mjs";
 import {targetPanel,deployPanels} from "./solar-panel.mjs";
+import {scatteredVolatile} from "../rules/ammo-box.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
 import {linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
@@ -1924,14 +1926,18 @@ async function controlOutcome(seen,difficulty,table,state,dice,{crashTable=null,
   const shift=surface?terrainHandling(design,conditions)-terrainHandling(design,seen.conditions):0;
   const handling=Math.max(-6,seen.handling+shift);
   // The surface this check is made on (a hazard's own point, #245) sets the road-condition difficulty too.
-  let environment=road&&difficulty>0?conditionDifficulty(conditions):0;
+  // Rapid braking is a maneuver (Classic p. 8), so maneuver-only surfaces (road shoulder, open country) add D1
+  // beyond the slippery-condition pool that ABS can ease (Classic p. 59).
+  const roadBase=road&&difficulty>0?conditionDifficulty(conditions):0;
+  const maneuverSurface=road&&difficulty>0&&braking?conditionDifficulty(conditions,{kind:"brake"})-roadBase:0;
+  let environment=roadBase;
   if(road&&difficulty>0&&seen.oil)environment+=2;
   // Ice under the vehicle adds D4 to a hazard met there (Compendium 1990, pp. 9 and 79).
   if(road&&difficulty>0&&seen.ice)environment+=ICE_DIFFICULTY;
   // Racing slicks on oil, rain, snow or ice (Compendium 1990 p. 54).
   if(road&&difficulty>0)environment+=slickSlip(Boolean(seen.slick),(seen.oil?2:0)+(seen.ice?ICE_DIFFICULTY:0)+weatherDifficulty(conditions));
   if(braking&&seen.brakeControl)environment=Math.max(0,environment-1);
-  difficulty=Math.max(0,difficulty+environment);
+  difficulty=Math.max(0,difficulty+environment+maneuverSurface);
   const requirement=lost?null:controlRequirement({speed:seen.speed,handling,difficulty});
   const controlRoll=!lost&&requirement.target>0&&requirement.target<7?(await dice("1d6")).total:undefined;
   const check = lost?{handling:seen.handling,success:false,target:null}:controlCheck({speed: seen.speed,handling,difficulty,roll:controlRoll});
@@ -2952,7 +2958,7 @@ async function advancePhase(user,payload) {
     // Classic p. 30: one roll for a power plant, flamethrower or flaming oil jet damaged this turn.
     const fireChance=actor.system.burning?0:componentFireDue(actor.system.turnState.componentFire,turnKey(state)),fireDie=fireChance?(await roll("1d6")).total:null,componentIgnited=fireChance>0&&componentIgnites(fireChance,fireDie);
     // A combustion engine adds its own fire checks, weakens the suppressant and can explode (Compendium 1990 p. 32; #28).
-    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(item=>item.type==="weapon"&&(item.system.explosive||isNapalmField({kind:item.system.kind,load:item.system.fieldLoad}))&&!fireInsulated(item.system)&&ammunitionSupply(item.system).ammunition.value>0),update:gasUpdate,airborne:offGround(actor.system.turnState),alight:componentIgnited});
+    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(item=>item.type==="weapon"&&(item.system.explosive||isNapalmField({kind:item.system.kind,load:item.system.fieldLoad}))&&!fireInsulated(item.system)&&ammunitionSupply(item.system).ammunition.value>0)||scatteredVolatile(actor.items.contents),update:gasUpdate,airborne:offGround(actor.system.turnState),alight:componentIgnited});
     summaries.push(...gas.reports);
     const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:gas.extinguisher,extinguisherRoll:(await roll("1d6")).total,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll:(await roll("1d6")).total});
     if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
@@ -3067,9 +3073,16 @@ async function advancePhase(user,payload) {
   }
   // Obstacle operations run from the GM's record even if a mirror was edited.
   summaries.push(...await finishRecordedObstacleOperations(state,{tokenPose,people:withObstacleMirrors([...game.actors,...participants])}));
+  // A landing and the field contacts it causes share one public report (#17).
+  // Resolve hidden counters normally, but keep their contact and status lines with the GM.
+  const reportField=(token,lines)=>{
+    if(!lines.length)return;
+    if(token.hidden)gmNotice(lines.join("; "));
+    else summaries.push(...lines);
+  };
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
-    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,seatDriver,occupants,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=(scene=>scene?linkedFoot(actor,scene):undefined)(encounterScene(state));if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
+    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,seatDriver,occupants,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=(scene=>scene?linkedFoot(actor,scene):undefined)(encounterScene(state));if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)reportField(token,[paint]);}continue;}
     if(actor){const ignition=await finishIgnition(actor,state);if(ignition)summaries.push(ignition);}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
@@ -3105,12 +3118,12 @@ async function advancePhase(user,payload) {
     for(const uuid of state.participants) {
       const actor=await fromUuid(uuid);
       // People on foot are checked where they stand: a cloud may have lit around them, or a turn may have passed.
-      if(actor?.type==="driver"&&actor.system.onFoot!==false){const foot=linkedFoot(actor,phaseScene);if(foot)summaries.push(...await burnOnFoot(actor,foot,[tokenPose(foot).pose],state));continue;}
+      if(actor?.type==="driver"&&actor.system.onFoot!==false){const foot=linkedFoot(actor,phaseScene);if(foot)reportField(foot,await burnOnFoot(actor,foot,[tokenPose(foot).pose],state));continue;}
       if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
       const token=linkedFoot(actor,phaseScene);
       // No ground contact in flight, falling, or part-way through a vault.
       const vaulting=actor.system.turnState?.crash?.kind==="vault"&&Boolean(actor.system.turnState.crash.started);
-      if(token&&!counterInFlight(token)&&actor.system.turnState?.falling==null&&!vaulting)summaries.push(...await processZones(actor,token,[tokenPose(token).pose],state));
+      if(token&&!counterInFlight(token)&&actor.system.turnState?.falling==null&&!vaulting)reportField(token,await processZones(actor,token,[tokenPose(token).pose],state));
     }
   }
   // Laps are counted from where each vehicle counter now stands, and saved with the phase (issue #28).
@@ -3211,7 +3224,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     await saveEncounter(state);return report;
   }
   if(action==="start") return startEncounter(user);
-  if(action==="practice")return createPractice(user);
+  if(action==="practice")return createPractice(user,payload);
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
   if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
   if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
@@ -3411,6 +3424,20 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return `${part.name} installed on ${actor.name}${action==="fuelTank"?", full":""}.`;
   }
   if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);const preset=requireAllowedPreset(INSTALLABLE_PRESETS[choice(payload.preset,Object.keys(INSTALLABLE_PRESETS),"equipment preset")],worldPublications());if(AERO_KINDS.includes(preset.system.kind)&&vehicleFamily(actor.system.design.body)==="cycle")throw new Error(CYCLE_AERO_REFUSAL);if(["brushcutter","ramplate"].includes(preset.system.kind)&&cutterWithRamplate([...actor.items.contents,preset]))throw new Error(CUTTER_RAMPLATE_REFUSAL);if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("A roll cage must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
+  if(action==="stockDesign") {
+    if(state.active)throw new Error("Load a stock design between encounters.");
+    if(actor.system.initialized||actor.system.originalConstruction?.chassis||actor.items.some(item=>item.system.kind==="plant"))throw new Error("A stock design can only be loaded before the vehicle's first build.");
+    if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);
+    const key=choice(payload.design,Object.keys(STOCK_DESIGNS),"stock design"),entry=requireAllowedStockDesign(STOCK_DESIGNS[key],worldPublications());
+    const data=stockDesignActorData(entry),existing=actor.items.contents.map(item=>item.id);
+    const budget=Number.isFinite(actor.system.design?.budget)?actor.system.design.budget:0;
+    const updated=await actor.update({"system.design":replace({...data.design,budget}),"system.armor":data.armor,"system.sidecarArmor":data.sidecarArmor,"system.notes":data.notes,"system.sidecar":replace(data.sidecar)});
+    if(!updated)throw new Error(`Could not load stock design ${entry.name} onto ${actor.name}.`);
+    if(existing.length)await actor.deleteEmbeddedDocuments("Item",existing);
+    const items=stockDesignItems(entry);
+    if(items.length)await actor.createEmbeddedDocuments("Item",items);
+    return `Loaded stock design ${entry.name} (${bodyDisplayName(entry.design.body)}) onto ${actor.name}.${entry.gunners?` Assign a driver and ${entry.gunners} gunner${entry.gunners===1?"":"s"} before building.`:" Assign a driver and initialize the design when ready."}`;
+  }
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");
     const person=game.actors.get(payload.person);if(!person||person.type!=="driver"||!person.testUserPermission(user,"OBSERVER"))throw new Error("Choose an accessible driver record.");
@@ -3811,26 +3838,36 @@ function volleySnapshot(actor,payload) {
   return {mode,items:actor.items.contents.map(itemRecord).sort((a,b)=>a._id<b._id?-1:a._id>b._id?1:0),vehicle,gunner};
 }
 
-async function createPractice(user) {
+async function createPractice(user,payload={}) {
   requireGM(user);if(encounter().active)throw new Error("End the encounter before creating a practice scene.");
-  const people=await Actor.createDocuments([{name:"Amber pilot",type:"driver"},{name:"Slate pilot",type:"driver"}]);
+  const custom=Boolean(payload?.first||payload?.second);
+  const keys=[payload?.first||DEFAULT_PRACTICE_DESIGN,payload?.second||DEFAULT_PRACTICE_DESIGN].map(key=>choice(key,Object.keys(STOCK_DESIGNS),"stock design"));
+  const entries=keys.map(key=>requireAllowedStockDesign(STOCK_DESIGNS[key],worldPublications()));
+  const peopleSpecs=[{name:"Amber pilot",type:"driver"},{name:"Slate pilot",type:"driver"}];
+  if(entries[0].gunners>0)peopleSpecs.push({name:"Amber gunner",type:"driver"});
+  if(entries[1].gunners>0)peopleSpecs.push({name:"Slate gunner",type:"driver"});
+  const people=await Actor.createDocuments(peopleSpecs);
   const vehicles=[];
   for(let i=0;i<2;i++) {
-    const actor=await Actor.create({name:i?"Slate runner":"Amber runner",type:"vehicle",system:{
-      crew:[{actorId:people.find(person=>person.name===(i?"Slate pilot":"Amber pilot")).id,role:"driver"}],
-      armor:Object.fromEntries(FACINGS.map(face=>[face,{max:["front","rear"].includes(face)?20:12}]))
+    const side=i?"Slate":"Amber",entry=entries[i],data=stockDesignActorData(entry);
+    const crew=[{actorId:people.find(person=>person.name===`${side} pilot`).id,role:"driver"}];
+    if(entry.gunners>0)crew.push({actorId:people.find(person=>person.name===`${side} gunner`).id,role:"gunner"});
+    const actor=await Actor.create({name:custom?`${side} ${entry.name}`:`${side} runner`,type:"vehicle",system:{
+      crew,...data
     }});
-    await actor.createEmbeddedDocuments("Item",[clone(PRESETS.gun)]);
+    const items=stockDesignItems(entry);
+    if(items.length)await actor.createEmbeddedDocuments("Item",items);
     await buildVehicle(actor,encounter());vehicles.push(actor);
   }
   const scene=await Scene.create({name:"Practice arena",width:1600,height:1000,padding:0.1,backgroundColor:"#26313b",grid:{type:0,size:100,distance:15,units:"ft"},tokenVision:false});
   const tokens=[];
   for(let i=0;i<vehicles.length;i++) {
-    const token=await vehicles[i].getTokenDocument({x:750,y:i?200:650,rotation:i?180:0,actorLink:true,name:vehicles[i].name,texture:{src:"systems/ballistic-asphalt/assets/vehicle.svg",tint:i?"#9ab9d5":"#ffffff"}});
+    const size=counterSize(entries[i].design.body,15);
+    const token=await vehicles[i].getTokenDocument({x:750,y:i?200:650,rotation:i?180:0,width:size.width,height:size.height,actorLink:true,name:vehicles[i].name,texture:{src:"systems/ballistic-asphalt/assets/vehicle.svg",tint:i?"#9ab9d5":"#ffffff"}});
     tokens.push(token.toObject());
   }
   await scene.createEmbeddedDocuments("Token",tokens);await scene.activate();
-  return "Created the practice arena, two original vehicles and two drivers. Open a vehicle sheet to start the encounter.";
+  return `Created the practice arena with ${vehicles[0].name} and ${vehicles[1].name}. Open a vehicle sheet to start the encounter.`;
 }
 
 async function damageTires(actor,formula,{half=false,double=false,select=()=>true,wheelDamage=false,control,heading,onLoss,inherit=true,now=false}={}) {

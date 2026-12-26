@@ -3,7 +3,7 @@
 // recharge. Source: Compendium, second edition (1990), pp. 52 and 83; our readings are in docs/rules-sources.md.
 // Pure rules.
 import {finite} from "./validation.mjs";
-import {FUEL_PRICE,LASER_BATTERY,gasEngine,gasEngineItem,gasEngineOf,engineStalled,engineRuined,mileage,fuelTankItem,tankState} from "./gasoline.mjs";
+import {FUEL_PRICE,LASER_BATTERY,gasEngine,gasEngineItem,gasEngineOf,engineStalled,engineRuined,mileage,fuelTankItem,tankState,transmissionLoss} from "./gasoline.mjs";
 
 // Fuel is kept to a hundredth of a gallon.
 const hundredths=value=>Math.round(value*100)/100;
@@ -29,6 +29,18 @@ export function tripFuel({mpg,topSpeed,speed,miles}) {
   finite(miles,"Miles",{min:Number.EPSILON});
   const perGallon=steadyMileage({mpg,topSpeed,speed});
   return {mpg:perGallon,gallons:Math.max(0.01,Math.ceil(miles/perGallon*100-1e-9)/100)};
+}
+// A trip is one steady leg. A forced slowdown ends it at that second. A dead engine
+// takes precedence over a simultaneous stall, just as it does at the end of a turn.
+export function tripFaultOutcome({events,fire,stopped},{speed,acceleration,topSpeed,turns}) {
+  const performance=events.transmission?transmissionLoss({acceleration,topSpeed,turns}):null;
+  let stop="";
+  if(stopped)stop=events.seized?"the engine seized":"the engine broke down";
+  else if(events.stalled)stop="the engine stalled";
+  else if(fire)stop="the vehicle caught fire";
+  else if(events.breakdownSpeed!==null&&events.breakdownSpeed<speed)stop="the engine is breaking down and losing speed";
+  else if(performance&&performance.topSpeed<speed)stop="the transmission can no longer hold that speed";
+  return {performance,stop};
 }
 // Whole miles the fuel left lasts at a speed.
 export const fuelRange=({fuel,mpg,topSpeed,speed})=>Math.floor(finite(fuel,"Fuel",{min:0})*steadyMileage({mpg,topSpeed,speed})+1e-9);

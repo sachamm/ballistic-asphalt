@@ -28,6 +28,10 @@ export function applyPracticeRequestState(root,state) {
   const status=root.querySelector("[data-practice-status]"),error=root.querySelector("[data-practice-error]");
   const locked=state.pending||state.sent;
   if(busy){if(state.pending)busy.setAttribute("aria-busy","true");else busy.removeAttribute("aria-busy");}
+  for(const selector of ['[data-input="practiceFirst"]','[data-input="practiceSecond"]']) {
+    const select=root.querySelector(selector);
+    if(select)select.disabled=locked;
+  }
   if(button) {
     // A disabled button loses keyboard focus to the page, where Foundry takes
     // Tab for the canvas while a scene is on view. Hold focus on the status

@@ -16,6 +16,7 @@ const {VehicleData,DriverData,WeaponData,ComponentData}=await import("../module/
 const {legacyRules,validateRulesContext}=await import("../module/rules/profiles.mjs");
 const {readTripMass}=await import("../module/rules/trip-mass.mjs");
 const {PRESETS}=await import("../module/data/equipment.mjs");
+const {STOCK_DESIGNS,stockDesignActorData,stockDesignItems}=await import("../module/data/stock-designs.mjs");
 const {PERSONAL_PRESETS}=await import("../module/data/personal-equipment.mjs");
 const {personalClip}=await import("../module/rules/personal-equipment.mjs");
 const {tripodWeapon,tripodMagazine}=await import("../module/rules/personal-tripods.mjs");
@@ -26,6 +27,17 @@ for(const preset of [...Object.values(PRESETS),...Object.values(PERSONAL_PRESETS
   const roundtrip=new Model(record.toObject());
   assert.deepEqual(roundtrip.toObject(),record.toObject());
   assert.equal(record.spaces,preset.system.spaces??0);
+}
+for(const design of Object.values(STOCK_DESIGNS)) {
+  const vehicle=new VehicleData(stockDesignActorData(design));
+  assert.equal(vehicle.validate(),true,`${design.name} must validate`);
+  assert.deepEqual(new VehicleData(vehicle.toObject()).toObject(),vehicle.toObject());
+  for(const item of stockDesignItems(design)) {
+    const Model=item.type==="weapon"?WeaponData:ComponentData;
+    const record=new Model(item.system);
+    assert.equal(record.validate(),true,`${design.name}: ${item.name} must validate`);
+    assert.deepEqual(new Model(record.toObject()).toObject(),record.toObject());
+  }
 }
 for(const Model of [VehicleData,DriverData,WeaponData,ComponentData]) {
   const record=new Model({});assert.equal(record.validate(),true);

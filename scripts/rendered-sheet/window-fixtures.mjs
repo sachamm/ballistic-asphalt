@@ -36,8 +36,8 @@ const terrain=({pending=false}={})=>({
   ids:Object.fromEntries(["heading","saved","ignored","kind","problem","depthFeet","widthFeet","hasRamp","immovable","dp","wall","dm","climb","climbFeet","angle","direction","steep","bankHint","downhill","slopeMph","slopeHint","climbGrade","climbHeight","status","error"].map(key=>[key,id(`terrain-${key}`)])),
   regionName:"Synthetic region with a long name",pending,status:"Saved.",error:"The terrain tag could not be saved. Try again.",
   view:{saved:"Saved terrain: a ditch 10 feet wide with a ramp.",ignored:`One saved value was ignored. ${LONG}`,problem:"Enter a width of 0 feet or more.",
-    options:options("No terrain","Water","Ditch","Loose obstacle","Fixed obstacle","Ramp","Curb","Crash barrier","Banked turn","Slope","Something to climb"),
-    show:{water:true,ditch:true,obstacle:true,fixedObstacle:true,ramp:true,curb:true,crashBarrier:true,banked:true,slope:true,climb:true},
+    options:options("No terrain","Road shoulder surface","Water","Ditch","Loose obstacle","Fixed obstacle","Ramp","Curb","Crash barrier","Banked turn","Slope","Something to climb"),
+    show:{water:true,ditch:true,obstacle:true,fixedObstacle:true,ramp:true,shoulder:true,curb:true,crashBarrier:true,banked:true,slope:true,climb:true},
     values:{depthFeet:2,widthFeet:10,hasRamp:true,immovable:false,dp:80,wallOptions:options("Not a wall","Low wall","Heavy wall"),dmOptions:options("1 (default)","2","1/2"),climbOptions:options("Not climbable","Tree","Hard building"),climbFeet:15,angle:30,direction:90,steep:true,downhill:180,slopeMph:5,climbGradeOptions:options("Choose a grade","Tree","Hard building"),climbHeight:30}}
 });
 
@@ -55,8 +55,8 @@ export const WINDOWS={
   "item sheet: weapon (GM)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({burstReference:"Burst effect: 1-inch radius, half damage to vehicles.",hardwareStatus:"raised",bodyPriced:true,bodyPrice:{cost:1200,weight:150}})},
   "item sheet: aerodynamic part, locked in an encounter":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({encounterActive:true,aerodynamicItem:true,aeroMaterials:options("Plastic","Fireproof"),aeroMetal:true,bodyPriced:true,guardNeedsConfiguration:true,turretElevation:"Turret elevation: raised by 1 foot."})},
   "item sheet: worn armor (observer, read-only)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({editable:false,gm:false,wornArmorItem:true,personalFullLoad:true})},
-  "practice setup":{template:"practice-setup.hbs",classes:"ballistic-asphalt",form:false,width:440,context:()=>({practice:{pending:false,locked:false,status:"Practice scene and records created.",error:`The practice records could not be created. ${LONG}`}})},
-  "practice setup: working":{template:"practice-setup.hbs",classes:"ballistic-asphalt",form:false,width:440,context:()=>({practice:{pending:true,locked:true,status:"Creating the practice scene and records.",error:""}})},
+  "practice setup":{template:"practice-setup.hbs",classes:"ballistic-asphalt",form:false,width:460,context:()=>({designs:options("Tarmac Pacer · Midsize · $8,274 · HC 3 · 115 mph","Tin Sprocket · Light cycle · $2,870 · HC 2 · 120 mph"),practice:{pending:false,locked:false,status:"Practice scene and records created.",error:`The practice records could not be created. ${LONG}`}})},
+  "practice setup: working":{template:"practice-setup.hbs",classes:"ballistic-asphalt",form:false,width:460,context:()=>({designs:options("Tarmac Pacer · Midsize · $8,274 · HC 3 · 115 mph","Tin Sprocket · Light cycle · $2,870 · HC 2 · 120 mph"),practice:{pending:true,locked:true,status:"Creating the practice scene and records.",error:""}})},
   "fight awards":{template:"fight-awards.hbs",classes:"ballistic-asphalt",form:true,width:620,context:()=>fightAwards()},
   "fight awards: nothing waiting":{template:"fight-awards.hbs",classes:"ballistic-asphalt",form:true,width:620,context:()=>({fight:null,reports:null})},
   "terrain for a region":{template:"terrain-region-config.hbs",classes:"ballistic-asphalt",form:true,width:420,context:()=>terrain()},

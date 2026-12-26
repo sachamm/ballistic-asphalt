@@ -396,7 +396,18 @@ The interpretations first flagged here on #13 ("centre point", "surface
 after the maneuver" and "kept when unsure") are replaced by Sacha's ruling of
 2026-12-23 (#245), described in the next section.
 
-Tests: `tests/terrain-surfaces.test.mjs` and the Region cases in
+- **Road shoulder surface (Classic 2014, p. 6; issue #583).** A map maker can
+  treat a road's shoulder as plain pavement (`paved`), as a surface that adds
+  D1 to maneuvers only (`shoulder`), or as off-road ground (`offroad`).
+  `shoulder` adds D1 to maneuvers (including rapid braking, Classic p. 8, which
+  likewise adds D1 on `offroad` and is not eased by ABS since ABS eases only
+  rain, snow, ice, oil and gravel per p. 59), never to straight moves or
+  hazards, and has no handling-class loss, off-road wear, crash-table modifier
+  or firing penalty. Under the whole-counter surface rule (#245) it sits
+  between `paved` and `gravel` in `SURFACE_KINDS`, and wheels split between
+  pavement and shoulder count as straddling (+D1 to maneuvers).
+
+Tests: `tests/terrain-surfaces.test.mjs`, `tests/surface-footprint.test.mjs`, `tests/conditions.test.mjs` and the Region cases in
 `tests/movement-scene-inputs.test.mjs`.
 
 ### Surfaces under the whole counter, December 23, 2026 (Issue #245)
@@ -406,9 +417,10 @@ covers off-road driving, p. 6 the optional shoulders). Sacha ruled on
 2026-12-23, as a house rule:
 
 - **Any part counts, and the worst surface wins.** A vehicle is on the worst
-  surface under any part of its counter. Off-road is worse than gravel, and
-  gravel worse than paved. Overlapping surface Regions of different kinds no
-  longer stop automation: the worst applies.
+  surface under any part of its counter. Off-road is worse than gravel, gravel
+  is worse than road shoulder, and road shoulder is worse than paved.
+  Overlapping surface Regions of different kinds no longer stop automation:
+  the worst applies.
 - **Straddling adds +D1, once.** When the vehicle's wheels are on different
   surfaces, its maneuvers take one extra +D1, however many surfaces are
   involved. Like off-road's own +D1 (p. 23), it never applies to straight
@@ -3238,10 +3250,15 @@ equipment text, layout, illustrations and stock vehicle designs are not included
 The temporary-speed relationship is calculated by rounding the damage-modifier
 ratio to quarters. Maximum powered speed is rounded down in 2.5 mph steps.
 
-Original practice vehicles and the arena are new compositions, not transcribed
-stock vehicles, scenarios or maps. The vehicle and weapon SVGs are authored
-directly as simple geometric shapes. Equipment presets use concise original
-names and bare numerical mechanics, with no publisher catalogue prose.
+Original practice vehicles, ready-made stock designs (`module/data/stock-designs.mjs`,
+issue #533) and the arena are new compositions, not transcribed or renamed book
+vehicles, scenarios or maps. Every stock design uses original names, original
+part combinations and original descriptions, covers each supported body type
+across multiple price points, is verified by automated construction tests, and
+can be loaded in the vehicle designer or chosen for the practice scene. The
+vehicle and weapon SVGs are authored directly as simple geometric shapes.
+Equipment presets use concise original names and bare numerical mechanics, with
+no publisher catalogue prose.
 
 ## Expanded data coverage
 
@@ -9232,10 +9249,7 @@ into the existing end-of-turn update with the vehicle's other fields.
 **Limits.**
 - The oil slick and the patch of burning fuel are laid on the scene since
   "An engine's oil slick and burning fuel on the scene" below.
-- Wear faults count only turns in an encounter. The hour, ten-minute and
-  two-minute rechecks between encounters are left to the GM.
-  **Open:** we recommend that the game makes them; see
-  [#596](https://github.com/sachamm/ballistic-asphalt/issues/596).
+- Trips now count towards all four wear checks. See “Engine wear on trips” below.
 - Repairing a fault came later: see "Repairing engine faults and fuel tanks,
   and engine upkeep" below.
 - Fire's own damage to the engine each turn rolls no fault.
@@ -9723,13 +9737,38 @@ result is reported. Nothing new is stored, so no migration is needed.
   decide; the page says prices vary by region.
 - Driving during an encounter still burns nothing: a turn uses a few
   thousandths of a gallon.
-- A trip does not advance an engine's wear faults. Their rechecks between
-  encounters stay with the GM.
+- See “Engine wear on trips” below for trips interrupted by damage.
 - No live Foundry check was possible; the sheet controls are listed on #186.
 
 Rules: `module/rules/fuel-supply.mjs`. Service:
 `module/services/fuel-supply.mjs`, reached through `powerService`. Tests:
 `tests/fuel-supply.test.mjs`.
+
+## Engine wear on trips, December 26, 2026 (Issue #596)
+
+Compendium, second edition (1990), pp. 52–53. **Our reading.** Recording a trip
+means the engine ran, even if it was switched off when the encounter ended.
+The only between-encounter record of engine time is a trip. Service, upkeep
+and elapsed world time say nothing about how long the engine ran.
+
+Distance divided by speed gives hours. Count complete seconds, carrying the
+fraction on the engine across trips until the last fault is repaired. Each
+wear clock keeps its own progress across encounters. Check at 3,600, 600, 120
+or 30 seconds, including the last second of a trip. Resolve ties in saved
+order. A new fault starts counting on the following second. A duplicate
+leaves the existing clock alone.
+
+Use the encounter rules for faults that can stop or slow the engine. A trip
+is one stretch at a steady speed. End it on a stall, seizure, engine death,
+new fire or forced drop below that speed. An engine already breaking down
+cannot set out. Check fuel for the requested trip before rolling, then charge
+only for the distance covered at the starting mileage. The trip has no scene
+on which to lay spills. A command needing over 4,096 individual steps asks
+for shorter legs. Seconds with no possible event are skipped in bulk.
+
+The trip log keeps the rolls and elapsed seconds with the fuel and engine
+changes in a single vehicle update. The rounded minutes shown for travel
+never advance wear. See `tests/fuel-supply.test.mjs`.
 
 ## Buying engines, tanks and beam batteries, December 25, 2026 (Issue #28)
 
@@ -9859,9 +9898,7 @@ after the rolls. No new field is stored and no migration is needed.
   Sacha settled this on December 25, 2026: a salvaged
   engine follows the quarter-price ruling (see "Sacha's answers for the large
   vehicles").
-- Wear faults' rechecks between encounters are still left to the GM.
-  **Open:** we recommend that the game makes them; see
-  [#596](https://github.com/sachamm/ballistic-asphalt/issues/596).
+- See “Engine wear on trips” above for checks between encounters.
 - No live Foundry check was possible; the sheet controls are listed on #186.
 
 Rules: `module/rules/engine-repair.mjs`, `serviceDifficulty` in
@@ -12790,6 +12827,52 @@ as the component `solarPanel`: $1,000, 100 lb, 2 spaces, 1 DP. Each number was r
 Saved worlds are unchanged: `panelDeploy` is a new field, empty on every existing item. Tests:
 `tests/solar-panel.test.mjs`.
 
+## Bulk ammunition box (#27)
+
+Source: Compendium, second edition (1990), p. 88. Hidden in a world until its GM allows the publication. Entered
+as the component `ammoBox`: $50, 10 lb, 1 space, 5 DP, fireproof. Each number was read from the page image. The
+price and weight are the empty box's; what it holds is paid for and weighed on top.
+
+**The rule.** Helpers are in `module/rules/ammo-box.mjs`; the two jobs are in `module/services/ammo-box.mjs`.
+
+- A box carries up to two full loads of rounds for one weapon. Kinds of round that could share that weapon's
+  magazine can share the box; kinds that could not share a magazine cannot share a box.
+- Between encounters, rounds are bought into a box from the sheet's Campaign service section, paid from the
+  vehicle's service funds at the catalogue price. The box's price and weight go up by the rounds' own, so they
+  count against the vehicle's load at once. A purchase that would overload the vehicle is refused.
+- Between encounters, a mechanic reloads a weapon from a box as a Trivial job with no charge. It fills the
+  weapon's selected magazine with the round named, as far as the box and the magazine allow, or by a stated number.
+  A failed job moves nothing. The time is recorded like any other job.
+- The box is one of the fireproof boxes: a vehicle fire does not burn it or what it holds. It is damaged like any
+  other carried part when a hit gets inside.
+- Rounds in a whole box never count as a volatile load in a fire. Once the box is destroyed its rounds lie loose:
+  they can no longer be loaded, and volatile ones count toward a burning vehicle's explosion check like a loaded
+  volatile weapon.
+
+**Decided** under Sacha's standing instruction of December 25, 2026 (build the recommendation for edge cases):
+
+- The book fixes the weapon when the box is bought. Here it is fixed the first time rounds are bought into the
+  box, which is the same moment in play and needs no separate catalogue entry for each weapon. An emptied box
+  keeps its weapon.
+- "Two full loads" is counted from the weapon's own magazine as the catalogue sells it; extra magazines do not
+  enlarge a box.
+- The box's five points of armor are its 5 DP. Like the armored refrigerators and safes, it has no repair job.
+- A weapon sold with another round (an incendiary machine gun, say) is the same weapon to a box as the plain one.
+- Packing a box needs no mechanic and takes no recorded time; only loading a weapon from it is a job.
+- The box serves weapons that are reloaded round by round. Lasers, single-shot rockets and dischargers, rocket
+  magazines and the grenade launcher are refused, since they are reloaded in other ways here.
+- A box taken off the vehicle into the parts inventory keeps what it holds.
+- One record is one box. A grouped record (a quantity above one) is refused until it is split, since it could not
+  say which box holds what.
+- A box that fell from a cargo rack is no longer aboard: it cannot be filled or drawn from, and its rounds do not
+  count in the vehicle's fire.
+
+**Not built.** The page also lets a box hold hand-weapon magazines (12 grenade-equivalents); carried loads for
+hand weapons are not counted yet, so that use waits. Reloading from a box during an encounter is not offered:
+the book makes it a mechanic's job, and those run between fights here.
+
+Saved worlds are unchanged: `ammoStore` is a new field on parts. Tests: `tests/ammo-box.test.mjs`.
+
 ## Tinted goggles (#27)
 
 Source: Compendium, second edition (1990), p. 47. Hidden in a world until its GM allows the publication. Entered
@@ -13249,9 +13332,10 @@ between turns, so letting go needs no action.
 - One that has fallen has to be picked up first. One that rolled, landed upside down or lost a wheel can't be walked.
   A lost tire or a dead power plant doesn't matter.
 - Mines, spikes, oil and the like on the way affect the cycle and the walker as in any other move.
-- It is refused when another counter, the scene's border, a scene edge, or terrain other than road, gravel, off-road
-  ground, a slope or a banked turn is in the way. The GM moves the counters there.
-  **Open:** we recommend that the game resolves the ground a person on foot can cross; see [#598](https://github.com/sachamm/ballistic-asphalt/issues/598).
+- **Terrain when walking a cycle (#598).** *Decided December 25, 2026, under Sacha's standing instruction to automate over leaving outcomes to the GM.* Both counters follow what they can cross rather than refusing every non-ground Region:
+  - **The cycle** crosses surfaces (`paved`, `shoulder`, `gravel`, `offroad`), passive markers (`slope`, `banked`, `ramp`, `climb`), `debris`, loose `obstacle`s, `curb`s, ditches under 2 ft wide, and water up to 3 ft deep (a cycle already in water over 3 ft deep may still be walked, as in the on-foot water rule). Its road-zone pass resolves debris/obstacle tire damage, curb/ditch/water hazards, and engine drowning past its depth limit; `settleSurfaceRegion` updates its surface at the end. It is refused only where a cycle clearly cannot go: `rubble` (Classic p. 37, though one placed in rubble can walk clear of it), `fixedObstacle`s (including low and heavy arena walls), `crashBarrier`s, pedestrian `bunker`s, ditches 2 ft wide or more, and entering water over 3 ft deep.
+  - **The walker** follows the on-foot movement rules: low arena walls, debris, loose obstacles, curbs, rubble (recording `rubbleTurn`), water up to 3 ft deep (or out of deeper water; walking a cycle is already 1 square a turn in phase 1, like rubble, so 1½–3 ft water does not slow it further), and ditches (leaving one 2 ft wide or more still requires having climbed out first). Entering a heavy arena wall, other fixed obstacle, crash barrier, pedestrian bunker, or water over 3 ft deep is refused.
+  - Another counter, the scene border, or a scene edge still stops the walk before anything moves.
 
 **How it is saved.** One write records the walker's turn, and one moves both counters together. Each is read back: if the
 counters did not move, nothing is spent. Saved worlds need no change.

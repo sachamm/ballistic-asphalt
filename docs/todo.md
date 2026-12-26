@@ -335,6 +335,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   Assess catalogue compilations and expressive entries individually.
 - [ ] Cover trucks/trailers, gasoline engines/racing, boats, hovercraft, aircraft,
   military vehicles and other sourcebook families after implementing their rules.
+  Combustion engine trips now settle wear checks and save the results (#596).
 - [ ] Audit guides, atlases, scenarios and magazines for unique mechanics. Record
   duplicate or expressive material explicitly; renaming a stock design, map,
   story or copied description does not make an original replacement.
