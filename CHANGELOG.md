@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix the service record of a paid mixed load, which listed a load that had
+  worked as failed, with no weapon and no minutes. Loads already recorded that
+  way (magazines and grenade launchers) are now listed correctly too; saved
+  records are not changed.
 - A cycle that stops with nobody able to hold it up now falls over. Someone
   beside it can pick it up and restart it in 30 seconds (Classic p. 45),
   unless it rolled or is too damaged to ride.

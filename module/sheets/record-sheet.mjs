@@ -73,7 +73,7 @@ import {tireChangeOffer,tireChangeQuote,offeredTireTypes,TIRE_TYPE_LABELS} from 
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {SUSPENSION_LABELS,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
-import {inventoryRows} from "./inventory-rows.mjs";
+import {inventoryRows,serviceLogRows} from "./inventory-rows.mjs";
 import {mechanicRefusal,refitRefusal} from "../rules/refit-access.mjs";
 import {armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest,suspensionUpgradeRequest} from "../services/purchases.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS} from "../rules/cycles-trikes.mjs";
@@ -2025,7 +2025,7 @@ function recordSheet(Base) {
         mechanics:game.actors.filter(actor=>actor.type==="driver"&&mechanicRefusal(actor,game.user)===null).map(actor=>({id:actor.id,name:actor.name})),
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
         presets:searchEquipment("","",{allowed:worldPublications()}),
-        service:vehicle?{...document.system.service,salvaged:inventoryRows(document,{sell:refitRefusal(document,game.user)===null&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
+        service:vehicle?{...document.system.service,log:serviceLogRows(document),salvaged:inventoryRows(document,{sell:refitRefusal(document,game.user)===null&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
         powerSupply:vehicle&&document.system.initialized&&!powerSupplyRefusal(document.system,document.items.contents)?{full:document.system.power.value>=document.system.power.max,cost:rechargeCost({...document.system.power,cells:Boolean(document.system.design.extraCells)}),minutes:rechargeMinutes(Boolean(document.system.design.extraCells),Boolean(document.system.design.highOutputCells)),speed:document.system.topSpeed,sensors:workingSensors(document.items.contents).map(kind=>({kind,label:SENSORS[kind].label,drain:SENSORS[kind].drain}))}:null,
         fuelSupply:vehicle&&document.system.initialized?fuelSupplyView(document.system,document.items.contents):null,
         engineCare:vehicle&&document.system.initialized?engineCare(document):null,

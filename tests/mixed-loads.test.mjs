@@ -11,6 +11,7 @@ import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {publicationSettingKey,allowedPublications} from "../module/rules/publications.mjs";
 import {weaponRecord,reloadRefusal,firedRecord,reloadedRounds,roundSelectors} from "../module/rules/mixed-loads.mjs";
 import {readFileSync} from "node:fs";
+import {serviceLogRows} from "../module/sheets/inventory-rows.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
 
 const BOOK="compendium-2e-1990";
@@ -271,6 +272,17 @@ test("a built vehicle buys rounds into its empty places and pays from its servic
   assert.equal(fundsBalance(f.a.system.service),funds-125);
   assert.deepEqual([f.weapon.system.ammunition.value,f.weapon.system.rounds.slice(-4)],[20,["gun","gunIncendiary","gunIncendiary","gunHighDensity"]]);
   assert.equal(f.a.system.service.log.at(-1).operation,"loadRounds");
+  // The sheet's service record row reads the target, the outcome and the minutes (#186 live check).
+  const {target,success,minutes,cost}=f.a.system.service.log.at(-1);
+  assert.deepEqual([target,success,minutes,cost],[f.weapon.name,true,0,125]);
+  // An entry saved before that, for a magazine or a grenade launcher, is listed as the paid load it was; the saved entry is untouched.
+  const old={operation:"loadRounds",item:"Old gun",magazineId:"",rounds:["gunIncendiary"],cost:50},launcher={...old,operation:"loadGrenadeLauncher"},failed={operation:"repair",target:"Tire",success:false,minutes:30,cost:0};
+  const rows=serviceLogRows({system:{service:{log:[old,launcher,failed,f.a.system.service.log.at(-1)]}}});
+  assert.deepEqual(rows.map(row=>[row.target,row.success,row.minutes,row.cost]),[["Old gun",true,0,50],["Old gun",true,0,50],["Tire",false,30,0],[f.weapon.name,true,0,125]]);
+  assert.equal("success" in old,false);
+  assert.deepEqual(serviceLogRows({system:{}}),[]);
+  const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
+  assert.ok(sheet.includes("log:serviceLogRows(document)"));
   // Not enough money: nothing is loaded.
   f.weapon.system.ammunition.value=0;f.weapon.system.rounds=[];f.a.system.service.funds=10;
   const poor=fundsBalance(f.a.system.service);
