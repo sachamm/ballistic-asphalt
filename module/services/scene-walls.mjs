@@ -24,17 +24,18 @@ export const wallsAt=token=>({scene:token?.parent??null,level:levelId(token),ele
 export function arenaWallRegions({scene,level=null,elevation=null,levels=[],breachLimits=null}) {
   const where=typeof scene==="string"?sceneById(scene):scene;
   // Most scenes have no arena wall: stop before any Region is copied or outlined.
-  const tagged=(where?.regions?.contents??[]).filter(region=>isArenaWall((region.flags??region.toObject(true).flags)?.[ID]?.terrain));
+  const prior=region=>breachLimits?.get(region.id)?.collapseAt?breachLimits.get(region.id):null;
+  const tagged=(where?.regions?.contents??[]).filter(region=>prior(region)||isArenaWall((region.flags??region.toObject(true).flags)?.[ID]?.terrain));
   if(!tagged.length)return [];
   const sources=tagged.flatMap(region=>{
-    const source=region.toObject(true),terrain=source.flags?.[ID]?.terrain;
+    const source=region.toObject(true),terrain=prior(region)??source.flags?.[ID]?.terrain;
     if(!isArenaWall(terrain))return [];
     if(level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(level))return [];
     // `levels` (a blast's levels): a Region on none of them is left out, as walls on other levels are.
     if(levels?.length&&typeof region.includedInLevel==="function"&&!levels.some(entry=>region.includedInLevel(entry)))return [];
     if(elevation!=null&&!regionElevationIncludes(source.elevation,elevation))return [];
     const outline=regionOutline(region),limit=breachLimits?.get(region.id);
-    const atBlast=limit!==undefined&&Array.isArray(terrain.breaches)?{...terrain,breaches:terrain.breaches.slice(0,limit)}:terrain;
+    const atBlast=Number.isInteger(limit)&&Array.isArray(terrain.breaches)?{...terrain,breaches:terrain.breaches.slice(0,limit)}:terrain;
     return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:atBlast,...(outline?{outline}:{})}];
   });
   return sceneTerrainRegions(sources,1).regions;

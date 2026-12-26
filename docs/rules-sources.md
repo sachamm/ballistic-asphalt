@@ -618,8 +618,8 @@ Sacha's rulings, December 24, 2026 (recorded on #13: https://github.com/sachamm/
 
 Limits: a pedestrian standing in rubble in phases 2-5 shows its ordinary
 unspent movement, which it may use to step out. Otherwise "Finish movement
-here" declines it. Building collapse does not create rubble Regions; the GM draws
-them. Rubble's attack modifiers are applied separately (below).
+here" declines it. A tagged building becomes a rubble Region when it falls
+(#18). Rubble's attack modifiers are applied separately (below).
 
 Tests: `tests/pedestrian-rubble.test.mjs`.
 
@@ -2922,9 +2922,10 @@ and are recorded in the December 24, 2026 grenade sections:
 - **Exposed riders (`riderExposureProfile`, `exposedRiderGrenadeEffect`; Classic
   2014 pp. 28, 33, 35–36, 52; `damage.burst-effect`, `effects.concussion-grenade`,
   `effects.flechette-grenade`, `effects.flash-grenade`, `effects.tear-gas`,
-  `construction.cycle-armor`)**: `cycle` and `openTop` riders are treated as
-  exposed to pedestrian blast/needle radii and status clouds unless shielded by
-  explicit external solid cover, gas protection, or flash obstruction.
+  `construction.cycle-armor`)**: cycle riders take flechette hits and exposure
+  to status payloads subject to cover, gas protection and flash obstruction.
+  The explicit `openTop` rules input describes an exposed position. The scene
+  has no such crew seat type (see the #18 interpretation below).
   `enclosedIntact` occupants are shielded from pedestrian blasts, concussion
   and irritant gas; they see a night flash when sight and smoke/paint are clear
   (corrected for Sacha's ruling of December 24, 2026, Q3 on #19: people inside
@@ -2948,8 +2949,8 @@ and are recorded in the December 24, 2026 grenade sections:
   until valid dice are provided, never a fixed damage value). A shared-wall
   breach flags `sharedWallBreached` without collapsing adjacent buildings.
   Non-building destructible scene objects accumulate structural DP damage and
-  lose cover (`"open"`) at 0 DP. Scene geometry, damage allocation, interior
-  trapping/rubble clocks, and Foundry document persistence remain open.
+  lose cover (`"open"`) at 0 DP. The scene uses actual gaps for passage and
+  sight. Two breaches in different walls do not create one car-sized hole.
 
 ## Flechette grenade blasts against exposed cycle riders
 
@@ -2971,12 +2972,15 @@ as follows. Tests: `tests/grenade-rider-blasts.test.mjs`.
   carries armour in all six locations, p. 52), anyone represented on foot, and anyone
   seated in a different vehicle. An unlinked token copy reaches only people
   seated in exactly that synthetic vehicle, so linked crew are never hit twice.
-- Classic p. 36's explosive grenade and the white-phosphorus grenade, and p. 28's
-  general burst effect, name pedestrians only. Fragmentation, thermal and
-  smoke/fire blasts are therefore **not** extended to riders. That remains a
-  source gap, as does open-top crew exposure, which the selected source does not
-  define. Concussion also names exposed cyclists; it is applied to them since #19
-  slice 1 (see Concussion grenades below).
+- **Decided 2026-12-25 under Sacha's standing instruction (#18).** Apply
+  a separate rider hit only when the payload specifies exposed cyclists.
+  Explosive and phosphorus blasts name pedestrians. Thermite hits the cycle
+  as a target and gives no additional roll against each person riding it.
+  Flechettes and concussion explicitly include riders. A missing roof armor
+  point, a door standing open or an open cargo bed does not turn a seat in
+  the cab into an exposed position. Use the normal occupant rules for those
+  seats and the sidecar. No Classic crew record identifies an open-top seat.
+  Flash, tear gas, concussion and foam use the #19 workflows below.
 - Each blast's hits are planned in full before any is queued. A cloud-producing
   blast queues its hits only after exactly one Drawing has been created; a
   rejected or hook-vetoed creation (no document returned) counts as a failed
@@ -5704,6 +5708,47 @@ The rule is `blastLevels` and `levelsMeet` (with `fieldReachesLevel` for
 counters) in `module/rules/field-levels.mjs`. Tests:
 `tests/grenade-levels.test.mjs` and `tests/grenade-rider-blasts.test.mjs`.
 
+## Building footprints and collapse (#18)
+
+Classic 2014 pp. 22 and 36?37. The following readings use Sacha's
+standing instruction of 2026-12-25 to implement the recommended resolution.
+
+- On a fixed obstacle choose **Building footprint**. Use one axis-aligned
+  rectangle per building. Give it a wall DP, height or elevation range and
+  optionally a separate number of breaches to collapse. For example, 3 DP
+  with a threshold of 5 requires five openings and rolls 3d6 on collapse.
+  Leaving the threshold blank uses the DP. A wall is a one-pixel strip
+  inside the rectangle. Keep the interior clear of duplicate Foundry walls.
+  Set Region visibility to Always to show the openings to players.
+- A structural grenade uses its vehicle damage and reach against the nearest
+  unshielded wall segment on its level, once per building. A blast out of
+  reach of every wall does nothing to the structure even if it is indoors.
+  A hit meeting DP opens a quarter-inch gap as in #595. Smaller hits leave
+  no mark. The blast uses the cover in place before that hit. Matching
+  outer edges make a common wall where they overlap. A grenade opening
+  there counts in each building even if the partition on the far side
+  has a different DP. Each building checks its own collapse threshold.
+  A ram can make a single or double opening in the building it hits.
+- A falling building becomes rubble over its footprint. Its collapse alone
+  causes no damage to adjacent buildings. Use one roll of a d6 per wall DP
+  for all driver and vehicle counters whose centers are inside on the
+  affected level. A rider takes the impact personally. A car takes it on top,
+  with the normal damage path through armor to its contents. If roof armor
+  remains after that hit, occupants must wait five phases per DP to leave.
+  A pending exit is interrupted. These are physical impacts.
+- Scatter twelve debris counters using the explosion drop procedure around
+  the footprint center. Open board represents street. Reject counters off
+  the board, in structures, water or ditches, or overlapping other counters.
+  After 100 attempts per counter the report gives the shortfall. Keep the
+  drop positions and dice with the grenade's Region record for a retry.
+- Limits: the building tag covers a single rectangular footprint. A ram
+  applies to the struck Region only. Ordinary aimed and missed shots do not
+  damage building walls. Separate damage to untagged scenery, loose gear
+  and additional floors is outside the grenade workflow. Test live on #186.
+
+Tests: `tests/grenade-buildings.test.mjs`, `tests/obstacle-crash.test.mjs`
+and `tests/grenade-rider-blasts.test.mjs`.
+
 ## Grenade blasts against fixed obstacles
 
 Issue #18 connects the destructible-object helper to the scene. When a
@@ -5728,7 +5773,7 @@ Readings Sacha confirmed on December 23, 2026 (Issues #196 and #206):
 - A blast reaches only obstacles on its own scene level (see Grenade blast
   levels); this replaces "elevation is ignored".
 
-Interpretation for confirmation:
+Decided 2026-12-25 under Sacha's standing instruction (#18):
 
 - At 0 DP the obstacle is destroyed and loses its fixed-obstacle tag, matching a
   collision that breaks it.
@@ -8913,10 +8958,11 @@ any hit.
 - One further target only. A second miss ends the shot; see the ruling below.
 - "Level" means that the shooter, the target and the next counter have the same
   elevation and scene level. Shots upward and downward follow the page's
-  building rules (stories hit, 1 to 6 inches of overshoot), which need building
-  records the system doesn't have (#18).
-- Buildings aren't modelled. A Foundry wall that blocks sight, a heavy arena
-  wall, or a cloud that stops a beam ends the shot. It does no damage to them.
+  building rules (stories hit, 1 to 6 inches of overshoot). Building footprints
+  do not specify stories.
+- An intact building wall, a Foundry wall that blocks sight, a heavy arena
+  wall or a cloud that stops a beam ends the shot. A stray shot does no damage
+  to those barriers.
 - Automatic and unaimed linked shots don't carry on, nor do projected spikes.
 - Hand weapons and tripods follow the same rule, up to their own maximum range.
   A shot from inside a vehicle stays within the chosen side's arc. The sheet has

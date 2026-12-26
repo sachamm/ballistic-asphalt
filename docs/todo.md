@@ -192,12 +192,12 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   The status payloads are done (#19).
 - [x] Add fragmentation, needle, thermal and smoke/fire grenade blast profiles,
   shared actual payload dice, physical cover, nearby tires, phase-end injury and fire.
-- [ ] Finish exposed riders and grenade interactions with buildings and other
-  destructible scene objects.
-  Flechette blasts now reach exposed cycle riders (#18), and structural blasts
-  damage DP-rated fixed-obstacle Regions; explosive/thermal/white-phosphorus
-  rider exposure, open-top crews and buildings remain. Concussion, flash, tear gas
-  and foam payloads are automatic (#19 slices 1 to 4).
+- [x] Finish exposed riders and grenade interactions with buildings and other
+  destructible scene objects (#18). Flechette blasts reach exposed riders.
+  Structural blasts damage fixed obstacles and open walls on rectangular
+  building Regions. Collapse leaves rubble, hits occupants and scatters debris.
+  See rules-sources for the rider and obstacle readings. Concussion, flash,
+  tear gas and foam are automatic (#19). Live building checks stay on #186.
 - [x] Verify concussion cover/duration, flash/night-optic duration and irritant
   severity clocks, including later stun time and non-stacking gas penalties.
 - [x] Persist temporary effect clocks, apply movement/crew/attack restrictions,

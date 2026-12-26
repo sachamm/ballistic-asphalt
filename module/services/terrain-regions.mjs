@@ -539,6 +539,7 @@ export const TERRAIN_UNCONFIRMED="The terrain tag was not confirmed saved. Revie
 // The saved shapes and terrain flag a tag decision depends on.
 // Key order is not meaningful in saved data, so records sort their keys.
 const canonical=value=>JSON.stringify(value,(key,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.entries(item).sort(([a],[b])=>a<b?-1:a>b?1:0)):item);
+export const sameTerrain=(a,b)=>canonical(a)===canonical(b);
 export const terrainTagRecord=region=>{const source=region.toObject(true);return canonical({shapes:source.shapes??null,elevation:source.elevation??null,terrain:source.flags?.[ID]?.terrain??null});};
 
 // Validate and store (or clear, with null) the terrain flag on a scene Region.
@@ -590,7 +591,7 @@ async function writeTerrainRegion(region,data,{before,confirm,operation,also,dam
   if(data!==null) {
     // Editing a wall's rating on the terrain form preserves its openings.
     const old=region.toObject(true).flags?.[ID]?.terrain;
-    if(data.wall&&old?.wall&&old.breaches&&data.breaches===undefined)data={...data,breaches:old.breaches};
+    if(data.wall&&old?.wall&&Boolean(data.collapseAt)===Boolean(old.collapseAt)&&old.breaches&&data.breaches===undefined)data={...data,breaches:old.breaches};
     const outline=regionOutline(region),admission=terrainTagAdmission({...region.toObject(true),...(outline?{outline}:{})},data,{damage});
     // A RangeError, as terrainRegionData has always thrown for invalid data.
     if(admission.problem)throw new RangeError(terrainTagRefusal(admission.problem));

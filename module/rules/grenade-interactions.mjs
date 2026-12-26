@@ -204,7 +204,7 @@ export function exposedRiderGrenadeEffect({
 
   if (payload in GRENADE_BLASTS) {
     const blast = GRENADE_BLASTS[payload];
-    if (!profile.exposedToBlast || !withinBlastReach(distance, blast.personRadius)) {
+    if ((riderKind === "cycle" && !CYCLE_RIDER_BLAST_PAYLOADS.includes(payload)) || !profile.exposedToBlast || !withinBlastReach(distance, blast.personRadius)) {
       return {
         status: "resolved",
         payload,
@@ -491,8 +491,8 @@ export function destructibleObjectGrenadeDamage({
 }
 
 // Classic 2014 p. 36 names "exposed cyclists" as victims of the flechette
-// (needles) blast; the explosive, thermal and white-phosphorus profiles name
-// pedestrians only, so they are deliberately not extended to riders here.
+// (needles) blast. The other blasts give no separate rider hit in addition
+// to their vehicle hit (standing interpretation, 2026-12-25).
 // Concussion also names exposed cyclists; module/services/grenades.mjs
 // applies it to riders on its own path (#19), not through this list.
 export const CYCLE_RIDER_BLAST_PAYLOADS = Object.freeze(["needles"]);

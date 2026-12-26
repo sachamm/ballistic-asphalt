@@ -303,6 +303,7 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
     await person.update({"system.boarding":replace({...base,action,harness:Boolean(seat&&payload.harness),seat:seat?.id??"",at:phaseStamp(state)+boardingDuration("enter",{seat:Boolean(seat),harness:payload.harness}),foot:foot.uuid,hiddenBefore:foot.hidden??false})});
   } else if(action==="disembark") {
     if(outside)throw new Error("This person is already outside.");
+    if(state.collapseTraps?.[vehicle.uuid]>phaseStamp(state))throw new Error("Rubble still traps the occupants of this vehicle.");
     if(!cycle&&!vehicle.system.doors?.[side])throw new Error("Open the door before leaving.");
     const point=await destination(person,token,payload,helpers);
     await person.update({"system.boarding":replace({...base,action,point,at:phaseStamp(state)+boardingDuration("exit",{seat:Boolean(seat),harness:seat?.system.seatHarness===true})})});
@@ -350,6 +351,7 @@ export async function jumpFromVehicle(person,payload,state,user,helpers) {
   if(person.system.seatedVehicle&&person.system.seatedVehicle!==vehicle.uuid)throw new Error("This person occupies a different vehicle.");
   crewMember(vehicle,person);available(person,state,{firingAction:false});
   if(isOutside(person,state))throw new Error("This person is not aboard the vehicle.");
+  if(state.collapseTraps?.[vehicle.uuid]>phaseStamp(state))throw new Error("Rubble still traps the occupants of this vehicle.");
   const impact=vehicleJumpImpact(Number(vehicle.system.speed??0),{surface:vehicle.system.conditions?.surface??"paved"});
   choice(payload.side,["left","right"],"jump side");const seat=seatFor(vehicle,person);
   if(seat?.system.seatHarness===true)throw new Error("A harnessed occupant cannot jump; release the harness through the timed exit.");
@@ -393,6 +395,10 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
   if(reset||operation.encounter!==state.id){await person.update({"system.boarding":replace({})});return "";}
   const token=await fromUuid(operation.token),vehicle=token?.actor;
   let invalid=!vehicle||vehicle.system.destroyed||vehicle.system.speed!==0||!consciousSystem(person.system);
+  if(!invalid&&operation.action==="disembark"&&state.collapseTraps?.[vehicle.uuid]>phaseStamp(state)){
+    await person.update({"system.boarding":replace({})});
+    return `${person.name}: exit cancelled, rubble traps the occupants`;
+  }
   if(!invalid&&operation.outside)try{checkBeside(person,token,operation.side,helpers,state);}catch{invalid=true;}
   if(invalid){await person.update({"system.boarding":replace({})});return `${person.name}: boarding action cancelled; person or vehicle unavailable`;}
   const ended=operation.action==="changeDriver"?driverChangeEnded(vehicle,operation,state):operation.action==="pickUpCycle"?pickUpEnded(person,vehicle,operation):"";

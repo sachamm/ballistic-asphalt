@@ -43,6 +43,7 @@ import {reasonedError,amendError} from "./gm-notice.mjs";
 import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
 import {beforeOperation,holdOperation} from "./personal-operations.mjs";
 import {recordCrewAction} from "./linked-deployments.mjs";
+import {collapseHits,scatterCollapse} from "./building-collapse.mjs";
 import {blastFixedObstacles,recordedBlastRoll,recordedBlastPosition,recordedBlastCover} from "./grenade-obstacles.mjs";
 import {grenadeItemRefusal,occupiedVehicleRefusal,vehicleThrowRefusal,vehicleTimerRefusal} from "../rules/grenade-readiness.mjs";
 import {fieldReachesLevel,fieldLevelData,blastLevels,levelsMeet} from "../rules/field-levels.mjs";
@@ -410,7 +411,14 @@ async function blast(grenade,scene,state,deps) {
   }
   // DP-rated fixed obstacles in reach take structural damage now (issue #18). It is a world write before any hit is
   // queued; a retry finds the blast recorded on the obstacle and keeps its roll.
-  reports.push(...await blastFixedObstacles(grenade,scene,damage.total,{dice:damage.dice,segments:grenade.clearOf?segments.filter(segment=>segment.id!==grenade.clearOf):segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.grenades??[]).map(entry=>entry.id))}));
+  const collapses=[];
+  reports.push(...await blastFixedObstacles(grenade,scene,damage.total,{collapses,collapseDeps:deps,dice:damage.dice,segments:grenade.clearOf?segments.filter(segment=>segment.id!==grenade.clearOf):segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.grenades??[]).map(entry=>entry.id))}));
+  for(const {target,collapse} of collapses){
+    const fallen=collapseHits(scene,collapse,{tokenPose:deps.tokenPose,aboard,riders:(actor,token)=>cycleRiders(actor,token,state)});
+    const debris=await scatterCollapse(scene,target,collapse,grenade.id);
+    hits.push(...fallen);
+    reports.push(`${target.name}: ${collapse.dice.reduce((a,b)=>a+b,0)} collapse damage queued for ${fallen.length} inside, vehicles hit on top, ${debris}`);
+  }
   return {roll:damage.total,hits,report:`${grenadeLabel(grenade)}: 1d6 [${damage.dice.join(", ")}] = ${damage.total}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
 }
 const EFFECT_NAMES={unconscious:"unconscious",stunned:"stunned",blind:"blind",gasSevere:"severe gas",gasMild:"mild gas"};

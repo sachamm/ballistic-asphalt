@@ -2,6 +2,7 @@
 // Pure conversion from saved scene Region source data to terrain rule regions.
 // No Foundry globals: callers pass plain source objects and the scene scale.
 import {TERRAIN_REGION_KINDS,obstacleDmLabel,DEFAULT_OBSTACLE_DM,ditchCrossingResult,waterTravelResult,pointInPolygon,polygonsOverlapInterior} from "./terrain.mjs";
+import {buildingWalls,breachCount} from "./buildings.mjs";
 import {readBreaches,wallSections} from "./wall-breaches.mjs";
 import {choice,finite} from "./validation.mjs";
 import {launchAngleProblem,MAX_FALL_INCHES} from "./jumping.mjs";
@@ -42,6 +43,15 @@ export function terrainRegionData(raw) {
     // How hard it is to climb (Sacha, 2026-12-25; #15). None saved, as on every older Region, means no grade.
     const climb=raw.climb===undefined||raw.climb===null||raw.climb===""?{}:{climb:climbGrade(raw.climb),...climbHeight(raw)};
     if(!climb.climb&&given(raw.climbFeet))throw new RangeError("A height to climb needs a climb grade.");
+    if(given(raw.collapseAt)){
+      if(raw.wall!=="heavy"||climb.climb)throw new RangeError("A building uses heavy walls without a climb grade.");
+      finite(dp,"Building wall DP",{max:999});
+      const collapseAt=finite(raw.collapseAt,"Breaches to collapse",{min:1,integer:true});
+      const breaches=readBreaches(raw.breaches??[]);
+      if(breaches.some(cut=>cut.run===undefined))throw new RangeError("A building opening needs a wall.");
+      if(breachCount({breaches})>=collapseAt)throw new RangeError("The building already has enough breaches to collapse.");
+      return {kind,dp,wall:"heavy",collapseAt,breaches,...dm,...height};
+    }
     if(raw.wall===undefined||raw.wall===null||raw.wall==="")return {kind,dp,...dm,...climb,...height};
     if(climb.climb)throw new RangeError("An arena wall takes no climb grade: a low wall is crossed without climbing, and a heavy wall can't be climbed.");
     return {kind,dp,wall:choice(raw.wall,["low","heavy"],"arena wall type"),...dm,...height,...(raw.breaches===undefined?{}:{breaches:readBreaches(raw.breaches)})};
@@ -274,7 +284,15 @@ export function sceneTerrainRegions(sources,scale) {
     const id=String(source.id??""),name=String(source.name||id||"Region");
     try {
       const data=terrainRegionData(source.terrain);
-      if(data.breaches?.length) {
+      if(data.collapseAt) {
+        if(source.shapes?.length!==1||source.shapes[0].type!=="rectangle")
+          throw new RangeError("Use one rectangle for a building footprint.");
+        const footprint=shapePoints(source.shapes[0],1),scaled=points=>points.map(({x,y})=>({x:x/scale,y:y/scale}));
+        let section=0;
+        for(const {run,outline,solid} of buildingWalls(footprint,data.breaches)){
+          for(const points of solid)regions.push({id,name,...data,run,section:section++,wallOutline:scaled(outline),points:scaled(points)});
+        }
+      } else if(data.breaches?.length) {
         const outline=regionPoints(source,1),scaled=points=>points.map(({x,y})=>({x:x/scale,y:y/scale}));
         const {solid}=wallSections(outline,data.breaches),wallOutline=scaled(outline);
         for(const [section,points] of solid.entries())regions.push({id,name,...data,section,wallOutline,points:scaled(points)});

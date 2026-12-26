@@ -4,6 +4,7 @@
 import {regionOutline} from "../services/terrain-regions.mjs";
 import {regionOutlinePoints} from "../rules/terrain-scene.mjs";
 import {isArenaWall} from "../rules/arena-walls.mjs";
+import {buildingWalls} from "../rules/buildings.mjs";
 import {readBreaches,wallSections} from "../rules/wall-breaches.mjs";
 
 const markers=new WeakMap();
@@ -17,7 +18,8 @@ export function drawWallOpenings(placeable) {
   let open;
   try {
     const points=regionOutlinePoints({shapes:region.toObject(true).shapes,outline:regionOutline(region)},1);
-    open=wallSections(points,readBreaches(terrain.breaches)).open;
+    const cuts=readBreaches(terrain.breaches);
+    open=terrain.collapseAt?buildingWalls(points,cuts).flatMap(wall=>wall.open):wallSections(points,cuts).open;
   } catch{return;} // The terrain form reports an unreadable outline.
   if(!open.length)return;
   const graphic=new PIXI.Graphics();
