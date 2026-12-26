@@ -15394,3 +15394,13 @@ are complete.
   and cargo).
 - *Oversized hovercraft vertical stabilizer vs turrets (p. 71):* because the vertical stabilizer mounts at `topBack`
   on oversized hovers, it permits one front-top turret (`turret`) and refuses `turretBack`.
+
+### Hovercraft gameplay service and sheet integration (`module/services/hovercraft.mjs`, issue #28 Track C)
+
+Gameplay actions (`HOVER_ACTIONS`: `hoverVectorAccelerate`, `hoverRotate`, `hoverEmergencyBrake`,
+`hoverDamagePart`, `hoverCrash`), turn-end deceleration (`hoverEndTurn`), vertical stabilizer maneuver reduction
+(`hoverManeuverModifier`), propulsion refusal (`hoverAccelerationRefusal`), persistent encounter-restart state
+(`preserveHoverState`), and record-sheet context (`hoverChoices`, `hoverStatus` in `module/sheets/record-sheet.mjs`).
+Wired into `module/services/gameplay.mjs` and classified in `tests/weapon-use.test.mjs`; behavioral coverage in
+`tests/hovercraft-play.test.mjs`. Remains gated behind `HOVERCRAFT_OFFERED = false` until live Foundry v14 checks
+pass on `#186`.

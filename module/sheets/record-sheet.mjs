@@ -77,6 +77,8 @@ import {BACK_TURRET,higherTurret,isTurretMount,vehiclePurchaseMounts} from "../r
 import {guardsAtPosition,guardPair} from "../rules/wheelguards.mjs";
 import {BUS_BODY_NAMES,OVERSIZED_SOURCE,TRUCK_BED_NAMES,TRUCK_CAB_NAMES,TRUCK_PLANT_NAMES,TRUCKS_OFFERED,busDesignerChoices,isBusBody,isOversizedBody,isTruckCab,isTruckPlant,truckDesignerChoices} from "../rules/oversized.mjs";
 import {SEA_STATES,boatDesignerChoices,boatDraft,isBoatHull,isWaterBody,isWatercraftFrame,watercraftDesignerChoices} from "../rules/boats.mjs";
+import {hoverDesignerChoices,isHoverBody} from "../rules/hovercraft.mjs";
+import {hoverSheetStatus} from "../services/hovercraft.mjs";
 import {TIPPER_MAX,tipperTurnsLeft} from "../rules/tipping-bed.mjs";
 import {tireStripped} from "../rules/tires.mjs";
 import {splitAxles,wheelSpec} from "../rules/tire-fit.mjs";
@@ -2064,6 +2066,8 @@ function recordSheet(Base) {
       const busChoices=vehicle&&isBusBody(document.system.design.body)?busDesignerChoices(document.system.design):null;
       const truckChoices=vehicle&&isTruckCab(document.system.design.body)?truckDesignerChoices(document.system.design):null;
       const waterChoices=vehicle&&isBoatHull(document.system.design.body)?boatDesignerChoices(document.system.design):vehicle&&isWatercraftFrame(document.system.design.body)?watercraftDesignerChoices(document.system.design):null;
+      const hoverChoices=vehicle&&isHoverBody(document.system.design.body)?hoverDesignerChoices(document.system.design):null;
+      const hoverStatus=vehicle&&isHoverBody(document.system.design.body)?hoverSheetStatus(document.system):null;
       const oversizedChoices=busChoices??truckChoices;
       const boatStatus=vehicle&&isWaterBody(document.system.design.body)?(()=>{
         const b=document.system.turnState?.boat??{};
@@ -2143,6 +2147,8 @@ function recordSheet(Base) {
         notes: document.system.notes,
         waterChoices,
         boatStatus,
+        hoverChoices,
+        hoverStatus,
         reflexEvidence:vehicle?reflexEvidence(document.system):null,
         aerodynamicItem:document.documentName==="Item"&&AERO_KINDS.includes(document.system.kind),
         aeroMetal:document.system.aeroMetal,

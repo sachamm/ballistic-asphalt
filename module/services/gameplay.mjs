@@ -118,6 +118,8 @@ import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {tipBed,tipperEndTurn,placeTipperObstacle} from "./tipping-bed.mjs";
 import {BOAT_ACTIONS,boatAction,boatEndTurn,recordBoatMove,preserveBoatState,boatAccelerationRefusal,seaStateFireModifier,seaStateManeuverModifier} from "./boats.mjs";
 import {isWaterBody} from "../rules/boats.mjs";
+import {HOVER_ACTIONS,hoverAction,hoverEndTurn,preserveHoverState,hoverAccelerationRefusal,hoverManeuverModifier} from "./hovercraft.mjs";
+import {isHoverBody} from "../rules/hovercraft.mjs";
 import {ejectPods,placeLostPod} from "./pod-ejection.mjs";
 import {targetRack,damageRack,loadRack} from "./cargo-racks.mjs";
 import {addGrenadeBox,struckBoxes,takeGrenadeFromBox,tellGm} from "./grenade-box.mjs";
@@ -440,6 +442,7 @@ function prepareSpeedChange(actor,payload,state) {
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&(!installedWorking(actor.items.contents,"plant")||motiveSupply(actor.system,actor.items.contents)<=0||actor.system.ignition?.running===false))throw new Error("Acceleration requires a running operational power unit with fuel remaining.");
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&engineAccelerationRefusal(actor.items.contents))throw new Error(engineAccelerationRefusal(actor.items.contents));
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&boatAccelerationRefusal(actor.system))throw new Error(boatAccelerationRefusal(actor.system));
+  if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&hoverAccelerationRefusal(actor.system))throw new Error(hoverAccelerationRefusal(actor.system));
   // A push is limited by the 2.5 mph rule, not by the engine: reverse travel is
   // capped at one fifth of the top speed passed here.
   // A vehicle in the pit stays put until its crew has finished (Dueltrack p. 29; #28).
@@ -2813,7 +2816,7 @@ async function buildVehicle(actor,state) {
   await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,...(original.driverSide?{}:{"system.design.driverSide":""}),"system.installedPlant":installedPlant,"system.armorTypes":armorTypes,"system.installedTires":installedTires,"system.installedArmor":installedArmor,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.bedBoxArmor":builtBoxArmor,"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar,...originalBedBox});
   // A combustion engine's item names its engine and modifications, which is how play recognises it (#28).
   const gasRecord=stats.engine?{engine:installedPlant,mods:[...stats.engine.mods]}:null;
-  const plantLocation=(isWaterBody(actor.system.design.body)||(isDragster(actor.system.design.body)&&dragsterEnginePosition(actor.system.design)==="rear"))?"rearPlant":"frontPlant";
+  const plantLocation=(isWaterBody(actor.system.design.body)||isHoverBody(actor.system.design.body)||(isDragster(actor.system.design.body)&&dragsterEnginePosition(actor.system.design)==="rear"))?"rearPlant":"frontPlant";
   const plantData = {name:gasRecord?"Engine":"Power unit",type:"component",system:{kind:"plant",location:plantLocation,weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP},...(gasRecord?{gas:gasRecord}:{capacitor:{fitted:stats.capacitors}})}};
   // A working plant gains a damage point with each surge capacitor added since it was last counted (p. 51).
   const plantDp=plant?plantDpChange(plant,gasRecord?0:stats.capacitors,stats.plantDP):null;
@@ -2946,7 +2949,7 @@ async function startEncounter(user) {
     // The reflex roll and the resets above wait on other work, so authority and
     // the saved encounter are checked again before this encounter's phase key is written.
     stillStarting();
-    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...(actor.system.turnState?.boat?{boat:preserveBoatState(actor.system.turnState.boat)}:{}),...Object.fromEntries(["edgeCorner","edgeWheels","upsideDown","edgeSlide","rolledTo","fallenCycle"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
+    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...(actor.system.turnState?.boat?{boat:preserveBoatState(actor.system.turnState.boat)}:{}),...(actor.system.turnState?.hover?{hover:preserveHoverState(actor.system.turnState.hover)}:{}),...Object.fromEntries(["edgeCorner","edgeWheels","upsideDown","edgeSlide","rolledTo","fallenCycle"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
     // Read back (#35): an encounter never starts with a participant still carrying an earlier encounter's turn state.
     if(actor.system.turnState?.phase!==phaseKey(state))throw new Error(`${actor.name}: its record could not be reset for the new encounter (a hook or the server refused the update); the encounter was not started. Start it again.`);
   }
@@ -3289,6 +3292,8 @@ async function advancePhase(user,payload) {
     summaries.push(...tipper.reports);
     // Boats and personal watercraft turn-end flooding, bilge pumps, anchors, hydrofoils and weighted keel (#28 Track C).
     summaries.push(...await boatEndTurn(actor,state,update,{roll,designFor}));
+    // Hovercraft turn-end plenum skid, fan loss, spinout and natural coasting deceleration (#28 Track C).
+    summaries.push(...hoverEndTurn(actor,state,update,{turnKey}));
     if(offGround(actor.system.turnState))delete update["system.speed"];
     await actor.update(update);
     // An explosion whose wreck update did not land (refused without an error)
@@ -3611,6 +3616,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(["door","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
   if(action==="tipBed")return tipBed(actor,payload,encounter(),user,{owned,requireEncounter,phaseKey,turnKey,assertMovementComplete,crewActor,barredPassenger,tokenFor,tokenPose,linkedFoot,encounterCounters,rejectionText});
   if(BOAT_ACTIONS.includes(action))return boatAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,barredPassenger,roll,saveEncounter,rejectionText,designFor});
+  if(HOVER_ACTIONS.includes(action))return hoverAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,roll});
   if(action==="fallPerson")return gmFall(actor,payload,encounter(),user,pedestrianDeps());
   if(action==="climb")return climb(actor,payload,encounter(),user,{tokenPose,updatePose,footFor:person=>linkedFoot(person,encounterScene(encounter())),climbables:person=>climbablesAt(person,encounterScene(encounter()),{tokenPose}),blocker:(person,from,to)=>{const token=linkedFoot(person,encounterScene(encounter()));return token?inWayOfClimb(token,from,to,{tokenPose}):null;},...pedestrianDeps()});
   if(action==="walkCycle")return walkCycle(actor,payload,encounter(),user,{tokenFor,tokenPose,occupants,offGround,phaseKey,localState,saveEncounter,processZones,afterMove:processPedestrianZones,refresh:refreshHandlingEquipment,fallDeps:pedestrianDeps()});
@@ -4007,7 +4013,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     verifyNativeTokenMovement(token,tokenPatch);
     // A flight is flown by the counter it took off with.
     requireFlightCounter(actor,token);
-    const seaDifficulty=difficulty>0?seaStateManeuverModifier(actor,state):0,effectiveDifficulty=difficulty+seaDifficulty;
+    const seaDifficulty=difficulty>0?seaStateManeuverModifier(actor,state):0,hoverMod=difficulty>0?hoverManeuverModifier(actor):0,effectiveDifficulty=Math.max(0,difficulty+seaDifficulty+hoverMod);
     const nextTurnState={...moveLocal,...spent,heading:skid?skid.travelHeading:geometry.pose.rotation,...(skid?{special:null,specialAimBlocked:false,lastDirection:1}:{}),maneuver:Math.max(moveLocal.maneuver??0,effectiveDifficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{}),...(isWaterBody(actor.system.design?.body)?{boat:recordBoatMove(moveLocal.boat,{kind:payload.kind,distance:payload.kind==="pivot"?0:Number(payload.distance??1),reverse:actor.system.speed<0,angle:Number(payload.angle??0),drift:Number(payload.drift??0)})}:{}),...(substituteOf(actor.system)&&payload.kind!=="straight"?{controlsUsed:controlsUsedMark(actor.system,state)}:{})};
     if(airborne) {
       // Flight progress and the counter must agree: each write is confirmed,

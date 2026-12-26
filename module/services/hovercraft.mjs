@@ -1,0 +1,459 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Hovercraft in play (issue #28 Track C; Compendium 1990 pp. 12, 19-23, 69-71).
+// Persists hovercraft vector, fan, skirt, stabilizer and plenum state under `system.turnState.hover`
+// using read-back confirmed writes.
+import {
+  HOVER_BODIES, HOVER_NATURAL_DECELERATION, HOVER_SKIRTS, VERTICAL_STABILIZER,
+  isHoverBody, isOversizedHover, hoverSkirtPositions, hoverFanDamage, hoverPlenumStatus,
+  hoverManeuverLimit, hoverVectorAccelerate, hoverEmergencyBrake, hoverCrashResult, hoverTurretRearBlocked
+} from "../rules/hovercraft.mjs";
+import {normalizeAngle} from "../rules/geometry.mjs";
+import {conscious, controlsAvailable} from "../rules/personal-effects.mjs";
+import {installedWorking} from "../rules/equipment.mjs";
+import {choice, finite, nonnegative} from "../rules/validation.mjs";
+import {confirmedWrite} from "./evening-out.mjs";
+import {sameFacts} from "./component-hits.mjs";
+
+const replace = value => new foundry.data.operators.ForcedReplacement(value);
+
+export const HOVER_ACTIONS = Object.freeze([
+  "hoverVectorAccelerate",
+  "hoverRotate",
+  "hoverEmergencyBrake",
+  "hoverDamagePart",
+  "hoverCrash"
+]);
+
+function requireHoverVehicle(actor) {
+  if (actor?.type !== "vehicle") throw new Error("This hovercraft action requires a vehicle.");
+  if (!isHoverBody(actor.system.design?.body)) throw new Error("This action applies only to hovercraft.");
+}
+
+function initialSkirts(design) {
+  const body = design.body;
+  const table = HOVER_SKIRTS[body];
+  const baseType = design.skirtType ?? "standard";
+  const out = {};
+  for (const pos of hoverSkirtPositions(body)) {
+    const type = design.skirts?.[pos] ?? baseType;
+    const dp = (table[type] ?? table.standard)[2];
+    out[pos] = {value: dp, max: dp};
+  }
+  return out;
+}
+
+function hoverStateOf(actor) {
+  const design = actor.system.design ?? {};
+  const saved = actor.system.turnState?.hover;
+  const base = saved && typeof saved === "object" ? structuredClone(saved) : {};
+  const totalFans = Number(design.thrustFans ?? 3);
+  const fanDP = HOVER_BODIES[design.body]?.[8] ?? 4;
+  if (!base.skirts || typeof base.skirts !== "object") base.skirts = initialSkirts(design);
+  if (!Array.isArray(base.thrustFanDPs)) base.thrustFanDPs = Array.from({length: totalFans}, () => fanDP);
+  if (base.liftFanDP === undefined) base.liftFanDP = fanDP;
+  if (base.thrustFansAlive === undefined) base.thrustFansAlive = base.thrustFanDPs.filter(dp => dp > 0).length;
+  if (base.liftFanAlive === undefined) base.liftFanAlive = base.liftFanDP > 0;
+  if (base.plenumCollapsed === undefined) base.plenumCollapsed = false;
+  if (base.spinout === undefined) base.spinout = false;
+  if (base.stabilizerDestroyed === undefined) base.stabilizerDestroyed = false;
+  if (base.fanHcPenalty === undefined) base.fanHcPenalty = 0;
+  if (base.skirtHcPenalty === undefined) base.skirtHcPenalty = 0;
+  return base;
+}
+
+export function intactSkirtPositions(hover, body) {
+  return hoverSkirtPositions(body).filter(pos => (hover.skirts?.[pos]?.value ?? 0) > 0);
+}
+
+// Preserves persistent hovercraft state across encounter restarts while resetting per-turn thrust tracking.
+export function preserveHoverState(hover) {
+  if (!hover || typeof hover !== "object") return {};
+  const copy = structuredClone(hover);
+  delete copy.thrustUsedTurn;
+  return copy;
+}
+
+// Whether this hovercraft's vertical stabilizer is installed, intact and active at current speed (pp. 20, 71).
+export function hoverStabilizerActive(system) {
+  const design = system?.design;
+  if (!isHoverBody(design?.body) || !design.verticalStabilizer) return false;
+  const hover = system?.turnState?.hover;
+  if (hover?.stabilizerDestroyed) return false;
+  const topFace = isOversizedHover(design.body) ? "topBack" : "top";
+  const topArmor = system.armor?.[topFace];
+  if (topArmor && ((topArmor.max ?? 0) + (topArmor.metalMax ?? 0) > 0) && (topArmor.value ?? 0) === 0 && (topArmor.metal ?? 0) === 0) {
+    return false;
+  }
+  return Math.abs(system.speed ?? 0) >= VERTICAL_STABILIZER.minSpeed;
+}
+
+// Maneuver difficulty reduction (-1) granted by an intact vertical stabilizer at 60+ mph (pp. 20, 71).
+export function hoverManeuverModifier(actor) {
+  if (!isHoverBody(actor?.system?.design?.body)) return 0;
+  return hoverStabilizerActive(actor.system) ? -VERTICAL_STABILIZER.maneuverReduction : 0;
+}
+
+// Refusal reason when hovercraft state blocks powered acceleration (pp. 12, 70).
+export function hoverAccelerationRefusal(system) {
+  if (!isHoverBody(system?.design?.body)) return "";
+  const hover = system?.turnState?.hover;
+  if (!hover || typeof hover !== "object") return "";
+  if (hover.plenumCollapsed) return "The hovercraft's plenum chamber has collapsed; it skids on the ground and cannot accelerate.";
+  if (hover.thrustFansAlive !== undefined && hover.thrustFansAlive <= 0) return "All thrust fans are destroyed; this hovercraft cannot accelerate or maneuver.";
+  if (hover.spinout) return "This hovercraft is spinning out and cannot accelerate until it stops.";
+  return "";
+}
+
+// Summary object for record-sheet display.
+export function hoverSheetStatus(system) {
+  const design = system?.design;
+  if (!isHoverBody(design?.body)) return null;
+  const hover = system?.turnState?.hover ?? {};
+  const totalFans = Number(design.thrustFans ?? 3);
+  const skirts = hover.skirts && typeof hover.skirts === "object" ? hover.skirts : initialSkirts(design);
+  return {
+    vectorHeading: hover.vectorHeading ?? 0,
+    thrustFansAlive: hover.thrustFansAlive ?? totalFans,
+    thrustFansTotal: totalFans,
+    liftFanAlive: hover.liftFanAlive !== false,
+    plenumCollapsed: Boolean(hover.plenumCollapsed),
+    spinout: Boolean(hover.spinout),
+    verticalStabilizer: Boolean(design.verticalStabilizer),
+    verticalStabilizerActive: hoverStabilizerActive(system),
+    rearTurretBlocked: hoverTurretRearBlocked(totalFans),
+    skirts
+  };
+}
+
+function applySkirtDamage(hover, body, positions, amount) {
+  let newlyDestroyed = 0;
+  for (const pos of positions) {
+    if (!hover.skirts[pos]) continue;
+    const before = hover.skirts[pos].value ?? 0;
+    const after = Math.max(0, before - amount);
+    hover.skirts[pos].value = after;
+    if (before > 0 && after === 0) newlyDestroyed++;
+  }
+  const status = hoverPlenumStatus({body, liftFanAlive: hover.liftFanAlive, intactSkirts: intactSkirtPositions(hover, body)});
+  const prevPenalty = hover.skirtHcPenalty ?? 0;
+  const hcDelta = status.hcPenalty - prevPenalty;
+  hover.skirtHcPenalty = status.hcPenalty;
+  if (status.collapsed) hover.plenumCollapsed = true;
+  return {newlyDestroyed, status, hcDelta};
+}
+
+function applyUnderbodyDamage(actor, amount) {
+  const ub = actor.system.armor?.underbody;
+  if (!ub || amount <= 0) return {patch: {}, expected: null};
+  let left = amount;
+  let plastic = ub.value ?? 0;
+  let metal = ub.metal ?? 0;
+  const pHit = Math.min(plastic, left);
+  plastic -= pHit;
+  left -= pHit;
+  const mHit = Math.min(metal, left);
+  metal -= mHit;
+  return {
+    patch: {"system.armor.underbody.value": plastic, "system.armor.underbody.metal": metal},
+    expected: {value: plastic, metal}
+  };
+}
+
+export async function hoverAction(actor, action, payload, state, user, deps) {
+  requireHoverVehicle(actor);
+  const body = actor.system.design.body;
+
+  if (action === "hoverDamagePart" || action === "hoverCrash") {
+    deps.requireGM(user);
+    deps.requireEncounter(actor, state);
+  } else {
+    deps.owned(actor, user);
+    deps.requireEncounter(actor, state);
+  }
+
+  const hover = hoverStateOf(actor);
+
+  if (action === "hoverVectorAccelerate") {
+    const refusal = hoverAccelerationRefusal(actor.system);
+    if (refusal) throw new Error(refusal);
+    const controller = deps.crewActor(actor, payload.person, "driver");
+    if (!conscious(controller.system) || !controlsAvailable(controller.system)) throw new Error("This pilot cannot control the hovercraft.");
+    const accel = nonnegative(payload.acceleration ?? actor.system.acceleration ?? 0, "Acceleration");
+    if (accel > 0 && (actor.system.ignition?.running === false || (actor.items?.contents?.some(item => item.system.kind === "plant") && !installedWorking(actor.items.contents, "plant")))) {
+      throw new Error("Hovercraft thrust requires a running operational power unit.");
+    }
+    const maxAccel = actor.system.acceleration ?? 0;
+    if (accel > maxAccel) throw new Error(`Acceleration (${accel} mph) exceeds this hovercraft's acceleration of ${maxAccel} mph.`);
+    const currentSpeed = Math.abs(actor.system.speed ?? 0);
+    const facing = payload.facing !== undefined ? normalizeAngle(finite(payload.facing, "Facing")) : normalizeAngle(hover.facing ?? hover.vectorHeading ?? 0);
+    const vectorHeading = payload.vectorHeading !== undefined ? normalizeAngle(finite(payload.vectorHeading, "Vector heading")) : normalizeAngle(hover.vectorHeading ?? facing);
+    const thrustHeading = payload.thrustHeading !== undefined
+      ? normalizeAngle(finite(payload.thrustHeading, "Thrust heading"))
+      : normalizeAngle(payload.reverse ? facing + 180 : facing);
+
+    const res = hoverVectorAccelerate({
+      currentSpeed,
+      vectorHeading,
+      thrustHeading,
+      acceleration: accel,
+      gradualAccumulated: hover.gradualAccumulated ?? 0,
+      gradualOriginalSpeed: hover.gradualOriginalSpeed ?? null
+    });
+    const topSpeed = actor.system.topSpeed ?? 0;
+    const clampedSpeed = res.newSpeed > currentSpeed && topSpeed > 0 ? Math.min(topSpeed, res.newSpeed) : res.newSpeed;
+    const finalSpeed = clampedSpeed === 0 ? 0 : clampedSpeed;
+    const nextHandling = res.hazard > 0 ? Math.max(-6, (actor.system.handling ?? 0) - res.hazard) : (actor.system.handling ?? 0);
+    const next = {
+      ...hover,
+      facing,
+      vectorHeading: res.newVectorHeading,
+      gradualAccumulated: res.gradualAccumulated,
+      gradualOriginalSpeed: res.gradualOriginalSpeed,
+      thrustUsedTurn: deps.turnKey(state)
+    };
+    const patch = {
+      "system.turnState.hover": replace(next),
+      "system.speed": finalSpeed,
+      ...(res.hazard > 0 ? {"system.handling": nextHandling} : {})
+    };
+    const saved = await confirmedWrite(
+      () => actor.update(patch),
+      () => sameFacts(actor.system.turnState?.hover ?? null, next)
+        && (actor.system.speed ?? 0) === finalSpeed
+        && (actor.system.handling ?? 0) === nextHandling
+    );
+    if (!saved.saved) throw new Error(`${actor.name}: hovercraft vector acceleration was not saved.`);
+    return `${actor.name}: ${res.category} thrust (${accel} mph at ${thrustHeading}°) -> speed ${finalSpeed} mph, vector ${res.newVectorHeading}°${res.hazard > 0 ? ` (D${res.hazard} side-thrust hazard; handling ${nextHandling})` : ""}.`;
+  }
+
+  if (action === "hoverRotate") {
+    const refusal = hoverAccelerationRefusal(actor.system);
+    if (refusal) throw new Error(refusal);
+    const controller = deps.crewActor(actor, payload.person, "driver");
+    if (!conscious(controller.system) || !controlsAvailable(controller.system)) throw new Error("This pilot cannot control the hovercraft.");
+    const angle = finite(payload.angle, "Rotation angle", {min: -90, max: 90});
+    if (angle === 0) throw new Error("Choose a non-zero rotation angle between -90° and 90°.");
+    const speed = Math.abs(actor.system.speed ?? 0);
+    const limit = hoverManeuverLimit(body, "rotate", 2, {
+      verticalStabilizer: hoverStabilizerActive(actor.system),
+      speed
+    });
+    const currentFacing = normalizeAngle(payload.facing !== undefined ? finite(payload.facing, "Facing") : (hover.facing ?? hover.vectorHeading ?? 0));
+    const nextFacing = normalizeAngle(currentFacing + angle);
+    const nextHandling = Math.max(-6, (actor.system.handling ?? 0) - limit.difficulty);
+    const next = {...hover, facing: nextFacing};
+    const saved = await confirmedWrite(
+      () => actor.update({"system.turnState.hover": replace(next), "system.handling": nextHandling}),
+      () => sameFacts(actor.system.turnState?.hover ?? null, next) && (actor.system.handling ?? 0) === nextHandling
+    );
+    if (!saved.saved) throw new Error(`${actor.name}: hovercraft rotation was not saved.`);
+    return `${actor.name}: rotates ${angle > 0 ? `+${angle}` : angle}° to facing ${nextFacing}° (D${limit.difficulty}; handling ${nextHandling}).`;
+  }
+
+  if (action === "hoverEmergencyBrake") {
+    const controller = deps.crewActor(actor, payload.person, "driver");
+    if (!conscious(controller.system) || !controlsAvailable(controller.system)) throw new Error("This pilot cannot control the hovercraft.");
+    const mode = choice(payload.mode ?? "trailing", ["trailing", "trailingAndAdjacent", "allSkirts", "powerOff"], "hover emergency brake mode");
+    const spec = hoverEmergencyBrake(mode, {spinout: Boolean(hover.spinout)});
+    const allPositions = hoverSkirtPositions(body);
+    let affected = allPositions;
+    if (mode === "trailing") {
+      const pos = payload.trailingSkirt ? choice(payload.trailingSkirt, allPositions, "trailing skirt") : "rear";
+      affected = [pos];
+    } else if (mode === "trailingAndAdjacent") {
+      const custom = Array.isArray(payload.skirts) && payload.skirts.length ? payload.skirts : (isOversizedHover(body) ? ["rear", "leftBack", "rightBack"] : ["rear", "left", "right"]);
+      for (const pos of custom) choice(pos, allPositions, "affected skirt");
+      affected = custom;
+    }
+    const skirtRoll = (await deps.roll(spec.skirtDamage)).total;
+    const underbodyRoll = spec.underbodyDamage !== "0" ? (await deps.roll(spec.underbodyDamage)).total : 0;
+    const {status, hcDelta} = applySkirtDamage(hover, body, affected, skirtRoll);
+    if (spec.dropsToGround) hover.plenumCollapsed = true;
+    const ubResult = applyUnderbodyDamage(actor, underbodyRoll);
+    const currentSpeed = Math.abs(actor.system.speed ?? 0);
+    const nextSpeed = Math.max(0, currentSpeed - spec.extraDeceleration);
+    const nextHC = (actor.system.handlingClass ?? 0) - hcDelta;
+    const nextHandling = hcDelta > 0 ? -6 : Math.max(-6, (actor.system.handling ?? 0) - spec.hazard);
+    const patch = {
+      "system.turnState.hover": replace(hover),
+      "system.speed": nextSpeed === 0 ? 0 : nextSpeed,
+      "system.handling": nextHandling,
+      ...(hcDelta > 0 ? {"system.handlingClass": nextHC} : {}),
+      ...ubResult.patch
+    };
+    const saved = await confirmedWrite(
+      () => actor.update(patch),
+      () => sameFacts(actor.system.turnState?.hover ?? null, hover)
+        && (actor.system.speed ?? 0) === (nextSpeed === 0 ? 0 : nextSpeed)
+        && (actor.system.handling ?? 0) === nextHandling
+        && (hcDelta <= 0 || (actor.system.handlingClass ?? 0) === nextHC)
+        && (!ubResult.expected || ((actor.system.armor?.underbody?.value ?? 0) === ubResult.expected.value && (actor.system.armor?.underbody?.metal ?? 0) === ubResult.expected.metal))
+    );
+    if (!saved.saved) throw new Error(`${actor.name}: emergency braking outcome was not saved.`);
+    return `${actor.name}: emergency ${mode} braking (-${spec.extraDeceleration} mph to ${nextSpeed} mph, D${spec.hazard} hazard, ${skirtRoll} dmg to ${affected.join("/")} skirt${affected.length === 1 ? "" : "s"}${underbodyRoll ? `, ${underbodyRoll} dmg to underbody` : ""}${hover.plenumCollapsed ? "; plenum collapsed!" : ""}).`;
+  }
+
+  if (action === "hoverDamagePart") {
+    const part = choice(payload.part, ["thrustFan", "liftFan", "skirt", "verticalStabilizer"], "hovercraft part");
+    let hcDelta = 0;
+    let hazard = 0;
+    let dropHandlingToFloor = false;
+    let ubResult = {patch: {}, expected: null};
+    let detail = "";
+
+    if (part === "thrustFan") {
+      const idx = finite(payload.fanIndex ?? 0, "Thrust fan index", {min: 0, max: hover.thrustFanDPs.length - 1, integer: true});
+      const dieRoll = payload.roll !== undefined ? finite(payload.roll, "Fan damage roll", {min: 1, max: 6, integer: true}) : (await deps.roll("1d6")).total;
+      const dmg = hoverFanDamage(dieRoll);
+      const before = hover.thrustFanDPs[idx];
+      const after = Math.max(0, before - dmg);
+      hover.thrustFanDPs[idx] = after;
+      if (before > 0 && after === 0) {
+        hover.thrustFansAlive = hover.thrustFanDPs.filter(dp => dp > 0).length;
+        hover.fanHcPenalty = (hover.fanHcPenalty ?? 0) + 1;
+        hcDelta = 1;
+      }
+      detail = `thrust fan #${idx + 1} hit (1d6=${dieRoll} -> ${dmg} dmg; ${after} DP left${before > 0 && after === 0 ? `; fan destroyed, -1 HC, ${hover.thrustFansAlive} alive` : ""})`;
+    } else if (part === "liftFan") {
+      const dieRoll = payload.roll !== undefined ? finite(payload.roll, "Fan damage roll", {min: 1, max: 6, integer: true}) : (await deps.roll("1d6")).total;
+      const dmg = hoverFanDamage(dieRoll);
+      const before = hover.liftFanDP;
+      const after = Math.max(0, before - dmg);
+      hover.liftFanDP = after;
+      if (before > 0 && after === 0) {
+        hover.liftFanAlive = false;
+        hover.plenumCollapsed = true;
+        const skirtDmg = (await deps.roll("2d6")).total;
+        const ubDmg = (await deps.roll("1d6")).total;
+        const intact = intactSkirtPositions(hover, body);
+        const res = applySkirtDamage(hover, body, intact, skirtDmg);
+        hcDelta = res.hcDelta;
+        ubResult = applyUnderbodyDamage(actor, ubDmg);
+        hazard = 5;
+        detail = `lift fan destroyed (1d6=${dieRoll} -> ${dmg} dmg)! Plenum collapses: drops to ground (D5 hazard, ${skirtDmg} dmg to remaining skirts, ${ubDmg} dmg to underbody, -30 mph/turn skid)`;
+      } else {
+        detail = `lift fan hit (1d6=${dieRoll} -> ${dmg} dmg; ${after} DP left)`;
+      }
+    } else if (part === "skirt") {
+      const pos = choice(payload.position, hoverSkirtPositions(body), "skirt position");
+      const dmg = finite(payload.damage, "Skirt damage", {min: 1, integer: true});
+      const wasCollapsed = Boolean(hover.plenumCollapsed);
+      const res = applySkirtDamage(hover, body, [pos], dmg);
+      hcDelta = res.hcDelta;
+      if (hcDelta > 0) dropHandlingToFloor = true;
+      if (!wasCollapsed && hover.plenumCollapsed) {
+        const skirtDmg = (await deps.roll("2d6")).total;
+        const ubDmg = (await deps.roll("1d6")).total;
+        const extra = applySkirtDamage(hover, body, intactSkirtPositions(hover, body), skirtDmg);
+        hcDelta += extra.hcDelta;
+        ubResult = applyUnderbodyDamage(actor, ubDmg);
+        hazard = 5;
+        detail = `${pos} skirt takes ${dmg} dmg (${hover.skirts[pos].value} DP left) -> second side stripped, plenum collapses (D5 hazard, ${skirtDmg} dmg to remaining skirts, ${ubDmg} dmg to underbody)`;
+      } else {
+        detail = `${pos} skirt takes ${dmg} dmg (${hover.skirts[pos].value} DP left${hcDelta > 0 ? "; side lost: handling drops to -6, -2 HC" : ""})`;
+      }
+    } else {
+      if (!actor.system.design.verticalStabilizer) throw new Error("This hovercraft has no vertical stabilizer.");
+      hover.stabilizerDestroyed = true;
+      detail = "vertical tail stabilizer destroyed";
+    }
+
+    const nextHC = (actor.system.handlingClass ?? 0) - hcDelta;
+    const nextHandling = dropHandlingToFloor ? -6 : (hazard > 0 ? Math.max(-6, (actor.system.handling ?? 0) - hazard) : (actor.system.handling ?? 0));
+    const patch = {
+      "system.turnState.hover": replace(hover),
+      ...(hcDelta > 0 ? {"system.handlingClass": nextHC} : {}),
+      ...(dropHandlingToFloor || hazard > 0 ? {"system.handling": nextHandling} : {}),
+      ...ubResult.patch
+    };
+    const saved = await confirmedWrite(
+      () => actor.update(patch),
+      () => sameFacts(actor.system.turnState?.hover ?? null, hover)
+        && (hcDelta <= 0 || (actor.system.handlingClass ?? 0) === nextHC)
+        && (actor.system.handling ?? 0) === nextHandling
+        && (!ubResult.expected || ((actor.system.armor?.underbody?.value ?? 0) === ubResult.expected.value && (actor.system.armor?.underbody?.metal ?? 0) === ubResult.expected.metal))
+    );
+    if (!saved.saved) throw new Error(`${actor.name}: hovercraft part damage was not saved.`);
+    return `${actor.name}: ${detail}.`;
+  }
+
+  if (action === "hoverCrash") {
+    const dice = (await deps.roll("2d6")).total;
+    const difficulty = finite(payload.difficulty ?? 3, "Difficulty", {min: 0, integer: true});
+    const skill = finite(payload.skill ?? 0, "Skill", {integer: true});
+    const modifier = finite(payload.modifier ?? 0, "Modifier", {integer: true});
+    const result = hoverCrashResult({
+      dice,
+      speed: Math.abs(actor.system.speed ?? 0),
+      difficulty,
+      skill,
+      modifier
+    });
+    const next = {...hover};
+    let nextHandling = actor.system.handling ?? 0;
+    if (result.kind === "spinout") {
+      next.spinout = true;
+      nextHandling = -6;
+    } else if (result.plenumCollapsed) {
+      next.plenumCollapsed = true;
+      nextHandling = -6;
+    }
+    const patch = {
+      "system.turnState.hover": replace(next),
+      ...(nextHandling !== (actor.system.handling ?? 0) ? {"system.handling": nextHandling} : {})
+    };
+    const saved = await confirmedWrite(
+      () => actor.update(patch),
+      () => sameFacts(actor.system.turnState?.hover ?? null, next) && (actor.system.handling ?? 0) === nextHandling
+    );
+    if (!saved.saved) throw new Error(`${actor.name}: Crash Table 6 outcome was not saved.`);
+    return `${actor.name}: Crash Table 6 roll 2d6=${dice} (total ${result.total}) -> ${result.kind}${result.plenumCollapsed ? " (plenum blowout!)" : result.kind === "spinout" ? " (spinout, -5 mph/turn)" : ""}${result.firePenalty === null ? "; no aimed fire" : result.firePenalty < 0 ? `; fire ${result.firePenalty}` : ""}.`;
+  }
+
+  throw new Error(`Unsupported hovercraft action: ${action}`);
+}
+
+/**
+ * Advances hovercraft turn-end state inside phase 5: plenum-collapsed ground skid (-30 mph/turn),
+ * lost-thrust-fans deceleration (-5 mph/turn), spinout deceleration (-5 mph/turn), or natural
+ * coasting deceleration (-5 mph/turn when no thrust was applied this turn).
+ */
+export function hoverEndTurn(actor, state, update, {turnKey}) {
+  const design = actor.system.design;
+  if (!isHoverBody(design?.body) || actor.system.destroyed) return [];
+  const hover = hoverStateOf(actor);
+  const reports = [];
+  let changed = false;
+  let speed = Math.abs(update["system.speed"] ?? actor.system.speed ?? 0);
+  const sign = Math.sign((update["system.speed"] ?? actor.system.speed) || 1);
+
+  if (hover.plenumCollapsed && speed > 0) {
+    speed = Math.max(0, speed - 30);
+    changed = true;
+    reports.push(`${actor.name}: collapsed plenum ground skid slows hovercraft by 30 mph to ${speed} mph.`);
+  } else if (hover.thrustFansAlive <= 0 && speed > 0) {
+    speed = Math.max(0, speed - 5);
+    changed = true;
+    reports.push(`${actor.name}: no thrust fans remaining — slows by 5 mph to ${speed} mph while hovering.`);
+  } else if (hover.spinout && speed > 0) {
+    speed = Math.max(0, speed - 5);
+    changed = true;
+    reports.push(`${actor.name}: spinout slows hovercraft by 5 mph to ${speed} mph.`);
+  } else if (speed > 0 && hover.thrustUsedTurn !== turnKey(state)) {
+    speed = Math.max(0, speed - HOVER_NATURAL_DECELERATION);
+    changed = true;
+    reports.push(`${actor.name}: natural coasting slows hovercraft by ${HOVER_NATURAL_DECELERATION} mph to ${speed} mph.`);
+  }
+
+  if (hover.spinout && speed === 0) {
+    hover.spinout = false;
+    changed = true;
+    reports.push(`${actor.name}: hovercraft comes to a halt and ends its spinout.`);
+  }
+
+  if (changed) {
+    update["system.speed"] = speed === 0 ? 0 : sign * speed;
+    update["system.turnState.hover"] = replace(hover);
+  }
+  return reports;
+}
