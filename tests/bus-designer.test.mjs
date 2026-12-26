@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {BODIES} from "../module/rules/construction.mjs";
-import {BUSES_OFFERED,BUS_BODIES,BUS_BODY_NAMES,TRUCK_PLANTS,TRUCK_PLANT_NAMES,busDesignerChoices,isTruckPlant} from "../module/rules/oversized.mjs";
+import {BUSES_OFFERED,BUS_BODIES,BUS_BODY_NAMES,TRUCK_PLANTS,TRUCK_ENGINES,TRUCK_PLANT_NAMES,busDesignerChoices,isTruckPlant} from "../module/rules/oversized.mjs";
 import {purchaseMounts} from "../module/rules/armor-locations.mjs";
 
 test("buses stay out of the body table while they are not offered",()=>{
@@ -23,7 +23,7 @@ test("the designer offers a bus its own chassis, suspension, plants and tire opt
   const choices=busDesignerChoices({body:"bus40",chassis:"standard",suspension:"heavy",plant:"truckRegular"});
   assert.deepEqual(choices.chassis,["standard","heavy","extraHeavy"]);
   assert.deepEqual(choices.suspension,["heavy"]);
-  assert.deepEqual(choices.plant,Object.keys(TRUCK_PLANTS));
+  assert.deepEqual(choices.plant,[...Object.keys(TRUCK_PLANTS),...Object.keys(TRUCK_ENGINES)]);
   assert.equal(choices.wheels,10);
   assert.deepEqual(["steelbelt","radial","offroad","tireFireproof","slick","snowTire","reversed","streamlined","sloped","lightFrame","platinumCatalysts","superconductors","extraCells","highOutputCells"].filter(choices.flag),["steelbelt","tireFireproof","streamlined","sloped","lightFrame"]);
 });
@@ -33,7 +33,7 @@ test("a choice the record already holds stays listed, so the sheet shows what is
   const choices=busDesignerChoices({body:"minibus",chassis:"light",suspension:"improved",plant:"car3",radial:true});
   assert.deepEqual(choices.chassis,["standard","heavy","extraHeavy","light"]);
   assert.deepEqual(choices.suspension,["heavy","improved"]);
-  assert.equal(choices.plant.at(-1),"car3");assert.equal(choices.plant.length,6);
+  assert.equal(choices.plant.at(-1),"car3");assert.equal(choices.plant.length,10);
   assert.equal(choices.flag("radial"),true);assert.equal(choices.flag("offroad"),false);
   assert.throws(()=>busDesignerChoices({body:"midsize"}),/Not a bus body/);
 });
@@ -52,7 +52,10 @@ test("the sheet takes its mounts and its wheel limit from the record",async()=>{
   const sheet=await readFile(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/wheelMax:busChoices\?busChoices\.wheels:6/);
   const service=await readFile(new URL("../module/services/purchases.mjs",import.meta.url),"utf8");
-  assert.match(service,/choice\(payload\.mount,purchaseMounts\(actor\.system\.design\.body\),"weapon mount"\)/);
+  assert.match(service,/choice\(payload\.mount,vehiclePurchaseMounts\(actor\.system\.design\.body\),"weapon mount"\)/);
+  // The sheet's "can I buy this" check reads the same list, so it never refuses a mount the service takes.
+  const readiness=await readFile(new URL("../module/rules/purchase-readiness.mjs",import.meta.url),"utf8");
+  assert.match(readiness,/choice\(mount,vehiclePurchaseMounts\(system\.design\?\.body\),"weapon mount"\)/);
 });
 
 // The paid services price a bus's tires and plant from the truck tables.

@@ -137,3 +137,33 @@ test("in play a moving car that lays a cloud from its side runs along the cloud'
   assert.deepEqual(armorOf(a),before);
   assert.equal(flag().laidBy,"","past the cloud's end: clear of it");
 });
+
+test("in play oil laid behind a car does not make its next bend harder while it lies flush against the oil",async()=>{
+  const f=await laid("oil");
+  assert.equal(f.flag().laidBy,f.a.uuid);
+  await f.next();
+  f.a.system.speed=50;f.a.system.handling=9;
+  let moved=false;
+  for(let tries=0;tries<6&&!moved;tries++) {
+    try{await command("move",f.a,{tokenUuid:f.t.uuid,kind:"bend",angle:15,distance:1});moved=true;}
+    catch(error){if(!/movement/.test(error.message))throw error;await f.next();}
+  }
+  assert.ok(moved);
+  assert.equal(f.a.system.handling,8,"the bend's own difficulty of 1, with nothing added for the oil");
+});
+
+test("in play a car in its own burning cloud whose release cannot be saved is burned once, not again each phase",async()=>{
+  const f=await laid("flameCloud");
+  await f.next();
+  // Half a counter's length back into the cloud; the write that ends the protection is refused.
+  f.t.y=450;
+  const setFlag=f.drawing.setFlag.bind(f.drawing);
+  f.drawing.setFlag=async(scope,key,value)=>{if(key==="hazard"&&value?.laidBy==="")throw new Error("refused");return setFlag(scope,key,value);};
+  const before=armorOf(f.a);
+  await f.next();
+  const burned=armorOf(f.a);
+  assert.notDeepEqual(burned,before);
+  assert.equal(f.flag().laidBy,f.a.uuid,"the release was not saved");
+  await f.next(2);
+  assert.deepEqual(armorOf(f.a),burned,"inside the five phases of the recorded burn");
+});

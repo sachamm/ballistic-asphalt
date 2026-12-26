@@ -6,7 +6,7 @@ import { finite, choice, nonnegative } from "./validation.mjs";
 import {DROPPED_KINDS,equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,CUTTER_RAMPLATE_REFUSAL,cutterWithRamplate,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair,guardPlacementErrors} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
-import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET} from "./turrets.mjs";
+import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET,BACK_TURRET,TURRET_MOUNTS,isTurretMount,turretPlace} from "./turrets.mjs";
 import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED,builtHighOutput,highOutputPlant,HIGH_OUTPUT_FAMILY,HIGH_OUTPUT_LOCKED} from "./plant-boosters.mjs";
 import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtShape,SHAPE_LOCKED,LIGHT_FRAME_COST,LIGHT_FRAME_WEIGHT,builtFrame,FRAME_LOCKED} from "./body-options.mjs";
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,workingPods} from "./weapon-pods.mjs";
@@ -18,7 +18,7 @@ import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./gren
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {BASE_FACINGS,bodyFacings,isBackHalf,isLongBody} from "./armor-locations.mjs";
-import {BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed} from "./oversized.mjs";
+import {BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,TRUCK_ENGINE_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed} from "./oversized.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
@@ -29,8 +29,9 @@ import {dischargerErrors} from "./dischargers.mjs";
 import {ATAD_KIND,atadSensorCost} from "./automatic-targeting.mjs";
 import {componentArmorBuild,componentArmorErrors,componentArmorFitted,componentArmorShared} from "./component-armor.mjs";
 import {fireInsulated,fireInsulationBuild,fireInsulationCovered,fireInsulationErrors} from "./fire-insulation.mjs";
-import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,tankSpaces} from "./gasoline.mjs";
+import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,isTruckEngine,tankSpaces} from "./gasoline.mjs";
 
+export const BOTTLE_NOT_FOR_TRUCK_ENGINE="A boost bottle does not work with a truck engine.";
 // Every power unit a design can name: the electric plants and the combustion engines (Compendium 1990 pp. 52-53).
 export const isPlantKey=key=>Object.hasOwn(PLANTS,key)||isGasEngine(key);
 // A power unit's price: an electric plant's, or a combustion engine's with its modifications.
@@ -202,11 +203,12 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const frameCost = baseCost * (lightFrame ? LIGHT_FRAME_COST : 1), frameWeight = baseWeight * (lightFrame ? LIGHT_FRAME_WEIGHT : 1);
   // A combustion engine carries its modifications in its own price, weight, spaces and power (Compendium 1990 pp. 52-53).
   // An electric plant has none: modifications left in a design from an engine it no longer names are not read.
-  const gas=!bus&&isGasEngine(plant),engine=gas?gasEngine(plant,engineMods):null;
+  // A truck engine goes in a bus and a car engine in anything else; the wrong kind is summed without an engine.
+  const truckEngine=isTruckEngine(plant),gas=isGasEngine(plant)&&truckEngine===bus,engine=gas?gasEngine(plant,engineMods):null;
   // A truck plant is rated by the heaviest vehicle it moves, not in power factors (p. 61).
   // A bus given another plant is summed without one, and a truck plant in another body gives no power.
-  const plantLoad = bus && truckPlant ? TRUCK_PLANTS[plant][4] : 0;
-  const [barePlantCost, ownPlantWeight, ownPlantSpaces, ownPlantDP, barePower] = truckPlant?[...TRUCK_PLANTS[plant].slice(0,4),0]:bus?[0,0,0,0,0]:engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:PLANTS[plant];
+  const plantLoad = !bus ? 0 : engine ? engine.load : truckPlant ? TRUCK_PLANTS[plant][4] : 0;
+  const [barePlantCost, ownPlantWeight, ownPlantSpaces, ownPlantDP, barePower] = engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:truckPlant?[...TRUCK_PLANTS[plant].slice(0,4),0]:bus||truckEngine?[0,0,0,0,0]:PLANTS[plant];
   // Platinum catalysts and superconductors (Compendium 1990 p. 51) add to an electric plant's price and power factors.
   // They do nothing for a combustion engine, which has its own list: a vehicle built with them and later given an engine keeps working.
   // Extra power cells (same page) add to an electric plant's price, weight, spaces, damage points and power units.
@@ -248,7 +250,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // A gunner's turret carries one gunner inside it (Compendium 1990 p. 82): that gunner takes no room in the body.
   const mannedTurret = items.map(item => item.system ?? item).find(data => data.kind === "turret" && data.manned === true && data.location !== "cargo");
   let usedSpaces = plantSpaces + crew * 2 + tripodOperators - (mannedTurret && gunners > 0 ? GUNNER_TURRET.gunnerSpaces : 0);
-  const mountSpaces = Object.fromEntries([...bodyFacings(body), "turret"].map(mount => [mount,0]));
+  const mountSpaces = Object.fromEntries([...bodyFacings(body), ...TURRET_MOUNTS].map(mount => [mount,0]));
   let cargoUsed = 0;
   // Cargo that fell off with a destroyed cargo rack is no longer on the vehicle (Catalog from Hell p. 79).
   items = items.filter(item => !droppedCargo(item));
@@ -335,7 +337,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     // Cargo hung on a cargo rack is outside the body: the rack has its own eight spaces.
     if (data.location === "cargo") { if (!onRack(item) && !inCarrier(item)) cargoUsed += space; }
     // A weapon in a pod is outside the body: it takes no interior space and none of a facing's share.
-    else if (data.mount !== "turret" && !podded(item)) usedSpaces += space;
+    // A turret's own item takes body space like any part; only a weapon inside a turret rides outside the body.
+    else if (!(item.type === "weapon" && isTurretMount(data.mount)) && !podded(item)) usedSpaces += space;
     if (item.type === "weapon" && data.location !== "cargo" && !podded(item)) mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
     // Component armor (Compendium 1990 p. 85): priced by the space of the part it protects, a weapon with its extra
     // magazines or the plant with what is fixed to it, and one space of its own.
@@ -347,14 +350,14 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
         const shell = componentArmorBuild(componentArmorFitted(data), data.kind === "plant" ? plantSpaces + plantAttached : set ? set.reduce((total, entry) => total + own(entry), 0) : own(item));
         weight += shell.weight; cost += shell.cost;
         // A turret weapon's armor rides in the turret with it; any other takes room in the body.
-        if (data.mount === "turret") mountSpaces.turret += shell.space; else usedSpaces += shell.space;
+        if (item.type === "weapon" && isTurretMount(data.mount)) mountSpaces[data.mount] += shell.space; else usedSpaces += shell.space;
       }
     }
     // Fire insulation (Compendium 1990 p. 86): priced by the space of the part it protects, and one space of its own.
     if (fireInsulated(data) && data.location !== "cargo") {
       const jacket = fireInsulationBuild(fireInsulationCovered(item, {plantSpaces}));
       weight += jacket.weight; cost += jacket.cost;
-      if (item.type === "weapon" && data.mount === "turret") mountSpaces.turret += jacket.space; else usedSpaces += jacket.space;
+      if (item.type === "weapon" && isTurretMount(data.mount)) mountSpaces[data.mount] += jacket.space; else usedSpaces += jacket.space;
     }
   }
   // Automatic targeting (Compendium 1990 p. 87): $1,000 for each weapon or linked set connected, once for the vehicle
@@ -398,8 +401,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const plates=items.map(item=>item.system??item).filter(data=>data.location!=="cargo"&&spikePlate(data.kind,data.fieldLoad));
   if(plates.length&&(cycle||body==="trikeLight"||(trike&&reversed)||body==="subcompact"))errors.push(SPIKE_PLATE_BODY_REFUSAL);
   if(plates.some(data=>data.mount!=="underbody"))errors.push(SPIKE_PLATE_MOUNT_REFUSAL);
-  if(bus&&!truckPlant)errors.push(BUS_NEEDS_TRUCK_PLANT);
+  if(bus&&!truckPlant&&!truckEngine)errors.push(BUS_NEEDS_TRUCK_PLANT);
   if(!bus&&truckPlant)errors.push(TRUCK_PLANT_NEEDS_BUS);
+  if(!bus&&truckEngine)errors.push(TRUCK_ENGINE_NEEDS_BUS);
   if(bus) {
     // Dropped weapons stay off the front half of a bus (p. 64): on a long bus they go at the rear or on a back
     // half, and on a minibus anywhere but the front.
@@ -420,6 +424,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // A boost bottle feeds a combustion engine (Compendium 1990 p. 53).
   if(items.some(item=>(item.system??item).kind==="boostBottle")) {
     if(!gas)errors.push("A boost bottle needs a combustion engine.");
+    // A truck engine's one performance part is its own turbocharger (p. 61).
+    else if(truckEngine)errors.push(BOTTLE_NOT_FOR_TRUCK_ENGINE);
     if(items.some(item=>(item.system??item).kind==="boostBottle"&&((item.system??item).location==="cargo"||(item.system??item).onSidecar)))errors.push("Install a boost bottle in the main vehicle, not in cargo or on a sidecar.");
   }
   let sidecarResult = null;
@@ -535,7 +541,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(shopCases.reduce((total,data)=>total+(data.quantity??1),0)>4)errors.push("A portable shop has only four cases.");
   // Installed or in cargo space, a bunk needs the larger body (Compendium 1990 p. 90).
   if(!BUNK_BODIES.includes(body)&&items.some(item=>(item.system??item).kind==="bunk"))errors.push("Passenger bunks fit only a van or a larger vehicle.");
-  if (!gas && !bus && !truckPlant && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
+  if (!gas && !bus && !truckPlant && !truckEngine && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
   if (slick && (radial || offroad)) errors.push(SLICK_ALONE);
   if (slick && snowTire) errors.push(SNOW_NOT_SLICK);
@@ -553,20 +559,28 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // A bus takes a turret of up to four spaces (Compendium 1990 p. 82).
   const turretCapacity = bus ? 4 : body === "van" ? 3 : ["subcompact","trikeLight"].includes(body) || cycle ? 0 : ["compact","trikeMedium"].includes(body) ? 1 : 2;
   const turrets=items.filter(item=>(item.system??item).kind==="turret"&&(item.system??item).location!=="cargo");
-  if(turrets.reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("This body profile supports one installed turret.");
-  const turret = turrets[0];
+  // One turret, or two on a bus: one toward the front of its top and one toward the back (p. 64).
+  const turretCount=turrets.reduce((count,item)=>count+((item.system??item).quantity??1),0);
+  if(turretCount>(bus?TURRET_MOUNTS.length:1))errors.push(bus?"A bus carries at most two turrets.":"This body profile supports one installed turret.");
+  else if(bus&&turretCount===2&&(turrets.length!==2||turretPlace(turrets[0])===turretPlace(turrets[1])))errors.push("A bus's two turrets sit one toward the front and one toward the back of its top; set one of them to the back.");
+  if(!bus&&(turrets.some(item=>turretPlace(item)===BACK_TURRET)||fitted.some(data=>data.mount===BACK_TURRET)))errors.push("Only a bus has a second turret toward the back of its top.");
   if(items.some(item=>(item.system??item).universal===true&&(item.system??item).kind!=="turret"&&(item.system??item).location!=="cargo"))errors.push("Only a turret can be built as a universal turret.");
-  const installedTurret = turret ? nonnegative((turret.system ?? turret).capacity ?? 0, "Turret capacity") : 0;
-  // A rocket platform (Compendium 1990 pp. 82, 84) follows its own row of the table and holds single rockets only.
-  const platform = Boolean(turret) && rocketPlatform(turret.system ?? turret);
-  if (platform) {
-    if (installedTurret > bodyPlatformCapacity(body) || mountSpaces.turret > installedTurret) errors.push("Rocket platform capacity exceeded for this body.");
-    if (items.some(item => (item.system ?? item).mount === "turret" && (item.system ?? item).location !== "cargo" && !platformRocket(item))) errors.push("A rocket platform holds only rockets that are fired once.");
-    if ((turret.system ?? turret).popUp) errors.push("A rocket platform cannot be a concealed mount.");
+  if(turrets.filter(item=>(item.system??item).manned===true).length>1)errors.push("Only one of a vehicle's turrets can be a gunner's turret.");
+  for(const place of TURRET_MOUNTS) {
+    const turret = turrets.find(item=>turretPlace(item)===place), manned = turret && (turret.system ?? turret).manned === true ? (turret.system ?? turret) : null;
+    const installedTurret = turret ? nonnegative((turret.system ?? turret).capacity ?? 0, "Turret capacity") : 0;
+    const say = message => errors.push(place===BACK_TURRET ? `Back turret: ${message}` : message);
+    // A rocket platform (Compendium 1990 pp. 82, 84) follows its own row of the table and holds single rockets only.
+    const platform = Boolean(turret) && rocketPlatform(turret.system ?? turret);
+    if (platform) {
+      if (installedTurret > bodyPlatformCapacity(body) || mountSpaces[place] > installedTurret) say("Rocket platform capacity exceeded for this body.");
+      if (items.some(item => item.type === "weapon" && (item.system ?? item).mount === place && (item.system ?? item).location !== "cargo" && !platformRocket(item))) say("A rocket platform holds only rockets that are fired once.");
+      if ((turret.system ?? turret).popUp) say("A rocket platform cannot be a concealed mount.");
+    }
+    else if (installedTurret > turretCapacity || mountSpaces[place] > installedTurret - (manned ? GUNNER_TURRET.gunnerSpaces : 0)) say(manned && installedTurret <= turretCapacity ? "Turret capacity exceeded: the gunner takes two of the turret's spaces." : "Turret capacity exceeded or no suitable turret is installed.");
+    if (manned && (rocketPlatform(manned) || installedTurret < GUNNER_TURRET.least)) say("A gunner's turret is a turret of three spaces or more.");
+    if (manned && manned.universal === true) say("A gunner's turret cannot be built as a universal turret.");
   }
-  else if (installedTurret > turretCapacity || mountSpaces.turret > installedTurret - (mannedTurret ? GUNNER_TURRET.gunnerSpaces : 0)) errors.push(mannedTurret && installedTurret <= turretCapacity ? "Turret capacity exceeded: the gunner takes two of the turret's spaces." : "Turret capacity exceeded or no suitable turret is installed.");
-  if (mannedTurret && (rocketPlatform(mannedTurret) || installedTurret < GUNNER_TURRET.least)) errors.push("A gunner's turret is a turret of three spaces or more.");
-  if (mannedTurret && (mannedTurret.system ?? mannedTurret).universal === true) errors.push("A gunner's turret cannot be built as a universal turret.");
   const totalWeight = weight + (sidecarAttached ? (sidecarResult?.weight ?? 0) : 0);
   // A combustion engine's top speed uses its own formula (p. 55). A supercharger's acceleration always applies;
   // a plain turbocharger's waits for turbo lag in play and is not part of the design's figure.

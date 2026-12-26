@@ -4,6 +4,7 @@
 import {wheelPositions} from "../rules/vehicles.mjs";
 import {readFalling} from "../rules/falls.mjs";
 import {readAirborne} from "../rules/airborne.mjs";
+import {catalogApex,catalogBase,isCatalogFlight} from "../rules/catalog-airborne.mjs";
 import {vehicleHeightFeet} from "../rules/cloud-lines.mjs";
 import {tumbleOf} from "../rules/vehicle-heights.mjs";
 import {oversizedTerrain} from "../rules/oversized.mjs";
@@ -104,13 +105,15 @@ export function collisionRegionSources(scene,token) {
   try{fall=readFalling(turnState.falling);}catch{fall=null;}
   try{flight=readAirborne(turnState.airborne);}catch{flight=null;}
   const vault=turnState.crash?.kind==="vault"&&turnState.crash.started?turnState.crash:null;
-  const rise=Math.max(flight?flight.inches/4*Math.tan(flight.angle*Math.PI/180)*15:0,vault?(vault.inches??0)/4*15:0);
-  if(!fall&&!(rise>0))return terrainRegionSources(scene,token);
+  // A Catalog jump (#37) rises to its highest phase and may come down below its takeoff.
+  const catalog=isCatalogFlight(flight)?flight:null;
+  const rise=Math.max(catalog?catalogApex(catalog)*15:flight?flight.inches/4*Math.tan(flight.angle*Math.PI/180)*15:0,vault?(vault.inches??0)/4*15:0);
+  if(!fall&&!catalog&&!(rise>0))return terrainRegionSources(scene,token);
   // A vault can stand the vehicle on its side or on end, so its reach upward allows for the counter's longer side.
   // One rolling, or left on its side, is as high as its counter is wide (tumbleOf).
   const data=token.toObject(true),feet=Number(scene?.grid?.distance)>0?Number(scene.grid.distance):15,sides=[Number(data.width)||0,Number(data.height)||0];
   const onEnd=vault?Math.max(...sides)*feet:tumbleOf(turnState).quarters%2?Math.min(...sides)*feet:0;
-  const from=data.elevation??0,high=from+rise+Math.max(onEnd,vehicleHeightFeet(token.actor)),low=from-(fall?fall.heightInches*15:0);
+  const from=data.elevation??0,high=from+rise+Math.max(onEnd,vehicleHeightFeet(token.actor)),low=from-(fall?fall.heightInches*15:catalog?catalogBase(catalog)*15:0);
   return terrainRegionSources(scene,token,range=>(range?.bottom??-Infinity)<high&&(range?.top??Infinity)>low);
 }
 

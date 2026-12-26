@@ -7,7 +7,7 @@ import {conditionDifficulty,weatherDifficulty} from "./conditions.mjs";
 import {slickSlip} from "./racing-slicks.mjs";
 import {ICE_DIFFICULTY} from "./ice.mjs";
 import {aerodynamicDifficulty} from "./equipment.mjs";
-import {zoneContact} from "./hazards.mjs";
+import {zoneContact,LAID_FLUSH_INSET} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
 import {projectTokenPosition} from "./token-position.mjs";
 import {airborneMove,flightAtSpeed,readAirborne} from "./airborne.mjs";
@@ -32,7 +32,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   else if(local.special)throw new Error("Continue the pending special maneuver instead of choosing another move.");
   // Classic pp. 15-16: a vehicle in flight only continues straight, and only
   // as far as the jump distance before the GM resolves its landing.
-  const airborne=readAirborne(local.airborne),flight=airborne?airborneMove(flightAtSpeed(airborne,speed),payload):null;
+  const airborne=readAirborne(local.airborne),flight=airborne?airborneMove(flightAtSpeed(airborne,speed),payload,stamp):null;
   // A falling vehicle goes straight on too, until its impact is due (p. 16).
   const falling=readFalling(local.falling);if(falling)requireFallMovement(falling,{kind:payload.kind,stamp});
   if(wheelDisabled&&payload.kind!=="straight")throw new Error("Missing wheels prevent steering.");
@@ -53,7 +53,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   if(projected){path[0]={...geometry.pose};path[path.length-1]={...preview};}
   // From where the vehicle leaves the ground (a fall under way, or a drop on this move), nothing on the ground
   // touches it and only what its height meets is hit (#37; Sacha's ruling of 2026-12-25).
-  const travel=flight?jumpTravel(path,flightAtSpeed(airborne,speed),payload.distance):splitTravel({path,falling,support,stamp,spent:local.spent??0,allowance:spent.allowance,distance:payload.distance,length:geometry.length,width:geometry.width});
+  const travel=flight?jumpTravel(path,flightAtSpeed(airborne,speed),payload.distance,stamp):splitTravel({path,falling,support,stamp,spent:local.spent??0,allowance:spent.allowance,distance:payload.distance,length:geometry.length,width:geometry.width});
   const groundPath=travel?.ground??null;
   // Sacha, 2026-12-23 (#245): the move already uses the surface it crosses onto: the worst surface any part of the
   // counter touches along the path, and +D1 for a maneuver whose wheels are on different surfaces anywhere along
@@ -89,10 +89,12 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
     const rubble=rubbleEntered(groundPath,geometry,sceneRegions);
     if(rubble.length)throw new MovePlanRejection("rubble-entry",vehicleRubbleRefusal(rubble.map(region=>region.name)));
   }
-  const oily=payload.kind!=="straight"&&(flight||groundPath)&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(flight?path:groundPath,geometry.length,geometry.width,zone));
+  // A field marked flush is one this vehicle laid and has not been clear of: lying against it is not being on it.
+  const under=(poses,zone)=>zoneContact(poses,geometry.length,geometry.width,zone,zone.flush?-LAID_FLUSH_INSET:0);
+  const oily=payload.kind!=="straight"&&(flight||groundPath)&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&under(flight?path:groundPath,zone));
   if(oily)difficulty+=2;
   // A maneuver on an ice patch is D4 harder (Compendium 1990, p. 79). A counter in flight is on no surface.
-  const icy=payload.kind!=="straight"&&!flight&&groundPath&&zones.some(zone=>zone.kind==="ice"&&zoneContact(groundPath,geometry.length,geometry.width,zone));
+  const icy=payload.kind!=="straight"&&!flight&&groundPath&&zones.some(zone=>zone.kind==="ice"&&under(groundPath,zone));
   if(icy)difficulty+=ICE_DIFFICULTY;
   // Racing slicks make a maneuver on oil, rain, snow or ice D4 harder in all (Compendium 1990 p. 54). A counter
   // in flight is on no surface.

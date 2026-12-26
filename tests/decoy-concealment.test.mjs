@@ -94,7 +94,7 @@ test("a ram face's own record does not render for a viewer who cannot inspect it
     // An explicit open is refused with a notice that does not name the kind.
     assert.equal(sheet._canRender({force:true}),false);
     assert.deepEqual(sheet.events,["base"]);
-    assert.deepEqual(warnings,["Only a close inspection shows how this ram face is built."]);
+    assert.deepEqual(warnings,["Only a close inspection shows how this ram plate is built."]);
     // A background refresh of an unopened record stays silent.
     sheet.events.length=0;warnings.length=0;
     assert.equal(sheet._canRender({force:false}),false);

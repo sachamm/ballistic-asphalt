@@ -2,6 +2,17 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New optional rule for the GM: jumps from Uncle Albert's Catalog from Hell
+  (pp. 150-154). It is off by default and is listed in the settings once the
+  world allows that book. When on, a ramp takes some speed and gives a climb,
+  the vehicle rises and falls phase by phase, and the landing's damage and
+  hazard come from how fast it is falling and how it is pitched. Classic's
+  jump stays the default, and a jump already in the air finishes under the
+  rules it took off with. Falls and drops over an edge still use Classic.
+
+- The personal equipment and tripod weapon lists have a search box, like the
+  vehicle equipment list.
+
 - Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
   cage", and every buy list shows the book and page after the name. A search
   also finds an entry by the rulebook's own term or short form. Five skills
@@ -57,6 +68,9 @@
   coming back to it after driving clear, harms it as it does anyone else.
   A drop from the front, top or underbody still lands under the vehicle and
   affects it. Fields already on a scene are unchanged.
+- Fix the pale marker of an illumination shell or a flare staying on the
+  scene after its encounter ended. The light itself already ended with the
+  encounter; the marker now goes with it.
 - Beacon mines (Compendium, 1990, p. 80), as Sacha ruled on 2026-12-25: a
   guided rocket drawn off to the mines now bursts there, on people on foot
   within its burst. The mine layer with remote control can be bought holding
@@ -71,9 +85,14 @@
   gas mask, as Sacha ruled on 2026-12-25: each rolls that phase and once a
   turn for the minute it lasts, or until they get out. It used to be left to
   the GM.
+
+- Truck combustion engines and the truck turbocharger are built for buses:
+  four engines rated by the weight they move, with fuel, tanks, faults and
+  mileage as for a car engine. Buses are still not offered in the designer.
 - The landing report of an impact grenade names the vehicle or arena wall it
   struck in flight, where it used to print an internal id. A hidden vehicle is
   reported only as "a vehicle".
+
 - A mechanic can change the arming time of a mine layer's proximity fuses
   between fights (Compendium, 1990, p. 81), as Sacha ruled on 2026-12-25: an
   Easy job in the vehicle's service panel, from the usual 2 phases to any
@@ -81,6 +100,12 @@
 
 - In a race the GM can correct a vehicle's lap count by hand: not yet over the
   line, a number of laps completed, or finished.
+
+- A bus can carry a second turret toward the back of its top, with its own
+  weapons, damage and aimed shots. Turrets already saved are front turrets and
+  work as before. The limited firing arcs for the two turrets come next, and
+  buses are still not offered in the designer.
+
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.
