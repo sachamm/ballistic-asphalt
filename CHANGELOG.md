@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix evening out, which Foundry worlds always refused as unavailable. If the
+  GM's page reloads after the maneuver, it is refused for that phase.
 - Fix three faults found in a live world: a player's sheet of a built vehicle
   stopped partway through drawing, Import Data and a player's copy of a
   vehicle failed on its funds ledger, and the lock on a built vehicle did not

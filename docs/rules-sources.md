@@ -1621,10 +1621,12 @@ The readings as put to Sacha:
   where the maneuver left it (not after it has moved, turned or changed scene
   level, or been resized). Its landing snapshot (saved position, size,
   rotation, scene level and elevation) is read as it lands, before road
-  effects, along with the token's last modification time. Every pose
+  effects, along with a stamp counting the changes the GM's client has seen to
+  the token (Foundry keeps no modification time on tokens). Every pose
   confirmation compares that whole snapshot. Any later
-  change to the token, even a move away and back, changes that time and ends
-  eligibility. A token without a modification time cannot even out, so the
+  change to the token, even a move away and back, changes that stamp and ends
+  eligibility. The count is lost if the GM's page reloads or another GM takes
+  over; evening-out is then refused with that reason, so the
   check fails closed, including after unrelated edits to the token. Braking and special-maneuver continuations don't qualify. It
   is refused while a crash or special maneuver is pending.
 - **Grid.** Grid lines are every quarter inch from the canvas's upper-left
@@ -1661,7 +1663,7 @@ The readings as put to Sacha:
   the call threw. A spend that is saved but reports an error is refunded
   (nothing has moved); if that refund cannot be confirmed, the outcome is
   reported as uncertain for the GM. A counter update that is saved but reports
-  an error counts as done. A landing whose token has no modification time
+  an error counts as done. A landing whose token's changes are not tracked
   records no eligibility, and the move result says evening-out is unavailable.
   Once the counter update has been attempted, the use
   stays spent: a refused update leaves it spent, and an update that puts the
