@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {walkShift,walkingPhase} from "../module/rules/walk-cycle.mjs";
-import {saved,scene,driver,vehicle,token,command,phases,resetGameplay,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {saved,scene,driver,vehicle,token,command,phases,resetGameplay,roadDrawing,RegionDocument} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 // A riderless cycle heading `rotation`, with a helper who isn't in its crew beside its left side.
@@ -31,11 +31,11 @@ for(const [direction,dy,text] of [["forward",-25,/walked Bike one square forward
   });
 
 test("it is one square a turn, and the whole turn's movement and firing action",async()=>{
-  const f=await beside();await f.walk();
+  const f=await beside();Object.assign(f.q.system.pedestrian,{pace:"run",speed:12.5});await f.walk();
   await assert.rejects(f.walk(),/firing action/);
   await assert.rejects(command("movePedestrian",f.q,{dx:-1,dy:0,tokenUuid:f.foot.uuid}),/No quarter-inch step/);
   await assert.rejects(command("board",f.q,{targetUuid:f.bike.uuid,side:"left",harness:false}));
-  await phases(1);await assert.rejects(f.walk(),/firing action/);await phases(4);
+  await phases(1);await assert.rejects(f.walk(),/firing action/);await assert.rejects(command("movePedestrian",f.q,{dx:-1,dy:0,tokenUuid:f.foot.uuid}),/No quarter-inch step/);await phases(4);
   await f.walk();assert.deepEqual(at(f.bike),[400,350]);assert.deepEqual(at(f.foot),[375,350]);
   await phases(1);f.q.system.lastFired="";f.q.system.pedestrian.movementTurn="";await assert.rejects(f.walk(),/in phase 1/);
 });
@@ -94,4 +94,15 @@ test("a move that isn't saved spends nothing; one saved for a single counter goe
   await assert.rejects(f.walk(),/did not move.*nothing was spent/);assert.deepEqual(f.q.system.pedestrian,before);assert.notEqual(f.q.system.lastFired,`${saved.id}:${saved.turn}`);
   scene.updateEmbeddedDocuments=async(type,updates)=>update(type,updates.slice(0,1));
   await assert.rejects(f.walk(),/GM reconciles/);assert.equal(f.q.system.pedestrian.turnMoved,0.25);assert.equal(saved.movementStarted,true);
+});
+
+test("a counter on another scene level isn't in the way",async()=>{
+  const f=await beside(),b=vehicle("Van",driver("Q"));token(b,400,310,0).level="upperLevel000000";
+  await f.walk();assert.deepEqual(at(f.bike),[400,375]);
+});
+
+test("a hazard on the way affects the cycle, and the walker beside it isn't hit by it",async()=>{
+  const f=await beside();f.a.system.tires.forEach(tire=>{tire.value=1;});
+  roadDrawing({x:405,y:345,rotation:0,shape:{width:40,height:40},flags:{"ballistic-asphalt":{hazard:{kind:"spikes",encounter:saved.id,created:0,checked:[],charges:1}}}});
+  const report=await f.walk();assert.match(report,/Bike, tire spikes/);assert.doesNotMatch(report,/hits Helper|Bike, Helper/);assert.equal(f.q.system.health.value,3);
 });

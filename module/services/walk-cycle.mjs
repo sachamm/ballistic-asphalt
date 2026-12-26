@@ -33,7 +33,7 @@ function clearPath(scene,counters) {
   for(const {token,shape,path} of counters) {
     const boxes=path.map(pose=>counterCorners(pose,shape.length-EDGE,shape.width-EDGE)),end=boxes.at(-1),rect=scene.dimensions?.sceneRect??scene,left=(rect.x??0)/shape.scale,top=(rect.y??0)/shape.scale;
     if(end.some(({x,y})=>x<left||y<top||(rect.width&&x>left+rect.width/shape.scale)||(rect.height&&y>top+rect.height/shape.scale)))throw new Error("That square leaves the scene.");
-    for(const other of scene.tokens)if(!names.has(other.id)&&other.actor&&["vehicle","driver"].includes(other.actor.type)&&other.actor.system.onFoot!==false) {
+    for(const other of scene.tokens)if(!names.has(other.id)&&other.actor&&levelOf(other)===levelOf(token)&&["vehicle","driver"].includes(other.actor.type)&&other.actor.system.onFoot!==false) {
       const near=counters[0].tokenPose(other),corners=counterCorners(near.pose,near.length-EDGE,near.width-EDGE);
       if(boxes.some(box=>overlaps(box,corners)))throw new Error(`${other.name??other.actor.name} is in the way.`);
     }
@@ -96,8 +96,10 @@ export async function walkCycle(person,payload,state,user,{tokenFor,tokenPose,oc
     try{await saveEncounter(state);}catch{throw amendError(error,text=>`${text} The encounter's record that movement has begun was not saved either.`);}
     throw error;
   }
+  // Saved before the zones, so a failure there still leaves movement begun this phase.
+  state.movementStarted=true;await saveEncounter(state);
   const outcome={},reports=[...await afterMove(person,foot,counters[1].path,state),...await processZones(cycle,token,counters[0].path,state,outcome,{walkedBy:person})];
   reports.push(...await settleSurfaceRegion(cycle,token,{tokenPose,refresh,to:outcome.end,halted:outcome.halted}));
-  state.movementStarted=true;await saveEncounter(state);
+  await saveEncounter(state);
   return `${person.name}: ${direction==="back"?"pushed":"walked"} ${cycle.name} one square ${direction}; no further movement or firing this turn.${reports.length?` ${reports.join("; ")}.`:""}`;
 }
