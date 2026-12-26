@@ -33,9 +33,11 @@ export function guidancePrice(item) {
 export const guidancePriceField=item=>canGuide(item)||data(item).disposable===true||!(data(item).ammoCost>0)?"cost":"ammoCost";
 
 // One guided rocket's attack. `beam`: the guiding laser hit the same target in this volley. `dice`: its two dice,
-// rolled only when there is a beam.
-export function guidedAttack({beam,dice=null,inArc=true,range=0,maxRange=Infinity}) {
+// rolled only when there is a beam. `bonus`: optional homing-beacon modifier (+2, 2036 Catalog p. 33).
+export function guidedAttack({beam,dice=null,inArc=true,range=0,maxRange=Infinity,bonus=0}) {
   if(!beam)return {dice:null,modifiers:{},total:null,required:GUIDED_HIT,guided:true,beam:false,hit:false};
   finite(dice,"Guidance roll",{min:2,max:12,integer:true});
-  return {dice,modifiers:{},total:dice,required:GUIDED_HIT,guided:true,beam:true,hit:inArc&&range<=maxRange&&dice>=GUIDED_HIT};
+  finite(bonus,"Guidance bonus");
+  const total=dice+bonus,modifiers=bonus?{limpetBeacon:bonus}:{};
+  return {dice,modifiers,total,required:GUIDED_HIT,guided:true,beam:true,hit:inArc&&range<=maxRange&&dice!==2&&total>=GUIDED_HIT};
 }

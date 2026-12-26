@@ -414,6 +414,10 @@ export const PERSONAL_ENTRIES=[
   {publication:"catalog-2038-1988",page:33,rows:{
     flareLauncher:[300,1,1,10,"1d6-2",5,10]
   }},
+  {publication:"catalog-2038-1988",page:37,rows:{
+    tripodWireMissile:[500,5,1,7,"3d6",1,2000],
+    tripodWireMissileReload:[2000,3,1]
+  }},
   {publication:"catalog-2039-1989",page:38,rows:{
     derringer:[30,0,1,8,"2",2,1]
   }},
@@ -534,7 +538,8 @@ export const PERSONAL_ENTRIES=[
     rifleAntiVehicular:[120,2,1,7,"3",20,15]
   }},
   {publication:"catalog-2036-1986",page:33,rows:{
-    thermiteLimpetMine:[80,1,1]
+    thermiteLimpetMine:[80,1,1],
+    limpetBeacon:[250,1,1]
   }},
   {publication:"catalog-from-hell-1992",page:133,rows:{
     axe:[50,3,1,9,"1d6",0,0],

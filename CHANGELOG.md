@@ -2,6 +2,17 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New sourcebook personal tactical hardware from the 2036 Catalog Update
+  (p. 33), 2038 Catalog Update (p. 37), and Catalog from Hell (p. 141):
+  homing beacon ($250, 1 GE, hand-placed on vehicle exterior with active
+  switch, +2 to hit for radar- and laser-guided weapons, 2-in-6 diversion
+  within 4" with self-fire immunity and multi-beacon chaining), tripod
+  wire-guided missile ($500 launcher, 5 GE, 3d6, to-hit 7, 1 shot, $2,000
+  CPS, 3 GE reloads, full phase-end wire-guided flight), and pedestrian
+  discharger mounts (discharger cost +$25, 2 GE, 2-second setup /
+  firing-action takedown, wired plunger and remote detonation for all ten
+  field-laying and burst-charge dischargers).
+
 - New sourcebook personal gear from the 2036 Catalog Update (pp. 17, 32–33)
   and Catalog from Hell (pp. 140–142): anti-vehicular ammunition for five
   hand weapons (light/heavy/machine pistol, SMG, rifle; 15× shot price, full

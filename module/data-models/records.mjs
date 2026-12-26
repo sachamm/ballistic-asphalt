@@ -309,6 +309,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       discharger:flag(),
       // A discharger that bursts where it sits: the grenade payload it bursts as (module/rules/dischargers.mjs).
       burstCharge:text(),
+      // Trigger record for a deployed pedestrian discharger mount (Catalog from Hell p. 141).
+      dischargerTrigger:state(),
       burstRadius:number({min:0}),
       tripodShield:resource(),
       tripodLinked:new ArrayField(new SchemaField({profile:text(),rounds:count(),lastFired:text(),lastTarget:text(),sustained:count()})),
