@@ -9,7 +9,7 @@ import {STORED_ARMOR_KIND} from "../module/rules/armor-type-change.mjs";
 import {
   ARTICULATED_MOUNT_SPEC,RING_MOUNT_SPEC,LOW_TECH_SETTING,LOW_TECH_OCCUPANT_TO_HIT,LOW_TECH_GUNNER_SPACES,
   mountedHandWeaponSpaces,articulatedMountModifier,ringMountStepDistance,ringMountCanRotate,
-  ringMountBlocksOtherVehicular,validateLowTechMounts,lowTechWeaponAvailability,lowTechAdditionalMetalUnit,
+  ringMountBlocksOtherVehicular,validateLowTechMounts,lowTechWeaponAvailability,lowTechWeaponKey,lowTechAdditionalMetalUnit,
   lowTechBodySkin,lowTechPassThrough,lowTechInteriorBurstCrew,lowTechVehicleErrors,lowTechBaseHandlingClass
 } from "../module/rules/low-tech-campaign.mjs";
 import {construction} from "../module/rules/construction.mjs";
@@ -238,7 +238,19 @@ test("Dueltrack pp. 14-17 low-tech mounts, construction limits, rarity pricing a
   assert.ok(validateLowTechMounts({body: "cycleHeavy", items: [{system: {kind: "ringMount"}}]}).some(e => /Cycles/.test(e)));
 
   // Low-tech construction applies HC 1/0, 1-space gunner, 5x/10x metal armor, 2x rare MG pricing, and 0-space ring-mounted gun.
-  const ringWeapon = {id: "mg1", name: "Machine gun", type: "weapon", system: {kind: "projectile", cost: 1000, weight: 150, spaces: 1, mount: "front", durability: {value: 3, max: 3}, ammunition: {value: 20, max: 20}, ammoCost: 25, ammoWeight: 2.5}};
+  const ringWeapon = {id: "mg1", name: "Betsy", type: "weapon", system: {kind: "projectile", toHit: 7, damage: "1d6", areaEffect: true, cost: 1000, weight: 150, spaces: 1, mount: "front", durability: {value: 3, max: 3}, ammunition: {value: 20, max: 20}, ammoCost: 25, ammoWeight: 2.5}};
+  const renamedRr = {id: "rr1", name: "Machine gun", type: "weapon", system: {kind: "projectile", toHit: 7, damage: "2d6", burst: true, explosive: false, cost: 1500, weight: 300, spaces: 2, mount: "front", durability: {value: 4, max: 4}, ammunition: {value: 10, max: 10}, ammoCost: 35, ammoWeight: 5}};
+  assert.deepEqual(lowTechWeaponAvailability(lowTechWeaponKey(ringWeapon)), {available: true, rarity: "rare", costMultiplier: 2});
+  assert.deepEqual(lowTechWeaponAvailability(lowTechWeaponKey(renamedRr)), {available: true, rarity: "veryRare", costMultiplier: 4});
+  // Low-tech metal armor service plans use doubled (5x cost / 10x weight) per-point rates.
+  const lowTechPatch = metalPatchPlan({
+    system: {design: {body: "midsize", armorType: "plastic", metalFinish: "plain"}, armor: {front: {value: 0, max: 0, metal: 1, metalMax: 2}}},
+    facing: "front",
+    availableScrapWeight: 120,
+    lowTech: true
+  });
+  assert.equal(lowTechPatch.cost, 120);
+  assert.equal(lowTechPatch.scrapRequired, 120);
   const ringItem = {id: "rm1", name: "Ring mount", type: "component", system: {kind: "ringMount", cost: 1000, weight: 200, spaces: 4, linkMembers: ["mg1"]}};
   const normalStats = construction({
     body: "midsize", chassis: "standard", suspension: "light", plant: "gas250", tire: "standard",
@@ -326,10 +338,13 @@ test("linked ring mount turns its weapon facing 90 degrees per turn, and articul
   const gunnerReport = await command("attack", car, {itemId: articGun.id, tokenUuid: from.uuid, targetUuid: to.uuid, person: g.id, side: "front"});
   assert.doesNotMatch(gunnerReport, /articulatedMount/);
   // Ring-mount exclusion rule (both orders):
-  // Order 1: Gunner fires ring-mounted weapon -> cannot also fire another vehicular weapon this turn (even if lastFired were cleared).
+  // Order 1 (multi-crew): Gunner fires ring-mounted weapon, then Driver fires articGun in the same turn ->
+  // Gunner is STILL blocked from firing another vehicular weapon even though Driver also fired!
   saved.turn = 4;
   await command("attack", car, {itemId: ringGun.id, tokenUuid: from.uuid, targetUuid: to.uuid, person: g.id, side: "front"});
+  await command("attack", car, {itemId: articGun.id, tokenUuid: from.uuid, targetUuid: to.uuid, person: p.id, side: "front"});
   g.system.lastFired = "";
+  articGun.system.lastFired = "";
   await assert.rejects(
     command("attack", car, {itemId: articGun.id, tokenUuid: from.uuid, targetUuid: to.uuid, person: g.id, side: "front"}),
     /ring-mounted weapon may fire no other vehicular weapon/
@@ -341,6 +356,23 @@ test("linked ring mount turns its weapon facing 90 degrees per turn, and articul
   await assert.rejects(
     command("attack", car, {itemId: ringGun.id, tokenUuid: from.uuid, targetUuid: to.uuid, person: g.id, side: "front"}),
     /fired another vehicular weapon this turn may not also fire a ring-mounted weapon/
+  );
+  // Space-capped ring mount cannot be unlinked if doing so exceeds interior spaces.
+  await command("end");
+  const tight = vehicle("Tight", p);
+  tight.system.design = {body: "compact", chassis: "standard", suspension: "heavy", plant: "car3", tire: "standard", armorType: "plastic", wheels: 4, budget: 0};
+  tight.system.armor.top = {value: 0, max: 0, metal: 0, metalMax: 0};
+  game.actors.push(tight);
+  await command("preset", tight, {preset: "ringMount"});
+  const tightRing = tight.items.at(-1);
+  await gun(tight);
+  const tightGun = tight.items.at(-1);
+  // Compact has 10 spaces: car3 (4) + driver (2) + ringMount (4) = 10 spaces -> gun only fits while linked (0 space)!
+  await command("configureLowTechMount", tight, {itemId: tightRing.id, weaponId: tightGun.id});
+  await command("build", tight);
+  await assert.rejects(
+    command("configureLowTechMount", tight, {itemId: tightRing.id, weaponId: ""}),
+    /Interior space exceeded/
   );
   // Live designFor respects lowTechCampaign setting.
   lowTechEnabled = true;
@@ -408,4 +440,54 @@ test("opt-in low-tech combat applies weak bodywork skin, pass-through roll and e
   } finally {
     globalThis.Roll = Original;
   }
+});
+
+test("mounted personal hand weapon fires through articulated mount and low-tech reloads apply rarity multipliers", async () => {
+  lowTechEnabled = true;
+  const p = driver("Driver"), g = driver("Gunner"), q = driver("Target");
+  p.system.mechanic = 3;
+  const car = vehicle("Carrier", p), foe = vehicle("Target", q);
+  car.system.design = {body: "luxury", chassis: "standard", suspension: "light", plant: "gas250", tire: "standard", armorType: "plastic", metalFinish: "plain", wheels: 4, budget: 0};
+  car.system.crew = [{actorId: p.id, role: "driver"}, {actorId: g.id, role: "gunner"}];
+  car.system.service = {fundsBase: 500, ledger: {}, ledgerVersion: 1, minutes: 0, log: [], salvaged: []};
+  game.actors.push(p, g, q, car, foe);
+  await car.createEmbeddedDocuments("Item", [fuelTankPart("light", 10)]);
+  await command("preset", car, {preset: "articulatedMount"});
+  const artic = car.items.at(-1);
+  // Install a personal rifle on the vehicle and link it to the articulated mount.
+  await car.createEmbeddedDocuments("Item", [{
+    name: "Mounted rifle", type: "weapon",
+    system: {kind: "projectile", personal: true, ge: 2, toHit: 7, damage: "3", maxRange: 20, vehicleEffect: "none", cost: 120, weight: 8, spaces: 0, quantity: 1, durability: {value: 1, max: 1}, ammunition: {value: 10, max: 10}, ammoCost: 2, ammoWeight: 0}
+  }]);
+  const rifle = car.items.at(-1);
+  await command("configureLowTechMount", car, {itemId: artic.id, weaponId: rifle.id, facing: "front"});
+  assert.equal(rifle.system.mount, "front");
+  // Also install a rare MG (renamed to "Betsy") to verify 2x reload pricing.
+  await command("preset", car, {preset: "gun"});
+  const mg = car.items.at(-1);
+  mg.name = "Betsy";
+  mg.system.ammunition.value = 19;
+  const from = token(car, 400, 800, 0), to = token(foe, 400, 400, 180);
+  canvas.scene = scene;
+  // Reloading 1 round of a rare MG costs 2x ($50 instead of $25) in low-tech campaign mode!
+  const Original = globalThis.Roll;
+  try {
+    globalThis.Roll = class extends Original {
+      async evaluate() { this.total = 12; this.dice = [{results: [{result: 6, active: true}, {result: 6, active: true}]}]; return this; }
+    };
+    const reloadReport = await command("service", car, {operation: "reload", target: mg.id, person: p.id, tools: "garage"});
+    assert.match(reloadReport, /reloaded|Betsy/i);
+    assert.equal(car.system.service.log.at(-1).cost, 50);
+  } finally {
+    globalThis.Roll = Original;
+  }
+  await command("start");
+  // Mounted hand weapon fires cleanly through attack with articulated mount modifiers (driver -2, gunner 0).
+  const driverShot = await command("attack", car, {itemId: rifle.id, tokenUuid: from.uuid, targetUuid: to.uuid, person: p.id, side: "front"});
+  assert.match(driverShot, /"articulatedMount":-2/);
+  assert.equal(rifle.system.ammunition.value, 9);
+  saved.turn = 2;
+  const gunnerShot = await command("attack", car, {itemId: rifle.id, tokenUuid: from.uuid, targetUuid: to.uuid, person: g.id, side: "front"});
+  assert.doesNotMatch(gunnerShot, /articulatedMount/);
+  assert.equal(rifle.system.ammunition.value, 8);
 });

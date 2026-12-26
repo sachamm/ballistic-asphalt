@@ -40,6 +40,8 @@ import {worldPublications} from "./publications.mjs";
 import {fillAmmoBox,fillAmmoBoxMagazines,reloadFromBox} from "./ammo-box.mjs";
 import {replaceEjectionSeat} from "./escape-gear.mjs";
 import {installMetalPlate,patchMetalArmor,salvageMetalPlate} from "./dueltrack-metal.mjs";
+import {lowTechCampaignOn} from "./low-tech-campaign.mjs";
+import {lowTechWeaponCostMultiplier} from "../rules/low-tech-campaign.mjs";
 
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   // Players run refit on their own cars (Sacha, 2026-12-24); the active GM's client checks, rolls and writes.
@@ -109,7 +111,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(pending&&action!=="replaceDisposable")throw new Error("Finish the pending launcher installation first.");
   let feed,cost=0;
   if(action==="reload"&&fittedFeed(item)){
-    cost=sharedReload(actor.items.contents,item);
+    cost=Math.round(sharedReload(actor.items.contents,item)*lowTechWeaponCostMultiplier(item,{lowTech:lowTechCampaignOn()})*100)/100;
     if(funds()<cost)throw new Error(`Reloading requires $${cost} from the vehicle's service funds.`);
   }else if(action==="reload") {
     if(item.system.kind==="grenadeLauncher")throw new Error("Use the grenade launcher loading action to specify mixed grenade types and load order.");
@@ -121,13 +123,13 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     if(!missing)throw new Error("The selected magazine is full.");
     // Plain rounds are not put in with rounds that must stay alone (Compendium 1990 pp. 80-81).
     const alone=reloadRefusal(item.system,feed);if(alone)throw new Error(alone);
-    cost=missing*finite(item.system.ammoCost,"Ammunition unit cost",{min:Number.EPSILON});
+    cost=Math.round(missing*finite(item.system.ammoCost,"Ammunition unit cost",{min:Number.EPSILON})*lowTechWeaponCostMultiplier(item,{lowTech:lowTechCampaignOn()})*100)/100;
     if(cost>0&&funds()<cost)throw new Error(`Reloading requires $${cost} from the vehicle's service funds.`);
   }
   if(action==="replaceDisposable") {
     if(item.type!=="weapon"||!item.system.disposable)throw new Error("Choose a disposable launcher.");
     if(item.system.ammunition.value)throw new Error("This launcher still contains its round.");
-    if(!pending)cost=finite(item.system.cost,"Replacement cost",{min:Number.EPSILON});
+    if(!pending)cost=Math.round(finite(item.system.cost,"Replacement cost",{min:Number.EPSILON})*lowTechWeaponCostMultiplier(item,{lowTech:lowTechCampaignOn()})*100)/100;
     if(cost>0&&funds()<cost)throw new Error(`Replacement requires $${cost} from service funds.`);
   }
   const job=action==="replaceDisposable"?(pending?"repair":"salvage"):action;

@@ -114,20 +114,36 @@ export function lowTechWeaponAvailability(key) {
   return {available: false, rarity: "unavailable", costMultiplier: null};
 }
 
-// Identifies the low-tech rarity key for a vehicle weapon item from its kind/name/stats.
+// Identifies the low-tech rarity key for a weapon item strictly from immutable
+// mechanical attributes (never from its editable display name).
 export function lowTechWeaponKey(item) {
   const data = item?.system ?? item ?? {};
   const kind = String(data.kind ?? "");
-  if (["oil", "spikes", "flame", "smoke", "mine", "burningOil"].includes(kind)) return kind;
+  if (kind === "oil" || kind === "spikes" || kind === "smoke" || kind === "mine" || kind === "burningOil") return kind;
+  if (kind === "flame") return data.damage === "1d6" && (data.spaces ?? 2) === 2 ? "flamethrower" : "";
+  if (data.personal) {
+    if (data.profile) return String(data.profile);
+    if (data.tripod && data.damage === "1d6") return "tripodMg";
+    if (data.tripod && data.damage === "2d6") return "tripodRr";
+    if (data.disposable && data.burst && data.damage === "2d6") return "law";
+    if (data.disposable && data.burst && data.damage === "1d6") return "vlaw";
+    return "";
+  }
   if (kind !== "projectile") return kind;
-  if (data.disposable && data.repairClass === "rocket" && data.damage === "3d6") return "heavyRocket";
-  if (data.repairClass === "rocket" && !data.disposable && data.damage === "2d6") return "rocketLauncher";
-  const label = String(item?.name ?? "").toLowerCase();
-  if (/rotary|vulcan/.test(label)) return "vulcan";
-  if (/machine gun/.test(label)) return "mg";
-  if (/recoilless/.test(label)) return "recoilless";
-  if (/anti-tank|anti-armor/.test(label)) return "atg";
+  if (data.disposable && data.repairClass === "rocket" && data.damage === "3d6" && data.spaces === 1) return "heavyRocket";
+  if (!data.disposable && data.repairClass === "rocket" && data.damage === "2d6" && data.spaces === 2) return "rocketLauncher";
+  if (!data.disposable && data.areaEffect && data.damage === "1d6" && data.spaces === 1 && data.toHit === 7) return "mg";
+  if (!data.disposable && data.areaEffect && data.damage === "2d6" && data.spaces === 2 && data.toHit === 6) return "vulcan";
+  if (!data.disposable && data.burst && !data.explosive && data.damage === "2d6" && data.spaces === 2 && data.toHit === 7) return "recoilless";
+  if (!data.disposable && data.burst && data.explosive && data.damage === "3d6" && data.spaces === 3 && data.toHit === 8) return "atg";
   return "";
+}
+
+// Price multiplier for a weapon or its replacement ammunition under low-tech rules.
+export function lowTechWeaponCostMultiplier(item, {lowTech = false} = {}) {
+  if (!lowTech) return 1;
+  const avail = lowTechWeaponAvailability(lowTechWeaponKey(item));
+  return avail.available ? avail.costMultiplier : 1;
 }
 
 // Returns the installed articulated or ring mount that carries `weaponId`, or null.
@@ -209,7 +225,7 @@ export function lowTechVehicleErrors(design = {}, items = []) {
     if (data.kind === "fuelTank" && tankType && tankType !== "light" && tankType !== "economy") {
       errors.push("Low-tech campaign vehicles use only the Economy gas tank.");
     }
-    if (data.kind === "laser" || DISALLOWED_LOW_TECH_KINDS.has(data.kind)) {
+    if (item.type !== "weapon" && DISALLOWED_LOW_TECH_KINDS.has(data.kind)) {
       errors.push(`${item.name ?? data.kind} is not available in a low-tech campaign.`);
     }
   }

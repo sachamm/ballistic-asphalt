@@ -458,7 +458,7 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
   const suspensionCost = carTrailer || racing || oversized ? 0 : (small ? [0,1,2,3] : [0,1,1.5,5])[suspensionIndex];
   // A bus has the one suspension its price includes, at handling class 1 (p. 64).
   // Dueltrack p. 14: low-tech cars/pickups/vans have base HC 1 (HC 0 for vans).
-  const lowTechCar = lowTech && !small && !carTrailer && !oversized && !racing;
+  const lowTechCar = lowTech && !small && !carTrailer && !oversized && !racing && !tractor;
   let handlingClass = lowTechCar ? lowTechBaseHandlingClass(body) : carTrailer ? 0 : tractor ? (coupledRig || towedWeight > 0 ? TRACTOR_COUPLED_HC : TRACTOR_SOLO_HC) : oversized ? OVERSIZED_HANDLING_CLASS : racing ? racing.handling : (small ? [0,1,2,2] : [1,2,3,2])[suspensionIndex] + (body === "subcompact" ? 1 : 0) + (reversed && trike ? 1 : 0);
   // A long body's ten places all count (module/rules/armor-locations.mjs). A truck's cab has six of its twelve; the
   // bed's are priced with the bed.

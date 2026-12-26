@@ -10,6 +10,7 @@ import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
+import {lowTechCampaignOn} from "./low-tech-campaign.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 
 const newId = () => foundry.utils.randomID();
@@ -21,7 +22,8 @@ export async function salvageMetalPlate(actor, payload, person, roll, recalculat
     system: actor.system,
     section: payload.section || "body",
     facing: payload.facing,
-    inventoryId: newId()
+    inventoryId: newId(),
+    lowTech: lowTechCampaignOn()
   });
   const attempt = maintenanceAttempt({
     skill: characterSkill(person.system, "mechanic"),
@@ -81,7 +83,8 @@ export async function installMetalPlate(actor, payload, person, roll, designFor,
     entry,
     system: actor.system,
     targetSection: payload.section || "body",
-    targetFacing: payload.facing
+    targetFacing: payload.facing,
+    lowTech: lowTechCampaignOn()
   });
   if (plan.points <= 0) {
     throw new Error(`This salvaged plate (${plan.usableWeight} lbs usable after 10% conversion loss) is not enough for 1 point of ${plan.facing} metal armor (${plan.targetUnit.weight} lbs/pt).`);
@@ -163,7 +166,8 @@ export async function patchMetalArmor(actor, payload, person, roll, recalculate)
     system: actor.system,
     section: payload.section || "body",
     facing: payload.facing,
-    availableScrapWeight: scrapAvailable
+    availableScrapWeight: scrapAvailable,
+    lowTech: lowTechCampaignOn()
   });
   const funds = fundsBalance(actor.system.service);
   if (funds < plan.cost) {

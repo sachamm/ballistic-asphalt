@@ -2468,8 +2468,8 @@ function vehicleHitPlan(inputs,hit,rolls) {
   armor.remaining+=exposure.direct;
   // A blast that leaves only a share for the parts inside (`partScale`; the close-defense charge, Compendium 1990 p. 85).
   if(hit.partScale)armor.remaining=blastPartDamage(armor.remaining,hit.partScale);
-  // Dueltrack p. 17: in a low-tech campaign, penetrating weapon fire rolls 1d6; on 1-2 it passes straight through, hitting nothing.
-  const passedThrough=Boolean(inputs.lowTech&&!hit.collision&&hit.weapon&&armor.remaining>0&&lowTechPassThrough(rolls.passThrough).passedThrough);
+  // Dueltrack p. 17: in a low-tech campaign, penetrating weapon fire on non-cycle vehicles rolls 1d6; on 1-2 it passes straight through, hitting nothing.
+  const passedThrough=Boolean(inputs.lowTech&&!inputs.cycle&&!hit.collision&&hit.weapon&&armor.remaining>0&&lowTechPassThrough(rolls.passThrough).passedThrough);
   // A fireproof cooler or safe takes an incendiary round as fireproof armor does (Sacha, 2026-12-25): the round's
   // `fireproofLess` points are lost on reaching the box, unless fireproof armor already took them from this hit.
   const boxLess=fireproofLessFor(hit,inputs.armorType)>0&&inputs.faces[side].plastic>0&&exposure.armor>0?0:hit.fireproofLess??0;
@@ -2526,7 +2526,7 @@ async function prepareVehicleDamage(actor, hit, state) {
   // Read before any roll, so the rolls and the inputs they apply to match.
   const inputs=hitInputs(actor,hit,state),doorRoll=inputs.open&&!hit.burst?await roll("1d6"):null,rolls={door:doorRoll?.total??null,selections:[],location:0,personal:{}};
   if(inputs.pod&&!inputs.pod.certain)rolls.pod=(await roll("1d6")).total;
-  if(!hit.collision){for(const layer of [inputs.near,...inputs.center,inputs.far])rolls.selections.push(await randomIndex(layer.length));rolls.location=await randomIndex(inputs.center.length);if(inputs.lowTech&&hit.weapon)rolls.passThrough=(await roll("1d6")).total;}
+  if(!hit.collision){for(const layer of [inputs.near,...inputs.center,inputs.far])rolls.selections.push(await randomIndex(layer.length));rolls.location=await randomIndex(inputs.center.length);if(inputs.lowTech&&!inputs.cycle&&hit.weapon)rolls.passThrough=(await roll("1d6")).total;}
   let plan=vehicleHitPlan(inputs,hit,rolls);
   // Personal interception is rolled only for occupants actually struck.
   if(!hit.collision)for(const event of plan.result.events.filter(event=>event.id.startsWith("crew:")&&event.received>0)) {
@@ -2784,7 +2784,7 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
 function rollsComplete(inputs,hit,rolls) {
   const die=value=>Number.isSafeInteger(value)&&value>=1&&value<=6,pick=(value,length)=>Number.isSafeInteger(value)&&value>=0&&value<Math.max(1,length);
   if(inputs.open&&!hit.burst?!die(rolls.door):rolls.door!==null)return false;
-  if(inputs.lowTech&&!hit.collision&&hit.weapon?!die(rolls.passThrough):rolls.passThrough!==undefined)return false;
+  if(inputs.lowTech&&!inputs.cycle&&!hit.collision&&hit.weapon?!die(rolls.passThrough):rolls.passThrough!==undefined)return false;
   // A pod on the side struck has its die, and its facts; no pod, no die.
   if(inputs.pod===undefined?rolls.pod!==undefined:!(plain(inputs.pod)&&isText(inputs.pod.id)&&Number.isSafeInteger(inputs.pod.capacity)&&inputs.pod.capacity>=1&&inputs.pod.capacity<=4&&isCount(inputs.pod.armor)&&Array.isArray(inputs.pod.weapons)&&inputs.pod.weapons.every(entry=>plain(entry)&&isText(entry.id)&&entry.id.startsWith("item:")&&isCount(entry.value))&&(inputs.pod.certain===undefined?die(rolls.pod):inputs.pod.certain===true&&rolls.pod===undefined)))return false;
   if(!Array.isArray(rolls.selections)||!plain(rolls.personal)||!Array.isArray(inputs.center))return false;
@@ -4176,7 +4176,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return crewAir(actor,payload,state,people);
   }
   if(action==="configurePintle")return configurePintle(actor,payload,state,mayAddEquipment(actor,user));
-  if(action==="configureLowTechMount")return configureLowTechMount(actor,payload,state,user);
+  if(action==="configureLowTechMount")return configureLowTechMount(actor,payload,state,user,{allowed:mayAddEquipment(actor,user),designFor:items=>designFor(actor,items),refresh:()=>refreshCargoWeight(actor)});
   if(action==="rotateRingMount")return rotateRingMount(actor,payload,state,user);
   if(action==="configureWeaponCover")return configureWeaponCover(actor,payload,state,{allowed:mayAddEquipment(actor,user),designFor,refresh:refreshCargoWeight});
   if(action==="configureFireInsulation")return configureFireInsulation(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
@@ -5496,7 +5496,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   // `radarDirected`: the shot is aimed by radar (a radar sensor's automatic targeting), so chaff on its line counts.
   // `missile`: a guided missile in flight, planned from where it is now; its launcher's own state no longer counts.
   const weapon=actor.items.get(payload.itemId);if(!weapon||weapon.type!=="weapon")throw new Error("Choose an installed weapon.");
-  if(weapon.system.personal)throw new Error("Fire hand weapons from their character's personal loadout.");
+  const mountedLowTech=mountedOnLowTechMount(actor.items.contents,weapon.id);
+  if(weapon.system.personal&&!mountedLowTech)throw new Error("Fire hand weapons from their character's personal loadout.");
   if(weapon.system.location==="cargo")throw new Error("Install this weapon before firing it.");
   if(!shared?.settled){assertMovementSettled(state);if(shared)shared.settled=true;}
   const gunner=automatic?null:shared?.gunner??crewActor(actor,payload.person,"driver"),local=localState(actor,state);
@@ -5712,16 +5713,18 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(!automatic&&gunner) {
     const lowMount=mountedOnLowTechMount(actor.items.contents,weapon.id);
     const crewRole=actor.system.crew.find(member=>member.actorId===gunner.id)?.role;
-    const gunnerTurn=`${turnKey(state)}:${gunner.id}`;
+    const key=turnKey(state);
+    const ringIds=actor.system.turnState?.ringMountGunners?.turn===key?actor.system.turnState.ringMountGunners.ids??[]:[];
+    const otherIds=actor.system.turnState?.otherVehicularGunners?.turn===key?actor.system.turnState.otherVehicularGunners.ids??[]:[];
     if(lowMount?.kind==="articulatedMount") {
       const mountMod=articulatedMountModifier(crewRole);
       if(mountMod)modifiers.articulatedMount=mountMod;
     }
     if(lowMount?.kind==="ringMount") {
-      if(ringMountBlocksOtherVehicular(actor.system.turnState?.otherVehicularGunner===gunnerTurn)) {
+      if(ringMountBlocksOtherVehicular(otherIds.includes(gunner.id))) {
         throw new Error("A gunner who fired another vehicular weapon this turn may not also fire a ring-mounted weapon.");
       }
-    } else if(ringMountBlocksOtherVehicular(actor.system.turnState?.ringMountGunner===gunnerTurn)) {
+    } else if(ringMountBlocksOtherVehicular(ringIds.includes(gunner.id))) {
       throw new Error("A gunner firing a ring-mounted weapon may fire no other vehicular weapon this turn.");
     }
   }
@@ -5763,7 +5766,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     if(beaconBonus)rollModifiers.limpetBeacon=beaconBonus;
   }
   // A direct hit on a solid counter has neither an actor damage record nor the ground's +4 and scatter.
-  if(directObject)return keyed({round,type:"aimed",object,target:object,weapon,payload,automatic,energy,shotCount,source,
+  if(directObject)return keyed({round,type:"aimed",gunnerId:automatic?null:gunner?.id??null,object,target:object,weapon,payload,automatic,energy,shotCount,source,
     first,muzzle,second,impact,range:distance,arc:true,radius,burstPoint,bystanders,obscured,modifiers:rollModifiers,
     ...(makesFlameSmoke(data)?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{})});
   const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorOnline(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
@@ -5771,7 +5774,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const beamPath=energy&&!ground&&guidingLaser(data)?{
     from:{x:muzzle.x,y:muzzle.y,z:firerHeight},to:{x:impact.x,y:impact.y,z:aimedHeight},infrared:!!data.infrared
   }:null;
-  return keyed({round,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,chuteTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  return keyed({round,gunnerId:automatic?null:gunner?.id??null,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,chuteTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -5961,7 +5964,9 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false}
       continue;
     }
     const result=await roll(damageFormula(data));
-    const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:result.total,amount=pedestrian?onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;
+    const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:result.total;
+    const baseAmount=pedestrian?onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;
+    const amount=data.personal&&!pedestrian&&tire===undefined&&data.vehicleEffect==="half"?Math.floor(baseAmount/2):baseAmount;
     let hitSidecar=targetingSidecar;
     if(sidecarSplit) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
@@ -5969,7 +5974,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false}
     // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
     if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(shot.mountHit?.pintle)||Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||payload.targetType==="bedBox"||attack.pod==="pod"})==="none"){harmless++;continue;}
     damage+=amount;
-    if(!shot.object)hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),...(pedestrian&&!roofPerson(payload.targetType)&&hitFromFront(tokenPose(shot.target).pose,tokenPose(source).pose)?{fromFront:true}:{}),...contact(attack.pod==="pod"),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
+    if(!shot.object)hits.push({actorUuid:targetActor,weapon:true,...(data.personal?{handWeapon:true,antiVehicle:data.vehicleEffect==="full"||data.vehicleEffect==="half"}:{}),...(soft?{softOnly:true}:{}),...(pedestrian&&!roofPerson(payload.targetType)&&hitFromFront(tokenPose(shot.target).pose,tokenPose(source).pose)?{fromFront:true}:{}),...contact(attack.pod==="pod"),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders,half:explosiveRound(data)});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   // Keep the burst with its rocket, including when a pod splits its targets.
@@ -6376,15 +6381,19 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
   if(feed)note=items.get(feed.id).system.sharedMagazine.lost?"Shared magazine destroyed.":`Shared magazine: ${feed.left} rounds left.`;
   for(const {_id,...patch} of deployment?.updates??[])merge(_id,Object.fromEntries(Object.entries(patch).map(([path,value])=>[path,new foundry.data.operators.ForcedReplacement(value)])));
   const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...powerDrainUpdate(actor.system,cost),items:[...items.values()]};
-  // Track ring-mount vs other vehicular gunners this turn (Dueltrack p. 14).
+  // Track per-gunner ring-mount vs other vehicular fire this turn (Dueltrack p. 14).
+  const key=turnKey(state);
+  const ringSet=new Set(actor.system.turnState?.ringMountGunners?.turn===key?actor.system.turnState.ringMountGunners.ids??[]:[]);
+  const otherSet=new Set(actor.system.turnState?.otherVehicularGunners?.turn===key?actor.system.turnState.otherVehicularGunners.ids??[]:[]);
+  let ringChanged=false,otherChanged=false;
   for(const {shot} of entries) {
-    if(shot.automatic)continue;
-    const gunner=crewActor(actor,shot.payload?.person,"driver");
-    if(!gunner)continue;
+    if(shot.automatic||!shot.gunnerId)continue;
     const lowMount=mountedOnLowTechMount(actor.items.contents,shot.weapon?.id);
-    if(lowMount?.kind==="ringMount")update["system.turnState.ringMountGunner"]=`${turnKey(state)}:${gunner.id}`;
-    else update["system.turnState.otherVehicularGunner"]=`${turnKey(state)}:${gunner.id}`;
+    if(lowMount?.kind==="ringMount"){ringSet.add(shot.gunnerId);ringChanged=true;}
+    else{otherSet.add(shot.gunnerId);otherChanged=true;}
   }
+  if(ringChanged)update["system.turnState.ringMountGunners"]={turn:key,ids:[...ringSet]};
+  if(otherChanged)update["system.turnState.otherVehicularGunners"]={turn:key,ids:[...otherSet]};
   // A weapon fired once its expenditure landed: only then is its damage or field given to the GM.
   const units=[...results.map(result=>({id:result.weapon.id,rows:[...(result.cost?[[null,"system.power.value",update["system.power.value"]],[null,"system.powerCredit",update["system.powerCredit"]]]:[]),...Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])],key:([id,path])=>id===null||/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),done:"fired",undone:"did not fire; do not deduct its ammunition",notes:[...(result.hits.length?[`apply its damage by hand: ${result.hits.map(damageNote).join(", ")}`]:[]),...result.fields.map(placeNote)]})),...mechanismUnits(actor,deployment?.updates??[])];
   // The common ammunition write determines whether both shots landed.

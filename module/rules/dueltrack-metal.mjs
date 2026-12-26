@@ -41,9 +41,13 @@ function assertMetalSection(system, section) {
   }
 }
 
+const scaleLowTechMetal = (unit, lowTech) => lowTech
+  ? {cost: roundCurrency(unit.cost * 2), weight: roundWeight(unit.weight * 2)}
+  : unit;
+
 // Dueltrack p. 12: salvaging metal armor from a wreck is an Easy job and
 // automatically destroys 1 point of metal armor during removal.
-export function salvageMetalPlatePlan({system, section = "body", facing, inventoryId = ""}) {
+export function salvageMetalPlatePlan({system, section = "body", facing, inventoryId = "", lowTech = false}) {
   section = choice(section || "body", ["body", "sidecar", "bedBox"], "armor section");
   assertMetalSection(system, section);
   facing = choice(facing, facingsOf(system.design, section), "armor facing");
@@ -54,7 +58,7 @@ export function salvageMetalPlatePlan({system, section = "body", facing, invento
   if (intact <= 0) throw new Error(`The ${facing} facing has no intact metal armor to salvage.`);
   const materialSection = section === "sidecar" ? "sidecar" : "body";
   const finish = sectionMetalFinish(system.design, materialSection);
-  const unit = metalUnit(system.design, section, finish, facing);
+  const unit = scaleLowTechMetal(metalUnit(system.design, section, finish, facing), lowTech);
   const destroyed = METAL_SALVAGE_LOSS;
   const usable = Math.max(0, intact - destroyed);
   const weight = roundWeight(usable * unit.weight);
@@ -89,7 +93,7 @@ export function salvageMetalPlatePlan({system, section = "body", facing, invento
 // vehicle body/frame or a different facing is a Very Hard job that loses 10% of
 // the metal's weight and divides the remaining weight by the target weight per
 // point, rounding down; leftover weight stays as scrap metal.
-export function metalPlateInstallPlan({entry, system, targetSection = "body", targetFacing}) {
+export function metalPlateInstallPlan({entry, system, targetSection = "body", targetFacing, lowTech = false}) {
   const plate = entry?.metalPlate ?? (entry?.system?.kind === STORED_ARMOR_KIND && entry?.storedArmor?.layer === "metal"
     ? {
       section: entry.storedArmor.section ?? "body",
@@ -115,7 +119,7 @@ export function metalPlateInstallPlan({entry, system, targetSection = "body", ta
   if ((plate.metalFinish ?? "plain") !== targetFinish) {
     throw new Error(`This salvaged plate has a ${plate.metalFinish ?? "plain"} finish, which does not match the vehicle's ${targetFinish} metal finish.`);
   }
-  const targetUnit = metalUnit(system.design, targetSection, targetFinish, targetFacing);
+  const targetUnit = scaleLowTechMetal(metalUnit(system.design, targetSection, targetFinish, targetFacing), lowTech);
   const sameVehicle = targetSection === plate.section && (
     targetSection === "sidecar"
       ? Boolean(plate.frame) && plate.frame === system.design?.sidecar
@@ -212,7 +216,7 @@ export function consumeScrapMetal(salvaged = [], requiredWeight) {
 // Dueltrack p. 12: patching metal armor without salvage is a Hard mechanic job
 // restoring 1 point per successful roll, at 1.5x original cost and 1.5x original
 // weight of scrap metal per point (the extra 0.5x weight is lost in working).
-export function metalPatchPlan({system, section = "body", facing, availableScrapWeight: availableScrap = null}) {
+export function metalPatchPlan({system, section = "body", facing, availableScrapWeight: availableScrap = null, lowTech = false}) {
   section = choice(section || "body", ["body", "sidecar", "bedBox"], "armor section");
   assertMetalSection(system, section);
   facing = choice(facing, facingsOf(system.design, section), "armor facing");
@@ -224,7 +228,7 @@ export function metalPatchPlan({system, section = "body", facing, availableScrap
   if (current >= max) throw new Error(`The ${facing} metal armor is already intact.`);
   const materialSection = section === "sidecar" ? "sidecar" : "body";
   const finish = sectionMetalFinish(system.design, materialSection);
-  const unit = metalUnit(system.design, section, finish, facing);
+  const unit = scaleLowTechMetal(metalUnit(system.design, section, finish, facing), lowTech);
   const cost = roundCurrency(unit.cost * METAL_PATCH_COST_MULTIPLIER);
   const scrapRequired = roundWeight(unit.weight * METAL_PATCH_WEIGHT_MULTIPLIER);
   const scrapLost = roundWeight(scrapRequired - unit.weight);
