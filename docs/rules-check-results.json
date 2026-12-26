@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "license": "GPL-3.0-only",
+  "licenseScope": "Covers the project's own wording and arrangement only, not the game's mechanics, statistics or titles. See docs/licensing.md.",
   "checker": "Claude (Fable 5.2), independent rules checker for #34; wrote none of the checked code",
   "grouping": "docs/rules-check-grouping.json",
   "limits": "Partial. No share of the rules may be derived until every counted item has a result. A result holds for the commit named for its group; a later change to that rule makes it stale until rechecked. The checker's notes on what the book says are kept in the external reference library.",

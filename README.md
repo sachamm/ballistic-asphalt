@@ -87,6 +87,9 @@ assets are licensed under the GNU General Public License, version 3 only
 The project is provided without warranty, including any implied warranty of
 merchantability or fitness for a particular purpose. See [LICENSE](LICENSE)
 for the full terms and [licensing](docs/licensing.md) for scope and source
-distribution requirements. Publisher material and Foundry itself are not covered
-by this grant. Nothing has been released yet, so the manifest's install and update
-links do not work; pushing source does not publish a tested Foundry release.
+distribution requirements. Publisher material, including the game's mechanics,
+statistics and titles, and Foundry itself are not covered by this grant. The code and
+documentation were written with AI assistance under Sacha's direction.
+
+Nothing has been released yet, so the manifest's install and update links do not work;
+pushing source does not publish a tested Foundry release.

@@ -95,7 +95,8 @@ Revision 4 records Sacha's ruling of 2026-12-26 that handling recovers at the
 beginning of a turn, and refreshes the pins. Counts, owners, links and variants
 match revision 3, which is on `main` at `c430a27`.
 
-Revision 5 follows wording changes in the worksheet and refreshes the pins.
+Revision 5 follows wording changes and a licence scope note in the worksheet and
+refreshes the pins.
 Counts, owners, links and variants match revision 4, which is on `main` at
 `a734ef9`.
 

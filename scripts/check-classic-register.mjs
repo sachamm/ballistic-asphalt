@@ -194,7 +194,7 @@ export function reconcile({register, files}, ledgerBytes, footerBytes) {
 
   // Revision 5 is closed. Even structurally valid edits require a new reviewed
   // snapshot (including variant removals, additional status fields or repins).
-  assert.equal(hash(JSON.stringify(register)), "43d5ad74433c2c6c7ba855982791da702b2e7f2b7d43b79e1b5d6412afb4fbc4", "Discovery revision changed");
+  assert.equal(hash(JSON.stringify(register)), "014ecfbcb318823cbb8dfd6cac367ea08cabfe9a783ba4f8f65d85aabfc1de64", "Discovery revision changed");
 
   const consumers = id => register.facets.filter(f => f.candidates.includes(id)).map(f => f.owner);
   const conflicts = inventory.sourceConflicts.map(conflict => {
@@ -240,7 +240,7 @@ export function reconcile({register, files}, ledgerBytes, footerBytes) {
   };
 }
 
-const targetDigest = "50ca777f00acfb6a2d92d9d87bd9f6c064e071d6911060a06558e06a46ec1284";
+const targetDigest = "22d6dd312dfe88258b835abaaf0431997bd172f82f86c70a63fc8c038935bd06";
 
 export function checkTarget(data) {
   const {target, register, files} = data;

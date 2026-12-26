@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "license": "GPL-3.0-only",
+  "licenseScope": "Covers the project's own wording and arrangement only, not the game's mechanics, statistics or titles. See docs/licensing.md.",
   "profileId": "classic-2014",
   "sourceManifestId": "classic-2014.source-candidate.1",
   "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
