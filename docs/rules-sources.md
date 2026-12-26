@@ -9204,9 +9204,9 @@ update of the character's campaign record with its ledger entry.
 88. *"The Driver skill" is Driving*, for a cycle's rider too.
 
 **Limits.**
-- Race starts, laps and the finishing order are the GM's to run: a rolling
-  start is set with each vehicle's speed, and no lap is counted by the
-  system. The page's faster ways to play a long race (a second, ten seconds
+- Race starts are the GM's to run: a rolling start is set with each
+  vehicle's speed. Laps and the finishing order were added later; see "Race
+  laps over a start/finish line". The page's faster ways to play a long race (a second, ten seconds
   or a lap at a time) are not built.
 - Repairs in the pit are not built; the page leaves their time to the
   referee. An electric vehicle takes tires only.
@@ -9672,7 +9672,53 @@ Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
   jobs and the failed-job rule for a single engine change).
 - **Readings from 138 on are not covered** and stay in use but unconfirmed.
 - **Race starts and laps.** The earlier answer left them to the GM. Sacha now asks for a simple way to automate
-  them; the design is to be agreed before it is built.
+  them; see "Race laps over a start/finish line" below.
+
+## Race laps over a start/finish line, December 25, 2026 (Issue #28)
+
+**Source.** Sacha's ruling of December 25, 2026: find a simple way to automate race starts and laps. Dueltrack
+(1986) pp. 28-30 describes the rolling and standing starts and leaves the counting to the referee, so the
+bookkeeping here is our own. The controls show where the world's GM allows Dueltrack.
+
+**What the GM does.** Draws a Region across the track. In an encounter, on a sheet, picks that Region, the number
+of laps and the racing direction over the line (degrees: 0 up the scene, 90 right), and presses Start race. End race
+clears it and reports the order. Every vehicle counter on the scene is entered where it stands when the race
+starts, and a second race cannot be started over one that is running.
+
+**What the system does.** The line is the straight line through the middle of the Region, square to the racing
+direction. At each phase end the straight path from where a vehicle counter stood to where it stands is tested: if
+it meets that line inside the Region, the vehicle has crossed. A crossing in the racing direction adds one and a
+crossing against it takes one off. A vehicle's first crossing starts its first lap, each later one completes a lap,
+and the one that completes the last lap records its place. The phase report says so, and every sheet shows the
+order.
+
+**How it is saved.** One record in the encounter, `race`: the scene, the Region, the direction, the lap total,
+the Region's outline as read at the start, and a list of entries keyed by vehicle UUID (last position, crossings,
+place, and the turn and phase it finished). Nothing is saved on vehicles. The count changes only the encounter, in
+the same save as the phase, so a phase end that is run again counts nothing twice. A new encounter starts without a
+race. Saved worlds need no migration.
+
+**What stays with the GM.** Grid places, a rolling start's speeds, who may enter (every vehicle counter on the
+scene is counted), flags, penalties and disqualification, and paying the result with the race award. Vehicles that
+finish in the same phase are reported as level for the GM to separate.
+
+**Readings recorded for Sacha.**
+
+151. *A vehicle's first crossing starts its first lap.* It fits the rolling start, where the pack comes up to the
+     line. For cars staggered around the track, the GM allows for where each began.
+152. *Crossings are looked for once a phase, along the straight path between a counter's two positions.* The
+     Region need only be as wide as the track: however far a counter moves in a phase, its path meets the line. A
+     counter that curves around the end of the Region within one phase is not seen.
+153. *The line's outline is read when the race starts.* Changing the Region afterwards changes nothing until the
+     race is started again.
+154. *Vehicles finishing in the same phase share a place, and the next finisher takes the place after them* (two
+     level in 1st, then 3rd).
+
+**Limits.** The page's faster ways to play a long race (a second, ten seconds or a lap at a time) are not built.
+The GM cannot yet correct a vehicle's lap count by hand. No live Foundry check was possible; steps are on #186.
+
+Rules: `module/rules/race-laps.mjs`. Service: `module/services/race-laps.mjs`. Tests:
+`tests/race-laps.test.mjs`.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 

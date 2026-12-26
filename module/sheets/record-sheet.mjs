@@ -107,6 +107,8 @@ import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
 import {RACING_BODY_NAMES,RACING_SOURCE,isRacingBody} from "../rules/vehicles.mjs";
 import {GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FUEL_TANK_NAMES,GAS_SOURCE,engineModSource,gasEngineSize,isGasEngine} from "../rules/gasoline.mjs";
 import {RACING_SOURCE as PIT_SOURCE,pitView} from "../rules/racing.mjs";
+import {raceView,raceLineChoices} from "../services/race-laps.mjs";
+import {encounterSceneId} from "../services/encounter-scene.mjs";
 import {overdriveEngaged,overdriveFitted,overdriveLimits,overdriveSlowing,overdriveSlowingDue} from "../rules/overdrive.mjs";
 import {BOOST_REFILL,boostBottleItem,bottleSpent,boostPhase,boostTurnsLeft,directionLimit,fullBottles} from "../rules/engine-boost.mjs";
 import {ownLimits} from "../services/engine-boost.mjs";
@@ -408,6 +410,8 @@ function recordSheet(Base) {
         cleanPersonalVision: function(event,target) {return this._command("cleanPersonalVision",{itemId:target.dataset.itemId,note:this._input("personalFaceCleanReason")});},
         setBuildingScenario: function() {return this._command("setBuildingScenario",{enabled:this._checked("buildingScenario")});},
         setFiringWeather: function() {return this._command("setFiringWeather",{weather:this._input("firingWeather")});},
+        startRace: function() {return this._command("startRace",{regionId:this._input("raceLine"),laps:this._input("raceLaps",true),heading:this._input("raceHeading",true)});},
+        endRace: function() {return this._command("endRace",{});},
         setNightCombat: function() {return this._command("setNightCombat",{enabled:this.element.querySelector('[data-input="nightCombat"]').checked});},
         acknowledgeReconciliation: function(event,target) {return this._command("acknowledgeReconciliation",{id:target.dataset.note});},
         discardPendingHit: function(event,target) {return this._command("discardPendingHit",{key:target.dataset.key});},
@@ -1967,6 +1971,8 @@ function recordSheet(Base) {
             feeds:feeds.map((feed,index)=>({value:feed.id,label:`${index?`Extra ${index}`:"Built-in"} (${feed.ammunition.value}/${feed.ammunition.max})`,selected:feed.id===(item.system.selectedMagazine??"")}))};
         }) ?? [],document.items?.contents??[],{inspector}),
         weaponsConcealed:vehicle&&weaponsConcealed(document.items?.contents,{inspector}),
+        // A race's line and lap count (issue #28): the GM starts one where the world allows Dueltrack.
+        race:raceView(state,document.uuid),raceSetup:game.user.isGM&&state.active&&!state.race&&worldPublications().has(PIT_SOURCE.publication)?{lines:raceLineChoices(game.scenes?.get?.(encounterSceneId(state))??canvas.scene)}:null,
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,buildingScenario:state.buildingScenario===true,firingWeatherChoices:Object.entries(FIRING_WEATHER).map(([value,label])=>({value,label,selected:value===(state.firingWeather??"clear")})),personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         // A stopped hit's reason is read from the GM-only hit store (shown on the GM's sheet only).
         reconcileNotes:game.user.isGM&&Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],

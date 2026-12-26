@@ -238,6 +238,7 @@ function outlinePoints(outline,scale) {
 // before; any other Region (rotated, anchored or grid-based rectangles,
 // circles, ellipses and the other Foundry shapes, several shapes, holes) uses
 // Foundry's outline when one is given, and is reported otherwise.
+export const regionOutlinePoints=(source,scale)=>regionPoints(source,positive(scale,"Scene scale"));
 function regionPoints(source,scale) {
   let reason;
   if(Array.isArray(source.shapes)&&source.shapes.length===1) {

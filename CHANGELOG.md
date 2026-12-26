@@ -62,6 +62,10 @@
   p. 18), and a person on foot or a tripod weapon can aim at the back half of
   a long vehicle's side. No vehicle that can be built today is that long, so
   play is unchanged until buses are offered.
+- Races can count laps (where the GM allows Dueltrack): the GM draws a Region
+  across the track, picks it as the start/finish line with a lap total and a
+  racing direction, and each phase report says who starts, completes or
+  finishes a lap. Every sheet shows the order. Nothing changes without a race.
 - The "Campaign record review" entry in the system settings is gone. It was a
   read-only view of an unfinished campaign design that is no longer planned.
   Campaign play is unchanged, and records a world already holds are left as

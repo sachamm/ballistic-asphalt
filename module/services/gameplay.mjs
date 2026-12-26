@@ -116,6 +116,7 @@ import {connectAtad,setAtadRange,setIffCode} from "./automatic-targeting.mjs";
 import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {pitCrewAction,pitStop,pitRefusal} from "./racing.mjs";
+import {startRace,endRace,raceAtPhaseEnd} from "./race-laps.mjs";
 import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount,turretGunnerBonus,turretGunnerId,turretGunnerRefusal} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
@@ -2472,6 +2473,18 @@ const hitSteps=target=>["damage","interior","aero","hazard","light","tire","tire
 let phaseEndLock;
 // Each checks the active GM again when its turn comes (a handoff meanwhile).
 const phaseEnds=fn=>(phaseEndLock??=new foundry.utils.Semaphore(1)).add(()=>{if(!primaryGM())throw new Error("Only the active GM resolves shared commands.");return fn();});
+// The vehicle counters on a race's scene, for the lap count.
+function raceCounters(sceneId) {
+  const scene=game.scenes?.get?.(sceneId)??(canvas.scene?.id===sceneId?canvas.scene:null);
+  if(!scene)return [];
+  const seen=new Set(),list=[];
+  for(const token of scene.tokens.contents) {
+    const actor=token.actor;
+    if(actor?.type!=="vehicle"||seen.has(actor.uuid))continue;
+    seen.add(actor.uuid);const {pose}=tokenPose(token);list.push({key:actor.uuid,name:actor.name,x:pose.x,y:pose.y});
+  }
+  return list;
+}
 async function advancePhase(user,payload) {
   requireGM(user);
   let state = encounter();
@@ -2722,6 +2735,8 @@ async function advancePhase(user,payload) {
       if(token&&!counterInFlight(token))summaries.push(...await processZones(actor,token,[tokenPose(token).pose],state));
     }
   }
+  // Laps are counted from where each vehicle counter now stands, and saved with the phase (issue #28).
+  if(state.race)summaries.push(...raceAtPhaseEnd(state,raceCounters(state.race.scene),{turn:state.turn,phase:state.phase}));
   await settleContacts(state,contactTokens);
   await saveEncounter(state);
   summaries.push(...reconciliationNotes(state));
@@ -2783,6 +2798,15 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   // Classic p. 27: rain, heavy rain and fog make every shot harder.
   if(action==="setFiringWeather") {requireGM(user);const state=encounter();if(state.active&&payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");const weather=firingWeather(payload.weather);await saveEncounter({...state,firingWeather:weather});return `Weather for firing: ${FIRING_WEATHER[weather]}. Each vehicle's road conditions are set separately.`;}
   if(action==="setNightCombat") {requireGM(user);const state=encounter();if(state.active&&payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");if(typeof payload.enabled!=="boolean")throw new Error("Choose whether night combat applies.");await saveEncounter({...state,nightCombat:payload.enabled});return `Night combat ${payload.enabled?"enabled":"disabled"}; personal optics apply to their wearer, automatic weapons use normal visibility.`;}
+  // A race over a line the GM draws; laps are counted at each phase end (issue #28).
+  if(action==="startRace"||action==="endRace") {
+    requireGM(user);const state=encounter();
+    if(!state.active)throw new Error("Run a race during an encounter.");
+    if(payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
+    const scene=game.scenes?.get?.(encounterSceneId(state))??canvas.scene??null;
+    const report=action==="startRace"?startRace(state,payload,{scene,scale:scene?scene.grid.size*15/scene.grid.distance:NaN,counters:scene?raceCounters(scene.id):[]}):endRace(state);
+    await saveEncounter(state);return report;
+  }
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user);
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
