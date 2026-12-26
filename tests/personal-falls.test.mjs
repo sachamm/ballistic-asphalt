@@ -86,6 +86,27 @@ test("a step over an edge can drop onto the roof below instead of colliding with
   assert.deepEqual(rolled,["2d6"]);
 });
 
+for(const matching of [true,false])test(`a drop from Deck checks a roof on the destination level only (matching: ${matching})`,async()=>{
+  const f=await aboveCar();f.p.system.pedestrian.climb=null;
+  scene.levels.set("deck",{elevation:{bottom:30}});scene.levels.set("middle",{elevation:{bottom:15}});
+  f.foot.elevation=30;f.foot.level="deck";f.auto.elevation=15;
+  if(matching)f.auto.level="middle";
+  await command("pedestrianPace",f.p,{pace:"run",speed:12.5});
+  edge(425,1);rolls(matching?8:1);
+  await step(f,0,1);
+  assert.deepEqual([f.foot.level,f.foot.elevation],["middle",15]);
+  assert.equal(f.p.system.pedestrian.climb?.roof?.vehicle,matching?f.auto.uuid:undefined);
+  assert.deepEqual(rolled,[matching?"2d6":"1d6-2"]);
+});
+
+test("a pedestrian stepping off Deck also changes scene level",async()=>{
+  canvas.scene=scene;const f=person("Walker");
+  scene.levels.set("deck",{elevation:{bottom:30}});f.foot.elevation=30;f.foot.level="deck";
+  await command("start");edge(425,1);rolls(1);
+  assert.match(await step(f,0,1),/lowered from 30 ft to 15 ft elevation, on level defaultLevel0000/);
+  assert.deepEqual([f.foot.level,f.foot.elevation],["defaultLevel0000",15]);
+});
+
 test("a step over an edge is a fall by its height: prone, lower and done moving",async()=>{
   canvas.scene=scene;const f=person("Walker");f.foot.elevation=15;await command("start");edge(425,1);rolls(1);
   const report=await step(f,0,1);

@@ -541,9 +541,9 @@ A vehicle in the air hits what its path and height meet:
   height, to the ground it fell to, and reads what is under it there. It
   stops at the lowest floor of the scene, so a scene with no elevations
   saved is unchanged. If the fall would end below that floor the report says
-  how far; set the elevation yourself if the ground is lower. The counter's
-  scene level is not changed: when the report says it landed below its
-  level's floor, move it to the level it landed on.
+  how far. Set the elevation yourself if the ground is lower. Falls and
+  jumps move the counter to the highest scene floor at or below its new
+  elevation. The report names the level when it changes.
 
 Gameplay state is stored in Actor/Item documents and a world encounter setting.
 Commands appear in chat with pending, completed or failed status. Ownership is

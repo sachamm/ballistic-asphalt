@@ -16,8 +16,8 @@ const CATALOG="catalog-from-hell-1992",CARS=["front-left","front-right","rear-le
 let walls=0;
 beforeEach(()=>{resetGameplay();walls=0;scene.walls=new Collection();});
 const rules=({allowed=true,on=true}={})=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===`publication-${CATALOG}`?allowed:key==="catalogJumps"?on:get(scope,key);};
-function edgeWall(c,{dir=2,height=1}={}) {
-  const source={_id:`w${++walls}`,c,dir,levels:[],move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:height}}};
+function edgeWall(c,{dir=2,height=1,levels=[]}={}) {
+  const source={_id:`w${++walls}`,c,dir,levels,move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:height}}};
   scene.walls.push({id:source._id,toObject:()=>structuredClone(source)});
 }
 // A 1" by 0.5" counter centred at (0.25", 8.5") facing north (or where `y` puts its top edge, in pixels).
@@ -251,12 +251,33 @@ async function untilDown(car) {
 
 test("a jump that lands on higher ground raises its counter's elevation, once",async()=>{
   rules();const {car,counter}=await rig({speed:120});
+  scene.levels.set("deck",{name:"Upper deck",elevation:{bottom:30}});
   await command("jumpTakeoff",car,{angle:45,drop:-2});
   const flight=car.system.turnState.airborne.id;await untilDown(car);
   scriptDice([6,6,6,6,6,6,6,6]);
+  const update=car.update.bind(car);
+  car.update=async()=>{throw new Error("refused");};
+  await assert.rejects(command("jumpLanding",car,{landingSlope:"0",flight}),/flight record could not be removed/);
+  assert.deepEqual([counter.level,counter.elevation,car.system.turnState.airborne.id],["defaultLevel0000",0,flight]);
+  car.update=update;
   const landing=await command("jumpLanding",car,{landingSlope:"0",flight});
   assert.match(landing,/its counter is raised from 0 ft to 30 ft elevation, the ground it landed on/);assert.doesNotMatch(landing,/the GM raises/);
   assert.deepEqual([counter.elevation,car.system.turnState.airborne??null],[30,null]);
+  assert.equal(counter.level,"deck");
+  assert.match(landing,/on level Upper deck/);
+});
+
+test("only the arrival level's edge catches wheels as the vehicle lands",async()=>{
+  rules();const {car,counter}=await rig({speed:40,y:700});
+  scene.levels.set("deck",{elevation:{bottom:30}});scene.levels.set("middle",{elevation:{bottom:20}});
+  counter.level="deck";counter.elevation=30;
+  for(const level of ["deck","middle"])edgeWall([-100,750,200,750],{levels:[level]});
+  await command("fallStart",car,{height:0.25});
+  const fall=car.system.turnState.airborne.id;await untilDown(car);
+  scriptDice([6,6,6]);
+  await command("fallImpact",car,{fall,landingSlope:"0"});
+  assert.deepEqual([counter.level,counter.elevation],["middle",26.25]);
+  assert.deepEqual(car.system.turnState.edgeWheels.off,[{corner:"front-left",edge:"w2"},{corner:"front-right",edge:"w2"}]);
 });
 
 test("landing askew and keeping control ends the skid: it travels the way its counter points",async()=>{

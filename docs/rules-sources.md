@@ -2098,10 +2098,19 @@ replaces the earlier rule that a vehicle in the air passes over everything.
   scene with no elevations saved therefore keeps the counter where it is,
   which is where the reading above already puts the ground. When the fall
   would end below that floor the GM is told how far and sets the elevation
-  if the ground really is lower. The landing does not change the counter's
-  scene level; when it ends below that level's floor the GM is told to move
-  the counter to the level it landed on. A wall the vehicle came down onto that stands wholly above the
+  if the ground really is lower. A wall the vehicle came down onto that stands wholly above the
   landing elevation is still reported to the GM.
+- *Landing level (#623, December 26, 2026).* In the live check for #186,
+  part 6, Foundry 14.371 kept the original level when a counter fell from
+  30 ft to 15 ft. Our reading for falls and jumps is to take the highest
+  floor at or below the arrival elevation. Keep the current level if it
+  ties for highest or there is no eligible floor. Otherwise scene order
+  breaks ties. Save level, elevation and the landing mark together and
+  read them back before checking edges on the new level. A pedestrian who
+  steps off an edge checks only roofs on that same destination level. Restore all three
+  if the landing fails. A counter already below every floor keeps its level.
+  See `landingLevel` in `module/rules/falls.mjs` and the tests in
+  `tests/fall-contact.test.mjs` and `tests/catalog-falls.test.mjs`.
 - *A vault.* Page 18 gives only the 1 to 6 inches it flies. **Sacha's ruling,
   December 25, 2026:** it follows the arc of a 45 degree launch, so its height
   in inches is the distance flown times (1 − distance flown ÷ whole distance).
@@ -2734,9 +2743,9 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     between phases is met only if it is still there on the next move or at
     the landing.
 
-Not built yet: long ramps do not change speed; the counter's scene level is
-not moved when it lands on another level (#623, waiting for a live
-observation); and the list above under "Not built".
+The landing level follows the same rule as a fall (#623), including jumps
+onto higher ground. Long ramps still do not change speed. See also the
+list above under "Not built".
 
 ## Catalog From Hell falls and edge drops in play, December 25, 2026
 
