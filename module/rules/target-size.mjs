@@ -23,7 +23,7 @@ export const SIDECAR_SIZE=CYCLE;
 export const BUS_TARGET_SIZES=Object.freeze({minibus:row(0,0,1),bus30:row(0,0,2),bus40:row(0,0,2)});
 
 // Parts aimed at with no facing: an attack ignores the chosen facing for them, so it can't decide their size.
-const PARTS_WITHOUT_FACING=Object.freeze(["turret","searchlight","rack","station"]);
+const PARTS_WITHOUT_FACING=Object.freeze(["turret","searchlight","rack","station","solarPanel"]);
 
 // `side`: the facing picked as the target, which decides front, side or rear (Sacha, 2026-12-25, #293). `firerArc`:
 // the target's arc the firer is in, which decides where no facing is picked (our reading): the parts above, an attack
