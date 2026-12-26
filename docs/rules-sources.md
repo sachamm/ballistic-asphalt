@@ -12882,7 +12882,25 @@ and either a radar set or infrared sight. A motorcycle needs its sidecar attache
 - Missing equipment suspends control. A person takes over only after disengagement. No new
   reflex roll is granted. The hit report flags damage. The table judges lane changes, clearance,
   communications, loss of positioning, detours needing a control roll and arrival. Disengage
-  when navigation fails. Route finding and the optional $500 gunner response are not automated.
+  when navigation fails. Route finding remains with the table.
+
+### Autopilot response link (p. 87)
+
+- A $500 link connects the driving computer to one armed computer gunner. We model it
+  as separate zero-space, zero-weight equipment with the usual single damage point.
+  Reassign it between encounters. A gunner's $50 weapon connection remains separate.
+- Treat a vehicle shot directed at the connected vehicle as hostile fire, including a miss.
+  Each targeted counter gets one opportunity per volley. The firing counter is the target
+  of the reply. A matching friend identifier suppresses it. A functioning autopilot must
+  be steering when the response is made.
+- Answer immediately after the attack is saved and before damage takes effect. Use the
+  ordinary computer gunner's arc, sight, skill, software and weapon limits. The reply
+  neither consumes a crew action nor replaces an order. A reply does not invite another
+  response. A weapon already used this turn cannot answer again.
+- This applies to vehicle fire through the shot resolver, including a missile launch.
+  A later missile impact, collateral damage, an attack on a ground point or an unspent
+  shot gives no response. Separate attack paths such as personal fire and area sweeps
+  still need table adjudication. See `tests/gunner-response.test.mjs`.
 
 Tests in `tests/autopilot.test.mjs` cover controller loss, steering, recovery and software failure.
 
