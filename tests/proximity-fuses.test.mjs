@@ -5,6 +5,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {zoneEffect} from "../module/rules/hazards.mjs";
+import {firedData} from "../module/rules/mixed-loads.mjs";
 import {weaponType} from "../module/rules/equipment.mjs";
 import {FUSE_SOURCE,FUSE_COST,FUSE_ARMING_PHASES,FUSE_ARMING_LIMITS,FUSE_NEAR_ROLL,FUSE_NEAR_INCHES,fusedLayer,fuseRecord,fusedField,fuseArmed,fuseArmingPhases,holdsFusedMines,fuseArmingRefusal} from "../module/rules/proximity-fuses.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
@@ -144,6 +145,9 @@ test("the arming time is the usual two phases unless the layer records another; 
   assert.deepEqual(fuseRecord({kind:"mine",proximityFuse:true},laid),{fuse:{armsAt:4}},"a layer saved before this keeps the usual time");
   assert.deepEqual(fuseRecord({kind:"mine",proximityFuse:true,fuseArming:4},laid),{fuse:{armsAt:6}});
   assert.deepEqual(fuseRecord({kind:"mine",fuseArming:4},laid),{},"a time on an unfused layer does nothing");
+  // A plain layer firing a fused mine from a mixed magazine: the mine is fused, the time is the layer's.
+  assert.deepEqual(fuseRecord(firedData({...PRESETS.mine.system,fuseArming:4},"mineProximityFuse"),laid),{fuse:{armsAt:6}});
+  assert.deepEqual(fuseRecord(firedData({...PRESETS.mineProximityFuse.system,fuseArming:4},"mine"),laid),{},"and its plain mine is not fused");
   const fused=key=>key==="mineProximityFuse";
   assert.deepEqual([holdsFusedMines({kind:"mine",proximityFuse:true}),holdsFusedMines({kind:"mine"}),holdsFusedMines({kind:"mine",rounds:["mine","mineProximityFuse"]},fused),holdsFusedMines({kind:"mine",magazines:[{rounds:["mineProximityFuse"]}]},fused),holdsFusedMines({kind:"mine",rounds:["mine"]},fused),holdsFusedMines({kind:"spikes",proximityFuse:true})],[true,false,true,true,false,false]);
   const layer={kind:"mine",proximityFuse:true,durability:{value:2,max:2}};
@@ -189,7 +193,7 @@ test("a failed job spends its time and leaves the arming time as it was",async()
   assert.equal(log.success,false);assert.equal(f.a.system.service.minutes,log.minutes);
 });
 
-test("the job is refused for a layer without fused mines, for a time out of range, and for someone who cannot attempt it",async()=>{
+test("the job is refused for a layer without fused mines, for a time out of range, and for a layer that is not there",async()=>{
   let f=await workshop(3,"mine");
   await assert.rejects(f.set(4),/holds fused mines/);
   resetGameplay();

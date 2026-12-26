@@ -16,7 +16,7 @@ export const fusedRound=key=>PRESETS[key]?.system?.proximityFuse===true;
 const refusal=(item,phases)=>!item||item.type!=="weapon"?"Choose a mine layer that holds fused mines.":fuseArmingRefusal(item.system,phases,fusedRound);
 
 export async function setFuseArming(actor,payload,person,roll) {
-  const phases=Number(payload.phases),first=refusal(actor.items.get(payload.target),phases);
+  const phases=["number","string"].includes(typeof payload.phases)?Number(payload.phases):NaN,first=refusal(actor.items.get(payload.target),phases);
   if(first)throw new Error(first);
   const skill=characterSkill(person.system,"mechanic"),wounded=person.system.health.value===2;
   maintenanceRequirements({skill,difficulty:"easy",tools:payload.tools,wounded});

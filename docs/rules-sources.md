@@ -11271,7 +11271,8 @@ Helpers are in `module/rules/proximity-fuses.mjs`; `zoneEffect` takes `fused`.
   other counters do not set it off.
 - The page's quarter inch is measured from the vehicle's counter to the mine counter.
 - The arming time is the page's usual two phases until a mechanic changes it.
-- The fuse is on the layer for all its mines. Fused and unfused mines are not mixed in one layer.
+- The fuse is on the layer for all its mines. (Mixed loads, built later, let a magazine list fused and unfused
+  mines; the arming time is still the layer's, for whichever of its mines are fused.)
 - The page says the fuse cannot be detected. Foundry sends the field's data to every player, so that is kept at
   the table, not in the data.
 - A stationary vehicle beside a field that arms is not rolled for: fields are checked when something moves.
