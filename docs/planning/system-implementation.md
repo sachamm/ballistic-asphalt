@@ -155,7 +155,7 @@ application. #96 is a practice fixture and stays outside the install.
   - the same measurements inside Foundry, where its own chrome supplies the colors
     of ordinary text and fields;
   - the same results by keyboard as by pointer in a live encounter;
-  - screen-reader and human sessions.
+  - screen-reader and human sessions, listed in #454.
 - **Accept when** the original two-car practice encounter passes, with a GM and a
   player on separate clients:
   1. Set up, preview, cancel, and reject a stale preview after an obstacle moves.
@@ -192,8 +192,8 @@ application. #96 is a practice fixture and stays outside the install.
   from design through service. Totals and problems follow unsaved edits, and each
   problem leads to its field. The designer and equipment search are checked by keyboard
   in a rendered page.
-- **Left:** a check of search and the designer by a person with a screen reader. The
-  independent rules check is #34; live Foundry checks are #186.
+- **Tracked elsewhere:** use of search and the designer by a person with a screen reader
+  is #454, the independent rules check is #34, and live Foundry checks are #186.
 - **Accept when** each checked entry survives design, install, assign, save, reopen
   and service with the expected cost, mass and spaces, and installed Items keep their
   saved values. P4 and P5 together make Classic complete.
@@ -234,7 +234,8 @@ Hosting and release automation (#32) and any publication need Sacha's request.
 Almost everything merged since December 16 is tested in Node only. #186 collects many
 of the live Foundry checks. Batch them in one disposable world, never in
 `runtime/foundry/play` or a campaign. Agents can run the scripted ones. Real
-screen-reader use, usability rounds and independent rules sign-off need people. A
+screen-reader use, usability rounds and independent rules sign-off need people; #454
+lists the accessibility checks and sessions, and nobody is named for them yet. A
 missing observation stays open, and does not stop unrelated engineering.
 
 ## Questions for Sacha
@@ -243,7 +244,7 @@ missing observation stays open, and does not stop unrelated engineering.
    because the trial found history and partial-move hazards and the current store
    works. If yes, it becomes its own issue. It must pass the
    [adoption cases](system-council.md#if-the-combat-tracker-is-reconsidered) first.
-2. **Human sessions.** Who can take part? P3 needs two rounds of six people (two new
+2. **Human sessions (#454).** Who can take part? P3 needs two rounds of six people (two new
    players, two experienced players and two GMs), each with at least one
    assistive-technology user and at least two different ones overall.
 3. **Independent rules checker.** Who signs the P1 contracts? Until someone other

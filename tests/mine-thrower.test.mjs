@@ -25,7 +25,7 @@ test("the mine thrower carries its entry's numbers, for ordinary and for reinfor
     assert.ok(INSTALLABLE_PRESETS[key],key);
   }
   assert.notEqual(weaponType(PRESETS.mineThrower.system),weaponType(PRESETS.mineThrowerImproved.system),"each is its own weapon type");
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>thrownMine(PRESETS[key].system)).sort(),["mineThrower","mineThrowerImproved"]);
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>thrownMine(PRESETS[key].system)).sort(),["mineThrower","mineThrowerImproved","mineThrowerImprovedNapalmMines","mineThrowerNapalmMines"]);
 });
 
 test("it reaches 2 inches, throws only the two plain mines, and point-blank range gives it nothing",()=>{
@@ -91,4 +91,30 @@ test("in play a car that drives over the thrown counter sets the mines off like 
     assert.deepEqual(f.countersOf(),[],"the counter is used up");
     assert.ok(f.b.system.armor.underbody.value<20,preset);
   }
+});
+
+// The weapon list (p. 34) allows the thrower ordinary or napalm loads; napalm mines are on p. 81.
+test("the napalm load costs what a napalm mine costs, and makes the thrower volatile",()=>{
+  for(const [key,base,field,cost,weight,damage] of [["mineThrowerNapalmMines","mineThrower","mine",60,5,"1d6"],["mineThrowerImprovedNapalmMines","mineThrowerImproved","improvedMine",150,10,"2d6"]]) {
+    const data=PRESETS[key].system,plain=PRESETS[base].system,layer=PRESETS[`${field}NapalmMines`].system;
+    assert.deepEqual(sourceOf(PRESETS[key]),{publication:BOOK,page:81},key);
+    assert.deepEqual([thrownMine(data),data.fieldLoad,data.ammoCost,data.ammoWeight,data.damage,data.explosive],[field,"napalm",cost,weight,damage,true],key);
+    assert.deepEqual([data.ammoCost,data.ammoWeight,data.damage],[layer.ammoCost,layer.ammoWeight,layer.damage],"the same mine as the layer's");
+    assert.deepEqual([data.toHit,data.cost,data.weight,data.spaces,data.durability.max,data.ammunition.max,data.maxRange],[plain.toHit,plain.cost,plain.weight,plain.spaces,plain.durability.max,plain.ammunition.max,plain.maxRange],key);
+    assert.ok(!plain.explosive,"the thrower with ordinary mines is not volatile");
+    assert.equal(weaponDeclarationClass(data),"largeBore",key);
+    assert.notEqual(weaponType(data),weaponType(plain));
+  }
+});
+
+test("in play thrown napalm mines lay a napalm counter, and a car that sets it off is set alight as by any napalm mine",async()=>{
+  const f=await range("mineThrowerNapalmMines",950);
+  assert.match(String(await f.ground(0,10.75)),/vs 5: hit.*; mine counter placed/);
+  assert.deepEqual(f.countersOf().map(counter=>counter.hazard),[{kind:"mine",load:"napalm",created:1,checked:[]}]);
+  f.b.system.speed=10;
+  const report=String(await command("move",f.b,{tokenUuid:f.target.uuid,kind:"straight",distance:1}));
+  assert.match(report,/mines: direct contact; trigger 1d6 \[3\] = 3, detonated/);
+  assert.match(report,/underbody 1d6 /);
+  assert.deepEqual(f.b.system.turnState.fireEffects,[{modifier:4,expires:4}]);
+  assert.deepEqual(f.countersOf(),[]);
 });

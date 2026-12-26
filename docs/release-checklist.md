@@ -11,11 +11,24 @@ explains each script. Nothing here has been published yet.
 - **Foundry**: needs a person and a licensed, isolated Foundry runtime. Permission
   to run one is being settled in [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
+## Decisions for the first release
+
+Sacha decided these on 2026-12-25 ([#32](https://github.com/sachamm/ballistic-asphalt/issues/32)).
+They do not authorize publishing, tagging or changing the version.
+
+- **Hosting:** GitHub Releases in this repository, with the testing and stable
+  manifests on `main`.
+- **Version:** `0.2.0-alpha.1`, alpha, on the testing channel.
+- **Draft release:** created by hand, not by a workflow.
+
+Still open: permission to use a licensed Foundry runtime (#186), and whether to
+turn on GitHub's immutable-releases setting before the first publication.
+
 ## Prepare
 
 | Step | Who | How |
 | --- | --- | --- |
-| Choose repository, channel, version and stage | Sacha | `configure-release.mjs` on a task branch, reviewed and merged |
+| Configure the chosen repository, channel, version and stage | Script, once Sacha approves | `configure-release.mjs` on a task branch, reviewed and merged |
 | Rehearse without changing the version | Script | `rehearse-release.mjs` |
 | Source checks and behavioral tests | Script | `check.mjs` and `node --test tests/*.test.mjs`; CI repeats them |
 | Copied-prose check against the reference library | Script, run on Sacha's PC | `check-originality.mjs` with [every owned book](#copied-prose-texts); CI has no reference text |

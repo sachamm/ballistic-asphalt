@@ -191,6 +191,7 @@ export const VEHICLE_ENTRIES=[
     improvedMineFlatChargeMines:[750,150,2,2,7,"1d6-2",5,100,10],
     mineNapalmMines:[500,150,2,2,7,"1d6",10,60,5],
     improvedMineNapalmMines:[750,150,2,2,7,"2d6",5,150,10],
+    mineThrowerNapalmMines:[2250,275,3,3,5,"1d6",5,60,5],mineThrowerImprovedNapalmMines:[2250,275,3,3,5,"2d6",5,150,10],
     miniRocketSmokeRocket:[50,20,1/3,1,9,"0",1,0,0],
     lightRocketSmokeRocket:[75,25,0.5,1,9,"0",1,0,0],
     mediumRocketSmokeRocket:[140,50,1,2,9,"0",1,0,0],
