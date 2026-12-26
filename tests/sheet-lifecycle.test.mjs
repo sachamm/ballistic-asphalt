@@ -1588,3 +1588,22 @@ test("the area-sweep casualty buttons send the boxes ticked in their own panel, 
     ["selectSweepCasualties",{sweepId:"s1",cancel:true}]]);
   assert.equal(errors.length,2);assert.match(errors[0],/no longer waits on a choice here/);
 });
+
+test("clearing a search that matched nothing remembers the preset then shown",async()=>{
+  const previous={settings:game.settings,Option:globalThis.Option};
+  game.settings={get:()=>false};globalThis.Option=function(label,value){return {label,value};};
+  try{
+    const control=(input,extra)=>Object.assign(new EventTarget(),{dataset:{input},value:"",matches:()=>false,closest:()=>null,...extra});
+    const search=control("equipmentSearch",{type:"search",tagName:"INPUT",value:"no such part"}),type=control("equipmentType",{type:"select-one",tagName:"SELECT",options:[{value:""}]});
+    const select=control("preset",{type:"select-one",tagName:"SELECT",options:[],focus(){},replaceChildren(...options){this.options=options;if(!options.some(option=>option.value===this.value))this.value=options[0]?.value??"";}});
+    const controls=[search,type,select],plain={"[data-equipment-count]":{},'[data-action="install"]':{}};
+    const sheet=new BallisticActorSheet();
+    sheet.element={querySelectorAll:selector=>selector==="[data-input]"?controls:[],querySelector:selector=>controls.find(input=>selector===`[data-input="${input.dataset.input}"]`)??plain[selector]??null};
+    sheet._equipmentQuery="no such part";
+    await sheet._onRender({},{});
+    assert.equal(select.value,"");
+    const escape=new Event("keydown",{cancelable:true});escape.key="Escape";search.dispatchEvent(escape);
+    assert.equal(search.value,"");assert.ok(select.value);
+    assert.deepEqual([sheet._controlValues.get("equipmentSearch"),sheet._controlValues.get("preset")],["",select.value]);
+  }finally{game.settings=previous.settings;globalThis.Option=previous.Option;}
+});

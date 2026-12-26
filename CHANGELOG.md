@@ -2,12 +2,9 @@
 
 ## Unreleased
 
-- Once a vehicle weapon has fired, its sheet names it to every player for the
-  rest of the encounter. Until then, other players see only each firing
-  port's class and location, as before.
-- Every flamethrower shot now leaves its smoke cloud: 1 by 1/2 inch, from
-  the firer's edge toward the target, for a minute. This goes for vehicle
-  weapons, automatic fire, area sweeps and tripods.
+- The mine thrower can be bought loaded with napalm mines (Compendium,
+  1990, pp. 34 and 81): $60 and 5 lb a mine, or $150 and 10 lb for the
+  reinforced kind. A thrown counter acts as any napalm mine counter does.
 - Plant-shorting rocket (Compendium, 1990, p. 77), for worlds that allow
   it: a single rocket, to hit 9, 1d6-1 damage, $500, 40 lb, 1 space. If
   it does any damage to an electric power plant, the plant loses all its
@@ -28,6 +25,12 @@
   allow it: $300, five flares at $10. A person fires it for light, which
   lights 20 inches around a point within 15, or at a target as a weak
   shot with a fire modifier.
+- Every flamethrower shot now leaves its smoke cloud: 1 by 1/2 inch, from
+  the firer's edge toward the target, for a minute. This goes for vehicle
+  weapons, automatic fire, area sweeps and tripods.
+- Once a vehicle weapon has fired, its sheet names it to every player for the
+  rest of the encounter. Until then, other players see only each firing
+  port's class and location, as before.
 - Satellite station (Compendium, 1990, p. 90), for worlds that allow it:
   $700, 150 lb, 2 spaces, 1 damage point. A crew member sets it up in two
   turns. Set up, it is a target of its own at -2, outside the top armor.
@@ -64,6 +67,9 @@
   p. 86), for worlds that allow them: $2 and 1 lb each. The first shot or
   flame that meets one destroys it and loses no damage. A decoy need not be
   of the vehicle's armor type and does not change handling.
+- Hand-held grenade launchers can use extended clips: ten grenades in the order
+  you choose, $80 plus the grenades, 2 GE. A fitted one makes the launcher 1 GE
+  heavier.
 - Proximity fuses for the two mine layers (Compendium, second edition,
   1990, p. 81), for worlds that allow them: $100 more a mine. Fused mines
   arm two phases after they are laid. Armed, they go off when a vehicle's

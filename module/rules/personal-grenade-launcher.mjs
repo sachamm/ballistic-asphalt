@@ -6,6 +6,8 @@ import {validateGrenadeRounds,grenadeRoundsCost,parseGrenadeRound} from "./grena
 
 export const PERSONAL_LAUNCHER_KIND="personalGrenadeLauncher";
 export const PERSONAL_LAUNCHER_CAPACITY=5;
+// An extended clip holds twice the load (p. 45); Sacha ruled on 2026-12-25 that launchers have them (issue #16, 1A).
+export const personalLauncherClipCapacity=type=>PERSONAL_LAUNCHER_CAPACITY*(type==="extended"?2:1);
 export const PERSONAL_LAUNCHER_MAX_RANGE=20;
 
 // A spare launcher clip (p. 45): the shared personalClip kind with this profile.
@@ -14,12 +16,12 @@ export const personalLauncherItem=item=>Boolean(item?.system?.personal&&item.sys
 
 function launcherCapacity(data) {
   if(data?.kind!==PERSONAL_LAUNCHER_KIND&&!personalLauncherClip({system:data}))throw new Error("Choose a hand-held grenade launcher.");
-  if((data.magazines??[]).length)throw new Error("Hand-held grenade launchers use a single five-round load.");
-  return finite(data.ammunition?.max,"Launcher capacity",{min:0,max:PERSONAL_LAUNCHER_CAPACITY,integer:true});
+  if((data.magazines??[]).length)throw new Error("Hand-held grenade launchers use a single load.");
+  return finite(data.ammunition?.max,"Launcher capacity",{min:0,max:personalLauncherClipCapacity(data.clipType),integer:true});
 }
 // The saved round list is the single source of truth; the loaded count must match it.
-// p. 45: a clip costs $50 plus the grenades it holds.
-export const personalLauncherClipCost=rounds=>50+grenadeRoundsCost(rounds,PERSONAL_LAUNCHER_CAPACITY);
+// p. 45: a clip costs $50, or $80 extended, plus the grenades it holds.
+export const personalLauncherClipCost=(rounds,type="standard")=>(type==="extended"?80:50)+grenadeRoundsCost(rounds,personalLauncherClipCapacity(type));
 export function personalLauncherRounds(data) {
   const capacity=launcherCapacity(data);
   const rounds=validateGrenadeRounds(data.grenadeRounds??[],capacity);
