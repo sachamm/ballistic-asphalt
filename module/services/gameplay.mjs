@@ -5093,9 +5093,10 @@ async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
     const lit=attacks.some(attack=>attack.hit),vehicle=shot.target?.actor;
     // A designator has no damage packet. Queue its signal only when a sensor
     // can use it, without sending a zero-point attack through the damage rules.
-    if(lit&&vehicle?.type==="vehicle"&&!targetingSidecar&&!shot.partTarget&&!shot.rider&&tire===undefined&&
-      !shot.topPod&&payload.targetType!=="bedBox"&&
-      webWeapons(vehicle.system,vehicle.items.contents,side).length)
+    if(lit&&vehicle?.type==="vehicle"&&(payload.targetType??"body")==="body"&&
+      !trikeTopAutoTurret&&!rider&&tire===undefined&&
+      webWeapons(vehicle.system,vehicle.items.contents,side).length&&
+      (!sidecarSplit||wholeCycleSidecarSplit((await roll("1d6")).total)!=="sidecar"))
       hits.push({actorUuid:targetActor,side,laser:true,webLight:true,amount:0});
     return {attacks,hits,damage,burstReports,lit};
   }

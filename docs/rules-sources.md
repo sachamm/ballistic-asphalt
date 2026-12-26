@@ -12012,8 +12012,8 @@ the response before rockets can follow the beam. Direct fire has no aim.
 - A screen must actually cross the guiding line in three dimensions.
   A screen behind the target, a failed placement or an empty dispenser
   cannot cancel the rockets. Infrared beams retain their cloud handling.
-  When the line closes, discard only the linked rocket hits and their
-  bursts for this target. The rounds are still spent. The phase report
+  When the line closes, discard only the rockets following that beam,
+  including any burst hits on bystanders. The rounds are still spent. The phase report
   supersedes the initial attack rolls.
 - External sensors, turret and special aimed responses, additional beam
   sweeps of a split salvo and nonweapon connections remain separate.

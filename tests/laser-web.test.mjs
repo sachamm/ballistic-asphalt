@@ -29,7 +29,7 @@ async function pair({source="targetingLaser",response="smoke",side="front",facin
   const from=token(a,400,1200,0),to=token(b,400,800,180);
   canvas.scene=scene;
   if(start)await command("start");
-  const fire=()=>command("attack",a,{itemId:link?.id??beam.id,tokenUuid:from.uuid,targetUuid:to.uuid,person:p.id,side:"front",modifier:4,...(link?{aimedWeaponId:beam.id}:{})});
+  const fire=(extra={})=>command("attack",a,{itemId:link?.id??beam.id,tokenUuid:from.uuid,targetUuid:to.uuid,person:p.id,side:"front",modifier:4,...extra,...(link?{aimedWeaponId:beam.id}:{})});
   return {a,b,p,q,beam,web,weapon,rocket,configure,fire};
 }
 
@@ -133,6 +133,24 @@ test("a spent weapon, an empty dispenser or a refused placement cannot break gui
       assert.ok(b.system.armor.front.value<20,mode);
       assert.equal(weapon.system.ammunition.value,rounds-(mode==="refused"?1:0));
     }finally{scene.createEmbeddedDocuments=place;}
+  }
+});
+
+test("a designator lighting a carrier, turret or searchlight does not signal the armor underneath",async()=>{
+  for(const part of ["carrier","trikeRoof","turret","searchlight"]){
+    resetGameplay();
+    const roof=part==="trikeRoof",side=roof?"top":"front";
+    const {b,weapon,fire}=await pair({start:false,side,guided:false});
+    if(roof)b.system.design.body="trikeHeavy";
+    if(part==="carrier")await command("configureCarrier",b,{size:2,armor:{front:2,rear:0,left:0,right:0,top:0}});
+    else await add(b,part==="searchlight"?"searchlight":"turret1");
+    await command("start");
+    const rounds=weapon.system.ammunition.value;
+    const report=await fire({side,targetType:roof?"body":part,modifier:20});
+    assert.match(report,/hit/i,part);
+    assert.equal(encounter().pending.length,0,part);
+    await command("next");
+    assert.equal(weapon.system.ammunition.value,rounds,part);
   }
 });
 
