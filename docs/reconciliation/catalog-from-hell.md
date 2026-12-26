@@ -70,7 +70,7 @@ These need no missing book.
 | Hot smoke | Smoke that blocks infrared weapons and sights | No | 38 |
 | Foam rockets | A rocket that puts out fires and blinds like paint | No | 31–32 |
 | Dischargers for chaff, foam, hot smoke, sand, and a dummy one | As the Compendium's dischargers | No | 54 |
-| Pedestrian mount for a discharger | A discharger carried and set up by a person | No | 141 |
+| Pedestrian mount for a discharger | A discharger carried and set up by a person | Yes | 141 |
 | Five-space weapon pod | As the smaller pods | No | 44 |
 | Turret on a side or the back, half-circle arc | A turret limited to one half circle, sharing that side's armor | No | 48 |
 | Retractable brush blade | An action to extend it | Part | 46 |

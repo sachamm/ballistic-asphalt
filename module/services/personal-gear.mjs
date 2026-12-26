@@ -11,6 +11,8 @@ import {portableKitChange,fieldRadioItem} from "../rules/personal-gear.mjs";
 import {SWIM_FINS_KIND,swimFinsChange} from "../rules/swim-fins.mjs";
 import {GYRO_RELOAD_KIND} from "../rules/gyrosluggers.mjs";
 import {finishGyroReload} from "./gyrosluggers.mjs";
+import {PEDESTRIAN_DISCHARGER_SETUP_OP} from "../rules/pedestrian-dischargers.mjs";
+import {finishPedestrianDischargerSetup} from "./pedestrian-dischargers.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {resting,representedOnFoot} from "../rules/pedestrians.mjs";
@@ -71,6 +73,7 @@ export async function finishPersonalGear(actor,operation,state,{tokenPose,refres
   if(operation.kind===GRENADE_BOX_KIND)return finishGrenadeBox(actor,operation,state,{refresh:refreshVehicle});
   if(operation.kind===AMMO_BOX_MAGAZINE_KIND)return finishAmmoBoxMagazine(actor,operation,state,{refresh:refreshVehicle});
   if(operation.kind===GYRO_RELOAD_KIND)return finishGyroReload(actor,operation);
+  if(operation.kind===PEDESTRIAN_DISCHARGER_SETUP_OP)return finishPedestrianDischargerSetup(actor,operation,state,{tokenPose});
   if(operation.kind===SWIM_FINS_KIND) {
     let report,changed=null;
     try {

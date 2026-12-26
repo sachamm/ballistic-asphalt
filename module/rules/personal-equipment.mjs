@@ -5,6 +5,7 @@ import {swimFinsItem,swimFinsBulk,validateSwimFins} from "./swim-fins.mjs";
 import {attachedUnderRifle,underRifleItem} from "./gyrosluggers.mjs";
 import {validatePersonalStorage,containerItem,containerBulk} from "./personal-storage.mjs";
 import {tripodGearItem,tripodCarryBulk,tripodMembers,tripodAmmoLoad} from "./personal-tripods.mjs";
+import {pedestrianDischargerItem,pedestrianDischargerBulk} from "./pedestrian-dischargers.mjs";
 import {finite,choice} from "./validation.mjs";
 import {validateGrenadeRounds} from "./grenade-launcher.mjs";
 import {personalLauncherClipCapacity,personalLauncherClipCost} from "./personal-grenade-launcher.mjs";
@@ -45,7 +46,7 @@ export function personalLoad(items,capacity=6) {
   validatePersonalStorage(items);validatePortableKits(items);validateSwimFins(items);for(const item of items){attachedRifle(item,items);attachedUnderRifle(item,items);}
   const derringers=items.filter(item=>item.system.personal&&!item.system.storedIn&&item.system.personalProfile==="derringer").reduce((sum,item)=>sum+finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
   // A bayonet attached to a rifle adds 0 GE; an under-rifle launcher adds its own GE to the host weapon (Compendium p. 48 note d).
-  return Math.max(0,derringers-1)*DERRINGER_EXTRA_BULK+items.filter(item=>item.system.personal&&!item.system.storedIn&&(!item.system.attachedTo||underRifleItem(item))).reduce((sum,item)=>sum+(containerItem(item)?containerBulk(item):portableKitItem(item)?portableKitBulk(item.system.wearMode??"carried"):swimFinsItem(item)?swimFinsBulk(item.system.wearMode??"carried"):tripodGearItem(item)?tripodCarryBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
+  return Math.max(0,derringers-1)*DERRINGER_EXTRA_BULK+items.filter(item=>item.system.personal&&!item.system.storedIn&&(!item.system.attachedTo||underRifleItem(item))).reduce((sum,item)=>sum+(containerItem(item)?containerBulk(item):portableKitItem(item)?portableKitBulk(item.system.wearMode??"carried"):swimFinsItem(item)?swimFinsBulk(item.system.wearMode??"carried"):tripodGearItem(item)?tripodCarryBulk(item):pedestrianDischargerItem(item)?pedestrianDischargerBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
 }
 export function personalGunnery(system) {
   const level=characterSkill(system,"handgunner");return (level<0?-2:level)-(system.health.value===2?2:0);
