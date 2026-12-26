@@ -38,7 +38,7 @@ import {itemActionLabels} from "./item-labels.mjs";
 import {deploymentLinkContext} from "./deployment-links.mjs";
 import {weaponAvailabilityContext} from "./weapon-availability.mjs";
 import {personalWeaponAvailabilityContext,skillCheckAvailabilityContext} from "./personal-availability.mjs";
-import {tripodRowContext,tripodPurchaseContext} from "./tripod-controls.mjs";
+import {tripodRowContext,tripodPurchaseContext,tripodPurchase,tripodSelection} from "./tripod-controls.mjs";
 import {pedestrianControlsContext,rubbleOnScene} from "./pedestrian-availability.mjs";
 // The pace choices offered: irritant exposure leaves only crawling or staying still.
 const offeredPaces=system=>[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].filter(([value])=>!personalImpairment(system).crawlOnly||!["run","sprint"].includes(value)).map(([value,label])=>({value,label}));
@@ -453,13 +453,13 @@ function recordSheet(Base) {
         refillPersonal: function(event,target) {return this._command("refillPersonal",{itemId:target.dataset.itemId});},
         recordPersonalCharge: function(event,target) {return this._command("recordPersonalCharge",{itemId:target.dataset.itemId,note:this._input("personalChargeReason")});},
         reloadPersonal: function(event,target) {return this._command("reloadPersonal",{itemId:target.dataset.itemId,clipId:this._input(`personalSpare_${target.dataset.itemId}`),person:this._input("personalReloadHelper")});},
-        setupTripod: function() {return this._command("setupTripod",{preset:this._input("tripodPreset"),gunshieldArmor:this._input("tripodGunshield",true)});},
-        buyTripod: function() {return this._command("buyTripod",{preset:this._input("tripodPreset"),gunshieldArmor:this._input("tripodGunshield",true)});},
-        setupTripodMagazine: function(event,target) {return this._command("setupTripodMagazine",{itemId:target.dataset.itemId});},
-        buyTripodMagazine: function(event,target) {return this._command("buyTripodMagazine",{itemId:target.dataset.itemId});},
+        setupTripod: function() {return this._command("setupTripod",tripodPurchase(this));},
+        buyTripod: function() {return this._command("buyTripod",tripodPurchase(this));},
+        setupTripodMagazine: function(event,target) {return this._command("setupTripodMagazine",tripodSelection(target));},
+        buyTripodMagazine: function(event,target) {return this._command("buyTripodMagazine",tripodSelection(target));},
         fireTripod: function(event,target) {return this._command("fireTripod",{itemId:target.dataset.itemId,targetUuid:game.user.targets.first()?.document.uuid,...aimPart(this._input("personalTarget")),side:this._input("personalFacing"),firingSide:this._input("personalFiringSide"),tire:this._input("personalTire",true)-1,...(this._checked("personalCarryMiss")?{carryMiss:true}:{}),modifier:this._input("personalModifier",true)});},
         changeTripod: function(event,target) {return this._command("changeTripod",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
-        reloadTripod: function(event,target) {return this._command("reloadTripod",{itemId:target.dataset.itemId,magazineId:this._input(`tripodMagazine_${target.dataset.itemId}`)});},
+        reloadTripod: function(event,target) {return this._command("reloadTripod",{...tripodSelection(target),magazineId:this._input(`tripodMagazine_${target.dataset.suffix??target.dataset.itemId}`)});},
         personalFlare: function(event,target) {const row=target.closest("li"),coordinate=selector=>flareCoordinate(row?.querySelector(selector)?.value);return this._command("personalFlare",{itemId:target.dataset.itemId,x:coordinate("[data-flare-x]"),y:coordinate("[data-flare-y]")});},
         personalAttack: function(event,target) {return this._command("personalAttack",{itemId:target.dataset.itemId,powerPackId:this._input("personalPowerPack"),targetUuid:game.user.targets.first()?.document.uuid,...aimPart(this._input("personalTarget")),side:this._input("personalFacing"),firingSide:this._input("personalFiringSide"),tire:this._input("personalTire",true)-1,searchlight:this._input("personalSearchlight",true)-1,barrels:this._input("personalBarrels",true),...(this._checked("personalCarryMiss")?{carryMiss:true}:{}),modifier:this._input("personalModifier",true)});},
         openDoor: function() {return this._command("door",{...this._boardingInput(),open:true});},
