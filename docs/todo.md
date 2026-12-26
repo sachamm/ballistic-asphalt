@@ -35,13 +35,16 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   ground accuracy and field placement, with safe legacy and obstructed-shot handling.
 - [x] Add projected-spike pedestrian targets with the distinct direct-fire penalty
   and phase-end personal armor/injury; direct hits do not create a road field.
-- [ ] Audit remaining Classic equipment against pp. 45-59. Implement special
+- [x] Audit remaining Classic equipment against pp. 45-59. Implement special
   actions before exposing grenade ammunition and other accessories.
   The [equipment audit](classic-equipment-audit.md) lists each entry's state,
-  what is left and the rulings it waits on.
+  the special actions are implemented, and the remaining live Foundry 14.371
+  checks passed on `origin/main` `8d4cebba`
+  ([#9 live checks, part 6](https://github.com/sachamm/ballistic-asphalt/issues/9#issuecomment-8087170066),
+  #186). Independent rules verification continues under #34.
   The [selected component values](vehicle-component-values-contract.md) have an
-  independent source-approved numeric oracle; broader operational and catalogue
-  scope remains open.
+  independent source-approved numeric oracle; broader catalogue and source
+  verification continues under #34.
 - [x] Add remote-only and dual-trigger mine layers (p. 32), with remote detonation
   as a firing action by the laying vehicle's crew; dual mines cost double.
 - [x] Implement extra magazines, feed selection, paid reloads and staged disposable
@@ -50,8 +53,12 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   effect as part of the remaining equipment work (twelve supported payloads on the
   vehicle grenade launcher, the four status grenades included since #19; sheet UI
   and live verification remain separate).
-- [ ] Complete linked equipment, aiming aids and their crew/weapon assignments,
+- [x] Complete linked equipment, aiming aids and their crew/weapon assignments,
   dependency destruction, wheel protection, roll cages, seats and aerodynamic aids.
+  All slices are implemented and the remaining live Foundry 14.371 checks passed
+  on `origin/main` `8d4cebba`
+  ([#11 live checks, part 6](https://github.com/sachamm/ballistic-asphalt/issues/11#issuecomment-8087182845),
+  #186); independent rules verification continues under #34.
 - [x] Add station/type-limited/neural aiming aids with crew and weapon assignment,
   non-stacking bonuses, automatic-fire exclusion and plant-dependent destruction.
 - [x] Destroy installed suppressants with their power plant and ram faces with
