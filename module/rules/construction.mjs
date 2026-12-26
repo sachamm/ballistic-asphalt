@@ -3,6 +3,7 @@ import {wheelSpecs,mismatchedAxle,splitAxles} from "./tire-fit.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {spikePlate} from "./hazards.mjs";
 import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
+import {tripodAmmoLoad,tripodMembers} from "./personal-tripods.mjs";
 import { finite, choice, nonnegative } from "./validation.mjs";
 import {DROPPED_KINDS,equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,CUTTER_RAMPLATE_REFUSAL,cutterWithRamplate,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair,guardPlacementErrors} from "./wheelguards.mjs";
@@ -366,7 +367,8 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
     const aeroCost=25*armorCost*aeroFactors[0]*(data.aeroMetal?metalCost:1),aeroWeight=10*armorWeight*aeroFactors[1]*(data.aeroMetal?5:1);
     const primaryRounds = launcher ? (launcherFeeds?.find(feed => feed.id === "")?.rounds ?? []) : null;
     nonnegative(data.ammoWeight ?? 0, "Ammunition weight"); nonnegative(data.ammoCost ?? 0, "Ammunition cost");
-    const primaryLoad = launcher ? null : roundsPrice(data, data.rounds, ammo), primarySelector = data.roundSelector && !launcher ? ROUND_SELECTOR : {cost: 0, weight: 0};
+    const primaryLoad = launcher ? null : data.tripodLinked?.length ? tripodAmmoLoad(tripodMembers(data), {full: true}) : roundsPrice(data, data.rounds, ammo);
+    const primarySelector = data.roundSelector && !launcher ? ROUND_SELECTOR : {cost: 0, weight: 0};
     const primaryAmmoWeight = (launcher ? grenadeRoundsWeight(primaryRounds, ammo) : primaryLoad.weight) + primarySelector.weight;
     const primaryAmmoCost = (launcher ? grenadeRoundsCost(primaryRounds, ammo) : primaryLoad.cost) + primarySelector.cost;
     weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + bladeWeight + cageWeight + shockWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;

@@ -146,6 +146,16 @@ export function tripodMembers(data) {
 }
 
 export const tripodPower = members => members.reduce((sum, member) => sum + shotPower(member), 0);
+// Construction and purchase assume full loads. The operator carries what remains.
+export function tripodAmmoLoad(members, {full = false} = {}) {
+  let cost = 0, weight = 0;
+  for (const member of members) {
+    const count = (full ? member.ammunition?.max : member.ammunition?.value) ?? 0;
+    cost += count * (member.ammoCost ?? 0);
+    weight += count * (member.ammoWeight ?? 0);
+  }
+  return {cost, weight};
+}
 export const tripodAimed = (lead, member) => lead === member ||
   weaponType(PRESETS[lead.personalProfile].system) === weaponType(PRESETS[member.personalProfile].system);
 

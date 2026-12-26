@@ -6295,6 +6295,11 @@ and firing history. Even identical weapons are numbered for reloading. Six
 one-third-space rockets fit. A zero-space targeting aid supplies no shot and
 cannot be a firing member.
 
+Vehicle and sidecar designs count the cost and weight of a full load for
+every linked weapon, following the same convention as a single gun. The
+character sheet shows the mount's current weight with its shield and the
+rounds still in each weapon. External magazines are separate items.
+
 The tripod swivels as a unit, so the common firing line goes through the
 selected counter. Matching weapons aim at the chosen part. Other types fire
 at the counter on that line without a called part, gunner skill, manual
