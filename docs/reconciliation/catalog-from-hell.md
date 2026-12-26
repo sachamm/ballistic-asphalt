@@ -84,8 +84,8 @@ These need no missing book.
 | Poison-gas and radiation detector | Toxic gas rules | No | 73, 140 |
 | Laser communication set | Radio rules | No | 76 |
 | Bayonet use, axe, hatchet, chainsaw, machete, spear | Hand-weapon data; the chainsaw can break | Part | 133 |
-| Rifle-launched grenade | A grenade that blocks normal fire until used | No | 134 |
-| Drug-needle rifle and pistol; stun gun | A roll against body armor, then sleep, poison or stun | No | 136, 137 |
+| Rifle-launched grenade | A grenade that blocks normal fire until used | Yes | 134 |
+| Drug-needle rifle and pistol; stun gun | A roll against body armor, then sleep, poison or stun | Yes | 136, 137 |
 | Mirrored goggles | As the Compendium's tinted goggles | Yes | 140 |
 | Heavy adhesive mine | As the ordinary one | Yes | 141 |
 | Towing sled for divers | Underwater movement (#28) | No | 142 |

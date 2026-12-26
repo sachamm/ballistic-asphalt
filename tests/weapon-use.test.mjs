@@ -70,7 +70,7 @@ NOT_WEAPON_USE.add("reloadFromBox");NOT_WEAPON_USE.add("takeMagazineFromBox");
 // Fitting a folding stock between encounters (#27); folding or unfolding it in play is a weapon action.
 NOT_WEAPON_USE.add("setupFoldingStock");NOT_WEAPON_USE.add("buyFoldingStock");
 // Fitting a laser scope or personal guidance between encounters, and operating/recharging a portable searchlight (#27).
-for(const action of ["setupLaserScope","buyLaserScope","configurePersonalGuidance","operatePortableSearchlight","rechargePortableSearchlight","setupSilencer","buySilencer"])NOT_WEAPON_USE.add(action);
+for(const action of ["setupLaserScope","buyLaserScope","configurePersonalGuidance","operatePortableSearchlight","rechargePortableSearchlight","setupSilencer","buySilencer","setupRifleGrenadeAdapter","buyRifleGrenadeAdapter"])NOT_WEAPON_USE.add(action);
 // Cutting plastique bricks into halves or quarters between encounters (#27); emplacing and plunging are weapon actions.
 NOT_WEAPON_USE.add("cutPlastique");
 // Putting on or taking off swim fins (#27).
