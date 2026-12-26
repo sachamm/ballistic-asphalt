@@ -41,6 +41,14 @@ function scriptDice({ones = [], twos = [], threes = [], fallback = 4} = {}) {
 }
 beforeEach(resetGameplay);
 
+test("the vehicle encounter panel lists attached beacons without pedestrian switches", () => {
+  const hbs = readFileSync(new URL("../templates/record-sheet.hbs", import.meta.url), "utf8");
+  const panel = hbs.match(/{{#if vehicle}}\s*<section[^>]*><h2>Encounter<\/h2>([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(panel);
+  assert.match(panel, /data-limpet-beacons>[\s\S]*?{{#each limpetBeacons}}[\s\S]*?{{label}}/);
+  assert.doesNotMatch(panel, /toggleLimpetBeacon/);
+});
+
 test("homing beacon pure rules match 2036 Catalog p. 33", () => {
   const p = PERSONAL_PRESETS.limpetBeacon;
   assert.deepEqual([sourceOf(p), p.system.kind, p.system.cost, p.system.ge, p.system.durability.max, LIMPET_BEACON_BONUS, LIMPET_BEACON_REACH, LIMPET_BEACON_DIVERT_ROLL], [LIMPET_BEACON_SOURCE, LIMPET_BEACON_KIND, LIMPET_BEACON_COST, LIMPET_BEACON_GE, 1, 2, 4, 2]);
