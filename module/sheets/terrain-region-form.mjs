@@ -16,7 +16,7 @@ export const TERRAIN_KIND_LABELS=Object.freeze({
   curb:"Curb",crashBarrier:"Crash barrier (cannot be broken)",banked:"Banked turn",slope:"Steep road (changes speed)",climb:"Something to climb (no other effect)"
 });
 // The extra inputs each kind reads; every other input is hidden and disabled.
-export const TERRAIN_FIELDS=Object.freeze({water:["depthFeet"],ditch:["widthFeet","hasRamp"],obstacle:["immovable"],fixedObstacle:["dp","wall","dm","climb"],ramp:["angle"],banked:["direction","steep"],slope:["downhill","slopeMph"],climb:["climbGrade"]});
+export const TERRAIN_FIELDS=Object.freeze({water:["depthFeet"],ditch:["widthFeet","hasRamp"],obstacle:["immovable"],fixedObstacle:["dp","wall","dm","climb","climbFeet"],ramp:["angle"],banked:["direction","steep"],slope:["downhill","slopeMph"],climb:["climbGrade","climbHeight"]});
 const checked=value=>value===true||value==="on"||value==="true";
 
 // Form values (input strings, a checkbox boolean) to the data the service
@@ -34,8 +34,9 @@ export function terrainFormData(values={}) {
   if(kind==="fixedObstacle"){const wall=String(values.wall??"");data.dp=number(values.dp)??(wall?ARENA_WALL_DP:undefined);if(wall)data.wall=wall;
     // The object's damage modifier (Sacha's ruling, 2026-12-25); none chosen, or 1, is the default and saves no value.
     const dm=String(values.dm??"");if(dm&&dm!==DEFAULT_OBSTACLE_DM)data.dm=dm;
-    if(values.climb)data.climb=String(values.climb);}
-  if(kind==="climb")data.climb=String(values.climbGrade??"");
+    if(values.climb)data.climb=String(values.climb);
+    const feet=number(values.climbFeet);if(feet!==undefined)data.climbFeet=feet;}
+  if(kind==="climb"){data.climb=String(values.climbGrade??"");const feet=number(values.climbHeight);if(feet!==undefined)data.climbFeet=feet;}
   if(kind==="ramp")data.angle=number(values.angle);
   if(kind==="banked"){data.direction=number(values.direction);data.steep=checked(values.steep);}
   // A steep road with no speed entered gets the printed 5 mph a turn (Dueltrack 1986 p. 35).
@@ -45,16 +46,17 @@ export function terrainFormData(values={}) {
 
 // The form values that show a saved tag.
 export function terrainFormValues(terrain) {
-  return {kind:terrain?.kind??"",depthFeet:terrain?.depthFeet??"",widthFeet:terrain?.widthFeet??"",hasRamp:terrain?.hasRamp===true,immovable:terrain?.immovable===true,dp:terrain?.dp??"",wall:terrain?.wall??"",dm:terrain?.kind==="fixedObstacle"?terrain.dm??DEFAULT_OBSTACLE_DM:DEFAULT_OBSTACLE_DM,angle:terrain?.angle??"",direction:terrain?.kind==="slope"?"":terrain?.direction??"",steep:terrain?.steep===true,downhill:terrain?.kind==="slope"?terrain.direction??"":"",slopeMph:terrain?.kind==="slope"?terrain.mph??"":"",climb:terrain?.kind==="fixedObstacle"?terrain.climb??"":"",climbGrade:terrain?.kind==="climb"?terrain.climb??"":""};
+  return {kind:terrain?.kind??"",depthFeet:terrain?.depthFeet??"",widthFeet:terrain?.widthFeet??"",hasRamp:terrain?.hasRamp===true,immovable:terrain?.immovable===true,dp:terrain?.dp??"",wall:terrain?.wall??"",dm:terrain?.kind==="fixedObstacle"?terrain.dm??DEFAULT_OBSTACLE_DM:DEFAULT_OBSTACLE_DM,angle:terrain?.angle??"",direction:terrain?.kind==="slope"?"":terrain?.direction??"",steep:terrain?.steep===true,downhill:terrain?.kind==="slope"?terrain.direction??"":"",slopeMph:terrain?.kind==="slope"?terrain.mph??"":"",climb:terrain?.kind==="fixedObstacle"?terrain.climb??"":"",climbGrade:terrain?.kind==="climb"?terrain.climb??"":"",climbFeet:terrain?.kind==="fixedObstacle"?terrain.climbFeet??"":"",climbHeight:terrain?.kind==="climb"?terrain.climbFeet??"":""};
 }
 
+const heightText=terrain=>terrain.climbFeet?`, ${terrain.climbFeet} ft high`:"";
 export function describeTerrain(terrain) {
   if(!terrain?.kind)return "no terrain";
   const label=TERRAIN_KIND_LABELS[terrain.kind]??String(terrain.kind);
   if(terrain.kind==="water")return `${label}, ${terrain.depthFeet} ft deep`;
   if(terrain.kind==="ditch")return `${label}, ${terrain.widthFeet} ft wide${terrain.hasRamp?", with a ramp":""}`;
-  if(terrain.kind==="fixedObstacle")return `${terrain.wall?`Arena ${ARENA_WALL_LABELS[terrain.wall]??terrain.wall}`:label}, ${terrain.dp} DP${terrain.wall?"":`, DM ${terrain.dm??DEFAULT_OBSTACLE_DM}`}${terrain.climb?`, climb grade ${climbGradeText(terrain.climb)}`:""}`;
-  if(terrain.kind==="climb")return `Something to climb, ${climbGradeText(terrain.climb)}`;
+  if(terrain.kind==="fixedObstacle")return `${terrain.wall?`Arena ${ARENA_WALL_LABELS[terrain.wall]??terrain.wall}`:label}, ${terrain.dp} DP${terrain.wall?"":`, DM ${terrain.dm??DEFAULT_OBSTACLE_DM}`}${terrain.climb?`, climb grade ${climbGradeText(terrain.climb)}${heightText(terrain)}`:""}`;
+  if(terrain.kind==="climb")return `Something to climb, ${climbGradeText(terrain.climb)}${heightText(terrain)}`;
   if(terrain.kind==="ramp")return `${label}, ${terrain.angle} degree incline`;
   if(terrain.kind==="banked")return `${label}${terrain.steep?", steep":""}, inside toward ${terrain.direction} degrees`;
   if(terrain.kind==="slope")return `${label}, downhill toward ${terrain.direction} degrees, ${terrain.mph} mph a turn`;
@@ -90,7 +92,7 @@ export function terrainRegionFormView({source,isGM,values=null}) {
     saved:saved?`Saved: ${describeTerrain(saved)}.`:"No terrain tag is saved on this Region.",
     ignored,problem,
     options,
-    values:{depthFeet:current.depthFeet??"",widthFeet:current.widthFeet??"",hasRamp:checked(current.hasRamp),immovable:checked(current.immovable),dp:current.dp??"",wall:String(current.wall??""),wallOptions:[["","Not an arena wall"],["low","Low wall"],["heavy","Heavy wall"]].map(([value,label])=>({value,label,selected:value===String(current.wall??"")})),dm:String(current.dm||DEFAULT_OBSTACLE_DM),dmOptions:OBSTACLE_DMS.map(value=>({value,label:value===DEFAULT_OBSTACLE_DM?`${value} (default)`:value,selected:value===String(current.dm||DEFAULT_OBSTACLE_DM)})),angle:current.angle??"",direction:current.direction??"",steep:checked(current.steep),downhill:current.downhill??"",slopeMph:current.slopeMph??"",climbOptions:climbOptions(current.climb,"Not climbable"),climbGradeOptions:climbOptions(current.climbGrade,"Choose a grade")},
+    values:{depthFeet:current.depthFeet??"",widthFeet:current.widthFeet??"",hasRamp:checked(current.hasRamp),immovable:checked(current.immovable),dp:current.dp??"",wall:String(current.wall??""),wallOptions:[["","Not an arena wall"],["low","Low wall"],["heavy","Heavy wall"]].map(([value,label])=>({value,label,selected:value===String(current.wall??"")})),dm:String(current.dm||DEFAULT_OBSTACLE_DM),dmOptions:OBSTACLE_DMS.map(value=>({value,label:value===DEFAULT_OBSTACLE_DM?`${value} (default)`:value,selected:value===String(current.dm||DEFAULT_OBSTACLE_DM)})),angle:current.angle??"",direction:current.direction??"",steep:checked(current.steep),downhill:current.downhill??"",slopeMph:current.slopeMph??"",climbOptions:climbOptions(current.climb,"Not climbable"),climbGradeOptions:climbOptions(current.climbGrade,"Choose a grade"),climbFeet:current.climbFeet??"",climbHeight:current.climbHeight??""},
     show:{water:kind==="water",ditch:kind==="ditch",obstacle:kind==="obstacle",fixedObstacle:kind==="fixedObstacle",ramp:kind==="ramp",curb:kind==="curb",crashBarrier:kind==="crashBarrier",banked:kind==="banked",slope:kind==="slope",climb:kind==="climb"}
   };
 }
@@ -98,13 +100,13 @@ export function terrainRegionFormView({source,isGM,values=null}) {
 // Reads the draft from the form's own controls.
 export function readTerrainForm(root) {
   const field=name=>root.querySelector(`[name="${name}"]`);
-  return {kind:field("kind")?.value??"",depthFeet:field("depthFeet")?.value??"",widthFeet:field("widthFeet")?.value??"",hasRamp:field("hasRamp")?.checked===true,immovable:field("immovable")?.checked===true,dp:field("dp")?.value??"",wall:field("wall")?.value??"",dm:field("dm")?.value??"",angle:field("angle")?.value??"",direction:field("direction")?.value??"",steep:field("steep")?.checked===true,downhill:field("downhill")?.value??"",slopeMph:field("slopeMph")?.value??"",climb:field("climb")?.value??"",climbGrade:field("climbGrade")?.value??""};
+  return {kind:field("kind")?.value??"",depthFeet:field("depthFeet")?.value??"",widthFeet:field("widthFeet")?.value??"",hasRamp:field("hasRamp")?.checked===true,immovable:field("immovable")?.checked===true,dp:field("dp")?.value??"",wall:field("wall")?.value??"",dm:field("dm")?.value??"",angle:field("angle")?.value??"",direction:field("direction")?.value??"",steep:field("steep")?.checked===true,downhill:field("downhill")?.value??"",slopeMph:field("slopeMph")?.value??"",climb:field("climb")?.value??"",climbGrade:field("climbGrade")?.value??"",climbFeet:field("climbFeet")?.value??"",climbHeight:field("climbHeight")?.value??""};
 }
 
 // Puts a draft back into the form's controls (after a re-render).
 export function writeTerrainForm(root,values) {
   const field=name=>root.querySelector(`[name="${name}"]`);
-  for(const name of ["kind","depthFeet","widthFeet","dp","wall","angle","direction","downhill","slopeMph","climb","climbGrade"]){const input=field(name);if(input)input.value=String(values?.[name]??"");}
+  for(const name of ["kind","depthFeet","widthFeet","dp","wall","angle","direction","downhill","slopeMph","climb","climbGrade","climbFeet","climbHeight"]){const input=field(name);if(input)input.value=String(values?.[name]??"");}
   {const input=field("dm");if(input)input.value=String(values?.dm||DEFAULT_OBSTACLE_DM);}
   for(const name of ["hasRamp","immovable","steep"]){const input=field(name);if(input)input.checked=values?.[name]===true;}
 }

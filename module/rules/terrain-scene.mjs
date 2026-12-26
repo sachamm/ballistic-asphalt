@@ -3,7 +3,7 @@
 // No Foundry globals: callers pass plain source objects and the scene scale.
 import {TERRAIN_REGION_KINDS,obstacleDmLabel,DEFAULT_OBSTACLE_DM,ditchCrossingResult,waterTravelResult,pointInPolygon,polygonsOverlapInterior} from "./terrain.mjs";
 import {choice,finite} from "./validation.mjs";
-import {launchAngleProblem} from "./jumping.mjs";
+import {launchAngleProblem,MAX_FALL_INCHES} from "./jumping.mjs";
 import {slopeMph} from "./slope.mjs";
 import {CLIMBING_TASKS} from "./characters.mjs";
 import {sweptPoses,normalizeAngle,counterCorners,counterPoint} from "./geometry.mjs";
@@ -13,6 +13,9 @@ const positive=(value,name)=>{if(!Number.isFinite(value)||value<=0)throw new Ran
 // Validate the terrain flag a GM stores on a Region. Only the parameters each
 // kind's rules read are kept; unknown keys are dropped rather than trusted.
 const climbGrade=value=>choice(value,Object.keys(CLIMBING_TASKS),"climb grade");
+// How high there is to climb, in feet (Sacha, 2026-12-25; #15). None saved means the grade serves only a plain check.
+const MAX_CLIMB_FEET=MAX_FALL_INCHES*15,given=value=>value!==undefined&&value!==null&&value!=="";
+const climbHeight=raw=>given(raw.climbFeet)?{climbFeet:finite(positive(raw.climbFeet,"Height to climb (feet)"),"Height to climb (feet)",{max:MAX_CLIMB_FEET})}:{};
 export function terrainRegionData(raw) {
   if(!raw||typeof raw!=="object"||Array.isArray(raw))throw new RangeError("Terrain data must be an object with a kind.");
   const kind=choice(raw.kind,TERRAIN_REGION_KINDS,"terrain region kind");
@@ -34,12 +37,13 @@ export function terrainRegionData(raw) {
     // ruling, means DM 1; DM 1 is saved as no value, so both read the same.
     const label=raw.dm===undefined||raw.dm===null||raw.dm===""?DEFAULT_OBSTACLE_DM:obstacleDmLabel(raw.dm),dm=label===DEFAULT_OBSTACLE_DM?{}:{dm:label};
     // How hard it is to climb (Sacha, 2026-12-25; #15). None saved, as on every older Region, means no grade.
-    const climb=raw.climb===undefined||raw.climb===null||raw.climb===""?{}:{climb:climbGrade(raw.climb)};
+    const climb=raw.climb===undefined||raw.climb===null||raw.climb===""?{}:{climb:climbGrade(raw.climb),...climbHeight(raw)};
+    if(!climb.climb&&given(raw.climbFeet))throw new RangeError("A height to climb needs a climb grade.");
     if(raw.wall===undefined||raw.wall===null||raw.wall==="")return {kind,dp,...dm,...climb};
     if(climb.climb)throw new RangeError("An arena wall takes no climb grade: a low wall is crossed without climbing, and a heavy wall can't be climbed.");
     return {kind,dp,wall:choice(raw.wall,["low","heavy"],"arena wall type"),...dm};
   }
-  if(kind==="climb")return {kind,climb:climbGrade(raw.climb)};
+  if(kind==="climb")return {kind,climb:climbGrade(raw.climb),...climbHeight(raw)};
   // Classic p. 23: some obstacles, such as potholes, cannot be carried.
   if(kind==="obstacle") {
     if(raw.immovable!==undefined&&typeof raw.immovable!=="boolean")throw new RangeError("Obstacle immovable must be true or false.");

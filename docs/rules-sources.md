@@ -6013,11 +6013,57 @@ stored on the map.
   hold no grade, so until the GM sets one the GM makes the roll.
 
 Page 40 doesn't give a climbing duration, height per check or the result of a
-failed climb, so the check reports only success or failure. Sacha chose on
-December 25, 2026 to add a house rule for those; it is proposed and not built.
-Until then, moving the counter, timing and any fall injury stay with the GM
-(see "Explicit GM personal-fall amount").
+failed climb. This plain check still reports only success or failure and moves
+nobody. In an encounter, the house rule below decides the rest.
 `tests/climbing-check.test.mjs` drives the command path.
+
+### Climbing in an encounter (house rule; issue #15)
+
+**Sacha's house rule, December 25, 2026.**
+1. *One check a turn.* A success climbs one square of height, 3.75 ft. The check is the climber's whole move and firing
+   action for the turn. Climbing down works the same way. The map maker sets the height on the map beside the grade.
+2. *Failure* is no progress. The climber falls only on a miss by 5 or more, or a natural 2.
+3. *A fall* is from the height reached, and the climber lands prone. The damage is that of jumping from a moving vehicle
+   (p. 45) at the speed of landing. Body armor doesn't help and impact armor halves it.
+
+| Height fallen | Damage |
+|---|---|
+| 3.75 ft | none |
+| 7.5 or 11.25 ft | 1d-4 |
+| 15 ft | 1d-2 |
+| 30 ft | 1d |
+
+The landing speed is the one used for falling vehicles, by the fall table's row for that height. The jumping rule then
+counts 10 mph less.
+
+**Example.** A climber with Climbing +2 goes up a 15 ft building graded −3, so needs 8 or more on the dice. A 9, an 8 and
+a 10 take them 11.25 ft up in three turns. A 3 then misses by 5: they fall 11.25 ft and roll 1d-4.
+
+This covers climbing falls only. Falling damage to people in general is still open (see "Explicit GM personal-fall
+amount").
+
+**Our readings, for Sacha to confirm or change.**
+- *The last climb* is shorter when the height isn't a multiple of 3.75 ft.
+- *Starting.* The climber stands, not sprinting, resting, carrying an obstacle or on stairs, and hasn't moved or fired
+  this turn. A failure on the ground is never a fall.
+- *Part of the way up* they can't step, drop prone, board a vehicle or handle an obstacle. They may still fire in a turn
+  without a check.
+- *At the top* they may step about on what they climbed, and onto anything climbable of the same height that joins it.
+  Water, ditches and rubble on the ground don't affect those steps. Leaving it means climbing down. This is how a fence is crossed:
+  up, a step across, and down.
+- *Others.* Nobody runs into a climber from the ground, and a vehicle's path past one is reported for the GM instead of
+  being applied. Range, blasts, fire and smoke ignore the height.
+- *Knocked out.* Someone who passes out up there stays where they are until the GM decides. The GM's **Put on the ground**
+  takes any climber down without a roll or damage.
+- *Between encounters* no height is kept.
+- *No height on the map* refuses the climb before any roll. A Region saved with only a grade keeps working for the plain
+  check.
+
+**How it is saved.** The dice are rolled first and everything is read again. One write saves the height, the turn's
+movement and firing action, and any fall. The injury is queued in one save of the encounter, so it can't apply twice; if
+that save fails, the report tells the GM the amount to record.
+
+Pure rules: `module/rules/climbing.mjs`. Service: `module/services/climbing.mjs`. Tests: `tests/climbing.test.mjs`.
 
 ## Contests of skill
 

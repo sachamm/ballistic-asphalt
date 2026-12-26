@@ -10,6 +10,7 @@ import {phaseStamp} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
 import {sceneTerrainRegions,terrainRegionData} from "./terrain-scene.mjs";
 import {climbing} from "./pedestrian-water.mjs";
+import {climbRecord,offGroundRefusal} from "./climbing.mjs";
 
 // One turn is five phases.
 export const OBSTACLE_HANDLING_PHASES=5;
@@ -50,6 +51,7 @@ export function obstacleHandlingRefusal({system,state,participant=false,action})
   if(active&&!participant)return "Include this pedestrian in the encounter.";
   if(active&&((data.pace==="rest"&&(data.restPhases??0)<Math.ceil((data.sprintPhases??0)/2))||data.standingUntil>phaseStamp(state)))return "Finish resting or standing up before handling an obstacle.";
   if(active&&climbing(data.ditchClimb,{encounter:state.id,now:phaseStamp(state)}))return "Finish climbing out of the ditch before handling an obstacle.";
+  {const up=active&&climbRecord(data,state);if(up)return offGroundRefusal(up);}
   if(data.prone)return "Stand up before handling an obstacle.";
   if(active&&["sprint","crawl"].includes(data.pace))return "Finish sprinting or crawling before handling an obstacle.";
   if(action==="pickUp"&&carryingObstacle(system))return "This character is already carrying an obstacle.";

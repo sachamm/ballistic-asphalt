@@ -8,6 +8,7 @@ import {counterCorners,overlaps} from "../rules/geometry.mjs";
 import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
 import {assertContactCapacity,findContact,markContactApplied,recordContact} from "../rules/collision-contact.mjs";
 import {pedestrianCollision,pedestrianImpact,pedestrianImpactType,PEDESTRIAN_HAZARD} from "../rules/pedestrian-collision.mjs";
+import {climbRecord,climbText} from "../rules/climbing.mjs";
 import {ramFormula} from "../rules/collision-preview.mjs";
 import {collisionMass} from "../rules/trip-mass.mjs";
 import {frameDamage} from "../rules/body-options.mjs";
@@ -47,6 +48,7 @@ export function pedestriansOnPath(actor,token,samples,people,state,{tokenPose,ar
     const who=`${actor.name}, ${nameOf(person)}`;
     if(!arrival&&!meets&&contact.index===0)notes.push(`${who}: already touching as the move began, so not a new collision`);
     else if(COVERED.includes(person.actor.system.pedestrian?.cover))notes.push(`${who}: the path crosses a pedestrian in cover; not applied. If the vehicle reaches them, ${RESOLVE}`);
+    else if(climbRecord(person.actor.system.pedestrian,state))notes.push(`${who}: the path crosses someone ${climbText(climbRecord(person.actor.system.pedestrian,state))}; not applied. If the vehicle reaches them, ${RESOLVE}`);
     else events.push({pedestrian:person,index:contact.index,pose:contact.pose,order});
   }
   events.sort((first,second)=>first.index-second.index);
