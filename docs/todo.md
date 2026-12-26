@@ -323,12 +323,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Fill the [remaining reference gaps](third-party-references.md):
   Aeroduel, Boat Wars and a working Vehicle Guide 3 first, then Best of ADQ and atlases 5/7. Expansion Sets 7/8
   can wait; original Pocket Box, first Compendium and Crash City can be dropped.
-- [x] OCR image-only and poor-text references and prepare information-only copies:
-  [46 sources, 737 OCR pages and source-linked ingestion chunks](reference-ingestion.md).
-- [x] Prepare Sacha's supplied Catalog from Hell as information-only text and
-  per-book ingestion chunks, with printed/PDF page references and distinct joke-equipment flags.
-- [x] Centralize references, OCR and ingestion copies in
-  `C:\Users\sacha\Projects\references\ballistic-asphalt`; update internal paths and indexes.
+- [x] Centralize external reference copies at
+  `C:\Users\sacha\Projects\references\ballistic-asphalt`; a reference copy of
+  Catalog from Hell is held outside Git (see [external references](reference-ingestion.md)).
 - [x] Audit the references for completeness and printed/PDF page mappings;
   verify numeric data and filtering decisions against rendered pages before implementation.
   All 21 full PDFs and 25 previews were viewed; the [scan audit](scan-audit.md) has the results. The numeric check covers
