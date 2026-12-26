@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-alpha.1 — first public alpha
 
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it
@@ -10,6 +10,10 @@
   the height beside the climb grade. One check a turn moves the climber 3.75 ft
   and is their whole move and firing action; a miss by 5 or more, or a natural
   2, is a fall.
+- The vehicle designer now asks whether the driver sits on the left or the
+  right (Classic p. 51). It is fixed at the first build and has no effect in
+  play. Vehicles already built count as left-seated, and can name a side until
+  their next rebuild or encounter.
 - A Climbing check now takes its grade from the map. The GM sets a climb grade
   in a Region's terrain form, on a fixed obstacle or as "Something to climb".
   Where the map has no grade, only the GM can roll, choosing one for that check.
@@ -85,6 +89,11 @@
   kinetic guns) and squash-head shells (the seven-die recoilless launcher),
   for worlds that allow that catalogue. The Compendium's version of each
   rule applies, as Sacha ruled on 2026-12-25.
+- Explosive rounds now take a point of metal armor on each damage die of 5
+  or 6, as Sacha ruled on 2026-12-25; before, only a 6 did. Guns already
+  bought follow the rule from their next shot, and nothing saved is changed.
+  The two Catalog from Hell kinetic guns can now be bought with explosive
+  rounds (p. 28), for worlds that allow that catalogue.
 - Explosive rounds for the two machine guns (Compendium, 1990, p. 80), for
   worlds that allow it: twice the price and weight of a shot, the same
   damage, and a burst of half a die, rounded up, on people within half

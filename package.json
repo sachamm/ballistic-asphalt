@@ -1,11 +1,13 @@
 {
   "name": "ballistic-asphalt",
-  "version": "0.1.1",
+  "version": "0.2.0-alpha.1",
   "private": true,
   "description": "An independent, unofficial implementation of classic Car Wars for Foundry VTT.",
   "type": "module",
   "license": "GPL-3.0-only",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "check": "node scripts/check.mjs && node scripts/check-originality.mjs",
     "test": "node --test tests/*.test.mjs",

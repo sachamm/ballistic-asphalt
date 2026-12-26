@@ -8,6 +8,7 @@ import {PRESETS,AMMUNITION_VARIANTS,ammunitionVariantKey,searchEquipment} from "
 import {weaponType} from "../module/rules/equipment.mjs";
 import {auditEquipmentPresets,equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 import {burstSpecification} from "../module/rules/weapon-effects.mjs";
+import {explosiveRound,metalLossThreshold} from "../module/rules/explosive-rounds.mjs";
 import {allowedPublications,publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {resetGameplay,saved,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
 
@@ -19,6 +20,9 @@ beforeEach(resetGameplay);
 const ROWS={
   lightGunAntipersonnel:["lightGun","antipersonnel",27,"1d6-1",850,100,100,2.5],
   heavyGunAntipersonnel:["heavyGun","antipersonnel",27,"2d6-2",1500,250,250,5],
+  // Explosive rounds (p. 28): twice the price and weight of a shot. Sacha, 2026-12-25: these guns get them.
+  lightGunExplosiveRounds:["lightGun","explosiveRounds",28,"1d6-1",850,100,40,5],
+  heavyGunExplosiveRounds:["heavyGun","explosiveRounds",28,"2d6-2",1500,250,100,10],
   lightGunHighDensity:["lightGun","highDensity",29,"1d6",850,100,40,5],
   heavyGunHighDensity:["heavyGun","highDensity",29,"2d6",1500,250,100,10],
   lightGunTracer:["lightGun","tracer",30,"1d6-2",850,100,20,2.5],
@@ -64,7 +68,8 @@ test("the rounds keep their rules: marks, burst and everything else about the we
   // incendiary round loses 1 point against fireproof armor only, with fire modifier 2 for one turn.
   assert.deepEqual([system("heavyRecoillessSquashHead").metalLossFrom,system("heavyRecoillessSquashHead").burst,burstSpecification(system("heavyRecoillessSquashHead")).radius],[4,true,2]);
   assert.deepEqual(["lightGunIncendiary","heavyGunIncendiary"].map(key=>[system(key).fireModifier,system(key).burnDuration,system(key).fireproofLess]),[[2,1,1],[2,1,1]]);
-  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","antipersonnel","tracer","training","metalLossFrom","fireModifier","burnDuration","fireproofLess"];
+  assert.deepEqual(["lightGunExplosiveRounds","heavyGunExplosiveRounds"].map(key=>[explosiveRound(system(key)),metalLossThreshold(system(key)),Boolean(system(key).burst)]),[[true,5,false],[true,5,false]]);
+  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","antipersonnel","tracer","training","metalLossFrom","fireModifier","burnDuration","fireproofLess","halfBurst"];
   const rest=data=>Object.fromEntries(Object.entries(data).filter(([field])=>!changed.includes(field)));
   for(const [key,preset] of entries)assert.deepEqual(rest(preset.system),rest(PRESETS[preset.flags["ballistic-asphalt"].ammunition.weapon].system),key);
   assert.equal(system("superRocketArmorPiercing").explosive,true,"the rocket stays volatile");

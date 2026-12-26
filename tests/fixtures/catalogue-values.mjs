@@ -339,6 +339,10 @@ export const VEHICLE_ENTRIES=[
     lightGunAntipersonnel:[850,100,1,2,7,"1d6-1",20,100,2.5],
     heavyGunAntipersonnel:[1500,250,1,4,7,"2d6-2",20,250,5]
   }},
+  {publication:"catalog-from-hell-1992",page:28,rows:{
+    lightGunExplosiveRounds:[850,100,1,2,7,"1d6-1",20,40,5],
+    heavyGunExplosiveRounds:[1500,250,1,4,7,"2d6-2",20,100,10]
+  }},
   {publication:"catalog-from-hell-1992",page:29,rows:{
     lightGunHighDensity:[850,100,1,2,7,"1d6",20,40,5],
     heavyGunHighDensity:[1500,250,1,4,7,"2d6",20,100,10],

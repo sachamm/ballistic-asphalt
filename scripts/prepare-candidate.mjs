@@ -32,5 +32,7 @@ const manifestHash=createHash("sha256").update(manifestBytes).digest("hex");
 await writeFile(resolve(destination,"system.json"),manifestBytes);
 await writeFile(resolve(destination,"SHA256SUMS"),`${build.package.sha256}  ${build.package.file}\n${build.source.sha256}  ${build.source.file}\n${manifestHash}  system.json\n`);
 await writeFile(resolve(destination,"verification-required.json"),JSON.stringify(evidenceTemplate({commit,version:plan.version,channel:plan.channel,stage:plan.stage,archive:build.package,source:build.source,manifestSha256:manifestHash}),null,2)+"\n");
-await writeFile(resolve(destination,"RELEASE-NOTES.md"),releaseNotesTemplate({version:plan.version,stage:plan.stage,channel:plan.channel,commit,packageSha256:build.package.sha256,sourceSha256:build.source.sha256,archive:build.package.file,sourceArchive:build.source.file}));
+let draft="";
+try{draft=await readFile(resolve(root,`docs/release-notes/${plan.version}.md`),"utf8");}catch(error){if(error.code!=="ENOENT")throw error;}
+await writeFile(resolve(destination,"RELEASE-NOTES.md"),releaseNotesTemplate({version:plan.version,stage:plan.stage,channel:plan.channel,commit,packageSha256:build.package.sha256,sourceSha256:build.source.sha256,archive:build.package.file,sourceArchive:build.source.file,draft}));
 console.log(`Prepared ${basename(plan.archive)} and matching source. Install this exact archive, retain its checksums and complete verification-required.json and RELEASE-NOTES.md, then run check-publishable.mjs.`);
