@@ -1905,14 +1905,18 @@ async function controlOutcome(seen,difficulty,table,state,dice,{crashTable=null,
   const shift=surface?terrainHandling(design,conditions)-terrainHandling(design,seen.conditions):0;
   const handling=Math.max(-6,seen.handling+shift);
   // The surface this check is made on (a hazard's own point, #245) sets the road-condition difficulty too.
-  let environment=road&&difficulty>0?conditionDifficulty(conditions):0;
+  // Rapid braking is a maneuver (Classic p. 8), so maneuver-only surfaces (road shoulder, open country) add D1
+  // beyond the slippery-condition pool that ABS can ease (Classic p. 59).
+  const roadBase=road&&difficulty>0?conditionDifficulty(conditions):0;
+  const maneuverSurface=road&&difficulty>0&&braking?conditionDifficulty(conditions,{kind:"brake"})-roadBase:0;
+  let environment=roadBase;
   if(road&&difficulty>0&&seen.oil)environment+=2;
   // Ice under the vehicle adds D4 to a hazard met there (Compendium 1990, pp. 9 and 79).
   if(road&&difficulty>0&&seen.ice)environment+=ICE_DIFFICULTY;
   // Racing slicks on oil, rain, snow or ice (Compendium 1990 p. 54).
   if(road&&difficulty>0)environment+=slickSlip(Boolean(seen.slick),(seen.oil?2:0)+(seen.ice?ICE_DIFFICULTY:0)+weatherDifficulty(conditions));
   if(braking&&seen.brakeControl)environment=Math.max(0,environment-1);
-  difficulty=Math.max(0,difficulty+environment);
+  difficulty=Math.max(0,difficulty+environment+maneuverSurface);
   const requirement=lost?null:controlRequirement({speed:seen.speed,handling,difficulty});
   const controlRoll=!lost&&requirement.target>0&&requirement.target<7?(await dice("1d6")).total:undefined;
   const check = lost?{handling:seen.handling,success:false,target:null}:controlCheck({speed: seen.speed,handling,difficulty,roll:controlRoll});

@@ -32,7 +32,7 @@ const END=rect(100,380,150,120),START=rect(100,500,150,100);
 test("the surface under the counter's centre is read from surface Regions only, and disagreeing Regions are a conflict",()=>{
   const square=(id,kind,x,y)=>({id,name:id,kind,points:[{x,y},{x:x+1,y},{x:x+1,y:y+1},{x,y:y+1}]});
   const regions=[square("lot","gravel",0,0),square("pond","water",0,0),square("field","offroad",0.5,0),square("verge","gravel",0,0.5)];
-  assert.deepEqual(SURFACE_KINDS,["paved","gravel","offroad"]);
+  assert.deepEqual(SURFACE_KINDS,["paved","shoulder","gravel","offroad"]);
   assert.deepEqual(surfaceAtPoint(regions,{x:0.25,y:0.25}),{surface:"gravel",conflict:false,regions:[{id:"lot",name:"lot",kind:"gravel"}]});
   assert.equal(surfaceAtPoint(regions,{x:0.25,y:0.75}).surface,"gravel");
   assert.deepEqual(surfaceAtPoint(regions,{x:0.75,y:0.25}),{surface:null,conflict:true,regions:[{id:"lot",name:"lot",kind:"gravel"},{id:"field",name:"field",kind:"offroad"}]});
@@ -73,6 +73,13 @@ test("a gravel Region records gravel without a handling-class change",async()=>{
   terrainRegion("Lot",{kind:"gravel"},[END]);
   assert.match(await move(),/Car, Lot: road surface Paved to Gravel; handling class 3/);
   assert.equal(car.system.conditions.surface,"gravel");assert.equal(car.system.handlingClass,3);
+});
+
+test("a road shoulder Region records road shoulder without a handling-class change (#583)",async()=>{
+  const {car,move}=await moving();
+  terrainRegion("Verge",{kind:"shoulder"},[END]);
+  assert.match(await move(),/Car, Verge: road surface Paved to Road shoulder; handling class 3/);
+  assert.equal(car.system.conditions.surface,"shoulder");assert.equal(car.system.handlingClass,3);
 });
 
 test("overlapping surface Regions of different kinds give the worst of them (#245)",async()=>{
