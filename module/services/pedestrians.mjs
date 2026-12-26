@@ -5,10 +5,11 @@ import {pedestrianTerrainAt,waterStepEffect,ditchesLeft,ditchStepRefusal,climbSt
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {heavyWallStepRefusal} from "../rules/arena-walls.mjs";
-import {terrainRegionSources} from "./terrain-regions.mjs";
+import {besideClimb,terrainRegionSources} from "./terrain-regions.mjs";
 import {settleStairs} from "../rules/pedestrian-stairs.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {runningStep} from "../rules/foot-collision.mjs";
+import {climbRecord,climbText,offGroundRefusal} from "../rules/climbing.mjs";
 import {canBeRunInto,runInto} from "./foot-collision.mjs";
 import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
 import {resizePedestrianCounters} from "./counters.mjs";
@@ -89,6 +90,9 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const notes=unsupported.filter(entry=>rubbleIds.has(entry.id)).map(entry=>`${entry.name}: rubble ignored; ${entry.reason}`);
   // Sacha's house rule for water and ditches (2026-12-24, #278), by the squares the step leaves and enters.
   const from=pedestrianTerrainAt(regions,geometry.pose),to=pedestrianTerrainAt(regions,preview);
+  // At the top of a climb the steps stay on what was climbed (#15); getting off it is climbing down.
+  const up=climbRecord(data,state);
+  if(up&&!regions.some(region=>region.id===up.region&&besideClimb({...geometry,pose:preview},region)))throw new Error(`That step leaves ${up.name}. ${offGroundRefusal(up)}`);
   const water=waterStepEffect(from,to);
   if(water.refusal)throw new Error(water.refusal);
   const ditchRefusal=ditchStepRefusal(ditchesLeft(from,to),data.ditchClimb,{encounter:state.id,now:phaseStamp(state),pose:geometry.pose});
@@ -119,7 +123,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   }
   const left=preview.x-0.125,top=preview.y-0.125;
   if(left<0||top<0||(token.parent.width&&left+0.25>token.parent.width/geometry.scale)||(token.parent.height&&top+0.25>token.parent.height/geometry.scale))throw new Error("The step leaves the scene.");
-  const met=[],barred=[],runs=runningStep(actor.system)&&!rubble.length;
+  const met=[],barred=[],runs=runningStep(actor.system)&&!rubble.length&&!up;
   for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor&&["vehicle","driver"].includes(other.actor.type)&&other.actor.system.onFoot!==false&&levelOf(other)===levelOf(token)) {
     const shape=tokenPose(other);
     const reached=path.findIndex(pose=>overlaps(counterCorners(pose,0.25-1e-8,0.25-1e-8),counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8)));
@@ -150,7 +154,8 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     throw error;
   }
   const terrainNotes=[...(halved?[`${HALF_SPEED_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(ditchesLeft(from,to).length?[`climbed out of ${ditchesLeft(from,to).map(ditch=>ditch.name).join(", ")}`]:[]),...(bunker.length?[`entered the pedestrian bunker ${bunker.join(", ")}: safe, but out of the event until the GM changes their cover`]:[])];
-  const reports=[...terrainNotes,...notes,...await afterMove(actor,token,path,state)];
+  const above=up?[`${climbText(up)}, so nothing on the ground is checked; the GM resolves anything up there`]:[];
+  const reports=[...terrainNotes,...notes,...above,...(up?[]:await afterMove(actor,token,path,state))];
   state.movementStarted=true;await saveEncounter(state);
   const moved=rubble.length?`through rubble (${rubble.join(", ")}); no further movement this turn`:`${spent+0.25}/${allowance} this phase`;
   return `${actor.name}: moved one quarter-inch square${rubble.length?" ":"; "}${moved}.${reports.length?` ${reports.join("; ")}.`:""}`;

@@ -4,6 +4,7 @@ import {besideDoor,boardingDuration,vehicleJumpImpact,vehicleJumpInjury} from ".
 import {injurePerson} from "./medical.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {representedOnFoot,resting,pedestrianPhase,pedestrianSize} from "../rules/pedestrians.mjs";
+import {climbRecord,offGroundRefusal} from "../rules/climbing.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
 import {motiveSupply} from "../rules/gasoline.mjs";
@@ -149,6 +150,7 @@ function available(person,state,{firingAction=true}={}) {
   conscious(person);
   if(person.system.boarding?.encounter)throw new Error("Finish the pending door or boarding action first.");
   if(person.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before a door or seat action.");
+  const up=climbRecord(person.system.pedestrian,state);if(up)throw new Error(offGroundRefusal(up));
   if(resting(person.system.pedestrian??{})||person.system.pedestrian?.standingUntil>phaseStamp(state))throw new Error("Finish resting or standing before boarding actions.");
   if(firingAction&&person.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
 }

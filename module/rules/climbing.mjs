@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Climbing in an encounter (house rule: Sacha, 2026-12-25; issue #15). Classic p. 40 gives only the check and its
+// grades. One check a turn moves the climber one square of height; a bad failure is a fall from the height reached.
+// See docs/rules-sources.md, "Climbing in an encounter".
+import {skillCheck} from "./characters.mjs";
+import {fallProfile,fallLandingSpeed} from "./jumping.mjs";
+import {vehicleJumpImpact} from "./boarding.mjs";
+import {finite} from "./validation.mjs";
+
+export const CLIMB_STEP_FEET=3.75;
+// The margin that makes a failure a fall: the "five or more" of a contest (p. 39).
+export const CLIMB_FALL_MARGIN=5;
+const NEEDED=7,FEET_PER_INCH=15,tidy=feet=>Math.round(feet*1e6)/1e6;
+
+/** Where this person is on a climb in this encounter: {region, name, height, top} in feet, or null on the ground. */
+export const climbRecord=(data,state)=>data?.climb&&data.climb.encounter===state?.id&&data.climb.height>0?data.climb:null;
+/** Whether they are part of the way up, holding on. At the top they stand on what they climbed. */
+export const partWayUp=(data,state)=>{const up=climbRecord(data,state);return Boolean(up)&&up.height<up.top;};
+export const climbText=up=>`${up.height} of ${up.top} ft up ${up.name}`;
+export const offGroundRefusal=up=>`This character is ${climbText(up)}; climb down first.`;
+
+/** One check's result. A fall needs height to fall from, and a miss by five or more or a natural 2. */
+export function climbOutcome({direction,dice,level,modifier,height,top}) {
+  const result=skillCheck({dice,level,modifier});
+  finite(height,"Climbed height",{min:0});finite(top,"Height to climb",{min:0});
+  if(result.success)return {result,falls:false,height:tidy(direction==="down"?Math.max(0,height-CLIMB_STEP_FEET):Math.min(top,height+CLIMB_STEP_FEET))};
+  const falls=height>0&&(dice===2||NEEDED-result.total>=CLIMB_FALL_MARGIN);
+  return {result,falls,height:falls?0:height};
+}
+
+/** A fall from this height, as jumping from a moving vehicle (p. 45) at the speed of landing. `formula` is "" for no injury. */
+export function climbFall(feet) {
+  const landingSpeed=fallLandingSpeed(fallProfile(feet/FEET_PER_INCH).tableHeightInches);
+  return {landingSpeed,formula:vehicleJumpImpact(landingSpeed).formula};
+}

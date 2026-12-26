@@ -22,7 +22,7 @@ function checkReady(person,skill,state) {
 }
 // The character's own terms for a check: skill level, medical equipment for
 // Paramedic, and -2 while wounded to 2 DP.
-function checkTerms(person,skill) {
+export function checkTerms(person,skill) {
   const equipmentBonus=skill==="paramedic"?medicalEquipmentBonus(person.items.contents):0;
   return {level:characterSkill(person.system,skill),equipmentBonus,adjustment:equipmentBonus-(person.system.health.value===2?2:0)};
 }

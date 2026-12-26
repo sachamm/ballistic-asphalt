@@ -6,6 +6,10 @@
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.
 
+- People on foot can climb up and down in an encounter (house rule). The GM sets
+  the height beside the climb grade. One check a turn moves the climber 3.75 ft
+  and is their whole move and firing action; a miss by 5 or more, or a natural
+  2, is a fall.
 - A Climbing check now takes its grade from the map. The GM sets a climb grade
   in a Region's terrain form, on a fixed obstacle or as "Something to climb".
   Where the map has no grade, only the GM can roll, choosing one for that check.
