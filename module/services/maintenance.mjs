@@ -38,6 +38,7 @@ import {repairEngineFault} from "./engine-repair.mjs";
 import {worldPublications} from "./publications.mjs";
 import {fillAmmoBox,fillAmmoBoxMagazines,reloadFromBox} from "./ammo-box.mjs";
 import {replaceEjectionSeat} from "./escape-gear.mjs";
+import {installMetalPlate,patchMetalArmor,salvageMetalPlate} from "./dueltrack-metal.mjs";
 
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   // Players run refit on their own cars (Sacha, 2026-12-24); the active GM's client checks, rolls and writes.
@@ -49,7 +50,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(payload.operation==="fillAmmoBoxMagazines")return fillAmmoBoxMagazines(actor,payload,{designFor,recalculate});
   // Compendium p. 85: $300 replaces a spent ejection seat rocket and breakaway roof panel.
   if(payload.operation==="replaceEjectionSeat"){assertSupportedRecord(actor);return replaceEjectionSeat(actor,payload);}
-  const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor","repairFault","disarmAntiTheft","setFuseArming","reloadFromBox","replaceAllArmor"],"service operation");
+  const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor","repairFault","disarmAntiTheft","setFuseArming","reloadFromBox","replaceAllArmor","salvageMetalPlate","installMetalPlate","patchMetalArmor"],"service operation");
   const alarm=alarmServiceRefusal(actor.system,actor.items.contents,action,payload.target);
   if(alarm)throw new Error(alarm);
   if(action==="transferStock")return transferInventory(actor,payload,user);
@@ -74,6 +75,9 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(action==="reloadFromBox")return reloadFromBox(actor,payload,person,roll,recalculate);
   if(action==="repairFault")return repairEngineFault(actor,payload,person,roll,recalculate);
   if(action==="removeArmor")return removeArmor(actor,payload,person,roll,recalculate,designFor);
+  if(action==="salvageMetalPlate")return salvageMetalPlate(actor,payload,person,roll,recalculate);
+  if(action==="installMetalPlate")return installMetalPlate(actor,payload,person,roll,designFor,recalculate);
+  if(action==="patchMetalArmor")return patchMetalArmor(actor,payload,person,roll,recalculate);
   const guardTarget=payload.target?.startsWith("guard:")?payload.target.split(":"):null;
   if(guardTarget&&guardTarget.length!==3)throw new Error("Choose a wheel guard armor layer.");
   const partArmor=isPartArmorTarget(payload.target);

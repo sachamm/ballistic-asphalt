@@ -52,6 +52,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   moveCargoDoor: "Open or close a side cargo door",
   deployPanels: "Solar panels put out or taken in, in one turn, by a crew member",
   solarCharge: "Hours of daylight between encounters turned into power units",
+  rotateRingMount: "Swing an installed ring mount up to 90 degrees per turn",
   passive: "Passive construction, handling, protection, or turn-end component effect",
   carried: "Bought, carried and damaged like any part; the book gives it no game effect, so its use is the referee's to judge"
 });
@@ -111,7 +112,8 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "airBottle",
   "fakeTurret",
   "fakeWeapon",
-  "fakeBlades"
+  "fakeBlades",
+  "articulatedMount"
 ]);
 
 function classifyPreset(presetId, preset) {
@@ -204,6 +206,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["switchOverdrive"];
     } else if (kind === "capacitor") {
       readyActions = ["triggerCapacitors"];
+    } else if (kind === "ringMount") {
+      readyActions = ["rotateRingMount"];
     }
   }
 

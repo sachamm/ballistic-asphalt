@@ -254,6 +254,10 @@ export const VEHICLE_ENTRIES=[
     miniRocketMagazine2:[100,30,2,1,9,"1d6-1",6,50,20],
     miniRocketMagazine3:[150,45,3,1,9,"1d6-1",9,50,20]
   }},
+  {publication:"dueltrack-1986",page:14,rows:{
+    articulatedMount:[500,50,1,1],
+    ringMount:[1000,200,4,1]
+  }},
   {publication:"compendium-2e-1990",page:85,rows:{
     oilDischarger:[50,5,0,1,7,"0",1,0,0],
     burningOilDischarger:[100,5,0,1,7,"1d6-2",1,0,0],

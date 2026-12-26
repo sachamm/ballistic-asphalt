@@ -16279,6 +16279,23 @@ Gated behind `dueltrack-1986` (verified against `dueltrack/017.png`; table `1-2`
 - **Bricks (`bricks`):** $5, 1 GE, to-hit 8, `1d6-4`, disposable thrown (`5"` max range, no vehicle armor, laser scope, or clips).
 - **Fire bomb (`fireBomb`):** $25, 1 GE, to-hit 9, built-in impact ignition (no `$50` surcharge, no timer, not launcher-loadable). Places an immediately burning `3/4"` (`0.75"`) `burningOil` square (5-turn burn), dealing `1d6` to pedestrians and half (`Math.floor(roll/2)`) to vehicles/tires (cycles are struck as vehicles per the 2026-12-25 standing interpretation; interior vehicle drop deals `1d6` to occupants and half to interior components without an exterior square); adds `+4` fire modifier (`engineTankFireModifier: 4`, current turn) and hot-hit flag when a power plant (`plant`) or fuel tank (`fuelTank`) takes damage.
 
+## Dueltrack residuals (Dueltrack, 1986, p. 12, pp. 14–17, back cover; issue #27)
+
+Gated behind `dueltrack-1986` (verified against rendered pages 13, 15–18, and 42 of `car-wars-1302-dueltrack.pdf`).
+
+- **Control table columns for HC 8 and HC 9 (back cover).** `handling.mjs` exports `MAX_CLASSIC_CONTROL_HANDLING` (7), `MAX_CONTROL_HANDLING` (9), and `controlHandlingColumns({dueltrack})`. Handling statuses 8 and 9 are safe (`0`) at every printed speed band up to 300 mph while preserving Classic/Compendium thresholds and speed modifiers for HC 6 and below; `controlRequirement`, `controlCheck`, and `recoverHandling` operate without clamping at 7.
+- **Metal armor salvage, reuse, conversion, and scrap patching (p. 12).** Pure rules in `module/rules/dueltrack-metal.mjs` and service operations in `module/services/dueltrack-metal.mjs` (`salvageMetalPlate`, `installMetalPlate`, `patchMetalArmor`, dispatched through `service`):
+  - Salvaging intact metal armor from a facing is an Easy mechanic job that automatically destroys 1 point during removal and stores the remaining points and total weight.
+  - Fitting salvaged metal armor onto the same vehicle body/frame and matching facing is an Easy mechanic job with no weight loss.
+  - Converting salvaged metal armor to a different body/frame or facing is a Very Hard mechanic job: 10% of the metal's weight is lost, the remaining weight is divided by the target weight per point rounding down, and any leftover weight is kept as scrap metal (reworking scrap loses another 10%).
+  - Patching metal armor without salvage is a Hard mechanic job restoring 1 point per successful roll at 1.5× the vehicle's metal armor cost per point and 1.5× its metal armor weight per point in scrap metal (0.5× weight lost in working).
+- **Low-tech gun mounts and opt-in campaign rules (pp. 14–17).** Pure rules in `module/rules/low-tech-campaign.mjs`, presets in `module/data/equipment.mjs`, and service in `module/services/low-tech-campaign.mjs`:
+  - `articulatedMount` ($500, 50 lb, 1 space, 1 DP; non-cycles; gunner fires at 0 penalty including hand weapons, driver at −2; hand weapons up to 3 GE take 0 extra space, larger hand weapons take 1 extra space).
+  - `ringMount` ($1,000, 200 lb, 4 spaces, 1 DP; non-cycles, max 1 per vehicle, forbids top armor; 360° arc swinging up to 90° per turn via `rotateRingMount`; any mounted weapon takes 0 extra space; gunner fires no other vehicular weapon that turn).
+  - Opt-in world setting `lowTechCampaign` (visible when `dueltrack-1986` is allowed, default `false`): weapon rarity tiers (`common` 1×, `rare` 2×, `veryRare` 4×), low-tech construction validation (gas engines ≤ 350 cid, standard chassis/suspension/tires, economy tank, no trikes/helicopters or modern electronics/turrets, 1-space gunners, HC 1 / HC 0 for vans, additional metal armor at 5× cost / 10× weight), bare-bodywork metal skin (2 metal points vs ordinary hand weapons, 1 metal point vs vehicular or anti-vehicle weapons on unarmored facings), `−5` interior occupant target modifier, `1d6` pass-through roll (`1–2` passes straight through hitting nothing), and whole-crew interior burst damage when a burst weapon reaches the crew compartment.
+
+See `tests/dueltrack-residuals.test.mjs`, `tests/catalogue-round-trip.test.mjs`, and `tests/weapon-use.test.mjs`.
+
 Code/tests: `module/rules/dueltrack-weapons.mjs`, `module/data/personal-equipment.mjs`, `module/services/{personal-equipment,personal-reload,personal-combat,personal-tripods,melee,grenades,gameplay,gasoline,cycles-trikes}.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`, `tests/dueltrack-low-tech-weapons.test.mjs`.
 
 ## Catalog from Hell direct-fire and grenade weapons (#27 Pack V2)

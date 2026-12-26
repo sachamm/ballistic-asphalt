@@ -22,6 +22,7 @@ import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
 import {stationErrors} from "./earth-station.mjs";
 import {convertibleErrors,convertibleSpaces} from "./convertible-top.mjs";
 import {pintleHardware} from "./pintle.mjs";
+import {lowTechVehicleErrors,validateLowTechMounts} from "./low-tech-campaign.mjs";
 import {crewSealErrors} from "./crew-seal.mjs";
 import {sunroofErrors} from "./sunroof.mjs";
 import {turretCapacity as bodyTurretCapacity} from "./turrets.mjs";
@@ -341,6 +342,8 @@ export function construction(options) {
   errors.push(...mount.errors);
   const body=options.body??"midsize";
   errors.push(...crewSealErrors(options.items??[],body));
+  errors.push(...validateLowTechMounts({body,armor:options.armor,items:options.items??[]}));
+  if(options.lowTech===true)errors.push(...lowTechVehicleErrors(options,options.items??[]));
   const items=reserveFakeTurrets(options.items??[],body,options.trailerConversion,errors);
   const stats=vehicleConstruction({...options,items:fittings.length?[...items,...fittings]:items});
   if (options.items?.some(booster)&&(isHelicopterBody(body)||isWaterBody(body)||isHoverBody(body)||isCarTrailer(body)||isSemiTrailer(body)))

@@ -2,6 +2,17 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Dueltrack residuals (1986, p. 12, pp. 14–17, back cover; `#27` Pack V4):
+  explicit HC 8–9 control table columns (safe across all speeds up to 300 mph);
+  metal armor wreck salvage (Easy, 1 point lost), same-body/facing reuse (Easy),
+  cross-body/facing conversion (Very Hard, 10% weight loss, rounded down with
+  leftover scrap), and scrap patching (Hard, 1 point per roll, 1.5× cost and
+  1.5× scrap metal weight); articulated mount ($500, 50 lb, 1 space) and ring
+  mount ($1,000, 200 lb, 4 spaces, no top armor, max 1, 90°/turn swing); and
+  opt-in low-tech campaign setting (`lowTechCampaign`) with rarity multipliers,
+  construction limits, bare-skin bodywork (2/1 metal points), 1–2 pass-through
+  roll, and whole-crew interior burst damage.
+
 - New ordinary vehicle direct-fire and grenade weapons from Catalog from Hell
   (pp. 6, 17–20, 22–23, 29; `#27` Pack V2): military tagging (`military` flag
   and list label) on the heavy recoilless rifle, super rocket, automatic
