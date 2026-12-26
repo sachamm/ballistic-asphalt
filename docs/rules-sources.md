@@ -9488,6 +9488,34 @@ Tests: `tests/bus-designer.test.mjs`, `tests/bus-construction.test.mjs`, `tests/
   side door (pp. 63, 91). No vehicle has these yet.
 - Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
+## Long counters: maneuvers by the front inch, and fire from people on foot, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 18, 59 and 64.
+
+**Maneuvers.** Page 18 has ten-wheelers, buses and tractors maneuver as cars do, with the maneuver pictures taken to
+show the front inch of the long vehicle. `byFrontInch` in `module/rules/geometry.mjs` does that: a one-inch counter
+is laid over the front inch, moved as a car is, and the long counter is put back with its front inch there. Bends,
+drifts, swerves, pivots, controlled skids, the bootlegger and the T-stop all go through it. Until now a long counter
+turned about the back corner of the whole counter, which swung its nose far wider than the page shows. A counter of
+one inch or less moves exactly as before.
+
+**People on foot and tripod weapons.** A hand weapon or a tripod weapon fired at a long vehicle now uses the same six
+places and arcs as fire from a vehicle (pp. 59, 64): the firer may name the back half of a side, a place they cannot
+see is refused, and a place seen from outside its arc takes -2. With no place named, the shot strikes the first place
+whose arc holds the firer. The sheet's personal facing list adds the two back halves when the world holds a long
+vehicle.
+
+**Readings recorded for Sacha.**
+
+147. *A long counter backing up also turns by its front inch.* The page speaks of maneuvers in general. The other
+     reading turns a reversing bus by its back inch.
+148. *Fishtails and crash-table results are unchanged for a long counter.* A fishtail already turns about a front
+     corner, which is a corner of the front inch too. Spins and rolls keep the counter's centre.
+149. *The back of a long counter follows its front inch rigidly.* A bus does not bend; articulated rigs wait for the
+     trailer work.
+150. *A person on foot is treated as a vehicle is when naming a half of a bus's side*: the same arcs, the same -2
+     outside the arc, and the same default place.
+
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
 Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.
