@@ -1398,7 +1398,7 @@ put where it met the object and the collision is resolved at once by the same ru
 A player's own move resolves it; no GM is needed. The GM's control stays for corrections. Tests:
 `tests/obstacle-crash.test.mjs`.
 
-**Our readings, for Sacha to confirm or change** (P1 to P8).
+**Our readings** (P1 to P8). Decided as written under Sacha's standing instruction of 2026-12-25 (build the recommendation for open details; raise only what is major).
 - P1. *The face met is the nearest one, and of faces as near as each other the one the vehicle is driving at.*
   Where two such faces meet, as at a corner, the one squarer to its travel counts.
 - P2. *Exactly 45 degrees is head-on.*
@@ -1428,7 +1428,39 @@ A player's own move resolves it; no GM is needed. The GM's control stays for cor
   begun, and a controlled skid is not carried on: the crash ended the move.
 - The crash's control roll uses the way the vehicle was travelling and the surface where it met the object. The
   scene's edges are checked only along the ground the vehicle actually covered.
-- A vehicle in the air is not covered yet: see "Hitting things while falling or jumping".
+- A vehicle in the air is covered by the next section.
+- Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
+
+### The same in the air: falling, jumping and vaulting into a fixed object, December 25, 2026 (Issue #22)
+
+Sacha's instruction was to get fixed objects working on the ground first and then apply the same to vehicles in the
+air. A vehicle that is falling, jumping or vaulting meets a fixed object when its counter reaches the outline while
+its height is between the object's saved bottom and top (see "Hitting things while falling or jumping"). When that
+happens the game now resolves the crash exactly as on the ground: the counter is placed where it first touches, the
+45 degree rule picks head-on or scrape, and the ordinary fixed-object collision is applied. What happens to the
+flight afterwards is unchanged (Sacha's ruling of 2026-12-25 on hits in the air): a fall lands when and as it would
+have, a jump covers ground in proportion to the speed left, and a stopped vehicle comes straight down where it is.
+
+**Our readings** (A1 to A5). Decided as written under Sacha's standing instruction of 2026-12-25 (build the recommendation for open details; raise only what is major).
+- A1. *A scrape in the air slides as on the ground*: a falling or jumping vehicle under control that scrapes a face
+  that holds is turned along it and covers the rest of that move beside it. What the slide meets is judged by the
+  vehicle's height as the fall or jump goes on.
+- A2. *A vehicle already tumbling out of control (a vault, a roll, or any crash result or special maneuver stage
+  carried through the air) is not turned along a face.* Its crash is resolved and its move ends at the object.
+- A3. *The impact uses the vehicle's speed over the ground*, as for any hit in the air; the height of the hit adds
+  nothing.
+- A4. *An object with no saved height is still the GM's to decide*, as before: the game cannot tell whether it is
+  hit.
+- A5. *A vehicle that comes down inside an object's outline* (it was passing over a low wall when it dropped to the
+  wall's height) is judged against the outline's nearest face, like any other contact.
+
+**Limits.**
+- Flights with no known height (a jump or vault saved before its arc was kept) still only name what they cross.
+- Coming straight down onto an object at the landing is reported at the landing, as before.
+- Sacha's instruction of 2026-12-25 is to prefer what the game can work out over leaving it to the GM. Two ground
+  cases still go to the GM and are to be automated next: a slide another vehicle or the object's own outline
+  blocks, and an obstacle reached after control was lost in the maneuver itself.
+- The rest of a vault after a hit is the GM's to decide, as before.
 - Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
 ### Collisions with a long counter, and running small vehicles over, December 25, 2026 (Issue #22)
@@ -1457,7 +1489,7 @@ when a die will decide. Tests: `tests/long-counter-collisions.test.mjs`.
 
 No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
 
-**Our readings, for Sacha to confirm or change** (L1 to L12).
+**Our readings** (L1 to L12). Decided as written under Sacha's standing instruction of 2026-12-25 (build the recommendation for open details; raise only what is major).
 - L1. *The half of a long side that is struck is the one the point of contact lies on.* The pages give the ten
   places and send collisions to the car rules; they do not say which half a collision strikes.
 - L2. *Contact exactly at the middle of the side counts as the front half.* The GM may name the other.
@@ -1659,8 +1691,8 @@ out the collision, and the fixed-obstacle collision command resolves it:
   the same way for ditch walls. It is not a ruling by Sacha on barriers.
 - The control hazard is the usual one for the collision: one level per 10 mph
   of speed lost in a Head-On, or per 10 mph of Swipe-Speed, at least D1.
-- A move that reaches a barrier stops there for the collision tools, as at a
-  fixed obstacle. Continued contact is not a new collision.
+- A move that reaches a barrier is resolved by the game, as at a fixed obstacle
+  (see "A move that drives into a fixed object"). Continued contact is not a new collision.
 - Grenade blasts leave a crash barrier alone (it has no DP).
 - The same collision command resolves a plain fixed obstacle (needs its DM,
   loses DP), an arena wall (#290: keeps its DP, reports a breach) and a crash
@@ -2042,9 +2074,10 @@ replaces the earlier rule that a vehicle in the air passes over everything.
   control. A vehicle on the ground passes under a falling or jumping one
   until that one is down to its height. Landing on a vehicle is reported for the GM to
   resolve the same way.
-- A wall, obstacle or rubble at its height is reported, and the GM places the
-  counter at contact and uses the collision tools. Whatever lies beyond it on
-  that move is reported and not applied.
+- A fixed obstacle at its height is resolved by the game since Issue #22 (see
+  "The same in the air"). Where the game cannot, it is reported, and the GM places the
+  counter at contact and uses the collision tools; whatever lies beyond it on
+  that move is then reported and not applied.
 - What the path clears is not hit.
 - Driving over an edge Wall divides that move: up to the drop it is on the
   ground, and from there it is falling from the edge's height.
