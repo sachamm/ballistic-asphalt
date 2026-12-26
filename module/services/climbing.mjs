@@ -83,7 +83,7 @@ export async function climb(person,payload,state,user,{climbables,blocker,...dep
     state.movementStarted=true;await saveEncounter(state);
     return `${summary}. ${rest}`;
   }
-  return `${await queueFall(person,damage,summary,state,jump?"a jump down":"a fall while climbing",deps)}. ${rest}`;
+  return `${await queueFall(person,damage,summary,state,jump?"a jump down":"a fall while climbing",{...deps,movement:true})}. ${rest}`;
 }
 
 // The climb of someone on foot part of the way up, or null.

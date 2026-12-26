@@ -24,8 +24,9 @@ export async function rollFall(feet,{roll,rollReport}) {
 /**
  * Queues a fall's injury in one save of the encounter, so it can't apply twice, and applies it now unless another hit is
  * unfinished. The person's own record is already written. `summary` is the report so far; the full one is returned.
+ * `movement` marks the phase's movement as started, for a fall that came of moving.
  */
-export async function queueFall(person,damage,summary,state,cause,{ensureHitStore,headStarted,saveEncounter,encounter,resolveQueueHead,clearHitRecords}) {
+export async function queueFall(person,damage,summary,state,cause,{ensureHitStore,headStarted,saveEncounter,encounter,resolveQueueHead,clearHitRecords,movement=false}) {
   const reports=[summary],id=foundry.utils.randomID(),hit={actorUuid:person.uuid,amount:damage,dice:[],collision:true,cause,climbFall:id};
   let saving=false,saved=false;
   try {
@@ -33,7 +34,7 @@ export async function queueFall(person,damage,summary,state,cause,{ensureHitStor
     // Ahead of the queue, unless its first hit has started: that hit's key must not change, so this waits for phase end.
     const waits=headStarted(state,pendingHitKey);
     if(waits)state.pending.push(hit);else state.pending.unshift(hit);
-    state.movementStarted=true;
+    if(movement)state.movementStarted=true;
     saving=true;await saveEncounter(state);saved=true;
     if(waits)return `${summary}; another hit is unfinished, so this one applies at phase end`;
     await resolveQueueHead(state,reports);
@@ -51,14 +52,14 @@ export async function queueFall(person,damage,summary,state,cause,{ensureHitStor
 }
 
 /**
- * The scene edge a step goes over toward its drop side, or null: {id, feet}. The middle of the square decides, and the
+ * The scene edge a step goes over toward its drop side, or null: {feet}. The middle of the square decides, and the
  * tallest counts where several are crossed. An edge Wall that can't be read is told to the GM and skipped.
  */
 export function steppedEdge(token,from,to,scale) {
   const {edges,unusable}=levelEdges(token,scale);
   for(const {id,reason} of unusable)gmNotice(`${token.name??token.actor?.name}: edge Wall ${id} is not used: ${reason}`);
   const over=edges.filter(edge=>edgeCrossing(edge,from,to)===1).sort((first,second)=>second.height-first.height)[0];
-  return over?{id:over.id,feet:over.height*FEET_PER_INCH}:null;
+  return over?{feet:over.height*FEET_PER_INCH}:null;
 }
 /** Lowers a counter to the ground its person fell to, as for a vehicle, and says so. A counter that stays up is the GM's to set. */
 export async function lowerFallen(token,feet) {

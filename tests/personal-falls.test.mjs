@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {encounter,execute} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,owner,phases,gmNotices} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,owner,phases,gmNotices,RegionDocument} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 let rolled;
@@ -28,18 +28,25 @@ test("a step over an edge is a fall by its height: prone, lower and done moving"
   await assert.rejects(step(f,0,1));await phases(1);assert.equal(f.p.system.health.value,2,"applied once");
 });
 
-test("a step along an edge, up over it from below, or above it on a climb is no fall",async()=>{
+test("a step along an edge or up over it from below is no fall",async()=>{
   canvas.scene=scene;const f=person("Walker");await command("start");edge(425,1);rolls(1);
   assert.doesNotMatch(await step(f,1,0),/falls/);
   resetGameplay();canvas.scene=scene;const g=person("Climber up",400,425);await command("start");edge(425,1);rolls(1);
   assert.doesNotMatch(await step(g,0,-1),/falls/);assert.deepEqual([g.p.system.health.value,rolled],[3,[]]);
 });
 
+test("a step at the top of a climb ignores the ground's edges",async()=>{
+  canvas.scene=scene;const f=person("Lookout");await command("start");edge(425,1);rolls(1);aloft(f,30);
+  const tower=new RegionDocument();tower.id=tower.name="Tower";
+  Object.assign(tower.source,{_id:"Tower",name:"Tower",shapes:[{type:"rectangle",x:300,y:300,width:300,height:300,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"climb",climb:"building3",climbFeet:30}}}});scene.regions.push(tower);
+  assert.doesNotMatch(await step(f,0,1),/falls/);assert.deepEqual([rolled,f.p.system.health.value,f.p.system.pedestrian.prone??false],[[],3,false]);
+});
+
 test("an edge fall that can't move the counter changes nothing, and one that can't save its hit tells the GM the amount",async()=>{
   canvas.scene=scene;const f=person("Walker");await command("start");edge(425,1);rolls(1);
   const update=f.foot.update;f.foot.update=async()=>undefined;
   await assert.rejects(step(f,0,1));assert.deepEqual([f.p.system.pedestrian.prone??false,f.p.system.health.value,encounter().pending.length],[false,3,0]);f.foot.update=update;
-  const settings=game.settings,set=settings.set;settings.set=function(scope,key,value){if(key==="encounter"&&value?.pending?.length)throw new Error("offline");return set.apply(this,arguments);};
+  const settings=game.settings,set=settings.set;settings.set=function(scope,key,value){if(key==="encounter")throw new Error("offline");return set.apply(this,arguments);};
   try{await assert.rejects(step(f,0,1),/falls 15 ft and lands prone; 1d6-2.*1 damage\. The fall is recorded, but the injury was not applied; the GM records it/);}finally{settings.set=set;}
   assert.deepEqual([f.p.system.pedestrian.prone,f.p.system.health.value],[true,3]);
 });
@@ -64,6 +71,7 @@ test("the GM's fall rolls the damage for a height, in an encounter and between t
   assert.match(await drop(f,30),/Faller falls 30 ft; 1d6 .*1 damage/);assert.deepEqual([f.p.system.health.value,f.p.system.pedestrian.prone??false],[2,false]);
   await command("start");aloft(f,15);assert.match(await drop(f,15),/falls 15 ft, from 15 of 30 ft up Tower, and lands prone; 1d6-2/);
   assert.deepEqual([f.p.system.health.value,f.p.system.pedestrian.prone,f.p.system.pedestrian.climb,encounter().pending.length],[1,true,null,0]);
+  assert.equal(encounter().movementStarted??false,false,"the GM's fall is nobody's movement");
   await assert.rejects(drop(f,15,owner),/Only the GM/);
   for(const feet of [0,-1,"",1501])await assert.rejects(drop(f,feet));
   const q=driver("Pilot"),car=vehicle("Car",q);q.system.onFoot=false;game.actors.push(q,car);

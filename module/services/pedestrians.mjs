@@ -154,7 +154,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   // injury is rolled before anything is written.
   const edge=up?null:steppedEdge(token,geometry.pose,preview,geometry.scale);let fall=null;
   if(edge) {
-    const read=()=>JSON.stringify([actor.system.pedestrian,actor.system.health,tokenPose(token).pose,collisionDeps().encounter()]),seen=read();
+    const read=()=>JSON.stringify([actor.system.pedestrian,actor.system.health,actor.system.medical,actor.system.onFoot,tokenPose(token).pose,collisionDeps().encounter()]),seen=read();
     fall=await rollFall(edge.feet,collisionDeps());
     if(read()!==seen)throw new Error("Something changed while this fall was rolled; nothing was applied. Try again.");
   }
@@ -174,13 +174,15 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   }
   const terrainNotes=[...(halved?[`${HALF_SPEED_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(ditchesLeft(from,to).length?[`climbed out of ${ditchesLeft(from,to).map(ditch=>ditch.name).join(", ")}`]:[]),...(bunker.length?[`entered the pedestrian bunker ${bunker.join(", ")}: safe, but out of the event until the GM changes their cover`]:[])];
   const above=up?[`${climbText(up)}, so nothing on the ground is checked, only fire, smoke and gas that reach that high`]:[];
-  const lowered=fall?await lowerFallen(token,edge.feet):"";
+  // The step and the fall are recorded, so the fall's injury comes first: nothing else that fails can lose it.
+  const lowered=fall?await lowerFallen(token,edge.feet):"";let fell="";
+  if(fall) {
+    const summary=`${actor.name}: steps over an edge, falls ${edge.feet} ft and lands prone; ${fall.text}`;
+    fell=fall.damage?await queueFall(actor,fall.damage,summary,state,"a fall",{...collisionDeps(),movement:true}):summary;
+  }
   const reports=[...terrainNotes,...notes,...above,...(lowered?[lowered]:[]),...await afterMove(actor,token,path,state)];
   state.movementStarted=true;await saveEncounter(state);
   const moved=rubble.length?`through rubble (${rubble.join(", ")}); no further movement this turn`:`${spent+0.25}/${allowance} this phase`;
-  if(fall) {
-    const summary=`${actor.name}: steps over an edge, falls ${edge.feet} ft and lands prone; ${fall.text}`,rest=`No further movement this turn.${reports.length?` ${reports.join("; ")}.`:""}`;
-    return `${fall.damage?await queueFall(actor,fall.damage,summary,state,"a fall",collisionDeps()):summary}. ${rest}`;
-  }
+  if(fall)return `${fell}. No further movement this turn.${reports.length?` ${reports.join("; ")}.`:""}`;
   return `${actor.name}: moved one quarter-inch square${rubble.length?" ":"; "}${moved}.${reports.length?` ${reports.join("; ")}.`:""}`;
 }
