@@ -10,6 +10,7 @@ import {counterSize,vehicleArc,wheelPositions} from "../module/rules/vehicles.mj
 import {TARGET_SIZES,TRUCK_TARGET_SIZES,targetSizeModifier} from "../module/rules/target-size.mjs";
 import {BACK_TURRET,CAB_TURRET_BLOCKED,TURRET_BLOCKED,bodyPlatformCapacity,turretBlockedEnd,turretBlockedMessage,vehiclePurchaseMounts} from "../module/rules/turrets.mjs";
 import {bodyHeightFeet} from "../module/rules/vehicle-heights.mjs";
+import {metalFactors} from "../module/rules/metal-finish.mjs";
 
 const offered=Object.keys(BODIES);
 for(const body of Object.keys(TRUCK_CABS))BODIES[body]=truckCabRow(body);
@@ -50,6 +51,8 @@ test("a bed's armor places follow its kind",()=>{
   // Metal on a bed weighs five times as much and is priced by the metal's own factor.
   const steel=truckBedSums({bed:"box",metal:{rear:2}},{factors:[1,1],metalCost:2.5});
   assert.equal(steel.armorWeight,140);assert.equal(steel.armorCost,150);
+  // Left to itself the helper prices metal as plain metal, never at nothing.
+  assert.equal(truckBedSums({bed:"box",metal:{rear:2}}).armorCost,2*30*metalFactors("plain")[0]);assert.ok(metalFactors("plain")[0]>0);
 });
 
 test("a truck's counter is 22.5 feet long, and its height is a ten-wheeler's",()=>{
@@ -198,7 +201,9 @@ test("cargo rides in the bed; an open bed may be stacked past its safe load",()=
 });
 
 test("weapons go on the cab's front and sides and on the bed's sides and back",()=>{
-  for(const mount of ["front","left","right"]){const built=truck({items:[weapon(mount)]});assert.deepEqual(built.errors,[],mount);assert.equal(built.usedSpaces,14);assert.equal(built.cargoUsed,0);}
+  // The cab's top and underbody take a weapon as any body's do (reading 182); they have no arc on the counter.
+  for(const mount of ["front","left","right","top","underbody"]){const built=truck({items:[weapon(mount)]});assert.deepEqual(built.errors,[],mount);assert.equal(built.usedSpaces,14);assert.equal(built.cargoUsed,0);}
+  for(const mount of ["top","underbody","topBack","underbodyBack"])assert.equal(vehicleArc({x:0,y:0,rotation:0},{x:0,y:-5},mount,"cabOverEngine"),false,mount);
   // A weapon on the bed takes the bed's space, with its extra magazine.
   for(const mount of ["leftBack","rightBack","rear","topBack","underbodyBack"]){const built=truck({items:[weapon(mount)]});assert.deepEqual(built.errors,[],mount);assert.equal(built.usedSpaces,12);assert.equal(built.cargoUsed,2);}
   assert.equal(truck({items:[weapon("rear",{ammunition:{max:10},magazines:[{id:"m1",ammunition:{max:10},rounds:[]}]})]}).cargoUsed,3);
@@ -248,7 +253,10 @@ test("a truck takes one turret on its cab and one on its bed, of up to four spac
   const open={bed:"open",armor:places(CAB_FACINGS,10)};
   assert.deepEqual(truck({...open,items:[turret(BACK_TURRET)]}).errors,["An open bed cannot carry a turret."]);
   assert.deepEqual(truck({bed:"",armor:places(CAB_FACINGS,10),items:[turret(BACK_TURRET)]}).errors,["A turret on the bed needs a load bed."]);
-  for(const body of TRUCK_BODIES){assert.equal(bodyPlatformCapacity(body),3);assert.deepEqual(vehiclePurchaseMounts(body),["front","rear","left","leftBack","right","rightBack","turret",BACK_TURRET]);}
+  // A weapon may be bought for the cab's back with an open bed or none (the list's default is no bed).
+  for(const body of TRUCK_BODIES){assert.equal(bodyPlatformCapacity(body),3);assert.deepEqual(vehiclePurchaseMounts(body,"box"),["front","rear","left","leftBack","right","rightBack","turret",BACK_TURRET]);
+    for(const bed of ["","open"])assert.deepEqual(vehiclePurchaseMounts(body,bed),["front","rear","left","leftBack","right","rightBack","cabBack","turret",BACK_TURRET]);}
+  assert.equal(vehiclePurchaseMounts("bus40").includes("cabBack"),false);assert.equal(vehiclePurchaseMounts("van").includes("cabBack"),false);
 });
 
 test("the cab's turret cannot fire back past a tall bed; the bed's turret fires all round",()=>{

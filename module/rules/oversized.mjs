@@ -11,6 +11,7 @@
 //   of 30 or 40 feet is armored in ten places (p. 64; module/rules/armor-locations.mjs).
 // These vehicles are not offered until their movement, combat, damage and crew rules work together.
 import {finite,choice} from "./validation.mjs";
+import {metalFactors} from "./metal-finish.mjs";
 import {BASE_FACINGS,BED_FACINGS,bodyFacings} from "./armor-locations.mjs";
 import {TRUCK_GAS_ENGINES,TRUCK_STEPS,TRUCK_TURBO_STEPS,gasEngine,isTruckEngine} from "./gasoline.mjs";
 
@@ -110,11 +111,12 @@ export function bedArmorPlaces(bed) {
   return bed==="open"?["underbodyBack"]:bed==="tipper"?BED_FACINGS.filter(place=>place!=="topBack"):[...BED_FACINGS];
 }
 // What a truck's bed adds to the designer's sums, and what is wrong with it. `armor` and `metal` are points by
-// place; `factors` the plastic type's price and weight factors and `metalCost` the metal's price factor.
+// place; `factors` the plastic type's price and weight factors and `metalCost` the metal's price factor (plain
+// metal's unless given).
 // - A bed has its own price and weight and no load of its own (p. 61).
 // - Its armor is $30 and 14 lb a point whatever the bed, in the cab's armor type (p. 61; reading 110).
 export const BED_WEAPONS_NOT_BUILT="Weapons on an open bed go in an armored box, which is not built yet.";
-export function truckBedSums({bed="",armor={},metal={}},{factors=[1,1],metalCost=0}={}) {
+export function truckBedSums({bed="",armor={},metal={}},{factors=[1,1],metalCost=metalFactors("plain")[0]}={}) {
   const errors=[],none={cost:0,weight:0,spaces:0,armorCost:0,armorWeight:0,errors};
   // Every place is checked as a count first, the ones this bed cannot armor included.
   points(armor,BED_FACINGS,"Bed armor");points(metal,BED_FACINGS,"Bed metal armor");

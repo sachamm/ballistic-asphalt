@@ -10674,8 +10674,9 @@ recommendation on edge cases.*
      turret on the bed. A weapon in the bed's turret rides in the turret, and its extra magazines are in the bed.
      What is fixed to the bed must fit in the bed. A place on the bed takes up to a third of the bed's spaces, as a
      place on the cab takes a third of the cab's (reading 122).
-182. *A bed may mount weapons on its top and underbody too*, as any body may. The page names the sides and the
-     back, and rules out only the front.
+182. *A cab and a bed may each mount weapons on their top and underbody too*, as any body may and as reading 123
+     has for a bus. The page names a cab's front and sides and a bed's sides and back, and rules out only a
+     cab's back and a bed's front. A weapon on a top or an underbody has no arc on the counter, as on any vehicle.
 183. *The cab turret's blind area is the cab's own back arc*: the quarter behind the cab's middle.
 184. *A turret is four spaces at most.* Page 62 puts no limit on the size of a bed's one turret; page 82's table
      has four spaces as the largest turret made, for cabs and beds alike.

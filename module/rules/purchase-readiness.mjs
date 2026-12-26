@@ -48,7 +48,7 @@ function stockChecks({part,quote,items,system,mechanic,tools,designFor}) {
 function weaponChecks({preset,mount,items,system,allowed}) {
   const part=structuredClone(requireAllowedPreset(PRESETS[choice(preset,Object.keys(PRESETS),"weapon preset")],allowed));
   if(part.type!=="weapon")refuse("Choose a supported weapon preset for campaign installation.");
-  part.system.mount=choice(mount,vehiclePurchaseMounts(system.design?.body),"weapon mount");part.system.location="equipment";
+  part.system.mount=choice(mount,vehiclePurchaseMounts(system.design?.body,system.design?.bed),"weapon mount");part.system.location="equipment";
   const original=system.originalWeapons?.recorded?system.originalWeapons:weaponPlan(items,{legacy:true});
   return {part,quote:weaponPurchaseQuote(part,original,items)};
 }

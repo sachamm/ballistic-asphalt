@@ -29,7 +29,8 @@ export function turretBlockedEnd(items,design,mount) {
   return high==="turret"?"front":"rear";
 }
 // Where a bought weapon may go: the body's own mounts, and the back turret on a bus.
-export const vehiclePurchaseMounts=body=>[...purchaseMounts(body),...(isBusBody(body)||isTruckCab(body)?[BACK_TURRET]:[])];
+// A truck's cab also takes a weapon on its back when no tall bed stands behind it (`bed` is the design's bed).
+export const vehiclePurchaseMounts=(body,bed="")=>[...purchaseMounts(body).filter(mount=>mount!=="turret"),...(isTruckCab(body)&&!tallBed(bed)?["cabBack"]:[]),"turret",...(isBusBody(body)||isTruckCab(body)?[BACK_TURRET]:[])];
 // The armor a shot aimed at a turret must pass: the top, and on a long body the half of the top the turret sits on.
 export const turretFace=(body,place)=>place===BACK_TURRET&&isLongBody(body)?"topBack":"top";
 export const installedTurrets=items=>items.filter(item=>item.system.kind==="turret"&&item.system.location!=="cargo");
