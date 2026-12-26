@@ -58,6 +58,7 @@ export function outstandingRecovery(state) {
     state.pending?.length&&{reason:"Resolve pending phase damage before ending the encounter.",remedy:"Resolve damage & next phase applies the queued damage."},
     state.grenades?.length&&{reason:"Resolve active grenade flights and timers before ending the encounter.",remedy:"Grenade flights and timers resolve as phases advance."},
     // Reported, never blocking.
+    Array.isArray(state.explosives)&&state.explosives.length&&{reason:`${state.explosives.length} emplaced explosive${state.explosives.length===1?"":"s"} remain${state.explosives.length===1?"s":""} active and carry over to the next encounter on the same scene.`,remedy:"Trigger or let timers expire, or resolve them between encounters.",blocks:false},
     Array.isArray(state.reconcile)&&state.reconcile.length&&{reason:`${state.reconcile.length} interrupted hit step${state.reconcile.length===1?"":"s"} still to reconcile.`,remedy:"Acknowledge each on a record sheet once reconciled.",blocks:false}
   ].filter(Boolean);
 }

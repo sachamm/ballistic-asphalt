@@ -164,7 +164,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | One-shot dischargers: flame, burning oil, fragments, ice, oil, paint, point defense, smoke, tear gas | New | One per 1/2" of a side; lost on a roll when that side is hit | Part (all nine are entered; none on a sidecar or a corner mount) | 85 |
 | Ejection seat; hang glider; parachute option | New | Airborne people | No | 85–86 |
 | Heavy-duty shock absorbers | New | One less difficulty for road hazards when on every tire | Yes | 86 |
-| Laser-triggered web | New | Reaction fire before guided rockets arrive | Part: armor locations, fixed fire and screens. External attachments remain | 86 |
+| Laser-triggered web | New | Reaction fire before guided rockets arrive | Part: armor and external locations, fixed fire and screens. Special responses, split salvos and nonweapon connections remain | 86 |
 | Cargo safe, two small safes, two armored coolers | New | Armored container for cargo | Part: the two coolers and the two small safes, as fireproof boxes; contents are not recorded; the cargo safe waits for large vehicles (#28) | 85–86 |
 | Active suspension, anti-lock brakes, portable shop, spoiler, airdam, both searchlights | Same | – | Yes | 87, 90–92 |
 | One-hit radar-hiding coat | New | Radar rules; one extra DP over a side | No | 87 |
@@ -206,8 +206,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Folding stock | New | Changes size and accuracy, one firing action to switch | Yes | 46 |
 | Laser scope for hand weapons | New | Attachment with a to-hit bonus; sustained fire without shooting | Yes (includes personal laser guidance for MPRL, PMML and rocket tripods) | 46 |
 | Infrared goggles | New | Infrared sight rules | Yes | 46 |
-| Adhesive timed mine | New | Long delay, attaches to one facing, direct damage to it | No | 46–47 |
-| Plastic explosive, whole or divided; shaped form; detonators; wired trigger | New | Blast-point explosions (shared with ramming bombs, p. 89) | No | 47 |
+| Adhesive timed mine | New | Long delay, attaches to one facing, direct damage to it | Yes | 46–47 |
+| Plastic explosive, whole or divided; shaped form; detonators; wired trigger | New | Blast-point explosions (shared with ramming bombs, p. 89) | Yes | 47 |
 | Portable searchlight | New | Searchlight rules exist; needs a hand-held mount with its own charge | Yes | 47 |
 | Riot shield | New | Shield that takes hits on a roll, front only | Yes | 47 |
 | Tinted goggles | New | Protection after one turn of glare | Yes | 47 |

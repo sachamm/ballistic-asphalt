@@ -468,6 +468,7 @@ export const PERSONAL_ENTRIES=[
   }},
   {publication:"compendium-2e-1990",page:46,rows:{
     irGoggles:[750,1,1],
+    limpetMine:[60,1,1],
     lightPistolHollowPoint:[75,1,1,8,"1",8,2],
     heavyPistolHollowPoint:[100,1,1,7,"2",8,2],
     smgHollowPoint:[250,2,1,6,"1d6",10,24],
@@ -480,7 +481,12 @@ export const PERSONAL_ENTRIES=[
     fieldRadio:[500,3,1],
     tintedGoggles:[20,0,1],
     riotShield:[750,3,7],
-    portableSearchlight:[100,2,1]
+    portableSearchlight:[100,2,1],
+    plastique:[3000,1,1],
+    shapedPlastique:[4500,1,1],
+    detonator:[50,0,1],
+    plunger:[100,1,1],
+    contactWire:[25,1,1]
   }},
   {publication:"compendium-2e-1990",page:48,rows:{
     portableRocketLauncher:[800,6,1,9,"2d6",4,50],

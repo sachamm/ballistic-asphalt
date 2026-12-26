@@ -12051,7 +12051,7 @@ and guided rockets is worked out exactly as before.
 
 Tests: `tests/laser-guidance.test.mjs`.
 
-## Laser response sensors on armor (issue #27, December 26, 2026)
+## Laser response sensors (issue #27, December 26, 2026)
 
 The 1990 Compendium image on p. 86 gives a price of $100 per sensor and
 no weight or space. The sensor covers one location. A direct laser strike
@@ -12073,8 +12073,20 @@ the response before rockets can follow the beam. Direct fire has no aim.
   When the line closes, discard only the rockets following that beam,
   including any burst hits on bystanders. The rounds are still spent. The phase report
   supersedes the initial attack rolls.
-- External sensors, turret and special aimed responses, additional beam
-  sweeps of a split salvo and nonweapon connections remain separate.
+- Page 86 also allows a sensor on one external part. We treat the first
+  part the beam strikes as the direct hit. Damage passing through a guard
+  or pod does not signal a second sensor behind it. A damaging beam uses
+  the recorded interception. A designator checks the same obstacles
+  without spending armor or damaging a tire. A whole-cycle shot that
+  lands on a sidecar does not signal the cycle.
+- Choose a wheelguard, hub, pod, turret, searchlight, rack, earth station,
+  solar panel or armored face of a carrier or bed box. We track separate
+  items by their installed IDs. A turret uses its roof armor. An armored
+  pod loses its sensor with its last armor point. An unarmored pod keeps
+  the sensor while attached. A destroyed or ejected part takes its sensor
+  with it. Replacing a part does not transfer its wiring.
+- Turret and special weapon responses, additional beam sweeps of a split
+  salvo and nonweapon connections remain separate.
   The GM resolves ambiguous counters or interrupted responses.
 
 See tests/laser-web.test.mjs and tests/catalogue-round-trip.test.mjs.
@@ -15267,6 +15279,43 @@ are complete. Boat Wars-exclusive material stays blocked on `#24`.
   on Crash Table 5, reflecting their matching counter size and light displacement.
 - *High-velocity + armor-piercing torpedo cost (pp. 78, 80):* both multipliers apply to base torpedo cost before
   flat homing (+$350) and wire-guidance (+$200) surcharges.
+
+## Personal explosives: limpet mine, plastique, detonators, plunger and contact wire (Compendium, second edition, 1990, pp. 46–47, 89–90; issue #27)
+
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the scanned page images
+(`047.png`, `048.png`, `090.png`, `091.png`).
+
+- **Limpet mine (`limpetMine`, pp. 46–47).** $60, 1 GE, 1 DP (`kind: "personalLimpetMine"`). Can be thrown like a
+  standard explosive grenade (`throwGrenade` / `setGrenadeTimer`, 1–5 s timer, `fragmentation` payload, does not stick
+  when thrown). When emplaced by hand (`emplaceExplosive`, within 1/2" of a ground point or vehicle facing, timer
+  1–900 s / up to 15 minutes), it rides with an attached vehicle and detonates at timer expiry for standard explosive
+  grenade damage (`1d6` fragmentation in a 2" burst radius, including fixed obstacles) plus `1d6+1` directly to the
+  attached vehicle's armor facing below it—or directly to the weapon (`damageDirectWeapon`) when placed on a weapon
+  port. When emplaced on the ground without a vehicle target, only the standard fragmentation burst applies (no extra
+  `1d6+1` against surrounding obstacles).
+- **Plastique (`plastique`, p. 47) and shaped plastique (`shapedPlastique`, p. 47).** $3,000 per brick ($4,500 shaped,
+  1.5×), 1 GE carried on foot, 5 lb and 0.1 space (10 bricks/space) as cargo. Inert unless electronically triggered by
+  a detonator. Sold only in full bricks (2 Blast Points); `cutPlastique` cuts a full brick into 2 halves (1 BP,
+  0.5 GE each) or 4 quarters (0.5 BP, 0.25 GE each), or a half into 2 quarters, between encounters. Structural damage
+  and per-quarter-inch wall breaching from Blast Point explosions against fixed obstacles and buildings (p. 90) are
+  left to GM adjudication. Live emplaced charges are reported at encounter end and carried across encounters (paused
+  while an encounter runs on a different scene, resuming with their remaining timer phases when play returns to their
+  scene).
+- **Blast Points scaling (pp. 89–90).** Unshaped blast radius is `2 × BP` inches rounded to the nearest 1/4" (halved
+  for shaped plastique). Dice by distance are `ceil(4 × BP / 2^band)` d6, where `band = 0` for `<= 1/4"`, `1` for
+  `<= 1/2"`, `2` for `<= 1"`, and `+1` per further doubling of distance (matching the printed p. 89–90 1-BP example:
+  4d within 1/4", 2d within 1/2", 1d out to 2"). Standard plastique inflicts full damage to pedestrians and half
+  (`floor`) to tires and vehicular components/armor; shaped plastique inflicts `floor(1.5 × rolled)` within its halved
+  radius and full `1.5×` damage directly to an attached vehicle facing or weapon port using limpet-mine rules.
+- **Detonator (`detonator`, p. 47), plunger (`plunger`, p. 47) and contact wire (`contactWire`, p. 47).** Detonators
+  cost $50 (0 GE, 0 weight/space); one is consumed per emplaced plastique charge, with either a timer (1–86,400 s /
+  up to 24 hours) or a wired trigger. Contact wire costs $25 and 1 GE per 20" coil; wiring a charge consumes the
+  chosen wire length in inches from carried coils. A carried plunger ($100, 1 GE) triggers an emplaced wired charge
+  within its wire length immediately (`triggerPlunger`, no roll).
+
+Pure rules: `module/rules/personal-explosives.mjs`.
+Services: `module/services/personal-explosives.mjs`, `module/services/gameplay.mjs`.
+Tests: `tests/personal-explosives.test.mjs`.
 
 ## Hovercraft pure rules and integration (Compendium, second edition, 1990, pp. 12, 19–23, 29, 41, 69–71; issue #28, Track C)
 
