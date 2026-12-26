@@ -159,3 +159,15 @@ test("a sideways stop hits at the speed left where it struck, a bootlegger at 15
     assert.match(report,/hits Walker/,kind);assert.match(report,expected,kind);
   }
 });
+test("a ram roll below zero counts as none: the hazard and the blades' 2 still apply",async()=>{
+  const f=await meeting({speed:5,y:4.875,presets:["bodyBlades"]}),before=f.car.system.handling;
+  f.car.system.speed=10;const [report]=await withDice([-1],()=>f.go());
+  assert.match(report,/2 damage to Walker, 0 to the vehicle; D3 hazard/);assert.equal(f.ped.system.health.value,28);assert.notEqual(f.car.system.handling,before);
+});
+test("impact armor halves the damage; the GM's facing sets the type",async()=>{
+  const plain=await meeting();await withDice([20],()=>plain.go());const full=30-plain.ped.system.health.value;
+  resetGameplay();const f=await meeting();f.ped.system.bodyArmorType="impact";await withDice([20],()=>f.go());
+  const taken=30-f.ped.system.health.value+6-f.ped.system.bodyArmor.value;assert.ok(taken>0&&taken<=Math.ceil(full/2),`${taken} of ${full}`);
+  resetGameplay();const g=await meeting({y:4.9}),pick=sideA=>collisionPreview(g.car,{tokenUuid:g.source.uuid,targetUuid:g.walker.uuid,type:"auto",sideA}).text;
+  assert.match(pick("right"),/sideswipe on the right/);assert.match(pick("front"),/t-bone on the front/);
+});

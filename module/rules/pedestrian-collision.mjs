@@ -20,6 +20,11 @@ export const BRUSHCUTTER_BONUS=2;
 export const PEDESTRIAN_COLLISION_TYPES=["t-bone","sideswipe"];
 
 const FACE_TURN={front:0,right:90,rear:180,left:270};
+/** The type a face gives: rammed when it faces within 45 degrees of the direction of travel, else brushed. */
+export function pedestrianImpactType(vehicle,face,travelHeading) {
+  const off=Math.abs(normalizeAngle(vehicle.pose.rotation+FACE_TURN[face]-travelHeading+180)-180);
+  return off<=45+1e-6?"t-bone":"sideswipe";
+}
 /**
  * The vehicle's face that struck, and the collision type. A face within 45 degrees of the direction of travel rammed
  * the person (a T-bone: the vehicle's own speed); any other face brushed them (a sideswipe).
@@ -28,8 +33,7 @@ export function pedestrianImpact(vehicle,person,travelHeading) {
   const contact=obbContact(vehicle,person);
   if(!contact.contact)return null;
   const face=classifyImpactFace(vehicle,contact.contactPoint,contact.normal);
-  const off=Math.abs(normalizeAngle(vehicle.pose.rotation+FACE_TURN[face]-travelHeading+180)-180);
-  return {face,type:off<=45+1e-6?"t-bone":"sideswipe"};
+  return {face,type:pedestrianImpactType(vehicle,face,travelHeading)};
 }
 
 /** The collision speed: a sideswipe counts a quarter of it, rounded up to 5 mph (p. 21). */

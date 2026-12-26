@@ -3689,7 +3689,7 @@ async function resolveCrash(actor,payload,state,user) {
   // and the GM resolves anyone it lands on.
   if(!flying&&crash.kind==="roll") {
     const met=pedestriansMet(actor,token,sampleMovementPath(path),state);road.push(...met.notes);
-    for(const event of met.events.sort((first,second)=>first.index-second.index))road.push(...await strikePedestrian(actor,token,event,state,{speed:dropSpeed,heading:crash.travelHeading,hazard:false}));
+    for(const event of met.events)road.push(...await strikePedestrian(actor,token,event,state,{speed:dropSpeed,heading:crash.travelHeading,hazard:false}));
   }
   if(!flying&&crash.kind==="vault"&&landed)road.push(...pedestriansMet(actor,token,[path.at(-1)],state,true).notes);
   // A roll or vault resolves no zone events, but what it began on still counts as met this phase.

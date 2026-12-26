@@ -6,7 +6,7 @@ import {firstContact} from "../rules/terrain-scene.mjs";
 import {counterCorners,overlaps} from "../rules/geometry.mjs";
 import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
 import {assertContactCapacity,findContact,markContactApplied,recordContact} from "../rules/collision-contact.mjs";
-import {pedestrianCollision,pedestrianImpact,PEDESTRIAN_HAZARD} from "../rules/pedestrian-collision.mjs";
+import {pedestrianCollision,pedestrianImpact,pedestrianImpactType,PEDESTRIAN_HAZARD} from "../rules/pedestrian-collision.mjs";
 import {ramFormula} from "../rules/collision-preview.mjs";
 import {collisionMass} from "../rules/trip-mass.mjs";
 import {frameDamage} from "../rules/body-options.mjs";
@@ -47,6 +47,7 @@ export function pedestriansOnPath(actor,token,samples,people,state,{tokenPose,ar
     else if(COVERED.includes(person.actor.system.pedestrian?.cover))notes.push(`${who}: the path crosses a pedestrian in cover; not applied. If the vehicle reaches them, ${RESOLVE}`);
     else events.push({pedestrian:person,index:contact.index,pose:contact.pose,order});
   }
+  events.sort((first,second)=>first.index-second.index);
   return {events,notes};
 }
 
@@ -60,7 +61,7 @@ export function planPedestrianHit(actor,token,person,state,{pose,heading,speed,t
   const impact=pedestrianImpact(shape,box,heading);
   if(!impact)throw new Error("Position the counters at actual contact before resolving a collision.");
   assertContactCapacity(state.collisionContacts,actor.uuid,person.actor.uuid);
-  const face=side===null?impact.face:choice(side,FACINGS,"First collision facing"),kind=type??impact.type;
+  const face=side===null?impact.face:choice(side,FACINGS,"First collision facing"),kind=type??(face in {front:1,right:1,rear:1,left:1}?pedestrianImpactType(shape,face,heading):impact.type);
   const items=actor.items.contents,mass=collisionMass(actor.system,()=>designFor(actor).weight),blade=bladeKind(actor);
   // A passing strike already made this phase used the blades on this person.
   const passed=(state.cycleBladePasses??[]).includes(`${state.id}:${state.turn}:${state.phase}:${actor.uuid}:${person.actor.uuid}`);
@@ -101,6 +102,7 @@ export async function hitPedestrian(actor,token,person,plan,state,{at=null,headi
   const extras=[spike&&`bumper spikes ${rollReport("1d6",spike)}, doubled`,input.ramplate&&"ramplate",input.blades&&`${bladeName} +2`,input.brushcutter&&"brushcutter +2"].filter(Boolean);
   const summary=`${actor.name} hits ${name}: ${input.type} on the ${face} at ${result.speed} mph, ${rollReport(formula,ram)}${extras.length?`; ${extras.join("; ")}`:""}; ${result.personDamage} damage to ${name}, ${ownDamage} to the vehicle${hazard?`; D${PEDESTRIAN_HAZARD} hazard`:""}${excess}`;
   let saving=false,saved=false;
+  const earlier={contacts:state.collisionContacts,pending:[...state.pending]};
   const reports=[summary];
   try {
     if(hits.length)await deps.ensureHitStore();
@@ -109,13 +111,15 @@ export async function hitPedestrian(actor,token,person,plan,state,{at=null,headi
     state.collisionContacts=markContactApplied(recordContact(state.collisionContacts,{actors:[actor.uuid,person.actor.uuid],tokens:[token.uuid,person.uuid],scene:token.parent.id,turn:state.turn,phase:state.phase}),actor.uuid,person.actor.uuid);
     if(waits)state.pending.push(...hits);else state.pending.unshift(...hits);
     saving=true;await deps.saveEncounter(state);saved=true;
-    if(waits){reports.push("another hit is unfinished, so this one applies at phase end");return reports;}
+    if(waits&&hits.length){reports.push("another hit is unfinished, so this one applies at phase end");return reports;}
     const note=await before?.();if(note)reports.push(note);
     for(const _ of hits)await deps.resolveQueueHead(state,reports,hit=>hit.actorUuid===actor.uuid?{onLoss}:{});
   } catch(error) {
     const outcome=saved?"landed":saving?savedOutcome(state,deps.encounter,actor,person):"absent",hit=`${actor.name}'s collision with ${name}`;
     const facts=`${rollReport(formula,ram)}; ${result.personDamage} damage to ${name}, ${ownDamage} to the vehicle`;
     if(outcome==="absent") {
+      // Nothing of it stays in memory for a later save.
+      state.collisionContacts=earlier.contacts;state.pending=earlier.pending;
       error.message=`${hit} could not be recorded (${error.message}); nothing of it was applied. Rolled ${facts}. The GM applies it by hand.`;
       error.publicMessage=`${hit} could not be recorded; nothing of it was applied. The GM has the reason.`;
     } else if(outcome==="unknown") {
