@@ -14,7 +14,7 @@ export function drivenVehicle(person,state) {
   if(!state?.active||!conscious(person.system)||representedOnFoot(person.system,state.participants?.includes(person.uuid)))return null;
   for(const uuid of state.participants??[]) {
     const vehicle=globalThis.foundry?.utils?.fromUuidSync?.(uuid);
-    if(vehicle?.type!=="vehicle"||vehicle.system.destroyed||controllerId(vehicle.system)!==person.id||game.actors.get(person.id)!==person)continue;
+    if(vehicle?.type!=="vehicle"||vehicle.system.destroyed||vehicle.system.guidance?.senderId||controllerId(vehicle.system)!==person.id||game.actors.get(person.id)!==person)continue;
     if(!person.system.seatedVehicle||person.system.seatedVehicle===uuid)return vehicle;
   }
   return null;

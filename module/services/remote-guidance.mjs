@@ -19,7 +19,8 @@ export function guidanceOperator(car,state) {
   if(!sender||sender.system.guidance?.senderId||sender===car||!vacant(car)||!endpoint(car,"guidanceReceiver")||!endpoint(sender,"guidanceSender"))return null;
   if(state.active&&(!state.participants.includes(sender.uuid)||!state.participants.includes(car.uuid)))return null;
   const id=car.system.guidance.operatorId;
-  return member(sender,id)?game.actors.get(id):null;
+  const person=member(sender,id)?game.actors.get(id):null;
+  return person?.type==="driver"&&(!person.system.seatedVehicle||person.system.seatedVehicle===sender.uuid)?person:null;
 }
 export function authorizeGuidance(car,user) {
   const sender=linkedSender(car);

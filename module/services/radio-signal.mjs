@@ -30,6 +30,7 @@ export async function radioSignal(person,payload,state,user,deps) {
   };
   ready();
   async function signal(key,point,feet=0) {
+    if(!Number.isFinite(point?.x)||!Number.isFinite(point?.y))throw new Error("Check the receiver position first.");
     const attempts=radioAttempts(state,key);
     const distance=Math.hypot(point.x-pose.x,point.y-pose.y,(feet-climbedFeet(source)-flightFeet(source))/FEET_PER_INCH);
     const {total}=await deps.roll("2d6");

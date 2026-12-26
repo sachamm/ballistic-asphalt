@@ -1771,7 +1771,7 @@ function recordSheet(Base) {
       if(document?.documentName!=="Actor"||this._rulesSupported===false)return null;
       let phaseEndWaiting=false;try{phaseEndWaiting=Boolean(state?.active)&&phaseEndInProgress(state);}catch{phaseEndWaiting=true;}
       const gm=game.user.isGM,snapshot=gm?null:this._sceneTargetState();
-      const view=phaseStatusContext({sheetId:this.id,state,record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm,phaseEndWaiting,driverOf:actor=>game.actors?.get(controllerId(actor.system)),...(gm?{}:{nameOf:actor=>participantLabel(actor,snapshot)})});
+      const view=phaseStatusContext({sheetId:this.id,state,record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm,phaseEndWaiting,driverOf:actor=>actor.system.guidance?.senderId?guidanceOperator(actor,state):game.actors?.get(controllerId(actor.system)),...(gm?{}:{nameOf:actor=>participantLabel(actor,snapshot)})});
       this._phaseStatusSignature=phaseStatusSignature(view);
       return view;
     }
@@ -2865,7 +2865,12 @@ function radioChoices(person,state) {
   const scene=operatorCounter(person,state,game.actors)?.getActiveTokens?.(false,true)?.find(t=>!state.scene||state.scene===t.parent.id)?.parent;
   if(!scene)return [];
   const choices=(state.explosives??[]).filter(c=>c.scene===scene.id&&c.trigger==="radio"&&c.actor===person.uuid)
-    .map(c=>({chargeId:c.id,label:c.name+" at "+c.position.x.toFixed(2)+", "+c.position.y.toFixed(2)}));
+    .map(c=>{
+      const target=scene.tokens.contents.find(t=>t.actor?.uuid===c.targetVehicleUuid&&t.actor);
+      const location=target?target.actor.name+" / "+c.side:
+        Number.isFinite(c.position?.x)&&Number.isFinite(c.position?.y)?c.position.x.toFixed(2)+", "+c.position.y.toFixed(2):"check placement";
+      return {chargeId:c.id,label:c.name+" at "+location};
+    });
   for(const token of scene.tokens.contents) {
     const car=token.actor;
     if(car?.type!=="vehicle"||!car.testUserPermission(game.user,"OWNER"))continue;

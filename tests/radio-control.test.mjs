@@ -85,15 +85,16 @@ test("a radio mine field needs no added detonator and spends the sender's action
   assert.equal(person.system.lastFired,saved.id+":"+saved.turn);
 });
 
-async function pair() {
+async function pair(weapon="gun") {
   const person=driver("Controller"),other=driver("Pilot"),sender=vehicle("Console",person),car=vehicle("Drone",other),target=vehicle("Target",other);
   car.system.crew=[];
   game.actors.push(person,other,sender,car,target);
   const consoleToken=token(sender,800,500,0),source=token(car,300,500,0),mark=token(target,300,200,0);
   await command("preset",sender,{preset:"guidanceSender"});
   await command("preset",car,{preset:"guidanceReceiver"});
-  await command("preset",car,{preset:"gun"});
+  await command("preset",car,{preset:weapon});
   const gun=car.items.at(-1);
+  if(weapon==="grenadeLauncher")await command("loadGrenadeLauncher",car,{itemId:gun.id,rounds:["fragmentation"]});
   for(const actor of [car,sender,target])await command("build",actor);
   person.system.seatedVehicle=sender.uuid;
   const base=car.system.handlingClass;
@@ -186,4 +187,64 @@ test("remote equipment meters charge exactly the hourly rates",async()=>{
     }
     assert.deepEqual([paid,remainder],[rate,0]);
   }
+});
+
+test("a remotely fired vehicle grenade launcher also takes the hit penalty",async()=>{
+  const {car,person,connect,gun}=await pair("grenadeLauncher");
+  const itemId=gun.id;
+  await connect();await command("start");
+  await command("fireGrenadeLauncher",car,{itemId,person:person.id,x:3.25,y:2});
+  assert.equal(saved.grenades.at(-1).modifiers.other,-3);
+});
+
+test("the GM-controlled link and fractional power meters reject owner edits",async()=>{
+  const {vehicleUpdateRefusal}=await import("../module/rules/record-locks.mjs");
+  const {car,connect}=await pair();
+  await connect();
+  for(const path of ["guidance.senderId","guidance.operatorId","guidanceMeter.remainder"]) {
+    assert.ok(vehicleUpdateRefusal(car,{["system."+path]:"forged"},owner));
+  }
+});
+
+test("a mine miss and skipped turn leave the field live",async()=>{
+  const {person,counter,send}=await operator(),p=driver("Pilot"),car=vehicle("Layer",p);
+  game.actors.push(p,car);const t=token(car,0,400,0);
+  await command("build",car);await command("preset",car,{preset:"remoteMine"});
+  const layer=car.items.find(i=>i.system.mineTrigger==="remote");
+  await command("start");await command("finishPedestrianMove",person);
+  await command("attack",car,{tokenUuid:t.uuid,itemId:layer.id,person:p.id});
+  const target={fieldId:scene.drawings[0].id,vehicleId:car.id};
+  counter.x=7500;
+  assert.match(await send(target),/Miss/);
+  await nextTurn(person);counter.x=200;
+  await assert.rejects(send(target),/full turn/);
+  assert.ok(!saved.detonatedMines?.length);
+  await nextTurn(person);
+  assert.match(await send(target),/radio roll/);
+  assert.equal(saved.detonatedMines.length,1);
+});
+
+test("an attached charge waits through phase ends and follows its vehicle for the signal",async()=>{
+  const {person,counter,send}=await operator(),p=driver("Pilot"),car=vehicle("Target",p);
+  game.actors.push(p,car);
+  counter.x=240;counter.y=270;
+  const target=token(car,240,200,0);
+  await command("setupPersonal",person,{preset:"shapedPlastique"});
+  const itemId=person.items.at(-1).id;
+  await command("setupPersonal",person,{preset:"radioDetonator"});
+  await command("start");await command("finishPedestrianMove",person);
+  await command("emplaceExplosive",person,{itemId,targetVehicleUuid:car.uuid,side:"rear",trigger:"radio"});
+  const chargeId=saved.explosives[0].id;
+  await command("next");await command("next");
+  assert.equal(saved.explosives[0].id,chargeId);
+  await nextTurn(person);
+  target.x+=7500;
+  const write=game.settings.set;
+  game.settings.set=async()=>undefined;
+  const before=person.system.lastFired;
+  try {await assert.rejects(send({chargeId}),/save/);}
+  finally {game.settings.set=write;}
+  assert.equal(person.system.lastFired,before);
+  assert.match(await send({chargeId}),/Miss/);
+  assert.equal(saved.explosives.length,1);
 });

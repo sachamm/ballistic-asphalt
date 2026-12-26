@@ -1661,7 +1661,7 @@ function movementOrderEntry(other,actor,state) {
   return {name:other.name,speed:movementSpeed(other),onFoot:other.type==="driver",remaining:movementLeft(other,state),...(other.type==="vehicle"?orderStanding(other,state):{})};
 }
 // What decides who chooses when to move at equal speeds (Classic p. 8).
-const orderStanding=(vehicle,state)=>({reflexes:driverReflexes(vehicle,game.actors.get(controllerId(vehicle.system)),state),held:movementHeld(vehicle.system,state)});
+const orderStanding=(vehicle,state)=>({reflexes:driverReflexes(vehicle,vehicle.system.guidance?.senderId?guidanceOperator(vehicle,state):game.actors.get(controllerId(vehicle.system)),state),held:movementHeld(vehicle.system,state)});
 const otherMovers=(actor,state)=>state.participants.map(uuid=>movementOrderEntry(foundry.utils.fromUuidSync(uuid),actor,state)).filter(Boolean);
 // Refuses a vehicle's forced movement (a crash, a special maneuver's next stage) out of turn. Read at one moment.
 function requireMovementOrder(actor,state) {
