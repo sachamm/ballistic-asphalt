@@ -384,3 +384,86 @@ test("CACR dual-blade loss, improved tail hazard absorption, maneuver foils and 
   assert.equal(craft.system.turnState.heli.altitudeChangedTurn, undefined);
   assert.equal(encounter().active, true);
 });
+
+test("pre-review P2 fixes: grasshopper single coasting, reverse-flight sign, pilot-out descent, warm-up cooldown, improved-tail dive, faulted gear speed", async () => {
+  // 1. Airborne grasshopper loses EXACTLY 5 mph (not 10 mph!) on engine-out autorotation.
+  const pilot = driver("Air Hopper Pilot");
+  pilot.system.campaign = {skills: [{key: "helicopterPilot", level: 0}]};
+  const hopper = vehicle("AirHopper", pilot);
+  game.actors.push(pilot, hopper);
+  hopper.system.design = {...hopper.system.design, body: "midsize", chassis: "heavy", plant: "heliMini", grasshopper: true, wheels: 4};
+  for (const face of ["front", "rear", "left", "right", "top", "underbody"]) {
+    hopper.system.armor[face] = {value: 5, max: 5, metal: 0, metalMax: 0};
+  }
+  await command("build", hopper, {});
+  await command("start", hopper, {});
+  await hopper.update({
+    "system.speed": 30,
+    "system.ignition.running": false,
+    "system.turnState.heli": {
+      airborne: true, altitude: 4, diveSpeed: 0, flightPhase: "airborne", warmedUp: true,
+      mainRotorDP: 5, mainRotorMaxDP: 5, tailRotorDP: 3, tailRotorMaxDP: 3,
+      rotorsDamaged: false, rotorsFailed: false, tailRotorLost: false,
+      skidDPs: [0, 0], pontoonDPs: [0, 0], onWater: false, pontoonSinkTurnsLeft: null,
+      gearState: "none", gearTurnsLeft: 0, bombBayState: "closed", bombBayTurnsLeft: 0,
+      winchCableDP: 10, dustingActive: false
+    }
+  });
+  queueRolls(2); // Crash Table 4 involuntaryDrift (-0.25" alt)
+  await advanceTurn(hopper);
+  assert.equal(hopper.system.speed, 25); // 30 - 5, NOT 20!
+  assert.equal(hopper.system.turnState.heli.altitude, 3.25); // 4 - 0.5 - 0.25
+
+  // 2. Reverse-flight engine-out autorotation preserves negative sign (-15 mph -> -10 mph, NOT +10 mph!).
+  await hopper.update({"system.speed": -15});
+  queueRolls(2);
+  await advanceTurn(hopper);
+  assert.equal(hopper.system.speed, -10);
+
+  // 3. Incapacitated pilot (driverOut) while engine running still slows and drops altitude uncontrolled.
+  await hopper.update({"system.ignition.running": true, "system.speed": 25});
+  await pilot.update({"system.health.value": 0});
+  queueRolls(2);
+  await advanceTurn(hopper);
+  assert.equal(hopper.system.speed, 20);
+  await pilot.update({"system.health.value": 3});
+
+  // 4. Landing + turning ignition off clears warmedUp so next takeoff runs full 3-turn warm-up again.
+  await command("end", hopper, {});
+  const {craft} = await makeHelicopter({
+    name: "TailDive",
+    pilotSkill: 1,
+    improvedTail: true,
+    retractableLandingGear: true
+  });
+  await craft.update({
+    "system.speed": 60,
+    "system.handling": -3, // at 70 mph after 1" dive, handling -3 - D1 = -4 -> control roll required!
+    "system.turnState.heli": {
+      airborne: true, altitude: 4, diveSpeed: 0, flightPhase: "airborne", warmedUp: true,
+      mainRotorDP: 5, mainRotorMaxDP: 5, tailRotorDP: 3, tailRotorMaxDP: 3,
+      rotorsDamaged: false, rotorsFailed: false, tailRotorLost: false,
+      skidDPs: [0, 0], pontoonDPs: [0, 0], onWater: false, pontoonSinkTurnsLeft: null,
+      gearState: "extended", gearTurnsLeft: 0, bombBayState: "closed", bombBayTurnsLeft: 0,
+      winchCableDP: 10, dustingActive: false
+    }
+  });
+
+  // 5. Dive at >= 60 mph with improvedTail MUST still roll the D1 maneuver check (improved tail is hazard-only!).
+  queueRolls(6);
+  const diveMsg = await command("heliAltitude", craft, {mode: "dive", amount: 1});
+  assert.match(diveMsg, /control 1d6=6/i);
+  assert.equal(queuedRolls.length, 0);
+
+  // 6. Landing then shutting off ignition clears warmedUp at turn end -> next takeoff requires 3-turn warm-up.
+  await advanceTurn(craft, hopper);
+  await craft.update({"system.speed": 5, "system.turnState.heli.altitude": 0.5, "system.turnState.heli.diveSpeed": 0});
+  await command("heliAltitude", craft, {mode: "land"});
+  assert.equal(craft.system.turnState.heli.airborne, false);
+  await craft.update({"system.ignition.running": false});
+  await advanceTurn(craft, hopper);
+  assert.equal(craft.system.turnState.heli.warmedUp, false);
+  await craft.update({"system.ignition.running": true});
+  const secondTakeoff = await command("heliTakeoff", craft, {});
+  assert.match(secondTakeoff, /3 turns warm-up/i);
+});

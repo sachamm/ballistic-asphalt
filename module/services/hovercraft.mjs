@@ -612,7 +612,7 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
  */
 export function hoverEndTurn(actor, state, update, {turnKey, engineOut = false, driverOut = false}) {
   const design = actor.system.design;
-  if (!isHoverBody(design?.body) || actor.system.destroyed) return [];
+  if (!isHoverBody(design?.body) || actor.system.destroyed || actor.system.turnState?.heli?.airborne) return [];
   const hover = hoverStateOf(actor);
   const reports = [];
   let changed = false;

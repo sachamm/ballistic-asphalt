@@ -3302,7 +3302,7 @@ async function advancePhase(user,payload) {
     const engineOut=!plant || plant.system.durability.value<=0 || plantDrowned(plant) || motiveSupply(actor.system,actor.items.contents)<=0||actor.system.ignition?.running===false;
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     // A spinning or rolling vehicle loses its 20 mph a turn instead, whoever is at the controls.
-    else if(!isHoverBody(actor.system.design?.body)&&!isHelicopterBody(actor.system.design?.body)&&!["spin","roll"].includes(actor.system.turnState.crash?.kind)&&(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state) || (engineOut&&!riderPush) || reverseCoasts(actor))) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
+    else if(!isHoverBody(actor.system.design?.body)&&!isHelicopterBody(actor.system.design?.body)&&!(isAirCapable(actor.system.design)&&actor.system.turnState?.heli?.airborne)&&!["spin","roll"].includes(actor.system.turnState.crash?.kind)&&(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state) || (engineOut&&!riderPush) || reverseCoasts(actor))) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     // Classic pp. 15-16: a vehicle in flight cannot decelerate; it keeps its
     // takeoff speed until the GM resolves the landing. A falling one keeps its speed until the impact.
     // An engine fault's forced slowing, and its own item change, go into the same update (#28).
@@ -3326,7 +3326,7 @@ async function advancePhase(user,payload) {
     // Hovercraft turn-end plenum skid, fan loss, spinout and natural coasting deceleration (#28 Track C).
     summaries.push(...hoverEndTurn(actor,state,update,{turnKey,engineOut,driverOut:!driver||driver.system.health.value<2}));
     // Helicopters and grasshoppers turn-end takeoff, landing gear, bomb bay, autorotation, pontoon sink and rotor checks (#28 Track C).
-    summaries.push(...await heliEndTurn(actor,state,update,{roll,engineOut,driverOut:!driver||driver.system.health.value<2,designFor}));
+    summaries.push(...await heliEndTurn(actor,state,update,{roll,engineOut,driverOut:!driver||driver.system.health.value<2,driver,designFor,faultedPerformance}));
     if(offGround(actor.system.turnState))delete update["system.speed"];
     await actor.update(update);
     // An explosion whose wreck update did not land (refused without an error)
@@ -3976,8 +3976,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // mows the small tree down with no hazard roll and no document write. Only
     // forward travel meets the tree with the front; reversing takes the hazard.
     if(smallTree&&actor.system.speed>0&&brushcutterClearsSmallTree(actor.items.contents))return `${actor.name}: the brushcutter mows down the small tree; no D${difficulty} hazard.`;
-    const effectiveHazard=Math.max(0,difficulty-heliHazardReduction(actor));
-    if(effectiveHazard===0)return `${actor.name}: improved tail assembly absorbs the D${difficulty} hazard at ${Math.abs(actor.system.speed)} mph.`;
+    const heliTail=heliHazardReduction(actor),effectiveHazard=Math.max(0,difficulty-heliTail);
+    if(heliTail>0&&effectiveHazard===0)return `${actor.name}: improved tail assembly absorbs the D${difficulty} hazard at ${Math.abs(actor.system.speed)} mph.`;
     return applyControl(actor,effectiveHazard,2,state,headingOfTravel(actor,local.heading));
   }
   if(action==="jumpTakeoff"){const {counter,ramp}=takeoffRequest(actor,payload);

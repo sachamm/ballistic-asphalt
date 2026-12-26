@@ -83,11 +83,13 @@ function heliStateOf(actor) {
   return base;
 }
 
-// Preserves persistent helicopter flight/damage state across encounter restarts while resetting per-turn altitude gate.
+// Preserves persistent helicopter flight/damage state across encounter restarts while resetting per-turn altitude gate
+// and cooling down grounded rotors so parked aircraft run warm-up again on the next encounter.
 export function preserveHelicopterState(heli) {
   if (!heli || typeof heli !== "object") return {};
   const copy = structuredClone(heli);
   delete copy.altitudeChangedTurn;
+  if (!copy.airborne) copy.warmedUp = false;
   return copy;
 }
 
@@ -246,8 +248,8 @@ async function applyCrashTable4({actor, heli, speed, difficulty, skill = 0, modi
   return {result, rotorResult, note: notes.join("; ")};
 }
 
-async function resolveHeliControl({actor, speed, handling, difficulty, skill = 0, roll, heli}) {
-  const effectiveDiff = Math.max(0, difficulty - heliHazardReduction(actor));
+async function resolveHeliControl({actor, speed, handling, difficulty, skill = 0, roll, heli, isHazard = true}) {
+  const effectiveDiff = isHazard ? Math.max(0, difficulty - heliHazardReduction(actor)) : difficulty;
   if (effectiveDiff <= 0) return {handling, crash: null, note: ""};
   const req = controlRequirement({speed, handling, difficulty: effectiveDiff});
   let success = true;
@@ -303,6 +305,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
     if (["unfolding", "warmingUp", "liftoff"].includes(heli.flightPhase)) {
       throw new Error(`Takeoff is already in progress (${heli.flightPhase}).`);
     }
+    if ((actor.system.speed ?? 0) !== 0) throw new Error("Come to a stop (0 mph) before initiating takeoff.");
     const motiveErr = deps.motiveCheck ? deps.motiveCheck(actor) : (
       actor.system.ignition?.running === false || !installedWorking(actor.items?.contents ?? [], "plant")
         ? "Takeoff requires a running operational power unit with fuel remaining."
@@ -396,9 +399,9 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       nextSpeed = res.newSpeed;
       let ctrlNote = "";
       if (res.newSpeed >= 20) {
-        // Compendium p. 27: diving 2"+ forward is a D1 maneuver (reduced by 2 sets of maneuver foils at > 60 mph).
+        // Compendium p. 27: diving 2"+ forward is a D1 maneuver (reduced by 2 sets of maneuver foils at > 60 mph, NOT improved tail).
         const diveDiff = Math.max(0, 1 + heliManeuverModifier(actor));
-        const ctrl = await resolveHeliControl({actor, speed: res.newSpeed, handling: nextHandling, difficulty: diveDiff, skill, roll: deps.roll, heli: next});
+        const ctrl = await resolveHeliControl({actor, speed: res.newSpeed, handling: nextHandling, difficulty: diveDiff, skill, roll: deps.roll, heli: next, isHazard: false});
         nextHandling = ctrl.handling;
         crash = ctrl.crash;
         ctrlNote = ctrl.note;
@@ -460,6 +463,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       next.flightPhase = "parked";
       next.onWater = onWater;
       next.dustingActive = false;
+      if (grasshopper) next.warmedUp = false;
       if (onWater && design.pontoons && next.pontoonDPs.some(dp => dp <= 0) && next.pontoonSinkTurnsLeft === null) {
         next.pontoonSinkTurnsLeft = HELICOPTER_ACCESSORIES.pontoons.sinkTakeoffTurns;
       }
@@ -696,7 +700,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
  * - pre-Phase-1 Rotor Failure check when rotors were previously damaged
  * - involuntary CCW rotation reminder when stabilizing rotor is lost
  */
-export async function heliEndTurn(actor, state, update, {roll, engineOut = false, driverOut = false, designFor}) {
+export async function heliEndTurn(actor, state, update, {roll, engineOut = false, driverOut = false, driver = null, designFor, faultedPerformance}) {
   const design = actor.system.design;
   if (!isAirCapable(design) || actor.system.destroyed) return [];
   const saved = actor.system.turnState?.heli;
@@ -706,7 +710,15 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
   const heli = heliStateOf(actor);
   const reports = [];
   let changed = false;
-  let speed = Math.abs(update["system.speed"] ?? actor.system.speed ?? 0);
+  const rawSpeed = update["system.speed"] ?? actor.system.speed ?? 0;
+  const sign = Math.sign(rawSpeed) || 1;
+  let speed = Math.abs(rawSpeed);
+
+  // Clear warmedUp if the aircraft is parked with its engine off/out (p. 26: warm-up skipped only while rotors stay spun up).
+  if (!heli.airborne && heli.flightPhase === "parked" && engineOut && heli.warmedUp) {
+    heli.warmedUp = false;
+    changed = true;
+  }
 
   // Takeoff progression (pp. 26, 74).
   if (heli.flightPhase === "unfolding") {
@@ -720,6 +732,7 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
     if (engineOut || driverOut) {
       heli.flightPhase = "parked";
       heli.warmupTurnsLeft = 0;
+      heli.warmedUp = false;
       changed = true;
       reports.push(`${actor.name}: rotor warm-up aborted (engine or pilot unavailable).`);
     } else {
@@ -736,6 +749,7 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
   } else if (heli.flightPhase === "liftoff") {
     if (engineOut || driverOut || heli.rotorsFailed) {
       heli.flightPhase = "parked";
+      if (engineOut || heli.rotorsFailed) heli.warmedUp = false;
       changed = true;
       reports.push(`${actor.name}: liftoff aborted.`);
     } else {
@@ -764,7 +778,8 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
       heli.gearState = retracted ? "retracted" : "extended";
       if (designFor) {
         const stats = designFor(actor);
-        update["system.topSpeed"] = retracted ? stats.topSpeedRetracted : stats.topSpeed;
+        const baseTop = faultedPerformance ? faultedPerformance(actor, stats).topSpeed : stats.topSpeed;
+        update["system.topSpeed"] = heliEffectiveTopSpeed({...actor.system, turnState: {...actor.system.turnState, heli}}, baseTop);
       }
       reports.push(`${actor.name}: landing gear ${retracted ? "retracted (+10 mph top speed, wheels protected)" : "extended"}.`);
     }
@@ -794,31 +809,40 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
 
   // Airborne turn-end mechanics (pp. 12, 27).
   if (heli.airborne && !heli.rotorsFailed) {
-    // Engine-out autorotation (p. 27): -5 mph/turn, -0.5"/turn altitude, Crash Table 4 at start of every turn.
-    if (engineOut) {
+    // Engine-out autorotation or pilot incapacitated/absent uncontrolled descent (p. 27):
+    // -5 mph/turn (preserving travel direction), -0.5"/turn altitude, Crash Table 4 at turn boundary.
+    if (engineOut || driverOut) {
+      const pilotSkill = !driverOut && driver ? Math.max(0, characterSkill(driver.system, "helicopterPilot")) : 0;
       speed = Math.max(0, speed - 5);
       heli.altitude = Math.max(0, Math.round((heli.altitude - 0.5) * 4) / 4);
-      update["system.speed"] = speed;
+      update["system.speed"] = speed === 0 ? 0 : sign * speed;
       changed = true;
-      const crashOutcome = await applyCrashTable4({actor, heli, speed, difficulty: 3, skill: 0, roll});
+      const crashOutcome = await applyCrashTable4({actor, heli, speed, difficulty: 3, skill: pilotSkill, roll});
       update["system.turnState.firePenalty"] = crashOutcome.result.firePenalty;
       update["system.turnState.specialAimBlocked"] = crashOutcome.result.firePenalty === null;
+      if (crashOutcome.result.kind === "spinout" || crashOutcome.result.rotorsFail || heli.rotorsFailed) {
+        update["system.handling"] = -6;
+      }
+      const cause = engineOut ? "engine-out autorotation" : "uncontrolled flight (no conscious pilot)";
       if (heli.altitude === 0) {
         heli.airborne = false;
         heli.flightPhase = "parked";
         heli.dustingActive = false;
+        if (engineOut || design.grasshopper) heli.warmedUp = false;
         update["system.speed"] = 0;
-        reports.push(`${actor.name}: engine-out autorotation touches down (speed ${speed} mph -> 0 mph; ${crashOutcome.note}).`);
+        reports.push(`${actor.name}: ${cause} touches down (speed ${sign < 0 ? -speed : speed} mph -> 0 mph; ${crashOutcome.note}).`);
       } else {
-        reports.push(`${actor.name}: engine-out autorotation slows to ${speed} mph, drops 0.5" to altitude ${heli.altitude}" (${crashOutcome.note}).`);
+        reports.push(`${actor.name}: ${cause} slows to ${sign < 0 ? -speed : speed} mph, drops 0.5" to altitude ${heli.altitude}" (${crashOutcome.note}).`);
       }
     }
 
     // Previously damaged rotors must roll on Rotor Failure Table before Phase 1 every turn (p. 12).
     if (heli.airborne && heli.rotorsDamaged && !heli.rotorsFailed) {
       const rfDice = (await roll("2d6")).total;
+      const plant = actor.items?.find?.(i => i.system?.kind === "plant");
+      const plantDamaged = Boolean(plant && plant.system.durability.value < plant.system.durability.max);
       const rotorDamaged = heli.mainRotorDP < heli.mainRotorMaxDP || heli.tailRotorDP < heli.tailRotorMaxDP;
-      const check = rotorFailureCheck({dice: rfDice, speed, engineDamaged: engineOut, rotorDamaged, previouslyDamaged: true});
+      const check = rotorFailureCheck({dice: rfDice, speed, engineDamaged: plantDamaged, rotorDamaged, previouslyDamaged: true});
       changed = true;
       if (check.failed) {
         heli.rotorsFailed = true;
