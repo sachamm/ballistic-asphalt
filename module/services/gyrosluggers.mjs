@@ -16,7 +16,7 @@ import {representedOnFoot,resting,pedestrianSpeed,pedestrianTarget,rubbleBraced}
 import {personalFiringVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
 import {foldingStockToHitModifier} from "../rules/folding-stock.mjs";
 import {laserScopeModifier} from "../rules/laser-scope.mjs";
-import {riotShieldFirePenalty} from "../rules/riot-shield.mjs";
+import {riotShieldFirePenalty,hitFromFront} from "../rules/riot-shield.mjs";
 import {flareRecord,flareCenter,FLARE_RADIUS} from "../rules/flares.mjs";
 import {coatFor} from "../rules/field-guns.mjs";
 import {hazardState,hazardTiming,phaseStamp} from "../rules/hazards.mjs";
@@ -29,7 +29,7 @@ import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.
 import {fieldLevelData,blastLevels} from "../rules/field-levels.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {requireAllowedPreset} from "../rules/publications.mjs";
-import {bodyFacings} from "../rules/armor-locations.mjs";
+import {counterLayout,isLongBody,longAim} from "../rules/armor-locations.mjs";
 import {worldPublications} from "./publications.mjs";
 import {chargeCampaign} from "./funds.mjs";
 import {savePerson,tryPerson,itemPatch,addPersonItem} from "./person-update.mjs";
@@ -277,6 +277,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   const target=scene.tokens.contents.find(t=>t.uuid===payload.targetUuid);
   if(!target?.actor||!["vehicle","driver"].includes(target.actor.type)||target.actor.uuid===actor.uuid)throw new Error("Choose a valid target token in the current scene.");
   const person=target.actor.type==="driver";
+  if(person&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))throw new Error("Target an on-foot encounter participant.");
   const targetShape=tokenPose(target),impact=targetShape.pose;
   const distance=Math.hypot(impact.x-origin.x,impact.y-origin.y);
   if(distance>GYRO_MAX_RANGE+1e-8)throw new Error(`Hand weapons have a maximum range of ${GYRO_MAX_RANGE} inches.`);
@@ -289,34 +290,46 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   if(posture.blocked)throw new Error("Target pedestrian is behind complete solid cover.");
   const speed=carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system);
   const targetSpeed=person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
-  const relative=carrier&&!person?effectiveTargetSpeed({firerSpeed:speed,targetSpeed,approaching:headingsApproaching(origin.rotation,impact.rotation)}):targetSpeed;
+  const arcName=bearing=>bearing<45||bearing>315?"front":bearing<135?"right":bearing<225?"rear":"left";
+  const firerArc=arcName(targetBearing(impact,origin));
+  const autoSide=person?"front":firerArc;
+  const targetArc=arcName(targetBearing(origin,impact));
+  const relative=effectiveTargetSpeed({
+    firerSpeed:speed,targetSpeed,
+    firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,
+    targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,
+    approaching:headingsApproaching(origin.rotation,impact.rotation)
+  });
   const part=person?"pedestrian":choice(payload.targetType||"body",["body","tire"],"target part");
-  const angle=person?0:targetBearing(impact,origin);
-  const autoSide=angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";
-  const side=person?"front":choice(payload.side||autoSide,bodyFacings(target.actor.system.design.body),"target facing");
+  const long=!person&&isLongBody(target.actor.system.design.body)?longAim(impact,origin,counterLayout(target.actor.system.design.body,targetShape.length,targetShape.width,target.actor.system.design.bed),payload.side||undefined):null;
+  const side=person?"front":long?long.side:choice(payload.side||autoSide,["front","rear","left","right"],"target facing");
+  const sideBearing={front:0,right:90,rear:180,left:270}[side];
+  if(!person&&(long?!long.visible:Math.abs(((targetBearing(impact,origin)-sideBearing+540)%360)-180)>90))throw new Error("The requested armor facing is hidden.");
   const tire=part==="tire"?finite(payload.tire??0,"Tire index",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   const vision=personalVision(actor,{night:state.nightCombat});
   const lit=grenadeSearchlight(state,{scene,point:impact,night:vision.night,firerVehicleUuid:carrier?.uuid,tokenPose,firer:actor});
   const braced=foot?rubbleBraced(actor.system,pedestrianPosture(source,{tokenPose})):0;
-  const sustained=data.lastTarget===target.uuid?Math.min(2,data.sustained??0):0;
+  const sustained=data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?Math.min(2,data.sustained??0):0;
   const sizeMod=person?0:targetSizeModifier({body:target.actor.system.design.body,firerArc:autoSide,side,targetType:part});
   const height=shotHeightModifier(source,target,{range:distance,handWeapon:true});
+  const oblique=!person?(long?long.modifier:inArc(impact,origin,side)?0:-2):0;
+  const fromFront=person&&hitFromFront(impact,origin);
   const modifiers=attackModifiers({
     range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,
     skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained,
     target:person?"pedestrian":part,size:sizeMod,
     visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),
-    other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+braced+height+foldingStockToHitModifier(weapon)+laserScopeModifier(weapon)+riotShieldFirePenalty(actor,{onFoot:foot})+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)
+    other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+braced+height+oblique+foldingStockToHitModifier(weapon)+laserScopeModifier(weapon)+riotShieldFirePenalty(actor,{onFoot:foot})+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)
   });
 
-  const automaticHit=distance<1&&targetSpeed===0;
+  const automaticHit=!person&&distance<1&&targetSpeed===0;
   const result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,range:distance,maxRange:GYRO_MAX_RANGE});
   const hits=[],notes=[];
+  let directCloud=null;
 
   if(result.hit) {
     if(shell.cloud) {
-      const placed=await placeGyroCloud(scene,impact,shell.cloud,levelOf(target),state,scale);
-      notes.push(placed?`1" x 1" ${shell.cloud} cloud placed`:"cloud could not be placed");
+      directCloud={kind:shell.cloud,level:levelOf(target)};
       if(shell.paintVehicle&&!person) {
         const coat=coatFor("paint",side,state.turn);
         if(coat){hits.push({actorUuid:target.actor.uuid,amount:0,coat:{...coat,field:"paint"},cause:"paint gyroslugger shell"});notes.push(`coated ${target.actor.name} with paint through turn ${coat.until}`);}
@@ -327,7 +340,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
       const amount=personalDamage(raw,{target:person?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:"full",pointBlankStationary:automaticHit});
       const travelHeading=person?0:travelHeadingOf(target,target.actor.system.speed);
       hits.push({
-        actorUuid:target.actor.uuid,weapon:true,side,tire,wheelDamage:tire!==undefined,
+        actorUuid:target.actor.uuid,weapon:true,side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,
         amount,dice:rolled.dice,burst:Boolean(shell.burst),
         ...(shell.metalLossFrom?{metalLossFrom:shell.metalLossFrom}:{}),
         ...(shell.fireModifier?{fireModifier:shell.fireModifier,burnDuration:shell.burnDuration}:{}),
@@ -349,6 +362,10 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
     ()=>weapon.system.lastFired===key&&weapon.system.ammunition.value===remaining.length,
     `firing ${weapon.name}`
   );
+  if(directCloud) {
+    const placed=await placeGyroCloud(scene,impact,directCloud.kind,directCloud.level,state,scale);
+    notes.unshift(placed?`1" x 1" ${directCloud.kind} cloud placed`:"cloud could not be placed");
+  }
   if(hits.length) {
     const queued=state.pending.length;
     state.pending.push(...hits);

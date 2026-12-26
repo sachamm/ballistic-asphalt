@@ -298,3 +298,115 @@ test("detached UR weapons cannot fire, attached URGL fires cleanly, packing host
   await command("fireGyroslugger",trooper,{itemId:gs1.id,targetUuid:targetTok.uuid});
   await assert.rejects(command("firePersonalGrenadeLauncher",trooper,{itemId:gsUrgl.id,x:4,y:2}),/already used this turn's firing action/);
 });
+
+test("direct fire enforces pedestrian eligibility, hidden facings, point-blank roll, front riot shield, sustained reset, cloud commit order, and UR-before-bayonet order",async()=>{
+  allow();
+  const shooter=driver("Marksman"),shieldPed=driver("Shielded"),seatedPilot=driver("SeatedPilot");
+  shooter.system.campaign={general:0,fundsBase:5000,ledger:{},ledgerVersion:1,prestige:0,months:0,skillPoints:[],skills:[{key:"handgunner",level:0}],log:[]};
+  const car=vehicle("Armored Car",seatedPilot);
+  seatedPilot.system.onFoot=false;
+  seatedPilot.system.seatedVehicle=car.uuid;
+  game.actors.push(shooter,shieldPed,seatedPilot,car);
+
+  // 1. UR attached BEFORE bayonet on the same rifle must still allow attaching the bayonet!
+  await command("setupPersonal",shooter,{preset:"rifle"});
+  const rifle=shooter.items.at(-1);
+  await command("setupPersonal",shooter,{preset:"underRifleGrenadeLauncher"});
+  const urgl=shooter.items.at(-1);
+  await command("setupPersonal",shooter,{preset:"blade"});
+  const blade=shooter.items.at(-1);
+  await command("attachUnderRifle",shooter,{itemId:urgl.id,hostId:rifle.id});
+  await command("attachBayonet",shooter,{itemId:blade.id,rifleId:rifle.id});
+  assert.equal(blade.system.attachedTo,rifle.id,"bayonet attaches even after URGL is already attached");
+  await command("attachBayonet",shooter,{itemId:blade.id,rifleId:""});
+  await command("attachUnderRifle",shooter,{itemId:urgl.id,hostId:""});
+  await command("removePersonal",shooter,{itemId:blade.id});
+  await command("removePersonal",shooter,{itemId:urgl.id});
+  await command("removePersonal",shooter,{itemId:rifle.id});
+
+  // Equip GS2 + riot shield on Shielded pedestrian
+  await command("setupPersonal",shooter,{preset:"gyroslugger2"});
+  const gs2=shooter.items.at(-1);
+  await command("loadGyroslugger",shooter,{itemId:gs2.id,paid:false,shells:["ap","smoke"]});
+  await command("setupPersonal",shieldPed,{preset:"riotShield"});
+  const shield=shieldPed.items.at(-1);
+
+  token(shooter,200,200,0);
+  // Place Shielded pedestrian within 1" (50 px = 0.5" south) facing north (rotation 0) toward shooter
+  const pedTok=token(shieldPed,200,250,0);
+  const seatedTok=token(seatedPilot,260,240,0);
+  const carTok=token(car,450,200,0); // car facing north: shooter at x=200 is on car's left, right is hidden
+  canvas.scene=scene;
+
+  await command("start");
+  await command("pedestrianPace",shieldPed,{pace:"stationary"});
+  await command("finishPedestrianMove",shooter);
+  await command("finishPedestrianMove",shieldPed);
+
+  // 2. Seated character token is rejected as a pedestrian target
+  await assert.rejects(command("fireGyroslugger",shooter,{itemId:gs2.id,targetUuid:seatedTok.uuid}),/on-foot encounter participant/);
+
+  // 3. Hidden armor facing (right side of car facing north from shooter on left) is rejected
+  await assert.rejects(command("fireGyroslugger",shooter,{itemId:gs2.id,targetUuid:carTok.uuid,side:"right"}),/armor facing is hidden/);
+
+  // 4. Stationary pedestrian within 1" does NOT auto-hit (roll 2d6 = 2 misses to-hit 8!)
+  fixedRoll(1);
+  const missClose=await command("fireGyroslugger",shooter,{itemId:gs2.id,targetUuid:pedTok.uuid});
+  assert.match(missClose,/2d6 2.*miss/,"close pedestrian still requires attack roll");
+
+  // 5. Commit shot BEFORE creating direct-hit cloud (smoke shell)
+  const beforeDrawings=scene.drawings.contents.length;
+  const origUpdate=shooter.update.bind(shooter);
+  shooter.update=async()=>undefined; // simulate cancelled actor update
+  fixedRoll(6);
+  for(let i=0;i<5;i++)await command("next");
+  await command("finishPedestrianMove",shooter);
+  await command("finishPedestrianMove",shieldPed);
+  await assert.rejects(command("fireGyroslugger",shooter,{itemId:gs2.id,targetUuid:carTok.uuid,side:"left"}),/could not be saved|not confirmed|cancelled/i);
+  assert.equal(scene.drawings.contents.length,beforeDrawings,"failed actor save creates no free cloud drawing");
+  shooter.update=origUpdate;
+
+  // 6. Sustained fire resets after a skipped turn + front-arc riot shield intercepts gyroslugger hit
+  const shooter2=driver("Marksman2");
+  shooter2.system.campaign={general:0,fundsBase:5000,ledger:{},ledgerVersion:1,prestige:0,months:0,skillPoints:[],skills:[{key:"handgunner",level:0}],log:[]};
+  game.actors.push(shooter2);
+  await command("end");
+  await command("setupPersonal",shooter2,{preset:"gyroslugger2"});
+  const gs2b=shooter2.items.at(-1);
+  await command("loadGyroslugger",shooter2,{itemId:gs2b.id,paid:false,shells:["ap","ap"]});
+  token(shooter2,200,200,0);
+  await command("start");
+  await command("pedestrianPace",shooter,{pace:"stationary"});
+  await command("pedestrianPace",shieldPed,{pace:"stationary"});
+  await command("finishPedestrianMove",shooter);
+  await command("finishPedestrianMove",shooter2);
+  await command("finishPedestrianMove",shieldPed);
+  // Roll 5 on attack (2d6=10, hits), 2 on damage (2d6+2=6), 2 on riot shield intercept (1d6=2 <= 4 -> intercepted!)
+  let call=0;
+  globalThis.Roll=class{
+    constructor(formula){this.formula=formula;}
+    async evaluate(){
+      call++;
+      const m=/^(\d+)d(\d+)([+-]\d+)?$/.exec(this.formula);
+      const count=m?Number(m[1]):1,mod=Number(m?.[3]??0);
+      const dieVal=call===1?5:call===2?2:2;
+      const values=Array(count).fill(dieVal);
+      this.total=values.reduce((a,b)=>a+b,0)+mod;
+      this.dice=[{results:values.map(result=>({result,active:true}))}];
+      return this;
+    }
+  };
+  await command("fireGyroslugger",shooter2,{itemId:gs2b.id,targetUuid:pedTok.uuid});
+  await command("next"); // phase end resolves queued hit against Shielded
+  assert.ok(shield.system.durability.value<7,"front gyroslugger hit is intercepted by riot shield (fromFront preserved)");
+  assert.equal(shieldPed.system.health.value,3,"pedestrian unharmed when riot shield intercepts");
+
+  // Skip turn 2 without firing, then fire on turn 3 -> sustained must reset to 0 (then become 1)
+  for(let i=0;i<9;i++)await command("next"); // advance to turn 3
+  await command("finishPedestrianMove",shooter);
+  await command("finishPedestrianMove",shooter2);
+  await command("finishPedestrianMove",shieldPed);
+  fixedRoll(5);
+  await command("fireGyroslugger",shooter2,{itemId:gs2b.id,targetUuid:pedTok.uuid});
+  assert.equal(gs2b.system.sustained,1,"sustained fire reset after skipping turn 2 (0 -> 1, not 2)");
+});
