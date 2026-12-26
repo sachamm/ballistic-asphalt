@@ -9,6 +9,7 @@
 // stock, three points per Medium roll (p. 41). The old points go to the parts inventory with their damage
 // (issue #236). Pure helpers only.
 import {ARMOR,BODIES,FACINGS} from "./construction.mjs";
+import {bodyFacings} from "./armor-locations.mjs";
 import {SIDECAR_FRAMES} from "./cycles-trikes.mjs";
 import {armorPurchaseQuote,sidecarArmorPurchaseQuote} from "./purchases.mjs";
 import {choice} from "./validation.mjs";
@@ -75,7 +76,7 @@ export function armorTypeChangePlan({design,section="body",layer="plastic",armor
   if(!metal&&!sidecar&&items.some(item=>item?.system?.kind==="wheelHub"&&!item.system.guardFake&&item.system.location!=="cargo"))throw new Error("Armored hubs share the vehicle's armor type; the GM removes them on the vehicle sheet before the change, and fits hubs of the new type afterwards.");
   if(!metal&&items.some(item=>plasticAccessory(item,sidecar)))throw new Error(`Wheelguards and spoilers or airdams with plastic armor share the ${whose} armor type; salvage them before changing it, and fit ones of the new type afterwards.`);
   const [maxKey,valueKey]=metal?["metalMax","metal"]:["max","value"];
-  const facings=FACINGS.filter(facing=>(armor?.[facing]?.[maxKey]??0)>0).map(facing=>({facing,points:armor[facing][maxKey],value:Math.min(armor[facing][valueKey]??0,armor[facing][maxKey])}));
+  const facings=(sidecar?FACINGS:bodyFacings(design?.body)).filter(facing=>(armor?.[facing]?.[maxKey]??0)>0).map(facing=>({facing,points:armor[facing][maxKey],value:Math.min(armor[facing][valueKey]??0,armor[facing][maxKey])}));
   const quoteDesign={...design,[changeKeys(section,layer).design]:to};
   // A plan recorded before finishes existed had the current finish (pre-review).
   if(metal&&original&&!original.metalFinish)original={...original,metalFinish:from};

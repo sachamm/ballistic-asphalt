@@ -7,6 +7,10 @@
   Blades and a front brushcutter each add 2 damage, and bumper spikes add a
   doubled die (pp. 53 and 57). The movement preview names anyone on the path,
   and the GM's vehicle collision control also takes a person as its target.
+- The "Campaign record review" entry in the system settings is gone. It was a
+  read-only view of an unfinished campaign design that is no longer planned.
+  Campaign play is unchanged, and records a world already holds are left as
+  they are.
 - Fix evening out, which Foundry worlds always refused as unavailable. If the
   GM's page reloads after the maneuver, it is refused for that phase.
 - Fix three faults found in a live world: a player's sheet of a built vehicle
@@ -32,6 +36,10 @@
 - The mine thrower can be bought loaded with napalm mines (Compendium,
   1990, pp. 34 and 81): $60 and 5 lb a mine, or $150 and 10 lb for the
   reinforced kind. A thrown counter acts as any napalm mine counter does.
+- Groundwork for long vehicles (Compendium, 1990, pp. 59, 63-64): the
+  vehicle record can hold ten armor places, with a front and a back half
+  for each side, the top and the underbody. No long vehicle can be built
+  yet, and existing vehicles are unchanged.
 - Plant-shorting rocket (Compendium, 1990, p. 77), for worlds that allow
   it: a single rocket, to hit 9, 1d6-1 damage, $500, 40 lb, 1 space. If
   it does any damage to an electric power plant, the plant loses all its

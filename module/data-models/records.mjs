@@ -4,6 +4,7 @@ import {RawRulesField} from "./rules-field.mjs";
 import {RawLedgerField} from "./ledger-field.mjs";
 import {FUNDS_LEDGER_VERSION,migrateFundsRecord} from "../rules/funds-ledger.mjs";
 import {checkVehicleSave,clearCreatedService} from "../services/record-locks.mjs";
+import {LONG_FACINGS} from "../rules/armor-locations.mjs";
 const { NumberField, StringField, SchemaField, ArrayField, BooleanField, ObjectField, AnyField } = foundry.data.fields;
 
 const number = (options = {}) => new NumberField({
@@ -74,7 +75,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       originalWeapons:new SchemaField({recorded:flag(),origin:text(),sidecarKeys:flag(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
       originalAccessories:new SchemaField({recorded:flag(),origin:text(),sidecarKeys:flag(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
       originalMagazines:new SchemaField({recorded:flag(),origin:text(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
-      originalArmor:new SchemaField({recorded:flag(),origin:text(),body:text(),armorType:text(),metalFinish:text(),facings:new SchemaField(Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
+      originalArmor:new SchemaField({recorded:flag(),origin:text(),body:text(),armorType:text(),metalFinish:text(),facings:new SchemaField(Object.fromEntries(LONG_FACINGS.map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
       originalSidecarArmor:new SchemaField({recorded:flag(),origin:text(),frame:text(),armorType:text(),metalFinish:text(),facings:new SchemaField(Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
       // Preserve unsupported JSON values for export and fail-closed admission.
       // ObjectField casts malformed nonobjects to {}, which would imply legacy.
@@ -108,8 +109,10 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       }),
       crew: new ArrayField(new SchemaField({actorId: text(),role: new StringField({initial: "driver"})})),
       tires: new ArrayField(new SchemaField({label: text(),corner: text(),value: count(),max: count(),missing:flag(),wheelLost:flag()})),
+      // A long vehicle is armored in ten places (module/rules/armor-locations.mjs; issue #28). The four back halves are
+      // extra fields that stay at zero on every other vehicle; nothing is migrated.
       armor: new SchemaField(Object.fromEntries(
-        ["front", "rear", "left", "right", "top", "underbody"].map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
+        LONG_FACINGS.map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
       )),
       sidecarArmor: new SchemaField(Object.fromEntries(
         ["front", "rear", "left", "right", "top", "underbody"].map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])

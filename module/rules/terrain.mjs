@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { counterCorners, normalizeAngle, sweptPoses } from "./geometry.mjs";
 import { choice, die, finite, nonnegative } from "./validation.mjs";
+import { LONG_FACINGS, facingSurface } from "./armor-locations.mjs";
 
 const EPSILON = 1e-9;
 
@@ -518,8 +519,9 @@ export function phaseDamageTaken(before, after) {
   const bySide = Object.fromEntries(DAMAGE_PLACEMENTS.map(side => [side, 0]));
   let phaseDamage = 0, metalArmorLost = 0, wholeWheelLost = false;
   for (const key of ["armor", "sidecarArmor"]) {
-    for (const side of HIT_LOCATIONS) {
-      const was = before[key]?.[side], now = after[key]?.[side];
+    // A long body's back halves are part of the same sides (module/rules/armor-locations.mjs).
+    for (const place of LONG_FACINGS) {
+      const side = facingSurface(place), was = before[key]?.[place], now = after[key]?.[place];
       if (!was || !now) continue;
       const plastic = loss(was.plastic, now.plastic), metal = loss(was.metal, now.metal);
       phaseDamage += plastic + metal; metalArmorLost += metal;
