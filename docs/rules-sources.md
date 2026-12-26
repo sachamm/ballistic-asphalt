@@ -12042,7 +12042,6 @@ along their fixed lines. After the vehicle's first build only the GM fits or rem
 
 **Not built.**
 - The rocket types the page excludes (surface-to-air, radar-guided and wire-guided) are not in the catalogue.
-- External mounting points for the p. 86 sensor. See the armor implementation below.
 
 Saved worlds are unchanged: the new fields are off on every existing item, and a volley without a tuned laser
 and guided rockets is worked out exactly as before.
@@ -12083,8 +12082,20 @@ the response before rockets can follow the beam. Direct fire has no aim.
   pod loses its sensor with its last armor point. An unarmored pod keeps
   the sensor while attached. A destroyed or ejected part takes its sensor
   with it. Replacing a part does not transfer its wiring.
-- Turret and special weapon responses, additional beam sweeps of a split
-  salvo and nonweapon connections remain separate.
+- For the p. 86 signal, use the fixed direction from pp. 32 and 33. A cloud
+  streamer (p. 79) or a smoke or tear gas rocket (p. 81) lays its line
+  straight out from its mount. A corner streamer follows the diagonal
+  (pp. 33, 55). A corner drop uses the installed corner for one shot
+  since the signal does not put it on automatic.
+- A mixed launcher takes the round at the top of the feed (p. 84).
+  The actual cloud controls guidance. A flame cloud can still burn a
+  vehicle when it blocks the beam.
+- An illumination launcher (p. 77) needs no direction. A sensor can fire
+  it on the roof or in a working, raised turret. Its shell lights the
+  scene and leaves guidance intact. These reactions give a single firing
+  action. They do not put a weapon on a repeating schedule.
+- Responses needing a chosen direction or target, additional beam sweeps
+  of a split salvo and nonweapon connections remain separate.
   The GM resolves ambiguous counters or interrupted responses.
 
 See tests/laser-web.test.mjs and tests/catalogue-round-trip.test.mjs.

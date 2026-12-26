@@ -47,6 +47,9 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- Laser sensors can fire fixed cloud streamers, smoke and tear gas rockets
+  or illumination shells. A mixed launcher fires the next round in its feed.
+
 - Laser sensors can cover external equipment, including wheelguards and
   weapon pods. Only the first part hit can signal a response. Losing the
   part or its protective armor destroys the sensor.
