@@ -22,6 +22,7 @@ test("every result belongs to a grouped entry, uses a listed result and names it
 
 test("a checked group names its commit and has a result for every one of its entries", () => {
   for (const [group, meta] of Object.entries(record.groups)) {
+    assert(grouping.groups.some(known => known.id === group), `${group} is not a group`);
     assert.match(meta.commit, /^[0-9a-f]{40}$/);
     for (const [id, entry] of placed) if (entry.group === group) assert(id in record.entries, `${id} in checked group ${group} has no result`);
   }
