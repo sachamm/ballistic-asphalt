@@ -117,6 +117,7 @@ import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
 import {OVERSPEED_SOURCE} from "../rules/plant-overspeed.mjs";
+import {laserWeb,webChoice,webCovered} from "../rules/laser-web.mjs";
 import {worldPublications} from "../services/publications.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
@@ -167,6 +168,7 @@ import {POD_SOURCE,POD_ARMOR_MAX,bodyPodCapacity,podRows,podded} from "../rules/
 import {boxPanel,takeRows,vehiclesAboard} from "../rules/grenade-box.mjs";
 import {rackPanel} from "../rules/cargo-racks.mjs";
 import {stationPanel} from "../rules/earth-station.mjs";
+import {sunroofOf,sunroofStatus,throughSunroof} from "../rules/sunroof.mjs";
 import {cargoDoorView} from "../rules/cargo-door.mjs";
 import {solarPanelView} from "../rules/solar-panel.mjs";
 import {ammoBoxView,magazineBoxTakeRows} from "../rules/ammo-box.mjs";
@@ -626,6 +628,11 @@ function recordSheet(Base) {
         setIffCode: function(event,target) {return this._command("setIffCode",{itemId:target.dataset.itemId,code:target.closest("li").querySelector("[data-iff-code]")?.value??""});},
         douseBattery: function(event,target) {return this._command("douseBattery",{itemId:target.dataset.itemId});},
         restoreSoftware: function(event,target) {return this._command("restoreSoftware",{itemId:target.dataset.itemId});},
+        configureLaserWeb: function(event,target) {
+          const row=target.closest("[data-web]");
+          return this._command("configureLaserWeb",{itemId:target.dataset.itemId,side:row.querySelector("[data-web-side]").value,
+            members:[...row.querySelectorAll("[data-web-member]:checked")].map(input=>input.value)});
+        },
         linkComputerGunner: function(event,target) {return this._command("linkComputerGunner",{itemId:target.dataset.itemId,weaponId:target.closest("li").querySelector("[data-gunner-weapon]")?.value??""});},
         orderComputerGunner: function(event,target) {return this._command("orderComputerGunner",{itemId:target.dataset.itemId,person:this._input("firer"),...(target.dataset.stop?{stop:true}:{targetUuid:game.user.targets.first()?.document.uuid??""})});},
         computerGunnerFire: function(event,target) {return this._command("computerGunnerFire",{itemId:target.dataset.itemId});},
@@ -648,6 +655,7 @@ function recordSheet(Base) {
         configureTurret: function(event,target) {return this._command("configureTurret",{itemId:target.dataset.itemId,raised:target.closest("li").querySelector('[data-turret-initial]')?.checked});},
         detonateMines: function() {return this._command("detonateMines",{fieldId:this._input("mineField"),person:this._input("firer")});},
         operateSearchlight: function(event,target) {return this._command("operateSearchlight",{itemId:target.dataset.itemId,mode:target.dataset.mode,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,modifier:this._input("modifier",true)});},
+        sunroof: function(event,target) {return this._command("sunroof",{person:this._input("firer"),operation:target.dataset.operation});},
         moveCargoDoor: function(event,target) {return this._command("moveCargoDoor",{person:this._input("firer"),itemId:target.dataset.itemId,open:target.dataset.open==="true"});},
         deployPanels: function(event,target) {return this._command("deployPanels",{person:this._input("firer"),out:target.dataset.out==="true"});},
         fillAmmoBox: function() {return this._command("service",{operation:"fillAmmoBox",target:this._input("ammoBox"),weapon:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),count:this._input("ammoBoxCount",true)});},
@@ -2147,6 +2155,10 @@ function recordSheet(Base) {
         cargoRack:vehicle&&inspector?rackPanel(document.items.contents):null,
         satelliteStation:vehicle&&inspector?stationPanel(document.items.contents,encounter()):null,
         ammoBoxes:vehicle&&inspector?ammoBoxView(document.items.contents,{publications:worldPublications()}):null,
+        sunroof:vehicle&&active&&inspector&&sunroofOf(document.items.contents)?{
+          ...sunroofStatus(document.items.contents,state),
+          occupant:document.system.crew.map(member=>game.actors.get(member.actorId)).find(person=>person&&throughSunroof(document,person,state))?.name
+        }:null,
         cargoDoors:vehicle&&active&&inspector?cargoDoorView(document.items.contents,document.system.design.body,state):[],
         solarPanels:vehicle&&inspector?solarChargeView(solarPanelView(document.items.contents,encounter()),document.system.power):null,
         // The carrier's panel: on a vehicle that has one, or on a car in a world that allows its book.
@@ -2327,6 +2339,14 @@ function recordSheet(Base) {
         ]:[],
         raceAwards:worldPublications().has(PIT_SOURCE.publication),
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
+        laserWebs:vehicle&&inspector?document.items.contents.filter(laserWeb).map(web=>{
+          const members=web.system.linkMembers??[],mount=web.system.mount;
+          return {id:web.id,location:placeLabel(mount,document.system.design.body),working:web.system.durability.value>0&&webCovered(document.system,mount),
+            edit:!state.active&&mayAddEquipment(document,game.user),
+            faces:armorFacingChoices(document.system.design.body).map(face=>({...face,selected:mount===face.value})),
+            choices:document.items.contents.filter(webChoice).map(item=>({id:item.id,name:item.name,selected:members.includes(item.id)})),
+            names:members.map(id=>document.items.get(id)?.name??"removed item").join(", ")};
+        }):[],
         canPushPlant:vehicle&&inspector&&state.active&&worldPublications().has(OVERSPEED_SOURCE.publication),
         pushingPlant:vehicle&&state.active&&document.system.turnState?.overwork?.encounter===state.id,
         stealth:vehicle&&inspector&&state.active&&stealthFitted(document)?stealthView(document,state):null,

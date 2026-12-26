@@ -267,6 +267,7 @@ export const VEHICLE_ENTRIES=[
     flameCloudDischarger:[150,5,0,1,7,"0",1,0,0]
   }},
   {publication:"compendium-2e-1990",page:86,rows:{
+    laserWeb:[100,0,0,1],
     decoyWheelguard:[0,0,0,1],
     heavyShocks:[0,0,0,1]
   }},
@@ -330,6 +331,7 @@ export const VEHICLE_ENTRIES=[
     soundSystem:[1000,100,1,2]
   }},
   {publication:"compendium-2e-1990",page:92,rows:{
+    sunroof:[500,25,0,1],
     towBar:[500,25,1,2],
     vehicleCamera:[1500,25,0.5,1],
     largeVehicleCamera:[1700,25,1,1],

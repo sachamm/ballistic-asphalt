@@ -26,6 +26,7 @@ import {counterElevation, sceneCloudVolumes} from "./cloud-lines.mjs";
 import {climbRange, climbedFeet, climbPose, lowestPoint, requireSameHeight} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
+import {targetSunroof} from "../rules/sunroof.mjs";
 import {targetRider} from "./cycles-trikes.mjs";
 import {inArc,targetBearing,movementPreview} from "../rules/geometry.mjs";
 import {counterLayout,isLongBody,longAim} from "../rules/armor-locations.mjs";
@@ -374,7 +375,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       if (projectedSpikes && !person && (payload.targetType ?? "body") !== "tire") {
         throw new Error("Projected spikes cannot target vehicle armor or turrets; target a tire or pedestrian.");
       }
-      const part = carried ? "body" : choice(payload.targetType ?? (person ? "pedestrian" : projectedSpikes ? "tire" : "body"), person ? ["body", "pedestrian"] : projectedSpikes ? ["tire"] : ["body", "tire", "turret", "rider"], "target part");
+      const part = carried ? "body" : choice(payload.targetType ?? (person ? "pedestrian" : projectedSpikes ? "tire" : "body"), person ? ["body", "pedestrian"] : projectedSpikes ? ["tire"] : ["body", "tire", "turret", "rider", "sunroof"], "target part");
       const second = tokenPose(target).pose;
       const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
       const poses = new Map(), poseOf = token => {if (!poses.has(token)) poses.set(token, tokenPose(token)); return poses.get(token);};
@@ -409,9 +410,10 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       const long = !person && isLongBody(target.actor.system.design.body) ? longAim(second, first, counterLayout(target.actor.system.design.body, tokenPose(target).length, tokenPose(target).width, target.actor.system.design.bed), carried ? undefined : payload.side) : null;
       const side = person ? "front" : long ? long.side : carried ? facing(second, first) : choice(payload.side ?? facing(second, first), ["front", "rear", "left", "right"], "target facing");
       const sideBearing = {front: 0, right: 90, rear: 180, left: 270}[side];
-      if (!person && part !== "turret" && (long ? !long.visible : Math.abs(((targetBearing(second, first) - sideBearing + 540) % 360) - 180) > 90)) {
+      if (!person && part !== "sunroof" && part !== "turret" && (long ? !long.visible : Math.abs(((targetBearing(second, first) - sideBearing + 540) % 360) - 180) > 90)) {
         throw new Error("The requested armor facing is hidden.");
       }
+      const roofTarget = part === "sunroof" ? targetSunroof(target.actor, occupants(target.actor, state), state) : null;
       const rider = part === "rider" ? targetRider(target.actor, side, occupants(target.actor, state), inArc(second, first, side)) : null;
       const tire = part === "tire" ? finite(payload.tire ?? 0, "Tire", {min: 0, max: target.actor.system.tires.length - 1, integer: true}) : undefined;
       const waterTire = tire === undefined ? 0 : tireWaterTargeting(target, {tokenPose},tire).modifier;
@@ -447,9 +449,9 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         sustained,
         sustainedMax: sustainedLimit(data),
         target: person ? "pedestrian" : part,
-        size: person ? 0 : targetSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
+        size: person || roofTarget ? 0 : targetSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
         visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint - cloudMeasures,
-        other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" ? (long ? long.modifier : inArc(second, first, side) ? 0 : -2) : 0) + (projectedSpikes ? -4 : 0)
+        other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "sunroof" && part !== "turret" ? (long ? long.modifier : inArc(second, first, side) ? 0 : -2) : 0) + (projectedSpikes ? -4 : 0)
       });
       if (vegetation?.rangeModifier !== null && vegetation?.rangeModifier !== undefined) modifiers.range = vegetation.rangeModifier;
       if (vegetation?.brushModifier) modifiers.brush = vegetation.brushModifier;
@@ -474,7 +476,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         if (Number.isFinite(distance)) burstPoint = movementPreview(ray, {distance});
       }
       const sidecarSplit = !person && isCycleBody(target.actor.system.design.body) && Boolean(target.actor.system.design.sidecar && target.actor.system.sidecar?.attached) && tire === undefined && !rider && part !== "turret" && onSidecarSideStrictly(target.actor.system.sidecar.side, targetBearing(second, first));
-      return {target, person, part, ...(rider ? {rider: rider.id} : {}), side, tire, second, muzzle, impact, range, distance, ray, crossedCloud, fromFront: person && hitFromFront(second, first), sustained, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
+      return {target, person, part, roofTarget, ...(rider ? {rider: rider.id} : {}), side, tire, second, muzzle, impact, range, distance, ray, crossedCloud, fromFront: person && hitFromFront(second, first), sustained, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
     };
     const shot = aim(target);
     // Projected spikes don't carry on, as for a vehicle's.
@@ -486,7 +488,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
   const planKey = ({shot, carry}) => JSON.stringify([shot, carry].map(entry => entry && {...entry, target: entry.target?.uuid}));
   // Every die for `count` attacks on one target, rolled before anything is written.
   const training = trainingRound(data);
-  const strike = async ({target, person, part, rider, side, tire, second, distance, crossedCloud, fromFront, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading}, count) => {
+  const strike = async ({target, person, part, roofTarget, rider, side, tire, second, distance, crossedCloud, fromFront, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading}, count) => {
     const attacks = [];
     let guideNote = "";
     if (data.laserGuided) {
@@ -516,16 +518,16 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       const formula = damageFormula(data);
       const damage = await roll(formula);
       const rolledAmount = energy ? beamThroughCloud({distance: crossedCloud, infrared: data.infrared, damage: damage.total, dice: damage.dice.length, bonusLoss: cloudBonusLoss(data)}).damage : damage.total;
-      const amount = person ? onFootDamage(Math.max(1, rolledAmount), data) : rolledAmount;
+      const amount = person || roofTarget ? onFootDamage(Math.max(1, rolledAmount), data) : rolledAmount;
       // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
       const hitSidecar = amount > 0 && sidecarSplit && wholeCycleSidecarSplit((await roll("1d6")).total) === "sidecar";
-      const reach = softOnly(data) ? softReach({pedestrian: Boolean(person), tire: tire !== undefined, cycle: !person && isCycleBody(target.actor.system.design?.body ?? ""), sidecar: hitSidecar, part: part === "turret"}) : "all";
+      const reach = softOnly(data) ? softReach({pedestrian: Boolean(person || roofTarget), tire: tire !== undefined, cycle: !person && isCycleBody(target.actor.system.design?.body ?? ""), sidecar: hitSidecar, part: part === "turret"}) : "all";
       if (reach === "none") {damageRolls.push(`${formula} [${damage.dice.join(", ")}] = ${damage.total}: ${SOFT_NOTHING}`); continue;}
       totalDamage += amount;
       damageRolls.push(`${formula} [${damage.dice.join(", ")}] = ${damage.total}`);
       if (amount > 0) {
         hits.push({
-          actorUuid: target.actor.uuid,
+          actorUuid: roofTarget ?? target.actor.uuid,
           weapon: true,
           ...(softOnly(data) ? {softOnly: true} : {}),
           side: part === "turret" ? turretFace(target.actor.system.design.body, turretAimed) : side,
