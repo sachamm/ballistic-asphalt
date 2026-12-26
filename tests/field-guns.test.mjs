@@ -27,7 +27,7 @@ test("the launchers and the two rounds carry their entries' numbers",()=>{
     assert.deepEqual([built.cost-empty.cost,built.weight-empty.weight],[loaded,300],key);
   }
   assert.equal(new Set(["oilGun","paintGun","paintGunGlow","oilGunFlaming","oilGunIce"].map(key=>weaponType(PRESETS[key].system))).size,5,"each is its own weapon type");
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>groundFieldOf(PRESETS[key].system)).sort(),["oilGun","oilGunFlaming","oilGunIce","paintGun","paintGunGlow"]);
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>groundFieldOf(PRESETS[key].system)).sort(),["oilGun","oilGunFlaming","oilGunIce","oilGunSand","paintGun","paintGunGlow","paintGunSand"]);
   assert.deepEqual(["paintGunGlow","paintGun","oilGun"].map(key=>glowBag(PRESETS[key].system)),[true,false,false]);
   assert.equal(glowBag({groundField:"oil",fieldLoad:"glow"}),false,"only paint glows");
   assert.deepEqual(FIELD_GUN_SOURCE,{publication:BOOK,page:77});

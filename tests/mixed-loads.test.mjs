@@ -29,9 +29,9 @@ test("a weapon takes the rounds the catalogue sells for it, and nothing else",()
   const names=key=>loadableRounds(PRESETS[key].system).map(roundName);
   assert.deepEqual(names("gun"),["plain","highDensity","incendiary","antipersonnel","explosiveRounds","tracer","training"]);
   assert.deepEqual(names("antiArmor"),["plain","shapedCharge","sabot","squashHead","training"]);
-  assert.deepEqual(names("launcher"),["plain","armorPiercing","incendiaryWarhead","training","distanceSmoke","distanceChaff","smokeRocket","tearGasRocket","flare"]);
+  assert.deepEqual(names("launcher"),["plain","armorPiercing","incendiaryWarhead","training","distanceSmoke","distanceChaff","smokeRocket","tearGasRocket","hotSmokeRocket","flare"]);
   assert.deepEqual(names("spikes"),["plain","explosiveSpikes","incendiarySpikes"]);
-  assert.deepEqual(names("oilGun"),["plain","oilGunFlaming","oilGunIce"]);
+  assert.deepEqual(names("oilGun"),["plain","oilGunFlaming","oilGunIce","oilGunSand"]);
   // A weapon sold with another round takes the same set, its own kind first.
   assert.deepEqual(loadableRounds(PRESETS.gunIncendiary.system).slice(0,2),["gunIncendiary","gun"]);
   assert.equal(roundWeapon("gunIncendiary"),"gun");

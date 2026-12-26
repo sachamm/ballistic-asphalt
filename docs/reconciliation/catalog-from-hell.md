@@ -66,8 +66,8 @@ These need no missing book.
 | Reinforced minedropper of the largest size | A wider burst | Yes | 15 |
 | Mines for people, and mines that release smoke, gas or paint | A trigger by weight; a mine that leaves a cloud | Yes | 34, 35 |
 | Incendiary spikes | One-use counter that starts a tire fire | Yes | 35 |
-| Sand rounds | A counter that cancels ice, oil or burning oil | No | 38 |
-| Hot smoke | Smoke that blocks infrared weapons and sights | No | 38 |
+| Sand rounds | A counter that cancels ice, oil or burning oil | Yes | 38 |
+| Hot smoke | Smoke that blocks infrared weapons and sights | Yes | 38 |
 | Foam rockets | A rocket that puts out fires and blinds like paint | No | 31–32 |
 | Dischargers for chaff, foam, hot smoke, sand, and a dummy one | As the Compendium's dischargers | No | 54 |
 | Pedestrian mount for a discharger | A discharger carried and set up by a person | Yes | 141 |

@@ -2,6 +2,14 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New sand rounds and hot smoke from Catalog from Hell (pp. 19, 35, 38; `#27`
+  Pack V2): sand bags for oil and paint guns ($10 / 5 lb, 1/2" × 1/2" ground
+  counter with no direct vehicle effect, negating covered oil and ice and
+  extinguishing covered burning oil); and hot smoke at 1.5× shot cost across
+  smokescreens, heavy-duty smokescreens, smoke gas streamers, smoke rockets,
+  and hot smoke chemical mines ($55 / 5 lb) blocking infrared lasers, sights,
+  and goggles.
+
 - New ordinary vehicle mines and incendiary spikes from Catalog from Hell
   (pp. 15, 34–35, 38; `#27` Pack V2): military-flagged heavy mine dropper from
   p. 15 text (not the column-shifted p. 204 summary row; $1,500, 250 lb, 4

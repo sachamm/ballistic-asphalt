@@ -2,6 +2,7 @@
 // Issue #225: the scene reads behind a 3D line-of-fire check through clouds. The geometry is in rules/cloud-lines.mjs.
 import {cloudLineDistance,cloudVolumes,targetHeight} from "../rules/cloud-lines.mjs";
 import {zonePolygons} from "../rules/hazards.mjs";
+import {isHotSmokeField} from "../rules/sand-and-hot-smoke.mjs";
 
 // Tear gas affects weapon and laser fire as smoke does (Classic p. 36).
 // A flame cloud blocks fire as a paint cloud does, alight or not (Compendium 1990 p. 79).
@@ -12,6 +13,11 @@ const CLOUD_KINDS=["smoke","paint","burningOil","irritant","flameCloud","flameMi
 // when omitted) and without a counter, so no level is filtered.
 export function sceneCloudVolumes(scene,scale,roadZones,{state,kinds=CLOUD_KINDS}={}) {
   const zones=roadZones(scene,scale,state).filter(zone=>kinds.includes(zone.data.kind)).flatMap(zone=>zonePolygons(zone).map(polygon=>({polygon,levels:zone.levels})));
+  return cloudVolumes(zones,sceneLevelFloors(scene));
+}
+// Every hot smoke cloud on the scene (Catalog from Hell pp. 19, 38), which blocks IR lasers and IR vision.
+export function sceneHotSmokeVolumes(scene,scale,roadZones,{state}={}) {
+  const zones=roadZones(scene,scale,state).filter(zone=>isHotSmokeField(zone.data)).flatMap(zone=>zonePolygons(zone).map(polygon=>({polygon,levels:zone.levels})));
   return cloudVolumes(zones,sceneLevelFloors(scene));
 }
 // The floor elevation in feet of each of a scene's levels, by id.
@@ -55,4 +61,9 @@ export function groundTargetCloudDistance({scene,scale,roadZones,state,token,ori
   if(!roadZones)return 0;
   const floor=counterElevation(token);
   return cloudLineDistance({...origin,z:floor+climbed+height},{...target,z:floor+targetHeight({ground:true})},sceneCloudVolumes(scene,scale,roadZones,{state}));
+}
+export function groundTargetHotSmokeDistance({scene,scale,roadZones,state,token,origin,target,height,climbed=0}) {
+  if(!roadZones)return 0;
+  const floor=counterElevation(token);
+  return cloudLineDistance({...origin,z:floor+climbed+height},{...target,z:floor+targetHeight({ground:true})},sceneHotSmokeVolumes(scene,scale,roadZones,{state}));
 }

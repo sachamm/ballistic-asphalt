@@ -11,14 +11,17 @@ export function cloudSteps(distance = 0) {
 }
 
 // `bonusLoss`: further points an infrared beam loses for each step (the twin laser, Compendium 1990 p. 78).
-export function beamThroughCloud({distance = 0, infrared = false, damage = 0, dice = 0, bonusLoss = 0}) {
+// `hotSmokeDistance`: distance inside hot smoke (Catalog from Hell pp. 19, 38), which blocks infrared beams too.
+export function beamThroughCloud({distance = 0, infrared = false, hotSmokeDistance = 0, damage = 0, dice = 0, bonusLoss = 0}) {
   nonnegative(distance, "Cloud distance");
+  nonnegative(hotSmokeDistance, "Hot smoke distance");
   finite(damage, "Beam damage", {min: 0, integer: true});
   finite(dice, "Damage dice", {min: 0, integer: true});
   const segments = cloudSteps(distance);
   finite(bonusLoss, "Bonus loss", {min: 0, integer: true});
-  const reduction = infrared ? segments * (dice + bonusLoss) : 0;
-  return {blocked: !infrared && distance > 1e-9, reduction, damage: Math.max(0, damage - reduction)};
+  const blocked = (!infrared && distance > 1e-9) || (infrared && hotSmokeDistance > 1e-9);
+  const reduction = blocked ? damage : infrared ? segments * (dice + bonusLoss) : 0;
+  return {blocked, reduction, damage: Math.max(0, damage - reduction)};
 }
 
 export function rocketPodSize(durability, rockets = 6) {

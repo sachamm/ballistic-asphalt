@@ -31,8 +31,8 @@ test("the streamer is one weapon sold with one of three loads, two shots each",(
     assert.deepEqual([...equipmentGateFor(key).readyActions],["standardFire"],key);
   }
   assert.equal(PRESETS.tearGasStreamer.system.gasLoad,true);
-  // The flame streamer is a weapon of its own (tests/flame-clouds.test.mjs).
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.lineKind&&PRESETS[key].system.lineKind!=="flameCloud").sort(),Object.keys(STREAMERS).sort());
+  // The flame streamer is a weapon of its own (tests/flame-clouds.test.mjs); hot smoke is in tests/sand-and-hot-smoke.test.mjs.
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.lineKind&&PRESETS[key].system.lineKind!=="flameCloud"&&sourceOf(PRESETS[key]).publication===BOOK).sort(),Object.keys(STREAMERS).sort());
   assert.equal(cloudStreamer(PRESETS.launcherSmokeRocket?.system??{smokeLine:4}),false,"a smoke rocket is not a streamer");
   assert.deepEqual([smokeLineKind({smokeLine:4}),smokeLineKind({smokeLine:4,gasLoad:true}),smokeLineKind({smokeLine:4,lineKind:"mud"})],["smoke","irritant","smoke"]);
   const weapons=Object.values(PRESETS).filter(preset=>preset.type==="weapon");

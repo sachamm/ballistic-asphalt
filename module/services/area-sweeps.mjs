@@ -20,7 +20,8 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed} from "../rules/pedestrians.mjs";
 import {pedestrianPosture} from "./terrain-regions.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
-import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {counterElevation,sceneCloudVolumes,sceneHotSmokeVolumes} from "./cloud-lines.mjs";
+import {hotSmokeBlocksIr} from "../rules/sand-and-hot-smoke.mjs";
 import {climbRange,lowestPoint} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {SHOOT_OVER_MODIFIER} from "../rules/vehicle-heights.mjs";
@@ -148,6 +149,7 @@ export async function areaSweep(actor, payload, state, user, {
   }
   // Issue #225: each line of fire is traced in 3D, from the weapon's mount height to the pedestrian's.
   const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
+  const hotClouds = sceneHotSmokeVolumes(source.parent, sourceShape.scale, roadZones);
   const firerHeight = counterElevation(source) + firingHeight({mount:data.pintle?"sunroof":data.mount, vehicle: source.actor});
   const targetRecords = [];
   const sweepIds = new Set();
@@ -167,7 +169,7 @@ export async function areaSweep(actor, payload, state, user, {
     const second = tokenPose(target).pose;
     const height3d = lowestPoint(target) + targetHeight({pedestrian: true});
     // Any part of the target's counter will do: its middle first.
-    const {range, distance, over, obscured} = chooseLine(counterParts(tokenPose(target)), spot => {
+    const {range, distance, over, obscured, hotObscured} = chooseLine(counterParts(tokenPose(target)), spot => {
       // Arc and range go by the spot itself; the line ends a hair inside the counter.
       const impact = justInside(spot, second), range = lineLength(muzzle, spot), distance = climbRange(source, target, range);
       if(data.sponson&&Math.abs(height3d-firerHeight)>15*range+1e-8)throw outOfArc("A side or rear turret is limited to 45 degrees vertically.");
@@ -186,10 +188,11 @@ export async function areaSweep(actor, payload, state, user, {
       // A turret weapon may fire over a vehicle shorter than itself and its target, at -2 (Catalog From Hell p. 154).
       const {over} = requireOpenLine({source, target, ray, range: lineLength(muzzle, impact), state, poseOf: tokenPose, except: sweepIds, turret: isTurretMount(data.mount)});
       const obscured = cloudLineDistance({...first, ...muzzle, z: firerHeight}, {...second, ...impact, z: height3d}, clouds);
-      if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared}).blocked) {
-        throw new Error("A smoke, paint or gas cloud blocks this laser.");
+      const hotObscured = cloudLineDistance({...first, ...muzzle, z: firerHeight}, {...second, ...impact, z: height3d}, hotClouds);
+      if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared, hotSmokeDistance: hotObscured}).blocked) {
+        throw new Error(hotSmokeBlocksIr(hotObscured) && data.infrared ? "Hot smoke blocks this infrared laser." : "A smoke, paint or gas cloud blocks this laser.");
       }
-      return {range, distance, over, obscured, worse: over ? 1 : 0};
+      return {range, distance, over, obscured, hotObscured, worse: over ? 1 : 0};
     });
     // Classic pp. 37, 58: as for a single target.
     const height = shotHeightModifier(source, target, {range, mount: data.mount, items: actor.items.contents});
@@ -204,16 +207,15 @@ export async function areaSweep(actor, payload, state, user, {
       second,
       range: distance,
       obscured,
+      hotObscured,
       height,
       over,
       speed: pedestrianSpeed(target.actor.system)
     });
   }
   const cluster = validateSweepCluster(targetRecords);
-  const vision = personalVision(gunner, {night: state.nightCombat});
-  // The vehicle's infrared sight takes away the night entry; its radar takes one off bad sight (Compendium 1990 pp. 89-90).
+  // The vehicle's infrared sight takes away the night entry unless hot smoke blocks IR; its radar takes one off bad sight (Compendium 1990 pp. 89-90; Catalog from Hell p. 38).
   const sensors = vehicleSensors(actor.items.contents, {jamming: jammerOn(actor, state)});
-  vision.night = sensedNight(vision.night, sensors);
   const computer = aimingBonus({items: operationalItems(actor), crew: actor.system.crew, personId: gunner.id, weapon, legacy: gunner.system.computer ?? 0});
   const extraMod = finite(payload.modifier ?? 0, "Other modifier", {min: -30, max: 30});
   const spikePenalty = data.kind === "projectedSpikes" ? -4 : 0;
@@ -222,6 +224,9 @@ export async function areaSweep(actor, payload, state, user, {
 
   const attacks = [];
   for (const entry of targetRecords) {
+    const irBlocked = hotSmokeBlocksIr(entry.hotObscured);
+    const vision = personalVision(gunner, {night: state.nightCombat, irBlocked});
+    vision.night = sensedNight(vision.night, sensors, {irBlocked});
     const firerArc = facing(entry.second, first);
     const targetArc = facing(first, entry.second);
     const relative = effectiveTargetSpeed({
@@ -292,7 +297,7 @@ export async function areaSweep(actor, payload, state, user, {
   }
 
   const damageFor = entry => {
-    const rolledAmount = energy ? beamThroughCloud({distance: entry.obscured, infrared: data.infrared, damage: damage.total, dice: damage.dice.length, bonusLoss: cloudBonusLoss(data)}).damage : damage.total;
+    const rolledAmount = energy ? beamThroughCloud({distance: entry.obscured, infrared: data.infrared, hotSmokeDistance: entry.hotObscured, damage: damage.total, dice: damage.dice.length, bonusLoss: cloudBonusLoss(data)}).damage : damage.total;
     return areaSweepDamage(rolledAmount, {flamethrower: data.kind === "flame", antipersonnel: Boolean(data.antipersonnel)});
   };
   const victimDamage = Object.fromEntries(targetRecords.map(entry => [entry.id, damageFor(entry)]));
