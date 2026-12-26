@@ -4765,7 +4765,7 @@ the installation rolls, which are the same as for the part on the body). The
 GM's weapon and accessory purchases take a "Mount on the sidecar" choice on a
 vehicle with a sidecar. The part is marked as sidecar-mounted, and the design
 check applied before any charge enforces the sidecar's rules as construction
-does: a weapon faces front, rear or the sidecar's outer side (no turret), the
+does: a weapon faces front, rear or the sidecar's outer side (or uses the turret on a turret frame), the
 sidecar's space and load limits hold, and parts that construction keeps off a
 sidecar (bumper spikes, body blades, brush blades) are refused. Wheelguards are
 bought only for the vehicle's built wheel positions, since no source rule fits
@@ -12094,8 +12094,17 @@ the response before rockets can follow the beam. Direct fire has no aim.
   it on the roof or in a working, raised turret. Its shell lights the
   scene and leaves guidance intact. These reactions give a single firing
   action. They do not put a weapon on a repeating schedule.
-- Responses needing a chosen direction or target, additional beam sweeps
-  of a split salvo and nonweapon connections remain separate.
+- For a variable pod (pp. 34, 77, 83), apply the p. 86 contact rule to
+  each new aim of the guiding beam. Only the original shot can damage
+  the target and draw power. A later sweep checks the part it lights
+  even if the rocket misses its own roll. A missed beam gives no lock.
+- Resolve the first beam and its rockets before subsequent sweeps in
+  firing order. Check each remaining line against the new screen. A cut
+  line loses its pending signal, impact and burst, including on a return
+  to the same car. A clear line can still trigger a different sensor.
+  Repeated contact cannot fire a spent weapon again.
+- Responses needing a chosen direction or target and nonweapon
+  connections remain separate.
   The GM resolves ambiguous counters or interrupted responses.
 
 See tests/laser-web.test.mjs and tests/catalogue-round-trip.test.mjs.
@@ -15202,6 +15211,29 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/folding-stock.mjs`. Service:
 `module/services/folding-stock.mjs`. Tests: `tests/hollow-point-folding-stock.test.mjs`.
 
+## Sidecar turrets (Compendium, second edition, 1990, p. 56, issue #27)
+
+Checked the printed frame and accessory entries in the external library. Each turret is part of a
+distinct sidecar frame for a medium or heavy cycle. The frame key records the size and whether the
+mount has universal elevation. An installed weapon uses the existing sidecar flag and turret mount.
+No extra turret item or new equipment preset is needed.
+
+- One weapon space costs $1,500 for the frame, weighs 250 lb and allows 550 lb loaded. Two spaces
+  cost $2,500, weigh 450 lb and allow 800 lb. The frames use the light and heavy sidecar armor rates
+  respectively. The universal option adds $1,000 after the suspension factor.
+- Each frame has one more space in the body, with no passenger seat. We count magazines and fixed
+  equipment there, separately from weapons in the turret. Use the combined space count for pass-through.
+  The five faces other than the top must each carry armor. A paid frame includes one point of the
+  selected material on each of those faces. A designer can allocate armor before the first build.
+- The outward half-circle includes both end bearings. Universal elevation uses the existing high-target
+  rules without widening the traverse. A turret shot from the same half-circle has a location modifier of
+  -3 in addition to target size. This applies to vehicle, hand and tripod weapons. The sidecar roof stops
+  damage before the turret weapons. We keep aimed turret penetration out of the lower compartment and
+  keep the turret guns out of the pool reached through the other five faces.
+- New frames require the Compendium publication. Built frames retain their operation. Detaching the
+  sidecar removes its turret from the cycle's firing and targeting choices. Live verification is pending
+  on #186.
+
 ## Corner mounts (Compendium, second edition, 1990, pp. 31–33, 54–55, 64 and 79, issue #27)
 
 Checked the printed pages in the external library. The more specific limit on p. 55 applies separately
@@ -15422,6 +15454,74 @@ Gameplay actions (`HOVER_ACTIONS`: `hoverVectorAccelerate`, `hoverRotate`, `hove
 `hoverDamagePart`, `hoverCrash`), turn-end deceleration (`hoverEndTurn`), vertical stabilizer maneuver reduction
 (`hoverManeuverModifier`), propulsion refusal (`hoverAccelerationRefusal`), persistent encounter-restart state
 (`preserveHoverState`), and record-sheet context (`hoverChoices`, `hoverStatus` in `module/sheets/record-sheet.mjs`).
-Wired into `module/services/gameplay.mjs` and classified in `tests/weapon-use.test.mjs`; behavioral coverage in
-`tests/hovercraft-play.test.mjs`. Remains gated behind `HOVERCRAFT_OFFERED = false` until live Foundry v14 checks
-pass on `#186`.
+Wired into `module/services/gameplay.mjs`, `module/rules/move-plan.mjs`, and classified in `tests/weapon-use.test.mjs`;
+behavioral coverage in `tests/hovercraft-play.test.mjs`. Remains gated behind `HOVERCRAFT_OFFERED = false` until
+live Foundry v14 checks pass on `#186`.
+
+## Car trailers, hitches and towing — rules and construction (Compendium, second edition, 1990, pp. 11, 16–17, 29, 58–59; issue #28)
+
+All thirteen car trailer bodies are gated behind `TRAILERS_OFFERED = false` in
+`module/rules/car-trailers.mjs` until live Foundry v14 verification passes on
+`#186` (matching `BUSES_OFFERED`, `TRUCKS_OFFERED` and `DRAG_RACERS_OFFERED`).
+Numbers verified from the scanned pages (`012.png`, `017.png`–`020.png`,
+`030.png`, `059.png`–`060.png`). Gameplay services, two-counter towing commands,
+and sheet designer wiring follow in the paired Slice 2b PR.
+
+- **Thirteen car trailer bodies:** mini cargo trailer (`trailerMini`, 2
+  motorcycle tires, 3.75 ft / 1/4" counter, small-car target size) and 6', 10',
+  15', 20', 25' and 30' box and flatbed trailers (car tires: 2 wheels on 6'–10',
+  4 wheels on 15'–20', 8 wheels on 25'–30'; 20'+ trailers use 10 armor
+  locations and +2 side target size; 20'+ box trailers may mount two turrets
+  with higher/lower arc blocking). Trailers have no power unit and no required
+  driver.
+- **Chassis and tongue DP:** Light chassis decreases and Heavy chassis
+  increases base tongue DP by 50% rounded down; Extra-Heavy doubles tongue DP.
+  *Decided* under Sacha's standing instruction: `delta = Math.floor(base * 0.5)`,
+  giving `base - delta` on Light (so base 1 stays 1 and base 3 becomes 2) and
+  `base + delta` on Heavy.
+- **Van conversions (`trailerConversion`):** Chilled (`reefer`, +60% cost,
+  +15% weight rounded up, -15% spaces rounded up), Tanker (`tanker`, +150%
+  cost, +60% weight rounded up, -15% spaces rounded up; requires at least 20
+  plastic or 4 metal armor per facing; `tankerLeakRate` computes 1 space/mile
+  per 5 plastic-equivalent points below 20, reading 1 metal point as 5 plastic
+  points so 4 metal = 0 leak and 3 metal = 1 space/mile), and Dumper (`dumper`,
+  +75% cost, 2x weight, unchanged spaces, max 1/6 spaces of weapons, no top
+  armor, no turret). Refused on flatbeds.
+- **Flatbed trailers:** underbody armor only (1 location on 6'–15', 2 on
+  20'–30'); weapons require an optional 4-space rear armored box (`bedBox`, $9
+  and 5 lb per armor point in the trailer's armor material/finish, 6 base
+  facings, covered across construction, armor repair, removal, replacement,
+  purchase quotes and armor type change rules).
+- **Towing hitches, releases and hitch armor (`design.hitch`,
+  `design.hitchRelease`, `design.hitchArmor`):** Light ($250 / 10 lb / 2,000 lb
+  load / 1 DP), Standard ($350 / 20 lb / 6,000 lb / 1 DP), Heavy ($500 / 30 lb
+  / 12,000 lb / 2 DP), and Extra-Heavy ($650 / 40 lb / 20,000 lb / 3 DP).
+  Explosive release (+$400) or quick release (+$900); hitch armor ($15 and 4
+  lb/pt in the towing vehicle's armor type, max 40 lb) caps towing maneuvers at
+  D3 and absorbs targeted hitch/tongue fire first (`hitchDamage`). `system.tow`
+  is persisted on `VehicleData` and locked against direct non-GM edits while
+  preserving clean `Import Data` when unchanged.
+- **Pure towing movement, Crash Table 3 and loose-trailer rules:**
+  - `towedPerformance` and `towingCollisionWeight` (supporting hyphenated and
+    camelCase collision types), `trailerTireMismatch` (-1 HC on towing vehicle),
+    `coupledTrailerPose` / `followTrailerPose` / `followTrailerReverse` (1/2"
+    tongue triangle; jackknife angle `90° - atan(0.5) ≈ 63.435°`),
+    `jackknifeCheck`, `towingManeuverRefusal`, `towingBrakingConsequence`,
+    `trailerTireLoss`, `unskilledReverseSwerve`, `HITCH_TARGET_MODIFIERS`,
+    `looseTrailerImpactFormula`, `looseTrailerControl`, `looseTrailerStep`
+    (preserving signed speed for reverse releases), `crashResult({ table: 3 })`
+    (Crash Table 3, p. 11), and `skidFishtail` readiness in
+    `maneuver-readiness.mjs`.
+
+Rules & schema: `module/rules/car-trailers.mjs`,
+`module/rules/trailer-movement.mjs`, `module/rules/handling.mjs`,
+`module/rules/armor-locations.mjs`, `module/rules/vehicles.mjs`,
+`module/rules/target-size.mjs`, `module/rules/vehicle-heights.mjs`,
+`module/rules/turrets.mjs`, `module/rules/tire-fit.mjs`,
+`module/rules/drag-racing.mjs`, `module/rules/move-plan.mjs`,
+`module/rules/maneuver-readiness.mjs`, `module/rules/construction.mjs`,
+`module/rules/purchases.mjs`, `module/rules/armor-replacement.mjs`,
+`module/rules/armor-repair.mjs`, `module/rules/armor-removal.mjs`,
+`module/rules/armor-type-change.mjs`, `module/rules/record-locks.mjs`,
+`module/services/record-locks.mjs`, `module/data-models/records.mjs`.
+Tests: `tests/car-trailers.test.mjs`.

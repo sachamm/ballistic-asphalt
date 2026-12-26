@@ -39,7 +39,7 @@ export function crashResolutionBlocker({vehicle,state}) {
   const local=phaseTurnState(vehicle.turnState,state),crash=local.crash;
   if(!crash)return blocker("No crash is pending.");
   if(crash.notBefore>phaseStamp(state))return blocker("This crash takes effect in the next phase with movement; finish any remaining straight movement first.","Crash movement happens at most once per phase, and only a crash caused by changing speed starts in the phase where it was recorded.");
-  if(crash.kind==="skid"&&local.skidPhase===movementPhaseKey(state))return blocker("A vehicle may skid only once per phase.","This vehicle has already skidded this phase.");
+  if((crash.kind==="skid"||crash.kind==="skidFishtail")&&local.skidPhase===movementPhaseKey(state))return blocker("A vehicle may skid only once per phase.","This vehicle has already skidded this phase.");
   if(Math.min(1,remaining(vehicle,state,local))<=0)return blocker("The crash resolves in the next phase with movement.",CHART_REMEDY);
   return null;
 }

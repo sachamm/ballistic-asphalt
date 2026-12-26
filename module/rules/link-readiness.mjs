@@ -42,7 +42,7 @@ function volleyMemberBlocker({weapon,items,vehicle,state}) {
   const data=weapon.system,id=identity(weapon);
   if(data.kind==="laser"&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items),id);
   {const draw=drawRefusal(items,vehicle,data);if(draw)return blocker(...draw,id);}
-  try{requireWeaponMount(items,data);}
+  try{requireWeaponMount(items,data,vehicle);}
   catch(error){return blocker(error.message,mountRemedy(error.message),id);}
   try{spendShot({ammunition:shotsLeft(vehicle,data),lastFired:data.lastFired,turnKey:fireTurnKey(state),automatic:true,durability:data.durability.value});}
   catch(error){return blocker(error.message,shotRemedy(error.message,data),id);}

@@ -76,7 +76,7 @@ function batteryFitting(actor,stock) {
 }
 
 // A sidecar frame (issue #23) is not an item: fitting it sets the design's sidecar fields and the sidecar's live
-// record, and records it as the built sidecar, all in the one update that releases its entry. A bought frame has no
+// record, and records it as the built sidecar, all in the one update that releases its entry. An ordinary bought frame has no
 // armor and nothing mounted; a sidecar taken off a cycle (sidecar-removal.mjs) brings back its armor, with its damage,
 // and its mounted parts, which are created first under ids derived from the installation's saved id.
 const isSidecarFrame=stock=>stock?.system?.kind==="sidecarFrame";

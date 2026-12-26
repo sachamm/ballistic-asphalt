@@ -4,7 +4,7 @@
 // the edge Wall checks (docs/architecture.md: hooks and world scripts are trusted). The authoritative checks are the
 // GM-side rebuild and encounter start, which refuse armor beyond the record and a changed design. The system's own
 // writes (combat, repairs, purchases) run on the active GM and are not affected.
-import {SERVICE_CLEARED_ON_CREATE,SERVICE_KEPT_ON_IMPORT,createdVehicleService,itemPresenceRefusal,itemUpdateRefusal,keepServiceOnReplace,vehicleUpdateRefusal} from "../rules/record-locks.mjs";
+import {SERVICE_CLEARED_ON_CREATE,SERVICE_KEPT_ON_IMPORT,createdVehicleService,itemPresenceRefusal,itemUpdateRefusal,keepServiceOnReplace,towCarried,vehicleUpdateRefusal} from "../rules/record-locks.mjs";
 
 const userOf=userId=>globalThis.game?.users?.get?.(userId)??globalThis.game?.user;
 function refuse(reason) {
@@ -20,9 +20,13 @@ export const checkItemPresence=(item,dataOrOptions,optionsOrUserId,userId)=>refu
 // service record instead of being refused. The GM's creations, and the system's own, which run on the GM, keep theirs.
 export function clearCreatedService(actor,user) {
   const service=createdVehicleService(actor?._source?.system,user);
-  if(!service)return;
-  actor.updateSource({"system.service":new foundry.data.operators.ForcedReplacement(service)});
-  globalThis.ui?.notifications?.info(SERVICE_CLEARED_ON_CREATE);
+  if(service) {
+    actor.updateSource({"system.service":new foundry.data.operators.ForcedReplacement(service)});
+    globalThis.ui?.notifications?.info(SERVICE_CLEARED_ON_CREATE);
+  }
+  if(!user?.isGM&&towCarried(actor?._source?.system?.tow)) {
+    actor.updateSource({"system.tow":new foundry.data.operators.ForcedReplacement({})});
+  }
 }
 // VehicleData._preUpdate: runs on every update, including Import Data, which saves with noHook and so skips the
 // preUpdateActor hook. A non-GM's whole-system replacement keeps the vehicle's service; then the locks apply. Foundry

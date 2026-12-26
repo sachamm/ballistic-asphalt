@@ -2,6 +2,18 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New gated Compendium car trailer bodies, construction, hitches and towing
+  rules (pp. 11, 16–17, 29, 58–59; gated behind `TRAILERS_OFFERED = false`
+  until live Foundry v14 verification on `#186`): all thirteen car trailer
+  bodies (mini cargo trailer and 6'–30' box and flatbed trailers), van
+  conversions (chilled, tanker with minimum armor and leak rates, dumper with
+  1/6 weapon cap and no top/turret), flatbed 4-space armored weapon box,
+  chassis-modified tongue DP, 10 armor locations and dual turrets on 20'+ box
+  trailers, towing hitches (light through extra-heavy, explosive and
+  quick-release, and hitch armor), Crash Table 3, two-counter movement and
+  jackknife rules, towing braking/reversing helpers, schema fields and record
+  locks (play services and sheet integration follow in Part 2b).
+
 - New aquatic personal gear from the Compendium (p. 47): speargun ($200
   unloaded, 2 GE, to-hit 8, 2 damage, 1 shot, 2-second / 10-phase reload,
   $15 standard spare spear or $20 spear with line at 1/3 GE each) and swim fins
@@ -24,6 +36,10 @@
   vehicular plastic armor intercepting front hits on 1–4 for on-foot
   pedestrians, −1 to hand-weapon fire), and portable searchlight ($100, 2 GE,
   4 seconds full intensity at to-hit 7, $5 recharge).
+
+- Medium and heavy cycles can take a sidecar with a one- or two-space turret.
+  Each sweeps the outer half of the cycle, with an optional universal mount
+  for high targets. A shot aimed at it hits the sidecar's top armor first.
 
 - Cars can mount dropped weapons and gas streamers at any corner. Buses
   can use the back two. Damage through either adjoining plate reaches the
@@ -52,6 +68,10 @@
   pistols, rifles, shotguns and SMGs (+1 GE and +1 to hit unfolded on pistols;
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
+
+- Each successful laser sweep in a guided rocket salvo can now trigger
+  a sensor, even if the rocket misses. Smoke that cuts one guiding line
+  leaves rockets on other clear lines in flight.
 
 - Laser sensors can fire fixed cloud streamers, smoke and tear gas rockets
   or illumination shells. A mixed launcher fires the next round in its feed.
