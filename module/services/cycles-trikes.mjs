@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {placeSidecar,removeSidecars} from "./loose-sidecar.mjs";
 import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {componentFireMark} from "../rules/component-fire.mjs";
 import {surgeProtectedAtHit} from "../rules/surge-protector.mjs";
@@ -354,7 +355,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
 }
 
 export async function jettisonSidecarAction(actor, payload, state, user, {
-  crewActor, occupants, assertMovementComplete, applyControl, refreshInstalledPerformance, saveEncounter
+  crewActor, occupants, assertMovementComplete, applyControl, refreshInstalledPerformance, saveEncounter, tokenFor, tokenPose, designFor, travelHeading
 }) {
   if (actor?.type !== "vehicle" || !actor.testUserPermission(user, "OWNER")) {
     throw new Error("Own this cycle to jettison its sidecar.");
@@ -365,9 +366,6 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
   }
   if (actor.system.destroyed) throw new Error("The cycle is destroyed.");
   if (!actor.system.sidecar?.attached) throw new Error("No sidecar is currently attached to this cycle.");
-  if (actor.system.sidecar?.passengerId && occupants && occupants(actor, state).some(p => p.id === actor.system.sidecar.passengerId)) {
-    throw new Error("Disembark the sidecar passenger before jettisoning the sidecar.");
-  }
   if (!installedWorking(actor.items.contents, "jettisonJoining")) {
     throw new Error("An operational sidecar jettison joining is required.");
   }
@@ -381,23 +379,42 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
   // Classic p. 53: links joining cycle and sidecar weapons break and must be replaced.
   const lost = sidecarLossUpdates(actor.items.contents);
 
+  const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token),stats=designFor(actor);
   const detached = {
-    id: foundry.utils.randomID(),
+    id: foundry.utils.randomID(16),
+    heading:travelHeading(actor,state,token),
+    weight:stats.sidecar.weight,
+    tire:actor.system.sidecar.tire??stats.tireDP,
+    passenger:occupants(actor,state).find(person=>person.id===actor.system.sidecar.passengerId)?.id??null,
     cycleUuid: actor.uuid,
     frame: actor.system.sidecar.frame ?? actor.system.design.sidecar,
     side: actor.system.sidecar.side ?? actor.system.design.sidecarSide ?? "right",
     speed: Math.abs(actor.system.speed),
     turn: state.turn
   };
-  await actor.update({
-    "system.sidecar.attached": false,
-    "system.sidecar.detachedSpeed": detached.speed,
-    ...(lost.length ? {items: lost} : {})
-  });
+  // The setting must accept the new counter before a release can break links.
+  await placeSidecar(detached,token,geometry,state);
+  const prior=state.detachedSidecars??[];
+  state.detachedSidecars=[...prior,detached];
+  try {await saveEncounter(state);}
+  catch(error) {
+    await removeSidecars({...state,detachedSidecars:[detached]});
+    throw error;
+  }
+  try {
+    await actor.update({"system.sidecar.attached":false,"system.sidecar.detachedSpeed":detached.speed,...(lost.length?{items:lost}:{})});
+    if(actor.system.sidecar.attached)throw new Error("The sidecar release was cancelled.");
+  } catch(error) {
+    if(actor.system.sidecar.attached) {
+      state.detachedSidecars=prior;
+      await saveEncounter(state);
+      await removeSidecars({...state,detachedSidecars:[detached]});
+      throw error;
+    }
+  }
+  await gunner.update({"system.lastFired":turnKey});
+  if(gunner.system.lastFired!==turnKey)throw new Error("The sidecar detached but the firing action was not saved. Record the action and D2 hazard before continuing.");
   await refreshInstalledPerformance(actor);
-  state.detachedSidecars = [...(state.detachedSidecars ?? []), detached];
-  await saveEncounter(state);
-  await gunner.update({"system.lastFired": turnKey});
   // No heading: applyControl reads the cycle's travel direction from its counter.
   const control = await applyControl(actor, 2, 2, state, null);
   return `${actor.name}: sidecar jettisoned at ${detached.speed} mph (D2 hazard)${control ? `; ${control}` : ""}.`;

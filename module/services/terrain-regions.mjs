@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {sidecarObstacles} from "../rules/loose-sidecar.mjs";
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {foundCover} from "./open-cover.mjs";
@@ -162,7 +163,8 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose,arrival=fal
   const none={reports:[],candidates:[],resolver:null,phase:null,stop:null};
   if(actor?.type!=="vehicle"||!Array.isArray(path)||path.length<2)return none;
   const geometry=tokenPose(token);
-  const {regions,unsupported}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  const loose=sidecarObstacles(state,token.parent.id,token.toObject(true),geometry.scale);
+  const {regions,unsupported}=sceneTerrainRegions([...terrainRegionSources(token.parent,token),...loose],geometry.scale);
   const reports=unsupported.map(entry=>`${entry.name}: terrain ignored; ${entry.reason}`);
   if(!regions.length)return {...none,reports};
   // Rubble is tested with its own footprint (rubbleFootprint), so a counter
