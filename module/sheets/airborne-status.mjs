@@ -2,7 +2,7 @@
 // Sheet text for a vehicle's saved flight record.
 import {airborneRemaining,flightAtSpeed,flightComplete,flightEnd,readAirborne} from "../rules/airborne.mjs";
 import {readFalling} from "../rules/falls.mjs";
-import {isCatalogFall,isCatalogFlight} from "../rules/catalog-airborne.mjs";
+import {airDifficulty,isCatalogFall,isCatalogFlight} from "../rules/catalog-airborne.mjs";
 
 // Sheet text for a vehicle's saved fall record (issue #209).
 export function fallingSummary(value) {
@@ -15,7 +15,13 @@ export function fallingSummary(value) {
 }
 
 // `speed`: the vehicle's speed now; a hit in the air changes how far the jump still goes.
-export function airborneSummary(value,speed=null) {
+// `kept`: the difficulty a Catalog flight has taken in the air (turnState.airDifficulty).
+export function airborneSummary(value,speed=null,kept=null) {
+  // Only for a record that reads as saved: an unsupported one shows its warning alone.
+  const text=summaryText(value,speed),air=text&&isCatalogFlight(value)&&(()=>{try{return Boolean(readAirborne(value));}catch{return false;}})()?airDifficulty(kept,value):0;
+  return air?`${text} Hazards taken in the air so far: D${air}, added to the landing's hazard.`:text;
+}
+function summaryText(value,speed) {
   let record;
   try {record=readAirborne(value);if(record&&speed!==null)record=flightAtSpeed(record,speed);}
   catch {return "In flight: the saved flight record is unsupported; the GM should review it.";}

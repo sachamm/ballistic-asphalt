@@ -2693,9 +2693,7 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     between phases is met only if it is still there on the next move or at
     the landing.
 
-Not built yet, and said so on the sheet: difficulty taken in the air is rolled
-when it happens, as in Classic, instead of being added to the landing's single
-hazard; the landing does not turn the vehicle to its counter's heading; a
+Not built yet, and said so on the sheet: the landing does not turn the vehicle to its counter's heading; a
 landing with some wheels over an edge does not start a new fall by itself;
 long ramps do not change speed; and the list above under "Not built".
 
@@ -2762,6 +2760,17 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
 26. The fall controls resolve the landing of a fall saved under this rule
     set, with the landing ground chosen in the jump controls; the jump
     landing control does the same.
+27. **Hazards met in the air (p. 152).** While a jump or fall under this rule
+    set is in the air, a hazard has no control roll and does not lower the
+    handling status when it happens. Its difficulty is kept with the flight
+    (`turnState.airDifficulty`, in `applyControl`) and added to the
+    landing's one hazard, which then lowers handling and is rolled once.
+    Heavy-duty shocks take their 1 off that total once. The road adds nothing
+    to a hazard in the air. The difficulty still counts against that phase's
+    shots, as any hazard does. A loss of control that is already decided (a
+    forced crash result) is not a hazard and is resolved at once. Handling
+    recovers at the end of each turn as usual, as the page says. Classic
+    jumps and falls roll hazards when they happen, as before.
 
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 
@@ -6585,10 +6594,10 @@ the page images.
 | 15 ft | 1d-2 | 1d |
 | 30 ft | 1d | 1d+1 |
 
-**Our reading, awaiting Sacha:** every fall by a person uses the climbing rule, so one height always does the same
+**Our reading:** *decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.* Every fall by a person uses the climbing rule, so one height always does the same
 damage. The older numbers are not used.
 
-**Where it applies. These choices are ours too, and await Sacha.**
+**Where it applies.** *Decided the same way.*
 - *Over a scene edge.* Someone on foot who steps over an edge onto its drop side falls its height, lands prone and has no
   further movement that turn. The middle of their square decides. Their counter goes down to the ground below, as a
   vehicle's does. Someone up a climb is above the ground's edges.
@@ -6605,6 +6614,39 @@ what to record.
 
 Code: `module/services/personal-falls.mjs`, used by `climbing.mjs` and `pedestrians.mjs`. Tests:
 `tests/personal-falls.test.mjs`.
+
+### Looking for cover in open ground (optional, AADA Atlas 4 p. 54; issue #15)
+
+A world setting, off by default, because the rule comes from one scenario in a later book. The page was read from its
+image. Someone on foot rolls one die to find cover in cleared ground.
+
+| Die | Fire at them |
+|---|---|
+| 1 or 2 | no change |
+| 3 or 4 | -1 |
+| 5 | -2 |
+| 6 or more | -4 |
+
+Keeping to half speed that turn adds 1 to the die, and quarter speed adds 2.
+
+**Our readings.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+The page says no more than the above.
+- *One look a turn, and one in each square.* Otherwise someone standing still would soon always find the best cover.
+- *The cover is where they looked.* It counts until they leave that square, and again if they come back before looking
+  anywhere else.
+- *It adds to lying prone* (-1), as rubble does. Like rubble it counts against fire and not hand-to-hand strikes. It gives
+  nothing against blasts, and nothing where rubble or the GM's cover choice already counts.
+- *Half and quarter speed* are shares of the character's own running speed, for the whole turn and rounded down to whole
+  squares: two squares and one for an ordinary runner. Squares already moved this turn count, and a look that allows
+  fewer is refused. Standing still allows the most careful look.
+- *It takes no firing action*, and they needn't lie down.
+- *The GM decides where there is anything to hide behind.* Recording any scene cover for a person, open ground included,
+  ends the cover they found.
+
+The die is rolled first, the facts are read again, and one confirmed write saves the result with its square. A new
+encounter starts without it.
+
+Pure rules: `module/rules/open-cover.mjs`. Service: `module/services/open-cover.mjs`. Tests: `tests/open-cover.test.mjs`.
 
 ## Contests of skill
 
@@ -12516,6 +12558,56 @@ as the component `earthStation`: $700, 150 lb, 2 spaces, 1 DP. Each number was r
 
 Saved worlds are unchanged: the set-up record is a new field, empty on every existing item. Tests:
 `tests/earth-station.test.mjs`.
+
+## Solar panel (#27)
+
+Source: Compendium, second edition (1990), p. 91. Hidden in a world until its GM allows the publication. Entered
+as the component `solarPanel`: $1,000, 100 lb, 2 spaces, 1 DP. Each number was read from the page image.
+
+**The rule.** Helpers are in `module/rules/solar-panel.mjs`; the controls and the charge step are in
+`module/services/solar-panel.mjs`. A hit on a panel is applied by the satellite station's code
+(`module/services/earth-station.mjs`).
+
+- It goes on any vehicle that can carry a turret. A design on a body that cannot is refused.
+- Stowed, a panel is inside the vehicle behind the top armor, hit like any other part.
+- A crew member puts the panels out, or takes them in, during an encounter from the sheet's Solar panels panel.
+  Either takes one turn (five phases).
+- Out, a panel is a target of its own at -2, for vehicle weapons and hand weapons. Its 1 DP takes the damage.
+- By day it charges the vehicle: 20 power units a panel an hour under a clear sky, half that under a partly cloudy
+  one. This is recorded between encounters under Campaign service: the hours of daylight and the sky are entered,
+  and the charge is added at no cost.
+
+**Decisions.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
+- A vehicle may carry several panels; the page counts the charge "per panel". Unlike the satellite station, a panel
+  may share the roof with a turret: the page asks only that the vehicle could carry one.
+- One action moves every working panel together. It is not a firing action: the page does not say it is. Any crew
+  member who may work the vehicle's controls can do it.
+- A panel coming out is still behind the armor until the turn is up; a panel going in is still outside it until
+  the turn is up. Panels that are moving cannot be given a new order until they are out or in.
+- A shot at "the solar panel" strikes the first working panel that is out. The firer does not choose among them.
+- Damage beyond its 1 DP goes nowhere, and it can be aimed at from any side, as the satellite station is. Like any
+  other part but a tire, it takes damage only from weapons that affect vehicles.
+- A panel destroyed while out is stowed again once repaired.
+- Between encounters the panels are stowed. A record left from one encounter counts for nothing in the next.
+- No charge is added during an encounter. One panel gives one unit in three minutes, which is 180 turns; the
+  between-encounters step covers the time instead.
+- The charge is worked in whole units, rounded down, and stops at a full charge. One entry records up to 24 hours.
+  An entry that would give less than one unit is refused.
+- The player states the hours of daylight and the sky. Night and a sky heavier than partly cloudy give nothing: the
+  page gives a rate only for clear and partly cloudy daytime skies.
+- The time spent is written in the service record's line but not added to the mechanic's minutes, as for a trip.
+- On a combustion-engined vehicle the panels charge its laser batteries, which are what hold its power units. On
+  an electric vehicle the plant has to be working, as for a paid recharge.
+- Extra power cells are filled like the rest of the charge.
+
+**Not built.**
+- An encounter that starts with the panels already out: the crew puts them out in the first turn.
+- A vehicle that rolls or is struck from above with the panels out: no automatic hit on a panel.
+- The sheet does not stop a trip and solar hours being recorded for the same stretch of time; the GM keeps the clock.
+
+Saved worlds are unchanged: `panelDeploy` is a new field, empty on every existing item. Tests:
+`tests/solar-panel.test.mjs`.
 
 ## Hand flare launcher (#27)
 

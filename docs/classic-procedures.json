@@ -1488,6 +1488,50 @@
       "enumerationKind": "procedure-candidate"
     },
     {
+      "id": "combat.trike-arcs",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          54
+        ],
+        "printedPages": [
+          54
+        ]
+      },
+      "summary": "Preserve the trike’s widened side-fire domain and front-arc cross-facing linked aim.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected cycle/sidecar/trike facts only; family targets remain review obligations, not certified complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Diagram-derived exact angles/boundaries, reversed-trike orientation, target portions, cross-body link pricing, identical group definitions and timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page cycle/trike pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.firing-arcs",
+        "combat.linked-fire",
+        "combat.mixed-link-aiming",
+        "construction.trike-equipment",
+        "equipment.link-configuration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
       "id": "combat.vertical-missed-shot",
       "scopeId": "classic.attacks-and-effects",
       "source": {
@@ -1572,6 +1616,92 @@
       "relatedProcedureIds": [
         "construction.loaded-design",
         "equipment.ramplate"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.cycle-armament",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          53
+        ],
+        "printedPages": [
+          53
+        ]
+      },
+      "summary": "Restrict cycle/sidecar mount facings and cross-unit links.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected cycle/sidecar/trike facts only; family targets remain review obligations, not certified complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Which side of a sidecar, turret/accessory exceptions, identical/mixed dropped types, link costs and detachment timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page cycle/trike pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "construction.weapon-facing-space",
+        "equipment.link-configuration",
+        "equipment.sidecar-jettison",
+        "combat.linked-fire"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.cycle-tires",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          53
+        ],
+        "printedPages": [
+          53
+        ]
+      },
+      "summary": "Apply the cycle/sidecar tire count, matching requirement and family mass difference.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected cycle/sidecar/trike facts only; family targets remain review obligations, not certified complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Modified tire weight order, exactly which features must match, replacement/damage timing and loaded sidecar effects need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page cycle/trike pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "construction.tire-values",
+        "construction.tire-fit",
+        "construction.sidecar-load",
+        "handling.tire-wheel-loss"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -1787,6 +1917,182 @@
       },
       "relatedProcedureIds": [
         "construction.armor-values"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.reversed-trike",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          54
+        ],
+        "printedPages": [
+          54
+        ]
+      },
+      "summary": "Track reversed layout capacity, cost, handling and allowed equipment separately.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected cycle/sidecar/trike facts only; family targets remain review obligations, not certified complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Extra chassis price base, modifier order, exact support geometry, skill domain, front armor/ram contact and equipment compatibility need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page cycle/trike pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "construction.trike-body-values",
+        "construction.trike-chassis-suspension",
+        "construction.trike-equipment",
+        "equipment.ramplate",
+        "geometry.family-support-corners",
+        "character.vehicle-skill-benefits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.trike-body-values",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          54
+        ],
+        "printedPages": [
+          54
+        ]
+      },
+      "summary": "Represent the four normal trike-body rows.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected cycle/sidecar/trike facts only; family targets remain review obligations, not certified complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Reversed-body changes, chassis/suspension costing, tire mass, crew/cargo and separately checked numeric fixtures need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page cycle/trike pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "construction.trike-chassis-suspension",
+        "construction.reversed-trike",
+        "construction.armor-values"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "construction.trike-chassis-suspension",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          53,
+          54
+        ],
+        "printedPages": [
+          53,
+          54
+        ]
+      },
+      "summary": "Retain trike chassis choices and cycle-like suspension pricing/handling.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected cycle/sidecar/trike facts only; family targets remain review obligations, not certified complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Off-road row inheritance, chassis load-modifier wording, frame/body price identity, HC limits and reversed modifier ordering need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page cycle/trike pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "construction.chassis",
+        "construction.cycle-suspension",
+        "construction.trike-body-values",
+        "construction.reversed-trike"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "construction.trike-equipment",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          54
+        ],
+        "printedPages": [
+          54
+        ]
+      },
+      "summary": "Admit trike equipment only within its explicit turret, guard and aerodynamic exceptions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected cycle/sidecar/trike facts only; family targets remain review obligations, not certified complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Reversed wheelguard selection, turret/equipment mass and facing, armor types, raised/retracted timing and aero speed gates need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page cycle/trike pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "construction.reversed-trike",
+        "equipment.cycle-wheelguards",
+        "equipment.ramplate",
+        "equipment.turrets",
+        "equipment.aerodynamic-aids"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -2060,6 +2366,1312 @@
         "damage.burst-effect"
       ],
       "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.area-effect-weapons",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          55,
+          56
+        ],
+        "printedPages": [
+          55,
+          56
+        ]
+      },
+      "summary": "Retain listed area/burst tags as distinct mechanical metadata rather than deriving them from weapon names.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "All listed and inherited tags, the rocket pod’s unstated burst tag, dropped/improved mine wording, pedestrian modifiers, explosion eligibility and any table/note conflicts need complete mechanical catalogue contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.area-effect-pedestrian-fire",
+        "damage.burst-effect",
+        "equipment.vehicle-weapon-values",
+        "damage.vehicle-explosion"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "equipment.body-blades",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          57
+        ],
+        "printedPages": [
+          57
+        ]
+      },
+      "summary": "Scale functional body blades by plastic armor cost/mass while retaining their separate damage procedure.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Mount geometry, collision/adjacent-pass target sets, spike/ramplate compatibility and destruction timing require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.cycle-blades",
+        "construction.armor-values",
+        "collision.damage-exchange",
+        "pedestrian.footprint"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.brushcutter",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          57
+        ],
+        "printedPages": [
+          57
+        ]
+      },
+      "summary": "Apply the front brush-clearing accessory’s pedestrian increment and armor-bound lifecycle.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Tree classification/geometry, side contacts, additive collision ordering, ramplate interaction and interruption/lifecycle timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.bumper-spikes",
+        "terrain.offroad-feature-contact",
+        "collision.damage-exchange",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.bumper-spikes",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          57
+        ],
+        "printedPages": [
+          57
+        ]
+      },
+      "summary": "Apply front/rear bumper-spike construction, collision dice and incompatible equipment limits.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Physical contact participation, rear versus effective-front selection, pedestrian DM ordering, shared collision rolls and lifecycle timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.ramplate",
+        "equipment.brushcutter",
+        "collision.damage-exchange",
+        "collision.mass-modifier",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.cyberlink",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          57,
+          58
+        ],
+        "printedPages": [
+          57,
+          58
+        ]
+      },
+      "summary": "Assign the paid cybernetic aiming interface to its one particular weapon.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Crew compatibility, reassignment/install time, linked weapon groups, power loss, personal versus vehicle storage and damage/lifecycle need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.electronics-eligibility",
+        "equipment.targeting-computers",
+        "combat.aiming-equipment-skill-accuracy"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.cycle-blades",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          53
+        ],
+        "printedPages": [
+          53
+        ]
+      },
+      "summary": "Resolve the paid cycle blade’s collision increment, adjacent pass and roll destruction.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected cycle/sidecar/trike facts only; family targets remain review obligations, not certified complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Speed quantization, occupied-square reach, multiple pedestrians, collision-damage order, optional pass authority and blade condition need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page cycle/trike pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "pedestrian.footprint",
+        "collision.damage-exchange",
+        "handling.hazard-classification",
+        "handling.rollover-continuation"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.cycle-wheelguards",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          53
+        ],
+        "printedPages": [
+          53
+        ]
+      },
+      "summary": "Apply cycle wheelguard construction limits and conditional tire interception.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected cycle/sidecar/trike facts only; family targets remain review obligations, not certified complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Interception excess/order, redundant-guard legality, armor materials, destroyed guards, non-targeted tire damage and trike fit need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page cycle/trike pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "damage.occupant-protection",
+        "construction.cycle-tires",
+        "construction.trike-equipment",
+        "construction.armor-values"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.disposable-rockets",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          55,
+          56
+        ],
+        "printedPages": [
+          55,
+          56
+        ]
+      },
+      "summary": "Distinguish replacement of a fired single-use rocket from reloading a magazine launcher.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Fired versus damaged hardware condition, replacement timing/pricing, unfired ammunition salvage and family/space eligibility need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.vehicle-weapon-values",
+        "equipment.rocket-pod",
+        "equipment.extra-magazines",
+        "campaign.component-installation",
+        "campaign.salvage"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.electronics-eligibility",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          57,
+          58
+        ],
+        "printedPages": [
+          57,
+          58
+        ]
+      },
+      "summary": "Coordinate distinct fixed crew/weapon assignments and nonstacking aiming electronics.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "This umbrella is not generic permission for every electronic device; exact stacking, reassignment, power loss and stored/private data need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.targeting-computers",
+        "equipment.single-weapon-computers",
+        "equipment.cyberlink",
+        "equipment.vehicular-computer",
+        "combat.aiming-equipment-skill-accuracy"
+      ],
+      "enumerationKind": "umbrella-candidate"
+    },
+    {
+      "id": "equipment.extra-magazines",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          57
+        ],
+        "printedPages": [
+          57
+        ]
+      },
+      "summary": "Track added ammunition capacity, hardware space/mass and weapon DP separately.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Eligibility for disposable/powered weapons, partial load values, magazine damage allocation, active feed/reload and linked installations need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.vehicle-weapon-values",
+        "equipment.magazine-switch",
+        "equipment.grenade-launcher-load",
+        "equipment.turrets",
+        "construction.loaded-design"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.field-generator-geometry",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          56
+        ],
+        "printedPages": [
+          56
+        ]
+      },
+      "summary": "Represent the listed ordinary cloud/slick footprints and base generator capacities.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Counter origin/rotation, moving versus stationary and reverse placement, duration, automatic cadence, loaded totals and family compatibility need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "terrain.dropped-field-placement",
+        "terrain.smoke-paint-clouds",
+        "terrain.oil-fields",
+        "equipment.automatic-dropped-emission",
+        "equipment.extra-magazines"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "equipment.flamethrower-smoke",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          56
+        ],
+        "printedPages": [
+          56
+        ]
+      },
+      "summary": "Create the stated smoke footprint when a vehicle flamethrower fires and retain its maximum range.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Cloud origin/direction, when it obstructs the current attack, duration inheritance, blocked misses, ammo and linked/automatic emissions require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.vehicle-weapon-values",
+        "terrain.smoke-paint-clouds",
+        "combat.range-accuracy",
+        "combat.linked-fire"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.flaming-oil-operation",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          56
+        ],
+        "printedPages": [
+          56
+        ]
+      },
+      "summary": "Track the flame-oil field’s delayed ignition, exposure damage and smoke replacement.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Vehicle/tire target sets, damage minima, shared/per-target rolls, five-turn expiry inclusivity, smoke lifetime origin, simultaneous exposure and grenade equivalence need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "terrain.burning-oil-fields",
+        "terrain.dropped-contact-and-exposure",
+        "terrain.smoke-paint-clouds",
+        "effects.flaming-oil-grenade",
+        "equipment.field-generator-geometry"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.grenade-launcher-load",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          55
+        ],
+        "printedPages": [
+          55
+        ]
+      },
+      "summary": "Preserve a vehicle grenade launcher’s mixed-load firing sequence and per-grenade mass.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Launched versus thrown accuracy/scatter/fuse rules, partial magazines, reload time, capacity upgrades and ownership of sequence choices require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.grenade-catalogue-values",
+        "equipment.extra-magazines",
+        "equipment.magazine-switch",
+        "combat.grenade-flight-and-detonation",
+        "combat.grenade-scatter"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.infrared-lasers",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          56
+        ],
+        "printedPages": [
+          56
+        ]
+      },
+      "summary": "Apply infrared laser cost and smoke/paint damage attenuation without granting unrelated visibility.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Partial half-inch bands, overlapping clouds, measurement geometry, damage floor/order, reflected layers, visual targeting and power/space inheritance need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.vehicle-weapon-values",
+        "terrain.smoke-paint-clouds",
+        "combat.line-of-fire",
+        "damage.weapon-roll",
+        "damage.metal-armor"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.magazine-switch",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          57
+        ],
+        "printedPages": [
+          57
+        ]
+      },
+      "summary": "Preserve feed selection, per-feed ammunition order and automatic empty-feed programming.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Program representation, empty/unavailable feeds, partial salvo/automatic emission, feed destruction and owner authority need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.extra-magazines",
+        "equipment.grenade-launcher-load",
+        "combat.automatic-direct-fire",
+        "equipment.automatic-dropped-emission",
+        "combat.firing-action-limits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.projected-spikes",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          55
+        ],
+        "printedPages": [
+          55
+        ]
+      },
+      "summary": "Distinguish aimed ground spike placement from the penalized direct tire/pedestrian shot.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Ground miss/scatter, action/phase placement, occupied tire geometry, direct damage minimum, range and noneligible components need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "terrain.spikes",
+        "combat.to-hit-roll",
+        "combat.pedestrian-target-accuracy",
+        "damage.personal-weapon-minimum",
+        "equipment.vehicle-weapon-values"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.retractable-guards",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Deploy/retract a guard pair with its separate hardware cost, space and timing.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Protection during transition, front/rear/reversed family fit, partial guard destruction, equipment loss and interrupted deployment need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.wheelguards",
+        "equipment.cycle-wheelguards",
+        "construction.trike-equipment",
+        "combat.firing-action-limits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.rocket-pod",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          55,
+          56
+        ],
+        "printedPages": [
+          55,
+          56
+        ]
+      },
+      "summary": "Resolve a disposable six-rocket salvo with separate hits and specified combined/separate consequences.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Damaged-pod surviving salvo count, partially destroyed rocket bookkeeping, shot ordering, aim/target identity, damage aggregation and crash timing require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.disposable-rockets",
+        "equipment.weapon-declaration",
+        "damage.building-breach",
+        "terrain.debris-generation",
+        "handling.enemy-attack-hazard-separation",
+        "combat.to-hit-roll"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.sidecar-jettison",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          53
+        ],
+        "printedPages": [
+          53
+        ]
+      },
+      "summary": "Separate a jettisoned sidecar and preserve its independent movement and fire restrictions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected cycle/sidecar/trike facts only; family targets remain review obligations, not certified complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Counter origin/rotation, detachment/phase timing, initial speed, per-turn crash timing, driverless effects, detached armor/occupants and durable cross-document recovery need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page cycle/trike pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "construction.sidecar-load",
+        "construction.cycle-suspension",
+        "construction.electric-performance",
+        "handling.crash-classification",
+        "construction.cycle-armament",
+        "collision.fixed-object"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.single-weapon-computers",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Fix the crew, weapon type and mounting location for a single-weapon computer’s bonus.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Weight/space and power-loss inheritance, multiple identical weapons, turret/body location identity, reassignment and damage lifecycle need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.targeting-computers",
+        "equipment.electronics-eligibility",
+        "combat.aiming-equipment-skill-accuracy",
+        "equipment.link-configuration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.targeting-computers",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Assign a normal/high-resolution targeting computer to one crew position and its power-loss lifecycle.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Crew identity versus position, personal/tripod weapons, duplicate devices, reassignment and lifecycle timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.electronics-eligibility",
+        "construction.crew-passenger-space",
+        "effects.power-plant-loss",
+        "combat.aiming-equipment-skill-accuracy"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.turrets",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Account for turret weapon capacity, interior use, body limits and timed pop-up deployment.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Pickup/camper omission, number of turrets, magazine space, hidden deployed state, firing arcs/elevation and interrupted raising/lowering need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "construction.weapon-facing-space",
+        "equipment.extra-magazines",
+        "equipment.universal-turret",
+        "construction.trike-equipment",
+        "combat.firing-arcs"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.universal-turret",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Add the universal elevation option without changing its weight or space.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Top/floor targeting geometry, downward fire, underlying turret eligibility, arc limits and height/range interaction need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.turrets",
+        "combat.height-modifiers",
+        "combat.firing-arcs"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.vehicle-weapon-values",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          55,
+          56
+        ],
+        "printedPages": [
+          55,
+          56
+        ]
+      },
+      "summary": "Represent functional vehicle-weapon values and their separate operational note dependencies.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Full twenty-six-entry numeric fixtures, infrared variants, loaded totals, ammo/magazine construction, catalogue treatment and complete note/eligibility mapping remain open."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "resources.laser-power",
+        "equipment.infrared-lasers",
+        "equipment.rocket-pod",
+        "equipment.grenade-launcher-load",
+        "equipment.projected-spikes",
+        "equipment.area-effect-weapons",
+        "terrain.mines",
+        "terrain.spikes",
+        "equipment.extra-magazines"
+      ],
+      "enumerationKind": "representation-candidate"
+    },
+    {
+      "id": "equipment.vehicular-computer",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Separate the full vehicle computer’s crew-position accuracy bonus from referee-defined noncombat programs.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Stacking with targeting devices, program state/pricing, power dependencies, control/position changes and lifecycle need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.electronics-eligibility",
+        "character.computer-tech",
+        "construction.crew-passenger-space"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.vehicular-fire-extinguishers",
+      "scopeId": "classic.vehicle-accessories",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          58
+        ],
+        "printedPages": [
+          58
+        ]
+      },
+      "summary": "Run the installed end-turn extinguisher check and distinguish the upgraded success band.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle/crew accessory facts only; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "New versus existing fire timing, finite capacity if any, multiple systems, destroyed power/vehicle state and fire-table overlap require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-accessory pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; prior ramplate contact mapping/evidence unchanged and not extended to new facts. No complete contracts, new runtime/evidence coverage, family eligibility, geometry/damage allocation, unresolved equipment/timing, full chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "effects.fire-extinguisher-check",
+        "effects.ongoing-vehicle-fire",
+        "effects.power-plant-loss",
+        "equipment.fire-extinguishers"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.weapon-declaration",
+      "scopeId": "classic.vehicle-armament",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          55
+        ],
+        "printedPages": [
+          55
+        ]
+      },
+      "summary": "Reveal the firing-port category and location while retaining the unfired weapon’s exact identity.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected vehicle-weapon facts; family targets remain review obligations, not complete eligibility.",
+        "options": "Core, ammunition or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Information authority, inspected/damaged or imitation equipment, automated projection without private client delivery and timing of reveal need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page vehicle-weapon pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no full twenty-six-entry catalogue/fixture, complete contracts, runtime, family eligibility, tag inheritance, physical geometry/damage/timing, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "equipment.vehicle-weapon-values",
+        "equipment.rocket-pod",
+        "combat.firing-arcs",
+        "construction.vehicle-diagram"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "family.trike-workflow",
+      "scopeId": "classic.design-and-service",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          53,
+          54
+        ],
+        "printedPages": [
+          53,
+          54
+        ]
+      },
+      "summary": "Coordinate trike construction and combat exceptions as an unfrozen family umbrella.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Selected cycle/sidecar/trike facts only; family targets remain review obligations, not certified complete eligibility.",
+        "options": "Core, construction or equipment-dependent procedures need full applicability contracts.",
+        "familyTargets": [
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "This does not certify a complete trike workflow. Geometry, reversed layout, crew, movement/crashes, combat/damage, terrain and recovery need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page cycle/trike pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete contracts, runtime, family workflows/eligibility, numeric-fixture mapping, physical geometry/timing, unresolved material/top/jettison/rounding interpretation, chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "construction.trike-body-values",
+        "construction.trike-chassis-suspension",
+        "construction.trike-equipment",
+        "construction.reversed-trike",
+        "combat.trike-arcs",
+        "construction.cycle-power-values",
+        "construction.cycle-tires"
+      ],
+      "enumerationKind": "umbrella-candidate"
     },
     {
       "id": "foundation.dice-resolution",

@@ -2,6 +2,11 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Under the optional Catalog from Hell jump and fall rule, a hazard met while
+  the vehicle is in the air (a hit, a collision) no longer has its own control
+  roll. Its difficulty is kept, shown on the sheet, and added to the landing's
+  single hazard, as the book has it. Classic jumps and falls are unchanged.
+
 - The optional Catalog from Hell rule now covers falls and drops over an edge
   as well as jumps, and its setting is named "Jumps and falls from Catalog
   from Hell (1992) (optional rule)". When on, a vehicle goes over an edge once
@@ -15,6 +20,12 @@
 - The mine thrower is no longer sold loaded with improved mines, plain or
   napalm: its page (Compendium 1990 p. 77) does not allow them. A thrower
   already carrying them keeps working as before.
+
+- New equipment from the Compendium (p. 91): the solar panel. A crew member
+  puts the panels out or takes them in during a fight, one turn each way;
+  while out, a panel can be aimed at (-2) and is outside the top armor.
+  Between fights, hours of daylight add charge for free under Campaign
+  service: 20 power units a panel an hour, half under a partly cloudy sky.
 
 - New optional rule for the GM: jumps from Uncle Albert's Catalog from Hell
   (pp. 150-154). It is off by default and is listed in the settings once the
@@ -31,6 +42,10 @@
   for $1,100, is loaded in firing order like the other launchers, and has its
   own extra magazines. It fires from its character's sheet with the grenade
   target fields.
+
+- Optional rule, off by default: people on foot can look for cover in open
+  ground (AADA Atlas 4 p. 54). One die gives up to -4 to fire at them until they
+  leave that square, and looking carefully slows them for the turn.
 
 - The rules for what a fight earns are in: when a vehicle counts as beaten and by
   whom, the skill points, and the prestige (Classic pp. 38-39, 41-43). The game
