@@ -2,6 +2,13 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Three shooting rules from Classic pp. 27-28, as Sacha ruled on 2026-12-25. A
+  hazard met in a phase (debris, a curb, a collision, a hard landing) now takes
+  its difficulty off every shot fired from that vehicle in the same phase, as a
+  maneuver already did. A person the GM marks as peeking from solid cover is
+  shot at at -6 in all, where it was -5. A cycle's rider can be picked as a
+  target from the cycle's side, at -3 besides the cycle's size.
+
 - A sheet with an unsaved change now closes when its record is deleted. It
   used to stay on screen, and its Close button did nothing until the page
   was reloaded.

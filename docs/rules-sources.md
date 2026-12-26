@@ -4825,8 +4825,8 @@ Rendered Classic pp. 27–28, 44–45 and 55 support individual pedestrian targe
 their three-point targeting penalty, prone/cover adjustments, phase-end injury
 and minimum one point on a successful weapon hit. The occupied quarter-inch
 square supplies the firing point. GM scene-cover choices distinguish open ground,
-prone rubble (five-point penalty), peeking from solid cover (two), and complete
-protection. Prone open-ground targets impose one additional point. Scene walls
+prone rubble (five-point penalty), peeking from solid cover (three, so -6 with the
+pedestrian's own), and complete protection. Prone open-ground targets impose one additional point. Scene walls
 and vehicle obstruction also retain their ordinary line-of-fire checks. Seated
 tokens cannot be selected as exposed pedestrian targets. Projected spikes apply
 their extra four-point direct-fire penalty, roll ordinary damage and create no
@@ -12733,6 +12733,38 @@ driver sits inside a body rather than astride. A sidecar has no driver, so it ha
 
 Saved worlds load as before: one new design field, blank (which means left) by default, and two new fields in the build
 record. Nothing is migrated. Tests: `tests/driver-side.test.mjs` and `tests/refit-followups.test.mjs`.
+
+## Small targets and hazards in a shot (Classic 2014 pp. 15, 26-28; issue #34)
+
+Read from the page images. **Sacha's rulings, December 25, 2026,** on questions the rules check raised in its firing group.
+
+**Head up behind cover (p. 27): -6.** Someone wholly behind solid cover with their head up to fire is shot at at -6 in
+all: the pedestrian's -3 and 3 more for the GM's "peeking" mark, which was 2. Lying down or standing makes no
+difference. A melee strike is not a shot and keeps its -2.
+
+**A hazard costs the shot its difficulty (pp. 27-28).** A hazard the vehicle meets comes off every shot fired from it
+later in the same phase, as a maneuver's difficulty already did. This covers vehicle, hand and tripod weapons, area
+sweeps, grenades thrown or launched from aboard, and searchlights. The report shows it as `hazard`.
+- The difficulty is the one the control roll used: road conditions add to it and heavy-duty shock absorbers take from it.
+- Debris, obstacles, curbs, collisions, tire losses, jump landings and a hazard the GM enters all count.
+- Damage from the phase's own fire doesn't: page 25 applies all of a phase's fire together at its end, after the shots.
+- *Our readings, open for Sacha:* two hazards in one phase add up, and a hazard adds to a maneuver, since page 26 makes
+  all the modifiers cumulative. As for maneuvers, it counts for everyone firing from the vehicle, not only the driver.
+
+**A cycle's rider as a target (p. 27): -3, from the side only.** The attack forms for vehicle, hand and tripod weapons
+have a "Cycle rider" target part. It needs the cycle's left or right facing with the firer in that side's arc. The cycle's size (-2 from the side)
+counts too, as in the page's own example of a cycle's tire.
+- A hit strikes the rider with no roll on the side table (p. 26). What is left over can still reach a sidecar on the
+  far side, and the hit is a hazard for the cycle by its damage, as when the table picks the driver.
+- A shot at the rider isn't split with a sidecar on the near side, as one at a tire isn't.
+- *Our readings, open for Sacha:* a rider is a person, so a hand weapon does its full damage even if it can't hurt a
+  vehicle, and the automatic hit on a parked vehicle at point-blank range doesn't apply. Antipersonnel rounds don't
+  double, since that is for people on foot. A trike has no rider to aim at: its driver sits inside.
+- A lamppost (-6) and a building (+10) wait for the buildings work.
+
+Saved worlds load as before. A vehicle's turn state gains a `hazard` note with its phase, and it means nothing in any
+other phase. Rules: `module/rules/handling.mjs`, `module/rules/pedestrians.mjs` and `module/rules/combat.mjs`.
+Tests: `tests/shot-rulings.test.mjs`.
 
 ## A sidecar's top armor (Classic 2014 p. 52; issue #34)
 
