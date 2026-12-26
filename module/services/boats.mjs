@@ -357,6 +357,7 @@ export async function boatAction(actor, action, payload, state, user, deps) {
 export async function boatEndTurn(actor, state, update, {roll, designFor}) {
   const design = actor.system.design;
   if (!isWaterBody(design?.body) || actor.system.destroyed) return [];
+  const airborne = Boolean(actor.system.turnState?.heli?.airborne);
   const body = design.body;
   const boat = boatStateOf(actor);
   const reports = [];
@@ -364,8 +365,8 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
   let speed = Math.abs(update["system.speed"] ?? actor.system.speed ?? 0);
   const sign = Math.sign((update["system.speed"] ?? actor.system.speed) || 1);
 
-  // Standard anchor descent / bottomed deceleration / chain break (p. 24).
-  if (boat.anchor?.deployed) {
+  // Standard anchor descent / bottomed deceleration / chain break (p. 24); skipped while an amphibious grasshopper is airborne.
+  if (!airborne && boat.anchor?.deployed) {
     let bottomed = Boolean(boat.anchor.bottomed);
     let descended = boat.anchor.descended ?? 0;
     let chainBroken = false;
@@ -398,7 +399,7 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
   }
 
   // Sea anchor deceleration and retrieval countdown (p. 68).
-  if (boat.seaAnchor?.deployed) {
+  if (!airborne && boat.seaAnchor?.deployed) {
     const seaAnchorActive = (boat.seaAnchor.deployedEncounter && boat.seaAnchor.deployedEncounter !== state.id) || (boat.seaAnchor.deployedTurn ?? 0) < state.turn;
     if (seaAnchorActive && speed > 0) {
       speed = Math.max(0, speed - BOAT_EQUIPMENT.seaAnchor.deceleration);
@@ -416,7 +417,7 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
   }
 
   // Continuing grounding deceleration (p. 25): -30 mph/turn while continuing moving aground.
-  if (boat.aground && speed > 0) {
+  if (!airborne && boat.aground && speed > 0) {
     speed = Math.max(0, speed - 30);
     changed = true;
     reports.push(`${actor.name}: continuing aground decelerates craft by 30 mph to ${speed} mph.`);
@@ -440,7 +441,7 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
   }
 
   // Capsized deceleration and weighted-keel self-righting (pp. 12, 68).
-  if (boat.capsized) {
+  if (!airborne && boat.capsized) {
     if (speed > 0) {
       speed = Math.max(0, speed - 20);
       changed = true;
@@ -459,7 +460,7 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
   // Hydrofoils automatically rise at 35+ mph and settle below 35 mph (p. 68), evaluated AFTER turn-end speed reductions
   // and BEFORE flooding checks so draft, performance bonuses, and breach intake reflect the final turn-end state.
   const stats = designFor(actor);
-  if (design.hydrofoils) {
+  if (!airborne && design.hydrofoils) {
     const shouldRaise = speed >= HYDROFOIL_LIFT_SPEED && !boat.capsized;
     if (Boolean(boat.foilsRaised) !== shouldRaise) {
       boat.foilsRaised = shouldRaise;
@@ -473,20 +474,24 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
   }
 
   // Flooding from breached hull facings & bilge pumping (pp. 66-67).
+  // While an amphibious boat grasshopper is airborne, no water enters through hull breaches, though bilge pumps can still drain water aboard.
   if (isBoatHull(body)) {
-    const breached = breachedFacings(actor);
-    const hasUnderbody = Boolean(breached.underbody || breached.underbodyBack);
-    const underbodyDie = hasUnderbody && !boat.foilsRaised ? (await roll("1d6")).total : null;
-    const intake = boatFloodingIntake({
-      body,
-      hydrofoilsRaised: Boolean(boat.foilsRaised),
-      breached,
-      underbodyDie,
-      maneuversTowardLeft: boat.turnLeftManeuvers ?? 0,
-      maneuversTowardRight: boat.turnRightManeuvers ?? 0,
-      forwardInches: boat.turnForwardInches ?? 0,
-      reverseInches: boat.turnReverseInches ?? 0
-    });
+    let intake = {spacesAdded: 0};
+    if (!airborne) {
+      const breached = breachedFacings(actor);
+      const hasUnderbody = Boolean(breached.underbody || breached.underbodyBack);
+      const underbodyDie = hasUnderbody && !boat.foilsRaised ? (await roll("1d6")).total : null;
+      intake = boatFloodingIntake({
+        body,
+        hydrofoilsRaised: Boolean(boat.foilsRaised),
+        breached,
+        underbodyDie,
+        maneuversTowardLeft: boat.turnLeftManeuvers ?? 0,
+        maneuversTowardRight: boat.turnRightManeuvers ?? 0,
+        forwardInches: boat.turnForwardInches ?? 0,
+        reverseInches: boat.turnReverseInches ?? 0
+      });
+    }
     let waterSpaces = (boat.waterSpaces ?? 0) + intake.spacesAdded;
     let pumped = 0;
     if (boat.bilgePumpOn && waterSpaces > 0) {

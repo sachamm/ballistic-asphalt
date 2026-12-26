@@ -12884,6 +12884,31 @@ and either a radar set or infrared sight. A motorcycle needs its sidecar attache
   communications, loss of positioning, detours needing a control roll and arrival. Disengage
   when navigation fails. Route finding remains with the table.
 
+### Bumper trigger (p. 88)
+
+- Fit each $50 switch separately. It takes no space and adds no weight. Use a
+  single damage point to record its loss with the last plastic or metal armor
+  on its facing. Choose a front, rear or side position, including the matching
+  side section of a long body. Cycles have only the two end positions.
+- An unwired switch can stay installed. Saving connections between encounters
+  switches the trigger off, including when clearing stale wiring. Arming requires
+  one or more individual weapons. Switches on the same
+  facing must control different weapons. Each change from off to armed or back
+  takes one crew firing action in play. Firing on contact takes no further action.
+- On a new collision between vehicles, take the contact faces from the collision
+  decision. Both vehicles fire before either takes impact damage. Each gun uses
+  its own automatic line, so a different target or a shot into empty space is
+  possible. An earlier shot in the turn prevents a second shot from a trigger.
+  A dropped weapon uses its normal placement. No automatic schedule is started.
+- A connected autopilot can answer a bumper shot immediately, even while other
+  counters still have movement left. Resolve the trigger hits and those replies
+  ahead of the phase queue, then apply the collision to the remaining armor
+  and components. Do not move a hit whose resolution has
+  already begun. Continuing contact gives no new shot. Pedestrian impacts and
+  fixed obstacles use separate procedures and still need a table ruling.
+
+See `tests/bumper-trigger.test.mjs` and `tests/catalogue-round-trip.test.mjs`.
+
 ### Autopilot response link (p. 87)
 
 - A $500 link connects the driving computer to one armed computer gunner. We model it
@@ -15876,22 +15901,17 @@ v14 checks pass.
   trucks remain on `driving` while `RIGS_OFFERED` is `false` so live worlds do not silently change before `#186`
   verification. Without `trucker`, having `driving` reduces the untrained HC penalty from -4 to -2 without granting
   car Driving skill bonuses to oversized recovery or crash rolls.
-- *Gameplay services, campaign refit parity and sheet designer (Track B slice 3b):*
-  - `module/services/trailers.mjs` extends `coupleTrailer`, `releaseTrailer`, `detachTrailerInPlay`,
-    `followCoupledTrailer`, and `looseTrailerEndTurn` to tractor + 40-foot trailer rigs (fifth wheel / kingpin coupling
-    against tractor `plantLoad`, `RIG_TOW_GEOMETRY` counter alignment, solo HC 0 vs coupled HC 1 refresh, 90° immediate
-    jackknife roll with fifth-wheel guard destruction, explosive/quick-release kingpin cab release, and separate loose
-    resolution for unprotected semis, emergency-plate semis, and 10-/12-wheel full trailers).
-  - `module/services/rigs.mjs` provides `damageFifthWheel` (GM damage to fifth wheel/guard, semi landing legs, or
-    emergency plate with live failure fallback), `toggleWindjammer` (5-phase retract unlocking tractor front turret
-    arc), `toggleAssaultRamp` (instant drop and 5-phase close), `rampCargo` (vehicle-as-cargo loading/unloading using
-    `vehicleCargoSpaces`, feeding carried weight and spaces into `designFor`), and 40-foot flatbed 3d6 overload spill
-    checks (`semiFlatbedSpillCheck` / `coupledFlatbedSpillCheck`).
-  - Moving loose semi-trailers cannot fire weapons in `gameplay.mjs`; campaign armor repair, removal, replacement,
-    purchase quotes, and armor-type change guards cover 40-foot flatbed 6-space rear boxes ($11 / 5 lb), tractor plant
-    restrictions, and fifth-wheel guard / windjammer armor locks.
-  - `module/sheets/record-sheet.mjs` and `templates/record-sheet.hbs` wire tractor and 40-foot trailer designer
-    controls while keeping all big-rig bodies gated behind `RIGS_OFFERED = false` until live `#186` verification passes.
+- *Gameplay services, refit parity and sheet designer (Track B slice 3b):*
+  - `module/services/rig-tow.mjs` and `module/services/trailers.mjs` extend coupling, GM repair, cab release
+    (`explosive`/`quickRelease` kingpins), linked movement (`RIG_TOW_GEOMETRY`, 90° immediate jackknife with guard
+    destruction), and loose end-of-turn resolution (unprotected semi, emergency plate, 10-/12-wheel full trailer).
+  - `module/services/rigs.mjs` adds `damageFifthWheel` (fifth wheel/guard, landing legs, emergency plate with live
+    failure fallback), `toggleWindjammer` (5-phase retract clearing front turret arc), `toggleAssaultRamp` (instant
+    drop, 5-phase close), `rampCargo` (vehicle-as-cargo with `carriedBy` exclusivity, ramp proximity, and token
+    hiding/re-placement), and 40-foot flatbed 3d6 overload spill checks.
+  - Campaign armor repair/removal/replacement/purchase and type-change rules cover 40-foot flatbed 6-space rear boxes
+    ($11 / 5 lb), tractor plant restrictions, and fifth-wheel guard / windjammer armor locks; `record-sheet.mjs` and
+    `record-sheet.hbs` wire designer controls gated behind `RIGS_OFFERED = false` until `#186` verification passes.
 
 ## Escape gear: ejection seat, parachute option, and hang glider (Compendium, second edition, 1990, pp. 85–86; issue #27)
 
@@ -15928,3 +15948,37 @@ Pure rules: `module/rules/escape-gear.mjs`, `module/rules/equipment-gating.mjs`,
 Schemas: `module/data-models/records.mjs` (`DriverData.escapeFlight`, `DriverData.parachuteLandings`, `ComponentData.escapeMode`, `ComponentData.ejectionState`).
 Services & UI: `module/services/escape-gear.mjs`, `module/services/gameplay.mjs`, `module/services/personal-combat.mjs`, `module/services/maintenance.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`.
 Tests: `tests/escape-gear.test.mjs`.
+
+## Helicopters and grasshoppers in play (Compendium, second edition, 1990, pp. 11–12, 26–27, 38, 41, 72–74; issue #28, Track C)
+
+Gameplay service in `module/services/helicopters.mjs`, integrated with `module/services/gameplay.mjs`,
+`module/services/climb-height.mjs`, `module/rules/move-plan.mjs`, `module/rules/movement.mjs`, and
+`module/sheets/record-sheet.mjs`. Tested in `tests/helicopters-play.test.mjs` and `tests/weapon-use.test.mjs`.
+New bodies remain gated behind `HELICOPTERS_OFFERED = false` until live Foundry v14 checks on `#186` pass.
+
+- **Pilot skill gate & takeoff sequence (pp. 26–27, 41, 74).** `heliTakeoff` and `heliSpeedRefusal` refuse untrained
+  pilots (`helicopterPilot < 0`) from starting, taking off, or flying helicopters and airborne grasshoppers. Standard
+  takeoff runs 3 turns of warm-up (`warmingUp`, skipped once `warmedUp` on the ground) + 1 turn of speed-0 liftoff
+  (`liftoff`), lifting off to `0.25"` altitude at acceleration speed; grasshoppers add 1 full turn (`unfolding`) before
+  spin-up.
+- **Altitude, dive/pull-out & landing (pp. 26–27).** `heliAltitude` persists `altitude` (in `0.25"` steps), `diveSpeed`,
+  and `dustingActive` (`0 < altitude < 1"`) under `system.turnState.heli` with once-per-turn gating and
+  `state.movementStarted` enforcement: `climb` (`0.5"` forward per `0.25"` climb, max `0.5"`/turn), `descend` (max
+  `0.5"`/turn without speed change), `dive` (`+5 mph` per `0.5"` drop, max `+10 mph`/turn, D1 control check at
+  `>= 20 mph`, backward dive refused), `pullout` (`-5 mph`/turn), and `land` (`<= 0.5"` altitude, `<= 10 mph`, pontoons
+  or amphibious hull required on water, D3 belly-landing check if retractable gear is not extended).
+- **Retractable landing gear & bomb bay (p. 73).** `heliSystemToggle` consumes a crew firing action (`lastFired`, with
+  rollback on failed save) to start a 1-turn transition: retracted landing gear adds `+10 mph` top speed (capped at
+  `250 mph` with CACR, preserved by `heliEffectiveTopSpeed` across performance refreshes) and shields wheels from
+  `landingGearWheel` and ordinary tire targeting (`heliRetractedWheelRefusal`); an open bomb bay bypasses underbody
+  armor (`heliBombBayOpen`) in `damageVehicle` while leaving the armor points intact on the doors.
+- **Rotor/part damage, Crash Table 4 & turn-end autorotation (pp. 11–12, 27, 73).** `heliDamagePart` and `heliCrash`
+  (GM-only) adjudicate 1d6 rotor hits (`1–5 = 1`, `6 = 2`), main-rotor free-fall speed, stabilizing-rotor / first-CACR-blade
+  loss (D4 hazard + involuntary counter-clockwise rotation), pontoon loss on water (3-turn sink countdown), Crash Table 4
+  with automatic Rotor Failure checks, and persisted `firePenalty` (expiring cleanly at turn end). `heliEndTurn` advances
+  takeoff, system toggles, pontoon sinking, engine-out autorotation (`-5 mph`, `-0.5"` altitude, Crash Table 4 — replacing
+  generic coasting so losses never stack twice), and pre-Phase-1 Rotor Failure checks on damaged rotors.
+- **Aerodynamic fittings & persistence (p. 73).** `heliHandlingBonus` (`+1 HC` with 1+ maneuver foil set at `> 60 mph`),
+  `heliManeuverModifier` (`-D1` with 2 sets at `> 60 mph`), `heliHazardReduction` (`-1` hazard with improved tail at
+  `>= 60 mph` while rear armor is intact), `preserveHelicopterState` across encounter restarts, and `helicopterSheetStatus`
+  for `record-sheet.mjs`.

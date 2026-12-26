@@ -35,7 +35,7 @@ NOT_WEAPON_USE.add("ejectPods");
 NOT_WEAPON_USE.add("configureLaserWeb");
 // An alarm fires its own dischargers without a crew firing action.
 for(const action of ["configureAntiTheft","switchAntiTheft","intrusion"])NOT_WEAPON_USE.add(action);
-NOT_WEAPON_USE.add("connectGunnerResponse");NOT_WEAPON_USE.add("linkComputerGunner");NOT_WEAPON_USE.add("orderComputerGunner");NOT_WEAPON_USE.add("computerGunnerFire");
+NOT_WEAPON_USE.add("connectBumper");NOT_WEAPON_USE.add("connectGunnerResponse");NOT_WEAPON_USE.add("linkComputerGunner");NOT_WEAPON_USE.add("orderComputerGunner");NOT_WEAPON_USE.add("computerGunnerFire");
 // Pit crews and pit stops (#28).
 NOT_WEAPON_USE.add("pitCrew");NOT_WEAPON_USE.add("pitStop");NOT_WEAPON_USE.add("raceAward");
 NOT_WEAPON_USE.add("changeTireType");
@@ -105,6 +105,8 @@ for(const name of ["boatBilgePump","boatAnchor","boatSeaAnchor","boatSeaState","
 for(const name of ["hoverVectorAccelerate","hoverRotate","hoverEmergencyBrake","hoverDamagePart","hoverCrash"])NOT_WEAPON_USE.add(name);
 // Escape gear: ejection seats, parachute, and hang glider (#27 Track B).
 for(const name of ["configureEjectionSeat","fireEjectionSeat","launchHangGlider","maneuverHangGlider","gliderTurbulence"])NOT_WEAPON_USE.add(name);
+// Helicopter and grasshopper flight controls and adjudication (#28 Track C).
+for(const name of ["heliTakeoff","heliAltitude","heliSystemToggle","heliDamagePart","heliCrash"])NOT_WEAPON_USE.add(name);
 
 test("every dispatcher action is classified as weapon use or not",()=>{
   const services=new URL("../module/services/",import.meta.url);

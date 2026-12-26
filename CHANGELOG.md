@@ -2,19 +2,16 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
-- New gated Compendium tractor and 40-foot trailer gameplay services, campaign
-  refit parity and designer sheet controls (pp. 18–19, 62–64; gated behind
-  `RIGS_OFFERED = false` until `#186` live Foundry v14 verification): tractor
-  fifth-wheel / kingpin coupling and GM repair (`coupleTrailer`), in-play
-  explosive and quick-release kingpin cab release (`releaseTrailer`), linked
-  counter following with 90° jackknife break checks, GM fifth-wheel / landing
-  leg / emergency plate damage (`damageFifthWheel`), 5-phase retractable
-  windjammer control (`toggleWindjammer`) unblocking tractor turret front arcs,
-  instant-drop / 5-phase-close assault ramp (`toggleAssaultRamp`),
-  vehicle-as-cargo ramp loading (`rampCargo`), 40-foot flatbed 3d6 overload
-  spill checks, loose semi vs emergency-plate vs full-trailer deceleration and
-  weapon-firing rules, campaign armor/plant refit parity, and gated sheet
-  designer controls.
+- New gated Compendium tractor and 40-foot trailer gameplay services, refit
+  parity and designer controls (pp. 18–19, 62–64; gated behind
+  `RIGS_OFFERED = false` until `#186` live checks): fifth-wheel/kingpin
+  coupling and GM repair (`coupleTrailer`), in-play kingpin release
+  (`releaseTrailer`), linked movement with 90° jackknife checks, GM
+  coupling/plate/leg damage (`damageFifthWheel`), 5-phase retractable
+  windjammer (`toggleWindjammer`), assault ramp drop/close
+  (`toggleAssaultRamp`), vehicle-as-cargo ramp loading (`rampCargo`), 40-foot
+  flatbed 3d6 spill checks, loose semi/plate/full-trailer turn-end and firing
+  rules, campaign refit parity, and gated sheet designer controls.
 
 - New escape gear from the Compendium (pp. 85–86): vehicle ejection seats
   ($500 standard with hang glider, $400 Option 1 without glider or parachute,
@@ -152,6 +149,11 @@
   pistols, rifles, shotguns and SMGs (+1 GE and +1 to hit unfolded on pistols;
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
+
+- A vehicle can fire weapons from a $50 bumper trigger on contact with another
+  vehicle. Each switch takes a firing action to arm or turn off. The guns fire
+  before collision damage, and losing the facing's armor destroys the trigger
+  (Compendium p. 88).
 
 - A $500 autopilot link lets a computer gunner answer an incoming vehicle shot
   immediately, even on a miss. The gunner keeps its standing order and still

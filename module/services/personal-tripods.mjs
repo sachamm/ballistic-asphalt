@@ -28,6 +28,7 @@ import {shotHeightModifier} from "./aim-height.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {roofPerson,targetRoofPerson} from "../rules/convertible-top.mjs";
 import {targetRider} from "./cycles-trikes.mjs";
+import {heliRetractedWheelRefusal} from "./helicopters.mjs";
 import {inArc,targetBearing,movementPreview} from "../rules/geometry.mjs";
 import {counterLayout,isLongBody,longAim} from "../rules/armor-locations.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
@@ -416,6 +417,10 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       }
       const roofTarget = roofPerson(part) ? targetRoofPerson(part, target.actor, occupants(target.actor, state), state, payload.crewPosition) : null;
       const rider = part === "rider" ? targetRider(target.actor, side, occupants(target.actor, state), inArc(second, first, side)) : null;
+      if (part === "tire") {
+        const gearRefusal = heliRetractedWheelRefusal(target.actor);
+        if (gearRefusal) throw new Error(gearRefusal);
+      }
       const tire = part === "tire" ? finite(payload.tire ?? 0, "Tire", {min: 0, max: target.actor.system.tires.length - 1, integer: true}) : undefined;
       const waterTire = tire === undefined ? 0 : tireWaterTargeting(target, {tokenPose},tire).modifier;
       // Which of a bus's two turrets: the one named, or the first that can be seen.

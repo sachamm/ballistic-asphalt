@@ -265,7 +265,7 @@ export function helicopterDesign({
 } = {}) {
   choice(body, Object.keys(HELICOPTER_BODIES), "helicopter body");
   choice(armorType, Object.keys(ARMOR_FACTORS), "armor type");
-  const [metalCost] = metalFactors(metalFinish);
+  const [metalCost, metalWeight] = metalFactors(metalFinish);
   const [baseCost, baseWeight, baseSpaces, baseCargo, baseHC, baseMainDP, baseTailDP, armorCost, armorWeight] = HELICOPTER_BODIES[body];
 
   for (const [val, name] of [[crew, "Crew"], [passengers, "Passengers"], [extraMainBlades, "Extra main rotor blades"], [extraTailBlades, "Extra tail rotor blades"], [maneuverFoils, "Maneuver foil sets"], [mainRotorArmor, "Main rotor armor"], [tailRotorArmor, "Tail rotor armor"]]) {
@@ -312,7 +312,7 @@ export function helicopterDesign({
   }
   if (plasticPoints > 0 && metalPoints > 0) errors.push("Helicopters cannot mix plastic and metal armor types.");
   const hullArmorCost = plasticPoints * armorCost * costFactor + metalPoints * armorCost * metalCost;
-  const hullArmorWeight = plasticPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5;
+  const hullArmorWeight = plasticPoints * armorWeight * weightFactor + metalPoints * armorWeight * metalWeight;
 
   // Accessories cost, weight, spaces & HC.
   const stowawayCost = stowaway ? HELICOPTER_ACCESSORIES.stowaway.cost : 0;
@@ -329,7 +329,7 @@ export function helicopterDesign({
   const tailWeight = improvedTail ? baseWeight * HELICOPTER_ACCESSORIES.improvedTail.weightFactor : 0;
 
   const foilCostPerSet = HELICOPTER_ACCESSORIES.maneuverFoil.costArmorMult * armorCost * (metalPoints > 0 ? metalCost : costFactor);
-  const foilWeightPerSet = HELICOPTER_ACCESSORIES.maneuverFoil.weightArmorMult * armorWeight * (metalPoints > 0 ? 5 : weightFactor);
+  const foilWeightPerSet = HELICOPTER_ACCESSORIES.maneuverFoil.weightArmorMult * armorWeight * (metalPoints > 0 ? metalWeight : weightFactor);
   const foilsCost = maneuverFoils * foilCostPerSet;
   const foilsWeight = maneuverFoils * foilWeightPerSet;
 
@@ -449,6 +449,17 @@ export const HELICOPTER_MAX_CLIMB_PER_TURN = 0.5;
 export const HELICOPTER_MAX_REGULAR_DESCENT_PER_TURN = 0.5;
 export const HELICOPTER_MAX_DIVE_ACCEL_PER_TURN = 10;
 
+// Maps ordinary vehicle movement payload kinds to Compendium p. 26 helicopter maneuver kinds.
+export function helicopterMoveKind(payload) {
+  const kind = payload?.kind ?? "straight";
+  if (kind === "straight") return "straight";
+  if (kind === "bend") return "coordinatedTurn";
+  if (kind === "swerve") return "veer";
+  if (kind === "drift") return Math.abs(payload?.drift ?? 0.25) <= 0.25 ? "shift" : "drift";
+  if (kind === "pivot") return "rotate";
+  return kind;
+}
+
 export function helicopterManeuverLimit(kind, baseDifficulty, {speed = 0, reverse = false, maneuverFoils = 0} = {}) {
   finite(baseDifficulty, "Base maneuver difficulty", {min: 0, integer: true});
   const absSpeed = nonnegative(Math.abs(speed), "Speed");
@@ -489,17 +500,51 @@ export function helicopterClimb({altitude, forwardInches, climbInches}) {
   };
 }
 
+// Distributes horizontal movement spent on a climb (2x climbInches) across remaining phases of the turn (p. 26).
+export function helicopterClimbDeductions({schedule, phase, spent = 0, climbInches}) {
+  finite(phase, "Phase", {min: 1, max: 5, integer: true});
+  nonnegative(spent, "Spent movement");
+  nonnegative(climbInches, "Climb distance");
+  if (climbInches > HELICOPTER_MAX_CLIMB_PER_TURN + 1e-9) {
+    throw new Error("A helicopter cannot climb more than 1/2\" per turn.");
+  }
+  const deductions = [0, 0, 0, 0, 0];
+  let available = 0;
+  for (let p = phase; p <= 5; p++) {
+    available += Math.max(0, (schedule[p - 1] ?? 0) - (p === phase ? spent : 0));
+  }
+  let needed = climbInches * 2;
+  if (needed > available + 1e-9) {
+    throw new Error("Insufficient remaining forward movement this turn to convert into climb (1/2\" forward per 1/4\" climb).");
+  }
+  for (let p = phase; p <= 5 && needed > 1e-9; p++) {
+    const avail = Math.max(0, (schedule[p - 1] ?? 0) - (p === phase ? spent : 0));
+    const take = Math.min(avail, needed);
+    deductions[p - 1] = Math.round(take * 4) / 4;
+    needed -= take;
+  }
+  return {deductions, available: Math.round(available * 4) / 4};
+}
+
+export function helicopterClimbDeduction(heli, phase, turnKey) {
+  if (!heli || typeof heli !== "object" || !turnKey || heli.climbTurn !== turnKey || !Array.isArray(heli.climbDeductions)) return 0;
+  return Number(heli.climbDeductions[phase - 1] ?? 0) || 0;
+}
+
 export function helicopterDiveStep({altitude, currentSpeed, diveSpeed = 0, altitudeDrop}) {
   nonnegative(altitude, "Altitude");
   nonnegative(currentSpeed, "Current speed");
   nonnegative(diveSpeed, "Current dive speed");
   nonnegative(altitudeDrop, "Altitude drop");
-  // Every 0.5" dropped adds 5 mph forward speed, capped at +10 mph dive acceleration per turn above current dive rate.
+  if (Math.abs(altitudeDrop * 4 - Math.round(altitudeDrop * 4)) > 1e-9) {
+    throw new Error("Dive altitude drops must use 1/4\" increments.");
+  }
+  // Every 0.5" dropped adds 5 mph forward speed (2.5 mph per 0.25"), capped at +10 mph dive acceleration per turn above current dive rate.
   const maxDropForTurn = (diveSpeed + HELICOPTER_MAX_DIVE_ACCEL_PER_TURN) / 10;
   if (altitudeDrop > maxDropForTurn + 1e-9) {
     throw new Error(`Dive drop (${altitudeDrop}\") exceeds maximum dive acceleration (+10 mph/turn; max drop ${maxDropForTurn}\").`);
   }
-  const newDiveSpeed = Math.round(altitudeDrop * 10);
+  const newDiveSpeed = Math.round(altitudeDrop * 4) * 2.5;
   const deltaDive = Math.max(0, newDiveSpeed - diveSpeed);
   return {
     newAltitude: Math.max(0, Math.round((altitude - altitudeDrop) * 4) / 4),
@@ -509,16 +554,19 @@ export function helicopterDiveStep({altitude, currentSpeed, diveSpeed = 0, altit
   };
 }
 
-// Pulling out of a dive (p. 26): max 1" forward -> 0.5" climb = -5 mph dive speed per turn.
+// Pulling out of a dive (p. 26): max 1" forward -> 0.5" climb = -5 mph dive speed per turn (2.5 mph per 0.25").
 export function helicopterDivePullout({altitude, currentSpeed, diveSpeed, pulloutClimb = 0.5}) {
   nonnegative(altitude, "Altitude");
   nonnegative(currentSpeed, "Current speed");
   nonnegative(diveSpeed, "Dive speed");
   nonnegative(pulloutClimb, "Pullout climb");
+  if (Math.abs(pulloutClimb * 4 - Math.round(pulloutClimb * 4)) > 1e-9) {
+    throw new Error("Pull-out climb must use 1/4\" increments.");
+  }
   if (pulloutClimb > HELICOPTER_MAX_CLIMB_PER_TURN + 1e-9) {
     throw new Error("A diving helicopter can only put up to 1\" of movement (1/2\" climb) per turn toward pulling out.");
   }
-  const reduction = Math.min(diveSpeed, Math.round(pulloutClimb * 10));
+  const reduction = Math.min(diveSpeed, Math.round(pulloutClimb * 4) * 2.5);
   const newDiveSpeed = Math.max(0, diveSpeed - reduction);
   const netDrop = newDiveSpeed / 10;
   return {
