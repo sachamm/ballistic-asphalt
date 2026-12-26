@@ -472,6 +472,7 @@ function recordSheet(Base) {
         crash: function() {return this._command("crash");},
         recoverSpin: function() {return this._command("recoverSpin");},
         continueSpecial: function() {return this._command("continueSpecial");},
+        holdMovement: function() {return this._command("holdMovement");},
         skip: function() {return this._command("skipMovement");},
         preview: async function() {
           if(this._closing||!this.rendered)return;
@@ -1441,7 +1442,7 @@ function recordSheet(Base) {
       if(document?.documentName!=="Actor"||this._rulesSupported===false)return null;
       let phaseEndWaiting=false;try{phaseEndWaiting=Boolean(state?.active)&&phaseEndInProgress(state);}catch{phaseEndWaiting=true;}
       const gm=game.user.isGM,snapshot=gm?null:this._sceneTargetState();
-      const view=phaseStatusContext({sheetId:this.id,state,record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm,phaseEndWaiting,...(gm?{}:{nameOf:actor=>participantLabel(actor,snapshot)})});
+      const view=phaseStatusContext({sheetId:this.id,state,record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm,phaseEndWaiting,driverOf:actor=>game.actors?.get(controllerId(actor.system)),...(gm?{}:{nameOf:actor=>participantLabel(actor,snapshot)})});
       this._phaseStatusSignature=phaseStatusSignature(view);
       return view;
     }
@@ -1452,6 +1453,7 @@ function recordSheet(Base) {
       const set=(node,text)=>{if(node&&node.textContent!==text)node.textContent=text;};
       set(panel.querySelector("[data-phase-title]"),view.title);
       const own=panel.querySelector("[data-phase-own]");set(own,view.own);if(own)own.hidden=!view.own;
+      const hold=panel.querySelector("[data-phase-hold]");if(hold)hold.hidden=!view.hold;
       const list=panel.querySelector("[data-phase-lines]");
       if(list)list.replaceChildren(...view.lines.map(text=>{const item=list.ownerDocument.createElement("li");item.textContent=text;return item;}));
     }

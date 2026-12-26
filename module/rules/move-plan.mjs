@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {movementSchedule,maneuverDifficulty,consumeMovement} from "./movement.mjs";
+import {movementOrderRefusal} from "./movement-order.mjs";
 import {movementPreview,sweptPoses} from "./geometry.mjs";
 import {SPECIAL_MANEUVERS,specialManeuver,specialPreview} from "./special-movement.mjs";
 import {conditionDifficulty,weatherDifficulty} from "./conditions.mjs";
@@ -23,7 +24,7 @@ import {bankAtPoint,BANKED_MANEUVERS} from "./banking.mjs";
 export class MovePlanRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
-export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,support=null,elevation=0,height,reversed=false,slick=false,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false},payload) {
+export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,support=null,elevation=0,height,reversed=false,slick=false,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false,reflexes},payload) {
   finite(phase,"Phase",{min:1,max:5,integer:true});
   if(local.special)throw new Error("Continue the pending special maneuver instead of choosing another move.");
   // Classic pp. 15-16: a vehicle in flight only continues straight, and only
@@ -36,7 +37,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   if(!driverAvailable&&payload.kind!=="straight")throw new Error("A driverless vehicle continues straight.");
   if(driverBusy&&payload.kind!=="straight")throw new Error("The driver is busy with a door or seat action.");
   if(substituteRefusal&&payload.kind!=="straight")throw new Error(substituteRefusal);
-  for(const other of participants)if((other.speed>Math.abs(speed)||other.onFoot&&other.speed===Math.abs(speed))&&other.remaining>0)throw new MovePlanRejection("movement-order",`${other.name} has movement to resolve first.`);
+  const early=movementOrderRefusal(participants,{speed:Math.abs(speed),onFoot:false,reflexes});if(early)throw new MovePlanRejection(early.code,early.message);
   const special=SPECIAL_MANEUVERS.includes(payload.kind)?specialManeuver({...payload,speed,turnStartSpeed:local.turnStartSpeed,body}):null;
   const maneuverBase=(special?.difficulty??maneuverDifficulty({...payload,reverse:speed<0}))+(payload.kind==="straight"?0:aerodynamicDifficulty(items,speed));
   // Classic p. 59: a driver blinded by a searchlight makes every maneuver at +D3.

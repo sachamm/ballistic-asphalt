@@ -2,6 +2,15 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- A crash caused by hard braking now takes effect in the braking phase (Classic
+  p. 8), as Sacha ruled on 2026-12-25. The vehicle no longer drives straight
+  first. Other crashes still start in the next phase the vehicle moves (p. 17).
+  A braking crash already waiting when you update finishes as it would have.
+- Vehicles at the same speed now move in order of their drivers' reflex rolls
+  (Classic p. 8), as Sacha ruled on 2026-12-25. The better driver moves first or
+  presses "Let others go first". Ties are left to the table.
+- Crash movement now waits for faster vehicles to move first, like any other
+  movement.
 - Fix retrying a phase-end hit after one of its saves was cancelled or failed.
   In Foundry the retry always stopped with "the target changed since this
   hit's plan was saved", so the GM had to apply the rest by hand and discard

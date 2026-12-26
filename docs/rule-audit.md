@@ -34,7 +34,7 @@ records remain in the central external library.
 | `movement.phase-distance` | Speed magnitude, turn and phase; no die or discretionary phase choice. Distances use tabletop inches. | All 61 printed five-mph rows independently checked against p. 7; 30 intermediate cases replace an explicit half-entry with a quarter. The other 30 intermediate cases retain a documented interpolation interpretation pending source clarification. |
 | `collision.ram-dice` | Nonnegative relative collision speed; produces a damage formula before the actual damage roll. | All 61 printed p. 7 ram entries independently checked against the helper. Above-300 relative speeds and exact in-between collision-speed selection need their own p. 19 oracle. |
 | `movement.reverse-eligibility` | Family, signed speed, powered limit, prior direction and completed stop interval; player declares speed before motion. | p. 14 author pass distinguishes clock magnitude from powered eligibility and cycle pushing. Existing schedule tests do not complete this workflow's certification. |
-| `movement.phase-order` | Participating vehicles/pedestrians, current speed, reflex information, unspent increments and the entitled player's timing choice. | p. 8 grants a timing choice on equal vehicle speeds to the higher-reflex driver and permits alternating one-inch increments. Current equal-speed permissiveness and faster-car completion need explicit source-derived choice/interrupt fixtures. Do not replace discretion with an unconditional higher-reflex-first rule. |
+| `movement.phase-order` | Participating vehicles/pedestrians, current speed, reflex information, unspent increments and the entitled player's timing choice. | p. 8 grants a timing choice on equal vehicle speeds to the higher-reflex driver and permits alternating one-inch increments. The choice at equal speeds is enforced since Sacha's ruling of December 25, 2026: the better reflex roll moves, or lets the others go first. Faster-car completion still needs source-derived interrupt fixtures. Do not replace discretion with an unconditional higher-reflex-first rule. |
 | `handling.control-threshold` | Speed band, post-difficulty handling floored at −6; no die for safe/automatic loss, one actual d6 for a numeric threshold. | All 420 printed p. 10 cells independently approved. Service previously consumed an unnecessary control die for safe and automatic loss; corrected after the oracle was agreed. Below-five and between-band speed extensions remain interpretation domains. |
 | `handling.reflex-result` | Actual encounter-start d6, applied modifier, adjusted result and separate handling-class bonus. | Eighteen p. 9 positive skill cases independently approved; new rolls retain their evidence. Full eligibility, personal/family modifiers and movement-order authority remain separate. |
 | `handling.crash-speed-modifier` | Current speed; signed additive modifier supplied to a separately rolled crash procedure. | All 30 printed p. 10 modifiers independently approved at both band edges. This does not certify crash outcome mapping or speed quantization outside the bands. |
@@ -43,7 +43,7 @@ records remain in the central external library.
 | `handling.crash-classification` | Crash table, actual 2d6, effective difficulty, speed modifier, skill and entitled extra modifiers. | Selected p. 17–18 numeric bands independently checked; low table-two totals and geometric representation remain qualified. |
 | `handling.crash-followup` | Named initial/follow-up outcomes, remaining-turn fire restriction and subsequent movement allowance. | Minor fishtail classification, surviving table-two fire prohibition and severe-to-minor slowdown corrected for new outcomes; full timing/interrupt/worst-result handling remains open. |
 | `movement.braking-difficulty` | Declared speed reduction; printed difficulty and per-tire damage before special equipment. | All printed 15–45 mph amounts and normal 0/5/10 samples independently approved. Fractional unprinted amounts and special devices remain separate. |
-| `movement.braking-declaration` | One declaration per turn at phase start; original-speed control, immediate new speed and rapid-braking maneuver use. | Maneuver-slot omission corrected; physical crash timing is qualified separately. |
+| `movement.braking-declaration` | One declaration per turn at phase start; original-speed control, immediate new speed and rapid-braking maneuver use. | Maneuver-slot omission corrected. A crash the braking causes takes effect in the same phase (Sacha's ruling of December 25, 2026, choosing p. 8 over p. 17). |
 | `combat.single-braking-maneuver-modifier` | One rapid-braking event, effective weather/oil/ABS difficulty and the driver firing in the same phase. | Single-event driver contribution independently approved; multiple-event aggregation and gunner treatment remain open. |
 | `construction.car-body-values` | Car body identifier; base price/weight, load/interior/cargo limits and ordinary armor units. | All nine p. 48 rows independently checked. |
 | `construction.car-power-values` | Selected car electric unit; cost/weight/space/durability/power and capacity relationship. | Six p. 49 rows and selected p. 50 capacity example checked; full range/energy workflows remain open. |
@@ -390,6 +390,11 @@ entitlement or complete crash procedure.
 
 ## Braking and declaration bookkeeping
 
+**Settled December 25, 2026.** Sacha chose p. 8: a crash caused by hard braking
+takes effect in the braking phase, and crashes from other causes keep p. 17's
+timing. See "Three movement rulings" in [the rules sources](rules-sources.md).
+The rest of this section records the reviews made before that ruling.
+
 The source reviewer approved all printed 15–45 mph difficulty/tire expressions
 and normal 0/5/10 samples from pp. 8–9. Numeric braking required no correction.
 Rapid braking counts as the phase's maneuver (p. 14) and its effective difficulty
@@ -557,7 +562,10 @@ P. 8 grants timing discretion to the faster-reflex driver at equal vehicle
 speeds and permits alternating one-inch movement. Alternation is discretionary,
 not a mandatory automatic interleaving correction. The retained higher-speed
 blocking does not implement that mode or establish full timing conformance.
-Comparing raw versus adjusted reflexes, exact ties, duplicate driving assignments,
+Sacha ruled on December 25, 2026 that the game enforces the choice, comparing the
+whole adjusted roll and leaving ties free ("Three movement rulings" in
+[the rules sources](rules-sources.md)). Before that ruling,
+comparing raw versus adjusted reflexes, exact ties, duplicate driving assignments,
 driver replacement, personal/family modifiers, fractional/interrupt scheduling
 and their authority/UI contracts remain open. Neither the stored bonus nor the
 new recorded total is silently used to impose an unapproved tie order.

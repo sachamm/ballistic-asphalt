@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Equal speeds: the driver with the faster reflexes chooses when to move (Classic p. 8; Sacha's ruling of 2026-12-25).
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {encounter,execute} from "../module/services/gameplay.mjs";
+import {choosesBefore,driverReflexes,movesBefore,movementOrderRefusal,NO_REFLEXES,REFLEXES_UNRECORDED} from "../module/rules/movement-order.mjs";
+import {phaseStatusContext} from "../module/sheets/phase-status.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,observer} from "./support/gameplay-fixture.mjs";
+beforeEach(resetGameplay);
+
+const resolve=uuid=>foundry.utils.fromUuidSync(uuid);
+function car(name,speed,x) {const person=driver(`${name} driver`),actor=vehicle(name,person);actor.system.speed=speed;game.actors.push(person,actor);const counter=token(actor,x,400,0);return {actor,person,counter,go:(input={})=>command("move",actor,{tokenUuid:counter.uuid,kind:"straight",distance:1,...input}),hold:()=>command("holdMovement",actor)};}
+// Starts the fight, then sets each car's whole reflex roll.
+async function fight(...rolls) {
+  const cars=rolls.map(([name,speed,total],index)=>({...car(name,speed,index*600),total}));canvas.scene=scene;await command("start");
+  for(const {actor,total} of cars)if(total!==undefined)actor.system.turnState.reflexCheck.total=total;
+  return cars;
+}
+const status=({actor})=>phaseStatusContext({sheetId:"s",state:encounter(),record:actor,resolve,driverOf:vehicle=>game.actors.get(vehicle.system.crew.find(member=>member.role==="driver")?.actorId)});
+const CHOICE=/chooses first: it moves, or lets the others go first/;
+
+test("the order rule: speed first, then reflexes, with ties and unrecorded rolls left free",()=>{
+  const at=(reflexes,extra={})=>({speed:40,onFoot:false,reflexes,...extra});
+  assert.equal(movesBefore(at(1,{speed:50}),at(6)),true,"faster still goes first");
+  assert.equal(movesBefore(at(6),at(1,{speed:50})),false);
+  assert.equal(choosesBefore(at(5),at(4)),true);assert.equal(choosesBefore(at(4),at(5)),false);assert.equal(choosesBefore(at(4),at(4)),false);
+  assert.equal(choosesBefore(at(5,{held:true}),at(4)),false,"it let them go");
+  assert.equal(choosesBefore(at(1),at(NO_REFLEXES)),true);assert.equal(choosesBefore(at(NO_REFLEXES),at(1)),false);assert.equal(choosesBefore(at(NO_REFLEXES),at(NO_REFLEXES)),false);
+  for(const other of [at(6),at(NO_REFLEXES),at(undefined)])for(const [a,b] of [[other,at(REFLEXES_UNRECORDED)],[at(REFLEXES_UNRECORDED),other]])assert.equal(choosesBefore(a,b),false);
+  assert.equal(movesBefore({speed:40,onFoot:true},at(6)),true,"a pedestrian at this speed still goes first");assert.equal(movesBefore(at(6),{speed:40,onFoot:true}),false);
+  assert.equal(movementOrderRefusal([{name:"A",remaining:0,...at(6)}],at(1)),null,"nothing left to move");
+});
+
+test("whose roll counts: this fight's, made by the able driver who has the controls",()=>{
+  const state={id:"e",participants:[]},person={uuid:"Actor.p",system:{health:{value:3,max:3}}},check={version:1,status:"rolled",encounterId:"e",driverUuid:"Actor.p",total:7};
+  const read=(turnState,who=person,crew=[{actorId:"p",role:"driver"}])=>driverReflexes({uuid:"Actor.v",system:{crew,turnState}},who,state);
+  assert.equal(read({reflexCheck:check}),7);
+  assert.equal(read({}),REFLEXES_UNRECORDED);assert.equal(read({reflexCheck:{...check,encounterId:"old"}}),REFLEXES_UNRECORDED);assert.equal(read({reflexCheck:{...check,version:2}}),REFLEXES_UNRECORDED);assert.equal(read({reflexCheck:{...check,total:"7"}}),REFLEXES_UNRECORDED);
+  assert.equal(read({reflexCheck:{version:1,status:"not-rolled",encounterId:"e"}}),NO_REFLEXES);
+  assert.equal(read({reflexCheck:check},null),NO_REFLEXES);
+  assert.equal(read({reflexCheck:check},{...person,system:{health:{value:1,max:3}}}),NO_REFLEXES,"unconscious");
+  assert.equal(read({reflexCheck:check},{...person,system:{...person.system,seatedVehicle:"Actor.other"}}),NO_REFLEXES,"in another vehicle");
+  assert.equal(read({reflexCheck:check},{...person,uuid:"Actor.q"},[{actorId:"q",role:"driver"}]),NO_REFLEXES,"a new driver");
+  assert.equal(read({reflexCheck:check,substitute:{person:"q",seat:"front"}},{...person,uuid:"Actor.q"}),NO_REFLEXES,"a substitute");
+});
+
+test("at equal speeds the slower reflexes wait until the other driver has moved",async()=>{
+  const [slow,quick]=await fight(["Alpha",40,2],["Bravo",40,6]);
+  await assert.rejects(slow.go(),/Bravo is at the same speed/);await assert.rejects(slow.go(),CHOICE);
+  await quick.go();await slow.go();
+});
+
+test("the driver with the better reflexes can let the others go first, for this phase only",async()=>{
+  const [slow,quick]=await fight(["Alpha",60,2],["Bravo",60,6]);
+  // 60 mph moves 2 in. in phase 1: the holder may still step in between.
+  await quick.hold();await slow.go();await quick.go();await slow.go();
+  await assert.rejects(command("next"),/Bravo still has movement to resolve/);
+  await quick.go();await command("next");
+  await assert.rejects(slow.go(),CHOICE);
+});
+
+test("three at one speed go in order of reflexes, one release at a time",async()=>{
+  const [a,b,c]=await fight(["A",40,6],["B",40,4],["C",40,1]);
+  await assert.rejects(b.go(),/^Error: A is/);await assert.rejects(b.hold().then(()=>c.go()),/^Error: A is/);
+  await a.hold();await c.go();await b.go();await a.go();
+});
+
+test("ties, different speeds and fights begun before rolls were kept need no choice",async()=>{
+  const [a,b]=await fight(["A",40,4],["B",40,4]);await b.go();await a.go();
+  await assert.rejects(a.hold(),/No vehicle at this speed is waiting/);
+  resetGameplay();
+  const [slow,fast]=await fight(["Slow",20,6],["Fast",50,1]);await assert.rejects(slow.hold(),/No vehicle at this speed/);await fast.go();await slow.go();
+  resetGameplay();
+  const [old,other]=await fight(["Old",40],["Other",40,6]);delete old.actor.system.turnState.reflexCheck;await old.go();await other.go();
+});
+
+test("a driver knocked out can neither choose nor hold the others up",async()=>{
+  const [slow,quick]=await fight(["Alpha",40,2],["Bravo",40,6]);
+  quick.person.system.health.value=1;
+  await assert.rejects(quick.go(),/Alpha is at the same speed/);await slow.go();await quick.go();
+});
+
+test("a crash and a special maneuver's next stage wait their turn too",async()=>{
+  const [slow,quick]=await fight(["Alpha",40,2],["Bravo",40,6]);
+  slow.actor.system.turnState.crash={kind:"skid",total:4,distance:0.5,deceleration:5,tireDamage:"0",firePenalty:-6,followup:0,travelHeading:0,notBefore:0};
+  await assert.rejects(command("crash",slow.actor,{tokenUuid:slow.counter.uuid}),CHOICE);
+  await quick.go();await command("crash",slow.actor,{tokenUuid:slow.counter.uuid});assert.equal(slow.actor.system.speed,35);
+});
+
+test("holding is one write that keeps the rest of the phase's record, and repeats harmlessly",async()=>{
+  const [slow,quick]=await fight(["Alpha",60,2],["Bravo",60,6]);
+  await quick.go();const before=structuredClone(quick.actor.system.turnState),update=quick.actor.update,writes=[];
+  quick.actor.update=async function(patch,...rest){writes.push(Object.keys(patch));return update.call(this,patch,...rest);};
+  await quick.hold();assert.match(await quick.hold(),/already let/);quick.actor.update=update;
+  assert.deepEqual(writes,[["system.turnState.heldMove"]]);
+  assert.deepEqual(quick.actor.system.turnState,{...before,heldMove:`${saved.id}:1:1`});
+  await slow.go();
+});
+
+test("only someone who controls the vehicle can hold it",async()=>{
+  const [,quick]=await fight(["Alpha",40,2],["Bravo",40,6]);
+  const request={action:"holdMovement",actorUuid:quick.actor.uuid,payload:{phase:`${saved.id}:1:1`}};
+  await assert.rejects(execute(request,observer));await execute(request,owner);
+});
+
+test("the phase panel names the choice and offers it only to the driver who has it",async()=>{
+  const [slow,quick]=await fight(["Alpha",40,2],["Bravo",40,6]);
+  assert.match(status(slow).own,/still has 1″ to move, after Bravo\.$/);assert.equal(status(slow).hold,false);
+  assert.match(status(quick).own,/better reflexes than Alpha at this speed, so it moves now or lets them go first\.$/);assert.equal(status(quick).hold,true);
+  assert.deepEqual(status(quick).lines.slice(0,2),["Next to move: Bravo (1″ left).","Then: Alpha (1″ left)."]);
+  await quick.hold();
+  assert.equal(status(quick).hold,false);assert.match(status(quick).own,/let the others at its speed go first, and may still move at any time\.$/);
+  assert.match(status(slow).own,/^This vehicle is next to move/);
+});

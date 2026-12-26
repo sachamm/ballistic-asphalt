@@ -2668,6 +2668,7 @@ not converted into fabricated dice. P. 8's equal-speed timing choice and optiona
 alternating increments remain separate, unimplemented workflow contracts.
 Raw-versus-adjusted reflex comparison and exact ties are not settled by this
 recording increment. See [the audit](rule-audit.md#selected-reflex-evidence).
+Both are answered under "Three movement rulings" below.
 
 ## Selected damage audit, December 3, 2026
 
@@ -2761,8 +2762,9 @@ The [braking audit](rule-audit.md#braking-and-declaration-bookkeeping) confirms
 printed difficulties/tire expressions and original-speed control. Rapid braking
 now consumes the phase's maneuver and records effective difficulty once for the
 existing firing ledger. The single-driver contribution is checked on dry roads,
-in heavy rain and with working ABS. Physical crash timing and gunner treatment
-remain source-interpretation domains; this correction changes neither.
+in heavy rain and with working ABS. Gunner treatment remains a
+source-interpretation domain. Physical crash timing was one too, until Sacha's
+ruling of December 25, 2026 ("Three movement rulings" below).
 
 The [car-construction audit](rule-audit.md#selected-car-construction-and-performance)
 checks printed car values and independently calculated selected designs. It
@@ -5350,6 +5352,7 @@ selected further-aimed-fire restriction. The adapter fixtures check those branch
 without certifying an ordinary crash speed basis, physical start, wear sequence or
 full procedure. T-stop and controlled-skid instructions remain separate. This
 source-review increment changes no runtime mechanic or profile certification.
+Sacha settled the timing on December 25, 2026: see "Three movement rulings" below.
 
 ## Point-based ordinary skill settlement candidate
 
@@ -12335,6 +12338,51 @@ water is not modelled.
 
 Saved worlds are unchanged: four new catalogue entries and one new optional flag. Tests:
 `tests/compendium-carried-gear.test.mjs`.
+
+## Three movement rulings: braking crashes, 7.5 mph and equal speeds (Classic 2014 pp. 7-9 and 17; issue #34)
+
+Read from the page images. All three are **Sacha's rulings, December 25, 2026.**
+
+**1. A crash caused by hard braking takes effect in the braking phase.** Page 8 has the results of a speed change
+handled in the phase it is made. Page 17 starts a crash in the next phase the vehicle moves. Sacha chose page 8 for
+speed changes. A crash from anything else keeps page 17's timing.
+- The driver brakes, rolls, and then resolves the skid, spin or roll as that phase's movement, at the new speed. The
+  straight move it used to make first is refused.
+- The new speed, the control check and the crash are saved in one write (`applyControl`'s `also`), after the dice and a
+  second check of the speed change.
+- *Our readings.* Tires lost to the braking itself are part of the speed change, so a crash they cause has the same
+  timing. If the slower vehicle has no movement left in that phase, the crash waits for the next phase it moves: page 8
+  lets nothing move in a phase the chart doesn't give it. A worse crash already waiting is kept, with its own timing.
+- *Fights under way.* Each crash carries the phase it starts in (`notBefore`), and the game still goes by the saved
+  one. A braking crash saved under the old timing finishes under it: a straight move in the braking phase, then the
+  crash once. Nothing is migrated.
+
+**2. A speed ending in 7.5 mph moves three quarters of an inch for the odd part.** Page 8 gives a speed between two
+chart lines a quarter inch in the half-move phase, using the line below it. It doesn't say what to do when that line
+has no half move, as at 7.5 mph. Confirmed as built (`movementSchedule`): 7.5 mph moves 3/4 inch in phase 1. No code
+change.
+
+**3. At equal speeds the driver with the faster reflexes chooses when to move, and the game enforces it.** It used to
+let either go first.
+- *Who rolls what.* Each driver's reflex roll at the start of the fight (p. 9): one die plus driving skill, with the
+  body armor penalty. The whole result is compared, not just the handling bonus, so an 8 beats a 6.
+- *What the choice is.* That driver moves when they like. Until they move, or use **Let others go first** in the "This
+  phase" panel, vehicles at the same speed with slower reflexes wait. Letting them go lasts for the phase; the vehicle
+  still owes its movement and can take any inch of it between the others' inches. With three or more at one speed,
+  each waits only for those with better reflexes who haven't let them go.
+- Nothing is asked when speeds differ, and nobody is prompted: moving is the choice. The rule also covers crash
+  movement and the later stages of special maneuvers. Resolving a crash now waits for faster vehicles too, as every
+  other move did.
+- *Our readings, for Sacha to confirm or change.*
+  - A tie leaves either free to go first. The page gives no tie-break.
+  - A vehicle has no choice when nobody able is at the controls, or when whoever drives did not make this fight's roll
+    (a substitute or a new driver). It waits for one whose driver has the choice, and never holds anyone up.
+  - A vehicle with no readable roll for this fight, such as one begun by a much older version, is left out: either
+    goes first, as before.
+- *Fights under way.* The roll was already saved with each vehicle, so the order applies from the next move.
+
+Pure rules: `module/rules/movement-order.mjs`. Tests: `tests/movement-order.test.mjs`,
+`tests/braking-workflow.test.mjs` and `tests/phase-obligations.test.mjs`.
 
 ## The driver's seat side (Classic 2014 pp. 25 and 50-51; issue #34)
 

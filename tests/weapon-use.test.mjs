@@ -37,6 +37,8 @@ NOT_WEAPON_USE.add("takeControl");NOT_WEAPON_USE.add("changeDriver");
 NOT_WEAPON_USE.add("pickUpCycle");NOT_WEAPON_USE.add("walkCycle");NOT_WEAPON_USE.add("climb");NOT_WEAPON_USE.add("stopPickUp");
 // The driver tries to end a spinout (Classic p. 18).
 NOT_WEAPON_USE.add("recoverSpin");
+// A driver with the better reflexes lets others at the same speed go first (Classic p. 8).
+NOT_WEAPON_USE.add("holdMovement");
 NOT_WEAPON_USE.add("purchaseSidecar");
 NOT_WEAPON_USE.add("purchaseSuspension");
 // The GM takes a sidecar off its cycle into the parts inventory (#23).

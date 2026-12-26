@@ -19,6 +19,7 @@ persistence remain in module/services and module/sheets.
 - construction.mjs: loaded weight/cost, space, armor, power and design validation.
 - hazards.mjs: road contact, trigger mechanics and cloud visibility.
 - encounter-readiness.mjs: read-side reasons and remedies for refused GM Start, next-phase and End encounter commands.
+- movement-order.mjs: who moves before whom in a phase, and the better reflexes' choice at equal speeds.
 - phase-obligations.mjs: read-side summary of who moves next, what each participant still owes and what blocks the phase advance.
 - weapon-readiness.mjs: read-side reasons and remedies for refused vehicle weapon commands.
 - crew-weapon-readiness.mjs: read-side reasons and remedies for refused area-effect sweep and vehicle grenade launcher commands.
