@@ -83,6 +83,8 @@ import {CAR_TRAILER_SOURCE,HITCH_NAMES,HITCH_RELEASE_NAMES,TRAILERS_OFFERED,TRAI
 import {SEA_STATES,boatDesignerChoices,boatDraft,isBoatHull,isWaterBody,isWatercraftFrame,watercraftDesignerChoices} from "../rules/boats.mjs";
 import {hoverDesignerChoices,isHoverBody} from "../rules/hovercraft.mjs";
 import {hoverSheetStatus} from "../services/hovercraft.mjs";
+import {helicopterDesignerChoices,isHelicopterBody} from "../rules/helicopters.mjs";
+import {helicopterSheetStatus,isAirCapable} from "../services/helicopters.mjs";
 import {TIPPER_MAX,tipperTurnsLeft} from "../rules/tipping-bed.mjs";
 import {tireStripped} from "../rules/tires.mjs";
 import {splitAxles,wheelSpec} from "../rules/tire-fit.mjs";
@@ -2158,6 +2160,8 @@ function recordSheet(Base) {
       const waterChoices=vehicle&&isBoatHull(document.system.design.body)?boatDesignerChoices(document.system.design):vehicle&&isWatercraftFrame(document.system.design.body)?watercraftDesignerChoices(document.system.design):null;
       const hoverChoices=vehicle&&isHoverBody(document.system.design.body)?hoverDesignerChoices(document.system.design):null;
       const hoverStatus=vehicle&&isHoverBody(document.system.design.body)?hoverSheetStatus(document.system):null;
+      const helicopterChoices=vehicle&&isHelicopterBody(document.system.design.body)?helicopterDesignerChoices(document.system.design):null;
+      const helicopterStatus=vehicle&&isAirCapable(document.system.design)?helicopterSheetStatus(document.system):null;
       const oversizedChoices=busChoices??truckChoices;
       const boatStatus=vehicle&&isWaterBody(document.system.design.body)?(()=>{
         const b=document.system.turnState?.boat??{};
@@ -2239,6 +2243,8 @@ function recordSheet(Base) {
         boatStatus,
         hoverChoices,
         hoverStatus,
+        helicopterChoices,
+        helicopterStatus,
         reflexEvidence:vehicle?reflexEvidence(document.system):null,
         aerodynamicItem:document.documentName==="Item"&&AERO_KINDS.includes(document.system.kind),
         aeroMetal:document.system.aeroMetal,

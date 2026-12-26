@@ -15937,3 +15937,37 @@ Pure rules: `module/rules/escape-gear.mjs`, `module/rules/equipment-gating.mjs`,
 Schemas: `module/data-models/records.mjs` (`DriverData.escapeFlight`, `DriverData.parachuteLandings`, `ComponentData.escapeMode`, `ComponentData.ejectionState`).
 Services & UI: `module/services/escape-gear.mjs`, `module/services/gameplay.mjs`, `module/services/personal-combat.mjs`, `module/services/maintenance.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`.
 Tests: `tests/escape-gear.test.mjs`.
+
+## Helicopters and grasshoppers in play (Compendium, second edition, 1990, pp. 11–12, 26–27, 38, 41, 72–74; issue #28, Track C)
+
+Gameplay service in `module/services/helicopters.mjs`, integrated with `module/services/gameplay.mjs`,
+`module/services/climb-height.mjs`, `module/rules/move-plan.mjs`, `module/rules/movement.mjs`, and
+`module/sheets/record-sheet.mjs`. Tested in `tests/helicopters-play.test.mjs` and `tests/weapon-use.test.mjs`.
+New bodies remain gated behind `HELICOPTERS_OFFERED = false` until live Foundry v14 checks on `#186` pass.
+
+- **Pilot skill gate & takeoff sequence (pp. 26–27, 41, 74).** `heliTakeoff` and `heliSpeedRefusal` refuse untrained
+  pilots (`helicopterPilot < 0`) from starting, taking off, or flying helicopters and airborne grasshoppers. Standard
+  takeoff runs 3 turns of warm-up (`warmingUp`, skipped once `warmedUp` on the ground) + 1 turn of speed-0 liftoff
+  (`liftoff`), lifting off to `0.25"` altitude at acceleration speed; grasshoppers add 1 full turn (`unfolding`) before
+  spin-up.
+- **Altitude, dive/pull-out & landing (pp. 26–27).** `heliAltitude` persists `altitude` (in `0.25"` steps), `diveSpeed`,
+  and `dustingActive` (`0 < altitude < 1"`) under `system.turnState.heli` with once-per-turn gating and
+  `state.movementStarted` enforcement: `climb` (`0.5"` forward per `0.25"` climb, max `0.5"`/turn), `descend` (max
+  `0.5"`/turn without speed change), `dive` (`+5 mph` per `0.5"` drop, max `+10 mph`/turn, D1 control check at
+  `>= 20 mph`, backward dive refused), `pullout` (`-5 mph`/turn), and `land` (`<= 0.5"` altitude, `<= 10 mph`, pontoons
+  or amphibious hull required on water, D3 belly-landing check if retractable gear is not extended).
+- **Retractable landing gear & bomb bay (p. 73).** `heliSystemToggle` consumes a crew firing action (`lastFired`, with
+  rollback on failed save) to start a 1-turn transition: retracted landing gear adds `+10 mph` top speed (capped at
+  `250 mph` with CACR, preserved by `heliEffectiveTopSpeed` across performance refreshes) and shields wheels from
+  `landingGearWheel` and ordinary tire targeting (`heliRetractedWheelRefusal`); an open bomb bay bypasses underbody
+  armor (`heliBombBayOpen`) in `damageVehicle` while leaving the armor points intact on the doors.
+- **Rotor/part damage, Crash Table 4 & turn-end autorotation (pp. 11–12, 27, 73).** `heliDamagePart` and `heliCrash`
+  (GM-only) adjudicate 1d6 rotor hits (`1–5 = 1`, `6 = 2`), main-rotor free-fall speed, stabilizing-rotor / first-CACR-blade
+  loss (D4 hazard + involuntary counter-clockwise rotation), pontoon loss on water (3-turn sink countdown), Crash Table 4
+  with automatic Rotor Failure checks, and persisted `firePenalty` (expiring cleanly at turn end). `heliEndTurn` advances
+  takeoff, system toggles, pontoon sinking, engine-out autorotation (`-5 mph`, `-0.5"` altitude, Crash Table 4 — replacing
+  generic coasting so losses never stack twice), and pre-Phase-1 Rotor Failure checks on damaged rotors.
+- **Aerodynamic fittings & persistence (p. 73).** `heliHandlingBonus` (`+1 HC` with 1+ maneuver foil set at `> 60 mph`),
+  `heliManeuverModifier` (`-D1` with 2 sets at `> 60 mph`), `heliHazardReduction` (`-1` hazard with improved tail at
+  `>= 60 mph` while rear armor is intact), `preserveHelicopterState` across encounter restarts, and `helicopterSheetStatus`
+  for `record-sheet.mjs`.
