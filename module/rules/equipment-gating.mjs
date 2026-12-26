@@ -23,6 +23,8 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   configureWheelguard: "Wheel guard corner and armor configuration",
   toggleWheelguardPair: "Timed retractable wheel guard pair raise/lower action",
   assignAiming: "Aiming hardware crew and weapon assignment",
+  connectRadar: "Wire an automatic response to a radar lock",
+  scanRadar: "Check range and bearing of radar blips",
   connectGunnerResponse: "Connect a computer gunner to the autopilot for immediate return fire",
   autopilot: "Program the route and speeds for computer driving",
   remoteIgnition: "Pair a transmitter and send remote ignition commands",
@@ -97,8 +99,6 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "gunnerSoftware",
   "navigationUnit", "mapCard", "autopilotSoftware",
   "surgeProtector",
-  "radar",
-  "longRadar",
   "activeSuspension",
   "spoiler",
   "airdam",
@@ -190,6 +190,10 @@ function classifyPreset(presetId, preset) {
       readyActions = ["lossTrigger"];
     } else if (kind === "bumperTrigger") {
       readyActions = ["bumperTrigger"];
+    } else if (kind === "radarLink") {
+      readyActions = ["connectRadar"];
+    } else if (kind === "radar" || kind === "longRadar") {
+      readyActions = ["passive","scanRadar"];
     } else if (kind === "gunnerResponse") {
       readyActions = ["connectGunnerResponse"];
     } else if (kind === "autopilot") {

@@ -498,6 +498,26 @@
       {{/each}}
     </section>
     {{/if}}
+    {{#with radarPanel}}
+    <section class="ba-panel" data-radar-panel>
+      <h2>Radar</h2>
+      {{#if miles}}
+      <p>Check your scene level for vehicles within {{miles}} miles. In a fight only participants appear. You can scan once per phase. The report shows distance and bearing without identifying contacts. Switch off your jammer before scanning.</p>
+      <button type="button" data-action="scanRadar">Check radar privately</button>
+      {{/if}}
+      {{#if links.length}}<p>A tracking or homing lock can fire a weapon immediately without a crew action. Install a radar detector and one $50 link per weapon. Use a fixed direction or a dispenser. A weapon already fired this turn stays silent. A weapon on an automatic schedule follows that schedule and ignores the detector.</p>{{/if}}
+      {{#each links}}
+        <p>{{name}} &mdash; {{connected}}{{#if broken}} (destroyed){{/if}}</p>
+        {{#unless ../../encounterActive}}
+        <label>Response weapon<select data-input="radarWeapon_{{id}}">
+          <option value="">Disconnected</option>
+          {{#each choices}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+        </select></label>
+        <button type="button" data-action="connectRadar" data-item-id="{{id}}">Save detector link</button>
+        {{/unless}}
+      {{/each}}
+    </section>
+    {{/with}}
     {{#if responseLinks.length}}
     <section class="ba-panel" data-response-links><h2>Autopilot return fire</h2>
       <p>While driving, the autopilot can have a computer gunner answer a vehicle's shot, even a miss. The response uses no crew action and leaves standing orders in place. Each gunner needs its own $500 link and a weapon.</p>

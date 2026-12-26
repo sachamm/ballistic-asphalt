@@ -28,6 +28,7 @@ NOT_WEAPON_USE.add("switchOverdrive");
 NOT_WEAPON_USE.add("configureRocket");
 NOT_WEAPON_USE.add("fireRockets");
 NOT_WEAPON_USE.add("detonateBomb");
+NOT_WEAPON_USE.add("scanRadar");NOT_WEAPON_USE.add("connectRadar");
 NOT_WEAPON_USE.add("pairGuidance");
 NOT_WEAPON_USE.add("switchStealth");
 NOT_WEAPON_USE.add("switchJammer");

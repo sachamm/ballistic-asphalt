@@ -78,8 +78,8 @@ export function arenaWallSegments(where,scale,{wall="heavy"}={}) {
 // A refusal because the walls can't be read is marked `wallsUnreadable`, so a burst can leave that pedestrian to the GM
 // while any other error still fails loudly.
 const unreadable=message=>Object.assign(new Error(message),{wallsUnreadable:true});
-export function wallBlocksSight({scene,level,elevation=null},origin,destination) {
-  if(arenaWallsBetween({scene,level,elevation},origin,destination).heavy.length)return true;
+export function wallBlocksSight({scene,level,elevation=null},origin,destination,{arena=true}={}) {
+  if(arena&&arenaWallsBetween({scene,level,elevation},origin,destination).heavy.length)return true;
   const where=typeof scene==="string"?sceneById(scene):scene;
   if(!where)throw unreadable("The counter's scene can't be found, so its walls can't be checked.");
   const levelDocument=level?where.levels?.get?.(level):null;
