@@ -19,13 +19,15 @@ import {finite,choice} from "../rules/validation.mjs";
 import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 import {sightInWeather} from "../rules/shot-conditions.mjs";
 import {gmNotice} from "./gm-notice.mjs";
-import {flareLit} from "../rules/flares.mjs";
+import {flareLit,areaLit} from "../rules/flares.mjs";
 
 const SCOPE="ballistic-asphalt";
 // A scene's flare markers (Compendium 1990, p. 81), as their records.
 export const sceneFlares=scene=>(scene?.drawings?.contents??[...(scene?.drawings??[])]).map(drawing=>drawing.getFlag?.(SCOPE,"flare")??drawing.flags?.[SCOPE]?.flare).filter(Boolean);
 // Whether a point (inches) on a scene lies in a burning flare's light.
 export const flareLitPoint=(state,scene,point)=>Boolean(scene&&point)&&flareLit(sceneFlares(scene),point,state);
+// Whether an illumination shell (Compendium 1990, p. 77) lights a scene in this encounter.
+export const areaLitScene=(state,scene)=>Boolean(scene)&&areaLit(sceneFlares(scene),state);
 // A counter's center in inches, from its saved position.
 function tokenCenter(token) {
   const grid=token?.parent?.grid,scale=grid?grid.size*15/grid.distance:NaN;
@@ -59,14 +61,16 @@ export function encounterLights(state) {
 // returned entry is the worse of night and the encounter's weather (Classic p. 27);
 // a light lifts only the night's.
 // `targetToken`: the target's counter, read for a flare's light over it.
-export function searchlightConditions(state,{night=0,targetActorUuid="",firerVehicleUuid="",automatic=false,targetToken=null}={}) {
-  if(state.nightCombat!==true)return {night:sightInWeather(night,state.firingWeather),blinded:0,tracked:false,glowing:false,flareLit:false};
+// `scene`: the scene fired on, read for an illumination shell; the target's own scene when not given.
+export function searchlightConditions(state,{night=0,targetActorUuid="",firerVehicleUuid="",automatic=false,targetToken=null,scene=targetToken?.parent??null}={}) {
+  if(state.nightCombat!==true)return {night:sightInWeather(night,state.firingWeather),blinded:0,tracked:false,glowing:false,flareLit:false,areaLit:false};
   const effects=searchlightEffects(encounterLights(state),{turn:turnOf(state),targetActorUuid,firerVehicleUuid});
   // A vehicle that drove through glow paint this encounter (Compendium 1990, p. 80).
   const glowing=Boolean(targetActorUuid)&&foundry.utils.fromUuidSync(targetActorUuid)?.system?.turnState?.glowing===true;
   const inFlare=flareLitToken(state,targetToken);
-  const lit=searchlightVisibility({night,tracked:effects.tracked,blinded:effects.blinded,automatic,glowing,flareLit:inFlare});
-  return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked:effects.tracked,glowing,flareLit:inFlare};
+  const whole=areaLitScene(state,scene);
+  const lit=searchlightVisibility({night,tracked:effects.tracked,blinded:effects.blinded,automatic,glowing,flareLit:inFlare,areaLit:whole});
+  return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked:effects.tracked,glowing,flareLit:inFlare,areaLit:whole};
 }
 
 // Read-side visibility for a grenade, which is aimed at a point (Classic p. 35),
@@ -75,7 +79,7 @@ export function searchlightConditions(state,{night=0,targetActorUuid="",firerVeh
 // removed as for any other attack on it. The thrower or gunner takes the
 // blinded -10 when its own vehicle's occupants are blinded this turn.
 export function grenadeSearchlight(state,{scene,point,night=0,firerVehicleUuid="",tokenPose}={}) {
-  if(state?.nightCombat!==true)return {night:sightInWeather(night,state?.firingWeather),blinded:0,tracked:false,flareLit:false};
+  if(state?.nightCombat!==true)return {night:sightInWeather(night,state?.firingWeather),blinded:0,tracked:false,flareLit:false,areaLit:false};
   const lights=encounterLights(state),turn=turnOf(state);
   const tracked=(scene?.tokens?.contents??[]).some(token=>{
     const uuid=token.actor?.uuid;
@@ -86,13 +90,14 @@ export function grenadeSearchlight(state,{scene,point,night=0,firerVehicleUuid="
   const blinded=searchlightEffects(lights,{turn,firerVehicleUuid}).blinded;
   // A grenade is aimed at a point, so a flare's light counts when that point is in it.
   const inFlare=flareLitPoint(state,scene,point);
-  const lit=searchlightVisibility({night,tracked,blinded,flareLit:inFlare});
-  return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked,flareLit:inFlare};
+  const whole=areaLitScene(state,scene);
+  const lit=searchlightVisibility({night,tracked,blinded,flareLit:inFlare,areaLit:whole});
+  return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked,flareLit:inFlare,areaLit:whole};
 }
 
 // Report text for a grenade's searchlight adjustments.
 export function grenadeLightNote(lit) {
-  return `${lit.tracked?" (searchlight-tracked target: no night penalty)":lit.flareLit?" (flare-lit point)":""}${lit.blinded?` (blinded by searchlight ${lit.blinded})`:""}`;
+  return `${lit.tracked?" (searchlight-tracked target: no night penalty)":lit.areaLit?" (illumination shell: no night penalty)":lit.flareLit?" (flare-lit point)":""}${lit.blinded?` (blinded by searchlight ${lit.blinded})`:""}`;
 }
 
 // Read-side: are this vehicle's occupants, its driver included, blinded by a

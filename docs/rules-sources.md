@@ -10670,3 +10670,35 @@ type", so those come from Classic's two mines: $50 and 5 lb for an ordinary mine
 
 Saved worlds are unchanged: `thrownField` is a new field, empty on every existing item. Tests:
 `tests/mine-thrower.test.mjs`.
+
+## Illumination launcher (Compendium, second edition, 1990, p. 77; issue #27)
+
+Entered as the weapon `illuminationLauncher`: 2 DP, $500, 100 lb, 1 space, 5 shells at $50 and 5 lb each. Each
+number was read from the page image. The page's loaded cost and weight ($750, 125 lb) are the sum of these.
+
+**The rule.** Helpers are in `module/rules/flares.mjs`; the shot goes through the ordinary attack.
+
+- Firing it is a firing action that needs no target and rolls nothing. One shell is spent.
+- While a shell's light lasts, the night entry is removed for every shot, thrown grenade and hand-to-hand attack on
+  that scene.
+- A marker over the firing vehicle carries the record.
+- It is mounted on top, in a turret or not. Any other mount is a design fault. It does not use up the turret's place.
+
+**Decisions, for Sacha to confirm.**
+- The light lasts for the rest of the encounter. The page gives no duration. Catalog from Hell (1992, p. 20) gives
+  90 seconds, which is longer than most encounters, and a 20 inch radius on a larger map; this entry follows the
+  Compendium, so neither limit is applied.
+- The page gives no to-hit number or damage. The stored to-hit number is the unused default the dropped weapons
+  carry; nothing reads it.
+- Only the night entry is removed. Weather, smoke and a searchlight's glare still apply.
+- It is declared with the large-bore projectile weapons, as its neighbours on the page are.
+- It cannot be set to automatic fire. Nor can the mine thrower, which needs a chosen square; that refusal is added
+  here.
+- A shell fired in daylight is spent and changes nothing.
+
+**Not built.**
+- The extra magazine the page prices ($300, 40 lb loaded).
+- The launcher as a hand weapon or on a tripod.
+
+Saved worlds are unchanged: `areaLight` is a new field, empty on every existing item. Tests:
+`tests/illumination-launcher.test.mjs`.

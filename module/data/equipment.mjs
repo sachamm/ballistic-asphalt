@@ -180,6 +180,9 @@ Object.assign(PRESETS, {
   chaff: compendiumWeapon(79,"Chaff dispenser",7,"0",300,25,1,2,10,10,2,{kind: "chaff",mount: "rear"}),
   // p. 77: throws a mine counter onto a square up to 2 inches away (rules/mine-thrower.mjs). Five mines, priced and
   // weighed as the mine layer's: ordinary mines, or the reinforced ones.
+  // Illumination launcher (p. 77): its shell lights the whole play area (module/rules/flares.mjs). The page gives no
+  // to-hit number or damage, as nothing is rolled: the stored 7 is the dropped weapons' unused default.
+  illuminationLauncher: compendiumWeapon(77,"Illumination launcher",7,"0",500,100,1,2,5,50,5,{areaLight: true,mount: "top"}),
   mineThrower: compendiumWeapon(77,"Mine thrower",5,"2d6",2250,275,3,3,5,50,5,{thrownField: "mine",maxRange: 2}),
   mineThrowerImproved: compendiumWeapon(77,"Mine thrower, reinforced mines",5,"2d6+3",2250,275,3,3,5,100,10,{thrownField: "improvedMine",maxRange: 2}),
   // p. 77: aimed bags of oil or paint that lay a field where they hit (rules/field-guns.mjs).
