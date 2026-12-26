@@ -9,7 +9,7 @@ import {inBunker,BUNKER_REFUSAL} from "./arena-walls.mjs";
 // Every command that fires, throws, strikes with or aims a weapon.
 // tests/weapon-use.test.mjs requires every dispatcher action to be
 // classified, so a new attack command can't skip the guard.
-export const WEAPON_ACTIONS=Object.freeze(["attack","automatic","areaSweep","assignAiming","detonateMines","emplaceExplosive","fireGrenadeLauncher","fireGyroslugger","firePersonalGrenadeLauncher","fireTripod","meleeAttack","personalAttack","personalFlare","setGrenadeTimer","shootCeiling","throwGrenade","throwOutGrenade","pickUpGrenade","toggleFoldingStock","aimLaserScope","triggerPlunger"]);
+export const WEAPON_ACTIONS=Object.freeze(["attack","automatic","moveWeaponCover","areaSweep","assignAiming","detonateMines","emplaceExplosive","fireGrenadeLauncher","fireGyroslugger","firePersonalGrenadeLauncher","fireTripod","meleeAttack","personalAttack","personalFlare","setGrenadeTimer","shootCeiling","throwGrenade","throwOutGrenade","pickUpGrenade","toggleFoldingStock","aimLaserScope","triggerPlunger"]);
 
 // Conditions that stop a person using any weapon: each takes the person's
 // system data and returns a refusal or null. Rules that add such a condition

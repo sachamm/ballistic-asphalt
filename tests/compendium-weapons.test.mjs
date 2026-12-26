@@ -129,7 +129,7 @@ test("the two portable launchers carry the p. 48 row and total to its loaded cos
     assert.equal(personalLoadedPrice(preset),loaded,key);
     assert.equal(Boolean(data.disposable),false,key);
   }
-  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>PERSONAL_PRESETS[key].type==="weapon"&&sourceOf(PERSONAL_PRESETS[key]).publication===BOOK&&!PERSONAL_PRESETS[key].flags["ballistic-asphalt"].ammunition).sort(),[...Object.keys(PERSONAL),...Object.keys(TUBES),"gyroslugger1","gyroslugger2","speargun","underRifleGrenadeLauncher","underRifleGyroslugger"].sort());// speargun: tests/speargun-swim-fins.test.mjs. Gyrosluggers & under-rifle launchers: tests/gyroslugger-under-rifle.test.mjs.
+  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>PERSONAL_PRESETS[key].type==="weapon"&&sourceOf(PERSONAL_PRESETS[key]).publication===BOOK&&!PERSONAL_PRESETS[key].flags["ballistic-asphalt"].ammunition).sort(),[...Object.keys(PERSONAL),...Object.keys(TUBES),"antiAircraftMissile","gyroslugger1","gyroslugger2","portableFlamethrower","speargun","underRifleGrenadeLauncher","underRifleGyroslugger"].sort());// speargun: tests/speargun-swim-fins.test.mjs. Gyrosluggers & under-rifle launchers: tests/gyroslugger-under-rifle.test.mjs. Anti-aircraft missile & PFT: tests/anti-aircraft-pft.test.mjs.
   assert.deepEqual([...NO_SPARE_LOAD].sort(),Object.keys(PERSONAL).sort());
 });
 

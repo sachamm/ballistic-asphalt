@@ -24,10 +24,11 @@ function bike(){
   canvas.scene=scene;
   return {rider,cycle,targetUuid:counter.uuid};
 }
-async function start(){
+async function start(options={}){
   const get=game.settings.get;
   game.settings.get=(s,k)=>k===publicationSettingKey("compendium-2e-1990")?true:get(s,k);
   const setup=bike();
+  Object.assign(setup.cycle.system.design,options);
   await command("build",setup.cycle);
   await command("start");
   return setup;
@@ -136,10 +137,107 @@ test("jettison completes only after a full turn and applies a D3 hazard",async()
   assert.equal(scene.regions.contents.length,1);
 });
 
-test("queued underbody damage reaches the cycle only after exhausting the shell",async()=>{
+test("underbody mine blasts reach the shell but wheel hits and collisions bypass it",()=>{
+  const mine={mine:true,cause:"mine",side:"underbody",amount:4};
+  assert.deepEqual(windShellHit(design,mine),{absorbed:2,lost:true,remaining:2});
+  for(const other of [{tire:0,wheelDamage:true},{collision:true},{side:"left"},{mine:false}]){
+    assert.equal(windShellHit(design,{...mine,...other}),null);
+  }
+});
+
+for(const [armorType,tireFireproof,lining,ignites] of [
+  ["plastic",false,6,true],["plastic",true,6,true],["fireproof",false,6,true],
+  ["fireproof",true,6,false],["reflectiveFireproof",true,6,false],
+  ["plastic",false,2,true],["plastic",false,1,true]
+])
+test(`napalm against ${armorType} with ${lining} lining and tire protection ${tireFireproof} records the fire modifier at most once`,async()=>{
+  const {cycle}=await start({armorType,tireFireproof,windShellArmor:lining});
+  const prior={modifier:1,expires:saved.turn+1};
+  cycle.system.turnState.fireEffects=[prior];
+  saved.pending.push({actorUuid:cycle.uuid,mine:true,cause:"mine",side:"underbody",amount:4,dice:[4],
+    fireModifier:4,burnDuration:3,napalm:true,travelHeading:0});
+  const fire={modifier:4,expires:saved.turn+3};
+  await command("next");
+  assert.equal(windShellDP(cycle.system.design),Math.max(0,lining-2));
+  assert.deepEqual(cycle.system.turnState.fireEffects,ignites?[prior,fire]:[prior]);
+});
+
+for(const armorType of ["plastic","fireproof"])
+test(`a stopped incendiary shot checks ${armorType} armor without requiring fireproof tires`,async()=>{
+  const {cycle}=await start({armorType,windShellArmor:3});
+  saved.pending.push({actorUuid:cycle.uuid,weapon:true,side:"left",amount:2,fireModifier:1,burnDuration:2,travelHeading:0});
+  await command("next");
+  assert.deepEqual(cycle.system.turnState.fireEffects??[],armorType==="plastic"?[{modifier:1,expires:saved.turn+2}]:[]);
+});
+
+for(const napalm of [false,true])
+test(`a remote ${napalm?"napalm ":""}mine spends shell points and still causes a hazard and tire damage`,async()=>{
+  const layerDriver=driver("Layer driver"),layer=vehicle("Layer",layerDriver);
+  game.actors.push(layerDriver,layer);
+  const counter=token(layer,0,400,0);
+  canvas.scene=scene;
+  await command("build",layer);
+  await command("preset",layer,{preset:"remoteMine"});
+  if(napalm)layer.items.at(-1).system.fieldLoad="napalm";
+  const {cycle,targetUuid}=await start({windShellArmor:6});
+  await command("attack",layer,{tokenUuid:counter.uuid,itemId:layer.items.at(-1).id,person:layerDriver.id});
+  const field=scene.drawings[0],target=await fromUuid(targetUuid);
+  target.x=field.x+field.shape.width/2;
+  target.y=field.y+field.shape.height/2;
+  saved.turn+=1;
+  const tire=cycle.system.tires[0].value,handling=cycle.system.handling;
+  await command("detonateMines",layer,{fieldId:field.id,person:layerDriver.id});
+  const damage=napalm?3:6;
+  assert.ok(saved.pending.some(hit=>hit.actorUuid===cycle.uuid&&hit.mine&&hit.side==="underbody"&&hit.amount===damage));
+  await command("next");
+  assert.equal(windShellDP(cycle.system.design),8-damage);
+  assert.equal(cycle.system.tires[0].value,tire-3);
+  assert.equal(cycle.system.handling,handling-(napalm?1:2));
+  assert.deepEqual(cycle.system.turnState.fireEffects??[],napalm?[{modifier:4,expires:saved.turn+3}]:[]);
+});
+
+test("a reflective lining halves laser damage before spending DP and wears out first",async()=>{
+  const {cycle}=await start({armorType:"reflective",windShellArmor:4});
+  const hit=amount=>command("damage",cycle,{weapon:true,side:"left",amount,laser:true});
+  await hit(6);
+  assert.equal(windShellDP(cycle.system.design),3);
+  await hit(1);
+  assert.equal(windShellDP(cycle.system.design),3);
+  await hit(3);
+  assert.equal(windShellDP(cycle.system.design),2);
+  await hit(1);
+  assert.equal(windShellDP(cycle.system.design),1);
+});
+
+for(const [armorType,points,attack] of [
+  ["reflective",1,{amount:10,laser:true}],
+  ["fireproof",2,{amount:8,fireproofLess:2}]
+])
+test(`only excess damage reaches the rider through ${armorType} lining`,async()=>{
+  const {cycle,rider}=await start({armorType,windShellArmor:points});
+  saved.pending.push({actorUuid:cycle.uuid,weapon:true,side:"left",rider:rider.id,...attack,travelHeading:0});
+  await command("next");
+  assert.equal(windShellDP(cycle.system.design),0);
+  assert.equal(rider.system.health.value,1);
+});
+
+test("incendiary reduction applies once and the bare shell gets no material benefit",async()=>{
+  const {cycle}=await start({armorType:"reflectiveFireproof",windShellArmor:2});
+  const hit={weapon:true,side:"underbody",amount:8,fireproofLess:2};
+  assert.equal(windShellHit({...design,armorType:"fireproof"},hit).remaining,6);
+  assert.equal(windShellHit({...design,windShellArmor:2},hit).remaining,4);
+  cycle.system.armor.underbody.value=cycle.system.armor.underbody.max=6;
+  saved.pending.push({actorUuid:cycle.uuid,...hit,travelHeading:0});
+  await command("next");
+  assert.equal(windShellDP(cycle.system.design),0);
+  assert.equal(cycle.system.armor.underbody.value,4);
+});
+
+for(const source of [{weapon:true},{mine:true,cause:"mine",dice:[4]}])
+test(`queued ${source.mine?"mine":"weapon"} damage reaches the cycle only after exhausting the shell`,async()=>{
   const {cycle}=await start();
   cycle.system.armor.underbody.value=cycle.system.armor.underbody.max=6;
-  saved.pending.push({actorUuid:cycle.uuid,weapon:true,side:"underbody",amount:4,travelHeading:0});
+  saved.pending.push({actorUuid:cycle.uuid,...source,side:"underbody",amount:4,travelHeading:0});
   await command("next");
   assert.equal(cycle.system.armor.underbody.value,4);
   assert.equal(windShellDP(cycle.system.design),0);

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {requireOpenCover} from "./weapon-covers.mjs";
 import {attachedTurret,sidecarGun} from "./sidecar-turrets.mjs";
 import {cornerMounts} from "./corner-mounts.mjs";
 import {isBusBody,isTruckCab,TRUCKS_OFFERED} from "./oversized.mjs";
@@ -75,7 +76,9 @@ export function aimedTurretPlace(items,place) {
   if(place!==undefined&&place!==null&&place!=="")return exposedTurret(items,place)?place:null;
   return TURRET_MOUNTS.find(mount=>exposedTurret(items,mount))??null;
 }
-export function requireWeaponMount(items,data,system) {
+export function requireWeaponMount(items,data,system,state) {
+  // The fight record asks about eventual capability without a firing turn.
+  if(state)requireOpenCover(data,state);
   if(sidecarGun(data)) {
     if(!attachedTurret(system))throw new Error("Turret fire requires an attached turret sidecar.");
     return;

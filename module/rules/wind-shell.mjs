@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {penetrateArmor,fireproofLessFor} from "./combat.mjs";
 import {directionLimit} from "./engine-boost.mjs";
 
 // Compendium 1990 pp. 56–57. The shell and its lining share one pool on four faces.
@@ -18,13 +19,23 @@ export function windShellBuild(design,[costFactor,weightFactor]) {
 }
 
 export function windShellHit(design,hit) {
-  if (!windShellClosed(design) || !hit.weapon || hit.collision || hit.interior || hit.tire !== undefined ||
+  if (!windShellClosed(design) || !(hit.weapon || (hit.mine && hit.side==="underbody")) || hit.collision || hit.interior || hit.tire !== undefined ||
       hit.sidecar || hit.directItemId || hit.turret || hit.searchlight || hit.rack || hit.station || hit.carrier ||
       !["left","right","top","underbody"].includes(hit.side)) return null;
   const dp = windShellDP(design);
   if (!Number.isInteger(hit.amount) || hit.amount < 0 || !Number.isInteger(dp) || dp < 1) throw new Error("Check wind shell DP and damage.");
-  const absorbed = hit.softOnly ? 0 : Math.min(dp,hit.amount);
-  return {absorbed, lost:absorbed === dp, remaining:hit.softOnly ? 0 : hit.amount - absorbed};
+  if (hit.softOnly) return {absorbed:0,lost:false,remaining:0};
+  // The first two points belong to the shell itself. Only the outer lining
+  // gets the material benefit, and only while some of that lining remains.
+  const lining = Math.max(0,dp-2);
+  const fireproofLess = lining ? fireproofLessFor(hit,design.armorType) : 0;
+  const armor = penetrateArmor({amount:hit.amount,plastic:lining,laser:hit.laser,
+    reflective:design.armorType?.startsWith("reflective"),fireproofLess});
+  // Armor absorption includes damage prevented by the material. Only plasticLoss spends lining DP.
+  const reduced = armor.absorbed-armor.plasticLoss;
+  const absorbed = armor.plasticLoss+Math.min(dp-lining,armor.remaining);
+  return {absorbed,lost:absorbed===dp,remaining:hit.amount-reduced-absorbed,
+    ...(reduced?{reduced}:{}),...(fireproofLess?{spentFireproof:true}:{})};
 }
 
 export const windShellBreaks = (motion,speed) => motion === "jettisoning" || (motion === "opening" && Math.abs(speed) > 20);

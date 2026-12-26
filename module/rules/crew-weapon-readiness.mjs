@@ -21,9 +21,9 @@ const refusal=run=>{try{run();return "";}catch(error){return error.message;}};
 const MOUNT_REMEDY="Repair or install a turret between encounters.",SPLIT_REMEDY="Each installed weapon needs its own record.";
 const DESTROYED="Repair or replace it between encounters.",NEXT_TURN="Each weapon fires once per turn. It can fire again next turn.";
 
-function mountBlocker(items,data,system) {
-  const reason=refusal(()=>requireWeaponMount(items,data,system));
-  return reason?blocker(reason,/^Raise/.test(reason)?"":MOUNT_REMEDY):null;
+function mountBlocker(items,data,system,state) {
+  const reason=refusal(()=>requireWeaponMount(items,data,system,state));
+  return reason?blocker(reason,/^(Raise|Reveal|Concealment)/.test(reason)?"":MOUNT_REMEDY):null;
 }
 // A maneuver's or a crash's hold on aimed fire, read from the saved turn state.
 function aimBlocker(system) {
@@ -50,7 +50,7 @@ export function areaSweepBlocker({weapon,items=[],system,state}) {
   if(energy&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items));
   const draw=drawRefusal(items,system,data);
   if(draw)return blocker(...draw);
-  return mountBlocker(items,data,system)??aimBlocker(system)
+  return mountBlocker(items,data,system,state)??aimBlocker(system)
     ??shotBlocker(data,state,energy?Math.floor(system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,energy?"The power unit needs enough charge for one shot.":"Select a loaded magazine, or reload between encounters.");
 }
 
@@ -63,7 +63,7 @@ export function vehicleLauncherBlocker({weapon,items=[],system,state}) {
   if(data.location==="cargo")return blocker("Choose an installed vehicle grenade launcher.","Install it in a weapon mount between encounters.");
   if(data.onSidecar&&!system.sidecar?.attached)return blocker("A detached sidecar's weapons cannot fire.","Only weapons on an attached sidecar can fire.");
   if((data.quantity??1)!==1)return blocker("Split grouped launchers into individual records before firing.",SPLIT_REMEDY);
-  const held=mountBlocker(items,data,system)??aimBlocker(system);if(held)return held;
+  const held=mountBlocker(items,data,system,state)??aimBlocker(system);if(held)return held;
   const load=refusal(()=>nextGrenadeRound(data));
   if(load)return blocker(load,/empty/.test(load)?"Load grenades between encounters.":"Correct the load on the launcher's record between encounters.");
   return shotBlocker(data,state,1,"");

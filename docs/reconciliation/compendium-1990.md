@@ -130,7 +130,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Three cycles, two sidecars, five cycle plants, four trikes, reversed trikes | Same | – | Yes | 56–57 |
 | Cycle wheelguards, jettison joining, cycle blades | Same | – | Yes | 56–57 |
 | Sidecar turrets, two sizes | New | One or two weapon spaces above a separate body space, outward arc and top protection | Yes, including universal versions | 56 |
-| Cycle wind shell | New | Shared protection on four faces, speed and handling, rider arcs, timed access, jettison and debris | Yes, at construction | 56–57 |
+| Cycle wind shell | New | Shared protection on four faces including mine blasts, fire checks and material effects, speed and handling, rider arcs, timed access, jettison and debris | Yes, at construction | 56–57 |
 
 ## Accessories
 
@@ -138,7 +138,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | --- | --- | --- | --- | --- |
 | Body blades, imitation blades, brush blade, bumper spikes, ram face and decoy | Same | – | Yes | 82, 84 |
 | Fake weapons, fake turrets | New | Items that show as weapons but cannot fire | Part, fake weapons only. Fake turrets remain | 83, 86 |
-| Firing-port cover, weapon concealment | New | Hidden weapon state in the declaration; one action to reveal | No | 82, 85 |
+| Firing-port cover | New | Blow-through patch over a port | No | 82 |
+| Weapon concealment | New | Fitting cost, hidden ports, crew operation and weapon interlock | Yes, land vehicle weapons | 85 |
 | Link, smart link, extra magazine, magazine switch, weapon-control helmet | Same | – | Yes | 83–84 |
 | Mixed loads in one magazine; rotary magazine (our "round selector") | New | A magazine lists its rounds from the top down; the selector lets the firer pick | Part: vehicle weapons; the selector is fitted to new vehicles only; hand weapons and tripods hold one kind | 80–81, 84 |
 | Targeting, single-weapon and general vehicle computers | Same | – | Yes | 84–85 |
@@ -217,8 +218,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Under-barrel launcher and under-barrel rocket shell tube | New | A weapon attached to another weapon | Yes | 47–48 |
 | Two one-shot laser tubes | New | Beam weapon with no charge | Data | 48 |
 | Four-shot rocket and eight-shot micromissile launchers | New | – | Data | 48 |
-| One-shot anti-aircraft missile | New | A different to-hit number for flying targets | No | 48 |
-| Backpack flamethrower | New | Short range, halves running speed, may explode when hit | Part | 48–49 |
+| One-shot anti-aircraft missile | New | A different to-hit number for flying targets | Yes | 48 |
+| Backpack flamethrower | New | Short range, halves running speed, may explode when hit | Yes | 48–49 |
 | Weight-based encumbrance | New, optional | A second carrying system | No | 49 |
 
 ## Characters and people on foot

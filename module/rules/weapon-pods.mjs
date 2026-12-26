@@ -2,6 +2,7 @@
 // External weapon pods (Compendium 1990, pp. 82-84; issue #27): a matched pair of pods on the vehicle's sides.
 // Their weapons take no room inside, fire forward or back, and are hit before the side armor when a die says so.
 // Pure helpers only.
+import {coveredWeaponSpace} from "./weapon-covers.mjs";
 import {finite} from "./validation.mjs";
 import {vehicleFamily,isRacingBody} from "./vehicles.mjs";
 import {platformRocket} from "./turrets.mjs";
@@ -134,7 +135,7 @@ export function podErrors(items,body) {
   const carried=items.filter(item=>podded(item)&&podOn(items,data(item).podSide));
   for(const pod of pods) {
     const inside=podWeapons(items,data(pod).mount);
-    if(inside.reduce((total,item)=>total+(data(item).spaces??0)*(data(item).quantity??1),0)>(data(pod).capacity??0)+1e-8&&!errors.includes("Weapon pod capacity exceeded."))errors.push("Weapon pod capacity exceeded.");
+    if(inside.reduce((total,item)=>total+coveredWeaponSpace(data(item))*(data(item).quantity??1),0)>(data(pod).capacity??0)+1e-8&&!errors.includes("Weapon pod capacity exceeded."))errors.push("Weapon pod capacity exceeded.");
     if(data(pod).rocketOnly&&inside.some(item=>!platformRocket(item))&&!errors.includes("A rocket pod holds only rockets that are fired once."))errors.push("A rocket pod holds only rockets that are fired once.");
   }
   if(carried.some(item=>!["front","rear"].includes(data(item).mount??"front")))errors.push("A weapon in a pod fires to the front or to the rear.");
@@ -146,5 +147,5 @@ export function podErrors(items,body) {
 // The sheet's rows.
 export function podRows(items) {
   return POD_MOUNTS.map(side=>{const pod=podOn(items,side);return pod?{side,id:pod.id??pod._id,size:data(pod).capacity,rocketOnly:Boolean(data(pod).rocketOnly),armor:data(pod).guardArmor?.value??0,armorMax:data(pod).guardArmor?.max??0,
-    gone:!podWorking(pod),ejector:Boolean(data(pod).ejector),used:podWeapons(items,side).reduce((total,item)=>total+(data(item).spaces??0)*(data(item).quantity??1),0)}:null;}).filter(Boolean);
+    gone:!podWorking(pod),ejector:Boolean(data(pod).ejector),used:podWeapons(items,side).reduce((total,item)=>total+coveredWeaponSpace(data(item))*(data(item).quantity??1),0)}:null;}).filter(Boolean);
 }

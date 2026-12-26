@@ -15252,6 +15252,31 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/folding-stock.mjs`. Service:
 `module/services/folding-stock.mjs`. Tests: `tests/hollow-point-folding-stock.test.mjs`.
 
+## Weapon concealment (Compendium, second edition, 1990, pp. 55 and 85, issue #27)
+
+A cover encloses one installed land vehicle weapon. Use the weapon's
+space plus its extra magazines, component armor or insulating jacket to
+calculate the fitting at $250 and 50 lb per space. We use the actual
+space for fractional mounts. An assembly over two spaces needs one
+more for the cover. Charge that space against the mounting position,
+including the facing limit, or against the turret or pod where it sits.
+
+Fit the cover closed. Between encounters the owner can set the initial
+position without refitting it or using a firing action. Omit a closed
+port from the public declaration and
+link descriptions. Opening it restores the normal port class, subject
+to other concealment such as a lowered turret. A weapon already fired
+stays known for the encounter under the existing Classic p. 55 decision.
+Moving the cover alone does not identify the weapon.
+
+We count the crew member's firing action and reserve the weapon for
+the turn, including any automatic drops that would otherwise follow.
+Do not fire through a closed cover. After opening it, wait for the next
+turn. The cover does not expend rounds. This is the reusable mechanism,
+separate from the p. 82 patch. The fitting is available during design,
+with GM corrections after build. Paid retrofit and live multiplayer
+verification remain separate.
+
 ## Cycle wind shell (Compendium, second edition, 1990, pp. 51, 56–57, issue #27)
 
 A cycle can start with one shell in place of a sidecar. The $500, 50 lb
@@ -15259,7 +15284,16 @@ assembly uses no interior space and leaves the passenger position available.
 Its two damage points cover both sides, above and below, including a direct
 shot at a rider. Further points use the cycle's plastic material factors
 on $10 and 5 lb each, up to 50 lb of lining. The lining extends the same
-pool. The rule gives no separate metal lining profile.
+pool. The rule gives no separate metal lining profile. Apply the selected
+material to the outer lining first. Reflective lining halves laser damage
+rounded down, and fireproof lining spends the incendiary reduction once
+(p. 81). Only actual damage consumes points. The two unlined points
+underneath have neither benefit. Underbody blasts from contact and
+remote mines strike this layer, while wheel hits still go to the tire.
+A shell that stops the whole hit still gets the usual fire check. Napalm
+mines (p. 81) add 4 to the fire roll for three turns unless both the
+armor and tires are fireproof. When damage gets through, the normal
+damage procedure handles fire once.
 
 We apply the benefits while latched. Apply the p. 51 speed and mileage
 multipliers once more after any ordinary streamlining, without a second
@@ -15688,6 +15722,34 @@ are complete. Full Aeroduel aircraft (airplanes, airships, autogyros, gliders) s
 - *Grasshopper integration in `construction()` (p. 74):* grasshoppers use the land/water/hover base body's construction
   with `grasshopper: true`, `+$15,000`, `+1` interior space, `heliMini`/`heliSmall` plant, and return air performance
   in the `grasshopper` summary block alongside ground/water performance.
+
+## Anti-aircraft missile launcher and portable flamethrower (Compendium, second edition, 1990, pp. 31, 48–49; issue #27)
+
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers verified from the scanned page
+images (`032.png`, `049.png`, `050.png`).
+
+- **Anti-aircraft missile launcher (`antiAircraftMissile`, p. 48, notes `f, h`).** One-shot disposable shoulder
+  launcher ($1,000, 5 GE, `4d6`, full damage to vehicles, 1 shot, no spare clips/refills). Uses to-hit `7` against
+  aerial targets (vehicles with an active flight record or characters in aerial escape flight) and to-hit `11` against
+  grounded targets (`antiAircraftTargetToHit`), with a 2" burst radius on impact (`ANTI_AIRCRAFT_BURST_RADIUS`).
+- **Portable flamethrower (`portableFlamethrower`, pp. 31, 48–49, note `i`).** $750 empty / $875 loaded (5 shots at
+  $25 each, refilled between encounters via `refillPersonal`; no spare clips), 5 GE, `1d6` damage, to-hit `6`, 5" max
+  range, 2 DP, 50 lb empty / 75 lb loaded (`5 lb`/shot) and 1 space when carried as cargo. Vehicular Fire Table
+  (p. 31) fire modifier `3`, burn duration `2`; does not carry note `a` or `f`, so vehicle armor takes no direct DP
+  damage (other than point-blank stationary) while non-fireproof vehicles still check fire (`fireModifier: 3`), tires
+  take full `1d6`, and fireproof suits halve pedestrian flame injury (`flamethrower: true`). Firing lays a standard
+  smoke cloud adjacent to the firer toward the target (`layFlameSmoke`) after expenditure is confirmed. Carrying a PFT
+  halves pedestrian movement speed (`carriesPortableFlamethrower` + `halvedPedestrianSpeed`) across pace reporting,
+  movement order, movement allowance, and collisions. Worn as a backpack (no setup/dismantle time; cannot be packed
+  inside another backpack). When an on-foot wearer takes a weapon hit, 1d6 is rolled: on `1–2` the PFT absorbs damage
+  against its 2 DP; if fueled (`ammunition.value > 0`), a second 1d6 is rolled and on `1` the pack explodes (instantly
+  fatal to the wearer, destroying the PFT and placing a randomly aligned standard smoke cloud via 1d6 × 30°). *Decided*
+  under Sacha's standing instruction: an empty PFT (`ammunition.value === 0`) still takes DP damage on 1–2 but has no
+  remaining fuel to explode. Search-only alias `"PFT"` in `module/data/also-called.mjs`.
+
+Pure rules: `module/rules/anti-aircraft-pft.mjs`, `module/rules/personal-equipment.mjs`, `module/rules/personal-storage.mjs`.
+Services: `module/services/personal-combat.mjs`, `module/services/medical.mjs`, `module/services/pedestrians.mjs`, `module/services/gameplay.mjs`.
+Tests: `tests/anti-aircraft-pft.test.mjs`.
 
 ## Tractors and 40-foot trailers pure rules and schema (Compendium, second edition, 1990, pp. 18–19, 29, 42, 62–64, 82; issue #28, Track B slice 3a)
 

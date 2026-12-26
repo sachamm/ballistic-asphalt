@@ -12,7 +12,7 @@ export function weaponAvailabilityContext({sheetId,weapon,items,vehicle,state}) 
   const id=weapon.id??weapon._id;
   const fire=vehicleWeaponFireBlocker({weapon,items,vehicle,state});
   if(fire)Object.assign(context,{fireUnavailable:sentence(fire),fireHelpId:`${sheetId}-fire-unavailable-${id}`});
-  const automatic=vehicleWeaponAutomaticBlocker({weapon});
+  const automatic=vehicleWeaponAutomaticBlocker({weapon,state});
   if(automatic)Object.assign(context,{automaticUnavailable:sentence(automatic),automaticHelpId:`${sheetId}-automatic-unavailable-${id}`});
   return context;
 }
