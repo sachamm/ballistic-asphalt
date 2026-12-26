@@ -68,6 +68,12 @@ test("the half of a long side nearer a fixed obstacle is the one that scrapes it
   // Along the whole side, or across the middle: the front half.
   assert.equal(longSideHalf(bus,"left",wall(-2,2)),"front");
   assert.equal(longSideHalf(bus,"left",wall(-0.2,0.2)),"front");
+  // A wall the front half lies inside, reaching just past the middle: still the front half.
+  assert.equal(longSideHalf(bus,"left",[{x:-1,y:-2},{x:0.2,y:-2},{x:0.2,y:0.2},{x:-1,y:0.2}]),"front");
+  // Rubble all around the counter, its edge nearest the back: both halves are in it, so the front half.
+  assert.equal(longSideHalf(bus,"left",[{x:-5,y:-9},{x:5,y:-9},{x:5,y:1.4},{x:-5,y:1.4}]),"front");
+  // Only the back half reaches into the obstacle.
+  assert.equal(longSideHalf(bus,"left",[{x:-1,y:0.3},{x:0.2,y:0.3},{x:0.2,y:3},{x:-1,y:3}]),"back");
   const right=[{x:0.25,y:0.6},{x:1,y:0.6},{x:1,y:1},{x:0.25,y:1}];
   assert.equal(longSideHalf(bus,"right",right),"back");
   assert.throws(()=>longSideHalf(bus,"front",right),/counter side/);
@@ -201,7 +207,9 @@ test("on a 1 or 2 the same collision is an ordinary one",async()=>{
   const Dice=globalThis.Roll;
   globalThis.Roll=class extends Dice{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=2;this.dice=[{results:[{result:2,active:true}]}];}return this;}};
   const before=armor(runabout.record);
-  const report=await command("collision",big.record,{tokenUuid:big.counter.uuid,targetUuid:runabout.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"});
+  let report;
+  try{report=await command("collision",big.record,{tokenUuid:big.counter.uuid,targetUuid:runabout.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"});}
+  finally{globalThis.Roll=Dice;}
   assert.match(report,/Run-over die 2: not run over; an ordinary collision/);
   assert.match(report,/The GM conforms the counters/);
   const after=armor(runabout.record);
@@ -269,4 +277,35 @@ test("a person on foot touching the back of a bus's left side is a hit on its ba
   assert.match(collisionPreview(big.record,payload(back)).text,/a pedestrian: sideswipe on the front left facing/);
   // The GM may name the back half outright.
   assert.match(collisionPreview(big.record,{...payload(back),sideA:"leftBack"}).text,/on the back left facing/);
+});
+
+test("a compact that drives head-on into a parked bus is not run over",async()=>{
+  resetGameplay();canvas.scene=scene;
+  const big=coach(),runabout=small("Runabout","compact",1000,900,180);
+  await command("build",big.record);await command("build",runabout.record);await command("start");
+  runabout.record.system.speed=20;
+  const payload={tokenUuid:runabout.counter.uuid,targetUuid:big.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"};
+  assert.doesNotMatch(collisionPreview(runabout.record,payload).text,/One die decides/);
+  assert.doesNotMatch(await command("collision",runabout.record,payload),/Run-over die/);
+});
+
+test("resolved from the small car's record, a moving bus still runs it over",async()=>{
+  resetGameplay();canvas.scene=scene;
+  const big=coach(),runabout=small("Runabout","compact",1000,900,180);
+  await command("build",big.record);await command("build",runabout.record);await command("start");
+  big.record.system.speed=30;runabout.record.system.speed=20;
+  const report=await command("collision",runabout.record,{tokenUuid:runabout.counter.uuid,targetUuid:big.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"});
+  assert.match(report,/Run-over die 3: Runabout is run over/);
+  assert.match(report,/Coach drives on over its counter with a D3 hazard added/);
+  assert.equal(runabout.record.system.speed,0);
+});
+
+test("no run-over die is rolled for a bus that is falling",async()=>{
+  resetGameplay();canvas.scene=scene;
+  const big=coach(),runabout=small("Runabout","compact",1000,900,180);
+  await command("build",big.record);await command("build",runabout.record);await command("start");
+  big.record.system.speed=30;runabout.record.system.speed=20;
+  // An unreadable fall record counts as in the air.
+  big.record.system.turnState={...(big.record.system.turnState??{}),falling:{broken:true}};
+  assert.doesNotMatch(collisionPreview(big.record,{tokenUuid:big.counter.uuid,targetUuid:runabout.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"}).text,/One die decides/);
 });

@@ -2062,7 +2062,6 @@ function recordSheet(Base) {
         targetFacings:vehicle&&isLongBody(document.system.design.body)?LONG_FACINGS.map(value=>({value,label:facingLabel(value,true)})):[...FACINGS.map(value=>({value,label:value})),...(longVehicleInWorld()?LONG_FACINGS.slice(FACINGS.length).map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[])],
         // A person on foot names a long vehicle's side by its half (issue #28).
         personalBackHalves:longVehicleInWorld()?["leftBack","rightBack"].map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[],
-        // Collisions with a long counter wait for issue #22: their facings stay the six.
         // A collision may strike the back half of a long vehicle's side (issue #22). On a long vehicle "left" and "right" are the front halves.
         collisionFacings:[...FACINGS.map(value=>({value,label:longVehicleInWorld()&&["left","right"].includes(value)?`${value} (front half on a long vehicle)`:value})),...(longVehicleInWorld()?["leftBack","rightBack"].map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[])],
         designChoices:vehicle?[

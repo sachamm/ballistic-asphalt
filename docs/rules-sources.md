@@ -1392,7 +1392,7 @@ No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
 - L3. *When the GM names "left" or "right" on a long vehicle, that is the front half*, as everywhere else on a
   long vehicle's record. The back halves are named apart.
 - L4. *Against a fixed obstacle, the half whose edge lies nearer the obstacle is struck*, and the front half when
-  neither is nearer.
+  neither is nearer or both reach into it.
 - L5. *All three buses can run small vehicles over, the minibus included.* The page says buses.
 - L6. *In a rear-end or a T-bone only the ramming vehicle can run the other over; in a head-on either can.* A
   cycle that drives into a bus's side is not run over. The page says the big vehicle "hits" the small one.
@@ -1406,7 +1406,8 @@ No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
   lightweight frame has been counted.
 - L10. *The stopped vehicle's collision hazard is one step for each 10 mph it lost*, at least D1, as for any
   speed change in a collision.
-- L11. *No run-over is rolled while either vehicle is falling, jumping or vaulting.*
+- L11. *No run-over is rolled while either vehicle is falling, jumping or vaulting, or when the big vehicle is
+  standing still.* A parked bus that is hit drives over nothing.
 - L12. *After a run-over the counters are left where they are*; the continued contact is recorded, so driving on
   over the small vehicle is not a second collision.
 

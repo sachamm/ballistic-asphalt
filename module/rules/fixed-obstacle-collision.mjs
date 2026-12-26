@@ -102,7 +102,12 @@ export function longSideHalf(counter, side, polygon) {
   const corners = counterCorners(counter.pose, counter.length, counter.width);
   const [front, back] = side === "left" ? [corners[1], corners[2]] : [corners[0], corners[3]];
   const middle = { x: (front.x + back.x) / 2, y: (front.y + back.y) / 2 };
-  const reach = (a, b) => Math.min(...polygon.map((point, index) => segmentDistance(a, b, point, polygon[(index + 1) % polygon.length])));
+  // A half with an end inside the obstacle touches it, however far its outline is.
+  const inside = point => polygon.reduce((within, a, index) => {
+    const b = polygon[(index + 1) % polygon.length];
+    return (a.y > point.y) !== (b.y > point.y) && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x ? !within : within;
+  }, false);
+  const reach = (a, b) => inside(a) || inside(b) ? 0 : Math.min(...polygon.map((point, index) => segmentDistance(a, b, point, polygon[(index + 1) % polygon.length])));
   return reach(middle, back) < reach(front, middle) - 1e-9 ? "back" : "front";
 }
 

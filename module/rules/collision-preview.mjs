@@ -9,6 +9,7 @@
 import {counterCorners} from "./geometry.mjs";
 import {obbContact} from "./collision-geometry.mjs";
 import {RUN_OVER_FROM} from "./run-over.mjs";
+import {facingLabel} from "./armor-locations.mjs";
 
 /** The ram dice as a roll formula, as the collision commands roll them. */
 export const ramFormula=dice=>dice.count?`${dice.count}d6${dice.modifier?dice.modifier>0?`+${dice.modifier}`:dice.modifier:""}`:"0";
@@ -94,6 +95,6 @@ export function collisionOverlay({sourceShape,targetShape,scale,sideA,sideB,sele
   return {
     faces:[face("A",sourceShape,sideA,longA),face("B",targetShape,sideB,longB)],
     contact:contact?pixels(contact):null,
-    label:[`${selected.type}${direction}: ${sideA} / ${sideB}`,`${result.speed} mph, ${ramFormula(result.dice)} ram`,`after ${finalSpeedA} / ${finalSpeedB} mph, D${result.hazardA} / D${result.hazardB}`].join("\n")
+    label:[`${selected.type}${direction}: ${facingLabel(sideA,longA)} / ${facingLabel(sideB,longB)}`,`${result.speed} mph, ${ramFormula(result.dice)} ram`,`after ${finalSpeedA} / ${finalSpeedB} mph, D${result.hazardA} / D${result.hazardB}`].join("\n")
   };
 }

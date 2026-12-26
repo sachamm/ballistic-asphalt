@@ -4900,7 +4900,9 @@ function planVehicleCollision(actor,source,target,payload,state) {
   const massA=collisionMass(actor.system,()=>designA.weight),massB=collisionMass(target.actor.system,()=>designB.weight);
   const input={type:selected.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:massA.mass,weightB:massB.mass,opposite:selected.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
   // A bus may run a small vehicle over (Compendium 1990 p. 19). Not judged for a vehicle in the air.
-  const runOver=[actor,target.actor].some(inAir)?null:runOverChance({type:selected.type,bodyA,bodyB});
+  // Only a moving vehicle drives over another: a parked bus that is hit runs nothing over.
+  const chance=[actor,target.actor].some(inAir)?null:runOverChance({type:selected.type,bodyA,bodyB});
+  const runOver=chance&&(chance.over==="B"?input.speedA:input.speedB)>0?chance:null;
   return {sourceShape,targetShape,geometry,selected,sideA,sideB,massA,massB,input,runOver,...long,nameA:facingLabel(sideA,long.longA),nameB:facingLabel(sideB,long.longB)};
 }
 // Whether a vehicle is falling, in a jump or in a vault. An unreadable record counts as in the air.
@@ -4974,7 +4976,8 @@ async function collide(actor,payload,state,user) {
   const overReport=!overDie?"":over?` Run-over die ${overDie.total}: ${flat.name} is run over. It stops and takes twice its damage, ${flatShares.reduce((sum,share)=>sum+share.amount,0)}, shared over the whole vehicle (${flatShares.map(share=>`${share.place} ${share.amount}`).join(", ")||"none"}); ${(over==="A"?target.actor:actor).name} drives on over its counter with a D${runOver.hazard} hazard added.`:` Run-over die ${overDie.total}: not run over; an ordinary collision.`;
   // Optional concussion (pp. 21-22), rolled with the damage. In a T-bone both use the rammer's speed change; the plan
   // above makes that always vehicle A.
-  const changeA=Math.abs(result.speedA-input.speedA),changeB=selected.type==="t-bone"?changeA:Math.abs(result.speedB-input.speedB);
+  // A vehicle run over in a T-bone is stopped, so its own speed change counts when it is the greater.
+  const changeA=Math.abs(result.speedA-input.speedA),ownB=Math.abs(result.speedB-input.speedB),changeB=selected.type==="t-bone"?(over==="B"?Math.max(changeA,ownB):changeA):ownB;
   const stunA=await ramConcussionFor(actor,changeA,state),stunB=await ramConcussionFor(target.actor,changeB,state);
   result.hazardA+=stunA.hazard;result.hazardB+=stunB.hazard;
   const stunReport=[stunA.report,stunB.report].filter(Boolean).map(text=>` ${text}`).join("");
@@ -5022,7 +5025,7 @@ async function collide(actor,payload,state,user) {
   const massReport=mass=>`${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"})`;
   const sideswipe=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"} direction)`:"";
   const derived=selected.derived.filter(field=>field!=="opposite"||selected.type==="sideswipe");
-  const geometryReport=geometry?` Counter geometry: ${geometry.type}${geometry.type==="sideswipe"?` (${geometry.opposite?"opposite":"same"} direction)`:""}, facings ${geometry.faceA}/${geometry.faceB}.${derived.length?` Taken from geometry: ${derived.join(", ")}.`:""}${selected.differences.length?` GM selection differs on ${selected.differences.map(entry=>{const show=value=>entry.field==="opposite"?`${value?"opposite":"same"} direction`:entry.field==="rammer"?(value==="A"?actor.name:target.actor.name):value;return `${entry.field} (${show(entry.selected)}; geometry ${show(entry.geometry)})`;}).join(", ")}.`:""}`:"";
+  const geometryReport=geometry?` Counter geometry: ${geometry.type}${geometry.type==="sideswipe"?` (${geometry.opposite?"opposite":"same"} direction)`:""}, facings ${facingLabel(geometry.faceA,isLongBody(actor.system.design.body))}/${facingLabel(geometry.faceB,isLongBody(target.actor.system.design.body))}.${derived.length?` Taken from geometry: ${derived.join(", ")}.`:""}${selected.differences.length?` GM selection differs on ${selected.differences.map(entry=>{const show=value=>entry.field==="opposite"?`${value?"opposite":"same"} direction`:entry.field==="rammer"?(value==="A"?actor.name:target.actor.name):value;return `${entry.field} (${show(entry.selected)}; geometry ${show(entry.geometry)})`;}).join(", ")}.`:""}`:"";
   return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${placeA}/${placeB}; ${spikeReport?`${spikeReport}; `:""}${result.damageA}/${result.damageB} damage, final speeds ${finalSpeedA}/${finalSpeedB} mph.${overReport}${stunReport} Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. ${over?"The counters are left as they are: the larger vehicle passes over the smaller.":"The GM conforms the counters to the collision result."}${aloftNote(actor,target.actor)}`;
 }
 // The fixed-obstacle Region `regionId` on the token's scene, converted to
