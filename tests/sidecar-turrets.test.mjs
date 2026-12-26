@@ -138,3 +138,26 @@ test("a detached turret cannot fire or be aimed at through the cycle",async()=>{
   await assert.rejects(command("attack",a,{itemId:item.id,person:p.id,tokenUuid:t.uuid,targetUuid:target.uuid}),/detached|attached/);
   await assert.rejects(command("attack",b,{itemId:enemy.id,person:q.id,tokenUuid:target.uuid,targetUuid:t.uuid,targetType:"turret"}),/no exposed/);
 });
+
+test("a light cycle cannot buy or build either frame",()=>{
+  for(const frame of ["turretSidecar1","universalSidecar2"]) {
+    assert.match(design(frame,{body:"cycleLight"}).errors.join(),/medium and heavy/);
+    assert.throws(()=>sidecarFrameQuote({design:{body:"cycleLight"},frame}),/medium and heavy/);
+  }
+});
+test("an installed turret sidecar can accept a paid weapon, then come off with it",async()=>{
+  const {a,p}=await rig("");
+  a.system.service={funds:10000,minutes:0,log:[],salvaged:[]};
+  const job={person:p.id,tools:"basic"};
+  await command("purchaseSidecar",a,{...job,frame:"turretSidecar2"});
+  await command("purchaseWeapon",a,{...job,sidecar:true,preset:"gun",mount:"turret"});
+  assert.ok(a.items.some(item=>item.system.onSidecar&&item.system.mount==="turret"));
+  await command("service",a,{...job,operation:"removeSidecar"});
+  assert.equal(a.system.sidecar.frame,"");assert.equal(a.system.sidecar.attached,false);
+  assert.throws(()=>requireWeaponMount(a.items.contents,weapon().system,a.system),/attached turret/);
+  const stored=a.system.service.salvaged.find(part=>part.system.kind==="sidecarFrame");
+  await command("service",a,{...job,operation:"installPart",target:"stock:"+stored.inventoryId});
+  assert.equal(a.system.sidecar.frame,"turretSidecar2");
+  const gun=a.items.find(item=>item.system.onSidecar&&item.system.mount==="turret");
+  assert.doesNotThrow(()=>requireWeaponMount(a.items.contents,gun.system,a.system));
+});
