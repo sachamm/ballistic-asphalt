@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix three faults found in a live world: a player's sheet of a built vehicle
+  stopped partway through drawing, Import Data and a player's copy of a
+  vehicle failed on its funds ledger, and the lock on a built vehicle did not
+  apply to a player's import.
 - Plant-shorting rocket (Compendium, 1990, p. 77), for worlds that allow
   it: a single rocket, to hit 9, 1d6-1 damage, $500, 40 lb, 1 space. If
   it does any damage to an electric power plant, the plant loses all its
