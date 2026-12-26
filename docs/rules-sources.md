@@ -10757,3 +10757,66 @@ same write.
 
 Saved worlds are unchanged: `plantShort` is a new field, empty on every existing item. Tests:
 `tests/plant-shorting-rocket.test.mjs`.
+
+## Sacha's answers for the large vehicles, December 25, 2026 (Issue #28)
+
+Sacha answered the four open questions on #28 with "all recommended":
+
+1. **Armor places.** Large vehicles add four armor places to the existing vehicle record, as new optional fields
+   that stay empty on every other vehicle. Nothing is migrated.
+2. **Long counters and collisions.** Anything that changes collision geometry for long counters waits for
+   [#22](https://github.com/sachamm/ballistic-asphalt/issues/22). The design rules can go ahead.
+3. **Races.** Race starts, laps and the finishing order stay with the GM.
+4. **Salvaged engines.** They follow the quarter-price ruling of December 23, 2026, not Dueltrack's 50% and 80%.
+
+Not settled: target sizes ([#293](https://github.com/sachamm/ballistic-asphalt/issues/293)), and readings 1 to 96
+above, which stay in use but unconfirmed.
+
+## Ten armor places for long vehicles, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 59 and 63–64, read from the page images. The arcs come from the diagram on p. 64.
+
+- A long vehicle is armored in ten places: front, back, and the left side, right side, top and underbody each as a
+  front half and a back half (p. 63). The page names the 30-foot and 40-foot buses, the big trailers and car trailers
+  of 20 feet or more.
+- Whoever attacks a side, the top or the underbody names the half (p. 59).
+- The counter has dots on its long edges. Each half of a side has its own arc, and the two overlap beyond the
+  middle, so an attacker there may choose either half (pp. 59, 64).
+- A half the attacker can see from outside its arc is aimed at with -2 (p. 59).
+
+**In the system.** `module/rules/armor-locations.mjs` holds the places and the arcs. The record's armor gains four
+fields, `leftBack`, `rightBack`, `topBack` and `underbodyBack`. On a long body the six older fields are the front,
+the back and the four front halves. On every other body the new fields stay at zero and nothing reads them. Damage,
+fire, the GM damage tool, repair, paid armor, armor removal, the armor type change, the armor record, the debris
+tally, the designer's armor total and the record sheet read ten places when the body is long. The sheet names them
+"front left", "back left" and so on. A shot at a long vehicle names its place in the sheet's target list, which
+shows the four back halves when the world holds a long vehicle.
+
+No long body is offered yet, so no vehicle in play uses any of this: the buses come with their own design rules in
+the next step. Cars, cycles and trikes are unchanged. Tests: `tests/armor-locations.test.mjs`, which uses a stand-in
+body.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+97. *The dots are at the middle of each long edge and at the middle of each half.* The diagram shows them; the text
+    only says the counter has dots.
+98. *A half's arc is bounded by the straight lines from the dot at the middle of the opposite half through the two
+    ends of the near half.* The front and back arcs are bounded by the same lines through the corners, so the arcs
+    leave no gap. This is our reading of the diagram's dotted lines.
+99. *The -2 is used for the front and the back too*, when they are seen from outside their arc. The page states it
+    for a section of the vehicle in general. Other vehicles already have this rule.
+100. *A place is in view from anywhere beyond the line of its own edge.*
+101. *Damage that crosses the vehicle leaves by the same half on the other side*: back left to back right, back top
+     to back underbody.
+102. *Inside, both halves reach the same parts.* The page says a long vehicle takes damage as a large car trailer
+     does and gives no separate list for each half. Weapons count for the half they are mounted on.
+103. *Engulfing fire and a burning vehicle wear all ten places*, as they wear all six on a car.
+104. *A shot with no place named strikes the first place whose arc holds the firer*, front and back first, then the
+     front half of a side.
+
+**Limits.**
+- Collisions with a long counter are not changed: they wait for #22, and the collision controls keep six facings.
+- Hand weapons and tripod weapons still aim at front, back, left and right only, by bearing from the centre. On a
+  long vehicle that reaches the front halves alone. This belongs with the buses.
+- The top and underbody halves are reached only through the GM damage tool, as the top and underbody are on a car.
+- Target sizes for long vehicles are #293's.
+- Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).

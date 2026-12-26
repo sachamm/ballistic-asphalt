@@ -14,6 +14,7 @@ import {CARRIER_KIND,carrierConstruction,carrierErrors,carrierTopSpeed,fittedCar
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
+import {BASE_FACINGS,bodyFacings} from "./armor-locations.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
@@ -61,7 +62,7 @@ export const PLASTIC_CORE_PLAIN="A plastic-core tire cannot be steelbelted, radi
 // together, so construction() below repeats these three checks one by one: change both.
 export const tireOptionRefusal=({tire,steelbelt=false,radial=false,offroad=false,slick=false,snowTire=false})=>
   slick&&snowTire?SNOW_NOT_SLICK:radial&&offroad?"Radial and off-road tire options cannot be combined.":slick&&(radial||offroad)?SLICK_ALONE:tire===PLASTIC_CORE&&(steelbelt||radial||offroad)?PLASTIC_CORE_PLAIN:"";
-export const FACINGS = ["front", "rear", "left", "right", "top", "underbody"];
+export const FACINGS = BASE_FACINGS;
 // Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle. The van is the largest body here.
 export const BUNK_BODIES = Object.freeze(["van"]);
 export const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], reflectiveFireproof: [2.5,1.1] };
@@ -197,8 +198,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const [costFactor, weightFactor] = ARMOR[armorType];
   // Metal's cost factor carries its finish (p. 49: a laser-reflective finish adds 10%, no weight).
   const [metalCost] = metalFactors(metalFinish);
-  const armorPoints = FACINGS.reduce((sum, face) => sum + finite(armor[face] ?? 0, "Armor", { min: 0, integer: true }), 0);
-  const metalPoints = FACINGS.reduce((sum, face) => sum + finite(metal[face] ?? 0, "Metal armor", { min: 0, integer: true }), 0);
+  // A long body's ten places all count (module/rules/armor-locations.mjs).
+  const armorPoints = bodyFacings(body).reduce((sum, face) => sum + finite(armor[face] ?? 0, "Armor", { min: 0, integer: true }), 0);
+  const metalPoints = bodyFacings(body).reduce((sum, face) => sum + finite(metal[face] ?? 0, "Metal armor", { min: 0, integer: true }), 0);
   let [tireCost, tireWeight, tireDP] = TIRES[tire];
   if (small) tireWeight /= 2;
   if (steelbelt) { tireCost *= 1.5; tireWeight *= 1.5; tireDP = Math.floor(tireDP * 1.25); }

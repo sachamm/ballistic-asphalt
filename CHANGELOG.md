@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Groundwork for long vehicles (Compendium, 1990, pp. 59, 63-64): the
+  vehicle record can hold ten armor places, with a front and a back half
+  for each side, the top and the underbody. No long vehicle can be built
+  yet, and existing vehicles are unchanged.
 - Plant-shorting rocket (Compendium, 1990, p. 77), for worlds that allow
   it: a single rocket, to hit 9, 1d6-1 damage, $500, 40 lb, 1 space. If
   it does any damage to an electric power plant, the plant loses all its
