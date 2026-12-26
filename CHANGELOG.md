@@ -59,6 +59,9 @@
   the next command.
 - At the top of a climb nobody can step along the outside of what they climbed
   or onto a heavy arena wall any more. Part of the way up, pace can't be changed.
+- Fix the pale marker of an illumination shell or a flare staying on the
+  scene after its encounter ended. The light itself already ended with the
+  encounter; the marker now goes with it.
 - Beacon mines (Compendium, 1990, p. 80), as Sacha ruled on 2026-12-25: a
   guided rocket drawn off to the mines now bursts there, on people on foot
   within its burst. The mine layer with remote control can be bought holding
