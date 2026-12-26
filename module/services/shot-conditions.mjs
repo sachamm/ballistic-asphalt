@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The scene side of the shot conditions (Classic pp. 25, 28), shared by vehicle, hand and tripod weapons.
+import {offGround} from "../rules/airborne.mjs";
 import {firingSurfaceModifier,firstBlocking} from "../rules/shot-conditions.mjs";
 import {roadConditions} from "../rules/conditions.mjs";
 import {zoneContact} from "../rules/hazards.mjs";
@@ -18,7 +19,7 @@ export function requireOpenLine({source,target=null,ray,range,state,poseOf,excep
 
 // -1 when the vehicle a weapon is fired from is on oil or gravel; nothing for one in the air.
 export function firingSurface(vehicle,token,{state,tokenPose,roadZones}) {
-  const airborne=vehicle.system.turnState?.airborne!=null;
+  const airborne=offGround(vehicle.system.turnState);
   const gravel=roadConditions(vehicle.system.conditions).surface==="gravel",shape=tokenPose(token);
   const oil=!airborne&&!gravel&&roadZones(token.parent,shape.scale,state,{token}).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([shape.pose],shape.length,shape.width,zone));
   return firingSurfaceModifier({gravel,oil,airborne});

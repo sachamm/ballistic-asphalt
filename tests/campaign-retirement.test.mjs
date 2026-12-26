@@ -14,3 +14,23 @@ test("the system registers no campaign review menu and ships no review view",asy
   for(const path of ["module/sheets/campaign-review.mjs","templates/campaign-review.hbs"])assert.equal(await exists(path),false,path);
   assert.doesNotMatch(await text("styles/ballistic-asphalt.css"),/campaign-review/);
 });
+
+// Retired in dependency order, each module with its tests and fixtures. Later removals extend this list.
+const RETIRED_MODULES=[
+  "module/services/campaign-command-bridge.mjs","module/services/campaign-command-coordinator.mjs",
+  "module/services/campaign-command-review.mjs","module/services/campaign-review.mjs",
+  "module/services/campaign-command-writer.mjs","module/services/campaign-request-admission.mjs",
+  "module/services/campaign-user-writer.mjs"
+];
+
+test("retired campaign command modules are gone and nothing that ships imports them",async()=>{
+  for(const path of RETIRED_MODULES)assert.equal(await exists(path),false,path);
+  const names=RETIRED_MODULES.map(path=>path.split("/").at(-1));
+  const {readdir}=await import("node:fs/promises");
+  const root=new URL("../module/",import.meta.url);
+  const files=(await readdir(root,{recursive:true})).filter(name=>name.endsWith(".mjs"));
+  for(const file of ["../ballistic-asphalt.mjs",...files.map(name=>`../module/${name.replaceAll("\\","/")}`)]){
+    const source=await readFile(new URL(file,import.meta.url),"utf8");
+    for(const name of names)assert.equal(source.includes(name),false,`${file} still names ${name}`);
+  }
+});

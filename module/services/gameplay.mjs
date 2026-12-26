@@ -169,6 +169,8 @@ import {tearGasExposures} from "./tear-gas.mjs";
 import {createCommandGate,withCommandLock,finishedCommands,recordFinished} from "./command-lock.mjs";
 import {closeInterruptedCommands,interruptedNotice} from "./stranded-commands.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
+import {BOOTLEGGER_IMPACT_SPEED,PEDESTRIAN_COLLISION_TYPES} from "../rules/pedestrian-collision.mjs";
+import {pedestriansOnPath,planPedestrianHit,pedestrianPlanText,hitPedestrian} from "./pedestrian-collision.mjs";
 import {moveOnGround,moveCounter,nearPose,poseText} from "./ground-move.mjs";
 import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,watchCounterEdits,confirmedWrite,levelOf} from "./evening-out.mjs";
 import {fieldReachesLevel,fieldLevelData,levelsMeet} from "../rules/field-levels.mjs";
@@ -187,7 +189,8 @@ import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,battery
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
 import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
-import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightComplete,readAirborne} from "../rules/airborne.mjs";
+import {readFalling,requireStillFalling} from "../rules/falls.mjs";
+import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightComplete,offGround,readAirborne} from "../rules/airborne.mjs";
 import {vehicleSlope} from "./terrain-regions.mjs";
 import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleCountedTerrain,reportCountedTerrain,countTerrainUnder,surfaceReader,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
 import {rubbleChoices,selectRubbleCollision,rubbleCollision,NO_RUBBLE,CHOOSE_RUBBLE} from "../rules/rubble-vehicles.mjs";
@@ -346,6 +349,7 @@ function prepareSpeedChange(actor,payload,state) {
   if(local.crash?.kind==="vault")throw new Error("A vaulting vehicle is out of the driver's control.");
   if(local.rolledTo&&!local.rolledTo.drivable)throw new Error(rolledReason(local.rolledTo));
   if(readAirborne(local.airborne))throw new Error("A vehicle in flight cannot accelerate or decelerate until it lands.");
+  if(readFalling(local.falling))throw new Error("A falling vehicle cannot accelerate or decelerate until it lands.");
   // A cycle's only reverse is its rider pushing it at 2.5 mph (Classic p. 14).
   const pushing=vehicleFamily(actor.system.design.body)==="cycle"&&cyclePushTarget(payload.speed)<0;
   if(wheelDisabled(actor))throw new Error("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.");
@@ -935,8 +939,9 @@ async function standOnOil(actor,state) {
 // purposes (`end`) and what stopped automation, if anything (`halted`).
 // `headingAt(pose)` gives the direction of travel at a pose of a crash's
 // movement; ordinary movement leaves it null and uses facing and speed.
+// `speedAt(pose)` gives the speed a pedestrian is hit at, when it is not the vehicle's saved speed.
 // waterLoss {difficulty, crashModifier}: a bootlegger or T-stop stage over D3 loses control on reaching water.
-async function processZones(actor,token,path,state,outcome=null,{headingAt=null,arrival=false,waterLoss=null}={}) {
+async function processZones(actor,token,path,state,outcome=null,{headingAt=null,arrival=false,waterLoss=null,speedAt=null}={}) {
   // One chronological pass over every zone event of this move: terrain Region
   // entries (re-entries included) and road-field contacts, each at its exact
   // entry position (a fractional index into sampleMovementPath(path)), resolved
@@ -978,7 +983,9 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
     // proximity contact reached before it is the field's event, in path order.
     if(field.near&&terrain.stop&&field.near.index<terrain.stop.index-ZONE_TIE&&field.contact.index>=terrain.stop.index-ZONE_TIE){field.contact=field.near;field.adjacent=true;field.near=null;}
   });
-  const events=orderByPosition([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index,order:candidate.order})),...fields.filter(field=>field.contact&&!field.noop).map(field=>({field,index:field.contact.index,order:field.order}))]);
+  const people=pedestriansMet(actor,token,samples,state,arrival);
+  summaries.push(...people.notes);
+  const events=orderByPosition([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index,order:candidate.order})),...fields.filter(field=>field.contact&&!field.noop).map(field=>({field,index:field.contact.index,order:field.order})),...people.events.map(event=>({...event,order:fields.length+event.order}))]);
   let halted=null,haltedBy=null,stopPose=null,lostControl=false;
   const onLoss=()=>{lostControl=true;};
   // Control is resolved where each event happened: oil at that pose and its heading.
@@ -1042,6 +1049,15 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
       else if(lostControl||crashKey()!==before){halted=`loss of control at ${resolved.name}`;haltedBy=resolved.id;stopPose=resolved.pose;await resolvePending(event);}
       continue;
     }
+    if(event.pedestrian) {
+      const name=event.pedestrian.name??event.pedestrian.actor.name,pose=event.pose;
+      if(halted){summaries.push(`${actor.name}, ${name}: hit after ${halted}; not applied. If the vehicle got this far, the GM resolves it with the collision control, with that counter targeted`);continue;}
+      lostControl=false;
+      const before=crashKey();
+      summaries.push(...await strikePedestrian(actor,token,event,state,{speed:speedAt?.(pose)??actor.system.speed,heading:headingOf(pose),surface:surfaceAt(pose),inherit:inheritAt(pose),onLoss,before:async()=>(await groundAt(pose)).note.replace(/; $/,"")}));
+      if(lostControl||crashKey()!==before){halted=`loss of control on hitting ${name}`;haltedBy=null;stopPose=pose;await resolvePending(event);}
+      continue;
+    }
     const field=event.field;
     if(field.resolved)continue;
     if(halted){field.skipped=true;summaries.push(`${actor.name}, ${roadNames[field.zone.data.kind]}: touched after ${halted}; not applied, GM applies it only if the vehicle got this far`);continue;}
@@ -1066,6 +1082,21 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   return summaries;
 }
 
+// People on foot (Classic p. 45; #15): who a path hits, and one hit resolved at its place on the path.
+const pedestrianDeps=()=>({roll,rollReport,prepareVehicleDamage,ensureHitStore,saveEncounter,encounter,resolveQueueHead,clearHitRecords,headStarted:(state,keyOf)=>Boolean(state.hitStarted||(state.pending.length&&hasHitRecord(keyOf(state))))});
+// Never stops a move: what cannot be read is reported for the GM.
+function pedestriansMet(actor,token,samples,state,arrival=false) {
+  // A vehicle in flight or falling passes over people; whoever it comes down on is the GM's.
+  if(!arrival&&offGround(actor.system.turnState))return {events:[],notes:[]};
+  try{return pedestriansOnPath(actor,token,samples,exposedPedestrians(token.parent,state),state,{tokenPose,arrival});}
+  catch(error){return {events:[],notes:[`${actor.name}: people on the path were not checked (${rejectionText(error)}); the GM resolves any that were hit`]};}
+}
+async function strikePedestrian(actor,token,{pedestrian,pose},state,{speed,heading,surface=null,inherit=true,hazard=true,onLoss=null,before=null}) {
+  let plan;
+  try{plan=planPedestrianHit(actor,token,pedestrian,state,{pose,heading,speed},{tokenPose,designFor});}
+  catch(error){return [`${actor.name}, ${pedestrian.name??pedestrian.actor.name}: the vehicle hits them, but nothing was applied (${rejectionText(error)}); the GM resolves it`];}
+  return hitPedestrian(actor,token,pedestrian,plan,state,{at:pose,heading,surface,inherit,hazard,onLoss,before},pedestrianDeps());
+}
 // Resolves one road-field contact at its entry pose. Marks the field consumed
 // (a detonated mine) or records the contact for occupancy bookkeeping.
 // A burning flame cloud around a vehicle (Compendium 1990 p. 79): one roll for each tire, which meets the wheel's
@@ -1356,7 +1387,9 @@ export async function previewMove(actor, payload, user = game.user,{origin,isCur
     verifyMovementScene(prepared.token,prepared.geometry,prepared.sceneInputReadSet);
     verifyNativeTokenMovement(prepared.token,prepared.tokenPatch);
     const result=drawVehicleMovePreview(prepared);
-    setPreviewFeedback({...identity,sceneId:prepared.token.parent.id,tokenUuid:prepared.token.uuid,status:"ready",pose:Object.freeze({...result}),difficulty:prepared.difficulty,spent:prepared.spent.spent,allowance:prepared.spent.allowance});
+    setPreviewFeedback({...identity,sceneId:prepared.token.parent.id,tokenUuid:prepared.token.uuid,status:"ready",pose:Object.freeze({...result}),difficulty:prepared.difficulty,spent:prepared.spent.spent,allowance:prepared.spent.allowance,
+      // Who the move would hit (#15); a hidden counter is named only to the GM.
+      pedestrians:Object.freeze(prepared.airborne?[]:pedestriansMet(actor,prepared.token,sampleMovementPath(prepared.path),state).events.filter(({pedestrian})=>user.isGM||!pedestrian.hidden).map(({pedestrian})=>pedestrian.name??pedestrian.actor.name))});
     return result;
   } catch(error) {
     const message=error.code==="movement-order"?"Another participant must finish moving first.":error.code==="movement-contact"?"Movement contacts another vehicle. Resolve the collision first.":error.message;
@@ -1982,8 +2015,9 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   // Dischargers on the facing struck (never a turret hit).
   if(!hit.turret){const lost=await dischargerLoss(actor,hit,record.side,progress);if(lost)injuryReports.push(lost);}
   await refreshHandlingEquipment(actor);
-  const hazard=hit.collision?0:damageHazard(hit.controlAmount??record.amount),driver=vehicleDriver(actor,state);
-  const control=await hazardOnce(actor,progress,hazard&&driver?.system.health.value>=2,()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,progress,driven:true}),Boolean(hazard));
+  // A hit that carries its own hazard (a pedestrian struck, p. 15) is checked like any road hazard, whoever is at the wheel.
+  const own=hit.hazard!==undefined,hazard=own?hit.hazard:hit.collision?0:damageHazard(hit.controlAmount??record.amount),driver=vehicleDriver(actor,state);
+  const control=await hazardOnce(actor,progress,hazard&&(own||driver?.system.health.value>=2),()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,progress,driven:!own}),Boolean(hazard));
   return {control,injuryReports,shorted};
 }
 
@@ -2057,7 +2091,7 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       if(state.hitStarted!==key){state.hitStarted=key;await saveEncounter(state);}
       const poseOf=()=>{const activeTokens=target.getActiveTokens(false,true),token=recordedEncounterScene(state)?linkedFoot(target,encounterScene(state)):activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];if(!token)return null;const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};};
       const targetPose=target.type==="driver"?poseOf():null;
-      summaries.push(hit.coat?await applyCoatHit(target,hit,progress):hit.foam?await applyFoamHit(target,hit,progress):hit.gas||hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));}
+      summaries.push(hit.coat?await applyCoatHit(target,hit,progress):hit.foam?await applyFoamHit(target,hit,progress):hit.gas||hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,hit.amount,state,{...(hit.collision?{physicalImpact:true}:{weaponHit:true}),flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:hit.collision?hit.cause??"collision":"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));}
     } catch(error) {
       // A stop leaves its note; an entry-guard failure or a GM no longer active leaves the queue to the active GM.
       if(error.guard||!primaryGM()){error.publicMessage??=handoffMessage(key);throw error;}
@@ -2491,7 +2525,7 @@ async function advancePhase(user,payload) {
     // Classic p. 30: one roll for a power plant, flamethrower or flaming oil jet damaged this turn.
     const fireChance=actor.system.burning?0:componentFireDue(actor.system.turnState.componentFire,turnKey(state)),fireDie=fireChance?(await roll("1d6")).total:null,componentIgnited=fireChance>0&&componentIgnites(fireChance,fireDie);
     // A combustion engine adds its own fire checks, weakens the suppressant and can explode (Compendium 1990 p. 32; #28).
-    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(item=>item.type==="weapon"&&(item.system.explosive||isNapalmField({kind:item.system.kind,load:item.system.fieldLoad}))&&!fireInsulated(item.system)&&ammunitionSupply(item.system).ammunition.value>0),update:gasUpdate,airborne:actor.system.turnState?.airborne!=null,alight:componentIgnited});
+    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(item=>item.type==="weapon"&&(item.system.explosive||isNapalmField({kind:item.system.kind,load:item.system.fieldLoad}))&&!fireInsulated(item.system)&&ammunitionSupply(item.system).ammunition.value>0),update:gasUpdate,airborne:offGround(actor.system.turnState),alight:componentIgnited});
     summaries.push(...gas.reports);
     const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:gas.extinguisher,extinguisherRoll:(await roll("1d6")).total,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll:(await roll("1d6")).total});
     if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
@@ -2540,20 +2574,20 @@ async function advancePhase(user,payload) {
     // A spinning or rolling vehicle loses its 20 mph a turn instead, whoever is at the controls.
     else if(!["spin","roll"].includes(actor.system.turnState.crash?.kind)&&(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state) || (engineOut&&!riderPush) || reverseCoasts(actor))) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     // Classic pp. 15-16: a vehicle in flight cannot decelerate; it keeps its
-    // takeoff speed until the GM resolves the landing.
+    // takeoff speed until the GM resolves the landing. A falling one keeps its speed until the impact.
     // An engine fault's forced slowing, and its own item change, go into the same update (#28).
     if(gas.speed)update["system.speed"]=gas.speed(update["system.speed"]??actor.system.speed);
     if(gas.items.length)update.items=[...(update.items??[]),...gas.items];
     // With overdrive switched off, a vehicle above its own top speed loses 15 mph a turn (p. 90). It goes first: where
     // a spent boost bottle's slowing is due as well, the greater one is already planned and the bottle adds nothing.
-    if(actor.system.turnState?.airborne==null)summaries.push(...overdriveEndTurn(actor,state,update));
+    if(!offGround(actor.system.turnState))summaries.push(...overdriveEndTurn(actor,state,update));
     // Once a boost bottle's five turns are over, a vehicle above its top speed loses 10 mph a turn (p. 53).
-    if(actor.system.turnState?.airborne==null)summaries.push(...boostEndTurn(actor,state,update));
+    if(!offGround(actor.system.turnState))summaries.push(...boostEndTurn(actor,state,update));
     // Once a capacitor's three turns are over, a vehicle above its top speed loses 10 mph a turn (p. 52).
-    if(actor.system.turnState?.airborne==null)summaries.push(...surgeEndTurn(actor,state,update));
+    if(!offGround(actor.system.turnState))summaries.push(...surgeEndTurn(actor,state,update));
     // A steep road under the counter takes speed from a climbing vehicle and gives it to a descending one (Dueltrack p. 35).
-    if(actor.system.turnState?.airborne==null)summaries.push(...slopeEndTurn(actor,update));
-    if(actor.system.turnState?.airborne!=null)delete update["system.speed"];
+    if(!offGround(actor.system.turnState))summaries.push(...slopeEndTurn(actor,update));
+    if(offGround(actor.system.turnState))delete update["system.speed"];
     await actor.update(update);
     // An explosion whose wreck update did not land (refused without an error)
     // stops here; the begun mark leaves the GM to recover it.
@@ -2562,7 +2596,7 @@ async function advancePhase(user,payload) {
     // An engine's oil slick or patch of burning fuel is laid behind it once its faults are saved (#28).
     if(gas.spills.length)summaries.push(...(gas.spillsSaved()?await placeEngineSpills(actor,gas.spills,state):[`${actor.name}: its engine's faults were not confirmed saved, so nothing was laid on the road; the GM checks the engine and places ${gas.spills.map(kind=>roadNames[kind]).join(" and ")} by hand if it is due`]));
     // A vehicle in flight is not in the water below it (and keeps its speed).
-    if(actor.system.turnState?.airborne==null)summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
+    if(!offGround(actor.system.turnState))summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
     // Drowning out (Classic p. 24): drowned in deep water, or the drying roll on leaving it.
     summaries.push(...await settleDrowning(actor,{water:()=>{if(actor.system.turnState?.airborne!=null)return [];const token=encounterCounter(actor);return token?vehicleWater(token,{tokenPose}):null;},stamp:`${state.id}:${state.turn}`,roll}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
@@ -2609,7 +2643,7 @@ async function advancePhase(user,payload) {
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
     if(actor?.type==="vehicle")summaries.push(...await returnControl(actor,state));
-    if(scheduled&&actor.system.turnState?.airborne==null&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
+    if(scheduled&&!offGround(actor.system.turnState)&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
     // After the scheduled loss, which can be what stops it.
     if(actor?.type==="vehicle")summaries.push(...await settleStoppedCrash(actor,state));
   }
@@ -3088,7 +3122,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // pose and scene level are read together, before any later await.
     const landed=payload.kind!=="straight"?(()=>{const end=path.at(-1),saved=tokenPose(token);return Math.hypot(saved.pose.x-end.x,saved.pose.y-end.y)<=savedPositionTolerance(saved.scale)&&Math.abs(((saved.pose.rotation-end.rotation)%360+540)%360-180)<=1e-6?{snapshot:poseSnapshot(token),stamp:tokenStamp(token)}:null;})():null;
     // A flight move touches no ground; it is resolved where it lands.
-    const zoneOutcome={},road=airborne?[]:await processZones(actor,token,path,state,zoneOutcome);
+    const zoneOutcome={},road=airborne?[]:await processZones(actor,token,path,state,zoneOutcome,special?.kind==="bootlegger"?{speedAt:()=>BOOTLEGGER_IMPACT_SPEED}:{});
     // The move itself is saved by now; the encounter save confirms its own write.
     state.movementStarted=true;
     try{await saveEncounter(state);}
@@ -3343,6 +3377,7 @@ async function recoverSpin(actor,payload,state,user) {
     const local=localState(actor,state);
     if(local.crash?.kind!=="spin"||!local.crash.started)throw new Error("Only a spinout under way can be recovered.");
     if(local.airborne!=null)throw new Error("A vehicle in flight cannot recover from a spinout.");
+    if(local.falling!=null)throw new Error("A falling vehicle cannot recover from a spinout.");
     // The same check as any other driving: conscious, not stunned, aboard and not busy.
     const driver=crewActor(actor,controllerId(actor.system)||null,"driver",{driving:true});
     const steering=substituteManeuverRefusal(actor.system,driver.system,state);if(steering)throw new Error(steering);
@@ -3444,6 +3479,8 @@ async function continueSpecial(actor,payload,state,user) {
   const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token),local=localState(actor,state),operation=local.special;
   if(!operation)throw new Error("No special maneuver is pending.");
   if(local.crash)throw new Error("Resolve the pending crash instead.");
+  // Classic p. 16: no maneuvers and no slowing while falling.
+  if(local.falling!=null)throw new Error("A falling vehicle cannot continue a special maneuver until it lands; the GM waives its movement.");
   if(operation.notBefore>phaseStamp(state))throw new Error("Continue in the next phase with movement.");
   const allowance=movementSchedule(actor.system.speed)[state.phase-1],remaining=allowance-local.spent;
   if(remaining<=0)throw new Error("Continue in the next phase with movement.");
@@ -3510,7 +3547,7 @@ async function continueSpecial(actor,payload,state,user) {
   const reports=step.wear?await damageTires(actor,String(step.wear)):[];
   // Contacts on the stage keep the maneuver's direction of travel.
   const zoneOutcome={},travel=operation.travelHeading??null;
-  try{reports.push(...await processZones(actor,token,path,state,zoneOutcome,{waterLoss,headingAt:()=>travel}));}
+  try{reports.push(...await processZones(actor,token,path,state,zoneOutcome,{waterLoss,headingAt:()=>travel,speedAt:operation.kind==="bootlegger"?()=>BOOTLEGGER_IMPACT_SPEED:slideSpeed}));}
   catch(error){await finish();throw error;}
   await finish();
   if(rubbleHalt)reports.push(rubbleStopReport(actor,token,rubbleHalt,state,zoneOutcome.halted));
@@ -3542,6 +3579,7 @@ async function resolveCrash(actor,payload,state,user) {
   requireFlightCounter(actor,token);
   const flying=counterInFlight(token),flight=flying?readAirborne(local.airborne):null;
   if(flight&&flightComplete(flight))throw new Error("The jump distance is complete; the GM resolves the landing before the crash moves on.");
+  const falling=readFalling(local.falling);if(falling)requireStillFalling(falling,phaseStamp(state));
   if(crash.notBefore>phaseStamp(state))throw new Error("This crash takes effect in the next phase with movement; finish any remaining straight movement first.");
   if(crash.kind==="skid"&&local.skidPhase===phaseKey(state))throw new Error("A vehicle may skid only once per phase.");
   const allowance=movementSchedule(actor.system.speed)[state.phase-1],distance=Math.min(1,allowance-local.spent,...(flight?[airborneRemaining(flight)]:[]));
@@ -3638,8 +3676,8 @@ async function resolveCrash(actor,payload,state,user) {
   const newCrash=intervening&&JSON.stringify(intervening)!==JSON.stringify(crash)&&intervening.total>=crash.total;
   if(newCrash)next=clone(intervening);
   if(next)next.notBefore=phaseStamp(state)+1;
-  // Speed is fixed in flight: no skid slowdown.
-  const speed=flight?actor.system.speed:Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-(crash.kind==="skid"?crash.deceleration:0));
+  // Speed is fixed in flight and in a fall: no skid slowdown.
+  const speed=flight||falling?actor.system.speed:Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-(crash.kind==="skid"?crash.deceleration:0));
   const followUp=next?{...next,...(newCrash?{}:{started:true})}:null;
   // The speed the crash move began at: a drop over an edge leaves with it.
   const dropSpeed=actor.system.speed;
@@ -3658,7 +3696,14 @@ async function resolveCrash(actor,payload,state,user) {
   // slide, the rest of the move is ordinary travel.
   const onSlide=pose=>!skidCorner||Math.hypot(pose.x-geometry.pose.x,pose.y-geometry.pose.y)+Math.hypot(skidCorner.x-pose.x,skidCorner.y-pose.y)<=Math.hypot(skidCorner.x-geometry.pose.x,skidCorner.y-geometry.pose.y)+1e-6;
   // Crash travel in flight touches no ground.
-  const zoneOutcome={};road=!flying&&!["roll","vault"].includes(crash.kind)?await processZones(actor,token,path,state,zoneOutcome,{headingAt:pose=>onSlide(pose)?crash.travelHeading:null}):[];
+  const zoneOutcome={};road=!flying&&!["roll","vault"].includes(crash.kind)?await processZones(actor,token,path,state,zoneOutcome,{headingAt:pose=>onSlide(pose)?crash.travelHeading:null,speedAt:pose=>onSlide(pose)?dropSpeed:speed}):[];
+  // A rolling vehicle hits people as it goes, with no hazard: it is already out of control. A vault passes over them,
+  // and the GM resolves anyone it lands on.
+  if(!flying&&crash.kind==="roll") {
+    const met=pedestriansMet(actor,token,sampleMovementPath(path),state);road.push(...met.notes);
+    for(const event of met.events)road.push(...await strikePedestrian(actor,token,event,state,{speed:dropSpeed,heading:crash.travelHeading,hazard:false}));
+  }
+  if(!flying&&crash.kind==="vault"&&landed)road.push(...pedestriansMet(actor,token,[path.at(-1)],state,true).notes);
   // A roll or vault resolves no zone events, but what it began on still counts as met this phase.
   if(!flying&&["roll","vault"].includes(crash.kind))road.push(...await countTerrainUnder(actor,token,path[0],state,{tokenPose}));
   if(rubbleHalt)road.push(rubbleStopReport(actor,token,rubbleHalt,state,zoneOutcome.halted));
@@ -4573,6 +4618,19 @@ function planVehicleCollision(actor,source,target,payload,state) {
   const input={type:selected.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:massA.mass,weightB:massB.mass,opposite:selected.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
   return {sourceShape,targetShape,geometry,selected,sideA,sideB,massA,massB,input};
 }
+// A person on foot as the collision's target (p. 45): the same hit a move resolves, at the counters' saved positions, for
+// one the GM settles by hand. Head-on and rear-end do not exist against someone with no facing.
+const pedestrianTarget=target=>target?.documentName==="Token"&&target.actor?.type==="driver";
+function planPedestrianCollision(actor,source,target,payload,state) {
+  if(target.parent.id!==source.parent.id||!exposedPedestrians(source.parent,state).some(token=>token.id===target.id))throw new Error("Choose a participating person on foot in this scene.");
+  if(levelOf(target)!==levelOf(source))throw new Error("The pedestrian is on another level.");
+  const geometry=tokenPose(source),prior=findContact(state.collisionContacts,actor.uuid,target.actor.uuid);
+  if(prior)throw new Error(`${actor.name} already hit ${target.name??target.actor.name} in turn ${prior.turn}, phase ${prior.phase}, and staying in contact is not a new collision. A new one is possible after a phase end finds their counters apart.`);
+  const chosen=value=>value===undefined||value===null||value==="auto"?null:value,type=chosen(payload.type);
+  if(type!==null&&!PEDESTRIAN_COLLISION_TYPES.includes(type))throw new Error("A person on foot has no facing: choose T-bone or sideswipe, or take the type from counter contact.");
+  const heading=travelHeadingOf(geometry.pose,actor.system.speed);
+  return {heading,plan:planPedestrianHit(actor,source,target,state,{pose:geometry.pose,heading,speed:actor.system.speed,type,side:chosen(payload.sideA),exact:true},{tokenPose,designFor})};
+}
 // The sheet's read-only plan for a collision with the targeted counter: the
 // refusal the command would give now, or its type, facings, impact speed, ram
 // dice, each vehicle's damage factors, speeds after and control hazards. A plan
@@ -4583,8 +4641,9 @@ export function collisionPreview(actor,{tokenUuid,targetUuid,...selection}={}) {
     if(!state.active)return {ready:false,text:"Start an encounter to resolve collisions."};
     const source=tokenUuid?foundry.utils.fromUuidSync(tokenUuid):null;
     if(!source||source.documentName!=="Token"||source.actor?.uuid!==actor.uuid)return {ready:false,text:"Choose your counter on this scene to preview a collision."};
-    if(!targetUuid)return {ready:false,text:"Target the other vehicle's counter to preview a collision."};
+    if(!targetUuid)return {ready:false,text:"Target the other vehicle's or pedestrian's counter to preview a collision."};
     const target=foundry.utils.fromUuidSync(targetUuid);
+    if(pedestrianTarget(target))return {ready:true,text:pedestrianPlanText(actor,target,planPedestrianCollision(actor,source,target,selection,state).plan)};
     const {sourceShape,targetShape,selected,sideA,sideB,input}=planVehicleCollision(actor,source,target,selection,state);
     const result=collisionResult(input),finalSpeedA=collisionFinalSpeed(actor.system.speed,result.speedA),finalSpeedB=collisionFinalSpeed(target.actor.system.speed,result.speedB);
     return {ready:true,text:collisionPlanText({nameA:actor.name,nameB:target.actor.name,selected,result,sideA,sideB,ramplateA:input.ramplateA,ramplateB:input.ramplateB,
@@ -4600,6 +4659,10 @@ const collisionFinalSpeed=(speed,result)=>(Math.sign(speed||1)*result)||0;
 async function collide(actor,payload,state,user) {
   requireGM(user);
   const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
+  if(pedestrianTarget(target)) {
+    const {heading,plan}=planPedestrianCollision(actor,source,target,payload,state);
+    return `${(await hitPedestrian(actor,source,target,plan,state,{heading},pedestrianDeps())).join("; ")}. Continued contact is recorded and will not count as a new collision.`;
+  }
   const {sourceShape,targetShape,geometry,selected,sideA,sideB,massA,massB,input}=planVehicleCollision(actor,source,target,payload,state);
   // A crash after the collision travels the way each vehicle was moving:
   // backwards for a reversing vehicle.
@@ -5091,7 +5154,7 @@ async function placeEngineSpills(actor,spills,state) {
   const reports=[];
   for(const kind of spills) {
     const name=roadNames[kind],byHand=why=>`${actor.name}: its ${name} could not be placed (${why}); the GM places a 1 by 1/2 inch ${name} field behind it by hand`;
-    if(actor.system.turnState?.airborne!=null){reports.push(`${actor.name}: its ${name} falls from the vehicle in flight and has no effect`);continue;}
+    if(offGround(actor.system.turnState)){reports.push(`${actor.name}: its ${name} falls from the vehicle in flight and has no effect`);continue;}
     let token=null;try{token=encounterCounter(actor);}catch{}
     if(!token?.parent){reports.push(byHand("it has no single counter on a scene"));continue;}
     const {scale,pose,length}=tokenPose(token),{length:zoneLength,width:zoneWidth}=droppedFieldSize({kind});

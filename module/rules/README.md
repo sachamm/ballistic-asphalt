@@ -14,6 +14,7 @@ persistence remain in module/services and module/sheets.
 - collision.mjs: impact speeds, damage modifiers and post-impact speed changes.
 - collision-geometry.mjs: OBB/swept contact detection, impact face/type classification and conforming poses.
 - collision-contact.mjs: combines GM collision choices with counter geometry and tracks continuing contacts.
+- pedestrian-collision.mjs: a vehicle hitting a person on foot: type, speed, damage to both and accessory bonuses.
 - fixed-obstacle-collision.mjs: vehicle collisions with DP-rated fixed objects (counter/Region contact, damage cap, speed and hazard).
 - construction.mjs: loaded weight/cost, space, armor, power and design validation.
 - hazards.mjs: road contact, trigger mechanics and cloud visibility.

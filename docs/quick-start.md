@@ -198,6 +198,12 @@ marks the contact point, labelled
 with the type, impact speed, ram dice, speeds after and hazards. It disappears when
 the plan is refused, the panel closes or the sheet closes.
 
+A vehicle that drives, slides or rolls over a person on foot hits them, and the damage and
+control roll are applied at once. The movement preview names anyone on the path. Passing in the
+next square is safe, apart from blades. People in cover, or under a vehicle as it lands, are left to you: position the
+counters, target the person and use the same **Vehicle collision** controls. Move the person's
+counter clear afterwards.
+
 **Fixed obstacle collision**, in the same GM panel, resolves a vehicle hitting a
 Region tagged `fixedObstacle` (see Terrain Regions). Position the counter
 touching the Region and choose the obstacle, then **Head-on** or **Sideswipe**:
@@ -450,6 +456,8 @@ scene edge are covered under Scene edges.
 For a vehicle that falls wheels down (not from a jump in progress), the GM enters
 the fall height (more than 0, up to 100 inches) and selects **Record
 fall** when it leaves support. The sheet shows the landing and impact phases.
+Until the impact is resolved the vehicle only moves straight, keeps its speed,
+and fires at -2.
 From the impact phase, **Resolve fall impact** rolls the fall table's damage. It
 splits the damage evenly among the remaining tires, gives remainders to random
 tires, and sends any excess (or everything, with no tires left) to the
