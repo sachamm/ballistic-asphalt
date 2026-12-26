@@ -115,6 +115,7 @@ import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
+import {OVERSPEED_SOURCE} from "../rules/plant-overspeed.mjs";
 import {worldPublications} from "../services/publications.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
@@ -527,7 +528,7 @@ function recordSheet(Base) {
         startVehicle: function() {return this._command("startVehicle",this._boardingInput());},
         stopVehicle: function() {return this._command("stopVehicle",this._boardingInput());},
         campaignTransaction: function() {return this._command("campaignTransaction",{kind:this._input("transactionKind"),amount:this._input("transactionAmount",true),personalUse:this.element.querySelector('[data-input="personalUse"]').checked});},
-        speed: function() {return this._command("speed",{speed:this._input("speed",true)});},
+        speed: function() {return this._command("speed",{speed:this._input("speed",true),...(this._checked("pushPlant")?{pushPlant:true}:{})});},
         jettisonSidecar: function() {return this._command("jettisonSidecar",{person:this._input("firer")});},
         cycleBladePass: function() {return this._command("cycleBladePass",{targetUuid:game.user.targets.first()?.document.uuid});},
         takeControl: function() {return this._command("takeControl",{person:this._input("substitute")});},
@@ -2290,6 +2291,8 @@ function recordSheet(Base) {
         ]:[],
         raceAwards:worldPublications().has(PIT_SOURCE.publication),
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
+        canPushPlant:vehicle&&inspector&&state.active&&worldPublications().has(OVERSPEED_SOURCE.publication),
+        pushingPlant:vehicle&&state.active&&document.system.turnState?.overwork?.encounter===state.id,
         stealth:vehicle&&inspector&&state.active&&stealthFitted(document)?stealthView(document,state):null,
         gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[],document.system.design.plant),bottle:gasAllowed&&!isTruckEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,overdrive:vehicle&&document.system.initialized?overdriveView(document,state):null,guided:vehicle&&document.system.initialized?guidedView(document,state):null,capacitors:vehicle&&document.system.initialized?capacitorView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
         fuelTankTypes:vehicle&&gasAllowed&&isGasEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,

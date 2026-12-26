@@ -127,6 +127,7 @@ import {endGunnerOrder,linkComputerGunner,orderComputerGunner} from "./computer-
 import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,orderEnd,sharedSetRefusal,softwareModifier,softwarePackages,softwareScrambles,softwareSurgeDue,SOFTWARE_KIND} from "../rules/computer-gunner.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,radarBearing,detectorFitted,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
+import {overworkChange,strainAtTurnEnd,plantBlast} from "./plant-overspeed.mjs";
 import {switchJammer,jammerOn,settleJammer} from "./radar-jammer.mjs";
 import {CHAFF_KIND,chaffModifier} from "../rules/chaff.mjs";
 import {idleTimer,programTimer,timerDue,timerText,timerExpenditure} from "../rules/weapon-timer.mjs";
@@ -429,11 +430,12 @@ function prepareSpeedChange(actor,payload,state) {
   if(payload.speed!==0){const waiting=pitRefusal(actor,state);if(waiting)throw new Error(waiting);}
   // Turbo lag, the boost bottle and the combined unit change what the engine allows this turn (#28).
   const limits=pushing?null:speedLimits(actor,state);
+  const strain=pushing?{push:false,update:{}}:overworkChange(actor,state,payload.speed,payload.pushPlant,limits.topSpeed);
   // Optional Road Atlas 3 (p. 46) dense wet woods cap powered speed at 20 mph (#311), applied separately
   // from the vehicle's reverse-speed ratio so reverse travel is not capped to 20 / 5 = 4 mph.
   const woodsToken=!pushing?encounterCounter(actor):null,woodsCap=woodsToken?woodsCapAt(woodsToken,{tokenPose}):Infinity;
   // Heavy-duty brakes move every step of the braking table 5 mph later (Compendium 1990 p. 89).
-  const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:pushing?CYCLE_PUSH_SPEED:limits.acceleration,topSpeed:pushing?CYCLE_PUSH_SPEED*5:limits.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1,brakeShift:heavyBrakesFitted(actor.items.contents)?HEAVY_BRAKES_SHIFT:0});
+  const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:pushing?CYCLE_PUSH_SPEED:limits.acceleration,topSpeed:pushing?CYCLE_PUSH_SPEED*5:strain.push?payload.speed:limits.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1,brakeShift:heavyBrakesFitted(actor.items.contents)?HEAVY_BRAKES_SHIFT:0});
   if(!pushing&&Number.isFinite(woodsCap)&&Math.abs(payload.speed)>woodsCap&&Math.abs(payload.speed)>Math.abs(actor.system.speed)) {
     throw new Error(`Dense wet woods cap vehicle speed at ${woodsCap} mph.`);
   }
@@ -442,7 +444,7 @@ function prepareSpeedChange(actor,payload,state) {
     const token=encounterCounter(actor),water=token?vehicleWater(token,{tokenPose}):[];
     if(water.length)throw new Error(waterManeuverRefusal(water.map(region=>region.name),"braking",speed.difficulty));
   }
-  return {local,speed,limits};
+  return {local,speed,limits,strain};
 }
 const movementSpeed=actor=>actor.type==="driver"?pedestrianSpeed(actor.system):Math.abs(actor.system.speed);
 const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state)-pedestrianSpent(actor.system,state):movementSchedule(actor.system.speed)[state.phase-1]-localState(actor,state).spent;
@@ -3157,6 +3159,7 @@ async function advancePhase(user,payload) {
       if(token&&pedestrianRoadKinds(token,state).has("burningOil"))summaries.push(await injurePerson(actor,1,state,{environmentalFire:true,cause:"burning oil"}));
       continue;
     }
+    summaries.push(...await strainAtTurnEnd(actor,state,roll));
     await settleDependents(actor);
     const driver=vehicleDriver(actor,state);
     const effects=(actor.system.turnState.fireEffects??[]).filter(effect=>effect.expires>=state.turn);
@@ -3317,6 +3320,7 @@ async function advancePhase(user,payload) {
   }
   if(state.phase===1)for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);
+    if(actor?.type==="vehicle")summaries.push(...await plantBlast(actor,state,{occupants,roll,injurePerson}));
     // An edge drop's slide (#209): 30 mph slower at each turn's end, until it stops.
     if(actor?.type==="vehicle"&&actor.system.turnState?.edgeSlide!=null&&actor.system.turnState?.airborne==null&&actor.system.turnState?.falling==null)summaries.push(await settleEdgeSlide(actor,state));
     if(actor?.type==="vehicle"&&!actor.system.destroyed){await actor.update({...(recovered?{}:turnStartRecovery(actor,state)),"system.turnState.turnStartSpeed":actor.system.speed,...(actor.system.speed===0?{"system.turnState.specialAimBlocked":false}:{})});const summary=actor.system.turnState?.airborne==null?await offroadWear(actor,state):"";if(summary)summaries.push(summary);}
@@ -3819,12 +3823,12 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return action==="deployGuardPair"?deployGuardPair(actor,payload,state,person):deployTurret(actor,payload,state,person);
   }
   if(action==="speed") {
-    const {local,speed,limits}=prepareSpeedChange(actor,payload,state);
+    const {local,speed,limits,strain}=prepareSpeedChange(actor,payload,state);
     const turbo=limits?turboUpdate(limits,{speed:actor.system.speed,target:speed.speed},state):{},boosted=limits?.notes.length&&Math.abs(speed.speed)-Math.abs(actor.system.speed)>actor.system.acceleration?" ("+limits.notes.join(", ")+")":"";
     let summary="";
     // Classic p. 59: a blinded driver's deceleration maneuver is at +D3.
     const blind=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:speed.difficulty>0}),substitute=substituteDifficulty(actor.system,speed.difficulty>0);
-    const changed={"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false,...turbo,...(substituteOf(actor.system)?{"system.turnState.controlsUsed":replace(controlsUsedMark(actor.system,state))}:{})};
+    const changed={...strain.update,"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false,...turbo,...(substituteOf(actor.system)?{"system.turnState.controlsUsed":replace(controlsUsedMark(actor.system,state))}:{})};
     const before=actor.system.speed,crashBefore=JSON.stringify(actor.system.turnState.crash??null);
     // The new speed is saved in the same write as the control check and any crash: the crash can start at once, at the new speed.
     const also=()=>{if(phaseKey(encounter())!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");if(actor.system.speed!==before)throw new Error("The vehicle's speed changed while it was braking; try again.");prepareSpeedChange(actor,payload,state);return changed;};
@@ -3835,7 +3839,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // A crash caused by the speed change starts in this phase (p. 8); a vehicle that no longer moves in it waits for one where it does.
     const crash=actor.system.turnState.crash,due=crash&&JSON.stringify(crash)!==crashBefore&&crash.notBefore===phaseStamp(state);
     const timing=!due?"":movementLeft(actor,state)>0?` The ${crash.kind} takes effect in this phase: resolve it as this vehicle's movement.`:` This vehicle does not move again this phase, so the ${crash.kind} takes effect the next time it moves.`;
-    return `${actor.name}: speed ${speed.speed} mph${boosted}. ${summary}${wear.length?`${summary?"; ":""}${wear.join("; ")}`:""}${timing?`.${timing}`:""}`;
+    return `${actor.name}: speed ${speed.speed} mph${boosted}.${strain.push?" Plant strain is checked each turn above the rating. Slow down to avoid the roll.":""} ${summary}${wear.length?`${summary?"; ":""}${wear.join("; ")}`:""}${timing?`.${timing}`:""}`;
   }
   if(action==="hazard") {
     const {difficulty,smallTree}=hazardRequest(payload);

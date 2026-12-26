@@ -25,6 +25,10 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- Drivers can choose to push past forward top speed with the Compendium
+  enabled. Holding that speed risks damage to an electric plant or a
+  combustion engine fault. Slowing down avoids that turn's roll.
+
 - Radar detectors report range and bearing for missile and automatic targeting
   locks. The jammer now uses one power unit per minute of active play and
   switches off when its supply runs out. The vehicle sheet shows elapsed use.

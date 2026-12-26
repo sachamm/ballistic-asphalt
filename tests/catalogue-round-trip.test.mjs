@@ -98,6 +98,21 @@ test("the catalogue holds exactly the checked entries, with the checked numbers 
   }
 });
 
+test("a built vehicle keeps its overspeed run and scheduled plant explosion when reopened",async()=>{
+  const {car}=host("gun");
+  await install(car,"gun");
+  await command("build",car);
+  const plant=car.items.contents.find(item=>item.system.kind==="plant");
+  const overwork={encounter:"track",speed:125,checked:3,slowed:0};
+  const plantBlast={encounter:"track",turn:4,plant:plant.id};
+  car.system.turnState={overwork:{...overwork},plantBlast:{...plantBlast}};
+  plant.system.durability.value=0;
+  await reopen(car);
+  assert.deepEqual(car.system.turnState.overwork,overwork);
+  assert.deepEqual(car.system.turnState.plantBlast,plantBlast);
+  assert.equal(car.items.get(plantBlast.plant).system.durability.value,0);
+});
+
 test("the jammer keeps its unfinished minute across a vehicle save and reopen",async()=>{
   const {car}=host("radarJammer");
   await install(car,"radarJammer");
