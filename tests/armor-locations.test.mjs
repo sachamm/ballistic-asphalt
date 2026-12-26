@@ -75,6 +75,7 @@ test("a half in view from outside its arc is aimed at with -2; a place on the fa
   assert.throws(()=>longAimModifier("left",{forward:0,right:2},size),/hidden/);
   assert.throws(()=>longAimModifier("rear",{forward:2,right:2},size),/hidden/);
   assert.throws(()=>longAimModifier("topBack",{forward:2,right:2},size),/Invalid long-counter place/);
+  assert.throws(()=>longAimModifier("right",{forward:2,right:2},{length:0,width:0.5}),RangeError);
   assert.equal(longPlaceVisible("leftBack",{forward:0,right:-1},size),true);
   assert.equal(longPlaceVisible("top",{forward:0,right:-1},size),false);
   assert.equal(longDefaultPlace({forward:0.5,right:2},size),"right");

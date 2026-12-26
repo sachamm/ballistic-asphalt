@@ -11,9 +11,9 @@ import {counterCorners} from "../rules/geometry.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {placeScatter,SCATTER_COUNT,SCATTER_MAX_DROPS} from "../rules/debris-scatter.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
+import {BASE_FACINGS as SIDES,bodyFacings} from "../rules/armor-locations.mjs";
 
 const ID="ballistic-asphalt";
-import {BASE_FACINGS as SIDES,bodyFacings} from "../rules/armor-locations.mjs";
 const PLACEMENT_NAMES={front:"in front of",rear:"behind",left:"on the left of",right:"on the right of"};
 
 // A vehicle's damage points: armor per side (plastic and metal), sidecar

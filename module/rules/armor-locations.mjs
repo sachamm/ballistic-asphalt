@@ -75,8 +75,10 @@ export const OUT_OF_ARC=-2;
 // Throws when the place is hidden from the point.
 export function longAimModifier(place,point,size) {
   if(!ARC_PLACES.includes(place))throw new RangeError(`Invalid long-counter place: ${place}`);
+  // The arcs first: they refuse numbers that are not a counter and a point.
+  const arcs=longCounterArcs(point,size);
   if(!longPlaceVisible(place,point,size))throw new Error("The requested armor facing is hidden from this attacker.");
-  return longCounterArcs(point,size).includes(place)?0:OUT_OF_ARC;
+  return arcs.includes(place)?0:OUT_OF_ARC;
 }
 // The place a shot strikes when the firer names none: the first place whose arc holds the firer, front and back first.
 export const longDefaultPlace=(point,size)=>longCounterArcs(point,size)[0]??ARC_PLACES.find(place=>longPlaceVisible(place,point,size))??"front";
