@@ -3,7 +3,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {PRESETS,INSTALLABLE_PRESETS,searchEquipment} from "../module/data/equipment.mjs";
 import {construction} from "../module/rules/construction.mjs";
-import {allowedPublications} from "../module/rules/publications.mjs";
+import {allowedPublications,withdrawalOf} from "../module/rules/publications.mjs";
 import {fireEndTurn} from "../module/rules/combat.mjs";
 import {protectedInterior,equipmentHandling,aerodynamicDifficulty,aerodynamicDamage} from "../module/rules/equipment.mjs";
 
@@ -51,7 +51,7 @@ test("equipment search combines words and kind while separating components",()=>
   assert.equal(searchEquipment("does not exist").length,0);
   // Without a world's choices only Classic is listed; with every publication allowed, the whole table.
   assert.equal(searchEquipment().length,Object.values(INSTALLABLE_PRESETS).filter(classic).length);
-  assert.equal(searchEquipment("","",{allowed:allowedPublications({"compendium-2e-1990":true,"catalog-from-hell-1992":true})}).length,Object.keys(INSTALLABLE_PRESETS).length);
+  assert.equal(searchEquipment("","",{allowed:allowedPublications({"compendium-2e-1990":true,"catalog-from-hell-1992":true})}).length,Object.values(INSTALLABLE_PRESETS).filter(preset=>!withdrawalOf(preset)).length);
 });
 
 test("assigned aiming-aid presets charge their distinct prices and physical sizes",()=>{

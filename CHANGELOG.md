@@ -2,6 +2,10 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- The mine thrower is no longer sold loaded with improved mines, plain or
+  napalm: its page (Compendium 1990 p. 77) does not allow them. A thrower
+  already carrying them keeps working as before.
+
 - New optional rule for the GM: jumps from Uncle Albert's Catalog from Hell
   (pp. 150-154). It is off by default and is listed in the settings once the
   world allows that book. When on, a ramp takes some speed and gives a climb,

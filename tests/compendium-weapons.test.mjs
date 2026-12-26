@@ -13,7 +13,7 @@ import {burstSpecification} from "../module/rules/weapon-effects.mjs";
 import {weaponDeclarationClass} from "../module/rules/weapon-declaration.mjs";
 import {eligibleTripodPresets,tripodWeapon} from "../module/rules/personal-tripods.mjs";
 import {personalClip,personalLoadedPrice,NO_SPARE_LOAD} from "../module/rules/personal-equipment.mjs";
-import {allowedPublications,publicationSettingKey,sourceLabel,sourceOf} from "../module/rules/publications.mjs";
+import {allowedPublications,publicationSettingKey,sourceLabel,sourceOf,withdrawalOf} from "../module/rules/publications.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
 
 const BOOK="compendium-2e-1990";
@@ -95,7 +95,7 @@ test("each is declared under its heading, fires as a direct weapon and is priced
 });
 
 test("the lists show them only in a world that allows the Compendium, marked with it",()=>{
-  const keys=Object.keys(VEHICLE).sort();
+  const keys=Object.keys(VEHICLE).filter(key=>!withdrawalOf(PRESETS[key])).sort();
   assert.equal(searchEquipment().some(entry=>keys.includes(entry.value)),false);
   const shown=searchEquipment("","weapon",{allowed:allowedPublications({[BOOK]:true})}).filter(entry=>keys.includes(entry.value));
   assert.deepEqual(shown.map(entry=>entry.value).sort(),keys);
