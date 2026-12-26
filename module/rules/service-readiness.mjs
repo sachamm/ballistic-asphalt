@@ -140,7 +140,7 @@ function componentChecks({action,target,items,system,mechanic,tools,venue="own",
   const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";
   const resource=guardTarget?item.system[guardResource]:facingArmor?facing.resource:item.system.durability;
   const fundsRecord=system.service;
-  const pending=(system.service?.replacements??[]).find(replacement=>replacement.itemId===(item?.id??item?._id));
+  const pending=(system.service?.replacements??[]).find(replacement=>replacement.itemId===(facing?.item?.id??facing?.item?._id??item?.id??item?._id));
   if(pending&&action!=="replaceDisposable")refuse("Finish the pending launcher installation first.");
   if(action==="reload") {
     if(item.system.kind==="grenadeLauncher")refuse("Use the grenade launcher loading action to specify mixed grenade types and load order.");

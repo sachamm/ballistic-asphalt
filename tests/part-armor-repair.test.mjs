@@ -26,7 +26,7 @@ async function outfitted({armorType="plastic"}={}) {
 
 test("the sheet lists each fitted part's armor for repair",async()=>{
   const {a,weapon,hub,pod,carrier}=await outfitted();
-  const values=repairablePartArmorTargets(a.items.contents,a.system.design).map(target=>target.value);
+  const values=repairablePartArmorTargets(a.items.contents).map(target=>target.value);
   for(const value of [`part:${weapon.id}:component`,`part:${hub.id}:hub`,`part:${pod.id}:pod`,`part:${carrier.id}:carrier:front`,`part:${carrier.id}:carrier:top`])assert.ok(values.includes(value),value);
   assert.equal(values.includes(`part:${carrier.id}:carrier:rear`),false,"a side with no armor has nothing to repair");
 });
@@ -78,4 +78,33 @@ test("the service explanation gives the same refusals and prices",async()=>{
   assert.equal(view({}),null);
   a.system.service.funds=50;
   assert.match(view({}).reason,/Repair parts require \$100/);
+});
+
+test("linked weapons share space but each repair changes and charges for only the selected weapon",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);
+  await gun(a);await gun(a);
+  const [first,second]=a.items.filter(item=>item.type==="weapon");
+  await a.createEmbeddedDocuments("Item",[{name:"Link",type:"component",system:{kind:"weaponLink",location:"equipment",spaces:0,weight:0,cost:50,quantity:1,durability:{value:1,max:1}}}]);
+  await command("configureLink",a,{itemId:a.items.at(-1).id,members:[first.id,second.id]});
+  await command("configureComponentArmor",a,{itemId:first.id,points:4,linked:true});
+  await command("build",a);
+  a.system.service={funds:200,minutes:0,log:[],salvaged:[],replacements:[]};
+  await first.update({"system.componentArmor.value":1});
+  await second.update({"system.componentArmor.value":3});
+  const targets=repairablePartArmorTargets(a.items.contents);
+  for(const weapon of [first,second])assert.ok(targets.some(t=>t.value===`part:${weapon.id}:component`&&t.label.includes(`${weapon.system.componentArmor.value}/4`)));
+  await command("service",a,{operation:"repair",target:`part:${second.id}:component`,venue:"shop"});
+  assert.deepEqual([first.system.componentArmor.value,second.system.componentArmor.value,fundsBalance(a.system.service)],[1,4,150]);
+});
+
+test("a pending launcher replacement cannot consume funds for armor it would overwrite",async()=>{
+  const {a,weapon}=await outfitted();
+  await weapon.update({"system.componentArmor.value":1});
+  a.system.service.replacements=[{itemId:weapon.id}];
+  const order={operation:"repair",target:`part:${weapon.id}:component`,venue:"shop"};
+  const view=serviceBlocker({vehicle:a,user:gm,active:false,items:a.items.contents,system:a.system,...order});
+  assert.match(view.reason,/pending launcher/);
+  await assert.rejects(command("service",a,order),/pending launcher/);
+  assert.equal(fundsBalance(a.system.service),2000);
+  assert.equal(weapon.system.componentArmor.value,1);
 });

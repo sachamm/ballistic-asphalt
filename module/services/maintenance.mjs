@@ -88,7 +88,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.replacements??=[];
   const funds=()=>fundsBalance(actor.system.service);
-  const pending=service.replacements.find(replacement=>replacement.itemId===item?.id);
+  const pending=service.replacements.find(replacement=>replacement.itemId===(facing?.item?.id??facing?.item?._id??item?.id??item?._id));
   if(pending&&action!=="replaceDisposable")throw new Error("Finish the pending launcher installation first.");
   let feed,cost=0;
   if(action==="reload") {

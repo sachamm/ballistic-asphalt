@@ -4908,9 +4908,9 @@ Implementation readings. *Decided December 25, 2026, under Sacha's standing inst
   (p. 85), so it takes that type's multiplier (p. 48). Component armor, pod
   armor and carrier armor are priced on their pages as plain armor of their
   own, so their multiplier is 1.
-- **Linked sets.** Component armor shared by a linked set of identical weapons
-  (p. 85) is one armor: a repair restores the points on every weapon of the set,
-  and the set is listed once.
+- **Linked sets.** Linked weapons share the space for component armor. Each
+  weapon takes damage separately, so a repair restores only the selected
+  weapon's armor. The sheet shows its current and fitted points.
 - **Not repaired.** A decoy hub carries no armor, and a pod torn off the vehicle
   is not on it; refit them instead. A repaired hub with armor counts as working
   again.

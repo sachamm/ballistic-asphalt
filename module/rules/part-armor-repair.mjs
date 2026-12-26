@@ -8,13 +8,12 @@
 // Readings (2026-12-25, under Sacha's standing instruction to follow our recommendation on edge cases):
 // - An armored hub carries the vehicle's armor type (p. 85), so it takes that type's repair multiplier. Component armor,
 //   pod armor and carrier armor are priced on their pages as plain armor of their own, so their multiplier is 1.
-// - Component armor shared by a linked set of identical weapons (p. 85) is one armor: a repair restores the points on
-//   every weapon of the set.
+// - Linked weapons share space, but each weapon takes damage and receives repairs independently.
 // - A decoy hub carries no armor and a pod torn off the vehicle is not on it, so neither is repaired.
 // Targets: "part:<itemId>:component", "part:<itemId>:hub", "part:<itemId>:pod" and "part:<itemId>:carrier:<face>".
 // Pure helpers only.
 import {ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
-import {componentArmorFitted,componentArmorLeft,componentArmorShared} from "./component-armor.mjs";
+import {componentArmorFitted,componentArmorLeft,componentArmorFits} from "./component-armor.mjs";
 import {HUB_KIND} from "./armored-hubs.mjs";
 import {POD_KIND,podWorking} from "./weapon-pods.mjs";
 import {CARRIER_FACES,CARRIER_KIND,carrierArmor,carrierArmorMax} from "./car-top-carrier.mjs";
@@ -31,16 +30,15 @@ export function partArmorRepair(items,design,target) {
   const parts=String(target).split(":");
   if(!isPartArmorTarget(target)||parts.length<3)throw new Error("Choose a part's armor.");
   const [,itemId,kind,face]=parts;
-  if(!PART_ARMOR_KINDS.includes(kind))throw new Error("Choose a part's armor.");
+  if(!PART_ARMOR_KINDS.includes(kind)||parts.length!==(kind==="carrier"?4:3))throw new Error("Choose a part's armor.");
   const item=items.find(entry=>idOf(entry)===itemId);
   if(!installed(item))throw new Error("Choose a part fitted to the vehicle.");
   const record=data(item),name=item.name??"The part";
   if(kind==="component") {
     const max=componentArmorFitted(record);
-    if(!max)throw new Error(`${name} has no component armor.`);
-    const set=componentArmorShared(items,item)??[item];
+    if(!componentArmorFits(item)||!max)throw new Error(`${name} has no component armor.`);
     return {item,kind,resource:{value:componentArmorLeft(record),max},multiplier:1,label:`${name}: component armor`,
-      patches:value=>set.map(member=>({_id:idOf(member),"system.componentArmor.value":value}))};
+      patches:value=>[{_id:itemId,"system.componentArmor.value":value}]};
   }
   if(kind==="hub") {
     if(record.kind!==HUB_KIND)throw new Error("Choose an armored hub.");
@@ -68,16 +66,14 @@ export function partArmorRepair(items,design,target) {
     patches:value=>[{_id:idOf(item),[`system.carrierArmor.${face}.value`]:value}]};
 }
 
-// The part armor the record sheet offers for repair: every fitted part armor with points, one target each. A linked
-// set's shared component armor is offered once, on its first weapon.
-export function repairablePartArmorTargets(items,design) {
-  const targets=[],seen=new Set();
+// Each weapon in a linked set has its own repair target.
+export function repairablePartArmorTargets(items) {
+  const targets=[];
   for(const item of items) {
     if(!installed(item))continue;
     const record=data(item),name=item.name??"Part";
-    if(componentArmorFitted(record)&&!seen.has(idOf(item))) {
-      for(const member of componentArmorShared(items,item)??[item])seen.add(idOf(member));
-      targets.push({value:`part:${idOf(item)}:component`,label:`${name} · component armor`});
+    if(componentArmorFits(item)&&componentArmorFitted(record)) {
+      targets.push({value:`part:${idOf(item)}:component`,label:`${name} · component armor (${componentArmorLeft(record)}/${componentArmorFitted(record)})`});
     }
     if(record.kind===HUB_KIND&&record.guardFake!==true&&(record.guardArmor?.max??0)>0)targets.push({value:`part:${idOf(item)}:hub`,label:`${name} · hub armor`});
     if(record.kind===POD_KIND&&podWorking(item)&&(record.guardArmor?.max??0)>0)targets.push({value:`part:${idOf(item)}:pod`,label:`${name} · pod armor`});
