@@ -5,8 +5,9 @@
 // saved. The commands stay enabled and the service checks everything again
 // when one is sent, including the phase, the chosen pace and speed, the step's
 // target square, rubble and other participants' faster movement.
-import {choosePace,pedestrianActionRefusal,stepExhausted,NO_STEP_LEFT} from "../rules/pedestrians.mjs";
+import {choosePace,pedestrianActionRefusal,wholeTurnRefusal,stepExhausted,NO_STEP_LEFT} from "../rules/pedestrians.mjs";
 import {climbStartRefusal,climbing,climbedHere,climbingRefusal,NO_HALF_STEP_LEFT,WATER_HALF_SPEED_FEET,WATER_NO_ENTRY_FEET} from "../rules/pedestrian-water.mjs";
+import {climbRecord,climbText} from "../rules/climbing.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {terrainRegionSources} from "../services/terrain-regions.mjs";
 
@@ -19,7 +20,7 @@ export function rubbleOnScene(token) {
   try{return terrainRegionSources(token.parent,token).some(source=>source.terrain?.kind==="rubble");}catch{return true;}
 }
 
-const CONTROLS={pace:"Set pace",step:"Steps",finish:"Finish movement here",prone:"Drop prone",stand:"Stand up",climb:"Climb out of the ditch"};
+const CONTROLS={pace:"Set pace",step:"Steps",finish:"Finish movement here",prone:"Drop prone",stand:"Stand up",climb:"Climb out of the ditch",climbObject:"Climb up or down"};
 
 // What the water or ditch under the pedestrian does to its movement (Sacha's house rule, 2026-12-24, #278), as one
 // line for the sheet, or "". `here` is pedestrianTerrainHere's reading, or null when unknown.
@@ -57,7 +58,10 @@ function paceRefusal(system,state,paces) {
 // `terrainHere`: pedestrianTerrainHere's reading of the water and ditches under the character, or null when unknown.
 export function pedestrianControlsContext({sheetId,person,state,paces=[],rubbleOnScene=false,terrainHere=null}) {
   const empty=Object.fromEntries(Object.entries(CONTROLS).map(([key,label])=>[key,{label,text:"",id:`${sheetId}-pedestrian-${key}-unavailable`}]));
-  if(!state?.active||person.system.onFoot===false)return {pedestrianHelp:empty,pedestrianTerrain:""};
+  if(!state?.active||person.system.onFoot===false)return {pedestrianHelp:empty,pedestrianTerrain:"",pedestrianClimb:""};
+  // Up something they climbed (#15), the ground below doesn't affect a step.
+  const up=climbRecord(person.system.pedestrian,state);
+  if(up){terrainHere=null;rubbleOnScene=false;}
   const system=person.system,participant=Boolean(state.participants?.includes(person.uuid));
   const refusal=action=>pedestrianActionRefusal(system,action,state,{participant});
   const text={
@@ -68,7 +72,8 @@ export function pedestrianControlsContext({sheetId,person,state,paces=[],rubbleO
     finish:refusal("finishPedestrianMove")??"",
     prone:refusal("dropProne")??"",
     stand:refusal("standUp")??"",
-    climb:refusal("climbDitch")??(terrainHere?climbStartRefusal(terrainHere,system.pedestrian?.ditchClimb,{encounter:state.id,now:phaseStamp(state),pose:terrainHere.pose})??"":"")
+    climb:refusal("climbDitch")??(terrainHere?climbStartRefusal(terrainHere,system.pedestrian?.ditchClimb,{encounter:state.id,now:phaseStamp(state),pose:terrainHere.pose})??"":""),
+    climbObject:refusal("climb")??wholeTurnRefusal(system,state,"climbing","Climbing")??""
   };
-  return {pedestrianHelp:Object.fromEntries(Object.entries(empty).map(([key,entry])=>[key,{...entry,text:text[key]}])),pedestrianTerrain:pedestrianTerrainNote(system,state,terrainHere)};
+  return {pedestrianClimb:up?`${climbText(up)}.`:"",pedestrianHelp:Object.fromEntries(Object.entries(empty).map(([key,entry])=>[key,{...entry,text:text[key]}])),pedestrianTerrain:pedestrianTerrainNote(system,state,terrainHere)};
 }

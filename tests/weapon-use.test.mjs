@@ -9,6 +9,8 @@ import {WEAPON_ACTIONS,assertMayUseWeapons,weaponUseRefusal,weaponUser} from "..
 const NOT_WEAPON_USE=new Set(["adjudicateMedical","clearStuckTransfer","adjustServiceFunds","adoptCarriedObstacle","applyPersonalExposure","attachBayonet","beamBattery","board","build","fuelTank","buyArmorSpikes","buyPersonal","buyPersonalClip","buyTripod","buyTripodMagazine","campaignTransaction","cancelObstaclePickUp","changeBackpack","changePortableKit","changeTripod","changeVest","cleanPersonalVision","climbDitch","collision","conditions","configureGuardPair","configureLink","configureSeat","configureTurret","configureWheelguard","configureComponentArmor","configureFireInsulation","configureWheelHub","configureWeaponPods","podWeapon","loadRack","configureCarrier","configureLaserGuidance","confirmPhaseEnd","continueSpecial","crash","crew","cycleBladePass","damage","deployEquipmentLink","deployGuardPair","deployTurret","deployStation","discardPhaseDebris","disembark","ditchFall","door","dropProne","elapsePersonalEffects","end","endResponsiveness","evenOut","finishPedestrianMove","firstAid","hazard","improveSkill","injurePerson","installArmor","installPart","jettisonSidecar","jumpFromVehicle","jumpLanding","loadGrenadeLauncher","loadPersonalGrenadeLauncher","magazine","move","movePedestrian","movePersonalStorage","next","obstacleCollision","operateSearchlight","pedestrianPace","personalCover","pickUp","pickUpObstacle","practice","preset","purchaseAccessory","purchaseArmor","purchaseWeapon","putDownObstacle","reconcileObstaclePutDown","recordCampaign","recordPersonalCharge","recordPersonalPaint","recordTripMass","recoverPerson","refillPersonal","refillPortableExtinguisher","reload","reloadPersonal","reloadTripod","removeCrew","removeEquipment","removePersonal","repair","replaceDisposable","replaceTire","rubbleCollision","salvage","salvageTire","selectSweepCasualties","sellInventory","service","setBuildingScenario","setFiringWeather","setNightCombat","setupArmorSpikes","setupPersonal","setupPersonalClip","setupTripod","setupTripodMagazine","skillCheck","skillContest","skipMovement","speed","standUp","start","startVehicle","startingSkills","stopVehicle","string","transferStock","usePortableExtinguisher","wearFireSuit","wearFlakJacket","wearPersonalArmor","wearPersonalVision","wheel"]);
 // Loading a magazine with chosen rounds between encounters (#27), like loading the grenade launcher.
 NOT_WEAPON_USE.add("loadRounds");
+// The GM's race controls (issue #28).
+NOT_WEAPON_USE.add("startRace");NOT_WEAPON_USE.add("endRace");
 // The GM buys a replacement power unit (#23).
 NOT_WEAPON_USE.add("purchasePlant");
 // A fuel tank or beam battery bought for a combustion-engined vehicle (#28).
@@ -32,7 +34,7 @@ NOT_WEAPON_USE.add("changeEngineMod");
 // Someone takes over from a driver who is out (Classic p. 30).
 NOT_WEAPON_USE.add("takeControl");NOT_WEAPON_USE.add("changeDriver");
 // A fallen cycle is picked up, or the work stopped (Classic p. 45; #15).
-NOT_WEAPON_USE.add("pickUpCycle");NOT_WEAPON_USE.add("walkCycle");NOT_WEAPON_USE.add("stopPickUp");
+NOT_WEAPON_USE.add("pickUpCycle");NOT_WEAPON_USE.add("walkCycle");NOT_WEAPON_USE.add("climb");NOT_WEAPON_USE.add("stopPickUp");
 // The driver tries to end a spinout (Classic p. 18).
 NOT_WEAPON_USE.add("recoverSpin");
 NOT_WEAPON_USE.add("purchaseSidecar");

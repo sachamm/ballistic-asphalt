@@ -8,10 +8,18 @@
   beacon mines; it lays them switched off, and its vehicle switches them on
   by radio as a firing action. Beacon fields already laid stay working.
 
+- Fix retrying a phase-end hit after one of its saves was cancelled or failed.
+  In Foundry the retry always stopped with "the target changed since this
+  hit's plan was saved", so the GM had to apply the rest by hand and discard
+  the hit. It now carries on from where it stopped.
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.
 
+- People on foot can climb up and down in an encounter (house rule). The GM sets
+  the height beside the climb grade. One check a turn moves the climber 3.75 ft
+  and is their whole move and firing action; a miss by 5 or more, or a natural
+  2, is a fall.
 - The vehicle designer now asks whether the driver sits on the left or the
   right (Classic p. 51). It is fixed at the first build and has no effect in
   play. Vehicles already built count as left-seated, and can name a side until
@@ -40,6 +48,15 @@
 - A cycle that stops with nobody able to hold it up now falls over. Someone
   beside it can pick it up and restart it in 30 seconds (Classic p. 45),
   unless it rolled or is too damaged to ride.
+- A falling vehicle now hits what it meets on the way down (Sacha's ruling of
+  2026-12-25): people on foot, and vehicles, walls and obstacles the GM then
+  resolves. Its height comes from the fall table, so what it clears is not
+  hit, and the ground does nothing to it until it lands. A vaulting vehicle
+  does the same along a 45 degree arc, and a jumping one along the arc of its
+  ramp's angle. After a hit in the air a fall lands when it would have, and a jump
+  covers less ground in proportion to its new speed. A vehicle that lands
+  across the edge it fell from stays there, and that edge is ignored until it
+  has driven clear. Saved worlds need no migration.
 - Pulse infrared lasers (Compendium, 1990, p. 78): the five lasers with an
   infrared version, the twin laser among them, can be bought with both
   options, at two and a half times the laser's basic price.
@@ -64,6 +81,10 @@
   p. 18), and a person on foot or a tripod weapon can aim at the back half of
   a long vehicle's side. No vehicle that can be built today is that long, so
   play is unchanged until buses are offered.
+- Races can count laps (where the GM allows Dueltrack): the GM draws a Region
+  across the track, picks it as the start/finish line with a lap total and a
+  racing direction, and each phase report says who starts, completes or
+  finishes a lap. Every sheet shows the order. Nothing changes without a race.
 - The "Campaign record review" entry in the system settings is gone. It was a
   read-only view of an unfinished campaign design that is no longer planned.
   Campaign play is unchanged, and records a world already holds are left as

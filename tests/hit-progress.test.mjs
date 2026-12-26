@@ -82,6 +82,18 @@ for(const [what,change] of [["taken out of its turret",weapon=>{weapon.system.mo
   assert.equal(b.system.armor.top.value,2);assert.equal(weapon.system.durability.value,3);assert.equal(saved.pending.length,1);
 });
 
+// Foundry expands a dotted key inside a saved flag (14.371, checked live for #186); the fixture's journal now does too.
+test("a step's saved plan keeps its dotted paths out of the stored keys, so a retry reads the plan it saved",async()=>{
+  const {b}=await setup();queue(frontHit(b,3));
+  const restore=fault(b,update=>"system.armor.front.value" in update,"cancel");
+  await stops(/was cancelled before it saved/);restore();
+  const plan=Object.values(records())[0].results["plan:damage"];
+  assert.ok(Object.keys(plan).some(key=>key.includes("%2E")),"the paths are escaped as saved");
+  assert.ok(!Object.keys(plan).some(key=>key.includes(".")),"no dotted key is left for Foundry to expand");
+  assert.equal(plan.system,undefined,"and none was expanded");
+  await next();
+  assert.equal(b.system.armor.front.value,17,"the retry applies the damage once");assert.equal(saved.pending.length,0);
+});
 for(const step of ["damage","injury"])test(`a cancelled ${step} update keeps the hit pending with a GM note, and the retry applies it once`,async()=>{
   const {p,b}=await setup();queue(frontHit(b,25));const key=`${saved.id}:0`;
   const health=p.system.health.value;

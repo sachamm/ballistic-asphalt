@@ -61,7 +61,7 @@ import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {participantLabel,sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
-import {terrainRegionSources} from "../services/terrain-regions.mjs";
+import {collisionRegionSources,terrainRegionSources} from "../services/terrain-regions.mjs";
 import {phaseEndRecoveryControls,phaseEndInProgress} from "../services/debris-production.mjs";
 import {phaseStatusContext,phaseStatusSignature} from "./phase-status.mjs";
 import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
@@ -107,6 +107,8 @@ import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
 import {RACING_BODY_NAMES,RACING_SOURCE,isRacingBody} from "../rules/vehicles.mjs";
 import {GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FUEL_TANK_NAMES,GAS_SOURCE,engineModSource,gasEngineSize,isGasEngine} from "../rules/gasoline.mjs";
 import {RACING_SOURCE as PIT_SOURCE,pitView} from "../rules/racing.mjs";
+import {raceView,raceLineChoices} from "../services/race-laps.mjs";
+import {encounterSceneId} from "../services/encounter-scene.mjs";
 import {overdriveEngaged,overdriveFitted,overdriveLimits,overdriveSlowing,overdriveSlowingDue} from "../rules/overdrive.mjs";
 import {BOOST_REFILL,boostBottleItem,bottleSpent,boostPhase,boostTurnsLeft,directionLimit,fullBottles} from "../rules/engine-boost.mjs";
 import {ownLimits} from "../services/engine-boost.mjs";
@@ -381,6 +383,7 @@ function recordSheet(Base) {
         reconcileObstaclePutDown: function(event,target) {return this._command("reconcileObstaclePutDown",{entryId:target.dataset.entryId});},
         standUp: function() {return this._command("standUp");},
         climbDitch: function() {return this._command("climbDitch");},
+        climb: function(event,target) {return this._command("climb",{direction:target.dataset.direction});},
         personalCover: function() {return this._command("personalCover",{cover:this._input("personalCover")});},
         meleeAttack: function() {return this._command("meleeAttack",{targetUuid:game.user.targets.first()?.document.uuid,mode:this._input("meleeMode"),itemId:this._input("meleeWeapon"),...(this._input("meleeTarget")==="tire"?{tire:this._input("meleeTire",true)-1}:{}),modifier:this._input("meleeModifier",true),objectAvailable:this.element.querySelector('[data-input="meleeObjectAvailable"]')?.checked});},
         setupPersonal: function() {return this._command("setupPersonal",{preset:this._input("personalPreset"),initialMode:this._input("personalInitialMode"),grenadeDelay:this._input("grenadeDelay",true),impactFuse:this.element.querySelector('[data-input="grenadeImpactFuse"]')?.checked});},
@@ -407,6 +410,8 @@ function recordSheet(Base) {
         cleanPersonalVision: function(event,target) {return this._command("cleanPersonalVision",{itemId:target.dataset.itemId,note:this._input("personalFaceCleanReason")});},
         setBuildingScenario: function() {return this._command("setBuildingScenario",{enabled:this._checked("buildingScenario")});},
         setFiringWeather: function() {return this._command("setFiringWeather",{weather:this._input("firingWeather")});},
+        startRace: function() {return this._command("startRace",{regionId:this._input("raceLine"),laps:this._input("raceLaps",true),heading:this._input("raceHeading",true)});},
+        endRace: function() {return this._command("endRace",{});},
         setNightCombat: function() {return this._command("setNightCombat",{enabled:this.element.querySelector('[data-input="nightCombat"]').checked});},
         acknowledgeReconciliation: function(event,target) {return this._command("acknowledgeReconciliation",{id:target.dataset.note});},
         discardPendingHit: function(event,target) {return this._command("discardPendingHit",{key:target.dataset.key});},
@@ -992,7 +997,7 @@ function recordSheet(Base) {
       let token=null;
       try{const uuid=this._tokenUuid();token=uuid?foundry.utils.fromUuidSync(uuid):null;}catch{token=null;}
       let view={options:[],available:false,status:"Choose your counter on this scene to list its fixed obstacles."};
-      if(token?.parent)try{view=fixedObstacleChoices(terrainRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Fixed obstacles could not be read: ${error.message}`};}
+      if(token?.parent)try{view=fixedObstacleChoices(collisionRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Fixed obstacles could not be read: ${error.message}`};}
       const notes=["Head-on: the obstacle's damage modifier (DM) is the one set on its Region, 1 unless the GM set another; it sets the vehicle's Temporary Speed if the obstacle is destroyed.",`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`];
       if((view.options??[]).some(option=>option.unbreakable))notes.push("Crash barrier: it never breaks, so no DM is used; the vehicle takes half its crash damage.");
       if(this.document?.system?.speed===0)notes.push(STATIONARY_VEHICLE);
@@ -1020,7 +1025,7 @@ function recordSheet(Base) {
       let token=null;
       try{const uuid=this._tokenUuid();token=uuid?foundry.utils.fromUuidSync(uuid):null;}catch{token=null;}
       let view={options:[],available:false,status:"Choose your counter on this scene to list its rubble."};
-      if(token?.parent)try{view=rubbleChoices(terrainRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Rubble could not be read: ${error.message}`};}
+      if(token?.parent)try{view=rubbleChoices(collisionRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Rubble could not be read: ${error.message}`};}
       const notes=["Vehicles cannot enter rubble: forced movement stops at its edge. The rubble never breaks, so the vehicle takes all the ram damage it gives; a Head-On stops it.",`Sideswipe: ${RUBBLE_SIDESWIPE_SIDE}`];
       if(this.document?.system?.speed===0)notes.push(STATIONARY_RUBBLE);
       if(ramplateAtContact(this.document?.items?.contents??[],"front"))notes.push(`Front impact: ${RAMPLATE_NOT_AUTOMATED}`);
@@ -1966,6 +1971,8 @@ function recordSheet(Base) {
             feeds:feeds.map((feed,index)=>({value:feed.id,label:`${index?`Extra ${index}`:"Built-in"} (${feed.ammunition.value}/${feed.ammunition.max})`,selected:feed.id===(item.system.selectedMagazine??"")}))};
         }) ?? [],document.items?.contents??[],{inspector}),
         weaponsConcealed:vehicle&&weaponsConcealed(document.items?.contents,{inspector}),
+        // A race's line and lap count (issue #28): the GM starts one where the world allows Dueltrack.
+        race:raceView(state,document.uuid),raceSetup:game.user.isGM&&state.active&&!state.race&&worldPublications().has(PIT_SOURCE.publication)?{lines:raceLineChoices(game.scenes?.get?.(encounterSceneId(state))??canvas.scene)}:null,
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,buildingScenario:state.buildingScenario===true,firingWeatherChoices:Object.entries(FIRING_WEATHER).map(([value,label])=>({value,label,selected:value===(state.firingWeather??"clear")})),personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         // A stopped hit's reason is read from the GM-only hit store (shown on the GM's sheet only).
         reconcileNotes:game.user.isGM&&Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],
@@ -2016,7 +2023,7 @@ function recordSheet(Base) {
         phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${document.type==="driver"?pedestrianAllowance(document.system,state):movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
         spent:active?(document.type==="driver"?pedestrianSpent(document.system,state):document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0):0,
         pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,spinning:vehicle&&document.system.turnState.crash?.kind==="spin"&&document.system.turnState.crash.started===true,
-        airborne:vehicle?airborneSummary(document.system.turnState.airborne):null,
+        airborne:vehicle?airborneSummary(document.system.turnState.airborne,document.system.speed):null,
         falling:vehicle?fallingSummary(document.system.turnState.falling):null,
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,
         maneuverCommandHelp:vehicle&&this._rulesSupported!==false?maneuverCommandContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,state,gm:game.user.isGM}):null,

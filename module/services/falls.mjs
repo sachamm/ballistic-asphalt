@@ -47,7 +47,7 @@ export function planFallImpact(actor,payload,state) {
   const record=readFalling(recordOf(actor));
   if(!record)throw new Error("No fall is recorded for this vehicle; record the fall when it leaves support.");
   if(payload.fall!==undefined&&payload.fall!==null&&payload.fall!==record.id)throw new Error("This impact request is for a fall that has already been resolved or replaced; refresh the sheet.");
-  if(!fallImpactDue(record,state))throw new Error(`The vehicle is still falling: it lands in turn ${record.landing.turn}, phase ${record.landing.phase}, and the impact is resolved from turn ${record.impactAt.turn}, phase ${record.impactAt.phase}.`);
+  if(!fallImpactDue(record,state,actor.system.speed))throw new Error(`The vehicle is still falling: it lands in turn ${record.landing.turn}, phase ${record.landing.phase}, and the impact is resolved from turn ${record.impactAt.turn}, phase ${record.impactAt.phase}.`);
   return record;
 }
 
@@ -133,6 +133,8 @@ export async function resolveFallImpact(actor,payload,state,deps) {
     after=kept?.after??{};
     lines=[`${actor.name}: this fall's impact was already queued; only its record remains to be cleared${Object.keys(after).length?`, with the landing as rolled (${kept.lines.slice(1).join("; ")})`:""}`];
   }
-  await writeFalling(actor,null,`${lines.join("; ")}. The fall record could not be removed${Object.keys(after).length?" and the landing was not applied":""}; resolve the impact again (its damage is not queued twice)`,after);
+  // `landed(record)`: what else is written as it lands (the edges still under it), with the same write.
+  const also={...after,...(deps.landed?.(record)??{})};
+  await writeFalling(actor,null,`${lines.join("; ")}. The fall record could not be removed${Object.keys(also).length?" and the landing was not applied":""}; resolve the impact again (its damage is not queued twice)`,also);
   return `${lines.join("; ")}.`;
 }

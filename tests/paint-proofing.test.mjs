@@ -117,3 +117,48 @@ test("in play the six-point armor's paint-proof helmet stays clean, where the pl
     assert.equal(armor.system.painted===true,coated,preset);
   }
 });
+
+// Sacha, 2026-12-25: the paint-proofing also keeps off the paint of a paint grenade.
+// A grenadier beside the road throws an impact-fused paint grenade onto the square ahead of a car.
+async function grenadeAhead(parts=[]) {
+  allow();
+  const p=driver("Pilot"),g=driver("Grenadier"),a=vehicle("A",p);
+  g.system.campaign={funds:100,log:[]};g.system.pedestrian={pace:"stationary"};
+  game.actors.push(p,g,a);const t=token(a,0,400,0);token(g,25,275,0);canvas.scene=scene;
+  for(const preset of parts)await command("preset",a,{preset});
+  await command("build",a);await command("buyPersonal",g,{preset:"paintGrenade",impactFuse:true});const grenade=g.items.at(-1);
+  await command("start");
+  assert.match(String(await command("throwGrenade",g,{itemId:grenade.id,x:0.5,y:3.25})),/placed without a landing roll/);
+  assert.equal(scene.drawings.at(-1).flags["ballistic-asphalt"].hazard.kind,"paint");
+  a.system.speed=10;
+  return {a,go:()=>command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1})};
+}
+
+test("in play a paint grenade's paint coats a car without the windshield and does nothing to one with it",async()=>{
+  const bare=await grenadeAhead();
+  assert.match(String(await bare.go()),/paint coating recorded/);
+  assert.equal(bare.a.system.turnState.paintedUntil,4);
+  resetGameplay();
+  const proof=await grenadeAhead(["paintWindshield"]),report=String(await proof.go());
+  assert.match(report,/paint-proof windshield; the paint cloud does nothing/);assert.doesNotMatch(report,/coating recorded/);
+  assert.equal(proof.a.system.turnState.paintedUntil??0,0);
+});
+
+test("in play a paint-proof mask stays clean in a paint grenade's paint, where a plain one is coated",async()=>{
+  for(const [preset,coated] of [["gasMask",true],["gasMaskPaintProof",false]]) {
+    resetGameplay();allow();
+    const p=driver("Paint walker"),g=driver("Grenadier");p.system.pedestrian={pace:"run"};
+    g.system.campaign={funds:100,log:[]};g.system.pedestrian={pace:"stationary"};
+    game.actors.push(p,g);token(p,0,400,0);token(g,75,400,0);canvas.scene=scene;
+    await command("setupPersonal",p,{preset});const mask=p.items.at(-1);await command("wearPersonalVision",p,{itemId:mask.id,mode:"worn"});
+    await command("buyPersonal",g,{preset:"paintGrenade",impactFuse:true});const grenade=g.items.at(-1);
+    // The walker stands still this phase, the grenade is placed, and the walker steps in next phase.
+    await command("start");await command("finishPedestrianMove",p);
+    assert.match(String(await command("throwGrenade",g,{itemId:grenade.id,x:1,y:4.5})),/placed without a landing roll/);
+    assert.notEqual(mask.system.painted,true,`${preset}: clean before stepping in`);
+    await command("next");
+    const report=String(await command("movePedestrian",p,{dx:1,dy:0}));
+    assert.match(report,coated?/paint recorded on worn face equipment/:/paint-proof face equipment; the paint does nothing/);
+    assert.equal(mask.system.painted===true,coated,preset);
+  }
+});

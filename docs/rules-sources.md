@@ -1413,8 +1413,8 @@ for a vehicle that is pushed or slides into it. Sacha decided on 2026-12-23
 - **Planned moves are refused.** A move the driver chooses (straight, maneuver
   or the first stage of a special maneuver) whose path would enter a rubble
   Region is refused before anything is written, and the refusal names the
-  rubble. A counter in flight passes over rubble, and the GM resolves its
-  landing. The check is `rubbleEntered` (`module/rules/rubble-vehicles.mjs`),
+  rubble. A counter in a jump flight is not refused: rubble at its height is
+  reported for the GM (see "Hitting things while falling or jumping"). The check is `rubbleEntered` (`module/rules/rubble-vehicles.mjs`),
   called from `planVehicleMove`. A counter that starts in rubble, because the
   GM placed it there, may drive out of it but may not stay in it.
 - **Forced moves are never refused.** Crash movement (skids, fishtails, spins
@@ -1423,8 +1423,8 @@ for a vehicle that is pushed or slides into it. Sacha decided on 2026-12-23
   saved against the rubble's edge, and the report asks the GM to resolve the
   collision (`rubbleStop`, used by `resolveCrash` and `continueSpecial`). Since
   no forced move is ever refused, a vehicle can never be stuck with movement
-  it is not allowed to make. A vault passes over ground counters, as it does
-  for other vehicles, so the GM adjudicates a vault into rubble.
+  it is not allowed to make. A vault is not cut at rubble. Rubble at its height is reported for the GM,
+  as other solid things are (see "Hitting things while falling or jumping").
   The cut is at the first real entry, so a counter saved half a pixel into
   the edge, or one leaving one arm of a rubble Region, still moves until it
   meets the rubble. A counter that starts in rubble and would stay in it (the
@@ -1486,7 +1486,7 @@ The coordinator's readings (not Sacha's), as built:
 
 My choices: a curb is "crossed" when the counter enters its Region, as for an
 obstacle, so the GM draws it as a narrow strip along its line. A curb under the
-counter as a move begins counts as already met. A counter in flight passes
+counter as a move begins counts as already met. A counter in the air passes
 over it. Like any hazard met in a move, it uses the surface under the car
 where it happens.
 
@@ -1834,17 +1834,142 @@ Implementation policies (not settled source contracts):
 - A special maneuver under way when the vehicle drops is kept and waits for the
   landing. The GM waives the movement it cannot make.
 
-Open, for Sacha:
-- Road fields, terrain and other counters under a falling vehicle still affect
-  it as if it were on the ground. A jump flight touches no ground.
-- A vehicle that lands with its rear still behind the edge can go over that
-  edge again when it next moves. The page does not say where such a vehicle's
-  counter stands after it lands.
+All three questions this left open were ruled by Sacha on December 25, 2026; see
+"Hitting things while falling or jumping" below.
 
 Code: `offGround` in `module/rules/airborne.mjs`, `requireFallMovement` and
 `requireStillFalling` in `module/rules/falls.mjs`. Tests:
 `tests/falling-controls.test.mjs`, which presses the sheet's own buttons as the
 vehicle's owner.
+
+### Hitting things while falling or jumping, December 25, 2026
+
+Issue #37. **Sacha's ruling, December 25, 2026:** "a falling or jumping vehicle
+should hit things on the way down if they intersect with the fall/jump". This
+replaces the earlier rule that a vehicle in the air passes over everything.
+
+**Heights used.**
+- *A falling vehicle.* Classic 2014, p. 16, gives how long each fall takes. A
+  vehicle that has fallen for some phases is as far down as the tallest fall
+  the table finishes in that time, and it moves evenly between phases. A 1"
+  fall is 15 ft up at the start, 11.25 ft after two phases, 7.5 after three,
+  3.75 after four and down after five (`fallHeightFeet`).
+- *What it can hit.* A vehicle is 3 ft high and a person on foot 5 ft: the
+  heights Sacha confirmed for lines of fire (#225). A wall, fixed obstacle,
+  crash barrier or rubble is as high as its Region's saved elevation range.
+  **Sacha's ruling, December 25, 2026, pending separate work:** vehicles are
+  to use the Catalog From Hell's heights by body everywhere, lines of fire
+  included. That is not built here. Every vehicle's height in these rules is
+  read through `vehicleHeightFeet` (`module/rules/cloud-lines.mjs`), which
+  returns 3 ft for now, so that work can set the values in one place.
+- *Where the ground is.* A counter saved at the same elevation as the falling
+  one stands on the ground below the drop, because many scenes save no
+  elevations. Counters saved at different elevations are compared by those.
+- *A vault.* Page 18 gives only the 1 to 6 inches it flies. **Sacha's ruling,
+  December 25, 2026:** it follows the arc of a 45 degree launch, so its height
+  in inches is the distance flown times (1 − distance flown ÷ whole distance).
+  A 2" vault peaks at 7.5 ft (`vaultHeightFeet`).
+- *A jump.* Pages 15–16 give only its distance. **Sacha's ruling of December
+  25, 2026, as read by the coordinator; the arc is pending Sacha's correction
+  if wrong:** Classic stays the default and keeps its distances, with the arc
+  of the ramp's angle for height. Asked to choose, Sacha said "make it an
+  optional rule set", which the coordinator reads as: the Catalog From Hell's
+  jumping and falling become an optional rule set (separate work, not built
+  here). The height in feet is the distance flown times (1 − distance flown ÷
+  whole distance) times the tangent of the ramp angle. A 4" jump from a 30
+  degree ramp peaks at 8.7 ft (`jumpHeightFeet`). It is measured from the
+  ground the jump left, which is taken to be the ground it lands on.
+
+**What happens.**
+- A falling, jumping or vaulting vehicle hits a person on foot whose height it is at
+  when its counter reaches them, by the pedestrian collision rules. It does
+  the same to anyone under it when it lands, after a fall, a jump or a vault.
+- Another vehicle at its height stops the move with "resolve the collision
+  instead", as on the ground, and the GM resolves it with the collision
+  control. A vehicle on the ground passes under a falling or jumping one
+  until that one is down to its height. Landing on a vehicle is reported for the GM to
+  resolve the same way.
+- A wall, obstacle or rubble at its height is reported, and the GM places the
+  counter at contact and uses the collision tools. Whatever lies beyond it on
+  that move is reported and not applied.
+- What the path clears is not hit.
+- Driving over an edge Wall divides that move: up to the drop it is on the
+  ground, and from there it is falling from the edge's height.
+- A jump whose length a hit in the air has changed has no known height. Each
+  vehicle, person and solid Region its path then crosses is named once for
+  the GM, who decides what is hit.
+
+**After a hit in the air. Sacha's ruling, December 25, 2026:**
+- The vehicle goes on at the speed the collision leaves it and lands in the
+  same phase as before. A falling vehicle keeps its fall height and landing
+  damage. The fall record is not changed. No move is allowed from the landing
+  phase on (`requireStillFalling`).
+- A jumping vehicle covers less ground, in proportion to its new speed, and
+  one that was stopped comes down where it is. Nothing else changes a flying
+  vehicle's speed, so a speed other than the one last counted means a hit.
+  The distance left is then scaled, and the next move or the landing saves it
+  in the flight record as `reach` and `reachSpeed` (`flightAtSpeed`).
+  Flights saved before this change have neither field and read as before.
+
+**The ground. Coordinator's reading, stated to Sacha:** things that act only on
+contact with the ground do nothing until the vehicle is at their height,
+normally when it lands. So while a vehicle falls, mines, spikes, oil, ice,
+debris, water, curbs, ditches, the road surface, drowning and phase-end road
+effects are all skipped, and control rolls ignore the road under it. When the
+impact is resolved the ground under the counter is a fresh contact, as after a
+jump. A vehicle that does not land on its wheels gets the people under it
+hit, and the road fields and terrain under it named for the GM.
+
+**Landing across the edge. Sacha's ruling, December 25, 2026:** a vehicle
+that lands with part of it still over the edge it fell from stays where it
+landed, and that edge is ignored until the vehicle has driven clear of it.
+The landing saves those Walls' ids in `turnState.edgesBehind`, in the same
+write that removes the fall record. A move that ends with no part of the
+counter across such an edge removes it from the list.
+
+**A bootlegger or sideways stop under way at the drop. Sacha's ruling,
+December 25, 2026:** it stays as built. The maneuver is kept and does nothing
+while the vehicle falls. The drop's report and the refusal both tell the GM
+to waive the movement it cannot make and to decide how the maneuver ends
+after the landing.
+
+Our readings, for Sacha to confirm or change:
+1. A vehicle that comes down on a person has no face that met them first. It
+   rams them with the face that leads, a T-bone at its own speed. A falling
+   vehicle that lost control still makes the D3 hazard check; a rolling or
+   vaulting one does not.
+2. A vaulting vehicle is treated as 3 ft high however it is turned.
+3. The landing after a jump cut short still uses the takeoff speed and the
+   full jump's hazard, as the landing rule already reads them from the record.
+4. A vault that hits something goes on at the speed it was left with. Whether
+   its remaining inches are cut short is not ruled, so the GM is told to
+   decide.
+5. If a hit speeds a jumping vehicle up, the distance left grows in the same
+   proportion.
+
+Left to the GM, with a message: every crossing on the path of a jump that a
+hit in the air has changed; a solid
+Region with no saved bottom or top elevation, whose height is unknown; a person in
+cover; a drop the edge rules already leave to the GM (corners the rules do
+not name together, or edges of different heights); a vault saved before its
+inches were kept.
+
+A vehicle that comes straight down, with no move in its last phases, is
+checked at the landing against what is under it over the descent since its
+last move in the air. That move saves the height it ended at in
+`turnState.fallSwept`; with none saved, the whole drop is checked.
+
+A vehicle a hit in the air left at another speed may be due to move before
+the impact phase worked out when the fall began. It does not move from its
+landing phase on, so its impact can be resolved from the landing phase.
+
+Existing worlds need no migration. Saved falls and flights are read as before.
+
+Code: `module/rules/fall-contact.mjs`; `fallContacts`, `fallLanding`,
+`crossingNotes` and `aloftNote` in `module/services/gameplay.mjs`;
+`flightAtSpeed` in `module/rules/airborne.mjs`; `edgesBehind` in
+`module/services/edges.mjs`. Tests: `tests/fall-contact.test.mjs`, with moves
+pressed on the sheet as the vehicle's owner.
 
 ### Ramp markers, December 22, 2026
 
@@ -2070,9 +2195,11 @@ constant already applies it to jumps.
     as started for the phase, and the command then reports that position for
     the GM to reconcile. Like every flight move, it touches no ground.
 - Landing progress is accepted only after the whole jump distance is flown.
-- Contact is symmetric. A counter in flight passes over ground counters, and
-  grounded movement, special-maneuver continuation and crash movement pass
-  under a counter in flight until it lands. Line-of-fire obstruction is
+- Contact is symmetric and goes by height since December 25, 2026 (see
+  "Hitting things while falling or jumping"). A counter in a jump flight is
+  stopped by a ground counter its arc brings it down to, and passes over one
+  it clears. Grounded movement, special-maneuver continuation and crash
+  movement pass under a counter in flight while it is above them. Line-of-fire obstruction is
   unchanged in both directions. The GM collision command is unchanged.
 - Only the counter that took off is in flight. The vehicle's other counters
   stay grounded, keep blocking, and are refused flight-restricted actions
@@ -2122,12 +2249,14 @@ Implementation policies (not settled source contracts):
   deceleration waits until after the landing. The flight therefore keeps its
   takeoff speed across a turn end. Turn-start off-road wear is also skipped
   while the vehicle is in flight, because its tires are off the ground.
-- Flight moves pass over other counters on the path. The GM uses the
-  collision tools for a landing on another counter.
+- Since December 25, 2026 a flight move is stopped by a counter at its height
+  on the path and passes over one it clears (see "Hitting things while falling
+  or jumping"). A landing on another counter is reported for the collision
+  tools.
 
-Known gaps, left for GM adjudication: a collision that
-changes the speed of a vehicle in flight is not specially handled; at 0 mph
-the flight cannot be completed by movement. Jumps that end
+Known gaps, left for GM adjudication: after a collision changes the speed of
+a vehicle in flight its distance is rescaled (December 25, 2026), but its
+height is then unknown, so what it crosses is named for the GM. Jumps that end
 without ground are still the GM's: a fall cannot be recorded while the flight
 record exists, so jump-then-fall is not wired. Landing without a
 recorded takeoff keeps the PR #103 shortcut, using the sheet angle and the
@@ -5884,11 +6013,57 @@ stored on the map.
   hold no grade, so until the GM sets one the GM makes the roll.
 
 Page 40 doesn't give a climbing duration, height per check or the result of a
-failed climb, so the check reports only success or failure. Sacha chose on
-December 25, 2026 to add a house rule for those; it is proposed and not built.
-Until then, moving the counter, timing and any fall injury stay with the GM
-(see "Explicit GM personal-fall amount").
+failed climb. This plain check still reports only success or failure and moves
+nobody. In an encounter, the house rule below decides the rest.
 `tests/climbing-check.test.mjs` drives the command path.
+
+### Climbing in an encounter (house rule; issue #15)
+
+**Sacha's house rule, December 25, 2026.**
+1. *One check a turn.* A success climbs one square of height, 3.75 ft. The check is the climber's whole move and firing
+   action for the turn. Climbing down works the same way. The map maker sets the height on the map beside the grade.
+2. *Failure* is no progress. The climber falls only on a miss by 5 or more, or a natural 2.
+3. *A fall* is from the height reached, and the climber lands prone. The damage is that of jumping from a moving vehicle
+   (p. 45) at the speed of landing. Body armor doesn't help and impact armor halves it.
+
+| Height fallen | Damage |
+|---|---|
+| 3.75 ft | none |
+| 7.5 or 11.25 ft | 1d-4 |
+| 15 ft | 1d-2 |
+| 30 ft | 1d |
+
+The landing speed is the one used for falling vehicles, by the fall table's row for that height. The jumping rule then
+counts 10 mph less.
+
+**Example.** A climber with Climbing +2 goes up a 15 ft building graded −3, so needs 8 or more on the dice. A 9, an 8 and
+a 10 take them 11.25 ft up in three turns. A 3 then misses by 5: they fall 11.25 ft and roll 1d-4.
+
+This covers climbing falls only. Falling damage to people in general is still open (see "Explicit GM personal-fall
+amount").
+
+**Our readings, for Sacha to confirm or change.**
+- *The last climb* is shorter when the height isn't a multiple of 3.75 ft.
+- *Starting.* The climber stands, not sprinting, resting, carrying an obstacle or on stairs, and hasn't moved or fired
+  this turn. A failure on the ground is never a fall.
+- *Part of the way up* they can't step, drop prone, board a vehicle or handle an obstacle. They may still fire in a turn
+  without a check.
+- *At the top* they may step about on what they climbed, and onto anything climbable of the same height that joins it.
+  Water, ditches and rubble on the ground don't affect those steps. Leaving it means climbing down. This is how a fence is crossed:
+  up, a step across, and down.
+- *Others.* Nobody runs into a climber from the ground, and a vehicle's path past one is reported for the GM instead of
+  being applied. Range, blasts, fire and smoke ignore the height.
+- *Knocked out.* Someone who passes out up there stays where they are until the GM decides. The GM's **Put on the ground**
+  takes any climber down without a roll or damage.
+- *Between encounters* no height is kept.
+- *No height on the map* refuses the climb before any roll. A Region saved with only a grade keeps working for the plain
+  check.
+
+**How it is saved.** The dice are rolled first and everything is read again. One write saves the height, the turn's
+movement and firing action, and any fall. The injury is queued in one save of the encounter, so it can't apply twice; if
+that save fails, the report tells the GM the amount to record.
+
+Pure rules: `module/rules/climbing.mjs`. Service: `module/services/climbing.mjs`. Tests: `tests/climbing.test.mjs`.
 
 ## Contests of skill
 
@@ -9158,9 +9333,9 @@ update of the character's campaign record with its ledger entry.
 88. *"The Driver skill" is Driving*, for a cycle's rider too.
 
 **Limits.**
-- Race starts, laps and the finishing order are the GM's to run: a rolling
-  start is set with each vehicle's speed, and no lap is counted by the
-  system. The page's faster ways to play a long race (a second, ten seconds
+- Race starts are the GM's to run: a rolling start is set with each
+  vehicle's speed. Laps and the finishing order were added later; see "Race
+  laps over a start/finish line". The page's faster ways to play a long race (a second, ten seconds
   or a lap at a time) are not built.
 - Repairs in the pit are not built; the page leaves their time to the
   referee. An electric vehicle takes tires only.
@@ -9626,7 +9801,53 @@ Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
   jobs and the failed-job rule for a single engine change).
 - **Readings from 138 on are not covered** and stay in use but unconfirmed.
 - **Race starts and laps.** The earlier answer left them to the GM. Sacha now asks for a simple way to automate
-  them; the design is to be agreed before it is built.
+  them; see "Race laps over a start/finish line" below.
+
+## Race laps over a start/finish line, December 25, 2026 (Issue #28)
+
+**Source.** Sacha's ruling of December 25, 2026: find a simple way to automate race starts and laps. Dueltrack
+(1986) pp. 28-30 describes the rolling and standing starts and leaves the counting to the referee, so the
+bookkeeping here is our own. The controls show where the world's GM allows Dueltrack.
+
+**What the GM does.** Draws a Region across the track. In an encounter, on a sheet, picks that Region, the number
+of laps and the racing direction over the line (degrees: 0 up the scene, 90 right), and presses Start race. End race
+clears it and reports the order. Every vehicle counter on the scene is entered where it stands when the race
+starts, and a second race cannot be started over one that is running.
+
+**What the system does.** The line is the straight line through the middle of the Region, square to the racing
+direction. At each phase end the straight path from where a vehicle counter stood to where it stands is tested: if
+it meets that line inside the Region, the vehicle has crossed. A crossing in the racing direction adds one and a
+crossing against it takes one off. A vehicle's first crossing starts its first lap, each later one completes a lap,
+and the one that completes the last lap records its place. The phase report says so, and every sheet shows the
+order.
+
+**How it is saved.** One record in the encounter, `race`: the scene, the Region, the direction, the lap total,
+the Region's outline as read at the start, and a list of entries keyed by vehicle UUID (last position, crossings,
+place, and the turn and phase it finished). Nothing is saved on vehicles. The count changes only the encounter, in
+the same save as the phase, so a phase end that is run again counts nothing twice. A new encounter starts without a
+race. Saved worlds need no migration.
+
+**What stays with the GM.** Grid places, a rolling start's speeds, who may enter (every vehicle counter on the
+scene is counted), flags, penalties and disqualification, and paying the result with the race award. Vehicles that
+finish in the same phase are reported as level for the GM to separate.
+
+**Readings recorded for Sacha.**
+
+151. *A vehicle's first crossing starts its first lap.* It fits the rolling start, where the pack comes up to the
+     line. For cars staggered around the track, the GM allows for where each began.
+152. *Crossings are looked for once a phase, along the straight path between a counter's two positions.* The
+     Region need only be as wide as the track: however far a counter moves in a phase, its path meets the line. A
+     counter that curves around the end of the Region within one phase is not seen.
+153. *The line's outline is read when the race starts.* Changing the Region afterwards changes nothing until the
+     race is started again.
+154. *Vehicles finishing in the same phase share a place, and the next finisher takes the place after them* (two
+     level in 1st, then 3rd).
+
+**Limits.** The page's faster ways to play a long race (a second, ten seconds or a lap at a time) are not built.
+The GM cannot yet correct a vehicle's lap count by hand. No live Foundry check was possible; steps are on #186.
+
+Rules: `module/rules/race-laps.mjs`. Service: `module/services/race-laps.mjs`. Tests:
+`tests/race-laps.test.mjs`.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
@@ -11534,10 +11755,17 @@ costs $100; it is entered as three items for people, each $100 dearer than the p
 
 - A vehicle with the windshield that touches a paint cloud is not coated, and glow paint does not mark it.
 - Paint-proof face equipment is not coated when its wearer is in a paint cloud.
+- The paint a paint grenade leaves is a paint cloud like any other, so both are proof against it too.
 
-**Decisions, for Sacha to confirm.**
-- Only clouds are stopped. A paint bag from the paint launcher still coats the vehicle, as do oil and foam: the page
-  names paint clouds.
+**Ruled by Sacha, 2026-12-25.** Asked whether the windshield stops clouds only, in Sacha's words: "paint-proof
+includes paint grenades otherwise yes". So:
+- The paint-proofing keeps off a paint grenade's paint as well as a paint cloud's, on the windshield and on treated
+  face equipment alike. This needed no change to the rule: a paint grenade, thrown or launched, lays a paint cloud
+  where it lands, and that cloud was already stopped. A test now holds it in place.
+- Otherwise only clouds are stopped. A paint bag from the paint launcher that hits the vehicle still coats it, as
+  do oil and foam.
+
+**Decisions.**
 - The paint field a paint launcher lays on a ground square counts as a paint cloud, as it does everywhere else in the
   system.
 - A paint cloud still hides a target behind it. The windshield keeps paint off; it does not let anyone see through
@@ -11676,7 +11904,7 @@ square of a participating person on foot, on the same level:
 **Sacha's ruling, December 25, 2026:** the spikes' double damage covers only the spike die, doubled after the
 vehicle's damage modifier.
 
-**Our readings, for Sacha to confirm or change.**
+**Our readings, all seven confirmed by Sacha on December 25, 2026.**
 1. *Type.* A person has no front or side. A vehicle face within 45 degrees of the direction of travel rams them: a
    T-bone, at the vehicle's own speed. Any other face brushes them: a sideswipe, at a quarter of it. The person's own
    pace is not counted.
@@ -11689,10 +11917,13 @@ vehicle's damage modifier.
 6. *Bootlegger.* Page 18 rates a car in one at 15 mph with its leading side as its front, so it hits at 15 mph.
 7. *A sideways stop* hits at the speed it has left where it struck. A skid hits at the speed it began with.
 
-A vehicle in flight or falling passes over people.
+**Sacha's ruling, December 25, 2026 (#37):** a falling or jumping vehicle hits people on the way down if its fall or
+jump meets them. A falling or vaulting vehicle hits those whose height it is at, and any vehicle hits those it lands
+on. People a jump's path crosses are named for the GM until the height of a jump is ruled. See "Hitting things while
+falling or jumping".
 
 **Left to the GM, with a message.** A person in cover; a person already under the counter when the move begins; a
-person a vehicle lands on after a jump or vault; anyone past the point where control was lost. The GM's vehicle
+person a jump's path crosses; anyone past the point where control was lost. The GM's vehicle
 collision control now takes a person on foot as its target and resolves the same hit. The GM also moves the person's
 counter clear, since the page doesn't say where they end up. A dead person is not hit.
 

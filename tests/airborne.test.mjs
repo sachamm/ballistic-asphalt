@@ -93,11 +93,17 @@ test("the sheet summarizes flight progress, completion and unreadable records",(
   assert.match(airborneSummary({kind:"jump"}),/unsupported/);
 });
 
-test("a vehicle in flight passes over ground counters on its path",()=>{
-  const airborne=jumpTakeoff({speed:40,angle:30,at:{turn:1,phase:1}});
-  const parked={...moveSnapshot({airborne}),obstacles:[{name:"Parked car",pose:{x:5,y:4.25,rotation:0},length:1,width:0.5}]};
-  assert.equal(planVehicleMove(parked,{kind:"straight",distance:1}).airborne.flownInches,1);
-  assert.throws(()=>planVehicleMove({...parked,local:{spent:0,maneuvered:false}},{kind:"straight",distance:1}),/contacts Parked car/);
+test("a vehicle in flight passes over ground counters its arc clears, and meets one at its height",()=>{
+  // A 2" jump from a 30 degree ramp is over 3 ft up from 1/2" to 1 1/2" along (#37; Sacha's ruling of 2026-12-25).
+  const airborne=jumpTakeoff({speed:40,angle:30,at:{turn:1,phase:1}}),obstacles=[{name:"Parked car",pose:{x:5,y:3.6,rotation:0},length:1,width:0.5}];
+  const over={...moveSnapshot({airborne:{...airborne,flownInches:0.5}}),obstacles};
+  assert.equal(planVehicleMove(over,{kind:"straight",distance:0.75}).airborne.flownInches,1.25);
+  // Coming down onto it, and just off the ramp, it is at the car's height.
+  assert.throws(()=>planVehicleMove({...moveSnapshot({airborne:{...airborne,flownInches:1.25}}),obstacles:[{...obstacles[0],pose:{x:5,y:4,rotation:0}}]},{kind:"straight",distance:0.75}),/contacts Parked car/);
+  assert.throws(()=>planVehicleMove({...moveSnapshot({airborne}),obstacles},{kind:"straight",distance:1}),/contacts Parked car/);
+  // After a hit in the air has changed the jump's length its height is not known: it passes over, for the GM.
+  assert.equal(planVehicleMove({...moveSnapshot({airborne:{...airborne,reach:1.5,reachSpeed:40}}),obstacles},{kind:"straight",distance:1}).airborne.flownInches,1);
+  assert.throws(()=>planVehicleMove({...over,local:{spent:0,maneuvered:false}},{kind:"straight",distance:1}),/contacts Parked car/);
 });
 
 test("the shortest launchable flights round-trip through the saved record",()=>{

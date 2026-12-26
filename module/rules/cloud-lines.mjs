@@ -12,6 +12,15 @@ import {finite} from "./validation.mjs";
 export const CLOUD_DEPTH_FT=10;
 export const BODY_HEIGHT_FT=3;
 export const RAISED_HEIGHT_FT=5;
+// How high a vehicle stands above the ground under it, and a person on foot. Every vehicle's height is read here, so
+// heights by body can be set in this one place (Sacha's ruling of 2026-12-25 chose the Catalog From Hell's heights by
+// body, lines of fire included; that work is separate and pending, and until it lands every vehicle is 3 ft).
+// `vehicle`: an actor, or anything with system.design.body; unused for now.
+export function vehicleHeightFeet(vehicle=null) {
+  void vehicle;
+  return BODY_HEIGHT_FT;
+}
+export const personHeightFeet=()=>RAISED_HEIGHT_FT;
 
 // The height of a firing weapon above its counter: a pedestrian's or a turret's 5 ft, a body mount's 3 ft.
 export function firingHeight({pedestrian=false,mount=""}={}) {

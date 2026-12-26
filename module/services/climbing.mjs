@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Climbing up or down in an encounter (house rule: Sacha, 2026-12-25; issue #15). Every die is rolled first and the
+// facts are read again. One write then saves the height, the turn's movement and firing action, and any fall. A fall's
+// injury is queued in one save of the encounter and applies as any queued hit does.
+import {pedestrianActionRefusal,pedestrianPhase,wholeTurnRefusal} from "../rules/pedestrians.mjs";
+import {climbFall,climbOutcome,climbRecord,climbText} from "../rules/climbing.mjs";
+import {climbingTask,climbGradeText,requireUsableSkill} from "../rules/characters.mjs";
+import {choice} from "../rules/validation.mjs";
+import {worldPublications} from "./publications.mjs";
+import {checkTerms} from "./characters.mjs";
+import {confirmedWrite} from "./evening-out.mjs";
+import {pendingHitKey,sameFacts} from "./component-hits.mjs";
+
+const replace=value=>new foundry.data.operators.ForcedReplacement(value);
+const facts=value=>JSON.parse(JSON.stringify(value??null)),same=(a,b)=>sameFacts(facts(a),facts(b));
+const GM_LANDS="The GM can put them on the ground.";
+
+// What the climb is on: the one under way, or, from the ground, the one thing to climb here.
+function climbTarget(up,direction,{reason,graded=[],here=[]}) {
+  if(up) {
+    const region=graded.find(entry=>entry.id===up.region);
+    if(!region?.climbFeet)throw new Error(`${up.name} can no longer be climbed from here. ${GM_LANDS}`);
+    if(direction==="up"&&up.height>=region.climbFeet)throw new Error(`Already at the top of ${region.name}.`);
+    return region;
+  }
+  if(direction==="down")throw new Error("This character is on the ground.");
+  if(reason)throw new Error(`${reason} The GM sets a climb grade and a height on the map.`);
+  const names=here.map(region=>region.name).join(", ");
+  if(new Set(here.map(region=>`${region.climb}:${region.climbFeet}`)).size>1)throw new Error(`The things to climb here have different grades or heights (${names}). Stand where only one is in reach.`);
+  if(!here[0].climbFeet)throw new Error(`${names} has no height. The GM sets one beside its climb grade on the map.`);
+  return here[0];
+}
+
+export async function climb(person,payload,state,user,{climbables,roll,rollReport,ensureHitStore,headStarted,saveEncounter,encounter,resolveQueueHead,clearHitRecords}) {
+  if(person?.type!=="driver"||!person.testUserPermission(user,"OWNER"))throw new Error("Own this character to climb.");
+  if(payload.phase!==pedestrianPhase(state))throw new Error("The phase has changed; refresh before acting.");
+  const direction=choice(payload.direction,["up","down","ground"],"climbing direction"),up=climbRecord(person.system.pedestrian,state);
+  const data=foundry.utils.deepClone(person.system.pedestrian??{});
+  const save=record=>person.update({"system.lastFired":record.lastFired,"system.pedestrian":replace(foundry.utils.deepClone(record.pedestrian))});
+  const now=()=>({lastFired:person.system.lastFired??"",pedestrian:person.system.pedestrian??{}});
+  const write=record=>confirmedWrite(()=>save(record),()=>same(now(),record));
+  if(direction==="ground") {
+    if(!user.isGM)throw new Error("Only the GM puts a climber on the ground.");
+    if(!up)throw new Error("This character is on the ground.");
+    if(!(await write({lastFired:person.system.lastFired??"",pedestrian:{...data,climb:null}})).saved)throw new Error(`${person.name}'s height could not be changed; try again.`);
+    return `${person.name}: put on the ground by the GM, from ${climbText(up)}.`;
+  }
+  const participant=Boolean(state.active&&state.participants.includes(person.uuid));
+  const refusal=pedestrianActionRefusal(person.system,"climb",state,{participant})??wholeTurnRefusal(person.system,state,"climbing","Climbing");
+  if(refusal)throw new Error(refusal);
+  const target=climbTarget(up,direction,climbables(person)),height=up?.height??0,top=target.climbFeet,task=climbingTask(target.climb);
+  requireUsableSkill(person.system,"climbing",worldPublications());
+  const read=()=>facts([now(),person.system.health,person.system.medical?.dead,person.system.personalEffects,person.system.onFoot,person.system.boarding,person.system.personalOperation,person.system.carriedObstacle,checkTerms(person,"climbing"),climbTarget(up,direction,climbables(person)),encounter()]);
+  const seen=read(),{level,adjustment}=checkTerms(person,"climbing");
+  const dice=await roll("2d6"),outcome=climbOutcome({direction,dice:dice.total,level,modifier:task.modifier+adjustment,height,top});
+  const fall=outcome.falls?climbFall(height):null,injury=fall?.formula?await roll(fall.formula):null,damage=Math.max(0,injury?.total??0);
+  let current;try{current=read();}catch{current=null;}
+  if(!same(current,seen))throw new Error("Something changed while this climb was rolled; nothing was applied. Try again.");
+  const turn=`${state.id}:${state.turn}`,before=facts(now());
+  const next={lastFired:turn,pedestrian:{...data,ditchClimb:null,movedPhase:pedestrianPhase(state),phase:pedestrianPhase(state),spent:0.25,movementTurn:turn,turnMoved:0.25,turnBudget:0.25,
+    climb:outcome.height>0?{encounter:state.id,region:target.id,name:target.name,height:outcome.height,top:Math.max(top,outcome.height)}:null,
+    ...(outcome.falls?{prone:true,pace:"stationary",standingUntil:null}:{})}};
+  const ended=outcome.falls?`falls ${height} ft and lands prone; ${injury?`${rollReport(fall.formula,injury)}: ${damage} damage`:"no injury from that height"}`
+    :outcome.result.success?outcome.height===0?"back on the ground":outcome.height===top&&direction==="up"?`at the top, ${top} ft up`:`now ${outcome.height} of ${top} ft up`
+    :height?`no progress, still ${height} of ${top} ft up`:"no progress, still on the ground";
+  const summary=`${person.name}, climbing ${direction} ${target.name} (${climbGradeText(target.climb)}): ${rollReport("2d6",dice)}, total ${outcome.result.total}, ${outcome.result.success?"success":"failure"}; ${ended}`;
+  if(!(await write(next)).saved) {
+    const back=same(now(),before)||(await write(before)).saved;
+    throw new Error(`${person.name}'s climb could not be saved; ${back?"nothing was applied. Try again.":"the GM checks their height and movement this turn."}`);
+  }
+  const rest="No further movement or firing this turn.";
+  if(!damage) {
+    state.movementStarted=true;await saveEncounter(state);
+    return `${summary}. ${rest}`;
+  }
+  const reports=[summary],id=foundry.utils.randomID(),hit={actorUuid:person.uuid,amount:damage,dice:[],collision:true,cause:"a fall while climbing",climbFall:id};
+  let saving=false,saved=false;
+  try {
+    await ensureHitStore();
+    // Ahead of the queue, unless its first hit has started: that hit's key must not change, so this waits for phase end.
+    const waits=headStarted(state,pendingHitKey);
+    if(waits)state.pending.push(hit);else state.pending.unshift(hit);
+    state.movementStarted=true;
+    saving=true;await saveEncounter(state);saved=true;
+    if(waits)return `${summary}; another hit is unfinished, so this one applies at phase end. ${rest}`;
+    await resolveQueueHead(state,reports);
+  } catch(error) {
+    let outcomeOf=saved?"landed":saving?"unknown":"absent";
+    if(outcomeOf==="unknown")try{const saved=encounter();if(saved.id===state.id)outcomeOf=saved.pending.some(entry=>entry.climbFall===id)?"landed":"absent";}catch{/* stays unknown */}
+    const publicText={landed:"the injury resolves at phase end, without applying twice.",absent:"the injury was not applied; the GM records it.",unknown:"whether the injury was saved could not be confirmed; the GM checks the queued hits."}[outcomeOf];
+    if(outcomeOf==="absent")state.pending=state.pending.filter(entry=>entry!==hit);
+    error.publicMessage=`${summary}. The fall is recorded, but ${publicText}`;
+    error.message=`${error.publicMessage} (${error.message})`;
+    throw error;
+  }
+  await clearHitRecords().catch(()=>{});
+  return `${reports.join("; ")}. ${rest}`;
+}
