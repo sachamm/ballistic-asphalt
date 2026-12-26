@@ -7,6 +7,7 @@ import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType,BOTTLE_NOT_FOR_TRUCK_ENGINE} from "../rules/construction.mjs";
 import {isTruckCab} from "../rules/oversized.mjs";
+import {isFlatbedTrailer} from "../rules/car-trailers.mjs";
 import {bodyFacings} from "../rules/armor-locations.mjs";
 import {vehiclePurchaseMounts} from "../rules/turrets.mjs";
 import {guardPositionRefusal,freeGuardSlot} from "../rules/wheelguards.mjs";
@@ -299,9 +300,10 @@ function assertSidecarPresent(actor) {
   if(actor.system.sidecar?.attached===false)throw new Error("The sidecar is detached; buy or install its armor once it is attached again.");
 }
 
+const hasArmoredBox=design=>Boolean(design?.bedBox)&&((isTruckCab(design?.body)&&design?.bed==="open")||isFlatbedTrailer(design?.body));
 function assertBedBoxPresent(actor) {
   const design=actor.system.design;
-  if(!isTruckCab(design?.body)||design?.bed!=="open"||!design?.bedBox)throw new Error("This vehicle has no open-bed armored box.");
+  if(!hasArmoredBox(design))throw new Error(isFlatbedTrailer(design?.body)?"This flatbed trailer has no armored box.":"This vehicle has no open-bed armored box.");
 }
 
 // Stock bought before the body or armor material changed cannot be fitted.
@@ -318,7 +320,7 @@ function assertStockFits(design,stock) {
     return;
   }
   if(section==="bedBox") {
-    if(!isTruckCab(design.body)||design.bed!=="open"||!design.bedBox)throw new Error("Paid armored box armor stock requires a ten-wheel truck with an open bed and armored box; resolve it before buying or installing armor.");
+    if(!hasArmoredBox(design))throw new Error("Paid armored box armor stock requires a ten-wheel truck with an open bed and armored box; resolve it before buying or installing armor.");
     if(stock.layer==="plastic"&&stock.armorType!==(design.armorType??"plastic"))throw new Error("Paid plastic armor stock must match the vehicle's installed armor material; resolve it before buying or installing armor.");
     return;
   }
@@ -463,7 +465,7 @@ export function armorTypeChangeRequest(actor,payload,stock=validatedStock(actor)
   const section=choice(payload.section||"body",["body","sidecar"],"armor section");
   if(section==="sidecar")assertSidecarPresent(actor);
   const original=section==="sidecar"?originalSidecarArmorPlan(actor):originalArmorPlan(actor);
-  const hasBedBox=section==="body"&&isTruckCab(actor.system.design?.body)&&actor.system.design?.bed==="open"&&Boolean(actor.system.design?.bedBox);
+  const hasBedBox=section==="body"&&hasArmoredBox(actor.system.design);
   const originalBedBox=hasBedBox?originalBedBoxArmorPlan(actor):null;
   const plan=armorTypeChangePlan({design:actor.system.design,section,layer:payload.layer||"plastic",armorType:payload.armorType,armor:actor.system[ARMOR_SECTIONS[section]],bedBoxArmor:actor.system.bedBoxArmor,items:actor.items.contents,stock,original,originalBedBox});
   return {plan,original,originalBedBox};

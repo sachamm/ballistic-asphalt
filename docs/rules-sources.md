@@ -15197,44 +15197,73 @@ Numbers verified from the scanned pages (`012.png`, `017.png`–`020.png`,
   with higher/lower arc blocking). Trailers have no power unit and no required
   driver.
 - **Chassis and tongue DP:** Light chassis decreases and Heavy chassis
-  increases base tongue DP by 50% rounded down (so base 1 stays 1 on Light);
-  Extra-Heavy doubles tongue DP.
+  increases base tongue DP by 50% rounded down; Extra-Heavy doubles tongue DP.
+  *Decided* under Sacha's standing instruction: `delta = Math.floor(base * 0.5)`,
+  giving `base - delta` on Light (so base 1 stays 1 and base 3 becomes 2) and
+  `base + delta` on Heavy.
 - **Van conversions (`trailerConversion`):** Chilled (`reefer`, +60% cost,
   +15% weight rounded up, -15% spaces rounded up), Tanker (`tanker`, +150%
   cost, +60% weight rounded up, -15% spaces rounded up; requires at least 20
-  plastic or 4 metal armor per facing; leaks 1 space/mile per 5 plastic points
-  under 20), and Dumper (`dumper`, +75% cost, 2x weight, unchanged spaces, max
-  1/6 spaces of weapons, no top armor, no turret). Refused on flatbeds.
+  plastic or 4 metal armor per facing; `tankerLeakRate` computes 1 space/mile
+  per 5 plastic-equivalent points below 20, reading 1 metal point as 5 plastic
+  points so 4 metal = 0 leak and 3 metal = 1 space/mile), and Dumper (`dumper`,
+  +75% cost, 2x weight, unchanged spaces, max 1/6 spaces of weapons, no top
+  armor, no turret). Refused on flatbeds.
 - **Flatbed trailers:** underbody armor only (1 location on 6'–15', 2 on
   20'–30'); weapons require an optional 4-space rear armored box (`bedBox`, $9
   and 5 lb per armor point in the trailer's armor material/finish, 6 base
-  facings).
+  facings, wired across damage, aimed fire, vehicle fire, repair, removal,
+  purchase, armor type change, and sheet armor rows).
 - **Towing hitches, releases and hitch armor (`design.hitch`,
   `design.hitchRelease`, `design.hitchArmor`):** Light ($250 / 10 lb / 2,000 lb
   load / 1 DP), Standard ($350 / 20 lb / 6,000 lb / 1 DP), Heavy ($500 / 30 lb
   / 12,000 lb / 2 DP), and Extra-Heavy ($650 / 40 lb / 20,000 lb / 3 DP).
-  Explosive release (+$400, breaks hitch on trigger) or quick release (+$900,
-  reusable); triggering in play (`releaseTrailer`) uses a firing action. Hitch
-  armor ($15 and 4 lb/pt in the towing vehicle's armor type, max 40 lb)
-  absorbs targeted hitch/tongue fire first, caps towing maneuvers at D3, and is
-  destroyed immediately if the trailer jackknifes.
+  Gated alongside `TRAILERS_OFFERED` in the designer and checked against
+  `CAR_TRAILER_SOURCE` on build. Explosive release (+$400, breaks hitch on
+  trigger) or quick release (+$900, reusable); triggering in play
+  (`releaseTrailer`) uses a firing action (rolling back on write failure).
+  Hitch armor ($15 and 4 lb/pt in the towing vehicle's armor type, max 40 lb)
+  absorbs targeted hitch/tongue fire first (`damageHitch`), caps towing
+  maneuvers at D3, and is destroyed immediately if the trailer jackknifes.
+  `system.tow` is locked against direct non-GM edits and `coupleTrailer`
+  provides between-encounter coupling, uncoupling, and `repair: true`.
 - **Towing performance, movement, Crash Table 3 and loose trailers:**
   - Coupled trailer weight counts in the towing vehicle's acceleration and top
-    speed without counting against its chassis load limit; mismatched tires on
-    the trailer subtract 1 from the towing vehicle's HC.
+    speed without counting against its chassis load limit, and in head-on and
+    rear-end collision weights (`towingCollisionWeight`). Mismatched per-wheel
+    tires (`design.wheelTires`) on a car trailer subtract 1 from the towing
+    vehicle's HC.
   - Coupled trailer counter follows the towing counter automatically on ground
-    moves (1/2" tongue triangle; jackknife angle `90° - atan(0.5) ≈ 63.435°`).
-    Jackknifing destroys hitch armor immediately; on a fishtail, roll 1d6
-    (1–3 breaks coupling) immediately, and on a maneuver, roll after 2
-    consecutive jackknifed phases.
-  - Towing refuses bootlegger reversals, caps reverse speed at 20 mph (with
-    unskilled reverse swerve helper), routes control loss to Crash Table 3
-    (p. 11), and overbraking (>30 mph/turn) forces Crash Table 3 plus 2d6 tire
-    damage to both vehicles.
-  - A moving trailer released or broken loose takes `1d6` per 10 mph
-    (rounded down) to the tongue with excess to the underbody, makes an HC -1
-    control check, and decelerates 15 mph at the end of each turn while taking
-    tongue-ground damage until stopped.
+    moves, crash moves (including Crash Table 3 `trailerFishtail` lateral
+    swing), and special maneuvers (1/2" tongue triangle; jackknife angle
+    `90° - atan(0.5) ≈ 63.435°`). Jackknifing destroys hitch armor immediately;
+    on a fishtail, roll 1d6 (1–3 breaks whichever of hitch or tongue has fewer
+    DP) immediately, and on a maneuver, roll once jackknifed across 2
+    consecutive phases (tracked by phase key so multiple sub-inch moves in one
+    phase do not double-count).
+  - Towing refuses bootlegger reversals, caps reverse speed at 20 mph, routes
+    control loss and wheel loss (from either vehicle via `trailerTireLoss` or
+    `directCrash`) to Crash Table 3 (p. 11), and overbraking (>30 mph/turn)
+    goes directly to Crash Table 3 plus 2d6 tire damage to both vehicles.
+    Crash Table 3 results 13+ apply `1d6-2` hitch damage, detach the trailer
+    (both live and queued phase-end hits, and during spin recovery), apply the
+    follow-up D2 hazard on `hitchBreak`, roll the trailer on 14–15/17/19+, and
+    enable fire-on-4–6 (`ignition: true`) on 16+.
+  - A moving trailer released or broken loose keeps its signed speed (forward
+    or reverse), takes `1d6` per 10 mph (rounded down) to the tongue with
+    excess to the underbody, rolls HC -1 control (applying Crash Table 2 on
+    failure), and decelerates 15 mph at turn end while taking tongue-ground
+    damage (tongue DP first, overflow to underbody) until stopped.
+- **Explicit limits (not automated in play yet):** raising/lowering a dumper
+  trailer bed (p. 58), aimed-shot UI targeting of hitches/tongues
+  (`HITCH_TARGET_MODIFIERS` pure constants provided; damage applied via
+  `damageHitch`), automatic unskilled reverse swerve enforcement
+  (`unskilledReverseSwerve` pure helper provided), campaign-mileage tanker
+  leaks (`tankerLeakRate` pure helper provided), dedicated sheet play buttons
+  for `coupleTrailer`/`releaseTrailer`/`damageHitch`/`hitchArmor` (wired as
+  commands while gated behind `TRAILERS_OFFERED = false`), and automatic
+  obstacle/hazard sweep along the trailing counter's swept path after
+  following (GM resolves trailing counter contacts if any).
 
 Rules: `module/rules/car-trailers.mjs`, `module/rules/trailer-movement.mjs`,
 `module/rules/handling.mjs`, `module/rules/armor-locations.mjs`,
@@ -15243,7 +15272,10 @@ Rules: `module/rules/car-trailers.mjs`, `module/rules/trailer-movement.mjs`,
 `module/rules/tire-fit.mjs`, `module/rules/drag-racing.mjs`,
 `module/rules/move-plan.mjs`, `module/rules/construction.mjs`,
 `module/rules/purchases.mjs`, `module/rules/armor-replacement.mjs`,
-`module/rules/record-locks.mjs`.
+`module/rules/armor-repair.mjs`, `module/rules/armor-removal.mjs`,
+`module/rules/armor-type-change.mjs`, `module/rules/record-locks.mjs`.
 Services & UI: `module/services/trailers.mjs`, `module/services/gameplay.mjs`,
-`module/data-models/records.mjs`, `module/sheets/record-sheet.mjs`.
-Tests: `tests/car-trailers.test.mjs`, `tests/weapon-use.test.mjs`.
+`module/services/purchases.mjs`, `module/data-models/records.mjs`,
+`module/sheets/record-sheet.mjs`.
+Tests: `tests/car-trailers.test.mjs`, `tests/weapon-use.test.mjs`,
+`tests/bus-designer.test.mjs`.

@@ -13,6 +13,7 @@ import {bodyFacings} from "./armor-locations.mjs";
 import {SIDECAR_FRAMES} from "./cycles-trikes.mjs";
 import {armorPurchaseQuote,bedBoxArmorPurchaseQuote,sidecarArmorPurchaseQuote} from "./purchases.mjs";
 import {isTruckCab,truckArmorRate} from "./oversized.mjs";
+import {FLATBED_BOX_ARMOR,isFlatbedTrailer} from "./car-trailers.mjs";
 import {choice} from "./validation.mjs";
 import {METAL_FINISHES,metalFactors,sectionMetalFinish} from "./metal-finish.mjs";
 
@@ -43,8 +44,9 @@ export function builtArmorTypes(design,recorded={}) {
 // Per-point price and weight of a plastic type on this section (and facing, for a truck's bed or open-bed box).
 export function plasticUnit(design,section,armorType,facing=null) {
   const [costFactor,weightFactor]=ARMOR[choice(armorType,Object.keys(ARMOR),"armor type")];
-  const truckRate=section==="sidecar"?null:truckArmorRate(design?.body,facing,section);
-  const {armorCost,armorWeight}=truckRate?{armorCost:truckRate.cost,armorWeight:truckRate.weight}:section==="sidecar"?SIDECAR_FRAMES[choice(design.sidecar,Object.keys(SIDECAR_FRAMES),"sidecar frame")]:(([,,,,,cost,weight])=>({armorCost:cost,armorWeight:weight}))(BODIES[choice(design.body,Object.keys(BODIES),"body")]);
+  const flatbedBox=section==="bedBox"&&isFlatbedTrailer(design?.body);
+  const truckRate=section==="sidecar"||flatbedBox?null:truckArmorRate(design?.body,facing,section);
+  const {armorCost,armorWeight}=flatbedBox?{armorCost:FLATBED_BOX_ARMOR.cost,armorWeight:FLATBED_BOX_ARMOR.weight}:truckRate?{armorCost:truckRate.cost,armorWeight:truckRate.weight}:section==="sidecar"?SIDECAR_FRAMES[choice(design.sidecar,Object.keys(SIDECAR_FRAMES),"sidecar frame")]:(([,,,,,cost,weight])=>({armorCost:cost,armorWeight:weight}))(BODIES[choice(design.body,Object.keys(BODIES),"body")]);
   return {cost:roundCurrency(armorCost*costFactor),weight:roundCurrency(armorWeight*weightFactor)};
 }
 
@@ -80,7 +82,7 @@ export function armorTypeChangePlan({design,section="body",layer="plastic",armor
   const [maxKey,valueKey]=metal?["metalMax","metal"]:["max","value"];
   const unitFor=(sec,facing)=>metal?metalUnit(design,sec,from,facing):plasticUnit(design,sec,from,facing);
   const facings=(sidecar?FACINGS:bodyFacings(design?.body)).filter(facing=>(armor?.[facing]?.[maxKey]??0)>0).map(facing=>({section,facing,points:armor[facing][maxKey],value:Math.min(armor[facing][valueKey]??0,armor[facing][maxKey]),unit:unitFor(section,facing)}));
-  const hasBedBox=!sidecar&&isTruckCab(design?.body)&&design?.bed==="open"&&Boolean(design?.bedBox);
+  const hasBedBox=!sidecar&&((isTruckCab(design?.body)&&design?.bed==="open")||isFlatbedTrailer(design?.body))&&Boolean(design?.bedBox);
   if(hasBedBox)for(const facing of FACINGS)if((bedBoxArmor?.[facing]?.[maxKey]??0)>0)facings.push({section:"bedBox",facing,points:bedBoxArmor[facing][maxKey],value:Math.min(bedBoxArmor[facing][valueKey]??0,bedBoxArmor[facing][maxKey]),unit:unitFor("bedBox",facing)});
   const quoteDesign={...design,[changeKeys(section,layer).design]:to};
   // A plan recorded before finishes existed had the current finish (pre-review).

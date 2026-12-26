@@ -91,6 +91,21 @@ export function followTrailerReverse({trailerPose,towEndPose,towLength=1,trailer
   return coupledTrailerPose(towEndPose,towLength,trailerLength,{rotation:newRotation,tongueLength,hitchOffset});
 }
 
+// Compendium 1990 p. 11 (Crash Table 3): trailer fishtail swings the trailer's rear laterally by `shift` inches
+// (direction -1 left / +1 right) while keeping its tongue tip (or kingpin) anchored on the towing vehicle's hitch.
+export function fishtailTrailerPose({trailerPose,towPose,towLength=1,trailerLength=1,shift=0.25,direction=1,tongueLength=CAR_TRAILER_TONGUE_LENGTH,hitchOffset=null}) {
+  nonnegative(shift,"Fishtail shift");
+  const hitch=hitchPoint(towPose,towLength,{offset:hitchOffset});
+  const rear=counterPoint(trailerPose,-trailerLength/2,0);
+  const rad=radians(trailerPose.rotation);
+  const sign=direction<0?-1:1;
+  // Lateral unit vector to the right of trailer heading: (cos(rot), sin(rot)).
+  const shiftedRear={x:rear.x+Math.cos(rad)*shift*sign,y:rear.y+Math.sin(rad)*shift*sign};
+  const dx=hitch.x-shiftedRear.x,dy=hitch.y-shiftedRear.y;
+  const newRotation=Math.hypot(dx,dy)<1e-9?normalizeAngle(trailerPose.rotation):headingOf(dx,dy);
+  return coupledTrailerPose(towPose,towLength,trailerLength,{rotation:newRotation,tongueLength,hitchOffset});
+}
+
 // Compendium 1990 p. 17: jackknife consequence check.
 // - Hitch armor is always destroyed immediately when jackknifed.
 // - If caused by a fishtail, roll 1d6 immediately (1-3 breaks tongue or hitch, whichever has fewer DP).
@@ -167,9 +182,10 @@ export function looseTrailerControl({speed,roll=null}) {
 }
 
 export function looseTrailerStep(speed) {
-  const current=Math.abs(finite(speed,"Trailer speed"));
-  const nextSpeed=Math.max(0,current-LOOSE_TRAILER_DECEL);
-  return {speed:nextSpeed,impactFormula:looseTrailerImpactFormula(nextSpeed),stopped:nextSpeed===0};
+  const signed=finite(speed,"Trailer speed");
+  const sign=Math.sign(signed)||1;
+  const nextMag=Math.max(0,Math.abs(signed)-LOOSE_TRAILER_DECEL);
+  return {speed:nextMag?sign*nextMag:0,impactFormula:looseTrailerImpactFormula(nextMag),stopped:nextMag===0};
 }
 
 // Compendium 1990 p. 17: a blown tire on an intact car-trailer axle pair causes a D2 hazard;

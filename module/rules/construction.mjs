@@ -668,7 +668,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   // Installed or in cargo space, a bunk needs the larger body (Compendium 1990 p. 90).
   if(!BUNK_BODIES.includes(body)&&items.some(item=>(item.system??item).kind==="bunk"))errors.push("Passenger bunks fit only a van or a larger vehicle.");
   if (!carTrailer && !gas && !oversized && !truckPlant && !truckEngine && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
-  if(!splitAxles(layout)&&(rearTires?.tire||wheelTires.length))errors.push("Separate axle choices require a four- or six-wheel car.");
+  if(!splitAxles(layout)&&(rearTires?.tire||(!carTrailer&&wheelTires.length)))errors.push("Separate axle choices require a four- or six-wheel car.");
   for(const spec of [...(rearTires?.tire?[rearTires]:[]),...wheelTires]) {
     const refusal=tireOptionRefusal(spec);
     if(refusal)errors.push(refusal);

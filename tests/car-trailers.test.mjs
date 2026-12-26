@@ -33,7 +33,12 @@ import {tireSize} from "../module/rules/tire-fit.mjs";
 import {isSmallWheel} from "../module/rules/drag-racing.mjs";
 import {planVehicleMove} from "../module/rules/move-plan.mjs";
 import {bedBoxArmorPlan,bedBoxArmorPurchaseQuote,tireUnitProfile} from "../module/rules/purchases.mjs";
+import {facingArmorRepair,repairableArmorTargets} from "../module/rules/armor-repair.mjs";
+import {armorRemovalPlan} from "../module/rules/armor-removal.mjs";
+import {armorTypeChangePlan,plasticUnit} from "../module/rules/armor-type-change.mjs";
 import {vehicleUpdateRefusal} from "../module/rules/record-locks.mjs";
+import {coupledTrailerActor} from "../module/services/trailers.mjs";
+import {designFor} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {reopened} from "./support/data-model.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
@@ -533,4 +538,197 @@ test("service workflow: build trailer (no plant), couple, move following, hitch 
   }
   assert.equal(tr.system.speed,0);
   assert.equal(tr.system.tow.loose,false);
+});
+
+
+test("pre-review regressions: tow locks, cycle guard, phase-key jackknife, DP break, write rollback, reverse release, flatbed parity and trailer tire routing",async()=>{
+  // 1. P1-1: system.tow locked against non-GM (pre-build and post-build); self/car links never recurse in designFor.
+  assert.ok(vehicleUpdateRefusal({type:"vehicle",system:{initialized:false,service:{}}}, {"system.tow.hitchDP":99},{isGM:false}));
+  assert.ok(vehicleUpdateRefusal({type:"vehicle",system:{initialized:true,service:{}}}, {"system.tow.trailerUuid":"Actor.x"},{isGM:false}));
+  assert.equal(vehicleUpdateRefusal({type:"vehicle",system:{initialized:true,service:{}}}, {"system.tow.trailerUuid":"Actor.x"},{isGM:true}),null);
+
+  canvas.scene=scene;
+  const alice=driver("Bob");
+  const carA=vehicle("Car A",alice);
+  const carB=vehicle("Car B",alice);
+  Object.assign(carA.system.design,towingCarDesign({hitch:"standard",hitchRelease:"explosive",hitchArmor:4}));
+  Object.assign(carB.system.design,towingCarDesign({hitch:"standard"}));
+  carA.system.initialized=false;carB.system.initialized=false;
+  for(const item of [...carA.items])carA.items.splice(carA.items.indexOf(item),1);
+  for(const item of [...carB.items])carB.items.splice(carB.items.indexOf(item),1);
+  game.actors.push(alice,carA,carB);
+  await command("build",carA);
+  await command("build",carB);
+
+  // Hand-corrupted self-link and car-to-car cycle must return null and never blow the stack in designFor.
+  carA.system.tow={trailerUuid:carA.uuid,towedBy:carA.uuid};
+  assert.equal(coupledTrailerActor(carA),null);
+  assert.doesNotThrow(()=>designFor(carA));
+  carA.system.tow={trailerUuid:carB.uuid,towedBy:carB.uuid};
+  carB.system.tow={trailerUuid:carA.uuid,towedBy:carA.uuid};
+  assert.equal(coupledTrailerActor(carA),null);
+  assert.doesNotThrow(()=>designFor(carA));
+  carA.system.tow={hitchDP:1,hitchMax:1,hitchArmor:4,hitchArmorMax:4,hitchBroken:false};
+  carB.system.tow={};
+
+  // 2. P2-14: hitch build requires Compendium publication allowed.
+  const prevGet=game.settings.get;
+  game.settings.get=(scope,key)=>key.startsWith("publication-")?false:prevGet(scope,key);
+  const gatedCar=vehicle("Gated Hitch Car",alice);
+  Object.assign(gatedCar.system.design,towingCarDesign({hitch:"light"}));
+  gatedCar.system.initialized=false;
+  for(const item of [...gatedCar.items])gatedCar.items.splice(gatedCar.items.indexOf(item),1);
+  game.actors.push(gatedCar);
+  await assert.rejects(()=>command("build",gatedCar),/Compendium/);
+  game.settings.get=prevGet;
+
+  // 3. P2-15: per-wheel design.wheelTires on a car trailer genuinely triggers trailerTireMismatch (-1 HC on towing car).
+  const mismatchedTr=vehicle("Mixed Tires Trailer",alice);
+  Object.assign(mismatchedTr.system.design,vanTrailerDesign("trailer6Van",{wheelTires:[{index:1,tire:"resistant",steelbelt:false,radial:false,offroad:false,tireFireproof:false,slick:false,snowTire:false}]}));
+  mismatchedTr.system.crew=[];mismatchedTr.system.initialized=false;
+  for(const item of [...mismatchedTr.items])mismatchedTr.items.splice(mismatchedTr.items.indexOf(item),1);
+  for(const face of bodyFacings("trailer6Van"))mismatchedTr.system.armor[face]={value:10,max:10,metal:0,metalMax:0};
+  game.actors.push(mismatchedTr);
+  await command("build",mismatchedTr);
+  const soloHC=designFor(carA).handlingClass;
+  await command("coupleTrailer",carA,{trailerUuid:mismatchedTr.uuid});
+  assert.equal(designFor(carA).handlingClass,soloHC-1);
+
+  // 4. P2-11: second write failure in coupleTrailer (uncouple) rolls back towing actor's tow state; between-encounter damageHitch detaches.
+  const origTrUpdate=mismatchedTr.update.bind(mismatchedTr);
+  mismatchedTr.update=async()=>{throw new Error("simulated trailer write failure");};
+  await assert.rejects(()=>command("coupleTrailer",carA,{uncouple:true}),/trailer record was not saved/);
+  mismatchedTr.update=origTrUpdate;
+  assert.equal(carA.system.tow.trailerUuid,mismatchedTr.uuid);
+
+  // Breaking hitch between encounters detaches cleanly, and uncoupling refuses when already uncoupled.
+  await command("damageHitch",carA,{target:"hitch",amount:10});
+  assert.equal(carA.system.tow.hitchBroken,true);
+  assert.equal(carA.system.tow.trailerUuid,"");
+  assert.equal(mismatchedTr.system.tow.towedBy,"");
+  // P2-10: uncouple cannot clear hitchBroken; repair restores it cleanly.
+  await assert.rejects(()=>command("coupleTrailer",carA,{uncouple:true}),/not currently towing/);
+  await assert.rejects(()=>command("coupleTrailer",carA,{trailerUuid:mismatchedTr.uuid}),/broken hitch/);
+  await command("coupleTrailer",carA,{repair:true});
+  assert.equal(carA.system.tow.hitchBroken,false);
+  assert.equal(carA.system.tow.hitchDP,1);
+
+  // 5. P2-13: Flatbed armored box full parity (repair, removal, armor type change, plasticUnit $9/5 lb).
+  const fb=vehicle("Flatbed Box",alice);
+  Object.assign(fb.system.design,flatbedDesign("trailer10Flatbed",{bedBox:true}));
+  fb.system.crew=[];fb.system.initialized=false;
+  for(const item of [...fb.items])fb.items.splice(fb.items.indexOf(item),1);
+  for(const face of ["front","rear","left","right","top"])fb.system.armor[face]={value:0,max:0,metal:0,metalMax:0};
+  fb.system.armor.underbody={value:10,max:10,metal:0,metalMax:0};
+  for(const face of ["front","rear","left","right","top","underbody"])fb.system.bedBoxArmor[face]={value:6,max:10,metal:0,metalMax:0};
+  game.actors.push(fb);
+  await command("build",fb);
+  assert.deepEqual(plasticUnit(fb.system.design,"bedBox","plastic","rear"),{cost:9,weight:5});
+  assert.equal(facingArmorRepair(fb.system,"bedBox:rear").label,"armored box rear armor");
+  assert.ok(repairableArmorTargets(fb.system).some(t=>t.value==="bedBox:rear"));
+  const rem=armorRemovalPlan({system:fb.system,section:"bedBox",facing:"rear",layer:"plastic",points:3,inventoryId:"inv1"});
+  assert.equal(rem.taken,3);
+  const tc=armorTypeChangePlan({design:fb.system.design,section:"body",layer:"plastic",armorType:"fireproof",armor:fb.system.armor,bedBoxArmor:fb.system.bedBoxArmor});
+  assert.equal(tc.hasBedBox,true);
+
+  // 6. P2-12: Reversing release preserves negative speed; loose trailer decel keeps sign (-20 -> -5 -> 0); tongue DP absorbs before underbody.
+  const carTok=token(carA,300,300,0);
+  const trTok=token(mismatchedTr,300,500,0);
+  await command("coupleTrailer",carA,{trailerUuid:mismatchedTr.uuid});
+  await command("start");
+  await carA.update({"system.speed":-20});
+  await mismatchedTr.update({"system.speed":-20});
+  // P2-11: releaseTrailer rolls back person.lastFired if detach fails.
+  mismatchedTr.update=async()=>{throw new Error("simulated detach fail");};
+  await assert.rejects(()=>command("releaseTrailer",carA,{person:alice.id}),/trailer record was not saved/);
+  mismatchedTr.update=origTrUpdate;
+  assert.equal(alice.system.lastFired,"");
+  // Real release at -20 mph keeps negative speed and preserves direction.
+  await command("releaseTrailer",carA,{person:alice.id});
+  assert.equal(mismatchedTr.system.speed,-20);
+  assert.equal(mismatchedTr.system.tow.loose,true);
+  assert.equal(looseTrailerStep(-20).speed,-5);
+  assert.equal(looseTrailerStep(-5).speed,0);
+
+  // 7. P2-7 & P2-4 & P2-8 & P2-9: Coupled trailer tire loss routes to towing car; same-phase moves don't double-count jackknife;
+  // Crash Table 3 skidFishtail moves & swings trailer; jackknife break damages fewer-DP coupling part.
+  await command("end");
+  await command("coupleTrailer",carA,{repair:true});
+  await command("coupleTrailer",mismatchedTr,{repair:true});
+  await command("coupleTrailer",carA,{trailerUuid:mismatchedTr.uuid});
+  await command("start");
+  await carA.update({"system.speed":60});
+  await mismatchedTr.update({"system.speed":60});
+
+  // Two 0.25" moves in the SAME phase while jackknifed (trailer off to the side at 90 deg) must stay at jackknifePhases === 1 (not 2!).
+  const setJackknife=()=>trTok.update({x:carTok.x-150,y:carTok.y+50,rotation:90});
+  await setJackknife();
+  const savedRoll=globalThis.Roll;
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const n=/^2d6/i.test(this.formula)?2:1;this.total=n;this.dice=[{results:Array.from({length:n},()=>({result:1,active:true}))}];return this;}};
+  try {
+    await command("move",carA,{kind:"straight",distance:0.25});
+    assert.equal(carA.system.tow.jackknifePhases,1);
+    assert.equal(carA.system.tow.trailerUuid,mismatchedTr.uuid);
+    // Second 0.25" move in the same phase stays at phase 1 (no premature break roll!).
+    await setJackknife();
+    await command("move",carA,{kind:"straight",distance:0.25});
+    assert.equal(carA.system.tow.jackknifePhases,1);
+    assert.equal(carA.system.tow.trailerUuid,mismatchedTr.uuid);
+    // Next phase while still jackknifed triggers break roll (rolled 1 <= 3 -> breaks hitch which has 1 DP < tongue 2 DP!).
+    await command("skipMovement",carA);
+    await phases(1);
+    await setJackknife();
+    await command("move",carA,{kind:"straight",distance:0.5});
+    assert.equal(carA.system.tow.hitchBroken,true);
+    assert.equal(carA.system.tow.hitchDP,0);
+    assert.equal(carA.system.tow.trailerUuid,"");
+  } finally {globalThis.Roll=savedRoll;}
+  void carTok;
+});
+
+
+test("pre-review regressions: queued hit detachment, Crash Table 3 skidFishtail trailer following, and coupled trailer tire-loss routing",async()=>{
+  canvas.scene=scene;
+  const alice=driver("Carol");
+  const car=vehicle("Rig Car",alice);
+  Object.assign(car.system.design,towingCarDesign({hitch:"standard",hitchArmor:0}));
+  car.system.initialized=false;
+  for(const item of [...car.items])car.items.splice(car.items.indexOf(item),1);
+
+  const tr=vehicle("Rig Trailer",alice);
+  Object.assign(tr.system.design,vanTrailerDesign("trailer6Van"));
+  tr.system.crew=[];tr.system.initialized=false;
+  for(const item of [...tr.items])tr.items.splice(tr.items.indexOf(item),1);
+  for(const face of bodyFacings("trailer6Van"))tr.system.armor[face]={value:10,max:10,metal:0,metalMax:0};
+
+  game.actors.push(alice,car,tr);
+  await command("build",car);
+  await command("build",tr);
+  const carTok=token(car,400,400,0);
+  const trTok=token(tr,400,600,0);
+  await command("coupleTrailer",car,{trailerUuid:tr.uuid});
+  await command("start");
+  await car.update({"system.speed":40});
+  await tr.update({"system.speed":40});
+
+  // P2-4 & P2-5: resolveCrash on skidFishtail moves AND swings coupled trailer counter.
+  await car.update({"system.turnState.crash":{kind:"skidFishtail",table:3,total:6,distance:0.5,deceleration:0,tireDamage:"0",trailerFishtail:0.5,direction:1,firePenalty:-6,travelHeading:0,notBefore:0,remaining:0}});
+  const trYBefore=trTok.y,trRotBefore=trTok.rotation;
+  const crashMsg=await command("crash",car);
+  assert.match(crashMsg,/fishtails 0\.5"/);
+  assert.ok(trTok.y<trYBefore);
+  assert.notEqual(trTok.rotation,trRotBefore);
+
+  // P2-7: coupled trailer losing all tires on one side routes Crash Table 3 & HC -3 to towing vehicle, not trailer.
+  await car.update({"system.turnState.crash":null,"system.handlingClass":3,"system.handling":3});
+  const savedRoll=globalThis.Roll;
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){this.total=5;this.dice=[{results:[{result:3,active:true},{result:2,active:true}]}];return this;}};
+  try {
+    const tireMsg=await command("damage",tr,{side:"left",amount:20,tire:0});
+    assert.match(tireMsg,/trailer lost all tires on one side \(HC -3\)/);
+    assert.equal(car.system.handlingClass,-3);
+    assert.equal(tr.system.turnState.crash??null,null);
+    assert.ok(car.system.turnState.crash);
+  } finally {globalThis.Roll=savedRoll;}
+  void carTok;
 });

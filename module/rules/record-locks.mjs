@@ -57,7 +57,7 @@ export const CALCULATED_VEHICLE_FIELDS=["handlingClass","acceleration","topSpeed
 export const LIVE_VEHICLE_FIELDS=["speed","handling","power.value","powerCredit"];
 // The build, construction and service records the system keeps, and the flag that says the first build happened:
 // written only by the system's own commands (on the GM), never typed in by a player after the first build.
-export const VEHICLE_RECORD_FIELDS=["design.wheelTires","initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalGear","originalArmor","originalSidecarArmor","originalBedBoxArmor","service"];
+export const VEHICLE_RECORD_FIELDS=["design.wheelTires","initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalGear","originalArmor","originalSidecarArmor","originalBedBoxArmor","service","tow"];
 // A part's own stats and settings on a built vehicle (Sacha: components change by buying, installing from inventory
 // or selling): GM-only after the first build. Its notes stay open.
 export const ITEM_STAT_FIELDS=["weight","cost","spaces","quantity","mount","location","kind","repairClass","capacity","durability.value","durability.max",
@@ -113,6 +113,8 @@ export function vehicleUpdateRefusal(actor,changes,user,options={}) {
   const paths=changedSystemPaths(changes,options);
   const keptService=serviceUnchanged(actor,changes,options);
   if(!keptService&&touches(paths,["service"]))return LOCKED_SERVICE;
+  const towTouched=paths.some(path=>path==="tow"||path.startsWith("tow."))||(options?.recursive===false&&plain(changes?.system)&&!sameValue(changes.system.tow??{},actor?._source?.system?.tow??actor?.system?.tow??{}));
+  if(towTouched)return LOCKED_VEHICLE_RECORD;
   if(!actor.system?.initialized)return null;
   // The rear choice and structural/towing design choices are editable throughout design; only refits or GM change them after the build.
   if(touches(paths,["design.rearTires","design.enginePosition","design.trailerConversion","design.hitch","design.hitchRelease","design.hitchArmor"]))return LOCKED_VEHICLE_RECORD;
