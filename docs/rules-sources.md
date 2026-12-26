@@ -11122,7 +11122,8 @@ and `cabLongHood`, and the beds are `open`, `box`, `chilled`, `tank` and `tipper
 - A bed has no load limit of its own: the cab's chassis carries everything. Its armor costs $30 and 14 lb a point
   whatever the bed. An open bed is armored underneath only, a tipping bed has no top, and a tank bed needs 20 points
   in each place (p. 61).
-- An open bed loaded past 20 spaces may shed its load on a maneuver or hazard of difficulty 3 or more (p. 61).
+- An open bed may shed its load on a maneuver or hazard of difficulty 3 or more: one chance in six for every 5
+  full spaces over 20, so 21 to 24 spaces are still safe (p. 61).
 - A bus passenger takes two spaces and 200 lb (p. 64).
 
 **Nothing in play uses these yet.** None of these bodies is in the body table, so the designer does not offer them
@@ -11140,6 +11141,8 @@ and no record can name one. They become available when movement, combat, damage 
 109. *The stronger chassis raises the cab's load, and the bed's weight and cargo count against it.*
 110. *Fireproof and reflective armor on a bed use the usual factors on the bed's own price.* The page says bed
      armor "can be modified normally".
+111. *Weight is taken to the next whole pound before it is compared with a limit.* Reflective armor weighs a tenth
+     more, which gives fractions of a pound.
 
 **Not built.**
 - Putting these bodies in the record and the designer, with their tires, plants and beds as parts.

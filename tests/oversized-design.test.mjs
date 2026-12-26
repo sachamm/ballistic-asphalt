@@ -98,6 +98,17 @@ test("a ten-wheel truck: the cab carries its bed, and each is armored apart",()=
   assert.deepEqual(oversizedDesign({body:"cabOverEngine",plant:"truckMedium",chassis:"extraHeavy",bed:"tank",bedArmor:{...six(20),top:19},crew:1}).errors,["A tank bed needs at least 20 points of armor in each place."]);
   assert.deepEqual(oversizedDesign({body:"cabOverEngine",plant:"truckMedium",chassis:"extraHeavy",bed:"tank",bedArmor:six(20),crew:1}).errors,[]);
   assert.deepEqual(oversizedDesign({body:"cabOverEngine",plant:"truckSmall",crew:1,passengers:1}).errors,["Truck passengers are not built yet; count everyone in the cab as crew."]);
+  // Several wrong places give one message; cargo without a bed is refused; a truck needs its driver.
+  assert.deepEqual(oversizedDesign({body:"cabOverEngine",plant:"truckSmall",bed:"open",bedArmor:{front:5,rear:5,left:5,right:5,top:5},crew:1}).errors,["An open bed is armored underneath only."]);
+  assert.deepEqual(oversizedDesign({body:"cabOverEngine",plant:"truckSmall",crew:1,bedUsed:10}).errors,["Bed cargo needs a load bed."]);
+  assert.deepEqual(oversizedDesign({body:"minibus",plant:"truckSmall",crew:1,bedUsed:10}).errors,["Bed cargo needs a load bed."]);
+  assert.deepEqual(oversizedDesign({body:"cabOverEngine",plant:"truckSmall",crew:0}).errors,["A truck needs a driver."]);
+  // The weight is taken to the next whole pound once, so the report, the limits and the speed agree.
+  const edge=oversizedDesign({body:"minibus",plant:"truckSmall",armorType:"reflective",armor:{front:3},crew:1,otherWeight:5704});
+  assert.equal(edge.weight,12001);assert.deepEqual(edge.errors,["Maximum chassis load exceeded."]);
+  const pull=oversizedDesign({body:"bus30",plant:"truckSmall",armorType:"reflective",armor:{front:2},crew:1,otherWeight:7713});
+  assert.equal(pull.weight,15001);assert.deepEqual(pull.errors,["The power plant cannot move this weight."]);assert.equal(pull.topSpeed,oversizedTopSpeed(pull.plantLoad,pull.weight));
+  assert.ok(Object.isFrozen(TRUCK_TIRES.standard)&&Object.isFrozen(BUS_BODIES.bus40));
 });
 
 test("an open bed loaded past 20 spaces may shed its load: one chance in six for every 5 full spaces over",()=>{
