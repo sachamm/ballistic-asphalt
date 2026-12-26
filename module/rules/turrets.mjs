@@ -29,7 +29,7 @@ export function requireWeaponMount(items,data) {
   if(!isTurretMount(data.mount))return;
   const turret=installedTurret(items,data.mount);
   if(!turret||turret.system.durability.value<=0)throw new Error("Turret fire requires an operational installed mount.");
-  if(turret.system.popUp&&!turret.system.turretRaised)throw new Error("Raise the concealed turret before firing its weapons.");
+  if(turret.system.popUp&&!turret.system.turretRaised)throw new Error("Raise the pop-up turret before firing its weapons.");
 }
 
 // Classic p. 58: ordinary turrets cannot fire above 45 degrees of elevation;

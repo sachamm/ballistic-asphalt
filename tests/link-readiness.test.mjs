@@ -50,9 +50,9 @@ const fireCases=[
   ["automatic aimed member",f=>{f.second.system.automatic=true;},/Stop auto/,"second"],
   ["crash prevents aimed fire",f=>{f.car.system.turnState.firePenalty=null;},/next turn/,"first"],
   ["turret members without a turret",f=>{f.first.system.mount=f.second.system.mount="turret";},/Repair or install a turret/,"first"],
-  ["concealed turret",async f=>{f.first.system.mount=f.second.system.mount="turret";await component(f.car,{kind:"turret",popUp:true,turretRaised:false});},/^$/,"first"],
+  ["pop-up turret",async f=>{f.first.system.mount=f.second.system.mount="turret";await component(f.car,{kind:"turret",popUp:true,turretRaised:false});},/^$/,"first"],
   ["beam member without a power unit",f=>{for(const weapon of [f.first,f.second])Object.assign(weapon.system,{kind:"laser",energyCost:100});},/power unit/,"first"],
-  ["combined beam power",async f=>{for(const weapon of [f.first,f.second])Object.assign(weapon.system,{kind:"laser",energyCost:100});f.car.system.power.value=150;await component(f.car,{kind:"plant",durability:{value:10,max:10}});},/every linked beam weapon/,""],
+  ["combined beam power",async f=>{for(const weapon of [f.first,f.second])Object.assign(weapon.system,{kind:"laser",energyCost:100});f.car.system.power.value=150;await component(f.car,{kind:"plant",durability:{value:10,max:10}});},/every linked laser/,""],
 ];
 for(const [label,prepare,remedy,member] of fireCases)test(`Fire link explains the volley refusal: ${label}`,async()=>{
   const f=await fireFixture();await prepare(f);
@@ -67,7 +67,7 @@ test("an unaimed linked weapon on a rotating mount explains the fixed-line refus
   f.second.system.damage="2d6";f.second.system.mount="turret";await component(f.car,{kind:"turret"});
   const explained=fireLinkBlocker(fireInput(f));
   assert.equal(explained.memberId,f.second.id);assert.match(explained.remedy,/aimed weapon/);
-  await sameRefusal(explained,fireLink(f),f,"unaimed rotating mount");
+  await sameRefusal(explained,fireLink(f),f,"unaimed turret");
 });
 
 test("a disabled nested link is explained, but design-time aiming problems are left to the link report",async()=>{
@@ -160,10 +160,10 @@ test("the record sheet links each unavailable link command to its visible explan
 
 test("every service-owned refusal the sheet explains is still raised by the link commands",()=>{
   const gameplay=readFileSync(new URL("../module/services/gameplay.mjs",import.meta.url),"utf8");
-  for(const reason of ["This vehicle is destroyed.","This weapon link is disabled.","Insufficient power for the linked volley.","A rotating mount cannot fire an unaimed fixed-line shot.","Use the grenade launcher firing action to launch mixed grenade rounds.","A detached sidecar's weapons cannot fire.","Install this weapon before firing it.","Split grouped weapons into individual records before firing them.","This pod has no live rockets; replace it."])assert.ok(gameplay.includes(reason),reason);
+  for(const reason of ["This vehicle is destroyed.","This weapon link is disabled.","Insufficient power for the linked volley.","A turret cannot fire an unaimed fixed-line shot.","Use the grenade launcher firing action to launch mixed grenade rounds.","A detached sidecar's weapons cannot fire.","Install this weapon before firing it.","Split grouped weapons into individual records before firing them.","This pod has no live rockets; replace it."])assert.ok(gameplay.includes(reason),reason);
   // The beam power refusal is shared: the service raises the text the rules module holds (#28).
   assert.ok(gameplay.includes("throw new Error(beamPowerRefusal(actor.items.contents)[0])"));
-  assert.ok(readFileSync(new URL("../module/rules/equipment.mjs",import.meta.url),"utf8").includes("Beam fire requires an operational installed power unit."));
+  assert.ok(readFileSync(new URL("../module/rules/equipment.mjs",import.meta.url),"utf8").includes("Laser fire requires an operational installed power unit."));
   const deployments=readFileSync(new URL("../module/services/linked-deployments.mjs",import.meta.url),"utf8");
   assert.ok(deployments.includes("Equipment on a detached sidecar cannot be deployed."));
 });

@@ -183,8 +183,8 @@ test("prohibited retrofits and invalid vehicle-family constraints reject cleanly
   const design=midsizeDesign(),armor=sampleArmor();
   const profile=originalVehicleProfile({design,armor});
   // Integral roll frames cannot be retrofitted.
-  assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.rollCage),{design,armor,originalProfile:profile}),/roll frame cannot be retrofitted/);
-  assert.throws(()=>installationProcedure(structuredClone(PRESETS.rollCage)),/roll frame cannot be retrofitted/);
+  assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.rollCage),{design,armor,originalProfile:profile}),/roll cage cannot be retrofitted/);
+  assert.throws(()=>installationProcedure(structuredClone(PRESETS.rollCage)),/roll cage cannot be retrofitted/);
   // Personal gear is rejected from vehicle modification.
   assert.throws(()=>partPurchaseQuote({name:"Carry kit",type:"component",system:{kind:"personalMiniTools",personal:true,cost:100,durability:{value:1,max:1}}},{design,armor}),/character loadouts/);
   // Vehicle family constraints.

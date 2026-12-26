@@ -32,7 +32,7 @@ export const cutterWithRamplate=items=>["brushcutter","ramplate"].every(kind=>it
 export const RAM_FACE_KINDS=["ramplate","decoyRamplate"];
 // Classic p. 58: a fake ramplate cannot be told from the real thing without a
 // close inspection. A viewer who may not inspect the vehicle (neither its owner
-// nor the GM) sees every ram face, real or decoy, under one neutral name, so the
+// nor the GM) sees every ram plate, real or fake, under the one plain name, so the
 // Item's chosen name and kind do not give the decoy away.
 export const CONCEALED_RAM_FACE_NAME="Ram plate";
 export const canInspectEquipment=(vehicle,user)=>Boolean(user&&(user.isGM||vehicle?.testUserPermission?.(user,"OWNER")));
@@ -54,7 +54,7 @@ export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===
 // What powers beam weapons: the power unit, or on a combustion-engined vehicle a working beam battery (Compendium
 // 1990 p. 83; issue #28). The battery is lost with the engine (dependentDestructions).
 export const beamPowerWorking=items=>installedWorking(items,"plant")&&(!gasEngineOf(items)||installedWorking(items,"laserBattery"));
-export const beamPowerRefusal=items=>gasEngineOf(items)&&installedWorking(items,"plant")?["Beam fire on a combustion-engined vehicle requires a working beam battery.","Repair or install a beam battery between encounters."]:["Beam fire requires an operational installed power unit.","Repair or install a power unit between encounters."];
+export const beamPowerRefusal=items=>gasEngineOf(items)&&installedWorking(items,"plant")?["Laser fire on a combustion-engined vehicle requires a working laser battery.","Repair or install a laser battery between encounters."]:["Laser fire requires an operational installed power unit.","Repair or install a power unit between encounters."];
 // The supplied side is the adjudicated physical body facing, not a collision role.
 export const ramplateAtContact=(items,side)=>side==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"ramplate");
 // A working front brush blade lets the vehicle mow down a small tree with no
@@ -146,12 +146,12 @@ export function planAimingAssignment(items,crew,{itemId:aidId,person,weaponId}={
 
 export function planSeatAssignment(items,crew,design,{itemId:seatId,person,harness}={}) {
   const seat=items.find(item=>itemId(item)===seatId);
-  if(!seat||seat.type!=="component"||seat.system.kind!=="safetySeat"||seat.system.location==="cargo")throw new Error("Choose an installed restrained impact seat.");
-  if(vehicleFamily(design?.body??"midsize")==="cycle")throw new Error("Cycles cannot carry restrained impact seats.");
-  if(seat.system.onSidecar)throw new Error("Sidecars cannot carry restrained impact seats.");
+  if(!seat||seat.type!=="component"||seat.system.kind!=="safetySeat"||seat.system.location==="cargo")throw new Error("Choose an installed safety seat.");
+  if(vehicleFamily(design?.body??"midsize")==="cycle")throw new Error("Cycles cannot carry safety seats.");
+  if(seat.system.onSidecar)throw new Error("Sidecars cannot carry safety seats.");
   if(!(crew??[]).some(member=>member.actorId===person))throw new Error("Choose a crew member assigned to this vehicle.");
   if(typeof harness!=="boolean")throw new Error("Choose whether the harness is engaged.");
-  if(items.some(item=>itemId(item)!==itemId(seat)&&item.system.kind==="safetySeat"&&item.system.location!=="cargo"&&item.system.assignedCrew===person))throw new Error("This occupant already has an assigned impact seat.");
+  if(items.some(item=>itemId(item)!==itemId(seat)&&item.system.kind==="safetySeat"&&item.system.location!=="cargo"&&item.system.assignedCrew===person))throw new Error("This occupant already has an assigned safety seat.");
   return {seat,update:{"system.assignedCrew":person,"system.seatHarness":harness}};
 }
 

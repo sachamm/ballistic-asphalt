@@ -847,7 +847,7 @@ function roadZones(scene,scale,state=encounter(),{token}={}) {
   });
 }
 const SPIKE_PLATE_NAME="spike plate";
-const roadNames={mine:"mines",improvedMine:"reinforced mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint",irritant:"tear gas",ice:"ice",chaff:"chaff",flameCloud:"flame cloud",flameMist:"flame cloud (not yet alight)"};
+const roadNames={mine:"mines",improvedMine:"improved mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint",irritant:"tear gas",ice:"ice",chaff:"chaff",flameCloud:"flame cloud",flameMist:"flame cloud (not yet alight)"};
 const rollReport=(formula,result)=>`${formula}${result.dice.length?` [${result.dice.join(", ")}]`:""} = ${result.total}`;
 const exposedPedestrians=(scene,state)=>scene.tokens.contents.filter(token=>token.actor?.type==="driver"&&token.actor.system.onFoot!==false&&state.participants.includes(token.actor.uuid));
 // With `levels` (a road field burst, #204), only a vehicle on the pedestrian's own level covers them, whatever levels the field reaches.
@@ -1753,7 +1753,7 @@ const shockFact=actor=>heavyShocksFitted(actor.items.contents)?{shocks:true}:{};
 async function packBatteryTurn(person,state) {
   const reports=[],batteries=person.items.filter(packBatteryItem);
   const burning=wornPackBattery(person);
-  if(burning?.system.packBurning===true&&person.system.medical?.dead!==true)reports.push(`${burning.name}, worn and on fire: ${await injurePerson(person,PACK_BATTERY.burn,state,{cause:"burning pack battery"})}`);
+  if(burning?.system.packBurning===true&&person.system.medical?.dead!==true)reports.push(`${burning.name}, worn and on fire: ${await injurePerson(person,PACK_BATTERY.burn,state,{cause:"burning tripod battery"})}`);
   for(const battery of batteries.filter(item=>(item.system.fireChecks??0)>0)) {
     // Checks left from another turn or encounter are cleared without a roll.
     const due=batteryFireChecks(battery,turnKey(state));
@@ -3285,11 +3285,11 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // Both belong to a combustion engine: an electric plant powers its own beam weapons and burns no fuel.
     if(!isGasEngine(actor.system.design.plant))throw new Error("Choose a combustion engine as the design's power unit first.");
     const part=action==="fuelTank"?fuelTankPart(payload.tank,payload.gallons):action==="boostBottle"?boostBottlePart():beamBatteryPart();
-    requireAllowedSource(action==="fuelTank"?"A fuel tank":action==="boostBottle"?"A boost bottle":"A beam battery",part.flags["ballistic-asphalt"].source,worldPublications());
+    requireAllowedSource(action==="fuelTank"?"A fuel tank":action==="boostBottle"?"A boost bottle":"A laser battery",part.flags["ballistic-asphalt"].source,worldPublications());
     await actor.createEmbeddedDocuments("Item",[part]);
     return `${part.name} installed on ${actor.name}${action==="fuelTank"?", full":""}.`;
   }
-  if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);const preset=requireAllowedPreset(INSTALLABLE_PRESETS[choice(payload.preset,Object.keys(INSTALLABLE_PRESETS),"equipment preset")],worldPublications());if(AERO_KINDS.includes(preset.system.kind)&&vehicleFamily(actor.system.design.body)==="cycle")throw new Error(CYCLE_AERO_REFUSAL);if(["brushcutter","ramplate"].includes(preset.system.kind)&&cutterWithRamplate([...actor.items.contents,preset]))throw new Error(CUTTER_RAMPLATE_REFUSAL);if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("An integral roll frame must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
+  if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);const preset=requireAllowedPreset(INSTALLABLE_PRESETS[choice(payload.preset,Object.keys(INSTALLABLE_PRESETS),"equipment preset")],worldPublications());if(AERO_KINDS.includes(preset.system.kind)&&vehicleFamily(actor.system.design.body)==="cycle")throw new Error(CYCLE_AERO_REFUSAL);if(["brushcutter","ramplate"].includes(preset.system.kind)&&cutterWithRamplate([...actor.items.contents,preset]))throw new Error(CUTTER_RAMPLATE_REFUSAL);if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("A roll cage must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");
     const person=game.actors.get(payload.person);if(!person||person.type!=="driver"||!person.testUserPermission(user,"OBSERVER"))throw new Error("Choose an accessible driver record.");
@@ -3459,9 +3459,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
-    if(isTurretMount(weapon.system.mount)&&!weapon.system.automatic)throw new Error("A rotating mount cannot use automatic fire.");
+    if(isTurretMount(weapon.system.mount)&&!weapon.system.automatic)throw new Error("A turret cannot use automatic fire.");
     // Compendium 1990, p. 79: a streamer on automatic fires at once and then each turn in that same phase. That timing is not built.
-    if(cloudStreamer(weapon.system)&&!weapon.system.automatic)throw new Error("A cloud streamer's automatic fire is not supported yet; fire it by hand.");
+    if(cloudStreamer(weapon.system)&&!weapon.system.automatic)throw new Error("A gas streamer's automatic fire is not supported yet; fire it by hand.");
     // Neither has an automatic shot: a shell has no line to fire along, and thrown mines need a chosen square (Compendium 1990, p. 77).
     if(areaLightShell(weapon.system)&&!weapon.system.automatic)throw new Error("An illumination launcher is fired by hand, not on automatic.");
     if(thrownMine(weapon.system)&&!weapon.system.automatic)throw new Error("A mine thrower is fired by hand at a chosen square, not on automatic.");
@@ -4214,7 +4214,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const lightShot=ground&&data.flare===true;
   if(thrownMine(data)&&!ground)throw new Error("Aim the mine thrower at a ground square. Mines thrown at a vehicle are not supported yet.");
   if(ground&&data.kind!=="projectedSpikes"&&!groundFieldOf(data)&&!thrownMine(data)&&!lineCounters&&!lightShot)throw new Error("This weapon has no supported ground effect.");
-  if(lineCounters&&!ground)throw new Error(`Choose a ground point: a ${cloudStreamer(data)?"cloud streamer":"smoke rocket"} lays its line from the vehicle's side toward that point.`);
+  if(lineCounters&&!ground)throw new Error(`Choose a ground point: a ${cloudStreamer(data)?"gas streamer":"smoke rocket"} lays its line from the vehicle's side toward that point.`);
   // A spike counter must lie on the scene; a smoke line's point gives only a direction and may be any point.
   const point=!ground?null:lineCounters?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y"),rotation:0}:lightShot?{x:finite(payload.groundX,"Ground X",{min:0,max:source.parent.width?source.parent.width/tokenPose(source).scale:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0,max:source.parent.height?source.parent.height/tokenPose(source).scale:Infinity}),rotation:0}:(edge=>({x:finite(payload.groundX,"Ground X",{min:edge,max:source.parent.width?source.parent.width/tokenPose(source).scale-edge:Infinity}),y:finite(payload.groundY,"Ground Y",{min:edge,max:source.parent.height?source.parent.height/tokenPose(source).scale-edge:Infinity}),rotation:0}))(groundFieldOf(data)?GROUND_FIELD_SIZE/2:thrownMine(data)?THROWN_MINE_SIZE/2:0.25);
   if(lightShot) {
@@ -4260,7 +4260,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
     // A mine thrower reaches 2 inches (Compendium 1990 p. 77): a farther square is refused before any roll.
     if(thrownMine(data)){const refusal=mineThrowRefusal(range);if(refusal)throw new Error(refusal);}
     const obscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},clouds);
-    if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
+    if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke, paint or gas cloud blocks this laser.");
     const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
     // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at and someone lying down can't be hit.
     const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part:payload.targetType??"body",target:pedestrian?wallStance(targetActor.system):{}});
@@ -4287,7 +4287,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(payload.targetType==="rack"&&(ground||pedestrian))throw new Error("Select a vehicle to target its cargo rack.");
   const rackTarget=payload.targetType==="rack"?targetRack(target.actor):null;
   // A satellite station set up on the roof is aimed at as a part of its own (Compendium 1990 p. 90).
-  if(payload.targetType==="station"&&(ground||pedestrian))throw new Error("Select a vehicle to target its satellite station.");
+  if(payload.targetType==="station"&&(ground||pedestrian))throw new Error("Select a vehicle to target its earth station.");
   const stationTarget=payload.targetType==="station"?targetStation(target.actor,state):null;
   if(payload.targetType==="searchlight"&&(ground||pedestrian))throw new Error("Select a vehicle to target its searchlight.");
   const lightTarget=payload.targetType==="searchlight"?targetSearchlight(target.actor,{id:payload.searchlightId,index:payload.searchlight}):null;
@@ -4529,7 +4529,7 @@ function resolveShot(actor,shot,rolled,state) {
     return {weapon,patch:{...spent,"system.lastTarget":automatic||ground?"":target.uuid,"system.sustained":automatic||ground?0:nextSustained(shot.sustained,weapon.system)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${ground?`a ${GROUND_FIELD_SIZE} by ${GROUND_FIELD_SIZE} inch ${name} field ${placed?"placed":"could not be placed"}.`:`${coat?`it is coated${coat.double?", heavily,":""} through turn ${coat.until} (${queueStatus(own,queued)}); `:""}a ${name} field ${placed?"is left":"could not be left"} under it.`}`};
   }
   // A thrown mine counter (Compendium 1990 p. 77) is laid like a projected spike counter: centred on the square, on a hit only.
-  const thrown=thrownMine(data),counterSize=thrown?THROWN_MINE_SIZE:0.5,counterName=thrown==="improvedMine"?"reinforced mine counter":thrown?"mine counter":"spike counter";
+  const thrown=thrownMine(data),counterSize=thrown?THROWN_MINE_SIZE:0.5,counterName=thrown==="improvedMine"?"improved mine counter":thrown?"mine counter":"spike counter";
   const strayed=rolled.strayed,stopped=strayed?strayRefusal(shot,strayed,state):"",at=strayed??point;
   const fields=ground&&!bagField&&!stopped&&(strayed||attacks.some(attack=>attack.hit))?[{scene:source.parent,name:counterName,at,data:{x:(at.x-counterSize/2)*scale,y:(at.y-counterSize/2)*scale,rotation:0,shape:{type:"r",width:scale*counterSize,height:scale*counterSize},fillType:1,fillColor:thrown?"#c34843":"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:thrown||"spikes",...(thrown&&fieldLoad(thrown,data.fieldLoad)?{load:fieldLoad(thrown,data.fieldLoad)}:{}),created:state.turn,checked:[]}}}}}]:[];
   if(shot.smoke)fields.push(flameSmokeField(source,shot.smoke,state));
@@ -4609,7 +4609,7 @@ function planAutomaticShot(actor,weapon,state,user,token) {
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   const mount={front:0,right:90,rear:180,left:270}[data.mount];
-  if(mount===undefined)throw new Error("A rotating mount cannot fire an unaimed fixed-line shot.");
+  if(mount===undefined)throw new Error("A turret cannot fire an unaimed fixed-line shot.");
   requireWeaponPower(actor,data);
   if(data.location==="cargo")throw new Error("Install this weapon before firing it.");
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before firing them.");
@@ -4885,7 +4885,7 @@ const queueStatus=(hits,queued)=>{const sum=list=>list.reduce((total,hit)=>total
 const rejectionText=error=>String((error instanceof Error?error.message:error)??"unknown error").replace(/\.$/,"");
 // A hit as the GM would apply it: amount, target (named, with its UUID so the right document is damaged), part and kind of damage.
 function damageNote(hit) {
-  const struck=hit.personalBurst?"burst":hit.interior?"every interior component":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.rack?"cargo rack":hit.station?"satellite station":hit.carrier?`car-top carrier ${hit.side}`:hit.rider?"the cycle's rider":hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
+  const struck=hit.personalBurst?"burst":hit.interior?"every interior component":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.rack?"cargo rack":hit.station?"earth station":hit.carrier?`car-top carrier ${hit.side}`:hit.rider?"the cycle's rider":hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
   const kind=[hit.laser&&"laser",hit.flamethrower&&"flamethrower",hit.burst&&"burst weapon"].filter(Boolean);
   if(hit.dice?.length)kind.push(`dice ${hit.dice.join(", ")}`);
   if(hit.fireModifier)kind.push(`fire modifier ${hit.fireModifier}`);

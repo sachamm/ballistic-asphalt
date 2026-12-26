@@ -106,7 +106,7 @@ test("what a design with the wrong engine is told",()=>{
   assert.equal(bus({items:[tank(),bottle]}).errors.includes(BOTTLE_NOT_FOR_TRUCK_ENGINE),true);
   assert.match(bus({engineMods:["turbo"]}).errors.join(" "),/A truck engine takes/);
   // Plant options and surge capacitors stay with electric plants.
-  assert.match(bus({items:[tank(),{type:"component",system:{kind:"capacitor",location:"equipment",cost:0,weight:0,spaces:0}}]}).errors.join(" "),/surge capacitor works only with an electric/);
+  assert.match(bus({items:[tank(),{type:"component",system:{kind:"capacitor",location:"equipment",cost:0,weight:0,spaces:0}}]}).errors.join(" "),/acceleration capacitor works only with an electric/);
 });
 
 test("the designer lists the truck engines for a bus, and a replacement engine is priced",()=>{

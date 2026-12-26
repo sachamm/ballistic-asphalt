@@ -30,16 +30,16 @@ test("the page's numbers: $700, 150 lb, 2 spaces, 1 DP, -2 to hit, two turns to 
 test("it cannot share the roof with a turret, a rocket platform, a car-top carrier or a pod on top",()=>{
   const part=(kind,extra={})=>({id:kind,type:"component",system:{kind,location:"equipment",...extra}});
   assert.deepEqual(stationErrors([station()]),[]);assert.deepEqual(stationErrors([part("turret")]),[],"no station, nothing to say");
-  assert.deepEqual(stationErrors([station(),part("turret")]),["A vehicle with a turret or rocket platform cannot carry a satellite station."]);
-  assert.deepEqual(stationErrors([station(),part("turret",{rocketPlatform:true})]),["A vehicle with a turret or rocket platform cannot carry a satellite station."]);
+  assert.deepEqual(stationErrors([station(),part("turret")]),["A vehicle with a turret or rocket platform cannot carry an earth station."]);
+  assert.deepEqual(stationErrors([station(),part("turret",{rocketPlatform:true})]),["A vehicle with a turret or rocket platform cannot carry an earth station."]);
   assert.deepEqual(stationErrors([station(),part("turret",{location:"cargo"})]),[]);
-  assert.deepEqual(stationErrors([station(),part("carTopCarrier")]),["A vehicle with a car-top carrier cannot carry a satellite station."]);
-  assert.deepEqual(stationErrors([station(),part("weaponPod",{mount:"top"})]),["A vehicle with a weapon pod on top cannot carry a satellite station."]);
+  assert.deepEqual(stationErrors([station(),part("carTopCarrier")]),["A vehicle with a car-top carrier cannot carry an earth station."]);
+  assert.deepEqual(stationErrors([station(),part("weaponPod",{mount:"top"})]),["A vehicle with a weapon pod on top cannot carry an earth station."]);
   assert.deepEqual(stationErrors([station(),part("weaponPod",{mount:"left"})]),[]);
-  assert.deepEqual(stationErrors([station(),{...station(),id:"second"}]),["Install only one satellite station."]);
-  assert.deepEqual(stationErrors([station({onSidecar:true})]),["A satellite station goes under a vehicle's roof, not on a sidecar."]);
+  assert.deepEqual(stationErrors([station(),{...station(),id:"second"}]),["Install only one earth station."]);
+  assert.deepEqual(stationErrors([station({onSidecar:true})]),["An earth station goes under a vehicle's roof, not on a sidecar."]);
   assert.deepEqual(stationErrors([station({location:"cargo"}),part("turret")]),[],"a spare packed as cargo is not on the roof");
-  assert.ok(construction({body:"van",items:[station(),part("turret",{spaces:0,weight:0,cost:0,capacity:2,quantity:1,durability:{value:1,max:1}})]}).errors.includes("A vehicle with a turret or rocket platform cannot carry a satellite station."));
+  assert.ok(construction({body:"van",items:[station(),part("turret",{spaces:0,weight:0,cost:0,capacity:2,quantity:1,durability:{value:1,max:1}})]}).errors.includes("A vehicle with a turret or rocket platform cannot carry an earth station."));
 });
 
 test("set-up takes ten phases in the encounter it was started in; anything else is stowed",()=>{
@@ -112,8 +112,8 @@ test("stowed or still being set up it cannot be aimed at; set up it is hit at -2
   dish.system.durability.value=1;assert.equal(stationStatus(dish,saved),"stowed");dish.system.durability.value=0;
   // Destroyed, it is no longer a target, and cannot be set up or stowed.
   await phases(5);
-  await assert.rejects(command("attack",a,shot(weapon,target)),/no working satellite station/);
-  await assert.rejects(command("deployStation",b,{person:q.id,setUp:false}),/no working satellite station/);
+  await assert.rejects(command("attack",a,shot(weapon,target)),/no working earth station/);
+  await assert.rejects(command("deployStation",b,{person:q.id,setUp:false}),/no working earth station/);
 });
 
 test("a hand weapon cannot aim at a station that is missing or stowed, and strikes one that is set up",async()=>{
@@ -122,7 +122,7 @@ test("a hand weapon cannot aim at a station that is missing or stowed, and strik
   token(p,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
   await command("setupPersonal",p,{preset:"antiVehicleRifle"});const weapon=p.items.at(-1);
   await command("start");
-  await assert.rejects(command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,targetType:"station",modifier:10}),/no working satellite station/);
+  await assert.rejects(command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,targetType:"station",modifier:10}),/no working earth station/);
   await b.createEmbeddedDocuments("Item",[structuredClone({...PRESETS.earthStation,system:{...PRESETS.earthStation.system,location:"equipment",quantity:1}})]);const dish=b.items.at(-1);
   await assert.rejects(command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,targetType:"station",modifier:10}),/not set up/);
   await command("deployStation",b,{person:q.id,setUp:true});await phases(10);

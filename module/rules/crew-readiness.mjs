@@ -22,7 +22,7 @@ export function concealedTurretBlocker({turret,raised,vehicle}) {
   const wrecked=destroyed(vehicle);
   if(wrecked)return wrecked;
   const data=turret?.system;
-  if(!data||data.kind!=="turret"||!data.popUp||data.location==="cargo")return blocker("Choose an installed concealed turret.");
+  if(!data||data.kind!=="turret"||!data.popUp||data.location==="cargo")return blocker("Choose an installed pop-up turret.");
   if(data.durability.value<=0)return blocker("The turret mechanism is disabled.","Repair the turret between encounters.");
   if(data.turretOperation?.encounter)return blocker("This turret is already moving.",MOVING_REMEDY);
   if(data.turretRaised===raised)return blocker("The turret is already in that position.",raised?"Choose Conceal turret to lower it.":"Choose Raise turret to expose it.");
