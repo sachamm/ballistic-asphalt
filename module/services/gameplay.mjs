@@ -146,7 +146,7 @@ import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-t
 import {activeTripodShield} from "../rules/personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
-import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
+import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,endTurnRecovered,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,throwOutGrenade,pickUpGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons,weaponUser,WEAPON_ACTIONS} from "../rules/weapon-use.mjs";
@@ -2267,6 +2267,14 @@ async function settleEdgeSlide(actor,state) {
   await refreshHandlingEquipment(actor);
   return `${actor.name}: slides${slide.roof?" on its roof":""}, ${speed} mph${done?"; stopped":""}`;
 }
+// Classic p. 40, by Sacha's ruling of 2026-12-26 (p. 9 says the end of the turn): handling recovers as a turn begins.
+// The mark is written with it, so an advance retried after a later step failed never recovers twice.
+function turnStartRecovery(actor,state) {
+  const mark=turnKey(state);
+  if(actor.system.turnState.recovered===mark)return {};
+  const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;
+  return {"system.handling":edgeHandlingCap(actor,recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill:able?driverAbility(actor,driver).skill:0,reflex:able&&!substituteOf(actor.system)?actor.system.reflex:0})),"system.turnState.recovered":mark};
+}
 async function offroadWear(actor,state) {
   const results=[];
   for(let check=0;check<offroadWearChecks(actor.system.design,actor.system.conditions,actor.system.speed);check++) {
@@ -2427,6 +2435,8 @@ async function advancePhase(user,payload) {
   // End-of-turn fire is applied once per phase end: a retry after the fire
   // step was saved repeats its reports instead of rolling it again.
   const fireDone=state.phase===5?endTurnFireDone(state):null,fireFrom=summaries.length;
+  // An end of turn an earlier version already applied included the recovery now made as the next turn begins.
+  const recovered=Boolean(fireDone)&&endTurnRecovered(state);
   if(fireDone) {
     summaries.push(...fireDone);
     // An explosion whose wreck update landed (the vehicle carries this phase
@@ -2452,7 +2462,6 @@ async function advancePhase(user,payload) {
     }
     await settleDependents(actor);
     const driver=vehicleDriver(actor,state);
-    const skill=driver?.system.health.value>=2 ? driverAbility(actor,driver).skill : 0;
     const effects=(actor.system.turnState.fireEffects??[]).filter(effect=>effect.expires>=state.turn);
     const extinguisher=actor.items.find(item=>item.system.kind==="extinguisher"&&item.system.location!=="cargo"&&item.system.durability.value>0);
     // Classic p. 30: one roll for a power plant, flamethrower or flaming oil jet damaged this turn.
@@ -2483,7 +2492,7 @@ async function advancePhase(user,payload) {
     if(state.explosionPending?.[actor.uuid]&&mark===stamp&&actor.system.destroyed===true)await confirmExplosion();
     const newExplosion=fire.exploded&&!state.exploded?.[actor.uuid]&&!mark.startsWith(`${state.id}:`);
     if(newExplosion){state.explosionPending={...(state.explosionPending??{}),[actor.uuid]:actor.name};await saveEncounter(state);}
-    const update={"system.handling":edgeHandlingCap(actor,recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill,reflex:driver?.system.health.value>=2&&!substituteOf(actor.system)?actor.system.reflex:0})),"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0,...gasUpdate};
+    const update={"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0,...gasUpdate};
     if(newExplosion)update["system.turnState.explosion"]=stamp;
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
@@ -2583,7 +2592,7 @@ async function advancePhase(user,payload) {
     const actor=await fromUuid(uuid);
     // An edge drop's slide (#209): 30 mph slower at each turn's end, until it stops.
     if(actor?.type==="vehicle"&&actor.system.turnState?.edgeSlide!=null&&actor.system.turnState?.airborne==null&&actor.system.turnState?.falling==null)summaries.push(await settleEdgeSlide(actor,state));
-    if(actor?.type==="vehicle"&&!actor.system.destroyed){await actor.update({"system.turnState.turnStartSpeed":actor.system.speed,...(actor.system.speed===0?{"system.turnState.specialAimBlocked":false}:{})});const summary=actor.system.turnState?.airborne==null?await offroadWear(actor,state):"";if(summary)summaries.push(summary);}
+    if(actor?.type==="vehicle"&&!actor.system.destroyed){await actor.update({...(recovered?{}:turnStartRecovery(actor,state)),"system.turnState.turnStartSpeed":actor.system.speed,...(actor.system.speed===0?{"system.turnState.specialAimBlocked":false}:{})});const summary=actor.system.turnState?.airborne==null?await offroadWear(actor,state):"";if(summary)summaries.push(summary);}
   }
   // The encounter's scene: the one recorded at start, or the viewed scene for an encounter saved without one (#158).
   const phaseScene=encounterScene(state);

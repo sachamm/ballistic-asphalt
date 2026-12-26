@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Handling now recovers as a turn begins (Classic, p. 40) instead of as it
+  ends. Handling lost to fire or a nearby explosion at the end of a turn is
+  recovered from straight away. Encounters in progress carry on without a
+  missed or repeated recovery.
 - Plant-shorting rocket (Compendium, 1990, p. 77), for worlds that allow
   it: a single rocket, to hit 9, 1d6-1 damage, $500, 40 lb, 1 space. If
   it does any damage to an electric power plant, the plant loses all its

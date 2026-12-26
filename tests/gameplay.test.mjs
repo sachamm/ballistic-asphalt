@@ -1504,12 +1504,13 @@ test("end-turn fire also destroys two live rockets per lost pod DP",async()=>{
   await command("next");assert.equal(weapon.system.durability.value,2);assert.equal(weapon.system.rockets,4);
 });
 
-test("end-turn tire burnouts apply handling loss once and survive phase recovery",async()=>{
+test("end-turn tire burnouts apply handling loss once, before the next turn's recovery",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);
   await command("build",a);a.system.tires[0].value=1;
   await command("start");saved.phase=5;a.system.burning=true;
   await command("next");assert.equal(a.system.tires[0].value,0);
-  assert.equal(a.system.handlingClass,1);assert.equal(a.system.handling,-6);
+  // -6 for the lost tire as the turn ends, then 1 back as the next begins (p. 40).
+  assert.equal(a.system.handlingClass,1);assert.equal(a.system.handling,-5);
   saved.phase=5;await command("next");assert.equal(a.system.handlingClass,1);
 });
 
