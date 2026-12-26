@@ -253,7 +253,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   other cycle reverse speeds stay refused. Someone on foot can walk a riderless
   cycle or push it back, by Sacha's house rule.
 - [x] Add graded Climbing checks for trees, fences and GM-graded buildings to the
-  ordinary skill check. Climbing time, distance and falls stay GM-adjudicated.
+  ordinary skill check. In encounters, climbs and falls include graded scene edges, drops onto
+  vehicles, walked cycles and retrying a rolled injury after a failed save (#621).
 - [x] Add GM-called ordinary and quick contests of skills between two characters,
   each side rolling its own skill, wounds and modifiers.
 - [x] Target pedestrians with vehicle weapons, using posture/GM-recorded cover,

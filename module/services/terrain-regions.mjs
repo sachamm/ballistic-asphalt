@@ -3,6 +3,8 @@ import {sidecarObstacles} from "../rules/loose-sidecar.mjs";
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {foundCover} from "./open-cover.mjs";
+import {levelEdges} from "./edges.mjs";
+import {edgeClimbs} from "../rules/edges.mjs";
 import {wheelPositions} from "../rules/vehicles.mjs";
 import {readFalling} from "../rules/falls.mjs";
 import {readAirborne} from "../rules/airborne.mjs";
@@ -55,7 +57,9 @@ export function climbablesAt(actor,scene,{tokenPose}) {
   if(counters.length!==1)return {reason:counters.length?`${actor.name} has more than one counter on the scene, so the map can't give a climb grade.`:`${actor.name} has no counter on the scene, so the map can't give a climb grade.`};
   const [token]=counters,shape=tokenPose(token),{regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
   const graded=regions.filter(region=>region.climb&&besideClimb(shape,region));
-  const corners=counterCorners(shape.pose,shape.length,shape.width),under=graded.filter(region=>polygonsOverlapInterior(corners,region.points)),here=under.length?under:graded;
+  const corners=counterCorners(shape.pose,shape.length,shape.width),under=graded.filter(region=>polygonsOverlapInterior(corners,region.points));
+  graded.push(...edgeClimbs(levelEdges(token,shape.scale).edges,shape.pose));
+  const here=under.length?under:graded;
   if(!here.length)return {reason:"There is nothing with a climb grade here."};
   return {graded,here};
 }

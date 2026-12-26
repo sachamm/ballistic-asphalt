@@ -6805,20 +6805,54 @@ damage. The older numbers are not used.
 - *Over a scene edge.* Someone on foot who steps over an edge onto its drop side falls its height, lands prone and has no
   further movement that turn. The middle of their square decides. Their counter goes down to the ground below, as a
   vehicle's does. Someone up a climb is above the ground's edges.
-- *Jumping down from a climb*, from any height reached. There is no check. The damage is that of a fall, but they land
+- *Jumping down to the ground from a climb*, from any height reached. There is no check. The damage is that of a fall, but they land
   standing, as someone jumping from a vehicle may move the next turn (p. 45). It is the whole turn's movement and firing
   action.
 - *The GM's* **Fall from a height**, for anything the map doesn't show. The GM gives the feet. In an encounter the person
   lands prone and comes off any climb; between encounters only the injury is applied.
-- *Not automatic yet (issue #621, with the reasons):* climbing up an edge from below, dropping onto a vehicle, and taking a
-  cycle over an edge, which is refused.
 
-**How it is saved.** The dice are rolled first and the facts are read again. The person's record is then written once, and
-the injury is queued in one save of the encounter, so it can't apply twice. If that save fails, the report tells the GM
-what to record.
+**How it is saved (#621).** The landing and any rolled injury share the person's update. The encounter
+saves the injury and a receipt together. If that write fails, the next command checks the receipt before
+queuing the saved amount. The receipt remains after the injury is applied, so a failed cleanup on the
+person cannot make them take damage twice. This also covers the GM's correction in an encounter.
 
 Code: `module/services/personal-falls.mjs`, used by `climbing.mjs` and `pedestrians.mjs`. Tests:
 `tests/personal-falls.test.mjs`.
+
+### Climbing an edge and dropping onto a vehicle (#621, December 26, 2026)
+
+**Our reading of the edge.** A Wall with a drop can carry one of the usual climb grades
+(Classic, p. 40). Begin on its low side where an adjacent step would cross the Wall.
+Use its full drop as the height. At the top, a step across the lip raises the saved
+elevation in the same counter update. The person stands on the ground again there.
+A grade prevents walking straight up the drop. Ungraded edges keep their old behaviour.
+
+**Dropping onto a vehicle.** Truck Stop, section 8, and Sunday Drivers, second edition,
+p. 7. Use the square's centre after stepping off a ledge or directly below a person jumping
+from a climb. Choose the highest roof between the road and the starting height. The GM's
+fall and a lost grip while climbing still give an ordinary fall.
+
+Roll two dice. A bus needs 4, a pickup or van 6, a compact or subcompact 8 and other cars 7.
+For a fixed truck we treat its cab as a tractor (5) and its bed as a trailer (4, or 6 for a
+tank). A ten-wheeler has no separate trailer to hit on the way down. Rain or fog costs one.
+Speed in either direction costs one from 20 mph and three from 35 mph. We continue that
+progression by two per further 10 mph. A successful drop is noticed except on a bus where
+a 1 on one die goes unnoticed.
+
+Success leaves the person prone at roof height. Use the existing five-phase stand action.
+The landing point turns and moves with that particular counter until the person jumps
+down or the GM puts them on the ground. Walking about a large roof, attacks through
+the roof and holding on during maneuvers are separate boarding rules. A miss puts
+the person prone behind the vehicle. Keep the injury rule above for the full
+distance to the road. The person's armor cannot absorb it.
+
+For a jump **off** a moving roof we use the moving vehicle exit (Classic, p. 45).
+Use the speed at departure, reducing its magnitude by 10 mph for impact. Do not
+add a second injury for height. The same off-road limitation as a jump from a
+seat applies. From a stopped roof use the usual jump down from that height.
+
+See the rules and service in `roof-landing.mjs` and the tests in
+`tests/personal-falls.test.mjs` and `tests/walk-cycle.test.mjs`.
 
 ### Looking for cover in open ground (optional, AADA Atlas 4 p. 54; issue #15)
 
@@ -13565,7 +13599,10 @@ between turns, so letting go needs no action.
 - **Terrain when walking a cycle (#598).** *Decided December 25, 2026, under Sacha's standing instruction to automate over leaving outcomes to the GM.* Both counters follow what they can cross rather than refusing every non-ground Region:
   - **The cycle** crosses surfaces (`paved`, `shoulder`, `gravel`, `offroad`), passive markers (`slope`, `banked`, `ramp`, `climb`), `debris`, loose `obstacle`s, `curb`s, ditches under 2 ft wide, and water up to 3 ft deep (a cycle already in water over 3 ft deep may still be walked, as in the on-foot water rule). Its road-zone pass resolves debris/obstacle tire damage, curb/ditch/water hazards, and engine drowning past its depth limit; `settleSurfaceRegion` updates its surface at the end. It is refused only where a cycle clearly cannot go: `rubble` (Classic p. 37, though one placed in rubble can walk clear of it), `fixedObstacle`s (including low and heavy arena walls), `crashBarrier`s, pedestrian `bunker`s, ditches 2 ft wide or more, and entering water over 3 ft deep.
   - **The walker** follows the on-foot movement rules: low arena walls, debris, loose obstacles, curbs, rubble (recording `rubbleTurn`), water up to 3 ft deep (or out of deeper water; walking a cycle is already 1 square a turn in phase 1, like rubble, so 1½–3 ft water does not slow it further), and ditches (leaving one 2 ft wide or more still requires having climbed out first). Entering a heavy arena wall, other fixed obstacle, crash barrier, pedestrian bunker, or water over 3 ft deep is refused.
-  - Another counter, the scene border, or a scene edge still stops the walk before anything moves.
+  - Another counter or the scene border stops the walk. A cycle cannot be pushed up a ledge.
+    Going down (#621), use the same wheel or end checks as for a moving cycle, at the walk's
+    2.5 mph. The cycle falls independently of its helper, whose square centre determines
+    whether the helper falls too. A falling cycle leaves the road effects below it alone.
 
 **How it is saved.** One write records the walker's turn, and one moves both counters together. Each is read back: if the
 counters did not move, nothing is spent. Saved worlds need no change.
