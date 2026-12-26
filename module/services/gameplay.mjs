@@ -171,11 +171,13 @@ import {takeMagazineFromBox} from "./ammo-box.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
 import {incomingFire,respondingGunners} from "../rules/gunner-response.mjs";
+import {connectRadar,scanRadar} from "./radar.mjs";
+import {detectorOnline,radarResponses} from "../rules/radar.mjs";
 import {connectGunnerResponse,endGunnerOrder,linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
 import {autopilotRefusal,checkProgramSpeed,pilotDriving,pilotPenalty,routeProgram,PILOT_SOFTWARE,PILOT_SOURCE} from "../rules/autopilot.mjs";
 import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,orderEnd,sharedSetRefusal,softwareModifier,softwarePackages,softwareScrambles,softwareSurgeDue,SOFTWARE_KIND} from "../rules/computer-gunner.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
-import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,radarBearing,detectorFitted,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
+import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,radarBearing,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
 import {overworkChange,strainAtTurnEnd,plantBlast} from "./plant-overspeed.mjs";
 import {switchJammer,jammerOn,settleJammer} from "./radar-jammer.mjs";
 import {burstCloud} from "../rules/distance-rockets.mjs";
@@ -601,7 +603,7 @@ export function obstacleChoices(token,{gm=false}={}) {
 // (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
 // a time on one queue; a GM requester runs the same handler locally through the same queue.
 export const GM_QUERY=`${ID}.command`;
-const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension"]);
+const GM_QUERY_ACTIONS=new Set(["scanRadar","purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension"]);
 export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
 let gmQueue=null;
 export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
@@ -713,6 +715,7 @@ export async function requestGmQueryReport(action,actorUuid,payload={}) {
   try{result=await requestGmQuery(action,actorUuid,payload);}catch(error){failure=error;}
   const text=failure?(failure?.message??String(failure)):String(result);
   const message=await ChatMessage.create({
+    ...(action==="scanRadar"?{whisper:[game.user.id]}:{}),
     content:failure?`<div class="ballistic-asphalt"><p class="ba-error">${escape(text)}</p></div>`:`<article class="ba-result"><h3>Ballistic Asphalt</h3><p>${escape(text)}</p></article>`,
     flags:{[ID]:{command:{version:COMMAND_VERSION,action,actorUuid,payload},status:failure?"failed":"complete"}}
   });
@@ -931,6 +934,7 @@ export function registerGameplay() {
       try {
         const requester=game.users.get(userId);
         if(!requester)throw new Error("The authenticated requesting user is unavailable.");
+        if(message.getFlag(ID,"command").action==="scanRadar")throw new Error("Request a private sweep from the vehicle sheet.");
         // Funds transaction ids derive from this message (issue #141).
         const result = await withFundsScope(message.id,()=>execute(message.getFlag(ID,"command"),requester));
         await message.update({content: `<article class="ba-result"><h3>Ballistic Asphalt</h3><p>${escape(result)}</p></article>`,[`flags.${ID}.status`]: "complete"});
@@ -4095,6 +4099,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase.");
     return switchBumper(actor,payload,state,crewActor(actor,payload.person,"driver"));
   }
+  if(action==="scanRadar")return scanRadar(actor,payload,state,user,{tokenFor,tokenPose,requireEncounter,phaseKey,roll});
+  if(action==="connectRadar")return connectRadar(actor,payload,state);
   if(action==="connectGunnerResponse")return connectGunnerResponse(actor,payload,state);
   if(action==="linkComputerGunner")return linkComputerGunner(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   // Automatic targeting and the friend-or-foe identifier are set up between encounters (Compendium 1990 pp. 87, 89; #27).
@@ -5716,7 +5722,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(directObject)return keyed({round,type:"aimed",object,target:object,weapon,payload,automatic,energy,shotCount,source,
     first,muzzle,second,impact,range:distance,arc:true,radius,burstPoint,bystanders,obscured,modifiers:rollModifiers,
     ...(makesFlameSmoke(data)?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{})});
-  const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
+  const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorOnline(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
   const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
   const beamPath=energy&&!ground&&guidingLaser(data)?{
     from:{x:muzzle.x,y:muzzle.y,z:firerHeight},to:{x:impact.x,y:impact.y,z:aimedHeight},infrared:!!data.infrared
@@ -6348,6 +6354,9 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
   });
   try{
     const reports=await followUps(actor,results,state,note,hits);
+    // Only a committed launch gives a homing lock. A jammed launch has no flight.
+    for(const [index,{shot}] of entries.entries())if(results[index].flight&&shot.launch?.detector)
+      reports.push(...await answerRadar(shot.target,state));
     // Heavy rotary machine gun firing recoil (Catalog from Hell p. 20): cumulative D1 hazard per weapon fired for non-oversized vehicles.
     const hvmgShots=new Set(results.filter(result=>isHeavyRotary(result.weapon.system)).map(result=>result.weapon.id)).size;
     const recoil=heavyRotaryFireHazard(actor.system.design?.body,hvmgShots);
@@ -6650,11 +6659,33 @@ async function answerLaser(actor,location,hit,state,{contact=false}={}) {
   const clouds=()=>sceneClouds(token.parent,tokenPose(token).scale);
   const following=beam?state.pending.filter(entry=>entry.followBeam===beam.id):[];
   const before=following.length?clouds():[];
+  await fireSensorResponses(actor,token,state,ids,responses,reports,"Laser",contact,hit.sweepPath);
+  const lost=following.length?screenedHits(following,beam,before,clouds()):new Set();
+  if(lost.size) {
+    state.pending=state.pending.filter(entry=>!lost.has(entry.queueId));
+    const saved=await confirmedWrite(()=>saveEncounter(state),()=>{
+      const current=encounter();
+      return current.id===state.id&&!current.pending.some(entry=>lost.has(entry.queueId));
+    });
+    if(!saved.saved)throw new Error(actor.name+": a laser screen broke guidance but cancelling the following rocket hits was not confirmed. The GM must check the queue before continuing.");
+    reports.push(actor.name+": the screen breaks guidance. Rockets on the screened lines miss.");
+  }
+  return reports;
+}
+
+async function answerRadar(token,state) {
+  const actor=token.actor,reports=[];
+  const responses=()=>jammerOn(actor,state)?[]:radarResponses(actor.system,actor.items.contents);
+  await fireSensorResponses(actor,token,state,responses(),responses,reports,"Radar",false,true);
+  return reports;
+}
+
+async function fireSensorResponses(actor,token,state,ids,responses,reports,label,contact,skipSpent) {
   const shared=contact?{settled:true}:undefined;
   for(const id of ids) {
     const weapon=actor.items.get(id);
     // Repeated contact on a clear line is normal. A spent response stays spent.
-    if(hit.sweepPath&&weapon?.system.lastFired===turnKey(state))continue;
+    if(skipSpent&&weapon?.system.lastFired===turnKey(state))continue;
     const plan=()=>{
       if(actor.system.destroyed||!responses().includes(id)||actor.items.get(id)!==weapon||foundry.utils.fromUuidSync(token.uuid)!==token)
         throw new Error("the sensor, counter or response weapon is unavailable");
@@ -6667,23 +6698,12 @@ async function answerLaser(actor,location,hit,state,{contact=false}={}) {
       spendShot({ammunition:ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),durability:data.durability.value});
       return aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:token});
     };
-    try{reports.push(...(await fireScheduled(actor,weapon,plan,plan,state,{contact})).map(line=>"Laser response: "+line));}
+    try{reports.push(...(await fireScheduled(actor,weapon,plan,plan,state,{contact})).map(line=>label+" response: "+line));}
     catch(error){
-      gmNotice(actor.name+": "+weapon.name+" laser response: "+failureText(error)+".");
-      reports.push(actor.name+": GM to check the laser response for "+weapon.name);
+      gmNotice(actor.name+": "+weapon.name+" "+label.toLowerCase()+" response: "+failureText(error)+".");
+      reports.push(actor.name+": GM to check the "+label.toLowerCase()+" response for "+weapon.name);
     }
   }
-  const lost=following.length?screenedHits(following,beam,before,clouds()):new Set();
-  if(lost.size) {
-    state.pending=state.pending.filter(entry=>!lost.has(entry.queueId));
-    const saved=await confirmedWrite(()=>saveEncounter(state),()=>{
-      const current=encounter();
-      return current.id===state.id&&!current.pending.some(entry=>lost.has(entry.queueId));
-    });
-    if(!saved.saved)throw new Error(actor.name+": a laser screen broke guidance but cancelling the following rocket hits was not confirmed. The GM must check the queue before continuing.");
-    reports.push(actor.name+": the screen breaks guidance. Rockets on the screened lines miss.");
-  }
-  return reports;
 }
 
 function radarWarning(name,shot,signal) {
@@ -6754,8 +6774,11 @@ async function automaticTargeting(state) {
         let lock;
         try{lock=aim();}catch(error){reports.push(`${actor.name}, ${weapon.name}: automatic targeting does not fire on ${name} (${rejectionText(error)})`);continue;}
         if(target&&sensor==="radar"&&jammerOn(target.actor,state)){const die=(await roll("1d6")).total;if(jammerBlocks(die)){reports.push(`${actor.name}, ${weapon.name}: ${name}'s radar jammer (1d6 ${die}) hides it from automatic targeting`);continue;}}
-        if(sensor==="radar"&&target?.actor.type==="vehicle"&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state))
+        if(sensor==="radar"&&target?.actor.type==="vehicle"&&detectorOnline(target.actor.items.contents)&&!jammerOn(target.actor,state)) {
           reports.push(radarWarning(name,lock,"tracking radar"));
+          // Re-plan the incoming shot through any newly placed chaff.
+          reports.push(...await answerRadar(target,state));
+        }
         reports.push(...(await fireScheduled(actor,weapon,async()=>aim(),aim,state)).map(text=>`Automatic targeting: ${text}`));
         break;
       }

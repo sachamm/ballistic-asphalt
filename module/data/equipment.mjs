@@ -298,6 +298,7 @@ Object.assign(PRESETS, {
   rammingBomb: carriedGear(89, "Ramming bomb", 100, 100, 1, 2, {kind:"rammingBomb",bombSpent:false}),
   rocketBooster: carriedGear(91, "Rocket booster", 500, 100, 1, 1, {kind:"rocketBooster",mount:"rear",rocketBurn:100,rocketSpent:0}),
   bumperTrigger: carriedGear(88, "Bumper trigger", 50, 0, 0, 1, {kind:"bumperTrigger",mount:"front",linkMembers:[],triggerArmed:false}),
+  radarLink: carriedGear(90, "Radar detector link", 50, 0, 0, 1, {kind:"radarLink",linkMembers:[]}),
   gunnerResponse: carriedGear(87, "Autopilot response link", 500, 0, 0, 1, {kind:"gunnerResponse",linkMembers:[]}),
   autopilot: carriedGear(87, "Autopilot", 9000, 50, 0, 1, {kind:"autopilot",repairClass:"computer",requiresPlant:true}),
   autopilotSoftware: carriedGear(88, "Autopilot software", 2500, 0, 0, 1, {kind:"autopilotSoftware",repairClass:"computer"}),
