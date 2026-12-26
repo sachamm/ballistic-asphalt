@@ -6497,7 +6497,7 @@ Other falls use the same damage; see "Falling damage to people" below.
   them, as on the ground. Water, ditches and rubble below don't affect those steps. Leaving it means climbing down. This
   is how a fence is crossed: up, a step across, and down.
 - *Off the ground at all*, part of the way up or at the top, they can't board a vehicle, handle an obstacle or walk a cycle.
-- *The GM's* **Put on the ground** takes any climber down without a roll or damage.
+- *The GM's* **Put on the ground** is a correction: it takes any climber down without a roll or damage.
 - *Between encounters* no height is kept.
 - *No height on the map* refuses the climb before any roll. A Region saved with only a grade keeps working for the plain
   check.
@@ -6549,9 +6549,11 @@ as it was.
   of a climb but not part of the way up. A live grenade on the ground is out of a climber's reach. As with a climber, no
   height is kept after the encounter.
 - *Hit but awake*, a climber holds on.
-- *In the way.* A climb is refused, before any roll, if it would bring the climber into someone's space. After a fall
-  onto a person or a vehicle, anyone in the same space may step clear, or head away from its middle if one step
-  isn't enough.
+- *In the way.* A climb up is refused, before any roll, if it would bring the climber into someone's space. Nobody can
+  bar the way down: climbing or jumping down goes ahead, hurts nobody below, and leaves the two in the same space. As
+  after a fall onto a person or a vehicle, anyone there may then step clear, or head away from its middle if one step
+  isn't enough. If what they climbed is gone from the map, they jump down. So no climber waits for the GM (Sacha,
+  December 25, 2026: prefer automatic outcomes).
 
 **Not changed.** Vehicles, people and walls between two others still block a shot or shield from a blast at any height,
 except that a turret fires over shorter vehicles (#37), and a climber counts as tall as they stand there.
@@ -6584,10 +6586,11 @@ damage. The older numbers are not used.
   vehicle's does. Someone up a climb is above the ground's edges.
 - *Jumping down from a climb*, from any height reached. There is no check. The damage is that of a fall, but they land
   standing, as someone jumping from a vehicle may move the next turn (p. 45). It is the whole turn's movement and firing
-  action, and it is refused if someone is in the way below.
+  action.
 - *The GM's* **Fall from a height**, for anything the map doesn't show. The GM gives the feet. In an encounter the person
   lands prone and comes off any climb; between encounters only the injury is applied.
-- *Left to the GM:* walking a cycle over an edge, climbing up an edge from below, and dropping onto a vehicle.
+- *Not automatic yet (issue #621, with the reasons):* climbing up an edge from below, dropping onto a vehicle, and taking a
+  cycle over an edge, which is refused.
 
 **How it is saved.** The dice are rolled first and the facts are read again. The person's record is then written once, and
 the injury is queued in one save of the encounter, so it can't apply twice. If that save fails, the report tells the GM

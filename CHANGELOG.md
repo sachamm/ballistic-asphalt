@@ -51,6 +51,9 @@
   ground (AADA Atlas 4 p. 54). One die gives up to -4 to fire at them until they
   leave that square, and looking carefully slows them for the turn.
 
+- A climber can always come down. Someone below no longer stops them from
+  climbing or jumping down; they share the space and either steps clear.
+
 - Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
   cage", and every buy list shows the book and page after the name. A search
   also finds an entry by the rulebook's own term or short form. Five skills

@@ -15,13 +15,13 @@ import {queueFall} from "./personal-falls.mjs";
 
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const facts=value=>JSON.parse(JSON.stringify(value??null)),same=(a,b)=>sameFacts(facts(a),facts(b));
-const GM_LANDS="The GM can put them on the ground.";
+const JUMP_OFF="Jump down instead.";
 
 // What the climb is on: the one under way, or, from the ground, the one thing to climb here.
 function climbTarget(up,direction,{reason,graded=[],here=[]}) {
   if(up) {
     const region=graded.find(entry=>entry.id===up.region);
-    if(!region?.climbFeet)throw new Error(`${up.name} can no longer be climbed from here. ${GM_LANDS}`);
+    if(!region?.climbFeet)throw new Error(`${up.name} can no longer be climbed from here. ${JUMP_OFF}`);
     if(direction==="up"&&up.height>=region.climbFeet)throw new Error(`Already at the top of ${region.name}.`);
     return region;
   }
@@ -52,12 +52,14 @@ export async function climb(person,payload,state,user,{climbables,blocker,...dep
   const participant=Boolean(state.active&&state.participants.includes(person.uuid));
   const refusal=pedestrianActionRefusal(person.system,"climb",state,{participant})??(payload.direction==="jump"?wholeTurnRefusal(person.system,state,"jumping down","Jumping down"):wholeTurnRefusal(person.system,state,"climbing","Climbing"));
   if(refusal)throw new Error(refusal);
-  // Jumping down (#15) needs no check and no way down: only whatever is below can stop it.
+  // Jumping down (#15) needs no check and no way down.
   const jump=direction==="jump";if(jump&&!up)throw new Error("This character is on the ground.");
   const targetNow=()=>jump?null:climbTarget(up,direction,climbables(person));
   const target=targetNow()??{name:up.name},height=up?.height??0,top=target.climbFeet??up.top,task=jump?null:climbingTask(target.climb);
+  // Someone above bars the way up. Nobody bars the way down (#15): a climber comes down beside or onto them, as after a
+  // fall, and either may then step clear, so nobody is left hanging until the GM steps in.
   const inWay=()=>blocker(person,height,jump?0:climbGoal(direction,height,top)),other=inWay();
-  if(other)throw new Error(`${other.name??other.actor.name} is in the way there; wait until they have moved.`);
+  if(other&&direction==="up")throw new Error(`${other.name??other.actor.name} is in the way there; wait until they have moved.`);
   if(!jump)requireUsableSkill(person.system,"climbing",worldPublications());
   const read=()=>facts([now(),person.system.health,person.system.medical?.dead,person.system.personalEffects,person.system.onFoot,person.system.boarding,person.system.personalOperation,person.system.carriedObstacle,checkTerms(person,"climbing"),targetNow(),inWay()?.id??null,encounter()]);
   const seen=read(),{level,adjustment}=checkTerms(person,"climbing");
@@ -78,7 +80,8 @@ export async function climb(person,payload,state,user,{climbables,blocker,...dep
     const back=same(now(),before)||(await write(before)).saved;
     throw new Error(`${person.name}'s climb could not be saved; ${back?"nothing was applied. Try again.":"the GM checks their height and movement this turn."}`);
   }
-  const rest="No further movement or firing this turn.";
+  const shared=other&&(jump||!outcome.falls&&outcome.height<height)?` ${other.name??other.actor.name} is in the same space there; from the ground, either may step clear.`:"";
+  const rest=`No further movement or firing this turn.${shared}`;
   if(!damage) {
     state.movementStarted=true;await saveEncounter(state);
     return `${summary}. ${rest}`;
