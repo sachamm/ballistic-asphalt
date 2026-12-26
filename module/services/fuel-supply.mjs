@@ -33,7 +33,7 @@ export async function fuelService(actor,payload) {
     const {cost,minutes}=batteryRecharge(batteries),units=max-value;
     service.minutes=(service.minutes??0)+minutes;
     service.log.push({operation:"recharge",target:`laser battery, ${units} power units`,cost,minutes,success:true});
-    await applyFundsTransaction(actor,{delta:-cost,kind:"service-recharge",label:`laser battery, ${units} power units`,insufficient:`A laser battery recharge requires $${cost} from the vehicle's service funds.`},{"system.service":service,"system.power.value":max,"system.powerOwed":0});
+    await applyFundsTransaction(actor,{delta:-cost,kind:"service-recharge",label:`laser battery, ${units} power units`,insufficient:`A laser battery recharge requires $${cost} from the vehicle's service funds.`},{"system.service":service,"system.power.value":max,"system.powerCredit":0});
     if(actor.system.power.value!==max)throw new Error(`${actor.name}: the recharge was not confirmed saved; check its charge and funds before trying again.`);
     return `${actor.name}: recharged the laser battery (${units} power units) for $${cost} in ${minutes} minutes.`;
   }

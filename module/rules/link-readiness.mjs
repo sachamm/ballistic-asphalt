@@ -17,7 +17,7 @@ import {planLinkedDeployment} from "./linked-deployments.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {fireTurnKey,vehicleWeaponFireBlocker} from "./weapon-readiness.mjs";
 import {shotPower} from "./twin-laser.mjs";
-import {weaponPower,powerAvailable,drawRefusal} from "./shot-draw.mjs";
+import {weaponPower,powerShort,drawRefusal} from "./shot-draw.mjs";
 
 const identity=item=>item.id??item._id;
 const blocker=(reason,remedy="",memberId="")=>({reason,remedy,memberId});
@@ -91,7 +91,7 @@ export function fireLinkBlocker({link,items=[],vehicle,state,trike=false,mixed=f
 function volleyBlocker({group,items,vehicle,state}) {
   for(const weapon of group.weapons){const result=volleyMemberBlocker({weapon,items,vehicle,state});if(result)return result;}
   const energy=group.weapons.reduce((sum,weapon)=>sum+weaponPower(weapon.system),0);
-  if(energy>powerAvailable(vehicle))return blocker("Insufficient power for the linked volley.","The power unit needs enough charge for one shot from every linked laser and every other linked weapon that draws power.");
+  if(powerShort(vehicle,energy))return blocker("Insufficient power for the linked volley.","The power unit needs enough charge for one shot from every linked laser and every other linked weapon that draws power.");
   const unaimed=new Set(group.unaimed.map(identity));
   for(const weapon of group.weapons) {
     const result=unaimed.has(identity(weapon))?unaimedMemberBlocker({weapon,items,vehicle,state}):vehicleWeaponFireBlocker({weapon,items,vehicle,state});

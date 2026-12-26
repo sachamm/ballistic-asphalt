@@ -35,7 +35,7 @@ export async function powerService(actor,payload) {
     const cost=rechargeCost({value,max,cells}),units=max-value;
     service.minutes=(service.minutes??0)+RECHARGE_MINUTES;
     service.log.push({operation:"recharge",target:`${units} power units`,cost,minutes:RECHARGE_MINUTES,success:true});
-    await applyFundsTransaction(actor,{delta:-cost,kind:"service-recharge",label:`${units} power units`,insufficient:`A recharge requires $${cost} from the vehicle's service funds.`},{"system.service":service,"system.power.value":max,"system.powerOwed":0});
+    await applyFundsTransaction(actor,{delta:-cost,kind:"service-recharge",label:`${units} power units`,insufficient:`A recharge requires $${cost} from the vehicle's service funds.`},{"system.service":service,"system.power.value":max,"system.powerCredit":0});
     if(actor.system.power.value!==max)throw new Error(`${actor.name}: the recharge was not confirmed saved; check its charge and funds before trying again.`);
     return `${actor.name}: recharged ${units} power units for $${cost} in ${RECHARGE_MINUTES} minutes.`;
   }

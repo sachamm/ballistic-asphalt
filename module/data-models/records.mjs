@@ -57,8 +57,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       acceleration: number({min: 0}),
       topSpeed: number({min: 0}),
       power: resource(),
-      // Half a power unit drawn and not yet taken from the store (module/rules/shot-draw.mjs).
-      powerOwed: number({min: 0, max: 0.5, step: 0.5, initial: 0}),
+      // Half a power unit already taken from the store and not yet used (module/rules/shot-draw.mjs).
+      powerCredit: number({min: 0, max: 0.5, step: 0.5, initial: 0}),
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),

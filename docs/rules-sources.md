@@ -12802,21 +12802,23 @@ battery. Helpers are in `module/rules/shot-draw.mjs`; the weapon field is `shotD
 - It fires only while the vehicle has at least half a unit left. Refused, it spends neither round nor power.
 - The draw is taken for an aimed shot, an automatic shot, a linked volley and an area sweep alike. A linked
   volley needs enough power for all its lasers and needle guns together.
-- Stored power stays in whole units. The first half unit drawn is recorded on the vehicle as owed; the second
-  takes a whole unit from the store. What the vehicle can still supply is its store less what it owes.
-- A recharge between encounters clears what is owed.
+- Stored power stays in whole units. When a half unit is needed and none is in hand, a whole unit leaves the
+  store and the other half is kept on the vehicle for the next draw. One unit is therefore two shots, and a half
+  unit in hand is one more shot even with an empty store.
+- A recharge between encounters fills the store and leaves no half unit in hand.
 
 **Decided** under Sacha's standing instruction of December 25, 2026 (build the recommendation for edge cases):
 
-- The half unit is kept as an amount owed, not by storing power in halves. Every other power rule (trips,
-  recharge prices, laser shots) keeps working in whole units.
-- A laser fired while half a unit is owed is checked against the stored units as before, so a vehicle can end
-  with nothing stored and half a unit still owed. That debt is cleared by the next recharge.
+- The half unit is kept beside the store, not by storing power in halves. Every other power rule (trips,
+  recharge prices, laser shots) keeps working in whole units, and the store never shows more than the vehicle has.
+- A laser cannot use the half unit in hand: it needs its whole units from the store. A volley of lasers and needle
+  guns together uses the half in hand for the needle guns first.
+- A player cannot edit the half unit in hand on a built vehicle, as with stored power.
 - The weapon takes only its own round: the book lists no other ammunition for it.
 - The power draw applies whatever fires the weapon, including a computer gunner or an automatic setting.
 
-Saved worlds are unchanged: `shotDraw` on weapons and `powerOwed` on vehicles are new fields that start at
-nothing. Tests: `tests/needle-gun.test.mjs`.
+Saved worlds are unchanged: `shotDraw` on weapons and `powerCredit` on vehicles are new fields that start at
+nothing. Tests: `tests/needle-gun.test.mjs` and the needle gun cases in `tests/link-readiness.test.mjs`.
 
 ## Bulk ammunition box (#27)
 

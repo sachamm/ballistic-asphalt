@@ -50,7 +50,7 @@ async function spendSweep(actor, weapon, patch, cost) {
   const drain = powerDrainUpdate(actor.system, cost), power = cost ? drain["system.power.value"] : null;
   await saveVehicle(actor, {...drain, items: [item]}, [{
     id: weapon.id,
-    rows: [...(cost ? [[null, "system.power.value", power]] : []), ...Object.entries(patch).map(([path, value]) => [weapon.id, path, value])],
+    rows: [...(cost ? [[null, "system.power.value", power], [null, "system.powerCredit", drain["system.powerCredit"]]] : []), ...Object.entries(patch).map(([path, value]) => [weapon.id, path, value])],
     key: ([id, path]) => id === null || /^system\.(ammunition|magazines)(\.|$)/.test(path),
     done: "fired",
     undone: "did not fire; do not deduct its ammunition"

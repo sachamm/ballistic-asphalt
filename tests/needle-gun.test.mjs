@@ -4,10 +4,10 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {PRESETS} from "../module/data/equipment.mjs";
-import {NEEDLE_GUN_SOURCE,NEEDLE_GUN_DRAW,shotDraw,powerOwed,powerAvailable,weaponPower,powerDrain,powerDrainUpdate,drawRefusal} from "../module/rules/shot-draw.mjs";
+import {NEEDLE_GUN_SOURCE,NEEDLE_GUN_DRAW,shotDraw,powerCredit,powerNeeded,powerShort,weaponPower,powerDrain,powerDrainUpdate,drawRefusal} from "../module/rules/shot-draw.mjs";
 import {weaponType} from "../module/rules/equipment.mjs";
 import {loadableRounds,catalogueKey} from "../module/rules/mixed-loads.mjs";
-import {ITEM_STAT_FIELDS} from "../module/rules/record-locks.mjs";
+import {ITEM_STAT_FIELDS,LIVE_VEHICLE_FIELDS} from "../module/rules/record-locks.mjs";
 import {publicationSettingKey,sourceOf,presetAllowed,allowedPublications} from "../module/rules/publications.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
 
@@ -34,17 +34,24 @@ test("the page's numbers: to hit 6, 3 dice, 3 DP, $10,000, 300 lb, 2 spaces, 10 
   assert.notEqual(weaponType(data),weaponType({...data,shotDraw:0}));
 });
 
-test("half units are owed until two make a whole one",()=>{
+test("a whole unit leaves the store for the first half, and the other half is kept for the next draw",()=>{
   assert.deepEqual([shotDraw({}),shotDraw({shotDraw:0.5}),shotDraw({shotDraw:-1}),shotDraw({shotDraw:"1"})],[0,0.5,0,0]);
-  assert.deepEqual([powerOwed({}),powerOwed({powerOwed:0.5}),powerOwed({powerOwed:3})],[0,0.5,0]);
-  assert.deepEqual(powerDrain({power:{value:10}},0.5),{value:10,owed:0.5});
-  assert.deepEqual(powerDrain({power:{value:10},powerOwed:0.5},0.5),{value:9,owed:0});
-  assert.deepEqual(powerDrain({power:{value:10},powerOwed:0.5},2),{value:8,owed:0.5});
-  assert.deepEqual(powerDrain({power:{value:10}},1.5),{value:9,owed:0.5});
+  assert.deepEqual([powerCredit({}),powerCredit({powerCredit:0.5}),powerCredit({powerCredit:3})],[0,0.5,0]);
+  assert.deepEqual(powerDrain({power:{value:10}},0.5),{value:9,credit:0.5});
+  assert.deepEqual(powerDrain({power:{value:9},powerCredit:0.5},0.5),{value:9,credit:0});
+  // A beam's whole units leave the half in hand alone.
+  assert.deepEqual(powerDrain({power:{value:10},powerCredit:0.5},2),{value:8,credit:0.5});
+  // A beam and a needle gun together, and three needle guns together.
+  assert.deepEqual(powerDrain({power:{value:10}},2.5),{value:7,credit:0.5});
+  assert.deepEqual(powerDrain({power:{value:10},powerCredit:0.5},2.5),{value:8,credit:0});
+  assert.deepEqual(powerDrain({power:{value:10}},1.5),{value:8,credit:0.5});
   assert.deepEqual(powerDrainUpdate({power:{value:10}},0),{});
-  assert.deepEqual(powerDrainUpdate({power:{value:10},powerOwed:0.5},0.5),{"system.power.value":9,"system.powerOwed":0});
-  assert.deepEqual([powerAvailable({power:{value:3}}),powerAvailable({power:{value:3},powerOwed:0.5}),powerAvailable({power:{value:0},powerOwed:0.5})],[3,2.5,0]);
+  assert.deepEqual(powerDrainUpdate({power:{value:10}},0.5),{"system.power.value":9,"system.powerCredit":0.5});
+  assert.deepEqual([powerNeeded({power:{value:3}},0.5),powerNeeded({power:{value:3},powerCredit:0.5},0.5),powerNeeded({power:{value:3},powerCredit:0.5},2),powerNeeded({power:{value:3},powerCredit:0.5},1)],[1,0,2,1]);
+  // The half in hand is one more shot with an empty store; a beam still needs its whole units.
+  assert.deepEqual([powerShort({power:{value:0},powerCredit:0.5},0.5),powerShort({power:{value:0}},0.5),powerShort({power:{value:2},powerCredit:0.5},2),powerShort({power:{value:2}},2.5),powerShort({power:{value:2},powerCredit:0.5},2.5),powerShort({power:{value:0}},0)],[false,true,false,true,false,false]);
   assert.deepEqual([weaponPower(PRESETS.needleGun.system),weaponPower(PRESETS.laser.system),weaponPower(PRESETS.gun.system)],[0.5,2,0]);
+  assert.equal(LIVE_VEHICLE_FIELDS.includes("powerCredit"),true,"a player cannot type the half unit back");
 });
 
 test("a drawing weapon needs a working supply with at least its draw left",()=>{
@@ -54,9 +61,9 @@ test("a drawing weapon needs a working supply with at least its draw left",()=>{
   assert.match(drawRefusal([plant(0)],{power:{value:9}},data)[0],/no working supply/);
   assert.match(drawRefusal([],{power:{value:9}},data)[0],/no working supply/);
   assert.match(drawRefusal([plant()],{power:{value:0}},data)[0],/half a power unit a shot; the vehicle has too little power left/);
-  // One unit with half owed is one more shot; none after it.
-  assert.equal(drawRefusal([plant()],{power:{value:1},powerOwed:0.5},data),null);
-  assert.match(drawRefusal([plant()],{power:{value:0},powerOwed:0.5},data)[0],/too little power/);
+  // The half in hand is one more shot even with an empty store; none after it.
+  assert.equal(drawRefusal([plant()],{power:{value:0},powerCredit:0.5},data),null);
+  assert.match(drawRefusal([plant()],{power:{value:0}},data)[0],/too little power/);
   // A volley's other draws count.
   assert.match(drawRefusal([plant()],{power:{value:2}},data,2)[0],/too little power/);
 });
@@ -74,24 +81,26 @@ async function duel() {
 test("in play every shot spends a round and half a power unit",async()=>{
   const f=await duel(),power=f.a.system.power.value;
   assert.match(await f.shot(),/: hit; .*\b9 damage queued/);
-  assert.deepEqual([f.needle.system.ammunition.value,f.a.system.power.value,f.a.system.powerOwed],[9,power,0.5]);
+  assert.deepEqual([f.needle.system.ammunition.value,f.a.system.power.value,f.a.system.powerCredit],[9,power-1,0.5]);
   await phases(5);
   await f.shot();
-  assert.deepEqual([f.needle.system.ammunition.value,f.a.system.power.value,f.a.system.powerOwed],[8,power-1,0]);
+  assert.deepEqual([f.needle.system.ammunition.value,f.a.system.power.value,f.a.system.powerCredit],[8,power-1,0]);
   await phases(5);
   await f.shot();
-  assert.deepEqual([f.needle.system.ammunition.value,f.a.system.power.value,f.a.system.powerOwed],[7,power-1,0.5]);
+  assert.deepEqual([f.needle.system.ammunition.value,f.a.system.power.value,f.a.system.powerCredit],[7,power-2,0.5]);
 });
 
 test("in play it cannot fire without power or without a working supply, and spends nothing when refused",async()=>{
   const f=await duel();
   f.a.system.power.value=0;
   await assert.rejects(f.shot(),/too little power left/);
-  assert.deepEqual([f.needle.system.ammunition.value,f.a.system.power.value,f.a.system.powerOwed??0],[10,0,0]);
+  assert.deepEqual([f.needle.system.ammunition.value,f.a.system.power.value,f.a.system.powerCredit??0],[10,0,0]);
   // The last unit is two shots.
   f.a.system.power.value=1;
-  await f.shot();await phases(5);await f.shot();await phases(5);
-  assert.deepEqual([f.needle.system.ammunition.value,f.a.system.power.value,f.a.system.powerOwed],[8,0,0]);
+  await f.shot();await phases(5);
+  assert.deepEqual([f.a.system.power.value,f.a.system.powerCredit],[0,0.5]);
+  await f.shot();await phases(5);
+  assert.deepEqual([f.needle.system.ammunition.value,f.a.system.power.value,f.a.system.powerCredit],[8,0,0]);
   await assert.rejects(f.shot(),/too little power left/);
   f.a.system.power.value=50;
   const unit=f.a.items.find(item=>item.system.kind==="plant");
@@ -105,19 +114,18 @@ test("in play an empty needle gun does not fire however much power there is",asy
   const f=await duel(),power=f.a.system.power.value;
   f.needle.system.ammunition.value=0;
   await assert.rejects(f.shot(),/empty|ammunition|magazine/i);
-  assert.deepEqual([f.a.system.power.value,f.a.system.powerOwed??0],[power,0]);
+  assert.deepEqual([f.a.system.power.value,f.a.system.powerCredit??0],[power,0]);
 });
 
-test("a recharge clears what is owed",async()=>{
+test("a recharge fills the store and leaves no half unit in hand",async()=>{
   const f=await duel();
   await f.shot();
-  assert.equal(f.a.system.powerOwed,0.5);
+  assert.equal(f.a.system.powerCredit,0.5);
   await phases(1);
   await command("end");
-  f.a.system.power.value-=10;
   f.a.system.service={funds:5000,minutes:0,log:[],salvaged:[]};
   await command("service",f.a,{operation:"recharge"});
-  assert.deepEqual([f.a.system.power.value,f.a.system.powerOwed],[f.a.system.power.max,0]);
+  assert.deepEqual([f.a.system.power.value,f.a.system.powerCredit],[f.a.system.power.max,0]);
 });
 
 test("an area sweep spends one round and half a power unit, and is refused without power",async()=>{
@@ -131,10 +139,10 @@ test("an area sweep spends one round and half a power unit, and is refused witho
   const sweep=()=>command("areaSweep",a,{itemId:needle.id,person:p.id,targetUuids:[t1.uuid,t2.uuid],modifier:20});
   const power=a.system.power.value;
   await sweep();
-  assert.deepEqual([needle.system.ammunition.value,a.system.power.value,a.system.powerOwed],[9,power,0.5]);
+  assert.deepEqual([needle.system.ammunition.value,a.system.power.value,a.system.powerCredit],[9,power-1,0.5]);
   await phases(5);
   await sweep();
-  assert.deepEqual([needle.system.ammunition.value,a.system.power.value,a.system.powerOwed],[8,power-1,0]);
+  assert.deepEqual([needle.system.ammunition.value,a.system.power.value,a.system.powerCredit],[8,power-1,0]);
   await phases(5);
   a.system.power.value=0;
   await assert.rejects(sweep(),/too little power left/);

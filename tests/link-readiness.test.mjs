@@ -52,8 +52,29 @@ const fireCases=[
   ["turret members without a turret",f=>{f.first.system.mount=f.second.system.mount="turret";},/Repair or install a turret/,"first"],
   ["pop-up turret",async f=>{f.first.system.mount=f.second.system.mount="turret";await component(f.car,{kind:"turret",popUp:true,turretRaised:false});},/^$/,"first"],
   ["beam member without a power unit",f=>{for(const weapon of [f.first,f.second])Object.assign(weapon.system,{kind:"laser",energyCost:100});},/power unit/,"first"],
+  // Magnetic needle guns draw half a power unit a shot (Compendium 1990 p. 76; module/rules/shot-draw.mjs).
+  ["a needle gun with no power to draw",async f=>{f.first.system.shotDraw=0.5;f.car.system.power.value=0;await component(f.car,{kind:"plant",durability:{value:10,max:10}});},/Recharge the power unit/,"first"],
+  ["two needle guns on one half unit",async f=>{for(const weapon of [f.first,f.second])weapon.system.shotDraw=0.5;Object.assign(f.car.system,{powerCredit:0.5});f.car.system.power.value=0;await component(f.car,{kind:"plant",durability:{value:10,max:10}});},/every other linked weapon that draws power/,""],
   ["combined beam power",async f=>{for(const weapon of [f.first,f.second])Object.assign(weapon.system,{kind:"laser",energyCost:100});f.car.system.power.value=150;await component(f.car,{kind:"plant",durability:{value:10,max:10}});},/every linked laser/,""],
 ];
+test("linked needle guns share a unit",async()=>{
+  const f=await fireFixture();
+  for(const weapon of [f.first,f.second])weapon.system.shotDraw=0.5;
+  f.car.system.power.value=1;await component(f.car,{kind:"plant",durability:{value:10,max:10}});
+  assert.equal(fireLinkBlocker(fireInput(f)),null);
+  await command("attack",f.car,f.payload);
+  assert.deepEqual([f.car.system.power.value,f.car.system.powerCredit],[0,0]);
+});
+
+test("linked beams ignore a half unit in hand",async()=>{
+  const f=await fireFixture();
+  for(const weapon of [f.first,f.second])Object.assign(weapon.system,{kind:"laser",energyCost:2});
+  Object.assign(f.car.system,{powerCredit:0.5});f.car.system.power.value=4;await component(f.car,{kind:"plant",durability:{value:10,max:10}});
+  assert.equal(fireLinkBlocker(fireInput(f)),null);
+  await command("attack",f.car,f.payload);
+  assert.deepEqual([f.car.system.power.value,f.car.system.powerCredit],[0,0.5]);
+});
+
 for(const [label,prepare,remedy,member] of fireCases)test(`Fire link explains the volley refusal: ${label}`,async()=>{
   const f=await fireFixture();await prepare(f);
   const explained=fireLinkBlocker(fireInput(f));
