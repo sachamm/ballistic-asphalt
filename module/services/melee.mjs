@@ -17,6 +17,7 @@ import {searchlightConditions} from "./searchlights.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 import {reasonedError} from "./gm-notice.mjs";
 import {heightsTouch} from "./climb-height.mjs";
+import {heliRetractedWheelRefusal} from "./helicopters.mjs";
 export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this pedestrian to make a melee attack.");
   if(!state.active||!state.participants.includes(actor.uuid)||actor.system.onFoot===false||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use an on-foot participant in the current encounter phase.");
@@ -48,6 +49,7 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   const tireChosen=payload.tire!==undefined&&payload.tire!==null&&payload.tire!=="";
   if(tireChosen&&(person||mode!=="blade"))throw new Error("Only a blade can strike a tire, and only on a vehicle.");
   if(tireChosen&&!person&&!(target.actor.system.tires?.length>0))throw new Error("That target has no tires to strike.");
+  if(tireChosen){const gearRefusal=heliRetractedWheelRefusal(target.actor);if(gearRefusal)throw new Error(gearRefusal);}
   const tire=tireChosen?finite(payload.tire,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   if(tire!==undefined&&(target.actor.system.tires[tire].missing||target.actor.system.tires[tire].value<=0))throw new Error("That tire is already gone.");
   if(mode==="blade"&&!bladeTargetAllowed(person?"pedestrian":tire!==undefined?"tire":"vehicle",held))throw new Error("This blade damages people and tires only: choose a tire to strike, or use a heavy object for an improvised strike against vehicle armor.");

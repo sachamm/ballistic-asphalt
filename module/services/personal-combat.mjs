@@ -3,6 +3,7 @@ import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,cloudSteps,headingsApproaching} from "../rules/combat.mjs";
 import {airborneFireModifier,readAirborne} from "../rules/airborne.mjs";
 import {isHelicopterBody} from "../rules/helicopters.mjs";
+import {heliRetractedWheelRefusal} from "./helicopters.mjs";
 import {blastLevels} from "../rules/field-levels.mjs";
 import {antiAircraftMissileItem,antiAircraftTargetToHit,ANTI_AIRCRAFT_BURST_RADIUS,portableFlamethrowerItem} from "../rules/anti-aircraft-pft.mjs";
 import {activeEscapeFlight,escapeTargetModifier} from "../rules/escape-gear.mjs";
@@ -140,6 +141,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       if(!person&&!component&&(long?!long.visible:Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)>90))throw new Error("The requested armor facing is hidden.");
       const roofTarget=roofPerson(part)?targetRoofPerson(part,target.actor,occupants(target.actor,state),state,payload.crewPosition):null;
       const rider=part==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side)):null;
+      if(part==="tire"){const gearRefusal=heliRetractedWheelRefusal(target.actor);if(gearRefusal)throw new Error(gearRefusal);}
       const tire=part==="tire"?finite(payload.tire??0,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
       const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
       // Which of a bus's two turrets: the one named, or the first that can be seen.
