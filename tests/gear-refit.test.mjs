@@ -143,3 +143,17 @@ test("the owner's sheet quotes the complete bill before requesting work and resp
   consent=true;await ask();
   assert.deepEqual(requests,[{action:"refitGear",order:{itemId:weapon.id,points:4,person:p.id,tools:"basic",job:"configureComponentArmor",quoted:22}}]);
 });
+
+test("removing gear can lighten an overloaded legacy design without changing its original allowance",async()=>{
+  const {a,weapon,order,balance}=await car({original:true});
+  delete a.system.originalGear;
+  await weapon.update({"system.weight":50000});
+  assert.equal(designFor(a).valid,false);
+  await assert.rejects(order());
+  await order({points:0});
+  assert.equal(weapon.system.componentArmor.max,0);
+  assert.equal(a.system.originalGear.parts[0].points,3);
+  await weapon.update({"system.weight":150});
+  await order({points:3});
+  assert.equal(balance(),4985);
+});

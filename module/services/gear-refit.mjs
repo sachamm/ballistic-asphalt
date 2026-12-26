@@ -9,7 +9,7 @@ import {purchaseContext} from "./purchases.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {worldPublications} from "./publications.mjs";
 
-// The sheet's quote is a ceiling on consent. Only the GM's fresh plan supplies
+// The sheet's quote must still match at the time of the order. Only the GM's fresh plan supplies
 // the item updates, difficulty and amount for the ledger.
 export async function refitGear(actor,order,state,user,roll,designFor,recalculate) {
   const read=()=>{

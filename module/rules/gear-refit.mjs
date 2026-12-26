@@ -49,6 +49,7 @@ function sensorChange(items,item,order,publications) {
 }
 
 export function gearRefitPlan(items,system,order,publications,designFor) {
+  items=items.map(other=>other.toObject?.()??other);
   const item=items.find(other=>id(other)===order.itemId);
   if(!item||!fitted(item))throw new Error("Choose a part fitted to the vehicle.");
   const original=system.originalGear?.recorded?system.originalGear:originalGear(items);
@@ -73,7 +74,10 @@ export function gearRefitPlan(items,system,order,publications,designFor) {
     return patch?{id:id(other),type:other.type,name:other.name,system:{...other.system,...patch.system}}:other;
   });
   const before=designFor(items),after=designFor(proposed);
-  if(!after.valid)throw new Error(after.errors.join(" "));
+  // Permit unloading an already invalid design without introducing another fault.
+  const removing=kind==="atad"?!order.connected:kind==="fireInsulation"?!order.insulated:order.points===0;
+  const errors=after.errors.filter(error=>!removing||!before.errors.includes(error));
+  if(errors.length)throw new Error(errors.join(" "));
   const base=money(Math.max(0,after.fittedGearCost-before.fittedGearCost));
   const matches=kind==="atad"?atadSensors(proposed)<=original.sensors:patches.every(patch=>{
     const slot=original.parts.find(part=>part.id===patch._id);

@@ -4932,6 +4932,9 @@ Implementation readings under the December 25, 2026 standing decision
   link needs only one targeting sensor. Disconnect weapons before changing
   a link if the new arrangement would add a sensor. The attached parts of a plant count
   toward its armor as in construction. Its own price and weight count once.
+  Existing vehicles with protected plants now include the protection in their
+  weight, space and price. A removal can ease an existing overload so long as
+  it introduces no new design error.
 - Add 10% to a new fitting. Restoring armor within its original points on
   the same item, its original insulation or the original number of sensors
   avoids that charge. A replacement item has a new identity. For vehicles
