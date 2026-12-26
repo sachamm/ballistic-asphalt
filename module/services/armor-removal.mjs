@@ -20,7 +20,7 @@ const serviceCopy=actor=>{
   service.log??=[];service.minutes??=0;
   return service;
 };
-const where=(section,facing)=>`${section==="sidecar"?"sidecar's ":""}${facing}`;
+const where=(section,facing)=>`${section==="sidecar"?"sidecar's ":section==="bedBox"?"armored box's ":""}${facing}`;
 const difficulty=()=>installationProcedure({category:"armor"}).difficulty;
 
 async function roll2d6(actor,person,payload,roll) {
@@ -40,7 +40,7 @@ async function refreshed(actor,report,recalculate,what) {
 // The design with a plan's points taken off must gain no new error, so a removal can't break a vehicle's build.
 function assertDesignWithout(actor,plan,designFor) {
   if(!designFor)return;
-  const armor={armor:foundry.utils.deepClone(actor.system.armor),sidecarArmor:foundry.utils.deepClone(actor.system.sidecarArmor)};
+  const armor={armor:foundry.utils.deepClone(actor.system.armor),sidecarArmor:foundry.utils.deepClone(actor.system.sidecarArmor),bedBoxArmor:foundry.utils.deepClone(actor.system.bedBoxArmor)};
   Object.assign(armor[plan.field][plan.facing],{[plan.maxKey]:plan.max,[plan.valueKey]:plan.value});
   // Refuse only errors the removal would add: taking armor off a vehicle that is already invalid (overloaded, say)
   // is allowed when it makes nothing new wrong, and may be what fixes it.
@@ -89,7 +89,7 @@ export async function installStoredArmor(actor,payload,person,roll,designFor,rec
     assertBuiltArmor(actor.system);
     const fit=storedArmorFit(entry,actor.system),step=storedArmorInstall(entry,fit);
     const cell=actor.system[fit.field][fit.facing];
-    const armor={armor:foundry.utils.deepClone(actor.system.armor),sidecarArmor:foundry.utils.deepClone(actor.system.sidecarArmor)};
+    const armor={armor:foundry.utils.deepClone(actor.system.armor),sidecarArmor:foundry.utils.deepClone(actor.system.sidecarArmor),bedBoxArmor:foundry.utils.deepClone(actor.system.bedBoxArmor)};
     armor[fit.field][fit.facing][fit.maxKey]=(cell[fit.maxKey]??0)+step.applied;
     armor[fit.field][fit.facing][fit.valueKey]=(cell[fit.valueKey]??0)+step.intactApplied;
     const proposed=designFor(undefined,armor);

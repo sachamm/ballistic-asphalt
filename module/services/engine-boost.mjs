@@ -10,7 +10,7 @@ import {engineRunning,rollEngineFault} from "./gasoline.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {CAPACITOR,surgeLimits} from "../rules/capacitor.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
-import {isBusBody,oversizedAcceleration} from "../rules/oversized.mjs";
+import {isOversizedBody,oversizedAcceleration} from "../rules/oversized.mjs";
 import {capacitorEndTurn,surgeCount} from "./capacitor.mjs";
 import {stealthOn,stealthLimits} from "../rules/stealth.mjs";
 import {OVERDRIVE,TRANSMISSION,overdriveEngaged,overdriveFitted,overdriveLimits,transmissionFitted,transmissionLimit} from "../rules/overdrive.mjs";
@@ -48,7 +48,7 @@ function engineLimits(actor,state,topSpeed) {
   // A working truck engine with the truck turbocharger steps up at 10 mph and at 40 mph.
   // A transmission fault (p. 53) takes its loss off the step the bus has reached, not off the standing-start figure
   // the record keeps: a bus on a 10 mph step with one turn's fault still gains 5.
-  if(isBusBody(actor.system.design.body)) {
+  if(isOversizedBody(actor.system.design.body)) {
     const step=oversizedAcceleration(Math.abs(actor.system.speed),{turbo:truckTurboWorking(actor)}),busEngine=gasEngineOf(actor.items.contents),turns=busEngine?transmissionTurns(engineFaults(busEngine)):0;
     if(turns)acceleration=transmissionLoss({acceleration:step,topSpeed:0,turns}).acceleration;
     else if(acceleration>0)acceleration=step;

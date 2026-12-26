@@ -6,6 +6,12 @@
   after a delay. Choose a shot count or let the weapon run until empty.
   Skipped shots leave the count unchanged.
 
+- Bulk ammunition boxes (Compendium, p. 88) can now also hold up to 12
+  grenade-equivalents of extra hand-weapon magazines. Buy magazines into a box
+  from Campaign service between encounters; anyone aboard can take a magazine
+  out from their character sheet (immediately between encounters, or as a
+  five-phase firing action during one).
+
 - Cars, cycles and trikes can use stealth equipment. It halves acceleration
   and top speed. The sheet gives the drive's hearing range, and control
   reports show how far tire noise carries.

@@ -14,7 +14,8 @@
 //   is damaged, since nothing would be gained. Pure helpers only.
 import {FACINGS} from "./construction.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
-import {armorPurchaseQuote,sidecarArmorPurchaseQuote} from "./purchases.mjs";
+import {armorPurchaseQuote,bedBoxArmorPurchaseQuote,sidecarArmorPurchaseQuote} from "./purchases.mjs";
+import {isTruckCab} from "./oversized.mjs";
 import {metalUnit,plasticUnit,sectionArmorType,storedArmorEntry} from "./armor-type-change.mjs";
 import {sectionMetalFinish} from "./metal-finish.mjs";
 import {assertBuiltArmor} from "./armor-removal.mjs";
@@ -22,7 +23,7 @@ import {assertBuiltArmor} from "./armor-removal.mjs";
 export const ARMOR_REPLACEMENT_CHARGE=0.1;
 const roundCurrency=value=>Math.round(value*100)/100;
 const LAYERS=[["plastic","value","max"],["metal","metal","metalMax"]];
-const facingsOf=(design,section)=>section==="sidecar"?FACINGS:String(design?.body??"").startsWith("cycle")?["front","rear"]:bodyFacings(design?.body);
+const facingsOf=(design,section)=>section==="body"?(String(design?.body??"").startsWith("cycle")?["front","rear"]:bodyFacings(design?.body)):FACINGS;
 
 // The armor a whole replacement covers, what it costs and what it leaves in the inventory. `idFor(index)` names each
 // stored entry. Returns {rows, base, charge, price, effects, stored}; `effects` are the actor update paths that put
@@ -33,14 +34,16 @@ export function armorReplacementPlan(system,{idFor=index=>`replaced-armor-${inde
   if((system.service?.armorStock??[]).length)throw new Error("Install or resolve the paid armor waiting in stock before replacing the whole armor.");
   const design=system.design??{},sections=[["body","armor"]];
   if(design.sidecar&&system.sidecar?.attached!==false)sections.push(["sidecar","sidecarArmor"]);
+  if(isTruckCab(design.body)&&design.bed==="open"&&design.bedBox)sections.push(["bedBox","bedBoxArmor"]);
   const rows=[];
   for(const [section,field] of sections)for(const facing of facingsOf(design,section))for(const [layer,valueKey,maxKey] of LAYERS) {
     const cell=system[field]?.[facing]??{},max=Math.max(0,Math.floor(Number(cell[maxKey])||0));
     if(!max)continue;
     const value=Math.max(0,Math.min(max,Math.floor(Number(cell[valueKey])||0)));
-    const armorType=layer==="metal"?sectionMetalFinish(design,section):sectionArmorType(design,section);
-    const quote=section==="sidecar"?sidecarArmorPurchaseQuote({design,facing,layer,points:max,currentArmor:0}):armorPurchaseQuote({design,facing,layer,points:max,currentArmor:0});
-    const unit=layer==="metal"?metalUnit(design,section,armorType):plasticUnit(design,section,armorType);
+    const materialSection=section==="sidecar"?"sidecar":"body";
+    const armorType=layer==="metal"?sectionMetalFinish(design,materialSection):sectionArmorType(design,materialSection);
+    const quote=section==="sidecar"?sidecarArmorPurchaseQuote({design,facing,layer,points:max,currentArmor:0}):section==="bedBox"?bedBoxArmorPurchaseQuote({design,facing,layer,points:max,currentArmor:0}):armorPurchaseQuote({design,facing,layer,points:max,currentArmor:0});
+    const unit=layer==="metal"?metalUnit(design,section,armorType,facing):plasticUnit(design,section,armorType,facing);
     rows.push({section,field,facing,layer,valueKey,max,value,armorType,unit,cost:roundCurrency(quote.base)});
   }
   if(!rows.length)throw new Error("This vehicle has no armor to replace.");

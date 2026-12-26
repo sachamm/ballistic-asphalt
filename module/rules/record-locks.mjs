@@ -42,7 +42,7 @@ export function assertArmorWithinRecord(system) {
 // and a removal lowers it to them (so a GM's correction downward, already below the record, is kept too).
 export function armorRecordWith(system,cells) {
   const record=system?.installedArmor?.recorded?structuredClone(system.installedArmor):armorRecord(installedArmorView(system));
-  for(const [section,facing,layer,points] of cells)(record[section][facing]??={plastic:0,metal:0})[layer==="metal"?"metal":"plastic"]=points;
+  for(const [section,facing,layer,points] of cells)((record[section]??={})[facing]??={plastic:0,metal:0})[layer==="metal"?"metal":"plastic"]=points;
   return record;
 }
 // A whole section's record as {facing:{plastic,metal}} from a facing map of {max,metalMax}.
@@ -57,7 +57,7 @@ export const CALCULATED_VEHICLE_FIELDS=["handlingClass","acceleration","topSpeed
 export const LIVE_VEHICLE_FIELDS=["speed","handling","power.value","powerCredit"];
 // The build, construction and service records the system keeps, and the flag that says the first build happened:
 // written only by the system's own commands (on the GM), never typed in by a player after the first build.
-export const VEHICLE_RECORD_FIELDS=["design.wheelTires","initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalGear","originalArmor","originalSidecarArmor","service"];
+export const VEHICLE_RECORD_FIELDS=["design.wheelTires","initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalGear","originalArmor","originalSidecarArmor","originalBedBoxArmor","service"];
 // A part's own stats and settings on a built vehicle (Sacha: components change by buying, installing from inventory
 // or selling): GM-only after the first build. Its notes stay open.
 export const ITEM_STAT_FIELDS=["weight","cost","spaces","quantity","mount","location","kind","repairClass","capacity","durability.value","durability.max",
@@ -117,7 +117,7 @@ export function vehicleUpdateRefusal(actor,changes,user,options={}) {
   // The rear choice is editable throughout design. Only refits change it after the build.
   if(touches(paths,["design.rearTires"]))return LOCKED_VEHICLE_RECORD;
   if(embeddedChange(changes)||touches(paths,VEHICLE_RECORD_FIELDS))return LOCKED_VEHICLE_RECORD;
-  if(paths.some(path=>/^(armor|sidecarArmor)(\.|$)/.test(path))||touches(paths,[...CALCULATED_VEHICLE_FIELDS,...LIVE_VEHICLE_FIELDS]))return LOCKED_VEHICLE_FIELD;
+  if(paths.some(path=>/^(armor|sidecarArmor|bedBoxArmor)(\.|$)/.test(path))||touches(paths,[...CALCULATED_VEHICLE_FIELDS,...LIVE_VEHICLE_FIELDS]))return LOCKED_VEHICLE_FIELD;
   return null;
 }
 const builtParent=item=>item?.parent?.type==="vehicle"&&Boolean(item.parent.system?.initialized);

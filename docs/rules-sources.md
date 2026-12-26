@@ -11259,7 +11259,7 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
+- The designer and sheet controls for ten-wheel trucks.
 
 ## Ten-wheel trucks under fire and in a crash, December 25, 2026 (Issue #28)
 
@@ -11391,6 +11391,40 @@ Tests: `tests/bus-construction.test.mjs`, `tests/truck-construction.test.mjs`, `
      mount on the cab front, roll cages count the cab's six faces, and car-top carriers, cargo racks, active
      suspension, braking computer, overdrive, heavy-duty transmission, cycle blades and truck-engine boost bottles
      remain refused.
+
+## Paid campaign services and acceleration for ten-wheel trucks, December 26, 2026 (Issue #28)
+
+Compendium 1990 pp. 60-62; Classic p. 52. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided
+under Sacha's standing instruction of 2026-12-25 on edge cases.
+
+Rules: `module/rules/oversized.mjs` (`truckArmorRate`), `module/rules/purchases.mjs` (`bedBoxArmorPlan`,
+`bedBoxArmorPurchaseQuote`, `partPurchaseQuote`, `bodyTurretCapacity`), `module/rules/armor-repair.mjs`,
+`module/rules/armor-type-change.mjs`, `module/rules/armor-removal.mjs`, `module/rules/armor-replacement.mjs`,
+`module/rules/tire-fit.mjs`, `module/rules/construction.mjs` (`TRUCK_BED_LOCKED`), `module/rules/record-locks.mjs`.
+Services: `module/services/purchases.mjs`, `module/services/armor-removal.mjs`, `module/services/engine-boost.mjs`,
+`module/services/gameplay.mjs`.
+Tests: `tests/truck-services.test.mjs`.
+
+214. *Truck tires, truck plants, truck engines and four-space turrets in paid services.* Ten-wheel trucks use the
+     oversized truck tire, truck plant and truck engine tables in `partPurchaseQuote` and `tireUnitProfile` just as
+     buses do. All oversized bodies (buses and ten-wheel trucks) share the `"truck"` tire size in `tireSize` so
+     salvaged truck tires fit across oversized vehicles and not across cars, vans, cycles or trikes. Oversized
+     vehicles also carry `bodyTurretCapacity` of 4 for paid turret purchases, and `ownLimits` in
+     `module/services/engine-boost.mjs` applies `oversizedAcceleration` (including truck turbocharger steps and
+     transmission fault deductions) to ten-wheel trucks as well as buses.
+215. *Cab armor vs bed armor rates in paid services.* On a ten-wheel truck, bed facings (`bedFront`, `leftBack`,
+     `rightBack`, `topBack`, `underbodyBack`, `rear`) are priced and weighed at the bed armor rate ($30 and 14 lb/pt,
+     without the cab's sloped-armor surcharge) across paid armor purchases, armor removal/storage, whole-armor shop
+     replacement, and plastic/metal armor type changes, while cab facings keep the cab's own rate ($30/14 lb on
+     cab-over, $32/15 lb on long-hood, with sloped surcharge if the cab is sloped).
+216. *Open-bed armored box armor in paid services.* An open bed's armored weapon box (`section: "bedBox"`) supports
+     paid armor purchase/installation (`bedBoxArmorPurchaseQuote`, $11 and 5 lb/pt in the cab's armor type/metal
+     finish, with `originalBedBoxArmor` tracking the original retrofit waiver), repair (`bedBox:<facing>` and
+     `bedBox:<facing>:metal`), removal/reinstallation, whole-armor replacement, and automatic inclusion alongside
+     cab/bed armor when changing the vehicle's body armor type or metal finish.
+217. *Truck structure locked after first build.* Once built, `originalConstruction` locks `design.bed`,
+     `design.cabDoors`, and `design.bedBox` (`TRUCK_BED_LOCKED`), and `vehicleUpdateRefusal` locks `bedBoxArmor` and
+     `originalBedBoxArmor` against direct non-GM edits.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
@@ -13402,29 +13436,47 @@ price and weight are the empty box's; what it holds is paid for and weighed on t
   they can no longer be loaded, and volatile ones count toward a burning vehicle's explosion check like a loaded
   volatile weapon.
 
+- A box can also be set to hold extra hand-weapon magazines instead of vehicle weapon rounds, up to 12
+  grenade-equivalents (`AMMO_BOX_MAGAZINE_GE`). Standard and extended clips for any clip-fed hand weapon
+  (including ammunition variants allowed in the world) may share a hand-weapon magazine box.
+- Between encounters, hand-weapon magazines are bought into a box from Campaign service (`fillAmmoBoxMagazines`),
+  paid from vehicle service funds at the clip's catalogue price (`personalClip`). Each magazine adds its price
+  and its Compendium p. 49 clip weight (20% of the weapon's weight for a standard clip, 30% for an extended clip)
+  to the box, so overloaded vehicles are refused.
+- Anyone aboard the vehicle takes a hand-weapon magazine out of an intact interior box from their own sheet
+  (`takeMagazineFromBox`), subject to their personal carrying limit: immediately between encounters, or as a
+  one-turn (five-phase) firing action during an encounter, matching a cargo box of grenades. Taking a magazine
+  out reduces the box's price and weight and refreshes vehicle performance.
+
 **Decided** under Sacha's standing instruction of December 25, 2026 (build the recommendation for edge cases):
 
-- The book fixes the weapon when the box is bought. Here it is fixed the first time rounds are bought into the
-  box, which is the same moment in play and needs no separate catalogue entry for each weapon. An emptied box
-  keeps its weapon.
+- The book fixes the weapon when the box is bought. Here it is fixed the first time rounds or hand-weapon
+  magazines are bought into the box, which is the same moment in play and needs no separate catalogue entry for
+  each weapon. A box set to a vehicle weapon refuses hand-weapon magazines, a box set to hand-weapon magazines
+  refuses vehicle weapon rounds, and an emptied box keeps its setting.
 - "Two full loads" is counted from the weapon's own magazine as the catalogue sells it; extra magazines do not
   enlarge a box.
+- Hand-weapon magazines in a box are weighed using Compendium p. 49's weapon weights (20% standard, 30% extended)
+  so cargo mass counts against the vehicle's maximum load; hand grenade launchers (whose grenades belong in the
+  12-grenade box) and single bazooka shells are refused.
+- A hand-weapon magazine box on a pickup cargo rack or in a car-top carrier cannot be reached by someone aboard
+  (`takeMagazineFromBox` requires an interior box).
 - The box's five points of armor are its 5 DP. Like the armored refrigerators and safes, it has no repair job.
 - A weapon sold with another round (an incendiary machine gun, say) is the same weapon to a box as the plain one.
-- Packing a box needs no mechanic and takes no recorded time; only loading a weapon from it is a job.
-- The box serves weapons that are reloaded round by round. Lasers, single-shot rockets and dischargers, rocket
-  magazines and the grenade launcher are refused, since they are reloaded in other ways here.
+- Packing a box needs no mechanic and takes no recorded time; only loading a vehicle weapon from it is a job.
+- The box serves vehicle weapons that are reloaded round by round. Lasers, single-shot rockets and dischargers,
+  rocket magazines and the grenade launcher are refused, since they are reloaded in other ways here.
 - A box taken off the vehicle into the parts inventory keeps what it holds.
 - One record is one box. A grouped record (a quantity above one) is refused until it is split, since it could not
   say which box holds what.
 - A box that fell from a cargo rack is no longer aboard: it cannot be filled or drawn from, and its rounds do not
   count in the vehicle's fire.
 
-**Not built.** The page also lets a box hold hand-weapon magazines (12 grenade-equivalents); carried loads for
-hand weapons are not counted yet, so that use waits. Reloading from a box during an encounter is not offered:
-the book makes it a mechanic's job, and those run between fights here.
+**Not built.** Reloading a vehicle weapon from a box during an encounter is not offered: the book makes it a
+mechanic's job, and those run between fights here.
 
-Saved worlds are unchanged: `ammoStore` is a new field on parts. Tests: `tests/ammo-box.test.mjs`.
+Saved worlds are unchanged: `ammoStore` is a new field on parts (`mode: "hand"` and `magazines` are added when
+hand-weapon magazines are stored). Tests: `tests/ammo-box.test.mjs`.
 
 ## Tinted goggles (#27)
 
