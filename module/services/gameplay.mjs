@@ -6188,11 +6188,11 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
   });
   try{
     const reports=await followUps(actor,results,state,note,hits);
-    // Heavy rotary machine gun firing recoil (Catalog from Hell p. 20): cumulative D1 hazard for non-oversized vehicles.
-    const hvmgShots=results.filter(result=>isHeavyRotary(result.weapon.system)).length;
+    // Heavy rotary machine gun firing recoil (Catalog from Hell p. 20): cumulative D1 hazard per weapon fired for non-oversized vehicles.
+    const hvmgShots=new Set(results.filter(result=>isHeavyRotary(result.weapon.system)).map(result=>result.weapon.id)).size;
     const recoil=heavyRotaryFireHazard(actor.system.design?.body,hvmgShots);
     if(recoil>0) {
-      const recoilSummary=await applyControl(actor,recoil,2,state,headingOfTravel(actor,actor.system.turnState?.heading));
+      const recoilSummary=await applyControl(actor,recoil,2,state,headingOfTravel(actor,localState(actor,state).heading));
       reports.push(`${actor.name}: heavy rotary machine gun recoil (D${recoil} hazard): ${recoilSummary}`);
     }
     // Only after the attack has landed. A reply cannot start a return-fire chain.

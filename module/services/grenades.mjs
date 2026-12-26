@@ -321,7 +321,7 @@ async function land(grenade,scene,deps,salvoRolls=null) {
       position=grenadeLanding(grenade.origin,grenade.target,strayed.offset);report=`landing ${shared?"shared salvo ":""}2d6 ${attack.total}, total ${total} vs ${required}; ${strayed.text}`;
     }else report=`landing ${shared?"shared salvo ":""}natural 12, total ${total}; exact square`;
   }
-  // Each fifth of the actual path meets the other counters where they stood during
+  // Each phase of the actual path meets the other counters where they stood during
   // that flight phase; walls are checked along the whole path.
   const levels=blastLevels(grenade.level),solid=walls(scene,levels),flight=grenadeFlightImpacts(grenade.origin,position,grenade,{snapshots:grenade.flightCounters,current:vehicleCounters(scene,deps.tokenPose,grenade.vehicle??grenade.actor,levels),walls:solid});
   if(flight.missingSteps.length)report+=`; no counter record for flight phase${flight.missingSteps.length===1?"":"s"} ${flight.missingSteps.join(", ")}, landing positions used`;
@@ -818,8 +818,15 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const range=Math.hypot(target.x-origin.x,target.y-origin.y),maxRange=data.maxRange??1000;
   const flights=consumed.rounds.map(entry=>grenadeRoundFlight(entry.grade,range,{auto,maxRange}));
   if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body,{pintle:data.pintle,onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)}))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The target is outside the weapon's firing arc.");
-  if(payload.fuse!==undefined&&consumed.rounds.some(entry=>entry.fuse!==payload.fuse))throw new Error(`The next loaded grenade uses a ${consumed.fuse} fuse; load impact-fused rounds explicitly.`);
+  const badFuse=payload.fuse!==undefined?consumed.rounds.find(entry=>entry.fuse!==payload.fuse):null;
+  if(badFuse)throw new Error(`Round ${badFuse.token} uses a ${badFuse.fuse} fuse; load impact-fused rounds explicitly.`);
   const delay=finite(payload.delay??1,"Grenade delay",{min:1,max:5,integer:true});
+  const schedules=consumed.rounds.map((entry,index)=>grenadeSchedule(state,{delay,fuse:entry.fuse,placed:false,flightPhases:flights[index].flightPhases}));
+  for(let index=0;index<schedules.length;index++) {
+    if(consumed.rounds[index].fuse==="timer"&&schedules[index].detonatesAt<schedules[index].landsAt) {
+      throw new Error(`A ${delay}-second timer runs out before ${consumed.rounds[index].token} reaches a target ${Number(range.toFixed(1))} inches away (${flights[index].flightPhases} phases of flight); choose a longer timer, an impact fuse, or a closer target.`);
+    }
+  }
   // Issue #229: launched from the weapon's mount height (half the vehicle's height, or its roof from a turret; #37).
   const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount,vehicle:actor})});
   // The vehicle's infrared sight and radar help its launcher as they do its other weapons (Compendium 1990 pp. 89-90).
@@ -841,7 +848,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const turretSeat=turretGunnerBonus(actor.items.contents,actor.system.crew,gunner.id,weapon);if(turretSeat)modifiers.gunnerTurret=turretSeat;
   const salvoId=consumed.rounds.length>1?`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:${foundry.utils.randomID()}`:null;
   const launched=consumed.rounds.map((entry,index)=>{
-    const schedule=grenadeSchedule(state,{delay,fuse:entry.fuse,placed:false,flightPhases:flights[index].flightPhases});
+    const schedule=schedules[index];
     return {
       id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:${foundry.utils.randomID()}`,
       actor:actor.uuid,gunner:gunner.uuid,

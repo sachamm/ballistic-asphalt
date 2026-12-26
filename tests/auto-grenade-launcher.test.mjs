@@ -140,17 +140,17 @@ test("3-grenade AGL salvo shares ONE 2d6 to-hit roll and scatters each grenade s
   assert.equal(new Set(state.grenades.map(g => g.salvoId)).size, 1, "all 3 grenades share one salvoId");
   assert.equal(state.grenades.every(g => g.landsAt - g.activatedAt === 1), true, "4\" AGL shot lands in 1 phase");
 
-  // Advance 1 phase so all 3 grenades land. Intercept rolls to count 2d6 to-hit rolls and give distinct 1d6 scatter directions!
+  // Advance 1 phase so all 3 grenades land; assert a single 2d6 to-hit roll and 3 separate scatter rolls.
   let toHitRolls = 0;
-  const directions = [1, 2, 4]; // right, left, long -> 3 distinct scatter positions!
+  const scatterFormulas = [];
+  const directions = [1, 2, 4]; // right, left, long -> 3 distinct scatter positions
   const distances = [4, 5, 6];
   const BaseRoll = Roll;
   globalThis.Roll = class extends BaseRoll {
     async evaluate() {
       await super.evaluate();
       if (this.formula === "2d6") {
-        // Missed by 1 (total = 6 - 1 range = 5 vs 7 -> miss by 2 -> 1d6+1 scatter!).
-        // Wait: 2d6 is used ONLY for to-hit if miss by 1..2; let's force miss by 1 (2d6=7, range=-1 -> total 6 vs 7 -> 1d6-1 scatter)!
+        // 2d6 = 7 with -1 range modifier = 6 vs to-hit 7 (miss by 1 -> 1d6-1 scatter).
         toHitRolls++;
         this.total = 7;
         this.dice = [{results: [{result: 3, active: true}, {result: 4, active: true}]}];
@@ -158,7 +158,8 @@ test("3-grenade AGL salvo shares ONE 2d6 to-hit roll and scatters each grenade s
         const d = directions.shift() ?? 1;
         this.total = d;
         this.dice = [{results: [{result: d, active: true}]}];
-      } else if (this.formula === "1d6-1") {
+      } else {
+        scatterFormulas.push(this.formula);
         const d = distances.shift() ?? 4;
         this.total = d - 1;
         this.dice = [{results: [{result: d, active: true}]}];
@@ -169,6 +170,7 @@ test("3-grenade AGL salvo shares ONE 2d6 to-hit roll and scatters each grenade s
 
   await command("next");
   assert.equal(toHitRolls, 1, "only ONE 2d6 to-hit roll is made for the entire 3-grenade salvo");
+  assert.deepEqual(scatterFormulas, ["1d6-1", "1d6-1", "1d6-1"]);
   const landed = encounter().grenadeHistory.slice(-3);
   assert.equal(landed.length, 3);
   assert.deepEqual(landed.map(g => g.landingDice), [7, 7, 7]);
@@ -200,4 +202,35 @@ test("HV grenade enforces 20\" minimum range and flies at 8\" per phase (3 phase
   const g = encounter().grenades.at(-1);
   assert.equal(g.landsAt - g.activatedAt, 3);
   assert.equal(g.grade, "hv");
+});
+
+test("timer-fused AGL shots are refused when the timer would expire before landing, and succeed within the window", async () => {
+  allow();
+  const gunner = driver("Gunner"), other = driver("Other");
+  const car = vehicle("Car", gunner), mark = vehicle("Target", other);
+  game.actors.push(gunner, other, car, mark);
+  token(car, 100, 15000, 0);
+  token(mark, 100, 15400, 0);
+  canvas.scene = scene;
+  scene.width = 20000; scene.height = 20000;
+
+  await command("preset", car, {preset: "autoGrenadeLauncher", mount: "front"});
+  const agl = car.items.at(-1);
+  await command("loadGrenadeLauncher", car, {itemId: agl.id, rounds: ["smoke:agl", "smoke:hv"]});
+  await command("start");
+
+  // Front midpoint is at (1.25, 150.0) in. Target at (1.25, 30.0) is 120" away (30 phases flight for AGL).
+  // A 1-second timer runs out at phase 9 (< 30) -> refused before spending ammo or crew action!
+  await assert.rejects(
+    command("fireGrenadeLauncher", car, {itemId: agl.id, person: gunner.id, x: 1.25, y: 30, delay: 1}),
+    /runs out before smoke:agl reaches/
+  );
+  assert.equal(agl.system.ammunition.value, 2);
+  assert.equal(gunner.system.lastFired, "");
+
+  // Target at (1.25, 130.0) is 20" away (5 phases flight for AGL); 1-second timer detonates at end of turn 2 (phase 9 >= 5) -> succeeds!
+  const ok = await command("fireGrenadeLauncher", car, {itemId: agl.id, person: gunner.id, x: 1.25, y: 130, delay: 1});
+  assert.match(ok, /landing in 5 phases; 1-second timer/);
+  const g = encounter().grenades.at(-1);
+  assert.ok(g.detonatesAt >= g.landsAt);
 });

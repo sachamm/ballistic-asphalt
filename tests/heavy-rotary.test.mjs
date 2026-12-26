@@ -43,6 +43,9 @@ test("heavy rotary machine gun carries verified p. 20 numbers, small-bore port c
   assert.equal(PRESETS.heavyRotaryExplosiveRounds.system.halfBurst, true);
   assert.equal(PRESETS.heavyRotaryTracer.system.damage, "4d6-4");
   assert.equal(PRESETS.heavyRotaryTraining.system.ammoCost, 1);
+  assert.equal(isHeavyRotary(PRESETS.heavyRotaryTracer), true);
+  assert.equal(isHeavyRotary(PRESETS.heavyRotaryHighDensity), true);
+  assert.match(heavyRotaryMountRefusal({...structuredClone(PRESETS.heavyRotaryTracer), system: {...structuredClone(PRESETS.heavyRotaryTracer.system), mount: "left"}}, "van"), /front or rear/);
 
   const mixed = loadableRounds(data);
   assert.ok(mixed.includes("heavyRotary") && mixed.includes("heavyRotaryHighDensity") && mixed.includes("heavyRotaryIncendiary"));

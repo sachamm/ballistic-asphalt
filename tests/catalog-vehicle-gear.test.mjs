@@ -43,9 +43,12 @@ test("each weapon carries its entry's numbers and totals to the table's loaded c
   assert.equal(militaryOf(PRESETS.heavyGun),false);
   assert.equal(militaryOf(PRESETS.heavyRotary),false);
   assert.equal(militaryOf(PRESETS.heavyRecoilless),true);
+  assert.equal(militaryOf(PRESETS.heavyRecoillessShapedCharge),true);
   assert.equal(militaryOf(PRESETS.superRocket),true);
+  assert.equal(militaryOf(PRESETS.superRocketArmorPiercing),true);
   assert.equal(militaryOf(PRESETS.autoGrenadeLauncher),true);
   assert.equal(presetListLabel(PRESETS.heavyRecoilless),"Heavy recoilless rifle · Military · Catalog from Hell p. 22");
+  assert.equal(presetListLabel(PRESETS.heavyRecoillessShapedCharge),"Heavy recoilless rifle, shaped-charge shells · Military · Catalog from Hell p. 29");
   assert.equal(presetListLabel(PRESETS.superRocket),"Super rocket · Military · Catalog from Hell p. 23");
   assert.equal(auditEquipmentPresets().ok,true);
 });
