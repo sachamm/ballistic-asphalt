@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {attachedWebIds} from "../rules/laser-web.mjs";
 // Ejecting weapon pods in play (issue #27; Compendium 1990 p. 83). A firing action with no dice: the vehicle is
 // read, the firing action is recorded with a read-back, and the side pods with an ejection system (or the top pod) go, with
 // the weapons in it, in one update of the vehicle's items, read back. If that update does not land, the firing
@@ -37,6 +38,7 @@ export async function ejectPods(actor,payload,state,{crewActor,barredPassenger,t
   const refusal=podEjectionRefusal(actor.items.contents,group);
   if(refusal)throw new Error(refusal);
   const pods=podEjectors(actor.items.contents,group).map(pod=>({id:pod.id,side:pod.system.mount})),ids=podsEjected(actor.items.contents,group);
+  ids.push(...attachedWebIds(actor.items.contents,ids));
   const key=turnKey(state),prior=person.system.lastFired??null;
   const fired=await confirmedWrite(()=>person.update({"system.lastFired":key}),()=>person.system.lastFired===key);
   if(!fired.saved)throw Object.assign(new Error(`The firing action was not recorded${fired.error?` (${rejectionText(fired.error)})`:""}; the pods were not ejected.`),{publicMessage:"The firing action was not recorded; the pods were not ejected. The GM has the reason."});

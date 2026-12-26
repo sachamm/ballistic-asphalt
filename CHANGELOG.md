@@ -14,6 +14,15 @@
   jackknife rules, towing braking/reversing helpers, schema fields and record
   locks (play services and sheet integration follow in Part 2b).
 
+- New personal explosives from the Compendium (pp. 46–47 & 89): limpet mine
+  ($60, 1 GE, throwable like an explosive grenade without sticking, or
+  emplaced by hand with up to a 15-minute timer for standard 2" burst plus
+  1d6+1 direct to the armor or weapon port below), plastique ($3,000/brick,
+  1 GE, 2 BP, cuttable into halves or quarters), shaped plastique ($4,500/brick,
+  half radius, 1.5× damage, full damage to an attached vehicle or weapon port),
+  detonators ($50, 0 GE, up to 24-hour timer or wired), plunger ($100, 1 GE),
+  and 20" contact wire coils ($25, 1 GE).
+
 - New personal combat gear from the Compendium (pp. 46–47): laser targeting
   scope ($500, 0 GE, +1 to hit on personal ranged and tripod weapons, aim
   without rolling to build sustained fire, and laser guidance at to-hit 6 for
@@ -45,6 +54,9 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- Laser sensors can cover external equipment, including wheelguards and
+  weapon pods. Only the first part hit can signal a response. Losing the
+  part or its protective armor destroys the sensor.
 - Laser response sensors on armor can fire fixed weapons or drop a screen
   after a beam hit. Smoke across the guiding beam can spoil a rocket attack.
 
