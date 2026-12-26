@@ -3,7 +3,9 @@
 // for a minute; each unprotected person on foot or exposed cycle rider in it
 // rolls once a turn, at the end of the first phase they are in it. An equal
 // or worse roll starts its time again; a milder one changes nothing while
-// the worse effect lasts. People inside cars and anyone masked are safe.
+// the worse effect lasts. People inside cars and anyone masked are safe from a
+// cloud outside. One going off inside a vehicle reaches everyone aboard
+// without a mask (Sacha, 2026-12-25, #17).
 import {test,describe,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {tearGasRank,runningGasRank,tearGasRoll,tearGasExposed} from "../module/rules/tear-gas.mjs";
@@ -56,6 +58,12 @@ test("the rule: who rolls",()=>{
   assert.equal(tearGasExposed({kind:"onFoot",inCloud:false}),false);
   assert.equal(tearGasExposed({kind:"occupant",inCloud:true}),false,"people inside cars are safe");
   assert.equal(tearGasExposed({kind:"sidecar",inCloud:true}),false);
+  // Gas inside the vehicle reaches everyone aboard it but the masked.
+  for(const kind of ["rider","occupant","sidecar"]) {
+    assert.equal(tearGasExposed({kind,inCloud:false,inside:true}),true,kind);
+    assert.equal(tearGasExposed({kind,inCloud:true,inside:true,masked:true}),false,kind);
+  }
+  assert.throws(()=>tearGasExposed({kind:"onFoot",inCloud:false,inside:true}),RangeError);
   assert.throws(()=>tearGasExposed({kind:"crew",inCloud:true}),RangeError);
 });
 
@@ -271,14 +279,70 @@ test("someone who walks into a cloud later in the turn rolls at that phase end",
   assert.deepEqual(state.pending.map(hit=>hit.gas.phase),[5,5]);
 });
 
-test("a tear gas grenade going off inside a vehicle is left to the GM: no cloud, no rolls",async()=>{
-  const people=[{id:"driver",uuid:"Actor.driver",name:"Driver",type:"driver",items:[],system:{onFoot:false,seatedVehicle:"Actor.car"}}];
-  const car={uuid:"Actor.car",name:"Sedan",type:"vehicle",system:{design:{body:"midsize"},crew:[{actorId:"driver",role:"driver"}],tires:[],armor:{}}};
-  const created=[];
-  const sceneDoc={id:"s1",grid:{size:100,distance:5},width:0,height:0,walls:{contents:[]},tokens:{contents:[{uuid:"Scene.s1.Token.s",actor:car,actorLink:true,shape:{pose:{x:5,y:5,rotation:0},length:1,width:0.5,scale:300}}]},drawings:[],createEmbeddedDocuments:async(...args)=>{created.push(args);return [{}];}};
-  globalThis.game={scenes:{get:id=>id==="s1"?sceneDoc:undefined},actors:{get:id=>people.find(entry=>entry.id===id),find:fn=>people.find(fn)}};
-  const state={id:"e1",active:true,turn:2,phase:1,participants:[],pending:[],grenades:[{id:"g1",actor:"Actor.driver",scene:"s1",type:"irritant",fuse:"impact",status:"landed",landsAt:0,detonatesAt:0,origin:{x:5,y:5},position:{x:5,y:5},insideVehicle:"Actor.car"}]};
-  const [report]=await resolveGrenades(state,{tokenPose:entry=>entry.shape,roll:async()=>{throw new Error("no roll");}});
-  assert.match(report,/irritant grenade went off inside Sedan: tear gas inside a vehicle is not automated .* GM resolves its occupants' exposure\. No cloud is placed\./);
-  assert.deepEqual([state.pending,created],[[],[]]);
+// ---- Going off inside a vehicle (Sacha, 2026-12-25, #17) ------------------
+const insideGrenade=(vehicle,extra={})=>({id:"g1",actor:"Actor.driver",scene:"s1",type:"irritant",fuse:"impact",status:"landed",landsAt:0,detonatesAt:0,origin:{x:5,y:5},position:{x:5,y:5},insideVehicle:vehicle,...extra});
+
+test("a tear gas grenade going off inside a car: its occupants roll, once a turn for a minute; no cloud is placed",async()=>{
+  const {state,deps,rolls,zones}=exposureScene();
+  zones.length=0;state.grenades=[insideGrenade("Actor.car")];
+  const created=[];game.scenes.get("s1").createEmbeddedDocuments=async(...args)=>{created.push(args);return [{}];};
+  const [report]=await resolveGrenades(state,deps);
+  assert.match(report,/^irritant grenade went off inside Sedan: tear gas fills it for one minute; .*without a gas mask rolls once a turn\. No cloud is placed outside\.$/);
+  assert.deepEqual([state.pending,created,state.grenades],[[],[],[]]);
+  assert.deepEqual(state.insideGas,[{vehicle:"Actor.car",expiresPhase:7+300}]);
+  assert.deepEqual(await tearGasExposures(state,deps),["Tear gas, this turn's roll: Driver (inside Sedan): 1d6 [4] = 4."]);
+  assert.deepEqual(state.pending.map(hit=>[hit.actorUuid,hit.effectRoll,hit.gas]),[["Actor.driver",4,{turn:"e1:2",phase:3}]]);
+  // Once a turn; again the next turn; a second grenade inside starts the minute again and adds no roll.
+  state.phase=4;assert.deepEqual(await tearGasExposures(state,deps),[]);
+  state.turn=3;state.phase=1;state.grenades=[insideGrenade("Actor.car",{id:"g2"})];
+  await resolveGrenades(state,deps);await tearGasExposures(state,deps);
+  assert.equal(rolls.length,2);assert.deepEqual(state.insideGas,[{vehicle:"Actor.car",expiresPhase:10+300}]);
+  // The last phase of the minute, then the gas is gone and so is its record.
+  state.turn=62;state.phase=5;await tearGasExposures(state,deps);assert.equal(rolls.length,3);
+  state.turn=63;state.phase=1;assert.deepEqual(await tearGasExposures(state,deps),[]);
+  assert.equal(rolls.length,3);assert.equal(state.insideGas,undefined);
+});
+
+test("gas inside spares the masked, the dead and whoever has left; a cycle's rider and sidecar passenger both roll",async()=>{
+  const {state,deps,zones}=exposureScene();zones.length=0;
+  const driver=game.actors.get("driver"),mask=game.actors.get("masked").items;
+  state.insideGas=[{vehicle:"Actor.car",expiresPhase:400}];
+  driver.items=mask;assert.deepEqual(await tearGasExposures(state,deps),[],"masked");
+  driver.items=[];driver.system.health.value=0;assert.deepEqual(await tearGasExposures(state,deps),[],"dead");
+  // Getting out leaves the person on foot, with a pace, in the encounter.
+  driver.system.health.value=3;Object.assign(driver.system,{onFoot:true,seatedVehicle:"",pedestrian:{pace:"stationary"}});state.participants=["Actor.driver"];assert.deepEqual(await tearGasExposures(state,deps),[],"got out");
+  assert.equal(state.gasRolls,undefined);
+  state.insideGas=[{vehicle:"Actor.cycle",expiresPhase:400}];
+  await tearGasExposures(state,deps);
+  assert.deepEqual(state.pending.map(hit=>hit.actorUuid),["Actor.rider","Actor.side"]);
+});
+
+test("a rider in a cloud on a gassed cycle still rolls only once a turn",async()=>{
+  const {state,deps}=exposureScene();state.insideGas=[{vehicle:"Actor.cycle",expiresPhase:400}];
+  await tearGasExposures(state,deps);
+  assert.deepEqual(state.pending.map(hit=>hit.actorUuid),["Actor.rider","Actor.walker","Actor.side"]);
+});
+
+test("through the real commands: a dropped tear gas grenade gasses the crew that phase, and a mask protects",async()=>{
+  resetGameplay();
+  const p=driver("Thrower"),a=vehicle("Gas car",p),g=driver("Gunner");
+  for(const person of [p,g]){person.system.onFoot=false;person.system.seatedVehicle=a.uuid;}
+  a.system.crew.push({actorId:g.id,role:"gunner"});game.actors.push(p,a,g);token(a,400,400,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"irritantGrenade",impactFuse:true});const item=p.items.at(-1);
+  await command("setupPersonal",g,{preset:"gasMask"});g.items.at(-1).system.wearMode="worn";
+  await command("start");
+  // A natural 2 drops it inside.
+  const Base=Roll;
+  globalThis.Roll=class extends Base{async evaluate(){await super.evaluate();if(this.formula==="2d6"){this.total=2;this.dice=[{results:[{result:1,active:true},{result:1,active:true}]}];}return this;}};
+  let report="";
+  try{await command("throwGrenade",p,{itemId:item.id,x:2.25,y:4.5,firingSide:"left"});for(let n=0;n<6&&!/went off inside/.test(report);n++)report=await command("next");}
+  finally{globalThis.Roll=Base;}
+  assert.match(report,/irritant grenade went off inside Gas car/);
+  // It lands and goes off as the new phase begins; the crew roll as that phase ends.
+  report=await command("next");
+  assert.match(report,/Tear gas, this turn's roll: Thrower \(inside Gas car\): 1d6 \[3\] = 3\./);
+  assert.match(report,/Thrower: tear gas 1d6 3; Severe gas 60 seconds/);
+  assert.equal(gasClocks(p).gasSevere,300);
+  assert.deepEqual(gasClocks(g),{unconscious:0,gasSevere:0,gasMild:0},"masked");
+  assert.equal(scene.drawings.length,0);assert.equal(saved.insideGas.length,1);
 });

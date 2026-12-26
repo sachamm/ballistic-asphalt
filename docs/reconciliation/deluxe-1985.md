@@ -71,7 +71,7 @@ This was the whole game in 1985. The Compendium replaced it, so its numbers belo
 | Top speed of truck plants | Always 100 mph | By formula (Compendium p. 61) | 37 |
 | Refrigerated car trailer | More expensive, loses less space, loses some load | Compendium p. 58 | 40 |
 | Rig crash table | Results from −1 to 12 | Same kinds of result spread up to 19 (Compendium p. 11) | 41 |
-| Losing the first tire of a pair on a car trailer | D1 hazard | D2 (Compendium p. 17) | 43 |
+| First of a car trailer's paired tires lost | D1 hazard | D2 (Compendium p. 17) | 43 |
 | Helicopter top speed | 180 or 200 mph by plant | By formula (Compendium p. 72) | 48 |
 | Where a missed bomb lands | Its own rule by height | The grenade rule (Compendium p. 38) | 52 |
 

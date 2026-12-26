@@ -32,8 +32,8 @@ test("the object returns the damage it takes, capped at its DP",()=>{
 });
 
 test("the vehicle's DM and bumper-spike die set the damage given",()=>{
-  const kart=fixedObstacleCollision({type:"head-on",speed:40,weight:3000,dp:30,obstacleDm:1,damageRoll:14,spike:4});
-  assert.equal(kart.dm,2/3);assert.equal(kart.damageGiven,Math.floor(18*2/3));
+  const small=fixedObstacleCollision({type:"head-on",speed:40,weight:3000,dp:30,obstacleDm:1,damageRoll:14,spike:4});
+  assert.equal(small.dm,2/3);assert.equal(small.damageGiven,Math.floor(18*2/3));
   const truck=fixedObstacleCollision({type:"head-on",speed:40,weight:12000,dp:30,obstacleDm:1,damageRoll:14});
   assert.equal(truck.dm,damageModifier(12000));assert.equal(truck.vehicleDamage,28);
 });

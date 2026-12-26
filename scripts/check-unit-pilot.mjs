@@ -25,9 +25,10 @@ function refs(values,records,label) {
 }
 
 export function validateUnitPilot(pilot,{inventory,inventorySha256,policySha256}) {
-  fields(pilot,["schemaVersion","license","status","policyRevision","policyPath","policySha256","profileId","sourceSha256","inventorySha256","denominatorFrozen","fullSourceEnumeration","totalProcedureCount","verifiedProcedureCount","coveragePercentage","limits","review","groups"],"pilot");
+  fields(pilot,["schemaVersion","license","licenseScope","status","policyRevision","policyPath","policySha256","profileId","sourceSha256","inventorySha256","denominatorFrozen","fullSourceEnumeration","totalProcedureCount","verifiedProcedureCount","coveragePercentage","limits","review","groups"],"pilot");
   assert.equal(pilot.schemaVersion,1);
   assert.equal(pilot.license,"GPL-3.0-only");
+  assert.match(pilot.licenseScope,/docs\/licensing\.md/);
   assert.equal(pilot.status,"provisional");
   assert.equal(pilot.policyRevision,1);
   assert.equal(pilot.policyPath,"docs/classic-procedure-units.md");

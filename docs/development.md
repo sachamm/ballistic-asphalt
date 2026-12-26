@@ -18,15 +18,18 @@ installed Foundry 14.370 requires Node 24.22.1 or later.
 ```powershell
 node --test tests/*.test.mjs
 node scripts/check.mjs
-node scripts/check-originality.mjs <external-reference-text-or-folder>
+node scripts/check-originality.mjs
 node scripts/check-foundry.mjs 'C:\Program Files\Foundry Virtual Tabletop\resources\app'
 node scripts/package.mjs
 ```
 
 The source check validates JSON, asset/template paths, named imports and JavaScript
-syntax. The originality check rejects source/reference files in Git and checks
-source against an external text for twelve-word prose matches. It does not prove
-legal clearance. Numeric relationships, short labels and artwork provenance are
+syntax. The originality check rejects source/reference files in Git and compares
+every text file with the books in the [external library](reference-ingestion.md). It
+reports runs of nine shared words, longer runs with one word changed, and the books'
+coined names, and skips that part where there is no library, as in CI. Set
+`BA_REFERENCE_LIBRARY` for a library in another place, or name reference texts as
+arguments. It does not prove legal clearance. Numeric relationships, short labels and artwork provenance are
 reviewed separately. Original project material uses GPL-3.0-only; preserve LICENSE
 and corresponding-source requirements from docs/licensing.md.
 
