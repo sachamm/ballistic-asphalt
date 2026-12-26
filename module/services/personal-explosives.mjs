@@ -38,7 +38,7 @@ import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./comp
 import {reasonedError} from "./gm-notice.mjs";
 import {noteQueued} from "./fight-record.mjs";
 
-function walls(scene,levels=[],breachLimits=null) {
+export function walls(scene,levels=[],breachLimits=null) {
   const segments=[],scale=scene.grid.size*15/scene.grid.distance;
   for(const wall of scene.walls?.contents??[]) {
     if(wall.move===0||wall.door&&wall.ds===1||!levelsMeet(levels,wall.levels))continue;
@@ -65,7 +65,7 @@ function poolDice(pool,expected) {
 
 const sumFirst=(dice,count)=>dice.slice(0,count).reduce((sum,value)=>sum+value,0);
 
-function attachedSurfacePoint(token,side,tokenPose) {
+export function attachedSurfacePoint(token,side,tokenPose) {
   const shape=tokenPose(token);
   const edge=firingPoint(shape,side,mountLayout(token.actor?.system?.design?.body));
   const dx=edge.x-shape.pose.x,dy=edge.y-shape.pose.y,len=Math.hypot(dx,dy);
@@ -76,7 +76,7 @@ function attachedSurfacePoint(token,side,tokenPose) {
   };
 }
 
-function vehicleSegments(token,tokenPose) {
+export function vehicleSegments(token,tokenPose) {
   const shape=tokenPose(token),corners=counterCorners(shape.pose,shape.length,shape.width),out=[];
   for(let i=0;i<corners.length;i++)out.push({id:token.uuid,a:corners[i],b:corners[(i+1)%corners.length]});
   return out;
@@ -90,7 +90,7 @@ function pointToSegmentDistance(point,a,b) {
 }
 
 // Distance from `origin` to the chosen facing of `token` (exact facing edge for side/end facings, footprint for top/underbody).
-function distanceToFacing(origin,token,side,anchor,tokenPose) {
+export function distanceToFacing(origin,token,side,anchor,tokenPose) {
   const shape=tokenPose(token);
   if(!anchor.isEdge)return zoneDistance(origin,{pose:shape.pose,length:shape.length,width:shape.width});
   const corners=counterCorners(shape.pose,shape.length,shape.width);

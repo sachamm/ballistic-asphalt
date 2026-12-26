@@ -9,7 +9,7 @@ import {looseSeat} from "./loose-sidecar.mjs";
 // authoritative; this never permits or blocks a command.
 import {conscious,controlsAvailable} from "./personal-effects.mjs";
 import {spendShot,rocketPodSize} from "./combat.mjs";
-import {tripodItem,tripodMagazineItem,tripodGearItem,tripodMembers,tripodPower,tripodLauncherItem,chargedTripodBatteries,TRIPOD_LAUNCHER_FIRE} from "./personal-tripods.mjs";
+import {tripodItem,tripodMagazineItem,tripodGearItem,tripodMembers,tripodPower,tripodLauncherItem,tripodMagazineMatches,chargedTripodBatteries,TRIPOD_LAUNCHER_FIRE} from "./personal-tripods.mjs";
 import {takingOffBattery,batteryBackSwap} from "./personal-gear.mjs";
 import {beamPowerWorking} from "./equipment.mjs";
 import {personalLoad,personalClip,spareForProfile} from "./personal-equipment.mjs";
@@ -224,7 +224,7 @@ export function tripodChangeBlocker({person,item,mode,items=[],state}) {
 }
 
 // The owned external magazines that can feed this tripod weapon.
-export const tripodReloadMagazines=(weapon,items)=>items.filter(item=>tripodMagazineItem(item)&&item.system.durability.value>0&&item.system.personalProfile===weapon.system.personalProfile&&(item.system.ammunition?.value??0)>0);
+export const tripodReloadMagazines=(weapon,items)=>items.filter(item=>tripodMagazineItem(item)&&item.system.durability.value>0&&tripodMagazineMatches(weapon.system.personalProfile,item.system.personalProfile)&&(item.system.ammunition?.value??0)>0);
 
 // Whether a tripod weapon takes ammunition from an external magazine at all.
 export const tripodReloadable=weapon=>tripodItem(weapon)&&!weapon.system.disposable&&!((weapon.system.energyCost??0)>0)&&weapon.system.ammunition?.max>0;

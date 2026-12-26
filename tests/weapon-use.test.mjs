@@ -109,6 +109,8 @@ for(const name of ["boatBilgePump","boatAnchor","boatSeaAnchor","boatSeaState","
 for(const name of ["hoverVectorAccelerate","hoverRotate","hoverEmergencyBrake","hoverDamagePart","hoverCrash"])NOT_WEAPON_USE.add(name);
 // Escape gear: ejection seats, parachute, and hang glider (#27 Track B).
 for(const name of ["configureEjectionSeat","fireEjectionSeat","launchHangGlider","maneuverHangGlider","gliderTurbulence"])NOT_WEAPON_USE.add(name);
+// Pedestrian discharger mount setup/purchase/position changes (#27 Track B Pack 3); triggering is a weapon action.
+for(const name of ["setupPedestrianDischarger","buyPedestrianDischarger","changePedestrianDischarger"])NOT_WEAPON_USE.add(name);
 // Helicopter and grasshopper flight controls and adjudication (#28 Track C).
 for(const name of ["heliTakeoff","heliAltitude","heliSystemToggle","heliDamagePart","heliCrash"])NOT_WEAPON_USE.add(name);
 

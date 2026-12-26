@@ -17,11 +17,24 @@ export const TRIPOD_GUNSHIELD_COST_PER_POINT = 10;
 export const TRIPOD_GUNSHIELD_WEIGHT_PER_POINT = 4;
 export const TRIPOD_GUNSHIELD_MAX_WEIGHT = 40;
 export const TRIPOD_GUNSHIELD_MAX_POINTS = TRIPOD_GUNSHIELD_MAX_WEIGHT / TRIPOD_GUNSHIELD_WEIGHT_PER_POINT;
+// 2038 Catalog Update (1988), p. 37: Tripod Wire-Guided Missile ($500, 5 GE, 3d6, to-hit 7, 1 shot, $2,000 CPS, 3 GE reloads).
+export const TWGM_SOURCE = Object.freeze({publication: "catalog-2038-1988", page: 37});
+export const TWGM_PROFILE = "tripodWireMissile";
+export const TWGM_RELOAD_PROFILE = "tripodWireMissileReload";
+export const TWGM_COST = 500;
+export const TWGM_GE = 5;
+export const TWGM_TO_HIT = 7;
+export const TWGM_DAMAGE = "3d6";
+export const TWGM_CPS = 2000;
+export const TWGM_RELOAD_GE = 3;
 
 const EXCLUDED_KINDS = ["mine", "improvedMine", "spikes", "oil", "burningOil", "smoke", "paint", "ice", "flameCloud"];
 
 export const tripodItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodWeapon");
 export const tripodMagazineItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodMagazine");
+export const tripodWireMissileItem = item => tripodItem(item) && item.system.personalProfile === TWGM_PROFILE;
+export const tripodWireMissileReloadItem = item => tripodMagazineItem(item) && [TWGM_PROFILE, TWGM_RELOAD_PROFILE].includes(item.system.personalProfile);
+export const tripodMagazineMatches = (weaponProfile, magazineProfile) => magazineProfile === weaponProfile || (weaponProfile === TWGM_PROFILE && magazineProfile === TWGM_RELOAD_PROFILE);
 // A grenade launcher on a tripod, and its magazine: each keeps its own grenades in firing order, bought by type.
 export const tripodLauncherItem = item => tripodItem(item) && item.system.personalProfile === "grenadeLauncher";
 export const tripodLauncherMagazineItem = item => tripodMagazineItem(item) && item.system.personalProfile === "grenadeLauncher";
@@ -161,6 +174,7 @@ export const tripodAimed = (lead, member) => lead === member ||
 
 export function tripodMagazine(presetKey, {wearMode = "carried"} = {}) {
   choice(wearMode, ["carried", "laidDown"], "tripod magazine position");
+  if (presetKey === TWGM_PROFILE) return {name: "Tripod wire-guided missile reload", type: "component", img: "systems/ballistic-asphalt/assets/weapon.svg", flags: {"ballistic-asphalt": {source: structuredClone(TWGM_SOURCE)}}, system: {personal: true, kind: "tripodMagazine", personalProfile: TWGM_PROFILE, ge: wearMode === "laidDown" ? 0 : TWGM_RELOAD_GE, wearMode, cost: TWGM_CPS, weight: 100, spaces: 1, ammunition: {value: 1, max: 1}, durability: {value: 1, max: 1}}};
   const valid = choice(presetKey, eligibleTripodPresets(), "tripod weapon preset");
   const base = PRESETS[valid];
   if (base.system.disposable) throw new Error("Disposable weapons cannot use extra tripod magazines.");
@@ -194,6 +208,7 @@ export function tripodCarryBulk(item) {
   }
   if (tripodMagazineItem(item)) {
     const mode = choice(item.system.wearMode ?? "carried", ["carried", "laidDown"], "tripod magazine position");
+    if (tripodWireMissileReloadItem(item)) return mode === "laidDown" || (item.system.ammunition?.value ?? 0) <= 0 ? 0 : TWGM_RELOAD_GE;
     return mode === "laidDown" ? 0 : TRIPOD_EXTRA_MAGAZINE_GE;
   }
   if (tripodBatteryItem(item)) {
