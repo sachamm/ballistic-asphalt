@@ -466,6 +466,11 @@ ordinary cases and actual-archive Node/GM/owner component replay retain identica
 plans/error codes. It adds no current campaign activation, schema conversion,
 global currency policy or Mechanic workflow; those integration gates stay open.
 
+**Retired on 2026-12-25.** The campaign candidate, store, selector, writer,
+review, coordinator and bridge entries from here to the end of this group
+describe code that has been removed; see
+[the retirement record](campaign-commands-retired.md). They are kept as history.
+
 The [paused public campaign snapshot candidate](campaign-state-verification.md)
 now admits explicit exact records without default filling or silent raw-text
 normalization. Native socket request/acknowledgment evidence confirms the tested

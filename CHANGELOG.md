@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Remove the unfinished campaign command modules behind the retired "Campaign
+  record review" entry. Nothing in play used them. Records a world already
+  holds are left untouched and need no migration; see
+  docs/campaign-commands-retired.md.
 - A falling vehicle can no longer change speed or maneuver, and its weapons
   fire at -2 (Classic p. 16), as already in a jump flight. It moves straight on
   at its speed until it lands, and goes over no edge again on the way down.
