@@ -5279,7 +5279,8 @@ applies the ordinary vehicular-weapon modifiers with Handgunner skill.
 `grenadeLauncher` in `module/data/personal-equipment.mjs` is sold empty for
 $300. `module/rules/personal-grenade-launcher.mjs` reuses the vehicle launcher's
 payload list, per-type costs and `:impact` surcharge, and keeps one ordered
-five-round load whose count must match the saved rounds. Setup loading may
+load, five rounds or ten with an extended clip, whose count must match the saved
+rounds. Setup loading may
 replace or append; a setup replacement can also unload the launcher or repair a
 mismatched record. A purchase always appends and debits campaign funds for the
 added rounds only. This loading happens between encounters, and the refill and
@@ -5288,15 +5289,17 @@ ordinary firearm actions reject the launcher.
 Spare clips follow the rendered p. 45, which names grenade launchers directly
 (an earlier version of this section said Classic had no such clip; that was
 wrong). A clip costs $50 plus a full load, so all five grenades are listed in
-firing order when it is added, and it takes 1 GE. The same page gives every hand
+firing order when it is added, and it takes 1 GE. An extended clip costs $80 plus
+ten grenades and takes 2 GE; while fitted, the launcher is 1 GE heavier. The page
+gives that bulk but lists only pistols, submachine guns and rifles as having
+extended clips. Sacha ruled on 2026-12-25 that launchers have them too (#16, 1A).
+The same page gives every hand
 weapon a one-turn reload that replaces one magazine and allows nothing else, so
 the launcher uses the ordinary five-phase reload: on foot or seated, the clip
 and the launcher's own magazine change places, each with its grenades in order.
 Both records are saved in one write. Between encounters a spare clip can be
 loaded or topped up like the launcher itself, and it fits a vest's magazine
-slot. Not offered, pending Sacha's answer on #16: an extended launcher clip. The
-page gives one a bulk of 2 GE, but its list of weapons that have extended clips
-is pistols, submachine guns and rifles.
+slot.
 
 `module/services/personal-grenade-launcher.mjs` fires the next round for a
 pedestrian or a vehicle's occupant (below). On foot it uses the throw's on-foot
@@ -5347,7 +5350,7 @@ or right arc of a car, truck or sidecar and gives a cycle's driver every
 direction. These are the rules the other hand weapons already use here, with
 the same maneuver, crash and airborne penalties.
 
-*Reading, for Sacha to confirm (#16):* the p. 35 rules for a vehicle, a flat
+*Ruled by Sacha on 2026-12-25 (#16, 2A):* the p. 35 rules for a vehicle, a flat
 minus 2 and a natural 2 or 3 that leaves the grenade inside, are worded for a
 grenade that is thrown or dropped. They are not applied to a launched one, so a
 natural 2 or 3 is an ordinary bad miss. The flight record keeps the vehicle, so
