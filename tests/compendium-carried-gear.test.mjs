@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Compendium, second edition (1990), pp. 47 and 88-92: gear with a price, weight and size but no game effect
+// Compendium, second edition (1990), pp. 47, 85-86 and 88-92: gear with a price, weight and size but no game effect
 // (#27 step 2). Numbers were read from each entry on its page.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
@@ -9,7 +9,9 @@ import {construction} from "../module/rules/construction.mjs";
 import {equipmentGateFor,auditEquipmentPresets,IMPLEMENTED_SPECIAL_ACTIONS} from "../module/rules/equipment-gating.mjs";
 import {personalLoad} from "../module/rules/personal-equipment.mjs";
 import {allowedPublications,publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
-import {resetGameplay,driver,vehicle,command} from "./support/gameplay-fixture.mjs";
+import {fireInsulated,fireproofCase} from "../module/rules/fire-insulation.mjs";
+import {ITEM_STAT_FIELDS} from "../module/rules/record-locks.mjs";
+import {resetGameplay,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
 
 const BOOK="compendium-2e-1990";
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
@@ -18,6 +20,11 @@ beforeEach(resetGameplay);
 // key: [page, cost, weight, spaces, damage points]. The book prints damage points for the mannequin (1), the
 // loudspeaker system (2) and the tow bar (2); every other part holds 1.
 const GEAR={
+  // The armored coolers (p. 85) and small safes (p. 86) print their own: 20, 10, 30 and 30.
+  armoredCooler:[85,250,50,2,20],
+  armoredSmallCooler:[85,100,30,1,10],
+  smallSafe:[86,150,20,1,30],
+  largeSafe:[86,700,150,4,30],
   navigationUnit:[88,500,0,0,1],
   camouflageNet:[88,35,20,0.5,1],
   mannequin:[89,50,25,1,1],
@@ -55,6 +62,26 @@ test("construction counts their price, weight and space and nothing else",()=>{
     assert.deepEqual([built.cost-empty.cost,built.weight-empty.weight,built.usedSpaces-empty.usedSpaces],[cost,weight,spaces],key);
     assert.deepEqual([built.handlingClass,built.acceleration,built.power],[empty.handlingClass,empty.acceleration,empty.power],key);
   }
+});
+
+test("the armored coolers and small safes are fireproof boxes: a vehicle fire does not burn them",async()=>{
+  const boxes=["armoredCooler","armoredSmallCooler","smallSafe","largeSafe"];
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.fireproofCase).sort(),[...boxes].sort());
+  for(const key of boxes)assert.deepEqual([fireproofCase(PRESETS[key].system),fireInsulated(PRESETS[key].system)],[true,false],key);
+  assert.equal(fireproofCase(PRESETS.galley.system),false);
+  assert.ok(ITEM_STAT_FIELDS.includes("fireproofCase"));
+  // Being fireproof is part of the box: it adds nothing to the price, the weight or the room it takes.
+  const empty=construction({body:"van"}),built=construction({body:"van",items:[PRESETS.armoredCooler]});
+  assert.deepEqual([built.cost-empty.cost,built.weight-empty.weight,built.usedSpaces-empty.usedSpaces],[250,50,2]);
+  allow();
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  await command("preset",a,{preset:"armoredCooler"});const cooler=a.items.at(-1);
+  await command("preset",a,{preset:"galley"});const galley=a.items.at(-1);
+  await command("start");a.system.burning=true;
+  // The fire does not go out (the die shows 6) and burns for a turn.
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){this.total=this.formula==="2d6"?12:/^\d+$/.test(this.formula)?Number(this.formula):6;this.dice=/d/.test(this.formula)?[{results:[{result:this.total,active:true}]}]:[];return this;}};
+  for(let i=0;i<5;i++)await command("next");
+  assert.deepEqual([cooler.system.durability.value,galley.system.durability.value],[20,0]);
 });
 
 test("a world lists and installs them only when it allows the Compendium",async()=>{
