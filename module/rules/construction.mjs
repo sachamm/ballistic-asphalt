@@ -1,7 +1,7 @@
 import {metalFactors} from "./metal-finish.mjs";
 import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import { finite, choice, nonnegative } from "./validation.mjs";
-import {DROPPED_KINDS,equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
+import {DROPPED_KINDS,equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,CUTTER_RAMPLATE_REFUSAL,cutterWithRamplate,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET} from "./turrets.mjs";
@@ -160,7 +160,7 @@ export function weaponSpacesByFacing(items) {
 // Classic p. 51: a single passenger can ride behind a cycle's driver, adding weight but taking no space.
 export const CYCLE_PILLION = 1;
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body");
   // A bus (Compendium 1990 pp. 60-61, 64) runs on ten truck tires and a truck plant, on a standard or stronger chassis.
   const bus = isBusBody(body);
@@ -479,6 +479,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(cutters.reduce((total,data)=>total+(data.quantity??1),0)>1)errors.push("Install only one brush blade.");
   if(cutters.length&&(armor.front??0)+(metal.front??0)<=0)errors.push("A brush blade needs front armor.");
   if(cutters.length&&spikeSets.length)errors.push("A brush blade cannot be combined with bumper spikes.");
+  // Sacha, 2026-12-25: nor with a ramplate, since the page does not allow the pair. `mountedCutterRamplate`: a vehicle
+  // built with both before this ruling keeps them.
+  if(!mountedCutterRamplate&&cutterWithRamplate(items))errors.push(CUTTER_RAMPLATE_REFUSAL);
   // Compendium 1990 p. 85: one discharger for each 7.5 feet of the facing it is fixed to.
   errors.push(...dischargerErrors(items,body));
   errors.push(...hubErrors(items,{body}));

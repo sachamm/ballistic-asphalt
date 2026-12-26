@@ -2,7 +2,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {construction} from "../module/rules/construction.mjs";
-import {brushcutterClearsSmallTree,dependentDestructions,STATUS_KINDS} from "../module/rules/equipment.mjs";
+import {ramplateAtContact,brushcutterClearsSmallTree,dependentDestructions,STATUS_KINDS} from "../module/rules/equipment.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {partPurchaseQuote} from "../module/rules/purchases.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
@@ -37,6 +37,54 @@ test("one front brush blade on the main vehicle, behind front armor, never with 
   // Packed spares are not installed equipment.
   assert.deepEqual(cutterErrors(armored,[cutter(),cutter({location:"cargo"}),{...spikes("front"),system:{...spikes("front").system,location:"cargo"}}]),[]);
   assert(construction({...armored,items:[cutter({onSidecar:true})]}).errors.includes("Mount a brush blade on the main vehicle, not a sidecar."));
+});
+
+const ram=(extra={})=>({type:"component",system:{...structuredClone(PRESETS.ramplate.system),...extra}});
+const PAIR="A brush blade cannot be combined with a reinforced ram face.";
+
+// Classic p. 57 does not allow the pair, so it is refused (Sacha, 2026-12-25).
+test("a brush blade and a ramplate exclude each other; a decoy face and packed spares do not count",()=>{
+  const armored={body:"midsize",armor:{front:10}};
+  assert.deepEqual(cutterErrors(armored,[cutter(),ram()]),[PAIR]);
+  assert.deepEqual(cutterErrors(armored,[cutter(),structuredClone(PRESETS.decoyRamplate)]),[]);
+  assert.deepEqual(cutterErrors(armored,[cutter({location:"cargo"}),ram()]),[]);
+  assert.deepEqual(cutterErrors(armored,[cutter(),ram({location:"cargo"})]),[]);
+  assert.deepEqual(cutterErrors({...armored,mountedCutterRamplate:true},[cutter(),ram()]),[]);
+});
+
+for(const [first,second] of [["brushcutter","ramplate"],["ramplate","brushcutter"]])test(`with a ${first} fitted, a ${second} is refused in the designer, at the first build and in a paid refit`,async()=>{
+  const p=driver("Mechanic"),car=vehicle("Car",p);p.system.mechanic=2;game.actors.push(p,car);
+  // The first build itself: nothing built yet.
+  car.system.initialized=false;for(const plant of car.items.filter(item=>item.system.kind==="plant"))await command("removeEquipment",car,{itemId:plant.id});
+  await command("preset",car,{preset:first});
+  const kinds=()=>car.items.contents.map(item=>item.system.kind).filter(kind=>["brushcutter","ramplate"].includes(kind));
+  await assert.rejects(command("preset",car,{preset:second}),new RegExp(PAIR));assert.deepEqual(kinds(),[first]);
+  await car.createEmbeddedDocuments("Item",[structuredClone(PRESETS[second])]);const added=car.items.at(-1);
+  await assert.rejects(command("build",car),new RegExp(PAIR));assert.equal(Boolean(car.system.initialized),false);
+  await command("removeEquipment",car,{itemId:added.id});await command("build",car);
+  await assert.rejects(command("preset",car,{preset:second}),new RegExp(PAIR));
+  car.system.service={funds:5000,minutes:0,log:[],salvaged:[{...structuredClone(PRESETS[second]),inventoryId:"spare"}]};
+  await assert.rejects(command("purchaseAccessory",car,{preset:second,person:p.id,tools:"basic"}),new RegExp(PAIR));
+  await assert.rejects(command("service",car,{operation:"installPart",target:"stock:spare",person:p.id,tools:"basic"}),new RegExp(PAIR));
+  assert.deepEqual([car.system.service.funds,car.system.service.log.length,car.system.service.salvaged.length],[5000,0,1]);assert.deepEqual(kinds(),[first]);
+});
+
+test("a vehicle built with both before the ruling keeps them and both work; a part taken off does not go back",async()=>{
+  const p=driver("Mechanic"),car=vehicle("Old car",p);p.system.mechanic=2;game.actors.push(p,car);
+  await command("preset",car,{preset:"ramplate"});await command("build",car);
+  await car.createEmbeddedDocuments("Item",[structuredClone(PRESETS.brushcutter)]);
+  const kinds=()=>car.items.contents.map(item=>item.system.kind).filter(kind=>["brushcutter","ramplate"].includes(kind)).sort();
+  await command("build",car);assert.deepEqual(kinds(),["brushcutter","ramplate"]);
+  // Another part can still be bought for it.
+  car.system.service={funds:5000,minutes:0,log:[],salvaged:[]};
+  await command("purchaseAccessory",car,{preset:"extinguisher",person:p.id,tools:"basic"});
+  assert(car.items.some(item=>item.system.kind==="extinguisher"));
+  token(car,0,400,0);canvas.scene=scene;await command("start");car.system.speed=60;car.system.handling=0;
+  assert.match(await command("hazard",car,{difficulty:3,smallTree:true}),/mows down the small tree/);
+  assert.equal(ramplateAtContact(car.items.contents,"front"),true);assert.deepEqual(kinds(),["brushcutter","ramplate"]);
+  car.system.speed=0;await command("end");
+  await command("removeEquipment",car,{itemId:car.items.find(item=>item.system.kind==="brushcutter").id});
+  await assert.rejects(command("preset",car,{preset:"brushcutter"}),new RegExp(PAIR));assert.deepEqual(kinds(),["ramplate"]);
 });
 
 test("only a working installed front blade clears small trees, and it follows the front armor",()=>{
