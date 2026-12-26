@@ -59,7 +59,7 @@ function commandChange(vehicle,plan) {
   };
 }
 
-export async function sendIgnition(person,payload,user,{encounter,phaseKey,ownedToken,tokenPose}) {
+export async function sendIgnition(person,payload,user,{encounter,phaseKey,ownedToken,tokenPose,assertMovementSettled}) {
   const state=encounter(),turn=fireTurnKey(state);
   const read=()=>{
     const live=encounter();
@@ -72,6 +72,8 @@ export async function sendIgnition(person,payload,user,{encounter,phaseKey,owned
     ownedToken(vehicle,token,user);
     const source=sender(person,live,payload,user,ownedToken);
     if(source.parent.id!==token.parent.id)throw new Error("Use counters on the same scene.");
+    // Measure only after phase movement, including on the post-reservation read.
+    assertMovementSettled(live);
     const point=counter=>({...tokenPose(counter).pose,feet:counterElevation(counter)});
     remoteRange(point(source),point(token));
     const plan=remoteIgnitionPlan(vehicle.system,vehicle.items.contents,transmitter,payload.command,live);

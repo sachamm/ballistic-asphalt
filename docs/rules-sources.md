@@ -12895,7 +12895,7 @@ and either a radar set or infrared sight. A motorcycle needs its sidecar attache
   an owned vehicle. Its item identity represents the encoded match. A different
   receiver needs a new pairing. The normal rules for owning the character and
   targeting an owned vehicle still apply. No actual password is entered.
-- During an encounter, measure up to 15 tabletop inches from the center of
+- Once phase movement is complete, measure up to 15 tabletop inches from the center of
   the sender's pedestrian or occupied vehicle counter to the center of the
   targeted vehicle, including elevation. Sending one command spends the
   character's firing action for the turn. It requires no reserved seat in the

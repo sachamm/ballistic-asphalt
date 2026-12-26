@@ -151,6 +151,28 @@ test("a wrong vehicle cannot be operated by substituting a receiver or a claimed
   assert.equal(person.system.lastFired,"");
 });
 
+test("a signal waits for phase movement and uses the target's final position",async()=>{
+  const {person,car,target,send}=await setup();
+  car.system.speed=50;
+  await assert.rejects(send("stop"),/Roadster still has movement to resolve/);
+  assert.equal(person.system.lastFired,"");
+  assert.notEqual(car.system.ignition?.running,false);
+  target.x+=100;
+  await command("skipMovement",car);
+  await assert.rejects(send("stop"),/15 inches/);
+  assert.equal(person.system.lastFired,"");
+  assert.notEqual(car.system.ignition?.running,false);
+});
+
+test("new movement during the action reservation refunds the sender",async()=>{
+  const {person,car,send}=await setup();
+  const update=person.update;
+  person.update=async function(...args){car.system.speed=50;return update.apply(this,args);};
+  await assert.rejects(send("stop"),/movement to resolve/);
+  assert.equal(person.system.lastFired,"");
+  assert.notEqual(car.system.ignition?.running,false);
+});
+
 test("remote stop cancels a pending start and leaves a moving vehicle to coast",async()=>{
   const {car,send}=await setup();
   car.system.ignition={running:false,operation:{encounter:saved.id,at:15}};
@@ -158,6 +180,7 @@ test("remote stop cancels a pending start and leaves a moving vehicle to coast",
   assert.deepEqual(car.system.ignition,{running:false,operation:{}});
   saved.turn=2;
   car.system.ignition.running=true;car.system.speed=25;
+  await command("skipMovement",car);
   await send("stop");
   assert.equal(car.system.speed,25);
   assert.equal(car.system.ignition.running,false);
@@ -182,13 +205,13 @@ for(const [reason,change,pattern,signal="horn"] of [
   ["a destroyed vehicle",f=>f.car.system.destroyed=true,/working power/],
   ["an unavailable operator",f=>f.person.system.personalEffects={stunned:1},/cannot operate/],
   ["a busy operator",f=>f.person.system.personalOperation={encounter:saved.id},/pending action/],
-  ["a moving vehicle's doors",f=>f.car.system.speed=10,/Stop moving/,"open"],
+  ["a moving vehicle's doors",async f=>{f.car.system.speed=10;await command("skipMovement",f.car);},/Stop moving/,"open"],
   ["a cycle's doors",f=>f.car.system.design.body="cycleHeavy",/no ordinary/,"open"],
   ["no charge",f=>{f.car.system.ignition={running:false};f.car.system.power.value=0;},/fuel or charge/,"start"],
   ["a forged command",()=>{},/command/,"accelerate"]
 ])test("remote command refused without spending an action ("+reason+")",async()=>{
   const f=await setup();
-  change(f);
+  await change(f);
   await assert.rejects(f.send(signal,{distance:0}),pattern);
   assert.equal(f.person.system.lastFired,"");
 });
