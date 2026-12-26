@@ -1867,6 +1867,24 @@ replaces the earlier rule that a vehicle in the air passes over everything.
 - *Where the ground is.* A counter saved at the same elevation as the falling
   one stands on the ground below the drop, because many scenes save no
   elevations. Counters saved at different elevations are compared by those.
+- *Where the counter is after it lands.* **Ruled by Sacha, December 25,
+  2026:** at landing the counter's saved elevation is lowered by the fall's
+  height, to the ground it fell to. The road, terrain, walls and counters
+  under it are then read at that elevation, and a wall standing on that
+  ground is offered by the collision controls. The counter and the vehicle
+  are separate documents, so the landing first lowers the counter in one
+  Token update that also marks the fall on it (`flags.ballistic-asphalt.landedFall`,
+  the fall's id and the feet lowered), read back before the fall record is
+  removed. A repeat that finds the mark lowers nothing; if the record's
+  removal fails the counter is put back (`lowerCounter` in
+  `module/services/falls.mjs`). *Our reading, for Sacha to confirm:* the
+  counter is not lowered below the floor of its scene level, because the
+  landing does not move it to another level. A scene with no elevations
+  saved therefore keeps the counter where it is, which is where the reading
+  above already puts the ground. When the fall would end below that floor
+  the GM is told how far and sets the elevation if the ground really is
+  lower. A wall the vehicle came down onto that stands wholly above the
+  landing elevation is still reported to the GM.
 - *A vault.* Page 18 gives only the 1 to 6 inches it flies. **Sacha's ruling,
   December 25, 2026:** it follows the arc of a 45 degree launch, so its height
   in inches is the distance flown times (1 − distance flown ÷ whole distance).

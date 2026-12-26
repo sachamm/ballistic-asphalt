@@ -198,7 +198,7 @@ import {wornArmoredVest,wornFlakJacket,personalInterception} from "../rules/pers
 import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,batteryIgnites,batteryFireChecks,PACK_BATTERY} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding,settleFlightReach} from "./jumping.mjs";
-import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
+import {landedFeet,planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
 import {readFalling,requireStillFalling} from "../rules/falls.mjs";
 import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightAtSpeed,flightComplete,flightEnd,offGround,readAirborne} from "../rules/airborne.mjs";
 import {climbablesAt,vehicleSlope,climbGradeAt} from "./terrain-regions.mjs";
@@ -1249,18 +1249,21 @@ async function fallLanding(actor,token,fall,state,speed) {
   // Only the descent since its last move in the air, which swept its path down to the height it ended at
   // (`fallSwept`, saved by that move). With none saved for this fall, the whole drop.
   const swept=actor.system.turnState?.fallSwept,top=swept&&Number.isFinite(swept.feet)&&swept.stamp>=phaseStamp(fall.departure)?Math.max(0,Math.min(body.dropFeet,swept.feet)):body.dropFeet;
-  const descent=[...Array.from({length:Math.ceil(top)},(_,index)=>top-index),0],above=feet=>({...fallBody(token,body,1),feet});
+  // The landing lowered the counter toward the ground it fell to (its mark names this fall and how far): the drop is
+  // measured from where it was.
+  const from=counterElevation(token)+landedFeet(token,fall);
+  const descent=[...Array.from({length:Math.ceil(top)},(_,index)=>top-index),0],above=feet=>({...fallBody(token,body,1),elevation:from,feet});
   const reports=[...new Set(descent.flatMap(feet=>vehiclesUnder(actor,token,state,above(feet))))],meets=person=>descent.some(feet=>heightsMeet(above(feet),{elevation:counterElevation(person)},PERSON_HEIGHT_FT));
-  // A wall or obstacle is left to the GM like any other. One at the counter's own saved elevation is met as ground
-  // contact below.
+  // A wall or obstacle is left to the GM like any other. One at the elevation the counter landed at is met as
+  // ground contact below, and the collision controls offer it.
   try {
     const shape=tokenPose(token),corners=counterCorners(shape.pose,shape.length,shape.width),{solids}=solidRegions(token,shape.scale),level=new Set(terrainRegionSources(token.parent,token).map(source=>source.id));
     for(const {region,range} of solids) {
       if(level.has(region.id)||findContact(state.collisionContacts,actor.uuid,regionReference(token.parent.id,region.id))||!polygonsOverlapInterior(corners,region.points))continue;
       let known=false,unknown=false;
       for(const feet of descent){const meet=heightMeetsRange(above(feet),range);if(meet===true)known=true;else if(meet===null)unknown=true;}
-      // The collision controls offer Regions at the counter's saved elevation, and this one is not.
-      if(known)reports.push(`${actor.name}, ${region.name||region.id}: the vehicle came down onto it. It is not at the counter's saved elevation, so the collision controls do not offer it: the GM applies the collision, or sets the counter's elevation within the Region's range and uses the controls`);
+      // The collision controls offer Regions at the elevation the counter landed at, and this one is not.
+      if(known)reports.push(`${actor.name}, ${region.name||region.id}: the vehicle came down onto it. It is not at the elevation the counter landed at, so the collision controls do not offer it: the GM applies the collision, or sets the counter's elevation within the Region's range and uses the controls`);
       else if(unknown)reports.push(`${actor.name}, ${region.name||region.id}: the vehicle came down over it, and it has no height saved; the GM decides whether it is hit`);
     }
   } catch(error){reports.push(`${actor.name}: what it came down onto was not checked (${rejectionText(error)}); the GM checks it`);}
@@ -1273,9 +1276,6 @@ async function fallLanding(actor,token,fall,state,speed) {
     if(fields.length||terrain.length)reports.push(`${actor.name} did not land on its wheels; the GM resolves what is under it: ${[...new Set([...fields,...terrain])].join(", ")}`);
   }
   reports.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:at,to:outcome.end??at,halted:outcome.halted??null}));
-  // A fall does not change the counter's saved elevation, and the ground is read at that elevation.
-  const elevation=counterElevation(token);
-  if(elevation)reports.push(`${actor.name}: its counter is still saved at ${feetText(elevation)} elevation, and the ground under it was read there. If it landed on lower ground the GM sets the counter's elevation and resolves what is under it`);
   return reports;
 }
 // Resolves one road-field contact at its entry pose. Marks the field consumed
@@ -3289,7 +3289,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="fallImpact"){
     let fall=null;try{fall=readFalling(actor.system.turnState?.falling);}catch{}
     const {speed}=actor.system,counter=encounterCounters(actor,state)[0];
-    const report=await resolveFallImpact(actor,payload,state,{roll,pick:randomIndex,saveEncounter,encounter,travelHeading:headingOfTravel(actor,local.heading),landed:record=>counter?landingEdges(actor,counter,record,{tokenPose}):{}});await refreshHandlingEquipment(actor);
+    const report=await resolveFallImpact(actor,payload,state,{roll,pick:randomIndex,saveEncounter,encounter,counter,travelHeading:headingOfTravel(actor,local.heading),landed:record=>counter?landingEdges(actor,counter,record,{tokenPose}):{}});await refreshHandlingEquipment(actor);
     if(!fall||!counter||actor.system.turnState?.falling!=null)return report;
     let ground;
     try {

@@ -10,7 +10,7 @@ import {airborneSummary} from "../module/sheets/airborne-status.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {fallProfile} from "../module/rules/jumping.mjs";
 import {encounter,previewMove,movementPreviewFeedback,phaseKey} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,gmNotices,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {press} from "./support/sheet-press.mjs";
 
 beforeEach(()=>{resetGameplay();scene.walls=new Collection();});
@@ -324,13 +324,70 @@ test("the collision controls reach a wall a falling vehicle passes on the way do
 
 test("coming straight down onto a wall is reported at the landing, since no move swept it",async()=>{
   // As above, it does not move in its last phases: the low wall under where it stops is met only on the way down.
-  // The counter is saved 30 ft up and falls 15 ft: the wall from 17 to 20 ft is not at its saved elevation.
+  // The counter is saved 30 ft up and falls 15 ft to ground at 15 ft: the wall from 17 to 20 ft is above that ground.
   const {car,counter}=await rig();counter.elevation=30;region("Under wall",5.3,0.3,{kind:"fixedObstacle",dp:20},{bottom:17,top:20});region("Deep wall",5.7,0.2,{kind:"fixedObstacle",dp:20},{bottom:0,top:10});
   const moves=await fall(car,3);for(const move of moves)assert.doesNotMatch(move.text,/Under wall/);
   await next(car);await next(car);await next(car);assert.equal(counter.y,500);
   const landed=await command("fallImpact",car);
-  assert.match(landed,/Faller, Under wall: the vehicle came down onto it\. It is not at the counter's saved elevation, so the collision controls do not offer it/);
+  assert.match(landed,/Faller, Under wall: the vehicle came down onto it\. It is not at the elevation the counter landed at, so the collision controls do not offer it/);
   assert.doesNotMatch(landed,/Deep wall/);
+});
+
+// Sacha's ruling of 2026-12-25 (#37): the landing lowers the counter's saved elevation by the fall's height.
+test("the landing lowers the counter to the ground it fell to, and what is there is read at that height",async()=>{
+  const {terrainRegionSources}=await import("../module/services/terrain-regions.mjs");
+  // Saved 30 ft up, falling 15 ft. A wall standing on the ground it lands on (15 to 22 ft) is under where it stops.
+  const {car,counter}=await rig();counter.elevation=30;region("Ground wall",5.3,0.3,{kind:"fixedObstacle",dp:20},{bottom:15,top:22});
+  await fall(car,3);await next(car);await next(car);await next(car);
+  const id=car.system.turnState.falling.id,names=()=>terrainRegionSources(scene,counter).map(source=>source.name);
+  assert.deepEqual(names(),[]);
+  const landed=await command("fallImpact",car);
+  assert.equal(counter.elevation,15);assert.deepEqual(counter.flags["ballistic-asphalt"].landedFall,{id,feet:15});assert.equal(car.system.turnState.falling,null);
+  assert.match(landed,/its counter is lowered from 30 ft to 15 ft elevation, the ground it fell to/);
+  assert.doesNotMatch(landed,/still saved at|not at the elevation the counter landed at/);
+  // The wall is now at the counter's own elevation: the collision controls offer it.
+  assert.deepEqual(names(),["Ground wall"]);
+});
+
+test("a landing does not lower the counter below the floor of its level",async()=>{
+  // No elevations saved: the counter is on its level's floor, where the ground below the drop already is.
+  const flat=await rig();await fall(flat.car,1);while(phaseStamp(saved)<phaseStamp(flat.car.system.turnState.falling.impactAt))await next(flat.car);
+  const landed=await command("fallImpact",flat.car);
+  assert.equal(flat.counter.elevation,0);assert.equal(flat.counter.flags?.["ballistic-asphalt"]?.landedFall,undefined);assert.doesNotMatch(landed,/lowered|elevation/);
+});
+
+test("a landing that would pass its level's floor stops there and tells the GM",async()=>{
+  // Saved 10 ft up on a level whose floor is 0, falling 15 ft.
+  const {car,counter}=await rig();counter.elevation=10;
+  await fall(car,1);while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
+  const landed=await command("fallImpact",car);
+  assert.equal(counter.elevation,0);assert.equal(counter.flags["ballistic-asphalt"].landedFall.feet,10);
+  assert.match(landed,/its counter is lowered from 10 ft to 0 ft elevation, the floor of its level; the fall ends 5 ft lower, so if the ground there is below that floor the GM sets the counter's elevation/);
+});
+
+test("a landing whose counter cannot be lowered is not applied, and a repeat lowers it once",async()=>{
+  const {car,counter}=await rig();counter.elevation=30;
+  await fall(car,1);while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
+  const gm=gmNotices(),move=counter.update;
+  counter.update=async data=>{if("elevation" in data)throw new Error("token lost");return move.call(counter,data);};
+  await assert.rejects(command("fallImpact",car),/counter's elevation was not lowered to the ground it fell to, so the landing was not applied and the fall stays recorded.*the GM has the reason/);
+  assert.ok(gm.some(text=>text.includes("token lost")));assert.equal(counter.elevation,30);assert.notEqual(car.system.turnState.falling,null);
+  counter.update=move;const queued=saved.pending.length;
+
+  // Now the counter lowers but the fall record's removal is lost: the counter goes back up with the fall recorded.
+  const write=car.update.bind(car);
+  car.update=async data=>"system.turnState.falling" in data?car:write(data);
+  await assert.rejects(command("fallImpact",car),/record could not be removed/);
+  assert.equal(counter.elevation,30);assert.equal(counter.flags?.["ballistic-asphalt"]?.landedFall??null,null);assert.notEqual(car.system.turnState.falling,null);
+
+  // It cannot be put back either: it stays lowered and marked, and the repeat does not lower it again.
+  let writes=0;counter.update=async data=>{if(writes++)throw new Error("token lost again");return move.call(counter,data);};
+  await assert.rejects(command("fallImpact",car),/record could not be removed.*The counter stays lowered to 15 ft elevation although the landing was not applied; resolving the impact again does not lower it twice/);
+  assert.equal(counter.elevation,15);
+  car.update=write;counter.update=move;
+  const landed=await command("fallImpact",car);
+  assert.equal(counter.elevation,15);assert.equal(car.system.turnState.falling,null);assert.equal(saved.pending.length,queued);
+  assert.doesNotMatch(landed,/is lowered from/);
 });
 
 test("the collision controls reach a raised wall a jump or a vault can rise to, and the preview names who a jump will hit",async()=>{

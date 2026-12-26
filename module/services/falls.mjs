@@ -13,8 +13,9 @@ import {dropLanding,landingControl,dropFire,SLIDE_PER_TURN} from "../rules/edge-
 import {finite} from "../rules/validation.mjs";
 import {sameFacts} from "./component-hits.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
+import {levelFloor} from "./cloud-lines.mjs";
 
-const KEPT_FALLS=50;
+const KEPT_FALLS=50,ID="ballistic-asphalt",LANDED="landedFall";
 const recordOf=actor=>actor.system.turnState?.falling??null;
 
 const readPath=(document,path)=>path.split(".").reduce((value,key)=>value?.[key],document);
@@ -26,6 +27,35 @@ export async function writeFalling(actor,value,message,also={}) {
   if(sameFacts(recordOf(actor),value===null?null:JSON.parse(JSON.stringify(value)))&&Object.entries(also).every(([path,expected])=>sameFacts(readPath(actor,path)??null,expected)))return;
   if(error)gmNotice(`${actor.name}: ${message} (${failureText(error)}).`);
   throw new Error(error?`${message} (the GM has the reason)`:message);
+}
+
+// Sacha's ruling of 2026-12-25 (#37): at landing the counter's saved elevation is lowered by the fall's height, to
+// the ground it fell to. The counter and the vehicle are separate documents, so this is the landing's first write:
+// one Token update that lowers the elevation and marks the fall's id on the counter, confirmed by reading both
+// back. A repeat that finds the mark lowers nothing. `undo` puts both back if the landing's own write then fails.
+// Our reading: it is not lowered below the floor of its scene level, which the landing does not change. A scene
+// with no elevations saved keeps every counter at its floor, where the ground below a drop already is
+// (module/rules/fall-contact.mjs); a counter already below its floor is lowered as far as it fell.
+const elevationOf=token=>{const value=token?.toObject?.(true)?.elevation??token?.elevation;return Number.isFinite(value)?value:0;};
+const markOf=token=>{const mark=(token?.toObject?.(true)?.flags??token?.flags)?.[ID]?.[LANDED];return mark&&typeof mark.id==="string"&&Number.isFinite(mark.feet)?mark:null;};
+// How far this fall's landing lowered the counter, in feet; 0 when it did not.
+export const landedFeet=(token,fall)=>{const mark=markOf(token);return mark&&mark.id===fall?.id?mark.feet:0;};
+export async function lowerCounter(token,record,name=token?.name??"The vehicle") {
+  const drop=record.heightInches*15;
+  if(!token||!(drop>0)||markOf(token)?.id===record.id)return null;
+  const from=elevationOf(token),before=markOf(token),ground=Math.round((from-drop)*1e6)/1e6;
+  const to=Math.max(ground,Math.min(from,levelFloor(token.parent,token.toObject?.(true)?.level??token.level??null)));
+  if(to===from)return null;
+  const same=(a,b)=>(a?.id??null)===(b?.id??null)&&(a?.feet??null)===(b?.feet??null);
+  const write=async(elevation,mark,message)=>{
+    let error=null;
+    try{await token.update({elevation,[`flags.${ID}.${LANDED}`]:mark},{animate:false});}catch(caught){error=caught;}
+    if(elevationOf(token)===elevation&&same(markOf(token),mark))return;
+    if(error)gmNotice(`${name}: ${message} (${failureText(error)}).`);
+    throw new Error(error?`${message} (the GM has the reason)`:message);
+  };
+  await write(to,{id:record.id,feet:from-to},"The counter's elevation was not lowered to the ground it fell to, so the landing was not applied and the fall stays recorded; resolve the impact again (its damage is not queued twice)");
+  return {from,to,ground,undo:()=>write(from,before,`The counter stays lowered to ${to} ft elevation although the landing was not applied; resolving the impact again does not lower it twice`)};
 }
 
 // Read-only admission for a fall start.
@@ -103,7 +133,8 @@ async function dropOutcome(actor,record,total,deps,hit,lines) {
   return {hits,after};
 }
 
-// deps: roll, pick (a random index below its length), saveEncounter, encounter (the saved encounter), travelHeading.
+// deps: roll, pick (a random index below its length), saveEncounter, encounter (the saved encounter), travelHeading,
+// counter (the vehicle's counter, lowered to the ground it fell to as it lands).
 export async function resolveFallImpact(actor,payload,state,deps) {
   const record=planFallImpact(actor,payload,state);
   const queued=(deps.encounter().falls??[]).includes(record.id);
@@ -135,6 +166,13 @@ export async function resolveFallImpact(actor,payload,state,deps) {
   }
   // `landed(record)`: what else is written as it lands (the edges still under it), with the same write.
   const also={...after,...(deps.landed?.(record)??{})};
-  await writeFalling(actor,null,`${lines.join("; ")}. The fall record could not be removed${Object.keys(also).length?" and the landing was not applied":""}; resolve the impact again (its damage is not queued twice)`,also);
+  const lowered=await lowerCounter(deps.counter??null,record,actor.name);
+  try{await writeFalling(actor,null,`${lines.join("; ")}. The fall record could not be removed${Object.keys(also).length?" and the landing was not applied":""}; resolve the impact again (its damage is not queued twice)`,also);}
+  catch(failure){
+    // The counter goes back up with the fall still recorded; if that fails too, its mark keeps a repeat from lowering it again.
+    if(lowered)try{await lowered.undo();}catch(undone){failure.message=`${failure.message}. ${undone.message}`;}
+    throw failure;
+  }
+  if(lowered)lines.push(`its counter is lowered from ${lowered.from} ft to ${lowered.to} ft elevation, ${lowered.to>lowered.ground?`the floor of its level; the fall ends ${lowered.to-lowered.ground} ft lower, so if the ground there is below that floor the GM sets the counter's elevation`:"the ground it fell to"}`);
   return `${lines.join("; ")}.`;
 }
