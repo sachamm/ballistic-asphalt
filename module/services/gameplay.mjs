@@ -921,14 +921,15 @@ async function burnOnFoot(actor,token,path,state) {
     // A list, not a map keyed by uuid: Foundry replaces a list whole, and would split a dotted key.
     const burned=zone.data.footBurns??[],prior=burned.find(entry=>entry.uuid===actor.uuid);
     const reach=0.25-1e-8,crossed=zoneContact(path,reach,reach,zone),inside=zoneContact([shape.pose],reach,reach,zone),due=crossed&&footBurnDue(prior,stamp);
-    if(inside?due:prior)await zone.drawing.setFlag(ID,"hazard",{...zone.data,footBurns:[...burned.filter(entry=>entry!==prior),...(inside?[{uuid:actor.uuid,stamp}]:[])]});
+    // The die first, then the record, then the injury.
+    const damage=due?await roll(FLAME_CLOUD_DAMAGE):null,recorded=Boolean(inside?due:prior);
+    if(recorded)await zone.drawing.setFlag(ID,"hazard",{...zone.data,footBurns:[...burned.filter(entry=>entry!==prior),...(inside?[{uuid:actor.uuid,stamp}]:[])]});
     if(!due)continue;
-    const damage=await roll(FLAME_CLOUD_DAMAGE);
     let injured;
     try{injured=await injurePerson(actor,Math.max(0,damage.total),state,{flamethrower:true,cause:"a flame cloud"});}
     catch(error) {
       // The injury was not saved: take this burn back off the cloud's record, so a retry applies it.
-      try{await zone.drawing.setFlag(ID,"hazard",{...zone.data,footBurns:burned});}
+      try{if(recorded)await zone.drawing.setFlag(ID,"hazard",{...zone.data,footBurns:burned});}
       catch{gmNotice(`${actor.name}'s flame-cloud burn could not be saved, and the cloud's record of it could not be taken back; apply ${Math.max(0,damage.total)} flame injury by hand.`);}
       throw error;
     }
