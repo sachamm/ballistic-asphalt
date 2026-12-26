@@ -158,6 +158,7 @@ import {impactArmorActive,personalReflexPenalty} from "../rules/personal-armor.m
 import {wornFireSuit} from "../rules/fire-suits.mjs";
 import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
+import {breakReflexTies,choosesBefore,driverReflexes,holdKey,movementHeld,movementOrderRefusal} from "../rules/movement-order.mjs";
 import {waiveMovement} from "../rules/movement-readiness.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {activeTripodShield} from "../rules/personal-tripods.mjs";
@@ -1415,7 +1416,25 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
 function movementOrderEntry(other,actor,state) {
   if(!other||other.uuid===actor.uuid||other.system.destroyed)return null;
   for(const record of ruleDocuments(other))validateRulesContext(record.system.rules);
-  return {name:other.name,speed:movementSpeed(other),onFoot:other.type==="driver",remaining:movementLeft(other,state)};
+  return {name:other.name,speed:movementSpeed(other),onFoot:other.type==="driver",remaining:movementLeft(other,state),...(other.type==="vehicle"?orderStanding(other,state):{})};
+}
+// What decides who chooses when to move at equal speeds (Classic p. 8).
+const orderStanding=(vehicle,state)=>({reflexes:driverReflexes(vehicle,game.actors.get(controllerId(vehicle.system)),state),held:movementHeld(vehicle.system,state)});
+const otherMovers=(actor,state)=>state.participants.map(uuid=>movementOrderEntry(foundry.utils.fromUuidSync(uuid),actor,state)).filter(Boolean);
+// Refuses a vehicle's forced movement (a crash, a special maneuver's next stage) out of turn. Read at one moment.
+function requireMovementOrder(actor,state) {
+  const early=movementOrderRefusal(otherMovers(actor,state),{speed:movementSpeed(actor),onFoot:false,...orderStanding(actor,state)});
+  if(early)throw new Error(early.message);
+}
+// A driver with the better reflexes lets the others at the same speed go first, for the rest of this phase. The
+// vehicle still owes its movement and may make it at any time.
+async function holdMovement(actor,state) {
+  if(actor.type!=="vehicle")throw new Error("Only a vehicle lets others at its speed go first.");
+  const own={speed:movementSpeed(actor),onFoot:false,...orderStanding(actor,state)};
+  if(own.held)return `${actor.name} has already let the others at its speed go first this phase.`;
+  if(movementLeft(actor,state)<=0||!otherMovers(actor,state).some(other=>other.remaining>0&&choosesBefore(own,other)))throw new Error("No vehicle at this speed is waiting for this driver's choice.");
+  await actor.update({"system.turnState.heldMove":holdKey(actor.system,state)});
+  return `${actor.name} lets the others at ${own.speed} mph go first; its driver has the better reflexes. It still moves this phase, whenever it chooses.`;
 }
 function verifyMoveParticipants(actor,readSet) {
   const current=encounter();
@@ -1433,7 +1452,7 @@ function ownMovementInputs(actor,state) {
   if(!savedLocal||typeof savedLocal!=="object"||Array.isArray(savedLocal))throw new MovementDataRejection();
   const local=savedLocal.phase===phaseKey(state)?savedLocal:{...savedLocal,phase:phaseKey(state),spent:0,maneuvered:false,maneuver:0};
   const driver=vehicleDriver(actor,state);
-  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),slick:Boolean(actor.system.design.slick),local,conditions:chainedConditions(actor),items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor)});
+  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),slick:Boolean(actor.system.design.slick),local,conditions:chainedConditions(actor),items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor),reflexes:orderStanding(actor,state).reflexes});
 }
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
@@ -1551,7 +1570,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   }
   const own=ownMovementInputs(actor,orderState),local=own.local,ownInputReadSet={state:orderState,expected:copyMovementData(own)};
   const sceneInputs=movementSceneInputs(token,geometry,orderState),sceneInputReadSet={state:orderState,expected:copyMovementData(sceneInputs)};
-  const snapshot={speed:own.speed,body:own.body,reversed:own.reversed,slick:own.slick,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,driverBlinded:own.driverBlinded,substituteRefusal:own.substituteRefusal,substituteDifficulty:own.substituteDifficulty,wheelDisabled:own.wheelDisabled,...sceneInputs};
+  const snapshot={speed:own.speed,body:own.body,reversed:own.reversed,slick:own.slick,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,driverBlinded:own.driverBlinded,substituteRefusal:own.substituteRefusal,substituteDifficulty:own.substituteDifficulty,wheelDisabled:own.wheelDisabled,reflexes:own.reflexes,...sceneInputs};
   snapshot.positionProjection=positionProjection;
   return {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet};
 }
@@ -1590,7 +1609,7 @@ export async function previewMove(actor, payload, user = game.user,{origin,isCur
       pedestrians:Object.freeze(prepared.airborne&&!prepared.travel?.air?[]:peopleHit(actor,prepared.token,prepared.travel??{ground:prepared.path},state).filter(({pedestrian})=>user.isGM||!pedestrian.hidden).map(({pedestrian})=>pedestrian.name??pedestrian.actor.name))});
     return result;
   } catch(error) {
-    const message=error.code==="movement-order"?"Another participant must finish moving first.":error.code==="movement-contact"?"Movement contacts another vehicle. Resolve the collision first.":error.message;
+    const message=error.code==="movement-order"?"Another participant must finish moving first.":error.code==="movement-choice"?"A vehicle at this speed whose driver has the better reflexes chooses first: it moves, or lets the others go first.":error.code==="movement-contact"?"Movement contacts another vehicle. Resolve the collision first.":error.message;
     if(generation===previewGeneration)setPreviewFeedback({...identity,status:"rejected",message});
     throw error;
   }
@@ -1708,7 +1727,7 @@ async function packBatteryTurn(person,state) {
   }
   return reports;
 }
-async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false}={}) {
+async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false,now=false,also=null}={}) {
   // The road under a vehicle in the air does nothing until it lands (#37): it adds nothing to the difficulty or to
   // the crash roll. `aloft` marks a hit on the move that takes it off the ground, before the fall is saved.
   if(actor.system.turnState?.falling!=null)aloft=true;
@@ -1722,7 +1741,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   const facts=target=>({...controlFacts(state,travelHeading,token)(target),oil:oil(),...(road&&difficulty>0?iceFact(token,state,at):{}),brakeControl:installedWorking(target.items.contents,"brakeControl"),...shockFact(target)}),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor);
   // driven: a hazard that needs an able driver, checked after the refresh's wait; one now unable skips it (recorded), unless the step already has dice, a plan or a base.
   if(driven&&!seen.able){if(progress&&["dice","plan","base"].some(kind=>stepResult(progress,`${kind}:${step}`)!==undefined))throw new Error(`${actor.name}: the control check this hit began is no longer due (its driver changed); nothing more was applied. ${RECONCILE}`);if(progress)await keepResult(progress,step,{skipped:true});return "";}
-  const outcome=await controlOutcome(seen,difficulty,table,state,dice,{road,braking,crashModifier,forceCrash,lost,onLoss,inherit,surface,flip,aloft,design:actor.system.design}),update=outcome.update;difficulty=outcome.difficulty;
+  const outcome=await controlOutcome(seen,difficulty,table,state,dice,{road,braking,crashModifier,forceCrash,lost,onLoss,inherit,surface,flip,aloft,now,design:actor.system.design}),update=outcome.update;difficulty=outcome.difficulty;
   if(braking) {
     // Rapid braking is this phase's maneuver, even when control is retained.
     // Persist the effective D once, including weather/oil and working ABS.
@@ -1731,11 +1750,15 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   }
   // A queued hit's check (progress) writes its step's marker with it.
   await dice.save();
+  // What the same write also saves, checked again now that the dice are in.
+  if(also)Object.assign(update,also());
   await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`,undefined,base);
   return outcome.summary;
 }
 
 // A control check's outcome from its facts and dice, without writing.
+// now: a speed change caused it, so a crash takes effect in this phase (Classic p. 8; Sacha's ruling of 2026-12-25).
+// Any other waits for the next phase in which the vehicle moves (p. 17).
 // lost: control is already lost (a bootlegger or T-stop reaching water, Sacha's
 // ruling of 2026-12-24): no control die, handling unchanged, straight to the
 // crash table at this difficulty.
@@ -1744,7 +1767,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
 // difference (p. 23) and crash modifier apply to this check only; the handling
 // status written stays relative to the recorded surface, which the move's
 // settle then moves to the surface it ends on.
-async function controlOutcome(seen,difficulty,table,state,dice,{road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,onLoss=null,inherit=true,surface=null,flip=false,aloft=false,design=null}={}) {
+async function controlOutcome(seen,difficulty,table,state,dice,{road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,onLoss=null,inherit=true,surface=null,flip=false,aloft=false,now=false,design=null}={}) {
   // Heavy-duty shock absorbers (Compendium 1990 p. 86) take one off a hazard, before the road adds to it. Hazards are
   // the checks on crash table 2; maneuvers, on table 1, are not eased. A hazard brought to D0 has no control roll.
   const shocks=table===2&&!lost?shockedHazard(difficulty,Boolean(seen.shocks)):{difficulty,eased:false};
@@ -1781,7 +1804,7 @@ async function controlOutcome(seen,difficulty,table,state,dice,{road=true,brakin
     }
     const old = seen.crash;
     if (!old || crash.total >= old.total) {
-      saved={...crash,notBefore:phaseStamp(state)+1,...replacementHeading(old,state,()=>seen.heading,inherit),...(!isPlainSkid(crash)?{direction:(await dice("1d6")).total<=3?-1:1}:{}),remaining: crash.kind === "vault" ? (await dice("1d6")).total : 0,...(flip&&crash.kind==="vault"?{flip:true}:{})};
+      saved={...crash,notBefore:phaseStamp(state)+(now?0:1),...replacementHeading(old,state,()=>seen.heading,inherit),...(!isPlainSkid(crash)?{direction:(await dice("1d6")).total<=3?-1:1}:{}),remaining: crash.kind === "vault" ? (await dice("1d6")).total : 0,...(flip&&crash.kind==="vault"?{flip:true}:{})};
       update["system.turnState.crash"] = replace(saved);
       update["system.turnState.special"]=null;
       update["system.turnState.firePenalty"] = crash.firePenalty;
@@ -2447,7 +2470,7 @@ async function startEncounter(user) {
   const installedPlants=new Map(actors.filter(actor=>actor.type==="vehicle"&&actor.system.initialized).map(actor=>[actor.uuid,installedPlantType(actor.system.design,actor.system.installedPlant)]));
   // hitRecords: hits use the GM-only store (a valid one is kept); stepHits: light and tire hits are steps (old flag markers unread).
   const state = {active:true,id:foundry.utils.randomID(),...(startScene?.id?{scene:startScene.id}:{}),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,stepHits:true,...(isValidStore(previous.hitStore)?{hitStore:previous.hitStore}:{}),reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false,buildingScenario:previous.buildingScenario===true};
-  const reflexReports=[];
+  const reflexReports=[],reflexRolls=[];
   // Setup resets actors before the encounter is saved. Authority and the saved
   // encounter are checked again before each actor, so a handoff or another
   // start stops setup at the next actor rather than after all of them.
@@ -2481,6 +2504,7 @@ async function startEncounter(user) {
     let reflex=0,reflexCheck={version:1,status:"not-rolled",encounterId:state.id,reason:"driver-unavailable"};
     if(awake) {
       const result=await roll("1d6"),personalPenalty=personalReflexPenalty(driver.system),check=reflexResult(result.total,ability.skill-personalPenalty);
+      reflexRolls.push({key:actor.uuid,actor,total:check.total,modifier:check.modifier});
       reflex=check.handlingBonus;reflexCheck={version:1,status:"rolled",encounterId:state.id,driverUuid:driver.uuid,formula:"1d6",dice:[...result.dice],...check,skillModifier:ability.skill,personalPenalty};
       reflexReports.push(`${actor.name}: reflex ${rollReport("1d6",result)}, modifier ${check.modifier}, total ${check.total}, handling bonus ${check.handlingBonus}`);
     }
@@ -2490,6 +2514,15 @@ async function startEncounter(user) {
     await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...Object.fromEntries(["edgeCorner","upsideDown","edgeSlide","rolledTo","fallenCycle"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
     // Read back (#35): an encounter never starts with a participant still carrying an earlier encounter's turn state.
     if(actor.system.turnState?.phase!==phaseKey(state))throw new Error(`${actor.name}: its record could not be reset for the new encounter (a hook or the server refused the update); the encounter was not started. Start it again.`);
+  }
+  // Tied reflexes are rolled again until one wins, so that equal speeds always have an order (Sacha, 2026-12-25). An
+  // interrupted start leaves no encounter, and the next start rolls everything anew.
+  const ties=await breakReflexTies(reflexRolls,async()=>(await roll("1d6")).total);
+  for(const {key,actor}of reflexRolls) {
+    const tie=ties.get(key);if(!tie)continue;
+    stillStarting();
+    await actor.update({"system.turnState.reflexCheck":replace({...clone(actor.system.turnState.reflexCheck),tie})});
+    reflexReports.push(`${actor.name}: tied reflexes, rolled again: ${tie.rolls.join(", ")}`);
   }
   // Each vehicle's damage points as the first phase begins (debris production).
   state.damageBaseline=damageBaselines(actors,{counter:encounterCounter});
@@ -3193,7 +3226,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret","deployStation","takeControl","recoverSpin","openBoostBottle","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","deployGuardPair","deployTurret","deployStation","takeControl","recoverSpin","openBoostBottle","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -3203,6 +3236,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="ditchFall") return collideFixedObstacle(actor,payload,state,user,"ditch");
   if(action==="rubbleCollision") return collideFixedObstacle(actor,payload,state,user,"rubble");
   if(action==="recoverSpin") return recoverSpin(actor,payload,state,user);
+  if(action==="holdMovement") return holdMovement(actor,state);
   if(action==="takeControl") return takeControl(actor,payload,state,user);
   if(action==="detonateMines") return detonateMines(actor,payload,state,user);
   // A pit stop: fuel and tires for a stopped vehicle, timed by its crew (Dueltrack p. 29; #28).
@@ -3270,11 +3304,18 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     let summary="";
     // Classic p. 59: a blinded driver's deceleration maneuver is at +D3.
     const blind=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:speed.difficulty>0}),substitute=substituteDifficulty(actor.system,speed.difficulty>0);
-    if(speed.difficulty)summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${substitute?`substitute driver, +D${substitute}; `:""}${await applyControl(actor,speed.difficulty+blind+substitute,1,state,headingOfTravel(actor,local.heading),{braking:true})}`;
-    await actor.update({"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false,...turbo,...(substituteOf(actor.system)?{"system.turnState.controlsUsed":replace(controlsUsedMark(actor.system,state))}:{})});
+    const changed={"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false,...turbo,...(substituteOf(actor.system)?{"system.turnState.controlsUsed":replace(controlsUsedMark(actor.system,state))}:{})};
+    const before=actor.system.speed,crashBefore=JSON.stringify(actor.system.turnState.crash??null);
+    // The new speed is saved in the same write as the control check and any crash: the crash can start at once, at the new speed.
+    const also=()=>{if(phaseKey(encounter())!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");if(actor.system.speed!==before)throw new Error("The vehicle's speed changed while it was braking; try again.");prepareSpeedChange(actor,payload,state);return changed;};
+    if(speed.difficulty)summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${substitute?`substitute driver, +D${substitute}; `:""}${await applyControl(actor,speed.difficulty+blind+substitute,1,state,headingOfTravel(actor,local.heading),{braking:true,now:true,also})}`;
+    else await actor.update(changed);
     await refreshHandlingEquipment(actor);
-    if(speed.tireDamage!=="0"&&!installedWorking(actor.items.contents,"brakeControl"))await damageTires(actor,speed.tireDamage);
-    return `${actor.name}: speed ${speed.speed} mph${boosted}. ${summary}`;
+    const wear=speed.tireDamage!=="0"&&!installedWorking(actor.items.contents,"brakeControl")?await damageTires(actor,speed.tireDamage,{now:true}):[];
+    // A crash caused by the speed change starts in this phase (p. 8); a vehicle that no longer moves in it waits for one where it does.
+    const crash=actor.system.turnState.crash,due=crash&&JSON.stringify(crash)!==crashBefore&&crash.notBefore===phaseStamp(state);
+    const timing=!due?"":movementLeft(actor,state)>0?` The ${crash.kind} takes effect in this phase: resolve it as this vehicle's movement.`:` This vehicle does not move again this phase, so the ${crash.kind} takes effect the next time it moves.`;
+    return `${actor.name}: speed ${speed.speed} mph${boosted}. ${summary}${wear.length?`${summary?"; ":""}${wear.join("; ")}`:""}${timing?`.${timing}`:""}`;
   }
   if(action==="hazard") {
     const {difficulty,smallTree}=hazardRequest(payload);
@@ -3339,7 +3380,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="skipMovement") {requireGM(user);await actor.update({"system.turnState":replace({...local,...waiveMovement(local,state,movementSchedule(actor.system.speed)[state.phase-1])})});return `${actor.name}: remaining movement waived by GM.`;}
   if(action==="continueSpecial")return continueSpecial(actor,payload,state,user);
   if(action==="move") {
-    const {token,geometry,local:moveLocal,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet,special,difficulty,ground,bank,spent,tokenPatch,path,airborne,travel}=await prepareVehicleMove(actor,payload,user,state);
+    const {token,geometry,local:moveLocal,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet,special,skid,difficulty,ground,bank,spent,tokenPatch,path,airborne,travel}=await prepareVehicleMove(actor,payload,user,state);
+    // A vehicle turning into its skid is still travelling along it, not the way it faces.
+    const travelling=skid?skid.travelHeading:travelHeadingOf(geometry.pose,actor.system.speed);
     // A banked-turn Region under the counter's centre as the maneuver began (#12).
     const names=bank?.regions.map(region=>region.name).join(", ");
     const bankNote=!bank?"":bank.conflict?`banked Regions ${names} under the vehicle are marked differently, so the bank set by hand (${BANKS[roadConditions(actor.system.conditions).bank]}) was used; the GM rules on it`:`banked turn ${names}: ${BANKS[bank.bank]}`;
@@ -3351,7 +3394,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     verifyNativeTokenMovement(token,tokenPatch);
     // A flight is flown by the counter it took off with.
     requireFlightCounter(actor,token);
-    const nextTurnState={...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{}),...(substituteOf(actor.system)&&payload.kind!=="straight"?{controlsUsed:controlsUsedMark(actor.system,state)}:{})};
+    const nextTurnState={...moveLocal,...spent,heading:skid?skid.travelHeading:geometry.pose.rotation,...(skid?{special:null,specialAimBlocked:false,lastDirection:1}:{}),maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{}),...(substituteOf(actor.system)&&payload.kind!=="straight"?{controlsUsed:controlsUsedMark(actor.system,state)}:{})};
     if(airborne) {
       // Flight progress and the counter must agree: each write is confirmed,
       // and a counter that does not move restores the previous progress.
@@ -3386,14 +3429,14 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // pose and scene level are read together, before any later await.
     const landed=payload.kind!=="straight"?(()=>{const end=path.at(-1),saved=tokenPose(token);return Math.hypot(saved.pose.x-end.x,saved.pose.y-end.y)<=savedPositionTolerance(saved.scale)&&Math.abs(((saved.pose.rotation-end.rotation)%360+540)%360-180)<=1e-6?{snapshot:poseSnapshot(token),stamp:tokenStamp(token)}:null;})():null;
     // A flight move touches no ground; it is resolved where it lands. Nor does the part of a move spent falling.
-    const zoneOutcome={},road=airborne?(travel?.air?await fallContacts(actor,token,travel,state,{what:"jumping"}):crossingNotes(actor,token,path,state,"jump")):await travelContacts(actor,token,travel??{ground:path},state,zoneOutcome,special?.kind==="bootlegger"?{speedAt:()=>BOOTLEGGER_IMPACT_SPEED}:{});
+    const zoneOutcome={},road=airborne?(travel?.air?await fallContacts(actor,token,travel,state,{what:"jumping"}):crossingNotes(actor,token,path,state,"jump")):await travelContacts(actor,token,travel??{ground:path},state,zoneOutcome,special?.kind==="bootlegger"?{speedAt:()=>BOOTLEGGER_IMPACT_SPEED}:skid?{headingAt:()=>skid.travelHeading}:{});
     // The move itself is saved by now; the encounter save confirms its own write.
     state.movementStarted=true;
     try{await saveEncounter(state);}
     catch(error){clearPreview();throw amendError(error,text=>`${actor.name}: the move is saved (movement spent and counter moved), but the encounter's record of it was not: ${text.replace(/\.$/,"")}. Do not repeat the move: the GM checks this phase and the road effects along the move first.`,"the encounter save failed (the GM has the reason)");}
     clearPreview();
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
-    const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,travelHeadingOf(geometry.pose,actor.system.speed),{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(payload)})}`:"";
+    const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,travelling,{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(skid?{kind:"bend",angle:Math.min(90,Math.abs(skid.angle))}:payload)})}`:"";
     // The maneuver's own control difficulty is kept with it: a later loss of control on reaching water uses it.
     const specialReports=special?await beginSpecial(actor,{...special,controlDifficulty:difficulty},state,travelHeadingOf(geometry.pose,actor.system.speed)):[];
     // The surface is settled after this move's maneuver control check, which
@@ -3401,7 +3444,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // A move a hazard stopped on the ground, before its drop, is a ground move and settles its surface.
     const surfaceReports=airborne||(travel&&!(travel.ground&&zoneOutcome.halted))?[]:await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
     // Scene edges (#209), checked along the move's path once it is settled.
-    if(!airborne)surfaceReports.push(...await settleEdges(actor,token,{path,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,roll,hazard:difficulty=>applyControl(actor,difficulty,2,state,travelHeadingOf(geometry.pose,actor.system.speed))}));
+    if(!airborne)surfaceReports.push(...await settleEdges(actor,token,{path,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,roll,hazard:difficulty=>applyControl(actor,difficulty,2,state,travelling)}));
     if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash) {
       const index=payload.skid*4-1;
       const firePenalty=[-1,-3,-6,null][index];
@@ -3418,7 +3461,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
       const result=await confirmedWrite(()=>actor.update(Object.fromEntries(Object.entries(record).map(([key,value])=>[`system.turnState.${key}`,value]))),()=>sameManeuverRecord(actor.system.turnState,record));
       if(!result.saved){console.warn("ballistic-asphalt | evening-out eligibility not saved",result.error);if(result.error)gmNotice(`${actor.name}: the evening-out record was not saved (${rejectionText(result.error)}).`);reports.push(`evening-out is not available after this maneuver (${result.error?"its record was not saved; the GM has the reason":"its record did not read back as written"})`);}
     }
-    return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${reports.length?` ${reports.join("; ")}.`:""}`;
+    return `${actor.name}: ${skid?`turned ${Math.abs(skid.angle)} degrees into its skid (D${skid.difficulty}) and ended the sideways stop; `:""}moved ${skid?1:payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${reports.length?` ${reports.join("; ")}.`:""}`;
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
   if(action==="attack") {
@@ -3559,14 +3602,14 @@ async function createPractice(user) {
   return "Created the practice arena, two original vehicles and two drivers. Open a vehicle sheet to start the encounter.";
 }
 
-async function damageTires(actor,formula,{half=false,double=false,select=()=>true,wheelDamage=false,control,heading,onLoss,inherit=true}={}) {
+async function damageTires(actor,formula,{half=false,double=false,select=()=>true,wheelDamage=false,control,heading,onLoss,inherit=true,now=false}={}) {
   const tires=[],summaries=[];
   for(const [index,tire]of actor.system.tires.entries()) {
     const result=select(tire)&&!tire.missing?await roll(formula):null,rolled=Math.max(0,result?.total??0),damage=slickDamage(double,half?Math.floor(rolled/2):rolled),value=Math.max(0,tire.value-damage);
     tires.push({...tire.toObject?.()??tire,value,...(wheelDamage&&tire.value>0&&!value?{wheelLost:true,missing:true}:{})});
     if(result)summaries.push(`${actor.name}, tire ${index+1}: ${rollReport(formula,result)}${half?", halved down":""}${double?", doubled for a racing slick":""}; ${tire.value-value} damage`);
   }
-  summaries.push(...await updateTires(actor,tires,encounter(),heading,{control,onLoss,inherit}));
+  summaries.push(...await updateTires(actor,tires,encounter(),heading,{control,onLoss,inherit,now}));
   return summaries;
 }
 
@@ -3585,25 +3628,25 @@ async function updateTires(actor,tires,state,heading,options) {
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
     if(stepDone(actor,progress,"tireCrash")!==undefined){summaries.push(`${actor.name}: the wheel-loss crash from this hit already applied`);return summaries;}
     onLoss?.();
-    const facts=controlFacts(state,heading),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor),dice=stepDice(progress,"tireCrash",roll),{update,crashRoll,crash}=await wheelLossCrash(seen,state,dice,options?.inherit!==false);
+    const facts=controlFacts(state,heading),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor),dice=stepDice(progress,"tireCrash",roll),{update,crashRoll,crash}=await wheelLossCrash(seen,state,dice,options?.inherit!==false,options?.now===true);
     await dice.save();
     await stepUpdate(actor,progress,"tireCrash",update,`${actor.name}: the wheel-loss crash`,undefined,base);
     summaries.push(`${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`);
     return summaries;
   }
-  if(state.active&&state.participants.includes(actor.uuid))for(const hazard of result.hazards)summaries.push(`${actor.name}, ${hazard.corner}: ${control?await control(hazard.difficulty):await controlOnce(actor,progress,`tireHazard-${hazard.corner}`,"this tire-loss hazard",()=>applyControl(actor,hazard.difficulty,2,state,heading,{at:options?.at??null,onLoss,inherit:options?.inherit!==false,progress,step:`tireHazard-${hazard.corner}`}))}`);
+  if(state.active&&state.participants.includes(actor.uuid))for(const hazard of result.hazards)summaries.push(`${actor.name}, ${hazard.corner}: ${control?await control(hazard.difficulty):await controlOnce(actor,progress,`tireHazard-${hazard.corner}`,"this tire-loss hazard",()=>applyControl(actor,hazard.difficulty,2,state,heading,{at:options?.at??null,onLoss,inherit:options?.inherit!==false,now:options?.now===true,progress,step:`tireHazard-${hazard.corner}`}))}`);
   return summaries;
 }
 
 // A wheel loss's crash (Crash Table 1 at D6) from facts and dice, without writing.
-async function wheelLossCrash(seen,state,dice,inherit=true) {
-  return directCrash(seen,state,dice,{difficulty:6,skill:seen.skill,inherit});
+async function wheelLossCrash(seen,state,dice,inherit=true,now=false) {
+  return directCrash(seen,state,dice,{difficulty:6,skill:seen.skill,inherit,now});
 }
 // Straight to Crash Table 1 without a control die, from facts and dice, without writing.
-async function directCrash(seen,state,dice,{difficulty,skill,modifier=0,inherit=true}) {
+async function directCrash(seen,state,dice,{difficulty,skill,modifier=0,inherit=true,now=false}) {
   const crashRoll=await dice("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:seen.speed,difficulty,skill,modifier:modifier+terrainCrashModifier(seen.conditions)});
   if(seen.crash&&crash.total<seen.crash.total)return {update:{},crashRoll,crash,saved:null};
-  const saved={...crash,notBefore:phaseStamp(state)+1,...replacementHeading(seen.crash,state,()=>seen.heading,inherit),...(!isPlainSkid(crash)?{direction:(await dice("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await dice("1d6")).total:0};
+  const saved={...crash,notBefore:phaseStamp(state)+(now?0:1),...replacementHeading(seen.crash,state,()=>seen.heading,inherit),...(!isPlainSkid(crash)?{direction:(await dice("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await dice("1d6")).total:0};
   return {update:{"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace(saved)},crashRoll,crash,saved};
 }
 
@@ -3669,7 +3712,7 @@ async function recoverSpin(actor,payload,state,user) {
   let outcome=null,special=null,extra=0;
   if(check.success&&facing==="sideways") {
     const difficulty=Math.ceil(speed/10),crashModifier=Math.ceil(speed/20);
-    special={kind:"tStop",direction:spinTurn(rotation,travel),initialSpeed:speed,lost:0,difficulty,crashModifier,controlDifficulty:difficulty,travelHeading:travel,notBefore:phaseStamp(state)};
+    special={kind:"tStop",fromSpin:true,direction:spinTurn(rotation,travel),initialSpeed:speed,lost:0,difficulty,crashModifier,controlDifficulty:difficulty,travelHeading:travel,notBefore:phaseStamp(state)};
     // A blinded or substitute driver finds it harder, as with any maneuver.
     extra=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:true})+substituteDifficulty(actor.system,true);
     outcome=await controlOutcome({...controlFacts(state,travel,token)(actor),crash:null},difficulty+extra,1,state,roll,{road:false,crashModifier});
@@ -3760,10 +3803,7 @@ async function continueSpecial(actor,payload,state,user) {
   if(operation.notBefore>phaseStamp(state))throw new Error("Continue in the next phase with movement.");
   const allowance=movementSchedule(actor.system.speed)[state.phase-1],remaining=allowance-local.spent;
   if(remaining<=0)throw new Error("Continue in the next phase with movement.");
-  for(const uuid of state.participants) {
-    const other=await fromUuid(uuid);if(!other||other.uuid===actor.uuid||other.system.destroyed)continue;
-    if((movementSpeed(other)>Math.abs(actor.system.speed)||(other.type==="driver"&&movementSpeed(other)===Math.abs(actor.system.speed)))&&movementLeft(other,state)>0)throw new Error(`${other.name} has movement to resolve first.`);
-  }
+  requireMovementOrder(actor,state);
   const distance=Math.min(remaining,1,operation.kind==="tStop"?actor.system.speed/20:1);
   let preview=specialPreview(geometry.pose,{...operation,length:geometry.length,width:geometry.width,continuing:true,distance});
   let path=sweptPoses(geometry.pose,preview);
@@ -3861,6 +3901,7 @@ async function resolveCrash(actor,payload,state,user) {
   if(crash.kind==="skid"&&local.skidPhase===phaseKey(state))throw new Error("A vehicle may skid only once per phase.");
   const allowance=movementSchedule(actor.system.speed)[state.phase-1],distance=Math.min(1,allowance-local.spent,...(flight?[airborneRemaining(flight)]:[]));
   if(distance<=0)throw new Error("The crash resolves in the next phase with movement.");
+  requireMovementOrder(actor,state);
   // A vault keeps the speed it began at and the inches it will fly; one already in flight without them lands as it used to.
   const launch=crash.kind==="vault"&&!crash.started?{inches:crash.remaining,launchSpeed:Math.abs(actor.system.speed)}:{};
   const flownInches=launch.inches??crash.inches,quarters=crash.kind==="vault"?vaultQuarters(flownInches):null;let landed="";

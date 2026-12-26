@@ -2798,6 +2798,7 @@ not converted into fabricated dice. P. 8's equal-speed timing choice and optiona
 alternating increments remain separate, unimplemented workflow contracts.
 Raw-versus-adjusted reflex comparison and exact ties are not settled by this
 recording increment. See [the audit](rule-audit.md#selected-reflex-evidence).
+Both are answered under "Three movement rulings" below.
 
 ## Selected damage audit, December 3, 2026
 
@@ -2891,8 +2892,9 @@ The [braking audit](rule-audit.md#braking-and-declaration-bookkeeping) confirms
 printed difficulties/tire expressions and original-speed control. Rapid braking
 now consumes the phase's maneuver and records effective difficulty once for the
 existing firing ledger. The single-driver contribution is checked on dry roads,
-in heavy rain and with working ABS. Physical crash timing and gunner treatment
-remain source-interpretation domains; this correction changes neither.
+in heavy rain and with working ABS. Gunner treatment remains a
+source-interpretation domain. Physical crash timing was one too, until Sacha's
+ruling of December 25, 2026 ("Three movement rulings" below).
 
 The [car-construction audit](rule-audit.md#selected-car-construction-and-performance)
 checks printed car values and independently calculated selected designs. It
@@ -5477,6 +5479,7 @@ selected further-aimed-fire restriction. The adapter fixtures check those branch
 without certifying an ordinary crash speed basis, physical start, wear sequence or
 full procedure. T-stop and controlled-skid instructions remain separate. This
 source-review increment changes no runtime mechanic or profile certification.
+Sacha settled the timing on December 25, 2026: see "Three movement rulings" below.
 
 ## Point-based ordinary skill settlement candidate
 
@@ -8492,7 +8495,8 @@ Sacha accepted every recommendation, so these stay as built:
 - *Lost drivers (p. 30):* no extra difficulty on the crash, no roll to take over, and
   no +D2 for a sidecar passenger who steers.
 - *Spin recovery (p. 18):* one try in each phase the vehicle moves. Breaking off the
-  T-stop that can follow is left to the GM.
+  T-stop that can follow was left to the GM until December 25, 2026 (see "Turning
+  into the skid out of a forced sideways stop").
 - *Power drain above top speed (p. 50):* not built until something can take a vehicle
   past its top speed.
 
@@ -8591,7 +8595,8 @@ success the spin stops, and what follows depends on where the vehicle faces:
 *Our readings:* one try in each phase the vehicle moves, before it moves. Facing
 goes to the nearest quarter turn, and exactly halfway counts as sideways. The
 page also lets the driver break off that T-stop by turning into the skid; it
-doesn't say what that costs, so it is left to the GM.
+doesn't say what that costs. Sacha ruled on that on December 25, 2026: see
+"Turning into the skid out of a forced sideways stop" below.
 
 **After a roll.** The quarter-rolls made give the side the vehicle lies on. It can
 be driven on only if it is on its wheels with tires on at least three corners. A
@@ -12547,6 +12552,80 @@ water is not modelled.
 Saved worlds are unchanged: four new catalogue entries and one new optional flag. Tests:
 `tests/compendium-carried-gear.test.mjs`.
 
+## Three movement rulings: braking crashes, 7.5 mph and equal speeds (Classic 2014 pp. 7-9 and 17; issue #34)
+
+Read from the page images. All three, and the points marked as confirmed or ruled under them, are **Sacha's rulings,
+December 25, 2026.** The next section has a fourth.
+
+**1. A crash caused by hard braking takes effect in the braking phase.** Page 8 has the results of a speed change
+handled in the phase it is made. Page 17 starts a crash in the next phase the vehicle moves. Sacha chose page 8 for
+speed changes. A crash from anything else keeps page 17's timing.
+- The driver brakes, rolls, and then resolves the skid, spin or roll as that phase's movement, at the new speed. The
+  straight move it used to make first is refused.
+- The new speed, the control check and the crash are saved in one write (`applyControl`'s `also`), after the dice and a
+  second check of the speed change.
+- *Confirmed by Sacha.* Tires lost to the braking itself are part of the speed change, so a crash they cause has the
+  same timing. If the slower vehicle has no movement left in that phase, the crash waits for the next phase it moves:
+  page 8 lets nothing move in a phase the chart doesn't give it.
+- *Our reading.* A worse crash already waiting is kept, with its own timing. One at least as bad from another cause, before the vehicle moves, replaces the braking crash and follows page 17.
+- *Fights under way.* Each crash carries the phase it starts in (`notBefore`), and the game still goes by the saved
+  one. A braking crash saved under the old timing finishes under it: a straight move in the braking phase, then the
+  crash once. Nothing is migrated.
+
+**2. A speed ending in 7.5 mph moves three quarters of an inch for the odd part.** Page 8 gives a speed between two
+chart lines a quarter inch in the half-move phase, using the line below it. It doesn't say what to do when that line
+has no half move, as at 7.5 mph. Confirmed as built (`movementSchedule`): 7.5 mph moves 3/4 inch in phase 1. No code
+change.
+
+**3. At equal speeds the driver with the faster reflexes chooses when to move, and the game enforces it.** It used to
+let either go first.
+- *Who rolls what.* Each driver's reflex roll at the start of the fight (p. 9): one die plus driving skill, with the
+  body armor penalty. The whole result is compared, not just the handling bonus, so an 8 beats a 6.
+- *What the choice is.* That driver moves when they like. Until they move, or use **Let others go first** in the "This
+  phase" panel, vehicles at the same speed with slower reflexes wait. Letting them go lasts for the phase, or until the
+  vehicle's speed changes for any reason; the vehicle still owes its movement and can take any inch of it between the others' inches. With three or more at one speed,
+  each waits only for those with better reflexes who haven't let them go.
+- Nothing is asked when speeds differ, and nobody is prompted: moving is the choice. The rule also covers crash
+  movement and the later stages of special maneuvers. Resolving a crash now waits for faster vehicles too, as every
+  other move did.
+- *Ties.* The page gives no tie-break. **Sacha's ruling: roll again until one wins.** The game does it as the fight
+  starts, for every tie, so nobody stops to roll later. Each tied driver makes the whole reflex roll again, skill
+  included; those still level roll once more. The start report shows the rolls. The handling bonus stays that of the
+  first roll.
+- *Confirmed by Sacha.* A vehicle has no choice when nobody able is at the controls, or when whoever drives did not
+  make this fight's roll (a substitute or a new driver). It waits for one whose driver has the choice, and never holds
+  anyone up.
+- *Our reading.* A vehicle with no readable roll for this fight, such as one begun by a much older version, is left
+  out: either goes first, as before.
+- *Fights under way.* The roll was already saved with each vehicle, so the order applies from the next move. A tie in
+  such a fight was never rolled again, so either goes first until the next fight.
+
+Pure rules: `module/rules/movement-order.mjs`. Tests: `tests/movement-order.test.mjs`,
+`tests/braking-workflow.test.mjs` and `tests/phase-obligations.test.mjs`.
+
+## Turning into the skid out of a forced sideways stop (Classic 2014 p. 18; issue #34)
+
+Page 18 sends a driver who ends a spinout sideways straight into a T-stop, and lets them break it off by turning into
+the skid and driving on. It gives no difficulty. **Sacha's ruling, December 25, 2026:** the difficulty of a bend of the
+angle corrected, D1 for each 15 degrees, so D6 for a full 90.
+
+- In a later phase it moves, the driver uses **Turn into the skid** instead of sliding another inch. The vehicle moves
+  one inch along the skid, turns its nose to face that way and keeps its speed. It loses no 20 mph for that inch. The
+  sideways stop is over, and with it the stop's ban on aimed fire; the spinout's own ban lasts its turn (p. 17).
+- It is made and priced as a bend is: the phase's one maneuver, in place of a full inch, never in a half move. Road,
+  weather, bank, oil, ice, spoilers, a blinded or a substitute driver all count. A driver who can't act can't do it.
+  Nor can it be done in water when it is over D3 (p. 24).
+- A failed control roll is a failed bend: Crash Table 1 at that difficulty, along the skid, from the next phase the
+  vehicle moves. The T-stop's crash modifier is not added, because the stop is over.
+- *Our readings.* The whole angle is corrected at once. A vehicle more than 90 degrees off pays D1 for each 15 degrees
+  beyond too, though a chosen bend stops at 90. Only a T-stop forced by a spinout can be broken off, as the page says it
+  there; one the driver chose runs its course.
+- *Fights under way.* A forced T-stop now carries a mark (`fromSpin`). One saved before that has none and finishes as it
+  would have. Nothing is migrated.
+
+Pure rules: `module/rules/special-movement.mjs` (`turnIntoSkid`), planned by `module/rules/move-plan.mjs`. Tests:
+`tests/crash-endings.test.mjs`.
+
 ## Point-defense charge: rounding (issue #27)
 
 Sacha's ruling, December 25, 2026: where the point-defense charge halves a number, the half rounds up. How it
@@ -12612,8 +12691,8 @@ says which when the car is built. **Sacha's ruling, December 25, 2026:** add the
   we had first let it do.
 - A cycle has no seat side. The designer offers none, and a build leaves its side blank.
 
-**Our reading, for Sacha to confirm or change.** A trike has the choice: page 54 armors it like a car, on six sides, so
-its driver sits inside a body rather than astride. A sidecar has no driver, so it has no seat side.
+**Confirmed by Sacha, December 25, 2026.** A trike has the choice: page 54 armors it like a car, on six sides, so its
+driver sits inside a body rather than astride. A sidecar has no driver, so it has no seat side.
 
 Saved worlds load as before: one new design field, blank (which means left) by default, and two new fields in the build
 record. Nothing is migrated. Tests: `tests/driver-side.test.mjs` and `tests/refit-followups.test.mjs`.

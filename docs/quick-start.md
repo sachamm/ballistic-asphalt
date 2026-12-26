@@ -33,7 +33,10 @@ saved-data and vault boundaries.
    walls, counters and movement are checked on the GM's view; phase ends still
    resolve on the encounter's scene.
 4. At the start of a phase, set a new speed if desired. A vehicle can change speed
-   once per turn. Resolve faster vehicles' movement first.
+   once per turn. Resolve faster vehicles' movement first. At equal speeds the
+   driver with the better reflex roll moves first, or uses **Let others go
+   first** in the "This phase" panel. If hard braking causes a crash, resolve it
+   as that phase's movement.
 5. Select an owned token. Choose a maneuver and distance, then use **Preview
    movement** and **Commit movement**. Rotation zero faces the top of the map;
    positive turn/drift values go right. Fractional movement remains straight,
