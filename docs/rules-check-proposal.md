@@ -1,13 +1,13 @@
-# Independent rules check: proposed grouping and method
+# Independent rules check: grouping and method
 
-> **Awaiting Sacha's approval.** Nothing on this page is approved, frozen or
-> checked yet. The full check starts only after Sacha approves the grouping and
-> the totals. No share of the rules may be quoted from these numbers before then.
+> **Approved by Sacha on 2026-12-25.** The grouping is approved and the total is
+> frozen at 336 counted items. The check is under way, group by group. No share of
+> the rules is reported until every counted item has a result.
 
-This is the first stage of the independent rules check for
+This page governs the independent rules check for
 [#34](https://github.com/sachamm/ballistic-asphalt/issues/34). The checker is an
 agent that wrote none of the project's code and will not write or fix game code.
-It proposes how the 356 entries of the [Classic worksheet](classic-procedures.json)
+It sets out how the 356 entries of the [Classic worksheet](classic-procedures.json)
 are grouped and counted, and how the check will run.
 
 The per-entry assignment is in [rules-check-grouping.json](rules-check-grouping.json).
@@ -38,7 +38,7 @@ Each entry gets one of five kinds. The policy behind them is the existing
 | Kind | Counted | Meaning | Entries |
 | --- | --- | --- | --- |
 | Rule | Yes | One rule a player or the game can trigger, checked on its own. | 316 |
-| Table | Yes | A table of values or a notation, checked cell by cell. | 19, plus 1 with no entry yet |
+| Table | Yes | A table of values or a notation, checked cell by cell. | 19, plus 1 added |
 | Part | With its parent | Every fact in it is already stated by another entry. It is still checked in full, and a wrong part makes its parent wrong. | 4 |
 | Heading | No | A chapter heading. Its facts all belong to the entries under it. | 12 |
 | Guidance | No | Advice on making maps and scenarios or on the referee, with nothing to compute. | 5 |
@@ -65,9 +65,9 @@ becomes a rule through a recorded change of scope.
 
 **No entry yet.** One gap was found: the 16 stock designs on pages 6, 60 and 61
 and their listed variants. The worksheet records how a variant changes a design,
-but not the designs. The system does not ship them. The proposal adds them as one
-table, to be used as worked examples for the design arithmetic. Whether to ship
-them is a separate decision.
+but not the designs. The system does not ship them. Sacha approved adding them as one
+table, used as worked examples for the design arithmetic. Whether to ship them is
+not decided and is not part of this check.
 
 **Not counted and still open** are the four recorded questions: recovering a
 stranded vehicle, how temporary effects share one lifecycle, vehicle radios, and
@@ -108,7 +108,8 @@ rechecked, together with its parent, even where the two sit in different groups.
 
 For every entry, counted or not, the checker records:
 
-1. **Page.** The PDF page, read from the page image. For a table, every cell.
+1. **Page.** The PDF page, read from the page image. For a table, every cell,
+   as Sacha decided.
    For a diagram, the drawing.
 2. **What the book says**, in the checker's own words, written before looking at
    the code. These notes stay in the external reference library.
@@ -128,7 +129,7 @@ Each entry then gets exactly one result:
 | Follows Sacha's ruling | The system follows a recorded ruling. This is not an error. |
 | Differs from the book | The system does something else and no ruling covers it. |
 | Partly built | Some of the entry's facts match and the rest are missing. |
-| Not built | The system does not have this rule, or refuses it with a reason. |
+| Not built | The system does not have this rule, or refuses it with a reason. It stays in the total. |
 | Needs a ruling | The book is unclear or contradicts itself, and no ruling exists. |
 | Could not check | It needs live Foundry, a person, or something the checker lacks. |
 
@@ -143,20 +144,22 @@ rechecked, or a ruling is recorded.
 checked and the worksheet revision. A later code change to a checked rule makes
 that entry's result stale until it is rechecked.
 
-**Totals.** The counted total is frozen when Sacha approves it. After that it
-changes only through a dated change of scope that Sacha approves, listed on this
-page. Only then is a share reported. "Matches the book" and "follows Sacha's
+**Totals.** The counted total was frozen at 336 on 2026-12-25. It changes only
+through a dated change of scope that Sacha approves, listed on this page. A share
+is reported only when every counted item has a result. "Matches the book" and "follows Sacha's
 ruling" are reported as two separate numbers.
 
 ## The sample a person checks
 
 A person checks a sample to test the checker, not the code.
 
-- **Size:** 20 counted items: one from each of the 17 groups and 3 more from the
-  tables. This should take two to three hours with the book open.
-- **How it is picked:** by a short script, after the results are merged, from the
-  ID of that merge commit. Neither the checker nor the code's authors can choose
-  or predict the items. The person may add any others.
+- **Who and how many:** Sacha checks 10 counted items, from 10 different groups,
+  at least one of them a table.
+- **How it is picked:** by `node scripts/pick-rules-check-sample.mjs <commit>`,
+  from the ID of the merge commit that froze the total. The checker could not
+  predict that ID, so neither the checker nor the code's authors chose the items.
+  Sacha may add any others. The checker checks these 10 first and sends them to
+  Sacha with the page, what to look at, what the game does and how to see it.
 - **What the person does:** reads the page, reads the checker's note and result,
   and marks agree or disagree.
 - **If the person disagrees:** the checker rechecks that whole group, and the
@@ -166,10 +169,14 @@ The finished work is described as "checked by an independent agent, with a sampl
 checked by a person". It is not a guarantee, and it is not signed approval of the
 individual rule contracts, which remains a separate gate on #34.
 
-## What needs Sacha's decision
+## Sacha's decisions, 2026-12-25
 
-1. The five kinds and the total of 336 counted items.
-2. Whether every cell of every table is checked, or a sample of cells.
-3. Whether the stock designs are added as one table.
-4. The sample: its size, and who the person is.
-5. Whether rules the system has not built stay in the total.
+1. The five kinds and the total of 336 counted items: approved, and frozen.
+2. Every cell of every table is checked, from the page images.
+3. The stock designs are added as one table of worked examples.
+4. Sacha checks a sample of 10 items picked by the script.
+5. Rules the system has not built stay in the total, reported as "not built".
+
+## Changes of scope
+
+None since the total was frozen.

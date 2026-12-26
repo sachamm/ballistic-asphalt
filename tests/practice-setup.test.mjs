@@ -145,3 +145,18 @@ test("the registered create action shows a send failure in the dialog and notifi
     await create.call(closed);assert.deepEqual(notices,["An active GM is required to resolve shared gameplay actions."]);assert.equal(g.error.textContent,"");
   } finally {for(const [key,value] of Object.entries(saved)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}
 });
+
+test("pressing Create with the keyboard keeps focus inside the window while the request is pending",async()=>{
+  // Live check for #186: the disabled button dropped focus to the page, and Foundry takes Tab there.
+  const f=fixture(),gate=deferred();f.status.focus=function(){f.doc.activeElement=this;f.doc.focuses.push("status");};
+  f.doc.activeElement=f.button;
+  const run=runPracticeRequest(f.app,()=>gate.promise);
+  assert.equal(f.button.disabled,true);assert.equal(f.doc.activeElement,f.status);assert.equal(f.status.tabIndex,-1);assert.deepEqual(f.doc.focuses,["status"]);
+  // A later repaint of the same pending state does not move focus again.
+  applyPracticeRequestState(f.root,practiceRequestState(f.app));assert.deepEqual(f.doc.focuses,["status"]);
+  gate.reject(new Error("No GM."));await run;
+  assert.equal(f.button.disabled,false);assert.equal(f.doc.activeElement,f.button,"a failed request returns focus to the retry button");
+  // Focus that was elsewhere when the request started is left alone.
+  const g=fixture(),other=deferred();g.status.focus=()=>{throw new Error("focus must not move");};g.doc.activeElement=g.outside;
+  const second=runPracticeRequest(g.app,()=>other.promise);assert.equal(g.doc.activeElement,g.outside);other.resolve();await second;
+});
