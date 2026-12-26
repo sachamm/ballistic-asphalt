@@ -951,7 +951,7 @@ and the service `module/services/debris-production.mjs`:
   reports (a counter placed by hand then would have no source record, and the
   retry would place another); the GM advances again, and the retry runs the
   debris step again as below. At the end of phase 5, the end-of-turn
-  effects (handling recovery, fire, speed losses, deceleration and the rest)
+  effects (fire, speed losses, deceleration and the rest)
   are marked begun in the same record before any is applied, and saved as
   done (with their reports) before the debris step, so a retry repeats their
   reports instead of applying them again. An attempt that stopped after
@@ -1876,7 +1876,7 @@ Implementation policies (not settled source contracts):
 - A corner whose tires are already gone goes over with the HC penalty only: no
   handling loss and no hazard. This is `edgeDropOutcome`'s
   `previouslySupported`.
-- At the end of the turn, handling recovers as usual but no higher than -6
+- As each turn begins, handling recovers as usual but no higher than -6
   while a corner is over.
 - The hazard uses Crash Table 2, like a tire-loss hazard, at the vehicle's
   direction of travel.
@@ -2458,7 +2458,7 @@ publisher explanations, crash narratives, worked examples, or equipment prose.
 | Phase timing, distances, speed changes | 7-8, 14 | module/rules/movement.mjs | tests/movement.test.mjs |
 | Printed braking amounts and rapid-braking phase bookkeeping | 8-9, 14-15, 27, 59 | module/rules/movement.mjs, module/services/gameplay.mjs | tests/classic-braking-oracle.test.mjs, tests/braking-workflow.test.mjs |
 | Bends, drifts, swerves, pivot geometry | 11-14 | module/rules/geometry.mjs | tests/movement.test.mjs |
-| Handling, reflexes, recovery, control | 9-10, 15 | module/rules/handling.mjs | tests/movement.test.mjs |
+| Handling, reflexes, recovery, control | 9-10, 15, 40 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/movement.test.mjs, tests/handling-recovery.test.mjs |
 | Printed control thresholds and conditional control die | 10 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/classic-control-oracle.test.mjs, tests/control-workflow.test.mjs |
 | Crash effects | 17-18 | module/rules/handling.mjs | tests/movement.test.mjs |
 | Selected crash classification and named follow-ups | 17-18 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/classic-crash-oracle.test.mjs, tests/crash-workflow.test.mjs |
@@ -8041,6 +8041,36 @@ The vehicle's own weight still sets the damage modifier, as before (see "Vault
 audit boundary").
 
 Pure rules: `module/rules/crash-endings.mjs`. Tests: `tests/vault-landing.test.mjs`.
+
+## When handling recovers: Sacha's ruling, December 26, 2026 (Issue #34)
+
+Classic 2014 disagrees with itself: p. 9 restores handling at the end of each
+turn, p. 40 at the beginning. Sacha ruled for p. 40. The amount and its limit
+are unchanged.
+
+- **Order.** When the GM advances from phase 5, everything that ends the turn
+  comes first: the phase's hits, fire and what it burns, engine faults, speed
+  losses (a spin or roll included), nearby explosions, and an edge drop's slide.
+  Handling recovers next. Off-road wear, road hazards and contacts of the new
+  turn follow.
+- **What changes in play.** Handling lost as a turn ends is recovered from at
+  once. A tire that burns away at the end of the turn leaves -6, then the next
+  turn's recovery is added. Before, that recovery had already been used.
+- **Whose skill counts.** The driver as the turn begins: one put out of action
+  by the turn's fire gives nothing, and one who has just taken the controls
+  gives their own skill.
+- **Spinouts.** A spinning or rolling vehicle recovers like any other. A try to
+  end a spinout is still rolled at -6 (p. 18), whatever the handling.
+- **Encounter start.** Vehicles start at full handling, so the first recovery
+  comes with turn 2. A vehicle cannot join an encounter under way. A person who
+  gets out of one can, and has no handling.
+- **Encounters under way at the update.** The next recovery comes with the next
+  turn, once. If an earlier version had applied the end of a turn but not
+  finished the advance, its saved record shows the recovery was made, so it is
+  not made again. The vehicle's `turnState.recovered` names the turn it last
+  recovered in, so an advance tried again does not repeat it either.
+
+Tests: `tests/handling-recovery.test.mjs`. Not run in live Foundry.
 
 ## How spinouts and rolls end (Classic p. 18)
 

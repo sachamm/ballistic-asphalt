@@ -366,6 +366,10 @@
   (Classic p. 18), at the speed it began at. Only the tires on the side it goes
   over are damaged when it takes off, and its driver can't change speed in the
   air.
+- Handling now recovers as a turn begins (Classic, p. 40) instead of as it
+  ends. Handling lost to fire or a nearby explosion at the end of a turn is
+  recovered from straight away. Encounters in progress carry on without a
+  missed or repeated recovery.
 - Spinouts and rolls now end (Classic p. 18). Both are over when the vehicle
   stops, and the driver can try to recover from a spinout before that. A
   vehicle that stops on its side or roof, or without tires on three corners,
