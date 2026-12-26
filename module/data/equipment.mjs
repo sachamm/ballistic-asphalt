@@ -541,6 +541,12 @@ for (const [key, label, page, groundField, ammoCost] of [["oilGunFlaming", "flam
   PRESETS[key] = preset;
 }
 
+// The mine thrower's page (Compendium 1990 p. 77) bars the improved mine layer's mines, so the thrower loaded with
+// them is withdrawn: offered in no list and not sold. Its entries stay so a thrower saved with them keeps working.
+for (const key of ["mineThrowerImproved", "mineThrowerImprovedNapalmMines"]) {
+  PRESETS[key].flags["ballistic-asphalt"].withdrawn = "a mine thrower cannot throw the improved mine layer's mines (Compendium 1990 p. 77).";
+}
+
 export const INSTALLABLE_PRESETS = {...PRESETS, ...CYCLE_ACCESSORIES};
 
 // `allowed` is the world's set of publications (module/rules/publications.mjs);

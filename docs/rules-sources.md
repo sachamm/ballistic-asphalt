@@ -12488,10 +12488,11 @@ The others are decided December 25, 2026, under Sacha's standing instruction to 
 - The firer's own vehicle is not exempt from the counter it throws, unlike a mine layer's own drop: the counter lands
   ahead of it, not behind.
 - Other ground-shot modifiers apply as they do to the spike launcher's ground shot.
-- Only ordinary and reinforced mines are entered. The page bars proximity fuses, and two mine types that are not
-  in the system. The weapon list on p. 34 allows it "regular or napalm loads", so each is also sold with napalm
-  mines (p. 81), at the napalm mine's own price and weight: `mineThrowerNapalmMines` and
-  `mineThrowerImprovedNapalmMines`. Like the napalm mine layers, they are volatile.
+- Only ordinary mines are sold for it. The page bars proximity fuses and two mine types. One of the two is not in
+  the system. The other is the improved mine layer's mine, which the first entry of this weapon offered by
+  mistake; see "Corrected" below. The weapon list on p. 34 allows it "regular or napalm loads", so it is also sold
+  with napalm mines (p. 81), at the napalm mine's own price and weight: `mineThrowerNapalmMines`. Like the napalm
+  mine layers, it is volatile.
   Beacon, dummy and the other mine loads are not sold for it: neither page offers them.
 - It is declared with the large-bore projectile weapons, as the bag launchers on the same page are.
 
@@ -12502,6 +12503,15 @@ The others are decided December 25, 2026, under Sacha's standing instruction to 
 
 Saved worlds are unchanged: `thrownField` is a new field, empty on every existing item. Tests:
 `tests/mine-thrower.test.mjs`.
+
+**Corrected, December 25, 2026.** The page says plainly that the thrower cannot use the mines made for the improved
+mine layer. The system had sold it loaded with them, plain and napalm (`mineThrowerImproved`,
+`mineThrowerImprovedNapalmMines`). Both entries are now withdrawn: they are in no buy list, and a purchase or
+install of either is refused with the reason. `withdrawalOf` in `module/rules/publications.mjs` reads the mark.
+Decided under Sacha's standing instruction of December 25, 2026:
+- A thrower already on a vehicle with improved mines keeps them and works as before. Nothing saved is changed, and
+  the two entries stay in the catalogue data so that it does. The GM can swap such a weapon for the ordinary one.
+- The improved mine layer itself and its mines are untouched.
 
 ## Illumination launcher (Compendium, second edition, 1990, p. 77; issue #27)
 

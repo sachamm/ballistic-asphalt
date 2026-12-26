@@ -6,9 +6,11 @@ import {INSTALLABLE_PRESETS,PRESETS,AMMUNITION_VARIANTS,searchEquipment} from ".
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {TERM_KEYS,personalTerms,vehicleTerms} from "../module/data/also-called.mjs";
 import {buyListSearch} from "../module/rules/buy-list.mjs";
-import {allowedPublications,presetListLabel,sourceOf,OPTIONAL_PUBLICATIONS} from "../module/rules/publications.mjs";
+import {allowedPublications,presetListLabel,sourceOf,withdrawalOf,OPTIONAL_PUBLICATIONS} from "../module/rules/publications.mjs";
 
 const everything=allowedPublications(Object.fromEntries(OPTIONAL_PUBLICATIONS.map(id=>[id,true])));
+// Entries that are sold. A withdrawn entry is in no list (see tests/mine-thrower.test.mjs).
+const SOLD=Object.entries(INSTALLABLE_PRESETS).filter(([,preset])=>!withdrawalOf(preset));
 const find=(query,type="")=>searchEquipment(query,type,{allowed:everything}).map(entry=>entry.value);
 const findPersonal=query=>buyListSearch(Object.entries(PERSONAL_PRESETS),query,personalTerms).map(([key])=>key);
 
@@ -20,7 +22,7 @@ test("every other term belongs to an entry or load that is still in its catalogu
 });
 
 test("each entry is found by its own name and by each of its other terms",()=>{
-  for(const [key,preset] of Object.entries(INSTALLABLE_PRESETS))for(const query of [preset.name,...vehicleTerms(key,preset)])assert.ok(find(query).includes(key),`${key}: ${query}`);
+  for(const [key,preset] of SOLD)for(const query of [preset.name,...vehicleTerms(key,preset)])assert.ok(find(query).includes(key),`${key}: ${query}`);
   for(const [key,preset] of Object.entries(PERSONAL_PRESETS))for(const query of [preset.name,...personalTerms(key,preset)])assert.ok(findPersonal(query).includes(key),`${key}: ${query}`);
 });
 
@@ -54,5 +56,5 @@ test("a short form finds the entries it stands for and not every name with those
   assert.ok(find("ramplate").includes("ramplate"));assert.ok(find("ram plate").includes("ramplate"));
   assert.ok(findPersonal("smg").every(key=>personalTerms(key,PERSONAL_PRESETS[key]).includes("SMG")));
   // Every word has to match, and an empty search leaves the list as it was.
-  assert.deepEqual(find("ramplate laser"),[]);assert.equal(find("  ").length,Object.keys(INSTALLABLE_PRESETS).length);
+  assert.deepEqual(find("ramplate laser"),[]);assert.equal(find("  ").length,SOLD.length);
 });
