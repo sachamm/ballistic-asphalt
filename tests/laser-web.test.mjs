@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
 import {encounter} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
-import {webWeapons,webCovered,bodyLaserHit,externalWebLocations} from "../module/rules/laser-web.mjs";
+import {webWeapons,webCovered,bodyLaserHit,beamContacts,externalWebLocations} from "../module/rules/laser-web.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 
 beforeEach(resetGameplay);
@@ -157,6 +157,8 @@ test("a designator lighting a carrier, turret or searchlight does not signal the
 test("wrong facing, non-laser hits and external parts do not trigger armor sensors",async()=>{
   for(const flag of ["pod","wheelDamage","sidecar","turret","searchlight","rack","station","carrier","rider","bedBox"])
     assert.equal(bodyLaserHit({laser:true,[flag]:true}),false);
+  for(const flag of ["interior","personalBurst"])
+    assert.deepEqual(beamContacts({},[],{laser:true,side:"front",[flag]:true}),[]);
   for(const opts of [{side:"rear"},{source:"gun",guided:false}]) {
     resetGameplay();
     const {b,fire,weapon}=await pair(opts);
@@ -345,4 +347,95 @@ test("a designator lighting a convertible occupant does not signal the vehicle's
   assert.equal(encounter().pending.length,0);
   await command("next");
   assert.equal(weapon.system.ammunition.value,rounds);
+});
+
+async function cycleWheelShot({source="laser",side="left",guided=false,hub=false}={}) {
+  const setup=await pair({source,start:false,guided,rotation:side==="front"?180:270,facing:"left"});
+  const {b,beam,weapon,configure}=setup;
+  Object.assign(b.system.design,{body:"cycleHeavy",wheels:2,plant:"cycle3"});
+  b.system.tires=["front","rear"].map(corner=>({corner,value:4,max:4}));
+  if(hub)await command("configureWheelHub",b,{corner:"front-left",points:5});
+  else {
+    const guard=await add(b,"wheelguard");
+    await command("configureWheelguard",b,{itemId:guard.id,corner:"front",plastic:5,metal:0});
+  }
+  const part=b.items.find(item=>item.system.kind===(hub?"wheelHub":"wheelguard"));
+  await configure([weapon.id],"external:"+part.id);
+  if(source==="laser")beam.system.damage="3";
+  if(side==="front")b.system.armor.front.value=1;
+  await command("start");
+  return {...setup,part};
+}
+
+async function withLocationRolls(pairs,run) {
+  const Original=globalThis.Roll;
+  try{
+    globalThis.Roll=class extends Original {
+      async evaluate(){
+        await super.evaluate();
+        if(this.formula==="2d6"&&pairs.length)this.total=pairs.shift();
+        if(this.formula==="1d2")this.total=1;
+        return this;
+      }
+    };
+    return await run();
+  }finally{globalThis.Roll=Original;}
+}
+
+test("a direct cycle side hit can signal the selected tire's wheelguard or hub",async()=>{
+  for(const source of ["laser","targetingLaser"])for(const hub of [false,true]) {
+    resetGameplay();
+    const {part,weapon,fire}=await cycleWheelShot({source,hub});
+    const rounds=weapon.system.ammunition.value;
+    await withLocationRolls([12,11],async()=>{
+      await fire({side:"left",modifier:20});
+      const report=await command("next");
+      assert.equal(part.system.guardArmor.value,source==="laser"?2:5,report);
+      assert.equal(weapon.system.ammunition.value,rounds-1,report);
+    });
+  }
+});
+
+test("a cycle end hit that penetrates to a tire does not light its guard",async()=>{
+  const {part,weapon,fire}=await cycleWheelShot({side:"front"});
+  const rounds=weapon.system.ammunition.value;
+  await withLocationRolls([12,6,11],async()=>{
+    await fire({modifier:20});
+    const report=await command("next");
+    assert.equal(part.system.guardArmor.value,3,report);
+    assert.equal(weapon.system.ammunition.value,rounds,report);
+  });
+});
+
+test("a cycle side hit on a guard can break guidance before the rocket arrives",async()=>{
+  const {fire,part}=await cycleWheelShot({guided:true});
+  await fire({side:"left",modifier:20});
+  await withLocationRolls([11],async()=>{
+    const report=await command("next");
+    assert.equal(part.system.guardArmor.value,2,report);
+    assert.match(report,/screen breaks guidance/);
+  });
+});
+
+test("pod designations distinguish direct hits, side interceptions, side armor and outright misses",async()=>{
+  for(const [modifier,size,expected] of [[0,2,"pod"],[-1,2,"left"],[-2,3,"pod"],[-3,3,null]]) {
+    resetGameplay();
+    const {b,weapon,configure,fire}=await pair({rotation:270,start:false,guided:false});
+    b.system.design.body="van";
+    await command("configureWeaponPods",b,{size,armor:5});
+    const pod=b.items.find(item=>item.system.kind==="weaponPod"&&item.system.mount==="left");
+    await configure([weapon.id],"external:"+pod.id);
+    const armorWeb=await add(b,"laserWeb"),other=await add(b,"gun");
+    await command("configureLaserWeb",b,{itemId:armorWeb.id,side:"left",members:[other.id]});
+    await command("start");
+    const rounds=weapon.system.ammunition.value,ammo=other.system.ammunition.value;
+    const report=await fire({side:"left",targetType:"pod",modifier});
+    assert.match(report,modifier===0?/the pod is hit/:expected?/the pod is missed and the side is struck/:/vs 6: miss/);
+    assert.equal(encounter().pending.length,Number(Boolean(expected)),report);
+    await command("next");
+    assert.equal(weapon.system.ammunition.value,rounds-Number(expected==="pod"),report);
+    assert.equal(other.system.ammunition.value,ammo-Number(expected==="left"),report);
+    assert.equal(pod.system.guardArmor.value,5);
+    assert.equal(b.system.armor.left.value,20);
+  }
 });

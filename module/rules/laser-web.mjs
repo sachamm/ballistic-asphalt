@@ -77,9 +77,17 @@ export function exposedWheel(vehicle,hit) {
     trikeExposedWheelHit({reversed,side,roll}).wheelHit};
 }
 
+export const cycleSideBeam=(vehicle,hit)=>bodyLaserHit(hit)&&!hit.webLight&&
+  ["left","right"].includes(hit.side)&&isCycleBody(vehicle.design.body);
+
 export function wiredContact(vehicle,items,hit) {
   const wheel=exposedWheel(vehicle,hit);
-  return [hit,...(wheel?[wheel.hit]:[])].some(part=>beamContacts(vehicle,items,part)
+  // A cycle side shot may pick either tire. Keep the beam ahead of its
+  // rockets until damage determines which part actually received it.
+  const possible=[hit];
+  if(wheel)possible.push(wheel.hit);
+  if(cycleSideBeam(vehicle,hit))vehicle.tires.forEach((_,tire)=>possible.push({...hit,wheelDamage:true,tire}));
+  return possible.some(part=>beamContacts(vehicle,items,part)
     .some(location=>webWeapons(vehicle,items,location).length));
 }
 
@@ -102,6 +110,7 @@ export function beamContacts(vehicle,items,hit) {
   if(part)return [external(part)];
   const face=facingSurface(hit.side),pod=workingPodOn(items,face);
   if(hit.pod)return pod?[external(pod.id)]:[];
+  if(!bodyLaserHit(hit))return [];
   return pod&&POD_SIDES.includes(face)?[external(pod.id),hit.side]:[hit.side];
 }
 
@@ -159,4 +168,4 @@ export function webWeapons(vehicle,items,side) {
 }
 
 export const bodyLaserHit=hit=>hit.laser===true&&!hit.sidecar&&!hit.wheelDamage&&!hit.turret&&!hit.pod&&
-  !hit.searchlight&&!hit.rack&&!hit.station&&!hit.carrier&&!hit.rider&&!hit.bedBox;
+  !hit.searchlight&&!hit.rack&&!hit.station&&!hit.carrier&&!hit.rider&&!hit.bedBox&&!hit.interior&&!hit.personalBurst;

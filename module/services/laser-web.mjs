@@ -24,7 +24,7 @@ export async function configureLaserWeb(actor,payload,state,allowed) {
 // Tire and individually targeted equipment hits skip body damage and its
 // dependent losses. Settle broken attachments before retiring these hits.
 export async function settleExternalWebs(actor) {
-  const ids=lostWebs(actor.system,actor.items.contents).filter(id=>actor.items.get(id).system.mount.includes(":"));
+  const ids=lostWebs(actor.system,actor.items.contents).filter(id=>actor.items.get(id)?.system.mount?.includes(":"));
   if(!ids.length)return;
   const result=await confirmedWrite(()=>actor.updateEmbeddedDocuments("Item",ids.map(_id=>({_id,"system.durability.value":0}))),
     ()=>ids.every(id=>actor.items.get(id)?.system.durability.value===0));

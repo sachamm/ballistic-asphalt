@@ -67,7 +67,7 @@ import {aimingBonus,volleyAimingBonuses,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts
 import {assignTurretGunner,assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,configureWheelHub,configureLaserGuidance,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
 import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
-import {attachedWebIds,beamContacts,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact} from "../rules/laser-web.mjs";
+import {attachedWebIds,beamContacts,cycleSideBeam,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact} from "../rules/laser-web.mjs";
 import {configureLaserWeb,settleExternalWebs} from "./laser-web.mjs";
 import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
 import {throughWheelArmor,weakestFacing,FLAME_CLOUD,FLAME_CLOUD_DAMAGE,footBurnDue} from "../rules/flame-clouds.mjs";
@@ -183,7 +183,7 @@ import {areaSweep,selectSweepCasualties} from "./area-sweeps.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {CYCLE_PUSH_SPEED,cyclePushTarget,SIDECAR_FRAMES,isCycleBody,isTrikeBody,trikeTopTargetable,trikeExposedWheelHit,sidecarVisible,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {advanceSidecars,removeSidecars} from "./loose-sidecar.mjs";
-import {damageSidecar,sidecarAttached,damageCycleWeaponHit,targetRider,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
+import {damageSidecar,sidecarAttached,damageCycleWeaponHit,rollCycleSide,targetRider,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
 import {personalEquipment} from "./personal-equipment.mjs";
 import {personalAttack} from "./personal-combat.mjs";
 import {personalFlare} from "./personal-flare.mjs";
@@ -5123,18 +5123,27 @@ async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
     ...(carrierTarget?{carrier:carrierTarget.id}:{}),
     ...(rider?{rider:true}:{}),
     ...(pod||topPod?{pod:true}:{})});
+  // A shot aimed at a pod: a hit strikes the pod, a miss by one or two strikes that side (Compendium 1990 p. 83).
+  const podAim=payload.targetType==="pod"&&!ground;
+  if(podAim)for(const attack of attacks)attack.pod=guided?(attack.hit?"pod":"miss"):podAimOutcome(attack,arc&&range<=(data.maxRange??Infinity));
   // A targeting beam does no damage: its hit only lights the target.
   if(data.targetingLaser===true&&!ground) {
-    const lit=attacks.some(attack=>attack.hit),vehicle=shot.target?.actor;
+    // A near miss can signal the side without granting a lock on the aimed pod.
+    const direct=attacks.find(attack=>attack.hit);
+    const lit=Boolean(direct)||attacks.some(attack=>attack.pod==="side"),vehicle=shot.target?.actor;
     // A designator has no damage packet. Queue its signal only when a sensor
     // can use it, without sending a zero-point attack through the damage rules.
     if(lit&&vehicle?.type==="vehicle"&&!pedestrian&&vehicle.items.contents.some(laserWeb)) {
       const items=vehicle.items.contents;
-      let hit={...contact(payload.targetType==="pod"),laser:true,sidecar:targetingSidecar};
+      let hit={...contact(direct?.pod==="pod"),laser:true,sidecar:targetingSidecar};
       if(wiredContact(vehicle.system,items,hit)&&
         (!sidecarSplit||wholeCycleSidecarSplit((await roll("1d6")).total)!=="sidecar")) {
         const wheel=exposedWheel(vehicle.system,hit);
         if(wheel&&wheel.struck((await roll("2d6")).total))hit=wheel.hit;
+        if(cycleSideBeam(vehicle.system,hit)) {
+          const {loc}=await rollCycleSide(vehicle,roll);
+          if(loc.kind==="tire")hit={...hit,wheelDamage:true,tire:await randomIndex(vehicle.system.tires.length)};
+        }
         const contacts=beamContacts(vehicle.system,items,hit);
         const checks=lightChecks(vehicle.system,items,hit,contacts);
         let i=0;
@@ -5154,9 +5163,6 @@ async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
     if(coat)hits.push({actorUuid:targetActor,amount:0,coat:{...coat,field:groundFieldOf(data),...(glowBag(data)?{glow:true}:{})},cause:groundFieldOf(data)==="paint"?"paint bag":"oil bag"});
     return {attacks,hits,damage,burstReports,bag:struck};
   }
-  // A shot aimed at a pod: a hit strikes the pod, a miss by one or two strikes that side (Compendium 1990 p. 83).
-  const podAim=payload.targetType==="pod"&&!ground;
-  if(podAim)for(const attack of attacks)attack.pod=guided?(attack.hit?"pod":"miss"):podAimOutcome(attack,arc&&range<=(data.maxRange??Infinity));
   for(const attack of attacks)if((attack.hit||attack.pod==="side")&&!ground) {
     const result=await roll(damageFormula(data));
     const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:result.total,amount=pedestrian?onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;

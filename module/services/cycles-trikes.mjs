@@ -201,6 +201,21 @@ export function targetRider(actor, side, aboard, fromSide) {
   return rider;
 }
 
+// A designator checks the same side table as a damaging shot, without applying damage.
+export async function rollCycleSide(actor,roll,rider=false) {
+  const cycleWeapons = actor.items.contents.filter(i => i.type === "weapon" && !i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0 && i.system.discharger !== true); // a discharger is outside the armor (Compendium 1990 p. 85)
+  // A shot aimed at the rider hits the rider, with no location roll (Classic p. 27).
+  let loc = rider ? {kind: "driver"} : null;
+  let sideRoll = null;
+  for (let attempts = 0; !loc && attempts < 10; attempts++) {
+    sideRoll = await roll("2d6");
+    const candidate = cycleSideLocation(sideRoll.total, {weaponCount: cycleWeapons.length});
+    if (candidate.kind !== "reroll") { loc = candidate; break; }
+  }
+  loc ??= {kind: "driver"};
+  return {loc,sideRoll,cycleWeapons};
+}
+
 export async function damageCycleWeaponHit(actor, hit, state, {
   roll, randomIndex, damageTireDetailed, onDirectWheel, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment
 }) {
@@ -257,16 +272,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   }
 
   // Side hit or front/rear penetration -> Classic p. 26 cycle side table (only ONE component hit).
-  const cycleWeapons = actor.items.contents.filter(i => i.type === "weapon" && !i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0 && i.system.discharger !== true); // a discharger is outside the armor (Compendium 1990 p. 85)
-  // A shot aimed at the rider hits the rider, with no location roll (Classic p. 27).
-  let loc = hit.rider ? {kind: "driver"} : null;
-  let sideRoll = null;
-  for (let attempts = 0; !loc && attempts < 10; attempts++) {
-    sideRoll = await roll("2d6");
-    const candidate = cycleSideLocation(sideRoll.total, {weaponCount: cycleWeapons.length});
-    if (candidate.kind !== "reroll") { loc = candidate; break; }
-  }
-  loc ??= {kind: "driver"};
+  const {loc,sideRoll,cycleWeapons}=await rollCycleSide(actor,roll,hit.rider);
 
   let excess = 0;
   const itemUpdates = [];
@@ -318,7 +324,9 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     parts.push(`side 2d6=${sideRoll.total} hit ${targetWeapon.name} (${loss} damage)`);
   } else if (loc.kind === "tire") {
     const tirePick = await randomIndex(Math.max(1, data.tires.length));
-    const {report, excess: tireExcess} = await damageTireDetailed(actor, tirePick, {...hit, amount: remaining, wheelDamage: true, controlAmount: 0}, state);
+    const {report, contact, excess: tireExcess} = await damageTireDetailed(actor, tirePick, {...hit, amount: remaining, wheelDamage: true, controlAmount: 0}, state);
+    // An end shot reaching this table has already struck the end armor.
+    if(side==="left"||side==="right")onDirectWheel?.(contact);
     excess = tireExcess;
     parts.push(`side 2d6=${sideRoll.total} hit tire: ${report}`);
   }
