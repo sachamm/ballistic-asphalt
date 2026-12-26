@@ -9,6 +9,7 @@ import {choice} from "../rules/validation.mjs";
 import {confirmedKills} from "../rules/fight-record.mjs";
 import {changeReports} from "./fight-record.mjs";
 import {readEncounter} from "./encounter-store.mjs";
+import {reasonedError} from "./gm-notice.mjs";
 
 const lookup=uuid=>{try{return foundry.utils.fromUuidSync(uuid)??null;}catch{return null;}};
 const recorded=(actor,fight)=>(actor.system.campaign?.log??[]).some(entry=>entry?.fight===fight);
@@ -50,6 +51,11 @@ function awardUpdate(actor,row,report,proposal) {
   return {"system.campaign.general":general,"system.campaign.prestige":(campaign.prestige??0)+row.totals.prestige,"system.campaign.skillPoints":skillPoints,"system.campaign.log":[...structuredClone([...(campaign.log??[])]),entry]};
 }
 
+// The reason a write failed goes to the GM alone; the chat card everyone sees says only that the GM has it.
+async function removeReport(id,text) {
+  try{await changeReports(reports=>reports.filter(entry=>entry.id!==id));}catch(error){throw reasonedError(error,text);}
+}
+
 export async function recordFightAwards(payload,user) {
   if(!user.isGM)throw new Error("Only the GM records what a fight earned.");
   if(readEncounter().active)throw new Error("Record a fight's awards between encounters.");
@@ -70,8 +76,11 @@ export async function recordFightAwards(payload,user) {
     for(const {actor,update} of writes.filter(entry=>!world.includes(entry)))await actor.update(update);
   } catch(error){failure=error;}
   const unsaved=writes.filter(({actor})=>!recorded(actor,report.id)).map(({row})=>row.name);
-  if(unsaved.length)throw new Error(`The awards were not confirmed saved for ${unsaved.join(", ")}${failure?` (${failure.message})`:""}. The fight's report is kept: record it again, and only whoever is missing is added.`);
-  await changeReports(reports=>reports.filter(entry=>entry.id!==report.id));
+  if(unsaved.length) {
+    const text=reason=>`The awards were not confirmed saved for ${unsaved.join(", ")}${reason?` (${reason})`:""}. The fight's report is kept: record it again, and only whoever is missing is added.`;
+    throw failure?reasonedError(failure,text):new Error(text(""));
+  }
+  await removeReport(report.id,reason=>`The awards are saved, but the fight's report could not be removed (${reason}). If it is still listed, record it again to remove it: nobody is awarded twice.`);
   const lines=writes.map(({row})=>`${row.name}: ${totalsText(row)||"no change"}`);
   return [`Awards recorded for the ${FIGHT_KINDS[proposal.kind].toLowerCase()}${report.scene?` on ${report.scene}`:""}.`,...(proposal.counts?[]:["Nobody saw it, so it counts for no prestige."]),...(lines.length?[`${lines.join("; ")}.`]:["Nobody earned anything."]),
     ...(earlier.length?[`Recorded before: ${earlier.join(", ")}.`]:[]),...(missing.length?[`No longer in this world: ${missing.join(", ")}.`]:[])].join(" ");
@@ -81,6 +90,6 @@ export async function dropFightReport(payload,user) {
   if(!user.isGM)throw new Error("Only the GM drops a fight's report.");
   if(readEncounter().active)throw new Error("Drop a fight's report between encounters.");
   const report=openReport(payload?.fight);
-  await changeReports(reports=>reports.filter(entry=>entry.id!==report.id));
+  await removeReport(report.id,reason=>`The fight's report could not be confirmed dropped (${reason}). If it is still listed, drop it again.`);
   return `The report of the fight${report.scene?` on ${report.scene}`:""} was dropped; it earned nobody anything.`;
 }
