@@ -6,6 +6,16 @@
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.
 
+- Vehicles now have a height that depends on their body, from the Catalog from
+  Hell (p. 154): 3.75 ft for cycles, trikes, subcompacts and compacts; 5.6 ft
+  for mid-size cars, sedans, luxury cars and station wagons; 7.5 ft for
+  pickups, campers and vans. Every vehicle used to count as 3 ft. A falling or
+  vaulting vehicle hits or clears others by these heights. A weapon fires from
+  half its vehicle's height, or from the roof in a turret, and a shot is aimed
+  at the same heights on its target; this matters for smoke between levels.
+- A turret weapon can fire over a vehicle that is shorter than both the firing
+  vehicle and the target, at -2 (Catalog from Hell, p. 154). Any other shot is
+  still blocked by a vehicle in the line.
 - People on foot can climb up and down in an encounter (house rule). The GM sets
   the height beside the climb grade. One check a turn moves the climber 3.75 ft
   and is their whole move and firing action; a miss by 5 or more, or a natural

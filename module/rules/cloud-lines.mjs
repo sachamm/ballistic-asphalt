@@ -2,37 +2,29 @@
 // Issue #225 (Sacha, 2026-12-23): a shot checked against smoke, paint or
 // burning-oil clouds traces its line of fire in 3D, and a cloud counts only
 // where that line passes through it. The source gives no heights, so these
-// house values, confirmed by Sacha, stand in: a body-mounted weapon fires from
-// 3 ft above its counter's elevation, a turret or a pedestrian's weapon from
-// 5 ft, and the target point sits at the same heights for its type. A cloud
+// house values, confirmed by Sacha, stand in. Since #37 a weapon's height and the
+// target point's follow from the vehicle's body (below); a person's stay 5 ft. A cloud
 // fills its footprint from the floor of its level up to 10 ft above it.
 import {mergedLength,polygonIntervals} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
+import {PERSON_HEIGHT_FT,aimHeightFeet,bodyHeightFeet,firingHeightFeet} from "./vehicle-heights.mjs";
 
 export const CLOUD_DEPTH_FT=10;
-export const BODY_HEIGHT_FT=3;
-export const RAISED_HEIGHT_FT=5;
-// How high a vehicle stands above the ground under it, and a person on foot. Every vehicle's height is read here, so
-// heights by body can be set in this one place (Sacha's ruling of 2026-12-25 chose the Catalog From Hell's heights by
-// body, lines of fire included; that work is separate and pending, and until it lands every vehicle is 3 ft).
-// `vehicle`: an actor, or anything with system.design.body; unused for now.
-export function vehicleHeightFeet(vehicle=null) {
-  void vehicle;
-  return BODY_HEIGHT_FT;
-}
-export const personHeightFeet=()=>RAISED_HEIGHT_FT;
+// Heights by body (#37; Sacha, 2026-12-25): a vehicle is as tall as the Catalog From Hell gives its body, and no
+// longer 3 ft whatever it is. The numbers and rulings are in ./vehicle-heights.mjs. `vehicle` below is an actor, or
+// anything with system.design.body; one with no body recorded counts as the lowest class.
+const bodyOf=vehicle=>vehicle?.system?.design?.body;
+// How high a vehicle stands above the ground under it, and a person on foot.
+export const vehicleHeightFeet=(vehicle=null)=>bodyHeightFeet(bodyOf(vehicle));
+export const personHeightFeet=()=>PERSON_HEIGHT_FT;
 
-// The height of a firing weapon above its counter: a pedestrian's or a turret's 5 ft, a body mount's 3 ft.
-export function firingHeight({pedestrian=false,mount=""}={}) {
-  return pedestrian||mount==="turret"?RAISED_HEIGHT_FT:BODY_HEIGHT_FT;
-}
+// The height of a firing weapon above its counter: 5 ft for a person on foot; on or in a vehicle, its roof for a
+// turret weapon and half its height for any other (a hand weapon or tripod fired from inside included).
+export const firingHeight=({pedestrian=false,mount="",vehicle=null}={})=>firingHeightFeet({pedestrian,mount,body:bodyOf(vehicle)});
 
-// The height of the point aimed at above its counter: 5 ft for a pedestrian or a turret aimed at, none for a
-// ground square, 3 ft for any other vehicle part.
-export function targetHeight({pedestrian=false,part="body",ground=false}={}) {
-  if(ground)return 0;
-  return pedestrian||part==="turret"?RAISED_HEIGHT_FT:BODY_HEIGHT_FT;
-}
+// The height of the point aimed at above its counter: 5 ft on a person, none for a ground square; on a vehicle, its
+// roof when the turret is aimed at and half its height for any other part.
+export const targetHeight=({pedestrian=false,part="body",ground=false,vehicle=null}={})=>aimHeightFeet({pedestrian,part,ground,body:bodyOf(vehicle)});
 
 // Each cloud's volumes. `zones`: {polygon, levels} with levels the field's own level ids (none for every level);
 // `floors`: the scene's level ids mapped to their floor elevation. A cloud with no level, or on every level of a
