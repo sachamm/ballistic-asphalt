@@ -52,7 +52,7 @@ import {assignTurretGunner,assignAiming,configureLink,settleDependents,configure
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
 import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
 import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
-import {throughWheelArmor,weakestFacing} from "../rules/flame-clouds.mjs";
+import {throughWheelArmor,weakestFacing,FLAME_CLOUD,FLAME_CLOUD_DAMAGE,footBurnDue} from "../rules/flame-clouds.mjs";
 import {isNapalmField,underFire,iceInBlast} from "../rules/napalm-mines.mjs";
 import {fuseRecord,fusedLayer,fusedField,fuseArmed,FUSE_NEAR_INCHES} from "../rules/proximity-fuses.mjs";
 import {isBeaconField,beaconDiverts,beaconsPassed,beaconTally} from "../rules/beacon-mines.mjs";
@@ -896,8 +896,27 @@ function pedestrianRoadKinds(token,state) {
   const shape=tokenPose(token);
   return new Set(roadZones(token.parent,shape.scale,state,{token}).filter(zone=>zoneContact([shape.pose],0.25-1e-8,0.25-1e-8,zone)).map(zone=>zone.data.kind));
 }
+// A person on foot in a burning flame cloud (Compendium 1990 p. 79; Sacha, 2026-12-25): one roll for each cloud, on
+// walking into it or being found in it when it lights, and again once a turn while they stay. The cloud keeps the
+// record, as it does for vehicles. `path` is the move just made, or only where they stand.
+async function burnOnFoot(actor,token,path,state) {
+  const shape=tokenPose(token),stamp=phaseStamp(state),reports=[];
+  for(const zone of roadZones(token.parent,shape.scale,state,{token})) {
+    if(zone.data.kind!==FLAME_CLOUD)continue;
+    const reach=0.25-1e-8,crossed=zoneContact(path,reach,reach,zone),inside=zoneContact([shape.pose],reach,reach,zone),prior=zone.data.contacts?.[actor.uuid];
+    if(!crossed&&!prior)continue;
+    const contacts={...(zone.data.contacts??{})};
+    if(inside)contacts[actor.uuid]={kind:FLAME_CLOUD,stamp:prior&&!footBurnDue(prior,stamp)?prior.stamp:stamp};else delete contacts[actor.uuid];
+    await zone.drawing.setFlag(ID,"hazard",{...zone.data,contacts});
+    if(!crossed||!footBurnDue(prior,stamp))continue;
+    const damage=await roll(FLAME_CLOUD_DAMAGE);
+    reports.push(`${actor.name}, flame cloud: ${rollReport(FLAME_CLOUD_DAMAGE,damage)}`,await injurePerson(actor,Math.max(0,damage.total),state,{flamethrower:true,cause:"a flame cloud"}));
+  }
+  return reports;
+}
 async function processPedestrianZones(actor,token,path,state) {
   const kinds=pedestrianRoadKinds(token,state),reports=[];
+  reports.push(...await burnOnFoot(actor,token,path,state));
   const shape=tokenPose(token);if(roadZones(token.parent,shape.scale,state,{token}).some(zone=>zone.data.kind==="paint"&&zoneContact(path,0.25-1e-8,0.25-1e-8,zone))){const report=await markPersonalPaint(actor);if(report)reports.push(report);}
   if(kinds.has("spikes")) {
     const trigger=await roll("2d6");reports.push(`${actor.name}, spikes: ${rollReport("2d6",trigger)}`);
@@ -2608,7 +2627,10 @@ async function advancePhase(user,payload) {
       if(data&&data.kind!==hazard.kind)await drawing.update({fillColor:["burningOil","flameCloud"].includes(data.kind)?"#d66b35":"#737b89",[`flags.${ID}.hazard`]:data});
     }
     for(const uuid of state.participants) {
-      const actor=await fromUuid(uuid);if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
+      const actor=await fromUuid(uuid);
+      // People on foot are checked where they stand: a cloud may have lit around them, or a turn may have passed.
+      if(actor?.type==="driver"&&actor.system.onFoot!==false){const foot=linkedFoot(actor,phaseScene);if(foot)summaries.push(...await burnOnFoot(actor,foot,[tokenPose(foot).pose],state));continue;}
+      if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
       const token=linkedFoot(actor,phaseScene);
       // No ground contact in flight.
       if(token&&!counterInFlight(token))summaries.push(...await processZones(actor,token,[tokenPose(token).pose],state));

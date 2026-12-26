@@ -9335,7 +9335,8 @@ discharger). Each number was read from the page images.
   crew as it does from a flamethrower, and fire insulation halves the damage to an insulated part.
 - The D2 hazard applies when a vehicle first drives into a burning cloud. A vehicle already inside when the
   cloud lights takes the damage and no hazard. "From open air" is not checked against other clouds.
-- People on foot are not harmed: the page names vehicle parts and armor only.
+- People on foot: first built as unharmed, since the page names vehicle parts and armor only. Changed by Sacha's
+  ruling of 2026-12-25; see "Flame clouds and people on foot" below.
 - A cycle's open sides: each side's roll is applied as one weapon hit on that side, not to every exposed part.
 - The smoke left behind lasts a minute, like other smoke, and covers the same counter.
 - A flame cloud does not melt ice: the page lists flamethrowers, burning oil and napalm mines.
@@ -10812,3 +10813,26 @@ edge and runs 1 inch toward the target.
 - An area sweep is one shot, so it leaves one cloud, toward the middle of the group it sweeps.
 
 Tests: `tests/flame-smoke.test.mjs`.
+
+## Flame clouds and people on foot (Compendium, second edition, 1990, p. 79; issue #27)
+
+Sacha ruled on 2026-12-25 that people on foot burn in a flame cloud if the page's wording allows it. It does:
+the flame cloud's own entry speaks of vehicle parts and armor, but the bursting smoke bomb on the same page says
+its burst harms everything in or touching the cloud "like a flame cloud". So a burning flame cloud harms a person
+on foot in it.
+
+- A person on foot whose square touches a burning flame cloud takes 1d6-1, rolled once for each cloud
+  (`burnOnFoot` in `module/services/gameplay.mjs`, `footBurnDue` in `module/rules/flame-clouds.mjs`).
+- A cloud not yet alight, and the smoke left afterwards, do no harm.
+
+**Decisions, for Sacha to confirm.**
+- When: on walking into the burning cloud, or on being found in it when it lights, and again once a turn (five
+  phases) while they stay. This is how vehicles are burned here; the page gives no timing.
+- Walking out and back in is burned again.
+- Body armor takes the damage first, as from any injury. A fire suit halves it, as it does a flamethrower's and
+  as it already does for crew burned by a cloud.
+- No fire is started on the person: the fire table's modifier is for vehicles.
+- A person in cover is burned like anyone else; the cloud is around them.
+
+Saved worlds are unchanged: the cloud's own record of who it has burned, already kept for vehicles, now also
+lists people on foot. Tests: `tests/flame-cloud-foot.test.mjs`.

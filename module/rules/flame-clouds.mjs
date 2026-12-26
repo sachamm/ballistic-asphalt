@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Flame clouds (Compendium 1990, pp. 31 and 79; issue #27): a cloud that looks like paint, catches fire one phase
 // after it is laid, burns for two turns and leaves ordinary smoke. While it burns it damages every armor facing and
-// every tire of a vehicle in it.
+// every tire of a vehicle in it, and burns a person on foot in it.
 // Pure helpers only.
 export const FLAME_CLOUD_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:79});
 // The field kinds: the weapon and the burning cloud, and the same cloud before it is alight.
@@ -33,3 +33,6 @@ export function weakestFacing(armor,facings) {
   const total=face=>(armor?.[face]?.value??0)+(armor?.[face]?.metal??0);
   return facings.reduce((worst,face)=>total(face)<total(worst)?face:worst,facings[0]);
 }
+// A person on foot is burned on entering a burning cloud and again once a turn (five phases) while they stay.
+// `prior`: the cloud's record of them, {kind, stamp}, or nothing.
+export const footBurnDue=(prior,stamp)=>!prior||prior.kind!==FLAME_CLOUD||stamp-prior.stamp>=5;

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A burning flame cloud now burns people on foot in it (Compendium, 1990,
+  p. 79; Sacha's ruling of 2026-12-25): 1d6-1 on walking in or when the
+  cloud lights, and again once a turn while they stay.
 - A vault caused by a tight bend or hard swerve (D4 or more) now flips the
   vehicle end over end, so its front tires take the takeoff damage (Classic
   p. 18).
