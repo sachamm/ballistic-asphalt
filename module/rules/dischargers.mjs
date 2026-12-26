@@ -14,8 +14,8 @@ export const DISCHARGER_FACINGS=Object.freeze(["front","rear","left","right","to
 export const isDischarger=data=>data?.discharger===true;
 // A discharger whose charge bursts where it sits and lays no field (p. 85). `burstCharge` names the grenade
 // payload it bursts as (module/rules/grenade-payloads.mjs): needles reach people on foot and exposed cycle riders
-// within 2 inches and harm no tire or vehicle part.
-export const BURST_CHARGES=Object.freeze(["needles"]);
+// within 2 inches and harm no tire or vehicle part; the close-defense charge does its die to everything within 1 inch.
+export const BURST_CHARGES=Object.freeze(["needles","closeDefense"]);
 export const burstChargeOf=data=>isDischarger(data)&&BURST_CHARGES.includes(data?.burstCharge)?data.burstCharge:"";
 // The charge sits just outside its facing: this far from the counter's edge, in inches.
 export const CHARGE_STANDOFF=0.125;
