@@ -2342,7 +2342,7 @@ function hitInputs(actor,hit,state) {
   // Component armor counts as more DP of the part it is around (Compendium 1990 p. 85); a part without any reads as it always did.
   // Against a flame weapon an insulated part takes half damage (p. 86): the hit works through twice its DP.
   const flame=flameHit(hit);
-  const component=item=>{const insulated=flame&&fireInsulated(item.system),armor=insulated?0:componentArmorShield(item.system);items[item.id]={pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0,...(armor?{armor}:{}),...(insulated?{insulated:true}:{})};return {id:`item:${item.id}`,value:insulated?insulatedValue(item.system.durability.value):item.system.durability.value+armor,...(fireproofCase(item.system)?{fireproofBox:true}:{})};};
+  const component=item=>{const insulated=flame&&fireInsulated(item.system),armor=insulated?0:componentArmorShield(item.system),engineOrTank=["plant","fuelTank"].includes(item.system.kind);items[item.id]={pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0,...(armor?{armor}:{}),...(insulated?{insulated:true}:{}),...(engineOrTank?{engineOrTank:true}:{})};return {id:`item:${item.id}`,value:insulated?insulatedValue(item.system.durability.value):item.system.durability.value+armor,...(fireproofCase(item.system)?{fireproofBox:true}:{})};};
   // An open bed's armored weapon box (Compendium 1990 p. 62) or a flatbed trailer's armored weapon box (p. 58)
   // has its own six armor locations and protects only its weapons.
   if(hit.bedBox===true) {
@@ -2465,7 +2465,9 @@ function vehicleHitPlan(inputs,hit,rolls) {
     if(kind==="item"){let entry=record(id,[...(inputs.pod?.weapons??[]),...inputs.near,...inputs.center.flat(),...inputs.far,...inputs.turret].find(entry=>entry.id===change.id).value);const {insulated,...rest}=entry,left=insulated?{durability:insulatedDurability(rest.from.durability,change.value),armor:0}:componentArmorSplit(entry.from.durability,entry.from.armor??0,change.value);entry=rest;entry.to.durability=left.durability;if(entry.from.armor!==undefined)entry.to.armor=left.armor;if(entry.from.rockets!==undefined)entry.to.rockets=Math.max(0,entry.from.rockets-2*Math.max(0,entry.from.durability-left.durability));items.push(entry);}
     if(kind==="crew")crew.push({id,received:event?.received??0,kit:personal[id]?.kit??null,vest:personal[id]?.vest??null,...(personal[id]?.jacket!==undefined?{jacket:personal[id].jacket}:{})});
   }
-  const fire=fireTakes(hit,{armorType:inputs.armorType,tireFireproof:inputs.tireFireproof,breached:armor.remaining>0})?{modifier:hit.fireModifier,expires:inputs.turn+(hit.burnDuration??0)}:null;
+  const baseFire=fireTakes(hit,{armorType:inputs.armorType,tireFireproof:inputs.tireFireproof,breached:armor.remaining>0})?{modifier:hit.fireModifier,expires:inputs.turn+(hit.burnDuration??0)}:null;
+  const engineTankDamaged=hit.engineTankFireModifier>0&&items.some(entry=>entry.to.durability<entry.from.durability&&inputs.items[entry.id]?.engineOrTank===true);
+  const fire=engineTankDamaged?{modifier:(baseFire?.modifier??0)+hit.engineTankFireModifier,expires:Math.max(baseFire?.expires??inputs.turn,inputs.turn)}:baseFire;
   const faceRecord=face=>({plastic:inputs.faces[face].plastic,metal:inputs.faces[face].metal}),farRecord=far&&{side:opposite,from:faceRecord(opposite),to:{plastic:far.plastic,metal:far.metal}};
   return {exposure,armor,result,opposite,fire,items,crew,far:farRecord,breached,
     record:{side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceRecord(side),to:{plastic:armor.plastic,metal:armor.metal},fire,far:farRecord,crew,...(inputs.pod?{pod:{die:rolls.pod??null,struck,armor:podHit?.armorLost??0,onward}}:{})}};
@@ -2572,11 +2574,14 @@ async function damageInterior(actor,hit,progress) {
     return `${actor.name}: the interior blast damage was already recorded (${kept.items.length} component${kept.items.length===1?"":"s"}).${boxNote}`;
   }
   const plan=interiorComponentDamage(interiorComponents(actor.items.contents),amount);
-  const gasPaths=gasHitPaths(actor,plan.map(entry=>({id:entry.id,loss:entry.from.durability-entry.to.durability})),hit,encounter());
+  const current=encounter();
+  const gasPaths=gasHitPaths(actor,plan.map(entry=>({id:entry.id,loss:entry.from.durability-entry.to.durability})),hit,current);
   const paths=entry=>({"system.durability.value":entry.to.durability,...(entry.to.rockets!==undefined?{"system.rockets":entry.to.rockets}:{}),...(entry.to.armor!==undefined?{"system.componentArmor.value":entry.to.armor}:{}),...gasPaths.get(entry.id)});
   // Its inputs are the components it reaches and their DP and rockets, read again before the write.
   const reached=target=>interiorComponents(target.items.contents).map(item=>[item.id,item.system.durability.value,item.system.rockets??0,...(componentArmorShield(item.system)?[componentArmorShield(item.system)]:[])]);
-  await stepUpdate(actor,progress,"interior",plan.length?{items:plan.map(entry=>itemChange(entry.id,paths(entry)))}:{},`${actor.name}: the interior blast damage`,{items:plan.map(({id,from,to})=>({id,from,to}))},progress?stepBase(actor,reached):null);
+  const engineTankDamaged=hit.engineTankFireModifier>0&&plan.some(entry=>entry.to.durability<entry.from.durability&&["plant","fuelTank"].includes(actor.items.get(entry.id)?.system.kind));
+  const interiorUpdate={...(plan.length?{items:plan.map(entry=>itemChange(entry.id,paths(entry)))}:{}),...(engineTankDamaged?{"system.turnState.fireEffects":[...(actor.system.turnState?.fireEffects??[]),{modifier:hit.engineTankFireModifier,expires:current.turn}]}:{})};
+  await stepUpdate(actor,progress,"interior",interiorUpdate,`${actor.name}: the interior blast damage`,{items:plan.map(({id,from,to})=>({id,from,to}))},progress?stepBase(actor,reached):null);
   await refreshHandlingEquipment(actor);
   const parts=plan.map(entry=>`${entry.name} ${entry.from.armor!==undefined?`component armor ${entry.from.armor} → ${entry.to.armor}, `:""}DP ${entry.from.durability} → ${entry.to.durability}${entry.to.durability?"":" (destroyed)"}`);
   return `${actor.name}: ${amount} interior blast damage to every interior component${parts.length?`; ${parts.join("; ")}`:"; no interior component with DP left"}.${boxNote}`;
@@ -3895,7 +3900,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter,occupants,burstHits,layFlameSmoke});
   if(action==="personalFlare")return personalFlare(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,rejectionText});
-  if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
+  if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter,occupants});
   if(action==="pairIgnition")return pairIgnition(actor,payload,current,user);
   if(action==="sendIgnition")return sendIgnition(actor,payload,user,{encounter,phaseKey,ownedToken,tokenPose,assertMovementSettled});
   if(["door","jettisonWindShell","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants,answerIntrusion});

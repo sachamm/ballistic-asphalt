@@ -42,7 +42,8 @@ const PERSONAL={
   machete:["Short sword"],spear:["Replica spear"],sword:["Replica sword"],tripodBattery:["Pedestrian laser battery"],flareLauncher:["Hand-held flare launcher"],
   thermiteLimpetMine:["Incendiary limpet mine"],heavyLimpetMine:["Heavy adhesive mine"],mirroredGoggles:["Mirrored shades"],
   needleGun:["NG","Needle rifle"],needlePistol:["NP"],stunGun:["StNG"],
-  limpetBeacon:["Limpet beacon"],tripodWireMissile:["TWGM"],tripodWireMissileReload:["TWGM reload"]
+  limpetBeacon:["Limpet beacon"],tripodWireMissile:["TWGM"],tripodWireMissileReload:["TWGM reload"],
+  avCrossbow:["AV crossbow"]
 };
 const LOADS={
   highDensity:["HD ammo"],shapedCharge:["High-explosive anti-tank","HEAT"],sabot:["APFSDS"],squashHead:["HESH"],armorPiercing:["AP"],antipersonnel:["Anti-personnel","AP"],hollowPoint:["Hollow-point ammo","Expanding ammo"],antiVehicular:["AV ammo","Anti-vehicular ammo"],

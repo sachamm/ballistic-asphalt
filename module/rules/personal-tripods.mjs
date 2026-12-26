@@ -6,6 +6,7 @@ import {climbHeight} from "./climbing.mjs";
 import {shotPower} from "./twin-laser.mjs";
 import {weaponType} from "./equipment.mjs";
 import {grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
+import {isAvCrossbow,avCrossbowCarryBulk} from "./dueltrack-weapons.mjs";
 
 export const TRIPOD_MAX_SPACES = 2;
 export const TRIPOD_CARRY_GE = 5;
@@ -204,6 +205,7 @@ export function tripodMagazine(presetKey, {wearMode = "carried"} = {}) {
 export function tripodCarryBulk(item) {
   if (tripodItem(item)) {
     const mode = choice(item.system.wearMode ?? "carried", ["carried", "laidDown"], "tripod position");
+    if (isAvCrossbow(item)) return avCrossbowCarryBulk({wearMode: mode});
     return mode === "laidDown" ? 0 : TRIPOD_CARRY_GE + ((item.system.tripodShield?.max ?? 0) > 0 ? TRIPOD_GUNSHIELD_GE : 0);
   }
   if (tripodMagazineItem(item)) {
