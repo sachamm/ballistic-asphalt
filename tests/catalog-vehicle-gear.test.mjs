@@ -38,7 +38,7 @@ test("each weapon carries its entry's numbers and totals to the table's loaded c
   }
   // The same weapons loaded with another round are separate entries (tests/catalogue-rounds.test.mjs);
   // heavyRotary, autoGrenadeLauncher, commLaser, heavyMine, sand and hot smoke have their own behavioral suites.
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].type==="weapon"&&sourceOf(PRESETS[key]).publication===BOOK&&!PRESETS[key].flags["ballistic-asphalt"].ammunition).sort(),[...Object.keys(WEAPONS),"autoGrenadeLauncher","commLaser","dualHeavyMine","heavyMine","heavyMineProximityFuse","heavyRotary","heavySmokeHotSmoke","oilGunSand","paintGunSand","remoteHeavyMine","smokeHotSmoke","smokeStreamerHotSmoke"].sort());
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].type==="weapon"&&sourceOf(PRESETS[key]).publication===BOOK&&!PRESETS[key].flags["ballistic-asphalt"].ammunition).sort(),[...Object.keys(WEAPONS),"autoGrenadeLauncher","chaffDischarger","commLaser","dualHeavyMine","fakeDischarger","foamDischarger","heavyMine","heavyMineProximityFuse","heavyRotary","heavySmokeHotSmoke","hotSmokeDischarger","oilGunSand","paintGunSand","remoteHeavyMine","sandDischarger","smokeHotSmoke","smokeStreamerHotSmoke"].sort());
   assert.equal(militaryOf(PRESETS.lightGun),false);
   assert.equal(militaryOf(PRESETS.heavyGun),false);
   assert.equal(militaryOf(PRESETS.heavyRotary),false);
@@ -64,7 +64,7 @@ test("effects follow the entries: area effect for the guns, a 2-inch burst for t
   assert.deepEqual(["lightGun","heavyGun","heavyRecoilless","superRocket"].map(key=>weaponDeclarationClass(PRESETS[key].system)),["smallBore","smallBore","largeBore","rocket"]);
   // The rounds this book's own pages sell for them are entered; the Compendium's other rounds are not.
   const rounds=key=>Object.entries(AMMUNITION_VARIANTS).filter(([,variant])=>variant.weapons.includes(key)).map(([name])=>name).sort();
-  assert.deepEqual(Object.keys(WEAPONS).map(rounds),[["antipersonnel","explosiveRounds","highDensity","incendiary","tracer","training"],["antipersonnel","explosiveRounds","highDensity","incendiary","tracer","training"],["shapedCharge","squashHead","training"],["armorPiercing","incendiaryWarhead","training"]]);
+  assert.deepEqual(Object.keys(WEAPONS).map(rounds),[["antipersonnel","explosiveRounds","highDensity","incendiary","tracer","training"],["antipersonnel","explosiveRounds","highDensity","incendiary","tracer","training"],["shapedCharge","squashHead","training"],["armorPiercing","foamRocket","incendiaryWarhead","training"]]);
 });
 
 test("the two gear items are carried parts with a price, weight and size and no effect",()=>{

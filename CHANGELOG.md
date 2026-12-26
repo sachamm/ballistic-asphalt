@@ -14,6 +14,14 @@
   walkways (10 DP, rubble, collapse injury ignoring body armor underneath),
   and building partitions (3 pts or grenade, never counting toward collapse).
 
+- New foam rockets and one-shot dischargers from Catalog from Hell (pp. 31–32,
+  54, 204; `#27` Pack V2): foam warheads for all 11 vehicle rocket weapons at
+  1/2× cost with dice-scaled persistent foam counters (1/2" × 1/2", 1" × 1",
+  1" × 2"), paint-cloud blinding on struck vehicles, and cumulative fire
+  extinguishing (1 on 1d6, +1 per extra hit up to 1–5); plus chaff ($50),
+  fake/dummy ($5), foam ($25, 1/2" × 1/2"), hot smoke ($65), and sand ($25)
+  dischargers.
+
 - Truck Stop residuals (1983, secs. 3, 7, 10; `#27` Pack V4): optional
   `truck-stop-1983` world publication setting; luxury bus seating (3 spaces,
   200 lb, $500 per seat on buses); flat campaign recharging rates by vehicle

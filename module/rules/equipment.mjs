@@ -10,13 +10,13 @@ import {gasEngineOf} from "./gasoline.mjs";
 const itemId=item=>item?.id??item?._id;
 export const AIMING_KINDS=["aimingComputer","singleComputer","neuralAim","vehicleComputer"];
 export const LINK_KINDS=["weaponLink","smartLink"];
-export const DROPPED_KINDS=["torpedoDecoy","mine","improvedMine","heavyMine","spikes","oil","burningOil","smoke","paint","ice","flameCloud","chaff","sand"];
+export const DROPPED_KINDS=["torpedoDecoy","mine","improvedMine","heavyMine","spikes","oil","burningOil","smoke","paint","ice","flameCloud","chaff","sand","foam","fakeDischarger"];
 // The counter a dropped weapon lays, in inches along and across the vehicle's path: half an inch square for
 // mines and spikes, 1 by 1/2 for the rest. A heavy-duty dispenser's is twice as long and twice as wide
 // (Compendium 1990, p. 79).
 export const HEAVY_FIELD_KINDS=Object.freeze(["smoke","paint","oil","burningOil","ice","flameCloud","chaff"]);
 export function droppedFieldSize(data) {
-  const length=["mine","improvedMine","heavyMine","spikes"].includes(data.kind)?0.5:1,heavy=data.heavyField===true&&HEAVY_FIELD_KINDS.includes(data.kind);
+  const length=["mine","improvedMine","heavyMine","spikes","foam"].includes(data.kind)?0.5:1,heavy=data.heavyField===true&&HEAVY_FIELD_KINDS.includes(data.kind);
   return {length:heavy?length*2:length,width:heavy?1:0.5};
 }
 // The road field a dropped weapon lays: its own kind, or a tear gas cloud from a
@@ -92,7 +92,7 @@ export function protectedCrew(items,personId) {
 export const crewPosition=member=>member?.role==="driver"?"driver":member?.role==="gunner"?`gunner:${member.actorId}`:"";
 
 export function weaponType(data) {
-  return JSON.stringify([data.kind,data.damage,data.toHit,data.cost??0,data.weight??0,data.spaces??0,data.ammunition?.max??0,data.ammoCost??0,data.ammoWeight??0,data.energyCost??0,data.maxRange??1000,Boolean(data.infrared),Boolean(data.rocketPod),...(data.variablePod?["variablePod"]:[]),Boolean(data.disposable),...(data.mineTrigger&&data.mineTrigger!=="contact"?[data.mineTrigger]:[]),...(data.gasLoad?["tearGas"]:[]),...(data.fieldLoad?[data.fieldLoad]:[]),...(data.heavyField?["heavyField"]:[]),...(data.burstCloud?["distance:"+data.burstCloud]:[]),...(data.smokeLine?[`smokeLine${data.smokeLine}`]:[]),...(data.lineKind?[`line:${data.lineKind}`]:[]),...(data.discharger?["discharger"]:[]),...(data.flare?["flare"]:[]),...(data.halfBurst?["halfBurst"]:[]),...(data.shotDraw?[`draw:${data.shotDraw}`]:[]),...(data.plantShort?["plantShort"]:[]),...(data.areaLight?["areaLight"]:[]),...(data.groundField?[`ground:${data.groundField}`]:[]),...(data.fieldGun?[`fieldGun:${data.fieldGun}`]:[]),...(data.thrownField?[`thrown:${data.thrownField}`]:[]),...(data.burstCharge?[`charge:${data.burstCharge}`]:[]),...(data.proximityFuse?["proximityFuse"]:[]),...(data.heavyRotary?["heavyRotary"]:[]),...(data.autoGrenadeLauncher?["autoGrenadeLauncher"]:[])]);
+  return JSON.stringify([data.kind,data.damage,data.toHit,data.cost??0,data.weight??0,data.spaces??0,data.ammunition?.max??0,data.ammoCost??0,data.ammoWeight??0,data.energyCost??0,data.maxRange??1000,Boolean(data.infrared),Boolean(data.rocketPod),...(data.variablePod?["variablePod"]:[]),Boolean(data.disposable),...(data.mineTrigger&&data.mineTrigger!=="contact"?[data.mineTrigger]:[]),...(data.gasLoad?["tearGas"]:[]),...(data.fieldLoad?[data.fieldLoad]:[]),...(data.heavyField?["heavyField"]:[]),...(data.burstCloud?["distance:"+data.burstCloud]:[]),...(data.smokeLine?[`smokeLine${data.smokeLine}`]:[]),...(data.lineKind?[`line:${data.lineKind}`]:[]),...(data.discharger?["discharger"]:[]),...(data.flare?["flare"]:[]),...(data.halfBurst?["halfBurst"]:[]),...(data.shotDraw?[`draw:${data.shotDraw}`]:[]),...(data.plantShort?["plantShort"]:[]),...(data.areaLight?["areaLight"]:[]),...(data.groundField?[`ground:${data.groundField}`]:[]),...(data.fieldGun?[`fieldGun:${data.fieldGun}`]:[]),...(data.thrownField?[`thrown:${data.thrownField}`]:[]),...(data.foamSize?[`foam:${data.foamSize}`]:[]),...(data.burstCharge?[`charge:${data.burstCharge}`]:[]),...(data.proximityFuse?["proximityFuse"]:[]),...(data.heavyRotary?["heavyRotary"]:[]),...(data.autoGrenadeLauncher?["autoGrenadeLauncher"]:[])]);
 }
 
 // The place a weapon is mounted. A sidecar has its own front, rear and side

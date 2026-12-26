@@ -46,8 +46,10 @@ const KIND_CLASSES=Object.freeze({
   flameCloud:"droppedGas",
   // The chaff dispensers are listed with the dropped solids (Compendium 1990 pp. 79-80).
   chaff:"droppedSolid",
-  // Sand dischargers/fields (Catalog from Hell p. 54): dropped solid.
-  sand:"droppedSolid"
+  // Sand and dummy dischargers (Catalog from Hell p. 54): dropped solid; foam discharger: dropped liquid.
+  sand:"droppedSolid",
+  foam:"droppedLiquid",
+  fakeDischarger:"droppedSolid"
 });
 // Plain projectile presets share one kind, so their heading comes from an exact
 // catalogue match. Rockets are recognized by their rocket repair class instead.
