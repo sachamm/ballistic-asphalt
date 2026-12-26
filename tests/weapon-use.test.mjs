@@ -101,6 +101,8 @@ NOT_WEAPON_USE.add("tipBed");
 for(const name of ["boatBilgePump","boatAnchor","boatSeaAnchor","boatSeaState","boatGrounding","boatCrash"])NOT_WEAPON_USE.add(name);
 // Hovercraft controls and adjudication (#28 Track C).
 for(const name of ["hoverVectorAccelerate","hoverRotate","hoverEmergencyBrake","hoverDamagePart","hoverCrash"])NOT_WEAPON_USE.add(name);
+// Escape gear: ejection seats, parachute, and hang glider (#27 Track B).
+for(const name of ["configureEjectionSeat","fireEjectionSeat","launchHangGlider","maneuverHangGlider","gliderTurbulence"])NOT_WEAPON_USE.add(name);
 
 test("every dispatcher action is classified as weapon use or not",()=>{
   const services=new URL("../module/services/",import.meta.url);

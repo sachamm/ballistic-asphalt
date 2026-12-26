@@ -18,6 +18,7 @@ import {sidecarName,elevationCost,SIDECAR_PLATES} from "./sidecar-turrets.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS,sidecarAllowedForBody} from "./cycles-trikes.mjs";
 import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
+import {ejectionSeatBodyRefusal} from "./escape-gear.mjs";
 import {extraMagazine} from "./ammunition.mjs";
 import {bodyPlatformCapacity,rocketPlatform} from "./turrets.mjs";
 import {SLOPE_ARMOR_COST,LIGHT_FRAME_COST} from "./body-options.mjs";
@@ -659,6 +660,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     };
   } else {
     if(kind==="safetySeat"&&cycle)throw new Error("Cycles cannot carry safety seats.");
+    if(kind==="ejectionSeat"){const refusal=ejectionSeatBodyRefusal(body,Boolean(data.onSidecar));if(refusal)throw new Error(refusal);}
     if(kind==="cycleBlades"&&!cycle)throw new Error("Cycle blades can only be installed on cycles.");
     if(kind==="jettisonJoining"&&(!cycle||!design.sidecar))throw new Error("A sidecar jettison joining requires a cycle with an attached sidecar.");
     if(rocketPlatform(data)){if(data.popUp)throw new Error("A rocket platform cannot be a pop-up turret.");if(finite(data.capacity,"Rocket platform capacity",{min:1,integer:true})>bodyPlatformCapacity(body))throw new Error("Rocket platform capacity exceeds this body profile.");}
