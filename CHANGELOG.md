@@ -1002,6 +1002,9 @@
   and in campaign retrofits, as the decoy already was. While an encounter runs,
   a weapon on automatic keeps its programmed magazine order, and its feed can
   be chosen by hand again once it is taken off automatic.
+- A climber can always come down. Someone below no longer stops them from
+  climbing or jumping down; they share the space and can step clear.
+
 - Searchlights now affect area sweeps, tripods and melee. A tracked target takes
   no darkness penalty from them, and an area sweep checks each pedestrian
   separately. A gunner in a blinded vehicle takes −10 on area sweeps and tripod
