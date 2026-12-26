@@ -331,6 +331,7 @@ export const VEHICLE_ENTRIES=[
     soundSystem:[1000,100,1,2]
   }},
   {publication:"compendium-2e-1990",page:92,rows:{
+    sunroof:[500,25,0,1],
     towBar:[500,25,1,2],
     vehicleCamera:[1500,25,0.5,1],
     largeVehicleCamera:[1700,25,1,1],

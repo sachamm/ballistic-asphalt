@@ -10,6 +10,7 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {firingSurface} from "./shot-conditions.mjs";
 import {firingPoint} from "../rules/line-of-fire.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
+import {throughSunroof} from "../rules/sunroof.mjs";
 import {firingHeight} from "../rules/cloud-lines.mjs";
 import {climbedFeet} from "./climb-height.mjs";
 import {cloudSteps} from "../rules/combat.mjs";
@@ -239,7 +240,8 @@ async function fireLauncher(actor,payload,state,user,deps) {
   if(tripod&&!seat)checkReach(item,pose,"tripod weapon");
   if(data.lastFired===key)throw new Error("This launcher has already fired this turn.");
   // p. 25: hand weapons in a car, truck or sidecar fire through one side, from its middle; a cycle's driver fires any way.
-  const side=seat&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&seat.role==="driver")?choice(payload.firingSide||"left",["left","right"],"firing side"):null;
+  const roof=seat&&!tripod&&throughSunroof(carrier,actor,state);
+  const side=seat&&!roof&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&seat.role==="driver")?choice(payload.firingSide||"left",["left","right"],"firing side"):null;
   const origin=side?firingPoint({pose,length:pose.length,width:pose.width},side):{x:pose.x,y:pose.y},target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*pose.scale>scene.width||scene.height&&target.y*pose.scale>scene.height)throw new Error("Choose a target square within the scene.");
   if(side&&!inArc(pose,target,side))throw new Error("Fire through the selected vehicle side arc.");
@@ -249,12 +251,12 @@ async function fireLauncher(actor,payload,state,user,deps) {
   const aim=(current,checkAction=true)=>{
     // The seat is read again too: speed, a crash or a maneuver since planning changes the shot.
     const now=seat?firingSeat(actor,current,deps,checkAction):null;
-    if(seat&&(now.carrier!==carrier||now.role!==seat.role))throw new Error(LEFT_POSITION);
+    if(seat&&(now.carrier!==carrier||now.role!==seat.role||(!tripod&&throughSunroof(carrier,actor,current))!==roof))throw new Error(LEFT_POSITION);
     const fromVehicle=now?vehicleLauncherModifiers({speed:carrier.system.speed??0,role:now.role,maneuver:now.local.maneuver??0,hazard:hazardInPhase(now.local),firePenalty:now.local.firePenalty??0,airborne:airborneFireModifier(now.local),tripod}):{};
     const surface=now?firingSurface(carrier,token,{state:current,tokenPose:deps.tokenPose,roadZones:deps.roadZones}):0;
     if(surface)fromVehicle.surface=surface;
     // Issue #229: launched from a pedestrian's 5 ft, or half a vehicle's height (#37), traced in 3D to the target square.
-    const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,climbed:climbedFeet(token),height:firingHeight({pedestrian:!seat,vehicle:carrier})});
+    const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,climbed:climbedFeet(token),height:firingHeight({pedestrian:!seat,vehicle:carrier,mount:roof?"sunroof":""})});
     const vision=personalVision(actor,{night:current.nightCombat}),lit=grenadeSearchlight(current,{scene,point:target,night:vision.night,...(carrier?{firerVehicleUuid:carrier.uuid}:{}),tokenPose:deps.tokenPose,firer:actor});
     return {...planPersonalLauncherShot(planned,{origin,target,climbed:climbedFeet(token),skill:tripod?tripodGunnery(actor.system):personalGunnery(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+laserScopeModifier(item)+(!tripod&&!seat?riotShieldFirePenalty(actor,{onFoot:true}):0),delay:payload.delay??1,fuse:payload.fuse,aboard:fromVehicle}),lit};
   };
