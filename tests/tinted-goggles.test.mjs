@@ -148,8 +148,8 @@ test("by day the goggles do nothing, and a world that has not allowed the Compen
   const f=await lamps(),first=f.state().turn;
   await f.blind();await f.turn(first+1);await f.blind();
   assert.deepEqual([tintedGogglesDark(f.state(),f.q,f.b.uuid),crewBlinded(f.state(),f.b.uuid,f.r)],[true,true]);
-  f.state().nightCombat=false;
-  assert.deepEqual([tintedGogglesDark(f.state(),f.q,f.b.uuid),crewBlinded(f.state(),f.b.uuid,f.q),crewBlinded(f.state(),f.b.uuid,f.r)],[false,false,false]);
+  const day={...f.state(),nightCombat:false};
+  assert.deepEqual([tintedGogglesDark(day,f.q,f.b.uuid),crewBlinded(day,f.b.uuid,f.q),crewBlinded(day,f.b.uuid,f.r)],[false,false,false]);
   resetGameplay();
   const p=driver("Buyer");p.system.pedestrian={pace:"stationary"};game.actors.push(p);
   await assert.rejects(command("setupPersonal",p,{preset:"tintedGoggles"}),/which this world does not allow/);
