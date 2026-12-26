@@ -2,6 +2,7 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {wheelPositions} from "../rules/vehicles.mjs";
+import {oversizedTerrain} from "../rules/oversized.mjs";
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
 import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,COUNTED_KINDS,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,dryCells,waterSubmerges,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
@@ -105,7 +106,7 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose,arrival=fal
   // earlier this phase, and those under the counter as this move begins. A jump landing's ground is a fresh
   // contact (Sacha's confirmation of 2026-12-23, #206), so it starts from none.
   const countedThisPhase=arrival?[]:[...new Set([...countedRecord(local,phase),...contacts.filter(contact=>contact.startedInside&&COUNTED_KINDS.includes(contact.kind)).map(contact=>contact.id)])];
-  const options={speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase,countedThisPhase,waterControlLoss:Boolean(waterLoss),regions};
+  const options={speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase,countedThisPhase,waterControlLoss:Boolean(waterLoss),regions,...oversizedTerrain(actor.system.design)};
   // Terrain stops depend only on geometry, speed and suspension, never on dice,
   // so the first one (`stop`) is known before anything resolves.
   const {stop}=terrainMovementPlan(contacts,options);

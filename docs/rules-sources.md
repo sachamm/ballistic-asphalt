@@ -1995,8 +1995,8 @@ Implementation policies (not settled source contracts):
   an edge ends it: that fall's landing decides any new slide.
   The speed is written with a mark naming the encounter and turn, so a phase
   end retried after a later step failed slows the vehicle only once.
-- The upside-down mark stays until the GM clears it with **Clear edge landing**
-  on the sheet. No rule reads it yet. It and the slide are kept across a new
+- The upside-down mark stays until the GM clears it with **Clear edge landing,
+  roll or fall** on the sheet. No rule reads it yet. It and the slide are kept across a new
   encounter's start.
 
 ### Recorded jump flight, December 20, 2026
@@ -2802,7 +2802,9 @@ direction, which p. 14 applies to all reverse travel. Reverse maneuvers stay
 one difficulty class higher. Interpretations for confirmation: the push needs
 a rider aboard (the cycle's driver, as for any speed change), and it is a
 speed of exactly 2.5 mph rather than "up to". A pedestrian walking a cycle
-beside it has no Classic procedure and is not supported.
+beside it has no Classic procedure and is not supported yet: Sacha chose on
+2026-12-25 to allow it at a set speed, as a house rule, and has still to choose
+the speed.
 
 Classic pp. 53-54 govern the shared cycle tire specifications for trikes, the
 reversed-trike three-point HC maximum, front-pair wheel placement, regular-trike
@@ -8141,7 +8143,7 @@ doesn't say what that costs, so it is left to the GM.
 **After a roll.** The quarter-rolls made give the side the vehicle lies on. It can
 be driven on only if it is on its wheels with tires on at least three corners. A
 cycle can't be driven after any roll. Otherwise its speed can't change until the
-GM clears the mark ("Clear edge landing or roll"). While it rolls, the driver
+GM clears the mark ("Clear edge landing, roll or fall"). While it rolls, the driver
 can't change its speed.
 
 A spinning or rolling vehicle loses 20 mph a turn even without a driver or
@@ -9226,7 +9228,7 @@ the plant's rated load, and 2.5 mph a turn from a stand. Metal armor is priced a
 **No bus is offered yet.** The body table does not list them, so the designer cannot name one and no record can
 hold one. The tests put them in the table for the test process only. Tests: `tests/bus-construction.test.mjs`.
 
-**Refused on a bus, by name, because their bus rules are not written:** turrets, wheelguards, armored hubs,
+**Refused on a bus, by name, because their bus rules are not written:** wheelguards, armored hubs,
 wheelguard actuators, weapon pods, a car-top carrier, overdrive, a heavy-duty transmission, streamlining, sloped
 armor and a lightweight frame. Refused because the page rules them out: radial, off-road, racing and snow tires,
 fireproofing or steel belts on a plastic-core tire, plant options, a sidecar, a light chassis, a car plant.
@@ -9251,6 +9253,90 @@ fireproofing or steel belts on a plastic-core tire, plant options, a sidecar, a 
 - A check of every other accessory against a bus.
 - Tire damage with eight tires at two corners, and the record sheet and designer controls.
 - Collisions with a long counter (#22).
+
+## Buses on the move, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 8, 9, 18 and 61. Every number was read from the page images.
+
+- A bus gains 2.5 mph a turn until it reaches 25 mph and 5 mph a turn from there, forward or in reverse (p. 61).
+- Fire that does 13 to 21 points to a bus is a D2 hazard, and 22 or more a D3 (p. 9).
+- A bus cannot use a bootlegger reversal (p. 8).
+- Solid and plastic-core truck tires take nothing from spikes (p. 61).
+- A bus that loses control uses the crash tables cars use (p. 18), so nothing changes there.
+
+No bus is offered yet; see the section above. Tests: `tests/bus-movement.test.mjs`.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+117. *Fire that does 12 points or fewer to a bus is no hazard.* The list for oversized vehicles starts at 13.
+118. *A bus cannot use a bootlegger.* Page 8 rules it out for oversized vehicles; page 18 names only the
+     tractor with a trailer. We follow page 8.
+119. *A bus may use the sideways stop.* No page rules it out.
+120. *Explosive spikes do nothing to a solid or plastic-core truck tire either*, and are still used up.
+121. *The 5 mph acceleration applies in reverse too*, by the speed without its direction.
+
+**Not built, before a bus can be offered** (added to the list above).
+- Hitting an obstacle is a D1 hazard for a bus, and solid and plastic-core truck tires take nothing from debris
+  (pp. 9, 61).
+- Off-road, a bus loses two handling classes, not three (p. 15).
+- Maneuvers drawn from the front inch of a long counter (p. 18).
+- Running over cycles and small cars (p. 19): it belongs with collisions for long counters (#22).
+- A record that holds 7, 8 or 9 wheels is only refused by the designer's sums, and a bus given a car plant
+  stops the sums instead of listing a problem. Both are for the designer controls.
+
+## Weapons on a bus, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 59, 64 and 82. Every number was read from the page images.
+
+- A 30-foot or 40-foot bus mounts weapons at the front, at the rear, and on the front or back half of a long side
+  (pp. 59, 64). A weapon's mount names its place: `left` is the front half and `leftBack` the back half.
+- A weapon on a long bus fires through the arc of its own place, the same arcs a shot at that place uses (p. 64).
+- A dropped weapon cannot go on the front half of a bus (p. 64).
+- A bus takes a turret of up to four spaces and a rocket platform of up to three (p. 82).
+- A hit that gets through a back half reaches the weapons mounted on that half.
+
+No bus is offered yet. Tests: `tests/bus-weapons.test.mjs`.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+122. *Each of the ten places takes up to a third of the body's spaces in weapons*, as each of a car's six does.
+123. *The top and the underbody have front and back halves for weapons too*, as they have for armor.
+124. *On a minibus a dropped weapon cannot go at the front*; its sides are not halved.
+125. *A weapon on a long bus is ranged from the middle of the counter*, as on any vehicle.
+
+**Not built, before a bus can be offered** (added to the lists above).
+- A second turret, with one set higher than the other (p. 64). A bus takes one turret for now.
+- Hand weapons and tripod weapons aimed at a back half.
+- The sheet's choice of a back half as a weapon's mount.
+
+## Buses and the ground, and a bus record in play, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 9, 15 and 61. Every number was read from the page images.
+
+- Hitting an obstacle is a D1 hazard for a bus or a truck (p. 9). Its tires are damaged as any vehicle's are.
+- Debris does not damage solid or plastic-core truck tires; an obstacle does (p. 61). The D1 hazard for debris
+  stays.
+- Off-road, a bus or a truck loses two handling classes, not a car's three (p. 15).
+- A bus record builds in play as any vehicle does: ten tires at the two front corners and the two back corners, the
+  truck plant's damage points, handling class 1, and the plant's power units.
+- A hit through a back half reaches the weapons mounted on that half. This is now tested.
+
+This covers the first two items of the movement list above. No bus is offered yet. Tests:
+`tests/bus-ground.test.mjs`.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+126. *A curb is still a D3 hazard to a bus.* The oversized list names obstacle counters only, and Sacha's ruling of
+     2026-12-24 made every curb D3.
+127. *Hitting a pedestrian is still a D3 hazard to a bus.* The oversized list does not mention it.
+128. *The eight back tires share the two back corners*, so the rules for losing one tire of several at a corner
+     apply to them as they do to a six-wheeler's back pairs (p. 9).
+
+**Still not built, before a bus can be offered.**
+- Collisions with a long counter, and running over small vehicles (#22).
+- Maneuvers drawn from the front inch of a long counter (p. 18).
+- Wheelguards and hubs, a second turret, and a check of every other accessory against a bus.
+- Hand weapons and tripod weapons aimed at a back half.
+- The designer and sheet controls: offering the bodies, truck tires and truck plants, a back half as a mount, and
+  problems listed instead of the sums stopping when a bus is given a car plant.
+- The minibus's counter length (reading 113).
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
@@ -11293,6 +11379,46 @@ once as recorded steps. An interrupted hit finishes at phase end and never appli
 Pure rules: `module/rules/pedestrian-collision.mjs`. Service: `module/services/pedestrian-collision.mjs`. Tests:
 `tests/pedestrian-collision.test.mjs`.
 
+## Fallen cycles (Classic 2014 pp. 18 and 45; issue #15)
+
+Page 45 puts the job of righting and restarting a cycle, whatever its size, at some 30 seconds. It doesn't say when one has
+fallen. Page 18 says a cycle can't be driven after a roll.
+
+**Sacha's ruling, December 25, 2026:** a fallen cycle can be picked up "when it has not rolled, basically when it isn't
+damaged such that it can't be ridden, which a roll will do".
+
+**What happens.**
+- A cycle that falls stays down with its engine stopped. Nobody can get on it, start it, take its driver's seat or
+  change its speed.
+- A conscious person standing in a square beside it can pick it up. It takes 30 turns, and they can do nothing else
+  meanwhile. They don't need a place in its crew. They can stop early, but the time is lost.
+- It is then upright and running, or only upright if it has no fuel. Getting on is the usual one turn beside it.
+- It can't be picked up if it rolled, landed upside down, was destroyed, lost a wheel or its last tire at one end, or
+  has no working power plant. If one of these happens during the work, the work ends.
+
+**Our readings, for Sacha to confirm or change.** The game had no way for a cycle to be down without rolling.
+1. *When it falls.* At the end of the phase in which it stands still with nobody able to hold it up: its last rider
+   jumped off while it moved, or everyone still on it is unconscious or dead. This includes a rider knocked out while
+   it is already stopped.
+2. *When it doesn't.* One left by riders who got off normally stays up, as does one with a sidecar. So does one that
+   skids or spins to a stop with a conscious rider, even a stunned one.
+3. *Falling does no damage*, as the page gives none.
+4. *A helpless rider* lies with the cycle and is moved off beside it as it comes up, even if they have come round by
+   then. The work can't start while someone conscious is still on it.
+5. *Stunned or knocked prone*, the helper loses the time spent so far.
+
+**Left to the GM.** Anything else that would knock a cycle over, and what a fallen cycle's weapons can bear on. The GM
+can stand a cycle up at once with **Clear edge landing, roll or fall**.
+
+**How it is saved.** One write records the fall under its own id, and one stands the cycle up and restarts it. A repeated
+phase end finds either already done. The fall is kept across a new encounter's start. Saved worlds need no change.
+
+Pure rules: `module/rules/fallen-cycle.mjs`. Services: `module/services/boarding.mjs` and `settleCycleBalance` in
+`module/services/gameplay.mjs`. Tests: `tests/fallen-cycle.test.mjs`.
+
+**Two people on foot colliding (p. 45).** Sacha chose on December 25, 2026 to automate it. The page leaves out how one
+starts, its type and its speed; those wait on Sacha's answers, and nothing is built yet.
+
 ## Rulings by Sacha, 2026-12-25 (issue #27)
 
 Sacha answered the questions passed on from this issue's first four parts with "all recommended". These readings
@@ -11307,7 +11433,7 @@ are therefore ruled, not open.
 - Mixed loads and the choice of round come last, after the other ammunition variants, as one step with one
   migration. Sacha accepts that this changes how existing worlds store ammunition. The migration must be safe to
   run twice, keep every saved round, be tested on data saved before the change, and never delete what it cannot
-  convert.
+  convert. Built, and without a migration: see "Mixed loads and the choice of round" below.
 
 **Kept as built.**
 - Publications: other books are off by default; a hidden book also stops the GM installing or buying from it; a
@@ -11379,6 +11505,67 @@ weapons for these rounds that are not in our catalogue. The catalogue also says 
 plain ones; that waits for mixed loads.
 
 Saved worlds are unchanged: three new catalogue entries, nothing altered. Tests: `tests/catalogue-rounds.test.mjs`.
+
+## Mixed loads and the choice of round (Compendium, second edition, 1990, pp. 80-81 and 84; issue #27)
+
+Each number was read from the page images. "Round selector" is our name for the page's rotary magazine.
+
+- A magazine may hold rounds of several kinds. They are fired from the top down, so the order is kept.
+- A round selector costs $500 and weighs 10 lb, with no space, for one weapon or one magazine. It lets the firer
+  choose any round in that magazine, and choosing is not a firing action.
+- The magazine switch (already built) chooses between magazines; inside the chosen one the order still holds.
+
+**How it is stored.** A weapon and each of its extra magazines may carry `rounds`: catalogue keys from the top
+down, each the key of that weapon sold with that round ("gun", "gunIncendiary"). The list describes the top of
+the magazine; whatever lies under it is the weapon's own kind, so plain rounds at the bottom are not listed. A
+magazine with no list holds only the weapon's own kind. Each feed may also carry `roundSelector`.
+
+**No migration was needed.** Sacha accepted one, but this storage adds to the old record without changing it.
+Every weapon saved before has no list, which means what it meant before: all its rounds are its own kind. A weapon
+bought with another round (a gun sold with incendiary rounds, say) stays exactly as saved and fires as before.
+Nothing is converted, so nothing can be lost, and there is nothing to run twice. A test reads records in the old
+shape and checks that they are read, fired, priced and weighed exactly as before.
+
+**The rule in code.** `module/rules/mixed-loads.mjs` works out which rounds a weapon takes, reads a magazine's
+list, and gives the weapon "as it fires this round": the round's own numbers (damage, to hit, price and weight of
+a shot, burst, fire values and the round's marks) laid over the weapon's live record. Aimed fire, automatic fire,
+area sweeps and dropped weapons all fire the round on top and remove it from the list in the same write that
+spends the shot. `loadRounds` (`module/services/mixed-loads.mjs`) loads a magazine.
+
+**Decisions, for Sacha to confirm.**
+- A weapon takes the rounds the catalogue sells for that weapon, and only those. A custom weapon, or one altered so
+  that the catalogue no longer recognises it (laser-guided rounds, for one), holds one kind.
+- Rounds the pages bar from mixing with ordinary rounds stay alone in their magazine: sabot shells, glow paint,
+  high-temperature fuel and the twin-die launcher's incendiary rounds. The pages speak only of mixing with
+  ordinary rounds; here such a round shares a magazine with no other kind at all.
+- Rounds the pages do not mention either way may be mixed. Page 84 speaks of mixed loads without limit, and the
+  bans are stated round by round.
+- Tracer rounds stay a kind of round, as built. The page calls them a mix-in for whatever is in the gun.
+- A linked or automatic shot, and a sweep, fire the top round. A choice of round is for one weapon fired on its own.
+- A new vehicle sets the top of a full magazine as part of its design: the listed rounds on top, plain rounds under
+  them. A built vehicle buys rounds into a magazine's empty places, paid from its service funds; they go under
+  what the magazine holds. The ordinary reload still fills a magazine with the weapon's own kind, at the bottom.
+- A design is priced and weighed round by round, and extra magazines are priced full, as before.
+- A built vehicle's list and selector are GM-only fields, like its count of rounds.
+- Loading a mixed load and fitting a round selector need the Compendium allowed in the world, and each round needs
+  its own book allowed. A load already aboard still fires in a world that later hides the book.
+- The ordinary reload refuses to put plain rounds into a magazine that still holds rounds that must stay alone;
+  matching rounds are bought and loaded by name. An empty magazine reloads as usual.
+- A round selector is refused on a weapon with no choice of rounds (the grenade launcher among them).
+
+**Not built.**
+- Buying a round selector for a built vehicle (the price is printed; the purchase and installation are not built).
+  It is fitted while the vehicle is designed. A GM can set the field on a built vehicle's weapon.
+- Taking rounds out of a built vehicle's magazine, or reordering them.
+- Mixed loads for hand weapons, tripod weapons, rocket magazines (the page gives them one rocket type) and the
+  grenade launcher (which has its own ordered load).
+- Proximity fuses with different arming times in one dropper.
+- A choice of round for one weapon inside a link.
+
+Earlier sections that say a weapon holds one kind of round describe the system before this step.
+
+Saved worlds are unchanged: `rounds` and `roundSelector` are new fields, empty on every existing weapon.
+Tests: `tests/mixed-loads.test.mjs`.
 
 ## Flame clouds and people on foot (Compendium, second edition, 1990, p. 79; issue #27)
 

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite} from "./validation.mjs";
+import {nextRound,withoutRound,firedData} from "./mixed-loads.mjs";
 
 export function magazineFeeds(data) {
-  const feeds=[{id:"",ammunition:data.ammunition},...(data.magazines??[])];
+  const feeds=[{id:"",ammunition:data.ammunition,rounds:data.rounds,roundSelector:data.roundSelector},...(data.magazines??[])];
   const ids=new Set();
   for(const feed of feeds) {
     if(typeof feed.id!=="string"||ids.has(feed.id))throw new Error("Magazine identifiers must be unique.");
@@ -22,13 +23,30 @@ export function ammunitionSupply(data) {
   return selected.ammunition.value?selected:priority.find(feed=>feed.ammunition.value)||selected;
 }
 
-export function consumeAmmunition(data) {
+// The round the next shot takes from the feed in use (Compendium 1990 p. 84): {key, index}, or null when the
+// feed holds only the weapon's own kind. `wanted` is the firer's choice, which needs that feed's round selector.
+export const roundInUse=(data,wanted="")=>nextRound(data,ammunitionSupply(data),wanted);
+
+// The weapon as it fires its next shot, and that round's key ("" for a feed of its own kind). A weapon that lists
+// no rounds is returned as it is.
+export function firingRound(data,wanted="",live=()=>data) {
+  if(!wanted&&!data.rounds?.length&&!data.magazines?.some(feed=>feed.rounds?.length))return {data,round:""};
+  const round=roundInUse(data,wanted);
+  return {data:firedData(data,round?.key,live),round:round?.key??""};
+}
+
+// `round`: the firer's choice of round, for a feed with a round selector.
+export function consumeAmmunition(data,{round=""}={}) {
   const selected=ammunitionSupply(data);
   if(!selected.ammunition.value)throw new Error(data.disposable?"Replace the spent launcher before firing again.":"All magazines are empty.");
+  // A feed that lists its rounds loses the one fired; other feeds keep their records untouched.
+  // Once only the weapon's own kind is left, the list is empty.
+  const taken=nextRound(data,selected,round),own=taken?withoutRound(data,selected,taken.index):null;
   return {
     ammunition:{...data.ammunition,value:data.ammunition.value-(selected.id===""?1:0)},
-    magazines:(data.magazines??[]).map(feed=>({...feed,ammunition:{...feed.ammunition,value:feed.ammunition.value-(feed.id===selected.id?1:0)}})),
-    selectedMagazine:selected.id
+    magazines:(data.magazines??[]).map(feed=>({...feed,ammunition:{...feed.ammunition,value:feed.ammunition.value-(feed.id===selected.id?1:0)},...(own&&feed.id===selected.id?{rounds:own}:{})})),
+    selectedMagazine:selected.id,
+    ...(own&&selected.id===""?{rounds:own}:{})
   };
 }
 

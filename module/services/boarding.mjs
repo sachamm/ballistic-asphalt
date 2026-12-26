@@ -8,6 +8,9 @@ import {vehicleFamily} from "../rules/vehicles.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
 import {motiveSupply} from "../rules/gasoline.mjs";
 import {counterCorners,overlaps} from "../rules/geometry.mjs";
+import {cycleDown,pickUpRefusal,FALLEN_REASON,PICK_UP_PHASES} from "../rules/fallen-cycle.mjs";
+import {wheelsDisabled} from "../rules/movement-readiness.mjs";
+import {carryingObstacle} from "../rules/obstacle-carrying.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {gmNotice,failureText,privately as written} from "./gm-notice.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
@@ -205,19 +208,51 @@ function driverChangeEnded(vehicle,operation,state) {
   if((driver?.id??"")!==operation.driver)return "the driver's seat changed";
   return stillAboard(driver,vehicle,state)&&controlsAvailable(driver.system)?"the driver can drive again":"";
 }
+// Puts someone aboard out on a checked square beside the vehicle.
+async function putOut(occupant,vehicle,token,square,state,helpers) {
+  const seated=seatedSnapshot(occupant),placed=await placeLandingCounter(occupant,token,square,helpers),reports=[];
+  try{await commitOnFoot(occupant,state);}
+  catch(error){if(occupant.system.onFoot!==true)throw await rolledBack(placed.undo,error,occupant,seated);reports.push(`review ${occupant.name}'s partly saved on-foot state (${error.message})`);}
+  reports.push(await completeExit(occupant,vehicle,placed.foot,state,helpers));
+  return reports;
+}
+const pickUpRefused=vehicle=>pickUpRefusal({family:vehicleFamily(vehicle.system.design.body),vehicle:vehicle.system,items:vehicle.items.contents,wheelsOut:wheelsDisabled(vehicle.system,vehicle.items.contents)});
+// Why a pick-up under way no longer applies, or "". Checked at every phase.
+function pickUpEnded(person,vehicle,operation) {
+  if(cycleDown(vehicle.system.turnState)&&vehicle.system.turnState.fallenCycle.id!==operation.fall)return "the cycle has fallen again";
+  return pickUpRefused(vehicle)??(controlsAvailable(person.system)?"":"this character can't act");
+}
+// The cycle comes up (Classic p. 45): anyone still lying on it is moved off first, then one write stands it up and
+// restarts it, and the person's record is cleared last. A repeat finds it upright and only clears the record.
+async function finishPickUp(person,vehicle,token,operation,state,helpers) {
+  const reports=[],other=operation.side==="left"?"right":"left";
+  for(const rider of helpers.occupants(vehicle,state)) {
+    let square;try{square=await destination(rider,token,{side:other},helpers);}catch{square=await destination(rider,token,{side:operation.side},helpers);}
+    reports.push(...await putOut(rider,vehicle,token,square,state,helpers));
+  }
+  const running=installedWorking(vehicle.items.contents,"plant")&&motiveSupply(vehicle.system,vehicle.items.contents)>0;
+  await confirmedUpdate(vehicle,{"system.turnState.fallenCycle":null,"system.ignition.running":running,"system.ignition.operation":replace({})},document=>document.system.turnState?.fallenCycle==null&&document.system.ignition?.running===running,"The upright cycle");
+  await written("The finished pick-up record could not be confirmed cleared",()=>person.update({"system.boarding":replace({})}));
+  return [`${person.name}: has picked up ${vehicle.name}${running?" and restarted it":", but it has no fuel to start"}`,...reports].join("; ");
+}
+// Letting go early: the cycle stays down and the time is lost.
+export async function stopPickUp(person,payload,state,user) {
+  if(person?.type!=="driver"||!person.testUserPermission(user,"OWNER"))throw new Error("Own this character to stop picking up a cycle.");
+  if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase to stop picking up a cycle.");
+  if(person.system.boarding?.action!=="pickUpCycle")throw new Error("This character isn't picking up a cycle.");
+  await confirmedUpdate(person,{"system.boarding":replace({})},document=>!document.system.boarding?.encounter,"The stopped pick-up");
+  return `${person.name}: stops picking up the cycle; it stays down.`;
+}
 // The change itself: the old driver out beside the vehicle, then the seats and the finished record. A failure between
 // the two leaves the driver outside and the seat free, so the change can be started again.
 async function finishDriverChange(person,vehicle,token,operation,state,helpers) {
   const driver=assignedDriver(vehicle),reports=[];
   if(stillAboard(driver,vehicle,state)) {
-    const seated=seatedSnapshot(driver),point=operation.point??await destination(driver,token,{side:operation.side},helpers);
+    const point=operation.point??await destination(driver,token,{side:operation.side},helpers);
     // The square may have been taken since: any free one on that side will do.
     let square;try{square=await destination(driver,token,{side:operation.side,exitX:point.x,exitY:point.y},helpers,{stored:true});}
     catch{square=await destination(driver,token,{side:operation.side},helpers);}
-    const placed=await placeLandingCounter(driver,token,square,helpers);
-    try{await commitOnFoot(driver,state);}
-    catch(error){if(driver.system.onFoot!==true)throw await rolledBack(placed.undo,error,driver,seated);reports.push(`review ${driver.name}'s partly saved on-foot state (${error.message})`);}
-    reports.push(await completeExit(driver,vehicle,placed.foot,state,helpers));
+    reports.push(...await putOut(driver,vehicle,token,square,state,helpers));
   }
   const seat=seatFor(vehicle,person);
   if(seat?.system.seatHarness)await confirmedUpdate(seat,{"system.seatHarness":false},document=>document.system.seatHarness===false,"The seat harness release");
@@ -233,7 +268,10 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
   const token=await fromUuid(payload.targetUuid),vehicle=token?.actor;
   if(token?.documentName!=="Token"||vehicle?.type!=="vehicle"||!vehicle.testUserPermission(user,"OWNER")||!token.testUserPermission(user,"OWNER")||!state.participants.includes(vehicle.uuid))throw new Error("Target an owned vehicle in this encounter.");
   if(person.system.seatedVehicle&&person.system.seatedVehicle!==vehicle.uuid)throw new Error("This person occupies a different vehicle.");
-  crewMember(vehicle,person);available(person,state,{firingAction:!["startVehicle","stopVehicle"].includes(action)});readyVehicle(vehicle);
+  // Anyone beside a fallen cycle can pick it up, crew or not.
+  if(action!=="pickUpCycle")crewMember(vehicle,person);
+  available(person,state,{firingAction:!["startVehicle","stopVehicle"].includes(action)});readyVehicle(vehicle);
+  if(["board","changeDriver","startVehicle"].includes(action)&&cycleDown(vehicle.system.turnState))throw new Error(FALLEN_REASON);
   const side=choice(payload.side,["left","right"],"door side"),outside=isOutside(person,state),cycle=vehicleFamily(vehicle.system.design.body)==="cycle",seat=seatFor(vehicle,person);
   let foot;
   if(outside)foot=checkBeside(person,token,side,helpers,state);
@@ -266,6 +304,19 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
     if(!cycle&&!vehicle.system.doors?.[side])throw new Error("Open the door before leaving.");
     const point=await destination(person,token,payload,helpers);
     await person.update({"system.boarding":replace({...base,action,point,at:phaseStamp(state)+boardingDuration("exit",{seat:Boolean(seat),harness:seat?.system.seatHarness===true})})});
+  } else if(action==="pickUpCycle") {
+    const refusal=pickUpRefused(vehicle);if(refusal)throw new Error(refusal);
+    if(!outside)throw new Error("Get off the cycle before picking it up.");
+    if(!controlsAvailable(person.system))throw new Error("This character cannot act.");
+    if(carryingObstacle(person.system))throw new Error("Put the obstacle down before picking up a cycle.");
+    const riders=helpers.occupants(vehicle,state),able=riders.find(rider=>consciousSystem(rider.system));
+    if(able)throw new Error(`${able.name} is still on the cycle and must get off it first.`);
+    // Registered now: they are moved off it when it comes up.
+    for(const rider of riders)if(!state.participants.includes(rider.uuid)) {
+      await confirmedUpdate(rider,{"system.onFoot":false,"system.seatedVehicle":vehicle.uuid},document=>document.system.onFoot===false&&document.system.seatedVehicle===vehicle.uuid,"The rider's seated state");
+      await helpers.saveEncounter({...state,participants:[...state.participants,rider.uuid]});state.participants.push(rider.uuid);
+    }
+    await person.update({"system.boarding":replace({...base,action,outside,fall:vehicle.system.turnState.fallenCycle.id,at:phaseStamp(state)+PICK_UP_PHASES})});
   } else if(action==="changeDriver") {
     if(outside)throw new Error("Board the vehicle first.");
     const driver=assignedDriver(vehicle),aboard=stillAboard(driver,vehicle,state);
@@ -283,7 +334,7 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
   if(!state.participants.includes(person.uuid))state.participants.push(person.uuid);
   await person.update({...(outside?{}:{"system.onFoot":false,"system.seatedVehicle":vehicle.uuid}),"system.pedestrian.pace":"stationary","system.pedestrian.encounter":state.id,"system.pedestrian.phase":pedestrianPhase(state),"system.pedestrian.stamp":phaseStamp(state),"system.lastFired":`${state.id}:${state.turn}`});
   await helpers.saveEncounter(state);
-  return `${person.name}: ${action==="door"?(payload.open?"opening":"closing")+" door":action==="board"?"entering seat":action==="changeDriver"?"taking the driver's seat":"leaving seat"}; ${person.system.boarding.at-phaseStamp(state)} phases.`;
+  return `${person.name}: ${action==="door"?(payload.open?"opening":"closing")+" door":action==="board"?"entering seat":action==="changeDriver"?"taking the driver's seat":action==="pickUpCycle"?`picking up ${vehicle.name}`:"leaving seat"}; ${person.system.boarding.at-phaseStamp(state)} phases.`;
 }
 
 // Classic p. 45: any occupant may jump from a moving vehicle at once. The jumper
@@ -312,6 +363,9 @@ export async function jumpFromVehicle(person,payload,state,user,helpers) {
     // Persist a copy first so a failed save does not leave the person registered in memory.
     await helpers.saveEncounter({...state,participants:[...state.participants,person.uuid]});state.participants.push(person.uuid);
   }
+  // A cycle nobody able is left on falls over once it stops. Saved before the jump: if the jump then fails, the rider
+  // still aboard clears it when the cycle next stops.
+  if(vehicleFamily(vehicle.system.design.body)==="cycle")await confirmedUpdate(vehicle,{"system.turnState.riderJumped":true},document=>document.system.turnState?.riderJumped===true,"The riderless cycle");
   const seated=seatedSnapshot(person,{lastFired:true}),{foot,undo}=await placeLandingCounter(person,token,point,helpers);
   const turnKey=`${state.id}:${state.turn}`;
   try{await commitOnFoot(person,state,{"system.lastFired":turnKey},document=>document.system.lastFired===turnKey);}
@@ -339,10 +393,11 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
   let invalid=!vehicle||vehicle.system.destroyed||vehicle.system.speed!==0||!consciousSystem(person.system);
   if(!invalid&&operation.outside)try{checkBeside(person,token,operation.side,helpers,state);}catch{invalid=true;}
   if(invalid){await person.update({"system.boarding":replace({})});return `${person.name}: boarding action cancelled; person or vehicle unavailable`;}
-  const ended=operation.action==="changeDriver"?driverChangeEnded(vehicle,operation,state):"";
+  const ended=operation.action==="changeDriver"?driverChangeEnded(vehicle,operation,state):operation.action==="pickUpCycle"?pickUpEnded(person,vehicle,operation):"";
   if(ended){await person.update({"system.boarding":replace({})});return `${person.name}: boarding action cancelled (${ended})`;}
   if(operation.at>phaseStamp(state))return "";
   try {
+    if(operation.action==="pickUpCycle")return await finishPickUp(person,vehicle,token,operation,state,helpers);
     crewMember(vehicle,person);
     if(operation.action==="changeDriver")return await finishDriverChange(person,vehicle,token,operation,state,helpers);
     if(operation.action==="door")await written("The door change could not be confirmed saved",()=>vehicle.update({[`system.doors.${operation.side}`]:operation.open}));

@@ -4,6 +4,7 @@ import {characterSkill} from "./characters.mjs";
 import {finite} from "./validation.mjs";
 import {sidecarArc} from "./cycles-trikes.mjs";
 import {BUS_LENGTHS,OVERSIZED_WHEELS} from "./oversized.mjs";
+import {isLongBody,longCounterArcs,longCounterOffset} from "./armor-locations.mjs";
 
 // Racing bodies (Compendium 1990 p. 75): the handling class their fixed racing suspension gives, and how many
 // people they seat besides the driver. The funny car and the dragster are not here: their own rules are not built.
@@ -25,6 +26,9 @@ export function drivingAbility(design,person) {
 }
 export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide="right"}={}) {
   if(onSidecar)return sidecarArc(source,target,mount,sidecarSide);
+  // A weapon on a long vehicle fires through the arc of the place it is mounted on (Compendium 1990 pp. 59, 64):
+  // the front, the rear, or the front or back half of a side.
+  if(isLongBody(body)&&mount!=="turret"){const size=counterSize(body);return longCounterArcs(longCounterOffset(source,target),{length:size.height,width:size.width}).includes(mount);}
   const family=vehicleFamily(body);
   if(family==="cycle"&&!["front","rear"].includes(mount))return false;
   return inArc(source,target,mount)||(family==="trike"&&["left","right"].includes(mount)&&inArc(source,target,"front"));

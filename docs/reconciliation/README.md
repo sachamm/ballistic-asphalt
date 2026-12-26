@@ -69,7 +69,8 @@ In this order, because each step unlocks more entries than the next. Page refere
    weapons are sold with the rounds that book gives them. Loads for the
    droppers are entered with their rules: explosive spikes, dummy, beacon, wide-trigger, flat-charge and napalm mines, and
    high-temperature fuel for the igniting oil dispenser, and glow paint for the paint dispenser. The others each
-   need a rule ([list](../rules-sources.md)). Mixed loads and free choice of round (p. 84) follow from it.
+   need a rule ([list](../rules-sources.md)). Mixed loads and the choice of round (p. 84) are built for vehicle weapons: a magazine lists its rounds from the top
+   down, and a round selector (the page's rotary magazine) lets the firer pick.
 4. **Larger and longer counters:** the heavy-duty smoke, paint, oil and igniting oil dispensers are entered with
    their 2 by 1 inch counter, the two ice dispensers with their ice patch, and the gas streamer with its three loads (p. 79). Seven
    one-shot dischargers are entered with their per-facing limit and their loss when the facing is hit (p. 85).

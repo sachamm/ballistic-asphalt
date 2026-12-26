@@ -72,7 +72,10 @@ export function zoneContact(path,length,width,zone,padding=0) {
 }
 // `solid`, `plasticCore`: the tires of the vehicle that touched the field.
 // `fused`: mines with an armed proximity fuse (p. 81) go off at any touch, and on 1 to 4 from a quarter inch away.
-export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,plasticCore=false,load="",fused=false}={}) {
+// `truck`: the tires are truck tires. Solid and plastic-core truck tires take nothing from spikes (Compendium 1990
+// p. 61), explosive spikes included.
+export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,plasticCore=false,load="",fused=false,truck=false}={}) {
+  if(truck&&kind==="spikes"&&(solid||plasticCore))return {...zoneEffect(kind,{roll,adjacent,solid,plasticCore,load,fused}),tireDamage:"0",tireHalf:false};
   choice(kind,ZONE_KINDS,"road zone");die(roll);
   const triggered=fused&&["mine","improvedMine"].includes(kind)?!adjacent||roll<=4:roll<=(adjacent?2:4),loaded=fieldLoad(kind,load);
   // Explosive spikes go off under the vehicle that sets them off and are then gone; no burst (p. 80).

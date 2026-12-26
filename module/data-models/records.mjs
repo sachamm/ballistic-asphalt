@@ -187,7 +187,10 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       ...equipmentFields(), damage: new StringField({initial: "1d6"}), ammunition: resource(),
       vehicleEffect:new StringField({initial:"none",choices:["none","half","full"]}),doubleBarrel:flag(),
       personalBeam:flag(),powerPerShot:count(),personalPower:resource(),
-      magazines:new ArrayField(new SchemaField({id:text(),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false}))})),
+      magazines:new ArrayField(new SchemaField({id:text(),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false})),
+        // Mixed loads (Compendium 1990 p. 84): the rounds from the top down, by catalogue key, and the feed's round selector.
+        rounds:new ArrayField(new StringField({blank:false})),roundSelector:flag()})),
+      rounds:new ArrayField(new StringField({blank:false})),roundSelector:flag(),
       selectedMagazine:text(),magazineSwitch:flag(),disposable:flag(),
       magazineOrder:new ArrayField(new StringField({blank:true})),
       grenadeRounds:new ArrayField(new StringField({blank:false})),
