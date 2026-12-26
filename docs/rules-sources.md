@@ -1293,7 +1293,7 @@ Interpretations for confirmation:
 - **Not automated.** A stationary vehicle is refused, since there is no
   collision speed. A front ramplate impact is refused, because p. 57 defines
   ramplate damage only against another vehicle. Building and wall double breaches
-  (p. 22 note, p. 36), the optional concussion rule and the fishtail direction
+  (p. 22 note, p. 36) and the fishtail direction
   stay with the GM, as they do for vehicle collisions.
 
 ### Ditch falls, December 21, 2026 (Issue #13, slice b)
@@ -7823,6 +7823,52 @@ character sheet with the doors and seats.
   driver's reflex bonus is lost.
 
 Tests: `tests/change-driver.test.mjs`.
+
+## Concussion from rams (optional, Classic pp. 21-22)
+
+*Sacha's ruling, 2026-12-25:* a world setting, "Concussion from rams (optional
+rule)", off by default.
+
+When it is on, everyone in a vehicle that collides rolls two dice against a tenth
+of its speed change, rounded up. A lower roll stuns them for as many phases as they
+missed by, and at least to the end of the turn. A harnessed safety seat, impact
+armor and a roll cage each add 1. If the driver is stunned, the collision's
+control hazard is D2 harder.
+- *T-bone:* both vehicles use the ramming vehicle's speed change.
+- *Sideswipe:* speeds don't change, so nobody rolls.
+- *Fixed objects, ditch falls, rubble and crash barriers* count too (p. 22).
+
+*Our readings:* the phase of the collision counts as the first one stunned. A
+harness must be fastened, as for the seat's damage protection. A cycle's roll cage
+doesn't cover the sidecar. The D2 applies only if the driver could act before the
+collision, and it covers whoever is at the controls. A target of 2 or less can't be
+missed, so it isn't rolled.
+
+*Not covered:* hitting a pedestrian, falls and vaults, and collisions the GM
+resolves by hand. The collision preview shows the hazard before any D2.
+
+The dice are rolled with the collision's damage, before anything is saved. The stuns
+are part of the recorded collision, so a repeat can't apply them twice.
+
+Pure rules: `module/rules/ram-concussion.mjs`. Service:
+`module/services/ram-concussion.mjs`. Tests: `tests/ram-concussion.test.mjs`.
+
+## Rulings on #37's Classic questions, 2026-12-25
+
+Sacha accepted every recommendation, so these stay as built:
+- *Missed shots (p. 37):* a second miss goes no further, and automatic fire
+  doesn't carry on.
+- *Weather at night (p. 27):* only the worse penalty counts.
+- *"Bad road" (p. 28):* only oil and gravel give the -1 to hit.
+- *Component fires (p. 30):* one fire roll a turn; mines and grenades don't count
+  as enemy fire.
+- *Explosions (p. 31):* one die for each victim; walls protect, other vehicles don't.
+- *Lost drivers (p. 30):* no extra difficulty on the crash, no roll to take over, and
+  no +D2 for a sidecar passenger who steers.
+- *Spin recovery (p. 18):* one try in each phase the vehicle moves. Breaking off the
+  T-stop that can follow is left to the GM.
+- *Power drain above top speed (p. 50):* not built until something can take a vehicle
+  past its top speed.
 
 ## Charge for trips and recharges (Classic p. 50)
 
