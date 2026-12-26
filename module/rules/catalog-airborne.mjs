@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The saved record of a jump flown under the optional rule set from Uncle Albert's Catalog From Hell (1992),
+// The saved record of a jump or a fall under the optional rule set from Uncle Albert's Catalog From Hell (1992),
 // pp. 150-154 (#37). The numbers come from module/rules/catalog-flight.mjs; this file says what a flight keeps, when
 // it comes down and how high it is meanwhile. Pure: nothing here reads a document.
 // A Catalog jump is timed by phases, not by distance. The phase it leaves the ramp in is its first: it finishes that
@@ -35,19 +35,35 @@ export function catalogTakeoff({speed,angle,at,drop=0}) {
   return {kind:"jump",rules:CATALOG_FLIGHT,angle,launchSpeed,speed:launch.speed,climb:launch.climb,drop,phases:descent.phase,downward:descent.downward,takeoff:{turn:at.turn,phase:at.phase},expectedLanding:turnPhase(start+descent.phase-1)};
 }
 
-/** Admits a saved Catalog flight. One whose numbers do not follow from its ramp, speed and drop is refused. */
+/**
+ * A new fall (pp. 150-151): the vehicle leaves its support at `speed` mph in the phase `at`, `height` inches above
+ * the ground it will come down on. It is a flight with no climb, level when it starts: it finishes that phase's
+ * movement, then drops. A vehicle with no speed falls too, straight down. `edges` are the ids of the edge Walls it
+ * went over, if any.
+ */
+export function catalogFall({speed,at,height,edges}) {
+  const launchSpeed=Math.abs(finite(speed,"Speed",{min:-300,max:300}));
+  if(!(finite(height,"Fall height",{min:0,max:MAX_JUMP_DROP})>0))throw new Error(`A fall needs a height of more than 0 inches, up to ${MAX_JUMP_DROP}.`);
+  if(edges!=null&&(!Array.isArray(edges)||!edges.length||!edges.every(edge=>typeof edge==="string"&&edge)))throw new TypeError("Fall edges");
+  const descent=descentTo({climb:0,surface:-height}),start=phaseStamp(at);
+  return {kind:"fall",rules:CATALOG_FLIGHT,angle:0,launchSpeed,speed:launchSpeed,climb:0,drop:height,phases:descent.phase,downward:descent.downward,takeoff:{turn:at.turn,phase:at.phase},expectedLanding:turnPhase(start+descent.phase-1),...(edges!=null?{edges:[...edges]}:{})};
+}
+
+/** Admits a saved Catalog flight or fall. One whose numbers do not follow from its ramp, speed and drop is refused. */
 export function readCatalogFlight(value) {
   const invalid=()=>new Error("The saved flight record is unsupported; review this vehicle's turn state before continuing.");
   let expected;
-  try{expected=catalogTakeoff({speed:value.launchSpeed,angle:value.angle,at:value.takeoff??{},drop:value.drop});}
+  try{expected=value.kind==="fall"?catalogFall({speed:value.launchSpeed,at:value.takeoff??{},height:value.drop,edges:value.edges}):catalogTakeoff({speed:value.launchSpeed,angle:value.angle,at:value.takeoff??{},drop:value.drop});}
   catch{throw invalid();}
   const {id,counter,...core}=value;
   if(id!==undefined&&(typeof id!=="string"||!id))throw invalid();
   if(counter!==undefined&&(typeof counter!=="string"||!counter))throw invalid();
-  if(JSON.stringify(expected)!==JSON.stringify({kind:core.kind,rules:core.rules,angle:core.angle,launchSpeed:core.launchSpeed,speed:core.speed,climb:core.climb,drop:core.drop,phases:core.phases,downward:core.downward,takeoff:core.takeoff,expectedLanding:core.expectedLanding})||Object.keys(core).length!==Object.keys(expected).length)throw invalid();
+  if(JSON.stringify(expected)!==JSON.stringify(Object.fromEntries(Object.keys(expected).map(key=>[key,core[key]])))||Object.keys(core).length!==Object.keys(expected).length)throw invalid();
   return value;
 }
 export const isCatalogFlight=record=>record?.rules===CATALOG_FLIGHT;
+/** Whether a saved flight is a fall under these rules: one that left an edge or its support, not a ramp. */
+export const isCatalogFall=record=>isCatalogFlight(record)&&record.kind==="fall";
 
 /** The phase stamp of the phase the flight comes down in. */
 export const catalogLandingStamp=record=>phaseStamp(record.takeoff)+record.phases-1;
@@ -81,7 +97,7 @@ export function catalogApex(record) {
 /** One move in flight: straight only, and none once the landing phase is over. Returns the record unchanged. */
 export function catalogMove(record,{kind},stamp) {
   if(kind!=="straight")throw new Error("An airborne vehicle cannot maneuver; it continues straight until it lands.");
-  if(catalogFlightOver(record,stamp))throw new Error("The jump has come down; the GM must resolve the landing before this vehicle moves again.");
+  if(catalogFlightOver(record,stamp))throw new Error(`The ${record.kind==="fall"?"fall":"jump"} has come down; the GM must resolve the landing before this vehicle moves again.`);
   return record;
 }
 

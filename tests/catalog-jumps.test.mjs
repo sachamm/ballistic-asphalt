@@ -127,8 +127,8 @@ test("the switch is off by default, listed only while the book is allowed, and n
   const registered=[];game.settings.register=(scope,key,data)=>registered.push({scope,key,...data});
   registerCatalogJumps(()=>{});rules({allowed:true,on:false});registerCatalogJumps(()=>{});
   assert.deepEqual(registered.map(entry=>[entry.key,entry.scope,entry.config,entry.type,entry.default]),[["catalogJumps","world",false,Boolean,false],["catalogJumps","world",true,Boolean,false]]);
-  assert.match(registered[0].name,/Jumps from Catalog from Hell \(1992\) \(optional rule\)/);
-  assert.match(registered[0].hint,/pp\. 150-154.*A jump already in the air finishes under the rules it took off with\. Falls and drops over an edge use Classic's fall table either way\./);
+  assert.match(registered[0].name,/Jumps and falls from Catalog from Hell \(1992\) \(optional rule\)/);
+  assert.match(registered[0].hint,/pp\. 150-154.*more than half its wheel positions are off.*A jump or fall already under way finishes under the rules it began with\./);
   assert.equal(jumpRules(),"classic");
   resetGameplay();rules({allowed:false,on:true});assert.equal(jumpRules(),"classic");
   resetGameplay();rules();assert.equal(jumpRules(),CATALOG);
@@ -174,7 +174,7 @@ test("a Catalog jump in play: the ramp takes speed, it flies by phases, and the 
   assert.deepEqual(saved.pending.map(({tire,amount,cause,fall,controlAmount})=>({tire,amount,cause,fall,controlAmount})),[{tire:1,amount:1,cause:"fall",fall:"duel",controlAmount:0},{tire:2,amount:2,cause:"fall",fall:"duel",controlAmount:0}]);
   assert.equal(vehicleRecord.system.turnState.airborne,null);assert.equal(vehicleRecord.system.handling,-1);assert.equal(vehicleRecord.system.speed,50);
   // It has landed: nothing is left to resolve, and it drives on.
-  await assert.rejects(command("jumpLanding",vehicleRecord,{flight:"duel"}),/record the takeoff first/);
+  await assert.rejects(command("jumpLanding",vehicleRecord,{flight:"duel"}),/record the takeoff or the fall first/);
 });
 
 test("a landing that was rolled but not finished is finished from what was saved: nothing is rolled or queued twice",async()=>{
@@ -214,7 +214,7 @@ test("a jump keeps the rules it took off under when the GM changes the setting i
 test("with the rule set on, a landing needs a recorded takeoff, and the takeoff reads its ramp and its drop",async()=>{
   rules();
   const {vehicleRecord}=await car();
-  await assert.rejects(command("jumpLanding",vehicleRecord,{angle:30,slope:"level"}),/With the Catalog from Hell \(1992\) jump rules on, a landing is worked out from its flight: record the takeoff first/);
+  await assert.rejects(command("jumpLanding",vehicleRecord,{angle:30,slope:"level"}),/With the Catalog from Hell \(1992\) jump rules on, a landing is worked out from its flight: record the takeoff or the fall first/);
   await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:20}),/20 degrees is none of them/);
   await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:30,drop:"-3"}),/face of that ground/);
   await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:30,drop:"far"}),/Landing ground below the takeoff/);
