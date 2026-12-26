@@ -1398,7 +1398,7 @@ put where it met the object and the collision is resolved at once by the same ru
 A player's own move resolves it; no GM is needed. The GM's control stays for corrections. Tests:
 `tests/obstacle-crash.test.mjs`.
 
-**Our readings, for Sacha to confirm or change** (P1 to P8).
+**Our readings** (P1 to P8). Decided as written under Sacha's standing instruction of 2026-12-25 (build the recommendation for open details; raise only what is major).
 - P1. *The face met is the nearest one, and of faces as near as each other the one the vehicle is driving at.*
   Where two such faces meet, as at a corner, the one squarer to its travel counts.
 - P2. *Exactly 45 degrees is head-on.*
@@ -1428,7 +1428,39 @@ A player's own move resolves it; no GM is needed. The GM's control stays for cor
   begun, and a controlled skid is not carried on: the crash ended the move.
 - The crash's control roll uses the way the vehicle was travelling and the surface where it met the object. The
   scene's edges are checked only along the ground the vehicle actually covered.
-- A vehicle in the air is not covered yet: see "Hitting things while falling or jumping".
+- A vehicle in the air is covered by the next section.
+- Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
+
+### The same in the air: falling, jumping and vaulting into a fixed object, December 25, 2026 (Issue #22)
+
+Sacha's instruction was to get fixed objects working on the ground first and then apply the same to vehicles in the
+air. A vehicle that is falling, jumping or vaulting meets a fixed object when its counter reaches the outline while
+its height is between the object's saved bottom and top (see "Hitting things while falling or jumping"). When that
+happens the game now resolves the crash exactly as on the ground: the counter is placed where it first touches, the
+45 degree rule picks head-on or scrape, and the ordinary fixed-object collision is applied. What happens to the
+flight afterwards is unchanged (Sacha's ruling of 2026-12-25 on hits in the air): a fall lands when and as it would
+have, a jump covers ground in proportion to the speed left, and a stopped vehicle comes straight down where it is.
+
+**Our readings** (A1 to A5). Decided as written under Sacha's standing instruction of 2026-12-25 (build the recommendation for open details; raise only what is major).
+- A1. *A scrape in the air slides as on the ground*: a falling or jumping vehicle under control that scrapes a face
+  that holds is turned along it and covers the rest of that move beside it. What the slide meets is judged by the
+  vehicle's height as the fall or jump goes on.
+- A2. *A vehicle already tumbling out of control (a vault, a roll, or any crash result or special maneuver stage
+  carried through the air) is not turned along a face.* Its crash is resolved and its move ends at the object.
+- A3. *The impact uses the vehicle's speed over the ground*, as for any hit in the air; the height of the hit adds
+  nothing.
+- A4. *An object with no saved height is still the GM's to decide*, as before: the game cannot tell whether it is
+  hit.
+- A5. *A vehicle that comes down inside an object's outline* (it was passing over a low wall when it dropped to the
+  wall's height) is judged against the outline's nearest face, like any other contact.
+
+**Limits.**
+- Flights with no known height (a jump or vault saved before its arc was kept) still only name what they cross.
+- Coming straight down onto an object at the landing is reported at the landing, as before.
+- Sacha's instruction of 2026-12-25 is to prefer what the game can work out over leaving it to the GM. Two ground
+  cases still go to the GM and are to be automated next: a slide another vehicle or the object's own outline
+  blocks, and an obstacle reached after control was lost in the maneuver itself.
+- The rest of a vault after a hit is the GM's to decide, as before.
 - Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
 ### Collisions with a long counter, and running small vehicles over, December 25, 2026 (Issue #22)
@@ -1457,7 +1489,7 @@ when a die will decide. Tests: `tests/long-counter-collisions.test.mjs`.
 
 No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
 
-**Our readings, for Sacha to confirm or change** (L1 to L12).
+**Our readings** (L1 to L12). Decided as written under Sacha's standing instruction of 2026-12-25 (build the recommendation for open details; raise only what is major).
 - L1. *The half of a long side that is struck is the one the point of contact lies on.* The pages give the ten
   places and send collisions to the car rules; they do not say which half a collision strikes.
 - L2. *Contact exactly at the middle of the side counts as the front half.* The GM may name the other.
@@ -1659,8 +1691,8 @@ out the collision, and the fixed-obstacle collision command resolves it:
   the same way for ditch walls. It is not a ruling by Sacha on barriers.
 - The control hazard is the usual one for the collision: one level per 10 mph
   of speed lost in a Head-On, or per 10 mph of Swipe-Speed, at least D1.
-- A move that reaches a barrier stops there for the collision tools, as at a
-  fixed obstacle. Continued contact is not a new collision.
+- A move that reaches a barrier is resolved by the game, as at a fixed obstacle
+  (see "A move that drives into a fixed object"). Continued contact is not a new collision.
 - Grenade blasts leave a crash barrier alone (it has no DP).
 - The same collision command resolves a plain fixed obstacle (needs its DM,
   loses DP), an arena wall (#290: keeps its DP, reports a breach) and a crash
@@ -2042,9 +2074,10 @@ replaces the earlier rule that a vehicle in the air passes over everything.
   control. A vehicle on the ground passes under a falling or jumping one
   until that one is down to its height. Landing on a vehicle is reported for the GM to
   resolve the same way.
-- A wall, obstacle or rubble at its height is reported, and the GM places the
-  counter at contact and uses the collision tools. Whatever lies beyond it on
-  that move is reported and not applied.
+- A fixed obstacle at its height is resolved by the game since Issue #22 (see
+  "The same in the air"). Where the game cannot, it is reported, and the GM places the
+  counter at contact and uses the collision tools; whatever lies beyond it on
+  that move is then reported and not applied.
 - What the path clears is not hit.
 - Driving over an edge Wall divides that move: up to the drop it is on the
   ground, and from there it is falling from the edge's height.
@@ -7796,7 +7829,8 @@ people inside a car. How it is built:
 - Everyone aboard means the crew and the attached-sidecar passenger seated in
   that vehicle, as for the other grenades that go off inside.
 - The gas stays in the vehicle for the cloud's one minute. This follows from
-  "in the cloud"; Sacha was not asked about the time separately. The first
+  "in the cloud". Decided December 25, 2026, under Sacha's standing instruction
+  to follow our recommendation on edge cases. The first
   roll is at the end of the phase it goes off in, then one each turn, under
   the same table and once-a-turn list as a cloud outside. Someone who gets out
   stops rolling, and someone who gets in starts.
@@ -12853,7 +12887,8 @@ let either go first.
   other move did.
 - *Ties.* The page gives no tie-break. **Sacha's ruling: roll again until one wins.** The game does it as the fight
   starts, for every tie, so nobody stops to roll later. Each tied driver makes the whole reflex roll again, skill
-  included; those still level roll once more. The start report shows the rolls. The handling bonus stays that of the
+  included; those still level roll once more. That skill counts again is ours: *decided December 25, 2026, under Sacha's standing instruction
+  to follow our recommendation on edge cases.* The start report shows the rolls. The handling bonus stays that of the
   first roll.
 - *Confirmed by Sacha.* A vehicle has no choice when nobody able is at the controls, or when whoever drives did not
   make this fight's roll (a substitute or a new driver). It waits for one whose driver has the choice, and never holds
@@ -12880,8 +12915,9 @@ angle corrected, D1 for each 15 degrees, so D6 for a full 90.
   Nor can it be done in water when it is over D3 (p. 24).
 - A failed control roll is a failed bend: Crash Table 1 at that difficulty, along the skid, from the next phase the
   vehicle moves. The T-stop's crash modifier is not added, because the stop is over.
-- *Our readings.* The whole angle is corrected at once. A vehicle more than 90 degrees off pays D1 for each 15 degrees
-  beyond too, though a chosen bend stops at 90. Only a T-stop forced by a spinout can be broken off, as the page says it
+- *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:* a vehicle more
+  than 90 degrees off pays D1 for each 15 degrees beyond too, though a chosen bend stops at 90.
+- *Our readings.* The whole angle is corrected at once. Only a T-stop forced by a spinout can be broken off, as the page says it
   there; one the driver chose runs its course.
 - *Fights under way.* A forced T-stop now carries a mark (`fromSpin`). One saved before that has none and finishes as it
   would have. Nothing is migrated.
@@ -13012,7 +13048,7 @@ sweeps, grenades thrown or launched from aboard, and searchlights. The report sh
 - The difficulty is the one the control roll used: road conditions add to it and heavy-duty shock absorbers take from it.
 - Debris, obstacles, curbs, collisions, tire losses, jump landings and a hazard the GM enters all count.
 - Damage from the phase's own fire doesn't: page 25 applies all of a phase's fire together at its end, after the shots.
-- *Our readings, open for Sacha:* two hazards in one phase add up, and a hazard adds to a maneuver, since page 26 makes
+- *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:* two hazards in one phase add up, and a hazard adds to a maneuver, since page 26 makes
   all the modifiers cumulative. As for maneuvers, it counts for everyone firing from the vehicle, not only the driver.
 
 **A cycle's rider as a target (p. 27): -3, from the side only.** The attack forms for vehicle, hand and tripod weapons
@@ -13021,7 +13057,7 @@ counts too, as in the page's own example of a cycle's tire.
 - A hit strikes the rider with no roll on the side table (p. 26). What is left over can still reach a sidecar on the
   far side, and the hit is a hazard for the cycle by its damage, as when the table picks the driver.
 - A shot at the rider isn't split with a sidecar on the near side, as one at a tire isn't.
-- *Our readings, open for Sacha:* a rider is a person, so a hand weapon does its full damage even if it can't hurt a
+- *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:* a rider is a person, so a hand weapon does its full damage even if it can't hurt a
   vehicle, and the automatic hit on a parked vehicle at point-blank range doesn't apply. Antipersonnel rounds don't
   double, since that is for people on foot. A trike has no rider to aim at: its driver sits inside.
 - A lamppost (-6) and a building (+10) wait for the buildings work.
@@ -13053,8 +13089,9 @@ weapon's range) is used only when no other is free. A target is refused only whe
   projected spikes land at their set distance from that side.
 - A guided missile starts from the weapon's side. In flight it keeps one line, to the target's middle.
 - Launched grenades start at the launcher's side too. Thrown grenades and searchlights are not weapons on a side and
-  keep the counter's middle, and so does automatic targeting's watch distance (Compendium 1990 p. 87).
-- *Our reading, open for Sacha:* the range ends at the point aimed at, so usually the target's middle. The page does
+  keep the counter's middle, and so does automatic targeting's watch distance (Compendium 1990 p. 87). *Decided December 25, 2026, under Sacha's standing instruction
+  to follow our recommendation on edge cases.*
+- *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:* the range ends at the point aimed at, so usually the target's middle. The page does
   not say which part of the target to measure to.
 
 Nothing saved changes. Rules: `module/rules/line-of-fire.mjs` and `module/rules/shot-conditions.mjs`.
@@ -13073,9 +13110,9 @@ inch away.
 - A natural 2 always misses. It strays by the table's row for a miss by one when its total would have been enough.
 - The oil and paint bag launchers and the mine thrower keep their own printed rule for a miss (Compendium 1990 p. 77):
   nothing is laid.
-- *Our readings, open for Sacha:* the page speaks of ground near an enemy; the system strays every missed ground shot.
+- *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:* the page speaks of ground near an enemy; the system strays every missed ground shot.
   Spikes that would come down off the scene, or with a wall, a vehicle or a person in the way, leave no counter.
-- Burst weapons can't be aimed at the ground yet, so there is nothing of theirs to stray.
+- Burst weapons can't be aimed at the ground yet, so there is nothing of theirs to stray. That is left for after the alpha (issue #574).
 
 Rules: `module/rules/grenades.mjs`. Tests: `tests/ground-scatter.test.mjs`.
 
