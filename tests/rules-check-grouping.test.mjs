@@ -74,11 +74,27 @@ test("the page gives the same totals, group by group", () => {
   assert.match(page, new RegExp(`\\*\\*${totals.counted} counted items\\*\\*`));
 });
 
-test("the proposal stays unapproved, unfrozen and without a percentage", () => {
-  assert.equal(grouping.status, "proposal-awaiting-approval");
-  assert.equal(grouping.approvedBy, null);
-  assert.equal(grouping.totalsFrozen, false);
-  assert.equal(worksheet.denominatorFrozen, false);
-  assert.match(page, /Awaiting Sacha's approval/);
+test("the approved total is frozen at 336 and the page gives no percentage", () => {
+  assert.equal(grouping.status, "approved");
+  assert.equal(grouping.approvedBy, "Sacha");
+  assert.equal(grouping.approvedOn, "2026-12-25");
+  assert.equal(grouping.totalsFrozen, true);
+  assert.equal(grouping.totals.counted, 336);
+  assert.match(page, /Approved by Sacha on 2026-12-25/);
   assert.doesNotMatch(page, /\d\s?%|\bcertif/i);
+});
+
+test("the sample is ten counted items from ten groups with a table, fixed by the commit ID", async () => {
+  const {pickSample} = await import("../scripts/pick-rules-check-sample.mjs");
+  const counted = new Map([...grouping.entries, ...grouping.additions].filter(entry => ["rule", "table"].includes(entry.kind)).map(entry => [entry.id, entry]));
+  for (const seed of ["0".repeat(40), "a".repeat(40), "184ba42".padEnd(40, "0"), "f00d".repeat(10)]) {
+    const picks = pickSample(grouping, seed);
+    assert.equal(picks.length, 10);
+    assert.equal(new Set(picks.map(pick => pick.group)).size, 10);
+    assert(picks.some(pick => pick.kind === "table"));
+    for (const pick of picks) assert.equal(counted.get(pick.id)?.group, pick.group);
+    assert.deepEqual(pickSample(grouping, seed), picks);
+  }
+  assert.notDeepEqual(pickSample(grouping, "0".repeat(40)), pickSample(grouping, "a".repeat(40)));
+  assert.throws(() => pickSample(grouping, "184ba42"), /40-character/);
 });
