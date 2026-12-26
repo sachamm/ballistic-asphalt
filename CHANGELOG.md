@@ -36,6 +36,9 @@
   allow it: $300, five flares at $10. A person fires it for light, which
   lights 20 inches around a point within 15, or at a target as a weak
   shot with a fire modifier.
+- Every flamethrower shot now leaves its smoke cloud: 1 by 1/2 inch, from
+  the firer's edge toward the target, for a minute. This goes for vehicle
+  weapons, automatic fire, area sweeps and tripods.
 - Satellite station (Compendium, 1990, p. 90), for worlds that allow it:
   $700, 150 lb, 2 spaces, 1 damage point. A crew member sets it up in two
   turns. Set up, it is a target of its own at -2, outside the top armor.
