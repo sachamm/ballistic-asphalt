@@ -685,8 +685,7 @@ function recordSheet(Base) {
         }
         if(value!==undefined){if(input.type==="checkbox"){if(input.checked!==Boolean(value))input.checked=value;}else if((input.tagName!=="SELECT"||[...input.options].some(option=>option.value===value))&&input.value!==String(value))input.value=value;}
       }
-      this._detailsState??=new Map();
-      for(const details of this.element.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;if(this._detailsState.has(key))details.open=this._detailsState.get(key);}
+      this._restoreDetails(this.element);
       this._refreshPersonalInjuryKind();
     }
     _refreshPersonalInjuryKind() {
@@ -875,7 +874,16 @@ function recordSheet(Base) {
       if(priorElement.contains(focus)&&Number.isInteger(focus.selectionStart))state.recordSelection={start:focus.selectionStart,end:focus.selectionEnd,direction:focus.selectionDirection,scrollTop:focus.scrollTop,scrollLeft:focus.scrollLeft};
     }
 
+    _restoreDetails(root) {
+      this._detailsState??=new Map();
+      for(const details of root.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;if(this._detailsState.has(key))details.open=this._detailsState.get(key);}
+    }
+
     _syncPartState(partId,newElement,priorElement,state) {
+      // Sections reopen before Foundry puts the scroll position back. Opened
+      // afterwards, each one above the reader's place moves the page down by
+      // its own height on every re-render.
+      this._restoreDetails(newElement);
       super._syncPartState(partId,newElement,priorElement,state);
       this._recordSelection=state.recordSelection?{selector:state.focus,...state.recordSelection}:null;
       this._recordFocus=state.focus?{selector:state.focus,field:state.recordFocusField,expected:newElement.ownerDocument.activeElement}:null;

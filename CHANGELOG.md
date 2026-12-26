@@ -11,6 +11,9 @@
   presses "Let others go first". Ties are left to the table.
 - Crash movement now waits for faster vehicles to move first, like any other
   movement.
+- A sheet no longer creeps down the page when its record changes. With a
+  section opened above the reader's place, every update from another player
+  or the GM moved the page down by that section's height.
 - Beacon mines (Compendium, 1990, p. 80), as Sacha ruled on 2026-12-25: a
   guided rocket drawn off to the mines now bursts there, on people on foot
   within its burst. The mine layer with remote control can be bought holding
@@ -85,7 +88,9 @@
   options, at two and a half times the laser's basic price.
 - The twin laser (Compendium, 1990, p. 78): two dice and six, dropping to one
   die and two on its last point of durability. It is also sold as an infrared
-  and as a pulse laser. It needs the Compendium allowed in the world.
+  and as a pulse laser. It needs the Compendium allowed in the world. With one
+  tube left a shot draws 2 power units instead of 3, in every version, as
+  Sacha ruled on 2026-12-25.
 - Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
   boxes with their own damage points, which a vehicle fire does not burn.
 - Remove the unfinished campaign command modules behind the retired "Campaign
@@ -134,7 +139,9 @@
 - Catalog from Hell weapons can be bought with incendiary rounds (both
   kinetic guns) and squash-head shells (the seven-die recoilless launcher),
   for worlds that allow that catalogue. The Compendium's version of each
-  rule applies, as Sacha ruled on 2026-12-25.
+  rule applies, as Sacha ruled on 2026-12-25. The nine-die rocket can be
+  bought with an incendiary warhead (Catalog from Hell, 1992, p. 32), with
+  the page's fire modifier 6 and burn duration 4.
 - Explosive rounds now take a point of metal armor on each damage die of 5
   or 6, as Sacha ruled on 2026-12-25; before, only a 6 did. Guns already
   bought follow the rule from their next shot, and nothing saved is changed.

@@ -37,7 +37,9 @@ const ROWS={
   lightGunTraining:["lightGun","training",30,"0",850,100,1,2.5],
   heavyGunTraining:["heavyGun","training",30,"0",1500,250,1,5],
   heavyRecoillessTraining:["heavyRecoilless","training",30,"0",9000,1000,1,15],
-  superRocketTraining:["superRocket","training",30,"0",7500,150,0,0]
+  superRocketTraining:["superRocket","training",30,"0",7500,150,0,0],
+  // p. 32: twice the rocket's price, half again its weight, a point a die.
+  superRocketIncendiaryWarhead:["superRocket","incendiaryWarhead",32,"9d6+9",30000,225,0,0]
 };
 const entries=Object.entries(PRESETS).filter(([,preset])=>preset.flags["ballistic-asphalt"].ammunition&&sourceOf(preset).publication===BOOK);
 
@@ -86,8 +88,12 @@ test("the entries need only the catalogue allowed, and the Compendium's own entr
   assert.deepEqual(shown({[BOOK]:true}).sort(),[...keys].sort());
   assert.deepEqual(sourceOf(PRESETS.gunHighDensity),{publication:COMPENDIUM,page:80});
   assert.deepEqual(sourceOf(PRESETS.gunTraining),{publication:COMPENDIUM,page:90});
-  // The nine-die rocket's incendiary warhead is not sold: its fire numbers were not read.
-  assert.equal(PRESETS.superRocketIncendiaryWarhead,undefined);
+  // The nine-die rocket's incendiary warhead (p. 32): fire modifier 6 and burn duration 4 as printed, and the
+  // point a die that fireproof armor does not take.
+  const warhead=PRESETS.superRocketIncendiaryWarhead.system;
+  assert.deepEqual([warhead.fireModifier,warhead.burnDuration,warhead.fireproofLess],[6,4,9]);
+  assert.deepEqual([warhead.burst,warhead.burstRadius,warhead.explosive,warhead.disposable],[true,2,true,true]);
+  assert.deepEqual([PRESETS.rocketIncendiaryWarhead.system.fireModifier,PRESETS.rocketIncendiaryWarhead.system.burnDuration],[4,3],"the Compendium's rockets keep their own numbers");
 });
 
 test("a light gun's high-density round rolls a full die, and its antipersonnel round doubles on a person on foot",async()=>{
