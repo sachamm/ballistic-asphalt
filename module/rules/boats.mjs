@@ -7,6 +7,7 @@ import {normalizeAngle} from "./geometry.mjs";
 import {crashModifier} from "./handling.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {GAS_ENGINES, gasEngine, isCarEngine} from "./gasoline.mjs";
+import {HELICOPTER_PLANTS, HELI_BATTERY_UNITS, isHelicopterPlant} from "./helicopters.mjs";
 import {SLOPE_ARMOR_COST, STREAMLINE_COST, shapedSpaces, streamlinedTopSpeed} from "./body-options.mjs";
 
 const rows = table => Object.freeze(Object.fromEntries(Object.entries(table).map(([key, row]) => [key, Object.freeze(row)])));
@@ -390,6 +391,7 @@ export function boatDesign({
   underwaterTurret = false,
   underwaterTurretPopUp = false,
   underwaterTurretCost = 0,
+  grasshopper = false,
   equipmentKinds = []
 } = {}) {
   choice(body, Object.keys(BOAT_HULLS), "boat hull");
@@ -411,9 +413,10 @@ export function boatDesign({
   const unpowered = plant === null || plant === "" || plant === "none";
   const gas = !unpowered && isCarEngine(plant);
   const electric = !unpowered && isBoatPlant(plant);
+  const heli = !unpowered && grasshopper && isHelicopterPlant(plant);
   if (unpowered) {
     if (!canUseOars || oars === 0) errors.push("An unpowered boat must be a rowboat or dinghy equipped with oars.");
-  } else if (!gas && !electric) {
+  } else if (!gas && !electric && !heli) {
     errors.push(`A boat requires a boat electric plant or a car combustion engine, not ${plant}.`);
   }
   const engine = gas ? gasEngine(plant, engineMods) : null;
@@ -425,7 +428,7 @@ export function boatDesign({
 
   const [plantCost, plantWeight, plantSpaces, plantDP, power] = engine
     ? [engine.cost, engine.weight, engine.spaces, engine.dp, engine.power]
-    : electric ? BOAT_PLANTS[plant] : [0, 0, 0, 0, 0];
+    : electric ? BOAT_PLANTS[plant] : heli ? HELICOPTER_PLANTS[plant] : [0, 0, 0, 0, 0];
 
   const [costFactor, weightFactor] = ARMOR_FACTORS[armorType];
   const slopeCost = sloped ? SLOPE_ARMOR_COST : 1;
@@ -623,7 +626,7 @@ export function boatDesign({
     acceleration: perf.acceleration,
     topSpeed: perf.topSpeed,
     topSpeedFoils,
-    ...(engine ? {mpg: engine.mpg} : electric ? {powerUnits: BOAT_BATTERY_UNITS} : {powerUnits: 0}),
+    ...(engine ? {mpg: engine.mpg} : electric ? {powerUnits: BOAT_BATTERY_UNITS} : heli ? {powerUnits: HELI_BATTERY_UNITS} : {powerUnits: 0}),
     validPlaces,
     errors,
     valid: errors.length === 0

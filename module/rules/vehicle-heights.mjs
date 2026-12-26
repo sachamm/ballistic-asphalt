@@ -22,7 +22,8 @@ const BODY_HEIGHTS=Object.freeze({
   rowboat:LOW_HEIGHT_FT,watercraftLight:LOW_HEIGHT_FT,watercraftMedium:LOW_HEIGHT_FT,watercraftHeavy:LOW_HEIGHT_FT,
   dinghy:MIDDLE_HEIGHT_FT,speedboat:MIDDLE_HEIGHT_FT,cruiser:TALL_HEIGHT_FT,yacht:TRUCK_HEIGHT_FT,
   hoverOneMan:LOW_HEIGHT_FT,hoverSmall:LOW_HEIGHT_FT,hoverStandard:MIDDLE_HEIGHT_FT,hoverLarge:TALL_HEIGHT_FT,
-  hoverSmallCargo:TRUCK_HEIGHT_FT,hoverCargo:TRUCK_HEIGHT_FT
+  hoverSmallCargo:TRUCK_HEIGHT_FT,hoverCargo:TRUCK_HEIGHT_FT,
+  heliOneMan:TALL_HEIGHT_FT,heliSmall:TALL_HEIGHT_FT,heliStandard:TRUCK_HEIGHT_FT,heliTransport:TRUCK_HEIGHT_FT
 });
 /** Whether a body has a height of its own here. Every cycle and trike body does. */
 export const bodyHasHeight=body=>typeof body==="string"&&(Object.hasOwn(BODY_HEIGHTS,body)||body.startsWith("cycle")||body.startsWith("trike"));
