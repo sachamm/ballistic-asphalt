@@ -15256,8 +15256,11 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 - **Plastique (`plastique`, p. 47) and shaped plastique (`shapedPlastique`, p. 47).** $3,000 per brick ($4,500 shaped,
   1.5×), 1 GE carried on foot, 5 lb and 0.1 space (10 bricks/space) as cargo. Inert unless electronically triggered by
   a detonator. Sold only in full bricks (2 Blast Points); `cutPlastique` cuts a full brick into 2 halves (1 BP,
-  0.5 GE each) or 4 quarters (0.5 BP, 0.25 GE each), or a half into 2 quarters, between encounters. Per-quarter-inch
-  wall breaching from Blast Point explosions against buildings (p. 90) is left to GM adjudication.
+  0.5 GE each) or 4 quarters (0.5 BP, 0.25 GE each), or a half into 2 quarters, between encounters. Structural damage
+  and per-quarter-inch wall breaching from Blast Point explosions against fixed obstacles and buildings (p. 90) are
+  left to GM adjudication. Live emplaced charges are reported at encounter end and carried across encounters (paused
+  while an encounter runs on a different scene, resuming with their remaining timer phases when play returns to their
+  scene).
 - **Blast Points scaling (pp. 89–90).** Unshaped blast radius is `2 × BP` inches rounded to the nearest 1/4" (halved
   for shaped plastique). Dice by distance are `ceil(4 × BP / 2^band)` d6, where `band = 0` for `<= 1/4"`, `1` for
   `<= 1/2"`, `2` for `<= 1"`, and `+1` per further doubling of distance (matching the printed p. 89–90 1-BP example:

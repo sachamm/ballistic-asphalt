@@ -425,4 +425,22 @@ test("live emplaced explosives are reported on encounter end and carried over in
   const carried=game.settings.get("ballistic-asphalt","encounter").explosives;
   assert.equal(carried.length,1,"live explosive carried over into new encounter");
   assert.equal(carried[0].detonatesAt,298,"remaining timer phases preserved across encounter restart");
+
+  // Starting an encounter on a different scene preserves Scene A's charge dormant and restores it upon return
+  await command("end");
+  const otherScene={...scene,id:"otherScene",tokens:scene.tokens};
+  canvas.scene=otherScene;
+  await command("start");
+  const dormant=game.settings.get("ballistic-asphalt","encounter").explosives;
+  assert.equal(dormant.length,1,"off-scene explosive preserved rather than dropped");
+  assert.equal(dormant[0].remainingPhases,298);
+  await command("finishPedestrianMove",sapper);
+  await command("next");
+  assert.equal(game.settings.get("ballistic-asphalt","encounter").explosives.length,1,"off-scene explosive does not detonate on another scene");
+  await command("end");
+  canvas.scene=scene;
+  await command("start");
+  const restored=game.settings.get("ballistic-asphalt","encounter").explosives;
+  assert.equal(restored.length,1,"explosive restored when returning to its scene");
+  assert.equal(restored[0].detonatesAt,298,"remaining phases restored intact after intervening scene");
 });

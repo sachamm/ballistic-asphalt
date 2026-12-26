@@ -2873,12 +2873,15 @@ async function startEncounter(user) {
   }
   const installedPlants=new Map(actors.filter(actor=>actor.type==="vehicle"&&actor.system.initialized).map(actor=>[actor.uuid,installedPlantType(actor.system.design,actor.system.installedPlant)]));
   // hitRecords: hits use the GM-only store (a valid one is kept); stepHits: light and tire hits are steps (old flag markers unread).
+  const prevStamp=previous.turn>=1&&previous.phase>=1?phaseStamp(previous):0;
   const carriedExplosives=(Array.isArray(previous.explosives)?previous.explosives:[])
-    .filter(entry=>!startScene?.id||entry.scene===startScene.id)
     .map(entry=>{
-      if(entry.trigger!=="timer"||!Number.isInteger(entry.detonatesAt))return structuredClone(entry);
-      const prevStamp=previous.turn>=1&&previous.phase>=1?phaseStamp(previous):0;
-      return {...structuredClone(entry),detonatesAt:Math.max(0,entry.detonatesAt-prevStamp),placedAt:0};
+      const copy=structuredClone(entry);
+      const sameScene=!startScene?.id||copy.scene===startScene.id;
+      if(copy.trigger!=="timer")return copy;
+      const left=Number.isInteger(copy.remainingPhases)?copy.remainingPhases:Math.max(0,(copy.detonatesAt??0)-prevStamp);
+      if(sameScene){delete copy.remainingPhases;return {...copy,detonatesAt:left,placedAt:0};}
+      return {...copy,remainingPhases:left};
     });
   const state = {active:true,id:foundry.utils.randomID(),...(startScene?.id?{scene:startScene.id}:{}),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,stepHits:true,...(isValidStore(previous.hitStore)?{hitStore:previous.hitStore}:{}),reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],explosives:carriedExplosives,explosiveHistory:Array.isArray(previous.explosiveHistory)?previous.explosiveHistory.slice(-50):[],nightCombat:previous.nightCombat??false,buildingScenario:previous.buildingScenario===true};
   const reflexReports=[],reflexRolls=[];

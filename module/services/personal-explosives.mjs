@@ -442,6 +442,7 @@ export async function triggerPlunger(actor,payload,state,user,deps) {
 export async function resolveExplosives(state,deps,{endPhase=false}={}) {
   const reports=[],completed=new Set();
   for(const charge of state.explosives??[]) {
+    if(state.scene&&charge.scene!==state.scene)continue;
     if(!explosivePhaseStatus(charge,state,{endPhase}).shouldDetonate)continue;
     const scene=game.scenes?.get(charge.scene)??(canvas.scene?.id===charge.scene?canvas.scene:null);
     if(!scene){reports.push(`${charge.name} waiting for its recorded scene to become available.`);continue;}
