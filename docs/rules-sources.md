@@ -9819,9 +9819,8 @@ round's list and labels the entries with this book.
 - Incendiary rounds for the two guns, and squash-head shells for the launcher, were left out at first. They are
   entered now with the Compendium's rule; see "Catalog from Hell: incendiary rounds and squash-head shells" below.
 - Incendiary warhead for the nine-die rocket: its fire numbers were not read.
-- Explosive rounds for the two guns (p. 28). Sacha's ruling of 2026-12-25 settled them for the Compendium's guns
-  and left metal armor loss unchanged; this catalogue says the round costs metal armor a point on a 5 or 6.
-  Whether these guns get the Compendium's version too is a question for Sacha.
+- Explosive rounds for the two guns (p. 28) were left out at first. Sacha ruled on 2026-12-25 that every explosive
+  round takes metal armor off on a 5 or 6, and they are entered now: see "Explosive rounds" below.
 
 Tests: `tests/catalogue-rounds.test.mjs`.
 
@@ -11927,8 +11926,8 @@ Sacha answered the questions passed on from this issue's first four parts with "
 are therefore ruled, not open.
 
 **To build.**
-- Explosive rounds: the half-die burst rounds up, and the rounds leave the loss of metal armor unchanged. Built;
-  see "Explosive rounds" below.
+- Explosive rounds: the half-die burst rounds up. Built; see "Explosive rounds" below. The answer given then on
+  metal armor ("leave the loss unchanged") was replaced later the same day: see that section.
 - Flame clouds: people on foot burn, if the page's wording allows it. If it does not, they stay unharmed and the
   notes say so.
 - Incendiary and squash-head rounds, where Catalog from Hell and the Compendium differ: the Compendium governs.
@@ -11951,10 +11950,12 @@ are therefore ruled, not open.
 happens to a rocket drawn to beacon mines, and whether they switch on by radio; adjustable proximity fuses; target
 sizes (#293).
 
-## Explosive rounds (Compendium, second edition, 1990, pp. 34 and 80; issue #27)
+## Explosive rounds (Compendium, second edition, 1990, pp. 34 and 80; Catalog from Hell, 1992, p. 28; issue #27)
 
 Entered as `gunExplosiveRounds` and `rotaryExplosiveRounds`: the two machine guns loaded with explosive rounds at
-twice the plain shot's price and weight ($50 and 5 lb; $70 and 10 lb). Each number was read from the page images.
+twice the plain shot's price and weight ($50 and 5 lb; $70 and 10 lb). The 1992 catalogue's two kinetic guns are
+entered the same way, with that book's page: `lightGunExplosiveRounds` ($40 and 5 lb a shot) and
+`heavyGunExplosiveRounds` ($100 and 10 lb). Each number was read from the page images.
 
 **The rule.** Helpers are in `module/rules/explosive-rounds.mjs`.
 
@@ -11962,26 +11963,40 @@ twice the plain shot's price and weight ($50 and 5 lb; $70 and 10 lb). Each numb
 - Each hit also bursts on every exposed person within half an inch of the point struck. One die is rolled for each
   and halved.
 - A person hit directly takes the shot and the burst, as with any burst weapon.
+- Each damage die of the hit that shows 5 or 6 takes a point of metal armor.
 - The rounds work the same from a tripod.
 
 **Ruled by Sacha, 2026-12-25.**
 - The half die rounds up: 1 or 2 is 1 point, 3 or 4 is 2, 5 or 6 is 3.
-- The gun does not become a burst weapon for metal armor: a hit takes from metal armor what a plain round would.
+- Metal armor, in Sacha's words: "all explosive ammo ablates metal armor on a 5 or 6". This holds for every
+  explosive round and every gun, the Compendium's and the 1992 catalogue's alike. It replaces the answer given
+  earlier that day, that the rounds leave the loss of metal armor unchanged. The Compendium's entry says nothing of
+  metal armor; the catalogue's (p. 28) adds one sentence saying the round harms metal armor on a 5 or 6.
+- The catalogue's guns get the rounds on that rule.
+- The burst reaches half an inch, as the text on p. 80 says (confirmed). The list on p. 34 prints a quarter inch.
 
-**Decisions, for Sacha to confirm.**
-- The burst reaches half an inch, as the text on p. 80 says. The list on p. 34 prints a quarter inch.
-- Following the ruling on metal armor, the hit is not a burst weapon's hit in any other respect either: it is
-  split through an open door as a plain round is.
+**Our reading of the ruling, marked for Sacha.** The catalogue's sentence does not say which die, or how much is
+lost. We took the plainest reading, the one the metal armor rule already uses for burst weapons: every damage die of
+the hit that shows 5 or 6 takes one point of metal armor, where a plain round needs a 6. The half-die burst is
+rolled only against people on foot and takes no metal armor.
+
+**Decisions.**
+- Apart from metal armor, the hit is still not a burst weapon's hit: it is split through an open door as a plain
+  round is.
 - A weapon loaded with them is no more likely to explode when hit than the plain gun.
-- Catalog from Hell's two machine guns are not given these rounds here; the Compendium names only its own two.
+- A threshold a GM has typed into a weapon's own record ("Die that costs metal armor a point") still governs.
+
+**Saved worlds.** Nothing saved is rewritten and there is no migration. The rule is read from the round's mark
+(`halfBurst`) when the gun fires, so a gun bought before the ruling, a tripod gun and an explosive round in a mixed
+magazine all follow it from the next shot. A hit already waiting for the end of its phase keeps what it was rolled
+with.
 
 **Not built.**
 - The single burst over the whole area of a sweep. A sweep with these rounds does its ordinary damage, and its
   report says the burst is left to the GM.
 - Mixing them with other rounds in one magazine: see the ruling on mixed loads above.
 
-Saved worlds are unchanged: `halfBurst` is a new field, empty on every existing item. Tests:
-`tests/explosive-rounds.test.mjs`.
+Tests: `tests/explosive-rounds.test.mjs`; the catalogue's entries in `tests/catalogue-rounds.test.mjs`.
 
 ## Catalog from Hell: incendiary rounds and squash-head shells (1992, pp. 29 and 30; issue #27)
 

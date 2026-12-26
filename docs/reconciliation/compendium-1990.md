@@ -86,7 +86,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | --- | --- | --- | --- |
 | Antipersonnel | MG, VMG and five hand weapons | Double damage to people | 80 |
 | High-density | MG, VMG, AC | Damage bonus per die | 80 |
-| Explosive | MG, VMG | Half-die burst | 80 |
+| Explosive | MG, VMG | Half-die burst; metal armor lost on a 5 or 6 (Sacha's ruling) | 80 |
 | Incendiary | MG, VMG, AC | Fire modifier; less damage to fireproof armor | 81 |
 | Tracer | MG, VMG, AC | Third-turn sustained-fire bonus; damage penalty | 81 |
 | Armor-piercing rockets | All rockets, missiles and torpedoes | Damage bonus per die; no burst | 80 |
