@@ -146,7 +146,10 @@ test("the hit that destroys the rack drops everything on it in the same write; c
   const front=b.system.armor.front.value;
   await command("attack",a,shot(weapon,target));
   const resolved=await command("next");
-  assert.match(resolved,/is destroyed/);assert.match(resolved,/Its cargo falls behind the vehicle: Crate 1\./);assert.match(resolved,/GM: place it/);
+  assert.match(resolved,/is destroyed/);assert.match(resolved,/Its cargo falls behind the vehicle: Crate 1\./);assert.match(resolved,/Rack cargo obstacle placed behind the vehicle/);
+  assert.equal(scene.regions.size,1);
+  assert.deepEqual(scene.regions[0].flags[ID].terrain,{kind:"obstacle"});
+  assert.equal(scene.regions[0].flags[ID].producedBy.placement,"rear");
   assert.equal(fitted.system.durability.value,0);
   assert.equal(first.system.dropped,true);assert.equal(first.system.onRack,false);
   assert.equal(second.system.dropped??false,false);
@@ -220,6 +223,38 @@ test("cargo on the rack is not among the cargo an interior hit reaches",async()=
   assert.equal(second.system.durability.value,0);assert.equal(first.system.durability.value,1);
 });
 
+test("one cargo obstacle survives a cancelled creation and a control retry at the targeted pickup's original position",async()=>{
+  const {a,b,target,weapon,crates}=await standoff();
+  for(const item of crates)await command("loadRack",b,{itemId:item.id,to:"rack"});
+  await command("start");
+  await command("attack",a,shot(weapon,target));
+  assert.equal(saved.pending[0].rackToken,target.uuid);
+  token(b,900,900,0);
+  target.elevation=15;
+  const create=scene.createEmbeddedDocuments;
+  scene.createEmbeddedDocuments=async()=>[];
+  await assert.rejects(command("next"),/not confirmed/);
+  assert.ok(crates.every(item=>item.system.dropped));
+  assert.equal(saved.pending.length,1);
+  target.x=600;
+  let attempts=0;
+  scene.createEmbeddedDocuments=async(...args)=>{attempts++;await create(...args);throw new Error("response lost");};
+  const update=b.update.bind(b);
+  b.update=async patch=>{if("system.handling" in patch)throw new Error("control failed");return update(patch);};
+  await assert.rejects(command("next"),/control failed/);
+  b.update=update;
+  assert.match(await command("next"),/damage was already recorded/);
+  assert.equal(attempts,1);
+  assert.equal(saved.pending.length,0);
+  assert.equal(scene.regions.size,1);
+  const {shapes,elevation,levels}=scene.regions[0].source;
+  assert.deepEqual(elevation,{bottom:15,top:15,topInclusive:true});
+  assert.deepEqual(levels,[target.level]);
+  const points=shapes[0].points.map(n=>Math.round(n)||0);
+  assert.deepEqual(points.filter((_,i)=>i%2===0).sort((a,b)=>a-b),[0,0,50,50]);
+  assert.deepEqual(points.filter((_,i)=>i%2).sort((a,b)=>a-b),[-50,-50,0,0]);
+});
+
 test("a hand weapon that affects vehicles can be aimed at the rack too",async()=>{
   allow();
   const p=driver("Walker"),q=driver("Hauler"),b=vehicle("Pickup",q);b.system.design.body="pickup";p.system.pedestrian={pace:"stationary"};game.actors.push(p,q,b);
@@ -229,6 +264,7 @@ test("a hand weapon that affects vehicles can be aimed at the rack too",async()=
   await command("start");
   const report=await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,targetType:"rack",modifier:10});
   assert.match(report,/"location":-4/);assert.equal(saved.pending[0].rack,fitted.id);
+  assert.equal(saved.pending[0].rackToken,target.uuid);
   assert.match(await command("next"),/took 3 of 3 damage and is destroyed/);
   assert.equal(fitted.system.durability.value,0);
 });

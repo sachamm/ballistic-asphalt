@@ -102,7 +102,7 @@ import {heavyShocksFitted,shockedHazard} from "../rules/heavy-shocks.mjs";
 import {tireChainsFitted} from "../rules/tire-chains.mjs";
 import {SNOW_TIRE_SOURCE,snowPatchHazard} from "../rules/snow-tires.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
-import {ejectPods} from "./pod-ejection.mjs";
+import {ejectPods,placeLostPod} from "./pod-ejection.mjs";
 import {targetRack,damageRack,loadRack} from "./cargo-racks.mjs";
 import {addGrenadeBox,struckBoxes,takeGrenadeFromBox,tellGm} from "./grenade-box.mjs";
 import {boxesAboard,boxSentence,burningBoxText,reachableBoxes,struckBoxText} from "../rules/grenade-box.mjs";
@@ -200,7 +200,7 @@ import {blastPartDamage} from "../rules/grenade-payloads.mjs";
 import {catalogDropFeet,catalogHeightFeet,fallHeightFeet,firstMeeting,heightMeetsRange,heightsMeet,splitTravel,jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet,PERSON_HEIGHT_FT} from "../rules/fall-contact.mjs";
 import {CLOUD_DEPTH_FT} from "../rules/cloud-lines.mjs";
 import {SHOOT_OVER_MODIFIER,vaultQuartersFlown} from "../rules/vehicle-heights.mjs";
-import {edgeSupport,edgesBehind,landingEdges,settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
+import {edgeSupport,edgesBehind,landingEdges,settleEdges,settleLandingEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {dropLanding,readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {recordedEncounterScene,encounterScene,encounterSceneId,encounterCounters,sceneById} from "./encounter-scene.mjs";
@@ -1779,6 +1779,8 @@ async function landCatalogFlight(actor,payload,local,state) {
   // The flight's counter, read before the landing; its ground is resolved after.
   const counter=flightOf(actor)?flightCounter(actor):null;
   await settleFlightReach(actor);
+  // A Catalog flight's own edges, read before the landing removes it.
+  let catalog=null;try{catalog=catalogFlightOf(actor);}catch{}
   const report=catalogLanding(actor)?await resolveCatalogLanding(actor,payload,state,catalogLandingDeps(actor,counter,local,state)):await resolveJumpLanding(actor,payload,state,landingRules(state,headingOfTravel(actor,local.heading)));
   if(!counter||flightOf(actor))return report;
   let ground;
@@ -1788,6 +1790,8 @@ async function landCatalogFlight(actor,payload,local,state) {
     ground=[...vehiclesUnder(actor,counter,state),...await processZones(actor,counter,[at,{...at}],state,zoneOutcome,{arrival:true}),...await settleSurfaceRegion(actor,counter,{tokenPose,refresh:refreshHandlingEquipment,from:at,to:zoneOutcome.end??at,halted:zoneOutcome.halted??null})];
     const behind=edgesBehind(actor);
     if(behind.length)ground.push(`${actor.name}: part of it is still over the edge it fell from (Wall ${behind.join(", ")}). It stays where it landed, and that edge is ignored until it has driven clear of it`);
+    // Another edge under it where it came down: under the Catalog rules it may go straight over that one.
+    if(catalog)ground.push(...await settleLandingEdges(actor,counter,{tokenPose,state,ignore:catalog.edges??[]}));
   } catch(failure) {throw new Error(`${report}. The landing is saved, but resolving the ground where it landed failed (${failure?.message??failure}); the GM resolves the road fields and terrain under the counter.`);}
   return ground.length?`${report}; ${ground.join("; ")}`:report;
 }
@@ -1912,7 +1916,7 @@ async function controlOutcome(seen,difficulty,table,state,dice,{crashTable=null,
   // Heavy-duty shock absorbers (Compendium 1990 p. 86) take one off a hazard, before the road adds to it. Hazards are
   // the checks on crash table 2; maneuvers, on table 1, are not eased. A hazard brought to D0 has no control roll.
   const shocks=table===2&&!lost?shockedHazard(difficulty,Boolean(seen.shocks)):{difficulty,eased:false};
-  if(shocks.eased&&shocks.difficulty===0&&!forceCrash)return {update:{"system.handling":seen.handling},summary:`handling ${seen.handling}; heavy-duty shock absorbers bring the D${difficulty} hazard to D0: no control roll`,difficulty:0,crash:null};
+  if(shocks.eased&&shocks.difficulty===0&&!forceCrash)return {update:{"system.handling":seen.handling},summary:`handling ${seen.handling}; heavy-duty shock absorbers bring the D${difficulty} hazard to D0: no control roll`,difficulty:0,crash:null,held:true};
   const shockNote=shocks.eased?`; heavy-duty shock absorbers took D1 off the D${difficulty} hazard`:"";
   difficulty=shocks.difficulty;
   const conditions=surface?{...seen.conditions,surface}:seen.conditions;
@@ -1952,7 +1956,8 @@ async function controlOutcome(seen,difficulty,table,state,dice,{crashTable=null,
     }
     summary += `; next movement: ${!old||crash.total>=old.total?crash.kind:`${old.kind} retained over ${crash.kind}`}`;
   }
-  return {update,summary:summary+shockNote,difficulty,crash:saved};
+  // `held`: control was kept (a lost roll whose crash is milder than one already under way saves no new crash).
+  return {update,summary:summary+shockNote,difficulty,crash:saved,held:check.success&&!forceCrash};
 }
 
 // A long body's back halves face each other too (module/rules/armor-locations.mjs).
@@ -2216,7 +2221,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     // The light's DP takes the hit, but Classic's hazard table (p. 15) rates
     // enemy fire by the damage the vehicle takes, so the control check applies.
     // A cargo rack (Catalog from Hell p. 79) and a car-top carrier (Compendium 1990 p. 88) are targets of their own in the same way.
-    const report = hit.carrier ? await damageCarrier(actor, hit, progress) : hit.rack ? await damageRack(actor, hit, progress) : hit.station ? await damageStation(actor, hit, progress) : await damageSearchlight(actor, hit, progress);
+    const report = hit.carrier ? await damageCarrier(actor, hit, progress) : hit.rack ? await damageRack(actor, hit, progress, state, tokenPose) : hit.station ? await damageStation(actor, hit, progress) : await damageSearchlight(actor, hit, progress);
     const hazard = damageHazard(hit.controlAmount ?? hit.amount,{oversized:isOversizedBody(actor.system.design.body)}), driver = vehicleDriver(actor, state);
     const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
     return control ? `${report} ${control}` : report;
@@ -3462,7 +3467,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="setAtadRange"){await assertMovementComplete(state);return setAtadRange(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText,forget:async weapon=>{const key=`${actor.uuid}|${weapon.id}`;if(state.atad?.[key]){delete state.atad[key];await saveEncounter(state);}}});}
   if(action==="switchJammer"){await assertMovementComplete(state);return switchJammer(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
   // Switching overdrive is a firing action too (Compendium 1990 p. 90; #27).
-  if(action==="ejectPods"){await assertMovementComplete(state);return ejectPods(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText,refresh:refreshInstalledPerformance});}
+  if(action==="ejectPods"){await assertMovementComplete(state);const token=await tokenFor(actor,payload.tokenUuid,user);return ejectPods(actor,payload,state,{token,tokenPose,crewActor,barredPassenger,turnKey,rejectionText,refresh:refreshInstalledPerformance});}
   if(action==="switchOverdrive"){await assertMovementComplete(state);return switchOverdrive(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
   if(action==="evenOut") return evenOut(actor,payload,state,user,{tokenFor,tokenPose,localState,roadZones,phaseKey,refresh:refreshHandlingEquipment});
   // Legacy vaults consult design weight at landing. Admit that existing input
@@ -4143,7 +4148,7 @@ async function resolveCrash(actor,payload,state,user) {
   requireMovementOrder(actor,state);
   // A vault keeps the speed it began at and the inches it will fly; one already in flight without them lands as it used to.
   const launch=crash.kind==="vault"&&!crash.started?{inches:crash.remaining,launchSpeed:Math.abs(actor.system.speed)}:{};
-  const flownInches=launch.inches??crash.inches,quarters=crash.kind==="vault"?vaultQuarters(flownInches):null;let landed="";
+  const flownInches=launch.inches??crash.inches,quarters=crash.kind==="vault"?vaultQuarters(flownInches):null;let landed="",podReport="";
   const vault=crash.kind==="vault"?{dice:ramDice(launch.launchSpeed??crash.launchSpeed??Math.abs(actor.system.speed)),modifier:damageModifier(designFor(actor).weight)}:null;
   const travel={...geometry.pose,rotation:crash.travelHeading};
   let result=movementPreview(travel,{distance}),skidCorner;result.rotation=geometry.pose.rotation;
@@ -4204,7 +4209,13 @@ async function resolveCrash(actor,payload,state,user) {
     const sideDamage=offroadRollDamage(crash.damage,crash.kind==="roll"&&roadConditions(actor.system.conditions).surface==="offroad");
     // The pods on the side that lands are torn off, with the weapons in them (Compendium 1990 p. 83).
     const torn=podsTornOff(actor.items.contents,side);
-    if(torn.length){await actor.updateEmbeddedDocuments("Item",torn.map(_id=>({_id,"system.durability.value":0})));await refreshInstalledPerformance(actor);}
+    if(torn.length) {
+      const lost=await confirmedWrite(()=>actor.updateEmbeddedDocuments("Item",torn.map(_id=>({_id,"system.durability.value":0}))),
+        ()=>torn.every(id=>actor.items.get(id)?.system.durability.value===0));
+      if(!lost.saved)throw new Error("The loss of the weapon pod and its weapons could not be confirmed. Check them and the obstacle before continuing.");
+      podReport=" "+await placeLostPod(actor,token,state,tokenPose,torn[0],side);
+      await refreshInstalledPerformance(actor);
+    }
     if(side==="underbody"&&actor.system.tires.some(tire=>tire.value>0))await damageTires(actor,sideDamage);
     else await damageVehicle(actor,{side,amount:frameDamage(Math.max(0,(await roll(sideDamage)).total),actor.system.design),collision:true,cause:"roll"},state);
   }
@@ -4275,7 +4286,7 @@ async function resolveCrash(actor,payload,state,user) {
     throw Object.assign(amendError(error,text=>`${actor.name}: the ${crash.kind} is resolved and saved (counter, damage, pending crash and speed), but what followed it stopped: ${text.replace(/\.$/,"")}. Do not resolve the crash again; the GM checks the road and edge effects of this move.`),{committed:true});
   }
   clearPreview();
-  return `${actor.name}: resolved ${crash.kind}${landed}.${road.length?` ${road.join("; ")}.`:""}`;
+  return `${actor.name}: resolved ${crash.kind}${landed}.${podReport}${road.length?` ${road.join("; ")}.`:""}`;
 }
 
 // One shot's aim, read synchronously; `key` is compared before the dice and before the commit.
@@ -4588,7 +4599,7 @@ async function strike(shot,count,state,{beam=false}={}) {
     // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
     if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||attack.pod==="pod"})==="none"){harmless++;continue;}
     damage+=amount;
-    hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?aimedFace??"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(aimedPlace===BACK_TURRET&&payload.targetType==="turret"&&!topPod?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(stationTarget?{station:stationTarget.id,...(payload.targetType==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
+    hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?aimedFace??"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(aimedPlace===BACK_TURRET&&payload.targetType==="turret"&&!topPod?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:shot.target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(payload.targetType==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders,half:explosiveRound(data)});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}

@@ -6,6 +6,21 @@ import {carrierLoadRefusal} from "../rules/car-top-carrier.mjs";
 import {finite} from "../rules/validation.mjs";
 import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
+import {encounterCounters,sceneById} from "./encounter-scene.mjs";
+import {droppedObstacle,placeDroppedObstacle} from "./debris-production.mjs";
+
+function cargoDrop(actor,hit,state,tokenPose) {
+  const counters=encounterCounters(actor,state).filter(token=>token.actor?.uuid===actor.uuid);
+  const token=hit.rackToken?counters.find(t=>t.uuid===hit.rackToken):counters.length===1?counters[0]:null;
+  if(!token)return null;
+  return droppedObstacle(actor,token,state,tokenPose,{item:hit.rack,placement:"rear",label:"Rack cargo"});
+}
+
+async function placeCargo(drop) {
+  if(!drop)return " The pickup's counter could not be identified. GM: check for the cargo and place one obstacle behind the pickup if missing.";
+  await placeDroppedObstacle(sceneById(drop.sceneId),drop);
+  return " Rack cargo obstacle placed behind the vehicle.";
+}
 
 // The rack a shot is aimed at, chosen before any roll or write.
 export function targetRack(actor) {
@@ -16,12 +31,13 @@ export function targetRack(actor) {
 
 // Phase-end damage to the rack: its DP takes the hit and nothing passes on. The hit that brings it to nothing marks
 // everything on it as dropped in the same update. `progress` marks a queued hit, as for a searchlight.
-export async function damageRack(actor,hit,progress=null) {
+export async function damageRack(actor,hit,progress,state,tokenPose) {
   const rack=actor.items.get(hit.rack),done=stepDone(actor,progress,"rack");
   if(done!==undefined) {
     const kept=stepResult(progress,"rack");
     if(!isCount(kept?.durability))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-    return `${actor.name}: ${rack?.name??"the cargo rack"} damage was already recorded (DP ${kept.durability}).`;
+    const cargo=kept.dropped?.length?await placeCargo(kept.drop):"";
+    return `${actor.name}: ${rack?.name??"the cargo rack"} damage was already recorded (DP ${kept.durability}).${cargo}`;
   }
   if(!rack||!isRack(rack))throw new Error("The targeted cargo rack is no longer on the vehicle.");
   const amount=finite(hit.amount,"Damage",{min:0,integer:true});
@@ -29,8 +45,9 @@ export async function damageRack(actor,hit,progress=null) {
   const fallen=result.destroyed?rackCargo(actor.items.contents):[];
   const changes=result.absorbed?[itemChange(rack.id,{"system.durability.value":result.value}),...fallen.map(item=>itemChange(item.id,{"system.dropped":true,"system.onRack":false}))]:[];
   const seen=a=>{const now=a.items.get(rack.id);return [now?.system.kind??null,now?.system.durability.value??null,rackCargo(a.items.contents).map(item=>item.id)];};
-  await stepUpdate(actor,progress,"rack",changes.length?{items:changes}:{},`${actor.name}: ${rack.name} damage`,{id:rack.id,before:rack.system.durability.value,durability:result.value,dropped:fallen.map(item=>item.id)},progress?stepBase(actor,seen):null);
-  const cargo=fallen.length?` Its cargo falls behind the vehicle: ${fallen.map(item=>item.name).join(", ")}. GM: place it on the road behind the vehicle as an obstacle.`:"";
+  const drop=fallen.length?cargoDrop(actor,hit,state,tokenPose):null;
+  await stepUpdate(actor,progress,"rack",changes.length?{items:changes}:{},`${actor.name}: ${rack.name} damage`,{id:rack.id,before:rack.system.durability.value,durability:result.value,dropped:fallen.map(item=>item.id),...(drop?{drop}:{})},progress?stepBase(actor,seen):null);
+  const cargo=fallen.length?` Its cargo falls behind the vehicle: ${fallen.map(item=>item.name).join(", ")}.${await placeCargo(drop)}`:"";
   return `${actor.name}: ${rack.name} took ${result.absorbed} of ${amount} damage${result.destroyed?" and is destroyed":""}${result.excess?`; ${result.excess} excess not applied`:""}.${cargo}`;
 }
 

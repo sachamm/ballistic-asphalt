@@ -197,7 +197,12 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
     const control=await deps.control(deps.facts(actor),plan.difficulty,deps.roll,plan.on==="top"?{table:1,lost:true}:{table:2});
     Object.assign(after,control.update,control.update["system.turnState.crash"]!==undefined?{"system.turnState.crash":control.crash}:{});
     const parts=[askew?"D3 of it for landing askew":"",inAir?`D${inAir} of it taken in the air`:""].filter(Boolean);
+    // Landing askew and keeping control, it now travels the way its counter points (p. 152): the skid or spin that
+    // was carrying it another way is over. One that went onto its top has lost control.
+    const straightened=askew&&plan.on!=="top"&&control.held===true&&control.update["system.turnState.crash"]===undefined&&actor.system.turnState?.crash!=null;
+    if(straightened)after["system.turnState.crash"]=null;
     lines.push(`landing hazard D${plan.difficulty}${parts.length?` (${parts.join(", ")})`:""}: ${control.summary}`,hits.length?"damage queued for phase end":"no damage to apply");
+    if(straightened)lines.push("it kept control, so it now travels the way its counter points: the skid or spin that carried it is over");
     if(plan.on==="top")lines.push("the crash goes on from its top; the GM clears the upside-down mark if the crash rights it");
     // The hits, the flight's id and what the landing changes are saved together; the id read back confirms them.
     const falls=[...(state.falls??[]),record.id].slice(-KEPT);
@@ -216,7 +221,7 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
     lines=[`${actor.name}: this landing was already rolled and its damage queued; only its flight record remains to be cleared, with the landing as rolled${kept?.lines?.length>1?` (${kept.lines.slice(1).join("; ")})`:""}`];
   }
   // The counter comes down to the ground it lands on, as after a fall; it is put back if the landing's write fails.
-  const lowered=record.drop>0?await lowerCounter(deps.counter??null,{id:record.id,heightInches:record.drop},actor.name):null;
+  const lowered=record.drop!==0?await lowerCounter(deps.counter??null,{id:record.id,heightInches:record.drop},actor.name):null;
   after={...after,...(deps.landed?.(record)??{})};
   const expected=JSON.parse(JSON.stringify(after)),readPath=path=>path.split(".").reduce((value,key)=>value?.[key],actor);
   const update={...Object.fromEntries(Object.entries(after).map(([path,value])=>[path,path==="system.turnState.crash"&&value?deps.replace(value):value])),"system.turnState.airborne":null};
@@ -227,8 +232,8 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
     if(lowered)try{await lowered.undo();}catch(undone){message=`${message}. ${undone.message}`;}
     throw new Error(result.error?`${message} (the GM has the reason).`:`${message}.`);
   }
-  if(lowered)lines.push(`its counter is lowered from ${lowered.from} ft to ${lowered.to} ft elevation${lowered.short>0?`, the lowest floor of the scene; the ${isCatalogFall(record)?"fall":"jump"} ends ${lowered.short} ft lower, so the GM sets the counter's elevation if the ground there is below that floor`:""}${lowered.underLevel?". That is below the floor of its scene level, which is not changed: the GM moves the counter to the level it landed on":""}`);
-  if(record.drop<0)lines.push(`it landed ${inches(-record.drop)} (${Math.round(-record.drop*15000)/1000} ft) above its takeoff: the GM raises the counter's elevation to match`);
+  if(lowered&&record.drop<0)lines.push(`its counter is raised from ${lowered.from} ft to ${lowered.to} ft elevation, the ground it landed on`);
+  else if(lowered)lines.push(`its counter is lowered from ${lowered.from} ft to ${lowered.to} ft elevation${lowered.short>0?`, the lowest floor of the scene; the ${isCatalogFall(record)?"fall":"jump"} ends ${lowered.short} ft lower, so the GM sets the counter's elevation if the ground there is below that floor`:""}${lowered.underLevel?". That is below the floor of its scene level, which is not changed: the GM moves the counter to the level it landed on":""}`);
   try{await deps.refresh(actor);}catch(caught){lines.push(`the landing is saved, but refreshing handling equipment failed (${failureText(caught)}); refresh the vehicle before play`);}
   return lines.join("; ");
 }

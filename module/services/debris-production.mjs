@@ -445,6 +445,27 @@ function matchesRequest(saved,request) {
   return JSON.stringify([...(saved.levels??[])])===JSON.stringify(request.levels??[]);
 }
 
+// A lost part can leave the vehicle only once per encounter. Each gets its
+// own source, independent of the ordinary phase damage counter (#593).
+export function droppedObstacle(actor,token,state,tokenPose,{item,placement,label}) {
+  const source=JSON.stringify(["drop",state.id,actor.uuid,item]);
+  const request=counterRequest(token,{kind:"obstacle",placement},{actor,state,source,tokenPose});
+  request.name=`${label} from ${actor.name} (turn ${state.turn}, phase ${state.phase})`;
+  return {sceneId:token.parent.id,request};
+}
+
+// A rack hit keeps this plan with its result. Reuse the original position
+// even if the vehicle moved between an interrupted hit and the retry.
+export async function placeDroppedObstacle(scene,{sceneId,request}) {
+  if(!scene||scene.id!==sceneId)throw new Error("The scene for the dropped obstacle is unavailable.");
+  const read=()=>scene.regions.get(request._id)?.toObject(true);
+  if(!read()) {
+    try{await scene.createEmbeddedDocuments("Region",[structuredClone(request)],{keepId:true});}
+    catch(error){if(!matchesRequest(read(),request))throw error;}
+  }
+  if(!matchesRequest(read(),request))throw new Error(`${request.name} was not confirmed at its planned position.`);
+}
+
 // Every report names what was produced, why and where; an unclear point hit
 // is said in each, since the GM may need to move or place the counter. The
 // scenes are checked for this phase's Region first, so no report asks for a
