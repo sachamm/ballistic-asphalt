@@ -55,7 +55,7 @@ test("opening and closing take a firing action each and change protection after 
   assert.deepEqual(state(),{moving:false,open:true});assert.ok(!car.system.doors?.left);
   await assert.rejects(move(true),/already in/);
   await move(false);assert.deepEqual(state(),{moving:true,open:true});
-  await phases(9);hit();assert.match(await phases(1),/open cargo door, armor absorbed 0/);
+  await phases(9);hit();assert.match(await phases(1),/armor absorbed 0.*open cargo door/);
   assert.equal(gun.system.durability.value,2);assert.equal(car.system.armor.left.value,19);
   assert.deepEqual(state(),{moving:false,open:false});
   hit();await phases(1);assert.equal(car.system.armor.left.value,18);
@@ -69,11 +69,11 @@ test("an open cargo door bypasses both layers even with a boarding door open, in
   Object.assign(armor.left,{metal:4,metalMax:4});
   hit(2,"left",{burst:true,dice:[6,6]});
   const save=car.update;
-  car.update=async function(change,...args){if("system.armor.left.value" in change)return undefined;return save.call(this,change,...args);};
+  car.update=async function(change,...args){if(change.items?.some(item=>item._id===gun.id))return undefined;return save.call(this,change,...args);};
   await assert.rejects(phases(1),/cancelled/);
   assert.equal(gun.system.durability.value,3);assert.equal(saved.pending.length,1);
   car.update=save;
-  assert.match(await phases(1),/open cargo door, armor absorbed 0/);
+  assert.match(await phases(1),/armor absorbed 0.*open cargo door/);
   assert.equal(gun.system.durability.value,1);
   assert.equal(car.system.armor.left.value,20);assert.equal(car.system.armor.left.metal,4);
   hit(1,"right");await phases(1);assert.equal(car.system.armor.right.value,19);

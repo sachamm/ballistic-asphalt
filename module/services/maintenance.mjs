@@ -31,6 +31,7 @@ import {applyFundsTransaction} from "./funds.mjs";
 import {itemPatch} from "./person-update.mjs";
 import {reasonedError,gmNotice,failureText} from "./gm-notice.mjs";
 import {DUELTRACK,tankRepairCost} from "../rules/engine-repair.mjs";
+import {funnyCarRepairBonus} from "../rules/drag-racing.mjs";
 import {repairEngineFault} from "./engine-repair.mjs";
 import {worldPublications} from "./publications.mjs";
 import {fillAmmoBox,fillAmmoBoxMagazines,reloadFromBox} from "./ammo-box.mjs";
@@ -137,7 +138,9 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(fee>0&&funds()<due)throw new Error(`The bay hire ($${fee}) and the job's parts ($${cost}) require $${due} from the vehicle's service funds.`);
   const {tools,portableShop}=shop?{tools:null,portableShop:null}:await resolvePortableShop(actor,person,payload.tools,roll);
   // A shop's repair has no roll of the owner's and records none of the owner's time.
-  const attempt=shop?{success:true,threshold:null,total:null,minutes:0}:maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
+  // Compendium 1990 p. 75: a lift-body drag racer's hinged body shell grants +1 to mechanic repair rolls.
+  const repairBonus=action==="repair"?funnyCarRepairBonus(actor.system.design.body):0;
+  const attempt=shop?{success:true,threshold:null,total:null,minutes:0}:maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2,bonus:repairBonus});
   service.minutes+=attempt.minutes;
   const entry={operation:action,stage:action==="replaceDisposable"?(pending?"install":"remove"):null,target:guardTarget?`${item.name}: ${guardLayer} armor`:facingArmor?facing.label:item.name,mechanicId:person?.id??null,tools,...(portableShop?{portableShop}:{}),...(venue!=="own"?{venue}:{}),...(bay?{bayFee:fee}:{}),cost:attempt.success?cost:0,...attempt};
   service.log.push(entry);

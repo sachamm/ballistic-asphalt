@@ -12568,8 +12568,7 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
   flight does nothing to it.
 - A missile that comes down bursts as its weapon's burst does: exposed pedestrians in reach are rolled for. It does
   no damage to vehicles near that point.
-- The jammer draws 1 power unit a minute. An encounter turn is one second, so nothing is drawn in an encounter, and
-  the trip tool does not count it.
+- See the update below for jammer power and lock warnings. The trip tool does not run the jammer.
 - With its own jammer on, a vehicle's radar gives no help to its aim (p. 90: it cannot use radar devices).
 
 **Not built.**
@@ -12579,6 +12578,29 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
   entered in its own section below.
 - Armor-piercing missiles, and missiles on rocket platforms, in rocket weapon pods and in rocket magazines.
 - The radar-proof coating (p. 87), automatic targeting (p. 87) and the surface-to-air missile (p. 77).
+
+### Radar power and warnings, December 26, 2026 (issue #27)
+
+Rechecked the 1990 Compendium images on pp. 83 and 90. A minute of jammer use costs one
+power unit. A vehicle with a combustion engine needs its laser battery for this load.
+The detector reports direction and distance and distinguishes guidance from tracking.
+
+- Count the phases that end with a working jammer on. Five phases make a second, so the
+  300th costs one whole unit. Switching off pauses the count. A new encounter starts at zero.
+  A phase stamp prevents charging twice on a retry. No fractional weapon credit is spent.
+  If the save fails, the GM gets the expected values for manual correction so that earlier
+  phase effects need no replay.
+- Require a working supply and at least one whole unit to jam. Losing either stops the effect
+  immediately and clears the switch at phase end. An unsuccessful switch spends no action.
+- Report the bearing clockwise from map north to the firing port, rounded to a degree.
+  Use the shot range. A missile announces a homing lock and a radar sensor acquiring a
+  target announces tracking. The lock itself triggers the warning even if the shot later fails. A vehicle jamming its own
+  receiver gets neither warning. Ordinary searches beyond the map and firing a linked
+  screen in response still need table handling.
+
+Tests cover the lock reports, switches, power and saved partial minute in
+`tests/guided-missiles.test.mjs`, `tests/automatic-targeting.test.mjs` and
+`tests/catalogue-round-trip.test.mjs`.
 
 ## Automatic targeting and the friend-or-foe identifier, December 25, 2026 (Issue #27, step 10)
 
@@ -14944,6 +14966,76 @@ library on 2026-12-26; all names, civilian vehicle presets, and SVG road tiles a
 
 Pure rules: `module/rules/atlas-scenarios.mjs`. Service: `module/services/atlas-scenarios.mjs`.
 Tests: `tests/atlas-scenarios.test.mjs`.
+
+## Lift-body drag racer and rail dragster (Issue #28, Track B slice 1)
+
+**Source.** Compendium, second edition (1990), p. 75 (bodies, acceleration,
+maneuver caps, hinged body shell, dragster counter, mixed tires, front-arc
+weapon cap, turret placement and target-size modifiers) and p. 54 (+1 handling
+class for racing slicks fitted to one end only). Dueltrack (1986), p. 23 was
+also checked; per `docs/reconciliation/dueltrack.md`, the later Compendium
+rules govern where the two books differ.
+
+**Gating.** Both bodies stay gated behind `DRAG_RACERS_OFFERED = false` in
+`module/rules/drag-racing.mjs` (matching `BUSES_OFFERED` / `TRUCKS_OFFERED`)
+until live Foundry v14 verification passes on `#186`.
+
+**What is implemented.**
+- **Body figures** under original neutral names (`lift-body drag racer` for
+  `funnyCar`, `rail dragster` for `dragster`): $6,600 / 700 lb / 4,500 lb load /
+  20 spaces / $26 & 13 lb per armor point; and $6,200 / 600 lb / 4,000 lb load /
+  16 spaces / $20 & 8 lb per armor point. Both carry fixed racing suspensions
+  (base HC 5), seat the driver only, and use six standard car armor facings.
+  The lift-body drag racer may mount wheelguards; the rail dragster cannot.
+- **20 mph/turn acceleration:** when engine power factors strictly exceed twice
+  the loaded vehicle weight in pounds, base acceleration is 20 mph/turn (before
+  supercharger or combined-unit bonuses, and overridden if a heavy-duty
+  transmission is fitted).
+- **Mixed tires and rear-only racing slicks:** rail dragsters fit motorcycle
+  tires in front (half weight, cycle tire size) and car tires in back (full
+  weight). Neither drag-racing body may fit racing slicks on its front wheels;
+  slicks on one end alone (front pair or rear wheels) add +1 handling class on
+  any four- or six-wheel vehicle (Compendium p. 54, completing reading 37), and
+  off-road terrain takes back only that +1.
+- **Rail dragster counter and front-inch turning:** counter size is 22.5 ft by
+  7.5 ft (1.5 in by 0.5 in), which automatically uses `byFrontInch` in
+  `module/rules/geometry.mjs` so turning-key maneuvers align with the front inch.
+- **Rail dragster weapon, turret and target-size rules:** at most 2 spaces of
+  weaponry in the front arc; `design.enginePosition` (`"rear"` default or
+  `"front"`, locked after first build) places the built plant in `rearPlant` or
+  `frontPlant` and blocks the turret from firing into that end's arc; target
+  size is −1 from front or rear and +1 from sides (replacing the standard car
+  row; lift-body drag racer keeps the car row).
+- **Maneuver caps (unmodified difficulty):** at 20 mph or faster, a rail
+  dragster is capped at D1 and a lift-body drag racer at D3; below 20 mph, a
+  rail dragster is capped at D3 and a lift-body drag racer may attempt any
+  maneuver except a bootlegger reversal. Neither may attempt a bootlegger
+  reversal. Road, weather and reversing modifiers do not count against the
+  unmodified cap.
+- **Lift-body drag racer hinged body shell:** no side doors; raising or
+  lowering the shell via the boarding door command takes 5 full seconds (25
+  phases), immediately marking `doors.shell` as `"raising"` or `"lowering"`.
+  While raising, open or lowering, front, left and right armor are bypassed
+  without altering the intact armor stored on the lifted shell, while rear
+  armor still protects. Entering, leaving or jumping out requires the shell to
+  be fully raised (`"open"`). Cancelling mid-way reverts `"raising"` to
+  `"closed"` and `"lowering"` to `"open"`. Compendium p. 75 imposes no separate
+  speed cap while the shell is raised (only the loss of front and side armor).
+  Mechanic repair rolls (`repair` and
+  `repairFault`, not salvage, jury-rig, reload or shop repairs) gain +1.
+
+Rules: `module/rules/drag-racing.mjs`, `module/rules/racing-slicks.mjs`,
+`module/rules/vehicles.mjs`, `module/rules/construction.mjs`,
+`module/rules/conditions.mjs`, `module/rules/target-size.mjs`,
+`module/rules/vehicle-heights.mjs`, `module/rules/turrets.mjs`,
+`module/rules/special-movement.mjs`, `module/rules/move-plan.mjs`,
+`module/rules/tire-fit.mjs`, `module/rules/tire-change.mjs`,
+`module/rules/purchases.mjs`, `module/rules/maintenance.mjs`.
+Services & UI: `module/services/boarding.mjs`, `module/services/gameplay.mjs`,
+`module/services/maintenance.mjs`, `module/services/engine-repair.mjs`,
+`module/data-models/records.mjs`, `module/sheets/record-sheet.mjs`,
+`templates/record-sheet.hbs`.
+Tests: `tests/drag-racing.test.mjs`, `tests/racing-bodies.test.mjs`.
 
 ## Hollow-point ammunition and folding stock (Compendium, second edition, 1990, p. 46; issue #27)
 
