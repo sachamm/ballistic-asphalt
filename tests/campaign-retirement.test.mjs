@@ -18,7 +18,9 @@ test("the system registers no campaign review menu and ships no review view",asy
 // Retired in dependency order, each module with its tests and fixtures. Later removals extend this list.
 const RETIRED_MODULES=[
   "module/services/campaign-command-bridge.mjs","module/services/campaign-command-coordinator.mjs",
-  "module/services/campaign-command-review.mjs","module/services/campaign-review.mjs"
+  "module/services/campaign-command-review.mjs","module/services/campaign-review.mjs",
+  "module/services/campaign-command-writer.mjs","module/services/campaign-request-admission.mjs",
+  "module/services/campaign-user-writer.mjs"
 ];
 
 test("retired campaign command modules are gone and nothing that ships imports them",async()=>{
