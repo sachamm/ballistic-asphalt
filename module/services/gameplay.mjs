@@ -46,7 +46,7 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,deepWaterDropRefusal,waterPortFlooded,WATER_PORT_DAMAGE,offroadRollDamage} from "../rules/terrain.mjs";
 import {SURFACES,BANKS,roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect,offroadTireWear,weatherDifficulty} from "../rules/conditions.mjs";
 import {SLICK_SOURCE,slickDamage,slickFieldHazard,slickSlip} from "../rules/racing-slicks.mjs";
-import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,droppedFieldKind,droppedFieldSize,linkedWeapons,installedWorking,beamPowerWorking,beamPowerRefusal,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
+import {aimingBonus,volleyAimingBonuses,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,droppedFieldKind,droppedFieldSize,linkedWeapons,installedWorking,beamPowerWorking,beamPowerRefusal,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignTurretGunner,assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,configureWheelHub,configureLaserGuidance,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
 import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
@@ -221,6 +221,8 @@ function setPreviewFeedback(value) {
 // change, issue #236).
 export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidecarArmor:sidecarArmorOverride,plant,design:designOverride}={}) {
   const crew = actor.system.crew;
+  // A vehicle built before a rule changed keeps what it already carries.
+  const built = actor.system.initialized || actor.items.some(item=>item.system.kind==="plant");
   // A design override that names a sidecar (a stored sidecar being refitted) checks it with its own armor.
   const hasSidecar = Boolean((designOverride && "sidecar" in designOverride ? designOverride : actor.system.design).sidecar);
   const sc = hasSidecar ? (actor.system.sidecar ?? {}) : {};
@@ -234,7 +236,8 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
     sidecarArmor: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.max ?? 0])) : {},
     sidecarMetal: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.metalMax ?? 0])) : {},
     sidecarPassenger: hasSidecar && Boolean(sc.passengerId),
-    mountedSpaces: actor.system.initialized || actor.items.some(item=>item.system.kind==="plant") ? weaponSpacesByFacing(actor.items.contents) : {},
+    mountedSpaces: built ? weaponSpacesByFacing(actor.items.contents) : {},
+    mountedAero: built ? aeroCounts(actor.items.contents) : {},
     sidecarAttached: sidecarAttached ?? (hasSidecar && sc.attached !== false),
     items: (items??actor.items.contents.map(item=>item.toObject())).filter(item=>item.system.kind!=="plant")
   });
@@ -2843,7 +2846,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     await actor.createEmbeddedDocuments("Item",[part]);
     return `${part.name} installed on ${actor.name}${action==="fuelTank"?", full":""}.`;
   }
-  if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);const preset=requireAllowedPreset(INSTALLABLE_PRESETS[choice(payload.preset,Object.keys(INSTALLABLE_PRESETS),"equipment preset")],worldPublications());if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("An integral roll frame must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
+  if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);const preset=requireAllowedPreset(INSTALLABLE_PRESETS[choice(payload.preset,Object.keys(INSTALLABLE_PRESETS),"equipment preset")],worldPublications());if(AERO_KINDS.includes(preset.system.kind)&&vehicleFamily(actor.system.design.body)==="cycle")throw new Error(CYCLE_AERO_REFUSAL);if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("An integral roll frame must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");
     const person=game.actors.get(payload.person);if(!person||person.type!=="driver"||!person.testUserPermission(user,"OBSERVER"))throw new Error("Choose an accessible driver record.");
@@ -3103,7 +3106,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // (Compendium 1990 p. 83). The entries keep the link's own order.
     const entries=[];let beam=false;
     for(const weapon of [...plan.linked].sort((a,b)=>Number(guidingLaser(b.system))-Number(guidingLaser(a.system)))) {
-      const shot=plan.unaimedIds.has(weapon.id)?await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:plan.computer},await resolveDocs(actor,payload));
+      const shot=plan.unaimedIds.has(weapon.id)?await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:plan.computers.get(weapon.id)},await resolveDocs(actor,payload));
       check();if(!sameValue(shot.key,plan.shots.get(weapon.id).key))throw new Error(VOLLEY_CHANGED);
       const rolled=await rollShot(shot,state,{beam});
       if(guidingLaser(weapon.system)&&!plan.unaimedIds.has(weapon.id)&&!shot.ground&&rolled.attacks?.some(attack=>attack.hit))beam=true;
@@ -3165,16 +3168,16 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   }
   const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
   if(energy>actor.system.power.value)throw new Error("Insufficient power for the linked volley.");
-  const computer=aimed.length>1?Math.max(0,...aimed.map(weapon=>aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0}))):undefined;
+  const computers=volleyAimingBonuses({weapons:linked.filter(weapon=>!unaimedIds.has(weapon.id)),aimed,items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,legacy:gunner.system.computer??0});
   // Each shot's aim, with a supported target record. The loop is synchronous, so the
   // volley's shared reads (settled movement, gunner, clouds) are taken once for all its shots.
   const shots=new Map(),shared={gunner};
   for(const weapon of linked) {
-    shots.set(weapon.id,supportedTarget(unaimedIds.has(weapon.id)?planAutomaticShot(actor,weapon,state,user,docs.source):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer,shared},docs)));
+    shots.set(weapon.id,supportedTarget(unaimedIds.has(weapon.id)?planAutomaticShot(actor,weapon,state,user,docs.source):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computers.get(weapon.id),shared},docs)));
   }
   // A mechanism that can't move refuses the whole action.
   if(deploymentRefusal)throw deploymentRefusal;
-  return {linked,unaimedIds,gunner,computer,deployment,shots};
+  return {linked,unaimedIds,gunner,computers,deployment,shots};
 }
 
 // Every vehicle and crew input an attack's preparation reads, as plain data.
@@ -3191,7 +3194,7 @@ const VOLLEY_CHANGED="This link, its weapons, mechanisms or targets changed whil
 
 // What a plan commits to, as plain data.
 function planKey(plan) {
-  return {linked:plan.linked.map(weapon=>weapon.id),unaimed:[...plan.unaimedIds],gunner:plan.gunner.id,computer:plan.computer??null,deployment:plan.deployment?.updates??null,shots:[...plan.shots].map(([id,shot])=>[id,shot.key])};
+  return {linked:plan.linked.map(weapon=>weapon.id),unaimed:[...plan.unaimedIds],gunner:plan.gunner.id,computers:[...plan.computers],deployment:plan.deployment?.updates??null,shots:[...plan.shots].map(([id,shot])=>[id,shot.key])};
 }
 
 function volleySnapshot(actor,payload) {
@@ -3955,7 +3958,7 @@ function resolveShot(actor,shot,rolled,state) {
   }
   // A thrown mine counter (Compendium 1990 p. 77) is laid like a projected spike counter: centred on the square, on a hit only.
   const thrown=thrownMine(data),counterSize=thrown?THROWN_MINE_SIZE:0.5,counterName=thrown==="improvedMine"?"reinforced mine counter":thrown?"mine counter":"spike counter";
-  const fields=ground&&!bagField&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:counterName,at:point,data:{x:(point.x-counterSize/2)*scale,y:(point.y-counterSize/2)*scale,rotation:0,shape:{type:"r",width:scale*counterSize,height:scale*counterSize},fillType:1,fillColor:thrown?"#c34843":"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:thrown||"spikes",created:state.turn,checked:[]}}}}}]:[];
+  const fields=ground&&!bagField&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:counterName,at:point,data:{x:(point.x-counterSize/2)*scale,y:(point.y-counterSize/2)*scale,rotation:0,shape:{type:"r",width:scale*counterSize,height:scale*counterSize},fillType:1,fillColor:thrown?"#c34843":"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:thrown||"spikes",...(thrown&&fieldLoad(thrown,data.fieldLoad)?{load:fieldLoad(thrown,data.fieldLoad)}:{}),created:state.turn,checked:[]}}}}}]:[];
   // A missile reaching its target was paid for when it left: nothing more is spent and its launcher's turn is not used.
   return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,beacons:rolled.beacons??[],report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${ground?(attacks.some(attack=>attack.hit)?(placed?`${counterName} placed`:`${counterName} not placed`):bagField?"the bag bursts on the way; nothing is laid":thrown?"the mines scatter too thinly to do anything; no counter placed":"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):bagField?"the bag bursts on the way; nothing is laid.":damageText({damage,hits:own,burstReports,training,harmless:rolled.harmless??0},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}${beaconText(rolled.beacons)}`};
 }

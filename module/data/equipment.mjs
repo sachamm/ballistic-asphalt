@@ -377,8 +377,10 @@ Object.assign(AMMUNITION_VARIANTS, {
   beaconMines: {label: "beacon mines", page: 80, weapons: ["mine"], perDie: 0, ammoCost: 200, ammoWeight: 5, damage: "0", fieldLoad: "beacon"},
   // 1d to tires; 1d to the underbody from the plain layer and 2d from the reinforced one; fire modifier 4 for three
   // turns; volatile like a flame weapon (p. 81).
-  napalmMines: {label: "napalm mines", page: 81, weapons: ["mine", "improvedMine"], perDie: 0, fieldLoad: "napalm", explosive: true,
-    byWeapon: {mine: {ammoCost: 60, ammoWeight: 5, damage: "1d6"}, improvedMine: {ammoCost: 150, ammoWeight: 10, damage: "2d6"}}},
+  // The mine thrower takes ordinary or napalm loads (p. 34), at the mine's own price and weight (p. 77).
+  napalmMines: {label: "napalm mines", page: 81, weapons: ["mine", "improvedMine", "mineThrower", "mineThrowerImproved"], perDie: 0, fieldLoad: "napalm", explosive: true,
+    byWeapon: {mine: {ammoCost: 60, ammoWeight: 5, damage: "1d6"}, improvedMine: {ammoCost: 150, ammoWeight: 10, damage: "2d6"},
+      mineThrower: {ammoCost: 60, ammoWeight: 5, damage: "1d6"}, mineThrowerImproved: {ammoCost: 150, ammoWeight: 10, damage: "2d6"}}},
   // Four times the price of a shot, same weight; a vehicle coated by it is easier to see at night.
   glowPaint: {label: "glow paint", page: 80, weapons: ["paint", "heavyPaint"], perDie: 0, costFactor: 4, weightFactor: 1, fieldLoad: "glow"}
 });

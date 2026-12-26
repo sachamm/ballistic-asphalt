@@ -2152,14 +2152,14 @@ test("linked unlike dropped effects require no target and consume one crew actio
   assert.equal(mine.system.ammunition.value,9);assert.equal(smoke.system.ammunition.value,9);assert.equal(scene.drawings.length,2);assert.equal(p.system.lastFired,"duel:1");
 });
 
-test("an aimed linked volley shares its applicable computer bonus",async()=>{
+test("an aimed linked volley keeps the neural bonus on its own weapon",async()=>{
   const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const first=await gun(a);await gun(a);const second=a.items[1];first.system.link="pair";second.system.link="pair";
   await command("preset",a,{preset:"neuralAim"});const aid=a.items.at(-1);
   await command("assignAiming",a,{itemId:aid.id,person:p.id,weaponId:first.id});
   const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
   const result=await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:first.id,person:p.id,side:"front",modifier:10});
-  assert.equal([...result.matchAll(/"computer":3/g)].length,2);assert.equal(saved.pending.length,2);
+  assert.deepEqual([...result.matchAll(/"computer":(\d)/g)].map(match=>match[1]),["3","0"]);assert.equal(saved.pending.length,2);
 });
 
 test("mixed links aim the chosen type and fire the other type down its fixed line immediately",async()=>{
