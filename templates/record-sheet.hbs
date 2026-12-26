@@ -422,6 +422,21 @@
       {{else}}<p>The rear adds speed and the front brakes. Underbody jets lift the vehicle and top jets push down. The burn rate locks at construction.</p>{{/if}}
     </section>
     {{/if}}
+    {{#if lossTriggers.length}}
+    <section class="ba-panel"><h2>Damage and crew triggers</h2>
+      <p>Connected weapons fire along their mounts when a watched component loses DP or a crew member falls unconscious or dies. To disconnect, clear the target and all weapons.</p>
+      {{#each lossTriggers}}<div data-sensor>
+        <strong>{{name}}</strong> · {{watched}} · {{connected}}
+        {{#unless ../encounterActive}}
+          <label>Watch<select><option value="">Disconnected</option>
+            {{#each targets}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+          </select></label>
+          {{#each guns}}<label><input type="checkbox" value="{{id}}" {{#if checked}}checked{{/if}}>{{name}}</label>{{/each}}
+          <button type="button" data-action="wireTrigger" data-item-id="{{id}}">Save trigger connections</button>
+        {{/unless}}
+      </div>{{/each}}
+    </section>
+    {{/if}}
     {{#if bumpers.length}}
     <section class="ba-panel"><h2>Bumper triggers</h2>
       <p>Each switch uses one firing action from the selected Firer. On vehicle contact the guns fire along their own mounts before impact damage. A gun already fired this turn stays silent.</p>
@@ -571,6 +586,18 @@
             {{#if ../addAllowed}}
             <button type="button" data-action="configureWeaponCover" data-item-id="{{id}}" data-fitted="{{#if fitted}}false{{else}}true{{/if}}">{{#if fitted}}Remove cover from{{else}}Fit cover to{{/if}} {{name}}</button>
           {{/if}}{{/unless}}{{/if}}
+        </li>
+      {{/each}}</ul>
+    </section>
+    {{/if}}
+    {{#if distanceRockets.length}}
+    <section class="ba-panel"><h2>Rocket burst distances</h2>
+      <p>Aim at a ground point for direction. Rounds leave each feed in order. A mechanic can reset a round between encounters.</p>
+      <ul class="ba-list">{{#each distanceRockets}}
+        <li><strong>{{name}} · {{feedName}} #{{position}} · {{kind}}</strong>
+          {{#if ../rangeOrders}}<label>Distance (inches)<input type="number" min="1" max="10" step="any" value="{{range}}"></label>
+            <button type="button" data-action="setRocketRange" data-item-id="{{id}}" data-feed="{{feed}}" data-index="{{index}}">Set distance</button>
+          {{else}}<span>{{range}} inches</span>{{/if}}
         </li>
       {{/each}}</ul>
     </section>

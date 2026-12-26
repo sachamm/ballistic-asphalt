@@ -51,7 +51,7 @@ test("equipment search combines words and kind while separating components",()=>
   assert.equal(searchEquipment("does not exist").length,0);
   // Without a world's choices only Classic is listed; with every publication allowed, the whole table.
   assert.equal(searchEquipment().length,Object.values(INSTALLABLE_PRESETS).filter(classic).length);
-  assert.equal(searchEquipment("","",{allowed:allowedPublications({"compendium-2e-1990":true,"catalog-from-hell-1992":true})}).length,Object.values(INSTALLABLE_PRESETS).filter(preset=>!withdrawalOf(preset)).length);
+  assert.equal(searchEquipment("","",{allowed:allowedPublications({"compendium-2e-1990":true,"catalog-from-hell-1992":true,"catalog-2036-1986":true,"catalog-2038-1988":true})}).length,Object.values(INSTALLABLE_PRESETS).filter(preset=>!withdrawalOf(preset)).length);
 });
 
 test("assigned aiming-aid presets charge their distinct prices and physical sizes",()=>{
@@ -134,7 +134,7 @@ test("enhanced suppressant extinguishes on four, but not five",()=>{
 test("equipment references survive cloning without sharing installed state",()=>{
   for(const preset of Object.values(PRESETS)) {
     const installed=structuredClone(preset);
-    assert({"classic-2014":[32,33,55,56,57,58,59],"compendium-2e-1990":[51,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92],"catalog-from-hell-1992":[19,22,23,27,28,29,30,32,67,72,79,89]}[installed.flags["ballistic-asphalt"].source.publication].includes(installed.flags["ballistic-asphalt"].source.page));
+    assert({"catalog-2036-1986":[14,15],"catalog-2038-1988":[14],"classic-2014":[32,33,55,56,57,58,59],"compendium-2e-1990":[51,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92],"catalog-from-hell-1992":[19,22,23,27,28,29,30,32,67,72,79,89]}[installed.flags["ballistic-asphalt"].source.publication].includes(installed.flags["ballistic-asphalt"].source.page));
     installed.system.durability.value=0;
     assert(preset.system.durability.value>0);
   }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {distancePlan} from "../rules/distance-rockets.mjs";
 import {assertRefitRequester} from "../rules/refit-access.mjs";
 import {suppressorChange} from "../rules/catalog-refits.mjs";
 import {fittedItems} from "../rules/external-refit.mjs";
@@ -25,6 +26,13 @@ export function fittingEffects(actor,plan) {
 // The sheet's quote must still match at the time of the order. Only the GM's fresh plan supplies
 // the item updates, difficulty and amount for the ledger.
 export async function refitGear(actor,order,state,user,roll,designFor,recalculate) {
+  if(!actor.system.initialized&&order.job==="setRocketRange") {
+    assertRefitRequester(actor,user);
+    if(state.active)throw new Error("Set rocket distances between encounters.");
+    const weapon=actor.items.get(order.itemId),plan=distancePlan(weapon,order,worldPublications());
+    await weapon.update({system:plan.patches[0].system});
+    return plan.label;
+  }
   if(!actor.system.initialized&&["fitSuppressor","removeSuppressor"].includes(order.job)) {
     assertRefitRequester(actor,user);
     if(state.active)throw new Error("Change a suppressor between encounters.");

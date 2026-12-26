@@ -23,6 +23,20 @@ export function sceneLevelFloors(scene) {
   return floors;
 }
 
+// 2036 chaff has a fixed penalty per cloud. A missile crossing one
+// cloud over multiple phases must remember that drawing only once.
+export function radarPath(scene,scale,roadZones,state,start,end,missile={}) {
+  const seen=new Set(missile?.chaffClouds??[]),ordinary=[];
+  for(const zone of roadZones(scene,scale,state)) {
+    if(zone.data.kind!=="chaff")continue;
+    if(!zone.data.distanceRocket){ordinary.push(zone);continue;}
+    if(cloudLineDistance(start,end,sceneCloudVolumes(scene,scale,()=>[zone],{state,kinds:["chaff"]}))>0)
+      seen.add(zone.drawing.id);
+  }
+  const chaff=(missile?.chaff??0)+cloudLineDistance(start,end,sceneCloudVolumes(scene,scale,()=>ordinary,{state,kinds:["chaff"]}));
+  return {chaff,chaffClouds:[...seen]};
+}
+
 // The floor elevation in feet of a scene level, 0 for none or one the scene no longer has.
 export function levelFloor(scene,levelId) {
   const bottom=levelId!=null&&scene.levels instanceof Map?scene.levels.get(levelId)?.elevation?.bottom:undefined;

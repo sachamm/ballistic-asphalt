@@ -67,7 +67,7 @@ export const ITEM_STAT_FIELDS=["rocketBurn","rocketSpent","rocketPhase","rocketE
   "damage","toHit","maxRange","ammoCost","ammoWeight","energyCost","shotDraw","burstRadius","rockets","fireModifier","burnDuration","link","ammunition.value","ammunition.max",
   "automatic","explosive","burst","disposable","infrared","pulse","twin","rocketPod","variablePod","portClass","rocketMagazine","podSide","rocketOnly","ejector","gasLoad","fieldLoad","proximityFuse","guardFake","heavyField","armorType","aeroMetal",
   "guardCorner","guardArmor","carrierArmor","silencer","universal",
-  "training","fireproofCase","ammoStore","plastiqueState","smokeLine","lineKind","flare","halfBurst","rounds","roundSelector","plantShort","areaLight","thrownField","discharger","burstCharge","componentArmor.value","componentArmor.max","fireInsulated","pintle","tripodShield.value","tripodShield.max","weaponCover","coverClosed","coverTurn","atadRange","sharedMagazine","linkMembers","targetingLaser","guidanceLink","laserGuided","guidanceCost","rocketPlatform",
+  "training","fireproofCase","ammoStore","plastiqueState","smokeLine","burstCloud","burstRanges","lineKind","flare","halfBurst","rounds","roundSelector","plantShort","areaLight","thrownField","discharger","burstCharge","componentArmor.value","componentArmor.max","fireInsulated","pintle","tripodShield.value","tripodShield.max","weaponCover","coverClosed","coverTurn","atadRange","sharedMagazine","watchTarget","linkMembers","targetingLaser","guidanceLink","laserGuided","guidanceCost","rocketPlatform",
   // A combustion engine's or fuel tank's own state, fuel included (issue #28).
   "gas"];
 

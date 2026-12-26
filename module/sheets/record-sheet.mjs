@@ -175,6 +175,7 @@ import {repairableArmorTargets} from "../rules/armor-repair.mjs";
 import {bindDesignTotals,bindEquipmentKeys,designStatus,goToDesignCause} from "./design-totals.mjs";
 import {bindBuyListSearches} from "./buy-list-search.mjs";
 import {MAX_FALL_INCHES} from "../rules/jumping.mjs";
+import {distanceRows} from "../rules/distance-rockets.mjs";
 import {catalogFittings} from "../rules/catalog-refits.mjs";
 import {gearRefitPlan} from "../rules/gear-refit.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorFits,componentArmorFitted,componentArmorLeft,componentArmorSet} from "../rules/component-armor.mjs";
@@ -209,6 +210,7 @@ import {jammerFitted,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
 import {ATAD,ATAD_KIND,IFF_KIND,atadWeapon,atadConnected,atadCost} from "../rules/automatic-targeting.mjs";
 import {ignitionRows} from "./remote-ignition.mjs";
 import {booster,boosterMounts,remaining} from "../rules/rocket-boosters.mjs";
+import {triggerRows} from "../services/loss-triggers.mjs";
 import {bumperTrigger,bumperSides,bumperWeapon} from "../rules/bumper-trigger.mjs";
 import {responseLink,responseTarget} from "../rules/gunner-response.mjs";
 import {isComputerGunner,gunnerWeapon,joinedWeapon,gunnerWeapons,gunnerOrder,gunnerFireRefusal,sharedSetRefusal,softwareFor,softwareModifier,softwareFitted,softwareGunner} from "../rules/computer-gunner.mjs";
@@ -771,6 +773,11 @@ function recordSheet(Base) {
           const ids=[...target.closest("[data-rockets]").querySelectorAll("[data-ignite]:checked")].map(input=>input.value);
           return this._command("fireRockets",{person:this._input("firer"),ids});
         },
+        wireTrigger: function(event,target) {
+          const row=target.closest("[data-sensor]");
+          return this._command("wireTrigger",{itemId:target.dataset.itemId,target:row.querySelector("select").value,
+            members:[...row.querySelectorAll("input:checked")].map(input=>input.value)});
+        },
         connectBumper: function(event,target) {
           const row=target.closest("[data-bumper]");
           return this._command("connectBumper",{itemId:target.dataset.itemId,side:row.querySelector("select").value,
@@ -801,6 +808,10 @@ function recordSheet(Base) {
         configureWeaponCover: function(event,target) {return this._command("configureWeaponCover",{itemId:target.dataset.itemId,fitted:target.dataset.fitted==="true"});},
         setWeaponCover: function(event,target) {return this._command("setWeaponCover",{itemId:target.dataset.itemId,closed:target.dataset.closed==="true"});},
         moveWeaponCover: function(event,target) {return this._command("moveWeaponCover",{itemId:target.dataset.itemId,person:this._input("firer"),closed:target.dataset.closed==="true"});},
+        setRocketRange: function(event,target) {
+          const {itemId,feed,index}=target.dataset;
+          return this._orderFitting("setRocketRange",{itemId,feed,index:Number(index),range:Number(target.closest("li").querySelector("input").value)});
+        },
         catalogFitting: function(event,target) {return this._orderFitting(target.dataset.job,{itemId:target.dataset.itemId});},
         configureFireInsulation: function(event,target) {return this._orderFitting("configureFireInsulation",{itemId:target.dataset.itemId,insulated:target.dataset.insulated==="true"});},
         configureWeaponPods: function(event,target) {const panel=target.closest("section");if(target.dataset.mount==="top")return this._orderFitting("configureWeaponPods",target.dataset.remove?{mount:"top",size:0}:{mount:"top",size:Number(panel.querySelector("[data-top-pod-size]")?.value),armor:Number(panel.querySelector("[data-top-pod-armor]")?.value??0),rocketOnly:Boolean(panel.querySelector("[data-top-pod-rockets]")?.checked),ejection:Boolean(panel.querySelector("[data-top-pod-ejection]")?.checked)});if(target.dataset.remove)return this._orderFitting("configureWeaponPods",{size:0});return this._orderFitting("configureWeaponPods",{size:Number(panel.querySelector("[data-pod-size]")?.value),armor:Number(panel.querySelector("[data-pod-armor]")?.value??0),rocketOnly:Boolean(panel.querySelector("[data-pod-rockets]")?.checked),ejection:Boolean(panel.querySelector("[data-pod-ejection]")?.checked)});},
@@ -2131,7 +2142,7 @@ function recordSheet(Base) {
     async _orderFitting(job,payload) {
       const actor=this.document;
       const rangeOnly=job==="connectAtad"&&payload.connected&&atadConnected(actor.items.get(payload.itemId));
-      const catalog=["fitCamper","raiseElevation","fitSuppressor","removeSuppressor"].includes(job);
+      const catalog=["setRocketRange","fitCamper","raiseElevation","fitSuppressor","removeSuppressor"].includes(job);
       if(catalog&&!actor.system.initialized)return this._command("refitGear",{...payload,job});
       if(!catalog&&(!actor.system.initialized||rangeOnly||(game.user.isGM&&this.element.querySelector("[data-gear-correction]")?.checked)))
         return this._command(job,payload);
@@ -2367,6 +2378,8 @@ function recordSheet(Base) {
             ? coverCandidate(item)||(!state.active&&mayAddEquipment(document,game.user))
             : coverCandidate(item)&&!state.active&&coverFamily(vehicleFamily(document.system.design.body))&&mayAddEquipment(document,game.user)&&worldPublications().has(COVER_SOURCE.publication)))
             .map(item=>({id:item.id,name:item.name,fitted:Boolean(item.system.weaponCover),canSet:item.system.weaponCover&&coverCandidate(item),closed:coverClosed(item.system),...coverQuote(item.system)})):[],
+        distanceRockets:vehicle&&inspector?document.items.contents.flatMap(distanceRows):[],
+        rangeOrders:vehicle&&!state.active&&worldPublications().has("catalog-2036-1986"),
         catalogFittings:vehicle&&inspector?catalogFittings(document.system,document.items.contents,worldPublications()):[],
         // Fire insulation (Compendium 1990 p. 86), on the same terms as component armor.
         fireInsulation:vehicle&&inspector?(rows=>vehicleFamily(document.system.design.body)==="cycle"?rows.filter(row=>row.insulated):rows.some(row=>row.insulated)||worldPublications().has(FIRE_INSULATION_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar&&(fireInsulationFits(item)||item.system.pintle&&fireInsulated(item.system))).map(item=>({id:item.id,name:item.name,insulated:fireInsulated(item.system)}))):[],
@@ -2391,6 +2404,7 @@ function recordSheet(Base) {
             mounts:boosterMounts.map(value=>({value,selected:value===mount})),
             pods:["","left","right","top"].map(value=>({value,label:value||"Body",selected:value===podSide}))};
         }):[],
+        lossTriggers:vehicle&&this._rulesSupported&&inspector?triggerRows(document):[],
         bumpers:vehicle&&this._rulesSupported&&inspector?bumperRows(document):[],
         responseLinks:vehicle&&inspector?responseRows(document):[],
         autopilot:vehicle&&inspector?autopilotView(document,state):null,

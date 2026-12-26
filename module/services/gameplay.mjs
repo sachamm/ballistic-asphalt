@@ -81,6 +81,7 @@ import {antiTheft,checkAlarm} from "../rules/anti-theft.mjs";
 import {bumperShots,bumperTrigger,checkBumper} from "../rules/bumper-trigger.mjs";
 import {booster,volatileBooster} from "../rules/rocket-boosters.mjs";
 import {configureRocket,fireRockets,continueRockets,exhaustRockets,checkRocketLanding} from "./rocket-boosters.mjs";
+import {watchLosses,wireTrigger} from "./loss-triggers.mjs";
 import {connectBumper,switchBumper} from "./bumper-trigger.mjs";
 import {configureAntiTheft,switchAntiTheft,triggerAntiTheft} from "./anti-theft.mjs";
 import {configureLaserWeb,settleExternalWebs,orderedLaserHits,startWebDeployments} from "./laser-web.mjs";
@@ -101,7 +102,7 @@ import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehic
 import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
-import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {counterElevation,sceneCloudVolumes,radarPath} from "./cloud-lines.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {originalGear} from "../rules/gear-refit.mjs";
 import {refitGear} from "./gear-refit.mjs";
@@ -168,7 +169,8 @@ import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mj
 import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,radarBearing,detectorFitted,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
 import {overworkChange,strainAtTurnEnd,plantBlast} from "./plant-overspeed.mjs";
 import {switchJammer,jammerOn,settleJammer} from "./radar-jammer.mjs";
-import {CHAFF_KIND,chaffModifier} from "../rules/chaff.mjs";
+import {burstCloud} from "../rules/distance-rockets.mjs";
+import {chaffModifier} from "../rules/chaff.mjs";
 import {idleTimer,programTimer,timerDue,timerText,timerExpenditure} from "../rules/weapon-timer.mjs";
 import {atadUnit,atadConnected,atadEntered,atadSeen,atadSees,iffFriend} from "../rules/automatic-targeting.mjs";
 import {connectAtad,setAtadRange,setIffCode,targetingObjects,hitTargetingObstacle} from "./automatic-targeting.mjs";
@@ -3373,6 +3375,7 @@ async function advancePhase(user,payload) {
   // Flight records are read before any phase-end write.
   for(const uuid of state.participants){const actor=await fromUuid(uuid);if(actor?.type==="vehicle"&&!actor.system.destroyed)checkRocketLanding(actor,state,nextPhase(state),flightOf(actor));}
   await assertMovementComplete(state);
+  let watched=watchLosses(state);
   const generated=JSON.stringify(state);
   // A grenade bursting at this phase end when the upgrade found the queue
   // empty may have had its hits applied before the earlier version's first
@@ -3415,7 +3418,17 @@ async function advancePhase(user,payload) {
     let settled=false;
     // Each hit that injures a driver is a hazard of its own; one left by an interrupted attempt comes first.
     summaries.push(...await injuredDrivers(state,true));
-    while(state.pending.length){await resolveQueueHead(state,summaries);settled=true;summaries.push(...await injuredDrivers(state,true));}
+    const respond=async()=>{
+      if(!watched.length)return;
+      await answerLosses(watched,state,summaries);
+      watched=watchLosses(state);
+    };
+    if(!state.hitStarted)await respond();
+    while(state.pending.length) {
+      await resolveQueueHead(state,summaries);settled=true;
+      summaries.push(...await injuredDrivers(state,true));
+      await respond();
+    }
     if(settled)await clearHitRecords().catch(()=>{});
   };
   await settleQueue();
@@ -3587,6 +3600,7 @@ async function advancePhase(user,payload) {
       summaries.push(actor.name+": check jammer use with the GM before continuing.");
     }
   }
+  if(watched.length)await settleQueue();
   const previousTurn=state.turn;
   Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
   for(const [vehicle,until] of Object.entries(state.collapseTraps??{})){
@@ -3691,9 +3705,18 @@ async function advancePhase(user,payload) {
 export async function execute(command,user) {return recordingFight(command,()=>carryOut(command,user));}
 async function carryOut(command,user) {
   const rolled=mechanicRolls;
+  const watched=command.action==="next"||!primaryGM()?[]:watchLosses(encounter());
   let result;
   try{result=await resolveCommand(command,user);}
   finally{if(primaryGM())await followRoofs({tokenPose,updatePose,encounter});}
+  if(watched.length) {
+    const current=encounter(),reports=[];
+    if(current.active&&!current.hitStarted)await answerLosses(watched,current,reports);
+    if(reports.length) {
+      if(typeof result==="string")result+=" "+reports.join(" ");
+      else for(const report of reports)gmNotice(report);
+    }
+  }
   const garage=typeof result==="string"&&mechanicRolls>rolled?garageToolsNote(command,user):null;
   const injured=await injuryHazards();
   const fallen=await climberFalls();
@@ -3945,6 +3968,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="configureEjectionSeat")return configureEjectionSeat(actor,payload,state);
   if(action==="assignTurretGunner")return assignTurretGunner(actor,payload,state);
   if(action==="configureRocket")return configureRocket(actor,payload,state);
+  if(action==="wireTrigger")return wireTrigger(actor,payload,state);
   if(action==="connectBumper")return connectBumper(actor,payload,state);
   if(action==="switchBumper") {
     requireEncounter(actor,state);
@@ -5340,7 +5364,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const source=ownedToken(actor,docs.source,user),ground=Boolean(object)||payload.targetType==="ground";
   // An illumination shell (Compendium 1990, p. 77) has no target and no to-hit roll: it goes up over the firer.
   if(areaLightShell(data)){const counter=tokenPose(source);return keyed({round,type:"flare",whole:true,weapon,payload,automatic,source,scale:counter.scale,point:{x:counter.pose.x,y:counter.pose.y}});}
-  const lineCounters=smokeLineLength(data);
+  const lineCounters=data.burstCloud?1:smokeLineLength(data);
   // A flare round fired at a ground point lights the area around it (Compendium 1990, p. 81).
   // An automatic shot at a solid counter uses its point for aiming, but fires the flare at the object.
   const lightShot=ground&&!object&&data.flare===true;
@@ -5362,9 +5386,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(lineCounters) {
     // No target and no to-hit roll: the direction must lie in the weapon's arc (Catalog from Hell 1992, p. 33).
     const counter=tokenPose(source),corner=isCorner(data.mount)?cornerStream(counter,data.mount,point,automatic):null;
-    const laid=smokeLine(counter,corner?.point??point,lineCounters,corner?.origin);
+    const laid=data.burstCloud?burstCloud(counter,corner?.point??point,weapon.system,{shared:Boolean(feed)}):smokeLine(counter,corner?.point??point,lineCounters,corner?.origin);
     if(!corner&&!vehicleArc(counter.pose,point,data.mount,actor.system.design.body,weaponArcOptions(actor,data)))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The chosen direction is outside the weapon's firing arc.");
-    return keyed({round,type:"line",weapon,payload,automatic,source,scale:counter.scale,laid,fieldKind:smokeLineKind(data)});
+    return keyed({round,type:"line",weapon,payload,automatic,source,scale:counter.scale,laid,fieldKind:data.burstCloud||smokeLineKind(data)});
   }
   const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))})`,actor:{system:{speed:0}}}:docs.target;
   const pedestrian=!ground&&target?.actor?.type==="driver",posture=pedestrian?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
@@ -5536,7 +5560,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   // Chaff (Compendium 1990 p. 79): radar-directed fire loses 1 for each half inch of chaff on its line. A radar-guided
   // missile counts the chaff it flew through on the way as well.
   if(radarDirected||missile?.kind===RADAR_GUIDED) {
-    const chaff=chaffModifier((missile?.chaff??0)+cloudLineDistance({...first,...muzzle,z:firerHeight},{...impact,z:aimedHeight},sceneCloudVolumes(source.parent,scale,roadZones,{state,kinds:[CHAFF_KIND]})));
+    const path=radarPath(source.parent,scale,roadZones,state,{...first,...muzzle,z:firerHeight},{...impact,z:aimedHeight},missile);
+    const chaff=chaffModifier(path.chaff)-2*path.chaffClouds.length;
     if(chaff)rollModifiers.chaff=chaff;
   }
   // Homing beacon (2036 Catalog p. 33): +2 to hit for radar-guided missiles targeting a vehicle carrying an active beacon.
@@ -5809,9 +5834,9 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
   }
   if(shot.type==="line") {
     // One ordinary smoke, tear gas or paint field for each counter of the line, end to end from the vehicle's side.
-    const {source,scale,laid,fieldKind}=shot,name=roadNames[fieldKind],wide=SMOKE_COUNTER_WIDTH*scale,long=SMOKE_COUNTER_LENGTH*scale;
-    const fields=laid.counters.map(center=>({scene:source.parent,name:`${name} field`,at:center,data:{x:center.x*scale-wide/2,y:center.y*scale-long/2,rotation:laid.bearing,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:{irritant:"#9aa86b",paint:"#c9a34b",flameCloud:"#c9a34b"}[fieldKind]??"#737b89",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...hazardTiming(fieldKind,state),created:state.turn,checked:[]},state)}}}}));
-    return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields,report:({placed})=>`${actor.name}, ${weapon.name}: ${name} line of ${fields.length} ${fields.length===1?"counter":"counters"} from its side${placed?" placed":"; not every counter could be placed"}.`};
+    const {source,scale,laid,fieldKind}=shot,name=roadNames[fieldKind],wide=(laid.width??SMOKE_COUNTER_WIDTH)*scale,long=SMOKE_COUNTER_LENGTH*scale;
+    const fields=laid.counters.map(center=>({scene:source.parent,name:`${name} field`,at:center,data:{x:center.x*scale-wide/2,y:center.y*scale-long/2,rotation:laid.bearing,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:{chaff:"#dfe3e8",irritant:"#9aa86b",paint:"#c9a34b",flameCloud:"#c9a34b"}[fieldKind]??"#737b89",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(laid.range?{distanceRocket:true}:{}),...hazardTiming(fieldKind,state),created:state.turn,checked:[]},state)}}}}));
+    return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields,report:({placed})=>laid.range?`${actor.name}, ${weapon.name}: ${name} cloud at ${laid.range} inches${placed?" placed":" could not be placed"}.`:`${actor.name}, ${weapon.name}: ${name} line of ${fields.length} ${fields.length===1?"counter":"counters"} from its side${placed?" placed":"; not every counter could be placed"}.`};
   }
   const {attacks,damage,burstReports,training=false,lit,carried=null}=rolled,own=rolled.hits,hits=[...own,...(carried?.hits??[])],{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;
   const bagField=groundFieldOf(data),bagHit=attacks.some(attack=>attack.hit);
@@ -5969,7 +5994,7 @@ function planAutomaticShot(actor,weapon,state,user,token,{contact=false}={}) {
   const source=tokenPose(token).pose,ray={...source,...weaponPoint(actor,token,data),rotation:source.rotation+mount},candidates=[];
   // Projected spikes land at their set distance; a smoke rocket's line runs straight out from its mount.
   // In a mixed launcher the next round determines whether there is a line.
-  const line=smokeLineLength(firingRound(data).data);
+  const next=firingRound(data).data,line=next.burstCloud||smokeLineLength(next);
   if(data.kind==="projectedSpikes"||line) {
     // The smoke line's point gives only its direction, so it is taken close to the center.
     const point=line?movementPreview({...ray,x:source.x,y:source.y},{distance:0.01}):movementPreview(ray,{distance:data.automaticGroundRange}),payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"ground",groundX:point.x,groundY:point.y};
@@ -6630,7 +6655,7 @@ async function missileFlight(state,afterSave=[]) {
     }
     if(!step.arrived) {
       // The chaff a radar-guided missile flies through counts against its roll when it arrives.
-      if(missile.kind===RADAR_GUIDED){const {scale}=tokenPose(source),z=counterElevation(source)+firingHeight({mount:weapon.system.mount,vehicle:source.actor});missile.chaff=(missile.chaff??0)+cloudLineDistance({x:missile.pose.x,y:missile.pose.y,z},{x:step.x,y:step.y,z},sceneCloudVolumes(source.parent,scale,roadZones,{state,kinds:[CHAFF_KIND]}));}
+      if(missile.kind===RADAR_GUIDED){const {scale}=tokenPose(source),z=counterElevation(source)+firingHeight({mount:weapon.system.mount,vehicle:source.actor});Object.assign(missile,radarPath(source.parent,scale,roadZones,state,{x:missile.pose.x,y:missile.pose.y,z},{x:step.x,y:step.y,z},missile));}
       missile.pose={x:step.x,y:step.y};missile.flown+=1;
       if(missileSpent(missile.flown)){await lost("is out of fuel");continue;}
       if(unseen()){await lost("is lost, because its firer can no longer see it");continue;}
@@ -6834,10 +6859,33 @@ function movementReport(a,b,mover,type,result,over,simultaneous) {
 // move ahead of the phase queue. Never change the key of a hit already started.
 function bumperContact(actor,token,side,state) {
   const ready=()=>bumperShots(actor.system,operationalItems(actor),side,turnKey(state));
+  return triggeredShots(actor,token,state,ready);
+}
+
+async function answerLosses(watched,state,reports) {
+  for(const {actor,trigger,ready} of watched) {
+    const available=()=>ready(operationalItems(actor));
+    if(!available().length)continue;
+    try {
+      const token=await tokenFor(actor,null,game.user);
+      for(const {weapon,plan} of triggeredShots(actor,token,state,available)) {
+        if(!available().includes(weapon))continue;
+        const lines=await fireScheduled(actor,weapon,plan,plan,state,{contact:true});
+        reports.push(...lines.map(line=>trigger.name+": "+line));
+      }
+    } catch(error) {
+      if(error?.committed||!encounterHolds(state))throw error;
+      gmNotice(actor.name+", "+trigger.name+": "+failureText(error));
+      reports.push(actor.name+": check the sensor response with the GM.");
+    }
+  }
+}
+
+function triggeredShots(actor,token,state,ready) {
   const weapons=ready();
   return weapons.map(weapon=>({actor,weapon,plan:()=>{
     if(foundry.utils.fromUuidSync(token.uuid)!==token||token.actor!==actor||!ready().includes(weapon))
-      throw new Error("The counter, bumper trigger or its weapon changed.");
+      throw new Error("The counter, trigger or its weapon changed.");
     const data=weapon.system;
     requireWeaponMount(actor.items.contents,data,actor.system,state);
     if(areaLightShell(data))
