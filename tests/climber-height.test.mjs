@@ -6,7 +6,7 @@ import {bodiesMeet,bodyGap} from "../module/rules/climbing.mjs";
 import {vehicleHeightFeet} from "../module/rules/cloud-lines.mjs";
 import {pedestrianControlsContext} from "../module/sheets/pedestrian-availability.mjs";
 import {levelWith} from "../module/services/missed-shots.mjs";
-import {climbRange,reachTo} from "../module/services/climb-height.mjs";
+import {climbRange,heightsTouch,inWayOfClimb,reachTo} from "../module/services/climb-height.mjs";
 import {encounter,execute} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,owner,phases,gun,gmNotices,roadDrawing,RegionDocument} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
@@ -191,4 +191,13 @@ test("a vehicle's blades pass under a climber above them, and a miss carries on 
     if(cut)assert.match(await pass,/body blades -> /);else await assert.rejects(pass,/climb/);
     assert.equal(levelWith(counter)(f.foot),false);f.aloft(0);assert.equal(levelWith(counter)(f.foot),true);
   }
+});
+
+test("contact with a climber counts both counters' saved elevations",async()=>{
+  const f=await climber(),r=await other("Runner",400,425);f.aloft(3.75);f.foot.elevation=30;rolls(6);
+  assert.equal(heightsTouch(r.foot,f.foot),false);assert.doesNotMatch(await r.step(0,-1),/runs into/);assert.equal(f.p.system.health.value,3);
+  r.foot.elevation=30;assert.equal(heightsTouch(r.foot,f.foot),true);
+  // Someone on a ledge 20 ft up blocks the climb where they stand, not at the ground below them.
+  const poses={tokenPose:token=>({pose:{x:token.x/100+0.125,y:token.y/100+0.125,rotation:0},length:0.25,width:0.25})};
+  f.foot.elevation=0;r.foot.elevation=20;assert.equal(inWayOfClimb(f.foot,0,16,poses),r.foot);assert.equal(inWayOfClimb(f.foot,7.5,0,poses),null);
 });

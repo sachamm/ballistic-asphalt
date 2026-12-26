@@ -33,19 +33,18 @@ export function reachTo(token,inches,{feet=0,height=0}={}) {
   return feet||climbed?Math.hypot(inches,bodyGap(feet,height,climbed,bodyHeight(token))/FEET_PER_INCH):inches;
 }
 
-/**
- * Whether what two counters show can touch, going by height. Heights are compared only when one of them is up a climb.
- * `low`: the first one's lowest point, when it isn't where it stands now.
- */
-export function heightsTouch(token,other,low=climbedFeet(token)) {
-  const climbed=climbedFeet(other);
-  return !low&&!climbed||bodiesMeet(low,bodyHeight(token),climbed,bodyHeight(other));
+// Whether two counters' heights overlap, saved elevations included, with the first one `climbed` feet up a climb.
+const meetAt=(token,other,climbed)=>bodiesMeet(counterElevation(token)+climbed,bodyHeight(token),lowestPoint(other),bodyHeight(other));
+/** Whether what two counters show can touch, going by height. Heights are compared only when one of them is up a climb. */
+export function heightsTouch(token,other) {
+  const climbed=climbedFeet(token);
+  return !climbed&&!climbedFeet(other)||meetAt(token,other,climbed);
 }
 /** The counter whose space a climber would come into in going from one height to another here, or null. One they already share space with is not in the way. */
 export function inWayOfClimb(token,from,to,{tokenPose}) {
   const square=other=>{const {pose,length,width}=tokenPose(other);return counterCorners(pose,length-1e-8,width-1e-8);},own=square(token);
   return token.parent.tokens.contents.find(other=>other.id!==token.id&&["vehicle","driver"].includes(other.actor?.type)&&other.actor.uuid!==token.actor.uuid&&other.actor.system.onFoot!==false&&levelOf(other)===levelOf(token)
-    &&heightsTouch(token,other,to)&&!heightsTouch(token,other,from)&&overlaps(own,square(other)))??null;
+    &&meetAt(token,other,to)&&!meetAt(token,other,from)&&overlaps(own,square(other)))??null;
 }
 
 // What fills the air above its field, as a cloud does for lines of fire; the rest only lies on the ground.
