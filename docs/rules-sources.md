@@ -2169,9 +2169,9 @@ What the pages give, in our words:
   taken in the air, and 1 less with heavy-duty shocks. Past 45 degrees of
   difference the vehicle lands on its leading side; past 60 it goes over onto
   its top.
-- **Edges (p. 150).** A vehicle falls in the phase that half its wheel
-  positions are off the edge. One with more than two positions takes a D6
-  hazard for each position that goes off before that. At 2.5 mph it has an
+- **Edges (p. 150).** A vehicle falls in the phase that more than half its
+  wheel positions are off the edge (Sacha's ruling, below). One with more than
+  two positions takes a D6 hazard for each position that goes off before that. At 2.5 mph it has an
   even chance of stopping on the edge.
 - **Long ramps (p. 154).** A vehicle on a ramp for more than five phases gains
   or loses the chart's speed at the start of its 6th phase, its 11th, and so on.
@@ -2186,8 +2186,13 @@ Readings taken where the page leaves a choice (ours, for Sacha to confirm):
    30 degrees down.
 3. A vehicle with no forward speed does not rotate. The falling diagram says
    so for a car dropped from a cable.
-4. A vehicle falls when half its wheel positions are off. The page says this
-   twice and "more than half" once.
+4. **Ruled by Sacha, 2026-12-25: more than half.** The page says "half" twice
+   and "more than half" once; the first build took half. A car falls with its
+   third wheel position off and takes a D6 hazard for each of the first two. A
+   trike has three positions, so it falls with its second, after one hazard,
+   as it did under "half". A cycle has two, so it falls when both are off; the
+   page gives hazards only to vehicles with more than two wheels, so the first
+   brings none. Neither leaves a choice.
 5. Heavy-duty shocks take their 10 mph off only when the vehicle lands on its
    wheels, and the hazard never goes below 0.
 6. Each odd point of wheel damage goes to a position picked at random, and two
@@ -3218,8 +3223,9 @@ installed later. This replaces our earlier reading, which allowed it.
   up. If either one is taken off, it cannot go back on while the other is fitted.
 - A vehicle that has both but was never built has to drop one before its first
   build.
-- Our reading, for Sacha to confirm: a fake ramplate may still go with a
-  brushcutter, as it may with bumper spikes, because it is not a ramplate.
+- A fake ramplate may still go with a brushcutter, as it may with bumper
+  spikes, because it is not a ramplate. Sacha confirmed this reading on
+  December 25, 2026.
 - A spare carried as cargo does not count.
 
 The tree clearance uses p. 23, which rates small trees as D2 or D3 hazards.
@@ -9346,7 +9352,7 @@ ten truck tires, a truck plant, a standard, heavy or extra-heavy chassis, the on
 passengers at two spaces and 200 lb, armor in six places on a minibus and ten on a longer bus, the top speed from
 the plant's rated load, and 2.5 mph a turn from a stand. Metal armor is priced and weighed as on any body.
 
-- Ten tires: two in front, and two pairs of two on each side at the back (p. 64). The eight back tires stand at
+- Ten tires: the front axle has two, and each rear side has four in two pairs (p. 64). The eight back tires stand at
   the two back corners, as a six-wheeler's second pair does.
 - A 30-foot bus has a counter 30 feet long and a 40-foot bus one 40 feet long.
 - A minibus is +1 to hit from the side and a longer bus +2 (p. 29). These sit on #293's rule, in
@@ -11633,7 +11639,8 @@ The −2 for a facing seen at an angle is separate, as before. The other two rea
 - *A blade that rolls to hit a vehicle counts its size too.* That roll already used the page's −3 for a tire. An
   improvised strike has no roll, so nothing changes there.
 
-**Our reading, for Sacha to confirm or change:** where no facing is picked, the arc the firer is in decides, as before.
+**Confirmed by Sacha on December 25, 2026:** where no facing is picked, the arc the firer is in decides, as before.
+So a turret, a searchlight, a cargo rack or a satellite station goes by the firer's arc, and a tire by the facing picked.
 - *A turret, searchlight, cargo rack or satellite station* is aimed at as a part, and the attack ignores the chosen
   facing for it. A weapon pod on top is aimed at as a turret is.
 - *A blade and a searchlight's own beam* have no facing to choose.
@@ -11754,8 +11761,45 @@ phase end finds either already done. The fall is kept across a new encounter's s
 Pure rules: `module/rules/fallen-cycle.mjs`. Services: `module/services/boarding.mjs` and `settleCycleBalance` in
 `module/services/gameplay.mjs`. Tests: `tests/fallen-cycle.test.mjs`.
 
-**Two people on foot colliding (p. 45).** Sacha chose on December 25, 2026 to automate it. The page leaves out how one
-starts, its type and its speed; those wait on Sacha's answers, and nothing is built yet.
+## Two people on foot colliding (Classic 2014 p. 45; issue #15)
+
+Page 45 allows a collision between two people on foot to be worked out with the vehicle rules, and rates a person's
+damage modifier at 1/5. It leaves out how one starts, its type and its speed.
+
+**Sacha's rulings, December 25, 2026.**
+1. *When.* Automatically, whenever a runner's step would enter someone's square. Only running and sprinting steps count;
+   any other step into an occupied square stays refused. Sacha accepts that doorways will cause checks.
+2. *Type and speed.* As for vehicles: head-on adds the two speeds, from behind subtracts them, and anything else,
+   including someone standing still, uses the runner's speed alone.
+3. *Damage.* One roll for that speed; each person takes a fifth of it, rounded down. Body armor doesn't help and impact
+   armor halves it, as in any collision.
+4. *Afterwards.* The runner stops where they are and moves no more that turn. Nobody falls over.
+
+**Example.** Two people running at each other at 12.5 mph meet at 25 mph, so one die is rolled: a 5 or 6 costs each of
+them 1 point. At 17.5 mph each it is 35 mph and two dice.
+
+**Our readings, for Sacha to confirm or change.**
+- *Direction.* A person has no facing, so the way they are going is that of their last step, if it was within the last
+  five phases and they haven't stopped, fired or finished moving since. Someone who can't move now (unconscious,
+  resting, getting up, boarding or busy with a task) counts as standing still. Within 45 degrees of the runner's own way is
+  from behind; within 45 degrees of the opposite way is head-on.
+- *Not catching up.* If the person ahead goes the same way at least as fast, there is no collision and the step is
+  refused.
+- *Staying in contact.* As on p. 20, two people still beside each other after a collision don't collide again. That ends
+  at the end of a phase in which they have parted.
+- *Who.* Anyone alive on foot in the encounter, lying down or unconscious included. The step stays refused into a dead
+  person, someone in complete cover or peeking, and someone outside the encounter.
+- *Not running.* Someone carrying an obstacle, and a step through rubble.
+- *Deep water* halves the speeds counted, as it does the movement.
+- If a step reaches several people, the first one reached is hit.
+
+**How it is saved.** The dice are rolled first and everything is read again. The runner's stop is saved, then one save
+records the contact and queues both injuries, which apply like any queued hit. An interrupted one resolves at the phase
+end without applying twice; one that could not be saved hurts nobody. Saved worlds need no change: a step taken before
+the update gives no direction, so that person counts as standing.
+
+Pure rules: `module/rules/foot-collision.mjs`. Service: `module/services/foot-collision.mjs`. Tests:
+`tests/foot-collision.test.mjs`.
 
 ## Walking a cycle (house rule; issue #15)
 
@@ -12001,12 +12045,44 @@ damage for each die, no area effect, and it cannot guide rockets.
 
 **Decisions, for Sacha to confirm.**
 - No pulse version of the targeting beam: it does no damage and exists to guide, which a pulse laser cannot do.
-- No entry combines the pulse and infrared options. The page prices each from the laser's "basic cost" and does not
-  say whether the two multiply (three times the price) or add (two and a half times). Question for Sacha.
-- The twin laser has no entry here yet, so its pulse version (the page's 2d+8 example) waits for it.
+- **Pulse and infrared together: Sacha's ruling, December 25, 2026.** The page prices each option from the laser's
+  "basic cost" and does not say whether the two multiply or add. Sacha ruled that they add: two and a half times the
+  basic price. Five entries (`PULSE_INFRARED_LASERS`, the `pulseInfrared…` entries), for the five lasers that have
+  an infrared version: the four plain lasers and the twin laser ($25,000). Each is its pulse laser with the infrared option: no area effect, no guiding, and through a
+  cloud it loses a point a die for each half inch.
+- The twin laser's pulse version (the page's 2d+8 example) came with the twin laser; see the next section.
 
 Saved worlds are unchanged: these are new catalogue entries and one new optional flag. Tests:
 `tests/pulse-lasers.test.mjs`.
+
+## Twin laser (Compendium, second edition, 1990, p. 78; issue #27)
+
+Read from the page images: the weapon's row on p. 78 and its line in the fire table on p. 31.
+
+- `twinLaser`, our "Twin beam": to hit 6, two dice and six, 3 DP, $10,000, 750 lb, 2 spaces, area effect, 3 power
+  units a shot, fire modifier 1 with no burn duration.
+- **One tube lost.** At its last point of durability it does one die and two (`damageFormula` in
+  `module/rules/twin-laser.mjs`). At 2 DP it is still whole: the page names only the last point.
+- **Infrared** (`infraredTwinLaser`, twice the price): through a cloud it loses a point a die like any infrared
+  laser, and one point more for each half inch from the fixed part of its damage (`cloudBonusLoss`, the
+  `bonusLoss` input of `beamThroughCloud`). The page's example, two dice less three through an inch and a half, is
+  a test.
+- **Pulse** (`pulseTwinLaser`, half as much again): two dice and eight, the page's own example, with no area effect
+  and no guiding.
+
+**Readings, for Sacha to confirm.**
+- A pulse twin laser on its last point does one die and three: the single tube's one die and two, plus the pulse
+  option's point a die. The page gives no number for it.
+- One tube draws the same 3 power units as two. The page changes only the damage.
+- The infrared loss on a single tube is a point for its die and one more for each half inch, as for the whole weapon.
+- A twin laser can be tuned to guide rockets like any other laser (not its pulse version). The page does not say
+  otherwise.
+- The pulse infrared twin laser (`pulseInfraredTwinLaser`, $25,000) follows Sacha's ruling of December 25, 2026
+  that the two options add. It does two dice and eight, and through a cloud loses what the infrared twin laser does.
+
+Saved worlds are unchanged: new catalogue entries (three, and a fourth with the pulse infrared ruling) and one new
+optional flag (`twin`). Tests:
+`tests/twin-laser.test.mjs`.
 
 ## Armored coolers and small safes (Compendium, second edition, 1990, pp. 85-86; issue #27)
 
@@ -12037,3 +12113,29 @@ water is not modelled.
 
 Saved worlds are unchanged: four new catalogue entries and one new optional flag. Tests:
 `tests/compendium-carried-gear.test.mjs`.
+
+## The driver's seat side (Classic 2014 pp. 25 and 50-51; issue #34)
+
+Read from the page images. Page 51: each vehicle has one driver, who sits on the right or the left, and the player
+says which when the car is built. **Sacha's ruling, December 25, 2026:** add the left or right choice to the design.
+
+- The vehicle designer has a "Driver's seat" choice, left or right. The first build records it, and it is then fixed:
+  a rebuild, an encounter start and a campaign purchase refuse a changed side, as they do a changed chassis.
+- **The side has no effect in play.** Page 51 gives it none, and no other rule in Classic reads it. Page 25 gives a
+  hand weapon fired from a car, truck or sidecar the left or right arc by the side it is fired from; it does not tie
+  that side to the seat. So the side is still chosen at each shot.
+- Cost, weight, space and handling do not depend on it.
+
+**Our readings, for Sacha to confirm or change.**
+- A vehicle that has no side recorded is left-seated. The page gives no default.
+- A vehicle built before this choice may still name its side. The side it has at its next rebuild or encounter start is
+  the one recorded.
+- A cycle has no seat side, because its driver sits astride. The page says "each vehicle" and then speaks of a car.
+
+Saved worlds load as before: one new design field, left by default, and two new fields in the build record. Nothing is
+migrated. Tests: `tests/driver-side.test.mjs` and `tests/refit-followups.test.mjs`.
+
+## A sidecar's top armor (Classic 2014 p. 52; issue #34)
+
+Page 52 likens a sidecar to a small car without a top, and its next sentence gives it armor in all six of the normal
+places. **Sacha's ruling, December 25, 2026:** six places, top included, as built. No code change.

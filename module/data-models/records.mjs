@@ -60,7 +60,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),
-      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),lightFrame:flag()}),
+      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),lightFrame:flag(),driverSideRecorded:flag(),driverSide:text()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
       // The plastic armor types (body, sidecar) and metal finishes (bodyMetal, sidecarMetal) the vehicle was built or
@@ -99,6 +99,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         armorType: new StringField({initial: "plastic"}),
         metalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]}),
         wheels: number({integer: true,min: 2,max: 10,initial: 4}),
+        // The side the driver sits on (Classic p. 51); no rule reads it. A vehicle saved without one is left-seated.
+        driverSide: new StringField({initial: "left", choices: ["left", "right"]}),
         budget: number({min: 0}),
         steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), snowTire: flag(), reversed: flag(), streamlined: flag(), sloped: flag(), lightFrame: flag(), platinumCatalysts: flag(), superconductors: flag(), extraCells: flag(), highOutputCells: flag(),
         sidecar: new StringField({initial: "", blank: true}),
@@ -199,7 +201,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       maxRange: number({min: 0,initial: 1000}),
       energyCost: count(), fireModifier: number({min: 0, step: 0.5}), burnDuration: count(), fireproofLess: count(), metalLossFrom: number({min: 0, max: 6, integer: true}), rockets: count(),
       rocketMagazine: flag(), podSide: text(),
-      automatic: flag(), pulse: flag(), explosive: flag(), burst: flag(), antipersonnel: flag(), softOnly: flag(), tracer: flag(), training: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(),
+      automatic: flag(), pulse: flag(), twin: flag(), explosive: flag(), burst: flag(), antipersonnel: flag(), softOnly: flag(), tracer: flag(), training: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(),
       automaticGroundRange:number({min:0}),
       mineTrigger:new StringField({initial:"contact",choices:["contact","remote","dual"]}),
       // A smoke dispenser loaded with tear gas (Classic p. 33), or a rocket that lays tear gas (smokeLine).

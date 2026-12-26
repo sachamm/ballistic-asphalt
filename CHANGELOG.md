@@ -1,16 +1,24 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-alpha.1 — first public alpha
 
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.
 
+- The vehicle designer now asks whether the driver sits on the left or the
+  right (Classic p. 51). It is fixed at the first build and has no effect in
+  play. Vehicles already built count as left-seated, and can name a side until
+  their next rebuild or encounter.
 - A Climbing check now takes its grade from the map. The GM sets a climb grade
   in a Region's terrain form, on a fixed obstacle or as "Something to climb".
   Where the map has no grade, only the GM can roll, choosing one for that check.
 - Someone carrying an obstacle who falls unconscious or dies now drops it at
   once in their own square. Before, they kept it until the GM set it down.
+- Running or sprinting into someone's square is now a collision (Classic
+  p. 45): one roll for the combined speed, a fifth of it to each person, and
+  the runner stops for the turn. Other steps into an occupied square are still
+  refused.
 - Fix the service record of a paid mixed load, which listed a load that had
   worked as failed, with no weapon and no minutes. Loads already recorded that
   way (magazines and grenade launchers) are now listed correctly too; saved
@@ -26,6 +34,12 @@
 - A cycle that stops with nobody able to hold it up now falls over. Someone
   beside it can pick it up and restart it in 30 seconds (Classic p. 45),
   unless it rolled or is too damaged to ride.
+- Pulse infrared lasers (Compendium, 1990, p. 78): the five lasers with an
+  infrared version, the twin laser among them, can be bought with both
+  options, at two and a half times the laser's basic price.
+- The twin laser (Compendium, 1990, p. 78): two dice and six, dropping to one
+  die and two on its last point of durability. It is also sold as an infrared
+  and as a pulse laser. It needs the Compendium allowed in the world.
 - Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
   boxes with their own damage points, which a vehicle fire does not burn.
 - Remove the unfinished campaign command modules behind the retired "Campaign

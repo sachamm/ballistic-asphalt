@@ -85,6 +85,10 @@ export const builtSidecarSide=design=>design.sidecar?(design.sidecarSide||"right
 // the design's, or its body family's default. A record from before this (no bodyRecorded) adopts the current values.
 export const BODY_LOCKED="After the first build, the body, the wheel count and the reversed-trike layout cannot be changed on this vehicle; like the chassis, they are part of the original design.";
 export const builtBody=design=>{const body=String(design.body??"");return {body,wheels:Number(design.wheels)||(body.startsWith("cycle")?2:body.startsWith("trike")?3:4),reversed:Boolean(design.reversed)};};
+// Classic p. 51: the driver sits on the left or the right, said when the vehicle is built (Sacha, 2026-12-25, #34). No
+// rule reads the side. A cycle's driver sits astride, so it has none. A record from before this adopts the current side.
+export const DRIVER_SIDE_LOCKED="After the first build, the side the driver sits on cannot be changed on this vehicle; it is chosen when the vehicle is built.";
+export const builtDriverSide=design=>String(design.body??"").startsWith("cycle")?"":(design.driverSide||"left");
 export function originalConstruction(design,record={},legacy=false) {
   if(record.chassis||record.suspension) {
     if(design.chassis!==record.chassis||design.suspension!==record.suspension)throw new Error("The original chassis and suspension cannot be changed on this vehicle.");
@@ -127,9 +131,11 @@ export function originalConstruction(design,record={},legacy=false) {
       const now=builtBody(design);
       if(now.body!==(record.body??"")||now.wheels!==Number(record.wheels)||now.reversed!==Boolean(record.reversed))throw new Error(BODY_LOCKED);
     }
+    if(!record.driverSideRecorded)next={...next,driverSideRecorded:true,driverSide:builtDriverSide(design)};
+    else if(builtDriverSide(design)!==(record.driverSide??""))throw new Error(DRIVER_SIDE_LOCKED);
     return next;
   }
-  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),cellsRecorded:true,...builtCells(design),highOutputRecorded:true,...builtHighOutput(design),frameRecorded:true,...builtFrame(design)};
+  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),cellsRecorded:true,...builtCells(design),highOutputRecorded:true,...builtHighOutput(design),frameRecorded:true,...builtFrame(design),driverSideRecorded:true,driverSide:builtDriverSide(design)};
 }
 
 // Sacha, 2026-12-23: once a vehicle is built, its power unit type changes only by
