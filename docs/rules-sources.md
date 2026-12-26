@@ -15448,14 +15448,38 @@ are complete.
 - *Oversized hovercraft vertical stabilizer vs turrets (p. 71):* because the vertical stabilizer mounts at `topBack`
   on oversized hovers, it permits one front-top turret (`turret`) and refuses `turretBack`.
 
-## Car trailers, hitches and towing — rules and construction (Compendium, second edition, 1990, pp. 11, 16–17, 29, 58–59; issue #28)
+## Car trailers, hitches and towing (Compendium, second edition, 1990, pp. 11, 16–17, 29, 58–59; issue #28)
 
 All thirteen car trailer bodies are gated behind `TRAILERS_OFFERED = false` in
 `module/rules/car-trailers.mjs` until live Foundry v14 verification passes on
 `#186` (matching `BUSES_OFFERED`, `TRUCKS_OFFERED` and `DRAG_RACERS_OFFERED`).
 Numbers verified from the scanned pages (`012.png`, `017.png`–`020.png`,
-`030.png`, `059.png`–`060.png`). Gameplay services, two-counter towing commands,
-and sheet designer wiring follow in the paired Slice 2b PR.
+`030.png`, `059.png`–`060.png`). Gameplay services (`module/services/trailers.mjs`,
+`gameplay.mjs`, `jumping.mjs`, `catalog-jumps.mjs`, `purchases.mjs`) and sheet
+designer integration (`record-sheet.mjs`) wire the Slice 2a rules into play:
+
+- **Commands & sheet designer:** `coupleTrailer` (couple, uncouple with rollback
+  on write failure, GM-only `repair: true`), `releaseTrailer` (explosive or
+  quick-release using a firing action, rolling back on write failure),
+  `damageHitch`, `designChoices` gating hitches/conversions alongside
+  `TRAILERS_OFFERED`, and flatbed armored box armor rows, damage, fire, and
+  purchase/refit parity.
+- **Linked movement, Crash Table 3 & loose trailers:** coupled trailers reject
+  independent `move` commands, follow automatically on ground/crash/special
+  moves, enforce towing bootlegger and D3 armored-hitch maneuver caps in
+  `gatherVehicleMove`, cap reverse at 20 mph (excluding own coupled partner
+  from `vehiclesNear`), route trailer tire loss (persisting wheelguard/hub item
+  damage) and wheel loss to Crash Table 3, unify Table 3 detachments across
+  `applyControl`, `updateTires`, `recoverSpin`, `lostCycleDrivers`, and jump
+  landings, apply combined mass on head-on/rear-end collisions from either
+  counter, and resolve loose-trailer impact, HC -1 control (Crash Table 2), and
+  signed-speed 15 mph turn-end deceleration (skipping double decel during roll).
+- **Explicit limits (not automated in play yet):** raising/lowering a dumper
+  bed (p. 58), aimed-shot UI targeting of hitches/tongues (damage via
+  `damageHitch`), automatic unskilled reverse swerve enforcement
+  (`unskilledReverseSwerve`), campaign-mileage tanker leaks (`tankerLeakRate`),
+  dedicated sheet play buttons while gated behind `TRAILERS_OFFERED = false`,
+  and automatic obstacle/hazard sweep along the trailing counter's swept path.
 
 - **Thirteen car trailer bodies:** mini cargo trailer (`trailerMini`, 2
   motorcycle tires, 3.75 ft / 1/4" counter, small-car target size) and 6', 10',

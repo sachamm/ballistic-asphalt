@@ -11,8 +11,9 @@
   chassis-modified tongue DP, 10 armor locations and dual turrets on 20'+ box
   trailers, towing hitches (light through extra-heavy, explosive and
   quick-release, and hitch armor), Crash Table 3, two-counter movement and
-  jackknife rules, towing braking/reversing helpers, schema fields and record
-  locks (play services and sheet integration follow in Part 2b).
+  jackknife rules, towing braking/reversing helpers, schema fields, record
+  locks, two-counter towing/hitch/release/Crash Table 3 gameplay services,
+  flatbed armored box play parity, and gated sheet designer integration.
 
 - New aquatic personal gear from the Compendium (p. 47): speargun ($200
   unloaded, 2 GE, to-hit 8, 2 damage, 1 shot, 2-second / 10-phase reload,
