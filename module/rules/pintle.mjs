@@ -12,7 +12,7 @@ export function pintleCandidate(item,items=[]) {
   const gun=data(item),id=item.id??item._id;
   if(gun.link||id&&items.some(link=>LINK_KINDS.includes(data(link).kind)&&data(link).location!=="cargo"&&data(link).linkMembers?.includes(id)))return false;
   return item.type==="weapon"&&!gun.personal&&!gun.onSidecar&&!gun.podSide&&!gun.discharger&&
-    !gun.weaponCover&&!gun.automatic&&!(gun.componentArmor?.max>0)&&gun.location!=="cargo"&&
+    !gun.fireInsulated&&!gun.weaponCover&&!gun.automatic&&!(gun.componentArmor?.max>0)&&gun.location!=="cargo"&&
     (gun.quantity??1)===1&&[1,2].includes(gun.spaces)&&["front","rear","left","right"].includes(gun.mount);
 }
 
@@ -23,7 +23,8 @@ export function pintleHardware(items) {
     errors.push("Fit one standing mount next to a sunroof or convertible top.");
   for(const gun of guns) {
     const d=data(gun),shield=d.tripodShield?.max??0,remaining=d.tripodShield?.value??0;
-    if(!pintleCandidate(gun,items))errors.push("Choose one unlinked, exposed one- or two-space weapon with a front, rear, left or right facing for the standing mount.");
+    if(data(gun).fireInsulated)errors.push("Remove the fire insulation before fitting a standing weapon mount.");
+    else if(!pintleCandidate(gun,items))errors.push("Choose one unlinked, exposed one- or two-space weapon with a front, rear, left or right facing for the standing mount.");
     else if(!Number.isInteger(shield)||shield<0||shield>TRIPOD_GUNSHIELD_MAX_POINTS||!Number.isInteger(remaining)||remaining<0||remaining>shield)
       errors.push("A standing mount gunshield takes zero to ten points.");
     else fittings.push({type:"component",system:{kind:"pintleHardware",location:"equipment",spaces:0,

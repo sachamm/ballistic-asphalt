@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {occupiesTurretPosition} from "./turrets.mjs";
 // Satellite station (Compendium 1990, p. 90; issue #27): a dish stowed under the roof that takes two turns to set
 // up. Stowed, it is behind the top armor like any other part. Set up, it is a target of its own at -2 with its own
 // damage point. It cannot share the roof with a turret, a rocket platform, a car-top carrier or a pod on top.
@@ -39,7 +40,7 @@ export function stationErrors(items) {
   if(stations.some(item=>(data(item).quantity??1)!==1))errors.push("Record an earth station as a single item.");
   if(stations.some(item=>data(item).onSidecar))errors.push("An earth station goes under a vehicle's roof, not on a sidecar.");
   const installed=kind=>items.some(item=>data(item).kind===kind&&data(item).location!=="cargo");
-  if(items.some(item=>data(item).kind==="turret"&&data(item).location!=="cargo"))errors.push("A vehicle with a turret or rocket platform cannot carry an earth station.");
+  if(items.some(occupiesTurretPosition))errors.push("A vehicle with a turret or rocket platform cannot carry an earth station.");
   if(installed("carTopCarrier"))errors.push("A vehicle with a car-top carrier cannot carry an earth station.");
   if(items.some(item=>data(item).kind==="weaponPod"&&data(item).mount==="top"&&data(item).location!=="cargo"))errors.push("A vehicle with a weapon pod on top cannot carry an earth station.");
   return errors;

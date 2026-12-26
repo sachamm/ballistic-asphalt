@@ -137,7 +137,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Entry | Against Classic | Needs | Support | Page |
 | --- | --- | --- | --- | --- |
 | Body blades, imitation blades, brush blade, bumper spikes, ram face and decoy | Same | – | Yes | 82, 84 |
-| Fake weapons, fake turrets | New | Items that show as weapons but cannot fire | Part, fake weapons only. Fake turrets remain | 83, 86 |
+| Fake weapons, fake turrets | New | Items that show as weapons but cannot fire | Yes, including [fake turrets](../../tests/fake-turret.test.mjs) on land vehicles | 83, 86 |
 | Firing-port cover | New | Blow-through patch over a port | No | 82 |
 | Weapon concealment | New | Paid refits include cover resizing. Fitting cost, hidden ports, crew operation and weapon interlock | Yes, land vehicle weapons | 85 |
 | Link, smart link, extra magazine, magazine switch, weapon-control helmet | Same | – | Yes | 83–84 |

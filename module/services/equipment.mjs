@@ -179,7 +179,9 @@ export async function configureFireInsulation(actor,payload,state,{allowed=true}
   if(state.active)throw new Error("Fit fire insulation between encounters.");
   if(!allowed)throw new Error(FIRE_INSULATION_AFTER_BUILD);
   const item=actor.items.get(payload.itemId);
-  if(!item||item.system.location==="cargo"||!fireInsulationFits(item))throw new Error("Choose an installed weapon, an electric power plant or a fuel tank.");
+  // An older standing mount may still have a jacket. Allow its removal.
+  const removing=item?.system.pintle&&fireInsulated(item.system)&&payload.insulated===false;
+  if(!item||item.system.location==="cargo"||(!removing&&!fireInsulationFits(item)))throw new Error("Choose an installed weapon, an electric power plant or a fuel tank.");
   if(typeof payload.insulated!=="boolean")throw new Error("Say whether the part is insulated.");
   if(payload.insulated&&!fireInsulated(item.system))requireAllowedSource("Fire insulation",FIRE_INSULATION_SOURCE,worldPublications());
   const proposed=actor.items.contents.map(other=>({type:other.type,system:other.id===item.id?{...other.system,fireInsulated:payload.insulated}:other.system}));

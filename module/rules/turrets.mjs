@@ -50,8 +50,7 @@ export function turretBlockedEnd(items,design,mount) {
   if(isTurretMount(mount)&&(isBusBody(design?.body)||isOversizedHover(design?.body)||(isLongCarTrailer(design?.body)&&isVanTrailer(design?.body))||semiMaxTurrets(design?.body)>1)) {
     const high=higherTurret(design);
     if(mount!==high) {
-      const other=installedTurrets([...items]).find(item=>turretPlace(item)===high);
-      if(other&&!(other.system.popUp&&!other.system.turretRaised))higherBlocked=high==="turret"?"front":"rear";
+      if(exposedTurret([...items],high))higherBlocked=high==="turret"?"front":"rear";
     }
   }
   if(hoverRear&&higherBlocked&&higherBlocked!=="rear")return Object.freeze([higherBlocked,"rear"]);
@@ -63,13 +62,34 @@ export function turretBlockedEnd(items,design,mount) {
 export const vehiclePurchaseMounts=(body,bed="")=>[...purchaseMounts(body).filter(mount=>mount!=="turret"&&!(isSemiTrailer(body)&&mount==="front")),...(isTruckCab(body)&&!tallBed(bed)?["cabBack"]:[]),"turret",...(isBusBody(body)||isTruckCab(body)||isOversizedHover(body)||(isLongCarTrailer(body)&&isVanTrailer(body))||semiMaxTurrets(body)>1?[BACK_TURRET]:[]),...(isTruckCab(body)&&!TRUCKS_OFFERED?[]:cornerMounts(body,bed))];
 // The armor a shot aimed at a turret must pass: the top, and on a long body or oversized hovercraft the half of the top the turret sits on.
 export const turretFace=(body,place)=>isHelicopterBody(body)?"underbody":place===BACK_TURRET&&(isLongBody(body)||isOversizedHover(body))?"topBack":"top";
+// A space on the roof can be occupied without supplying a working mount.
+export const occupiesTurretPosition=item=>{
+  const part=item.system??item;
+  return (part.kind==="turret"||part.kind==="fakeTurret")&&part.location!=="cargo";
+};
 export const installedTurrets=items=>items.filter(item=>item.system.kind==="turret"&&item.system.location!=="cargo");
 // The turret at a place, the front one unless the back is asked for.
 export const installedTurret=(items,place="turret")=>installedTurrets(items).find(item=>turretPlace(item)===place);
 const raised=turret=>!turret.system.popUp||turret.system.turretRaised;
+// Compendium (1990), p. 83. A decoy can be aimed at, but never provides
+// the working mount checked by requireWeaponMount.
+export function decoyTurret(items,place="turret") {
+  return items.find(item=>item.system.kind==="fakeTurret"&&item.system.location!=="cargo"&&turretPlace(item)===place);
+}
+export const visibleDecoy=(items,place)=>decoyTurret(items,place)?.system.durability?.value>0;
+
+// Capture the targeted Item before rolling. A second simultaneous hit on
+// the same imitation must not spill through to the roof after the first.
+export function decoyContact(items,place) {
+  if(!isTurretMount(place))return {};
+  const decoy=decoyTurret(items,place);
+  return decoy?.system.durability?.value>0?{fakeTurret:decoy.id}:{};
+}
+
 // Whether a turret can be seen and aimed at: any of them, or the one at `place`.
 export function exposedTurret(items,place) {
-  return installedTurrets(items).some(turret=>(place===undefined||turretPlace(turret)===place)&&raised(turret));
+  return installedTurrets(items).some(turret=>(place===undefined||turretPlace(turret)===place)&&raised(turret))||
+    (place===undefined?TURRET_MOUNTS.some(position=>visibleDecoy(items,position)):visibleDecoy(items,place));
 }
 // The exposed turret a shot aimed at a turret strikes: the one named, or the first that can be seen.
 export function aimedTurretPlace(items,place) {

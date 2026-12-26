@@ -2,7 +2,7 @@
 // Compendium (1990), p. 92. The opening is over the crew, not a truck's bed.
 import {phaseStamp} from "./hazards.mjs";
 import {controllerId} from "./substitute-driver.mjs";
-import {turretCapacity,turretPlace} from "./turrets.mjs";
+import {occupiesTurretPosition,turretCapacity,turretPlace} from "./turrets.mjs";
 
 const data=item=>item.system??item;
 const installed=item=>data(item).location!=="cargo";
@@ -16,7 +16,7 @@ export function sunroofErrors(items,body) {
     errors.push("A sunroof needs a turret position above the crew.");
   if(parts.filter(part=>part.kind==="sunroof").length!==1||(data(roof).quantity??1)!==1)
     errors.push("Fit only one sunroof.");
-  if(parts.some(part=>part.kind==="turret"&&turretPlace(part)==="turret"||
+  if(parts.some(part=>occupiesTurretPosition(part)&&turretPlace(part)==="turret"||
     part.kind==="weaponPod"&&part.mount==="top"||["earthStation","carTopCarrier"].includes(part.kind)))
     errors.push("The sunroof takes the place of the turret above the crew. Leave that roof position clear.");
   return errors;

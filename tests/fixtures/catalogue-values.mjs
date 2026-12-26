@@ -332,6 +332,9 @@ export const VEHICLE_ENTRIES=[
     armoredCooler:[250,50,2,20],
     armoredSmallCooler:[100,30,1,10]
   }},
+  {publication:"compendium-2e-1990",page:83,rows:{
+    fakeTurret:[250,50,0,1]
+  }},
   {publication:"compendium-2e-1990",page:86,rows:{
     fakeWeapon:[100,20,0,1],
     smallSafe:[150,20,1,30],

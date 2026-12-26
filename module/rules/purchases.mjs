@@ -243,6 +243,7 @@ function baseAccessoryKey(item,design) {
   }
   if(AERO_KINDS.includes(kind))return JSON.stringify([kind,data.mount??(kind==="airdam"?"front":"rear"),data.aeroMetal?"metal":(data.armorType||"plastic")]);
   if(kind==="ramplate")return JSON.stringify([kind,data.mount??"front"]);
+  if(kind==="fakeTurret")return JSON.stringify([kind,data.mount??"turret"]);
   if(kind==="fakeWeapon")return JSON.stringify([kind,data.portClass,data.mount??"front"]);
   // Match spike sets by end and cargo doors by side when checking the original fittings.
   if(kind==="bumperSpikes"||kind==="cargoDoor")return JSON.stringify([kind,data.mount??"front"]);
