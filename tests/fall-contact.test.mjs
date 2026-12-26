@@ -333,3 +333,12 @@ test("the collision controls reach a raised wall a jump or a vault can rise to, 
   assert.deepEqual(names(),["Raised"]);car.system.turnState.crash=null;assert.deepEqual(names(),[]);
   assert.equal(person.hurt(),0);
 });
+
+test("a special maneuver stage carried out in a jump flight passes over people on the ground",async()=>{
+  const {car,counter}=await rig();const person=walker(7.4,"Under");
+  await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"});
+  car.system.turnState.special={kind:"tStop",direction:1,initialSpeed:50,lost:0,difficulty:5,notBefore:0,travelHeading:0};
+  const stage=await press(car,"continueSpecial");
+  assert.equal(stage.status,"complete",stage.text);assert.doesNotMatch(stage.text,/hits Under/);assert.match(stage.text,/the jump crosses Under\. No height is known for it here/);
+  assert.equal(person.hurt(),0);
+});

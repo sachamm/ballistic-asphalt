@@ -1129,6 +1129,8 @@ const pedestrianDeps=()=>({roll,rollReport,prepareVehicleDamage,ensureHitStore,s
 // `meets(person, fraction)` compares a falling vehicle's height with theirs. `walkedBy`: the person walking a
 // cycle beside them is not in its way.
 function pedestriansMet(actor,token,samples,state,arrival=false,meets=null,walkedBy=null) {
+  // A vehicle in the air hits only those its height meets: a caller that gives no height check passes over them.
+  if(!arrival&&!meets&&offGround(actor.system.turnState))return {events:[],notes:[]};
   try{return pedestriansOnPath(actor,token,samples,exposedPedestrians(token.parent,state).filter(person=>person.actor!==walkedBy),state,{tokenPose,arrival,meets});}
   catch(error){return {events:[],notes:[`${actor.name}: people on the path were not checked (${rejectionText(error)}); the GM resolves any that were hit`]};}
 }
@@ -1241,7 +1243,8 @@ async function fallLanding(actor,token,fall,state,speed) {
     for(const {region,range} of solids) {
       if(level.has(region.id)||findContact(state.collisionContacts,actor.uuid,regionReference(token.parent.id,region.id))||!polygonsOverlapInterior(corners,region.points))continue;
       let known=false,unknown=false;
-      for(let feet=body.dropFeet;feet>=0;feet-=Math.min(1,Math.max(feet,0.5))){const meet=heightMeetsRange({elevation:counterElevation(token),height:vehicleHeightFeet(actor),dropFeet:body.dropFeet,feet:Math.max(0,feet)},range);if(meet===true)known=true;else if(meet===null)unknown=true;if(feet===0)break;}
+      // Each foot of the drop, and the ground itself.
+      for(const feet of [...Array.from({length:Math.ceil(body.dropFeet)},(_,index)=>body.dropFeet-index),0]){const meet=heightMeetsRange({elevation:counterElevation(token),height:vehicleHeightFeet(actor),dropFeet:body.dropFeet,feet},range);if(meet===true)known=true;else if(meet===null)unknown=true;}
       if(known)reports.push(`${actor.name}, ${region.name||region.id}: the vehicle came down onto it. The GM resolves it with the collision tools`);
       else if(unknown)reports.push(`${actor.name}, ${region.name||region.id}: the vehicle came down over it, and it has no height saved; the GM decides whether it is hit`);
     }
@@ -3778,7 +3781,9 @@ async function continueSpecial(actor,payload,state,user) {
   const reports=step.wear?await damageTires(actor,String(step.wear)):[];
   // Contacts on the stage keep the maneuver's direction of travel.
   const zoneOutcome={},travel=operation.travelHeading??null;
-  try{reports.push(...await travelContacts(actor,token,parts??{ground:path},state,zoneOutcome,{waterLoss,headingAt:()=>travel,speedAt:operation.kind==="bootlegger"?()=>BOOTLEGGER_IMPACT_SPEED:slideSpeed}));}
+  // A stage carried out in a jump flight touches no ground, and is not flight progress, so its height is not known:
+  // what it crosses is named for the GM.
+  try{reports.push(...flying?crossingNotes(actor,token,path,state,"jump"):await travelContacts(actor,token,parts??{ground:path},state,zoneOutcome,{waterLoss,headingAt:()=>travel,speedAt:operation.kind==="bootlegger"?()=>BOOTLEGGER_IMPACT_SPEED:slideSpeed}));}
   catch(error){await finish();throw error;}
   await finish();
   if(rubbleHalt)reports.push(rubbleStopReport(actor,token,rubbleHalt,state,zoneOutcome.halted));
