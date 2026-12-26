@@ -110,8 +110,8 @@ import {targetStation,damageStation,deployStation} from "./earth-station.mjs";
 import {targetPanel,deployPanels} from "./solar-panel.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo} from "../rules/cargo-racks.mjs";
-import {linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
-import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,sharedSetRefusal,softwareModifier,softwarePackages,softwareScrambles,softwareSurgeDue,SOFTWARE_KIND} from "../rules/computer-gunner.mjs";
+import {endGunnerOrder,linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
+import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,orderEnd,sharedSetRefusal,softwareModifier,softwarePackages,softwareScrambles,softwareSurgeDue,SOFTWARE_KIND} from "../rules/computer-gunner.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,detectorFitted,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
 import {switchJammer,jammerOn} from "./radar-jammer.mjs";
@@ -2863,6 +2863,8 @@ async function advancePhase(user,payload) {
   const summaries=await automaticFire(state);
   // Automatic targeting fires on what has come inside its critical range (Compendium 1990 p. 87).
   summaries.push(...await automaticTargeting(state));
+  // A computer gunner's order ends when its target leaves the map, the weapon's arc or its sight (Compendium 1990 p. 88).
+  summaries.push(...await gunnerOrderWatch(state));
   // Guided missiles in flight move on, and those that arrive are rolled for (Compendium 1990 p. 77).
   const afterSave=[];
   summaries.push(...await missileFlight(state,afterSave));
@@ -3440,7 +3442,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   // Opening a boost bottle is a firing action (Compendium 1990 p. 53; #28).
   if(action==="openBoostBottle"){await assertMovementComplete(state);return openBoostBottle(actor,payload,state,{crewActor,barredPassenger,turnKey,roll,rejectionText});}
   // A computer gunner is given its target by word of mouth and fires for itself (Compendium 1990 p. 88; #27).
-  if(action==="orderComputerGunner")return orderComputerGunner(actor,payload,state,{crewActor,rejectionText});
+  if(action==="orderComputerGunner")return orderComputerGunner(actor,payload,state,{crewActor,rejectionText,targetEnd:(vehicle,gunner,targetUuid)=>gunnerTargetEnd(vehicle,sceneDocs(vehicle,payload).source,gunner,targetUuid)});
   if(action==="computerGunnerFire"){await assertMovementComplete(state);return computerGunnerFire(actor,payload,state,user);}
   // Switching the radar jammer is a firing action (Compendium 1990 p. 90; #27).
   // Changing the distance automatic targeting watches is a firing action (Compendium 1990 p. 87; #27).
@@ -5008,6 +5010,57 @@ function setPatch(object,path,value) {
   target[keys.at(-1)]=value;
 }
 
+// Why a computer gunner's order at this target ends (Compendium 1990 p. 88; issue #597), or "" while it holds.
+// "map": the target's counter is gone, on another scene, or its middle is off the scene. "arc": no part of the target
+// is in the arc of any working weapon the gunner fires. "sight": a wall stands between each such weapon and every
+// part of the target in its arc, or the target is a person who has got into a vehicle. With no working weapon, or
+// no counter for its own vehicle, nothing is judged: the shot itself is refused then.
+function gunnerTargetEnd(actor,source,gunner,targetUuid) {
+  if(!source?.parent)return "";
+  const target=typeof targetUuid==="string"&&targetUuid?foundry.utils.fromUuidSync(targetUuid):null;
+  if(target?.documentName!=="Token"||!target.actor||target.parent?.id!==source.parent.id)return orderEnd({onMap:false});
+  const counter=tokenPose(target),scene=source.parent,within=(value,size)=>value>=0&&(!size||value<=size/counter.scale);
+  if(!within(counter.pose.x,scene.width)||!within(counter.pose.y,scene.height))return orderEnd({onMap:false});
+  if(target.actor.type==="driver"&&target.actor.system.onFoot===false)return orderEnd({inSight:false});
+  const weapons=gunnerWeapons(actor.items.contents,gunner).filter(weapon=>weapon.system.durability.value>0);
+  if(!weapons.length)return "";
+  const {pose:first,scale}=tokenPose(source),parts=counterParts(counter),walls=wallsAt(source);
+  let inArc=false;
+  for(const weapon of weapons) {
+    const data=weapon.system,muzzle=weaponPoint(actor,source,data),from={x:muzzle.x*scale,y:muzzle.y*scale};
+    const options={onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)};
+    for(const part of parts) {
+      if(!vehicleArc(first,part,data.mount,actor.system.design.body,options))continue;
+      inArc=true;
+      const end=justInside(part,counter.pose);
+      if(!wallBlocksSight(walls,from,{x:end.x*scale,y:end.y*scale}))return "";
+    }
+  }
+  return orderEnd({inArc,inSight:false});
+}
+// The end of a phase for computer gunners' orders (Compendium 1990 p. 88; issue #597): an order whose target has
+// left the map, the weapon's arc or the gunner's sight since it was given is struck out, after the phase's movement.
+// A lost write, or a scene that cannot be read, leaves the order and tells the GM; the phase end goes on.
+async function gunnerOrderWatch(state) {
+  const reports=[];
+  for(const uuid of state.participants) {
+    const actor=await fromUuid(uuid);if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
+    const orders=actor.system.turnState?.gunnerOrders??{},held=Object.keys(orders).filter(id=>gunnerOrder(orders,id,state.id));
+    if(!held.length)continue;
+    const source=encounterCounters(actor,state)[0];
+    for(const id of held) {
+      const gunner=actor.items.get(id);if(!gunner)continue;
+      try {
+        const end=gunnerTargetEnd(actor,source,gunner,orders[id].target);
+        if(end)reports.push(await endGunnerOrder(actor,gunner,end,{rejectionText}));
+      } catch(error) {
+        gmNotice(`${actor.name}, ${gunner.name}: its order could not be checked or ended (${rejectionText(error)}).`);
+        reports.push(typeof error?.publicMessage==="string"?error.publicMessage:`${actor.name}, ${gunner.name}: its order could not be checked; the GM has the reason`);
+      }
+    }
+  }
+  return reports;
+}
 // A computer gunner's shot at the target it was given (Compendium 1990 p. 88): a gunner of skill 0 with no targeting
 // computer. No crew member's firing action is used; each weapon still fires once a turn. Its weapons fire one after
 // another, each planned, rolled and saved as an automatic weapon's shot is.
@@ -5019,6 +5072,10 @@ async function computerGunnerFire(actor,payload,state,user) {
   const order=gunnerOrder(actor.system.turnState?.gunnerOrders,gunner.id,state.id),refusal=gunnerFireRefusal({order,turn:state.turn,phase:state.phase});
   if(refusal)throw new Error(refusal);
   const shared=sharedSetRefusal(actor.items.contents,gunner);if(shared)throw new Error(shared);
+  // The order ends when its target leaves the map, the weapon's arc or the gunner's sight (p. 88): it is struck out
+  // and nothing is fired.
+  const end=gunnerTargetEnd(actor,sceneDocs(actor,payload).source,gunner,order.target);
+  if(end)return `${await endGunnerOrder(actor,gunner,end,{rejectionText})} Nothing is fired.`;
   // A friend-or-foe identifier holds its fire on a vehicle that answers with the right password (Compendium 1990 p. 89).
   const ordered=foundry.utils.fromUuidSync(order.target);
   if(ordered?.actor?.type==="vehicle"&&iffFriend(actor.items.contents,ordered.actor.items.contents))throw new Error(`${gunner.name}: the target answers the friend-or-foe identifier with the right password; it is not fired on.`);

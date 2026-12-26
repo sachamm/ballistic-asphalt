@@ -11812,11 +11812,24 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
 
 - "As each turn starts" is phase 1 of the turn. The owner presses "Computer gunner fires" then; it is not fired by
   the system on its own. In the turn of the order it may fire in any phase.
-- The order is kept until someone cancels it or the encounter ends. The page ends it when the target leaves the
-  weapon's arc, its line of sight or the map. Here such a shot is refused and nothing is fired, but the order is
-  not struck out, so the gunner fires again without a new order if the target comes back. The other reading
-  needs the order cancelled by hand.
-  **Open for Sacha:** we recommend following the page, with the game ending the order; see [#597](https://github.com/sachamm/ballistic-asphalt/issues/597).
+- The order is kept until someone cancels it, the encounter ends, or its target leaves the weapon's arc, the
+  gunner's line of sight or the map, as the page says. *Decided by Sacha (Q173, December 25, 2026): follow the page;
+  [#597](https://github.com/sachamm/ballistic-asphalt/issues/597).* The game strikes the order out and says so in the
+  report; the gunner needs a new order to fire again, even if the target comes back.
+  - The order is checked at the end of every phase, after that phase's movement, with the phase's other automatic
+    fire, and again when the owner presses "Computer gunner fires". A target that leaves and comes back within one
+    phase has not left. When the button finds the order ended, nothing is fired.
+  - "The map" is the encounter's scene. The target has left it when its counter is gone, is on another scene, or
+    has its middle off the scene's edge.
+  - "Its arc of fire" is the arc of any working weapon the gunner fires: in a linked set, the order holds while one
+    weapon can still bear on any part of the target's counter, as for a shot.
+  - "Line of sight" is checked against walls, as for the wire-guided missile above: the order holds while a line
+    from a weapon that bears on the target reaches some part of the target's counter past every wall. Smoke and
+    other clouds do not end it; they change the roll as usual. Someone on foot who gets into a vehicle is out of sight.
+  - A target that is already out of arc, sight or the map when the order is given is refused: such an order would
+    end at once.
+  - When the gunner has no working weapon, or its own vehicle has no counter on the scene, nothing is checked: the
+    shot itself is refused then. An order whose end cannot be saved stays; the GM is told, and the phase end goes on.
 - A target can also be given by firing the gunner's weapon at it. Only the spoken order is built.
 - Its shot is worked as an automatic weapon's is: skill 0, no sustained-fire bonus, and a searchlight that
   blinds the crew does not blind it. The page says only "a gunner with skill 0".
