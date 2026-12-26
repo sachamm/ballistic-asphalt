@@ -8,7 +8,7 @@ import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mj
 import {snowTireCost} from "./snow-tires.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,SLICK,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
-import {BUS_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,TRUCK_TIRES,isBusBody,isTruckPlant} from "./oversized.mjs";
+import {BUS_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,TRUCK_TIRES,isBusBody,isOversizedBody,isTruckPlant} from "./oversized.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
@@ -85,8 +85,8 @@ export function tireUnitProfile(design,spec={}) {
   const refusal=tireOptionRefusal({tire,steelbelt,radial,offroad,slick,snowTire});
   if(refusal)throw new Error(refusal);
   const small=isCycle||body.startsWith("trike");
-  // A bus runs on truck tires (Compendium 1990 pp. 60-61): their own prices, with steel belts and fireproofing only.
-  const truck=isBusBody(body);
+  // Buses and truck cabs use truck tires (Compendium 1990 pp. 60-61): their own prices, with steel belts and fireproofing only.
+  const truck=isOversizedBody(body);
   if(truck&&(radial||offroad||slick||snowTire))throw new Error("Truck tires are not made as radial, off-road, racing or snow tires.");
   if(truck&&tire===PLASTIC_CORE&&tireFireproof)throw new Error("A plastic-core truck tire cannot be fireproofed.");
   let [cost,weight,dp]=(truck?TRUCK_TIRES:TIRES)[tire];

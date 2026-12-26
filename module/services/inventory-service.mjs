@@ -27,7 +27,8 @@ import {STORED_ARMOR_KIND} from "../rules/armor-type-change.mjs";
 import {assertRefitRequester} from "../rules/refit-access.mjs";
 import {installStoredArmor} from "./armor-removal.mjs";
 import {REMOVAL_PENDING,refitPartIds} from "../rules/sidecar-removal.mjs";
-import {builtTires,sameTireSpec} from "../rules/tire-change.mjs";
+import {tireSize} from "../rules/tire-fit.mjs";
+import {builtTires,fitStoredTire,checkTireBody,removedTireEntry} from "../rules/tire-change.mjs";
 import {tireLabel} from "./design-labels.mjs";
 import {armorRecord,assertArmorWithinRecord,sectionRecord} from "../rules/record-locks.mjs";
 // The vehicle's armor record, or its current armor for a vehicle not yet recorded.
@@ -251,7 +252,6 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.salvaged=service.salvaged.map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   let stats=designFor();const tires=foundry.utils.deepClone(actor.system.tires);
-  const tireSpec=()=>Object.fromEntries(["tire","steelbelt","radial","offroad","tireFireproof","slick","snowTire"].map(key=>[key,actor.system.design[key]??false]).concat([["cycle",actor.system.design.body.startsWith("cycle")]]));
   let stock,index,tire,cost=0,difficulty="trivial";
   if(operation==="installPart") {
     if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
@@ -270,11 +270,13 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
       const target=finite(payload.tire,"Destination tire",{min:0,max:tires.length-1,integer:true});tire=tires[target];
       if(tire.wheelLost)throw new Error("The GM must adjudicate and record wheel replacement before fitting a tire.");
       if(!tire.missing)throw new Error("Salvage the installed tire before replacing it.");
-      if(!sameTireSpec(stock.tireSpec,tireSpec()))throw new Error("The salvaged tire must match the vehicle's tire specification.");
+      checkTireBody(actor.system);
+      fitStoredTire(actor.system.design,stock);
     }
     // Classic p. 41: installing a part uses the same roll as repairing it.
     else difficulty=installationProcedure(stock).difficulty;
   } else {
+    checkTireBody(actor.system);
     if(!payload.target?.startsWith("tire:"))throw new Error("Choose a tire position.");
     index=finite(Number(payload.target.slice(5)),"Tire position",{min:0,max:tires.length-1,integer:true});tire=tires[index];
     if(tire.wheelLost)throw new Error("The GM must adjudicate and record wheel replacement before servicing a tire.");
@@ -294,7 +296,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   const actorEffects={};let itemId=null;
   if(attempt.success) {
     if(operation==="salvageTire") {
-      service.salvaged.push({inventoryId:`${foundry.utils.randomID()}-${service.log.length}`,name:`${tire.label} (${tireLabel(actor.system.design.tire)})`,type:"component",tireSpec:tireSpec(),system:{kind:"tire",repairClass:"tire",weight:stats.tireWeight,cost:stats.tireCost,spaces:0,durability:{value:tire.value,max:tire.max}}});
+      service.salvaged.push(removedTireEntry(tire,actor.system.design,foundry.utils.randomID()+"-"+service.log.length,tireLabel(actor.system.design.tire)));
       tire.value=0;tire.missing=true;
     } else if(operation==="replaceTire") {tire.value=stats.tireDP;tire.max=stats.tireDP;tire.missing=false;}
     else {
@@ -311,6 +313,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   const saved=await privately(`${label}: the ${operation} attempt was not saved, so it changed nothing`,()=>applyFundsTransaction(actor,{delta:attempt.success?-cost:0,kind:`service-${operation}`,label,insufficient:`A new matching tire requires $${cost}.`},{"system.service":service,...actorEffects}));
   if(!saved||saved.cancelled)throw new Error(`${label}: the ${operation} attempt was cancelled before it was saved, so it changed nothing.`);
   const report=`${label}: ${operation} ${attempt.success?"succeeded":"failed"}; ${attempt.minutes} service minutes${portableShopReport(portableShop)}.`;
+  if(attempt.success&&stock?.system.kind==="tire")await recalculate?.();
   if(!itemId)return report;
   return report+await completeInstallation(actor,stock.inventoryId,recalculate,stats);
 }
@@ -319,6 +322,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
 // pointing back to the paying vehicle (restored when the part returns there).
 function sentPart(entry,source,destination) {
   const part=foundry.utils.deepClone(entry);delete part.transfer;
+  if(part.system?.kind==="tire"&&part.tireSpec)part.tireSpec.size??=tireSize(source.system.design.body);
   part.originActorUuid??=source.uuid;
   if(part.txId!=null){const paid=source.system.service?.ledger?.[part.txId];part.paidOn={vehicleUuid:source.uuid,txId:part.txId,payment:paid?{kind:paid.kind,delta:paid.delta,label:paid.label,at:paid.at}:part.payment??null};delete part.txId;delete part.payment;}
   // Back on the paying vehicle, the receipt is local again and keeps the payment copy.
@@ -344,6 +348,8 @@ export async function transferInventory(actor,payload,user) {
   if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
   if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
   if(resuming&&payload.destinationUuid&&payload.destinationUuid!==resuming.destinationUuid)throw new Error(`${entry.name} is already being transferred to ${destination.name}; transfer it there to finish.`);
+  if(entry.system?.kind==="tire")checkTireBody(actor.system);
+  if(entry.carried)throw new Error("Unload the spare before transferring it.");
   if(entry.installing)throw new Error(`${entry.name} has a saved installation; install it again to finish before transferring it.`);
   if(entry.removing)throw new Error(REMOVAL_PENDING(entry));
   if(isHardware(entry))throw new Error(`${entry.name} was bought for a weapon on this vehicle; install it here or remove the entry.`);
@@ -387,6 +393,27 @@ export async function clearStuckTransfer(actor,payload,user) {
   const saved=await privately(`The stuck transfer of ${entry.name} was not cleared`,()=>actor.update({"system.service":source}));
   if(!saved)throw new Error(`Clearing the stuck transfer of ${entry.name} was cancelled.`);
   return `${entry.name}: stuck transfer cleared; the part stays in ${actor.name}'s parts inventory.`;
+}
+
+export async function carrySpare(actor,payload,state,user,designFor,refresh) {
+  assertRefitRequester(actor,user);
+  if(actor?.type!=="vehicle")throw new Error("Choose a vehicle to carry a spare.");
+  assertSupportedRecord(actor);
+  if(!actor.system.initialized||state.active)throw new Error("Load or unload spares between encounters on a built vehicle.");
+  const {salvaged}=serviceCopy(actor),entry=salvaged.find(part=>part.inventoryId===payload.stock);
+  if(entry?.system?.kind!=="tire"||entry.installing||entry.transfer||entry.removing)throw new Error("Choose an available stored tire.");
+  validateRulesContext(entry.system.rules);
+  if(typeof payload.carry!=="boolean"||Boolean(entry.carried)===payload.carry)throw new Error("The spare's location changed. Check the inventory.");
+  checkTireBody(actor.system);
+  builtTires(actor.system.design,actor.system.installedTires);
+  entry.carried=payload.carry;
+  if(entry.tireSpec)entry.tireSpec.size??=tireSize(actor.system.design.body);
+  const stats=designFor(actor,undefined,{stock:salvaged});
+  if(entry.carried&&!stats.valid)throw new Error(stats.errors.join(" "));
+  const saved=await actor.update({"system.service.salvaged":salvaged});
+  if(!saved||actor.system.service.salvaged.find(part=>part.inventoryId===entry.inventoryId)?.carried!==payload.carry)throw new Error("The spare's location could not be confirmed.");
+  await refresh(actor);
+  return entry.name+(entry.carried?" loaded as cargo (one space).":" returned to storage.");
 }
 
 // The vehicle's owner or the GM, between encounters: sells one inventory entry for half its salvage value, its list price
