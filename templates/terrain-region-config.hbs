@@ -25,6 +25,11 @@
     <div class="form-group" data-terrain-field="obstacle"{{#unless view.show.obstacle}} hidden{{/unless}}>
       <label for="{{ids.immovable}}"><input id="{{ids.immovable}}" type="checkbox" name="immovable"{{#if view.values.immovable}} checked{{/if}}{{#unless view.show.obstacle}} disabled{{/unless}}> Cannot be carried (for example, a pothole)</label>
     </div>
+    <div class="form-group" data-terrain-field="heightFeet"{{#unless view.needsHeight}} hidden{{/unless}}>
+      <label for="{{ids.heightFeet}}">Obstacle height (feet)</label>
+      <input id="{{ids.heightFeet}}" type="number" name="heightFeet" min="0" step="any" value="{{view.values.heightFeet}}" aria-describedby="{{ids.problem}}"{{#unless view.needsHeight}} disabled{{/unless}}>
+      <p class="hint">Used for airborne vehicles. With neither elevation set, the base is at 0 feet.</p>
+    </div>
     <div class="form-group" data-terrain-field="fixedObstacle"{{#unless view.show.fixedObstacle}} hidden{{/unless}}>
       <label for="{{ids.dp}}">Damage points (DP)</label>
       <input id="{{ids.dp}}" type="number" name="dp" min="1" step="any" value="{{view.values.dp}}" aria-describedby="{{ids.problem}}"{{#unless view.show.fixedObstacle}} disabled{{/unless}}>

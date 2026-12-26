@@ -14,7 +14,7 @@ import {vehicleHeightFeet} from "../rules/cloud-lines.mjs";
 import {tumbleOf} from "../rules/vehicle-heights.mjs";
 import {oversizedTerrain} from "../rules/oversized.mjs";
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,COUNTED_KINDS,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,dryCells,waterSubmerges,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {obstacleRange,sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,COUNTED_KINDS,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,dryCells,waterSubmerges,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {slickDamage} from "../rules/racing-slicks.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
@@ -134,7 +134,7 @@ export function solidRegions(token,scale) {
     if(!SOLID_KINDS.includes(source.terrain?.kind))return false;
     const region=token.parent.regions.get(source.id),{bottom=null,top=null}=region.toObject(true).elevation??{};
     if(bottom===null&&top===null&&level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(level))return false;
-    ranges.set(source.id,{bottom,top});return true;
+    ranges.set(source.id,obstacleRange({bottom,top},source.terrain.heightFeet)??{bottom,top});return true;
   });
   const {regions,unsupported}=sceneTerrainRegions(entries,scale);
   return {solids:regions.map(region=>({region,range:ranges.get(region.id)})),unsupported};
@@ -539,12 +539,12 @@ export const TERRAIN_UNCONFIRMED="The terrain tag was not confirmed saved. Revie
 // The saved shapes and terrain flag a tag decision depends on.
 // Key order is not meaningful in saved data, so records sort their keys.
 const canonical=value=>JSON.stringify(value,(key,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.entries(item).sort(([a],[b])=>a<b?-1:a>b?1:0)):item);
-export const terrainTagRecord=region=>{const source=region.toObject(true);return canonical({shapes:source.shapes??null,terrain:source.flags?.[ID]?.terrain??null});};
+export const terrainTagRecord=region=>{const source=region.toObject(true);return canonical({shapes:source.shapes??null,elevation:source.elevation??null,terrain:source.flags?.[ID]?.terrain??null});};
 
 // Validate and store (or clear, with null) the terrain flag on a scene Region.
 // Used by the GM configuration form and by macros or the console. Admission is
 // terrainTagAdmission, the engine's own conversion. One snapshot of the
-// Region's shapes and flag, taken when the tag is decided (`snapshot`, or
+// Region's shapes, elevation and flag, taken when the tag is decided (`snapshot`, or
 // now), is compared immediately before the write. A rejected write throws its
 // own error; one that resolves is read back unless the caller confirms the
 // saved flag itself (`confirm: false`, as the fixed-obstacle collision does,
@@ -570,14 +570,14 @@ export const terrainTagRecord=region=>{const source=region.toObject(true);return
 // own Region sheet, a macro updating the Region) are not queued; Foundry has no
 // conditional update.
 let terrainQueue=null;
-export async function configureTerrainRegion(region,data,user=game.user,{snapshot=null,confirm=true,operation=null,also=null}={}) {
+export async function configureTerrainRegion(region,data,user=game.user,{snapshot=null,confirm=true,operation=null,also=null,damage=false}={}) {
   if(!user?.isGM)throw new Error(TERRAIN_GM_ONLY);
   if(!region||region.documentName!=="Region")throw new Error(TERRAIN_NOT_REGION);
   const before=snapshot??terrainTagRecord(region);
   terrainQueue??=new foundry.utils.Semaphore(1);
-  return terrainQueue.add(()=>writeTerrainRegion(region,data,{before,confirm,operation,also}));
+  return terrainQueue.add(()=>writeTerrainRegion(region,data,{before,confirm,operation,also,damage}));
 }
-async function writeTerrainRegion(region,data,{before,confirm,operation,also}) {
+async function writeTerrainRegion(region,data,{before,confirm,operation,also,damage}) {
   if(typeof data==="function") {
     if(canonical(region.toObject(true).shapes??null)!==canonical(JSON.parse(before).shapes))throw new Error(TERRAIN_CHANGED);
     const current=region.toObject(true).flags?.[ID]?.terrain??null;
@@ -588,7 +588,7 @@ async function writeTerrainRegion(region,data,{before,confirm,operation,also}) {
   if(typeof also==="function")also=also(region);
   let terrain=null;
   if(data!==null) {
-    const outline=regionOutline(region),admission=terrainTagAdmission({...region.toObject(true),...(outline?{outline}:{})},data);
+    const outline=regionOutline(region),admission=terrainTagAdmission({...region.toObject(true),...(outline?{outline}:{})},data,{damage});
     // A RangeError, as terrainRegionData has always thrown for invalid data.
     if(admission.problem)throw new RangeError(terrainTagRefusal(admission.problem));
     terrain=admission.terrain;

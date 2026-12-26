@@ -4,6 +4,22 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Variable rocket pod
+
+Compendium, second edition (1990), pp. 34 and 77. The table on p. 34 gives the two-inch burst and settles
+the price discrepancy on p. 77. At $35 each, 30 rockets add $1,050 and 225 lb to the empty pod. That matches
+both the loaded pod ($3,050, 425 lb) and a full spare magazine ($1,100, 240 lb).
+
+Choose one to six rockets before firing at one target or ground square. They come from the same magazine.
+Roll for each in order, subtracting the number already launched in this action. A miss that continues to
+another target keeps that deduction. Ground misses scatter individually. Each hit deals its own die of damage.
+The disposable pod's loss of rockets with damage and its combined control roll apply only to that pod.
+
+Only the standard round is offered. Linked, automatic and sweep fire use one rocket. Assigning rockets to
+different targets in one arc and resolving guided salvos remain in #658. Tests cover the catalogue and
+firing action in `compendium-weapons.test.mjs`, ground bursts in `ground-burst.test.mjs` and continuing
+misses in `missed-shots.test.mjs`.
+
 ## Weapons that make a burning vehicle explode
 
 Classic (2014) p. 30 names them: any flamethrower, flaming oil jet, rocket or missile weapon, or anti-tank gun. The
@@ -1465,9 +1481,16 @@ A player's own move resolves it; no GM is needed. The GM's control stays for cor
 - P8. *A vehicle already recorded as touching the object is put back at the object and charged nothing* when its
   move drives at it again (p. 20).
 
+**Crash movement (#588, decided 2026-12-25 under Sacha's standing instruction).** Classic pp. 15–16, 20–22.
+The ground part of a crash move ends at the first fixed obstacle, arena wall or crash barrier it reaches.
+A roll still ignores road hazards. During a skid the impact uses the original travel direction and speed.
+After the skid the remaining distance uses the new direction and reduced speed. If the skid brings the
+vehicle to rest, it covers no further ground. The collision hazard uses
+the speed at impact and competes with the saved follow-up crash in the usual way. Keep the lower of the
+speed left by the skid and that left by the collision. A scrape during a crash leaves the counter where it
+met the face, without turning it along the object.
+
 **Limits.**
-- Only ordinary moves do this on the ground. A crash result's own movement (a skid or roll along the ground) that
-  reaches an obstacle is still reported for the GM's collision control.
 - A maneuver's own control roll is made first, at the maneuver's speed. A vehicle that loses control in it, or on
   the way to the object, still has its crash resolved by the game (Sacha, 2026-12-25: prefer what the game can
   work out over leaving it to the GM); it is only not turned along the face, and its crash result moves it next.
@@ -1502,8 +1525,12 @@ have, a jump covers ground in proportion to the speed left, and a stopped vehicl
   carried through the air) is not turned along a face.* Its crash is resolved and its move ends at the object.
 - A3. *The impact uses the vehicle's speed over the ground*, as for any hit in the air; the height of the hit adds
   nothing.
-- A4. *An object with no saved height is still the GM's to decide*, as before: the game cannot tell whether it is
-  hit.
+- A4. *Use the Region's bottom and top when both are set and the top is higher.* For a fixed obstacle,
+  arena wall or crash barrier without that range, the GM enters its height in feet when tagging it
+  (`heightFeet` in the terrain flag, separate from climbing distance). Measure up from a saved bottom or
+  down from a lone top. With neither bound, measure from elevation zero. This is our reading for #589,
+  decided 2026-12-25 under Sacha's standing instruction. No standard object height is assumed.
+  A legacy tag with no usable height still needs a GM decision until edited. Damage preserves the height.
 - A5. *A vehicle that comes down inside an object's outline* (it was passing over a low wall when it dropped to the
   wall's height) is judged against the outline's nearest face, like any other contact.
 
@@ -2098,10 +2125,19 @@ replaces the earlier rule that a vehicle in the air passes over everything.
   scene with no elevations saved therefore keeps the counter where it is,
   which is where the reading above already puts the ground. When the fall
   would end below that floor the GM is told how far and sets the elevation
-  if the ground really is lower. The landing does not change the counter's
-  scene level; when it ends below that level's floor the GM is told to move
-  the counter to the level it landed on. A wall the vehicle came down onto that stands wholly above the
+  if the ground really is lower. A wall the vehicle came down onto that stands wholly above the
   landing elevation is still reported to the GM.
+- *Landing level (#623, December 26, 2026).* In the live check for #186,
+  part 6, Foundry 14.371 kept the original level when a counter fell from
+  30 ft to 15 ft. Our reading for falls and jumps is to take the highest
+  floor at or below the arrival elevation. Keep the current level if it
+  ties for highest or there is no eligible floor. Otherwise scene order
+  breaks ties. Save level, elevation and the landing mark together and
+  read them back before checking edges on the new level. A pedestrian who
+  steps off an edge checks only roofs on that same destination level. Restore all three
+  if the landing fails. A counter already below every floor keeps its level.
+  See `landingLevel` in `module/rules/falls.mjs` and the tests in
+  `tests/fall-contact.test.mjs` and `tests/catalog-falls.test.mjs`.
 - *A vault.* Page 18 gives only the 1 to 6 inches it flies. **Sacha's ruling,
   December 25, 2026:** it follows the arc of a 45 degree launch, so its height
   in inches is the distance flown times (1 − distance flown ÷ whole distance).
@@ -2206,7 +2242,7 @@ changed:
 
 Left to the GM, with a message: every crossing on the path of a jump whose
 record was saved after a hit but before its arc was kept; a solid
-Region with no saved bottom or top elevation, whose height is unknown; a person in
+Region with neither a usable elevation range nor a saved height (older obstacle tags or rubble); a person in
 cover; a drop the edge rules already leave to the GM (corners the rules do
 not name together, or edges of different heights); a vault saved before its
 inches were kept.
@@ -2734,9 +2770,9 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     between phases is met only if it is still there on the next move or at
     the landing.
 
-Not built yet: long ramps do not change speed; the counter's scene level is
-not moved when it lands on another level (#623, waiting for a live
-observation); and the list above under "Not built".
+The landing level follows the same rule as a fall (#623), including jumps
+onto higher ground. Long ramps still do not change speed. See also the
+list above under "Not built".
 
 ## Catalog From Hell falls and edge drops in play, December 25, 2026
 
@@ -11073,8 +11109,6 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- The open bed's die at the hazard of a landing from a jump or a fall: a landing resolves its hazards in its own
-  write (jumping and catalog jumps), which does not carry dropped cargo yet.
 - The tipping bed's raising and lowering, and the armored box on an open bed (weapons on an open bed are
   refused until then).
 - Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
@@ -11119,7 +11153,9 @@ standing instruction of 2026-12-25 on edge cases.
      maneuver and every hazard of D3 or more, by the difficulty the control check is made at: a D2 bend that rain
      makes D3 throws the die, and a D3 hazard that heavy shock absorbers ease to D2 does not. Braking is a speed
      change, not a maneuver, and throws no die; nor does a hazard met in the air. The die is thrown whether or
-     not control is kept.
+     not control is kept, including at a jump or Catalog fall landing (Classic `jumping.mjs` and Catalog
+     `catalog-jumps.mjs`, carrying dropped cargo in the landing's vehicle write and replaying the saved dice or
+     queued landing on a retry).
 201. *The chance.* One in six for each full five spaces over the safe load, so thirty or more over always falls.
 202. *What falls.* Two dice give the spaces that may stay. Loose cargo is taken in the order it is listed: an item,
      counted with any magazines packed with it, stays whole while it still fits in what may stay, and falls whole when it does not, so less than the dice may
@@ -12228,10 +12264,30 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
   the encounter starts, before anyone moves. What is already inside then, or when its range is changed, has not
   come in and is not fired on. A counter that leaves and returns has come in again.
 - When more than one has come in, the weapon fires at the nearest it is allowed to fire on.
-- The objects are the encounter's vehicles and pedestrians on foot. Debris, obstacles, dropped weapons and
-  grenades do not set it off; the GM rules on those.
-  **Open:** the page has any solid object bigger than a basketball set it off, so we recommend that the game does
-  that; see [#594](https://github.com/sachamm/ballistic-asphalt/issues/594).
+- **Solid objects ([#594](https://github.com/sachamm/ballistic-asphalt/issues/594), December 26, 2026).**
+  Under Sacha's standing instruction to settle edge cases, the same sensor watches vehicles, people on foot and
+  solid counters. Either the watcher or the object can move. A newly placed counter can also draw fire.
+  - Count debris, movable obstacles (including fallen cargo and pods), rubble, fixed obstacles, crash barriers
+    and bunkers on the vehicle's level. A Region marked as an immovable road hazard represents a hole. Arena
+    walls bound the line of fire. Neither is treated as a separate target.
+  - Count each mine or spike field as one solid counter, including plates, dummies and beacons. Skip spent or
+    expired fields. Smoke, liquids, ice on the road and chaff are surface or visibility effects. Ignore grenade
+    markers regardless of how large the marker looks. Neither sensor detects hidden Regions or Drawings.
+    Submerged mines and spikes still work on contact without being revealed by a targeting report.
+  - For the size comparison use ten actual inches as the approximate diameter of a basketball. A counter must
+    exceed it along at least one dimension. Measure the map bounds of a Region, or the sides of a field, with
+    15 feet to the tabletop inch. Only tagged counters with readable shapes are considered.
+  - Aim at the center of a rectangular counter. For another outline, use the interior point used for carrying
+    obstacles. A direct shot treats the object as stationary with no special size or location modifier. A miss
+    does not scatter. A flare round aimed at an object makes a direct attack, so a laser sensor must see
+    the object and no light marker is placed. Weapons that lay a field still use their own placement rules. Guided missiles cannot
+    be connected. A laser-guided rocket fired automatically has no guiding beam and misses as usual.
+  - Hits burst as usual. Direct damage reduces a fixed obstacle's DP after the shot is spent. At zero it loses
+    its terrain tag. Damage to beacon mines counts toward their usual dispersal. The other counters have no DP
+    to deduct and stay in place. Shooting an ordinary mine field does not set it off.
+  - The new object checks run on the opening and phase-end snapshots. In a continuing encounter saved before
+    this change, a solid counter missing from the old snapshot will count as new on the first check.
+  - The command tests are in `tests/automatic-targeting.test.mjs`. The live check is tracked in #186.
 - Range is measured between the centers of the two counters, as for any shot.
 - The shot is automatic fire: skill 0, no targeting computer, no sustained-fire bonus.
 - Each connected weapon fires by itself. Connected weapons in one link share a $1,000 sensor but are not fired

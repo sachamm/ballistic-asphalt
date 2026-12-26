@@ -3,7 +3,7 @@
 // DOM helpers at the end, which touch only the form's own elements. Every
 // explanation is the text the service refuses with, from the same admission
 // (terrainTagAdmission), so the form never accepts a tag the engine ignores.
-import {sceneTerrainRegions,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {obstacleRange,sceneTerrainRegions,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {TERRAIN_GM_ONLY} from "../services/terrain-regions.mjs";
 import {ARENA_WALL_DP,ARENA_WALL_LABELS} from "../rules/arena-walls.mjs";
 import {CLIMBING_TASKS,climbGradeText} from "../rules/characters.mjs";
@@ -16,7 +16,7 @@ export const TERRAIN_KIND_LABELS=Object.freeze({
   curb:"Curb",crashBarrier:"Crash barrier (cannot be broken)",banked:"Banked turn",slope:"Steep road (changes speed)",climb:"Something to climb (no other effect)"
 });
 // The extra inputs each kind reads; every other input is hidden and disabled.
-export const TERRAIN_FIELDS=Object.freeze({water:["depthFeet"],ditch:["widthFeet","hasRamp"],obstacle:["immovable"],fixedObstacle:["dp","wall","dm","climb","climbFeet"],ramp:["angle"],banked:["direction","steep"],slope:["downhill","slopeMph"],climb:["climbGrade","climbHeight"]});
+export const TERRAIN_FIELDS=Object.freeze({water:["depthFeet"],ditch:["widthFeet","hasRamp"],obstacle:["immovable"],fixedObstacle:["dp","wall","dm","climb","climbFeet","heightFeet"],crashBarrier:["heightFeet"],ramp:["angle"],banked:["direction","steep"],slope:["downhill","slopeMph"],climb:["climbGrade","climbHeight"]});
 const checked=value=>value===true||value==="on"||value==="true";
 
 // Form values (input strings, a checkbox boolean) to the data the service
@@ -27,6 +27,7 @@ export function terrainFormData(values={}) {
   if(!kind)return null;
   const number=value=>value===""||value===null||value===undefined?undefined:Number(value);
   const data={kind};
+  if(["fixedObstacle","crashBarrier"].includes(kind)&&number(values.heightFeet)!==undefined)data.heightFeet=number(values.heightFeet);
   if(kind==="water")data.depthFeet=number(values.depthFeet);
   if(kind==="ditch"){data.widthFeet=number(values.widthFeet);data.hasRamp=checked(values.hasRamp);}
   if(kind==="obstacle"&&checked(values.immovable))data.immovable=true;
@@ -46,7 +47,7 @@ export function terrainFormData(values={}) {
 
 // The form values that show a saved tag.
 export function terrainFormValues(terrain) {
-  return {kind:terrain?.kind??"",depthFeet:terrain?.depthFeet??"",widthFeet:terrain?.widthFeet??"",hasRamp:terrain?.hasRamp===true,immovable:terrain?.immovable===true,dp:terrain?.dp??"",wall:terrain?.wall??"",dm:terrain?.kind==="fixedObstacle"?terrain.dm??DEFAULT_OBSTACLE_DM:DEFAULT_OBSTACLE_DM,angle:terrain?.angle??"",direction:terrain?.kind==="slope"?"":terrain?.direction??"",steep:terrain?.steep===true,downhill:terrain?.kind==="slope"?terrain.direction??"":"",slopeMph:terrain?.kind==="slope"?terrain.mph??"":"",climb:terrain?.kind==="fixedObstacle"?terrain.climb??"":"",climbGrade:terrain?.kind==="climb"?terrain.climb??"":"",climbFeet:terrain?.kind==="fixedObstacle"?terrain.climbFeet??"":"",climbHeight:terrain?.kind==="climb"?terrain.climbFeet??"":""};
+  return {kind:terrain?.kind??"",heightFeet:terrain?.heightFeet??"",depthFeet:terrain?.depthFeet??"",widthFeet:terrain?.widthFeet??"",hasRamp:terrain?.hasRamp===true,immovable:terrain?.immovable===true,dp:terrain?.dp??"",wall:terrain?.wall??"",dm:terrain?.kind==="fixedObstacle"?terrain.dm??DEFAULT_OBSTACLE_DM:DEFAULT_OBSTACLE_DM,angle:terrain?.angle??"",direction:terrain?.kind==="slope"?"":terrain?.direction??"",steep:terrain?.steep===true,downhill:terrain?.kind==="slope"?terrain.direction??"":"",slopeMph:terrain?.kind==="slope"?terrain.mph??"":"",climb:terrain?.kind==="fixedObstacle"?terrain.climb??"":"",climbGrade:terrain?.kind==="climb"?terrain.climb??"":"",climbFeet:terrain?.kind==="fixedObstacle"?terrain.climbFeet??"":"",climbHeight:terrain?.kind==="climb"?terrain.climbFeet??"":""};
 }
 
 const heightText=terrain=>terrain.climbFeet?`, ${terrain.climbFeet} ft high`:"";
@@ -71,6 +72,8 @@ const climbOptions=(chosen,none)=>[["",none],...Object.keys(CLIMBING_TASKS).map(
 export function terrainRegionFormView({source,isGM,values=null}) {
   const saved=source?.flags?.[ID]?.terrain??null;
   const current={...terrainFormValues(saved),...(values??{})};
+  const hasRange=Boolean(obstacleRange(source?.elevation??{}));
+  if(hasRange)current.heightFeet="";
   let ignored="";
   if(saved) {
     const {unsupported}=sceneTerrainRegions([{id:"region",name:"Region",shapes:source?.shapes,outline:source?.outline,terrain:saved}],1);
@@ -89,10 +92,11 @@ export function terrainRegionFormView({source,isGM,values=null}) {
   if(!Object.hasOwn(TERRAIN_KIND_LABELS,kind))options.push({value:kind,label:`Unrecognised kind: ${kind}`,selected:true});
   return {
     gm:Boolean(isGM),
+    needsHeight:["fixedObstacle","crashBarrier"].includes(kind)&&!hasRange,
     saved:saved?`Saved: ${describeTerrain(saved)}.`:"No terrain tag is saved on this Region.",
     ignored,problem,
     options,
-    values:{depthFeet:current.depthFeet??"",widthFeet:current.widthFeet??"",hasRamp:checked(current.hasRamp),immovable:checked(current.immovable),dp:current.dp??"",wall:String(current.wall??""),wallOptions:[["","Not an arena wall"],["low","Low wall"],["heavy","Heavy wall"]].map(([value,label])=>({value,label,selected:value===String(current.wall??"")})),dm:String(current.dm||DEFAULT_OBSTACLE_DM),dmOptions:OBSTACLE_DMS.map(value=>({value,label:value===DEFAULT_OBSTACLE_DM?`${value} (default)`:value,selected:value===String(current.dm||DEFAULT_OBSTACLE_DM)})),angle:current.angle??"",direction:current.direction??"",steep:checked(current.steep),downhill:current.downhill??"",slopeMph:current.slopeMph??"",climbOptions:climbOptions(current.climb,"Not climbable"),climbGradeOptions:climbOptions(current.climbGrade,"Choose a grade"),climbFeet:current.climbFeet??"",climbHeight:current.climbHeight??""},
+    values:{heightFeet:current.heightFeet??"",depthFeet:current.depthFeet??"",widthFeet:current.widthFeet??"",hasRamp:checked(current.hasRamp),immovable:checked(current.immovable),dp:current.dp??"",wall:String(current.wall??""),wallOptions:[["","Not an arena wall"],["low","Low wall"],["heavy","Heavy wall"]].map(([value,label])=>({value,label,selected:value===String(current.wall??"")})),dm:String(current.dm||DEFAULT_OBSTACLE_DM),dmOptions:OBSTACLE_DMS.map(value=>({value,label:value===DEFAULT_OBSTACLE_DM?`${value} (default)`:value,selected:value===String(current.dm||DEFAULT_OBSTACLE_DM)})),angle:current.angle??"",direction:current.direction??"",steep:checked(current.steep),downhill:current.downhill??"",slopeMph:current.slopeMph??"",climbOptions:climbOptions(current.climb,"Not climbable"),climbGradeOptions:climbOptions(current.climbGrade,"Choose a grade"),climbFeet:current.climbFeet??"",climbHeight:current.climbHeight??""},
     show:{water:kind==="water",ditch:kind==="ditch",obstacle:kind==="obstacle",fixedObstacle:kind==="fixedObstacle",ramp:kind==="ramp",shoulder:kind==="shoulder",curb:kind==="curb",crashBarrier:kind==="crashBarrier",banked:kind==="banked",slope:kind==="slope",climb:kind==="climb"}
   };
 }
@@ -100,13 +104,13 @@ export function terrainRegionFormView({source,isGM,values=null}) {
 // Reads the draft from the form's own controls.
 export function readTerrainForm(root) {
   const field=name=>root.querySelector(`[name="${name}"]`);
-  return {kind:field("kind")?.value??"",depthFeet:field("depthFeet")?.value??"",widthFeet:field("widthFeet")?.value??"",hasRamp:field("hasRamp")?.checked===true,immovable:field("immovable")?.checked===true,dp:field("dp")?.value??"",wall:field("wall")?.value??"",dm:field("dm")?.value??"",angle:field("angle")?.value??"",direction:field("direction")?.value??"",steep:field("steep")?.checked===true,downhill:field("downhill")?.value??"",slopeMph:field("slopeMph")?.value??"",climb:field("climb")?.value??"",climbGrade:field("climbGrade")?.value??"",climbFeet:field("climbFeet")?.value??"",climbHeight:field("climbHeight")?.value??""};
+  return {kind:field("kind")?.value??"",heightFeet:field("heightFeet")?.disabled?"":field("heightFeet")?.value??"",depthFeet:field("depthFeet")?.value??"",widthFeet:field("widthFeet")?.value??"",hasRamp:field("hasRamp")?.checked===true,immovable:field("immovable")?.checked===true,dp:field("dp")?.value??"",wall:field("wall")?.value??"",dm:field("dm")?.value??"",angle:field("angle")?.value??"",direction:field("direction")?.value??"",steep:field("steep")?.checked===true,downhill:field("downhill")?.value??"",slopeMph:field("slopeMph")?.value??"",climb:field("climb")?.value??"",climbGrade:field("climbGrade")?.value??"",climbFeet:field("climbFeet")?.value??"",climbHeight:field("climbHeight")?.value??""};
 }
 
 // Puts a draft back into the form's controls (after a re-render).
 export function writeTerrainForm(root,values) {
   const field=name=>root.querySelector(`[name="${name}"]`);
-  for(const name of ["kind","depthFeet","widthFeet","dp","wall","angle","direction","downhill","slopeMph","climb","climbGrade","climbFeet","climbHeight"]){const input=field(name);if(input)input.value=String(values?.[name]??"");}
+  for(const name of ["kind","heightFeet","depthFeet","widthFeet","dp","wall","angle","direction","downhill","slopeMph","climb","climbGrade","climbFeet","climbHeight"]){const input=field(name);if(input)input.value=String(values?.[name]??"");}
   {const input=field("dm");if(input)input.value=String(values?.dm||DEFAULT_OBSTACLE_DM);}
   for(const name of ["hasRamp","immovable","steep"]){const input=field(name);if(input)input.checked=values?.[name]===true;}
 }
@@ -118,7 +122,7 @@ export function applyTerrainFormView(root,view) {
   const problem=root.querySelector("[data-terrain-problem]");
   if(problem&&problem.textContent!==view.problem)problem.textContent=view.problem;
   for(const group of root.querySelectorAll("[data-terrain-field]")) {
-    const shown=view.show[group.dataset.terrainField]===true;
+    const shown=group.dataset.terrainField==="heightFeet"?view.needsHeight:view.show[group.dataset.terrainField]===true;
     group.hidden=!shown;
     for(const input of group.querySelectorAll("input, select"))input.disabled=!shown;
   }
