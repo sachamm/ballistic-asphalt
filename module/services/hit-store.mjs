@@ -22,8 +22,16 @@ function store() {
   if(!entry)throw missing();
   return entry;
 }
+// Foundry expands a dotted key inside a saved flag into nested objects, even under ForcedReplacement (14.371, checked
+// live for #186), and a step's plan is keyed by the paths it writes ("system.armor.front.value"). So record keys are
+// escaped on the way in and restored on the way out; a retry then reads the plan it saved, not a nested copy of it.
+const rekeyed=(value,rename)=>Array.isArray(value)?value.map(entry=>rekeyed(entry,rename)):plain(value)?Object.fromEntries(Object.entries(value).map(([key,entry])=>[rename(key),rekeyed(entry,rename)])):value;
+const packed=hits=>rekeyed(hits,key=>key.replace(/[%.]/g,char=>char==="."?"%2E":"%25"));
+const unpacked=hits=>rekeyed(hits,key=>key.replace(/%(2E|25)/g,(match,code)=>code==="2E"?".":"%"));
+// The saved records as the rest of this module reads them.
+const hitsOf=entry=>unpacked(entry.getFlag(ID,"hits"));
 async function write(entry,hits) {
-  const result=await entry.update({[`flags.${ID}.hits`]:new foundry.data.operators.ForcedReplacement(hits)});
+  const result=await entry.update({[`flags.${ID}.hits`]:new foundry.data.operators.ForcedReplacement(packed(hits))});
   if(result===undefined)throw new Error("The hit store's update was cancelled (a hook or the server refused it); nothing was applied. The hit stays pending: advance again to retry, or discard the hit.");
 }
 const malformed=()=>new Error("The hit store's record for this hit is malformed; nothing was applied. The hit stays pending for GM review (discard the hit).");
@@ -58,7 +66,7 @@ export const hitRecord=(key,actorUuid,steps=[],hit=null)=>serial(async()=>{
   assertHead(key);
   const entry=store();
   if(!entry)throw missing();
-  const found=entry.getFlag(ID,"hits")[key];
+  const found=hitsOf(entry)[key];
   // A head marked started (hitStarted) whose record is gone may be partly applied: a new record would hide its markers.
   if(found===undefined&&readEncounter().hitStarted===key)throw new Error(`The record of hit ${key}, which had started, is missing from the GM-only hit store; nothing was applied. Check what the hit already applied. ${RECONCILE}`);
   if(found!==undefined) {
@@ -89,7 +97,7 @@ export const saveHitRecord=(key,record)=>serial(async()=>{
   assertHead(key);
   const entry=store();
   if(!entry)throw missing();
-  const found=entry.getFlag(ID,"hits")[key];
+  const found=hitsOf(entry)[key];
   if(plain(found)&&(found.hitId!==record.hitId||((found.inputs!==undefined||found.rolls!==undefined)&&(!sameFacts(found.inputs,record.inputs)||!sameFacts(found.rolls,record.rolls)))))throw new Error("Another attempt already saved this hit's damage plan; nothing was applied. Advance again to apply it from that plan.");
   await write(entry,{[key]:structuredClone(record)});
 });
@@ -98,7 +106,7 @@ export const clearHitRecords=()=>serial(async()=>{
   let entry;
   try{entry=store();}catch{return;}
   if(!entry)return;
-  const now=readEncounter(),hits=entry.getFlag(ID,"hits");let head=null;
+  const now=readEncounter(),hits=hitsOf(entry);let head=null;
   try{if(now.pending?.length)head=pendingHitKey(now);}catch{}
   const kept=head&&hits[head]!==undefined?{[head]:hits[head]}:{};
   if(Object.keys(hits).length!==Object.keys(kept).length)await write(entry,kept);
