@@ -361,3 +361,25 @@ console.log(`Native Item/embedded ActiveEffect DTO admission passes ${itemSource
   await assert.rejects(saveVehicle(partial,shot(),units(partial)),error=>error.committed===true&&/saved in part/.test(error.message)&&/fired; damage note/.test(error.message)&&/was not started/.test(error.message),"Readback must report the gun that saved and the turret that did not");
   console.log("Mixed-link save: one Actor update merges embedded Items by id, ForcedReplacement drops old operation keys, untouched Items stay, and readback reports cancelled and partial saves. The database round trip is not exercised.");
 }
+
+// Issue #186: a dotted key in saved document data becomes nested objects, and a world setting keeps its keys. The test
+// documents (tests/support/gameplay-fixture.mjs) copy this, so compare their expansion with the core's own.
+{
+  const {expandKeys}=await import("../tests/support/gameplay-fixture.mjs"),{packKeys,unpackKeys}=await import("../module/services/flag-keys.mjs");
+  const {ForcedReplacement}=foundry.data.operators;
+  const record=()=>({"Actor.a1":{"system.speed":[0,5]},list:[{"Item.b2":1,inner:{"c.d":2}}],plain:{e3:true}}),split=expandKeys(record());
+  assert.deepEqual(split.Actor,{a1:{system:{speed:[0,5]}}});
+  const made=new VehicleData({turnState:record()});assert.deepEqual(made.toObject().turnState,split,"creation");
+  for(const value of [record(),new ForcedReplacement(record())]) {
+    const model=new VehicleData({});model.updateSource({turnState:value});assert.deepEqual(model.toObject().turnState,split,"update");
+  }
+  const logged=new VehicleData({});logged.updateSource({"service.log":[record()]});assert.deepEqual(logged.toObject().service.log,[split],"a list's entries");
+  const merged=new VehicleData({turnState:record()});merged.updateSource({turnState:{"Actor.z9":1}});
+  assert.deepEqual(merged.toObject().turnState,{...split,Actor:{...split.Actor,z9:1}},"an object merges into the saved one");
+  const packed=new VehicleData({});packed.updateSource({turnState:new ForcedReplacement(packKeys(record()))});
+  assert.deepEqual(unpackKeys(packed.toObject().turnState),record(),"packed keys survive a save");
+  const setting=new foundry.documents.BaseSetting({key:"world.check",value:JSON.stringify(record())});
+  assert.deepEqual(setting.value,record(),"a created setting keeps its keys");
+  setting.updateSource({value:JSON.stringify({"Actor.z9":record()})});assert.deepEqual(setting.value,{"Actor.z9":record()},"an updated setting keeps its keys");
+  console.log("Dotted keys: the core splits them in document data as the test documents do, packed keys survive, and a world setting keeps its own. The database round trip is not exercised.");
+}
