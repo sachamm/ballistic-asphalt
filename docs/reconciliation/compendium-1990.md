@@ -53,7 +53,7 @@ weapons.
 | Vehicle shotgun | New | – | Data | 76 |
 | Blast cannon | New | – | Data | 76 |
 | Bomb, cluster bomb | New | Aircraft; two burst rings | No | 76 |
-| Mine thrower | New | Scatter, mine placement at range | No | 77 |
+| Mine thrower | New | Mine counter laid on a ground square within 2"; thrown at a vehicle: not built | Part | 77 |
 | Oil gun, paint gun | New | Ground target that places a slick; direct hit coats a vehicle | Yes | 77 |
 | Illumination launcher | New | Night penalty removed over the whole map | No | 77 |
 | Tank gun | New | Oversized vehicle, front or back only | No | 77 |
