@@ -93,21 +93,29 @@ test("the whole linked set must be ready before rolling, then both guns fire for
   } finally {globalThis.Roll=Base;}
 });
 
-test("linked cargo counts both full loads in a design and both remaining loads on the sheet",async()=>{
-  const f=await fixture({preset:["gun","gun"],magazine:false});
+for(const {second,weight,cost,remaining} of [
+  {second:"gun",weight:400,cost:3250,remaining:395},
+  // 20 rounds at $25 and 2.5 lb, plus 10 at $5 and 1 lb. One round leaves each gun.
+  {second:"scatterGun",weight:300,cost:2745,remaining:296.5}
+])test(`linked gun + ${second} cargo counts full loads in designs and remaining loads on the sheet`,async()=>{
+  if(second==="scatterGun") {
+    const get=game.settings.get;
+    game.settings.get=(scope,key)=>key==="publication-compendium-2e-1990"?true:get(scope,key);
+  }
+  const f=await fixture({preset:["gun",second],magazine:false});
   const resource=()=>tripodRowContext({sheetId:"s",person:f.p,item:f.weapon,items:f.p.items,state:saved,actors:game.actors}).resource;
   const checkDesign=()=>{
     const cargo={type:"weapon",system:{...f.weapon.system,location:"cargo"}};
     for(const design of [items=>construction({body:"van",items}),items=>sidecarConstruction({body:"cycleHeavy",frame:"heavySidecar",items})]) {
       const base=design([]),loaded=design([cargo]);
-      assert.equal(loaded.weight-base.weight,400);
-      assert.equal(loaded.cost-base.cost,3250);
+      assert.equal(loaded.weight-base.weight,weight);
+      assert.equal(loaded.cost-base.cost,cost);
     }
   };
   checkDesign();
-  assert.match(resource(),/400 lb/);
+  assert.ok(resource().endsWith(` ${weight} lb`));
   await f.shoot();
-  assert.match(resource(),/395 lb/);
+  assert.ok(resource().endsWith(` ${remaining} lb`));
   checkDesign();
 });
 
