@@ -93,7 +93,9 @@ for(const Model of [VehicleData,DriverData,WeaponData,ComponentData]) {
 const legacy=new VehicleData({speed:30,handling:-2,armor:{front:{value:12,max:20}},notes:"Original local test record"});
 assert.equal(legacy.speed,30);assert.equal(legacy.handling,-2);assert.equal(legacy.armor.front.value,12);assert.equal(legacy.armor.front.metal,0);
 assert.deepEqual(legacy.toObject().conditions,{surface:"paved",weather:"dry",bank:"flat"});
-assert.deepEqual(legacy.toObject().originalConstruction,{chassis:"",suspension:"",origin:"",sidecarRecorded:false,sidecar:"",sidecarSuspension:"",sidecarSideRecorded:false,sidecarSide:"",bodyRecorded:false,body:"",wheels:0,reversed:false});
+// Unrecorded construction is all blank, whatever fields it has grown.
+assert.ok(Object.keys(legacy.toObject().originalConstruction).length>0);
+assert.deepEqual(Object.entries(legacy.toObject().originalConstruction).filter(([,value])=>value),[],"Unrecorded construction must have no recorded field");
 const originalFrame=new VehicleData({originalConstruction:{chassis:"heavy",suspension:"offroad",origin:"first-build"}});
 assert.deepEqual(new VehicleData({}).toObject().tripMass,{});
 const tripRecord={version:1,id:"departure-one",mass:4001,rules:legacyRules()};
@@ -302,8 +304,22 @@ console.log(`Native Item/embedded ActiveEffect DTO admission passes ${itemSource
     }
     // A whole-ledger replacement value is refused on a well-formed ledger too.
     assert.throws(()=>model.updateSource({[key]:{ledger:"reset"}}),/own keys/);
+    // Replacing the whole record, as Import Data (a non-recursive update) and a copied vehicle's cleared service do,
+    // takes a well-formed ledger as given, drops entries it does not hold, and still refuses a malformed one.
+    const {ForcedReplacement}=foundry.data.operators,entry={delta:-25,kind:"repair",label:"",at:4};
+    const imported={...model.toObject()[key],fundsBase:500,ledger:{d:entry}};
+    model.updateSource({[key]:structuredClone(imported)},{recursive:false});
+    assert.deepEqual(model._source[key].ledger,{d:entry},`${Model.name}: an import replaces the ledger`);assert.equal(fundsBalance(model._source[key]),475);
+    for(const malformed of [[],"text",null,7]) {
+      assert.throws(()=>model.updateSource({[key]:{...structuredClone(imported),ledger:malformed}},{recursive:false}),/malformed/);
+      assert.deepEqual(model._source[key].ledger,{d:entry},`${Model.name}: a refused import changes nothing`);
+    }
+    model.updateSource({[key]:new ForcedReplacement({...structuredClone(imported),fundsBase:0,ledger:{}})});
+    assert.deepEqual(model._source[key].ledger,{},`${Model.name}: a replaced record can start with an empty ledger`);assert.equal(fundsBalance(model._source[key]),0);
+    // Replacing only the ledger is still refused.
+    assert.throws(()=>model.updateSource({[key]:{ledger:new ForcedReplacement({x:entry})}}),/own keys/);
   }
-  console.log("Keyed funds ledger: legacy totals migrate to an unchanged opening base; partial updates keep it; distinct transaction keys merge, a repeated key is a no-op, and a malformed ledger is kept and refused.");
+  console.log("Keyed funds ledger: legacy totals migrate to an unchanged opening base; partial updates keep it; distinct transaction keys merge, a repeated key is a no-op, and a malformed ledger is kept and refused; replacing the whole record takes a well-formed ledger.");
 }
 
 // Issue #186: a mixed-link volley is one Actor update carrying the vehicle's
