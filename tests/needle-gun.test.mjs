@@ -35,7 +35,7 @@ test("the page's numbers: to hit 6, 3 dice, 3 DP, $10,000, 300 lb, 2 spaces, 10 
 });
 
 test("a whole unit leaves the store for the first half, and the other half is kept for the next draw",()=>{
-  assert.deepEqual([shotDraw({}),shotDraw({shotDraw:0.5}),shotDraw({shotDraw:-1}),shotDraw({shotDraw:"1"})],[0,0.5,0,0]);
+  assert.deepEqual([shotDraw({}),shotDraw({shotDraw:0.5}),shotDraw({shotDraw:-1}),shotDraw({shotDraw:"1"}),shotDraw({kind:"laser",shotDraw:0.5})],[0,0.5,0,0,0]);
   assert.deepEqual([powerCredit({}),powerCredit({powerCredit:0.5}),powerCredit({powerCredit:3})],[0,0.5,0]);
   assert.deepEqual(powerDrain({power:{value:10}},0.5),{value:9,credit:0.5});
   assert.deepEqual(powerDrain({power:{value:9},powerCredit:0.5},0.5),{value:9,credit:0});

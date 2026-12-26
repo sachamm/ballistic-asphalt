@@ -13,7 +13,8 @@ export const NEEDLE_GUN_SOURCE=Object.freeze({publication:"compendium-2e-1990",p
 export const NEEDLE_GUN_DRAW=0.5;
 
 // Power a weapon draws for each shot on top of its round; 0 for every other weapon.
-export const shotDraw=data=>Number.isFinite(data?.shotDraw)&&data.shotDraw>0?data.shotDraw:0;
+// A beam has its own power cost and never a draw on top of it.
+export const shotDraw=data=>data?.kind!=="laser"&&Number.isFinite(data?.shotDraw)&&data.shotDraw>0?data.shotDraw:0;
 export const powerCredit=vehicle=>vehicle?.powerCredit===0.5?0.5:0;
 // Power one shot of a weapon takes from the vehicle: a beam's own cost, or a drawing weapon's draw.
 export const weaponPower=data=>data?.kind==="laser"?shotPower(data):shotDraw(data);
