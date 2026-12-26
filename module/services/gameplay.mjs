@@ -150,7 +150,7 @@ import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProg
 import {throwGrenade,throwOutGrenade,pickUpGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons,weaponUser,WEAPON_ACTIONS} from "../rules/weapon-use.mjs";
-import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit,rolledSide,vaultQuarters,vaultTire} from "../rules/crash-endings.mjs";
+import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit,rolledSide,vaultQuarters,vaultTire,flipTire,flipsEndOverEnd} from "../rules/crash-endings.mjs";
 import {controllerId,substituteOf,barredPassenger,barredSidecarRider,substituteManeuverRefusal,substituteSpeedRefusal,substituteWeaponRefusal,substituteDifficulty,substituteCoasts,controlsUsedMark,substituteSeat} from "../rules/substitute-driver.mjs";
 import {grenadeFlightCounters,grenadePhaseStatus} from "../rules/grenades.mjs";
 import {interiorComponents,interiorComponentDamage} from "../rules/grenade-interior.mjs";
@@ -1465,7 +1465,7 @@ async function packBatteryTurn(person,state) {
   }
   return reports;
 }
-async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null}={}) {
+async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false}={}) {
   // The step's dice: kept before the write and replayed on any retry.
   const dice=stepDice(progress,step,roll);
   await refreshHandlingEquipment(actor);
@@ -1475,7 +1475,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   const facts=target=>({...controlFacts(state,travelHeading,token)(target),oil:oil(),...(road&&difficulty>0?iceFact(token,state,at):{}),brakeControl:installedWorking(target.items.contents,"brakeControl"),...shockFact(target)}),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor);
   // driven: a hazard that needs an able driver, checked after the refresh's wait; one now unable skips it (recorded), unless the step already has dice, a plan or a base.
   if(driven&&!seen.able){if(progress&&["dice","plan","base"].some(kind=>stepResult(progress,`${kind}:${step}`)!==undefined))throw new Error(`${actor.name}: the control check this hit began is no longer due (its driver changed); nothing more was applied. ${RECONCILE}`);if(progress)await keepResult(progress,step,{skipped:true});return "";}
-  const outcome=await controlOutcome(seen,difficulty,table,state,dice,{road,braking,crashModifier,forceCrash,lost,onLoss,inherit,surface,design:actor.system.design}),update=outcome.update;difficulty=outcome.difficulty;
+  const outcome=await controlOutcome(seen,difficulty,table,state,dice,{road,braking,crashModifier,forceCrash,lost,onLoss,inherit,surface,flip,design:actor.system.design}),update=outcome.update;difficulty=outcome.difficulty;
   if(braking) {
     // Rapid braking is this phase's maneuver, even when control is retained.
     // Persist the effective D once, including weather/oil and working ABS.
@@ -1497,7 +1497,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
 // difference (p. 23) and crash modifier apply to this check only; the handling
 // status written stays relative to the recorded surface, which the move's
 // settle then moves to the surface it ends on.
-async function controlOutcome(seen,difficulty,table,state,dice,{road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,onLoss=null,inherit=true,surface=null,design=null}={}) {
+async function controlOutcome(seen,difficulty,table,state,dice,{road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,onLoss=null,inherit=true,surface=null,flip=false,design=null}={}) {
   // Heavy-duty shock absorbers (Compendium 1990 p. 86) take one off a hazard, before the road adds to it. Hazards are
   // the checks on crash table 2; maneuvers, on table 1, are not eased. A hazard brought to D0 has no control roll.
   const shocks=table===2&&!lost?shockedHazard(difficulty,Boolean(seen.shocks)):{difficulty,eased:false};
@@ -1534,7 +1534,7 @@ async function controlOutcome(seen,difficulty,table,state,dice,{road=true,brakin
     }
     const old = seen.crash;
     if (!old || crash.total >= old.total) {
-      saved={...crash,notBefore:phaseStamp(state)+1,...replacementHeading(old,state,()=>seen.heading,inherit),...(!isPlainSkid(crash)?{direction:(await dice("1d6")).total<=3?-1:1}:{}),remaining: crash.kind === "vault" ? (await dice("1d6")).total : 0};
+      saved={...crash,notBefore:phaseStamp(state)+1,...replacementHeading(old,state,()=>seen.heading,inherit),...(!isPlainSkid(crash)?{direction:(await dice("1d6")).total<=3?-1:1}:{}),remaining: crash.kind === "vault" ? (await dice("1d6")).total : 0,...(flip&&crash.kind==="vault"?{flip:true}:{})};
       update["system.turnState.crash"] = replace(saved);
       update["system.turnState.special"]=null;
       update["system.turnState.firePenalty"] = crash.firePenalty;
@@ -3059,7 +3059,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     catch(error){clearPreview();throw amendError(error,text=>`${actor.name}: the move is saved (movement spent and counter moved), but the encounter's record of it was not: ${text.replace(/\.$/,"")}. Do not repeat the move: the GM checks this phase and the road effects along the move first.`,"the encounter save failed (the GM has the reason)");}
     clearPreview();
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
-    const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,travelHeadingOf(geometry.pose,actor.system.speed),{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null})}`:"";
+    const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,travelHeadingOf(geometry.pose,actor.system.speed),{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(payload)})}`:"";
     // The maneuver's own control difficulty is kept with it: a later loss of control on reaching water uses it.
     const specialReports=special?await beginSpecial(actor,{...special,controlDifficulty:difficulty},state,travelHeadingOf(geometry.pose,actor.system.speed)):[];
     // The surface is settled after this move's maneuver control check, which
@@ -3565,7 +3565,7 @@ async function resolveCrash(actor,payload,state,user) {
   if(crash.kind==="skid"&&crash.followup)next={...crash,distance:crash.followup,followup:0,deceleration:crash.followupDeceleration??0,tireDamage:"0"};
   if(crash.kind==="spin"||crash.kind==="roll")next={...crash};
   if(crash.kind==="vault"&&crash.remaining>distance)next={...crash,...launch,remaining:crash.remaining-distance};
-  if(crash.tireDamage&&crash.tireDamage!=="0"&&(crash.controlled?!next:!crash.started))await damageTires(actor,crash.tireDamage,crash.kind==="vault"?{select:vaultTire(crash.direction)}:{});
+  if(crash.tireDamage&&crash.tireDamage!=="0"&&(crash.controlled?!next:!crash.started))await damageTires(actor,crash.tireDamage,crash.kind==="vault"?{select:crash.flip?flipTire(actor.system.speed<0):vaultTire(crash.direction)}:{});
   if(crash.damage) {
     const side=(crash.direction>0?["right","top","left","underbody"]:["left","top","right","underbody"])[(local.rollSide??0)%4];
     // Classic p. 24: rolling off-road (the vehicle's road surface) does 1d-2.

@@ -7859,11 +7859,16 @@ landed on its roof, and all its tires took the vaulting damage.
 wheels, each tire takes the landing damage, as p. 16 says for a roll over an edge;
 with no tires left the underbody takes it.
 
-*Open, for Sacha:* the page has a vehicle flip end over end, from its front tires,
-after "a tight bend or a hard swerve", without saying how tight or hard. The
-landing side is the same either way; only the tires damaged differ. Every vault
-goes over its side for now. The vehicle's own weight still sets the damage
-modifier, as before (see "Vault audit boundary").
+**End over end.** After "a tight bend or a hard swerve" the vehicle flips end over
+end from its front tires, so those take the 3d6. The page doesn't say how tight or
+hard. *Sacha's ruling, 2026-12-25:* D4 or more. *Our readings:* that is the
+maneuver's own difficulty from its angle, so a bend of 60 degrees or more, or a
+swerve of 45 or more. A controlled skid counts by its bend or swerve. The road, reversing and who drives
+don't count. In reverse the back tires lead, so they take the damage. The landing side
+is the same either way.
+
+The vehicle's own weight still sets the damage modifier, as before (see "Vault
+audit boundary").
 
 Pure rules: `module/rules/crash-endings.mjs`. Tests: `tests/vault-landing.test.mjs`.
 

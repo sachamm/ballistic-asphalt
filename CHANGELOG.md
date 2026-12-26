@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A vault caused by a tight bend or hard swerve (D4 or more) now flips the
+  vehicle end over end, so its front tires take the takeoff damage (Classic
+  p. 18).
 - Plant-shorting rocket (Compendium, 1990, p. 77), for worlds that allow
   it: a single rocket, to hit 9, 1d6-1 damage, $500, 40 lb, 1 space. If
   it does any damage to an electric power plant, the plant loses all its
