@@ -2,6 +2,11 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Catalog from Hell (#27, pp. 44, 46, 48–49, 52–53, 71, 91). Pickups can
+  trade cargo for a larger cab. Side and rear turrets share the facing's
+  armor. Retractable brush blades take a firing action to move. Military
+  ammunition protection vents through the roof, with overhead damage for
+  the GM to apply. Five-space pod data respects existing body limits.
 - New sourcebook personal tactical hardware from the 2036 Catalog Update
   (p. 33), 2038 Catalog Update (p. 37), and Catalog from Hell (p. 141):
   homing beacon ($250, 1 GE, hand-placed on vehicle exterior with active

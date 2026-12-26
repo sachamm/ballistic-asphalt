@@ -788,7 +788,9 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   if(scene.width&&target.x*shape.scale>scene.width||scene.height&&target.y*shape.scale>scene.height)throw new Error("Choose a target square within the scene.");
   const range=Math.hypot(target.x-origin.x,target.y-origin.y),maxRange=data.maxRange??1000;
   if(range>maxRange)throw new Error(`Target exceeds this grenade launcher's maximum range of ${maxRange} inches.`);
-  if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body,{pintle:data.pintle,onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)}))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The target is outside the weapon's firing arc.");
+  if(data.sponson&&climbedFeet(source)+firingHeight({mount:data.mount,vehicle:actor})>range*FEET_PER_INCH+1e-8)
+    throw new Error("A side or rear turret cannot aim down by more than 45 degrees.");
+  if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body,{sponson:data.sponson,pintle:data.pintle,onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)}))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The target is outside the weapon's firing arc.");
   const fuse=consumed.fuse;
   if(payload.fuse!==undefined&&payload.fuse!==fuse)throw new Error(`The next loaded grenade uses a ${fuse} fuse; load impact-fused rounds explicitly.`);
   const delay=finite(payload.delay??1,"Grenade delay",{min:1,max:5,integer:true});

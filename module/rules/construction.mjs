@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {storageWeight,rotatingGun,SIDE_POSITIONS} from "./vehicle-mounts.mjs";
 import {suppressorPrice} from "./catalog-refits.mjs";
 import {sharedHardware} from "./shared-magazine.mjs";
 import {wheelSpecs,mismatchedAxle,splitAxles} from "./tire-fit.mjs";
@@ -66,7 +67,7 @@ export const plantPrice=(key,engineMods=[])=>isGasEngine(key)?gasEngine(key,engi
 // recalculate it in construction when a draft's body or shape changes.
 export function sizeConvertible(part,design) {
   if(part.system.kind==="convertibleTop"&&BODIES[design.body]) {
-    const spaces=convertibleSpaces(design.body,shapedSpaces(BODIES[design.body][3],design));
+    const spaces=convertibleSpaces(design.body,shapedSpaces(designBody(design)[3],design));
     return {...part,system:{...part.system,spaces}};
   }
   return part;
@@ -195,6 +196,7 @@ export function originalConstruction(design,record={},legacy=false) {
     }
     {
       const now=builtFrame(design);
+      if((now.cabExtension??0)!==(record.cabExtension??0))throw new Error("The pickup cab size is fixed at the first build.");
       if(now.lightFrame!==Boolean(record.lightFrame))throw new Error(FRAME_LOCKED);
       if(!record.frameRecorded)next={...next,frameRecorded:true,...now};
     }
@@ -307,12 +309,22 @@ function reserveFakeTurrets(items,body,conversion,errors) {
 
 // A draft can change body with the shell controls still filled in. Keep the
 // totals and validation visible so the owner can clear the incompatible fit.
+// Catalog from Hell p. 71. Modify the frame before chassis, shaping and armor.
+export function designBody({body,cabExtension=0}) {
+  const row=BODIES[body];
+  if(body!=="pickup"||!cabExtension)return row;
+  const [cost,weight,load,inside,cargo,price,pounds]=row;
+  return cabExtension===1?[cost+1000,weight+100,load,inside+1,cargo-1,price,pounds]
+    :[cost+1500,weight+250,load,inside+2,cargo-2,24,12];
+}
+
 export function construction(options) {
   if ((options.windShell || options.windShellArmor) && !options.body?.startsWith("cycle")) {
     const stats = vehicleConstruction({...options,windShell:false,windShellArmor:0});
     return {...stats,valid:false,errors:[...stats.errors,"Only a cycle can carry a wind shell."]};
   }
   const {fittings,errors}=sharedHardware(options.items??[]);
+  if(options.cabExtension && (options.body!=="pickup"||![1,2].includes(options.cabExtension)))errors.push("Choose a one- or two-space extension on a pickup.");
   // Keep the gun's own price unchanged. It identifies the ammunition
   // family, linked weapons and dedicated aiming aids.
   for(const item of options.items??[]) {
@@ -338,7 +350,7 @@ export function construction(options) {
   return stats;
 }
 
-function vehicleConstruction({ camperShell = false, bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, trailerConversion = "", hitch = "", hitchRelease = "", hitchArmor = 0, towedWeight = 0, towedTireMismatch = false, trailerFrontWheels = 0, kingpin = "standard", fifthWheelGuard = 0, sleeperAreas = 0, wheelRamps = false, assaultRamp = false, emergencyPlate = false, windjammer = false, windjammerArmor = 0, windjammerRetract = false, coupledRig = false, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, improvedTail = false, maneuverFoils = 0, pontoons = false, retractableLandingGear = false, mainRotorArmor = 0, tailRotorArmor = 0, grasshopper = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, windShell = false, windShellArmor = 0, windShellState = {}, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, trailerConversion = "", hitch = "", hitchRelease = "", hitchArmor = 0, towedWeight = 0, towedTireMismatch = false, trailerFrontWheels = 0, kingpin = "standard", fifthWheelGuard = 0, sleeperAreas = 0, wheelRamps = false, assaultRamp = false, emergencyPlate = false, windjammer = false, windjammerArmor = 0, windjammerRetract = false, coupledRig = false, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, improvedTail = false, maneuverFoils = 0, pontoons = false, retractableLandingGear = false, mainRotorArmor = 0, tailRotorArmor = 0, grasshopper = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, windShell = false, windShellArmor = 0, windShellState = {}, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body");
   if (isHelicopterBody(body)) {
     const heliPlant = plant === undefined ? helicopterDefaultPlant(body) : plant;
@@ -387,7 +399,7 @@ function vehicleConstruction({ camperShell = false, bed = "", cabDoors = false, 
   wheels ??= smallTrailer ? trailerWheels(body) : semiTrailer ? semiTrailerWheels(trailerFrontWheels) : oversized ? OVERSIZED_WHEELS : cycle ? 2 : trike ? 3 : 4;
   finite(wheels, "Wheels", { min: 2, max: 12, integer: true }); nonnegative(budget, "Budget");
   const trailerConv = smallTrailer ? trailerConversionStats(body, trailerConversion) : null;
-  const [rawCost, rawWeight, load, rawSpaces, bodyCargo, armorCost, armorWeight] = BODIES[body];
+  const [rawCost, rawWeight, load, rawSpaces, bodyCargo, armorCost, armorWeight] = designBody({body,cabExtension});
   // A shell leaves the pickup's existing frame, suspension and chassis intact.
   const converted=camperShell&&body==="camper";
   const baseCost = converted ? BODIES.pickup[0] : trailerConv ? trailerConv.cost : rawCost;
@@ -481,6 +493,7 @@ function vehicleConstruction({ camperShell = false, bed = "", cabDoors = false, 
   let bedFixed = 0, bedWeaponSpaces = 0, trailerWeaponSpaces = 0;
   // Cargo that fell off with a destroyed cargo rack is no longer on the vehicle (Catalog from Hell p. 79).
   items = items.filter(item => !droppedCargo(item));
+  const sponsonLoad=new Map();
   const guardErrors=[],guardCorners=[];
   const sidecarItems = items.filter(item => Boolean((item.system ?? item).onSidecar) && (item.system ?? item).location !== "cargo");
   const mainItems = items.filter(item => !((item.system ?? item).onSidecar && (item.system ?? item).location !== "cargo"));
@@ -518,6 +531,15 @@ function vehicleConstruction({ camperShell = false, bed = "", cabDoors = false, 
       // A packed spare and its attached magazines occupy the same cargo store.
       // Installed magazines still use interior space, including turret feeds.
       if(data.location==="cargo"){if(!onRack(item)&&!inCarrier(item))cargoUsed+=count;}else take(count);
+    }
+    if(data.protectedAmmo&&data.location!=="cargo") {
+      const pounds=storageWeight(data);
+      if(pounds===null)guardErrors.push("Protected storage needs one installed volatile weapon with separately weighed ammunition.");
+      else {
+        cost+=300; fittedGearCost+=300; weight+=pounds;
+        take(1);
+        if(SIDE_POSITIONS.includes(data.mount)||data.mount==="front")mountSpaces[data.mount]++;
+      }
     }
     if(data.magazineSwitch)cost+=250*count;
     const ramWeight = data.kind === "ramplate" ? (armor.front ?? 0) * armorWeight * weightFactor / 2 + (metal.front ?? 0) * armorWeight * 5 / 2 : 0;
@@ -576,10 +598,20 @@ function vehicleConstruction({ camperShell = false, bed = "", cabDoors = false, 
     if (data.location === "cargo") { if (!onRack(item) && !inCarrier(item)) cargoUsed += space; }
     // A weapon in a pod is outside the body: it takes no interior space and none of a facing's share.
     // A turret's own item takes body space like any part; only a weapon inside a turret rides outside the body.
+    else if(item.type==="weapon"&&data.sponson) {
+      if(!rotatingGun(data))guardErrors.push("Use an installed, manually fired side or rear weapon for a side turret.");
+      sponsonLoad.set(data.mount,(sponsonLoad.get(data.mount)??0)+space);
+      mountSpaces[data.mount]=(mountSpaces[data.mount]??0)+magazines.length;
+    }
     else if (!(item.type === "weapon" && isTurretMount(data.mount)) && !podded(item)) take(space);
-    if ((item.type === "weapon" || booster(item)) && data.location !== "cargo" && !podded(item)) mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
+    if ((item.type === "weapon"&&!data.sponson || booster(item)||data.kind==="sponson") && data.location !== "cargo" && !podded(item)) mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
     // Component armor (Compendium 1990 p. 85): priced by the space of the part it protects, a weapon with its extra
     // magazines or the plant with what is fixed to it, and one space of its own.
+    const takeShield=amount=>{
+      if(item.type==="weapon"&&data.sponson)sponsonLoad.set(data.mount,(sponsonLoad.get(data.mount)??0)+amount);
+      else if(item.type==="weapon"&&isTurretMount(data.mount))mountSpaces[data.mount]+=amount;
+      else take(amount);
+    };
     if (componentArmorFitted(data) && data.location !== "cargo") {
       // A linked set of identical weapons on one mount shares one armor: it is priced once, with the first weapon
       // of the set, by the set's total space, and takes one space.
@@ -588,14 +620,14 @@ function vehicleConstruction({ camperShell = false, bed = "", cabDoors = false, 
         const shell = componentArmorBuild(componentArmorFitted(data), data.kind === "plant" ? plantSpaces + plantAttached : set ? set.reduce((total, entry) => total + own(entry), 0) : own(item));
         weight += shell.weight; cost += shell.cost; fittedGearCost += shell.cost;
         // A turret weapon's armor rides in the turret with it; any other takes room in the body.
-        if (item.type === "weapon" && isTurretMount(data.mount)) mountSpaces[data.mount] += shell.space; else take(shell.space);
+        takeShield(shell.space);
       }
     }
     // Fire insulation (Compendium 1990 p. 86): priced by the space of the part it protects, and one space of its own.
     if (fireInsulated(data) && data.location !== "cargo") {
       const jacket = fireInsulationBuild(fireInsulationCovered(item, {plantSpaces}));
       weight += jacket.weight; cost += jacket.cost; fittedGearCost += jacket.cost;
-      if (item.type === "weapon" && isTurretMount(data.mount)) mountSpaces[data.mount] += jacket.space; else take(jacket.space);
+      takeShield(jacket.space);
     }
   }
   // Automatic targeting (Compendium 1990 p. 87): $1,000 for each weapon or linked set connected, once for the vehicle
@@ -888,6 +920,17 @@ function vehicleConstruction({ camperShell = false, bed = "", cabDoors = false, 
   if ((body === "pickup" || body === "van") && chassis === "extraHeavy" && wheels !== 6) errors.push("This chassis requires six wheels.");
   // A bus takes a turret of up to four spaces (Compendium 1990 p. 82). Car trailers use their p. 59 size caps.
   const turretCapacity = smallTrailer ? trailerTurretCapacity(body, trailerConversion) : semiTrailer ? semiTurretCapacity(body) : bodyTurretCapacity(body);
+  const sideMounts=new Map();
+  for(const item of items) {
+    const part=item.system??item;
+    if(part.kind!=="sponson"||part.location==="cargo")continue;
+    if(!SIDE_POSITIONS.includes(part.mount)||part.onSidecar||part.universal||part.popUp||part.manned)
+      errors.push("A side turret goes on the left, right or rear, with ordinary elevation.");
+    if(sideMounts.has(part.mount)||(part.quantity??1)!==1)errors.push("Fit only one side turret per facing.");
+    if(!Number.isInteger(part.capacity)||part.capacity<1||part.capacity>turretCapacity)errors.push("Side turret too large for this body.");
+    sideMounts.set(part.mount,part.capacity);
+  }
+  for(const [face,load] of sponsonLoad)if(!sideMounts.has(face)||load>sideMounts.get(face))errors.push("Fit a side turret with room for the weapons on the "+face+".");
   errors.push(...sunroofErrors(items,body));
   errors.push(...convertibleErrors(items,{body,top:armor.top,metal:metal.top}));
   // A solar panel goes on any vehicle that can carry a turret (Compendium 1990 p. 91).

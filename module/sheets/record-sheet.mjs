@@ -263,6 +263,7 @@ const vehicleGroups = document => {
 // The aim list names a bus's back turret as its own choice; the command carries it as a turret and its place.
 const aimPart = (value,sheet) => value==="convertible"
   ? {targetType:value,crewPosition:sheet._input("targetCrewPosition",true)}
+  : value?.startsWith("sponson-") ? {targetType:"turret",turretPlace:value.slice(8)}
   : value === BACK_TURRET ? {targetType: "turret", turretPlace: BACK_TURRET} : {targetType: value};
 // Armor facing choices for Paid armor / Take armor off: body uses the body's places, while sidecar and open-bed
 // armored box each use the six base facings with section-specific labels.
@@ -816,7 +817,7 @@ function recordSheet(Base) {
         configureWheelguard: function(event,target) {const row=target.closest("li");return this._command("configureWheelguard",{itemId:target.dataset.itemId,corner:row.querySelector('[data-guard-corner]')?.value,plastic:Number(row.querySelector('[data-guard-plastic]')?.value),metal:Number(row.querySelector('[data-guard-metal]')?.value)});},
         configureGuardPair: function(event,target) {const row=target.closest("li");return this._command("configureGuardPair",{itemId:target.dataset.itemId,members:[...row.querySelectorAll('[data-guard-member]:checked')].map(input=>input.value),raised:row.querySelector('[data-guard-initial]')?.checked});},
         deployGuardPair: function(event,target) {return this._command("deployGuardPair",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
-        configureTurret: function(event,target) {return this._command("configureTurret",{itemId:target.dataset.itemId,raised:target.closest("li").querySelector('[data-turret-initial]')?.checked});},
+        configureTurret: function(event,target) {return this._command("configureTurret",{itemId:target.dataset.itemId,raised:target.closest("li,section").querySelector('[data-turret-initial]')?.checked});},
         detonateMines: function() {return this._command("detonateMines",{fieldId:this._input("mineField"),person:this._input("firer")});},
         operateSearchlight: function(event,target) {return this._command("operateSearchlight",{itemId:target.dataset.itemId,mode:target.dataset.mode,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,modifier:this._input("modifier",true)});},
         moveConvertible: function(event,target) {return this._command("moveConvertible",{person:this._input("firer"),down:target.dataset.down==="true"});},
@@ -2131,7 +2132,7 @@ function recordSheet(Base) {
     async _orderFitting(job,payload) {
       const actor=this.document;
       const rangeOnly=job==="connectAtad"&&payload.connected&&atadConnected(actor.items.get(payload.itemId));
-      const catalog=["fitCamper","raiseElevation","fitSuppressor","removeSuppressor"].includes(job);
+      const catalog=["mountSide","unmountSide","protectAmmo","unprotectAmmo","cabOne","cabTwo","cabStandard","fitCamper","raiseElevation","fitSuppressor","removeSuppressor"].includes(job);
       if(catalog&&!actor.system.initialized)return this._command("refitGear",{...payload,job});
       if(!catalog&&(!actor.system.initialized||rangeOnly||(game.user.isGM&&this.element.querySelector("[data-gear-correction]")?.checked)))
         return this._command(job,payload);
@@ -2377,6 +2378,7 @@ function recordSheet(Base) {
         weaponDeclaration:vehicle?this._declaredPorts():[],
         fakeTurret:document.type==="component"&&document.system.kind==="fakeTurret",
         fakePorts:document.type==="component"&&document.system.kind==="fakeWeapon"?PORT_CLASSES.map(value=>({value,label:DECLARATION_CLASSES[value],selected:value===document.system.portClass})):[],
+        brushBlades:vehicle?document.items.filter(item=>item.system.kind==="brushcutter"&&item.system.retractableBlade&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,raised:item.system.turretRaised,pending:Boolean(item.system.turretOperation?.encounter)})):[],
         popupTurrets:vehicle?document.items.filter(item=>item.system.kind==="turret"&&item.system.popUp&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,raised:item.system.turretRaised,pending:Boolean(item.system.turretOperation?.encounter)})):[],
         guardActuators:vehicle?document.items.filter(item=>item.system.kind==="guardActuator"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,configured:item.system.guardMembers?.length===2,pending:Boolean(item.system.guardOperation?.encounter),raised:item.system.guardMembers?.length===2&&item.system.guardMembers.every(id=>document.items.get(id)?.system.guardRaised===true),members:document.items.filter(guard=>guard.system.kind==="wheelguard"&&guard.system.location!=="cargo").map(guard=>({value:guard.id,label:`${guard.name} · ${guard.system.guardCorner||"unassigned"}`,checked:(item.system.guardMembers??[]).includes(guard.id)}))})):[],
         crewMechanismHelp:vehicle?crewMechanismHelp({sheetId:this.id,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state}):{},

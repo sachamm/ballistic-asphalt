@@ -71,13 +71,13 @@ These need no missing book.
 | Foam rockets | A rocket that puts out fires and blinds like paint | No | 31–32 |
 | Dischargers for chaff, foam, hot smoke, sand, and a dummy one | As the Compendium's dischargers | No | 54 |
 | Pedestrian mount for a discharger | A discharger carried and set up by a person | Yes | 141 |
-| Five-space weapon pod | As the smaller pods | No | 44 |
-| Turret on a side or the back, half-circle arc | A turret limited to one half circle, sharing that side's armor | No | 48 |
-| Retractable brush blade | An action to extend it | Part | 46 |
-| Protected ammunition storage (military) | An explosion that vents through the roof | No | 52–53 |
+| Five-space weapon pod | Price, weight and interception checked. No ordinary body eligible on p. 91 | Part | 44 |
+| Turret on a side or the back, half-circle arc | Shared facing armor and 180° traverse. Separate aim with vehicle guns only | Part | 48 |
+| Retractable brush blade | One firing action and five phases to move | Yes | 46 |
+| Protected ammunition storage (military) | Roof damage and D4. GM applies the overhead blast | Part | 52–53 |
 | Ammunition ejector | Disarms, then throws out ammunition in a burning vehicle | No | 61 |
 | Weapon stabilizer for the vehicle's own maneuvers | Halves the fire modifier from maneuvers | No | 77 |
-| Extended cab for a pickup | Extra spaces and a changed armor price | Part | 71 |
+| Extended cab for a pickup | Trade cargo for cabin space at first build, including frame and armor rates | Yes | 71 |
 | Snow tires | A tire that lowers ice and snow hazards | Yes | 85 |
 | Compact television, large galley | Description, cost and weight | Yes | 67, 72 |
 | Cargo rack for a pickup | Eight cargo spaces outside the body; a target of its own; cargo lost with it | Yes | 79 |

@@ -23,14 +23,15 @@ const weapon=(key,side,mount="front")=>({type:"weapon",system:{...structuredClon
 
 test("the four pod sizes, pod armor and the rocket pod's half price",()=>{
   assert.deepEqual(POD_SOURCE,{publication:BOOK,page:83});
-  assert.deepEqual(POD_SIZES,{1:{cost:500,weight:150},2:{cost:1000,weight:250},3:{cost:2000,weight:400},4:{cost:3000,weight:600}});
+  assert.deepEqual(POD_SIZES,{1:{cost:500,weight:150},2:{cost:1000,weight:250},3:{cost:2000,weight:400},4:{cost:3000,weight:600},5:{cost:4500,weight:750}});
   assert.deepEqual([POD_ARMOR_COST,POD_ARMOR_WEIGHT,POD_ARMOR_MAX,LONE_POD_HANDLING],[10,4,10,3]);
   assert.deepEqual(podConstruction(pod("left",2)),{cost:1000,weight:250});
   assert.deepEqual(podConstruction(pod("left",3,10)),{cost:2100,weight:440});
   assert.deepEqual(podConstruction(pod("left",2,0,{rocketOnly:true})),{cost:500,weight:125});
   assert.throws(()=>podConstruction(pod("left",2,11)),/exceeds its 40 lb limit/);
   assert.throws(()=>podConstruction(pod("left",2,1,{rocketOnly:true})),/carries no armor/);
-  assert.throws(()=>podConstruction(pod("left",5)),/Pod size/);
+  assert.deepEqual(podConstruction(pod("left",5,0,{rocketOnly:true})),{cost:2250,weight:375});
+  assert.throws(()=>podConstruction(pod("left",6)),/Pod size/);
   for(const field of ["podSide","rocketOnly"])assert.ok(ITEM_STAT_FIELDS.includes(field));
 });
 

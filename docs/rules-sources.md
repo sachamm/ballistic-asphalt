@@ -4,6 +4,36 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Catalog from Hell vehicle fittings (#27)
+
+The 1992 printing gives the five-space pod a price of $4,500 and a weight of
+750 lb on p. 44. The table on p. 91 allows no ordinary chassis that size.
+The rocket version follows p. 46. The same page gives the moving brush blade
+one second per change of position. It retains its previous effect until the
+fifth phase passes.
+
+On pp. 48–49 a side or rear turret takes the usual interior room, costs
+three quarters as much and weighs half as much. Fit a mount and set its
+facing to left, right or rear. Assign each gun on that facing under Vehicle
+fittings before building. The mount and internal feeds count toward the
+facing limit. Its guns share that plate and can aim across the outward half
+circle, up or down 45°. Separate targeting uses the vehicle attack controls.
+Personal attacks and the second half of a long side have no separate selector.
+
+Pages 52–53 mark protected storage as military. Fit it before building to
+a volatile gun with known base round weight. Its $300, one interior space,
+two extra DP and half the weight of a full unmodified load cover all feeds.
+The vehicle retains one explosion roll. A wreck from exposed ammunition or
+the engine takes precedence. Otherwise each vent empties its feeds, strips
+up to ten remaining roof points (plastic first) and causes D4. The GM
+resolves targets above within two inches using the reported damage dice,
+one die per three. No rounding rule for incomplete groups is assumed.
+
+Page 71 moves one or two cargo spaces into the pickup cab. Add $1,000 and
+100 lb or $1,500 and 250 lb before frame modifiers. Only the larger change
+sets the base armor rate to $24 and 12 lb. Support covers initial construction.
+There is no combined camper-shell conversion.
+
 ## Pickup, turret and vehicle gun fittings (#27)
 
 The 2035 Catalog (1985), printed p. 26, prices enclosing a pickup at $500 and

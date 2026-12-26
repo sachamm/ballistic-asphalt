@@ -51,6 +51,7 @@ import {recordFightAwards,dropFightReport,fightReports} from "./fight-awards.mjs
 import {sharedVolley,sharedExpenditure,fittedFeed,SHARED_SOURCE} from "../rules/shared-magazine.mjs";
 import {configureShared,configureMagazines} from "./ammunition.mjs";
 import {loadRounds} from "./mixed-loads.mjs";
+import {SIDE_POSITIONS,ventedLoad,volatileRound} from "../rules/vehicle-mounts.mjs";
 import {ammunitionSupply,consumeAmmunition,declaredRounds,firingRound,podSalvo} from "../rules/ammunition.mjs";
 import {firedData,firedRecord} from "../rules/mixed-loads.mjs";
 import {damageFormula,cloudBonusLoss,shotPower} from "../rules/twin-laser.mjs";
@@ -2390,7 +2391,8 @@ function hitInputs(actor,hit,state) {
   // long bus reaches the turret on that half; any other top hit reaches the weapons of whatever turrets there are, as one group.
   const bothTurrets=TURRET_MOUNTS.every(place=>installedTurret(installed,place));
   // A truck's turrets stand one on the cab and one on the bed: a hit through a top reaches its own section's.
-  const reached=hit.turret?[hit.turretPlace===BACK_TURRET?BACK_TURRET:"turret"]:truck?[bedHit?BACK_TURRET:"turret"]:bothTurrets&&isLongBody(data.design.body)?[isBackHalf(side)?BACK_TURRET:"turret"]:TURRET_MOUNTS;
+  const sideMount=hit.turret&&SIDE_POSITIONS.includes(hit.turretPlace)&&side===hit.turretPlace;
+  const reached=sideMount?[]:hit.turret?[hit.turretPlace===BACK_TURRET?BACK_TURRET:"turret"]:truck?[bedHit?BACK_TURRET:"turret"]:bothTurrets&&isLongBody(data.design.body)?[isBackHalf(side)?BACK_TURRET:"turret"]:TURRET_MOUNTS;
   const mannedTurret=gunnerTurret(installed);
   const seated=!hit.collision&&(surface==="top"||hit.turret)&&mannedTurret&&reached.includes(turretPlace(mannedTurret))?turretGunnerId(installed,actor.system.crew):"",seatedIndex=seated?crew.findIndex(entry=>entry.id===`crew:${seated}`):-1;
   const cupola=seatedIndex<0?null:crew.splice(seatedIndex,1);
@@ -2404,7 +2406,7 @@ function hitInputs(actor,hit,state) {
   const cargoOpen=cargoSideOpen(installed,data.design.body,side,state);
   const bypassed=[side,opposite].filter(f=>shellArmorExposed(data.design.body,data.doors,f)||cargoSideOpen(installed,data.design.body,f,state)||(f==="underbody"&&heliBombBayOpen(data))||(f===side&&!hit.turret&&facingSurface(f)==="top"&&topArmorLostToEjection(installed)));
   const face=f=>bypassed.includes(f)?{plastic:0,metal:0,metalMax:0}:{plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax};
-  const turret=reached.flatMap(weapons);
+  const turret=sideMount?installed.filter(item=>item.type==="weapon"&&item.system.sponson&&item.system.mount===side).map(component):reached.flatMap(weapons);
   // Top and underbody hits normally see just the turret above the interior.
   // Body jets belong to their own facing and never join a direct turret hit.
   const facingLayer=face=>{
@@ -2416,7 +2418,7 @@ function hitInputs(actor,hit,state) {
   // Weapons on an open bed sit inside its armored box: an ordinary open-bed hit reaches exposed cargo, never the box's weapons.
   const boxShielded=bedHit&&data.design.bed==="open"&&Boolean(data.design.bedBox);
   return {side,...(seal?{crewSeal:seal.id}:{}),...(cargoOpen?{cargoOpen}:{}),...(sunroof?{sunroof}:{}),open:sunroof||!cargoOpen&&hit.amount>0&&!isFunnyCar(data.design.body)&&Boolean(data.doors?.[side])&&!hit.collision,...(bypassed.length?{bypassed}:{}),armorType:data.design.armorType,tireFireproof:hit.tire==null?allTires(data.design,"tireFireproof"):Boolean(wheelSpec(data.design,hit.tire).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
-    near:boxShielded?[]:facingLayer(side),center:side==="rear"||side==="cabBack"?[...internals].reverse():internals,...(truck?{opposite}:{}),far:boxShielded?[]:facingLayer(opposite),turret,
+    near:sideMount?turret:boxShielded?[]:facingLayer(side),center:side==="rear"||side==="cabBack"?[...internals].reverse():internals,...(truck?{opposite}:{}),far:boxShielded?[]:facingLayer(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:false,items,gear,turn:state.turn,...(pod?{pod}:{}),...(cupola?{cupola}:{})};
 }
 // The damage those inputs and rolls (door die, layer and location picks, personal interception dice) give.
@@ -2963,6 +2965,9 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&actor.system.design.windShell)requireAllowedSource("Cycle wind shell",WIND_SHELL_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.streamlined)requireAllowedSource("Streamlining",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());
+  if(!actor.system.initialized&&actor.items.some(item=>item.system.sponson||item.system.protectedAmmo||item.system.kind==="sponson"||item.system.retractableBlade))
+    requireAllowedSource("Vehicle fittings",{publication:"catalog-from-hell-1992",page:48},worldPublications());
+  if(!actor.system.initialized&&actor.system.design.cabExtension)requireAllowedSource("Pickup cab extension",{publication:"catalog-from-hell-1992",page:71},worldPublications());
   if(!actor.system.initialized&&actor.system.design.lightFrame)requireAllowedSource("A lightweight frame",LIGHT_FRAME_SOURCE,worldPublications());
   for(const [key,name] of Object.entries({...BOOSTER_NAMES,extraCells:EXTRA_CELLS_NAME}))if(!actor.system.initialized&&actor.system.design[key])requireAllowedSource(name,PLANT_BOOSTER_SOURCE,worldPublications());
   // High-output cells are from the 2036 Catalog Update (p. 22).
@@ -3460,9 +3465,17 @@ async function advancePhase(user,payload) {
     // Classic p. 30: one roll for a power plant, flamethrower or flaming oil jet damaged this turn.
     const fireChance=actor.system.burning?0:componentFireDue(actor.system.turnState.componentFire,turnKey(state)),fireDie=fireChance?(await roll("1d6")).total:null,componentIgnited=fireChance>0&&componentIgnites(fireChance,fireDie);
     // A combustion engine adds its own fire checks, weakens the suppressant and can explode (Compendium 1990 p. 32; #28).
-    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(volatileBooster)||actor.items.some(item=>item.type==="weapon"&&(item.system.explosive||isNapalmField({kind:item.system.kind,load:item.system.fieldLoad}))&&!fireInsulated(item.system)&&ammunitionSupply(item.system).ammunition.value>0)||scatteredVolatile(actor.items.contents),update:gasUpdate,airborne:offGround(actor.system.turnState),alight:componentIgnited});
+    const volatile=actor.items.filter(item=>item.type==="weapon"&&volatileRound(item.system)&&!fireInsulated(item.system)&&ammunitionSupply(item.system).ammunition.value>0);
+    const protectedLoads=volatile.filter(item=>item.system.protectedAmmo&&item.system.location!=="cargo");
+    const exposed=actor.items.some(volatileBooster)||volatile.length>protectedLoads.length||scatteredVolatile(actor.items.contents);
+    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:exposed,update:gasUpdate,airborne:offGround(actor.system.turnState),alight:componentIgnited});
     summaries.push(...gas.reports);
-    const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:gas.extinguisher,extinguisherRoll:(await roll("1d6")).total,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll:(await roll("1d6")).total});
+    const ignitionRoll=(await roll("2d6")).total,extinguisherRoll=(await roll("1d6")).total,explosionRoll=(await roll("1d6")).total;
+    const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll,extinguisher:gas.extinguisher,extinguisherRoll,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll});
+    // Keep the vehicle's one explosion die. A gas engine can still wreck
+    // the vehicle on a 1, and exposed loads retain their ordinary risk.
+    const vents=fire.burning&&!fire.exploded&&explosionRoll===(gas.explosive?2:1)&&!exposed?
+      protectedLoads.map(item=>({item,...ventedLoad(item.system)})):[];
     if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
     // Compendium 1990 p. 88: the power plant was hit this turn, so each working package has its 1 chance in 6.
     // With a surge protector working when the plant was hit there is no mark, and so no roll (p. 88).
@@ -3490,6 +3503,13 @@ async function advancePhase(user,payload) {
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
       for(const face of bodyFacings(actor.system.design.body)) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
+      if(vents.length) {
+        const roof=actor.system.armor.top;
+        const loss=10*vents.length,remaining=Math.max(0,loss-Math.max(0,roof.value-1));
+        update["system.armor.top.value"]=Math.max(0,roof.value-1-loss);
+        if(remaining&&roof.metal)update["system.armor.top.metal"]=Math.max(0,roof.metal-remaining);
+        update.items=vents.map(({item,patch})=>({_id:item.id,...patch}));
+      }
       if(((isTruckBody(actor.system.design.body)&&actor.system.design.bed==="open")||isFlatbedTrailer(actor.system.design.body)||isSemiFlatbed(actor.system.design.body))&&actor.system.design.bedBox) {
         for(const face of FACINGS) update[`system.bedBoxArmor.${face}.value`]=Math.max(0,(actor.system.bedBoxArmor?.[face]?.value??0)-1);
       }
@@ -3539,6 +3559,12 @@ async function advancePhase(user,payload) {
     summaries.push(...await heliEndTurn(actor,state,update,{roll,engineOut,driverOut:!driver||driver.system.health.value<2,driver,designFor,faultedPerformance}));
     if(offGround(actor.system.turnState))delete update["system.speed"];
     await actor.update(update);
+    for(const {item,dice} of vents) {
+      if(ammunitionSupply(item.system).ammunition.value>0||actor.system.armor.top.value!==update["system.armor.top.value"])
+        throw new Error("Check the vented ammunition and roof armor before continuing.");
+      summaries.push(actor.name+" vents "+item.name+" through the roof. GM resolves the overhead blast within 2 inches, 1d6 per 3 dice from "+dice+" dice of ammunition.");
+      summaries.push(await applyControl(actor,4,2,state,headingOfTravel(actor,0)));
+    }
     const coupledEnd=coupledTrailerActor(actor);
     if(coupledEnd&&update["system.speed"]!==undefined)await coupledEnd.update({"system.speed":update["system.speed"]});
     // Loose car trailers decelerate 15 mph/turn and take tongue-ground impact at turn end (Compendium 1990 p. 17).
@@ -4321,7 +4347,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
     if(weapon.system.pintle&&!weapon.system.automatic)throw new Error("Fire the standing mount by hand.");
-    if(isTurretMount(weapon.system.mount)&&!weapon.system.automatic)throw new Error("A turret cannot use automatic fire.");
+    if((isTurretMount(weapon.system.mount)||weapon.system.sponson)&&!weapon.system.automatic)throw new Error("A turret cannot use automatic fire.");
     // Compendium 1990 pp. 33, 79. Check the immediate shot before spending the action.
     if(!weapon.system.automatic){requireOpenCover(weapon.system,state);requireLegalCorner(actor,weapon.system);}
     const stream=cloudStreamer(weapon.system)&&!weapon.system.automatic;
@@ -5387,7 +5413,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   // Issue #225: the line of fire is traced in 3D from the weapon's height to the target point's.
   const clouds=sceneClouds(source.parent,tokenPose(source).scale,shared);
   const firerHeight=lowestPoint(source)+firingHeight({mount:data.pintle?"sunroof":data.mount,vehicle:source.actor});
-  const aimedHeight=(ground?counterElevation(source):lowestPoint(target))+targetHeight({pedestrian,part:payload.targetType??"body",ground,vehicle:ground?null:target.actor});
+  const aimedHeight=(ground?counterElevation(source):lowestPoint(target))+targetHeight({pedestrian,part:SIDE_POSITIONS.includes(payload.turretPlace)?"body":payload.targetType??"body",ground,vehicle:ground?null:target.actor});
   const scale=tokenPose(source).scale,poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,obstructionPose(token,shared));return poses.get(token);};
   const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)});
   const gunnerIr=!automatic&&gunner?wornVision(gunner).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted):false;
@@ -5401,6 +5427,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
       throw outOfArc(salvoArc?"Choose targets in one firing arc for the entire salvo.":!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The target is outside the weapon's firing arc.");
     // A mine thrower reaches 2 inches (Compendium 1990 p. 77): a farther square is refused before any roll.
     if(thrownMine(data)){const refusal=mineThrowRefusal(range);if(refusal)throw new Error(refusal);}
+    if(data.sponson&&!missile&&passed===null&&Math.abs(aimedHeight-firerHeight)>15*range+1e-8)throw outOfArc("A side or rear turret can aim up or down by at most 45 degrees.");
     const obscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},clouds);
     if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke, paint or gas cloud blocks this laser.");
     // Optional road-atlas vegetation (Atlas 3 p. 46 dense wet woods, Atlas 6 p. 46 light brush; #311).
@@ -5475,10 +5502,14 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
   // A pod on top is aimed at as a turret is (Compendium 1990 p. 83).
   // A shot that names one of a bus's turrets is at that turret or nothing; only an unnamed one falls to a top pod.
-  const namedTurret=payload.targetType==="turret"&&!ground&&!pedestrian&&payload.turretPlace!==undefined?choice(payload.turretPlace,TURRET_MOUNTS,"turret"):undefined;
+  const namedTurret=payload.targetType==="turret"&&!ground&&!pedestrian&&payload.turretPlace!==undefined?choice(payload.turretPlace,[...TURRET_MOUNTS,...SIDE_POSITIONS],"turret"):undefined;
+  const sideAim=SIDE_POSITIONS.includes(namedTurret);
+  if(sideAim&&(!target.actor.items.some(item=>item.system.kind==="sponson"&&item.system.mount===namedTurret&&item.system.location!=="cargo"&&item.system.durability.value>0)||
+    !vehicleArc(second,first,namedTurret,target.actor.system.design.body,{sponson:true})))
+    throw new Error("Aim at a working side or rear turret from its exposed half circle.");
   const topPod=!turretSidecar&&payload.targetType==="turret"&&namedTurret===undefined&&!ground&&!pedestrian&&!exposedTurret(target.actor.items.contents)?workingPodOn(target.actor.items.contents,POD_TOP):null;
   // Which of a bus's two turrets the shot is aimed at: the one named, or the first that can be seen.
-  const turretAimed=payload.targetType==="turret"&&!topPod&&!ground&&!pedestrian?turretSidecar??aimedTurretPlace(target.actor.items.contents,namedTurret):null;
+  const turretAimed=sideAim?namedTurret:payload.targetType==="turret"&&!topPod&&!ground&&!pedestrian?turretSidecar??aimedTurretPlace(target.actor.items.contents,namedTurret):null;
   if(payload.targetType==="turret"&&!topPod&&!turretAimed)throw new Error(namedTurret===BACK_TURRET?"The target has no exposed turret toward the back of its top.":"The target has no exposed installed turret.");
   const trikeTopAutoTurret=trikeTopShot&&exposedTurret(target.actor.items.contents);
   const previousTurn=`${state.id}:${state.turn-1}`;
@@ -5495,7 +5526,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic,targetToken:ground?null:target,scene:source.parent,firer:automatic?null:gunner});
   lit.night=radarSight(lit.night,sensors);
   // Sloped armor (Compendium 1990 p. 51): -1 to hit the body or a turret, unless the facing aimed at has no armor left.
-  const slopeSide=payload.targetType==="turret"&&!ground&&!pedestrian&&!targetingSidecar&&!targetingBedBox?turretFace(target.actor.system.design.body,turretAimed):side;
+  const slopeSide=sideAim?namedTurret:payload.targetType==="turret"&&!ground&&!pedestrian&&!targetingSidecar&&!targetingBedBox?turretFace(target.actor.system.design.body,turretAimed):side;
   const slopeFace=ground||pedestrian||targetingSidecar||targetingBedBox||cargoSideOpen(target.actor.items.contents,target.actor.system.design.body,slopeSide,state)?null:target.actor.system.armor?.[slopeSide];
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian||roofTarget||targetingBedBox?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
@@ -5553,7 +5584,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const beamPath=energy&&!ground&&guidingLaser(data)?{
     from:{x:muzzle.x,y:muzzle.y,z:firerHeight},to:{x:impact.x,y:impact.y,z:aimedHeight},infrared:!!data.infrared
   }:null;
-  return keyed({round,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  return keyed({round,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -5578,7 +5609,7 @@ function sceneClouds(scene,scale,shared) {
 
 // How a vehicle weapon's arc is judged: its sidecar, and a turret end its vehicle blocks. One helper, so an order's
 // arc check (#597) and the shot's are the same.
-const weaponArcOptions=(actor,data)=>({pintle:data.pintle,onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)});
+const weaponArcOptions=(actor,data)=>({sponson:data.sponson,pintle:data.pintle,onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)});
 // Where a vehicle weapon's line of fire starts (Classic p. 25).
 export const weaponPoint=(vehicle,source,data)=>firingPoint(tokenPose(source),data.pintle?"sunroof":data.mount,mountLayout(vehicle.system.design.body));
 
@@ -5683,7 +5714,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false}
   }
   // Designators and damaging beams must agree on which part was aimed at.
   const contact=pod=>({...shot.mountHit,side:payload.targetType==="turret"||trikeTopAutoTurret?aimedFace??"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,
-    ...(aimedPlace===BACK_TURRET&&payload.targetType==="turret"&&!topPod?{turretPlace:BACK_TURRET}:{}),
+    ...((aimedPlace===BACK_TURRET||SIDE_POSITIONS.includes(aimedPlace))&&payload.targetType==="turret"&&!topPod?{turretPlace:aimedPlace}:{}),
     ...(payload.targetType==="bedBox"?{bedBox:true}:{}),
     ...(lightTarget?{searchlight:lightTarget.id}:{}),
     ...(rackTarget?{rack:rackTarget.id,rackToken:shot.target.uuid}:{}),
