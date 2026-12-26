@@ -60,7 +60,7 @@ test("racing bodies seat the driver alone, or one more in the two-seat sports ra
 
 test("open-wheel and short-track racers cannot mount wheelguards; the sports racer can",()=>{
   const guard={_id:"g0",type:"component",system:{...structuredClone(PRESETS.wheelguard.system),guardCorner:"front-left",guardConfigured:true}};
-  const refused="This racing body cannot mount wheelguards.";
+  const refused="This racing body cannot mount wheel guards.";
   assert.ok(construction(design("formulaOne",{items:[guard]})).errors.includes(refused));
   assert.ok(construction(design("sprint",{items:[guard]})).errors.includes(refused));
   assert.equal(construction(design("canAm",{items:[guard]})).errors.includes(refused),false);

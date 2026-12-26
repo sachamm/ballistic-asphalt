@@ -191,4 +191,4 @@ export function rampSpeedChange({angle,phase,uphill=true}) {
 // built (rocket boosters, a drag chute or a parachute). Both return the phase after the one it lands in.
 export const CATALOG_AIRBORNE=Object.freeze({canManeuver:false,canChangeSpeed:false,resumesAfterLandingPhase:true});
 // Parts of pp. 150-154 that wait for vehicles or gear not built yet.
-export const CATALOG_FLIGHT_NOT_BUILT=Object.freeze(["jump jets","rocket boosters, drag chutes and parachutes in the air","boats and aquabikes","hovercraft","aircraft and helicopters","trailers","snowmobiles","ramplate heights"]);
+export const CATALOG_FLIGHT_NOT_BUILT=Object.freeze(["jump jets","rocket boosters, drag chutes and parachutes in the air","boats and aquabikes","hovercraft","aircraft and helicopters","trailers","snowmobiles","ram plate heights"]);

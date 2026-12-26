@@ -9,7 +9,7 @@ import {resetGameplay,driver,vehicle,gun,command} from "./support/gameplay-fixtu
 beforeEach(resetGameplay);
 
 const plate=(extra={})=>({type:"component",system:{...structuredClone(PRESETS.ramplate.system),...extra}});
-const ramErrors=(design,items)=>construction({...design,items}).errors.filter(error=>/ram face/.test(error));
+const ramErrors=(design,items)=>construction({...design,items}).errors.filter(error=>/ram plate/.test(error));
 
 // Classic p. 57: ramplates go on a vehicle's front and nowhere else.
 test("a reinforced ram face mounts only at the front",()=>{
@@ -18,12 +18,12 @@ test("a reinforced ram face mounts only at the front",()=>{
   // A record written before mounts were stored has no mount; it reads as front.
   assert.deepEqual(ramErrors(midsize,[plate({mount:undefined})]),[]);
   for(const mount of ["back","rear","left","right","top","underbody","turret",""])
-    assert.deepEqual(ramErrors(midsize,[plate({mount})]),["A reinforced ram face mounts only at the front."],mount);
+    assert.deepEqual(ramErrors(midsize,[plate({mount})]),["A ram plate mounts only at the front."],mount);
   // A packed spare is cargo, not a mounted face.
   assert.deepEqual(ramErrors(midsize,[plate({mount:"rear",location:"cargo"})]),[]);
   // The decoy keeps its own message; the two checks are independent.
   assert.deepEqual(ramErrors(midsize,[plate({mount:"rear"}),{type:"component",system:{...structuredClone(PRESETS.decoyRamplate.system),mount:"rear"}}]),
-    ["A reinforced ram face mounts only at the front.","A decoy ram face mounts only at the front."]);
+    ["A ram plate mounts only at the front.","A fake ram plate mounts only at the front."]);
 });
 
 // Page 57 states no per-vehicle count, so two front faces are not refused here.
