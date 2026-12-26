@@ -242,6 +242,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       burstCharge:text(),
       burstRadius:number({min:0}),
       tripodShield:resource(),
+      tripodLinked:new ArrayField(new SchemaField({profile:text(),rounds:count(),lastFired:text(),lastTarget:text(),sustained:count()})),
       link: text(), lastFired: text(), lastTarget: text(), sustained: count()
     };
   }

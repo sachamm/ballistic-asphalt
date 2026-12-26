@@ -6189,15 +6189,29 @@ Classic (2014), pp. 40 and 46–47, governs tripod mounts, external tripod
 magazines, gunshields and vehicle tripod gunners in `module/rules/personal-tripods.mjs`
 and `module/services/personal-tripods.mjs`. Mounting adds ten percent to the
 weapon cost, uses five GE carried and two spaces as vehicle cargo, and holds up
-to two spaces of non-dropped vehicular weapons (`tripodMountSpec` calculates
-single or linked-weapon specifications within two spaces, while `tripodWeapon`
-and service workflows currently create and fire single-weapon tripod records;
-linked multi-weapon tripod firing remains separate). External tripod magazines
+to two spaces of non-dropped vehicular weapons. External tripod magazines
 use two GE carried, sit outside the tripod's
 two-space limit and retain the $50/15 lb magazine hardware cost/weight plus
 loaded rounds. Powered tripod weapons require an operational battery on foot or
 vehicle plant power when operated by a dedicated three-space `tripodGunner`;
 normal vehicle passengers cannot operate tripod weapons.
+
+Linked tripods (#562, Classic pp. 33, 46–47, implementation reading of
+2026-12-26) pay $50 for one link, with the ten percent surcharge calculated
+on all the weapons together. One item carries the mount, shield and deployment
+position. Its first weapon sets the aimed type. Each member has its own load
+and firing history. Even identical weapons are numbered for reloading. Six
+one-third-space rockets fit. A zero-space targeting aid supplies no shot and
+cannot be a firing member.
+
+The tripod swivels as a unit, so the common firing line goes through the
+selected counter. Matching weapons aim at the chosen part. Other types fire
+at the counter on that line without a called part, gunner skill, manual
+modifier, sustained bonus or follow-through on a miss. All members must be
+ready and share an open line. One reachable battery or the carrier's plant
+must cover the entire draw. Each member rolls separately and spends its
+own shot, using one action for the volley. A failed check cancels the whole
+volley before any dice roll.
 
 Tripod firing uses Gunner skill with its p. 40 untrained −2 penalty and wounded
 −2 penalty. Optional gunshields add one GE, cost $10 and four pounds per armor
