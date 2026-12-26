@@ -196,7 +196,7 @@ import {blastPartDamage} from "../rules/grenade-payloads.mjs";
 import {catalogDropFeet,catalogHeightFeet,fallHeightFeet,firstMeeting,heightMeetsRange,heightsMeet,splitTravel,jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet,PERSON_HEIGHT_FT} from "../rules/fall-contact.mjs";
 import {CLOUD_DEPTH_FT} from "../rules/cloud-lines.mjs";
 import {SHOOT_OVER_MODIFIER,vaultQuartersFlown} from "../rules/vehicle-heights.mjs";
-import {edgeSupport,edgesBehind,landingEdges,settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
+import {edgeSupport,edgesBehind,landingEdges,settleEdges,settleLandingEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {dropLanding,readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {recordedEncounterScene,encounterScene,encounterSceneId,encounterCounters,sceneById} from "./encounter-scene.mjs";
@@ -1772,6 +1772,8 @@ async function landCatalogFlight(actor,payload,local,state) {
   // The flight's counter, read before the landing; its ground is resolved after.
   const counter=flightOf(actor)?flightCounter(actor):null;
   await settleFlightReach(actor);
+  // A Catalog flight's own edges, read before the landing removes it.
+  let catalog=null;try{catalog=catalogFlightOf(actor);}catch{}
   const report=catalogLanding(actor)?await resolveCatalogLanding(actor,payload,state,catalogLandingDeps(actor,counter,local,state)):await resolveJumpLanding(actor,payload,state,landingRules(state,headingOfTravel(actor,local.heading)));
   if(!counter||flightOf(actor))return report;
   let ground;
@@ -1781,6 +1783,8 @@ async function landCatalogFlight(actor,payload,local,state) {
     ground=[...vehiclesUnder(actor,counter,state),...await processZones(actor,counter,[at,{...at}],state,zoneOutcome,{arrival:true}),...await settleSurfaceRegion(actor,counter,{tokenPose,refresh:refreshHandlingEquipment,from:at,to:zoneOutcome.end??at,halted:zoneOutcome.halted??null})];
     const behind=edgesBehind(actor);
     if(behind.length)ground.push(`${actor.name}: part of it is still over the edge it fell from (Wall ${behind.join(", ")}). It stays where it landed, and that edge is ignored until it has driven clear of it`);
+    // Another edge under it where it came down: under the Catalog rules it may go straight over that one.
+    if(catalog)ground.push(...await settleLandingEdges(actor,counter,{tokenPose,state,ignore:catalog.edges??[]}));
   } catch(failure) {throw new Error(`${report}. The landing is saved, but resolving the ground where it landed failed (${failure?.message??failure}); the GM resolves the road fields and terrain under the counter.`);}
   return ground.length?`${report}; ${ground.join("; ")}`:report;
 }

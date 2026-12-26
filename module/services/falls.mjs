@@ -37,16 +37,18 @@ export async function writeFalling(actor,value,message,also={}) {
 // keeps every counter on that floor, where the ground below a drop already is (module/rules/fall-contact.mjs); a
 // counter already below it is lowered as far as it fell. The landing does not change the counter's scene level:
 // when it ends below that level's floor the GM is told to move it.
+// A landing on higher ground (a jump under the Catalog From Hell rules, #37) raises it the same way: a negative
+// `heightInches` is a rise, which no floor limits.
 const elevationOf=token=>{const value=token?.toObject?.(true)?.elevation??token?.elevation;return Number.isFinite(value)?value:0;};
 const markOf=token=>{const mark=(token?.toObject?.(true)?.flags??token?.flags)?.[ID]?.[LANDED];return mark&&typeof mark.id==="string"&&Number.isFinite(mark.feet)?mark:null;};
 // How far this fall's landing lowered the counter, in feet; 0 when it did not.
 export const landedFeet=(token,fall)=>{const mark=markOf(token);return mark&&mark.id===fall?.id?mark.feet:0;};
 export async function lowerCounter(token,record,name=token?.name??"The vehicle") {
   const drop=record.heightInches*15;
-  if(!token||!(drop>0)||markOf(token)?.id===record.id)return null;
+  if(!token||!Number.isFinite(drop)||drop===0||markOf(token)?.id===record.id)return null;
   const round=value=>Math.round(value*1e6)/1e6,from=elevationOf(token),before=markOf(token),ground=round(from-drop);
   const levels=token.parent?.levels instanceof Map?[...token.parent.levels.keys()]:[],lowest=levels.length?Math.min(...levels.map(id=>levelFloor(token.parent,id))):0;
-  const to=from<lowest?ground:Math.max(ground,lowest),own=levelFloor(token.parent,token.toObject?.(true)?.level??token.level??null);
+  const to=drop<0||from<lowest?ground:Math.max(ground,lowest),own=levelFloor(token.parent,token.toObject?.(true)?.level??token.level??null);
   if(to===from)return null;
   const same=(a,b)=>(a?.id??null)===(b?.id??null)&&(a?.feet??null)===(b?.feet??null);
   const write=async(elevation,mark,message)=>{
@@ -56,8 +58,8 @@ export async function lowerCounter(token,record,name=token?.name??"The vehicle")
     if(error)gmNotice(`${name}: ${message} (${failureText(error)}).`);
     throw new Error(error?`${message} (the GM has the reason)`:message);
   };
-  await write(to,{id:record.id,feet:round(from-to)},"The counter's elevation was not lowered to the ground it fell to, so the landing was not applied and the fall stays recorded; resolve the impact again (its damage is not queued twice)");
-  return {from,to,short:round(to-ground),underLevel:to<own&&from>=own,undo:()=>write(from,before,`The counter stays lowered to ${to} ft elevation although the landing was not applied; resolving the impact again does not lower it twice`)};
+  await write(to,{id:record.id,feet:round(from-to)},drop<0?"The counter's elevation was not raised to the ground it landed on, so the landing was not applied and the flight stays recorded; resolve the landing again (its damage is not queued twice)":"The counter's elevation was not lowered to the ground it fell to, so the landing was not applied and the fall stays recorded; resolve the impact again (its damage is not queued twice)");
+  return {from,to,short:round(to-ground),underLevel:to<own&&from>=own,undo:()=>write(from,before,`The counter stays ${drop<0?"raised":"lowered"} to ${to} ft elevation although the landing was not applied; resolving the impact again does not lower it twice`)};
 }
 
 // Read-only admission for a fall start.

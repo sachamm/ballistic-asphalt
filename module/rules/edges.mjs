@@ -152,6 +152,17 @@ export function traceWheelPositions({poses,length,width,family="car",reversed=fa
   }
   return {off:now,went,returned,fall};
 }
+// A vehicle that comes down from the air with an edge under it: the wheel positions over each edge that passes
+// between its wheels, as [{corner, edge}]. `points` are supportPoints'. An edge that does not pass between two of
+// its wheels is not under it, whichever side the vehicle stands on.
+export function positionsOverEdges(edges,points) {
+  const names=Object.keys(points),off=[];
+  for(const edge of edges) {
+    if(!names.some((first,index)=>names.slice(index+1).some(second=>edgeCrossing(edge,points[first],points[second])!==0)))continue;
+    for(const corner of names)if(drop(edge,points[corner])>EPSILON&&!off.some(entry=>entry.corner===corner))off.push({corner,edge:edge.id});
+  }
+  return off;
+}
 // The saved record of wheel positions over an edge under that rule set: {scene, off: [{corner, edge}], stuck}.
 // `stuck`: the vehicle stopped on the edge when it would have fallen.
 export function readEdgeWheels(value) {
