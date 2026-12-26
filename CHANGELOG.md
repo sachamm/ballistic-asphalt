@@ -1,11 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-alpha.1 — first public alpha
 
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.
 
+- The vehicle designer now asks whether the driver sits on the left or the
+  right (Classic p. 51). It is fixed at the first build and has no effect in
+  play. Vehicles already built count as left-seated, and can name a side until
+  their next rebuild or encounter.
 - A Climbing check now takes its grade from the map. The GM sets a climb grade
   in a Region's terrain form, on a fixed obstacle or as "Something to climb".
   Where the map has no grade, only the GM can roll, choosing one for that check.

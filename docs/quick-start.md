@@ -55,7 +55,8 @@ saved-data and vault boundaries.
 Create a vehicle Actor and a driver Actor. In the vehicle sheet, choose body,
 chassis, suspension, plant, tires and armor type. Set **Maximum** plastic armor
 and **Metal installed** on each facing. Assign the driver, any gunners and
-passengers. Add preset equipment or drag your own weapon/component Items onto
+passengers. Choose which side the driver sits on; it is fixed at the first build and
+has no effect in play. Add preset equipment or drag your own weapon/component Items onto
 the vehicle. Open each installed Item to set its mount and resource values.
 
 The designer counts fully loaded ammunition, crew, armor, equipment, mounting

@@ -27,9 +27,9 @@ On a dedicated task branch, choose the repository, channel, version and stage:
 node scripts/configure-release.mjs OWNER/REPOSITORY testing 0.2.0-alpha.1 alpha
 ```
 
-This example is a future version choice, not the current package version. The
-command updates system.json, package.json and release-plan.json for review and
-commit. Add the actual release notes and limitations, run checks, and deliberately
+The command updates system.json, package.json and release-plan.json for review and
+commit. Write the release notes and limitations in `docs/release-notes/<version>.md`,
+which the candidate's notes start from. Then run checks, and deliberately
 integrate the completed change into main.
 
 Install archives use immutable, version-specific GitHub Release URLs. Testing
