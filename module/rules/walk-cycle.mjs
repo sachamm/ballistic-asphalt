@@ -16,7 +16,7 @@ import {pedestrianTerrainAt,waterStepEffect,ditchesLeft,ditchStepRefusal,WATER_N
 export const WALK_STEP=0.25;
 const EDGE=1e-8;
 // Terrain kinds a walked cycle can cross freely; debris, loose obstacles and curbs resolve through the cycle's zone pass.
-export const WALK_CYCLE_PASSABLE=Object.freeze(["paved","shoulder","gravel","offroad","slope","banked","ramp","climb","debris","obstacle","curb"]);
+export const WALK_CYCLE_PASSABLE=Object.freeze(["paved","shoulder","gravel","offroad","slope","banked","ramp","climb","debris","obstacle","curb","woods","brush","ceiling"]);
 // The square falls in the phase of the movement chart's 2.5 mph row.
 export const walkingPhase=state=>movementSchedule(CYCLE_PUSH_SPEED*4)[state.phase-1]>0;
 
@@ -49,11 +49,11 @@ export function walkShift(rotation,direction,scale) {
 // Why terrain stops the cycle from being walked along `path`, or null (#598).
 // Surfaces, passive markers, debris, loose obstacles, curbs, ditches under 2 ft and water up to 3 ft resolve
 // automatically; rubble, walls/fixed obstacles, crash barriers, bunkers, wide ditches and deeper water are refused.
-export function walkedCycleTerrainRefusal(regions,path,shape) {
+export function walkedCycleTerrainRefusal(regions,path,shape,{atlasAllowed=false}={}) {
   if(!Array.isArray(regions)||!regions.length)return null;
   const rubble=rubbleEntered(path,shape,regions);
   if(rubble.length)return `${rubble.map(entry=>entry.name).join(", ")} is rubble; vehicles cannot enter rubble (Classic p. 37).`;
-  const check=regions.filter(region=>!WALK_CYCLE_PASSABLE.includes(region.kind)&&region.kind!=="rubble");
+  const check=regions.filter(region=>!WALK_CYCLE_PASSABLE.includes(region.kind)&&region.kind!=="rubble"&&(atlasAllowed||!["hole","pit"].includes(region.kind)));
   if(!check.length)return null;
   const footprint={length:Math.max(shape.length-EDGE,shape.length/2),width:Math.max(shape.width-EDGE,shape.width/2)};
   for(const contact of detectTerrainRegions(path,footprint,check)) {
@@ -70,6 +70,7 @@ export function walkedCycleTerrainRefusal(regions,path,shape) {
     if(kind==="fixedObstacle")return `${name} is in the way; a cycle can't be walked through a fixed obstacle.`;
     if(kind==="crashBarrier")return `${name} is in the way; a cycle can't be walked through a crash barrier.`;
     if(kind==="bunker")return `${name} is a pedestrian bunker; a cycle can't be walked into it.`;
+    if(kind==="hole"||kind==="pit")return `${name} is an open ${kind==="hole"?"hole":"pit"}; a cycle can't be walked across it.`;
     return `${name} is in the way; a cycle can't be walked across it.`;
   }
   return null;

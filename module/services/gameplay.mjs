@@ -219,7 +219,8 @@ import {recordedEncounterScene,encounterScene,encounterSceneId,encounterCounters
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal,lowWallShields} from "./scene-walls.mjs";
 import {wallOpening} from "../rules/wall-breaches.mjs";
 import {wallStance,arenaWallCrashNote,ARENA_WALL_LABELS} from "../rules/arena-walls.mjs";
-import {personalVision} from "../rules/personal-vision.mjs";
+import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
+import {atlasTerrainAllowed,woodsCapAt,vegetationShotEffect,planAtlasMoveEvents,resolveAtlasMoveEvent,settleSteepSlopeSideways,shootCeiling} from "./atlas-terrain.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,wornFlakJacket,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,batteryIgnites,batteryFireChecks,PACK_BATTERY} from "../rules/personal-gear.mjs";
@@ -420,8 +421,14 @@ function prepareSpeedChange(actor,payload,state) {
   if(payload.speed!==0){const waiting=pitRefusal(actor,state);if(waiting)throw new Error(waiting);}
   // Turbo lag, the boost bottle and the combined unit change what the engine allows this turn (#28).
   const limits=pushing?null:speedLimits(actor,state);
+  // Optional Road Atlas 3 (p. 46) dense wet woods cap powered speed at 20 mph (#311), applied separately
+  // from the vehicle's reverse-speed ratio so reverse travel is not capped to 20 / 5 = 4 mph.
+  const woodsToken=!pushing?encounterCounter(actor):null,woodsCap=woodsToken?woodsCapAt(woodsToken,{tokenPose}):Infinity;
   // Heavy-duty brakes move every step of the braking table 5 mph later (Compendium 1990 p. 89).
   const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:pushing?CYCLE_PUSH_SPEED:limits.acceleration,topSpeed:pushing?CYCLE_PUSH_SPEED*5:limits.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1,brakeShift:heavyBrakesFitted(actor.items.contents)?HEAVY_BRAKES_SHIFT:0});
+  if(!pushing&&Number.isFinite(woodsCap)&&Math.abs(payload.speed)>woodsCap&&Math.abs(payload.speed)>Math.abs(actor.system.speed)) {
+    throw new Error(`Dense wet woods cap vehicle speed at ${woodsCap} mph.`);
+  }
   // Classic pp. 8, 24: braking over D3 is a maneuver over D3, refused in water.
   if(speed.difficulty>WATER_MANEUVER_CAP) {
     const token=encounterCounter(actor),water=token?vehicleWater(token,{tokenPose}):[];
@@ -1113,7 +1120,8 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   });
   const people=pedestriansMet(actor,token,samples,state,arrival,meets,walkedBy);
   summaries.push(...people.notes);
-  const events=orderByPosition([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index,order:candidate.order})),...fields.filter(field=>field.contact&&!field.noop).map(field=>({field,index:field.contact.index,order:field.order})),...people.events.map(event=>({...event,order:fields.length+event.order}))]);
+  const atlasEvents=planAtlasMoveEvents(actor,token,samples,{tokenPose,arrival});
+  const events=orderByPosition([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index,order:candidate.order})),...atlasEvents,...fields.filter(field=>field.contact&&!field.noop).map(field=>({field,index:field.contact.index,order:field.order})),...people.events.map(event=>({...event,order:fields.length+event.order}))]);
   let halted=null,haltedBy=null,stopPose=null,lostControl=false,struck=null;
   const onLoss=()=>{lostControl=true;};
   // Control is resolved where each event happened: oil at that pose and its heading.
@@ -1183,6 +1191,19 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
       else if(lostControl||crashKey()!==before){halted=`loss of control at ${resolved.name}`;haltedBy=resolved.id;stopPose=resolved.pose;await resolvePending(event);}
       continue;
     }
+    if(event.atlas) {
+      const result=await resolveAtlasMoveEvent(actor,event.atlas,halted,{
+        roll,rollReport,
+        hazardAt:async(difficulty,pose)=>{
+          let lost=false;const before=crashKey();
+          const summary=await applyControl(actor,difficulty,2,state,headingOf(pose),{at:pose,onLoss:()=>{lost=true;},inherit:inheritAt(pose),surface:surfaceAt(pose)});
+          return {lost:lost||crashKey()!==before,summary};
+        }
+      });
+      summaries.push(...result.reports);
+      if(result.halted&&!halted){halted=result.name;haltedBy=null;stopPose=result.pose;await resolvePending(event);}
+      continue;
+    }
     if(event.pedestrian) {
       const name=event.pedestrian.name??event.pedestrian.actor.name,pose=event.pose;
       if(halted){afterStop(`${actor.name}, ${name}: hit after ${halted}; not applied. If the vehicle got this far, the GM resolves it with the collision control, with that counter targeted`);continue;}
@@ -1203,6 +1224,11 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   // Occupancy bookkeeping for fields not consumed or skipped: where the vehicle
   // ends, which is the stop or loss-of-control position when there is one.
   const end=stopPose??path.at(-1);
+  // Optional steep-slope sideways check (Atlas 4, p. 48) at the actual ending pose, only when not halted earlier.
+  summaries.push(...await settleSteepSlopeSideways(actor,token,end,halted,{
+    tokenPose,
+    controlCrash:pose=>applyControl(actor,3,1,state,headingOf(pose),{road:false,lost:true,at:pose,inherit:inheritAt(pose),surface:surfaceAt(pose)})
+  }));
   // `obstacle`: the fixed obstacle or crash barrier the move stopped at, for the caller to resolve the crash.
   if(outcome)Object.assign(outcome,{end,halted,obstacle:struck});
   for(const field of fields) {
@@ -1701,7 +1727,7 @@ function movementSceneInputs(token,geometry,state) {
   // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
   // so a Region edited during preparation refuses the move like a Drawing edit.
   // The scene's unmarked-ground setting (#245) is admitted the same way.
-  return copyMovementData({unmarkedGround:sceneUnmarkedGround(token.parent),zones:roadZones(token.parent,geometry.scale,state,{token}).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind,...(zone.data.dry?{dry:zone.data.dry}:{}),...(layerSpared(zone.data,token.actor?.uuid)?{flush:true}:{})})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null),obstacles:movementObstacles(token,geometry,state),
+  return copyMovementData({unmarkedGround:sceneUnmarkedGround(token.parent),atlasAllowed:atlasTerrainAllowed(),zones:roadZones(token.parent,geometry.scale,state,{token}).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind,...(zone.data.dry?{dry:zone.data.dry}:{}),...(layerSpared(zone.data,token.actor?.uuid)?{flush:true}:{})})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null),obstacles:movementObstacles(token,geometry,state),
     // The scene's edges (#37): from where this move goes over one, the vehicle is falling.
     ...(support=>support?{support}:{})(token.actor?.type==="vehicle"?edgeSupport(token.actor,token,geometry.scale):null),...(counterElevation(token)?{elevation:counterElevation(token)}:{}),...(token.actor?.type==="vehicle"?{height:vehicleBodyHeight(token)}:{})});
 }
@@ -3619,7 +3645,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","deployGuardPair","deployTurret","deployStation","deployPanels","takeControl","recoverSpin","openBoostBottle","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","deployGuardPair","deployTurret","deployStation","deployPanels","takeControl","recoverSpin","openBoostBottle","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -3902,6 +3928,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return `${actor.name}: ${skid?`turned ${Math.abs(skid.angle)} degrees into its skid (D${skid.difficulty}) and ended the sideways stop; `:""}moved ${skid?1:payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${reports.length?` ${reports.join("; ")}.`:""}`;
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
+  if(action==="shootCeiling")return shootCeiling(actor,payload,state,user,{owned,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,localState,crewActor,controllerId,requireWeaponPower,requireWeaponMount,operationalItems,exposedPedestrians,travelHeadingOf,roll,rollReport,saveEncounter,turnKey,recordCrewAction,wallsAt,arenaWallFireRefusal,wallBlocksSight,sceneClouds,lowestPoint,counterElevation,jammerOn,searchlightConditions});
   if(action==="attack") {
     const plan=await prepareAttackVolley(actor,payload,state,user);
     readmit();
@@ -4660,6 +4687,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const firerHeight=lowestPoint(source)+firingHeight({mount:data.mount,vehicle:source.actor});
   const aimedHeight=(ground?counterElevation(source):lowestPoint(target))+targetHeight({pedestrian,part:payload.targetType??"body",ground,vehicle:ground?null:target.actor});
   const scale=tokenPose(source).scale,poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,obstructionPose(token,shared));return poses.get(token);};
+  const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)});
+  const gunnerIr=!automatic&&gunner?wornVision(gunner).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted):false;
   const line=chooseLine(ground||missile||automaticSolution?[automaticSolution?.point??second]:counterParts(tokenPose(target)),part=>{
     // Arc and range go by the part itself; the line ends a hair inside it.
     const impact=automaticSolution?part:justInside(part,second);
@@ -4672,6 +4701,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
     if(thrownMine(data)){const refusal=mineThrowRefusal(range);if(refusal)throw new Error(refusal);}
     const obscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},clouds);
     if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke, paint or gas cloud blocks this laser.");
+    // Optional road-atlas vegetation (Atlas 3 p. 46 dense wet woods, Atlas 6 p. 46 light brush; #311).
+    const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:energy,radarOrIr:sensors.radar||sensors.infrared||gunnerIr,tokenPose});
+    if(vegetation.blocked)throw new Error(vegetation.blocked);
     const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
     // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at and someone lying down can't be hit.
     const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part:payload.targetType??"body",target:pedestrian?wallStance(targetActor.system):{}});
@@ -4682,9 +4714,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
     // carries on does not, and neither does a guided missile already in flight.
     const {over}=requireOpenLine({source,target:ground?null:target,ray,range:automaticSolution?.range??lineLength(muzzle,impact),state,poseOf,except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source),turret:!missile&&passed===null&&isTurretMount(data.mount)});
     // Firing over a vehicle costs 2; a part beyond the weapon's range can't be hit at all.
-    return {impact:{...second,...impact},obscured,range,distance,ray,over,worse:distance>(data.maxRange??Infinity)?2:over?1:0};
+    return {impact:{...second,...impact},obscured,range,distance,ray,over,vegetation,worse:distance>(data.maxRange??Infinity)?2:over?1:0};
   });
-  const {impact,obscured,range,distance,ray:firingRay,over:shotOver}=line;
+  const {impact,obscured,range,distance,ray:firingRay,over:shotOver,vegetation}=line;
   // Classic pp. 37, 58: a higher target is harder to hit, and a steep one is out of reach without a universal turret.
   // Judged once, on the line chosen: another corner a little farther off doesn't make a steep shot a level one.
   // A missile in flight is not held to its launcher's mount: no height entry and no steep-shot refusal.
@@ -4751,7 +4783,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const computer=computerOverride??aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
   const vision=personalVision(gunner,{night:state.nightCombat,automatic});
   // The vehicle's infrared sight takes away the night entry; its radar takes one off bad sight (Compendium 1990 pp. 89-90).
-  const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)});vision.night=sensedNight(vision.night,sensors);
+  vision.night=sensedNight(vision.night,sensors);
   // Classic p. 59: a searchlight-tracked target draws no darkness penalty; a blinded crew fires at -10.
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic,targetToken:ground?null:target,scene:source.parent,firer:automatic?null:gunner});
   lit.night=radarSight(lit.night,sensors);
@@ -4760,8 +4792,10 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian||targetingBedBox?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
   const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope});
+  if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
   // Point-blank range gives a mine thrower no bonus (Compendium 1990 p. 77).
   if(thrownMine(data))modifiers.range=mineThrowRangeModifier(modifiers.range);
+  if(vegetation?.brushModifier)modifiers.brush=vegetation.brushModifier;
   if(waterTire)modifiers.water=waterTire;
   // The gunner inside a gunner's turret aims its weapons at +1 (Compendium 1990 p. 82).
   const turretSeat=gunner?turretGunnerBonus(actor.items.contents,actor.system.crew,gunner.id,weapon):0;

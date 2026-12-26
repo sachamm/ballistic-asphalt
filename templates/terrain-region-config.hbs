@@ -69,7 +69,8 @@
       <input id="{{ids.downhill}}" type="number" name="downhill" min="0" max="360" step="any" value="{{view.values.downhill}}" aria-describedby="{{ids.problem}} {{ids.slopeHint}}"{{#unless view.show.slope}} disabled{{/unless}}>
       <label for="{{ids.slopeMph}}">Speed change each turn (mph; leave empty for 5)</label>
       <input id="{{ids.slopeMph}}" type="number" name="slopeMph" min="5" max="30" step="5" value="{{view.values.slopeMph}}" aria-describedby="{{ids.problem}} {{ids.slopeHint}}"{{#unless view.show.slope}} disabled{{/unless}}>
-      <p class="hint" id="{{ids.slopeHint}}">At the end of each turn a moving vehicle whose centre is in this Region loses this much speed if it is travelling within 45 degrees of uphill, and gains it within 45 degrees of downhill. A vehicle crossing the slope, stopped or in flight is unaffected. Needs Dueltrack (1986) allowed in the system settings.</p>
+      <label for="{{ids.steepSideways}}"><input id="{{ids.steepSideways}}" type="checkbox" name="steepSideways"{{#if view.values.steepSideways}} checked{{/if}}{{#unless view.show.slope}} disabled{{/unless}}> Crash check if turned more than 15 degrees off straight up or down (Road Atlas 4)</label>
+      <p class="hint" id="{{ids.slopeHint}}">At the end of each turn a moving vehicle whose centre is in this Region loses this much speed if it is travelling within 45 degrees of uphill, and gains it within 45 degrees of downhill. A vehicle crossing the slope, stopped or in flight is unaffected. Needs Dueltrack (1986) allowed in the system settings; the sideways check also needs Road Atlases allowed.</p>
     </div>
     <div class="form-group" data-terrain-field="climb"{{#unless view.show.climb}} hidden{{/unless}}>
       <label for="{{ids.climbGrade}}">Climb grade</label>
@@ -77,6 +78,23 @@
       <label for="{{ids.climbHeight}}">Height to climb (feet)</label>
       <input id="{{ids.climbHeight}}" type="number" name="climbHeight" min="0" step="any" value="{{view.values.climbHeight}}" aria-describedby="{{ids.problem}}"{{#unless view.show.climb}} disabled{{/unless}}>
       <p class="hint">Climbing by someone in or beside this Region uses the grade and the height. Each success climbs 3.75 ft. Without a height, only a plain Climbing check works here. It has no other effect: use a fixed obstacle for something vehicles can hit.</p>
+    </div>
+    <div class="form-group" data-terrain-field="woods"{{#unless view.show.woods}} hidden{{/unless}}>
+      <p class="hint">Dense wet woods hold vehicles to 20 mph and pedestrians to half speed. Range inside is -1 per inch, and firing across the edge takes -1 before counting range again from the line. Needs Road Atlases allowed in system settings.</p>
+    </div>
+    <div class="form-group" data-terrain-field="brush"{{#unless view.show.brush}} hidden{{/unless}}>
+      <p class="hint">Light brush does not slow movement. Each full inch of brush in the line of fire gives -1 (ignored with radar or infrared), and lasers cannot fire through it. Needs Road Atlases allowed in system settings.</p>
+    </div>
+    <div class="form-group" data-terrain-field="hole"{{#unless view.show.hole}} hidden{{/unless}}>
+      <p class="hint">After each full inch of vehicle movement over a road hole, roll 1d6; a roll below the number of covered quarter-inch squares drops the vehicle in. Needs Road Atlases allowed in system settings.</p>
+    </div>
+    <div class="form-group" data-terrain-field="pit"{{#unless view.show.pit}} hidden{{/unless}}>
+      <p class="hint">Any vehicle counter overlap with a pool or pit edge requires an immediate Control Roll (failure drops it in); more than half the counter over the edge falls in automatically. Needs Road Atlases allowed in system settings.</p>
+    </div>
+    <div class="form-group" data-terrain-field="ceiling"{{#unless view.show.ceiling}} hidden{{/unless}}>
+      <label for="{{ids.ceilingDp}}">Single-attack collapse threshold (DP; leave empty for 5)</label>
+      <input id="{{ids.ceilingDp}}" type="number" name="ceilingDp" min="1" step="1" value="{{view.values.ceilingDp}}" aria-describedby="{{ids.problem}}"{{#unless view.show.ceiling}} disabled{{/unless}}>
+      <p class="hint">Each 1-inch square of overhead ceiling is +5 to hit; a single hit of at least this many points drops 1d6 debris onto everything beneath it, including top armor. Needs Road Atlases allowed in system settings.</p>
     </div>
     <button type="submit" data-terrain-save aria-describedby="{{ids.problem}} {{ids.error}}"{{#if pending}} disabled{{/if}}>Save terrain</button>
     <button type="button" data-action="clear" aria-describedby="{{ids.error}}"{{#if pending}} disabled{{/if}}>Remove terrain tag</button>
