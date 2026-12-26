@@ -120,6 +120,8 @@ test("mixed grenade launcher loads, pays for campaign reloads, fires in FIFO ord
   const paidReport = await command("loadGrenadeLauncher", car, {itemId: launcher.id, magazineId: spareId, rounds: ["burningOil:impact"], paid: true});
   assert.match(paidReport, /\$125 paid/);
   assert.equal(fundsBalance(car.system.service), 375);
+  // The service record row reads target, outcome and minutes (#186): a paid load is a completed purchase.
+  assert.deepEqual((({operation, target, minutes, success, cost}) => ({operation, target, minutes, success, cost}))(car.system.service.log.at(-1)), {operation: "loadGrenadeLauncher", target: launcher.name, minutes: 0, success: true, cost: 125});
   assert.deepEqual(launcher.system.magazines[0].grenadeRounds, ["burningOil:impact"]);
 
   await command("start");

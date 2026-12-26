@@ -150,7 +150,8 @@ test("in play a breached facing lets the flame inside as one weapon hit, and the
   // The same occupancy is not burned twice in a turn; five phases later it is.
   await command("move",a,{kind:"straight",distance:0.25});
   assert.equal(a.system.armor.rear.value,18);
-  field.getFlag(ID,"hazard").contacts[a.uuid].stamp-=5;
+  assert.equal(Array.isArray(field.getFlag(ID,"hazard").contacts),true,"a list: a uuid as an object key would be split at its dots");
+  field.getFlag(ID,"hazard").contacts.find(entry=>entry.uuid===a.uuid).stamp-=5;
   await command("move",a,{kind:"straight",distance:0.25});
   assert.equal(a.system.armor.rear.value,16);
 });

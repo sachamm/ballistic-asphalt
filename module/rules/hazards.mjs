@@ -166,3 +166,22 @@ export function mineGoneOff(scene,drawing,state={}) {
 export function matchesRemoteDeployment(entry,{key,layer,kind,trigger}) {
   return Boolean(entry)&&entry.key===key&&entry.layer===layer&&entry.kind===kind&&entry.trigger===trigger;
 }
+
+// A field's record of who it last affected and when: a list of {uuid,kind,stamp}. A list, because Foundry starts a
+// nested object at every dot in an object key, and a uuid has dots. A record saved as an object keyed by uuid, from
+// before the list, reads here both as it was written and as Foundry split it ({Actor:{id:{kind,stamp}}}).
+const contactEntry=value=>value!==null&&typeof value==="object"&&!Array.isArray(value)&&typeof value.kind==="string"&&Number.isFinite(value.stamp);
+export function fieldContacts(saved) {
+  if(Array.isArray(saved))return saved.filter(entry=>contactEntry(entry)&&typeof entry.uuid==="string"&&entry.uuid).map(({uuid,kind,stamp})=>({uuid,kind,stamp}));
+  const found=[];
+  const walk=(node,path)=>{
+    if(node===null||typeof node!=="object"||Array.isArray(node)||path.length>12)return;
+    if(contactEntry(node)){if(path.length)found.push({uuid:path.join("."),kind:node.kind,stamp:node.stamp});return;}
+    for(const [key,inner] of Object.entries(node))walk(inner,[...path,key]);
+  };
+  walk(saved,[]);
+  return found;
+}
+export const fieldContact=(saved,uuid)=>fieldContacts(saved).find(entry=>entry.uuid===uuid);
+// The list with this one's entry replaced, or left out when `entry` is null.
+export const withFieldContact=(list,uuid,entry=null)=>[...list.filter(item=>item.uuid!==uuid),...(entry?[{uuid,kind:entry.kind,stamp:entry.stamp}]:[])];

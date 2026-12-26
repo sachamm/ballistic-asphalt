@@ -168,14 +168,27 @@ test("someone in cover on the way down is left to the GM",async()=>{
   const moves=await fall(car,4);assert.match(moves[3].text,/Hidden: the path crosses a pedestrian in cover; not applied/);assert.equal(hidden.hurt(),0);
 });
 
-test("a jump's path has no height in the rules, so each thing it crosses is named for the GM once",async()=>{
-  const {car,counter}=await rig();parked(6.6,"Crossed");const person=walker(5.6,"Walker");region("Wall",5,0.2,{kind:"fixedObstacle",dp:20});
+test("a jump follows the arc of its ramp: it clears what is under its middle and hits what it comes down on",async()=>{
+  // 50 mph from a 30 degree ramp: 3 inches, 5.8 ft up after one inch and after two.
+  const {car,counter}=await rig();parked(7,"Crossed");const person=walker(5.6,"Walker");
   await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"});
   const first=await press(car,"move",straight());assert.equal(first.status,"complete",first.text);
-  assert.match(first.text,/the jump crosses Crossed\. The rules give no height for it, so the GM decides what is hit/);
+  await next(car);const second=await press(car,"move",straight());assert.equal(second.status,"complete",second.text);
+  for(const move of [first,second])assert.doesNotMatch(move.text,/hits|crosses|contacts/);
+  assert.equal(person.hurt(),0);
+  await next(car);const third=await press(car,"move",straight());
+  assert.match(third.text,/Faller hits Walker: t-bone on the front at 50 mph/);assert.ok(person.hurt()>0);
+});
+
+test("a jump a hit in the air has changed has no known height: what it crosses is named for the GM once",async()=>{
+  const {car,counter}=await rig();parked(6.6,"Crossed");const person=walker(5.6,"Walker");
+  await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"});
+  car.system.turnState.airborne={...car.system.turnState.airborne,reach:3,reachSpeed:50};
+  const first=await press(car,"move",straight());assert.equal(first.status,"complete",first.text);
+  assert.match(first.text,/the jump crosses Crossed\. No height is known for it here, so the GM decides what is hit/);
   // Still over the same car: it is not named again.
   await next(car);const second=await press(car,"move",straight());assert.doesNotMatch(second.text,/crosses/);
-  await next(car);const third=await press(car,"move",straight());assert.match(third.text,/the jump crosses Walker, Wall\./);assert.equal(person.hurt(),0);
+  await next(car);const third=await press(car,"move",straight());assert.match(third.text,/the jump crosses Walker\./);assert.equal(person.hurt(),0);
 });
 
 test("after a hit in the air a jump covers ground in proportion to its new speed, and a stopped one comes down where it is",async()=>{
@@ -224,7 +237,7 @@ test("a vault rises and falls along a 45 degree arc: it clears a person in mid-v
   // One saved before its inches were kept has no arc: what it crosses is named for the GM.
   resetGameplay();scene.walls=new Collection();const old=await rig({speed:50}),person=walker(7.5,"Crossed");
   await command("start");old.car.system.turnState.crash={...structuredClone(crash),started:true};
-  assert.match(await command("crash",old.car,{tokenUuid:old.counter.uuid}),/the vault crosses Crossed\. The rules give no height for it/);assert.equal(person.hurt(),0);
+  assert.match(await command("crash",old.car,{tokenUuid:old.counter.uuid}),/the vault crosses Crossed\. No height is known for it here/);assert.equal(person.hurt(),0);
 });
 
 const edge=(c,height=1)=>{const source={_id:"w1",c,dir:2,levels:[],move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:height}}};scene.walls.push({id:"w1",toObject:()=>structuredClone(source)});};

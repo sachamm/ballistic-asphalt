@@ -4,14 +4,15 @@
 // p. 16); vehicles and people are as tall as the heights confirmed for lines of fire (#225): 3 ft and 5 ft.
 // The readings are in docs/rules-sources.md, "Hitting things while falling or jumping".
 import {FEET_PER_INCH,fallProfile,MAX_FALL_INCHES} from "./jumping.mjs";
-import {BODY_HEIGHT_FT,RAISED_HEIGHT_FT} from "./cloud-lines.mjs";
+import {personHeightFeet,vehicleHeightFeet} from "./cloud-lines.mjs";
 import {counterCorners,normalizeAngle,overlaps} from "./geometry.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {traceEdgeSupport} from "./edges.mjs";
 
 const EPSILON=1e-6;
-export const VEHICLE_HEIGHT_FT=BODY_HEIGHT_FT;
-export const PERSON_HEIGHT_FT=RAISED_HEIGHT_FT;
+// A counter's own height, in feet: the one saved with it, or the height every vehicle has today.
+const heightOf=body=>body?.height??vehicleHeightFeet();
+export const PERSON_HEIGHT_FT=personHeightFeet();
 
 // How far a vehicle has fallen after a whole number of phases: the tallest fall the table finishes in that time
 // (0 when there is none).
@@ -35,6 +36,17 @@ export function fallHeightFeet(heightInches,elapsed) {
  * down at its end (Sacha's ruling of 2026-12-25; Classic p. 18 gives only the distance).
  */
 export const vaultHeightFeet=(inches,flown)=>inches>0?Math.max(0,flown*(1-flown/inches))*FEET_PER_INCH:0;
+/**
+ * Feet above the ground a jump left, after `flown` inches of it: Classic's distance (p. 15) with the arc of its ramp
+ * angle, rising at that angle and down again at the jump's end (Sacha's ruling of 2026-12-25 as read by the
+ * coordinator). Null after a hit in the air has changed how far the jump goes: no rule gives that path a height.
+ */
+export function jumpHeightFeet(record,flown) {
+  if(record.reach!==undefined||!(record.inches>0))return null;
+  return Math.max(0,flown*(1-flown/record.inches))*Math.tan(record.angle*Math.PI/180)*FEET_PER_INCH;
+}
+/** A jump's move as travel in the air, from the flight record before it; null where its height is not known. */
+export const jumpTravel=(path,record,distance)=>jumpHeightFeet(record,record.flownInches)===null?null:{ground:null,air:path,fall:{dropFeet:0,feetAt:fraction=>jumpHeightFeet(record,Math.min(record.inches,record.flownInches+distance*fraction))}};
 /** A vault's step as travel in the air: `before` inches already flown, `distance` on this step. */
 export const vaultTravel=(path,{inches,before,distance})=>({ground:null,air:path,fall:{dropFeet:0,feetAt:fraction=>vaultHeightFeet(inches,before+distance*fraction)}});
 
@@ -68,7 +80,7 @@ const groundOffset=(from,to)=>from.elevation===to.elevation?0:(to.elevation-(to.
  */
 export function heightsMeet(mover,other,height) {
   const bottom=groundOffset(mover,other)+(other.feet??0),feet=mover.feet??0;
-  return feet<bottom+height-EPSILON&&feet+VEHICLE_HEIGHT_FT>bottom+EPSILON;
+  return feet<bottom+height-EPSILON&&feet+heightOf(mover)>bottom+EPSILON;
 }
 /**
  * The same against a Region's saved elevation range: true, false, or null when it saves no top, so its height is
@@ -79,7 +91,7 @@ export function heightMeetsRange(mover,{bottom=null,top=null}={}) {
   const ground=mover.elevation-(mover.dropFeet??0),feet=mover.feet??0;
   if(bottom===null)return feet<=EPSILON?true:null;
   const low=bottom===mover.elevation?0:bottom-ground;
-  if(feet+VEHICLE_HEIGHT_FT<=low+EPSILON)return false;
+  if(feet+heightOf(mover)<=low+EPSILON)return false;
   if(top===null)return feet<=Math.max(low,0)+EPSILON?true:null;
   return feet<low+top-bottom-EPSILON;
 }
@@ -89,12 +101,12 @@ export function heightMeetsRange(mover,{bottom=null,top=null}={}) {
  * was; where either of the two is falling, their heights must meet too. `obstacles`: {pose, length, width, elevation,
  * airborne, fall: {dropFeet, feet}}; one in a jump flight is passed under.
  */
-export function vehicleMet({ground,air,fall},{length,width,elevation=0},obstacles) {
+export function vehicleMet({ground,air,fall},{length,width,elevation=0,height},obstacles) {
   const touches=(pose,other)=>overlaps(counterCorners(pose,length,width),counterCorners(other.pose,other.length,other.width));
   const body=other=>({elevation:other.elevation??0,...other.fall});
   return obstacles.find(other=>!other.airborne&&(
-    (ground??[]).some(pose=>touches(pose,other)&&(!other.fall||heightsMeet({elevation},body(other),VEHICLE_HEIGHT_FT)))||
-    (air??[]).some((pose,index,poses)=>touches(pose,other)&&heightsMeet({elevation,dropFeet:fall.dropFeet,feet:fall.feetAt(index/Math.max(1,poses.length-1))},body(other),VEHICLE_HEIGHT_FT))
+    (ground??[]).some(pose=>touches(pose,other)&&(!other.fall||heightsMeet({elevation,height},body(other),heightOf(other))))||
+    (air??[]).some((pose,index,poses)=>touches(pose,other)&&heightsMeet({elevation,height,dropFeet:fall.dropFeet,feet:fall.feetAt(index/Math.max(1,poses.length-1))},body(other),heightOf(other)))
   ))??null;
 }
 

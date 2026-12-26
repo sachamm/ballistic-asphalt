@@ -11,7 +11,7 @@ import {finite} from "./validation.mjs";
 import {projectTokenPosition} from "./token-position.mjs";
 import {airborneMove,flightAtSpeed,readAirborne} from "./airborne.mjs";
 import {readFalling,requireFallMovement} from "./falls.mjs";
-import {splitTravel,vehicleMet} from "./fall-contact.mjs";
+import {jumpTravel,splitTravel,vehicleMet} from "./fall-contact.mjs";
 import {blindedManeuverDifficulty} from "./searchlights.mjs";
 import {sceneTerrainRegions,waterUnder,waterManeuverRefusal,WATER_MANEUVER_CAP} from "./terrain-scene.mjs";
 import {rubbleEntered,vehicleRubbleRefusal} from "./rubble-vehicles.mjs";
@@ -23,7 +23,7 @@ import {bankAtPoint,BANKED_MANEUVERS} from "./banking.mjs";
 export class MovePlanRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
-export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,support=null,elevation=0,reversed=false,slick=false,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false},payload) {
+export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,support=null,elevation=0,height,reversed=false,slick=false,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false},payload) {
   finite(phase,"Phase",{min:1,max:5,integer:true});
   if(local.special)throw new Error("Continue the pending special maneuver instead of choosing another move.");
   // Classic pp. 15-16: a vehicle in flight only continues straight, and only
@@ -49,7 +49,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   if(projected){path[0]={...geometry.pose};path[path.length-1]={...preview};}
   // From where the vehicle leaves the ground (a fall under way, or a drop on this move), nothing on the ground
   // touches it and only what its height meets is hit (#37; Sacha's ruling of 2026-12-25).
-  const travel=flight?null:splitTravel({path,falling,support,stamp,spent:local.spent??0,allowance:spent.allowance,distance:payload.distance,length:geometry.length,width:geometry.width});
+  const travel=flight?jumpTravel(path,flightAtSpeed(airborne,speed),payload.distance):splitTravel({path,falling,support,stamp,spent:local.spent??0,allowance:spent.allowance,distance:payload.distance,length:geometry.length,width:geometry.width});
   const groundPath=travel?.ground??null;
   // Sacha, 2026-12-23 (#245): the move already uses the surface it crosses onto: the worst surface any part of the
   // counter touches along the path, and +D1 for a maneuver whose wheels are on different surfaces anywhere along
@@ -96,7 +96,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // A counter in flight passes over ground counters; the GM adjudicates a
   // landing on another counter with the collision tools. Likewise a grounded
   // counter passes under a counter in flight until that one lands.
-  const met=travel?vehicleMet(travel,{length:geometry.length,width:geometry.width,elevation},obstacles):null;
+  const met=travel?vehicleMet(travel,{length:geometry.length,width:geometry.width,elevation,height},obstacles):null;
   if(met)throw new MovePlanRejection("movement-contact",`Movement contacts ${met.name}; resolve the collision instead.`);
   return {version:projected?2:1,profile:"legacy-alpha-unverified",preview,path,spent,difficulty,special,...(travel?.air?{travel}:{}),...(ground?{ground}:{}),...(bank?{bank}:{}),...(flight?{airborne:flight}:{}),...(projected?{continuousPreview,tokenPatch:projected.patch}:{})};
 }

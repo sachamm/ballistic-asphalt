@@ -262,3 +262,46 @@ test("a long vehicle's sheet lists ten armor places; a car's lists six, and the 
     assert.deepEqual(context.targetFacings.slice(6).map(entry=>[entry.value,entry.label]),[["leftBack","back left (long vehicle)"],["rightBack","back right (long vehicle)"],["topBack","back top (long vehicle)"],["underbodyBack","back underbody (long vehicle)"]]);
   } finally {delete BODIES.bus40;}
 });
+
+test("an electric vehicle's sheet offers a fuel tank, then combustion engines once the tank is fitted",async()=>{
+  const {a,p}=await car({funds:20000});renderable(a);
+  const get=game.settings.get;game.settings.get=(scope,key)=>key==="publication-compendium-2e-1990"?true:get(scope,key);
+  const garage={person:p.id,tools:"garage"};
+  let context=await sheetFor(a)._prepareContext({});
+  // The tank is offered; the beam battery and boost bottle wait for an engine.
+  assert.equal(context.enginePartPurchase.gas,false);assert.equal(context.enginePartPurchase.tanks.length,4);
+  await command("service",a,{operation:"salvage",target:a.items.find(item=>item.system.kind==="plant").id,...garage});
+  context=await sheetFor(a)._prepareContext({});
+  assert.equal(context.plantPurchase.types.some(type=>type.value.startsWith("gas")),false);assert.equal(context.plantPurchase.mods,null);
+  await command("purchaseEnginePart",a,{part:"fuelTank",tank:"light",gallons:15,...garage});
+  context=await sheetFor(a)._prepareContext({});
+  assert.equal(context.plantPurchase.types.some(type=>type.value==="gas200"),true);assert.equal(context.plantPurchase.types.some(type=>type.value==="car3"),true);
+  assert.ok(context.plantPurchase.mods.length>0);
+  // The design's own plant is still electric, so its quote names no modifications.
+  assert.equal(context.plantPurchase.ownGas,false);
+  await command("purchasePlant",a,{...garage,plant:"gas200"});
+  context=await sheetFor(a)._prepareContext({});
+  assert.equal(context.enginePartPurchase.gas,true);
+  game.settings.get=get;
+});
+
+test("a combustion-engined vehicle's sheet lists the single engine changes with their prices and jobs",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Gas car",p);p.system.mechanic=3;game.actors.push(p,a);
+  a.system.initialized=false;a.system.design.plant="gas200";a.system.design.engineMods=["headers"];
+  for(const item of [...a.items])a.items.splice(a.items.indexOf(item),1);
+  const get=game.settings.get;game.settings.get=(scope,key)=>key==="publication-compendium-2e-1990"?true:get(scope,key);
+  try {
+    await command("fuelTank",a,{tank:"light",gallons:15});await command("build",a);
+    a.system.service={fundsBase:20000,ledger:{},ledgerVersion:1,minutes:0,log:[],salvaged:[],replacements:[],armorStock:[]};renderable(a);
+    const context=await sheetFor(a)._prepareContext({});
+    const choices=Object.fromEntries(context.engineModChange.choices.map(choice=>[choice.value,choice.label]));
+    assert.equal(choices["fit:blueprinting"],"Fit hand-balanced build: $3025 ($275 retrofit surcharge), hard job");
+    assert.equal(choices["off:headers"],"Take off tuned exhaust: $0, hard job");
+    assert.equal(choices["fit:carburetor"],"Fit single carburetor: $0, medium job");
+    // What is fitted cannot be fitted again, and what is not fitted cannot be taken off.
+    assert.equal("fit:headers" in choices,false);assert.equal("off:blueprinting" in choices,false);
+    // An electric vehicle is offered none.
+    const {a:electric}=await car();renderable(electric);
+    assert.equal((await sheetFor(electric)._prepareContext({})).engineModChange,null);
+  } finally {game.settings.get=get;}
+});

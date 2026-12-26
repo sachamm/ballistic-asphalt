@@ -64,7 +64,7 @@ weapons.
 | Torpedoes: three sizes, fast, homing and wire-guided options, proximity fuse | New | Boats (#28); moving underwater counter | No | 78, 81 |
 | Underwater laser tuning | New | Boats (#28) | No | 78 |
 | X-ray laser, two sizes | New | – | Data | 78 |
-| Pulse laser option | New | Damage bonus per die; loses area effect and guidance | No | 78 |
+| Pulse laser option | New | Damage bonus per die; loses area effect and guidance | Yes, for the six lasers that do damage; not together with the infrared option (price unclear) | 78 |
 | Targeting laser | New | Laser guidance link | Yes | 78 |
 | Twin laser | New | Damage falls when one tube is lost | Part | 78 |
 | Light and heavy-duty flamethrowers | New | Own maximum ranges | Data | 78 |

@@ -1413,8 +1413,8 @@ for a vehicle that is pushed or slides into it. Sacha decided on 2026-12-23
 - **Planned moves are refused.** A move the driver chooses (straight, maneuver
   or the first stage of a special maneuver) whose path would enter a rubble
   Region is refused before anything is written, and the refusal names the
-  rubble. A counter in a jump flight is not refused: the rubble it crosses is
-  named for the GM (see "Hitting things while falling or jumping"). The check is `rubbleEntered` (`module/rules/rubble-vehicles.mjs`),
+  rubble. A counter in a jump flight is not refused: rubble at its height is
+  reported for the GM (see "Hitting things while falling or jumping"). The check is `rubbleEntered` (`module/rules/rubble-vehicles.mjs`),
   called from `planVehicleMove`. A counter that starts in rubble, because the
   GM placed it there, may drive out of it but may not stay in it.
 - **Forced moves are never refused.** Crash movement (skids, fishtails, spins
@@ -1857,6 +1857,11 @@ replaces the earlier rule that a vehicle in the air passes over everything.
 - *What it can hit.* A vehicle is 3 ft high and a person on foot 5 ft: the
   heights Sacha confirmed for lines of fire (#225). A wall, fixed obstacle,
   crash barrier or rubble is as high as its Region's saved elevation range.
+  **Sacha's ruling, December 25, 2026, pending separate work:** vehicles are
+  to use the Catalog From Hell's heights by body everywhere, lines of fire
+  included. That is not built here. Every vehicle's height in these rules is
+  read through `vehicleHeightFeet` (`module/rules/cloud-lines.mjs`), which
+  returns 3 ft for now, so that work can set the values in one place.
 - *Where the ground is.* A counter saved at the same elevation as the falling
   one stands on the ground below the drop, because many scenes save no
   elevations. Counters saved at different elevations are compared by those.
@@ -1864,17 +1869,25 @@ replaces the earlier rule that a vehicle in the air passes over everything.
   December 25, 2026:** it follows the arc of a 45 degree launch, so its height
   in inches is the distance flown times (1 − distance flown ÷ whole distance).
   A 2" vault peaks at 7.5 ft (`vaultHeightFeet`).
-- *A jump.* Pages 15–16 give only its distance. Sacha has been asked how high
-  a jump is and has not answered yet, so nothing is worked out for it.
+- *A jump.* Pages 15–16 give only its distance. **Sacha's ruling of December
+  25, 2026, as read by the coordinator; the arc is pending Sacha's correction
+  if wrong:** Classic stays the default and keeps its distances, with the arc
+  of the ramp's angle for height. Asked to choose, Sacha said "make it an
+  optional rule set", which the coordinator reads as: the Catalog From Hell's
+  jumping and falling become an optional rule set (separate work, not built
+  here). The height in feet is the distance flown times (1 − distance flown ÷
+  whole distance) times the tangent of the ramp angle. A 4" jump from a 30
+  degree ramp peaks at 8.7 ft (`jumpHeightFeet`). It is measured from the
+  ground the jump left, which is taken to be the ground it lands on.
 
 **What happens.**
-- A falling or vaulting vehicle hits a person on foot whose height it is at
+- A falling, jumping or vaulting vehicle hits a person on foot whose height it is at
   when its counter reaches them, by the pedestrian collision rules. It does
   the same to anyone under it when it lands, after a fall, a jump or a vault.
 - Another vehicle at its height stops the move with "resolve the collision
   instead", as on the ground, and the GM resolves it with the collision
-  control. A vehicle on the ground passes under a falling one until that one
-  is down to its height. Landing on a vehicle is reported for the GM to
+  control. A vehicle on the ground passes under a falling or jumping one
+  until that one is down to its height. Landing on a vehicle is reported for the GM to
   resolve the same way.
 - A wall, obstacle or rubble at its height is reported, and the GM places the
   counter at contact and uses the collision tools. Whatever lies beyond it on
@@ -1882,8 +1895,9 @@ replaces the earlier rule that a vehicle in the air passes over everything.
 - What the path clears is not hit.
 - Driving over an edge Wall divides that move: up to the drop it is on the
   ground, and from there it is falling from the edge's height.
-- A jump's path: each vehicle, person and solid Region it crosses is named
-  once for the GM, who decides what is hit.
+- A jump whose length a hit in the air has changed has no known height. Each
+  vehicle, person and solid Region its path then crosses is named once for
+  the GM, who decides what is hit.
 
 **After a hit in the air. Sacha's ruling, December 25, 2026:**
 - The vehicle goes on at the speed the collision leaves it and lands in the
@@ -1933,7 +1947,8 @@ Our readings, for Sacha to confirm or change:
 5. If a hit speeds a jumping vehicle up, the distance left grows in the same
    proportion.
 
-Left to the GM, with a message: every crossing on a jump's path; a solid
+Left to the GM, with a message: every crossing on the path of a jump that a
+hit in the air has changed; a solid
 Region with no saved bottom or top elevation, whose height is unknown; a person in
 cover; a drop the edge rules already leave to the GM (corners the rules do
 not name together, or edges of different heights); a vault saved before its
@@ -2100,8 +2115,8 @@ Implementation policies (not settled source contracts):
   an edge ends it: that fall's landing decides any new slide.
   The speed is written with a mark naming the encounter and turn, so a phase
   end retried after a later step failed slows the vehicle only once.
-- The upside-down mark stays until the GM clears it with **Clear edge landing**
-  on the sheet. No rule reads it yet. It and the slide are kept across a new
+- The upside-down mark stays until the GM clears it with **Clear edge landing,
+  roll or fall** on the sheet. No rule reads it yet. It and the slide are kept across a new
   encounter's start.
 
 ### Recorded jump flight, December 20, 2026
@@ -2910,7 +2925,9 @@ direction, which p. 14 applies to all reverse travel. Reverse maneuvers stay
 one difficulty class higher. Interpretations for confirmation: the push needs
 a rider aboard (the cycle's driver, as for any speed change), and it is a
 speed of exactly 2.5 mph rather than "up to". A pedestrian walking a cycle
-beside it has no Classic procedure and is not supported.
+beside it has no Classic procedure and is not supported yet: Sacha chose on
+2026-12-25 to allow it at a set speed, as a house rule, and has still to choose
+the speed.
 
 Classic pp. 53-54 govern the shared cycle tire specifications for trikes, the
 reversed-trike three-point HC maximum, front-pair wheel placement, regular-trike
@@ -8249,7 +8266,7 @@ doesn't say what that costs, so it is left to the GM.
 **After a roll.** The quarter-rolls made give the side the vehicle lies on. It can
 be driven on only if it is on its wheels with tires on at least three corners. A
 cycle can't be driven after any roll. Otherwise its speed can't change until the
-GM clears the mark ("Clear edge landing or roll"). While it rolls, the driver
+GM clears the mark ("Clear edge landing, roll or fall"). While it rolls, the driver
 can't change its speed.
 
 A spinning or rolling vehicle loses 20 mph a turn even without a driver or
@@ -8860,14 +8877,13 @@ is needed.
     battery.* The battery is its own part.
 
 **Limits.**
-- An electric vehicle cannot be changed to a combustion engine this way. The
-  design needs a tank before the engine passes, and a tank is fitted only
-  beside a combustion engine. The other direction works once the tanks and
-  batteries are out. *Open for Sacha.*
+- An electric vehicle is changed to a combustion engine in two steps: see
+  "Changing an electric vehicle to a combustion engine" below. The other
+  direction works once the tanks and batteries are out.
 - A vehicle built with tanks before this change recorded them under one
   shared key, so a replacement tank for it pays the retrofit charge.
-- The modifications of an installed engine still cannot be changed one at a
-  time; the page's job difficulties for fitting a carburetor are not used.
+- The modifications of an installed engine are changed one at a time: see
+  "Changing one engine modification" below.
 - No live Foundry check was possible; the sheet controls are listed on #186.
 
 Rules: `purchasedPlantPart`, `partPurchaseQuote` and `accessoryDesignKey`
@@ -9444,6 +9460,59 @@ This covers the first two items of the movement list above. No bus is offered ye
   problems listed instead of the sums stopping when a bus is given a car plant.
 - The minibus's counter length (reading 113).
 
+## Changing an electric vehicle to a combustion engine, December 25, 2026 (Issue #28)
+
+No page gives a procedure. The parts and prices are the Compendium's (1990, pp. 52–53); the retrofit charge and
+the jobs are those of any bought part (Classic pp. 41 and 52).
+
+- A fuel tank may now be bought for an electric vehicle and fitted beside its plant. It does nothing until an
+  engine is fitted.
+- With a tank fitted and the electric plant salvaged, a combustion engine may be bought. Fitting it changes the
+  design's power unit, as buying a plant of another type already did.
+- A beam battery and a boost bottle are still sold only to a vehicle that has its engine.
+- The sheet offers the tank to an electric vehicle with a line that says what to do, and lists the engines once the
+  tank is in and the plant is out.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+129. *The tank goes in first.* The design must have a tank before an engine passes the designer's sums, so the
+     order is tank, then plant out, then engine.
+130. *Both the tank and the engine pay the retrofit charge*, as parts the original design did not have.
+131. *The electric plant's power units go with it.* An engine fitted in place of an electric plant leaves the
+     vehicle with none until a beam battery is bought.
+
+Saved worlds are unchanged: no field is added. Tests: `tests/engine-purchase.test.mjs`,
+`tests/refit-followups.test.mjs`. No live Foundry check was possible; the sheet controls are listed on #186.
+
+## Changing one engine modification, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 52–53. The prices and the two carburetor jobs were read from the page.
+
+One modification of the installed combustion engine is fitted or taken off as a paid job
+(`module/rules/engine-mod-change.mjs`; `changeEngineMod` in `module/services/purchases.mjs`). The dice are rolled
+first, the vehicle is read again, and the design, the engine, the log and the payment are one update. The sheet
+lists each change the engine can take with its price and job.
+
+- Fitting either carburetor is a Medium job. Going from the single carburetor to the multi-barrel one is an Easy
+  job (p. 52). Fitting one carburetor takes the other out.
+- The page's limits hold: one carburetor system, one turbocharger system, a supercharger only on 150 cubic inches
+  or more.
+- A modification from another book is fitted only while that book is allowed.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+132. *The price is what the changed engine costs over the engine as it is now.* The page prices each modification
+     against the engine, at design time only.
+133. *A change that makes the engine cheaper pays nothing back.* That covers fitting a carburetor and taking off
+     any other part. The part taken off is not kept.
+134. *Taking a carburetor off costs the saving it gave*, since the engine returns to its dearer fuel injection.
+135. *Any change but a carburetor's is a Hard job*, as fitting the engine is. The page gives jobs for the
+     carburetors only.
+136. *The retrofit charge of a tenth applies unless the change returns the engine to the way the vehicle was
+     built*, following reading 51.
+137. *A failed job charges nothing and changes nothing*; the time is still spent.
+
+Saved worlds are unchanged: no field is added. Tests: `tests/engine-mod-change.test.mjs`,
+`tests/refit-followups.test.mjs`. No live Foundry check was possible; the sheet control is listed on #186.
+
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
 Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.
@@ -9916,7 +9985,8 @@ discharger). Each number was read from the page images.
   crew as it does from a flamethrower, and fire insulation halves the damage to an insulated part.
 - The D2 hazard applies when a vehicle first drives into a burning cloud. A vehicle already inside when the
   cloud lights takes the damage and no hazard. "From open air" is not checked against other clouds.
-- People on foot are not harmed: the page names vehicle parts and armor only.
+- People on foot: first built as unharmed, since the page names vehicle parts and armor only. Changed by Sacha's
+  ruling of 2026-12-25; see "Flame clouds and people on foot" below.
 - A cycle's open sides: each side's roll is applied as one weapon hit on that side, not to every exposed part.
 - The smoke left behind lasts a minute, like other smoke, and covers the same counter.
 - A flame cloud does not melt ice: the page lists flamethrowers, burning oil and napalm mines.
@@ -11487,6 +11557,46 @@ once as recorded steps. An interrupted hit finishes at phase end and never appli
 Pure rules: `module/rules/pedestrian-collision.mjs`. Service: `module/services/pedestrian-collision.mjs`. Tests:
 `tests/pedestrian-collision.test.mjs`.
 
+## Fallen cycles (Classic 2014 pp. 18 and 45; issue #15)
+
+Page 45 puts the job of righting and restarting a cycle, whatever its size, at some 30 seconds. It doesn't say when one has
+fallen. Page 18 says a cycle can't be driven after a roll.
+
+**Sacha's ruling, December 25, 2026:** a fallen cycle can be picked up "when it has not rolled, basically when it isn't
+damaged such that it can't be ridden, which a roll will do".
+
+**What happens.**
+- A cycle that falls stays down with its engine stopped. Nobody can get on it, start it, take its driver's seat or
+  change its speed.
+- A conscious person standing in a square beside it can pick it up. It takes 30 turns, and they can do nothing else
+  meanwhile. They don't need a place in its crew. They can stop early, but the time is lost.
+- It is then upright and running, or only upright if it has no fuel. Getting on is the usual one turn beside it.
+- It can't be picked up if it rolled, landed upside down, was destroyed, lost a wheel or its last tire at one end, or
+  has no working power plant. If one of these happens during the work, the work ends.
+
+**Our readings, for Sacha to confirm or change.** The game had no way for a cycle to be down without rolling.
+1. *When it falls.* At the end of the phase in which it stands still with nobody able to hold it up: its last rider
+   jumped off while it moved, or everyone still on it is unconscious or dead. This includes a rider knocked out while
+   it is already stopped.
+2. *When it doesn't.* One left by riders who got off normally stays up, as does one with a sidecar. So does one that
+   skids or spins to a stop with a conscious rider, even a stunned one.
+3. *Falling does no damage*, as the page gives none.
+4. *A helpless rider* lies with the cycle and is moved off beside it as it comes up, even if they have come round by
+   then. The work can't start while someone conscious is still on it.
+5. *Stunned or knocked prone*, the helper loses the time spent so far.
+
+**Left to the GM.** Anything else that would knock a cycle over, and what a fallen cycle's weapons can bear on. The GM
+can stand a cycle up at once with **Clear edge landing, roll or fall**.
+
+**How it is saved.** One write records the fall under its own id, and one stands the cycle up and restarts it. A repeated
+phase end finds either already done. The fall is kept across a new encounter's start. Saved worlds need no change.
+
+Pure rules: `module/rules/fallen-cycle.mjs`. Services: `module/services/boarding.mjs` and `settleCycleBalance` in
+`module/services/gameplay.mjs`. Tests: `tests/fallen-cycle.test.mjs`.
+
+**Two people on foot colliding (p. 45).** Sacha chose on December 25, 2026 to automate it. The page leaves out how one
+starts, its type and its speed; those wait on Sacha's answers, and nothing is built yet.
+
 ## Rulings by Sacha, 2026-12-25 (issue #27)
 
 Sacha answered the questions passed on from this issue's first four parts with "all recommended". These readings
@@ -11634,3 +11744,73 @@ Earlier sections that say a weapon holds one kind of round describe the system b
 
 Saved worlds are unchanged: `rounds` and `roundSelector` are new fields, empty on every existing weapon.
 Tests: `tests/mixed-loads.test.mjs`.
+
+## Flame clouds and people on foot (Compendium, second edition, 1990, p. 79; issue #27)
+
+Sacha ruled on 2026-12-25 that people on foot burn in a flame cloud if the page's wording allows it. It does:
+the flame cloud's own entry speaks of vehicle parts and armor, but the bursting smoke bomb on the same page says
+its burst harms everything in or touching the cloud "like a flame cloud". So a burning flame cloud harms a person
+on foot in it.
+
+- A person on foot whose square touches a burning flame cloud takes 1d6-1, rolled once for each cloud
+  (`burnOnFoot` in `module/services/gameplay.mjs`, `footBurnDue` in `module/rules/flame-clouds.mjs`).
+- A cloud not yet alight, and the smoke left afterwards, do no harm.
+
+**Decisions, for Sacha to confirm.**
+- When: on walking into the burning cloud, or on being found in it when it lights, and again once a turn (five
+  phases) while they stay. This is how vehicles are burned here; the page gives no timing.
+- Walking out and back in is burned again.
+- Body armor takes the damage first, as from any injury. A fire suit halves it, as it does a flamethrower's and
+  as it already does for crew burned by a cloud.
+- No fire is started on the person: the fire table's modifier is for vehicles.
+- A person in cover is burned like anyone else; the cloud is around them.
+
+- The dead are not burned again. A casualty at 0 DP who is still alive is burned like anyone else.
+- If the injury cannot be saved, the burn is taken back off the cloud's record and the phase change fails, so the
+  retry applies it once.
+
+Saved worlds are unchanged: a burning cloud gains its own list of the people on foot it has burned (`footBurns`),
+empty on every existing cloud. Tests: `tests/flame-cloud-foot.test.mjs`.
+
+### Fault fixed here: a parked vehicle was burned every phase
+
+Found by the live check on #186 (Foundry 14.371): a vehicle standing on burning oil was burned in every phase
+instead of once a turn. Burning oil and burning flame clouds kept "who was burned, and when" in an object keyed by
+the vehicle's uuid. Foundry starts a nested object at each dot in an object key, and a uuid has dots, so the saved
+entry was never found again; nor was it removed when the vehicle left.
+
+- The record (`contacts` on the field's `hazard` flag) is now a list of `{uuid, kind, stamp}`
+  (`fieldContacts`, `fieldContact`, `withFieldContact` in `module/rules/hazards.mjs`).
+- **Saved worlds.** A field saved before this holds the split object. It is read as it stands: each nested entry is
+  turned back into its uuid, so nothing is lost, and the next time that field is written the list replaces the
+  object. No migration runs and nothing is deleted. An old entry for a vehicle that left (it could not be removed
+  before) is carried into the list and only matters if that vehicle comes back within the same turn.
+- **Other records checked.** The only other records keyed by a uuid (the encounter's exploded, pending-explosion and
+  damage-baseline records) live in the encounter state, which is saved whole as one world setting and is not split.
+  Hit-progress markers and stop details are keyed by random tokens and the encounter id, which have no dots. The
+  people-on-foot list above was already a list. No other record keyed by a uuid or a dotted key is written through
+  a document update.
+- The test fixture's road drawing now saves as Foundry does (dots in keys nest, objects merge, lists replace), so a
+  record of this shape fails in tests. Tests: `tests/gameplay.test.mjs`, `tests/hazards.test.mjs`.
+- Limit: the fixture's other documents (actors, items, tokens) still save by plain path; the check above for those
+  was by reading the code.
+
+## Pulse lasers (Compendium, second edition, 1990, p. 78; issue #27)
+
+The pulse option, read from the page image: the laser's basic price times 1.5, weight unchanged, one more point of
+damage for each die, no area effect, and it cannot guide rockets.
+
+- Six catalogue entries, one for each laser that does damage: the one-, two-, three- and four-die lasers and the two
+  X-ray lasers (`PULSE_LASERS` and the `pulse…` entries in `module/data/equipment.mjs`). Spaces, DP, power use,
+  to-hit and fire values are the plain laser's.
+- A pulse laser is refused laser guidance (`canGuide`, `guidingLaser` in `module/rules/laser-guidance.mjs`).
+- They need the Compendium allowed, like its other entries.
+
+**Decisions, for Sacha to confirm.**
+- No pulse version of the targeting beam: it does no damage and exists to guide, which a pulse laser cannot do.
+- No entry combines the pulse and infrared options. The page prices each from the laser's "basic cost" and does not
+  say whether the two multiply (three times the price) or add (two and a half times). Question for Sacha.
+- The twin laser has no entry here yet, so its pulse version (the page's 2d+8 example) waits for it.
+
+Saved worlds are unchanged: these are new catalogue entries and one new optional flag. Tests:
+`tests/pulse-lasers.test.mjs`.

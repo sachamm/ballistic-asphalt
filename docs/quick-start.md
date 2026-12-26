@@ -433,7 +433,14 @@ on the vehicle's level:
     fire roll.
 
   The sheet shows an upside-down or sliding vehicle. The GM can clear it with
-  **Clear edge landing**.
+  **Clear edge landing, roll or fall**.
+
+A cycle that stops with nobody able to hold it up falls over: its last rider
+jumped off, or everyone still on it is unconscious or dead. Someone standing
+beside it targets it and selects **Pick up fallen cycle** in **Vehicle doors,
+seats & ignition**. After 30 seconds it is upright and running, and anyone
+helpless on it is moved off. The helper can do nothing else meanwhile, but can
+select **Stop picking up the cycle**. A cycle that rolled can't be picked up.
 
 When a vehicle reaches a ramp's edge, the GM selects **Record jump takeoff**
 on the vehicle sheet. With the angle left blank, the takeoff uses the `ramp`
@@ -471,8 +478,10 @@ A vehicle in the air hits what its path and height meet:
   and a person as 5 ft. A wall or obstacle is as high as its Region's elevation
   range, so give those Regions both a bottom and a top elevation; one without
   either is reported for the GM to decide. What the vehicle clears is not hit.
-- **Jumping.** The rules give a jump no height, so each thing its path crosses
-  is named for the GM to decide. Whoever is under it when it lands is hit.
+- **Jumping.** A jump rises at its ramp's angle and comes down at its end, and
+  hits the same things at its height. After a hit in the air has changed how
+  far it goes, each thing its path crosses is named for the GM to decide.
+  Whoever is under it when it lands is hit.
 - **The ground** (mines, spikes, oil, debris, water, the road surface) does
   nothing to a vehicle in the air. It counts when the landing is resolved.
 - **After a hit in the air**, a falling vehicle goes on at its new speed and

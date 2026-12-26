@@ -75,7 +75,7 @@ import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {SUSPENSION_LABELS,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {inventoryRows} from "./inventory-rows.mjs";
 import {mechanicRefusal,refitRefusal} from "../rules/refit-access.mjs";
-import {armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest,suspensionUpgradeRequest} from "../services/purchases.mjs";
+import {engineModChangeRequest,armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest,suspensionUpgradeRequest} from "../services/purchases.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS} from "../rules/cycles-trikes.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {mixedLoadContext} from "./mixed-load-view.mjs";
@@ -433,6 +433,8 @@ function recordSheet(Base) {
         board: function() {return this._command("board",this._boardingInput());},
         disembark: function() {return this._command("disembark",this._boardingInput());},
         changeDriver: function() {return this._command("changeDriver",this._boardingInput());},
+        pickUpCycle: function() {return this._command("pickUpCycle",this._boardingInput());},
+        stopPickUp: function() {return this._command("stopPickUp",{});},
         jumpFromVehicle: function() {return this._command("jumpFromVehicle",this._boardingInput());},
         startVehicle: function() {return this._command("startVehicle",this._boardingInput());},
         stopVehicle: function() {return this._command("stopVehicle",this._boardingInput());},
@@ -493,6 +495,7 @@ function recordSheet(Base) {
         purchasePlant: function() {const mods=this.element.querySelector('[data-input="purchasePlantMods"]');return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType"),...(mods?{mods:[...mods.selectedOptions].map(option=>option.value)}:{})});},
         purchaseFuelTank: function() {return this._command("purchaseEnginePart",{person:this._input("mechanic"),tools:this._input("serviceTools"),part:"fuelTank",tank:this._input("purchaseTankType"),gallons:this._input("purchaseTankGallons",true)});},
         purchaseBeamBattery: function() {return this._command("purchaseEnginePart",{person:this._input("mechanic"),tools:this._input("serviceTools"),part:"beamBattery"});},
+        changeEngineMod: function() {const [fit,mod]=String(this._input("engineModChange")).split(":");return this._command("changeEngineMod",{person:this._input("mechanic"),tools:this._input("serviceTools"),mod,fit:fit==="fit"});},
         changeTireType: function() {return this._command("changeTireType",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._tireChangeRequest()});},
         rechargePower: function() {return this._command("service",{operation:"recharge"});},
         repairEngineFault: function() {return this._command("service",{operation:"repairFault",target:this._input("engineFaultEngine"),fault:this._input("engineFault"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
@@ -1748,7 +1751,7 @@ function recordSheet(Base) {
     _moveInput() {const kind=this._input("maneuver");return movementInputPayload(kind,Object.fromEntries(movementNumberKeys(kind).map(key=>[key,this._input(key,true)])));}
     _boardingInput() {return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked};}
     _usesSceneTarget(action,payload) {
-      if(["meleeAttack","personalAttack","fireTripod","usePortableExtinguisher","collision","cycleBladePass","door","board","disembark","changeDriver","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
+      if(["meleeAttack","personalAttack","fireTripod","usePortableExtinguisher","collision","cycleBladePass","door","board","disembark","changeDriver","pickUpCycle","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
       if(action!=="attack"||payload.targetType==="ground")return false;
       const selected=this.document.items?.get(payload.itemId);
       // A dropped weapon has no target, and neither has an illumination shell (Compendium 1990 p. 77).
@@ -1981,7 +1984,8 @@ function recordSheet(Base) {
         medicalStatus:document.type==="driver"?medicalStatus(document.system.health.value,document.system.medical):null,
         medicalLog:document.system.medical?.log??[],
         medicalResponsive:document.system.medical?.responsive??false,
-        boardingPending:document.system.boarding?.encounter?`${document.system.boarding.action==="changeDriver"?"Taking the driver's seat":document.system.boarding.action}: ${state.active?Math.max(0,document.system.boarding.at-phaseStamp(state))+" phases remaining":"unfinished; a new encounter cancels the action"}`:null,
+        pickingUpCycle:state.active&&document.system.boarding?.action==="pickUpCycle",
+        boardingPending:document.system.boarding?.encounter?`${document.system.boarding.action==="changeDriver"?"Taking the driver's seat":document.system.boarding.action==="pickUpCycle"?"Picking up a cycle":document.system.boarding.action}: ${state.active?Math.max(0,document.system.boarding.at-phaseStamp(state))+" phases remaining":"unfinished; a new encounter cancels the action"}`:null,
         ignitionStatus:vehicle?(document.system.ignition.operation?.encounter?"Starting":document.system.ignition.running?"Running":"Switched off"):null,
         plantDrowned:vehicle?drownedText(document.items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo")?.system,game.time?.worldTime,secondsPerHour()):"",
         openDoors:vehicle?["left","right"].filter(side=>document.system.doors[side]).join(", "):null,
@@ -2030,7 +2034,8 @@ function recordSheet(Base) {
         purchaseHelpIds:{weapon:`${this.id}-purchase-weapon-unavailable`,accessory:`${this.id}-purchase-accessory-unavailable`},plantPurchaseHelpId:`${this.id}-purchase-plant-unavailable`,
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],
         plantPurchase:vehicle&&document.system.initialized?plantPurchaseOffer(document):null,
-        enginePartPurchase:vehicle&&document.system.initialized&&gasAllowed&&isGasEngine(document.system.design.plant)?{tanks:Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]}))}:null,
+        engineModChange:vehicle&&document.system.initialized&&gasAllowed&&refitRefusal(document,game.user)===null?engineModChangeOffer(document):null,
+        enginePartPurchase:vehicle&&document.system.initialized&&gasAllowed?{gas:isGasEngine(document.system.design.plant),tanks:Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]}))}:null,
         armorTypeChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?armorTypeChangeOffer(document):null,
         metalFinishChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?metalFinishChangeOffer(document):null,
         tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[],{slickAllowed,plasticCoreAllowed,snowAllowed}):null,
@@ -2147,20 +2152,30 @@ function plantPurchaseOffer(actor) {
     // The design's own type as fitted. It may be refused while another type is still sold (a hidden publication).
     let quote=null,refused=null;
     try{({quote}=plantPurchaseRequest(actor));}catch(error){refused=error;}
-    // A combustion-engined vehicle may also buy another combustion engine, priced here without modifications.
-    const gas=isGasEngine(actor.system.design.plant),own=actor.system.design.plant;
-    const types=[...Object.keys(PLANTS).filter(key=>key.startsWith("cycle")===small),...(gas?Object.keys(GAS_ENGINES):[])].flatMap(key=>{
+    // A combustion engine may also be bought, priced here without modifications: by a combustion-engined vehicle, or
+    // by an electric one whose fuel tank is already fitted (the request refuses it otherwise).
+    const own=actor.system.design.plant;
+    const types=[...Object.keys(PLANTS).filter(key=>key.startsWith("cycle")===small),...Object.keys(GAS_ENGINES)].flatMap(key=>{
       try{const {quote:price}=plantPurchaseRequest(actor,{plant:key,...(isGasEngine(key)?{mods:[]}:{})}),name=isGasEngine(key)?`combustion engine, ${gasEngineSize(key)} cu in`:key;return [{value:key,selected:key===own,label:`${name}${key===own?" (same type)":""}: $${isGasEngine(key)?`${price.base} before modifications and any retrofit surcharge`:`${price.total} ($${price.surcharge} retrofit surcharge)`}`}];}
       catch{return [];}
     });
     if(!types.length)throw refused??new Error("No power unit can be bought for this vehicle.");
     // Modifications are offered only while a combustion engine is: a hidden publication sells none.
-    const mods=gas&&types.some(type=>isGasEngine(type.value))?engineModOptions(actor.system.design.engineMods??[]):null;
-    return {available:true,quoted:Boolean(quote),total:quote?.total,surcharge:quote?.surcharge,types,mods};
+    const mods=types.some(type=>isGasEngine(type.value))?engineModOptions(actor.system.design.engineMods??[]):null;
+    return {available:true,quoted:Boolean(quote),total:quote?.total,surcharge:quote?.surcharge,types,mods,ownGas:isGasEngine(own)};
   }
   catch(error){return {available:false,reason:error.message};}
 }
 
+// The single changes the installed engine can take now, each with its price and job: one to fit or take off.
+function engineModChangeOffer(actor) {
+  const allowed=worldPublications(),choices=[];
+  for(const mod of Object.keys(ENGINE_MODS))for(const fit of [true,false]) {
+    if(fit&&engineModSource(mod)&&!allowed.has(engineModSource(mod).publication))continue;
+    try{const {plan}=engineModChangeRequest(actor,{mod,fit});choices.push({value:`${fit?"fit":"off"}:${mod}`,label:`${plan.label.replace(/^./,letter=>letter.toUpperCase())}: $${plan.total}${plan.surcharge?` ($${plan.surcharge} retrofit surcharge)`:""}, ${plan.difficulty} job`});}catch{/* not a change this engine can take */}
+  }
+  return choices.length?{choices}:null;
+}
 // The engine modifications on offer: one from another book only while that book is allowed, or already chosen.
 function engineModOptions(chosen) {
   const allowed=worldPublications();

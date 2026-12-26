@@ -159,8 +159,11 @@ async function completeInstallation(actor,inventoryId,recalculate,stats) {
   }
   salvaged.splice(index,1);
   const charge=installedPlantCharge(stock,stats?.powerCapacity),plantType=plantTypeOf(stock);
+  // An engine that replaces an electric plant leaves no power units: the electric plant's went with it, and no beam
+  // battery can have been fitted beside it yet (issue #28).
+  const electricToGas=isGasEngine(plantType??"")&&!isGasEngine(actor.system.design.plant);
   // The new type is saved with the release, so the design, the charge and the entry change together.
-  const release={"system.service.salvaged":salvaged,...(charge===null?{}:{"system.power.value":charge,"system.power.max":charge}),...batteryFitting(actor,stock),...(plantType?{...originalEngineRecord(actor),"system.design.engineMods":plantMods(stock),"system.design.plant":plantType,"system.installedPlant":plantType,"system.originalPlant":actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant}:{}),...(isSidecarFrame(stock)?sidecarFitting(actor,stock):{}),...(isSuspensionKit(stock)?suspensionFitting(stock):{})};
+  const release={"system.service.salvaged":salvaged,...(charge===null?{}:{"system.power.value":charge,"system.power.max":charge}),...(electricToGas?{"system.power.value":0,"system.power.max":0}:{}),...batteryFitting(actor,stock),...(plantType?{...originalEngineRecord(actor),"system.design.engineMods":plantMods(stock),"system.design.plant":plantType,"system.installedPlant":plantType,"system.originalPlant":actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant}:{}),...(isSidecarFrame(stock)?sidecarFitting(actor,stock):{}),...(isSuspensionKit(stock)?suspensionFitting(stock):{})};
   const released=await privately(isDesignFitting(stock)?`${stock.name} was not fitted; ${again}`:`${stock.name} was installed, but its inventory entry was not released; install it again to finish`,()=>actor.update(release));
   if(!released)throw new Error(isDesignFitting(stock)?`${stock.name} was not fitted (the update was cancelled); ${again}.`:`${stock.name} was installed, but releasing its inventory entry was cancelled. Install it again to finish.`);
   const charged=charge===null?"":` The new power unit is fully charged (${charge} power units).`;

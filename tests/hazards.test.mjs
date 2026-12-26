@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {zoneContact,zoneEffect,cloudDistance,hazardTiming,hazardState,phaseStamp,tirePoint,zoneDistance} from "../module/rules/hazards.mjs";
+import {zoneContact,zoneEffect,cloudDistance,hazardTiming,hazardState,phaseStamp,tirePoint,zoneDistance,fieldContacts,fieldContact,withFieldContact} from "../module/rules/hazards.mjs";
 import {counterCorners,rayIntersection} from "../module/rules/geometry.mjs";
 test("road contact detects crossings even when both endpoints are outside",()=>{
   const zone={pose:{x:0,y:0,rotation:0},length:0.5,width:0.5};
@@ -71,4 +71,20 @@ test("an oil field with a dry record covers only its dry cells; other fields cov
   assert.equal(zoneContact([{x:1,y:1.25,rotation:0}],0.2,0.2,oil),false);
   assert.equal(zoneContact([{x:0.875,y:0.625,rotation:0}],0.1,0.1,oil),true);
   assert.equal(zoneContact([{x:1,y:1.25,rotation:0}],0.2,0.2,{...oil,dry:undefined}),true);
+});
+
+test("a field's contact record is a list, and records saved as objects keyed by uuid still read",()=>{
+  const entry={kind:"burningOil",stamp:7};
+  assert.deepEqual(fieldContacts(undefined),[]);
+  assert.deepEqual(fieldContacts([{uuid:"Actor.abc",...entry,extra:1},{uuid:"",...entry},{uuid:"Actor.bad",kind:"burningOil"},null]),[{uuid:"Actor.abc",...entry}]);
+  // As written before the list, and as Foundry saved it: one nested object for each dot in the uuid.
+  assert.deepEqual(fieldContacts({"Actor.abc":entry}),[{uuid:"Actor.abc",...entry}]);
+  assert.deepEqual(fieldContacts({Actor:{abc:entry,def:{kind:"flameCloud",stamp:9}},Scene:{s1:{Token:{t1:{Actor:{xyz:entry}}}}}}),
+    [{uuid:"Actor.abc",...entry},{uuid:"Actor.def",kind:"flameCloud",stamp:9},{uuid:"Scene.s1.Token.t1.Actor.xyz",...entry}]);
+  assert.deepEqual(fieldContact({Actor:{abc:entry}},"Actor.abc"),{uuid:"Actor.abc",...entry});
+  assert.equal(fieldContact({Actor:{abc:entry}},"Actor.other"),undefined);
+  const list=fieldContacts({Actor:{abc:entry}});
+  assert.deepEqual(withFieldContact(list,"Actor.abc",{kind:"flameCloud",stamp:12}),[{uuid:"Actor.abc",kind:"flameCloud",stamp:12}]);
+  assert.deepEqual(withFieldContact(list,"Actor.abc"),[]);
+  assert.deepEqual(withFieldContact(list,"Actor.new",entry),[...list,{uuid:"Actor.new",...entry}]);
 });

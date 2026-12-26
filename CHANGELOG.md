@@ -6,11 +6,19 @@
   2026-12-25): people on foot, and vehicles, walls and obstacles the GM then
   resolves. Its height comes from the fall table, so what it clears is not
   hit, and the ground does nothing to it until it lands. A vaulting vehicle
-  does the same along a 45 degree arc. What a jump crosses is named for the
-  GM. After a hit in the air a fall lands when it would have, and a jump
+  does the same along a 45 degree arc, and a jumping one along the arc of its
+  ramp's angle. After a hit in the air a fall lands when it would have, and a jump
   covers less ground in proportion to its new speed. A vehicle that lands
   across the edge it fell from stays there, and that edge is ignored until it
   has driven clear. Saved worlds need no migration.
+
+- A paid grenade load for a vehicle launcher is now listed in the service
+  record with its weapon and as succeeded. It was shown as "failed", with no
+  weapon name.
+
+- A cycle that stops with nobody able to hold it up now falls over. Someone
+  beside it can pick it up and restart it in 30 seconds (Classic p. 45),
+  unless it rolled or is too damaged to ride.
 - Remove the unfinished campaign command modules behind the retired "Campaign
   record review" entry. Nothing in play used them. Records a world already
   holds are left untouched and need no migration; see
@@ -58,9 +66,25 @@
 - A vault caused by a tight bend or hard swerve (D4 or more) now flips the
   vehicle end over end, so its front tires take the takeoff damage (Classic
   p. 18).
+- Pulse lasers (Compendium, 1990, p. 78): each of the six damaging lasers can
+  be bought as a pulse laser at half as much again, with one more point of
+  damage a die, no area effect, and no ability to guide rockets.
+- Fixed: a vehicle standing on burning oil or in a burning flame cloud was burned
+  every phase instead of once a turn. The field's record of who it had burned was
+  lost when saved. Fields saved by earlier versions keep working (#27).
+- A burning flame cloud now burns people on foot in it (Compendium, 1990,
+  p. 79; Sacha's ruling of 2026-12-25): 1d6-1 on walking in or when the
+  cloud lights, and again once a turn while they stay.
 - The mine thrower can be bought loaded with napalm mines (Compendium,
   1990, pp. 34 and 81): $60 and 5 lb a mine, or $150 and 10 lb for the
   reinforced kind. A thrown counter acts as any napalm mine counter does.
+- One modification of an installed combustion engine can now be fitted or
+  taken off as a paid job (Compendium, 1990, pp. 52-53), without buying a
+  whole new engine. The sheet lists each change with its price and job.
+- An electric vehicle can now be changed to a combustion engine through the
+  paid services: buy and fit a fuel tank, salvage the power unit, then buy the
+  engine. The sheet offers the tank to an electric vehicle and lists the
+  engines once the tank is fitted. Saved vehicles are unchanged.
 - Groundwork for long vehicles (Compendium, 1990, pp. 59, 63-64): the
   vehicle record can hold ten armor places, with a front and a back half
   for each side, the top and the underbody. No long vehicle can be built

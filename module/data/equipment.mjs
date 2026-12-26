@@ -280,6 +280,19 @@ PRESETS.paintWindshield = {name:"Paint-proof windshield",type:"component",flags:
 PRESETS.radarDetector = {name:"Radar detector",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radarDetector",cost:300,weight:0,spaces:0,requiresPlant:true,durability:{value:1,max:1}}};
 // Compendium pp. 87 and 89: automatic targeting, with a laser or a radar sensor, and the friend-or-foe identifier
 // (rules/automatic-targeting.mjs). The unit's price grows by $1,000 for each weapon or linked set connected to it.
+// Compendium p. 78: the pulse option for a laser. Half as much again on the laser's price, the same weight, one more
+// point of damage for each die, no area effect, and it cannot guide rockets (laser-guidance.mjs).
+export const PULSE_LASERS = Object.freeze(["lightLaser","mediumLaser","laser","heavyLaser","xrayLaser","heavyXrayLaser"]);
+for (const key of PULSE_LASERS) {
+  const preset = structuredClone(PRESETS[key]),dice = Number(/^(\d+)d6$/.exec(preset.system.damage)[1]);
+  preset.name = `Pulse ${preset.name.toLowerCase().replace("x-ray","X-ray")}`;
+  preset.flags = {"ballistic-asphalt":{source:{publication:COMPENDIUM,page:78}}};
+  preset.system.cost *= 1.5;
+  preset.system.damage = `${dice}d6+${dice}`;
+  preset.system.areaEffect = false;
+  preset.system.pulse = true;
+  PRESETS[`pulse${key[0].toUpperCase()}${key.slice(1)}`] = preset;
+}
 PRESETS.atadLaser = {name:"Automatic targeting unit, laser sensors",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"atad",sensor:"laser",cost:4000,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
 PRESETS.atadRadar = {name:"Automatic targeting unit, radar sensors",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"atad",sensor:"radar",cost:4000,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
 PRESETS.iff = {name:"Friend-or-foe identifier",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"iff",cost:200,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
