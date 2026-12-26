@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {occupiesTurretPosition} from "./turrets.mjs";
 // Car-top carrier (Compendium 1990, p. 88; issue #27): a box of two, four or six cargo spaces on a car's roof,
 // with plastic armor of its own on five sides. It can be aimed at as a target of its own: its armor on the side
 // struck takes the damage, then the cargo inside it. Pure helpers only.
@@ -63,7 +64,7 @@ export function carrierErrors(items,{body,spaces,streamlined=false}={}) {
   if(!limit)errors.push("Only a car carries a car-top carrier.");
   else if((data(carrier).capacity??0)>limit)errors.push("A car-top carrier holds no more than a third of the body's spaces.");
   if(streamlined)errors.push("A streamlined body cannot carry a car-top carrier.");
-  if(items.some(item=>data(item).kind==="turret"&&data(item).location!=="cargo"))errors.push("A vehicle with a turret cannot carry a car-top carrier.");
+  if(items.some(occupiesTurretPosition))errors.push("A vehicle with a turret cannot carry a car-top carrier.");
   if(items.some(item=>data(item).kind==="weaponPod"&&data(item).mount==="top"&&data(item).location!=="cargo"))errors.push("A vehicle with a weapon pod on top cannot carry a car-top carrier.");
   try{carrierConstruction(carrier);}catch(error){errors.push(error.message);}
   if(CARRIER_FACES.some(face=>carrierArmor(carrier,face)>carrierArmorMax(carrier,face)))errors.push("Carrier armor exceeds the points it was built with.");

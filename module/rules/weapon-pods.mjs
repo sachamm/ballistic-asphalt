@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {occupiesTurretPosition} from "./turrets.mjs";
 // External weapon pods (Compendium 1990, pp. 82-84; issue #27): a matched pair of pods on the vehicle's sides.
 // Their weapons take no room inside, fire forward or back, and are hit before the side armor when a die says so.
 // Pure helpers only.
@@ -125,7 +126,7 @@ export function podErrors(items,body) {
   if(!pods.length)return errors;
   if(pods.some(item=>(data(item).quantity??1)!==1))errors.push("Record each weapon pod as a separate item.");
   if(pods.some(item=>!POD_MOUNTS.includes(data(item).mount)))errors.push("Mount a weapon pod on the left side, the right side or the top.");
-  if(pods.some(item=>data(item).mount===POD_TOP)&&items.some(item=>data(item).kind==="turret"&&data(item).location!=="cargo"))errors.push("A weapon pod on top takes the place of a turret; the vehicle has one or the other.");
+  if(pods.some(item=>data(item).mount===POD_TOP)&&items.some(occupiesTurretPosition))errors.push("A weapon pod on top takes the place of a turret; the vehicle has one or the other.");
   if(POD_MOUNTS.some(side=>pods.filter(item=>data(item).mount===side).length>1))errors.push("Install only one weapon pod on each side.");
   const limit=bodyPodCapacity(body);
   if(!limit)errors.push("This body cannot carry weapon pods.");

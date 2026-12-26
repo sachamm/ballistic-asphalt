@@ -34,8 +34,13 @@ export function seesDecoys(actor,{ready,sceneId,tokens=[]},tokenPose) {
 
 const concealable=item=>item.type==="weapon"||item.type==="component"&&item.system?.kind==="fakeWeapon";
 
+// Ordinary turrets and imitations have the same public row, even when empty.
+// Special mechanisms (pop-up, platform, crewed) keep their own controls.
+const plainTurret=item=>item?.type==="component"&&(item.system?.kind==="fakeTurret"||
+  item.system?.kind==="turret"&&!item.system.manned&&!item.system.rocketPlatform&&!item.system.popUp);
+
 // A weapon record on a vehicle the user may not inspect does not open for them.
-export const weaponConcealedFrom=(item,user)=>vehicleItem(item)&&concealable(item)&&!canInspectEquipment(item.parent,user);
+export const weaponConcealedFrom=(item,user)=>vehicleItem(item)&&(concealable(item)||plainTurret(item))&&!canInspectEquipment(item.parent,user);
 
 const objects=items=>(Array.isArray(items)?items:[]).filter(item=>item!==null&&typeof item==="object");
 const identified=items=>objects(items).filter(item=>item.id!==undefined&&item.id!==null);
@@ -50,6 +55,7 @@ function concealedLinkSummary(item,items,ports) {
   return members.map(id=>{
     const found=byId.get(id);
     if(!found)return "Missing installed item";
+    if(plainTurret(found.other))return "Turret";
     if(!concealable(found.other))return String(found.other.name??"").trim()||"Unnamed equipment";
     return found.port?`${found.port.label.toLocaleLowerCase()}, ${found.port.location}`:null;
   }).filter(Boolean).join(", ")||"No declared linked items";
@@ -65,7 +71,14 @@ export function concealEquipmentRows(rows,items,{inspector=false}={}) {
   const ports=portsOf(list);
   const weaponIds=new Set(list.filter(concealable).map(item=>item.id));
   const itemById=new Map(list.map(item=>[item.id,item]));
-  return objects(rows).filter(row=>row.weapon!==true&&!weaponIds.has(row.id)).map(row=>{
+  return objects(rows).filter(row=>{
+    const item=itemById.get(row.id);
+    if(plainTurret(item))return item.system.location!=="cargo"&&!(item.system.kind==="fakeTurret"&&item.system.durability?.value<=0);
+    return row.weapon!==true&&!weaponIds.has(row.id);
+  }).map(row=>{
+    const item=itemById.get(row.id);
+    if(plainTurret(item))return {id:row.id,concealed:true,name:"Turret",mount:item.system.mount==="turretBack"?"turretBack":"turret",
+      statusComponent:true,durability:item.system.durability?.value>0?1:0};
     let concealed=row;
     if(row.explicitLink)concealed={...concealed,linkSummary:concealedLinkSummary(itemById.get(row.id),list,ports),hasLinkControls:false,linkAimChoices:[],linkChoices:[],linkAimNotes:[],linkIssue:"",weaponLink:false,...(row.mixedLink?{mixedLink:false,deploymentMembers:[]}:{})};
     if(row.aimingAid)concealed={...concealed,aimingWeapons:[],aimingNeedsWeapon:false};

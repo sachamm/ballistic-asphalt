@@ -147,6 +147,7 @@ import {sizeConvertible} from "../rules/construction.mjs";
 import {roofPerson,targetRoofPerson} from "../rules/convertible-top.mjs";
 import {moveConvertible} from "./convertible-top.mjs";
 import {pintleOf,standingAtGun,requirePintleGunner,pintleContact,PINTLE_SOURCE} from "../rules/pintle.mjs";
+import {damageFakeTurret} from "./fake-turret.mjs";
 import {configurePintle,pintleHit} from "./pintle.mjs";
 import {operateSunroof} from "./sunroof.mjs";
 import {moveCargoDoor} from "./cargo-door.mjs";
@@ -174,7 +175,7 @@ import {boostBottlePart,directionLimit} from "../rules/engine-boost.mjs";
 import {pitCrewAction,pitStop,pitRefusal} from "./racing.mjs";
 import {startRace,endRace,correctRace,raceAtPhaseEnd} from "./race-laps.mjs";
 import {accessoryPlan,armorPlan,bedBoxArmorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
-import {BACK_TURRET,TURRET_MOUNTS,turretFace,turretBlockedEnd,turretBlockedMessage,aimedTurretPlace,exposedTurret,gunnerTurret,installedTurret,isTurretMount,turretPlace,requireWeaponMount,turretGunnerBonus,turretGunnerId,turretGunnerRefusal} from "../rules/turrets.mjs";
+import {BACK_TURRET,TURRET_MOUNTS,turretFace,turretBlockedEnd,turretBlockedMessage,decoyContact,aimedTurretPlace,exposedTurret,gunnerTurret,installedTurret,isTurretMount,turretPlace,requireWeaponMount,turretGunnerBonus,turretGunnerId,turretGunnerRefusal} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {configureWeaponCover,setWeaponCover,moveWeaponCover} from "./weapon-covers.mjs";
@@ -2578,6 +2579,7 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
   // A hit that harms only people and tires (Compendium 1990 p. 76) does nothing to anything but a tire or a cycle's own body.
   if (hit.softOnly && hit.tire === undefined && (hit.sidecar === true || hit.bedBox === true || hit.turret || hit.searchlight || hit.rack || hit.station || hit.carrier || hit.pod || !isCycleBody(actor.system.design.body) || !["front", "rear", "left", "right"].includes(hit.side ?? "front"))) return `${actor.name}: ${SOFT_NOTHING}; nothing is damaged.`;
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state, progress);
+  if(hit.turret&&hit.fakeTurret)return damageFakeTurret(actor,hit,progress);
   if (hit.directItemId) {
     const report = await damageDirectWeapon(actor, hit, progress, state);
     await settleDependents(actor);
@@ -5499,7 +5501,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const beamPath=energy&&!ground&&guidingLaser(data)?{
     from:{x:muzzle.x,y:muzzle.y,z:firerHeight},to:{x:impact.x,y:impact.y,z:aimedHeight},infrared:!!data.infrared
   }:null;
-  return keyed({round,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  return keyed({round,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},

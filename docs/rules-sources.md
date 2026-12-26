@@ -177,12 +177,29 @@ open-ended run uses all programmed feeds. Another trigger spending the last roun
 switch. A disposable rocket pod empties in one shot. For a laser, the last shot is the one leaving too little
 power for another. See `tests/weapon-timer.test.mjs`.
 
+## Fake turret
+
+Compendium, second edition (1990), printed p. 83. The imitation costs $250, weighs
+50 lb and takes no space. Use the main turret position or the rear one where available.
+We apply the land body's normal turret placement and roof conflicts. The imitation has
+no working mount. Give any number of p. 86 fake weapons that same position at $100
+and 20 lb apiece. A higher imitation obstructs a lower turret while it stands.
+
+The owner and GM see the fitting. Other viewers see the same row as for an ordinary
+turret, even if it has no ports. Close inspection can identify the fake weapons under
+their own rule below. The turret itself has no printed inspection distance. This is
+sheet presentation only, since clients can receive the underlying records.
+
+Use the usual turret target. One status point records whether the imitation is still
+there. The first damaging hit removes it from view along with its ports. The guns stay
+on the equipment list for bookkeeping. Even simultaneous shots at the same decoy
+leave the roof intact. See `tests/fake-turret.test.mjs`.
+
 ## Fake weapon
 
 Compendium, second edition (1990), p. 86. The $100, 20 lb fitting takes no space. It has the installed/disabled
 status used for similar fittings without a listed DP value. It cannot fire. Choose the class to imitate and
-the facing on the Item before building. A turret position requires an installed turret. The fake turret
-on p. 83 has separate rules and is still outstanding.
+the facing on the Item before building. A turret position requires an installed turret or imitation.
 
 At more than one inch a working imitation adds to the count of matching ports. The owner and GM can see
 which are fake. A nearby viewer sees the number of fakes in each group, without learning the real weapon

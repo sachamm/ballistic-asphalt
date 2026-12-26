@@ -284,6 +284,24 @@ export const CYCLE_PILLION = 1;
 // Helicopters and grasshopper conversions stay gated behind HELICOPTERS_OFFERED unless helicopter bodies are registered.
 const helicoptersAvailable = () => HELICOPTERS_OFFERED || Object.keys(HELICOPTER_BODIES).some(b => Object.hasOwn(BODIES, b));
 
+// Reserve a normal turret position for an imitation, including all the
+// ordinary roof conflicts. Never use that projection for firing or repairs.
+function reserveFakeTurrets(items,body,conversion,errors) {
+  const data=item=>item.system??item;
+  const fake=item=>data(item).kind==="fakeTurret"&&data(item).location!=="cargo";
+  if(!items.some(fake))return items;
+  return items.map(item=>{
+    if(!fake(item))return item;
+    const part=data(item),place=turretPlace(part);
+    if(!coverFamily(vehicleFamily(body))||!bodyTurretCapacity(body,conversion)||part.onSidecar||!isTurretMount(part.mount)||
+       (part.quantity??1)!==1||part.manned||part.popUp||part.universal||part.rocketPlatform||part.capacity>0)
+      errors.push("A fake turret needs one ordinary turret position on a land vehicle.");
+    if(items.some(other=>other.type==="weapon"&&data(other).location!=="cargo"&&data(other).mount===place))
+      errors.push("A fake turret takes only fake weapons.");
+    return {type:"component",id:item.id??item._id,system:{...part,kind:"turret",capacity:0}};
+  });
+}
+
 // A draft can change body with the shell controls still filled in. Keep the
 // totals and validation visible so the owner can clear the incompatible fit.
 export function construction(options) {
@@ -296,8 +314,9 @@ export function construction(options) {
   if(mount.fittings.length&&!coverFamily(vehicleFamily(options.body??"midsize")))errors.push("A standing mount requires a land vehicle with a crew opening.");
   fittings.push(...mount.fittings);
   errors.push(...mount.errors);
-  const stats=vehicleConstruction(fittings.length?{...options,items:[...options.items,...fittings]}:options);
   const body=options.body??"midsize";
+  const items=reserveFakeTurrets(options.items??[],body,options.trailerConversion,errors);
+  const stats=vehicleConstruction({...options,items:fittings.length?[...items,...fittings]:items});
   if (options.items?.some(booster)&&(isHelicopterBody(body)||isWaterBody(body)||isHoverBody(body)||isCarTrailer(body)||isSemiTrailer(body)))
     return {...stats,valid:false,errors:[...stats.errors,...errors,"Booster controls require a powered land vehicle."]};
   if(errors.length)return {...stats,valid:false,errors:[...stats.errors,...errors]};
