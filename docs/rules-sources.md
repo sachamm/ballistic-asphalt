@@ -10660,14 +10660,16 @@ type", so those come from Classic's two mines: $50 and 5 lb for an ordinary mine
   ahead of it, not behind.
 - Other ground-shot modifiers apply as they do to the spike launcher's ground shot.
 - Only ordinary and reinforced mines are entered. The page bars proximity fuses, and two mine types that are not
-  in the system. The weapon list on p. 34 allows it "regular or napalm loads"; the napalm load is not sold for it yet.
+  in the system. The weapon list on p. 34 allows it "regular or napalm loads", so each is also sold with napalm
+  mines (p. 81), at the napalm mine's own price and weight: `mineThrowerNapalmMines` and
+  `mineThrowerImprovedNapalmMines`. Like the napalm mine layers, they are volatile.
   Beacon, dummy and the other mine loads are not sold for it: neither page offers them.
 - It is declared with the large-bore projectile weapons, as the bag launchers on the same page are.
 
 **Not built.**
 - Mines thrown at a vehicle (to hit 9, the mines going off on a 1 or 2 on one die). The page does not say which part
   of the vehicle they damage. The attack refuses a vehicle target and says so.
-- The other mine loads, and a mixed magazine.
+- A magazine that mixes ordinary and napalm mines.
 
 Saved worlds are unchanged: `thrownField` is a new field, empty on every existing item. Tests:
 `tests/mine-thrower.test.mjs`.
