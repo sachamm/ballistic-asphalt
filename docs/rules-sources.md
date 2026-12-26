@@ -11798,7 +11798,8 @@ Read from the page images: the weapon's row on p. 78 and its line in the fire ta
 - The pulse infrared twin laser (`pulseInfraredTwinLaser`, $25,000) follows Sacha's ruling of December 25, 2026
   that the two options add. It does two dice and eight, and through a cloud loses what the infrared twin laser does.
 
-Saved worlds are unchanged: three new catalogue entries and one new optional flag (`twin`). Tests:
+Saved worlds are unchanged: new catalogue entries (three, and a fourth with the pulse infrared ruling) and one new
+optional flag (`twin`). Tests:
 `tests/twin-laser.test.mjs`.
 
 ## Armored coolers and small safes (Compendium, second edition, 1990, pp. 85-86; issue #27)
