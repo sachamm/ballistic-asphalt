@@ -24,10 +24,21 @@ export const sameSnapshot=(a,b)=>snapshotDifferences(a,b).length===0;
 // exactly as the maneuver left it, may even out.
 export const maneuverRecord=(phase,tokenUuid,snapshot,stamp=null)=>({maneuverPhase:phase,maneuverToken:tokenUuid,maneuverPose:{...snapshot,stamp}});
 export const sameManeuverRecord=(saved,record)=>saved?.maneuverPhase===record.maneuverPhase&&saved?.maneuverToken===record.maneuverToken&&sameSnapshot(saved?.maneuverPose,record.maneuverPose)&&saved?.maneuverPose?.stamp===record.maneuverPose.stamp;
-// The token document's last modification time. Any later change to the token,
-// including a move away and back, changes it, so the maneuver record keeps the
-// time the counter landed. Without one, evening-out is refused (fails closed).
-export const tokenStamp=token=>{const value=token?._stats?.modifiedTime;return Number.isFinite(value)?value:null;};
+// Foundry keeps no modification time on Token documents (they have no _stats;
+// found live, #186), so each client counts the updates it sees to every
+// counter. Any later change to the token, including a move away and back,
+// changes its stamp, and the maneuver record keeps the one the counter landed
+// with. Commands are resolved on the active GM's client, which both records and
+// checks it. The count is lost when that page reloads or another GM takes over;
+// the stamp names the page session, so evening-out is then refused (fails
+// closed), as it is while nothing is counting.
+let session=null,edits=new Map();
+export function watchCounterEdits() {
+  session=foundry.utils.randomID();edits=new Map();
+  Hooks.on("updateToken",token=>{edits.set(token.uuid,(edits.get(token.uuid)??0)+1);});
+}
+export const tokenStamp=token=>session&&token?.uuid?`${session}:${edits.get(token.uuid)??0}`:null;
+const otherSession=stamp=>typeof stamp!=="string"||stamp.split(":")[0]!==session;
 
 // Why the vehicle cannot even out now, or null. `local` is this phase's
 // movement state and `phase` the current phase key.
@@ -69,8 +80,9 @@ function contacts(token,shape,{tokenPose,roadZones,state},from,to=from) {
 function eligibilityRefusal(actor,token,{state,phase,localState,spent=false}) {
   const local=localState(actor,state);
   const refusal=evenOutRefusal(spent?{...local,evenedOut:undefined}:local,phase,token.uuid);if(refusal)return refusal;
-  const stamp=tokenStamp(token);
-  if(!sameSnapshot(local.maneuverPose,poseSnapshot(token))||stamp===null||local.maneuverPose.stamp!==stamp)return "Evening-out comes straight out of the maneuver; the counter has moved, turned, changed level or size, or been edited since.";
+  const stamp=tokenStamp(token),same=sameSnapshot(local.maneuverPose,poseSnapshot(token));
+  if(same&&(stamp===null||otherSession(local.maneuverPose.stamp)))return "The GM's page was reloaded or another GM took over after the maneuver, so whether the counter was moved since can't be checked; the GM may place it by hand.";
+  if(!same||local.maneuverPose.stamp!==stamp)return "Evening-out comes straight out of the maneuver; the counter has moved, turned, changed level or size, or been edited since.";
   return null;
 }
 
