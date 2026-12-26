@@ -45,7 +45,7 @@ step is required.
 ```powershell
 node --test tests/*.test.mjs
 node scripts/check.mjs
-node scripts/check-originality.mjs <external-reference-text-or-folder>
+node scripts/check-originality.mjs
 node scripts/check-foundry.mjs <installed-foundry-app-directory>
 node scripts/package.mjs
 ```
@@ -69,7 +69,7 @@ See [source decisions](docs/rules-sources.md), [licensing](docs/licensing.md), a
 [roadmap status](docs/roadmap.md). The [active TODO list](docs/todo.md) includes
 [classic sourcebook coverage](docs/sourcebooks.md). Publisher references stay
 in the [central external library](docs/reference-ingestion.md), outside Git and
-the install archive. A source scan checks for matching twelve-word prose passages;
+the install archive. A local source scan checks for runs of nine words shared with the books;
 short labels, numeric mechanics and artwork provenance are reviewed separately.
 No upstream implementation, publisher prose, rulebook files, artwork, logos or
 stock vehicle designs are bundled.

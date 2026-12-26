@@ -42,7 +42,7 @@ export const sweepOffered=item=>item.type==="weapon"&&item.system.location!=="ca
 export function areaSweepBlocker({weapon,items=[],system,state}) {
   const data=weapon.system,energy=data.kind==="laser";
   if(system.destroyed)return blocker("The vehicle is destroyed.");
-  if(data.onSidecar&&!system.sidecar?.attached)return blocker("Vehicular weapons on a detached sidecar cannot be fired.","Only weapons on an attached sidecar can fire.");
+  if(data.onSidecar&&!system.sidecar?.attached)return blocker("A weapon on a sidecar cannot fire while the sidecar is detached.","Only weapons on an attached sidecar can fire.");
   if((data.quantity??1)!==1)return blocker("Split grouped weapons into individual records before firing.",SPLIT_REMEDY);
   if(data.automatic)return blocker("Automatic weapons cannot perform manual area-effect sweeps.","Choose Stop auto to aim it by hand.");
   if(energy&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items));
@@ -57,7 +57,7 @@ export function vehicleLauncherBlocker({weapon,items=[],system,state}) {
   const data=weapon.system;
   if(system.destroyed)return blocker("The vehicle is destroyed.");
   if(data.location==="cargo")return blocker("Choose an installed vehicle grenade launcher.","Install it in a weapon mount between encounters.");
-  if(data.onSidecar&&!system.sidecar?.attached)return blocker("Vehicular weapons on a detached sidecar cannot be fired.","Only weapons on an attached sidecar can fire.");
+  if(data.onSidecar&&!system.sidecar?.attached)return blocker("A weapon on a sidecar cannot fire while the sidecar is detached.","Only weapons on an attached sidecar can fire.");
   if((data.quantity??1)!==1)return blocker("Split grouped launchers into individual records before firing.",SPLIT_REMEDY);
   const held=mountBlocker(items,data)??aimBlocker(system);if(held)return held;
   const load=refusal(()=>nextGrenadeRound(data));

@@ -1421,7 +1421,7 @@
         "Roll 2d6 for starting separation in game inches."
       ],
       "knownEffects": [
-        "Both cars start in the same direction at 60 mph; the survivor wins."
+        "Both cars start at 60 mph, heading the same way; whichever is left wins."
       ],
       "unresolved": [
         "Define the source-compatible initial selection method, route/spacing geometry and survivor/exit conditions."
@@ -4247,7 +4247,7 @@
       "knownRandomness": [],
       "knownEffects": [
         "Off-road adds D1 to maneuvers only.",
-        "Light/heavy rain add D1/D2; gravel adds D1; oil adds D2; light/heavy snow add D2/D3; ice or packed snow adds D4 to hazards and maneuvers.",
+        "Light/heavy rain add D1/D2; gravel adds D1; oil adds D2; light/heavy snow add D2/D3; packed snow or ice adds D4. These apply to hazards and maneuvers.",
         "The road condition itself is not an independent hazard event."
       ],
       "unresolved": [
@@ -4710,7 +4710,7 @@
       "knownDecisions": [],
       "knownRandomness": [],
       "knownEffects": [
-        "Apply the selected physical result at the beginning of the next phase in which that vehicle moves. A fishtail can be followed by normal movement.",
+        "Apply the selected physical result when that vehicle next has a movement phase, before it moves. A fishtail can be followed by normal movement.",
         "A skid uses part of the phase travel and is followed by straight travel in the current facing; a half move limits skid displacement to half an inch.",
         "Another hazard during a skid or fishtail can cause another control loss for the next moving phase. A vehicle cannot skid twice within one phase."
       ],
@@ -14201,7 +14201,7 @@
       "knownDecisions": [],
       "knownRandomness": [],
       "knownEffects": [
-        "A hand weapon fired at point-blank range at a stationary vehicle hits automatically for one damage. If it would ordinarily cause more than one vehicle damage, use that larger amount."
+        "At point-blank range, a hand weapon cannot miss a stationary vehicle and does one damage. If it would ordinarily cause more than one vehicle damage, use that larger amount."
       ],
       "unresolved": [
         "Point-blank geometry, range-zero obstructions, specific component choice, fixed versus rolled comparison and minimum/rounding need contracts."
@@ -14421,7 +14421,7 @@
         "Damage as a DM-one vehicle collision at ten mph less than the departing vehicle’s speed."
       ],
       "knownEffects": [
-        "A driver or passenger may jump from a moving vehicle, lands in an adjacent square and may move/fire starting the next turn."
+        "Anyone aboard may jump out while the vehicle moves, lands in an adjacent square and may move/fire starting the next turn."
       ],
       "unresolved": [
         "Low/negative equivalent speeds, collision direction/armor, occupied landings, phase timing and crash integration need contracts."
@@ -16068,7 +16068,7 @@
       ],
       "knownRandomness": [],
       "knownEffects": [
-        "Bodies larger than compact may use six wheels for $100 plus the two extra tires. Pickups and vans with extra-heavy chassis must use six wheels."
+        "Bodies larger than compact may use six wheels for $100 plus the two extra tires. Six wheels are mandatory for a pickup or van on an extra-heavy chassis."
       ],
       "unresolved": [
         "Exact axle layout, damage/corner handling, chassis surcharge ordering and spare-tire bookkeeping need contracts."
@@ -16331,7 +16331,7 @@
       "knownRandomness": [],
       "knownEffects": [
         "Power factors below one-third of loaded weight cannot move the vehicle. At least one-third but below one-half gives five-mph acceleration; at least one-half but below full weight gives ten; at least full weight gives fifteen.",
-        "Electric top speed is 360 times power factors divided by the sum of power factors and total weight, rounded down to a multiple of 2.5 mph."
+        "Electric top speed is 360 times power factors divided by the sum of power factors and total weight. Round down to the nearest 2.5 mph step."
       ],
       "unresolved": [
         "Zero inputs, fractional-weight rounding stage, damaged plants, family/cargo combinations and speed beyond the derived maximum need contracts."
@@ -17919,7 +17919,7 @@
       "knownDecisions": [],
       "knownRandomness": [],
       "knownEffects": [
-        "Normal trikes cannot use ramplates or pull sidecars. Light trikes cannot carry turrets; medium trikes allow one-space turrets and larger bodies up to two spaces. A normal trike may use a spoiler but not an airdam.",
+        "Normal trikes cannot pull sidecars or use ramplates. No turret fits a light trike; medium trikes allow one-space turrets and larger bodies up to two spaces. A normal trike may use a spoiler but not an airdam.",
         "Use car guards on the normal trike’s rear wheels and a cycle guard on its front. Guards do not reduce normal-trike HC, but reduce reversed-trike HC by one. Retractable guards may fit the normal rear or reversed front pair."
       ],
       "unresolved": [

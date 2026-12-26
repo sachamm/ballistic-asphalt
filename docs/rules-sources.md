@@ -79,8 +79,8 @@ falling case, widths over 4 ft included. Tests: `tests/terrain.test.mjs`,
 `tests/obstacle-preview.test.mjs`.
 
 **Wide dry gullies (the coordinator's reading, not put to Sacha).** P. 24 also
-lets a vehicle cross a very wide gully with no water in it by driving down one
-side and up the other. Such a gully is not marked as a ditch Region: a ditch
+lets a vehicle cross a very wide gully with no water in it by descending into it
+and climbing out the far side. Such a gully is not marked as a ditch Region: a ditch
 Region always means the crossing rule above. The GM leaves the gully untagged,
 or marks its sides with other terrain as fits the scene. The terrain form's
 ditch fields say so. There is no new Region kind for it.
@@ -604,8 +604,8 @@ Tests: `tests/pedestrian-rubble-combat.test.mjs`.
 
 ### Water travel, December 21, 2026
 
-Classic p. 24 says that radical maneuvers are impossible in water: no maneuver
-whose original, unmodified difficulty is over D3 can be made. It also says
+Classic p. 24 limits how sharply a vehicle can maneuver in water: nothing rated
+over D3 before modifiers is allowed. It also says
 that water slows a vehicle by 5 mph per turn for each half foot of depth (for
 off-road suspension, each half foot over 1.5 ft). Classic p. 8 calls braking
 of 20 mph or more a maneuver (D2, D3, D5 and so on), so the cap covers braking
@@ -1265,8 +1265,8 @@ Sourced outcomes:
   (p. 21 TST). A Sideswipe never changes speed (p. 21, step 7), and the vehicle
   slides along an unbroken obstacle.
 - Hazards: one step per 10 mph of speed change for a Head-On and per 10 mph of
-  Swipe-Speed for a Sideswipe, at least D1 (pp. 20–21). The control roll is made
-  at the original speed through the same path as vehicle collisions.
+  Swipe-Speed for a Sideswipe, at least D1 (pp. 20–21). The control roll uses
+  the speed before the collision, through the same path as vehicle collisions.
 - Later phases still in contact are not new collisions (p. 20, which names
   sliding along a building as an example). The contact is recorded with the
   vehicle collision contacts and cleared at a phase end once the counter is
@@ -1574,9 +1574,9 @@ Tests: `tests/curbs-barriers-banking.test.mjs`.
 ## Evening-out, December 21, 2026 (Issue #12)
 
 Classic p. 14: after a maneuver that leaves the counter parallel to the grid
-lines, the owner may move it a fraction of a square in any direction so that
-it sits exactly on the grid lines. This is a D0 maneuver and changes neither
-speed nor handling. The `evenOut` encounter command and the sheet's "Even out
+lines, the owner may shift it by less than a square, in any direction, to line it up
+with the grid. The shift is rated D0 and leaves speed and handling
+unchanged. The `evenOut` encounter command and the sheet's "Even out
 onto the grid" control apply it:
 
 - The counter must face a multiple of 90 degrees, and its length and width
@@ -1809,8 +1809,8 @@ Implementation policies (not settled source contracts):
 Issue #37, after a live check found a falling vehicle could still brake, turn
 and fire without a penalty. Rechecked on the page image of Classic 2014, p. 16,
 the Falling text:
-- A vehicle cannot accelerate, decelerate, maneuver or jump while in flight,
-  and its weapons fire at −2.
+- In flight a vehicle keeps its speed and heading: no acceleration, braking,
+  maneuver or further jump. Its weapons fire at −2.
 - It keeps going forward meanwhile. The printed example has a car at 20 mph
   drive off a 1" cliff and hit the ground after 2" of forward movement, at the
   start of its move in the landing phase. A vehicle that goes over by its side
@@ -3517,8 +3517,7 @@ only its own level (see Grenade blast levels).
 A firer whose vehicle's occupants are blinded this turn takes the p. 27 "firer
 blinded by searchlight" −10. This applies to vehicle weapon fire, hand weapons
 fired from the vehicle, area sweeps and tripods fired by a tripod gunner inside
-the vehicle. Page 59 states no exemption: "A blinded character can still fire,
-but with a −10 modifier". Fixed automatic fire is exempt, consistent with its
+the vehicle. Page 59 states no exemption: blinded people may shoot, at −10. Fixed automatic fire is exempt, consistent with its
 exemption from personal impairment, because no character aims it (an
 interpretation). Area sweeps and tripods are never automatic, so the −10 always
 applies to them. Page 59 blinds "the driver and crew of another vehicle", and a
@@ -5554,8 +5553,8 @@ reconfiguration. When a save names no aimed weapon, the saved choice is kept
 while it still passes; otherwise the first passing type is stored. This is
 application integrity policy, not a source rule.
 
-Page 57 lets one link join any two or more pieces of equipment so that a single
-firing action activates them, including weapons together with other equipment.
+Page 57 lets one link join two or more items of any kind, and a single firing
+action then activates them all, including weapons together with other equipment.
 An ordinary link mixing weapons with raise/lower mechanisms is fired with one
 chosen direction for its mechanisms, using the crew member's firing action:
 - Its weapons follow every ordinary link rule; mechanisms take no part in the
@@ -5653,8 +5652,8 @@ the GM, as for the hand-weapon power pack.
   - The battery takes what its DP allow and the rest of the hit goes on to the
     wearer, as with the worn medical kit and field radio. The page says the
     battery is hit "instead"; read strictly, the wearer would take nothing.
-  - The fire die is rolled at the end of the turn in which the battery was
-    struck, once for each hit that struck it. The burn damage starts at the
+  - The fire die is rolled when the turn that saw the battery struck
+    ends, once for each hit that struck it. The burn damage starts at the
     end of the next turn, so the wearer has a turn to take it off.
   - Putting it on or taking it off is the tripod position change, and uses the
     turn's firing action, as picking it up does. Worn, it is 3 GE and powers
@@ -6246,8 +6245,8 @@ attached-sidecar passenger) in an active encounter. Sources and choices:
   and range modifiers, the five-inch thrown range, and a natural 2 or 3 meaning
   the grenade drops inside the vehicle. Classic p. 34 says any occupant may use
   a hand weapon in a turn they do not fire a vehicle weapon. The throw therefore
-  spends the shared crew firing action. Classic p. 25 gives the arc for hand
-  weapons fired from a car, truck or sidecar: the left or right side, chosen on
+  spends the shared crew firing action. Classic p. 25 gives a hand weapon
+  used from inside a car, truck or sidecar the left or right side arc, chosen on
   the sheet. A cycle driver throws in any direction.
 - Interpretation: p. 34 also has a general moving-vehicle hand-weapon penalty
   (driver `-3`, others `-1`). The specific p. 35 grenade `-2` is applied instead
@@ -7301,8 +7300,8 @@ Foundry.
 
 ## Concussion grenades, December 24, 2026 (Issue #19, slice 1)
 
-Classic (2014) p. 35. A concussion grenade does 1 point of damage to
-pedestrians and exposed cyclists within 1", and every person within 2" rolls
+Classic (2014) p. 35. A concussion grenade injures anyone on foot
+or exposed on a cycle within 1" for 1 point, and every person within 2" rolls
 1d6 on its effect table: unconsciousness of 10 minutes, 1 minute or 10
 seconds, and stunning (no vehicle or weapon controls) for 2 more minutes, 30
 seconds or 10 seconds; 7 or more has no effect. Occupants behind intact
@@ -7363,8 +7362,8 @@ The coordinator's readings (not Sacha's rulings):
 
 Implementation choices for the follow-up slice (open for review):
 - **Whether +3 cover stops the 1-point injury** is not settled by the ruling.
-  The book gives the 1 point to "pedestrians and exposed cyclists in a 1-inch
-  burst radius" and applies the modifiers to the effect roll. The code keeps
+  The book gives the 1 point only to people on foot or exposed on a cycle within
+  1 inch, and applies the modifiers to the effect roll. The code keeps
   the recorded burst-shielding readings: an occupant behind breached armor is
   not an exposed pedestrian or cyclist, so no injury; a window is a wall that
   stops movement and shields bursts like any other wall line (p. 28), so no
@@ -7460,7 +7459,7 @@ minute and affects weapon and laser fire as smoke does. Unprotected
 pedestrians and cyclists roll 1d6 once each turn they are in a cloud; results
 do not add up, the worst so far applies: on a 1, unconscious for 5 minutes; on
 2 to 4, -6 to hit and crawling only (3 squares a turn) for 1 minute; on 5 or
-6, -2 to hit for this turn and 3 more. Code: `module/rules/tear-gas.mjs`
+6, -2 to hit for four turns, counting this one. Code: `module/rules/tear-gas.mjs`
 (`tearGasRoll`, `tearGasExposed`, using the reviewed `irritantEffects`
 table), `module/services/tear-gas.mjs` (`tearGasExposures`) and
 `tearGasUpdate` in `module/services/personal-effects.mjs`. The cloud is the
@@ -8451,7 +8450,7 @@ landed on its roof, and all its tires took the vaulting damage.
 wheels, each tire takes the landing damage, as p. 16 says for a roll over an edge;
 with no tires left the underbody takes it.
 
-**End over end.** After "a tight bend or a hard swerve" the vehicle flips end over
+**End over end.** After a tight enough bend or hard enough swerve, the vehicle flips end over
 end from its front tires, so those take the 3d6. The page doesn't say how tight or
 hard. *Sacha's ruling, 2026-12-25:* D4 or more. *Our readings:* that is the
 maneuver's own difficulty from its angle, so a bend of 60 degrees or more, or a
@@ -9663,7 +9662,7 @@ Source: Compendium (1990) pp. 59, 64 and 82. Every number was read from the page
 - A 30-foot or 40-foot bus mounts weapons at the front, at the rear, and on the front or back half of a long side
   (pp. 59, 64). A weapon's mount names its place: `left` is the front half and `leftBack` the back half.
 - A weapon on a long bus fires through the arc of its own place, the same arcs a shot at that place uses (p. 64).
-- A dropped weapon cannot go on the front half of a bus (p. 64).
+- The front half of a bus cannot hold a dropped weapon (p. 64).
 - A bus takes a turret of up to four spaces and a rocket platform of up to three (p. 82).
 - A hit that gets through a back half reaches the weapons mounted on that half.
 
@@ -10117,8 +10116,8 @@ The weapon: 1 DP, $100, 50 lb, 1 space, 2 shots. It is sold with one of three lo
 | Cloud streamer, tear gas | $100, 25 lb | $300, 100 lb | Tear gas |
 | Cloud streamer, paint | $50, 10 lb | $200, 70 lb | Paint |
 
-**The rule.** A shot lays a straight cloud 5 inches long and ½ inch wide out from the side the weapon is mounted
-on. It is built from five ordinary 1 by ½ inch cloud counters laid end to end, using the smoke rocket's line
+**The rule.** A shot lays a straight cloud 5 inches long and ½ inch wide, starting at the weapon's own side of the
+vehicle. It is built from five ordinary 1 by ½ inch cloud counters laid end to end, using the smoke rocket's line
 (`module/rules/smoke-rockets.mjs`, weapon fields `smokeLine` and the new `lineKind`). The firer picks a ground point
 to give the direction, which must lie in the mount's firing arc; there is no to-hit roll. Each counter then works
 and clears exactly as a dropped smoke, tear gas or paint cloud does. The weapon is declared with the dropped
@@ -10295,7 +10294,7 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
 - No money moves when it is fitted: its price is part of the vehicle's total at the first build, and after
   that the GM settles the price by hand.
 
-**Cycles, added December 25, 2026.** The page says a cycle can use hubs but must buy two, one for each side.
+**Cycles, added December 25, 2026.** The page lets a cycle use hubs if it buys a pair, covering both sides.
 - Each of a cycle's two wheels has a hub position on its left and one on its right. Each hub is priced and
   weighed as any hub and has its own armor.
 - A side shot that reaches a wheel is rolled against the hub on that side only. A wheel hit from the front or
@@ -10933,7 +10932,7 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
 
 Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read from the page image.
 
-- The logic unit is $4,000, and a sensor for each weapon or set of linked weapons connected to it is $1,000. No
+- The logic unit is $4,000, and every connected weapon, or linked set, needs a $1,000 sensor. No
   weight or space (`module/rules/automatic-targeting.mjs`).
 - Each connected weapon has a critical range of 0 to 10 inches, set before combat or as a firing action.
 - When a solid object bigger than a basketball comes inside that range and into the weapon's arc, the weapon fires
