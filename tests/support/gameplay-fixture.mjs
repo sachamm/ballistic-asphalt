@@ -81,7 +81,21 @@ export class Document {
   constructor(type,name,system){this.id=`d${++sequence}`;this.uuid=`Actor.${this.id}`;this.type=type;this.name=name;this.documentName="Actor";this.system=created(system);this.items=new Collection();this.apps={};documents.set(this.uuid,this);}
   testUserPermission(user,level){return user.isGM||user.id==="owner"||level==="OBSERVER";}
   // Foundry's batch: every embedded change is checked before any applies.
-  async update(update){const items=(update.items??[]).map(({_id,...change})=>{const item=this.items.get(_id);if(!item)throw new Error(`No item ${_id}`);return [item,change];});for(const [path,value]of Object.entries(update))if(path!=='items')mergePath(this,path,value);for(const [item,change] of items)saveAsFoundry(item,change);return this;}
+  async update(update){
+    const replace=update.items instanceof ForcedReplacement,rows=replace?update.items.value:update.items??[];
+    const changed=[],added=[];
+    for(const row of rows){
+      const {_id,...change}=row;
+      if(!_id&&row.type&&row.name){added.push(row);continue;}
+      const item=this.items.get(_id);if(!item)throw new Error(`No item ${_id}`);
+      changed.push([item,change]);
+    }
+    for(const [path,value]of Object.entries(update))if(path!=='items')mergePath(this,path,value);
+    if(replace)for(const item of this.items.contents)if(!rows.some(row=>row._id===item.id))this.items.splice(this.items.indexOf(item),1);
+    for(const [item,change] of changed)saveAsFoundry(item,change);
+    if(added.length)await this.createEmbeddedDocuments("Item",added);
+    return this;
+  }
   toObject(){return {_id:this.id,name:this.name,type:this.type,system:structuredClone(this.system),flags:structuredClone(this.flags??{})};}
   async createEmbeddedDocuments(type,items,options={}){for(const data of items){const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});if(options.keepId&&data._id)item.id=data._id;item.flags=created(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;item.parent=this;item.documentName="Item";documents.set(item.uuid,item);this.items.push(item);}return this.items;}
   async updateEmbeddedDocuments(type,updates){for(const update of updates)await this.items.get(update._id).update(Object.fromEntries(Object.entries(update).filter(([key])=>key!=="_id")));}

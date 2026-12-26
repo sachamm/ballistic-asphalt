@@ -62,7 +62,7 @@ import {gmEncounterHelpContext,gmEncounterControlText} from "./gm-encounter-avai
 import {sweepCasualtyViews,sweepCasualtyPayload} from "./sweep-casualties.mjs";
 import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
-import {participantLabel,sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
+import {participantLabel,sceneTargetView,sceneTokenCandidates,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
 import {collisionRegionSources,terrainRegionSources} from "../services/terrain-regions.mjs";
 import {phaseEndRecoveryControls,phaseEndInProgress} from "../services/debris-production.mjs";
@@ -275,6 +275,32 @@ function launcherLimits(launcher,data) {
 }
 
 // The GM's paid magazine hardware for a weapon (Classic p. 57): each available kind with its quote total.
+const salvoRows=[2,3,4,5,6];
+function salvoInput(sheet,target) {
+  const row=target.closest("li"),id=target.dataset.itemId;
+  if(!row.querySelector("[data-salvo]")||target.dataset.single!=="true"&&!row.hasAttribute("data-equipment-link"))return {};
+  const salvo=sheet._input(`salvo-${id}`,true),salvoTargets=[];
+  for(const index of salvoRows) {
+    const targetUuid=sheet._input(`salvoTarget-${id}-${index}`),count=sheet._input(`salvoCount-${id}-${index}`,true);
+    if(targetUuid||count)salvoTargets.push({targetUuid,count});
+  }
+  // An untouched link still allows its ordinary choice of aimed weapon.
+  if(target.dataset.single!=="true"&&salvo===1&&!salvoTargets.length)return {};
+  return salvoTargets.length?{salvo,salvoTargets}:{salvo};
+}
+function checkSalvoTargets(payload,snapshot) {
+  const visible=sceneTokenCandidates(snapshot);
+  for(const row of payload.salvoTargets)if(!visible.some(option=>option.value===row.targetUuid))
+    throw new Error("Choose a visible target for each extra group of rockets.");
+}
+function guidedPodLink(actor,item) {
+  try {
+    const {weapons}=linkedWeapons(actor.items.contents,item.id,{trike:vehicleFamily(actor.system.design.body)==="trike",withMechanisms:true});
+    const pods=weapons.filter(weapon=>weapon.system.variablePod);
+    return pods.length===1&&guidedRocket(pods[0].system)&&weapons.some(weapon=>guidingLaser(weapon.system));
+  } catch {return false;}
+}
+
 function paidHardwareContext(actor,weapon) {
   const quotes=[];
   for(const [hardware,label] of [["magazine","magazine"],["selector","selector"]]) {
@@ -565,13 +591,13 @@ function recordSheet(Base) {
         assignTurretGunner: function(event,target) {return this._command("assignTurretGunner",{itemId:target.dataset.itemId,person:target.closest("li").querySelector('[data-turret-gunner]')?.value??""});},
         configureSeat: function(event,target) {const row=target.closest("li");return this._command("configureSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-seat-person]')?.value,harness:row.querySelector('[data-seat-harness]')?.checked});},
         configureFireInsulation: function(event,target) {return this._orderFitting("configureFireInsulation",{itemId:target.dataset.itemId,insulated:target.dataset.insulated==="true"});},
-        configureWeaponPods: function(event,target) {const panel=target.closest("section");if(target.dataset.mount==="top")return this._command("configureWeaponPods",target.dataset.remove?{mount:"top",size:0}:{mount:"top",size:Number(panel.querySelector("[data-top-pod-size]")?.value),armor:Number(panel.querySelector("[data-top-pod-armor]")?.value??0),rocketOnly:Boolean(panel.querySelector("[data-top-pod-rockets]")?.checked),ejection:Boolean(panel.querySelector("[data-top-pod-ejection]")?.checked)});if(target.dataset.remove)return this._command("configureWeaponPods",{size:0});return this._command("configureWeaponPods",{size:Number(panel.querySelector("[data-pod-size]")?.value),armor:Number(panel.querySelector("[data-pod-armor]")?.value??0),rocketOnly:Boolean(panel.querySelector("[data-pod-rockets]")?.checked),ejection:Boolean(panel.querySelector("[data-pod-ejection]")?.checked)});},
-        podWeapon: function(event,target) {return this._command("podWeapon",{itemId:target.dataset.itemId,side:target.dataset.side??""});},
+        configureWeaponPods: function(event,target) {const panel=target.closest("section");if(target.dataset.mount==="top")return this._orderFitting("configureWeaponPods",target.dataset.remove?{mount:"top",size:0}:{mount:"top",size:Number(panel.querySelector("[data-top-pod-size]")?.value),armor:Number(panel.querySelector("[data-top-pod-armor]")?.value??0),rocketOnly:Boolean(panel.querySelector("[data-top-pod-rockets]")?.checked),ejection:Boolean(panel.querySelector("[data-top-pod-ejection]")?.checked)});if(target.dataset.remove)return this._orderFitting("configureWeaponPods",{size:0});return this._orderFitting("configureWeaponPods",{size:Number(panel.querySelector("[data-pod-size]")?.value),armor:Number(panel.querySelector("[data-pod-armor]")?.value??0),rocketOnly:Boolean(panel.querySelector("[data-pod-rockets]")?.checked),ejection:Boolean(panel.querySelector("[data-pod-ejection]")?.checked)});},
+        podWeapon: function(event,target) {return this._orderFitting("podWeapon",{itemId:target.dataset.itemId,side:target.dataset.side??""});},
         addGrenadeBox: function(event,target) {return this._command("addGrenadeBox",{paid:target.dataset.paid==="true",rounds:String(this._input("grenadeBoxRounds")).split(",").filter(entry=>entry.trim())});},
         takeGrenadeFromBox: function(event,target) {return this._command("takeGrenadeFromBox",{vehicleUuid:target.dataset.vehicleUuid,itemId:target.dataset.itemId,round:target.dataset.round});},
         loadRack: function(event,target) {return this._command("loadRack",{itemId:target.dataset.itemId,to:target.dataset.to});},
-        configureCarrier: function(event,target) {const panel=target.closest("section");if(target.dataset.remove)return this._command("configureCarrier",{size:0});return this._command("configureCarrier",{size:Number(panel.querySelector("[data-carrier-size]").value),armor:Object.fromEntries([...panel.querySelectorAll("[data-carrier-armor]")].map(input=>[input.dataset.carrierArmor,Number(input.value)]))});},
-        configureWheelHub: function(event,target) {return this._command("configureWheelHub",{corner:target.dataset.corner,points:Number(target.closest("li").querySelector('[data-hub-points]')?.value),decoy:target.closest("li").querySelector('[data-hub-decoy]')?.checked===true});},
+        configureCarrier: function(event,target) {const panel=target.closest("section");if(target.dataset.remove)return this._orderFitting("configureCarrier",{size:0});return this._orderFitting("configureCarrier",{size:Number(panel.querySelector("[data-carrier-size]").value),armor:Object.fromEntries([...panel.querySelectorAll("[data-carrier-armor]")].map(input=>[input.dataset.carrierArmor,Number(input.value)]))});},
+        configureWheelHub: function(event,target) {return this._orderFitting("configureWheelHub",{corner:target.dataset.corner,points:Number(target.closest("li").querySelector('[data-hub-points]')?.value),decoy:target.closest("li").querySelector('[data-hub-decoy]')?.checked===true});},
         configureLaserGuidance: function(event,target) {return this._command("configureLaserGuidance",{itemId:target.dataset.itemId,guided:target.dataset.guided==="true"});},
         configureComponentArmor: function(event,target) {return this._orderFitting("configureComponentArmor",{itemId:target.dataset.itemId,points:Number(target.closest("li").querySelector('[data-component-armor]')?.value),...(target.dataset.linked?{linked:true}:{})});},
         configureWheelguard: function(event,target) {const row=target.closest("li");return this._command("configureWheelguard",{itemId:target.dataset.itemId,corner:row.querySelector('[data-guard-corner]')?.value,plastic:Number(row.querySelector('[data-guard-plastic]')?.value),metal:Number(row.querySelector('[data-guard-metal]')?.value)});},
@@ -591,7 +617,7 @@ function recordSheet(Base) {
         magazine: function(event,target) {return this._command("magazine",{itemId:target.dataset.itemId,operation:target.dataset.operation,magazineId:target.closest("li").querySelector("[data-magazine-select]")?.value});},
         assign: function() {return this._command("crew",{person:this._input("person"),role:this._input("role")});},
         removeCrew: function(event,target) {return this._command("removeCrew",{person:target.dataset.person});},
-        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,single:target.dataset.single==="true",...(target.dataset.single==="true"&&target.closest("li").querySelector("[data-salvo]")?{salvo:this._input(`salvo-${target.dataset.itemId}`,true)}:{}),...(target.dataset.single==="true"&&this._input(`round-${target.dataset.itemId}`)?{round:this._input(`round-${target.dataset.itemId}`),roundFor:target.dataset.itemId}:{}),...(target.dataset.raised===undefined?{}:{raised:target.dataset.raised==="true"}),aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,person:this._input("firer"),...(this._checked("carryMiss")?{carryMiss:true}:{}),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),...aimPart(this._input("targetType")),tire:this._input("tire",true)-1,searchlight:this._input("searchlightNumber",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount"),groundX:this._input("groundX",true),groundY:this._input("groundY",true)});},
+        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,single:target.dataset.single==="true",...salvoInput(this,target),...(target.dataset.single==="true"&&this._input(`round-${target.dataset.itemId}`)?{round:this._input(`round-${target.dataset.itemId}`),roundFor:target.dataset.itemId}:{}),...(target.dataset.raised===undefined?{}:{raised:target.dataset.raised==="true"}),aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,person:this._input("firer"),...(this._checked("carryMiss")?{carryMiss:true}:{}),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),...aimPart(this._input("targetType")),tire:this._input("tire",true)-1,searchlight:this._input("searchlightNumber",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount"),groundX:this._input("groundX",true),groundY:this._input("groundY",true)});},
         automatic: function(event,target) {return this._command("automatic",{itemId:target.dataset.itemId,person:this._input("firer"),groundRange:this._input("automaticGroundRange",true)});},
         damage: function() {return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true)});},
         damageCarrierSide: function() {const carrier=fittedCarrier(this.document.items.contents);if(!carrier)throw new Error("This vehicle has no car-top carrier.");return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true),carrier:carrier.id});},
@@ -1886,6 +1912,7 @@ function recordSheet(Base) {
         if(action==="injurePerson"){const {amount,...rest}=payload;payload={...rest,amount:this._input("injuryAmount",true)};}
         const needsSource=this._usesSceneSource(action),source=needsSource?this._requireSourceCounter(undefined,{request}):undefined;
         const needsTarget=this._usesSceneTarget(action,payload),target=needsTarget?requireSceneTarget(this._sceneTargetState()):undefined;
+        if(payload.salvoTargets)checkSalvoTargets(payload,this._sceneTargetState());
         if(needsTarget)payload={...payload,targetUuid:target};else if(action==="attack")payload={...payload,targetUuid:undefined};
         this._rememberControls();this._rememberRecordDrafts();const permitted=this._permittedRecordNames();
         if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
@@ -1896,6 +1923,7 @@ function recordSheet(Base) {
         await this.submit();
         if(needsSource)this._requireSourceCounter(source,{request});
         if(needsTarget)requireSceneTarget(this._sceneTargetState(),target);
+        if(payload.salvoTargets)checkSalvoTargets(payload,this._sceneTargetState());
         requireCapturedCounter(counter,this.document.uuid);if(carrier?.counter)requireCapturedCounter(carrier.counter,carrier.vehicle);
         const commandPayload={...payload,tokenUuid:needsSource?source:counter,...(carrier?{carrierTokenUuid:carrier.counter}:{}),phase:phaseKey(encounter())};
         if(!game.users.activeGM)throw new Error("An active GM is required to resolve shared gameplay actions.");
@@ -1969,6 +1997,7 @@ function recordSheet(Base) {
         movementInputs:movementInputView(this._controlValues?.get("maneuver"),{writable:this._actionControlsWritable()}),
         ...this._movementAvailabilityView(state),
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
+        salvoOptions:vehicle&&active&&inspector?sceneTokenCandidates(this._sceneTargetState()):[],
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
         sceneSourceHelpId:`${this.id}-scene-source-help`,sceneSourceStatusId:`${this.id}-scene-source-status`,sceneSources:vehicle?this._sourcePresentation():null,
         jumpMarkerAngle:vehicle&&game.user?.isGM?this._jumpMarkerAngle():"",
@@ -2018,7 +2047,7 @@ function recordSheet(Base) {
         ammoBoxes:vehicle&&inspector?ammoBoxView(document.items.contents):null,
         solarPanels:vehicle&&inspector?solarChargeView(solarPanelView(document.items.contents,encounter()),document.system.power):null,
         // The carrier's panel: on a vehicle that has one, or on a car in a world that allows its book.
-        carTopCarrier:vehicle&&inspector?(panel=>panel.fitted||panel.carried.length||(panel.max&&worldPublications().has(CARRIER_SOURCE.publication))?{...panel,editable:mayAddEquipment(document,game.user)}:null)(carrierPanel(document.items.contents,{body:document.system.design.body,spaces:BODIES[document.system.design.body]?.[3]??0})):null,
+        carTopCarrier:vehicle&&inspector?(panel=>panel.fitted||panel.carried.length||(panel.max&&worldPublications().has(CARRIER_SOURCE.publication))?{...panel,editable:mayAddEquipment(document,game.user)||!refitRefusal(document,game.user)}:null)(carrierPanel(document.items.contents,{body:document.system.design.body,spaces:BODIES[document.system.design.body]?.[3]??0})):null,
         weaponPods:vehicle&&inspector?(pods=>pods.length||(worldPublications().has(POD_SOURCE.publication)&&bodyPodCapacity(document.system.design.body))?{pods,max:bodyPodCapacity(document.system.design.body),armorMax:POD_ARMOR_MAX,...((pair,top)=>({size:pair[0]?.size??1,armor:pair[0]?.armorMax??0,rocketOnly:pair[0]?.rocketOnly??false,ejection:pair[0]?.ejector??false,hasPair:pair.length>0,ejectable:pair.some(pod=>pod.ejector&&!pod.gone),
             canEject:pair.some(pod=>pod.ejector&&!pod.gone)||Boolean(top?.ejector&&!top.gone),top:{fitted:Boolean(top),size:top?.size??1,armor:top?.armorMax??0,rocketOnly:top?.rocketOnly??false,ejection:top?.ejector??false,ejectable:Boolean(top?.ejector&&!top.gone),turret:document.items.some(item=>item.system.kind==="turret"&&item.system.location!=="cargo")}}))(pods.filter(pod=>pod.side!=="top"),pods.find(pod=>pod.side==="top")),
           weapons:pods.length?document.items.filter(item=>item.type==="weapon"&&item.system.location!=="cargo"&&!item.system.onSidecar&&!item.system.personal&&!isTurretMount(item.system.mount)).map(item=>({id:item.id,name:item.name,side:podded(item)?item.system.podSide:"",sides:pods.filter(pod=>!pod.gone&&pod.side!==item.system.podSide).map(pod=>pod.side)})):[]}:null)(podRows(document.items.contents)):null,
@@ -2063,7 +2092,7 @@ function recordSheet(Base) {
             aimingAid,aimingNeedsWeapon:["singleComputer","neuralAim"].includes(item.system.kind),aimingSummary:member?`Assigned: ${game.actors.get(member.actorId)?.name??"Missing crew"}${item.system.aimingMount?`, ${aidPosition(document.items.contents,item.system)}`:""}`:"Choose an aiming assignment",
             aimingPeople:aimingAid?(document.system.crew??[]).filter(member=>crewPosition(member)).map(person=>({value:person.actorId,label:`${game.actors.get(person.actorId)?.name??"Missing crew"} · ${person.role}`,selected:person.actorId===(item.system.kind==="aimingComputer"||item.system.kind==="vehicleComputer"?member?.actorId:item.system.assignedCrew)})):[],
             aimingWeapons:aimingAid?document.items.filter(other=>other.type==="weapon").map(other=>({value:other.id,label:`${other.name} · ${weaponPosition(other.system)}`,selected:other.id===item.system.assignedWeapon})):[],
-            variablePod:item.system.variablePod&&!item.system.laserGuided,
+            variablePod:active&&inspector&&(explicitLink?guidedPodLink(document,item):item.system.variablePod&&!item.system.laserGuided),salvoRows,
             mixedLoad:mixedLoadContext(item,feeds,{sheetId:this.id,active,initialized:Boolean(document.system.initialized),vehicle,allowed:worldPublications()}),
             feeds:feeds.map((feed,index)=>({value:feed.id,label:`${index?`Extra ${index}`:"Built-in"} (${feed.ammunition.value}/${feed.ammunition.max})`,selected:feed.id===(item.system.selectedMagazine??"")}))};
         }) ?? [],document.items?.contents??[],{inspector}),

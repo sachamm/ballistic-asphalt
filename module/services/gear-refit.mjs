@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {fittedItems} from "../rules/external-refit.mjs";
 import {gearRefitPlan} from "../rules/gear-refit.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
 import {characterSkill} from "../rules/characters.mjs";
@@ -8,6 +9,16 @@ import {resolvePortableShop} from "./portable-shop.mjs";
 import {purchaseContext} from "./purchases.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {worldPublications} from "./publications.mjs";
+
+// An embedded Item list merges by id. Creation and ordinary edits need only
+// the changed entries. Omission deletes an Item only with a forced replacement.
+// Take fresh snapshots after the roll, and never drop an unreadable Item.
+export function fittingEffects(actor,plan) {
+  if(!plan.removed?.length)return plan.patches;
+  if(actor.items.invalidDocumentIds?.size)throw new Error("Resolve the vehicle's unreadable items before removing fittings.");
+  const items=actor.items.contents.map(item=>item.toObject());
+  return new foundry.data.operators.ForcedReplacement(fittedItems(items,plan.patches,plan.removed));
+}
 
 // The sheet's quote must still match at the time of the order. Only the GM's fresh plan supplies
 // the item updates, difficulty and amount for the ledger.
@@ -32,7 +43,7 @@ export async function refitGear(actor,order,state,user,roll,designFor,recalculat
   service.log??=[];
   service.log.push({operation:"refitGear",target:plan.label,mechanicId,tools,...(portableShop?{portableShop}:{}),
     ...attempt,cost,txId,baseCost:attempt.success?plan.base:0,retrofitCost:attempt.success?plan.surcharge:0});
-  const effects=attempt.success?{items:plan.patches,"system.originalGear":plan.original}:{};
+  const effects=attempt.success?{items:fittingEffects(actor,plan),"system.originalGear":plan.original}:{};
   const saved=await applyFundsTransaction(actor,{txId,delta:-cost,kind:"purchase",label:plan.label,insufficient},{"system.service":service,...effects});
   if(saved.cancelled||saved.duplicate)throw new Error("The work was not saved again. Check the vehicle's service log.");
   const time=`${attempt.minutes} service minutes${portableShopReport(portableShop)}.`;

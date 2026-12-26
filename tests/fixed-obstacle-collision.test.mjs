@@ -288,7 +288,9 @@ test("a front ramplate against an arena wall and a crash barrier",async()=>{
   assert.match(report,new RegExp(`${given*2} damage given \\(doubled by the front ram plate before rounding down; ${given} without it\\), ${Math.floor(given/2)} taken by the vehicle \\(half its share without the ram plate, rounded down\\)\\.`));
   assert.match(report,/a breach at that spot/);
   assert.equal(front-f.car.system.armor.front.value,Math.floor(given/2));
-  assert.deepEqual(f.tree.source.flags["ballistic-asphalt"].terrain,{kind:"fixedObstacle",dp:given+1,wall:"heavy"},"the wall's Region is unchanged");
+  const wall=f.tree.source.flags["ballistic-asphalt"].terrain;
+  assert.equal(wall.dp,given+1);
+  assert.equal(wall.breaches[0].width,25);
   resetGameplay();
   f=await setup({terrain:{kind:"crashBarrier"}});await ramplate(f.car);
   front=f.car.system.armor.front.value;report=await f.collide({type:"head-on"});

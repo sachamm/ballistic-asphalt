@@ -60,7 +60,7 @@ weapons.
 | Plant-shorting rocket | New | Electric plant loses all power on any plant damage | Yes | 77 |
 | Radar-guided and wire-guided missiles | New | Missile counter that moves over several phases and needs line of sight | Part: both missiles; no armor-piercing ones, none on platforms or in magazines | 77 |
 | Anti-aircraft missile | New | Separate to-hit number for flying targets | No | 77 |
-| Variable rocket pod | New | One to six rockets in one action, split targets, growing penalty | Part, one target (#658 for splitting) | 34, 77 |
+| Variable rocket pod | New | One to six rockets in one action, split targets, growing penalty | Yes, including guided salvos (#658) | 34, 77, 83 |
 | Torpedoes: three sizes, fast, homing and wire-guided options, proximity fuse | New | Boats (#28); moving underwater counter | No | 78, 81 |
 | Underwater laser tuning | New | Boats (#28) | No | 78 |
 | X-ray laser, two sizes | New | – | Data | 78 |

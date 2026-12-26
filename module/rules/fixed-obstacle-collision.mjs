@@ -61,9 +61,10 @@ export function fixedObstacleChoices(sources) {
   // reason the command would give, not offered for selection.
   const unsupported = [], options = [];
   for (const source of tagged) {
-    const [problem] = sceneTerrainRegions([source], 1).unsupported;
+    const {regions,unsupported:[problem]} = sceneTerrainRegions([source], 1);
+    if (!problem && !regions.length) continue;
     if (problem) unsupported.push(`${problem.name}: ${problem.reason}`);
-    else options.push({ value: source.id, label: `${source.name || source.id} (${source.terrain.kind === "crashBarrier" ? "crash barrier, does not break" : `${source.terrain.wall ? `${ARENA_WALL_LABELS[source.terrain.wall]}, ` : ""}${source.terrain.dp} DP${source.terrain.dm && !source.terrain.wall ? `, DM ${source.terrain.dm}` : ""}`})`, ...(source.terrain.kind === "crashBarrier" ? { unbreakable: true } : {}) });
+    else options.push({ value: source.id, label: `${source.name || source.id} (${source.terrain.kind === "crashBarrier" ? "crash barrier, does not break" : `${source.terrain.wall ? `${ARENA_WALL_LABELS[source.terrain.wall]}, ` : ""}${source.terrain.dp} DP${source.terrain.dm ? `, DM ${source.terrain.dm}` : ""}`})`, ...(source.terrain.kind === "crashBarrier" ? { unbreakable: true } : {}) });
   }
   if (!options.length && unsupported.length) return { options, unsupported, tagged: true, available: false, status: UNSUPPORTED_OBSTACLES };
   // Same name and DP would be indistinguishable: add the Region id to those labels.
@@ -208,8 +209,8 @@ export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleD
     if (side === AUTOMATIC || side === undefined) throw new Error(SIDESWIPE_SIDE_REQUIRED);
     facing = choice(side, ["left", "right"], "sideswipe side");
   }
-  // An arena wall is never broken through by this command, and a crash barrier never breaks, so neither uses a DM.
-  const used = selected === "head-on" && !unbreakable && !wall;
+  // The wall DM sets temporary speed on a double breach. A barrier never breaks.
+  const used = selected === "head-on" && !unbreakable;
   if (used && sent !== undefined && sent !== null && sent !== "" && obstacleDmLabel(sent) !== dm) throw new Error(obstacleDmMismatch(obstacleDmLabel(sent), dm));
   const value = used ? obstacleDm(dm) : null;
   return { type: selected, side: facing, derived: side === AUTOMATIC ? ["side"] : [], obstacleDm: value, obstacleDmLabel: value === null ? null : value === 1 / 3 ? "1/3" : value === 2 / 3 ? "2/3" : String(value) };
@@ -248,17 +249,19 @@ export function fixedObstacleCollision({ type, speed, weight, dp, obstacleDm: dm
   const objectGiven = ram ? Math.floor(combinedRoll * dmVehicle * 2) : given;
   const share = taken => ram ? Math.floor(taken / 2) : taken;
   // An arena wall (Classic pp. 5, 22, 36; #12): its DP is not lowered. The
-  // vehicle takes what it gives, up to the wall's DP, and stops or slides. A
-  // breach (the DP or more) or break-through (twice the DP) is the GM's.
+  // vehicle takes what it gives, up to the wall's DP. Only a head-on ram
+  // that opens two breaches carries on through the wall.
   if (wall) {
     // The doubled damage decides the breach; the vehicle halves its normal share.
     const crash = arenaWallCrash({ damageGiven: objectGiven, dp }), headOn = type === "head-on";
+    const breakThrough = headOn && crash.breakThrough;
+    const finalSpeed = breakThrough ? temporarySpeed(speed, dmVehicle, dm ?? obstacleDm(DEFAULT_OBSTACLE_DM)) : headOn ? 0 : speed;
     return {
       type, collisionSpeed, dice: ramDice(collisionSpeed), dm: dmVehicle, combinedRoll, damageGiven: objectGiven, ...(ram ? { ramplate: true, normalDamage: given } : {}),
       vehicleDamage: share(arenaWallCrash({ damageGiven: given, dp }).vehicleDamage), objectDamage: 0, remainingDp: dp, destroyed: false,
-      stopped: headOn, slides: !headOn, finalSpeed: headOn ? 0 : speed,
-      hazard: Math.max(1, Math.ceil((headOn ? speed : collisionSpeed) / 10)),
-      wall, breach: crash.breach, breakThrough: crash.breakThrough
+      stopped: headOn && !breakThrough, slides: !headOn, finalSpeed,
+      hazard: Math.max(1, Math.ceil((headOn ? speed - finalSpeed : collisionSpeed) / 10)),
+      wall, breach: crash.breach, breakThrough
     };
   }
   // No DM given means the default, DM 1 (Sacha's ruling, 2026-12-25).

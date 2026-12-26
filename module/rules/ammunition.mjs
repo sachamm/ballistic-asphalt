@@ -7,8 +7,25 @@ import {nextRound,withoutRound,firedData} from "./mixed-loads.mjs";
 export function declaredRounds(data,salvo=1) {
   if(!data.variablePod)return 1;
   finite(salvo,"Rockets",{min:1,max:6,integer:true});
-  if(salvo>1&&data.laserGuided)throw new Error("Fire guided rockets one at a time through a laser link.");
   return salvo;
+}
+
+// The first count belongs to the ordinary aim controls. Later rows are ordered,
+// so the firer can return to a previous target without resetting the penalty.
+export function podSalvo(data,{salvo=1,salvoTargets=[]}) {
+  if(!Array.isArray(salvoTargets)||salvoTargets.length>5)throw new Error("Choose up to five more targets for this salvo.");
+  let total=declaredRounds(data,salvo);
+  const groups=[{count:total,offset:0}];
+  for(const row of salvoTargets) {
+    if(typeof row?.targetUuid!=="string"||!row.targetUuid.trim())throw new Error("Choose a target for every salvo group.");
+    const count=finite(row.count,"Rockets",{min:1,max:6,integer:true});
+    groups.push({targetUuid:row.targetUuid,count,offset:total});
+    total=declaredRounds(data,total+count);
+  }
+  if(total>ammunitionSupply(data).ammunition.value)throw new Error("Too few rounds in the firing magazine.");
+  // Check the same feed and round restrictions that the final single debit uses.
+  if(total>1)consumeAmmunition(data,{count:total});
+  return {groups,total};
 }
 
 export function magazineFeeds(data) {

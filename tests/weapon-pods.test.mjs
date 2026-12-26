@@ -111,7 +111,7 @@ const dice=one=>{globalThis.Roll=class{constructor(formula){this.formula=formula
 const podsOf=actor=>[...actor.items.filter(item=>item.system.kind===POD_KIND)];
 const added=async(actor,preset)=>{await command("preset",actor,{preset});return actor.items.at(-1);};
 
-test("in play a pair of pods is fitted, changed and removed between encounters; after the first build only by the GM",async()=>{
+test("in play a pair of pods is fitted, changed and removed between encounters; only the GM can bypass a service order after the first build",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
   const as=(user,payload)=>execute({action:"configureWeaponPods",actorUuid:a.uuid,payload},user);
   const put=(user,item,side)=>execute({action:"podWeapon",actorUuid:a.uuid,payload:{itemId:item.id,side}},user);

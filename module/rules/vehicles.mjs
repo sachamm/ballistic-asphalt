@@ -4,7 +4,7 @@ import {characterSkill} from "./characters.mjs";
 import {finite} from "./validation.mjs";
 import {sidecarArc} from "./cycles-trikes.mjs";
 import {BUS_LENGTHS,TRUCK_LENGTH,OVERSIZED_WHEELS,isTruckCab} from "./oversized.mjs";
-import {counterLayout,isLongBody,longCounterArcs,longCounterOffset} from "./armor-locations.mjs";
+import {counterLayout,isLongBody,longCounterArcs,longCounterOffset,LONG_AIM_PLACES,TRUCK_EXTRA_FACINGS} from "./armor-locations.mjs";
 
 // Racing bodies (Compendium 1990 p. 75): the handling class their fixed racing suspension gives, and how many
 // people they seat besides the driver. The funny car and the dragster are not here: their own rules are not built.
@@ -28,7 +28,20 @@ export function drivingAbility(design,person) {
   const level=characterSkill(person,key);
   return {key,skill:Math.max(0,level)-(person.health.value===2?2:0),penalty:level<0?(key==="cyclist"?3:2):0};
 }
-export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide="right",blockedEnd=""}={}) {
+// Compendium p. 77. A fixed mount already enforces one arc, except for a
+// trike's side guns. Try each possible arc separately for a turret.
+export function salvoArcs(mount,body) {
+  if(mount==="turret"||mount==="turretBack") {
+    if(isTruckCab(body))return [...LONG_AIM_PLACES,...TRUCK_EXTRA_FACINGS];
+    return isLongBody(body)?LONG_AIM_PLACES:["front","right","rear","left"];
+  }
+  return vehicleFamily(body)==="trike"&&["left","right"].includes(mount)?[mount,"front"]:[null];
+}
+export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide="right",blockedEnd="",salvoArc=null}={}) {
+  if(salvoArc) {
+    const size=isLongBody(body)?counterSize(body):null;
+    if(size?!longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(salvoArc):!inArc(source,target,salvoArc))return false;
+  }
   if(onSidecar)return sidecarArc(source,target,mount,sidecarSide);
   // The lower of a bus's two turrets cannot fire into the end arc beyond the higher one, and the turret on a truck's
   // cab cannot fire back past a bed that stands behind it (module/rules/turrets.mjs).

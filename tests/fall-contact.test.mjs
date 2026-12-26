@@ -163,6 +163,28 @@ test("a falling vehicle that scrapes a wall that holds is turned along it and sl
   assert.equal(counter.rotation,90);assert.equal(car.system.speed,50);
 });
 
+test("an airborne breakthrough stops at the surviving divider without a second impact",async()=>{
+  const {car,counter}=await rig({speed:60});
+  const divider=region("Divider",3.5,4,{kind:"fixedObstacle",wall:"heavy",dp:2},{bottom:0,top:60});
+  Object.assign(divider.source.shapes[0],{x:15,width:20});
+  await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid});
+  const move=await press(car,"move",straight());
+  assert.equal(move.text.match(/head-on with Divider/g)?.length,1);
+  assert.equal(counter.y,725,move.text);
+  assert.equal(divider.source.flags["ballistic-asphalt"].terrain.breaches.length,1);
+});
+
+test("a jumping car that breaks through a high arena wall continues its flight",async()=>{
+  const {car,counter}=await rig({speed:60}),wall=region("High wall",7.5,0.1,{kind:"fixedObstacle",wall:"heavy",dp:2},{bottom:0,top:60});
+  await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid});
+  const move=await press(car,"move",straight());
+  assert.match(move.text,/breaks through/);
+  assert.match(move.text,/continues .* through the opening/);
+  assert.ok(counter.y<760);
+  assert.ok(car.system.speed>0&&car.system.speed<60);
+  assert.equal(wall.source.flags["ballistic-asphalt"].terrain.breaches[0].width,50);
+});
+
 test("a jumping vehicle that hits a wall at its height has the crash resolved and stays in flight",async()=>{
   const {car,counter}=await rig({speed:60}),wall=region("High wall",7.5,0.1,{kind:"fixedObstacle",dp:40},{bottom:0,top:60});
   await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid});
