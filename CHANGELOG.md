@@ -4,6 +4,10 @@
 
 - Fix evening out, which Foundry worlds always refused as unavailable. If the
   GM's page reloads after the maneuver, it is refused for that phase.
+- Fix three faults found in a live world: a player's sheet of a built vehicle
+  stopped partway through drawing, Import Data and a player's copy of a
+  vehicle failed on its funds ledger, and the lock on a built vehicle did not
+  apply to a player's import.
 - New world setting, off by default: concussion from rams (Classic
   pp. 21-22, optional rule). Everyone in a vehicle that collides rolls two
   dice against its speed change, and a low roll stuns them.
@@ -32,6 +36,11 @@
 - In a linked shot, the neural interface's +3 now applies only to the weapon
   it is assigned to. The other linked weapons still share the best targeting
   computer among them.
+- A vehicle's size now counts in every roll to hit it (Classic p. 27). A
+  car is -1 from the front or rear, and a compact or subcompact is -1 more
+  from any side. Size also counts for a shot at a tire, turret or other
+  part, cycles and trikes included. If you typed this in as a modifier
+  before, leave it out now.
 - Illumination launcher (Compendium, 1990, p. 77), for worlds that allow
   it: $500, 100 lb, 1 space, 2 damage points, 5 shells, mounted on top.
   A shell needs no target. It removes the night penalty over the whole
