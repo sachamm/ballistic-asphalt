@@ -24,8 +24,8 @@ The 2036 Catalog Update (1986), printed p. 32, adds suppression to the machine
 gun and rotary machine gun at half the unloaded gun price, with no added mass
 or space. The fitting leaves weapon and ammunition identity intact. A shot
 reports maximum sound and flash distances of one inch and half an inch
-respectively. Players judge individual observers at the table. The fitting
-does not change public combat messages or weapon declarations. We apply the
+respectively. Players judge individual observers at the table. The range note is public.
+Weapon declarations and chat recipients stay the same. We apply the
 usual 10% campaign surcharge when adding a suppressor after construction.
 All three jobs use the campaign accessory installation procedure.
 

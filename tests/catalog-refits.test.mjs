@@ -66,6 +66,22 @@ test("ineligible, hidden and overloaded conversions never charge",async()=>{
   assert.equal(a.system.design.body,"pickup");assert.equal(balance(),5000);
 });
 
+test("draft conversion orders cannot bypass the campaign purchase check",async()=>{
+  const {order,balance}=await setup("turret1",{draft:true,body:"pickup"});
+  for(const job of ["raiseElevation","fitCamper"])await assert.rejects(order(job),/original design/);
+  assert.equal(balance(),5000);
+});
+
+test("cargo beyond the seven enclosed spaces uses available interior space",async()=>{
+  const {a,order}=await setup(null,{body:"pickup"});
+  await a.createEmbeddedDocuments("Item",[{type:"component",name:"Payload",system:{kind:"cargo",location:"cargo",weight:5,spaces:8,cost:0}}]);
+  assert.equal(designFor(a).cargoSpaces,11);
+  await order("fitCamper");
+  const stats=designFor(a);
+  assert.equal(stats.cargoUsed,8);assert.equal(stats.cargoSpaces,7);
+  assert.equal(stats.valid,true);
+});
+
 test("high-angle refit charges the printed installed price once and keeps the same turret",async()=>{
   const {item,order,balance,rows,a}=await setup("turret1");
   const before=designFor(a);
@@ -117,6 +133,16 @@ test("draft suppressors leave feed identity and weight intact, including special
   assert.equal(suppressorPrice(PRESETS.cannon.system),0);
 });
 
+test("paid rotary suppressor uses the campaign fee and cannot be toggled like a draft",async()=>{
+  const {order,balance,a,rows}=await setup("rotary");
+  const before=designFor(a);
+  await order("fitSuppressor",{quoted:1100});
+  assert.equal(balance(),3900);
+  assert.equal(designFor(a).cost-before.cost,1000);
+  assert.equal(rows()[0].job,undefined);
+  await assert.rejects(order("removeSuppressor"),/supported fitting/);
+});
+
 test("paid suppressor survives a publication change and reports both distance limits on fire",async()=>{
   const {a,p,item,order,balance,rows}=await setup("gun");
   allowed=false;await assert.rejects(order("fitSuppressor"),/2036/);allowed=true;
@@ -127,6 +153,7 @@ test("paid suppressor survives a publication change and reports both distance li
   const q=driver("Other"),b=vehicle("Target",q);game.actors.push(q,b);
   token(a,400,800,0);const target=token(b,400,400,0);canvas.scene=scene;
   await command("build",b);await command("start");
+  await assert.rejects(order("fitSuppressor"),/between encounters/);
   const report=await command("attack",a,{itemId:item.id,person:p.id,targetUuid:target.uuid,side:"rear"});
   assert.match(report,/Sound reaches 1″ and flash reaches ½″/);
   assert.equal(item.system.ammunition.value,19);
