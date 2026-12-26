@@ -21,6 +21,11 @@
   whom, the skill points, and the prestige (Classic pp. 38-39, 41-43). The game
   does not use them in play yet; the GM still enters awards by hand.
 
+- A fight now keeps a record of what its awards depend on: who drove and fired,
+  who attacked whom, and whose hit beat each vehicle or downed each person on
+  foot. Hits from mines, dropped fields, clouds and missiles are credited to
+  whoever launched them. Nothing is shown or awarded from it yet.
+
 - Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
   cage", and every buy list shows the book and page after the name. A search
   also finds an entry by the rulebook's own term or short form. Five skills

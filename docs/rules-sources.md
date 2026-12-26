@@ -13568,6 +13568,26 @@ place; otherwise nobody in it gains or loses any.
 
 Tests: `tests/fight-awards.test.mjs`.
 
+**How the facts are kept during a fight** (`module/rules/fight-record.mjs`, `module/services/fight-record.mjs`). The
+encounter carries a record, `fight`, that is worked out again inside each save of the encounter; no command edits it.
+Its `now` part lists the vehicles and people, who has attacked whom, who made each queued hit, the last foe to strike
+each one, and who was put out and by whom. When the encounter ends, the facts of a fight with at least one attack
+between foes go into `fight.reports`, and the next encounter keeps them. The encounter is a world setting without a
+schema, so nothing is migrated; one already running when this version loads is recorded from then on. A dropped field
+carries `by`, who laid it.
+
+11. Sides are the counters' dispositions, once both friendly and hostile counters take part. When they are all alike,
+    everyone is on their own, as in an arena. Sides count from when a counter of the other side joins.
+12. A vehicle can move with a working, supplied power unit, wheels to stand on, and someone aboard awake. It can fire
+    with a loaded, working weapon and someone awake to use it, or a weapon that fires itself. For one that cannot
+    move, weapons that only drop things behind it do not count.
+13. Mines, oil and other fields strike for whoever laid them. A collision is a strike by each on the other. Fire and
+    crashes go to the last foe that struck. A hit on someone aboard is also a strike on their vehicle, since a vehicle
+    whose crew is out can neither move nor fire. A hit the GM drops from the queue strikes nobody.
+14. Someone who gets back into the vehicle has not left it, and one that is working again is no longer beaten.
+
+Tests: `tests/fight-record.test.mjs`.
+
 ## A vehicle and the field it has just laid (Compendium, second edition, 1990, pp. 79 and 85; issue #27)
 
 Found live on #186: a parked car that laid a flame cloud flush behind itself lost 3 on every facing and tire when
