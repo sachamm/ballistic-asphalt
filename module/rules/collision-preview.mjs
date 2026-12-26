@@ -61,7 +61,9 @@ export function facePoints(shape,side,long=false) {
   const [first,second]=pair.map(index=>corners[index]);
   if(whole!=="left"&&whole!=="right"||!long&&!HALF_SIDES[side])return [first,second];
   // The left edge runs front to back and the right edge back to front.
-  const front=whole==="left"?first:second,back=whole==="left"?second:first,mid=middle(first,second);
+  // A truck's side divides where its cab ends (`long` is then its counter layout), any other long side at its middle.
+  const front=whole==="left"?first:second,back=whole==="left"?second:first,share=long?.cab!==undefined?long.cab/long.length:0.5;
+  const mid=share===0.5?middle(first,second):{x:front.x+(back.x-front.x)*share,y:front.y+(back.y-front.y)*share};
   return HALF_SIDES[side]?[mid,back]:[front,mid];
 }
 // Face strokes, in scene pixels. Counters may touch or overlap at any angle, so

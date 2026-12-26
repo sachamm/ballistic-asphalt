@@ -61,29 +61,50 @@ export const facingSurface=facing=>FRONT_OF[facing]??facing;
 export const facingHalf=(surface,half)=>half==="back"&&Object.hasOwn(BACK_OF,surface)?BACK_OF[surface]:surface;
 // A truck's cab back and bed front face each other across the join: what crosses the cab from its back leaves by
 // its front, and what crosses the bed from its front leaves by its back.
+const TRUCK_LABELS=Object.freeze({front:"cab front",left:"cab left",right:"cab right",top:"cab top",underbody:"cab underbody",cabBack:"cab back",
+  bedFront:"bed front",leftBack:"bed left",rightBack:"bed right",topBack:"bed top",underbodyBack:"bed underbody",rear:"bed back"});
 const OPPOSITE=Object.freeze({front:"rear",rear:"front",left:"right",right:"left",top:"underbody",underbody:"top",leftBack:"rightBack",rightBack:"leftBack",topBack:"underbodyBack",underbodyBack:"topBack",cabBack:"front",bedFront:"rear"});
 // The place damage leaves by after crossing the vehicle: the same half on the other side.
 export const oppositeFacing=facing=>OPPOSITE[facing];
+// On a truck the cab and the bed are crossed apart: what enters the cab's front leaves by the cab's back, and what
+// enters the bed's back leaves by the bed's front. Sides, tops and underbodies cross their own section as above.
+const TRUCK_OPPOSITE=Object.freeze({front:"cabBack",cabBack:"front",rear:"bedFront",bedFront:"rear"});
+export const sectionOpposite=(facing,body)=>isTruckBody(body)&&Object.hasOwn(TRUCK_OPPOSITE,facing)?TRUCK_OPPOSITE[facing]:OPPOSITE[facing];
+// A place at one end of its section, as a front or a rear is: a hit there works through what is inside in order.
+export const isEndFacing=facing=>["front","rear","cabBack","bedFront"].includes(facing);
+// What a weapon's firing point needs to know of a body (module/rules/line-of-fire.mjs).
+export const mountLayout=body=>({long:isLongBody(body),truck:isTruckBody(body)});
+// How far ahead of a long counter's middle its back section begins: the middle itself, or a truck's join.
+export const backSectionStart=size=>isTruckLayout(size)?size.length/2-size.cab:0;
+// The place a contact on a long counter's `face` strikes, `forward` of its middle (issue #22). A side is named by
+// the section the contact lies on, the front one when it is exactly between. A bare cab has no bed: behind the
+// join there is only its frame, so a side contact strikes the cab's side and one from behind the cab's back.
+export function contactPlace(face,forward,size) {
+  if(isTruckLayout(size)&&!size.bed)return face==="rear"?"cabBack":face;
+  if(face!=="left"&&face!=="right")return face;
+  return forward<backSectionStart(size)-EPSILON?facingHalf(face,"back"):face;
+}
 // Our name for a place. On a long body the six older places are the front, the back and the front halves.
+// `long` is true for a long body; for a truck it is "truck" or the truck's counter layout, and the place is named
+// for the cab or the bed.
 export function facingLabel(facing,long=false) {
+  if((long==="truck"||long?.cab!==undefined)&&Object.hasOwn(TRUCK_LABELS,facing))return TRUCK_LABELS[facing];
   if(facing==="rear")return long?"back":"rear";
   if(!long||facing==="front")return facing;
   return `${isBackHalf(facing)?"back":"front"} ${facingSurface(facing)}`;
 }
 // Our name for a place on a body: a truck's are named for its cab and its bed.
-const TRUCK_LABELS=Object.freeze({front:"cab front",left:"cab left",right:"cab right",top:"cab top",underbody:"cab underbody",cabBack:"cab back",
-  bedFront:"bed front",leftBack:"bed left",rightBack:"bed right",topBack:"bed top",underbodyBack:"bed underbody",rear:"bed back"});
-export const placeLabel=(facing,body)=>isTruckBody(body)&&Object.hasOwn(TRUCK_LABELS,facing)?TRUCK_LABELS[facing]:facingLabel(facing,isLongBody(body));
+export const placeLabel=(facing,body)=>facingLabel(facing,isTruckBody(body)?"truck":isLongBody(body));
 
 // The places on a long counter's edge whose arc holds a point (p. 64). `forward` and `right` are the point's offsets
 // from the counter's centre along and across it, in the units of `length` and `width`.
 const ARC_PLACES=Object.freeze(["front","rear","left","leftBack","right","rightBack"]);
 // A truck's counter has two more: the cab's back and the bed's front, which face each other.
+const EPSILON=1e-9;
 const TRUCK_ARC_PLACES=Object.freeze([...ARC_PLACES,...TRUCK_EXTRA_FACINGS]);
 const isTruckLayout=size=>size?.cab!==undefined;
 const arcPlaces=size=>isTruckLayout(size)?TRUCK_ARC_PLACES:ARC_PLACES;
 const cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
-const EPSILON=1e-9;
 // Whether the point lies in the wedge from `apex` between the rays through `first` and `second`.
 function inWedge(apex,first,second,point) {
   const a=[first[0]-apex[0],first[1]-apex[1]],b=[second[0]-apex[0],second[1]-apex[1]],p=[point[0]-apex[0],point[1]-apex[1]],turn=Math.sign(cross(a,b));

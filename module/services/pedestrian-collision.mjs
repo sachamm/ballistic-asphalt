@@ -7,7 +7,7 @@ import {firstMeeting} from "../rules/fall-contact.mjs";
 import {counterCorners,overlaps} from "../rules/geometry.mjs";
 import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
 import {assertContactCapacity,findContact,markContactApplied,recordContact,longCollisionPlace,LONG_SIDE_BACKS} from "../rules/collision-contact.mjs";
-import {isLongBody,facingSurface,facingLabel} from "../rules/armor-locations.mjs";
+import {counterLayout,isLongBody,facingSurface,placeLabel} from "../rules/armor-locations.mjs";
 import {pedestrianCollision,pedestrianImpact,pedestrianImpactType,PEDESTRIAN_HAZARD} from "../rules/pedestrian-collision.mjs";
 import {climbRecord,climbText} from "../rules/climbing.mjs";
 import {heightsTouch} from "./climb-height.mjs";
@@ -70,7 +70,7 @@ export function planPedestrianHit(actor,token,person,state,{pose,heading,speed,t
   assertContactCapacity(state.collisionContacts,actor.uuid,person.actor.uuid);
   // On a long vehicle the person's place along the side names its half (Compendium 1990 p. 63; issue #22).
   const long=isLongBody(actor.system.design.body);
-  const face=side===null?(long?longCollisionPlace(impact.face,shape,box.pose):impact.face):choice(side,long?[...FACINGS,...LONG_SIDE_BACKS]:FACINGS,"First collision facing"),kind=type??(facingSurface(face) in {front:1,right:1,rear:1,left:1}?pedestrianImpactType(shape,facingSurface(face),heading):impact.type);
+  const face=side===null?(long?longCollisionPlace(impact.face,shape,box.pose,counterLayout(actor.system.design.body,shape.length,shape.width,actor.system.design.bed)):impact.face):choice(side,long?[...FACINGS,...LONG_SIDE_BACKS]:FACINGS,"First collision facing"),kind=type??(facingSurface(face) in {front:1,right:1,rear:1,left:1}?pedestrianImpactType(shape,facingSurface(face),heading):impact.type);
   const items=actor.items.contents,mass=collisionMass(actor.system,()=>designFor(actor).weight),blade=bladeKind(actor);
   // A passing strike already made this phase used the blades on this person.
   const passed=(state.cycleBladePasses??[]).includes(bladePassKey(state,actor,person.actor));
@@ -78,7 +78,7 @@ export function planPedestrianHit(actor,token,person,state,{pose,heading,speed,t
     brushcutter:face==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"brushcutter")};
   const base=pedestrianCollision(input);
   if(!base.speed)throw new Error("A stationary vehicle does not hit anyone; there is no collision speed.");
-  return {face,faceName:facingLabel(face,long),input,base,bladeName:blade.blades,spikes:Boolean(bumperSpikesAtContact(items,face)),formula:ramFormula(base.dice)};
+  return {face,faceName:placeLabel(face,actor.system.design.body),input,base,bladeName:blade.blades,spikes:Boolean(bumperSpikesAtContact(items,face)),formula:ramFormula(base.dice)};
 }
 
 const fraction=value=>value===1/3?"1/3":value===2/3?"2/3":String(value);
