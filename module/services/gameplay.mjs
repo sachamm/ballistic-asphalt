@@ -908,10 +908,11 @@ async function burnOnFoot(actor,token,path,state) {
     // A list, not a map keyed by uuid: Foundry replaces a list whole, and would split a dotted key.
     const burned=zone.data.footBurns??[],prior=burned.find(entry=>entry.uuid===actor.uuid);
     const reach=0.25-1e-8,crossed=zoneContact(path,reach,reach,zone),inside=zoneContact([shape.pose],reach,reach,zone),due=crossed&&footBurnDue(prior,stamp);
-    if(due?inside:prior&&!inside)await zone.drawing.setFlag(ID,"hazard",{...zone.data,footBurns:[...burned.filter(entry=>entry!==prior),...(inside?[{uuid:actor.uuid,stamp}]:[])]});
+    if(inside?due:prior)await zone.drawing.setFlag(ID,"hazard",{...zone.data,footBurns:[...burned.filter(entry=>entry!==prior),...(inside?[{uuid:actor.uuid,stamp}]:[])]});
     if(!due)continue;
     const damage=await roll(FLAME_CLOUD_DAMAGE);
     reports.push(`${actor.name}, flame cloud: ${rollReport(FLAME_CLOUD_DAMAGE,damage)}`,await injurePerson(actor,Math.max(0,damage.total),state,{flamethrower:true,cause:"a flame cloud"}));
+    if(!(actor.system.health?.value>0))break;
   }
   return reports;
 }
