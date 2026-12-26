@@ -10303,7 +10303,8 @@ A discharger is a single charge fixed to the outside of one facing: 5 lb, no spa
 
 **Not built.**
 - The flame cloud discharger waits for flame clouds (step 7).
-- The flechette charge and the point-defense charge are grenades with their own burst rules and are not entered.
+- The flechette charge and the point-defense charge are grenades with their own burst rules and were not entered
+  here; both came later (the dart-burst and close-defense dischargers below).
 - Dischargers on a sidecar are refused. Corner mounts wait for corner mounts in general.
 - Larger vehicles than the system has now would hold more on their longer facings by the same rule.
 
@@ -11375,9 +11376,8 @@ within 2 inches, nothing else. The same cover applies: a vehicle or wall between
 - Its record keeps the kind of the smoke discharger with `burstCharge` set; nothing reads that kind when it fires.
 
 **Not built.**
-- The point-defense charge (p. 85): 1d in a 1 inch burst, half to tires and vehicle parts, the firing vehicle's
-  armor included. The page does not say what the burst does to other vehicles' armor or how the halves round, and
-  no burst here damages vehicle parts by halves. Left for Sacha's reading.
+- The point-defense charge (p. 85) was left for Sacha's reading. It came later as the close-defense discharger;
+  see its section below.
 
 Tests: `tests/dart-discharger.test.mjs`.
 
@@ -12644,10 +12644,48 @@ angle corrected, D1 for each 15 degrees, so D6 for a full 90.
 Pure rules: `module/rules/special-movement.mjs` (`turnIntoSkid`), planned by `module/rules/move-plan.mjs`. Tests:
 `tests/crash-endings.test.mjs`.
 
-## Point-defense charge: rounding (issue #27)
+## Close-defense discharger (Compendium, second edition, 1990, p. 85; issue #27)
 
-Sacha's ruling, December 25, 2026: where the point-defense charge halves a number, the half rounds up. How it
-treats armor is not yet answered, so the charge is not built.
+Read from the page image. Hidden in a world until its GM allows the publication. Name ours; the page calls it a
+point-defense charge.
+
+| Key | Our name | Price | Weight | Space | Page |
+| --- | --- | --- | --- | --- | --- |
+| `closeDefenseDischarger` | Close-defense discharger | $100 | 5 lb | none | 85 |
+
+**Sacha's rulings, December 25, 2026.** Where the charge halves a number, the half rounds up. Armor takes the
+whole die; only tires and vehicle parts take half.
+
+**The rule.** It is a discharger like the others: one shot, fixed to one facing, counted against that facing's
+limit, knocked off when the facing is hit. Fired, it lays no field. Its charge bursts where the dart-burst
+discharger's does and at the same time, the end of the phase it is fired in (`burstCharge: "closeDefense"`;
+`BURST_CHARGES` in `module/rules/dischargers.mjs`). One die is rolled for the burst
+(`closeDefense` in `module/rules/grenade-payloads.mjs`; `blast` in `module/services/grenades.mjs`):
+
+- Each person on foot within 1 inch takes the die.
+- Each vehicle within 1 inch takes the die on the armor of the side facing the burst. Half of what gets past
+  that armor goes on to the parts inside (`partScale` on the hit; `vehicleHitPlan` in
+  `module/services/gameplay.mjs`).
+- Each tire within 1 inch takes half the die.
+- The vehicle that fired it takes the die on the armor of the facing the charge was on. Its own tires are left
+  out, unless the charge was on the underbody; then each of its tires within 1 inch takes half.
+- A vehicle or wall between the burst and a target shields it, as for a grenade.
+
+**How it is stored.** The charge is a blast payload of its own that no hand grenade or launcher round can carry
+(`chargeOnly`; `HAND_GRENADE_BLASTS`). Nothing saved changes: vehicles, grenades and charges already in a world
+are read as before.
+
+**Readings, for Sacha to confirm.**
+1. What gets past the armor is halved once, before anything inside is struck, so a crew member reached through
+   the armor takes from the halved amount too. What is left after the parts goes on to the far armor as it is.
+2. A cycle within 1 inch is struck as a vehicle. Its exposed rider is not also struck as a person on foot; the
+   page names riders only for the dart charge.
+3. A charge on the top strikes the top armor and no tire.
+4. A fixed obstacle with DP or a building wall within 1 inch takes the die, as from a fragmentation grenade.
+5. Metal armor loses a point on a die of 5 or 6, as from any other burst.
+6. The burst point and the timing are the dart-burst discharger's (see its decisions above).
+
+Tests: `tests/close-defense-discharger.test.mjs`.
 
 ## Spike plates (Compendium, second edition, 1990, p. 80; issue #27)
 
