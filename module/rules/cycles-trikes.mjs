@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {choice, finite, nonnegative} from "./validation.mjs";
 import {inArc} from "./geometry.mjs";
@@ -95,15 +96,19 @@ export function sidecarConstruction({
         weight += (15 + grenadeRoundsWeight(feedRounds, rounds)) * count;
         cost += (50 + grenadeRoundsCost(feedRounds, rounds)) * count;
       } else {
-        weight += (15 + rounds * nonnegative(data.ammoWeight ?? 0, "Ammunition weight")) * count;
-        cost += (50 + rounds * nonnegative(data.ammoCost ?? 0, "Ammunition cost")) * count;
+        nonnegative(data.ammoWeight ?? 0, "Ammunition weight"); nonnegative(data.ammoCost ?? 0, "Ammunition cost");
+        const load = roundsPrice(data, magazine.rounds, rounds), selector = magazine.roundSelector ? ROUND_SELECTOR : {cost: 0, weight: 0};
+        weight += (15 + load.weight + selector.weight) * count;
+        cost += (50 + load.cost + selector.cost) * count;
       }
       usedSpaces += count;
     }
     if (data.magazineSwitch) cost += 250 * count;
     const primaryRounds = launcher ? (launcherFeeds?.find(feed => feed.id === "")?.rounds ?? []) : null;
-    const primaryAmmoWeight = launcher ? grenadeRoundsWeight(primaryRounds, ammo) : ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight");
-    const primaryAmmoCost = launcher ? grenadeRoundsCost(primaryRounds, ammo) : ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost");
+    nonnegative(data.ammoWeight ?? 0, "Ammunition weight"); nonnegative(data.ammoCost ?? 0, "Ammunition cost");
+    const primaryLoad = launcher ? null : roundsPrice(data, data.rounds, ammo), primarySelector = data.roundSelector ? ROUND_SELECTOR : {cost: 0, weight: 0};
+    const primaryAmmoWeight = (launcher ? grenadeRoundsWeight(primaryRounds, ammo) : primaryLoad.weight) + primarySelector.weight;
+    const primaryAmmoCost = (launcher ? grenadeRoundsCost(primaryRounds, ammo) : primaryLoad.cost) + primarySelector.cost;
     weight += (nonnegative(data.weight ?? 0, "Sidecar item weight") + primaryAmmoWeight) * count;
     cost += (nonnegative(data.cost ?? 0, "Sidecar item cost") + primaryAmmoCost) * count;
     usedSpaces += nonnegative(data.spaces ?? 0, "Sidecar item space") * count;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import {metalFactors,metalFinish,sectionMetalFinish} from "./metal-finish.mjs";
 import {AERO_KINDS,CYCLE_AERO_REFUSAL,weaponType} from "./equipment.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
@@ -111,14 +112,20 @@ function weaponFeedsProfile(data) {
       ammunitionCost+=grenadeRoundsCost(feedRounds,rounds);
       weight+=15+grenadeRoundsWeight(feedRounds,rounds);
     } else {
-      ammunitionCost+=rounds*finite(data.ammoCost??0,"Ammunition price",{min:0});
-      weight+=15+rounds*nonnegative(data.ammoWeight??0,"Ammunition weight");
+      finite(data.ammoCost??0,"Ammunition price",{min:0});nonnegative(data.ammoWeight??0,"Ammunition weight");
+      const load=roundsPrice(data,magazine.rounds,rounds);
+      ammunitionCost+=load.cost;
+      weight+=15+load.weight+(magazine.roundSelector?ROUND_SELECTOR.weight:0);
+      if(magazine.roundSelector)hardwareCost+=ROUND_SELECTOR.cost;
     }
   }
   if(data.magazineSwitch)hardwareCost+=250;
   const primaryRounds=launcher?(launcherFeeds.find(feed=>feed.id==="")?.rounds??[]):null;
-  ammunitionCost+=launcher?grenadeRoundsCost(primaryRounds,ammo):ammo*finite(data.ammoCost??0,"Ammunition price",{min:0});
-  weight+=launcher?grenadeRoundsWeight(primaryRounds,ammo):ammo*nonnegative(data.ammoWeight??0,"Ammunition weight");
+  finite(data.ammoCost??0,"Ammunition price",{min:0});nonnegative(data.ammoWeight??0,"Ammunition weight");
+  const primaryLoad=launcher?null:roundsPrice(data,data.rounds,ammo);
+  ammunitionCost+=launcher?grenadeRoundsCost(primaryRounds,ammo):primaryLoad.cost;
+  weight+=(launcher?grenadeRoundsWeight(primaryRounds,ammo):primaryLoad.weight)+(data.roundSelector?ROUND_SELECTOR.weight:0);
+  if(data.roundSelector)hardwareCost+=ROUND_SELECTOR.cost;
   return {hardwareCost:roundCurrency(hardwareCost),ammunitionCost:roundCurrency(ammunitionCost),weight:roundCurrency(weight)};
 }
 
