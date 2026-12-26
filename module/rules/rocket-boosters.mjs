@@ -57,12 +57,12 @@ export function frameRisk(chassis,mph) {
 }
 
 // At steep pitch the axes exchange roles. Positive pitch puts the nose up.
-export function impulse({weight,burn,mount,pitch=0,ground=false,uneven=false}) {
+export function impulse({weight,burn,mount,pitch=0,ground=false,uneven=false,continuing=false}) {
   finite(weight,"Vehicle weight",{min:1});
   finite(burn,"Burn",{min:1});
   choice(mount,boosterMounts,"booster facing");
   const mph=1000*burn/weight;
-  if(mph<10&&!uneven)throw new Error("The selected burn must deliver at least 10 mph.");
+  if(mph<10&&!continuing&&!uneven)throw new Error("The selected burn must deliver at least 10 mph.");
   const angle=((pitch%360)+540)%360-180,steep=Math.abs(angle)>45;
   const jet=["top","underbody"].includes(mount);
   const sign=["rear","underbody"].includes(mount)?1:-1;

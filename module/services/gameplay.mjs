@@ -79,7 +79,7 @@ import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
 import {attachedWebIds,beamContacts,cycleSideBeam,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact,screenedHits,hasWebResponse} from "../rules/laser-web.mjs";
 import {antiTheft,checkAlarm} from "../rules/anti-theft.mjs";
 import {bumperShots,bumperTrigger,checkBumper} from "../rules/bumper-trigger.mjs";
-import {volatileBooster} from "../rules/rocket-boosters.mjs";
+import {booster,volatileBooster} from "../rules/rocket-boosters.mjs";
 import {configureRocket,fireRockets,continueRockets,exhaustRockets,checkRocketLanding} from "./rocket-boosters.mjs";
 import {connectBumper,switchBumper} from "./bumper-trigger.mjs";
 import {configureAntiTheft,switchAntiTheft,triggerAntiTheft} from "./anti-theft.mjs";
@@ -2355,7 +2355,7 @@ function hitInputs(actor,hit,state) {
   const surface=facingSurface(side);
   // A discharger is outside the armor (Compendium 1990 p. 85): it is never a component a penetrating hit reaches.
   // A weapon in a pod is outside the armor too (p. 83): it is reached through its pod, never from inside.
-  const weapons=mount=>installed.filter(item=>item.type==="weapon"&&weaponOnFace(item.system.mount,mount,data.design.body)&&!isDischarger(item.system)&&!item.system.pintle&&!podded(item)).map(component);
+  const weapons=mount=>installed.filter(item=>(item.type==="weapon"||booster(item))&&weaponOnFace(item.system.mount,mount,data.design.body)&&!isDischarger(item.system)&&!item.system.pintle&&!podded(item)).map(component);
   // Enemy fire on a side that carries a pod may strike the pod first: its armor, then its weapons, then the side.
   // A collision on that side, and a shot aimed at the pod that hits, always strike it: no die. A roll has already torn
   // off the pods on the side that lands.
@@ -2394,10 +2394,18 @@ function hitInputs(actor,hit,state) {
   const bypassed=[side,opposite].filter(f=>shellArmorExposed(data.design.body,data.doors,f)||cargoSideOpen(installed,data.design.body,f,state)||(f==="underbody"&&heliBombBayOpen(data))||(f===side&&!hit.turret&&facingSurface(f)==="top"&&topArmorLostToEjection(installed)));
   const face=f=>bypassed.includes(f)?{plastic:0,metal:0,metalMax:0}:{plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax};
   const turret=reached.flatMap(weapons);
+  // Top and underbody hits normally see just the turret above the interior.
+  // Body jets belong to their own facing and never join a direct turret hit.
+  const facingLayer=face=>{
+    const surface=facingSurface(face);
+    if(surface!=="top"&&surface!=="underbody")return weapons(face);
+    const jets=installed.filter(item=>booster(item)&&!podded(item)&&item.system.mount===face).map(component);
+    return surface==="top"?[...turret,...jets]:jets;
+  };
   // Weapons on an open bed sit inside its armored box: an ordinary open-bed hit reaches exposed cargo, never the box's weapons.
   const boxShielded=bedHit&&data.design.bed==="open"&&Boolean(data.design.bedBox);
   return {side,...(cargoOpen?{cargoOpen}:{}),...(sunroof?{sunroof}:{}),open:sunroof||!cargoOpen&&hit.amount>0&&!isFunnyCar(data.design.body)&&Boolean(data.doors?.[side])&&!hit.collision,...(bypassed.length?{bypassed}:{}),armorType:data.design.armorType,tireFireproof:hit.tire==null?allTires(data.design,"tireFireproof"):Boolean(wheelSpec(data.design,hit.tire).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
-    near:boxShielded?[]:surface==="top"?turret:surface==="underbody"?[]:weapons(side),center:side==="rear"||side==="cabBack"?[...internals].reverse():internals,...(truck?{opposite}:{}),far:boxShielded?[]:surface==="underbody"?turret:surface==="top"?[]:weapons(opposite),turret,
+    near:boxShielded?[]:facingLayer(side),center:side==="rear"||side==="cabBack"?[...internals].reverse():internals,...(truck?{opposite}:{}),far:boxShielded?[]:facingLayer(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:false,items,gear,turn:state.turn,...(pod?{pod}:{}),...(cupola?{cupola}:{})};
 }
 // The damage those inputs and rolls (door die, layer and location picks, personal interception dice) give.
@@ -3326,7 +3334,7 @@ function raceCounters(sceneId) {
   return list;
 }
 const rocketDeps={weight:actor=>designFor(actor).weight,roll,replace,
-  control:(actor,difficulty,state)=>applyControl(actor,difficulty,2,state,headingOfTravel(actor,actor.system.turnState.heading))};
+  control:(actor,difficulty,state)=>applyControl(actor,difficulty,2,state,headingOfTravel(actor,actor.system.turnState.heading),{aloft:offGround(actor.system.turnState)})};
 
 async function advancePhase(user,payload) {
   requireGM(user);
