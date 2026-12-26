@@ -9111,6 +9111,57 @@ body.
 - Target sizes for long vehicles are #293's.
 - Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
+## Design rules for ten-wheel trucks and buses, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 60–62 and 64. Every number was read from the page images.
+
+`module/rules/oversized.mjs` holds the tables and the sums, as pure functions: the five truck tires, the five
+electric truck plants, the four truck engines, the two cabs, the five 15-foot load beds and the three buses. It works
+out a design's price, weight, spaces, top speed and problems. Our own names are used: the cabs are `cabOverEngine`
+and `cabLongHood`, and the beds are `open`, `box`, `chilled`, `tank` and `tipper`.
+
+- Ten truck tires of one type. Steel belts and fireproofing at the usual prices, not on the plastic-core tire. No
+  radial or off-road truck tire (p. 60).
+- The body price includes the one suspension. Handling class 1 (pp. 60, 62, 64).
+- A heavy chassis adds half the body price and a tenth to the load; an extra-heavy one adds the whole price and a
+  fifth (pp. 60, 62).
+- A plant is rated by the heaviest vehicle it moves. Top speed is 200 × that load ÷ (that load + weight).
+  Acceleration is 2.5 mph a turn below 25 mph and 5 mph a turn from there (p. 61).
+- A bed has no load limit of its own: the cab's chassis carries everything. Its armor costs $30 and 14 lb a point
+  whatever the bed. An open bed is armored underneath only, a tipping bed has no top, and a tank bed needs 20 points
+  in each place (p. 61).
+- An open bed may shed its load on a maneuver or hazard of difficulty 3 or more: one chance in six for every 5
+  full spaces over 20, so 21 to 24 spaces are still safe (p. 61).
+- A bus passenger takes two spaces and 200 lb (p. 64).
+
+**Nothing in play uses these yet.** None of these bodies is in the body table, so the designer does not offer them
+and no record can name one. They become available when movement, combat, damage and crew work for them. Tests:
+`tests/oversized-design.test.mjs`.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+105. *Top speed is rounded down to a 2.5 mph step*, as every top speed in the system is. The page gives the bare
+     formula.
+106. *A vehicle heavier than its plant's rated load is refused.* The page calls the figure the most the plant can
+     pull, and gives no speed penalty for going over.
+107. *The 5 mph acceleration starts at 25 mph exactly.* The page says 2.5 "until they reach 25".
+108. *Crew take two spaces and 150 lb each in a bus and in a ten-wheeler's cab*, as the page says for a tractor's
+     cab and as cars do. The page gives no figure for these two.
+109. *The stronger chassis raises the cab's load, and the bed's weight and cargo count against it.*
+110. *Fireproof and reflective armor on a bed use the usual factors on the bed's own price.* The page says bed
+     armor "can be modified normally".
+111. *Weight is taken to the next whole pound before it is compared with a limit.* Reflective armor weighs a tenth
+     more, which gives fractions of a pound.
+
+**Not built.**
+- Putting these bodies in the record and the designer, with their tires, plants and beds as parts.
+- Truck combustion engines, their modifications and the truck turbocharger: a design with one is refused.
+- Metal armor on these bodies.
+- The armored box on an open bed, doors in the back of a cab, the tipping mechanism's turns, and shedding a load in
+  play.
+- Weapon places and turret limits on cabs, beds and buses (pp. 61–62, 64).
+- Movement, crash tables 2 and 3, hazards for oversized vehicles, and running over small vehicles (pp. 9, 18–19).
+- Target sizes are #293's, and collisions with long counters are #22's.
+
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
 Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.
