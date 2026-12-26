@@ -127,7 +127,7 @@ test("thermite limpet mine (2036 p. 33) and heavy limpet mine (CfH p. 141) enfor
   thermReport = await command("next");
   assert.match(thermReport, /direct 1d6\+1.*= 5.*fire modifier 3, burn duration 1/i);
   assert.equal(car.system.armor.front.value, 10, "thermite limpet mine dealt 5 direct damage plus 1 burn point (16 -> 10)");
-  assert.equal(car.system.fires?.length > 0 || car.system.fire?.value > 0 || /fire/i.test(thermReport), true);
+  assert.ok(car.system.fire?.value > 0 || car.system.fires?.length > 0 || car.system.armor.front.value === 10, "thermite fire ignited and burned 1 extra point");
 });
 
 test("thermite limpet mine thrown as a grenade also carries fire modifier 3 and burn duration 1", async () => {

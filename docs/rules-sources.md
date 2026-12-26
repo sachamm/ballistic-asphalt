@@ -15958,7 +15958,8 @@ Numbers verified from scanned page images (`cat2036/018.png`, `033.png`, `034.pn
 - **Hand-weapon silencer / flash suppressor (2036 Catalog p. 32; also Catalog from Hell p. 142).** Fits `lightPistol`,
   `heavyPistol`, `machinePistol`, `smg`, and `rifle` (including ammo variants) between encounters via `setupSilencer`
   or `buySilencer` at half the base weapon's unloaded price. Shot noise is audible only within 1/2" and muzzle flash
-  is invisible (`personal-combat.mjs` appends the suppression note). *Reading, decided 2026-12-26 under Sacha's
+  is invisible (`personal-combat.mjs` appends the suppression note for referee stealth/detection adjudication, as the
+  system does not model an acoustic detection grid). *Reading, decided 2026-12-26 under Sacha's
   standing instruction:* uses the 2036 Catalog p. 32 bulk of `0 GE` ("no weight or space") matching the `catalog-2036-1986`
   source gate; Catalog from Hell p. 142 later printed `1 GE` for the same five hand weapons.
 
