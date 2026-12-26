@@ -152,9 +152,13 @@ test("the synthetic contexts are plain data with unique ids and no saved or real
     const context=build(),text=JSON.stringify(context);
     assert.deepEqual(JSON.parse(text),context,`${label} is plain JSON`);
     const ids=[...text.matchAll(/"(?:\w*[Ii]d|id)":"(fx-[^"]+)"/g)].map(match=>match[1]);
-    assert.ok(ids.length>5);assert.equal(new Set(ids).size,ids.length,`${label}: ids are unique`);
+    if(label==="fake weapon fitting") {
+      assert.ok(context.fakePorts.length>1&&!context.combatActor);
+      assert.equal(context.groups[0].fields[0].name,"system.mount");
+    } else assert.ok(context.combatActor&&ids.length>5);
+    assert.equal(new Set(ids).size,ids.length,`${label}: ids are unique`);
     for(const value of ids)assert.match(value,/^fx-[a-z0-9-]+$/,`${label}: ${value} is a valid id with no space`);
-    assert.ok(context.combatActor&&context.name.startsWith("Synthetic"));
+    assert.ok(context.name.startsWith("Synthetic"));
   }
   assert.equal(FIXTURES["vehicle in an encounter (observer, read-only)"]().editable,false);
   assert.equal(FIXTURES["vehicle between encounters (GM)"]().phaseStatus,null);

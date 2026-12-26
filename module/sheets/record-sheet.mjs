@@ -10,7 +10,7 @@ import {gasEngineOf} from "../rules/gasoline.mjs";
 import {plantPrice} from "../rules/construction.mjs";
 import {METAL_FINISHES} from "../rules/metal-finish.mjs";
 import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
-import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, openCoverHere, pedestrianTerrainHere, liveGrenadeChoices, vehicleWaterNames, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
+import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, openCoverHere, pedestrianTerrainHere, liveGrenadeChoices, vehicleWaterNames, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview, tokenPose } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {stopDetails} from "../services/hit-store.mjs";
 import {mayAddEquipment,mayRemoveEquipment} from "../services/wheelguards.mjs";
@@ -141,8 +141,8 @@ import {edgeCornerSummary,edgeWheelsSummary,edgeLandingSummary,cycleFallMarkOffe
 import {jumpAngleValue} from "./jump-angle.mjs";
 import {catalogJumpsOn} from "../services/catalog-jumps.mjs";
 import {isCatalogFlight} from "../rules/catalog-airborne.mjs";
-import {weaponDeclaration,knownWeapons} from "../rules/weapon-declaration.mjs";
-import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "./weapon-concealment.mjs";
+import {weaponDeclaration,knownWeapons,PORT_CLASSES,DECLARATION_CLASSES} from "../rules/weapon-declaration.mjs";
+import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed,seesDecoys} from "./weapon-concealment.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {repairableArmorTargets} from "../rules/armor-repair.mjs";
 import {bindDesignTotals,bindEquipmentKeys,designStatus,goToDesignCause} from "./design-totals.mjs";
@@ -1494,6 +1494,21 @@ function recordSheet(Base) {
       this._phaseStatusSignature=phaseStatusSignature(view);
       return view;
     }
+    _declaredPorts() {
+      const items=this.document.items.contents;
+      const revealDecoys=items.some(item=>item.system.kind==="fakeWeapon")&&
+        (equipmentInspector(this.document,game.user)||seesDecoys(this.document,this._sceneTargetState(),tokenPose));
+      return weaponDeclaration(items,{revealDecoys});
+    }
+
+    _refreshDeclaredPorts() {
+      const list=this.element?.querySelector("[data-declared-ports]");
+      if(!list||!this.document.items?.contents?.some(item=>item.system.kind==="fakeWeapon"))return;
+      const lines=this._declaredPorts().map(port=>port.text);
+      if(lines.length===list.children.length&&lines.every((line,i)=>list.children[i].textContent===line))return;
+      list.replaceChildren(...lines.map(text=>{const li=list.ownerDocument.createElement("li");li.textContent=text;return li;}));
+    }
+
     _refreshPhaseStatus() {
       const panel=this.element?.querySelector("[data-phase-status]");if(!panel)return;
       const before=this._phaseStatusSignature,view=this._phaseStatusView();
@@ -1508,9 +1523,9 @@ function recordSheet(Base) {
     _bindPhaseStatus() {
       if(this._phaseStatusHooks||this.document?.documentName!=="Actor"||!["vehicle","driver"].includes(this.document.type))return;
       const refresh=()=>{
-        if(this._closing||!this.rendered||this._phaseStatusQueued||!encounter()?.active)return;
+        if(this._closing||!this.rendered||this._phaseStatusQueued)return;
         this._phaseStatusQueued=true;
-        queueMicrotask(()=>{this._phaseStatusQueued=false;if(!this._closing&&this.rendered)this._refreshPhaseStatus();});
+        queueMicrotask(()=>{this._phaseStatusQueued=false;if(!this._closing&&this.rendered){this._refreshDeclaredPorts();if(encounter()?.active)this._refreshPhaseStatus();}});
       };
       // A participant, or whoever has a participating vehicle's controls: a driver knocked out loses the choice at equal
       // speeds, and a seated driver is not a participant.
@@ -2016,7 +2031,8 @@ function recordSheet(Base) {
         remoteMineFields:vehicle&&state.active?remoteMineFields(document,state):[],
         searchlights:vehicle?installedLights(document).map((item,index)=>({id:item.id,number:index+1,name:item.name,condition:`${item.system.durability.value} / ${item.system.durability.max} DP`,last:searchlightStatus(item.system.searchlightState,{active:state.active,turn:`${state.id}:${state.turn}`})})):[],
         knownWeapons:vehicle?knownWeapons(document.items.contents,state):[],
-        weaponDeclaration:vehicle?weaponDeclaration(document.items.map(item=>({type:item.type,system:item.system}))):[],
+        weaponDeclaration:vehicle?this._declaredPorts():[],
+        fakePorts:document.type==="component"&&document.system.kind==="fakeWeapon"?PORT_CLASSES.map(value=>({value,label:DECLARATION_CLASSES[value],selected:value===document.system.portClass})):[],
         popupTurrets:vehicle?document.items.filter(item=>item.system.kind==="turret"&&item.system.popUp&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,raised:item.system.turretRaised,pending:Boolean(item.system.turretOperation?.encounter)})):[],
         guardActuators:vehicle?document.items.filter(item=>item.system.kind==="guardActuator"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,configured:item.system.guardMembers?.length===2,pending:Boolean(item.system.guardOperation?.encounter),raised:item.system.guardMembers?.length===2&&item.system.guardMembers.every(id=>document.items.get(id)?.system.guardRaised===true),members:document.items.filter(guard=>guard.system.kind==="wheelguard"&&guard.system.location!=="cargo").map(guard=>({value:guard.id,label:`${guard.name} · ${guard.system.guardCorner||"unassigned"}`,checked:(item.system.guardMembers??[]).includes(guard.id)}))})):[],
         crewMechanismHelp:vehicle?crewMechanismHelp({sheetId:this.id,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state}):{},

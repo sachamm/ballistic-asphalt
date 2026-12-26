@@ -47,6 +47,21 @@ test("weapons of one class at one location are counted together",()=>{
 });
 
 // Page 55: the multi-fire rocket pod is declared as a single rocket.
+test("a fake port imitates each class, including on a raised turret, and never shows from cargo",()=>{
+  for(const [portClass,label] of Object.entries(DECLARATION_CLASSES)) {
+    if(portClass==="unclassified")continue;
+    const fake=component("fakeWeapon",{portClass,mount:"turret"});
+    const turret=component("popup2",{turretRaised:false});
+    assert.deepEqual(texts([fake,turret]),[]);
+    turret.system.turretRaised=true;
+    assert.deepEqual(texts([fake,turret]),[`${label.toLowerCase()}, turret`]);
+    fake.system.location="cargo";
+    assert.deepEqual(texts([fake,turret]),[]);
+    fake.system.location="equipment";fake.system.durability.value=0;
+    assert.deepEqual(texts([fake,turret]),[]);
+  }
+});
+
 test("a multi-fire rocket pod is declared as one rocket",()=>{
   assert.deepEqual(texts([weapon("rocketPod")]),["rocket, front"]);
   assert.deepEqual(texts([weapon("rocketPod"),weapon("rocket")]),["2 × rocket, front"]);

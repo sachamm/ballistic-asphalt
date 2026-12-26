@@ -861,7 +861,7 @@ function sceneDocs(actor,payload) {
   const uuid=payload.tokenUuid||singleCounter(actor),lookup=foundry.utils.fromUuidSync;
   return {source:uuid?lookup(uuid):actor.getActiveTokens(false,true)[0],target:payload.targetType!=="ground"&&payload.targetUuid?lookup(payload.targetUuid):null};
 }
-function tokenPose(token,source=readTokenGeometry(token)) {
+export function tokenPose(token,source=readTokenGeometry(token)) {
   // Foundry can interpolate live Token properties during animation. Rules use
   // persisted document geometry, independent of the client's display frame.
   const scale = source.gridSize * 15 / source.gridDistance;

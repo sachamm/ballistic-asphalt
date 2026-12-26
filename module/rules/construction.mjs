@@ -610,6 +610,15 @@ export function construction({ bed = "", cabDoors = false, body = "midsize", cha
   // A solar panel goes on any vehicle that can carry a turret (Compendium 1990 p. 91).
   errors.push(...panelErrors(items,{turret:turretCapacity>0}));
   const turrets=items.filter(item=>(item.system??item).kind==="turret"&&(item.system??item).location!=="cargo");
+  for(const item of items) {
+    const data=item.system??item;
+    if(data.kind!=="fakeWeapon"||data.location==="cargo")continue;
+    const mount=data.mount??"front";
+    if(!data.portClass)errors.push("Choose a port class for the fake weapon.");
+    if(isTurretMount(mount)) {
+      if(!turrets.some(turret=>turretPlace(turret)===mount&&Boolean((turret.system??turret).onSidecar)===Boolean(data.onSidecar)))errors.push("A fake weapon on a turret needs that turret installed.");
+    } else if(!FACINGS.includes(mount)||cycle&&!data.onSidecar&&!["front","rear"].includes(mount))errors.push("Choose a valid facing for the fake weapon.");
+  }
   // One turret, or two on a bus: one toward the front of its top and one toward the back (p. 64).
   const turretCount=turrets.reduce((count,item)=>count+((item.system??item).quantity??1),0);
   if(turretCount>(oversized?TURRET_MOUNTS.length:1))errors.push(bus?"A bus carries at most two turrets.":truck?"A truck carries at most two turrets: its cab takes one and its bed takes one.":"This body profile supports one installed turret.");

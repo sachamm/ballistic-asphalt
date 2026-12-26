@@ -8,14 +8,34 @@
 // its own list for the rest of the encounter (knownWeapons); its record and its
 // equipment row, which hold more than what it is, stay closed.
 import {canInspectEquipment} from "../rules/equipment.mjs";
+import {counterGap} from "../rules/explosion-blast.mjs";
 import {declaredWeaponPorts} from "../rules/weapon-declaration.mjs";
 
 export const WEAPON_CONCEALMENT_NOTICE="Only this vehicle's owner and the GM can see its exact weapons.";
 
 const vehicleItem=item=>item?.documentName==="Item"&&item.parent?.documentName==="Actor"&&item.parent.type==="vehicle";
 
+// Compendium (1990), p. 86. A visible, owned counter within one inch can tell a
+// decoy from a real port. Use saved positions, including the gap in elevation.
+// No visible counter or incomplete scene geometry means the ordinary declaration.
+export function seesDecoys(actor,{ready,sceneId,tokens=[]},tokenPose) {
+  if(!ready||!sceneId||!actor?.uuid)return false;
+  const visible=tokens.filter(token=>!token.isPreview&&token.isVisible===true&&token.document?.parent?.id===sceneId&&!token.document.hidden&&!token.document.isSecret);
+  const viewers=visible.filter(token=>token.isOwner&&["driver","vehicle"].includes(token.actor?.type)&&token.actor.uuid!==actor.uuid);
+  return visible.some(target=>target.actor?.uuid===actor.uuid&&viewers.some(viewer=>{
+    try {
+      const a=viewer.document.toObject(true),b=target.document.toObject(true);
+      if(a.level!==b.level)return false;
+      const gap=counterGap(tokenPose(viewer.document),tokenPose(target.document));
+      return Math.hypot(gap,((a.elevation??0)-(b.elevation??0))/15)<=1+1e-8;
+    } catch {return false;}
+  }));
+}
+
+const concealable=item=>item.type==="weapon"||item.type==="component"&&item.system?.kind==="fakeWeapon";
+
 // A weapon record on a vehicle the user may not inspect does not open for them.
-export const weaponConcealedFrom=(item,user)=>vehicleItem(item)&&item.type==="weapon"&&!canInspectEquipment(item.parent,user);
+export const weaponConcealedFrom=(item,user)=>vehicleItem(item)&&concealable(item)&&!canInspectEquipment(item.parent,user);
 
 const objects=items=>(Array.isArray(items)?items:[]).filter(item=>item!==null&&typeof item==="object");
 const identified=items=>objects(items).filter(item=>item.id!==undefined&&item.id!==null);
@@ -30,7 +50,7 @@ function concealedLinkSummary(item,items,ports) {
   return members.map(id=>{
     const found=byId.get(id);
     if(!found)return "Missing installed item";
-    if(found.other.type!=="weapon")return String(found.other.name??"").trim()||"Unnamed equipment";
+    if(!concealable(found.other))return String(found.other.name??"").trim()||"Unnamed equipment";
     return found.port?`${found.port.label.toLocaleLowerCase()}, ${found.port.location}`:null;
   }).filter(Boolean).join(", ")||"No declared linked items";
 }
@@ -43,7 +63,7 @@ export function concealEquipmentRows(rows,items,{inspector=false}={}) {
   if(inspector)return rows;
   const list=identified(items);
   const ports=portsOf(list);
-  const weaponIds=new Set(list.filter(item=>item.type==="weapon").map(item=>item.id));
+  const weaponIds=new Set(list.filter(concealable).map(item=>item.id));
   const itemById=new Map(list.map(item=>[item.id,item]));
   return objects(rows).filter(row=>row.weapon!==true&&!weaponIds.has(row.id)).map(row=>{
     let concealed=row;

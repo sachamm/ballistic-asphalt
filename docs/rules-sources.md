@@ -4,6 +4,24 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Fake weapon
+
+Compendium, second edition (1990), p. 86. The $100, 20 lb fitting takes no space. It has the installed/disabled
+status used for similar fittings without a listed DP value. It cannot fire. Choose the class to imitate and
+the facing on the Item before building. A turret position requires an installed turret. The fake turret
+on p. 83 has separate rules and is still outstanding.
+
+At more than one inch a working imitation adds to the count of matching ports. The owner and GM can see
+which are fake. A nearby viewer sees the number of fakes in each group, without learning the real weapon
+names. Cargo and lowered pop-up turrets hide both kinds of port. This is a sheet display rule. Foundry
+still sends the underlying records to clients with access to the vehicle.
+
+For the one-inch limit we use the shortest edge-to-edge gap from a visible vehicle or person the viewer
+owns, including elevation, on the same scene level. A visible target and observer are required. Recognition
+follows current positions and is not saved as a discovery. Tests in `weapon-concealment.test.mjs`,
+`weapon-declaration.test.mjs` and `compendium-weapons.test.mjs` check both sides of the boundary, matching
+ports, visibility, mounting and refusal to fire.
+
 ## Variable rocket pod
 
 Compendium, second edition (1990), pp. 34 and 77. The table on p. 34 gives the two-inch burst and settles

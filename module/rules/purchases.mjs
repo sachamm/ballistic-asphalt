@@ -238,6 +238,7 @@ function baseAccessoryKey(item,design) {
   }
   if(AERO_KINDS.includes(kind))return JSON.stringify([kind,data.mount??(kind==="airdam"?"front":"rear"),data.aeroMetal?"metal":(data.armorType||"plastic")]);
   if(kind==="ramplate")return JSON.stringify([kind,data.mount??"front"]);
+  if(kind==="fakeWeapon")return JSON.stringify([kind,data.portClass,data.mount??"front"]);
   // Spike sets are told apart by their end, so a set on the other end never fills an original slot.
   if(kind==="bumperSpikes")return JSON.stringify([kind,data.mount??"front"]);
   // A universal marker is appended only when set, so recorded ordinary-turret keys stay stable.

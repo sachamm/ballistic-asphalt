@@ -20,6 +20,7 @@ export const DECLARATION_CLASSES=Object.freeze({
   unclassified:"Unclassified weapon"
 });
 const CLASS_ORDER=Object.keys(DECLARATION_CLASSES);
+export const PORT_CLASSES=Object.freeze(CLASS_ORDER.filter(key=>key!=="unclassified"));
 const LOCATION_ORDER=[...FACINGS,"turret","turretBack"];
 const SORT_ORDER=[...LOCATION_ORDER,"unrecorded"];
 
@@ -85,7 +86,7 @@ const portLocation=({mount,sidecar})=>`${sidecar?"sidecar ":""}${mount==="unreco
 // that is not declared. Personal and packed weapons are not vehicle weapons.
 // Weapons in a concealed (lowered) pop-up turret are omitted because that
 // turret is hidden inside the vehicle (p. 58).
-export function declaredWeaponPorts(items) {
+export function declaredWeaponPorts(items,{revealDecoys=false}={}) {
   if(!Array.isArray(items))throw new Error("Choose the vehicle's installed items.");
   const entries=items.map(item=>record(item)?{type:item.type,data:"system" in item?item.system:item}:null).map(entry=>entry&&record(entry.data)?entry:null);
   const systems=entries.filter(Boolean);
@@ -99,15 +100,17 @@ export function declaredWeaponPorts(items) {
   return entries.map(entry=>{
     if(!entry)return null;
     const {type,data}=entry;
-    if(type!=="weapon"||data.location==="cargo"||data.personal===true)return null;
+    const decoy=type==="component"&&data.kind==="fakeWeapon";
+    if((type!=="weapon"&&!decoy)||data.location==="cargo"||data.personal===true)return null;
+    if(decoy&&data.durability?.value<=0)return null;
     // An explicit zero (or negative) quantity records no weapon.
     if(Number.isInteger(data.quantity)&&data.quantity<=0)return null;
     const {mount,sidecar}=declaredLocation(data);
     if((mount==="turret"||mount==="turretBack")&&turretHidden(sidecar,mount))return null;
-    const category=weaponDeclarationClass(data);
+    const category=decoy?(PORT_CLASSES.includes(data.portClass)?data.portClass:"unclassified"):weaponDeclarationClass(data);
     // A pod is one launcher item however many rockets it releases.
     const count=Number.isInteger(data.quantity)?data.quantity:1;
-    return {category,label:DECLARATION_CLASSES[category],mount,sidecar,count,location:portLocation({mount,sidecar})};
+    return {category,label:DECLARATION_CLASSES[category],mount,sidecar,count,location:portLocation({mount,sidecar}),...(decoy&&revealDecoys?{decoy:true}:{})};
   });
 }
 
@@ -122,15 +125,16 @@ export function knownWeapons(items,state) {
 
 // Lists the public declaration of a vehicle's installed weapons, counting
 // weapons of one class at one location together.
-export function weaponDeclaration(items) {
+export function weaponDeclaration(items,options) {
   const groups=new Map();
-  for(const port of declaredWeaponPorts(items)) {
+  for(const port of declaredWeaponPorts(items,options)) {
     if(!port)continue;
     const key=`${port.category}|${port.sidecar}|${port.mount}`;
     const group=groups.get(key)??{category:port.category,label:port.label,mount:port.mount,sidecar:port.sidecar,count:0};
     group.count+=port.count;
+    if(port.decoy)group.decoys=(group.decoys??0)+port.count;
     groups.set(key,group);
   }
   return [...groups.values()].sort((a,b)=>CLASS_ORDER.indexOf(a.category)-CLASS_ORDER.indexOf(b.category)||Number(a.sidecar)-Number(b.sidecar)||SORT_ORDER.indexOf(a.mount)-SORT_ORDER.indexOf(b.mount))
-    .map(group=>({...group,text:`${group.count>1?`${group.count} × `:""}${group.label.toLocaleLowerCase()}, ${portLocation(group)}`}));
+    .map(group=>({...group,text:`${group.count>1?`${group.count} × `:""}${group.label.toLocaleLowerCase()}, ${portLocation(group)}${group.decoys?` (${group.decoys} fake)`:""}`}));
 }
