@@ -26,7 +26,7 @@ test("the infrared sight and the two radar sets as printed",()=>{
   assert.deepEqual(figures("longRadar"),["longRadar",10000,100,1,90]);
   assert.deepEqual(SENSOR_KINDS.map(kind=>[kind,SENSORS[kind].drain,SENSORS[kind].miles]),[["irSight",20,undefined],["radar",10,3],["longRadar",15,15]]);
   assert.equal(RADAR_RELIEF,1);
-  for(const key of ["irSight","radar","longRadar"])assert.deepEqual(equipmentGateFor(key).readyActions,["passive"],key);
+  for(const key of ["irSight","radar","longRadar"])assert.deepEqual(equipmentGateFor(key).readyActions,key==="irSight"?["passive"]:["passive","scanRadar"],key);
 });
 
 test("a sensor works while it is fitted, whole and powered",()=>{

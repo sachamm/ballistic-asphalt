@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {storageWeight,rotatingGun,SIDE_POSITIONS} from "./vehicle-mounts.mjs";
+import {accessoryPrice} from "./combat-accessories.mjs";
+import {PROTECTED_STORAGE,storageWeight,rotatingGun,SIDE_POSITIONS} from "./vehicle-mounts.mjs";
 import {suppressorPrice} from "./catalog-refits.mjs";
 import {foilErrors} from "./oversized-foils.mjs";
 import {chuteErrors} from "./drag-chute.mjs";
@@ -538,11 +539,17 @@ function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", 
       // Installed magazines still use interior space, including turret feeds.
       if(data.location==="cargo"){if(!onRack(item)&&!inCarrier(item))cargoUsed+=count;}else take(count);
     }
+    if((data.ammoEjector||data.stabilized)&&data.location!=="cargo") {
+      try {
+        const gear=accessoryPrice(data);
+        cost+=gear.cost; fittedGearCost+=gear.cost; weight+=gear.weight;
+      } catch(error) {guardErrors.push(error.message);}
+    }
     if(data.protectedAmmo&&data.location!=="cargo") {
       const pounds=storageWeight(data);
       if(pounds===null)guardErrors.push("Protected storage needs one installed volatile weapon with separately weighed ammunition.");
       else {
-        cost+=300; fittedGearCost+=300; weight+=pounds;
+        cost+=PROTECTED_STORAGE.cost; fittedGearCost+=PROTECTED_STORAGE.cost; weight+=pounds;
         take(1);
         const face=data.mount??"front";
         if(bodyFacings(body).includes(face))mountSpaces[face]=(mountSpaces[face]??0)+1;
@@ -931,6 +938,14 @@ function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", 
   if ((body === "pickup" || body === "van") && chassis === "extraHeavy" && wheels !== 6) errors.push("This chassis requires six wheels.");
   // A bus takes a turret of up to four spaces (Compendium 1990 p. 82). Car trailers use their p. 59 size caps.
   const turretCapacity = smallTrailer ? trailerTurretCapacity(body, trailerConversion) : semiTrailer ? semiTurretCapacity(body) : bodyTurretCapacity(body);
+  const receivers=new Set();
+  for(const item of items) {
+    const part=item.system??item;
+    if(part.kind!=="laserReceiver"||part.location==="cargo")continue;
+    if(!bodyFacings(body).includes(part.mount)||part.onSidecar||receivers.has(part.mount)||(part.quantity??1)!==1)
+      errors.push("Fit one communications receiver per vehicle armor facing.");
+    receivers.add(part.mount);
+  }
   const sideMounts=new Map();
   for(const item of items) {
     const part=item.system??item;

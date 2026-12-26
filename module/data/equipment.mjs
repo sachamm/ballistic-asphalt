@@ -298,6 +298,7 @@ Object.assign(PRESETS, {
   rammingBomb: carriedGear(89, "Ramming bomb", 100, 100, 1, 2, {kind:"rammingBomb",bombSpent:false}),
   rocketBooster: carriedGear(91, "Rocket booster", 500, 100, 1, 1, {kind:"rocketBooster",mount:"rear",rocketBurn:100,rocketSpent:0}),
   bumperTrigger: carriedGear(88, "Bumper trigger", 50, 0, 0, 1, {kind:"bumperTrigger",mount:"front",linkMembers:[],triggerArmed:false}),
+  radarLink: carriedGear(90, "Radar detector link", 50, 0, 0, 1, {kind:"radarLink",linkMembers:[]}),
   gunnerResponse: carriedGear(87, "Autopilot response link", 500, 0, 0, 1, {kind:"gunnerResponse",linkMembers:[]}),
   autopilot: carriedGear(87, "Autopilot", 9000, 50, 0, 1, {kind:"autopilot",repairClass:"computer",requiresPlant:true}),
   autopilotSoftware: carriedGear(88, "Autopilot software", 2500, 0, 0, 1, {kind:"autopilotSoftware",repairClass:"computer"}),
@@ -423,6 +424,15 @@ for(const [capacity,cost,weight,spaces] of [[1,750,75,1],[2,1125,100,2],[3,1875,
     system:{kind:"sponson",mount:"left",capacity,cost,weight,spaces,durability:{value:1,max:1}}};
 }
 PRESETS.retractableBlade = {name:"Retractable brush blade",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:46}}},system:{...PRESETS.brushcutter.system,retractableBlade:true,turretRaised:false,cost:250,weight:30,spaces:1}};
+PRESETS.hazardDetector={name:"Environmental detector",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:73}}},
+  system:{kind:"hazardDetector",weight:0,spaces:0,cost:500,durability:{value:1,max:1}}};
+const laserSource=()=>({"ballistic-asphalt":{source:{publication:HELL,page:76}}});
+PRESETS.laserCodec={name:"Laser communications computer",type:"component",flags:laserSource(),
+  system:{kind:"laserCodec",requiresPlant:true,weight:0,spaces:0,cost:3000,durability:{value:1,max:1}}};
+PRESETS.laserReceiver={name:"Laser communications receiver",type:"component",flags:laserSource(),
+  system:{kind:"laserReceiver",mount:"front",weight:0,spaces:0,cost:200,durability:{value:1,max:1}}};
+PRESETS.commLaser={name:"Communications laser",type:"weapon",flags:laserSource(),
+  system:{...PRESETS.targetingLaser.system,cost:1750,weight:125,commLaser:true,requiresPlant:true}};
 // Tire chains (Catalog from Hell p. 89): $25 and 5 lb a tire, priced by construction.
 PRESETS.tireChains = {name:"Tire chains",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:89}}},system:{kind:"tireChains",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 // Cargo rack for a pickup (Catalog from Hell p. 79): eight cargo spaces outside the body, a target of its own.

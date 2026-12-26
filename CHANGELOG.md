@@ -32,6 +32,11 @@
   ammunition protection vents through the roof, with overhead damage for
   the GM to apply. Five-space pod data respects existing body limits.
 
+- Catalog from Hell (#27, pp. 61, 73, 76–77, 140). Fit an ammunition
+  ejector or a stabilizer before building. Check environmental hazards
+  with a vehicle or portable detector. A communications laser can open
+  a channel through a working receiver on the facing it hits.
+
 - New sourcebook personal tactical hardware from the 2036 Catalog Update
   (p. 33), 2038 Catalog Update (p. 37), and Catalog from Hell (p. 141):
   homing beacon ($250, 1 GE, hand-placed on vehicle exterior with active

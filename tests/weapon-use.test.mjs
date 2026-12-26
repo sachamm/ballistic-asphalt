@@ -28,13 +28,14 @@ NOT_WEAPON_USE.add("switchOverdrive");
 NOT_WEAPON_USE.add("configureRocket");
 NOT_WEAPON_USE.add("fireRockets");
 NOT_WEAPON_USE.add("detonateBomb");
+NOT_WEAPON_USE.add("scanRadar");NOT_WEAPON_USE.add("connectRadar");
 NOT_WEAPON_USE.add("pairGuidance");
 NOT_WEAPON_USE.add("switchStealth");
 NOT_WEAPON_USE.add("switchJammer");
 // Packing a cargo box of grenades and taking one out (#16).
 NOT_WEAPON_USE.add("addGrenadeBox");NOT_WEAPON_USE.add("takeGrenadeFromBox");
 for(const action of ["connectAtad","setAtadRange","setIffCode","restoreSoftware","crewAir","programAutopilot","douseBattery"])NOT_WEAPON_USE.add(action);
-NOT_WEAPON_USE.add("ejectPods");
+for(const action of ["ejectPods","ejectAmmunition","detectHazard"])NOT_WEAPON_USE.add(action);
 // A computer gunner fires for itself: no person uses a weapon (#27).
 NOT_WEAPON_USE.add("configureLaserWeb");
 // An alarm fires its own dischargers without a crew firing action.

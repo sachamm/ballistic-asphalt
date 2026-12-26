@@ -330,6 +330,7 @@ export const VEHICLE_ENTRIES=[
     radioBomb:[150,100,1,2],
     longRadar:[10000,100,1,1],
     radarJammer:[3000,0,0,1],
+    radarLink:[50,0,0,1],
     radarDetector:[300,0,0,1],
     paintWindshield:[1000,0,0,1],
     gunTraining:[1000,150,1,3,7,"0",20,1,2.5],
@@ -435,6 +436,10 @@ export const VEHICLE_ENTRIES=[
   }},
   {publication:"catalog-from-hell-1992",page:72,rows:{
     deluxeGalley:[2000,500,8,1]
+  }},
+  {publication:"catalog-from-hell-1992",page:73,rows:{hazardDetector:[500,0,0,1]}},
+  {publication:"catalog-from-hell-1992",page:76,rows:{
+    laserReceiver:[200,0,0,1],laserCodec:[3000,0,0,1],commLaser:[1750,125,0,1,6,"0",0,0,0]
   }},
   {publication:"catalog-from-hell-1992",page:79,rows:{
     cargoRack:[150,25,0,3]
@@ -605,7 +610,7 @@ export const PERSONAL_ENTRIES=[
     stunGun:[750,2,1,7,"0",0,0]
   }},
   {publication:"catalog-from-hell-1992",page:140,rows:{
-    mirroredGoggles:[25,0,1]
+    personalDetector:[250,0,1],mirroredGoggles:[25,0,1]
   }},
   {publication:"catalog-from-hell-1992",page:141,rows:{
     heavyLimpetMine:[250,2,1]

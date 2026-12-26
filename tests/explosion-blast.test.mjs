@@ -55,8 +55,9 @@ test("protected ammunition vents every magazine through the roof without a surfa
   const weapon=f.b.items.find(item=>item.type==="weapon");
   // The saved schema includes the back half even on a short body.
   f.b.system.armor.topBack={value:0,max:0,metal:0,metalMax:0};
-  await weapon.update({"system.mount":"rear","system.protectedAmmo":true,"system.magazines":[{id:"spare",ammunition:{value:1,max:20}}]});
+  await weapon.update({"system.mount":"rear","system.protectedAmmo":true,"system.ammoEjector":true,"system.magazines":[{id:"spare",ammunition:{value:1,max:20}}]});
   const report=await ones(()=>command("next"));
+  assert.doesNotMatch(report,/disarmed next turn/);
   assert.match(report,/vents Test gun through the roof.*21 dice/);
   assert.equal(armor(f.b,"top"),9);
   assert.equal(weapon.system.ammunition.value,0);

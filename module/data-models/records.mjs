@@ -278,7 +278,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       magazineOrder:new ArrayField(new StringField({blank:true})),
       grenadeRounds:new ArrayField(new StringField({blank:false})),
       toHit: number({min: 2,integer: true,initial: 7}),
-      sponson:flag(),protectedAmmo:flag(),ammoCost: number({min: 0}), ammoWeight: number({min: 0}),
+      requiresPlant:flag(),commLaser:flag(),ammoEjector:flag(),ejectorTurn:text(),stabilized:flag(),sponson:flag(),protectedAmmo:flag(),ammoCost: number({min: 0}), ammoWeight: number({min: 0}),
       maxRange: number({min: 0,initial: 1000}),
       energyCost: count(), shotDraw: number({min: 0, step: 0.5}), fireModifier: number({min: 0, step: 0.5}), burnDuration: count(), fireproofLess: count(), metalLossFrom: number({min: 0, max: 6, integer: true}), rockets: count(),
       rocketMagazine: flag(), podSide: text(),

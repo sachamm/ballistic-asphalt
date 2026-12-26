@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {fittedFeed,sharedReload} from "../rules/shared-magazine.mjs";
+import {retainedFittings} from "../rules/vehicle-mounts.mjs";
 import {reloadRefusal,reloadedRounds,roundSelectors,ROUND_SELECTOR} from "../rules/mixed-loads.mjs";
 import {surgeHeld} from "../rules/surge-protector.mjs";
 import {metalRepairMultiplier,sectionMetalFinish} from "../rules/metal-finish.mjs";
@@ -133,7 +134,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});
   if(action==="repair") {
     if(item&&(item.system.quantity??1)!==1)throw new Error("Split grouped components into individual records before repairing them.");
-    const originalCost=armor?0:item.system.kind==="plant"?plantPrice(actor.system.design.plant,actor.system.design.engineMods??[]):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0)+roundSelectors(item.system)*ROUND_SELECTOR.cost;
+    const originalCost=armor?0:item.system.kind==="plant"?plantPrice(actor.system.design.plant,actor.system.design.engineMods??[]):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.type==="weapon"?retainedFittings(item.system).cost:0)+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0)+roundSelectors(item.system)*ROUND_SELECTOR.cost;
     const armorType=guardTarget?item.system.armorType:actor.system.design.armorType;
     const armorMultiplier=facing?facing.multiplier:guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(actor.system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
     // A fuel tank's point costs a tenth of the empty tank's price (Dueltrack p. 9), not the general repair price; a shop

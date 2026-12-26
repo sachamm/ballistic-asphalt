@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {guidanceModifier} from "../rules/radio-control.mjs";
+import {firingManeuver} from "../rules/combat-accessories.mjs";
 import {requirePintleGunner} from "../rules/pintle.mjs";
 // Service layer for optional road-atlas terrain rules (issue #311):
 // dense wet woods (Atlas 3 p. 46), light brush (Atlas 6 p. 46), road holes (Atlas 1 p. 25),
@@ -228,7 +229,7 @@ export async function shootCeiling(actor,payload,state,user,{
   const computer=aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0,automatic:false});
   const modifiers=attackModifiers({
     range,firerSpeed:Math.abs(actor.system.speed),targetSpeed:0,effectiveSpeed:0,skill:vehicleGunnery(gunner.system),
-    computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),
+    computer,maneuver:firingManeuver(data,local.maneuver),hazard:hazardInPhase(local),
     visibility:sightPenalty(gunner.system,lit.blinded)+lit.night+vision.paint-cloudSteps(obscured),
     other:CEILING_TO_HIT_BONUS+guidanceModifier(actor.system)+finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+(local.firePenalty??0)+airborneFireModifier(local)+paintPenalty(local,state.turn)
   });
