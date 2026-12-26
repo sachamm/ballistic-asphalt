@@ -59,6 +59,28 @@ SHA-256 stayed identical before/after that rendering. This mode does not recheck
 all source PDFs; its reported source-check count is zero. Historical checksum
 validation remains separate from index consistency and visual completeness.
 
+## Where the facts are kept
+
+The worksheet keeps each candidate's pages, summary, status, references and open
+questions, sorted by candidate ID. The lists of recorded decisions, die rolls and
+effects are in the external library, in `classic-worksheet/facts.json`. The
+worksheet's `factRecord` pins that file by SHA-256 and names the candidates whose
+facts mention an option. The project checks need only the repository. To check the
+file itself, run
+
+```sh
+node scripts/check-classic-facts.mjs /path/to/classic-worksheet/facts.json
+```
+
+After changing a fact, update the pinned digest and, if needed, `optionMentions`,
+then `inventorySha256` in the [pilot](classic-unit-pilot.json).
+
+The records are moving into `classic-procedures.json` a slice at a time. Those not
+moved yet, with their lists, are in
+[classic-procedures-unsorted.json](classic-procedures-unsorted.json). The checks read
+both files as one sorted worksheet, whose digest in the pilot stays the same until
+the move is finished.
+
 ## Next enumeration gates
 
 The first batch of the [original procedure worksheet](classic-procedures.json)

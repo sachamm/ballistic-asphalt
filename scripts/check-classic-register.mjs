@@ -6,6 +6,7 @@ import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {validateUnitPilot} from "./check-unit-pilot.mjs";
+import {readWorksheet} from "./classic-worksheet.mjs";
 
 const paths = [
   "docs/classic-source-manifest.json", "docs/classic-procedures.json",
@@ -18,7 +19,8 @@ const paths = [
 const hash = data => createHash("sha256").update(data).digest("hex");
 const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 export async function loadRegister() {
-  const files = Object.fromEntries(await Promise.all(paths.map(async path => [path, await read(path)])));
+  const files = Object.fromEntries(await Promise.all(paths.map(async path =>
+    [path, path === "docs/classic-procedures.json" ? await readWorksheet() : await read(path)])));
   const target = JSON.parse(await read("docs/classic-pdf-target-v1.json"));
   return {register: JSON.parse(await read("docs/classic-register-v2.json")), files, target};
 }
