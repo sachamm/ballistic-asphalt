@@ -95,8 +95,8 @@ function segmentDistance(a, b, c, d) {
 export const GLANCING_BELOW = 45;
 /**
  * How a moving counter ({pose,length,width}) meets an obstacle polygon, from where it stands at contact and the
- * heading it travels along (degrees, north zero, clockwise). The face met is one the counter is driving at from
- * outside: of those within `tolerance` of the nearest, the squarest to its travel. A counter stopped at contact may
+ * heading it travels along (degrees, north zero, clockwise). The face met is among those within `tolerance` of
+ * the nearest: one the counter is driving at from outside if there is one, and the squarest to its travel. A counter stopped at contact may
  * stand a hair inside the outline, where the nearest edge alone would be a side wall it is passing. Returns the collision `type`; the `angle` between the travel and the
  * face (0 along it, 90 square to it); for a scrape the counter `side` the face lies on; `along`, the heading along
  * the face nearest the travel; and the face's nearest `point` to the counter's centre with the unit `normal`
@@ -121,13 +121,16 @@ export function obstacleImpact(counter, travelHeading, polygon, { tolerance = FA
     faces.push({ gap, angle, approached, a, dx: dx / length, dy: dy / length, length });
   });
   if (!faces.length) throw new RangeError("An obstacle needs an outline with a length.");
-  const pool = faces.some(face => face.approached) ? faces.filter(face => face.approached) : faces, nearest = Math.min(...pool.map(face => face.gap));
-  const best = pool.filter(face => face.gap <= nearest + tolerance).reduce((first, face) => face.angle > first.angle + 1e-9 || (Math.abs(face.angle - first.angle) <= 1e-9 && face.gap < first.gap) ? face : first);
+  // Only faces as near as the nearest count; among those, the ones driven at come first.
+  const nearest = Math.min(...faces.map(face => face.gap)), close = faces.filter(face => face.gap <= nearest + tolerance);
+  const pool = close.some(face => face.approached) ? close.filter(face => face.approached) : close;
+  const best = pool.reduce((first, face) => face.angle > first.angle + 1e-9 || (Math.abs(face.angle - first.angle) <= 1e-9 && face.gap < first.gap) ? face : first);
   const centre = counter.pose, reach = Math.max(0, Math.min(best.length, (centre.x - best.a.x) * best.dx + (centre.y - best.a.y) * best.dy));
   const point = { x: best.a.x + best.dx * reach, y: best.a.y + best.dy * reach };
   // The face's own normal on the counter's side, so a counter standing beyond the face's end still lies along it.
-  const across = (centre.x - best.a.x) * -best.dy + (centre.y - best.a.y) * best.dx, sign = across < 0 ? -1 : 1;
-  const normal = { x: -best.dy * sign, y: best.dx * sign };
+  // A centre on the face's own line takes the outline's outward side.
+  const across = (centre.x - best.a.x) * -best.dy + (centre.y - best.a.y) * best.dx;
+  const normal = Math.abs(across) <= 1e-9 ? { x: best.dy * turn, y: -best.dx * turn } : { x: -best.dy * Math.sign(across), y: best.dx * Math.sign(across) };
   const forward = best.dx * travel.x + best.dy * travel.y >= 0 ? 1 : -1;
   const along = ((Math.atan2(best.dx * forward, -best.dy * forward) * 180 / Math.PI) % 360 + 360) % 360;
   const facing = counter.pose.rotation * Math.PI / 180, right = (point.x - centre.x) * Math.cos(facing) + (point.y - centre.y) * Math.sin(facing);

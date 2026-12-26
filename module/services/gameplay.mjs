@@ -3460,15 +3460,18 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     try{await saveEncounter(state);}
     catch(error){clearPreview();throw amendError(error,text=>`${actor.name}: the move is saved (movement spent and counter moved), but the encounter's record of it was not: ${text.replace(/\.$/,"")}. Do not repeat the move: the GM checks this phase and the road effects along the move first.`,"the encounter save failed (the GM has the reason)");}
     clearPreview();
-    // A move that reached a fixed obstacle on the ground: the game resolves the crash (issue #22).
-    if(!airborne&&zoneOutcome.obstacle&&!(travel&&!travel.ground)) {
+    const crashAtMove=JSON.stringify(actor.system.turnState?.crash??null);
+    const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
+    const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,travelling,{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(skid?{kind:"bend",angle:Math.min(90,Math.abs(skid.angle))}:payload)})}`:"";
+    // A move that reached a fixed obstacle on the ground: the game resolves the crash (issue #22). The maneuver's own
+    // control roll comes first, at the speed and heading of the maneuver; a vehicle that lost control in it is not
+    // driven on into the obstacle by the game, and the GM resolves that contact.
+    if(!airborne&&zoneOutcome.obstacle&&!(travel&&!travel.ground)&&JSON.stringify(actor.system.turnState?.crash??null)===crashAtMove) {
       const crash=await strikeObstacle(actor,token,travel?.ground??path,zoneOutcome,state,user);
       // Resolved here, so the contact's own line no longer sends the GM to the collision tools.
       if(crash.resolved)road.forEach((text,index)=>{if(text.startsWith(`${actor.name}, ${zoneOutcome.obstacle.name}`))road[index]=text.replace("; resolve it with the collision tools","");});
       road.push(...crash.reports);
     }
-    const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
-    const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,travelling,{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(skid?{kind:"bend",angle:Math.min(90,Math.abs(skid.angle))}:payload)})}`:"";
     // The maneuver's own control difficulty is kept with it: a later loss of control on reaching water uses it.
     const specialReports=special?await beginSpecial(actor,{...special,controlDifficulty:difficulty},state,travelHeadingOf(geometry.pose,actor.system.speed)):[];
     // The surface is settled after this move's maneuver control check, which
@@ -5243,7 +5246,10 @@ async function collideFixedObstacle(actor,payload,state,user,mode="obstacle",{au
 // vehicle ends. Anything the rules refuse is left with the GM, with the reason.
 const OBSTACLE_SLIDE_CLEARANCE_PX=1;
 async function strikeObstacle(actor,token,path,outcome,state,user) {
-  const {regionId,name}=outcome.obstacle,at=outcome.end,shape={...tokenPose(token),pose:at},heading=travelHeadingOf(at,actor.system.speed);
+  const {regionId,name}=outcome.obstacle,at=outcome.end,shape={...tokenPose(token),pose:at};
+  // The way it travelled: the line from where the move began to where it met the object, which is not the way a
+  // drifting counter faces. A move that had not left its place uses its facing.
+  const dx=at.x-path[0].x,dy=at.y-path[0].y,heading=Math.hypot(dx,dy)>1e-6?((Math.atan2(dx,-dy)*180/Math.PI)%360+360)%360:travelHeadingOf(at,actor.system.speed);
   const left=reason=>`${actor.name}, ${name}: ${reason}; the GM resolves it with the collision tools`;
   let impact,region;
   try {
@@ -5256,7 +5262,8 @@ async function strikeObstacle(actor,token,path,outcome,state,user) {
   Object.assign(outcome,{halted:null,end:at});
   const speedBefore=actor.system.speed,crashBefore=JSON.stringify(actor.system.turnState?.crash??null),reports=[];
   try{reports.push((await collideFixedObstacle(actor,{tokenUuid:token.uuid,regionId,type:impact.type,side:impact.side??"auto"},state,user,"obstacle",{automatic:true})).replace(/ The GM positions the counter\.$/,"").replace(/\.$/,""));}
-  catch(error){return {resolved:false,reports:[`${actor.name}, ${name}: the counter is placed where it met the obstacle; ${rejectionText(error)}`]};}
+  // A refusal for continued contact settles it: nothing is left for the GM's collision tools.
+  catch(error){const text=rejectionText(error);return {resolved:/Continued contact is not a new collision/.test(text),reports:[`${actor.name}, ${name}: the counter is placed where it met the obstacle; ${text}`]};}
   const what=impact.type==="head-on"?`met at ${Math.round(impact.angle)} degrees to its face, head-on`:`met at ${Math.round(impact.angle)} degrees to its face, a scrape`;
   reports.unshift(`${actor.name}, ${name}: ${what}; the counter is placed where it met the obstacle`);
   // A scrape slides on only along a face still standing, at the speed kept, by a vehicle still under control.
@@ -5271,6 +5278,8 @@ async function strikeObstacle(actor,token,path,outcome,state,user) {
     const along=rest>0?await processZones(actor,token,[start,end],state,slid):[];
     if(slid.halted||slid.end&&(slid.end.x!==end.x||slid.end.y!==end.y))await updatePose(token,slid.end,shape.scale);
     Object.assign(outcome,{halted:slid.halted??null,end:slid.end??end});
+    // What the slide met may have changed the encounter (a mine gone off, a field's record): keep it.
+    if(rest>0)await saveEncounter(state);
     reports.push(`${actor.name} is turned along ${name} and slides ${Math.round(rest*100)/100} in. along it`,...along);
   } catch(error){reports.push(`${actor.name}: the slide along ${name} was not finished (${rejectionText(error)}); the GM places the counter`);}
   return {resolved:true,reports};

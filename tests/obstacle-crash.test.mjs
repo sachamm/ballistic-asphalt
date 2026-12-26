@@ -141,3 +141,24 @@ test("driving on into the same wall is continued contact: the counter stays at t
   assert.deepEqual([counter.x,counter.y],[150,460]);
   assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:24});assert.equal(car.system.speed,40);
 });
+
+test("a counter running along a long wall scrapes the face it touches, not the wall's far end",()=>{
+  // Heading east with its left side on the wall's south face; the wall's west end, far behind, faces its travel.
+  const graze=obstacleImpact(counter(1,0.25,90),90,wall);
+  assert.deepEqual([graze.type,graze.side],["sideswipe","left"]);near(graze.angle,0);
+  // Heading west along it, the same face is on its right.
+  assert.deepEqual(obstacleImpact(counter(1,0.25,270),270,wall).side,"right");
+});
+
+test("a drift into a wall beside the car is judged by the way the car travels, and scrapes",async()=>{
+  // Facing north; a wall along its right side, a quarter inch away. A drift of a quarter inch to the right over one
+  // inch forward travels 14 degrees off the wall's face.
+  const {car,counter,move}=await moving();
+  region("Wall",{kind:"fixedObstacle",dp:30},215,0,20,900);
+  const report=await command("move",car,{kind:"drift",drift:0.25,distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)});
+  assert.match(report,/Car, Wall: met at \d+ degrees to its face, a scrape/);
+  assert.match(report,/Car, sideswipe with Wall: 10 mph impact on the right/);
+  assert.equal(car.system.speed,40);assert.equal(counter.rotation,0);
+  // Beside the wall's west face (x = 215 px) with a pixel to spare.
+  assert.equal(counter.x+50,214);
+});

@@ -1395,11 +1395,12 @@ A player's own move resolves it; no GM is needed. The GM's control stays for cor
 `tests/obstacle-crash.test.mjs`.
 
 **Our readings, for Sacha to confirm or change** (P1 to P8).
-- P1. *The face met is the one the vehicle is driving at.* Where two faces are as near, as at a corner, the one
-  squarer to its travel counts.
+- P1. *The face met is the nearest one, and of faces as near as each other the one the vehicle is driving at.*
+  Where two such faces meet, as at a corner, the one squarer to its travel counts.
 - P2. *Exactly 45 degrees is head-on.*
-- P3. *The angle is taken from the way the vehicle travels*, so one backing up is judged by its line of travel and
-  hits with its back.
+- P3. *The angle is taken from the way the vehicle travels*: the straight line from where the move began to where
+  it met the object. One backing up is judged by that line and hits with its back, and one drifting is judged by
+  its drift, not by the way it faces.
 - P4. *In a scrape the side of the counter toward the face is the side struck.*
 - P5. *The slide covers what was left of that move's distance*, measured straight from where the vehicle met the
   object to where the move would have ended.
@@ -1412,6 +1413,8 @@ A player's own move resolves it; no GM is needed. The GM's control stays for cor
 **Limits.**
 - Only ordinary moves do this. A crash result's own movement that reaches an obstacle is still reported for the
   GM's collision control, as is an obstacle reached after an earlier loss of control in the same move.
+- A maneuver's own control roll is made first, at the maneuver's speed. A vehicle that loses control in it is not
+  taken on into the obstacle by the game; the GM resolves that contact.
 - What the rules already refuse is still left to the GM, with the reason: damage that would pass a part outside
   the armor, for one.
 - A slide that the obstacle's own outline or another vehicle would block is not made; the GM places the counter.
