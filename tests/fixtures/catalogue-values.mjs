@@ -283,6 +283,7 @@ export const VEHICLE_ENTRIES=[
     atadRadar:[4000,0,0,1]
   }},
   {publication:"compendium-2e-1990",page:88,rows:{
+    bumperTrigger:[50,0,0,1],
     mapCard:[20,0,0,1],
     autopilotSoftware:[2500,0,0,1],
     navigationUnit:[500,0,0,1],

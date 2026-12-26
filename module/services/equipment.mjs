@@ -23,6 +23,8 @@ import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidancePrice,guidancePriceField,gu
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 
+import {brokenBumpers} from "../rules/bumper-trigger.mjs";
+
 export function operationalItems(actor) {
   const detachedSidecar = !actor.system.design?.sidecar || actor.system.sidecar?.attached === false;
   return detachedSidecar ? actor.items.contents.filter(item => !item.system.onSidecar) : actor.items.contents;
@@ -128,9 +130,9 @@ export async function settleDependents(actor,options) {
   const items=actor.items.contents,lost=dependentDestructions(items,options);
   // Parts lost with the power plant keep their DP on record when a surge protector is fitted (Compendium 1990 p. 92);
   // a part lost with its armor facing is lost either way.
-  const facingIds=facingDependentLosses(items,options),ids=[...new Set([...lost,...facingIds,...lostWebs(actor.system,items)])],plantIds=plantDependentLosses(items).filter(id=>lost.includes(id)&&!facingIds.includes(id));
+  const facingIds=facingDependentLosses(items,options),ids=[...new Set([...lost,...facingIds,...brokenBumpers(actor.system,items),...lostWebs(actor.system,items)])],plantIds=plantDependentLosses(items).filter(id=>lost.includes(id)&&!facingIds.includes(id));
   const held=new Map(surgeLosses(items,plantIds).map(update=>[update._id,update]));
-  if(ids.length)await actor.updateEmbeddedDocuments("Item",ids.map(_id=>held.get(_id)??{_id,"system.durability.value":0,...((actor.items.get(_id)?.system.surgeHeld??0)>0?{"system.surgeHeld":0}:{})}));
+  if(ids.length)await actor.updateEmbeddedDocuments("Item",ids.map(_id=>held.get(_id)??{_id,"system.durability.value":0,...(actor.items.get(_id)?.system.kind==="bumperTrigger"?{"system.triggerArmed":false}:{}),...((actor.items.get(_id)?.system.surgeHeld??0)>0?{"system.surgeHeld":0}:{})}));
   const feeds=sharedLosses(actor.items.contents);
   if(feeds.length)await actor.updateEmbeddedDocuments("Item",feeds);
   // Saved parts come back when a power plant works again.

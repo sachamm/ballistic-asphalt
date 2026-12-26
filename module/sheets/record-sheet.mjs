@@ -197,6 +197,7 @@ import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
 import {jammerOn,jammerPowered} from "../services/radar-jammer.mjs";
 import {jammerFitted,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
 import {ATAD,ATAD_KIND,IFF_KIND,atadWeapon,atadConnected,atadCost} from "../rules/automatic-targeting.mjs";
+import {bumperTrigger,bumperSides,bumperWeapon} from "../rules/bumper-trigger.mjs";
 import {responseLink,responseTarget} from "../rules/gunner-response.mjs";
 import {isComputerGunner,gunnerWeapon,joinedWeapon,gunnerWeapons,gunnerOrder,gunnerFireRefusal,sharedSetRefusal,softwareFor,softwareModifier,softwareFitted,softwareGunner} from "../rules/computer-gunner.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
@@ -721,6 +722,14 @@ function recordSheet(Base) {
             members:[...row.querySelectorAll("[data-web-member]:checked")].map(input=>input.value),
             deployments:[...row.querySelectorAll("[data-web-mechanism]")].filter(input=>input.value)
               .map(input=>({itemId:input.dataset.webMechanism,raised:input.value==="raise"}))});
+        },
+        connectBumper: function(event,target) {
+          const row=target.closest("[data-bumper]");
+          return this._command("connectBumper",{itemId:target.dataset.itemId,side:row.querySelector("select").value,
+            members:[...row.querySelectorAll("[data-bumper-gun]:checked")].map(input=>input.value)});
+        },
+        switchBumper: function(event,target) {
+          return this._command("switchBumper",{itemId:target.dataset.itemId,person:this._input("firer"),armed:target.dataset.arm==="true"});
         },
         connectGunnerResponse: function(event,target) {
           const gunnerId=this._input("responseGunner_"+target.dataset.itemId);
@@ -2302,6 +2311,7 @@ function recordSheet(Base) {
         ...(vehicle&&this._rulesSupported&&inspector?cycleControlsContext({sheetId:this.id,vehicle:document,items:document.items.contents,state,crew:document.system.crew.map(member=>game.actors.get(member.actorId)).filter(person=>person?.type==="driver")}):{}),
         areaSweep:vehicle&&this._rulesSupported&&inspector?areaSweepContext({sheetId:this.id,items:document.items.contents,system:document.system,state,inEncounter:active,labels:equipmentLabels}):null,
         vehicleLaunchers:vehicle&&inspector&&document.items.some(vehicleLauncherItem),
+        bumpers:vehicle&&this._rulesSupported&&inspector?bumperRows(document):[],
         responseLinks:vehicle&&inspector?responseRows(document):[],
         autopilot:vehicle&&inspector?autopilotView(document,state):null,
         targeting:vehicle&&inspector?targetingView(document):null,softwareRows:vehicle&&inspector?softwareRows(document,state):[],surgeRows:vehicle&&inspector?document.items.contents.filter(surgeHeld).map(item=>({name:item.name,points:item.system.surgeHeld})):[],computerGunnerRows:vehicle&&inspector?computerGunnerRows(document,state):[],
@@ -2666,6 +2676,17 @@ function engineModChangeOffer(actor) {
 function engineModOptions(chosen,engine) {
   const allowed=worldPublications();
   return Object.keys(ENGINE_MODS).filter(value=>chosen.includes(value)||(engineTakesMod(engine,value)&&(!engineModSource(value)||allowed.has(engineModSource(value).publication)))).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:chosen.includes(value)}));
+}
+function bumperRows(actor) {
+  const items=actor.items.contents;
+  return items.filter(bumperTrigger).map(({id,name,system})=>{
+    const ids=system.linkMembers??[];
+    return {id,name,side:system.mount,armed:system.triggerArmed,broken:system.durability.value<=0,
+      connected:ids.map(key=>actor.items.get(key)?.name??"Missing weapon").join(", ")||"No weapons",
+      sides:bumperSides(actor.system.design.body).map(value=>({value,selected:value===system.mount})),
+      guns:items.filter(item=>bumperWeapon(item,actor.system,items)).map(item=>({id:item.id,name:item.name,
+        mount:item.system.mount,checked:ids.includes(item.id)}))};
+  });
 }
 function responseRows(actor) {
   const items=actor.items.contents;

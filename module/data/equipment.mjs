@@ -278,6 +278,7 @@ for(const [rocket,label] of [["rocket","heavy"],["mediumRocket","medium"],["ligh
 Object.assign(PRESETS, {
   navigationUnit: carriedGear(88, "Navigation computer", 500, 0, 0, 1, {kind:"navigationUnit",repairClass: "computer"}),
   mapCard: carriedGear(88, "Navigation map card", 20, 0, 0, 1, {kind:"mapCard"}),
+  bumperTrigger: carriedGear(88, "Bumper trigger", 50, 0, 0, 1, {kind:"bumperTrigger",mount:"front",linkMembers:[],triggerArmed:false}),
   gunnerResponse: carriedGear(87, "Autopilot response link", 500, 0, 0, 1, {kind:"gunnerResponse",linkMembers:[]}),
   autopilot: carriedGear(87, "Autopilot", 9000, 50, 0, 1, {kind:"autopilot",repairClass:"computer",requiresPlant:true}),
   autopilotSoftware: carriedGear(88, "Autopilot software", 2500, 0, 0, 1, {kind:"autopilotSoftware",repairClass:"computer"}),
