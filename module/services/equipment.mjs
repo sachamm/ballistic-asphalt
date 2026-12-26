@@ -171,8 +171,8 @@ export async function configureFireInsulation(actor,payload,state,{allowed=true}
 
 // Fits, changes or removes the armored hub on one wheel (Compendium 1990 p. 85), between encounters. Its price and
 // weight are counted by construction. A new hub is whole; a hub refitted keeps no more armor than it had left.
-// After the vehicle's first build only the GM changes it.
-export const HUB_AFTER_BUILD="After the vehicle's first build only the GM can fit, change or remove an armored hub.";
+// After the first build owners use refitGear. Direct changes are GM corrections.
+export const HUB_AFTER_BUILD="Order an armored hub refit. Only the GM can change hubs without a service order.";
 export async function configureWheelHub(actor,payload,state,{allowed=true}={}) {
   if(state.active)throw new Error("Fit armored hubs between encounters.");
   if(!allowed)throw new Error(HUB_AFTER_BUILD);
@@ -200,8 +200,8 @@ export async function configureWheelHub(actor,payload,state,{allowed=true}={}) {
 
 // Fits, changes or removes the pair of weapon pods on the vehicle's sides (Compendium 1990 p. 83), between
 // encounters. Size 0 takes both off; their weapons come back inside. A new pod's armor is whole; a pod refitted
-// keeps the damage its armor has taken, and points added to it are whole. After the vehicle's first build only the GM changes them.
-export const POD_AFTER_BUILD="After the vehicle's first build only the GM can fit, change or remove weapon pods.";
+// keeps the damage its armor has taken, and points added to it are whole. Post-build orders go through refitGear.
+export const POD_AFTER_BUILD="Order a weapon pod refit. Only the GM can change pods without a service order.";
 export async function configureWeaponPods(actor,payload,state,{allowed=true}={}) {
   if(state.active)throw new Error("Fit weapon pods between encounters.");
   if(!allowed)throw new Error(POD_AFTER_BUILD);

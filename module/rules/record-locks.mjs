@@ -63,6 +63,7 @@ export const VEHICLE_RECORD_FIELDS=["design.wheelTires","initialized","originalC
 export const ITEM_STAT_FIELDS=["weight","cost","spaces","quantity","mount","location","kind","repairClass","capacity","durability.value","durability.max",
   "damage","toHit","maxRange","ammoCost","ammoWeight","energyCost","shotDraw","burstRadius","rockets","fireModifier","burnDuration","link","ammunition.value","ammunition.max",
   "automatic","explosive","burst","disposable","infrared","pulse","twin","rocketPod","variablePod","portClass","rocketMagazine","podSide","rocketOnly","ejector","gasLoad","fieldLoad","proximityFuse","guardFake","heavyField","armorType","aeroMetal",
+  "guardCorner","guardArmor","carrierArmor",
   "training","fireproofCase","ammoStore","smokeLine","lineKind","flare","halfBurst","rounds","roundSelector","plantShort","areaLight","thrownField","discharger","burstCharge","componentArmor.value","componentArmor.max","fireInsulated","atadRange","linkMembers","targetingLaser","guidanceLink","laserGuided","guidanceCost","rocketPlatform",
   // A combustion engine's or fuel tank's own state, fuel included (issue #28).
   "gas"];

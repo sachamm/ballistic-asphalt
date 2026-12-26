@@ -365,6 +365,35 @@ console.log(`Native Item/embedded ActiveEffect DTO admission passes ${itemSource
   assert.deepEqual(after.items[1],before.items[1],"An Item the update leaves out must not change");
   assert.equal(after.items[0].system.ammunition.max,20,"A partial Item update must keep its sibling fields");
 
+  // #592: a new pair and its payment can be written together. Removing it
+  // brings weapons inside and must preserve every unrelated Item.
+  const {fittingEffects}=await import("../module/services/gear-refit.mjs");
+  const {gearRefitPlan}=await import("../module/rules/gear-refit.mjs");
+  const car=fixture(saved),unchanged=car.items.get(ids.spare).toObject();
+  const {construction}=await import("../module/rules/construction.mjs");
+  const {applyFundsTransaction}=await import("../module/services/funds.mjs");
+  const {fundsBalance}=await import("../module/rules/funds-ledger.mjs");
+  await car.update({"system.service.fundsBase":2000});
+  const order={job:"configureWeaponPods",size:1,armor:2};
+  const planFor=job=>gearRefitPlan(car.items.contents,car.system,job,new Set(["compendium-2e-1990"]),items=>construction({body:"luxury",plant:"car3",items}));
+  const fit=planFor(order);
+  await applyFundsTransaction(car,{txId:"testRefit",delta:-fit.total,kind:"purchase",label:fit.label},
+    {items:fittingEffects(car,fit),"system.service.minutes":30,"system.originalGear":fit.original});
+  assert.equal(fundsBalance(car.system.service),856);
+  const pods=car.items.filter(item=>item.system.kind==="weaponPod");
+  assert.equal(pods.length,2);
+  assert.equal(new Set(pods.map(item=>item.id)).size,2);
+  assert.equal(car.system.service.minutes,30);
+  assert.equal(pods[0].system.guardArmor.value,2);
+  await car.update({items:[{_id:ids.gun,system:{podSide:"left"}}]});
+  const removed=planFor({...order,size:0});
+  await car.update({items:fittingEffects(car,removed),"system.service.minutes":60});
+  assert.equal(car.items.size,3);
+  assert.equal(car.items.get(ids.gun).system.podSide,"");
+  assert.deepEqual(car.items.get(ids.spare).toObject(),unchanged);
+  assert.equal(car.system.service.minutes,60);
+  console.log("External refits: embedded creation, removal and returning weapons inside preserve unrelated Items.");
+
   const mechanisms=fixture(saved);
   await startLinkedMechanisms(mechanisms,{updates});
   assert.deepEqual(read(mechanisms),{power:50,ammo:20,turret:operation});

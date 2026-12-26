@@ -5001,10 +5001,26 @@ Implementation readings under the December 25, 2026 standing decision
   ordinary Easy accessory job. A failed attempt records time alone. On a
   success the GM saves the fitting, log and debit together. Changing a sensor
   range alone costs nothing.
-- The existing GM-only correction commands are separate from orders. Hub,
-  pod and carrier refits still await their paid service route.
+- For hubs, pods and carriers (Compendium 1990 pp. 83, 85–86 and 88), compare
+  each position with the original build. Returning to the same specification
+  at that position avoids the surcharge. Record missing history on the first
+  rebuild or successful order. Changes in wear do not change the specification.
+- The first hub order on a cycle wheel buys both sides. Each side can then
+  change independently. Removal takes off both. Use the Medium armor job.
+  Changing between real and decoy hubs or replacing a spent decoy buys a
+  whole fitting. Repair worn armor separately in Campaign service.
+- Side pods share one Easy installation roll. A top pod or carrier takes its
+  own Easy roll. Charge increases separately for the shell, ejector and armor.
+  A missing pod costs its full price including options. Moving an installed
+  weapon uses its installation difficulty and buys no parts. Removing pods
+  or a carrier returns weapons or cargo inside if the design can hold them.
+- Price carrier armor per face. Added points cost the new size's rate. For
+  retained points charge only a rise in that rate. Adding armor leaves earlier
+  damage in place. No downgrade or removal earns credit toward another part.
+  GM corrections remain separate from orders.
 
-See `module/rules/gear-refit.mjs` and `tests/gear-refit.test.mjs`.
+See `module/rules/gear-refit.mjs`, `module/rules/external-refit.mjs`,
+`tests/gear-refit.test.mjs` and `tests/external-refit.test.mjs`.
 
 Successful stored-part installation and campaign component removal now refresh
 saved acceleration, powered speed limit and derived handling from current equipment
@@ -11643,7 +11659,7 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
   first, and what passes it meets the hub, each with its own die.
 - A hub does not change handling.
 - It is fitted between encounters with the vehicle sheet's "Armored hubs" panel, shown when the world allows
-  the Compendium. After the vehicle's first build only the GM fits, changes or removes it.
+  the Compendium. The owner can order changes after the first build (#592).
 
 **Decisions.** *Confirmed by Sacha, December 25, 2026: part 3's listed readings stand (see "Rulings by Sacha, 2026-12-25 (issue #27)"), except where a point says it is open.*
 
@@ -11651,12 +11667,10 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
   side. A tire shot from the front or rear, and tire damage from the road (mines, spikes, debris, obstacles),
   is never rolled for.
 - At a paired wheel position the first tire listed there is taken as the outer one; the other has no hub.
-- A hub whose armor is gone stays on the record at 0 points until the GM removes it.
+- A depleted hub stays on the record until repaired, replaced or removed.
 - Vehicle fire does not burn hub armor: the page gives no rule for it.
-- The vehicle's armor type cannot be changed while a hub is fitted; the GM removes it first.
-- No money moves when it is fitted: its price is part of the vehicle's total at the first build, and after
-  that the GM settles the price by hand.
-  **Open:** we recommend that the game charges it; see [#592](https://github.com/sachamm/ballistic-asphalt/issues/592).
+- Remove hubs before changing the vehicle's armor type. Their price counts toward the first build.
+  Later changes use paid refits (#592).
 
 **Cycles, added December 25, 2026.** The page lets a cycle use hubs if it buys a pair, covering both sides.
 - Each of a cycle's two wheels has a hub position on its left and one on its right. Each hub is priced and
@@ -11671,7 +11685,7 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
 
 **Not built.**
 - Hubs on a trike's single wheel and on sidecars.
-- Metal hub armor, and repair of worn hub armor in the service bay.
+- Metal hub armor.
 - Dummy hubs and dummy wheel shrouds (p. 86) were added later: see "Decoy wheel shrouds and hubs" below.
 
 Saved worlds are unchanged: a hub is a new item kind, and a tire hit on a vehicle without one is worked out and
@@ -11863,9 +11877,8 @@ The points on pods in rolls, collisions, aimed shots, on top and ejected came la
 - The reduced top speed is kept to the 2.5 mph steps other top speeds use, rounded down.
 - The die is rolled for every hit by enemy fire on that side, a burning cloud included, and not for a collision.
 - An empty pod can still be struck; its armor takes the damage and the rest goes on to the side.
-- The pair is fitted, changed and removed as one from the vehicle sheet. After the first build only the GM does
-  it, and the price is settled by hand, as for component armor.
-  **Open:** we recommend that the game charges it; see [#592](https://github.com/sachamm/ballistic-asphalt/issues/592).
+- The pair is fitted, changed and removed together. After the first build, the owner can order the work
+  from the vehicle sheet. Campaign service repairs armor on a pod still attached to the vehicle (#592).
 - Racing bodies are not in the table and take no pods.
 - A shot aimed at a pod that misses by one or two is then an ordinary hit on that side, so it rolls the pod die
   like any other. The other reading sends it straight to the side armor.
@@ -11892,9 +11905,8 @@ The points on pods in rolls, collisions, aimed shots, on top and ejected came la
 - Ejecting the last pod gives back the tenth of top speed. Ejecting one side pod's survivor after a roll ends the
   lone-pod handling loss.
 - A pod that is off the vehicle takes no weapon and cannot be put back during an encounter. Saving the pods again
-  between encounters replaces it with a whole one, armor included; its lost weapons stay destroyed. The price is
-  settled by hand, as for any change to the pods after the first build.
-  **Open:** we recommend that the game charges it; see [#592](https://github.com/sachamm/ballistic-asphalt/issues/592).
+  between encounters buys a new pod with fresh armor. Lost weapons stay destroyed. A surviving pod
+  keeps its wear and costs nothing unless upgraded (#592).
 - A shot aimed at a pod that strikes the side has not missed, so it does not carry on to another target.
 
 **Not built.**
@@ -13050,6 +13062,7 @@ armor on each side, as weapon pods are fitted.
   the cargo packed in it, in the order it is listed.
 - Refitting keeps the wear on each side: points added are whole, and a side never holds more than it was built with.
   Removing the carrier brings its cargo inside, and is refused when the body has no room for it.
+  Owners order paid refits between encounters and can repair the armor on each face in Campaign service (#592).
 
 **Decisions.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 
@@ -13072,10 +13085,6 @@ armor on each side, as weapon pods are fitted.
 **Not built.**
 - The dummy carrier that hides a turret, and its explosive bolts. It waits for the decoy turrets and weapons
   (pp. 83, 86), which need one rule for what an observer is told.
-- Repairing carrier armor. No repair chart row covers it. A refit to the same points keeps the wear, so worn
-  armor is restored by removing the carrier and fitting it again; the sheet charges nothing, as for pods, and
-  the GM settles the price.
-  **Open:** we recommend that the game charges it; see [#592](https://github.com/sachamm/ballistic-asphalt/issues/592).
 - A carrier knocked loose in a roll or crash. The page says nothing of it.
 
 Saved worlds are unchanged: the item flag and the armor record are new and empty on every existing item. Tests:

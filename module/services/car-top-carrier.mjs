@@ -10,7 +10,7 @@ import {boxesAboard,boxSentence,struckBoxText} from "../rules/grenade-box.mjs";
 import {tellGm} from "./grenade-box.mjs";
 import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 
-export const CARRIER_AFTER_BUILD="After the vehicle's first build only the GM can fit, change or remove a car-top carrier.";
+export const CARRIER_AFTER_BUILD="Order a car-top carrier refit. Only the GM can change it without a service order.";
 const bodySpaces=body=>BODIES[body]?.[3]??0;
 
 // The carrier a shot is aimed at and the side it strikes, chosen before any roll or write.
@@ -47,8 +47,7 @@ export async function damageCarrier(actor,hit,progress=null) {
 }
 
 // Fits, changes or removes the carrier (size 0), between encounters. A carrier refitted keeps the damage its armor
-// has taken; points added are whole. Its cargo comes back inside when it is removed. After the vehicle's first
-// build only the GM changes it.
+// has taken; points added are whole. Its cargo comes back inside when it is removed. Post-build orders go through refitGear.
 export async function configureCarrier(actor,payload,state,{allowed=true,designFor}={}) {
   if(actor.type!=="vehicle")throw new Error("Fit a car-top carrier to a vehicle.");
   if(state.active)throw new Error("Fit a car-top carrier between encounters.");
