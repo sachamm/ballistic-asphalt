@@ -358,6 +358,7 @@ test("linked ring mount turns its weapon facing 90 degrees per turn, and articul
     /fired another vehicular weapon this turn may not also fire a ring-mounted weapon/
   );
   // Space-capped ring mount cannot be unlinked if doing so exceeds interior spaces.
+  await command("next");
   await command("end");
   const tight = vehicle("Tight", p);
   tight.system.design = {body: "compact", chassis: "standard", suspension: "heavy", plant: "car3", tire: "standard", armorType: "plastic", wheels: 4, budget: 0};
