@@ -1,5 +1,9 @@
 # Rule sources and provenance
 
+Equipment names follow [the naming rule](licensing.md#names-shown-to-players). Sections written before 2026-12-26
+use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
+`module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
+
 ## Weapons that make a burning vehicle explode
 
 Classic (2014) p. 30 names them: any flamethrower, flaming oil jet, rocket or missile weapon, or anti-tank gun. The
@@ -12781,7 +12785,7 @@ Read from the page image. A plate of spikes carried under a vehicle and dropped 
 | Key | Our name | Price | Weight | Spaces | DP | Page |
 | --- | --- | --- | --- | --- | --- | --- |
 | `spikePlate` | Underbody spike plate | $200 | 50 lb | 1 | 4 | 80 |
-| `fakeSpikePlate` | Dummy underbody spike plate | $50 | 10 lb | 1 | 1 | 80 |
+| `fakeSpikePlate` | Fake underbody spike plate | $50 | 10 lb | 1 | 1 | 80 |
 
 - **Dropping it** is a firing action. The plate is a half-inch square counter centred under the vehicle that drops
   it (`aimDrop` in `module/services/gameplay.mjs`). That vehicle is not harmed by it as it drives off.

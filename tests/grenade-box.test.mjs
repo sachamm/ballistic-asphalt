@@ -74,7 +74,7 @@ test("in an encounter it takes the character's turn: in hand five phases later, 
   assert.equal(f.box.system.grenadeRounds.length,12);
   await assert.rejects(take(f.g,f),/no other action/);
   await phases(4);assert.equal(grenades(f.g).length,0);
-  assert.match(await command("next"),/Smoke capsule taken from the box/);
+  assert.match(await command("next"),/Smoke grenade taken from the box/);
   assert.equal(grenades(f.g).length,1);assert.equal(f.box.system.grenadeRounds.length,11);
   assert.deepEqual([f.box.system.weight,f.box.system.spaces],[50,1]);
   assert.equal(f.g.system.personalOperation.kind,undefined);
@@ -159,7 +159,7 @@ test("a hit on one of two boxes tells the GM alone which box it was and what is 
   // The fixture's component die picks one box.
   const told=notices.filter(text=>/box \d/.test(text));
   assert.equal(told.length,1);
-  assert.match(told[0],/box 2: 12 left \(5 Flash charge, 7 Inert practice device \(impact fuse\)\)/);assert.doesNotMatch(told[0],/box 1|Smoke/);
+  assert.match(told[0],/box 2: 12 left \(5 Flash grenade, 7 Fake grenade \(impact fuse\)\)/);assert.doesNotMatch(told[0],/box 1|Smoke/);
   assert.doesNotMatch(report,/Flash|Inert|box 2/);
   assert.equal(first.system.grenadeRounds.length,12);
 });
@@ -168,7 +168,7 @@ test("the last grenade, neither given nor put back, still refreshes the vehicle,
   const f=await car();f.box.system.grenadeRounds=["smoke:impact"];f.a.system.initialized=true;
   const update=f.a.update,writes=[];
   f.g.createEmbeddedDocuments=async()=>{f.a.update=async function(change){if(change.items)return undefined;writes.push(change);return update.call(this,change);};return [];};
-  await assert.rejects(take(f.g,f,"smoke:impact"),/Smoke capsule \(impact fuse\) left the box/);
+  await assert.rejects(take(f.g,f,"smoke:impact"),/Smoke grenade \(impact fuse\) left the box/);
   f.a.update=update;assert.equal(writes.some(change=>"system.topSpeed" in change),true);
 });
 

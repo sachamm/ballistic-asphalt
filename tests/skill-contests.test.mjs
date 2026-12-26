@@ -57,7 +57,7 @@ test("the GM rolls a contest between two characters, each with their own skill, 
   b.system.health.value=2;
   rolls(7,12);
   assert.equal(await command("skillContest",a,{kind:"quick",skill:"areaKnowledge",opponent:b.id,opponentSkill:"fastTalk",opponentModifier:2}),
-    "Quick contest of skills: Ace, Local knowledge: 2d6 7, additional modifier 0, total 7; Bolt, Persuasion: 2d6 12, additional modifier 2, total 8. Bolt wins (higher score).");
+    "Quick contest of skills: Ace, Area knowledge: 2d6 7, additional modifier 0, total 7; Bolt, Fast-talk: 2d6 12, additional modifier 2, total 8. Bolt wins (higher score).");
 });
 
 test("each side's own Paramedic equipment counts, and a winner's name is reported as written",async()=>{

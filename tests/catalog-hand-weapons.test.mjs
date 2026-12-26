@@ -169,7 +169,7 @@ test("the chain saw breaks on a to-hit roll of 2 and cannot be used until repair
   const {fighter,victim,target,weapon}=await duel("chainsaw",{armor:20});
   await command("start");fixDice(2,6);
   const report=await command("meleeAttack",fighter,{itemId:weapon.id,targetUuid:target.uuid,mode:"blade",modifier:30});
-  assert.match(report,/Motor chain saw broke on a to-hit roll of 2/);
+  assert.match(report,/Chainsaw broke on a to-hit roll of 2/);
   assert.equal(weapon.system.durability.value,0);
   await phases(5);
   await assert.rejects(command("meleeAttack",fighter,{itemId:weapon.id,targetUuid:target.uuid,mode:"blade"}),/available retrieved blade/);

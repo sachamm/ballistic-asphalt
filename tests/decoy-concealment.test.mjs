@@ -29,7 +29,7 @@ const component=(id,kind,name)=>{const made={id,name,type:"component",system:{ki
 // Classic p. 58: a fake ramplate cannot be told from the real thing without a
 // close inspection, so an outside viewer sees both under the same neutral name.
 test("viewers who cannot inspect see real and decoy ram faces identically",()=>{
-  const real=component("real","ramplate","Reinforced ram face"),decoy=component("decoy","decoyRamplate","Decoy ram face"),renamed=component("odd","decoyRamplate","Fake! do not trust");
+  const real=component("real","ramplate","Ram plate"),decoy=component("decoy","decoyRamplate","Fake ram plate"),renamed=component("odd","decoyRamplate","Fake! do not trust");
   for(const face of [real,decoy,renamed]) {
     assert.equal(concealedRamFace(face),true);
     assert.equal(equipmentDisplayName(face),CONCEALED_RAM_FACE_NAME);
@@ -38,9 +38,9 @@ test("viewers who cannot inspect see real and decoy ram faces identically",()=>{
 });
 
 test("the owner or GM keeps each ram face's true name, and other equipment is unchanged",()=>{
-  const decoy=component("decoy","decoyRamplate","Decoy ram face"),spikes=component("spikes","bumperSpikes","Bumper spikes");
+  const decoy=component("decoy","decoyRamplate","Fake ram plate"),spikes=component("spikes","bumperSpikes","Bumper spikes");
   assert.equal(concealedRamFace(decoy,{inspector:true}),false);
-  assert.equal(equipmentDisplayName(decoy,{inspector:true}),"Decoy ram face");
+  assert.equal(equipmentDisplayName(decoy,{inspector:true}),"Fake ram plate");
   assert.equal(concealedRamFace(spikes),false);
   assert.equal(equipmentDisplayName(spikes),"Bumper spikes");
 });
@@ -59,7 +59,7 @@ test("only the vehicle's owner or the GM may inspect its equipment",()=>{
 });
 
 test("concealment applies to ram faces carried by a vehicle Actor only",()=>{
-  const actor=vehicle([component("decoy","decoyRamplate","Decoy ram face"),component("gun","machineGun","MG")]);
+  const actor=vehicle([component("decoy","decoyRamplate","Fake ram plate"),component("gun","machineGun","MG")]);
   assert.equal(itemConcealedFrom(actor.items.get("decoy"),observer),true);
   assert.equal(itemConcealedFrom(actor.items.get("decoy"),owner),false);
   assert.equal(itemConcealedFrom(actor.items.get("decoy"),gm),false);
@@ -71,7 +71,7 @@ test("concealment applies to ram faces carried by a vehicle Actor only",()=>{
 });
 
 test("a non-owner cannot open a ram face's record from the vehicle sheet",()=>{
-  const actor=vehicle([component("decoy","decoyRamplate","Decoy ram face"),component("gun","machineGun","MG")]);
+  const actor=vehicle([component("decoy","decoyRamplate","Fake ram plate"),component("gun","machineGun","MG")]);
   const sheet=new BallisticActorSheet();sheet.document=actor;
   const editItem=id=>BallisticActorSheet.DEFAULT_OPTIONS.actions.editItem.call(sheet,null,{dataset:{itemId:id}});
   warnings.length=0;game.user=observer;
@@ -87,7 +87,7 @@ test("a non-owner cannot open a ram face's record from the vehicle sheet",()=>{
 });
 
 test("a ram face's own record does not render for a viewer who cannot inspect it",()=>{
-  const actor=vehicle([component("decoy","decoyRamplate","Decoy ram face"),component("real","ramplate","Reinforced ram face")]);
+  const actor=vehicle([component("decoy","decoyRamplate","Fake ram plate"),component("real","ramplate","Ram plate")]);
   for(const id of ["decoy","real"]) {
     warnings.length=0;game.user=observer;
     const sheet=new BallisticItemSheet();sheet.document=actor.items.get(id);
@@ -118,9 +118,9 @@ test("a ram face's own record does not render for a viewer who cannot inspect it
 });
 
 test("losing inspection rights closes open ram face records, including those of unlinked tokens",()=>{
-  const base=vehicle([component("decoy","decoyRamplate","Decoy ram face"),component("gun","machineGun","MG")]);
+  const base=vehicle([component("decoy","decoyRamplate","Fake ram plate"),component("gun","machineGun","MG")]);
   // An unlinked token's synthetic Actor answers permission checks from its base Actor.
-  const synthetic=vehicle([component("tokenDecoy","decoyRamplate","Decoy ram face")]);
+  const synthetic=vehicle([component("tokenDecoy","decoyRamplate","Fake ram plate")]);
   const open=item=>{const sheet=new BallisticItemSheet();sheet.document=item;sheet.rendered=true;return sheet;};
   const decoySheet=open(base.items.get("decoy")),gunSheet=open(base.items.get("gun")),tokenSheet=open(synthetic.items.get("tokenDecoy"));
   const closedSheet=new BallisticItemSheet();closedSheet.document=base.items.get("decoy");
