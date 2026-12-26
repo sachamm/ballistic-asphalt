@@ -24,7 +24,7 @@ function world() {
 }
 beforeEach(world);
 
-const CYCLE_ONLY=["jettisonJoining","cycleBlades"];
+const CYCLE_ONLY=["jettisonJoining","cycleBlades","stealthCycle"];
 // A cargo rack fits only a pickup (Catalog from Hell p. 79): its host is the same vehicle with a pickup's body.
 const PICKUP_ONLY=["cargoRack"];
 const plain=points=>({value:points,max:points,metal:0,metalMax:0});
@@ -133,7 +133,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[173,302]);
+  assert.deepEqual([repaired,refitted],[173,304]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

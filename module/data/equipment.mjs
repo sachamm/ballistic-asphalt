@@ -306,6 +306,9 @@ PRESETS.radarJammer = {name:"Radar jammer",type:"component",flags:{"ballistic-as
 // Compendium (1990), p. 86. The visible port belongs to a fitting with no firing mechanism.
 PRESETS.fakeWeapon = {name:"Fake weapon",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:86}}},system:{kind:"fakeWeapon",portClass:"smallBore",mount:"front",cost:100,weight:20,spaces:0,durability:{value:1,max:1}}};
 PRESETS.paintWindshield = {name:"Paint-proof windshield",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"paintWindshield",cost:1000,weight:0,spaces:0,durability:{value:1,max:1}}};
+// Compendium p. 92. The land-vehicle sets share a switch and differ by body family.
+PRESETS.stealthCar = {name:"Stealth equipment for cars",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:92}}},system:{kind:"stealthCar",cost:6000,weight:150,spaces:1,durability:{value:1,max:1}}};
+PRESETS.stealthCycle = {name:"Stealth equipment for cycles and trikes",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:92}}},system:{kind:"stealthCycle",cost:3000,weight:75,spaces:1,durability:{value:1,max:1}}};
 // Light on the vehicle darkens them: from the turn after, its occupants ignore a blinding searchlight, at 1 more for
 // their own fire at night, until five turns after the last light (p. 92; module/rules/searchlights.mjs).
 PRESETS.tintedWindows = {name:"Light-reactive tinted windows",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:92}}},system:{kind:"tintedWindows",cost:500,weight:0,spaces:0,durability:{value:1,max:1}}};

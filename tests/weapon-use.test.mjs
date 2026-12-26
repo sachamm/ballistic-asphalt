@@ -22,6 +22,7 @@ NOT_WEAPON_USE.add("repairFault");
 NOT_WEAPON_USE.add("triggerCapacitors");NOT_WEAPON_USE.add("assignTurretGunner");NOT_WEAPON_USE.add("boostBottle");NOT_WEAPON_USE.add("openBoostBottle");
 // Overdrive is switched with a dashboard button: a firing action, not a weapon (#27).
 NOT_WEAPON_USE.add("switchOverdrive");
+NOT_WEAPON_USE.add("switchStealth");
 NOT_WEAPON_USE.add("switchJammer");
 // Packing a cargo box of grenades and taking one out (#16).
 NOT_WEAPON_USE.add("addGrenadeBox");NOT_WEAPON_USE.add("takeGrenadeFromBox");

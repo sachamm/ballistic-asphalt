@@ -94,6 +94,7 @@ import {plantDrowned} from "../rules/drowning.mjs";
 import {gasEngineOf,fuelTankItem,motiveSupply,engineAccelerationRefusal,fuelTankPart,beamBatteryPart,isGasEngine,GAS_SOURCE,ENGINE_MOD_NAMES,engineModSource} from "../rules/gasoline.mjs";
 import {gasEndTurn,gasHitPaths,settleGasoline,faultedPerformance} from "./gasoline.mjs";
 import {isOversizedBody,TRUCK_BRAKING_CRASH_TABLE,SPILL_DIFFICULTY,spillChance,bedSpill} from "../rules/oversized.mjs";
+import {stealthFitted,stealthOn,driveNoise,tireNoise} from "../rules/stealth.mjs";
 import {speedLimits,turboUpdate,boostEndTurn,openBoostBottle,surgeEndTurn} from "./engine-boost.mjs";
 import {triggerCapacitors} from "./capacitor.mjs";
 import {capacitorsFitted,capacitorsCounted,plantDpChange} from "../rules/capacitor.mjs";
@@ -129,7 +130,7 @@ import {CHAFF_KIND,chaffModifier} from "../rules/chaff.mjs";
 import {atadUnit,atadConnected,atadEntered,atadSeen,atadSees,iffFriend} from "../rules/automatic-targeting.mjs";
 import {connectAtad,setAtadRange,setIffCode,targetingObjects,hitTargetingObstacle} from "./automatic-targeting.mjs";
 import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
-import {boostBottlePart} from "../rules/engine-boost.mjs";
+import {boostBottlePart,directionLimit} from "../rules/engine-boost.mjs";
 import {pitCrewAction,pitStop,pitRefusal} from "./racing.mjs";
 import {startRace,endRace,correctRace,raceAtPhaseEnd} from "./race-laps.mjs";
 import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
@@ -1839,7 +1840,7 @@ function counterInFlight(token) {
 
 // Field audit, inputs taken before the first roll: speed, handling, conditions, the crash it may replace, the driver (id, eligibility, skill),
 // whether a sidecar is attached (a sidecar hazard is due only then) and the effective travel heading (given, else the counter's). applyControl adds oil at the event and working brake control.
-const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),conditions:clone(chainedConditions(actor)),crash:clone(actor.system.turnState.crash??null),sidecar:sidecarAttached(actor),driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
+const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {...(stealthOn(actor,state)?{stealth:true}:{}),speed:actor.system.speed,handling:actor.system.handling,slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),conditions:clone(chainedConditions(actor)),crash:clone(actor.system.turnState.crash??null),sidecar:sidecarAttached(actor),driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
 // Whether the field lies under the counter at the pose. A field the counter's vehicle laid and has not been clear of
 // counts only once the counter is in it, not while it lies flush against it.
 const fieldUnder=(token,geometry,zone,pose)=>layerSpared(zone.data,token.actor?.uuid)?zoneContact([pose],geometry.length,geometry.width,zone,-LAID_FLUSH_INSET):zoneContact([pose],geometry.length,geometry.width,zone);
@@ -2070,6 +2071,9 @@ async function controlOutcome(seen,difficulty,table,state,dice,{crashTable=null,
   if(road&&difficulty>0&&seen.ice)environment+=ICE_DIFFICULTY;
   // Racing slicks on oil, rain, snow or ice (Compendium 1990 p. 54).
   if(road&&difficulty>0)environment+=slickSlip(Boolean(seen.slick),(seen.oil?2:0)+(seen.ice?ICE_DIFFICULTY:0)+weatherDifficulty(conditions));
+  // For hearing, ABS takes one off the total even on a dry road (Compendium p. 92).
+  // The control check below still eases only the part due to conditions.
+  const noise=seen.stealth&&!aloft?tireNoise(difficulty+environment+maneuverSurface,braking&&seen.brakeControl):"";
   if(braking&&seen.brakeControl)environment=Math.max(0,environment-1);
   difficulty=Math.max(0,difficulty+environment+maneuverSurface);
   const requirement=lost?null:controlRequirement({speed:seen.speed,handling,difficulty});
@@ -2098,7 +2102,7 @@ async function controlOutcome(seen,difficulty,table,state,dice,{crashTable=null,
     summary += `; next movement: ${!old||crash.total>=old.total?crash.kind:`${old.kind} retained over ${crash.kind}`}`;
   }
   // `held`: control was kept (a lost roll whose crash is milder than one already under way saves no new crash).
-  return {update,summary:summary+shockNote,difficulty,crash:saved,held:check.success&&!forceCrash};
+  return {update,summary:summary+shockNote+noise,difficulty,crash:saved,held:check.success&&!forceCrash};
 }
 
 // A long body's back halves face each other too (module/rules/armor-locations.mjs).
@@ -3645,7 +3649,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","deployGuardPair","deployTurret","deployStation","deployPanels","takeControl","recoverSpin","openBoostBottle","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","deployGuardPair","deployTurret","deployStation","deployPanels","takeControl","recoverSpin","openBoostBottle","switchStealth","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -3661,7 +3665,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   // A pit stop: fuel and tires for a stopped vehicle, timed by its crew (Dueltrack p. 29; #28).
   if(action==="pitStop"){await assertMovementComplete(state);return pitStop(actor,payload,state,user,{roll,designFor,refresh:refreshInstalledPerformance});}
   // Triggering surge capacitors is a firing action (Compendium 1990 p. 51; #27).
-  if(action==="triggerCapacitors"){await assertMovementComplete(state);return triggerCapacitors(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
+  if(action==="triggerCapacitors"){await assertMovementComplete(state);return triggerCapacitors(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText,speedLimits});}
   // Opening a boost bottle is a firing action (Compendium 1990 p. 53; #28).
   if(action==="openBoostBottle"){await assertMovementComplete(state);return openBoostBottle(actor,payload,state,{crewActor,barredPassenger,turnKey,roll,rejectionText});}
   // A computer gunner is given its target by word of mouth and fires for itself (Compendium 1990 p. 88; #27).
@@ -3672,6 +3676,19 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   // Changing the distance automatic targeting watches is a firing action (Compendium 1990 p. 87; #27).
   if(action==="setAtadRange"){await assertMovementComplete(state);return setAtadRange(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText,forget:async weapon=>{const key=`${actor.uuid}|${weapon.id}`;if(state.atad?.[key]){delete state.atad[key];await saveEncounter(state);}}});}
   if(action==="switchJammer"){await assertMovementComplete(state);return switchJammer(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
+  // Compendium p. 92 assigns no firing action to the driver's stealth switch.
+  if(action==="switchStealth") {
+    if(actor.type!=="vehicle"||actor.system.destroyed||!vehicleDriver(actor,state))throw new Error("A driver at the controls is needed to switch stealth.");
+    if(typeof payload.on!=="boolean")throw new Error("Choose whether to switch stealth on or off.");
+    if(!stealthFitted(actor))throw new Error("This vehicle has no working stealth equipment.");
+    if(payload.on===stealthOn(actor,state))throw new Error("Stealth is already in that state.");
+    const limits=speedLimits(actor,state,{quiet:payload.on});
+    if(payload.on&&Math.abs(actor.system.speed)>directionLimit(actor.system.speed,limits.topSpeed))throw new Error("Slow to the stealth speed limit before switching it on.");
+    const mark=payload.on?state.id:null;
+    const write=await confirmedWrite(()=>actor.update({"system.turnState.stealth":mark}),()=>actor.system.turnState.stealth===mark);
+    if(!write.saved)throw new Error("The stealth setting was not saved.");
+    return `${actor.name}: stealth ${payload.on?"on":"off"}. Top speed ${limits.topSpeed} mph, acceleration ${limits.acceleration} mph a turn.${payload.on?` ${driveNoise}`:""}`;
+  }
   // Switching overdrive is a firing action too (Compendium 1990 p. 90; #27).
   if(action==="ejectPods"){await assertMovementComplete(state);const token=await tokenFor(actor,payload.tokenUuid,user);return ejectPods(actor,payload,state,{token,tokenPose,crewActor,barredPassenger,turnKey,rejectionText,refresh:refreshInstalledPerformance});}
   if(action==="switchOverdrive"){await assertMovementComplete(state);return switchOverdrive(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}

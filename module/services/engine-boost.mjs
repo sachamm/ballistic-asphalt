@@ -12,6 +12,7 @@ import {CAPACITOR,surgeLimits} from "../rules/capacitor.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
 import {isBusBody,oversizedAcceleration} from "../rules/oversized.mjs";
 import {capacitorEndTurn,surgeCount} from "./capacitor.mjs";
+import {stealthOn,stealthLimits} from "../rules/stealth.mjs";
 import {OVERDRIVE,TRANSMISSION,overdriveEngaged,overdriveFitted,overdriveLimits,transmissionFitted,transmissionLimit} from "../rules/overdrive.mjs";
 
 const at=state=>({encounter:state.id,turn:state.turn});
@@ -19,11 +20,15 @@ const modsOf=engine=>Array.isArray(engine?.system.gas?.mods)?engine.system.gas.m
 
 // The acceleration and top speed this turn's speed change may use, with what raised them. An electric vehicle, or
 // an engine that has stopped for good, keeps its own figures.
-export function speedLimits(actor,state) {
-  const limits=ownLimits(actor,state);
+export function speedLimits(actor,state,{overdrive=overdriveWorking(actor,state),quiet=stealthOn(actor,state),topSpeed=actor.system.topSpeed}={}) {
+  const limits=engineLimits(actor,state,topSpeed);
   // Overdrive trades acceleration for top speed while it is engaged (Compendium 1990 p. 90).
-  if(overdriveWorking(actor,state)) {
+  if(overdrive) {
     Object.assign(limits,overdriveLimits(limits));limits.notes.push(`overdrive +${OVERDRIVE.topSpeed} mph top speed`);
+  }
+  if(quiet) {
+    Object.assign(limits,stealthLimits(limits));
+    limits.notes.push("stealth halves acceleration and top speed");
   }
   return limits;
 }
@@ -34,7 +39,8 @@ function truckTurboWorking(actor) {
 const overdriveWorking=(actor,state)=>overdriveEngaged(actor.system.turnState?.overdrive,state.id)&&overdriveFitted(actor.items.contents);
 // The same without overdrive: what the vehicle falls back to when overdrive is switched off. `topSpeed` stands in
 // for the vehicle's own top speed when an update in progress is about to change it.
-export function ownLimits(actor,state,topSpeed=actor.system.topSpeed) {
+export const ownLimits=(actor,state,topSpeed)=>speedLimits(actor,state,{overdrive:false,topSpeed});
+function engineLimits(actor,state,topSpeed) {
   // A heavy-duty transmission holds the vehicle's own acceleration to a truck's (Compendium 1990 p. 89). What a
   // turbocharger or a boost bottle adds in play comes on top of that.
   let acceleration=actor.system.acceleration;const notes=[];
@@ -69,8 +75,12 @@ export function turboUpdate(limits,{speed,target},state) {
   if(!limits.engine||!modsOf(limits.engine).includes("turbo"))return {};
   return fullAcceleration({speed,target,acceleration:limits.acceleration,topSpeed:limits.topSpeed})?{"system.turnState.turbo":at(state)}:{};
 }
-// The end of the turn for a capacitor's surge: the top speed to come down to keeps overdrive's 20 mph while it is engaged.
-export const surgeEndTurn=(actor,state,update)=>capacitorEndTurn(actor,state,update,(update["system.topSpeed"]??actor.system.topSpeed)+(overdriveWorking(actor,state)?OVERDRIVE.topSpeed:0));
+// The cap after a temporary surge or boost expires, including any continuing stealth or overdrive.
+function unboostedTopSpeed(actor,state,update) {
+  const topSpeed=(update["system.topSpeed"]??actor.system.topSpeed)+(overdriveWorking(actor,state)?OVERDRIVE.topSpeed:0);
+  return stealthOn(actor,state)?topSpeed/2:topSpeed;
+}
+export const surgeEndTurn=(actor,state,update)=>capacitorEndTurn(actor,state,update,unboostedTopSpeed(actor,state,update));
 // The end of the turn: once the boost is over, a vehicle above its own top speed loses 10 mph, and the record is
 // cleared when it is back under. `update` is the end-of-turn update; returns report lines.
 export function boostEndTurn(actor,state,update) {
@@ -80,7 +90,7 @@ export function boostEndTurn(actor,state,update) {
   const phase=boostPhase(record,{encounter:state.id,turn:state.turn+1});
   if(phase==="active")return [];
   // Overdrive still engaged keeps its 20 mph above the vehicle's own top speed (p. 90).
-  const topSpeed=(update["system.topSpeed"]??actor.system.topSpeed)+(overdriveWorking(actor,state)?OVERDRIVE.topSpeed:0),slowed=phase==="over"?boostSlowing({speed:actor.system.speed,topSpeed}):null;
+  const topSpeed=unboostedTopSpeed(actor,state,update),slowed=phase==="over"?boostSlowing({speed:actor.system.speed,topSpeed}):null;
   if(slowed===null){update["system.turnState.boost"]=null;return [];}
   // Another slowing already in this update (coasting, a fault) is not added to: the greater one applies.
   const planned=update["system.speed"]??actor.system.speed,final=Math.abs(planned)<=Math.abs(slowed)?planned:slowed,limit=directionLimit(actor.system.speed,topSpeed);
@@ -121,8 +131,9 @@ export async function openBoostBottle(actor,payload,state,{crewActor,barredPasse
     const back=await confirmedWrite(()=>person.update({"system.lastFired":prior}),()=>(person.system.lastFired??null)===prior);
     throw Object.assign(new Error(`${actor.name}: opening the bottle was not saved${opened.error?` (${rejectionText(opened.error)})`:""}; nothing changed${back.saved?" and the firing action is still available":", but the firing action may still show as used"}.`),{publicMessage:`${actor.name}: opening the bottle was not saved; nothing changed. The GM has the reason.`});
   }
-  const limits=boostedLimits({acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed,boosting:true});
+  const quiet=stealthOn(actor,state);
+  const limits=quiet?speedLimits(actor,state):boostedLimits({acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed,boosting:true});
   // A breakdown just rolled, or an engine with no acceleration left, gets only the top speed.
   const stuck=breakingDown(rolled.faults)?" The engine is breaking down and cannot accelerate.":actor.system.acceleration>0?"":" The engine has no acceleration left to add to.";
-  return `${actor.name}: ${person.name} opens a boost bottle (firing action). For ${boostTurnsLeft(record,{turn:state.turn})} turns, this one included: ${NITROUS.acceleration} mph more acceleration and a top speed of ${limits.topSpeed} mph. ${NITROUS.fuel} gallon of fuel used. ${rolled.report}.${stuck}`;
+  return `${actor.name}: ${person.name} opens a boost bottle (firing action). For ${boostTurnsLeft(record,{turn:state.turn})} turns, this one included: ${quiet?NITROUS.acceleration/2:NITROUS.acceleration} mph more acceleration and a top speed of ${limits.topSpeed} mph. ${NITROUS.fuel} gallon of fuel used. ${rolled.report}.${stuck}`;
 }
