@@ -1,18 +1,40 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Presentation/admission for the local Foundry target selection, not attack rules.
+// A token this user can see in the viewed scene, and its name when its display mode shows it to them ("" otherwise).
+const inView=(token,{sceneId,isGM=false})=>{
+  const doc=token.document;
+  return Boolean(doc)&&doc.parent?.id===sceneId&&!token.isPreview&&(!doc.hidden||isGM)&&token.isVisible===true;
+};
+function shownName(token,{displayModes={}}) {
+  const doc=token.document,matches=names=>names.some(name=>Number.isFinite(displayModes[name])&&doc.displayName===displayModes[name]);
+  const named=!doc.isSecret&&(matches(["ALWAYS","HOVER"])
+    ||token.isOwner&&matches(["OWNER","OWNER_HOVER"])
+    ||token.controlled&&matches(["CONTROL"]));
+  return named?String(doc.name??"").trim():"";
+}
+
+// What a player's phase panel calls a participant: its token's name, never the
+// Actor's, and only when Scene target would show that name to them. The owner
+// always sees their own token's name. This decides what is shown; Foundry still
+// sends every client the records.
+export function participantLabel(actor,snapshot) {
+  const tokens=snapshot.ready?[...(snapshot.tokens??[])].filter(token=>token.actor?.uuid===actor.uuid):[];
+  if(actor.isOwner){
+    const own=tokens.find(token=>token.document?.parent?.id===snapshot.sceneId&&!token.isPreview)?.document;
+    return String(own?.name??actor.token?.name??"").trim()||actor.name;
+  }
+  const seen=tokens.filter(token=>inView(token,snapshot)&&!token.document.isSecret);
+  return seen.map(token=>shownName(token,snapshot)).find(Boolean)??(seen.length?actor.type==="vehicle"?"a vehicle":"a person":"another participant");
+}
+
 export function sceneTokenCandidates({ready,sceneId,tokens=[],isGM=false,displayModes={}},{positions}={}) {
   if(!ready||!sceneId)return [];
   const rows=[];
   for(const token of tokens) {
     const doc=token.document;
-    if(!doc||doc.parent?.id!==sceneId||token.isPreview||doc.hidden&&!isGM)continue;
-    if(token.isVisible!==true||!["vehicle","driver"].includes(token.actor?.type))continue;
+    if(!inView(token,{sceneId,isGM})||!["vehicle","driver"].includes(token.actor?.type))continue;
     const kind=token.actor.type==="vehicle"?"Vehicle":"Person";
-    const matches=names=>names.some(name=>Number.isFinite(displayModes[name])&&doc.displayName===displayModes[name]);
-    const named=!doc.isSecret&&(matches(["ALWAYS","HOVER"])
-      ||token.isOwner&&matches(["OWNER","OWNER_HOVER"])
-      ||token.controlled&&matches(["CONTROL"]));
-    const name=named?String(doc.name??"").trim():"";
+    const name=shownName(token,{displayModes});
     const position=positions?.get(doc.uuid);
     rows.push({value:doc.uuid,id:doc.id,label:doc.isSecret?"Unidentified token":name?`${name} · ${kind}`:kind,
       hidden:Boolean(doc.hidden),x:position?position.x:doc.x??0,y:position?position.y:doc.y??0});

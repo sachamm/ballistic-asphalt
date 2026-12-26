@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import {test,beforeEach} from "node:test";
 import {saved,scene,driver,vehicle,token,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
-import {rolledSide,vaultQuarters,vaultTire} from "../module/rules/crash-endings.mjs";
+import {rolledSide,vaultQuarters,vaultTire,flipTire,flipsEndOverEnd} from "../module/rules/crash-endings.mjs";
 import {vehicleSpeedBlocker} from "../module/rules/movement-readiness.mjs";
 import {movementSchedule} from "../module/rules/movement.mjs";
 
@@ -62,4 +62,29 @@ test("with no tires left the underbody takes a landing on the wheels",async()=>{
 test("the driver can't brake before a vault that is already due, and one that has stopped is over",async()=>{
   const f=await vaulting({inches:1});await assert.rejects(command("speed",f.a,{speed:40}),/vaulting vehicle/);
   f.a.system.speed=0;assert.match(await phases(1),/its vault is over/);assert.equal(f.a.system.turnState.crash,null);assert.equal(f.a.system.turnState.rollSide,0);
+});
+
+test("a bend of 60 degrees or a swerve of 45 flips the vehicle end over end",()=>{
+  const flips=(kind,angle)=>flipsEndOverEnd({kind,angle});
+  assert.deepEqual([45,60,-60,90].map(angle=>flips("bend",angle)),[false,true,true,true]);assert.deepEqual([30,45,-45].map(angle=>flips("swerve",angle)),[false,true,true]);
+  assert.equal(flips("controlledSkid",45),false);assert.equal(flips("controlledSkid",60),true);assert.equal(flips("controlledSwerve",45),true);
+  for(const kind of ["straight","drift","pivot"])assert.equal(flips(kind,90),false);
+  const which=(reverse,names)=>names.filter(corner=>flipTire(reverse)({corner}));
+  assert.deepEqual(which(false,corners),["front-left","front-right"]);assert.deepEqual(which(true,corners),["back-left","back-right"]);assert.deepEqual(which(false,["front","rear-left","rear-right"]),["front"]);
+});
+
+test("a vault end over end damages the front tires, or the back ones in reverse",async()=>{
+  for(const [speed,expected] of [[60,[21,21,30,30]],[-60,[30,30,21,21]]]) {
+    resetGameplay();const f=await vaulting({inches:2,speed});f.a.system.turnState.crash.flip=true;await f.fly();
+    assert.deepEqual(f.tires(),expected);assert.equal(f.a.system.turnState.crash.flip,true);
+  }
+});
+
+test("only a vault from the tight maneuver itself is end over end",async()=>{
+  for(const [angle,dice,kind,flip] of [[60,12,"vault",true],[45,12,"vault",undefined],[60,2,undefined,undefined]]) {
+    resetGameplay();const f=await vaulting({inches:1,speed:120}),Base=globalThis.Roll;f.a.system.turnState.crash=null;f.a.system.handling=-6;
+    globalThis.Roll=class extends Base{async evaluate(){await super.evaluate();if(this.formula==="2d6")this.total=dice;return this;}};
+    await command("move",f.a,{tokenUuid:f.counter.uuid,kind:"bend",angle,distance:1});const crash=f.a.system.turnState.crash;
+    if(kind)assert.equal(crash.kind,kind);else assert.notEqual(crash.kind,"vault");assert.equal(crash.flip,flip);
+  }
 });

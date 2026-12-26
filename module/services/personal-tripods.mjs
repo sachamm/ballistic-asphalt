@@ -33,6 +33,7 @@ import {wallStance} from "../rules/arena-walls.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
 import {PRESETS} from "../data/equipment.mjs";
+import {makesFlameSmoke} from "../rules/flame-smoke.mjs";
 import {requireAllowedPreset} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 
@@ -189,7 +190,7 @@ export async function reloadTripod(actor, payload, state, user, deps) {
   return `${actor.name}: loaded ${transfer} round${transfer === 1 ? "" : "s"} into ${weapon.name} from ${magazine.name}${state.active ? "; firing action used" : ""}.`;
 }
 
-export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPose, assertMovementComplete, roadZones, localState, roll, saveEncounter, burstHits, encounter = () => state}) {
+export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPose, assertMovementComplete, roadZones, localState, roll, saveEncounter, burstHits, encounter = () => state, layFlameSmoke}) {
   if (actor?.type !== "driver" || !actor.testUserPermission(user, "OWNER")) {
     throw new Error("Own this character to fire a tripod weapon.");
   }
@@ -375,6 +376,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     const carry = payload.carryMiss && !projectedSpikes ? planNextTarget({source, target, ray: shot.ray, range: shot.range, maxRange, state, own: [actor.uuid, ...(carrier ? [carrier.uuid] : [])], poseOf: tokenPose}, ({token, ...carried}) => aim(token, {...carried, passed: target.id})) : null;
     return {shot, carry};
   };
+  const flame = makesFlameSmoke(PRESETS[data.personalProfile]?.system);
   const planned = plan(state);
   const planKey = ({shot, carry}) => JSON.stringify([shot, carry].map(entry => entry && {...entry, target: entry.target?.uuid}));
   // Every die for `count` attacks on one target, rolled before anything is written.
@@ -416,7 +418,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
           burst: Boolean(data.burst),
           // A plant-shorting rocket keeps its effect on a tripod (Compendium 1990 p. 77).
           ...(data.plantShort === true ? {plantShort: true} : {}),
-          flamethrower: PRESETS[data.personalProfile]?.system.kind === "flame",
+          flamethrower: flame,
           fireModifier: data.fireModifier ?? 0,
           burnDuration: data.burnDuration ?? 0,
           fireproofLess: data.fireproofLess ?? 0,
@@ -469,6 +471,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     state.pending.push(...hits);
     await saveEncounter(state);
   }
+  const smoke = flame ? await layFlameSmoke(source, tokenPose(target).pose, latest) : "";
   const carriedReport = !rolled.missed || !carry ? "" : carry.none ? ` The miss goes no further: ${carry.none}.` : ` The miss carries on to ${carry.target.name ?? carry.target.actor.name}: ${carriedOn.report}`;
-  return `${actor.name}, ${weapon.name} → ${target.name ?? target.actor.name}: ${rolled.report}${carriedReport}`;
+  return `${actor.name}, ${weapon.name} → ${target.name ?? target.actor.name}: ${rolled.report}${carriedReport}${smoke}`;
 }

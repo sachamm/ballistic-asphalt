@@ -2836,9 +2836,10 @@ use the largest value and do not stack. Automatic fire gets no aiming-aid bonus.
 Plant-dependent aiming hardware and suppressants are destroyed with their plant;
 repairing/replacing the plant does not restore that equipment. The utility
 processor's p. 58 comparison to an ordinary targeting computer is interpreted to
-include the same plant dependency. Neural-interface plant destruction is not
-invented. Ram faces are destroyed when front armor is depleted (p. 58). Cargo
-spares neither operate nor follow installed-equipment destruction. Aiming-aid
+include the same plant dependency. The neural interface survives the plant's
+destruction, because the page does not say otherwise. Sacha confirmed both
+readings on 2026-12-25 (#11). Ram faces are destroyed when front armor is
+depleted (p. 58). Cargo spares neither operate nor follow installed-equipment destruction. Aiming-aid
 durability is an installed/disabled status marker, not a fabricated independent
 damage-point specification. Their sheets omit a numeric durability control.
 Saved manual crew aiming modifiers remain available only on vehicles with no
@@ -2864,9 +2865,11 @@ shared power rejects the whole declaration. Each valid shot still rolls/spends
 separately with one crew action. Per p. 33's shared modifier instruction, the best
 applicable aiming-aid bonus among the aimed members applies to that aimed volley
 without stacking; the configured weapon must be part of it. A computer assigned
-only to a dropped effect cannot transfer a nonexistent hit bonus. This includes
-the neural interface when its particular weapon is in the linked volley; firing
-another member alone still receives no bonus from that interface.
+only to a dropped effect cannot transfer a nonexistent hit bonus. The neural
+interface is the exception: its +3 applies only to the weapon it is assigned to
+(p. 58), and the other linked weapons use the best targeting computer among them
+or nothing. Sacha ruled this on 2026-12-25 (#11). Before that, the whole volley
+shared the +3.
 
 Immediate unaimed shots use p. 31–32's fixed firing line and the movement traces
 already accumulated before the trigger is pressed; future movement is not used.
@@ -3031,9 +3034,9 @@ records one assigned occupant and whether its harness is engaged. The protected
 occupant's own collision/roll share is halved before health/body-armor loss and
 overflow; absorbed damage does not pass to another component. Other occupants
 take their full shares. Ordinary weapon damage receives no reduction. Odd shares
-round upward as an explicit interpretation because the page supplies an even
-example without an odd-damage rule. Roll-frame and seat reductions apply in
-sequence to their respective internal and individual shares. Seat durability is
+round upward because the page supplies an even example without an odd-damage
+rule; Sacha confirmed this reading on 2026-12-25 (#11). Roll-frame and seat
+reductions apply in sequence to their respective internal and individual shares. Seat durability is
 an installed/disabled marker. Timed boarding/exit (five/three turns harnessed,
 one turn without a harness) remains part of the pedestrian workflow; the current
 assignment control sets crew already seated before encounter start.
@@ -3416,6 +3419,15 @@ updates that end's aid using the damage reaching it. Cargo aids do not operate
 or follow these installed dependencies. Armor repair does not restore lost aids.
 Classic p. 54 permits only a rear spoiler on an ordinary trike; its front aid
 is rejected. Reversed trikes may use either end or both.
+
+Sacha ruled on 2026-12-25 (#11):
+- **Cycles.** A cycle cannot use either aid. The equipment list, the first build,
+  campaign purchases and installation from parts inventory all refuse them. A
+  cycle that was already built with one keeps it, with its effects, and needs no
+  migration. Once it is taken off, it cannot be refitted to a cycle. An item the
+  GM adds directly to a built cycle through Foundry counts as already fitted.
+- **Both ends.** A vehicle with both aids gets both benefits: the HC point above
+  60 mph and the easier maneuvers at 60 mph or more.
 
 Fixed wheel armor shrouds implement wheelguards on rendered Classic pp. 53–54
 and 59. Car-style guards cost $10 and weigh 4 lb per plastic point, capped at
@@ -3842,8 +3854,10 @@ Implementation readings, not yet confirmed by Sacha:
   since construction allows it only with an attached sidecar. A saved
   installation of one also blocks the removal.
 - **Links.** A link that stays on the cycle drops the sidecar's weapons, and
-  stops aiming at one of them. A link mounted on the sidecar is stored empty. The GM sets links up again after a
-  refit, because the parts' ids change.
+  stops aiming at one of them. Sacha confirmed on 2026-12-25 (#11) that removing
+  the sidecar in the workshop keeps the link, while a jettison breaks it (p. 53).
+  A link mounted on the sidecar is stored empty. The GM sets links up again
+  after a refit, because the parts' ids change.
 - **List price.** The entry is listed at the frame's price with its suspension
   and wheel, as the frame purchase prices it.
 - **Sale.** An empty stored frame sells as a bought one does.
@@ -5055,9 +5069,8 @@ tests. Twenty-five base rows, sixteen printed loaded/magazine pairs and four IR
 variants now pass the [bounded comparisons](vehicle-weapon-values-verification.md)
 and installed component replay; no numeric correction was found.
 
-Independent source review also confirms that flamethrower smoke emission/alignment
-is absent from current firing code, while its origin/current-shot timing remain
-contract questions. Nonweapon links, mixed launcher ammunition, portable-shop
+That review found flamethrower smoke missing from the firing code; it was added on
+December 25, 2026 (see Flamethrower smoke, below). Nonweapon links, mixed launcher ammunition, portable-shop
 cases, searchlights and universal-turret elevation retain separate implementation
 obligations. These numeric checks certify none of those workflows or a complete
 catalogue/profile. Source inventory status and denominator remain unchanged.
@@ -5212,11 +5225,12 @@ units, one light-laser shot each. It can be carried or set on the ground beside
 the tripod (no bulk while there). Recharging ($10, five minutes) is recorded by
 the GM, as for the hand-weapon power pack.
 
-- **Our reading, for Sacha to confirm or change.** The page has only the light
-  laser. A larger beam draws its own power units a shot from the same twelve.
-- **Open.** A world with Classic alone still has no battery. The nearest
-  Classic entry is the hand-weapon power pack, which has the same price and
-  bulk but is written for three hand weapons, so it is not accepted here.
+- **Our reading, confirmed by Sacha (December 25, 2026).** The page has only the
+  light laser. A larger beam draws its own power units a shot from the same twelve.
+- **Decided by Sacha (December 25, 2026).** A world with Classic alone has no
+  battery. The nearest Classic entry is the hand-weapon power pack, which has the
+  same price and bulk but is written for three hand weapons, so it does not run
+  tripods. A world that wants powered tripods allows the 2035 Catalog.
 - **Worn on the back (Issue #27, December 25, 2026).** The battery can be worn
   as a backpack. A hit on its wearer strikes it first on a 1 or 2 on one die.
   It has 2 DP. A struck battery catches fire on a 1 on one die, and alight it
@@ -7862,11 +7876,16 @@ landed on its roof, and all its tires took the vaulting damage.
 wheels, each tire takes the landing damage, as p. 16 says for a roll over an edge;
 with no tires left the underbody takes it.
 
-*Open, for Sacha:* the page has a vehicle flip end over end, from its front tires,
-after "a tight bend or a hard swerve", without saying how tight or hard. The
-landing side is the same either way; only the tires damaged differ. Every vault
-goes over its side for now. The vehicle's own weight still sets the damage
-modifier, as before (see "Vault audit boundary").
+**End over end.** After "a tight bend or a hard swerve" the vehicle flips end over
+end from its front tires, so those take the 3d6. The page doesn't say how tight or
+hard. *Sacha's ruling, 2026-12-25:* D4 or more. *Our readings:* that is the
+maneuver's own difficulty from its angle, so a bend of 60 degrees or more, or a
+swerve of 45 or more. A controlled skid counts by its bend or swerve. The road, reversing and who drives
+don't count. In reverse the back tires lead, so they take the damage. The landing side
+is the same either way.
+
+The vehicle's own weight still sets the damage modifier, as before (see "Vault
+audit boundary").
 
 Pure rules: `module/rules/crash-endings.mjs`. Tests: `tests/vault-landing.test.mjs`.
 
@@ -10769,6 +10788,30 @@ same write.
 
 Saved worlds are unchanged: `plantShort` is a new field, empty on every existing item. Tests:
 `tests/plant-shorting-rocket.test.mjs`.
+
+## Flamethrower smoke (Classic 2014 pp. 32 and 56; issue #9)
+
+Page 56: any flamethrower that is fired makes a standard 1 by 1/2 inch smoke cloud, aligned along the line of
+fire. Page 32 repeats the alignment. Neither page says where on the line it lies.
+
+**Sacha's ruling, December 25, 2026** (#9, question 1, "all recommended"): the cloud starts at the firing car's
+edge and runs 1 inch toward the target.
+
+- `flameSmoke` in `module/rules/flame-smoke.mjs` places it, using the smoke rocket's edge rule: it touches the
+  firing counter and never overlaps it.
+- Hit or miss, a shot that is spent leaves its cloud. A refused shot leaves none.
+- The cloud is an ordinary smoke field: one minute, on the firer's level, and it counts for fire as any smoke does.
+  It is laid once the shot is resolved, so it does not hamper that shot, or others fired in the same volley.
+- An automatic flamethrower with nothing on its fixed line still fires, so it smokes along that line.
+- It covers every weapon of the `flame` kind, the Compendium's heavy and light flamethrowers included. A flame
+  cloud streamer is not one.
+
+**Readings, for Sacha to confirm.**
+- A flamethrower fired from a tripod smokes from the edge of the counter that fires it: the person's on foot, or the
+  vehicle's when fired from inside one.
+- An area sweep is one shot, so it leaves one cloud, toward the middle of the group it sweeps.
+
+Tests: `tests/flame-smoke.test.mjs`.
 
 ## Rulings by Sacha, 2026-12-25 (issue #27)
 

@@ -7,13 +7,14 @@ export const PHASE_STATUS_UNAVAILABLE="The phase summary could not be worked out
 // during an encounter: one sentence about the viewed record and the
 // encounter-wide lines. `record` is the sheet's Actor, `resolve` finds a
 // participant by UUID and `phaseEndWaiting` says an earlier phase end was
-// saved part-way. View-only: no command is enabled, disabled or sent here.
+// saved part-way. `nameOf` gives the name shown for a participant (the Actor's
+// by default). View-only: no command is enabled, disabled or sent here.
 // Returns null between encounters and for other records.
-export function phaseStatusContext({sheetId,state,record,resolve,gm=false,phaseEndWaiting=false}) {
+export function phaseStatusContext({sheetId,state,record,resolve,gm=false,phaseEndWaiting=false,nameOf=actor=>actor.name}) {
   if(!state?.active||!["vehicle","driver"].includes(record?.type))return null;
   const ids={headingId:`${sheetId}-phase-status-heading`,ownId:`${sheetId}-phase-status-own`};
   try{
-    const participants=state.participants.map(resolve).filter(Boolean);
+    const participants=state.participants.map(resolve).filter(Boolean).map(actor=>({uuid:actor.uuid,type:actor.type,system:actor.system,name:nameOf(actor)}));
     const obligations=phaseObligations({state,participants});
     return {...ids,title:`Turn ${obligations.turn}, phase ${obligations.phase}`,
       own:ownObligationText(obligations,{uuid:record.uuid,type:record.type,destroyed:Boolean(record.system.destroyed),participant:state.participants.includes(record.uuid)}),

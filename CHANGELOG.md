@@ -6,6 +6,9 @@
   worlds that allow it: twice the price and weight of a shot, the same
   damage, and a burst of half a die, rounded up, on people within half
   an inch of the point struck.
+- A vault caused by a tight bend or hard swerve (D4 or more) now flips the
+  vehicle end over end, so its front tires take the takeoff damage (Classic
+  p. 18).
 - The mine thrower can be bought loaded with napalm mines (Compendium,
   1990, pp. 34 and 81): $60 and 5 lb a mine, or $150 and 10 lb for the
   reinforced kind. A thrown counter acts as any napalm mine counter does.
@@ -17,10 +20,18 @@
   it: $1,000, no weight or space. A paint cloud does nothing to a vehicle
   that has one. A gas mask, a combined mask or the six-point armor's
   helmet can be bought with the same treatment for $100 more.
+- Cycles can no longer be fitted with a spoiler or an airdam. A cycle already
+  built with one keeps it, and it still works.
+- In a linked shot, the neural interface's +3 now applies only to the weapon
+  it is assigned to. The other linked weapons still share the best targeting
+  computer among them.
 - Illumination launcher (Compendium, 1990, p. 77), for worlds that allow
   it: $500, 100 lb, 1 space, 2 damage points, 5 shells, mounted on top.
   A shell needs no target. It removes the night penalty over the whole
   scene for the rest of the encounter.
+- The "This phase" panel shows players token names, as far as they may see
+  them, instead of Actor names, and leaves out the GM's reconcile notes.
+  This only hides them from view; Foundry still sends the records.
 - Mine thrower (Compendium, 1990, p. 77), for worlds that allow it: $2,250,
   275 lb, 3 spaces, 3 damage points, 5 shots, with ordinary or reinforced
   mines. Aimed at a ground square up to 2 inches away, a hit lays a mine
@@ -29,6 +40,9 @@
   allow it: $300, five flares at $10. A person fires it for light, which
   lights 20 inches around a point within 15, or at a target as a weak
   shot with a fire modifier.
+- Every flamethrower shot now leaves its smoke cloud: 1 by 1/2 inch, from
+  the firer's edge toward the target, for a minute. This goes for vehicle
+  weapons, automatic fire, area sweeps and tripods.
 - Satellite station (Compendium, 1990, p. 90), for worlds that allow it:
   $700, 150 lb, 2 spaces, 1 damage point. A crew member sets it up in two
   turns. Set up, it is a target of its own at -2, outside the top armor.

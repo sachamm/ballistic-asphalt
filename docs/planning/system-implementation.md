@@ -148,6 +148,8 @@ application. #96 is a practice fixture and stays outside the install.
   forced colors, 200% zoom, 320 px reflow and the Tab order on synthetic pages, for
   the record sheet, item sheets, the practice, review and Region windows and the
   chat cards. Every command control is a native button with no pointer-only path.
+  Placing terrain Regions on the map may need a pointer; Sacha accepted this on
+  2026-12-25 as a limit of Foundry's own drawing tools.
   The area-sweep casualty choice (#352), tripod purchase, fire, deploy and reload,
   sidecar jettison, blade checks, starting an area sweep, and loading and firing a
   vehicle grenade launcher now have sheet controls.
