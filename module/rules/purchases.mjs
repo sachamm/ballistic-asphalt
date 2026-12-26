@@ -8,6 +8,7 @@ import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mj
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,wheelProfile,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
 import {FRONT_SLICK_REFUSAL,dragsterEnginePosition,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
+import {FLATBED_BOX_ARMOR,isCarTrailer,isFlatbedTrailer,isMiniTrailer,trailerTurretCapacity} from "./car-trailers.mjs";
 import {BUS_NEEDS_TRUCK_PLANT,TRUCK_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,isBusBody,isOversizedBody,isTruckCab,isTruckPlant,truckArmorRate} from "./oversized.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
@@ -62,6 +63,7 @@ function vehicleMetalTotal(armor,metal,body) {
 }
 
 function bodyTurretCapacity(body) {
+  if(isCarTrailer(body))return trailerTurretCapacity(body);
   if(isOversizedBody(body))return 4;
   if(body==="van")return 3;
   if(["subcompact","trikeLight"].includes(body)||body.startsWith("cycle"))return 0;
@@ -72,7 +74,7 @@ function bodyTurretCapacity(body) {
 export function tireUnitProfile(design,spec={},{index=null,axle=null}={}) {
   const body=choice(design?.body,Object.keys(BODIES),"body");
   const frontDragster=isDragster(body)&&(axle==="front"||(index!==null&&index<2)||(axle!=="rear"&&index===null&&spec.cycle===true));
-  const isCycle=body.startsWith("cycle")||frontDragster;
+  const isCycle=body.startsWith("cycle")||frontDragster||isMiniTrailer(body);
   if(spec.cycle!==undefined&&Boolean(spec.cycle)!==isCycle)throw new Error("The tire specification does not match the vehicle family.");
   const tire=choice(spec.tire??design.tire,Object.keys(TIRES),"tire");
   const steelbelt=Boolean(spec.steelbelt??design.steelbelt);
@@ -457,11 +459,12 @@ export function sidecarArmorPurchaseQuote({design,facing,layer="plastic",points,
   };
 }
 
-// Compendium 1990 p. 62: an open bed's armored weapon box carries six armor facings at $11 and 5 lb per point in the
-// cab's armor type and metal finish. Its original armor is recorded like the body's.
+// Compendium 1990 pp. 58, 62: an open-bed truck's armored weapon box ($11 and 5 lb/pt) or a flatbed trailer's
+// armored weapon box ($9 and 5 lb/pt) carries six armor facings in the vehicle's armor type and metal finish.
+const hasArmoredBox=(body,design)=>Boolean(design?.bedBox)&&((isTruckCab(body)&&design?.bed==="open")||isFlatbedTrailer(body));
 export function bedBoxArmorPlan(design,bedBoxArmor={},{legacy=false}={}) {
   const body=choice(design?.body,Object.keys(BODIES),"body");
-  if(!isTruckCab(body)||design?.bed!=="open"||!design?.bedBox)throw new Error("An armored box requires a ten-wheel truck with an open bed and armored box.");
+  if(!hasArmoredBox(body,design))throw new Error("An armored box requires a ten-wheel truck with an open bed or a flatbed trailer with an armored box.");
   const armorType=choice(design.armorType??"plastic",Object.keys(ARMOR),"armor type");
   const facings=Object.fromEntries(FACINGS.map(facing=>[facing,{plastic:armorFacingPoints(bedBoxArmor,null,facing,"plastic"),metal:armorFacingPoints(bedBoxArmor,null,facing,"metal")}]));
   return {recorded:true,origin:legacy?"legacy-current":"first-build",body,armorType,metalFinish:sectionMetalFinish(design,"body"),facings};
@@ -469,13 +472,13 @@ export function bedBoxArmorPlan(design,bedBoxArmor={},{legacy=false}={}) {
 
 export function bedBoxArmorPurchaseQuote({design,facing,layer="plastic",points,currentArmor=0,originalBedBoxArmor=null}) {
   const body=choice(design?.body,Object.keys(BODIES),"body");
-  if(!isTruckCab(body)||design?.bed!=="open"||!design?.bedBox)throw new Error("An armored box requires a ten-wheel truck with an open bed and armored box.");
+  if(!hasArmoredBox(body,design))throw new Error("An armored box requires a ten-wheel truck with an open bed or a flatbed trailer with an armored box.");
   choice(facing,FACINGS,"armor facing");
   choice(layer,["plastic","metal"],"armor layer");
   const armorType=layer==="metal"?"metal":choice(design.armorType??"plastic",Object.keys(ARMOR),"armor type");
   finite(points,"Armor modification points",{min:1,integer:true});
   finite(currentArmor,"Current facing armor",{min:0,integer:true});
-  const {cost:armorCost,weight:armorWeight}=truckArmorRate(body,facing,"bedBox");
+  const {cost:armorCost,weight:armorWeight}=isFlatbedTrailer(body)?FLATBED_BOX_ARMOR:truckArmorRate(body,facing,"bedBox");
   const [costFactor,weightFactor]=layer==="metal"?metalFactors(design.metalFinish):ARMOR[armorType];
   const unitCost=armorCost*costFactor,unitWeight=armorWeight*weightFactor;
   const plan=activePlan(originalBedBoxArmor);
@@ -794,7 +797,7 @@ export function resolvePaidModificationInstall({stock,skill=-1,tools="basic",wou
         if(!design.sidecar||design.sidecar!==stock.frame)throw new Error("Sidecar armor stock does not match the vehicle's sidecar.");
         if(stock.layer==="plastic"&&stockArmorType!==(design.sidecarArmorType??"plastic"))throw new Error("Plastic sidecar armor additions must match the sidecar's armor material.");
       } else if(section==="bedBox") {
-        if(!isTruckCab(body)||design.bed!=="open"||!design.bedBox)throw new Error("Armored box armor stock requires a ten-wheel truck with an open bed and armored box.");
+        if(!hasArmoredBox(body,design))throw new Error("Armored box armor stock requires a ten-wheel truck with an open bed or a flatbed trailer with an armored box.");
         if(stock.layer==="plastic"&&stockArmorType!==(design.armorType??"plastic"))throw new Error("Plastic armor additions must match the vehicle's installed armor material.");
       } else {
         if(body.startsWith("cycle")&&!["front","rear"].includes(stock.facing))throw new Error("Cycles use front and rear armor facings only.");

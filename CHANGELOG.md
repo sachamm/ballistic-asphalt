@@ -2,6 +2,18 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New gated Compendium car trailer bodies, construction, hitches and towing
+  rules (pp. 11, 16–17, 29, 58–59; gated behind `TRAILERS_OFFERED = false`
+  until live Foundry v14 verification on `#186`): all thirteen car trailer
+  bodies (mini cargo trailer and 6'–30' box and flatbed trailers), van
+  conversions (chilled, tanker with minimum armor and leak rates, dumper with
+  1/6 weapon cap and no top/turret), flatbed 4-space armored weapon box,
+  chassis-modified tongue DP, 10 armor locations and dual turrets on 20'+ box
+  trailers, towing hitches (light through extra-heavy, explosive and
+  quick-release, and hitch armor), Crash Table 3, two-counter movement and
+  jackknife rules, towing braking/reversing helpers, schema fields and record
+  locks (play services and sheet integration follow in Part 2b).
+
 - New personal combat gear from the Compendium (pp. 46–47): laser targeting
   scope ($500, 0 GE, +1 to hit on personal ranged and tripod weapons, aim
   without rolling to build sustained fire, and laser guidance at to-hit 6 for

@@ -86,11 +86,28 @@ export const LOST_DRIVER_CRASH_MODIFIER=4;
 export const LOST_DRIVER_DIFFICULTY=3;
 
 export function crashResult({ table = 1, dice, speed, difficulty, skill = 0,modifier = 0 }) {
-  finite(table, "Crash table", { min: 1, max: 2, integer: true });
+  finite(table, "Crash table", { min: 1, max: 3, integer: true });
   finite(dice, "Crash roll", { min: 2, max: 12, integer: true });
   finite(difficulty, "Difficulty", { min: 0, integer: true }); finite(skill, "Skill", { integer: true });
   finite(modifier,"Crash modifier",{integer:true});
   const total = dice + crashModifier(speed) + difficulty - 3 - skill + modifier;
+  // Crash Table 3: Car Trailers and Tractor-Trailer Rigs (Compendium 1990 p. 11).
+  if (table === 3) {
+    if (total <= -1) return { total, table: 3, kind: "skid", distance: 0.25, deceleration: 0, tireDamage: "0", trailerFishtail: 0, firePenalty: -3, trailerLoose: false };
+    if (total <= 1) return { total, table: 3, kind: "fishtail", angle: 0, distance: 0, deceleration: 0, tireDamage: "0", trailerFishtail: 0.25, firePenalty: -3, trailerLoose: false };
+    if (total <= 3) return { total, table: 3, kind: "skid", distance: 0.5, deceleration: 0, tireDamage: "0", trailerFishtail: 0, firePenalty: -6, trailerLoose: false };
+    if (total === 4) return { total, table: 3, kind: "fishtail", angle: 0, distance: 0, deceleration: 0, tireDamage: "0", trailerFishtail: 0.5, firePenalty: -6, trailerLoose: false };
+    if (total <= 6) return { total, table: 3, kind: "skidFishtail", distance: 0.5, deceleration: 0, tireDamage: "0", trailerFishtail: 0.5, firePenalty: -6, trailerLoose: false };
+    if (total <= 8) return { total, table: 3, kind: "skidFishtail", distance: 0.75, deceleration: 0, tireDamage: "0", trailerFishtail: 0.75, firePenalty: null, trailerLoose: false };
+    if (total <= 10) return { total, table: 3, kind: "fishtail", angle: 0, distance: 0, deceleration: 0, tireDamage: "0", trailerFishtail: 1, firePenalty: null, trailerLoose: false };
+    if (total <= 12) return { total, table: 3, kind: "skidFishtail", distance: 1, deceleration: 0, tireDamage: "0", trailerFishtail: 1, firePenalty: null, trailerLoose: false };
+    if (total === 13) return { total, table: 3, kind: "hitchBreak", distance: 0, deceleration: 0, tireDamage: "0", trailerFishtail: 0, firePenalty: null, trailerLoose: true, hitchDamage: "1d6-2", extraHazard: 2 };
+    if (total <= 15) return { total, table: 3, kind: "hitchBreak", distance: 0, deceleration: 0, tireDamage: "0", trailerFishtail: 0, firePenalty: null, trailerLoose: true, hitchDamage: "1d6-2", extraHazard: 2, trailerRoll: true };
+    if (total === 16) return { total, table: 3, kind: "roll", angle: 90, distance: 0, deceleration: 20, damage: "1d6", ignition: true, trailerFishtail: 0, firePenalty: null, trailerLoose: true, hitchDamage: "1d6-2", extraHazard: 2, tractorRoll: true, fireOn: 4 };
+    if (total === 17) return { total, table: 3, kind: "roll", angle: 90, distance: 0, deceleration: 20, damage: "1d6", ignition: true, trailerFishtail: 0, firePenalty: null, trailerLoose: true, hitchDamage: "1d6-2", extraHazard: 2, tractorRoll: true, trailerRoll: true, fireOn: 4 };
+    if (total === 18) return { total, table: 3, kind: "vault", distance: "1d6", tireDamage: "3d6", occupantDamage: 1, ignition: true, trailerFishtail: 0, firePenalty: null, trailerLoose: true, hitchDamage: "1d6-2", extraHazard: 2, tractorVault: true, fireOn: 4 };
+    return { total, table: 3, kind: "vault", distance: "1d6", tireDamage: "3d6", occupantDamage: 1, ignition: true, trailerFishtail: 0, firePenalty: null, trailerLoose: true, hitchDamage: "1d6-2", extraHazard: 2, tractorVault: true, trailerRoll: true, fireOn: 4 };
+  }
   if (table === 2) return {
     total, kind: "fishtail", angle: total <= 4 || total>=9&&total<=10 ? 15 : total <= 14 ? 30 : 45,
     followup: total >= 9, firePenalty: total <= 4 ? -3 : total <= 8 ? -6 : null

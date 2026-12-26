@@ -2,6 +2,7 @@
 import {isBusBody,isTruckCab} from "./oversized.mjs";
 import {isLongBody,purchaseMounts,tallBed} from "./armor-locations.mjs";
 import {isDragster,dragsterTurretBlockedEnd,dragsterTurretBlockedMessage} from "./drag-racing.mjs";
+import {isLongCarTrailer,isVanTrailer} from "./car-trailers.mjs";
 import {isRacingBody} from "./vehicles.mjs";
 export function turretCapacity(body) {
   if(!body||body.startsWith("cycle")||["subcompact","trikeLight"].includes(body))return 0;
@@ -25,11 +26,11 @@ export const TURRET_BLOCKED="The bus's higher turret stands in the way: the lowe
 // is every bed but an open one. The answer is then "cabBack", the cab's own back arc. The turret on the bed fires all
 // round, forward over the cab included (p. 62).
 export const CAB_TURRET_BLOCKED="The bed stands in the way: the cab's turret cannot fire to the back.";
-export const turretBlockedMessage=design=>isTruckCab(design?.body)?CAB_TURRET_BLOCKED:isDragster(design?.body)?dragsterTurretBlockedMessage(design):TURRET_BLOCKED;
+export const turretBlockedMessage=design=>isTruckCab(design?.body)?CAB_TURRET_BLOCKED:isDragster(design?.body)?dragsterTurretBlockedMessage(design):isLongCarTrailer(design?.body)?"The trailer's higher turret stands in the way: the lower turret cannot fire into that end's arc.":TURRET_BLOCKED;
 export function turretBlockedEnd(items,design,mount) {
   if(isTruckCab(design?.body))return mount==="turret"&&tallBed(design.bed)?"cabBack":"";
   if(isDragster(design?.body)&&mount==="turret")return dragsterTurretBlockedEnd(design);
-  if(!isTurretMount(mount)||!isBusBody(design?.body))return "";
+  if(!isTurretMount(mount)||!(isBusBody(design?.body)||(isLongCarTrailer(design?.body)&&isVanTrailer(design?.body))))return "";
   const high=higherTurret(design);
   if(mount===high)return "";
   const other=installedTurrets([...items]).find(item=>turretPlace(item)===high);
@@ -38,7 +39,7 @@ export function turretBlockedEnd(items,design,mount) {
 }
 // Where a bought weapon may go: the body's own mounts, and the back turret on a bus.
 // A truck's cab also takes a weapon on its back when no tall bed stands behind it (`bed` is the design's bed).
-export const vehiclePurchaseMounts=(body,bed="")=>[...purchaseMounts(body).filter(mount=>mount!=="turret"),...(isTruckCab(body)&&!tallBed(bed)?["cabBack"]:[]),"turret",...(isBusBody(body)||isTruckCab(body)?[BACK_TURRET]:[])];
+export const vehiclePurchaseMounts=(body,bed="")=>[...purchaseMounts(body).filter(mount=>mount!=="turret"),...(isTruckCab(body)&&!tallBed(bed)?["cabBack"]:[]),"turret",...(isBusBody(body)||isTruckCab(body)||(isLongCarTrailer(body)&&isVanTrailer(body))?[BACK_TURRET]:[])];
 // The armor a shot aimed at a turret must pass: the top, and on a long body the half of the top the turret sits on.
 export const turretFace=(body,place)=>place===BACK_TURRET&&isLongBody(body)?"topBack":"top";
 export const installedTurrets=items=>items.filter(item=>item.system.kind==="turret"&&item.system.location!=="cargo");

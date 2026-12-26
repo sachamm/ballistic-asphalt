@@ -87,6 +87,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       tripMass:new AnyField({required:true,nullable:true,initial:()=>({})}),
       service: new SchemaField({...fundsFields(),minutes:count(),log:new ArrayField(new ObjectField()),salvaged:new ArrayField(new ObjectField()),replacements:new ArrayField(new ObjectField()),armorStock:new ArrayField(new ObjectField()),pitCrew:new ArrayField(new ObjectField())}),
       turnState: state(),
+      // Towing link state (attached trailer UUID, hitch DP/armor, jackknife count, loose trailer state; Compendium pp. 16-18, 58-59).
+      tow: state(),
       sidecar: state(),
       doors:state(),
       ignition:new SchemaField({running:new BooleanField({initial:true}),operation:state()}),
@@ -118,8 +120,14 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         bed: new StringField({initial: "", blank: true}),
         // Doors in the back of a truck's cab, into its bed (p. 61).
         cabDoors: flag(),
-        // Small armored weapon box on the back of an open bed (p. 62).
+        // Small armored weapon box on the back of an open bed (p. 62) or flatbed trailer (p. 58).
         bedBox: flag(),
+        // Car trailer van conversion (Compendium 1990 p. 58): blank, reefer, tanker or dumper.
+        trailerConversion: new StringField({initial: "", blank: true, choices: ["", "reefer", "tanker", "dumper"]}),
+        // Trailer hitch mounted on a towing vehicle (Compendium 1990 p. 59).
+        hitch: new StringField({initial: "", blank: true, choices: ["", "light", "standard", "heavy", "extraHeavy"]}),
+        hitchRelease: new StringField({initial: "", blank: true, choices: ["", "explosive", "quickRelease"]}),
+        hitchArmor: count(),
         // Boat & personal watercraft hull options (Compendium 1990 pp. 65-68); unused on land bodies.
         boatTop: new StringField({initial: "none", choices: ["none", "half", "full"]}),
         boatDeck: flag(),

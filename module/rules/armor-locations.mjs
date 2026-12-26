@@ -30,8 +30,9 @@ export const LONG_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:63
 // The cabs of ten-wheel trucks are long bodies too: the bed takes the place of the back half.
 export const TRUCK_BODIES=Object.freeze(["cabOverEngine","cabLongHood"]);
 export const isTruckBody=body=>TRUCK_BODIES.includes(body);
+export const CAR_TRAILER_LONG_BODIES=Object.freeze(["trailer20Van","trailer20Flatbed","trailer25Van","trailer25Flatbed","trailer30Van","trailer30Flatbed"]);
 export const LONG_BODIES=Object.freeze(["bus30","bus40",...TRUCK_BODIES]);
-export const isLongBody=body=>LONG_BODIES.includes(body);
+export const isLongBody=body=>LONG_BODIES.includes(body)||CAR_TRAILER_LONG_BODIES.includes(body);
 // A truck's two extra places, and all twelve. Every place a record can hold is in RECORD_FACINGS.
 export const TRUCK_EXTRA_FACINGS=Object.freeze(["cabBack","bedFront"]);
 export const TRUCK_FACINGS=Object.freeze([...LONG_FACINGS,...TRUCK_EXTRA_FACINGS]);

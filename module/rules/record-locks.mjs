@@ -58,7 +58,7 @@ export const CALCULATED_VEHICLE_FIELDS=["handlingClass","acceleration","topSpeed
 export const LIVE_VEHICLE_FIELDS=["speed","handling","power.value","powerCredit"];
 // The build, construction and service records the system keeps, and the flag that says the first build happened:
 // written only by the system's own commands (on the GM), never typed in by a player after the first build.
-export const VEHICLE_RECORD_FIELDS=["design.wheelTires","initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalGear","originalArmor","originalSidecarArmor","originalBedBoxArmor","service"];
+export const VEHICLE_RECORD_FIELDS=["design.wheelTires","initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalGear","originalArmor","originalSidecarArmor","originalBedBoxArmor","service","tow"];
 // A part's own stats and settings on a built vehicle (Sacha: components change by buying, installing from inventory
 // or selling): GM-only after the first build. Its notes stay open.
 export const ITEM_STAT_FIELDS=["weight","cost","spaces","quantity","mount","location","kind","repairClass","capacity","durability.value","durability.max",
@@ -123,9 +123,14 @@ export function vehicleUpdateRefusal(actor,changes,user,options={}) {
   const paths=changedSystemPaths(changes,options);
   const keptService=serviceUnchanged(actor,changes,options);
   if(!keptService&&touches(paths,["service"]))return LOCKED_SERVICE;
+  const replacingSystem=options?.recursive===false&&plain(changes?.system)&&!Object.keys(changes).some(key=>key!=="system"&&bare(key).split(".")[0]==="system");
+  const towTouched=replacingSystem
+    ?!sameValue(changes.system.tow??{},actor?._source?.system?.tow??actor?.system?.tow??{})
+    :paths.some(path=>path==="tow"||path.startsWith("tow."));
+  if(towTouched)return LOCKED_VEHICLE_RECORD;
   if(!actor.system?.initialized)return null;
-  // The rear choice is editable throughout design. Only refits change it after the build.
-  if(touches(paths,["design.rearTires","design.enginePosition"]))return LOCKED_VEHICLE_RECORD;
+  // The rear choice and structural/towing design choices are editable throughout design; only refits or GM change them after the build.
+  if(touches(paths,["design.rearTires","design.enginePosition","design.trailerConversion","design.hitch","design.hitchRelease","design.hitchArmor"]))return LOCKED_VEHICLE_RECORD;
   if(embeddedChange(changes)||touches(paths,VEHICLE_RECORD_FIELDS))return LOCKED_VEHICLE_RECORD;
   if(paths.some(path=>/^(armor|sidecarArmor|bedBoxArmor)(\.|$)/.test(path))||touches(paths,[...CALCULATED_VEHICLE_FIELDS,...LIVE_VEHICLE_FIELDS]))return LOCKED_VEHICLE_FIELD;
   return null;
@@ -151,6 +156,7 @@ export const emptyService=()=>({fundsBase:0,ledger:{},ledgerVersion:FUNDS_LEDGER
 const filled=value=>Array.isArray(value)?value.length>0:value&&typeof value==="object"?Object.keys(value).length>0:Boolean(value);
 // Whether a service record holds anything: funds, ledger entries, refit time, history, stored parts or replacements.
 export const serviceCarried=service=>Boolean(service)&&["fundsBase","ledger","minutes","log","salvaged","replacements","armorStock"].some(key=>filled(service[key]));
+export const towCarried=tow=>Boolean(tow&&typeof tow==="object"&&Object.keys(tow).length>0);
 export const SERVICE_CLEARED_ON_CREATE="The new vehicle's service funds, ledger, parts inventory and pending replacements start empty; only the GM creates a vehicle with service money or stock.";
 export const SERVICE_KEPT_ON_IMPORT="Imported data does not change a vehicle's service funds, ledger or parts inventory; the vehicle keeps its own. Only the GM imports them.";
 // The empty service record a non-GM's new vehicle gets, or null when nothing needs clearing.
