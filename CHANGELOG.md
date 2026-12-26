@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A vehicle's size now counts in every roll to hit it (Classic p. 27). A
+  car is -1 from the front or rear, and a compact or subcompact is -1 more
+  from any side. Size also counts for a shot at a tire, turret or other
+  part, cycles and trikes included. If you typed this in as a modifier
+  before, leave it out now.
 - Plant-shorting rocket (Compendium, 1990, p. 77), for worlds that allow
   it: a single rocket, to hit 9, 1d6-1 damage, $500, 40 lb, 1 space. If
   it does any damage to an electric power plant, the plant loses all its

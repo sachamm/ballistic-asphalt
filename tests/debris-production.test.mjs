@@ -24,7 +24,7 @@ async function duel({frontArmor=20}={}) {
   b.system.armor.front={value:frontArmor,max:frontArmor,metal:0,metalMax:0};
   const ta=token(a,0,400,0),tb=token(b,0,0,180),weapon=await gun(a);canvas.scene=scene;
   await command("start");
-  const fire=async damage=>{await weapon.update({"system.damage":damage});return command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front"});};
+  const fire=async damage=>{await weapon.update({"system.damage":damage});return command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front",modifier:1});};
   return {a,b,weapon,fire,ta,tb};
 }
 const produced=()=>[...scene.regions].filter(region=>region.toObject().flags?.[ID]?.producedBy);

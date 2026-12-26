@@ -10,6 +10,7 @@ persistence remain in module/services and module/sheets.
 - handling.mjs: reflexes, control, recovery and crash effects.
 - maneuver-readiness.mjs: read-side reasons and remedies for refused Continue special maneuver, crash movement and Waive remaining movement commands.
 - combat.mjs: attack modifiers, ammunition, armor, internal damage and fire.
+- target-size.mjs: what each vehicle body adds to a roll to hit it, by the firer's arc (Classic p. 27); a new body needs one row.
 - collision.mjs: impact speeds, damage modifiers and post-impact speed changes.
 - collision-geometry.mjs: OBB/swept contact detection, impact face/type classification and conforming poses.
 - collision-contact.mjs: combines GM collision choices with counter geometry and tracks continuing contacts.

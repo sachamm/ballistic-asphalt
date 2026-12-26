@@ -3048,7 +3048,7 @@ command is refused and no recorded light has any effect.
 
 During an encounter a crew member other than a passenger operates the light
 against a vehicle or on-foot participant token. It is a to-hit roll: 2d6 plus
-range, stationary, speed, target-size (cycle/trike and pedestrian), the
+range, stationary, speed, target-size (every vehicle body, and pedestrian), the
 operator's gunnery skill, maneuver and crash penalties, smoke/paint distance,
 a paint coating on the operator's vehicle, the operator's own impairment and
 paint, any searchlight blinding the operator's own vehicle, posture and an
@@ -5411,9 +5411,9 @@ in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
 `module/rules/construction.mjs`, `module/rules/vehicles.mjs`,
 `module/rules/equipment.mjs` and `module/services/gameplay.mjs`:
 
-- **Targeting modifiers and trike top/wheel hits:** `cycleTrikeSizeModifier`
-  applies Classic p. 27 size modifiers for cycles, sidecars and trikes (including
-  the additional `-2` slope penalty for trike top shots). Trike top shots are
+- **Targeting modifiers and trike top/wheel hits:** `targetSizeModifier`
+  (`module/rules/target-size.mjs`, see Target size below) applies the Classic p. 27
+  size modifiers, with the additional `-2` slope penalty for trike top shots. Trike top shots are
   permitted from the front or either side (never from behind) and automatically
   strike an exposed turret with no extra turret penalty. Weapon hits on a
   regular trike's front or a reversed trike's rear roll 2d6; 11–12 strikes the
@@ -8396,7 +8396,7 @@ Each has the printed price, weight, load, spaces and armor figures.
 own first: acceleration of 20 mph, limits on the maneuvers they may attempt, a
 longer and narrower counter for one of them, a lift-off body shell, different
 tires front and rear, a limit on front weapons, turret arcs that depend on
-where the engine sits, and a to-hit change by facing that belongs with #293.
+where the engine sits, and a to-hit change by facing (a row for the table under Target size).
 Race starts, laps, pit stops and crews (Dueltrack pp. 28–30) and slopes that
 change speed (#29 audit) are not built either.
 
@@ -8657,7 +8657,7 @@ optional fields; existing worlds need no migration.
     seizes the engine on a 5 or 6.
 
 **Limits.**
-- The dragster version of the combined unit is not offered (#293).
+- The dragster version of the combined unit is not offered: that body is not built.
 - The rule that a vehicle may be driven past its top speed at the risk of
   engine damage (p. 53) is not built; only a bottle lifts the limit.
 - Fitting a modification to an installed engine one part at a time is still
@@ -10757,3 +10757,47 @@ same write.
 
 Saved worlds are unchanged: `plantShort` is a new field, empty on every existing item. Tests:
 `tests/plant-shorting-rocket.test.mjs`.
+
+## Target size (Issue #293)
+
+**Source.** Classic (2014) p. 27, the list of vehicle targets and the worked example, with p. 26 for the trike's top;
+read from the page image. The racing bodies are cars (Compendium, second edition, 1990, p. 75).
+
+**The rule.** One table, `TARGET_SIZES` in `module/rules/target-size.mjs`, says what each body adds to a roll to hit
+it, by the arc the firer is in:
+
+| Target | Front | Side | Rear |
+| --- | --- | --- | --- |
+| Compact, subcompact | −2 | −1 | −2 |
+| Every other car, with pickups, campers, vans and the racing bodies | −1 | 0 | −1 |
+| Cycle, sidecar | −3 | −2 | −3 |
+| Light trike | −3 | −2 | −3 |
+| Medium trike | −2 | −1 | −2 |
+| Heavy trike | −1 | −1 | −1 |
+| Extra-heavy trike | −1 | 0 | −1 |
+
+A trike's top armor is −2 more. The size is its own entry, `size`, in the roll's modifiers. The attack's modifier field
+is added on top, as before; a modifier typed in to make up for the missing size is no longer needed.
+
+**Sacha's rulings, December 26, 2026** ("yes" to all three as proposed):
+1. The compact line and the front-or-rear line add up, so a compact from the front is −2.
+2. Pickups, campers and vans count as cars.
+3. Size also counts when a turret or searchlight is aimed at, as the page's example does for a tire.
+
+**Where it applies.** Vehicle weapons (with linked, automatic and carried-on shots, and guided missiles when they
+arrive), hand weapons, tripods and searchlights. A guided rocket still rolls with no modifiers at all. An area sweep is
+aimed at people only, so it has none.
+
+**Our readings, for Sacha to confirm or change.**
+- *The parts later books add are treated as the searchlight is.* A weapon pod (−2), a cargo rack (−4), a satellite
+  station (−2) and a car-top carrier (no modifier of its own) take the vehicle's size as well. Their pages word the
+  penalty as the searchlight's page does, and none includes the vehicle's size.
+- *A blade that rolls to hit a vehicle counts its size too.* That roll already used the page's −3 for a tire. An
+  improvised strike has no roll, so nothing changes there.
+- *The arc the firer is in decides front, side or rear*, not the facing chosen as the target. The −2 for a side seen at
+  an angle is separate, as before.
+
+**For a new body.** Add one row to the table: front, rear, side, and the extra for its top. A test fails when a body
+that can be built has no row. Large vehicles and the dragster are not in the table; they come with #28.
+
+Saved worlds are unchanged: nothing about size is stored. Tests: `tests/target-size.test.mjs`.

@@ -97,14 +97,14 @@ test("in play a radar-guided missile loses one for each half inch of chaff it fl
   const report=await arrival();
   assert.match(report,/reaches Target/);
   assert.equal(modifiers(report).chaff,-2);
-  assert.match(report,/total 5 vs 7: miss/);
+  assert.match(report,/total 4 vs 7: miss/);
 });
 
 test("in play less than half an inch of chaff does nothing, and two clouds add up",async()=>{
   let f=await missileField("radarMissile",25);chaff(0.4);
   await f.fire();
   let report=await arrival();
-  assert.equal(modifiers(report).chaff,undefined);assert.match(report,/total 7 vs 7: hit/);
+  assert.equal(modifiers(report).chaff,undefined);assert.match(report,/total 6 vs 7: miss/);
   resetGameplay();
   f=await missileField("radarMissile",25);chaff(0.25);roadDrawing({x:200,y:1000,rotation:0,shape:{width:500,height:25},flags:{[ID]:{hazard:{kind:CHAFF_KIND,expiresPhase:2000,checked:[]}}}});
   await f.fire();
