@@ -7,7 +7,7 @@ import {inspectEquipmentLink} from "../rules/linked-deployments.mjs";
 import {brokenAncestorLinks,defaultLinkAim} from "../rules/link-validation.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {tireCondition} from "../rules/tires.mjs";
-import {wheelguardConstruction,DECOY_GUARD} from "../rules/wheelguards.mjs";
+import {wheelguardConstruction,DECOY_GUARD,guardPositionRefusal} from "../rules/wheelguards.mjs";
 import {ARMOR} from "../rules/construction.mjs";
 import {finite} from "../rules/validation.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits,componentArmorLeft,componentArmorSet} from "../rules/component-armor.mjs";
@@ -45,7 +45,7 @@ export async function configureWheelguard(actor,payload,state) {
   const proposed={...item.system,guardCorner:payload.corner,armorType:decoy?item.system.armorType:actor.system.design.armorType,guardArmor:{max:plastic},guardMetal:{max:metal}};
   wheelguardConstruction(actor.system.design,proposed,ARMOR[actor.system.design.armorType]);
   if(metal&&!Object.values(actor.system.armor).some(face=>face.metalMax>0))throw new Error("Metal wheelguards require metal armor on the vehicle.");
-  if(actor.items.some(other=>other.id!==item.id&&other.system.kind==="wheelguard"&&other.system.location!=="cargo"&&other.system.guardCorner===payload.corner))throw new Error("This wheel position already has a shroud.");
+  {const refusal=guardPositionRefusal(actor.system.design,actor.items.contents,payload.corner,item.id);if(refusal)throw new Error(refusal);}
   await item.update({"system.guardCorner":payload.corner,"system.armorType":proposed.armorType,"system.guardConfigured":true,"system.guardArmor":{value:item.system.guardConfigured?Math.min(item.system.guardArmor.value,plastic):plastic,max:plastic},"system.guardMetal":{value:item.system.guardConfigured?Math.min(item.system.guardMetal.value,metal):metal,max:metal}});
   await refreshHandlingEquipment(actor);
   return decoy?`${item.name}: assigned to ${payload.corner}; it stops no damage.`:`${item.name}: assigned to ${payload.corner}; ${plastic} armor and ${metal} metal points installed.`;

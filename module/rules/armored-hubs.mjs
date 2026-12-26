@@ -5,6 +5,7 @@
 import {finite} from "./validation.mjs";
 import {vehicleFamily,wheelPositions} from "./vehicles.mjs";
 import {DECOY_GUARD,isDecoyGuard} from "./wheelguards.mjs";
+import {facingSurface} from "./armor-locations.mjs";
 
 export const HUB_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:85});
 export const HUB_KIND="wheelHub";
@@ -68,7 +69,8 @@ export function hubForTire(items,tires,index,side) {
   return (side===undefined?own[0]:own.find(item=>hubSide(data(item).guardCorner)===side))??null;
 }
 // A hub stops damage only when the shot comes from the side its wheel faces.
-export const hubFaces=(corner,side)=>hubSide(corner)!==null&&hubSide(corner)===side;
+// On a long vehicle the back half of a side is the same side.
+export const hubFaces=(corner,side)=>hubSide(corner)!==null&&hubSide(corner)===facingSurface(side);
 export function hubIntercept(dice) {
   finite(dice,"Hub interception die",{min:1,max:6,integer:true});
   return dice<=HUB_INTERCEPTION;

@@ -2,6 +2,7 @@
 import {finite} from "./validation.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {vehicleFamily,wheelPositions} from "./vehicles.mjs";
+import {isOversizedBody} from "./oversized.mjs";
 
 // A decoy shroud or hub (Compendium 1990 p. 86): it looks real, stops no damage, is lost to the first shot that
 // meets it, need not be of the vehicle's armor type and does not change handling. One point of "armor" marks it whole.
@@ -11,7 +12,33 @@ export const isDecoyGuard=item=>(item?.system??item)?.guardFake===true;
 export function wheelguardProfile(design,corner) {
   const family=vehicleFamily(design.body),cycle=family==="cycle"||(family==="trike"&&["front","rear"].includes(corner));
   return {cycle,weightPerPoint:cycle?2:4,weightLimit:cycle?20:40,interception:cycle?5:4,
-    handlingPenalty:corner.startsWith("front")&&(family==="car"||(family==="trike"&&design.reversed))?1:0};
+    // Wheelguards never change an oversized vehicle's handling (Compendium 1990 p. 60).
+    handlingPenalty:!isOversizedBody(design.body)&&corner.startsWith("front")&&(family==="car"||(family==="trike"&&design.reversed))?1:0};
+}
+// A bus takes up to three wheelguards a side (Compendium 1990 p. 64): one at the front wheel and one for each of the
+// two pairs at the back. Its eight back tires stand at the two back corners, so each back corner takes two guards.
+export const guardsAtPosition=(design,corner)=>isOversizedBody(design?.body??"")&&String(corner).startsWith("rear")?2:1;
+const record=item=>item?.system??item;
+const fittedAt=(items,corner)=>items.filter(item=>record(item).kind==="wheelguard"&&record(item).location!=="cargo"&&record(item).guardCorner===corner);
+export const GUARD_POSITION_FULL="This wheel position already has a shroud.";
+export const GUARD_PAIRS_FULL="Both pairs of wheels at this corner already have a shroud.";
+// Why one more wheelguard cannot go at a position, or "" when it can. `exceptId` leaves out the guard being moved.
+export function guardPositionRefusal(design,items,corner,exceptId) {
+  const most=guardsAtPosition(design,corner);
+  return fittedAt(items,corner).filter(item=>(item.id??item._id)!==exceptId).length<most?"":most>1?GUARD_PAIRS_FULL:GUARD_POSITION_FULL;
+}
+// Which pair at its corner a tire belongs to: 0 unless the corner holds more than one pair, as a bus's back corners do.
+export function tirePair(tires,index) {
+  const corner=tires?.[index]?.corner,mates=(tires??[]).map((tire,at)=>tire.corner===corner?at:-1).filter(at=>at>=0);
+  return mates.length>2?Math.floor(mates.indexOf(index)/2):0;
+}
+// Which pair a fitted wheelguard covers: the first fitted at a corner covers the pair nearer the front, the second
+// the pair behind it.
+export const guardPair=(items,guard)=>Math.max(0,fittedAt(items,record(guard).guardCorner).findIndex(item=>(item.id??item._id)===(guard.id??guard._id)));
+// The working wheelguard in front of a tire, or null.
+export function guardForTire(items,tires,index) {
+  const corner=tires?.[index]?.corner,guard=fittedAt(items,corner)[tirePair(tires,index)];
+  return guard&&workingWheelguards([guard]).length?guard:null;
 }
 
 export function wheelguardConstruction(design,data,factors=[1,1]) {
@@ -44,6 +71,8 @@ export function wheelguardPair(items,ids,design) {
   if(guards.some(item=>!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"||!item.system.guardConfigured))throw new Error("Choose installed, configured wheelguards.");
   const corners=guards.map(item=>item.system.guardCorner).sort();
   if(!["front","rear"].some(axle=>corners[0]===`${axle}-left`&&corners[1]===`${axle}-right`))throw new Error("A retractable pair must cover the left and right wheels of one axle.");
+  // At a bus's back corners the two guards of a pair must cover the same pair of wheels.
+  if(new Set(guards.map(item=>guardPair(items,item))).size!==1)throw new Error("A retractable pair must cover the left and right wheels of one axle.");
   const family=vehicleFamily(design.body);
   if(family==="cycle"||(family==="trike"&&corners[0].startsWith(design.reversed?"rear":"front")))throw new Error("This wheel location cannot carry a retractable pair.");
   return guards;

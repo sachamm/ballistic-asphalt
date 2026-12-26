@@ -16,6 +16,11 @@
 - A falling vehicle can no longer change speed or maneuver, and its weapons
   fire at -2 (Classic p. 16), as already in a jump flight. It moves straight on
   at its speed until it lands, and goes over no edge again on the way down.
+- Buses are closer to being offered (Compendium, 1990, pp. 60-64): the designer
+  has a bus's own chassis, plant, tire and wheel choices, a bus takes up to
+  three wheelguards a side, and each accessory is allowed or refused for a bus
+  with its reason. No bus can be chosen yet: collisions with a long vehicle are
+  not finished. Vehicles in saved worlds are unchanged.
 - The "Campaign record review" entry in the system settings is gone. It was a
   read-only view of an unfinished campaign design that is no longer planned.
   Campaign play is unchanged, and records a world already holds are left as

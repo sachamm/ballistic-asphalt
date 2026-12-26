@@ -28,6 +28,7 @@ import {portableShopCases} from "./portable-shop.mjs";
 import {characterSkill} from "./characters.mjs";
 import {installationProcedure} from "./purchases.mjs";
 import {validateRulesContext} from "./profiles.mjs";
+import {guardPositionRefusal} from "./wheelguards.mjs";
 import {fundsBalance,FundsRefusal} from "./funds-ledger.mjs";
 
 export const SERVICE_OPERATIONS=Object.freeze(["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock"]);
@@ -101,7 +102,7 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
       if(!sameTireSpec(stock.tireSpec,tireSpec()))refuse("The salvaged tire must match the vehicle's tire specification.");
     } else {
       difficulty=installationProcedure(stock).difficulty;
-      if(stock.system.kind==="wheelguard"&&items.some(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo"&&item.system.guardCorner===stock.system.guardCorner))refuse("This wheel position already has a shroud.");
+      {const full=stock.system.kind==="wheelguard"?guardPositionRefusal(system.design,items,stock.system.guardCorner):"";if(full)refuse(full);}
       if(stock.system.kind==="plant"&&items.some(item=>item.system.kind==="plant"))refuse("Salvage the installed power unit first.");
       if(stock.system.kind==="plant"&&stock.system.durability.max-capacitorsCounted(stock)!==stats.plantOwnDP)refuse("The salvaged power unit does not match the design.");
       const proposed=designFor([...items.map(plain),stock]);

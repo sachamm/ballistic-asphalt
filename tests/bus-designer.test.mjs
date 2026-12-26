@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// What the designer and the sheet offer for a bus (issue #28; Compendium 1990 pp. 60-62 and 64).
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {BODIES} from "../module/rules/construction.mjs";
+import {BUSES_OFFERED,BUS_BODIES,BUS_BODY_NAMES,TRUCK_PLANTS,TRUCK_PLANT_NAMES,busDesignerChoices,isTruckPlant} from "../module/rules/oversized.mjs";
+import {purchaseMounts} from "../module/rules/armor-locations.mjs";
+
+test("buses stay out of the body table while they are not offered",()=>{
+  // Collisions with a long counter and running over small vehicles are issue #22's. Until then no record names a bus.
+  assert.equal(BUSES_OFFERED,false);
+  for(const body of Object.keys(BUS_BODIES))assert.equal(offered.includes(body),false);
+});
+
+test("every bus body and truck plant has a name of ours",()=>{
+  assert.deepEqual(Object.keys(BUS_BODY_NAMES),Object.keys(BUS_BODIES));
+  assert.deepEqual(Object.keys(TRUCK_PLANT_NAMES),Object.keys(TRUCK_PLANTS));
+  assert.equal(isTruckPlant("truckLarge"),true);assert.equal(isTruckPlant("car3"),false);assert.equal(isTruckPlant("toString"),false);
+});
+
+test("the designer offers a bus its own chassis, suspension, plants and tire options",()=>{
+  const choices=busDesignerChoices({body:"bus40",chassis:"standard",suspension:"heavy",plant:"truckRegular"});
+  assert.deepEqual(choices.chassis,["standard","heavy","extraHeavy"]);
+  assert.deepEqual(choices.suspension,["heavy"]);
+  assert.deepEqual(choices.plant,Object.keys(TRUCK_PLANTS));
+  assert.equal(choices.wheels,10);
+  assert.deepEqual(["steelbelt","radial","offroad","tireFireproof","slick","snowTire","reversed","streamlined","sloped","lightFrame","platinumCatalysts","superconductors","extraCells","highOutputCells"].filter(choices.flag),["steelbelt","tireFireproof","streamlined","sloped","lightFrame"]);
+});
+
+test("a choice the record already holds stays listed, so the sheet shows what is saved",()=>{
+  // A midsize just changed to a bus still names its light chassis, improved suspension, car plant and radials.
+  const choices=busDesignerChoices({body:"minibus",chassis:"light",suspension:"improved",plant:"car3",radial:true});
+  assert.deepEqual(choices.chassis,["standard","heavy","extraHeavy","light"]);
+  assert.deepEqual(choices.suspension,["heavy","improved"]);
+  assert.equal(choices.plant.at(-1),"car3");assert.equal(choices.plant.length,6);
+  assert.equal(choices.flag("radial"),true);assert.equal(choices.flag("offroad"),false);
+  assert.throws(()=>busDesignerChoices({body:"midsize"}),/Not a bus body/);
+});
+
+test("a weapon bought for a long bus may go on the back half of a side",()=>{
+  assert.deepEqual(purchaseMounts("midsize"),["front","rear","left","right","turret"]);
+  assert.deepEqual(purchaseMounts("minibus"),["front","rear","left","right","turret"]);
+  assert.deepEqual(purchaseMounts("bus30"),["front","rear","left","leftBack","right","rightBack","turret"]);
+  assert.deepEqual(purchaseMounts("bus40"),purchaseMounts("bus30"));
+});
+
+test("the sheet takes its mounts and its wheel limit from the record",async()=>{
+  const template=await readFile(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  assert.match(template,/data-input="purchaseMount">\{\{#each purchaseMounts\}\}/);
+  assert.match(template,/name="system\.design\.wheels" min="2" max="\{\{wheelMax\}\}"/);
+  const sheet=await readFile(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
+  assert.match(sheet,/wheelMax:busChoices\?busChoices\.wheels:6/);
+  const service=await readFile(new URL("../module/services/purchases.mjs",import.meta.url),"utf8");
+  assert.match(service,/choice\(payload\.mount,purchaseMounts\(actor\.system\.design\.body\),"weapon mount"\)/);
+});
+
+// The paid services price a bus's tires and plant from the truck tables.
+import {after} from "node:test";
+import {busBodyRow} from "../module/rules/oversized.mjs";
+import {tireUnitProfile,purchasedPlantPart} from "../module/rules/purchases.mjs";
+const offered=Object.keys(BODIES);
+BODIES.bus40=busBodyRow("bus40");
+after(()=>{delete BODIES.bus40;});
+const coach={body:"bus40",chassis:"standard",suspension:"heavy",plant:"truckRegular",tire:"standard",wheels:10,armorType:"plastic"};
+
+test("a replacement bus tire is a truck tire",()=>{
+  assert.deepEqual((({cost,weight,dp})=>({cost,weight,dp}))(tireUnitProfile(coach)),{cost:150,weight:60,dp:8});
+  // Steel belts: half again the price and weight, a quarter more damage points; fireproofing doubles the price.
+  assert.deepEqual((({cost,weight,dp})=>({cost,weight,dp}))(tireUnitProfile({...coach,tire:"resistant",steelbelt:true,tireFireproof:true})),{cost:1800,weight:150,dp:22});
+  assert.throws(()=>tireUnitProfile({...coach,radial:true}),/Truck tires are not made/);
+  assert.throws(()=>tireUnitProfile(coach,{tire:"standard",offroad:true}),/Truck tires are not made/);
+  assert.throws(()=>tireUnitProfile({...coach,tire:"plasticCore",tireFireproof:true}),/plastic-core truck tire cannot be fireproofed/);
+  // A car's tire is as it was.
+  assert.equal(tireUnitProfile({...coach,body:"midsize",plant:"car3",wheels:4}).cost,50);
+});
+
+test("a replacement bus plant is a truck plant with its own damage points",()=>{
+  const part=purchasedPlantPart(coach,"truckLarge");
+  assert.equal(part.system.plant,"truckLarge");assert.equal(part.system.durability.max,26);assert.match(part.name,/truck plant, large/);
+  assert.equal(purchasedPlantPart(coach).name,"Power unit");
+});
