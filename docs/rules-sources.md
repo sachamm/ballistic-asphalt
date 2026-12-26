@@ -16,7 +16,7 @@ Before movement, spend a crew firing action to start one or more units on one fa
 are separate. Each following turn repeats the burn in that phase without another action. Another group can
 join on that facing in that phase. Ending the encounter lets lit units burn out. The workshop preset replaces standard rear units. Custom replacements require a GM
 to restore the original configuration. Divide a thousand times the pounds burned by the vehicle's design weight for mph. Use rated weight
-throughout the burn, as in the example. Require at least 10 mph at ignition. Round only horizontal speed
+throughout the burn, as in the example. Require at least 10 mph at ignition. When one unit burns out early, the others keep firing even below that minimum. A body booster takes penetrating hits with the weapons on its facing. Round only horizontal speed
 to the nearest 2.5 mph, bounded by the movement table. Thrust is signed and can reverse travel. Each started 10 mph gives one hazard level.
 
 Light through extra-heavy frames allow 10, 20, 30 and 40 mph respectively. In the first 10 mph above
@@ -96,7 +96,8 @@ rules apply. Stand in the open sunroof or lowered convertible before shooting.
 We use the sunroof firing action for a change of stance in either vehicle.
 The gun fires separately by hand. A fixed dropper keeps its installed drop direction.
 
-The weapon is exposed even with the roof closed. We use the same −2 as for other
+The weapon is exposed even with the roof closed. It cannot take the fire insulation
+reserved for internal parts on p. 86. We use the same −2 as for other
 small roof fittings since p. 84 gives no hit modifier. A hit bypasses body armor,
 stops at the gun and cannot reach the crew. Aim separately at the exposed occupant.
 For either target a shield takes the hit first on 1–4, passing any excess to the
@@ -176,12 +177,29 @@ open-ended run uses all programmed feeds. Another trigger spending the last roun
 switch. A disposable rocket pod empties in one shot. For a laser, the last shot is the one leaving too little
 power for another. See `tests/weapon-timer.test.mjs`.
 
+## Fake turret
+
+Compendium, second edition (1990), printed p. 83. The imitation costs $250, weighs
+50 lb and takes no space. Use the main turret position or the rear one where available.
+We apply the land body's normal turret placement and roof conflicts. The imitation has
+no working mount. Give any number of p. 86 fake weapons that same position at $100
+and 20 lb apiece. A higher imitation obstructs a lower turret while it stands.
+
+The owner and GM see the fitting. Other viewers see the same row as for an ordinary
+turret, even if it has no ports. Close inspection can identify the fake weapons under
+their own rule below. The turret itself has no printed inspection distance. This is
+sheet presentation only, since clients can receive the underlying records.
+
+Use the usual turret target. One status point records whether the imitation is still
+there. The first damaging hit removes it from view along with its ports. The guns stay
+on the equipment list for bookkeeping. Even simultaneous shots at the same decoy
+leave the roof intact. See `tests/fake-turret.test.mjs`.
+
 ## Fake weapon
 
 Compendium, second edition (1990), p. 86. The $100, 20 lb fitting takes no space. It has the installed/disabled
 status used for similar fittings without a listed DP value. It cannot fire. Choose the class to imitate and
-the facing on the Item before building. A turret position requires an installed turret. The fake turret
-on p. 83 has separate rules and is still outstanding.
+the facing on the Item before building. A turret position requires an installed turret or imitation.
 
 At more than one inch a working imitation adds to the count of matching ports. The owner and GM can see
 which are fake. A nearby viewer sees the number of fakes in each group, without learning the real weapon
@@ -16088,6 +16106,38 @@ Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/personal-explosive
 Schema: `module/data-models/records.mjs` (`WeaponData.silencer`).
 Services & UI: `module/services/silencer.mjs`, `module/services/personal-explosives.mjs`, `module/services/grenades.mjs`, `module/services/personal-combat.mjs`, `module/services/gameplay.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`.
 Tests: `tests/extra-personal-pack1.test.mjs`.
+
+## Catalog from Hell personal weapons pack 2 (Catalog from Hell, 1992, pp. 134, 136–137; issue #27)
+
+Gated behind `catalog-from-hell-1992`. Numbers verified from scanned page images (`hell/136.png`, `138.png`, `139.png`).
+
+- **Rifle-launched grenade (p. 134).** `+$150` adapter on any standard rifle (`rifle`, `assaultRifle`,
+  `antiVehicleRifle`, `heavyAntiVehicleRifle`, `gaussRifle`, `laserRifle`) fitted between encounters via
+  `setupRifleGrenadeAdapter` or `buyRifleGrenadeAdapter`; `+$5` surcharge per attached grenade when paid between
+  encounters. Attaching takes 3 seconds (15 phases) in play (`attachRifleGrenade`) and removing takes 1 second (5
+  phases, `removeRifleGrenade`), tracked through `personal-operations.mjs`. While attached, normal rifle fire is
+  blocked (`rifleNormalFireBlocked`); `fireRifleGrenade` launches up to 15" using the host rifle's to-hit number and
+  restores normal rifle fire immediately.
+- **Needle gun and needle pistol (pp. 136–137).** Four presets: `needleGun` / `needleGunNeurotoxin` ($100, 2 GE,
+  to-hit 6, 20 shots, $1 soporific / $2 neurotoxin) and `needlePistol` / `needlePistolNeurotoxin` ($50, 1 GE, to-hit
+  7, 20 shots, $1 / $2, max range 15", fits vest pistol slot). On a hit against a person, rolls `1d6`: strictly greater
+  than remaining body armor DP penetrates, otherwise sticks in armor; no effect against vehicles. Penetrating needles
+  record `system.needleDrug` and deduct 1 drug DP at the end of each turn (ignoring armor), knocking the target
+  unconscious at 1 DP and putting them to sleep for `1d6 × 10` minutes (soporific) or killing them (neurotoxin) at 0
+  DP. While still conscious, needled targets roll `2d6` (`−2` for soporific) each turn needing `7+` to act normally.
+  *Readings, decided 2026-12-26 under Sacha's standing instruction:* (a) `needleGun` honors the system's 20" hand-weapon
+  maximum range cap (CfH p. 136 prints 30" under CfH's extended hand-weapon ranges); (b) `needlePistol` uses the needle
+  gun's 20-shot magazine and $1/$2 shot cost ("uses the needle rifle rules"); (c) soporific drug DP tracks remaining
+  consciousness separately from lethal wound DP so non-lethal sleep never triggers fatal bleeding.
+- **Stun gun (`stunGun`, p. 137).** $750, 2 GE, to-hit 7, unlimited ammo ($0 CPS, no spare clips), max range 5".
+  Targets protected by an active riot shield take `−2` to hit; vehicular armor prevents any effect. Against a person,
+  rolls `1d6 − remaining body armor DP`: `<= 0` no effect, `1–2` stunned 1 minute, `3–4` unconscious 1 minute then
+  stunned 1 additional minute, `5` unconscious 5 minutes, `6` unconscious 10 minutes.
+
+Pure rules: `module/rules/cfh-personal-weapons.mjs`, `module/rules/weapon-use.mjs`, `module/rules/personal-storage.mjs`, `module/rules/personal-equipment.mjs`.
+Schemas: `module/data-models/records.mjs` (`DriverData.needleDrug`, `WeaponData.rifleGrenadeAdapter`, `WeaponData.rifleGrenade`, `WeaponData.needleDrug`, `WeaponData.stunGun`).
+Services & UI: `module/services/cfh-personal-weapons.mjs`, `module/services/personal-combat.mjs`, `module/services/gameplay.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`.
+Tests: `tests/cfh-personal-weapons.test.mjs`.
 
 ## Personal tactical hardware pack 3 (2036 Catalog Update, 1986, p. 33; 2038 Catalog Update, 1988, pp. 5, 37; Catalog from Hell, 1992, pp. 81, 141; issue #27)
 

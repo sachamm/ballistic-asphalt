@@ -34,7 +34,7 @@ import {inArc,targetBearing,movementPreview} from "../rules/geometry.mjs";
 import {counterLayout,isLongBody,longAim} from "../rules/armor-locations.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {SIDECAR_TURRET,sidecarAim} from "../rules/sidecar-turrets.mjs";
-import {BACK_TURRET,TURRET_MOUNTS,aimedTurretPlace,turretFace} from "../rules/turrets.mjs";
+import {BACK_TURRET,TURRET_MOUNTS,decoyContact,aimedTurretPlace,turretFace} from "../rules/turrets.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {
   tripodItem,tripodMagazineItem,tripodBatteryItem,tripodGearItem,chargedTripodBatteries,tripodModes,
@@ -515,7 +515,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         if (Number.isFinite(distance)) burstPoint = movementPreview(ray, {distance});
       }
       const sidecarSplit = !person && isCycleBody(target.actor.system.design.body) && Boolean(target.actor.system.design.sidecar && target.actor.system.sidecar?.attached) && tire === undefined && !rider && part !== "turret" && onSidecarSideStrictly(target.actor.system.sidecar.side, targetBearing(second, first));
-      return {target, person, part, mountHit:pintleContact(target.actor,part,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state), roofTarget, ...(rider ? {rider: rider.id} : {}), side, tire, second, muzzle, impact, range, distance, ray, crossedCloud, fromFront: person && hitFromFront(second, first), sustained, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
+      return {target, person, part, mountHit:turretAimed?decoyContact(target.actor.items.contents,turretAimed):pintleContact(target.actor,part,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state), roofTarget, ...(rider ? {rider: rider.id} : {}), side, tire, second, muzzle, impact, range, distance, ray, crossedCloud, fromFront: person && hitFromFront(second, first), sustained, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
     };
     const shot = aim(target);
     // Projected spikes don't carry on, as for a vehicle's.

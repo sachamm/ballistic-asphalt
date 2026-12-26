@@ -13,6 +13,16 @@
   firing-action takedown, wired plunger and remote detonation for all ten
   field-laying and burst-charge dischargers).
 
+- New personal weapons from Catalog from Hell (pp. 134, 136–137):
+  rifle-launched grenade adapter (+$150 on rifles, +$5/grenade surcharge, 15"
+  max range, host rifle to-hit, 3-second attach / 1-second remove, blocks
+  normal rifle fire until launched or removed), needle gun ($100, 2 GE,
+  to-hit 6) and needle pistol ($50, 1 GE, to-hit 7, 15" range) in soporific
+  ($1/shot) and neurotoxin ($2/shot) loads with armor penetration rolls,
+  end-of-turn drug DP progression and 2d6 action checks, and stun gun ($750,
+  2 GE, to-hit 7, unlimited ammo, 5" max range, −2 vs riot shields, blocked
+  by vehicular armor, and armor-modified 1d6 stun/unconsciousness table).
+
 - New sourcebook personal gear from the 2036 Catalog Update (pp. 17, 32–33)
   and Catalog from Hell (pp. 140–142): anti-vehicular ammunition for five
   hand weapons (light/heavy/machine pistol, SMG, rifle; 15× shot price, full

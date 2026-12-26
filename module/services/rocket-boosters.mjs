@@ -80,7 +80,7 @@ async function burn(actor,state,active,person,{weight,roll,control,replace}) {
   const lbs=active.reduce((sum,i)=>sum+i.system.rocketBurn,0)+(prior?.lbs??0);
   const uneven=unevenThrust(items,active)||Boolean(prior?.uneven);
   const pitch=timed?flightPitch(flight,stamp,cycle):0;
-  const plan=impulse({weight:weight(actor),burn:lbs,mount,pitch,ground:prior?.ground??(!flight&&!local.falling),uneven});
+  const plan=impulse({continuing:!person,weight:weight(actor),burn:lbs,mount,pitch,ground:prior?.ground??(!flight&&!local.falling),uneven});
   const speed=Math.max(-300,Math.min(300,actor.system.speed+plan.delta-(prior?.delta??0)));
   const manualVertical=plan.vertical&&(local.falling||flight&&!timed||!flight&&plan.climb>0&&!catalogJumpsOn());
   if(manualVertical&&person)throw new Error("Jump jets need the optional Catalog jumps and falls rules for phase-based climb.");

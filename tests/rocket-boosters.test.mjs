@@ -219,3 +219,64 @@ test("each side-pod ignition includes just its match and leaves other pairs in r
   const front=[unit("lf","left",50,"front"),unit("rf","right",50,"front")];
   assert.deepEqual(selectRockets([...items,...front],["lf"]),front);
 });
+
+test("a lit pair with different durations finishes even below ignition thrust",async()=>{
+  const {a,unit}=await rig({start:false,burn:100});
+  await command("preset",a,{preset:"rocketBooster"});
+  const long=a.items.at(-1);
+  await command("configureRocket",a,{itemId:long.id,mount:"rear",weight:20,burn:10});
+  await command("build",a);
+  await command("start");
+  await assert.rejects(command("fireRockets",a,{ids:[long.id]}),/at least 10/);
+  await command("fireRockets",a,{ids:[unit.id,long.id]});
+  assert.equal(long.system.rocketSpent,10);
+  const before=a.system.speed;
+  for(let i=0;i<5;i++) {
+    await command("skipMovement",a);
+    await command("next");
+  }
+  assert.equal(long.system.rocketSpent,20);
+  assert.equal(a.system.speed,before+2.5);
+  assert.equal(a.system.turnState.boost.hazard,1);
+});
+
+test("a penetrating hit on a body booster interrupts its remaining burn",async()=>{
+  const {a,unit,fire}=await rig();
+  await fire();
+  a.system.armor.rear.value=0;
+  saved.pending.push({actorUuid:a.uuid,weapon:true,side:"rear",amount:1,travelHeading:0});
+  for(let i=0;i<5;i++) {
+    await command("skipMovement",a);
+    await command("next");
+  }
+  assert.equal(unit.system.durability.value,0);
+  assert.equal(unit.system.rocketSpent,50);
+});
+
+test("Classic flight thrust ignores the road surface below",async()=>{
+  const {a,fire}=await rig({burn:100});
+  a.system.speed=50;
+  await command("jumpTakeoff",a,{angle:30});
+  a.system.conditions={surface:"gravel",weather:"dry",bank:"flat"};
+  const before=a.system.handling;
+  await fire();
+  assert.equal(a.system.handling,before-a.system.turnState.boost.hazard);
+});
+
+test("surface changes cannot improve a bent frame",async()=>{
+  const {a,fire}=await rig({chassis:"standard",weight:150,burn:150});
+  const surface=value=>command("conditions",a,{surface:value,weather:"dry",bank:"flat"});
+  await surface("offroad");
+  await fire();
+  assert.equal(a.system.rocketFrameBent,true);
+  await surface("paved");
+  assert.deepEqual([a.system.handling,a.system.handlingClass],[-6,-6]);
+});
+
+for(const mount of ["top","underbody"])test("a penetrating "+mount+" hit reaches the jet on that face",async()=>{
+  const {a,unit}=await rig({mount});
+  a.system.armor[mount].value=0;
+  saved.pending.push({actorUuid:a.uuid,weapon:true,side:mount,amount:1,travelHeading:0});
+  await command("next");
+  assert.equal(unit.system.durability.value,0);
+});

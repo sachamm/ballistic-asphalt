@@ -23,6 +23,7 @@ export function personalClip(profile,type="standard",{rounds=[]}={}) {
   if(NO_SPARE_LOAD.includes(profile))throw new Error("No spare load is listed for this launcher. Refill it between encounters.");
   if(profile==="portableFlamethrower")throw new Error("Refill a portable flamethrower between encounters rather than carrying spare clips.");
   if(profile==="underRifleGrenadeLauncher")throw new Error("An under-rifle grenade launcher holds one grenade loaded by hand rather than clips.");
+  if(profile==="stunGun")throw new Error("A stun gun has unlimited charges and uses no spare clips.");
   if(profile==="grenadeLauncher") {
     choice(type,["standard","extended"],"clip type");
     const extended=type==="extended",max=personalLauncherClipCapacity(type),load=validateGrenadeRounds(rounds,max);

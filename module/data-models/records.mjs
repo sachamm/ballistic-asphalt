@@ -214,6 +214,7 @@ export class DriverData extends foundry.abstract.TypeDataModel {
       carriedObstacle:state(),
       personalEffects:new SchemaField(Object.fromEntries(["unconscious","stunned","blind","gasSevere","gasMild"].map(key=>[key,count()]))),personalEffectLog:new ArrayField(new ObjectField()),
       escapeFlight:state(),parachuteLandings:count(),
+      needleDrug:state(),
       seatedVehicle:text(),sunroofSeat:state(),
       bodyArmor: resource(),
       bodyArmorType:new StringField({initial:"legacy",choices:["legacy","standard","improved","impact","blended","blendedImproved"]}),wornArmor:text(),
@@ -280,6 +281,10 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       automatic: flag(), pulse: flag(), twin: flag(), explosive: flag(), burst: flag(), antipersonnel: flag(), hollowPoint: flag(), foldingStock: flag(), stockFolded: flag(), laserScope: flag(), softOnly: flag(), tracer: flag(), training: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(), variablePod: flag(),
       automaticGroundRange:number({min:0}),
       silencer:flag(),
+      rifleGrenadeAdapter:flag(),
+      rifleGrenade:state(),
+      needleDrug:new StringField({initial:"",blank:true,choices:["","soporific","neurotoxin"]}),
+      stunGun:flag(),
       streamerPhase:number({integer:true,min:0,max:5}),
       mineTrigger:new StringField({initial:"contact",choices:["contact","remote","dual"]}),
       // A smoke dispenser loaded with tear gas (Classic p. 33), or a rocket that lays tear gas (smokeLine).

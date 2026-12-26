@@ -48,7 +48,8 @@ export function handlingEquipmentFields(actor,items,options) {
   }
   const penalty=actor.system.autopilot?.engaged?(pilotDriving(actor.system,items,options)?pilotPenalty(items):0):prior;
   const change=prior-penalty+bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
-  return change||prior!==penalty||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0)?{...(prior!==penalty?{"system.turnState.driverPenalty":penalty}:{}),"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.rocketFrameBent?-6:actor.system.handlingClass+change,"system.handling":actor.system.rocketFrameBent?-6:Math.max(-6,actor.system.handling+change)}:null;
+  const bentDrift=actor.system.rocketFrameBent&&(actor.system.handlingClass!==-6||actor.system.handling!==-6);
+  return bentDrift||change||prior!==penalty||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0)?{...(prior!==penalty?{"system.turnState.driverPenalty":penalty}:{}),"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.rocketFrameBent?-6:actor.system.handlingClass+change,"system.handling":actor.system.rocketFrameBent?-6:Math.max(-6,actor.system.handling+change)}:null;
 }
 
 export async function configureWheelguard(actor,payload,state) {
@@ -178,7 +179,9 @@ export async function configureFireInsulation(actor,payload,state,{allowed=true}
   if(state.active)throw new Error("Fit fire insulation between encounters.");
   if(!allowed)throw new Error(FIRE_INSULATION_AFTER_BUILD);
   const item=actor.items.get(payload.itemId);
-  if(!item||item.system.location==="cargo"||!fireInsulationFits(item))throw new Error("Choose an installed weapon, an electric power plant or a fuel tank.");
+  // An older standing mount may still have a jacket. Allow its removal.
+  const removing=item?.system.pintle&&fireInsulated(item.system)&&payload.insulated===false;
+  if(!item||item.system.location==="cargo"||(!removing&&!fireInsulationFits(item)))throw new Error("Choose an installed weapon, an electric power plant or a fuel tank.");
   if(typeof payload.insulated!=="boolean")throw new Error("Say whether the part is insulated.");
   if(payload.insulated&&!fireInsulated(item.system))requireAllowedSource("Fire insulation",FIRE_INSULATION_SOURCE,worldPublications());
   const proposed=actor.items.contents.map(other=>({type:other.type,system:other.id===item.id?{...other.system,fireInsulated:payload.insulated}:other.system}));

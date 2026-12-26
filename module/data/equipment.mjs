@@ -334,6 +334,7 @@ PRESETS.laserWeb = {name:"Laser response sensor",type:"component",flags:{"ballis
 PRESETS.radarJammer = {name:"Radar jammer",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radarJammer",cost:3000,weight:0,spaces:0,requiresPlant:true,durability:{value:1,max:1}}};
 // Paint-proof windshield (p. 90): a paint cloud does nothing to the vehicle (module/rules/paint-proofing.mjs).
 // Compendium (1990), p. 86. The visible port belongs to a fitting with no firing mechanism.
+PRESETS.fakeTurret = {name:"Fake turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:83}}},system:{kind:"fakeTurret",mount:"turret",cost:250,weight:50,spaces:0,durability:{value:1,max:1}}};
 PRESETS.fakeWeapon = {name:"Fake weapon",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:86}}},system:{kind:"fakeWeapon",portClass:"smallBore",mount:"front",cost:100,weight:20,spaces:0,durability:{value:1,max:1}}};
 PRESETS.paintWindshield = {name:"Paint-proof windshield",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"paintWindshield",cost:1000,weight:0,spaces:0,durability:{value:1,max:1}}};
 // Compendium p. 92. The land-vehicle sets share a switch and differ by body family.

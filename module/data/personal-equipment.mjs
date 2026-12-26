@@ -158,6 +158,18 @@ for(const [key,name,ge,damage,toHit,cost] of [
   PERSONAL_PRESETS[key]=weapon(name,ge,damage,toHit,cost,0,0,"none",{personalMelee:true});
   PERSONAL_PRESETS[key].flags["ballistic-asphalt"].source={publication:"catalog-from-hell-1992",page:133};
 }
+// Catalog from Hell (1992), pp. 136-137: needle gun, needle pistol (soporific and neurotoxin loads), and stun gun.
+for(const [key,name,ge,toHit,cost,ammoCost,maxRange,page,needleDrug] of [
+  ["needleGun","Needle gun (soporific)",2,6,100,1,20,136,"soporific"],
+  ["needleGunNeurotoxin","Needle gun (neurotoxin)",2,6,100,2,20,136,"neurotoxin"],
+  ["needlePistol","Needle pistol (soporific)",1,7,50,1,15,137,"soporific"],
+  ["needlePistolNeurotoxin","Needle pistol (neurotoxin)",1,7,50,2,15,137,"neurotoxin"]
+]) {
+  PERSONAL_PRESETS[key]=weapon(name,ge,"0",toHit,cost,20,ammoCost,"none",{maxRange,needleDrug});
+  PERSONAL_PRESETS[key].flags["ballistic-asphalt"].source={publication:"catalog-from-hell-1992",page};
+}
+PERSONAL_PRESETS.stunGun=weapon("Stun gun",2,"0",7,750,0,0,"none",{maxRange:5,stunGun:true});
+PERSONAL_PRESETS.stunGun.flags["ballistic-asphalt"].source={publication:"catalog-from-hell-1992",page:137};
 // Dueltrack (1986), p. 16: three more hand-to-hand weapons from its low-tech weapon table. Each line is bulk, damage,
 // to hit and price. The table's "1-2" is read as one die less 2, as for the same table's knife; the cycle chain's
 // note gives one die less 4. They damage people and tires only (module/rules/personal-blades.mjs).

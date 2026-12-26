@@ -96,6 +96,8 @@ export function declaredWeaponPorts(items,{revealDecoys=false}={}) {
   // (main vehicle or sidecar) is a lowered pop-up turret, whatever the item order.
   // A bus's back turret hides only its own weapons, and its front turret only its own.
   const turretHidden=(sidecar,place)=>{
+    if(!sidecar&&systems.some(({data})=>data.kind==="fakeTurret"&&data.location!=="cargo"&&
+      (data.mount==="turretBack")===(place==="turretBack")&&data.durability?.value<=0))return true;
     const turrets=systems.filter(({type,data})=>type!=="weapon"&&data.kind==="turret"&&data.location!=="cargo"&&(data.onSidecar===true)===sidecar&&(data.mount==="turretBack")===(place==="turretBack"));
     return turrets.length>0&&turrets.every(({data})=>data.popUp===true&&data.turretRaised!==true);
   };
