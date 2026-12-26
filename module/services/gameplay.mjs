@@ -221,6 +221,7 @@ import {wornFireSuit} from "../rules/fire-suits.mjs";
 import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {addFoldingStock,toggleFoldingStock} from "./folding-stock.mjs";
 import {addLaserScope,configurePersonalGuidance,aimLaserScope} from "./laser-scope.mjs";
+import {addSilencer} from "./silencer.mjs";
 import {activeRiotShield,hitFromFront} from "../rules/riot-shield.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {breakReflexTies,choosesBefore,driverReflexes,holdKey,movementHeld,movementOrderRefusal} from "../rules/movement-order.mjs";
@@ -2572,7 +2573,7 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
   if (hit.softOnly && hit.tire === undefined && (hit.sidecar === true || hit.bedBox === true || hit.turret || hit.searchlight || hit.rack || hit.station || hit.carrier || hit.pod || !isCycleBody(actor.system.design.body) || !["front", "rear", "left", "right"].includes(hit.side ?? "front"))) return `${actor.name}: ${SOFT_NOTHING}; nothing is damaged.`;
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state, progress);
   if (hit.directItemId) {
-    const report = await damageDirectWeapon(actor, hit, progress);
+    const report = await damageDirectWeapon(actor, hit, progress, state);
     await settleDependents(actor);
     await refreshHandlingEquipment(actor);
     const hazard = damageHazard(hit.controlAmount ?? hit.amount, {oversized: isOversizedBody(actor.system.design.body)});
@@ -3785,6 +3786,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(["setupFoldingStock","buyFoldingStock"].includes(action))return addFoldingStock(actor,payload,encounter(),user,{paid:action==="buyFoldingStock"});
   if(action==="toggleFoldingStock")return toggleFoldingStock(actor,payload,encounter(),user,{assertMovementComplete});
   if(["setupLaserScope","buyLaserScope"].includes(action))return addLaserScope(actor,payload,encounter(),user,{paid:action==="buyLaserScope"});
+  if(["setupSilencer","buySilencer"].includes(action))return addSilencer(actor,payload,encounter(),user,{paid:action==="buySilencer"});
   if(action==="configurePersonalGuidance")return configurePersonalGuidance(actor,payload,encounter(),user,{paid:payload.paid===true});
   if(action==="aimLaserScope")return aimLaserScope(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(action==="operatePortableSearchlight")return operatePortableSearchlight(actor,payload,encounter(),user,{assertMovementComplete,tokenFor,tokenPose,roadZones,localState,roll});

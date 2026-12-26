@@ -2,6 +2,16 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New sourcebook personal gear from the 2036 Catalog Update (pp. 17, 32–33)
+  and Catalog from Hell (pp. 140–142): anti-vehicular ammunition for five
+  hand weapons (light/heavy/machine pistol, SMG, rifle; 15× shot price, full
+  damage to vehicular armor and components), thermite limpet mine ($80, 1 GE,
+  fire modifier 3 / burn duration 1), heavy limpet mine ($250, 2 GE,
+  emplacement-only with 3d6 direct damage), mirrored goggles ($25, 0 GE,
+  glare/searchlight protection like tinted goggles), and hand-weapon silencer
+  / flash suppressor (half base weapon cost, 0 GE, audible within 1/2" and no
+  visible muzzle flash).
+
 - New gated Compendium tractor and 40-foot trailer gameplay services, refit
   parity and designer controls (pp. 18–19, 62–64; gated behind
   `RIGS_OFFERED = false` until `#186` live checks): fifth-wheel/kingpin

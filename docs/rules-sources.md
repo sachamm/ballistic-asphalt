@@ -15982,3 +15982,33 @@ New bodies remain gated behind `HELICOPTERS_OFFERED = false` until live Foundry 
   `heliManeuverModifier` (`-D1` with 2 sets at `> 60 mph`), `heliHazardReduction` (`-1` hazard with improved tail at
   `>= 60 mph` while rear armor is intact), `preserveHelicopterState` across encounter restarts, and `helicopterSheetStatus`
   for `record-sheet.mjs`.
+
+## Additional sourcebook personal gear pack 1 (2036 Catalog Update, 1986, pp. 17, 32–33; Catalog from Hell, 1992, pp. 140–142; issue #27)
+
+Each preset or attachment is gated behind its source publication (`catalog-2036-1986` or `catalog-from-hell-1992`).
+Numbers verified from scanned page images (`cat2036/018.png`, `033.png`, `034.png`; `hell/142.png`, `143.png`, `144.png`).
+
+- **Anti-vehicular hand-weapon ammunition (2036 Catalog p. 17).** Variants for `lightPistol`, `heavyPistol`,
+  `machinePistol`, `smg`, and `rifle` (`*AntiVehicular` profiles in `module/rules/personal-rounds.mjs` and
+  `module/data/personal-equipment.mjs`) at 15× regular shot cost (`$15` or `$180`/shot), dealing full damage to
+  vehicular armor and components (`vehicleEffect: "full"`). `baseProfile()` preserves base-weapon compatibility for
+  holsters, bayonets, folding stocks, laser scopes, and silencers.
+- **Thermite limpet mine (`thermiteLimpetMine`, 2036 Catalog p. 33).** $80, 1 GE; shares the standard limpet mine's
+  `1d6+1` direct damage and 2" burst (both emplaced and thrown) while adding `fireModifier: 3` and `burnDuration: 1`.
+- **Heavy limpet mine (`heavyLimpetMine`, Catalog from Hell p. 141).** $250, 2 GE; emplacement-only (refused by
+  `grenadeItemRefusal` and hidden from grenade-throw controls), dealing `3d6` direct damage to an attached vehicle
+  facing or weapon port plus the standard 2" burst.
+- **Mirrored goggles (`mirroredGoggles`, Catalog from Hell p. 140).** $25, 0 GE; `personalVision: "tinted"`,
+  protecting against searchlights like tinted goggles and unable to be combined with light-intensifier goggles.
+- **Hand-weapon silencer / flash suppressor (2036 Catalog p. 32; also Catalog from Hell p. 142).** Fits `lightPistol`,
+  `heavyPistol`, `machinePistol`, `smg`, and `rifle` (including ammo variants) between encounters via `setupSilencer`
+  or `buySilencer` at half the base weapon's unloaded price. Shot noise is audible only within 1/2" and muzzle flash
+  is invisible (`personal-combat.mjs` appends the suppression note for referee stealth/detection adjudication, as the
+  system does not model an acoustic detection grid). *Reading, decided 2026-12-26 under Sacha's
+  standing instruction:* uses the 2036 Catalog p. 32 bulk of `0 GE` ("no weight or space") matching the `catalog-2036-1986`
+  source gate; Catalog from Hell p. 142 later printed `1 GE` for the same five hand weapons.
+
+Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/personal-explosives.mjs`, `module/rules/grenade-readiness.mjs`, `module/rules/silencer.mjs`.
+Schema: `module/data-models/records.mjs` (`WeaponData.silencer`).
+Services & UI: `module/services/silencer.mjs`, `module/services/personal-explosives.mjs`, `module/services/grenades.mjs`, `module/services/personal-combat.mjs`, `module/services/gameplay.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`.
+Tests: `tests/extra-personal-pack1.test.mjs`.

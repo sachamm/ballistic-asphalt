@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Numeric profiles: Classic (2014), p. 47. Names follow the item naming rule in docs/licensing.md.
-import {ANTIPERSONNEL_HAND_WEAPONS,HOLLOW_POINT_HAND_WEAPONS,antipersonnelProfile,hollowPointProfile} from "../rules/personal-rounds.mjs";
+import {ANTIPERSONNEL_HAND_WEAPONS,HOLLOW_POINT_HAND_WEAPONS,ANTI_VEHICULAR_HAND_WEAPONS,antipersonnelProfile,hollowPointProfile,antiVehicularProfile} from "../rules/personal-rounds.mjs";
 const weapon=(name,ge,damage,toHit,cost,shots,ammoCost,vehicleEffect="none",extras={})=>({
   name,type:"weapon",img:"systems/ballistic-asphalt/assets/weapon.svg",
   flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:47}}},
@@ -36,6 +36,8 @@ PERSONAL_PRESETS.blade=weapon("Bowie knife or bayonet",1,"1d6-2",8,50,0,0,"none"
 PERSONAL_PRESETS.irGoggles={name:"Infrared goggles",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:46}}},system:{personal:true,kind:"personalVision",personalVision:"infrared",cost:750,ge:1,wearMode:"carried",durability:{value:1,max:1}}};
 // Tinted goggles (Compendium 1990 p. 47): $20, no grenade-equivalents; against a searchlight they act as tinted windows do.
 PERSONAL_PRESETS.tintedGoggles={name:"Tinted goggles",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalVision",personalVision:"tinted",cost:20,ge:0,wearMode:"carried",durability:{value:1,max:1}}};
+// Mirrored goggles (Catalog from Hell 1992 p. 140): $25, 0 GE; protect against searchlights like tinted goggles.
+PERSONAL_PRESETS.mirroredGoggles={name:"Mirrored goggles",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"catalog-from-hell-1992",page:140}}},system:{personal:true,kind:"personalVision",personalVision:"tinted",cost:25,ge:0,wearMode:"carried",durability:{value:1,max:1}}};
 for(const [key,name,personalVision,cost]of [["gasMask","Gas mask","mask",30],["nightGoggles","Light-intensifier goggles","goggles",300],["nightMask","Gas mask with light-intensifier goggles","combined",400]])PERSONAL_PRESETS[key]={name,type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:46}}},system:{personal:true,kind:"personalVision",personalVision,cost,ge:1,wearMode:"carried",durability:{value:1,max:1}}};
 for(const [key,name,grenadeType,cost]of [["smokeGrenade","Smoke grenade","smoke",20],["paintGrenade","Paint grenade","paint",20],["oilGrenade","Flaming oil grenade","burningOil",75],["inertGrenade","Fake grenade","inert",5],["blastGrenade","Explosive grenade","fragmentation",25],["needleGrenade","Flechette grenade","needles",20],["thermalGrenade","Thermite grenade","thermal",100],["smokeFireGrenade","White phosphorus grenade","smokeFire",75]])PERSONAL_PRESETS[key]={name,type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:36}}},system:{personal:true,kind:"personalGrenade",grenadeType,cost,ge:1,charges:{value:1,max:1},grenadeFuse:"timer",grenadeDelay:1,durability:{value:1,max:1}}};
 // Classic p. 35: concussion grenade, $40, 1 GE (#19 slice 1).
@@ -90,6 +92,10 @@ PERSONAL_PRESETS.riotShield={name:"Riot shield",type:"component",img:"systems/ba
 PERSONAL_PRESETS.portableSearchlight={name:"Portable searchlight",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalSearchlight",cost:100,ge:2,charges:{value:4,max:4},durability:{value:1,max:1}}};
 // Compendium pp. 46-47: limpet mine ($60, 1 GE, 15-minute timer, throwable as standard grenade without sticking).
 PERSONAL_PRESETS.limpetMine={name:"Limpet mine",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:46}}},system:{personal:true,kind:"personalLimpetMine",grenadeType:"fragmentation",grenadeFuse:"timer",grenadeDelay:1,cost:60,ge:1,charges:{value:1,max:1},durability:{value:1,max:1}}};
+// 2036 Catalog Update (1986), p. 33: thermite limpet mine ($80, 1 GE; standard limpet mine plus fire modifier 3, burn duration 1).
+PERSONAL_PRESETS.thermiteLimpetMine={name:"Thermite limpet mine",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"catalog-2036-1986",page:33}}},system:{personal:true,kind:"personalLimpetMine",grenadeType:"fragmentation",grenadeFuse:"timer",grenadeDelay:1,cost:80,ge:1,charges:{value:1,max:1},durability:{value:1,max:1}}};
+// Catalog from Hell (1992), p. 141: heavy limpet mine ($250, 2 GE; emplacement only, cannot be thrown, 3d6 direct to armor/weapon port).
+PERSONAL_PRESETS.heavyLimpetMine={name:"Heavy limpet mine",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"catalog-from-hell-1992",page:141}}},system:{personal:true,kind:"personalLimpetMine",grenadeType:"fragmentation",grenadeFuse:"timer",grenadeDelay:1,cost:250,ge:2,charges:{value:1,max:1},durability:{value:1,max:1}}};
 // Compendium p. 47: plastique ($3,000/brick, 1 GE, 5 lb / 0.1 space as cargo, 2 BP; cuttable into halves/quarters),
 // shaped plastique (1.5x price = $4,500, half radius, 1.5x damage, limpet-mine placement on vehicles),
 // detonator ($50, 0 GE, 24-hour timer or wired), plunger ($100, 1 GE), and 20" contact wire coil ($25, 1 GE).
@@ -184,5 +190,14 @@ for(const key of HOLLOW_POINT_HAND_WEAPONS) {
   preset.flags["ballistic-asphalt"]={source:{publication:"compendium-2e-1990",page:46},ammunition:{variant:"hollowPoint",weapon:key}};
   preset.system.ammoCost*=2;preset.system.hollowPoint=true;
   PERSONAL_PRESETS[hollowPointProfile(key)]=preset;
+}
+// 2036 Catalog Update (1986), p. 17: anti-vehicular ammunition for light pistols, heavy pistols, machine pistols,
+// SMGs and rifles. Fifteen times regular shot price; full damage to vehicular armor and components.
+for(const key of ANTI_VEHICULAR_HAND_WEAPONS) {
+  const preset=structuredClone(PERSONAL_PRESETS[key]);
+  preset.name=`${preset.name}, anti-vehicular rounds`;
+  preset.flags["ballistic-asphalt"]={source:{publication:"catalog-2036-1986",page:17},ammunition:{variant:"antiVehicular",weapon:key}};
+  preset.system.ammoCost*=15;preset.system.vehicleEffect="full";
+  PERSONAL_PRESETS[antiVehicularProfile(key)]=preset;
 }
 for(const [key,preset] of Object.entries(PERSONAL_PRESETS))preset.system.personalProfile=key;

@@ -13,6 +13,7 @@ import {windShellClosed} from "../rules/wind-shell.mjs";
 import {isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {personalLoad,personalGunnery,personalDamage} from "../rules/personal-equipment.mjs";
 import {foldingStockToHitModifier} from "../rules/folding-stock.mjs";
+import {hasSilencer,SILENCER_HEARING_RANGE} from "../rules/silencer.mjs";
 import {LASER_SCOPE_GUIDE_TO_HIT,hasLaserScope,laserScopeModifier,hasPersonalGuidanceBeam} from "../rules/laser-scope.mjs";
 import {guidedAttack} from "../rules/laser-guidance.mjs";
 import {riotShieldFirePenalty,hitFromFront} from "../rules/riot-shield.mjs";
@@ -248,6 +249,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
     try { smokeNote=await layFlameSmoke(source,shot.second,state,shot.muzzle,lineHeading(shot.muzzle,shot.second,shot.first.rotation)); }
     catch { smokeNote=" Its smoke cloud could not be placed."; }
   }
+  const silencedNote=hasSilencer(weapon)?` Suppressed (audible within ${SILENCER_HEARING_RANGE}", no muzzle flash).`:"";
   const carriedReport=!rolled.missed||!carry?"":carry.none?` The miss goes no further: ${carry.none}.`:` The miss carries on to ${carry.target.name??carry.target.actor.name}: ${carriedOn.report}`;
-  return `${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${rolled.report}${smokeNote}${carriedReport}`;
+  return `${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${rolled.report}${silencedNote}${smokeNote}${carriedReport}`;
 }
