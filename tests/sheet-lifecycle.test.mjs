@@ -1534,6 +1534,23 @@ test("a mixed link's fire buttons send their direction, and other fire buttons s
   assert.deepEqual(sent.map(payload=>payload.raised),[true,false,undefined]);assert.equal("raised" in sent[2],false);
 });
 
+test("the pod and its guiding link send ordered salvo counts, skipping unused target rows",()=>{
+  const sent=[],prior=game.user;
+  game.user={...prior,targets:{first:()=>({document:{uuid:"first"}})}};
+  const values={"salvo-root":2,"salvoTarget-root-2":"second","salvoCount-root-2":1,"salvoTarget-root-5":"third","salvoCount-root-5":3};
+  const sheet={_input:key=>values[key],_checked:()=>false,_command:(action,payload)=>sent.push(payload)};
+  try {
+    for(const single of [true,false]) {
+      const row={querySelector:selector=>selector==="[data-salvo]"?{}:null,hasAttribute:name=>!single&&name==="data-equipment-link"};
+      BallisticActorSheet.DEFAULT_OPTIONS.actions.fire.call(sheet,{},{dataset:{itemId:"root",single:String(single)},closest:()=>row});
+    }
+  } finally {game.user=prior;}
+  for(const payload of sent) {
+    assert.equal(payload.salvo,2);
+    assert.deepEqual(payload.salvoTargets,[{targetUuid:"second",count:1},{targetUuid:"third",count:3}]);
+  }
+});
+
 test("a fire button sends the missed-shot choice only when its box is ticked",()=>{
   const sent=[],target={dataset:{itemId:"gun"},closest:()=>({querySelector:()=>null})},prior=game.user;game.user={...prior,targets:{first:()=>undefined}};
   try{for(const checked of [true,false,null]) {

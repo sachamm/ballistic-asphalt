@@ -48,7 +48,7 @@ import {recordingFight,noteAttack,noteStruck,noteQueued,noteDiscarded,vehicleSou
 import {recordFightAwards,dropFightReport,fightReports} from "./fight-awards.mjs";
 import {configureMagazines} from "./ammunition.mjs";
 import {loadRounds} from "./mixed-loads.mjs";
-import {ammunitionSupply,consumeAmmunition,declaredRounds,firingRound} from "../rules/ammunition.mjs";
+import {ammunitionSupply,consumeAmmunition,declaredRounds,firingRound,podSalvo} from "../rules/ammunition.mjs";
 import {firedData,firedRecord} from "../rules/mixed-loads.mjs";
 import {damageFormula,cloudBonusLoss,shotPower} from "../rules/twin-laser.mjs";
 import {weaponPower,powerShort,powerDrainUpdate,drawRefusal} from "../rules/shot-draw.mjs";
@@ -56,7 +56,7 @@ import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs";
 import {collisionPlanText,collisionOverlay,ramFormula} from "../rules/collision-preview.mjs";
-import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions,isRacingBody,RACING_SOURCE,counterSize} from "../rules/vehicles.mjs";
+import {vehicleFamily,drivingAbility,vehicleArc,salvoArcs,wheelPositions,isRacingBody,RACING_SOURCE,counterSize} from "../rules/vehicles.mjs";
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,deepWaterDropRefusal,waterPortFlooded,WATER_PORT_DAMAGE,offroadRollDamage} from "../rules/terrain.mjs";
@@ -3818,7 +3818,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const plan=await prepareAttackVolley(actor,payload,state,user);
     readmit();
     // A link mixed in either reading must read as first prepared: its inputs and every shot's key. An ordinary volley is rebuilt after the refresh.
-    if([plan.snapshot.mode,earlyVolley.snapshot.mode].includes("mixed")&&(!sameValue(plan.snapshot,earlyVolley.snapshot)||!sameValue(planKey(plan),planKey(earlyVolley))))throw new Error(VOLLEY_CHANGED);
+    if((payload.salvoTargets!==undefined||[plan.snapshot.mode,earlyVolley.snapshot.mode].includes("mixed"))&&(!sameValue(plan.snapshot,earlyVolley.snapshot)||!sameValue(planKey(plan),planKey(earlyVolley))))throw new Error(VOLLEY_CHANGED);
     // Synchronous, one local state: admission holds and the same preparation reaches the same plan.
     let expected=plan.snapshot,stamped=false;
     const check=()=>{
@@ -3830,7 +3830,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // (Compendium 1990 p. 83). The entries keep the link's own order.
     const entries=[];let beam=false;
     for(const weapon of [...plan.linked].sort((a,b)=>Number(guidingLaser(b.system))-Number(guidingLaser(a.system)))) {
-      const shot=plan.unaimedIds.has(weapon.id)?await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:plan.computers.get(weapon.id)},await resolveDocs(actor,payload));
+      const planned=plan.shots.get(weapon.id);
+      // Split lines must be chosen together. check() rebuilds the whole set synchronously.
+      const shot=planned.salvoShots?planned:plan.unaimedIds.has(weapon.id)?await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:plan.computers.get(weapon.id)},await resolveDocs(actor,payload));
       check();if(!sameValue(shot.key,plan.shots.get(weapon.id).key))throw new Error(VOLLEY_CHANGED);
       const rolled=await rollShot(shot,state,{beam});
       if(guidingLaser(weapon.system)&&!plan.unaimedIds.has(weapon.id)&&!shot.ground&&rolled.attacks?.some(attack=>attack.hit))beam=true;
@@ -3869,11 +3871,18 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   const legacyMembers=!explicitLink&&selected.system.link&&!payload.single?actor.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link):null;
   const legacyRoot=legacyMembers?{id:"legacy-trigger",type:"component",system:{kind:"weaponLink",durability:{value:1},linkMembers:legacyMembers.map(item=>item.id)}}:null;
   const group=explicitLink||legacyRoot?linkedWeapons(legacyRoot?[...actor.items.contents,legacyRoot]:actor.items.contents,legacyRoot?.id??selected.id,{trike:vehicleFamily(actor.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId||(legacyRoot?selected.id:undefined),withMechanisms:mixed}):null;
-  if(payload.salvo!==undefined&&(group||!selected.system.variablePod))throw new Error("Choose a single variable rocket pod to declare a salvo.");
   // Mechanisms planned from the same reading, no await between; their refusal waits for the weapon checks.
   let deployment=null,deploymentRefusal=null;
   if(mixed)try{deployment=prepareLinkedDeployment(actor,{itemId:selected.id,raised:payload.raised},state,crewActor(actor,payload.person,"driver"),{withWeapons:true});}catch(error){deploymentRefusal=error;}
   const linked=group?.weapons??[selected],aimed=group?.aimed??linked.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind)),unaimedIds=new Set(group?.unaimed.map(weapon=>weapon.id)??[]);
+  let salvo=null;
+  if(payload.salvo!==undefined||payload.salvoTargets!==undefined) {
+    const pods=linked.filter(weapon=>weapon.system.variablePod),lasers=aimed.filter(weapon=>guidingLaser(weapon.system));
+    if(pods.length!==1||group&&(!guidedRocket(pods[0].system)||lasers.length!==1))throw new Error("Choose a single variable rocket pod or aim its linked guiding laser.");
+    const pod=pods[0],declaration=podSalvo(pod.system,payload);
+    if(declaration.total>1&&guidedRocket(pod.system)&&!lasers.length)throw new Error("Aim a linked guiding laser for a guided salvo.");
+    if(declaration.groups.length>1||declaration.total>1&&lasers.length)salvo={...declaration,pod,laser:lasers[0]};
+  }
   // Laser guidance (Compendium 1990 p. 83): when the weapon aimed is a laser tuned to guide, the link's guided rockets
   // go to its target, not along their fixed lines. Only the laser counts as aimed.
   if(aimed.some(weapon=>guidingLaser(weapon.system)))for(const weapon of linked)if(guidedRocket(weapon.system))unaimedIds.delete(weapon.id);
@@ -3898,11 +3907,38 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   // volley's shared reads (settled movement, gunner, clouds) are taken once for all its shots.
   const shots=new Map(),shared={gunner};
   for(const weapon of linked) {
+    if(salvo?.pod===weapon)continue;
     shots.set(weapon.id,supportedTarget(unaimedIds.has(weapon.id)?planAutomaticShot(actor,weapon,state,user,docs.source):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computers.get(weapon.id),shared},docs)));
   }
+  if(salvo)shots.set(salvo.pod.id,planPodSalvo(actor,payload,state,user,docs,shared,computers,salvo));
   // A mechanism that can't move refuses the whole action.
   if(deploymentRefusal)throw deploymentRefusal;
   return {linked,unaimedIds,gunner,computers,deployment,shots};
+}
+
+// Compendium pp. 77, 83. Try complete sets of legal lines, including corners
+// on arc boundaries. A turret's freedom to turn does not join adjacent arcs.
+function planPodSalvo(actor,payload,state,user,docs,shared,computers,{pod,laser,groups,total}) {
+  const source=ownedToken(actor,docs.source,user);
+  const targets=groups.map(({targetUuid,count,offset})=>{
+    const target=offset?foundry.utils.fromUuidSync(targetUuid):docs.target;
+    const aim=offset?{...payload,targetUuid,targetType:"body",side:undefined,salvo:count}:payload;
+    if(aim.targetType!=="ground"&&(!target||target.documentName!=="Token"||target.parent!==source.parent||
+      source.parent.tokens.get(target.id)!==target||target.uuid!==aim.targetUuid||target.actor?.uuid===actor.uuid||target.hidden&&!user.isGM))
+      throw new Error("Choose another visible target on this scene for every salvo group.");
+    return {aim,target,offset};
+  });
+  const arcs=groups.length===1?[null]:salvoArcs(pod.system.mount,actor.system.design.body);
+  return chooseLine(arcs,salvoArc=>{
+    const salvoShots=targets.map(({aim,target,offset})=>{
+      const plan=(weapon,arc)=>supportedTarget(aimShot(actor,{...aim,itemId:weapon.id},state,user,
+        {sharedCrew:true,computerOverride:computers.get(weapon.id),shared,salvoArc:arc},{source,target}));
+      const shot=plan(pod,salvoArc),guide=laser?plan(laser,null):null;
+      return {shot,guide,offset};
+    });
+    const first=salvoShots[0].shot;
+    return {...first,shotCount:total,salvoShots,key:salvoShots.map(({shot,guide,offset})=>({shot:shot.key,guide:guide?.key,offset}))};
+  });
 }
 
 // Every vehicle and crew input an attack's preparation reads, as plain data.
@@ -4449,7 +4485,7 @@ async function resolveCrash(actor,payload,state,user) {
 // One shot's aim, read synchronously; `key` is compared before the dice and before the commit.
 // `shared`: one synchronous volley plan's reads, the same for each of its shots: its gunner
 // (already admitted by the plan), settled movement once confirmed, the scene's clouds and obstruction counters.
-function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,computerOverride,automaticSolution,shared,passed=null,missile=null,radarDirected=false,object=null}={},docs=sceneDocs(actor,payload)) {
+function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,computerOverride,automaticSolution,shared,passed=null,missile=null,radarDirected=false,object=null,salvoArc=null}={},docs=sceneDocs(actor,payload)) {
   // `radarDirected`: the shot is aimed by radar (a radar sensor's automatic targeting), so chaff on its line counts.
   // `missile`: a guided missile in flight, planned from where it is now; its launcher's own state no longer counts.
   const weapon=actor.items.get(payload.itemId);if(!weapon||weapon.type!=="weapon")throw new Error("Choose an installed weapon.");
@@ -4540,7 +4576,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
     // The range to someone up a climb is straight to their lowest point (#15); `range` stays the distance on the map.
     const range=automaticSolution?.range??lineLength(muzzle,part),distance=ground?range:climbRange(source,target,range);
     // A miss that carries on was already fired inside the arc. The arc comes first: only its refusal gives way to another part's.
-    if(!missile&&passed===null&&!vehicleArc(first,part,data.mount,actor.system.design.body,weaponArcOptions(actor,data)))throw outOfArc(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The target is outside the weapon's firing arc.");
+    if(!missile&&passed===null&&!vehicleArc(first,part,data.mount,actor.system.design.body,{...weaponArcOptions(actor,data),salvoArc}))
+      throw outOfArc(salvoArc?"Choose targets in one firing arc for the entire salvo.":!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The target is outside the weapon's firing arc.");
     // A mine thrower reaches 2 inches (Compendium 1990 p. 77): a farther square is refused before any roll.
     if(thrownMine(data)){const refusal=mineThrowRefusal(range);if(refusal)throw new Error(refusal);}
     const obscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},clouds);
@@ -4708,7 +4745,22 @@ function obstructionPose(token,shared) {
 }
 
 // Every die a shot needs, rolled before anything is written.
-async function rollShot(shot,state,{beam=false}={}) {
+async function rollShot(shot,state,{beam=false,offset=0}={}) {
+  if(shot.salvoShots) {
+    const groups=[];
+    for(const {shot:part,guide,offset:start} of shot.salvoShots) {
+      if(!guide){groups.push({shot:part,rolled:await rollShot(part,state,{offset:start})});continue;}
+      // The laser fires once. Its ordinary shot guides rocket one. Following
+      // rockets test aim again, without more laser damage or power expenditure.
+      for(let i=0;i<part.shotCount;i++) {
+        const index=start+i;
+        const aim=index?attackResult({dice:(await roll("2d6")).total,toHit:guide.key.weapon.system.toHit,
+          modifiers:{...guide.modifiers,salvo:-index},range:guide.range,maxRange:guide.key.weapon.system.maxRange}):null;
+        groups.push({shot:part,aim,rolled:await strike(part,1,state,{beam:aim?.hit??beam})});
+      }
+    }
+    return {groups};
+  }
   if(["fixed","line","flare"].includes(shot.type))return {};
   // A guided missile is not rolled for at firing. A jammer on its target has its die now (Compendium 1990 p. 90).
   if(shot.launch)return {jam:shot.launch.jammed?(await roll("1d6")).total:null};
@@ -4722,22 +4774,22 @@ async function rollShot(shot,state,{beam=false}={}) {
     const result=await roll(WATER_PORT_DAMAGE),portDamage=Math.max(0,result.total);
     return {port:`; port roll ${die}: water backs up, ${rollReport(WATER_PORT_DAMAGE,result)}, ${portDamage} damage to the weapon`,portDamage};
   }
-  const rolled=await strike(shot,shot.shotCount,state,{beam});
+  const rolled=await strike(shot,shot.shotCount,state,{beam,offset});
   // Keep a rocket's place in the salvo if it passes the first target. A side hit stops it.
-  const missed=rolled.attacks.flatMap((attack,index)=>!attack.hit&&attack.pod!=="side"?[index]:[]);
+  const missed=rolled.attacks.flatMap((attack,index)=>!attack.hit&&attack.pod!=="side"?[offset+index]:[]);
   // A guided rocket that misses is lost: it is too inaccurate to hit anything else.
   return missed.length&&shot.carry?.type==="aimed"&&!guidedRocket(shot.key.weapon.system)&&shot.key.weapon.system.targetingLaser!==true?{...rolled,carried:await strike(shot.carry,missed.length,state,{indices:missed})}:rolled;
 }
 
 // `count` attacks on one target, with their damage.
-async function strike(shot,count,state,{beam=false,indices}={}) {
+async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
   // The weapon as planned: its key's record, not the live item.
   const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,turretPlace:aimedPlace,aimedFace,lightTarget,rackTarget,stationTarget,carrierTarget,rider,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
   const attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
   // A guided rocket rolls two dice with no modifiers when the beam is on the target, and cannot hit without it.
   const guided=guidedRocket(data);
   for(let i=0;i<count;i++) {
-    const index=indices?.[i]??i;
+    const index=indices?.[i]??offset+i;
     const adjusted=data.variablePod&&index?{...modifiers,salvo:-index}:modifiers;
     attacks.push(guided?guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,inArc:arc,range,maxRange:data.maxRange}):attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers:adjusted,inArc:arc,range,maxRange:data.maxRange}));
   }
@@ -4805,11 +4857,22 @@ async function strike(shot,count,state,{beam=false,indices}={}) {
 }
 
 // What a shot writes and reports, from its aim and its dice.
-function resolveShot(actor,shot,rolled,state) {
+function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
+  if(shot.salvoShots) {
+    // One expenditure and recovery unit, with the ordered outcomes of all targets.
+    const parts=rolled.groups.map(({shot:part,rolled:roll},i)=>resolveShot(actor,part,roll,state,i?0:rounds));
+    const first=parts[0];
+    if(shot.salvoShots.length>1)Object.assign(first.patch,{"system.lastTarget":"","system.sustained":0});
+    return {...first,hits:parts.flatMap(part=>part.hits),beacons:parts.flatMap(part=>part.beacons??[]),
+      report:status=>parts.map((part,i)=>{
+        const {aim}=rolled.groups[i];
+        return (aim?`Guiding laser: ${attackText([aim])}. `:"")+part.report(status);
+      }).join(" ")};
+  }
   const weapon=shot.weapon,data=firedData(weapon.system,shot.round,()=>weapon.system);
   if(shot.type==="drop")return resolveDrop(actor,shot,rolled,state);
   // A missile in flight left its launcher when it was fired: nothing is taken from the weapon when it arrives.
-  const energy=data.kind==="laser",spent=shot.missile?{}:{...(energy?{}:ammoUpdate(weapon.system,shot.round,data.variablePod?shot.shotCount:1)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=shot.missile?0:weaponPower(data);
+  const energy=data.kind==="laser",spent=shot.missile?{}:{...(energy||rounds===0?{}:ammoUpdate(weapon.system,shot.round,data.variablePod?rounds:1)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=shot.missile?0:weaponPower(data);
   if(shot.launch) {
     const {target,launch}=shot,name=target.name??target.actor.name,blocked=rolled.jam!==null&&jammerBlocks(rolled.jam);
     const jam=rolled.jam===null?"":` ${name}'s radar jammer: 1d6 ${rolled.jam}, ${blocked?"the missile's radar finds nothing":"the radar holds"}.`;
@@ -5157,7 +5220,9 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   // What this vehicle's shots were aimed at and hit is its own work, or its gunner's (issue #590).
   entries.forEach(({shot},index)=>{
     const by=vehicleSource(actor,shot.missile?shot.missile.gunner??null:undefined),aimed=shot.ground?null:shot.target?.actor?.uuid??shot.targetActor;
-    noteAttack(by,aimed);noteQueued(by,results[index].hits);
+    noteAttack(by,aimed);
+    for(const {shot:part} of shot.salvoShots?.slice(1)??[])noteAttack(by,part.targetActor);
+    noteQueued(by,results[index].hits);
     if(results[index].flight)results[index].flight.gunner=by.person;
     for(const field of results[index].fields)if(field.data.flags?.[ID]?.hazard)field.data.flags[ID].hazard.by=by;
   });
