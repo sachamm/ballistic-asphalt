@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Rules for what the repository and its archives may hold. Each takes file names and
-// bytes, so check.mjs, package.mjs and check-release.mjs apply the same ones.
+// Rules for what the repository and its archives may hold. check.mjs applies all three;
+// package.mjs and check-release.mjs apply the asset one to the files they package.
 import {createHash} from "node:crypto";
 
 export const assetRecord="assets/SOURCES.md";
@@ -20,7 +20,7 @@ export function assetRecordProblems(files) {
     const row=cells(line),name=row[0].replaceAll("`","");
     if(rows.has(name))problems.push(`${assetRecord}: ${name} is listed twice`);
     if(row.length!==recordColumns.length||row.some(cell=>!cell))problems.push(`${assetRecord}: the row for ${name} is incomplete`);
-    rows.set(name,row.at(-1).replaceAll("`",""));
+    rows.set(name,row.at(-1).replaceAll("`","").toLowerCase());
   }
   for(const name of names) {
     if(!rows.has(name))problems.push(`${name}: its origin is not recorded in ${assetRecord}`);
