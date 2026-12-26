@@ -4,8 +4,9 @@
 // owner nor the GM, the same check as the p. 58 decoy ram face) sees its
 // weapons only through the declared-port list, not as exact weapons.
 // This is presentation only: Foundry still sends the full Item data to every
-// client that may view the Actor. Page 55 gives no duration for a weapon that
-// has fired being known, so firing reveals nothing here.
+// client that may view the Actor. A weapon that has fired is named to everyone in
+// its own list for the rest of the encounter (knownWeapons); its record and its
+// equipment row, which hold more than what it is, stay closed.
 import {canInspectEquipment} from "../rules/equipment.mjs";
 import {declaredWeaponPorts} from "../rules/weapon-declaration.mjs";
 
