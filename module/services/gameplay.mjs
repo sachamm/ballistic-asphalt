@@ -139,7 +139,7 @@ import {moveConvertible} from "./convertible-top.mjs";
 import {operateSunroof} from "./sunroof.mjs";
 import {moveCargoDoor} from "./cargo-door.mjs";
 import {escapeTargetModifier,topArmorLostToEjection} from "../rules/escape-gear.mjs";
-import {configureEjectionSeat,fireEjectionSeat,finishEjectionSeats,advanceEscapeFlights,launchHangGlider,maneuverHangGlider,gliderTurbulence} from "./escape-gear.mjs";
+import {configureEjectionSeat,fireEjectionSeat,finishEjectionSeats,advanceEscapeFlights,clearEncounterEscapeState,launchHangGlider,maneuverHangGlider,gliderTurbulence} from "./escape-gear.mjs";
 import {targetPanel,deployPanels} from "./solar-panel.mjs";
 import {scatteredVolatile} from "../rules/ammo-box.mjs";
 import {takeMagazineFromBox} from "./ammo-box.mjs";
@@ -3065,6 +3065,7 @@ async function startEncounter(user) {
   // start stops setup at the next actor rather than after all of them.
   const stillStarting=()=>{if(!primaryGM())throw new Error("The active GM changed while the encounter was being set up; actors set up so far keep their reset. Start the encounter again.");const saved=encounter();if(saved.active||(saved.id??"")!==(previous.id??""))throw new Error("Another encounter started while this one was being set up; actors set up so far keep their reset. End it before starting another.");};
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter)){stillStarting();await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});}
+  await clearEncounterEscapeState([...game.actors,...actors]);
   for(const person of withOperations([...game.actors,...actors])){stillStarting();await clearCopy(person);}
   // Unfinished obstacle handling is cancelled; its reports (cleanup failures included) join the start summary.
   stillStarting();
@@ -3538,7 +3539,7 @@ async function advancePhase(user,payload) {
     if(actor){const ignition=await finishIgnition(actor,state);if(ignition)summaries.push(ignition);}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
-    if(actor?.type==="vehicle")summaries.push(...await finishEjectionSeats(actor,state,{tokenPose,scene:encounterScene(state)}));
+    if(actor?.type==="vehicle")summaries.push(...await finishEjectionSeats(actor,state,{tokenPose,scene:encounterScene(state),headingOf:headingOfTravel}));
     if(actor?.type==="vehicle")summaries.push(...await returnControl(actor,state));
     if(scheduled&&!offGround(actor.system.turnState)&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
     // After the scheduled loss, which can be what stops it.
@@ -3712,7 +3713,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
   if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
   if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
-  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);if(fightToReport(state))noteCrewDie((await roll("1d6")).total);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();await removeSidecars(state);const markers=await clearLightMarkers(state);const report=state.active&&fightReports().some(entry=>entry.id===state.id);if(report)Hooks.callAll?.(`${ID}.fightEnded`,state.id);return ["Encounter ended.",...(report?["The GM can now check and record what the fight earned."]:[]),...recovery.map(entry=>entry.reason),...(markers?[markers]:[])].join(" ");}
+  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);if(fightToReport(state))noteCrewDie((await roll("1d6")).total);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});await clearEncounterEscapeState(game.actors,{...state,active:false});clearPreview();await removeSidecars(state);const markers=await clearLightMarkers(state);const report=state.active&&fightReports().some(entry=>entry.id===state.id);if(report)Hooks.callAll?.(`${ID}.fightEnded`,state.id);return ["Encounter ended.",...(report?["The GM can now check and record what the fight earned."]:[]),...recovery.map(entry=>entry.reason),...(markers?[markers]:[])].join(" ");}
   if(action==="recordFightAwards")return recordFightAwards(payload,user);
   if(action==="dropFightReport")return dropFightReport(payload,user);
   // While a saved phase-end step waits on the advance, the old phase is over:
@@ -5348,7 +5349,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(passed!==null)modifiers.missedShot=MISSED_SHOT_MODIFIER;
   if(shotOver)modifiers.shootOver=SHOOT_OVER_MODIFIER;
   // Compendium p. 86: -6 to hit climbing ejection seat; -2 to hit descending parachutist.
-  const escapeMod=pedestrian?escapeTargetModifier(targetActor?.system):0;
+  const escapeMod=pedestrian?escapeTargetModifier(targetActor?.system,state):0;
   if(escapeMod)modifiers.escapeFlight=escapeMod;
   // Everything the dice and damage routing read is taken here, so the key holds it.
   const sidecarSplit=!targetingSidecar&&!rider&&targetIsCycle&&Boolean(target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached)&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));

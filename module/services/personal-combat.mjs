@@ -5,7 +5,7 @@ import {airborneFireModifier,readAirborne} from "../rules/airborne.mjs";
 import {isHelicopterBody} from "../rules/helicopters.mjs";
 import {blastLevels} from "../rules/field-levels.mjs";
 import {antiAircraftMissileItem,antiAircraftTargetToHit,ANTI_AIRCRAFT_BURST_RADIUS,portableFlamethrowerItem} from "../rules/anti-aircraft-pft.mjs";
-import {escapeTargetModifier} from "../rules/escape-gear.mjs";
+import {activeEscapeFlight,escapeTargetModifier} from "../rules/escape-gear.mjs";
 import {levelOf} from "./evening-out.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {windShellClosed} from "../rules/wind-shell.mjs";
@@ -188,11 +188,11 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const shieldMod=riotShieldFirePenalty(actor,{onFoot:foot});
       if(shieldMod)modifiers.riotShield=shieldMod;
       // Compendium p. 86: -6 to hit climbing ejection seat; -2 to hit descending parachutist.
-      const escapeMod=person?escapeTargetModifier(target.actor.system):0;
+      const escapeMod=person?escapeTargetModifier(target.actor.system,state):0;
       if(escapeMod)modifiers.escapeFlight=escapeMod;
       if(carried)modifiers.missedShot=MISSED_SHOT_MODIFIER;
       const hitSide=!person&&isCycleBody(target.actor.system.design.body)&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&!rider&&!component&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
-      const aerial=antiAircraftMissileItem(weapon)?Boolean((!person&&(readAirborne(localState?.(target.actor,state)?.airborne)||((isHelicopterBody(target.actor.system.design?.body)||target.actor.system.design?.grasshopper)&&(target.elevation??0)>0)))||target.actor.system.escapeFlight?.active):false;
+      const aerial=antiAircraftMissileItem(weapon)?Boolean((!person&&(readAirborne(localState?.(target.actor,state)?.airborne)||((isHelicopterBody(target.actor.system.design?.body)||target.actor.system.design?.grasshopper)&&(target.elevation??0)>0)))||activeEscapeFlight(target.actor.system,state)):false;
       const toHit=antiAircraftMissileItem(weapon)?antiAircraftTargetToHit({aerial}):data.toHit;
       return {target,person,part,roofTarget,...(rider?{rider:rider.id}:{}),side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,range,distance,ray,crossed,fromFront:person&&hitFromFront(second,first),sustained,modifiers,sidecarSplit:Boolean(hitSide),automaticHit:!carried&&!person&&!rider&&!roofTarget&&!data.laserGuided&&distance<1&&targetSpeed===0,travelHeading:travelHeadingOf(target,target.actor.system.speed),toHit,first,second,muzzle};
     };

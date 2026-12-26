@@ -4,6 +4,7 @@
 import {
   EJECTION_FALL_DAMAGE_FORMULA,
   EJECTION_REPLACEMENT_COST,
+  activeEscapeFlight,
   advanceEscapeFlight,
   applyGliderHazard,
   ejectionDue,
@@ -46,7 +47,7 @@ export async function fireEjectionSeat(actor, payload, state, person, {turnKey, 
   if (!state.active) throw new Error("Fire an ejection seat during an active encounter.");
   if (!person || person.type !== "driver") throw new Error("Choose an assigned occupant to fire the ejection seat.");
   if (!conscious(person.system)) throw new Error(`${person.name} is not conscious and cannot trigger the ejection seat.`);
-  if (person.system.escapeFlight?.active || (person.system.seatedVehicle && person.system.seatedVehicle !== actor.uuid)) {
+  if (activeEscapeFlight(person.system, state) || (person.system.seatedVehicle && person.system.seatedVehicle !== actor.uuid)) {
     throw new Error(`${person.name} must be seated in ${actor.name} to fire an ejection seat.`);
   }
   const key = turnKey(state);
@@ -80,7 +81,7 @@ export async function fireEjectionSeat(actor, payload, state, person, {turnKey, 
 
 // Processes any due ejection seats on a vehicle at phase end. Fires even if
 // the occupant was knocked unconscious or killed during the 3-phase delay.
-export async function finishEjectionSeats(vehicle, state, {tokenPose, scene} = {}) {
+export async function finishEjectionSeats(vehicle, state, {tokenPose, scene, headingOf} = {}) {
   const reports = [];
   if (!state?.active || vehicle?.type !== "vehicle") return reports;
   for (const seat of vehicle.items.contents.filter(ejectionSeatItem)) {
@@ -93,7 +94,8 @@ export async function finishEjectionSeats(vehicle, state, {tokenPose, scene} = {
     if (scene) {
       const token = scene.tokens?.find(t => t.actorId === vehicle.id || t.actor === vehicle);
       if (token) {
-        heading = tokenPose ? tokenPose(token).pose.rotation : (token.rotation ?? heading);
+        const rawRot = tokenPose ? tokenPose(token).pose.rotation : (token.rotation ?? heading);
+        heading = headingOf ? headingOf(vehicle, rawRot, token) : (pending.heading ?? rawRot);
         baseAltitude = Math.max(0, (token.elevation ?? 0) / 15);
       }
     }
@@ -210,6 +212,25 @@ export async function replaceEjectionSeat(actor, payload) {
   return `${actor.name}: replaced ${seat.name} rocket and breakaway roof panel for $${EJECTION_REPLACEMENT_COST}; top armor protection restored.`;
 }
 
+// Clears active escape flights and unfinished ejection countdowns when an
+// encounter ends or a new encounter starts (keeps `spent: true` on fired seats).
+export async function clearEncounterEscapeState(actors, state = null) {
+  for (const actor of actors ?? []) {
+    if (actor?.type === "driver" && actor.system?.escapeFlight?.active) {
+      if (!state?.id || actor.system.escapeFlight.encounter === state.id || !state.active) {
+        await actor.update({"system.escapeFlight": replace({...actor.system.escapeFlight, active: false, mode: "ended"})});
+      }
+    } else if (actor?.type === "vehicle") {
+      for (const seat of actor.items.contents.filter(ejectionSeatItem)) {
+        const pending = seat.system.ejectionState?.pending;
+        if (pending && (!state?.id || pending.encounter === state.id || !state.active)) {
+          await seat.update({"system.ejectionState": replace({pending: null, spent: seat.system.ejectionState?.spent === true})});
+        }
+      }
+    }
+  }
+}
+
 // Launch a carried hang glider from a >=50 ft cliff or building edge.
 export async function launchHangGlider(person, payload, state, user, {tokenFor} = {}) {
   if (person?.type !== "driver" || !person.testUserPermission(user, "OWNER")) {
@@ -220,7 +241,7 @@ export async function launchHangGlider(person, payload, state, user, {tokenFor} 
   }
   if (person.system.onFoot === false) throw new Error("Leave the vehicle before launching a carried hang glider.");
   if (!conscious(person.system)) throw new Error("This character cannot act.");
-  if (person.system.escapeFlight?.active) throw new Error("This character is already in escape flight.");
+  if (activeEscapeFlight(person.system, state)) throw new Error("This character is already in escape flight.");
   const glider = person.items.contents.find(item => personalHangGliderItem(item) && !item.system.storedIn && (item.system.durability?.value ?? 0) > 0);
   if (!glider) throw new Error("Carry an intact hang glider to launch.");
   let altitudeFeet = payload.altitudeFeet;
@@ -247,7 +268,7 @@ export async function maneuverHangGlider(person, payload, state, user, {roll} = 
     throw new Error("This character must be in an active encounter to maneuver.");
   }
   if (!conscious(person.system)) throw new Error("This character cannot act.");
-  const flight = person.system.escapeFlight;
+  const flight = activeEscapeFlight(person.system, state);
   const plan = planHangGliderMove(flight, {
     maneuver: payload.maneuver ?? "straight",
     difficulty: Number(payload.difficulty ?? 0),
@@ -255,7 +276,9 @@ export async function maneuverHangGlider(person, payload, state, user, {roll} = 
     updraft: Number(payload.updraft ?? 0),
     forwardDistance: Number(payload.forwardDistance ?? 0),
     headingChange: Number(payload.headingChange ?? 0),
-    dive: payload.dive === true
+    dive: payload.dive === true,
+    now: phaseStamp(state),
+    turnKey: `${state.id}:${state.turn}`
   });
   let controlNote = "";
   let lostControl = false;
@@ -269,6 +292,7 @@ export async function maneuverHangGlider(person, payload, state, user, {roll} = 
       controlNote = ` Control roll 1d6 ${dieRoll.total} vs ${plan.control.target}: ${lostControl ? "control lost" : "held"}.`;
     }
   }
+  if (lostControl && !plan.landed) plan.flight.controlLost = true;
   await savePerson(person, {"system.escapeFlight": replace(plan.flight)}, () => (person.system.escapeFlight?.altitude ?? -1) === plan.flight.altitude && Boolean(person.system.escapeFlight?.active) === Boolean(plan.flight.active), `${person.name}'s hang glider maneuver`);
   if (plan.landed) {
     let crashNote = "";
@@ -288,8 +312,8 @@ export async function maneuverHangGlider(person, payload, state, user, {roll} = 
 export async function gliderTurbulence(person, payload, state, user, {roll} = {}) {
   if (!user.isGM) throw new Error("Only the GM applies overhead helicopter turbulence hazards.");
   if (!state.active) throw new Error("Apply turbulence hazards during an active encounter.");
-  const flight = person?.system?.escapeFlight;
-  if (!flight?.active || flight.mode !== "glider") throw new Error("Target character is not flying a hang glider.");
+  const flight = activeEscapeFlight(person?.system, state);
+  if (!flight || flight.mode !== "glider") throw new Error("Target character is not flying a hang glider.");
   const check = helicopterTurbulenceHazard({
     helicopterBody: payload.helicopterBody,
     heliPos: payload.heliPos ?? {x: 0, y: 0},
@@ -302,15 +326,18 @@ export async function gliderTurbulence(person, payload, state, user, {roll} = {}
   }
   const applied = applyGliderHazard(flight, {difficulty: check.difficulty});
   let controlNote = "";
+  let lostControl = false;
   if (applied.control.rollRequired) {
     if (applied.control.unavoidable) {
+      lostControl = true;
       controlNote = " Control lost automatically (handling table 7).";
     } else {
       const dieRoll = await roll("1d6");
-      const lost = dieRoll.total < applied.control.target;
-      controlNote = ` Control roll 1d6 ${dieRoll.total} vs ${applied.control.target}: ${lost ? "control lost" : "held"}.`;
+      lostControl = dieRoll.total < applied.control.target;
+      controlNote = ` Control roll 1d6 ${dieRoll.total} vs ${applied.control.target}: ${lostControl ? "control lost" : "held"}.`;
     }
   }
+  if (lostControl) applied.flight.controlLost = true;
   await savePerson(person, {"system.escapeFlight": replace(applied.flight)}, () => person.system.escapeFlight?.handling === applied.flight.handling, `${person.name}'s turbulence hazard`);
   return `${person.name}: overhead helicopter turbulence (D${check.difficulty} hazard); handling ${applied.flight.handling}.${controlNote}`;
 }

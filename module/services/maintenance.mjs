@@ -91,6 +91,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(guardTarget&&(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"))throw new Error("Choose installed wheel guard armor.");
   // A decoy shroud or hub (Compendium 1990 p. 86) is not mended, by its layer or as a part.
   if(item?.system.guardFake&&["repair","juryRig"].some(mend=>mend===action))throw new Error("A decoy has nothing to repair; take it off and fit a new one.");
+  // A fired ejection seat's blown roof panel must be replaced ($300) before salvaging the seat (Compendium p. 85).
+  if(item?.system.kind==="ejectionSeat"&&item.system.ejectionState?.spent===true&&action==="salvage")throw new Error("Replace the spent ejection seat rocket and breakaway roof panel ($300) before salvaging.");
   if(armor&&action!=="repair")throw new Error("Armor supports repair only.");
   const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";
   const resource=guardTarget?item.system[guardResource]:facingArmor?facing.resource:item.system.durability;

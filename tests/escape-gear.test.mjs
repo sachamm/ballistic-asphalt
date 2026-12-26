@@ -261,7 +261,13 @@ test("end-to-end ejection seat: 3-phase unabortable delay even if unconscious, t
   assert.equal(pilot.system.escapeFlight.heading, 90);
 
   // End encounter & replace rocket + breakaway roof panel for $300 -> top armor protection restored!
+  // Also verify replacement is refused during an active encounter and salvaging a spent seat is refused before replacement.
+  await assert.rejects(command("service", car, {operation: "replaceEjectionSeat", target: seat.id}), /between encounters/i);
   await command("end", car);
+  assert.equal(pilot.system.escapeFlight.active, false, "ending encounter clears active escape flight");
+  assert.equal(pilot.system.escapeFlight.mode, "ended");
+  await pilot.update({"system.personalEffects.unconscious": 0});
+  await assert.rejects(command("service", car, {operation: "salvage", target: seat.id, person: pilot.id, tools: "garage"}), /\$300/);
   const replaceMsg = await command("service", car, {operation: "replaceEjectionSeat", target: seat.id});
   assert.match(replaceMsg, /\$300.*top armor protection restored/i);
   assert.equal(seat.system.ejectionState.spent, false);
@@ -270,7 +276,7 @@ test("end-to-end ejection seat: 3-phase unabortable delay even if unconscious, t
   // Schema round-trip survival.
   const reopenedDriver = await reopened("driver", pilot.system);
   const reopenedSeat = await reopened("component", seat.system);
-  assert.equal(reopenedDriver.escapeFlight.mode, "glider");
+  assert.equal(reopenedDriver.escapeFlight.mode, "ended");
   assert.equal(reopenedSeat.escapeMode, "glider");
 });
 
@@ -370,4 +376,90 @@ test("personal hang glider launch, maneuvers, stall recovery, and overhead helic
   fixedRolls({"1d6": 6, default: 6});
   const turbMsg = await command("gliderTurbulence", flyer, {helicopterBody: "heliSmall", heliAltitude: 5.5});
   assert.match(turbMsg, /D6 hazard.*handling -5/i);
+});
+
+test("pre-review regressions: per-phase & per-turn glider caps, -6 climb modifier in vehicle fire, roll bypass, reversing travel heading, and encounter-end cleanup", async () => {
+  // 1. Per-phase and per-turn hang glider maneuver limits.
+  const flyer = driver("GliderCap");
+  flyer.system.onFoot = true;
+  game.actors.push(flyer);
+  await command("setupPersonal", flyer, {preset: "hangGlider"});
+  const flyerTok = token(flyer, 200, 200, 0);
+  flyerTok.elevation = 60;
+  canvas.scene = scene;
+  await command("start");
+  await command("launchHangGlider", flyer, {altitudeFeet: 60, heading: 0});
+  await command("maneuverHangGlider", flyer, {maneuver: "straight", altitudeChange: 0.25, updraft: 0.5});
+  // Second maneuver in the SAME phase is refused!
+  await assert.rejects(command("maneuverHangGlider", flyer, {maneuver: "straight", altitudeChange: 0.25, updraft: 0.5}), /already maneuvered in this phase/i);
+  // Next phase of same turn: second 0.25" climb reaches the 0.5"/turn cap; a third climb in the same turn is refused!
+  await command("next");
+  await command("maneuverHangGlider", flyer, {maneuver: "straight", altitudeChange: 0.25, updraft: 0.5});
+  await command("next");
+  await assert.rejects(command("maneuverHangGlider", flyer, {maneuver: "straight", altitudeChange: 0.25, updraft: 0.5}), /climb at most 0 more inches this turn/i);
+  // Ending encounter mid-flight clears active escapeFlight so the character moves normally in the next encounter!
+  await command("end");
+  assert.equal(flyer.system.escapeFlight.active, false);
+  await command("start");
+  await command("pedestrianPace", flyer, {pace: "run", speed: 10});
+  await command("end");
+
+  // 2. Reversing vehicle ejection inherits travel heading (rotation + 180), vehicle roll bypasses top armor,
+  // and vehicle weapon attack against climbing ejectee applies -6 escapeFlight modifier!
+  resetGameplay();
+  allowCompendium();
+  const pilot = driver("ReversePilot");
+  const shooterDriver = driver("AttackerDriver");
+  const targetCar = vehicle("ReverseCar", pilot);
+  const attackerCar = vehicle("AttackerCar", shooterDriver);
+  targetCar.system.speed = -20; // reversing!
+  targetCar.system.armor.top = {value: 12, max: 12, metal: 0, metalMax: 0};
+  game.actors.push(pilot, shooterDriver, targetCar, attackerCar);
+  await command("preset", targetCar, {preset: "ejectionSeat"});
+  const seat = targetCar.items.find(item => item.system.kind === "ejectionSeat");
+  await command("configureEjectionSeat", targetCar, {itemId: seat.id, person: pilot.id});
+  await command("build", targetCar);
+  await command("preset", attackerCar, {preset: "gun"});
+  const gun = attackerCar.items.find(item => item.type === "weapon");
+  await command("build", attackerCar);
+
+  token(targetCar, 400, 300, 0); // facing north (0°), reversing -> travel heading 180°!
+  token(attackerCar, 400, 100, 180); // facing south toward targetCar, 2" away
+  canvas.scene = scene;
+  await command("start");
+  await targetCar.update({"system.speed": -20});
+  await command("fireEjectionSeat", targetCar, {itemId: seat.id, person: pilot.id});
+  // Advance 3 phases -> ejection fires! Heading must be 180° (reversing travel heading), NOT raw 0°!
+  for (let i = 0; i < 3; i++) {
+    await command("skipMovement", targetCar);
+    await command("next");
+  }
+  assert.equal(pilot.system.escapeFlight.active, true);
+  assert.equal(pilot.system.escapeFlight.mode, "climb");
+  assert.equal(pilot.system.escapeFlight.heading, 180, "reversing car ejects along travel heading (180°), not raw facing (0°)");
+
+  // Vehicle roll onto top bypasses top armor!
+  const topBeforeRoll = targetCar.system.armor.top.value;
+  await command("damage", targetCar, {side: "top", amount: 5, collision: true, cause: "roll"});
+  assert.equal(targetCar.system.armor.top.value, topBeforeRoll, "roll onto top bypasses top armor after ejection");
+
+  // Vehicle weapon firing at climbing ejectee applies -6 escapeFlight modifier!
+  const pilotTok = token(pilot, 400, 220, 0);
+  await command("skipMovement", targetCar);
+  fixedRolls({"2d6": 12, "1d6": 4, default: 6});
+  const vehShot = await command("attack", attackerCar, {itemId: gun.id, single: true, targetUuid: pilotTok.uuid, targetType: "body", person: shooterDriver.id});
+  assert.match(vehShot, /"escapeFlight":-6/, "vehicle weapon attack applies -6 to hit climbing ejectee");
+});
+
+test("record-sheet template exposes ejection seat and escape flight UI controls", async () => {
+  const {readFileSync} = await import("node:fs");
+  const hbs = readFileSync(new URL("../templates/record-sheet.hbs", import.meta.url), "utf8");
+  assert.match(hbs, /data-ejection-seats/);
+  assert.match(hbs, /data-action="fireEjectionSeat"/);
+  assert.match(hbs, /data-action="configureEjectionSeat"/);
+  assert.match(hbs, /data-action="replaceEjectionSeat"/);
+  assert.match(hbs, /data-escape-flight/);
+  assert.match(hbs, /data-action="launchHangGlider"/);
+  assert.match(hbs, /data-action="maneuverHangGlider"/);
+  assert.match(hbs, /data-action="gliderTurbulence"/);
 });

@@ -43,7 +43,7 @@ import {pedestrianControlsContext,rubbleOnScene} from "./pedestrian-availability
 import {LIMPET_MINE_KIND,PLASTIQUE_KIND,DETONATOR_KIND,PLUNGER_KIND,CONTACT_WIRE_KIND,plastiqueQuarters,plastiqueShaped,plastiqueBlastPoints,plastiqueBlastRadius} from "../rules/personal-explosives.mjs";
 import {SWIM_FINS_KIND} from "../rules/swim-fins.mjs";
 import {GYROSLUGGER_KIND,GYRO_SHELL_KIND,GYRO_RELOAD_KIND,GYRO_SHELLS,underRifleItem,underRifleHostEligible,gyroSummary} from "../rules/gyrosluggers.mjs";
-import {ejectionSeatItem,ejectionSeatMode,ejectionSeatPending,personalHangGliderItem} from "../rules/escape-gear.mjs";
+import {activeEscapeFlight,ejectionSeatItem,ejectionSeatMode,ejectionSeatPending,personalHangGliderItem} from "../rules/escape-gear.mjs";
 // The pace choices offered: irritant exposure leaves only crawling or staying still.
 const offeredPaces=system=>[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].filter(([value])=>!personalImpairment(system).crawlOnly||!["run","sprint"].includes(value)).map(([value,label])=>({value,label}));
 
@@ -2341,8 +2341,8 @@ function recordSheet(Base) {
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
         conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).concat(document.system.straddling?["straddling surfaces"]:[]).join(" · "):"",
         character:document.documentName==="Actor"&&document.type==="driver",
-        escapeFlight:document.type==="driver"&&document.system.escapeFlight?.active?{...document.system.escapeFlight,isGlider:document.system.escapeFlight.mode==="glider",isClimb:document.system.escapeFlight.mode==="climb",isParachute:document.system.escapeFlight.mode==="parachute",parachuteLandings:document.system.parachuteLandings??0}:null,
-        canLaunchHangGlider:document.type==="driver"&&state.active&&document.system.onFoot!==false&&!document.system.escapeFlight?.active&&document.items.some(item=>personalHangGliderItem(item)&&!item.system.storedIn&&(item.system.durability?.value??0)>0),
+        escapeFlight:document.type==="driver"&&(flight=>flight?{...flight,isGlider:flight.mode==="glider",isClimb:flight.mode==="climb",isParachute:flight.mode==="parachute",parachuteLandings:document.system.parachuteLandings??0}:null)(activeEscapeFlight(document.system,state)),
+        canLaunchHangGlider:document.type==="driver"&&state.active&&document.system.onFoot!==false&&!activeEscapeFlight(document.system,state)&&document.items.some(item=>personalHangGliderItem(item)&&!item.system.storedIn&&(item.system.durability?.value??0)>0),
         parachuteLandings:document.type==="driver"?document.system.parachuteLandings??0:0,
         meleeWeapons:document.type==="driver"?document.items.filter(item=>item.type==="weapon"&&item.system.personal&&!item.system.storedIn).map(item=>({value:item.id,label:item.name})):[],
         personalLoad:document.type==="driver"?personalLoad(document.items.contents,personalCarryLimit(document.system)):0,

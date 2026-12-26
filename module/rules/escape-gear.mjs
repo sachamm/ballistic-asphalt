@@ -46,10 +46,17 @@ export const HANG_GLIDER_MANEUVERS = Object.freeze(["straight", "dive", "veer", 
 
 const itemId = item => item?.id ?? item?._id ?? "";
 const itemData = item => item?.system ?? item;
-const roundQuarter = value => Math.round(value * 1000) / 1000;
+const roundThousandth = value => Math.round(value * 1000) / 1000;
 
 export const ejectionSeatItem = item => Boolean(item && itemData(item).kind === EJECTION_SEAT_KIND && itemData(item).location !== "cargo");
 export const personalHangGliderItem = item => Boolean(item && itemData(item).personal && itemData(item).kind === PERSONAL_HANG_GLIDER_KIND);
+
+export function activeEscapeFlight(actorOrSystem, state = null) {
+  const flight = actorOrSystem?.system?.escapeFlight ?? actorOrSystem?.escapeFlight;
+  if (!flight?.active) return null;
+  if (state?.id && flight.encounter !== state.id) return null;
+  return flight;
+}
 
 export function ejectionSeatMode(item) {
   const mode = itemData(item)?.escapeMode || "glider";
@@ -162,15 +169,20 @@ export function startEscapeClimb({encounter, now, escapeMode = "glider", heading
     encounter,
     mode: "climb",
     escapeMode,
-    altitude: roundQuarter(baseAltitude),
+    altitude: roundThousandth(baseAltitude),
     heading: ((heading % 360) + 360) % 360,
     speed: 0,
     handling: HANG_GLIDER_HC,
     diveRate: 0,
     stalled: false,
+    controlLost: false,
     climbPhasesLeft: EJECTION_CLIMB_PHASES,
     startedAt: now,
     lastPhase: now,
+    maneuverPhase: null,
+    maneuverTurn: "",
+    climbThisTurn: 0,
+    diveGainThisTurn: 0,
     vehicleUuid,
     seatId
   };
@@ -188,24 +200,29 @@ export function hangGliderLaunch({altitudeFeet, heading = 0, encounter, now}) {
     encounter,
     mode: "glider",
     escapeMode: "glider",
-    altitude: roundQuarter(altitudeFeet / 15),
+    altitude: roundThousandth(altitudeFeet / 15),
     heading: ((heading % 360) + 360) % 360,
     speed: HANG_GLIDER_BASE_SPEED,
     handling: HANG_GLIDER_HC,
     diveRate: 0,
     stalled: false,
+    controlLost: false,
     climbPhasesLeft: 0,
     startedAt: now,
     lastPhase: now,
+    maneuverPhase: null,
+    maneuverTurn: "",
+    climbThisTurn: 0,
+    diveGainThisTurn: 0,
     vehicleUuid: "",
     seatId: ""
   };
 }
 
 // Target to-hit modifier for an occupant in active escape flight (Compendium p. 86).
-export function escapeTargetModifier(actorOrSystem) {
-  const flight = actorOrSystem?.system?.escapeFlight ?? actorOrSystem?.escapeFlight;
-  if (!flight?.active) return 0;
+export function escapeTargetModifier(actorOrSystem, state = null) {
+  const flight = activeEscapeFlight(actorOrSystem, state);
+  if (!flight) return 0;
   if (flight.mode === "climb") return EJECTION_CLIMB_TO_HIT_MOD;
   if (flight.mode === "parachute") return PARACHUTE_TO_HIT_MOD;
   return 0;
@@ -230,11 +247,11 @@ export function advanceEscapeFlight(flight, {now, newTurn = false}) {
   const next = {...flight, lastPhase: now};
   if (next.mode === "climb") {
     const steps = Math.min(elapsed, next.climbPhasesLeft ?? 0);
-    next.altitude = roundQuarter((next.altitude ?? 0) + steps * EJECTION_CLIMB_RATE_INCHES);
+    next.altitude = roundThousandth((next.altitude ?? 0) + steps * EJECTION_CLIMB_RATE_INCHES);
     next.climbPhasesLeft = Math.max(0, (next.climbPhasesLeft ?? 0) - steps);
     if (next.climbPhasesLeft === 0) {
       if (next.escapeMode === "glider") {
-        Object.assign(next, {mode: "glider", speed: HANG_GLIDER_BASE_SPEED, handling: HANG_GLIDER_HC, diveRate: 0, stalled: false});
+        Object.assign(next, {mode: "glider", speed: HANG_GLIDER_BASE_SPEED, handling: HANG_GLIDER_HC, diveRate: 0, stalled: false, controlLost: false});
         return {flight: next, event: "transitionGlider"};
       }
       if (next.escapeMode === "parachute") {
@@ -247,7 +264,7 @@ export function advanceEscapeFlight(flight, {now, newTurn = false}) {
     return {flight: next, event: null};
   }
   if (next.mode === "parachute") {
-    next.altitude = roundQuarter(Math.max(0, (next.altitude ?? 0) - elapsed * PARACHUTE_DESCENT_PER_PHASE));
+    next.altitude = roundThousandth(Math.max(0, (next.altitude ?? 0) - elapsed * PARACHUTE_DESCENT_PER_PHASE));
     if (next.altitude <= 0) {
       Object.assign(next, {active: false, mode: "landed", altitude: 0, speed: 0});
       return {flight: next, event: "parachuteLanding"};
@@ -256,6 +273,8 @@ export function advanceEscapeFlight(flight, {now, newTurn = false}) {
   }
   if (next.mode === "glider" && newTurn) {
     next.handling = Math.min(HANG_GLIDER_HC, (next.handling ?? HANG_GLIDER_HC) + HANG_GLIDER_HC);
+    next.climbThisTurn = 0;
+    next.diveGainThisTurn = 0;
   }
   return {flight: next, event: null};
 }
@@ -273,18 +292,27 @@ export function planHangGliderMove(flight, {
   updraft = 0,
   forwardDistance = 0,
   headingChange = 0,
-  dive = false
+  dive = false,
+  now = null,
+  turnKey = ""
 } = {}) {
   if (!flight?.active || flight.mode !== "glider") throw new Error("Character is not flying a hang glider.");
+  if (now !== null && flight.maneuverPhase === now) {
+    throw new Error("The hang glider has already maneuvered in this phase.");
+  }
   if (maneuver === "rotate") throw new Error("Hang gliders cannot perform the Rotate maneuver.");
   if (!HANG_GLIDER_MANEUVERS.includes(maneuver)) {
     throw new Error("Hang gliders can perform straight flight, dives, Veer and Drift maneuvers only.");
   }
   finite(difficulty, "Maneuver difficulty", {min: 0, max: 3, integer: true});
-  finite(altitudeChange, "Altitude change in inches", {min: -20, max: 2});
+  finite(altitudeChange, "Altitude change in inches", {min: -10, max: 0.5});
   nonnegative(updraft, "Updraft climb allowance");
   nonnegative(forwardDistance, "Forward distance");
   finite(headingChange, "Heading change");
+
+  const sameTurn = Boolean(turnKey) && flight.maneuverTurn === turnKey;
+  let climbThisTurn = sameTurn ? (flight.climbThisTurn ?? 0) : 0;
+  let diveGainThisTurn = sameTurn ? (flight.diveGainThisTurn ?? 0) : 0;
 
   const currentSpeed = flight.speed ?? HANG_GLIDER_BASE_SPEED;
   const isDive = dive === true || maneuver === "dive" || (altitudeChange < 0 && altitudeChange < -0.5);
@@ -311,9 +339,11 @@ export function planHangGliderMove(flight, {
 
   if (altitudeChange > 0) {
     if (updraft <= 0) throw new Error("A hang glider needs a referee-declared updraft to climb.");
-    if (altitudeChange > Math.min(0.5, updraft) + 1e-9) {
-      throw new Error(`A hang glider can climb at most ${Math.min(0.5, updraft)} inches this turn in this updraft.`);
+    const maxClimbRemaining = Math.max(0, roundThousandth(Math.min(0.5, updraft) - climbThisTurn));
+    if (altitudeChange > maxClimbRemaining + 1e-9) {
+      throw new Error(`A hang glider can climb at most ${maxClimbRemaining} more inches this turn in this updraft.`);
     }
+    climbThisTurn = roundThousandth(climbThisTurn + altitudeChange);
     // Helicopter p. 26: 1/2" forward movement sacrificed per 1/4" climb; must offset existing dive rate first.
     if (nextDiveRate > 0) {
       const pullOutSteps = Math.min(2, Math.ceil(altitudeChange / 0.25));
@@ -328,14 +358,16 @@ export function planHangGliderMove(flight, {
     const drop = Math.abs(altitudeChange);
     if (isDive) {
       // Helicopter p. 26: every 1/2" altitude lost in a dive adds +5 mph immediately, up to +10 mph/turn acceleration.
-      const diveGain = Math.min(10, Math.floor((drop + 1e-9) / 0.5) * 5);
+      const diveRoom = Math.max(0, 10 - diveGainThisTurn);
+      const diveGain = Math.min(diveRoom, Math.floor((drop + 1e-9) / 0.5) * 5);
       nextSpeed += diveGain;
       nextDiveRate += diveGain;
+      diveGainThisTurn += diveGain;
     }
     // Regular gentle descent (up to 0.5"/turn without diving) does not change speed and causes no hazard.
   }
 
-  const nextAltitude = roundQuarter(Math.max(0, (flight.altitude ?? 0) + altitudeChange));
+  const nextAltitude = roundThousandth(Math.max(0, (flight.altitude ?? 0) + altitudeChange));
   const nextHeading = (((flight.heading ?? 0) + headingChange) % 360 + 360) % 360;
   const currentHandling = Math.max(-6, flight.handling ?? HANG_GLIDER_HC);
   const rawControl = controlRequirement({handling: currentHandling, speed: nextSpeed, difficulty: maneuverDifficulty});
@@ -348,7 +380,7 @@ export function planHangGliderMove(flight, {
     crashModifier: rawControl.crashModifier
   };
   const landed = nextAltitude <= 0;
-  const crashLanding = landed && (currentlyStalled || nextDiveRate > 10);
+  const crashLanding = landed && (currentlyStalled || Boolean(flight.controlLost) || nextDiveRate > 10);
 
   return {
     flight: {
@@ -360,7 +392,12 @@ export function planHangGliderMove(flight, {
       speed: landed ? 0 : nextSpeed,
       handling: nextHandling,
       diveRate: landed ? 0 : nextDiveRate,
-      stalled
+      stalled,
+      controlLost: landed ? false : Boolean(flight.controlLost),
+      ...(now !== null ? {maneuverPhase: now} : {}),
+      ...(turnKey ? {maneuverTurn: turnKey} : {}),
+      climbThisTurn: landed ? 0 : climbThisTurn,
+      diveGainThisTurn: landed ? 0 : diveGainThisTurn
     },
     maneuverDifficulty,
     sacrificedForward,
