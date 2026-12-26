@@ -35,6 +35,7 @@ export function bombWallCuts(sections,origin,radius,damage,scale,clear) {
   const cuts=[],seen=new Set();
   for(const {run,wallOutline,points,dp} of sections) {
     const [a,b]=wallOutline,dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+    if(!length)continue;
     const along=p=>((p.x-a.x)*dx+(p.y-a.y)*dy)/length;
     const offsets=points.map(along),start=Math.max(0,Math.min(...offsets),along(origin)-radius-0.125);
     const end=Math.min(length,Math.max(...offsets),along(origin)+radius+0.125);

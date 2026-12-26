@@ -87,8 +87,35 @@ test("a failed charge update refunds the crew action and queues no hit",async()=
   assert.ok(liveBomb(units[0]));
 });
 
+test("a partial group write restores the original charge and crew action",async()=>{
+  const {a,p,fire,units}=await setup({count:2});
+  units[0].system.durability.value=1;
+  const write=a.updateEmbeddedDocuments.bind(a);
+  a.updateEmbeddedDocuments=(type,updates)=>write(type,updates.slice(0,1));
+  await assert.rejects(fire(),/cancelled/);
+  assert.deepEqual(units.map(u=>u.system.durability.value),[1,2]);
+  assert.ok(units.every(liveBomb));
+  assert.ok(!p.system.lastFired);
+  assert.equal(saved.pending.length,0);
+});
+
+test("an exposed pedestrian takes the full band while a sheltered pedestrian is skipped",async()=>{
+  const {fire}=await setup();
+  const walker=driver("Walker"),hidden=driver("Hidden");
+  for(const person of [walker,hidden]) {
+    game.actors.push(person);
+    person.system.onFoot=true;
+    token(person,440,400,0);
+  }
+  hidden.system.pedestrian={cover:"safe"};
+  await fire();
+  const hits=saved.pending.filter(h=>h.personalBurst);
+  assert.deepEqual(hits.map(h=>[h.actorUuid,h.amount]),[[walker.uuid,6]]);
+});
+
 test("an armed front bumper detonates on contact before collision damage",async()=>{
   const {a,b,source,target,units,trigger}=await setup({bumper:true});
+  assert.ok(itemUpdateRefusal(trigger,{"system.triggerArmed":true},owner));
   await command("switchBumper",a,{itemId:trigger.id,armed:true});
   a.system.speed=40;b.system.speed=20;a.system.handling=b.system.handling=6;
   const report=await command("collision",a,{tokenUuid:source.uuid,targetUuid:target.uuid,type:"auto",sideA:"auto",sideB:"auto"});

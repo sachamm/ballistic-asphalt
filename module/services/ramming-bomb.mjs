@@ -137,15 +137,38 @@ export async function detonateBomb(actor,source,ids,side,state,person,deps) {
   if(!deps.holds(state)||foundry.utils.fromUuidSync(source.uuid)!==source||source.actor!==actor||
     JSON.stringify(deps.tokenPose(source).pose)!==JSON.stringify(shape.pose))throw new Error("Check the counter and phase before detonation.");
   bombGroup(actor.items.contents,ids);
-  const spend=()=>actor.updateEmbeddedDocuments("Item",units.map(unit=>({_id:unit.id,"system.bombSpent":true,"system.durability.value":0})));
-  const spent=()=>units.every(unit=>actor.items.get(unit.id)?.system.bombSpent===true&&actor.items.get(unit.id).system.durability.value===0);
-  if(person) {
-    const prior=person.system.lastFired??"";
-    await startCrewOperation({name:"Ramming bomb",start:()=>person.update({"system.lastFired":turn}),started:()=>person.system.lastFired===turn,
-      cancel:()=>person.update({"system.lastFired":prior}),idle:()=>person.system.lastFired===prior,spend,spent});
-  } else if(!(await confirmedWrite(spend,spent)).saved)throw new Error("Check the ramming bomb charge before resolving the contact.");
-  await openWalls(scene,changes,hits,reports);
-  const report=actor.name+": ramming bomb, "+bp+" BP, "+radius+" inches, "+count+"d6 ["+dice.join(", ")+"]. "+reports.join(". ")+".";
-  noteQueued({vehicle:actor.uuid,person:person?.id??null,skill:null,hand:false},hits);
-  return deps.queue(actor,[],state,report,hits);
+  const priorUnits=units.map(unit=>({_id:unit.id,"system.bombSpent":false,"system.durability.value":unit.system.durability.value}));
+  const consumed=id=>actor.items.get(id)?.system.bombSpent===true&&actor.items.get(id).system.durability.value===0;
+  const spent=()=>units.every(unit=>consumed(unit.id));
+  let partial=false;
+  const spend=async()=>{
+    const result=await confirmedWrite(()=>actor.updateEmbeddedDocuments("Item",units.map(unit=>({_id:unit.id,"system.bombSpent":true,"system.durability.value":0}))),spent);
+    if(result.saved)return;
+    // A hook can refuse part of a batch. Undo only the writes we can verify.
+    const undo=priorUnits.filter(change=>consumed(change._id));
+    if(undo.length)partial=!(await confirmedWrite(()=>actor.updateEmbeddedDocuments("Item",undo),
+      ()=>undo.every(change=>{
+        const current=actor.items.get(change._id)?.system;
+        return current?.bombSpent===false&&current.durability.value===change["system.durability.value"];
+      }))).saved;
+    if(result.error)throw result.error;
+  };
+  try {
+    if(person) {
+      const prior=person.system.lastFired??"";
+      await startCrewOperation({name:"Ramming bomb",start:()=>person.update({"system.lastFired":turn}),started:()=>person.system.lastFired===turn,
+        cancel:()=>person.update({"system.lastFired":prior}),idle:()=>person.system.lastFired===prior,spend,spent});
+    } else if(!(await confirmedWrite(spend,spent)).saved)throw new Error("Check the ramming bomb charge before resolving the contact.");
+  } catch(error) {
+    if(partial)throw Object.assign(new Error("Some charges could not be restored. Check the vehicle and crew action before continuing.",{cause:error}),{committed:true});
+    throw error;
+  }
+  try {
+    await openWalls(scene,changes,hits,reports);
+    const report=actor.name+": ramming bomb, "+bp+" BP, "+radius+" inches, "+count+"d6 ["+dice.join(", ")+"]. "+reports.join(". ")+".";
+    noteQueued({vehicle:actor.uuid,person:person?.id??null,skill:null,hand:false},hits);
+    return await deps.queue(actor,[],state,report,hits);
+  } catch(error) {
+    throw Object.assign(error,{committed:true});
+  }
 }
