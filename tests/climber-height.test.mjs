@@ -225,3 +225,33 @@ test("fire on the ground doesn't reach a climb that starts on a rooftop",async()
     try{await phases(5);assert.equal(f.p.system.health.value,burnt?2:3,`${elevation} ft, floor ${floor}`);}finally{delete scene.levels;}
   }
 });
+
+test("a fall noted before its climber woke outlasts failed saves, and nobody climbs on meanwhile",async()=>{
+  const f=await climber();f.aloft(11.25);f.p.system.personalEffects={unconscious:1};rolls(1);gmNotices();const settings=game.settings,set=settings.set;
+  settings.set=function(scope,key,value){if(key==="encounter"&&value?.climbFalls)throw new Error("offline");return set.apply(this,arguments);};
+  try{assert.match(await phases(1),/could not be recorded/);assert.equal(f.p.system.personalEffects.unconscious,0);await phases(1);assert.equal(encounter().climbDue.length,1);await assert.rejects(f.act("up"),/has fallen from here/);}finally{settings.set=set;}
+  assert.match(await phases(1),/falls 11\.25 ft and lands prone/);assert.deepEqual([f.p.system.pedestrian.climb,f.p.system.health.value],[null,2]);
+  await phases(1);assert.equal(encounter().climbDue,undefined);
+});
+
+test("a mine set off by a vehicle bursts from the road, not from the vehicle's saved elevation",async()=>{
+  for(const [height,hurt] of [[3.75,true],[26.25,false]]) {
+    resetGameplay();const f=await climber(),car=vehicle("Car",driver("Pilot"));game.actors.push(car);const counter=token(car,325,500,0);counter.elevation=30;
+    await save(state=>state.participants.push(car.uuid));car.system.speed=50;f.aloft(height);field("mine");rolls(1);
+    assert.match(await command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid}),/underbody/);
+    assert.equal(encounter().pending.some(hit=>hit.actorUuid===f.p.uuid),hurt,`${height} ft`);
+  }
+});
+
+test("a grenade held up a climb spares tires out of its reach, and flashes over smoke on the street",async()=>{
+  const at={x:4.125,y:4.125},hold=(p,type)=>save(state=>{state.grenades=[{id:"held",actor:p.uuid,scene:"scene",type,elevation:0,required:7,fuse:"timer",origin:at,target:at,position:at,placed:true,heldBy:p.uuid,modifiers:{},activatedAt:0,landsAt:0,detonatesAt:0,status:"landed"}];});
+  for(const [elevation,hit] of [[0,true],[3.75,false]]) {
+    resetGameplay();const f=await climber(),car=vehicle("Car",driver("Pilot"));game.actors.push(car);token(car,430,400,0).elevation=0;
+    f.aloft(3.75);f.foot.elevation=elevation;const tires=car.system.tires.map(tire=>tire.value);rolls(6);await hold(f.p,"fragmentation");
+    await phases(1);assert.equal(car.system.tires.some((tire,index)=>tire.value<tires[index]),hit,`${elevation} ft`);
+  }
+  for(const [elevation,seen] of [[0,false],[60,true]]) {
+    resetGameplay();const f=await climber(),r=await other("Watcher",400,475,"stationary");f.aloft(3.75);f.foot.elevation=r.foot.elevation=elevation;field("smoke");rolls(6);await save(state=>{state.nightCombat=true;});await hold(f.p,"flash");
+    await phases(1);assert.equal((r.p.system.personalEffects?.blind??0)>0,seen,`${elevation} ft`);
+  }
+});

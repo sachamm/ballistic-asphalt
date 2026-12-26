@@ -387,7 +387,7 @@ async function blast(grenade,scene,state,deps) {
     if(person){hits.push({actorUuid:actor.uuid,amount,dice:damage.dice,personalBurst:true,cause:"grenade blast"});reports.push(`${actor.name}: ${amount} personal damage queued`);continue;}
     const angle=targetBearing(shape.pose,point),side=angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";let total=amount;
     for(const [index,tire]of actor.system.tires.entries()) {
-      if(tire.missing||Math.hypot(tirePoint(shape.pose,tire.corner,shape.length,shape.width).x-point.x,tirePoint(shape.pose,tire.corner,shape.length,shape.width).y-point.y,feet/FEET_PER_INCH)>radius+1e-8)continue;
+      if(tire.missing||Math.hypot(tirePoint(shape.pose,tire.corner,shape.length,shape.width).x-point.x,tirePoint(shape.pose,tire.corner,shape.length,shape.width).y-point.y,feet?((grenade.elevation??0)+feet-counterElevation(token))/FEET_PER_INCH:0)>radius+1e-8)continue;
       const tireDamage=grenadeBlastDamage(grenade.type,damage.total,"tire");if(!tireDamage)continue;total+=tireDamage;hits.push({actorUuid:actor.uuid,side,tire:index,wheelDamage:true,amount:tireDamage,dice:damage.dice,burst:true,controlAmount:0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, tire ${index+1}: ${tireDamage} queued`);
     }
     hits.push({actorUuid:actor.uuid,side,amount,dice:damage.dice,burst:true,controlAmount:total,fireModifier:profile.fireModifier??0,burnDuration:profile.burnDuration??0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, ${side}: ${amount} queued`);
@@ -508,7 +508,7 @@ async function flash(grenade,scene,state,deps,{inside=null}={}) {
     // height for people aboard one (#37).
     const lineOf=(token,pose,pedestrian)=>{
       if(grenadeFirstImpact(origin,pose,solid.filter(segment=>segment.id!==token.uuid))||pedestrian&&lowWallShields(scene,levels,origin,pose,token.actor.system))return "blocked";
-      return clouds.length&&cloudLineDistance({...point,z:levelFloor(scene,grenade.level)+feet},{x:pose.x,y:pose.y,z:lowestPoint(token)+firingHeight({pedestrian,vehicle:token.actor})},clouds)>1e-9?"blocked":"clear";
+      return clouds.length&&cloudLineDistance({...point,z:(grenade.elevation??levelFloor(scene,grenade.level))+feet},{x:pose.x,y:pose.y,z:lowestPoint(token)+firingHeight({pedestrian,vehicle:token.actor})},clouds)>1e-9?"blocked":"clear";
     };
     for(const token of scene.tokens.contents) {
       const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token)))continue;

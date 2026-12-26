@@ -46,6 +46,7 @@ export async function climb(person,payload,state,user,{climbables,blocker,roll,r
     if(!(await write({lastFired:person.system.lastFired??"",pedestrian:{...data,climb:null}})).saved)throw new Error(`${person.name}'s height could not be changed; try again.`);
     return `${person.name}: put on the ground by the GM, from ${climbText(up)}.`;
   }
+  if(up&&fallWaits(state,fallId(person,up)))throw new Error(`${person.name} has fallen from here, but the fall is not fully applied. It is tried again after the next command; the GM can also put them on the ground.`);
   const participant=Boolean(state.active&&state.participants.includes(person.uuid));
   const refusal=pedestrianActionRefusal(person.system,"climb",state,{participant})??wholeTurnRefusal(person.system,state,"climbing","Climbing");
   if(refusal)throw new Error(refusal);
@@ -100,14 +101,18 @@ export async function climb(person,payload,state,user,{climbables,blocker,roll,r
   return `${reports.join("; ")}. ${rest}`;
 }
 
+// The climb of someone on foot part of the way up, or null.
+const stillUp=(person,state)=>person?.type==="driver"&&person.system.onFoot!==false&&partWayUp(person.system.pedestrian,state)?climbRecord(person.system.pedestrian,state):null;
 // One check a turn moves a climber, so the turn of the last one tells this fall from any later one.
 const fallId=(person,up)=>`${person.uuid} ${person.system.pedestrian.movementTurn??""} ${up.height}`;
-/** Records who is knocked out part of the way up, in the state a phase end is about to save. */
+// Whether that fall is noted or recorded but hasn't landed.
+const fallWaits=(state,id)=>[...(state.climbDue??[]),...(state.climbFalls??[])].includes(id);
+/** Records who is knocked out part of the way up, in the state a phase end is about to save. One noted earlier stays until it lands. */
 export async function noteKnockedOut(state) {
   const due=[];
   for(const uuid of state.participants) {
-    const person=await fromUuid(uuid),up=person?.type==="driver"?knockedOffClimb(person.system,state):null;
-    if(up)due.push(fallId(person,up));
+    const person=await fromUuid(uuid),up=stillUp(person,state);
+    if(up&&(knockedOffClimb(person.system,state)||fallWaits(state,fallId(person,up))))due.push(fallId(person,up));
   }
   if(due.length)state.climbDue=due;else delete state.climbDue;
 }
@@ -122,12 +127,11 @@ export async function dropKnockedOut({roll,rollReport,ensureHitStore,headStarted
   for(const uuid of first?.active?first.participants:[]) {
     // Read again for each: an earlier fall has saved the encounter.
     const state=encounter();if(!state?.active||state.id!==first.id)break;
-    const person=await fromUuid(uuid),walker=person?.type==="driver"&&person.system.onFoot!==false?person.system.pedestrian:null;
-    const up=walker&&partWayUp(walker,state)?climbRecord(walker,state):null;
+    const person=await fromUuid(uuid),up=stillUp(person,state);
     if(!up)continue;
     const id=fallId(person,up),fell=()=>(encounter().climbFalls??[]).includes(id);
     // A fall already due or recorded still happens, even if they have come round since.
-    const due=[...(state.climbDue??[]),...(state.climbFalls??[])].includes(id);
+    const due=fallWaits(state,id);
     if(!due&&!knockedOffClimb(person.system,state))continue;
     let hit=null,waits=false,summary=`${person.name}, knocked out ${climbText(up)}, falls ${up.height} ft and lands prone`;
     try {

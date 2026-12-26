@@ -1349,7 +1349,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
       summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`);
       if(damage.total>0)hits.push({actorUuid:actor.uuid,side:"underbody",amount:damage.total,dice:damage.dice,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,...(effect.napalm?{napalm:true}:{}),travelHeading:headingOf(at),controlAt:at,inherit:inheritAt(at),mine:true,cause:"mine"});
     }
-    const burst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{ground:counterElevation(token),vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true,levels:zone.levels});
+    const burst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true,levels:zone.levels});
     // Whether the gone-off record persisted, read back from the stored encounter.
     // One recovery path for every write of the detonation, the first save included; each failure rethrows the same error with a sanitized
     // publicMessage. The counter is flagged spent before the save, and the save's outcome is three-state: confirmed or read back as landed
