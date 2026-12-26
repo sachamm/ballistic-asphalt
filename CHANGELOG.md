@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New world setting, off by default: concussion from rams (Classic
+  pp. 21-22, optional rule). Everyone in a vehicle that collides rolls two
+  dice against its speed change, and a low roll stuns them.
 - Fixed-object collisions no longer ask for the obstacle's damage modifier.
   An obstacle has DM 1 unless the GM sets another on its Region's terrain
   form; Regions already tagged count as DM 1. A working front ramplate now
