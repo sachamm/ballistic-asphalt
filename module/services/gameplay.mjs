@@ -7397,8 +7397,8 @@ async function collide(actor,payload,state,user) {
     else await damageVehicle(target.actor,hitB,state,preparedB);
     await applyRamConcussion(stunA);await applyRamConcussion(stunB);
     const swipe=selected.type==="sideswipe";
-    if(result.hazardA>0)await applyControl(actor,result.hazardA,2,state,headingA,{token:source,fishtailDirection:swipe?awayFrom(sideA):null});
-    if(result.hazardB>0)await applyControl(target.actor,result.hazardB,2,state,headingB,{token:target,fishtailDirection:swipe?awayFrom(sideB):null});
+    if(!(massive.applies&&result.hazardA===0))await applyControl(actor,result.hazardA,2,state,headingA,{token:source,fishtailDirection:swipe?awayFrom(sideA):null});
+    if(!(massive.applies&&result.hazardB===0))await applyControl(target.actor,result.hazardB,2,state,headingB,{token:target,fishtailDirection:swipe?awayFrom(sideB):null});
     for(const [vehicle,speed,role,counter,shape] of [[actor,finalSpeedA,"A",source,sourceShape],[target.actor,finalSpeedB,"B",target,targetShape]]){
       const drop=collisionDrop(vehicle,counter,shape.scale,state,speed);
       // Foundry can return undefined for an empty diff as well as a

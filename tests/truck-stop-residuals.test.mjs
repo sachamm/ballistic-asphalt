@@ -10,7 +10,8 @@ import {
   FIXED_ARTILLERY,artilleryCooldownReady,artilleryTargetNumber
 } from "../module/rules/truck-stop.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
-import {execute,encounter,designFor} from "../module/services/gameplay.mjs";
+import {execute,encounter,designFor,collisionPreview} from "../module/services/gameplay.mjs";
+import {vehicleUpdateRefusal} from "../module/rules/record-locks.mjs";
 import {resetGameplay,driver,vehicle,token,command,gm,owner,setSaved} from "./support/gameplay-fixture.mjs";
 
 const queueRolls=totals=>{
@@ -70,6 +71,9 @@ test("building a bus with luxury seating is gated on Truck Stop (1983)",async()=
   const stats=designFor(bus);
   assert.equal(stats.valid,true);
   assert.ok(stats.cost>=5000+10000+1500+1500);
+  // Locked against non-GM hand edits after build.
+  assert.ok(vehicleUpdateRefusal(bus,{"system.design.luxuryPassengers":0},owner));
+  assert.equal(vehicleUpdateRefusal(bus,{"system.design.luxuryPassengers":0},gm),null);
 });
 
 // --- Sec. 10: Recharging prices by vehicle size ---
@@ -170,9 +174,15 @@ test("over-5x mass collision rules cover all seven cases and ignore <=5x ratios"
   assert.equal(lTbHFast.hazardA,4);assert.equal(lTbHFast.hazardB,0);
   assert.equal(lTbHFast.dropHeightInches,3);assert.equal(lTbHFast.placement,"dropped-from-height");
   assert.match(massiveCollisionNote(lTbHFast,"Cycle","Bus"),/Over-5x mass rule/);
+
+  // Symmetric rammer="B" checks for rear-end and t-bone
+  const hReLB=massiveCollisionOutcome({type:"rear-end",rammer:"B",weightA:1200,weightB:12000,speedA:20,speedB:60});
+  assert.equal(hReLB.placement,"pushed-ahead");assert.equal(hReLB.speedA,60);assert.equal(hReLB.speedB,60);
+  const lTbHB=massiveCollisionOutcome({type:"t-bone",rammer:"B",weightA:12000,weightB:1200,speedA:50,speedB:15});
+  assert.equal(lTbHB.placement,"stopped-against-heavy");assert.equal(lTbHB.speedA,50);assert.equal(lTbHB.speedB,0);assert.equal(lTbHB.hazardA,0);
 });
 
-test("collide applies Truck Stop >5x mass rule when enabled and leaves Classic untouched when disabled",async()=>{
+test("collide and collisionPreview apply Truck Stop >5x mass rule across head-on, sideswipe and T-bone",async()=>{
   const d1=driver("Bus Driver"),d2=driver("Biker");
   const bus=vehicle("Coach",d1),bike=vehicle("Bike",d2);
   Object.assign(bus.system.design,{body:"bus30",plant:"truckMedium",tire:"standard",wheels:10});
@@ -181,7 +191,6 @@ test("collide applies Truck Stop >5x mass rule when enabled and leaves Classic u
   for(const f of ["front","rear"])bike.system.armor[f]={value:5,max:5,metal:0,metalMax:0};
   game.actors.push(d1,d2,bus,bike);
   await command("build",bus);await command("build",bike);
-  // Make sure mass ratio > 5x (bus30 ~7500+ lb, cycleLight ~800 lb).
   assert.ok(designFor(bus).weight>5*designFor(bike).weight);
   const tBus=token(bus,100,100,0);tBus.width=0.5;tBus.height=2;
   const tBike=token(bike,50,120,90);tBike.width=0.5;tBike.height=0.5;
@@ -189,12 +198,35 @@ test("collide applies Truck Stop >5x mass rule when enabled and leaves Classic u
   await command("start",bus,{participants:[bus.uuid,bike.uuid]});
 
   allowTruckStop(true);
+  const preview=collisionPreview(bike,{tokenUuid:tBike.uuid,targetUuid:tBus.uuid,type:"t-bone",sideA:"front",sideB:"left",override:true});
+  assert.equal(preview.ready,true);
+  assert.match(preview.text,/Over-5x mass rule \(Truck Stop sec\. 7\)/);
+
   // Light bike T-bones heavy bus at 60 mph: bus unaffected (50 mph, 0 hazard), bike drops from 3" to 10 mph.
   queueRolls([2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]);
   const text=await command("collision",bike,{tokenUuid:tBike.uuid,targetUuid:tBus.uuid,type:"t-bone",sideA:"front",sideB:"left",override:true});
   assert.match(text,/Over-5x mass rule \(Truck Stop sec\. 7\)/);
   assert.equal(bus.system.speed,50);
   assert.equal(bike.system.speed,10);
+
+  // Head-on in a fresh encounter (run-over roll misses with 6): bus keeps 50 mph, bike drops by 50 mph.
+  resetGameplay();allowTruckStop(true);
+  const d3=driver("Bus2"),d4=driver("Biker2"),bus2=vehicle("Coach2",d3),bike2=vehicle("Bike2",d4);
+  Object.assign(bus2.system.design,{body:"bus30",plant:"truckMedium",tire:"standard",wheels:10});
+  Object.assign(bike2.system.design,{body:"cycleLight",plant:"cycle1",tire:"standard",wheels:2});
+  for(const f of ["left","right","top","underbody"])bike2.system.armor[f]={value:0,max:0,metal:0,metalMax:0};
+  for(const f of ["front","rear"])bike2.system.armor[f]={value:5,max:5,metal:0,metalMax:0};
+  game.actors.push(d3,d4,bus2,bike2);
+  await command("build",bus2);await command("build",bike2);
+  const tb2=token(bus2,100,100,0);tb2.width=0.5;tb2.height=2;
+  const tk2=token(bike2,100,50,180);tk2.width=0.5;tk2.height=0.5;
+  bus2.system.speed=50;bike2.system.speed=60;
+  await command("start",bus2,{participants:[bus2.uuid,bike2.uuid]});
+  queueRolls([2,1,2,2,2,2,2,2,2,2,2,2]);
+  const hoText=await command("collision",bus2,{tokenUuid:tb2.uuid,targetUuid:tk2.uuid,type:"head-on",sideA:"front",sideB:"front",override:true});
+  assert.match(hoText,/Over-5x mass rule \(Truck Stop sec\. 7\)/);
+  assert.equal(bus2.system.speed,50);
+  assert.equal(bike2.system.speed,10);
 });
 
 // --- Sec. 10: Fixed artillery piece ---
@@ -254,4 +286,12 @@ test("fireArtillery service gates on GM + Truck Stop, tracks 10-turn reload and 
   const shot2=await execute({action:"fireArtillery",actorUuid:car.uuid,payload:{batteryId:"north-gun",spotted:true}},gm);
   assert.match(shot2,/vs 12 — direct hit for .*= 28/);
   assert.match(shot2,/3" radius\) deals .*= 11/);
+
+  // Turn 21: target moving above 30 mph receives blind fire only (needed 13, no spotter bonus).
+  setSaved({...encounter(),turn:21});
+  car.system.speed=40;
+  queueRolls([12,9]);
+  const shot3=await execute({action:"fireArtillery",actorUuid:car.uuid,payload:{batteryId:"north-gun",spotted:true}},gm);
+  assert.match(shot3,/target above 30 mph \(blind fire only\)/);
+  assert.match(shot3,/vs 13 — miss/);
 });
