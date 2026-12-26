@@ -32,7 +32,7 @@ test("a salvaged truck tire retains its truck price and weight in cargo",t=>{
     const stock=removedTireEntry({label:"Front",value:7,max:8},{body,tire:"standard"},"spare");
     assert.equal(stock.system.cost,150);
     assert.equal(stock.system.weight,60);
-    assert.equal(stock.tireSpec.size,body);
+    assert.equal(stock.tireSpec.size,"truck");
   }
 });
 

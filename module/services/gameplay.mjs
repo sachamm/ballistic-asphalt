@@ -120,6 +120,7 @@ import {boxesAboard,boxSentence,burningBoxText,reachableBoxes,struckBoxText} fro
 import {targetStation,damageStation,deployStation} from "./earth-station.mjs";
 import {targetPanel,deployPanels} from "./solar-panel.mjs";
 import {scatteredVolatile} from "../rules/ammo-box.mjs";
+import {takeMagazineFromBox} from "./ammo-box.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
 import {endGunnerOrder,linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
@@ -134,7 +135,7 @@ import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {boostBottlePart,directionLimit} from "../rules/engine-boost.mjs";
 import {pitCrewAction,pitStop,pitRefusal} from "./racing.mjs";
 import {startRace,endRace,correctRace,raceAtPhaseEnd} from "./race-laps.mjs";
-import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
+import {accessoryPlan,armorPlan,bedBoxArmorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {BACK_TURRET,TURRET_MOUNTS,turretFace,turretBlockedEnd,turretBlockedMessage,aimedTurretPlace,exposedTurret,gunnerTurret,installedTurret,isTurretMount,turretPlace,requireWeaponMount,turretGunnerBonus,turretGunnerId,turretGunnerRefusal} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
@@ -223,6 +224,7 @@ import {wallOpening} from "../rules/wall-breaches.mjs";
 import {wallStance,arenaWallCrashNote,ARENA_WALL_LABELS} from "../rules/arena-walls.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
 import {atlasTerrainAllowed,woodsCapAt,vegetationShotEffect,planAtlasMoveEvents,resolveAtlasMoveEvent,settleSteepSlopeSideways,shootCeiling} from "./atlas-terrain.mjs";
+import {atlasRoadSection,reinforcementClockCommand,reinforcementClockOnNewTurn,bystanderDriverCommand,eventScoreboardCommand,tagOnHitApplied} from "./atlas-scenarios.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,wornFlakJacket,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,batteryIgnites,batteryFireChecks,PACK_BATTERY} from "../rules/personal-gear.mjs";
@@ -2645,7 +2647,17 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       if(state.hitStarted!==key){state.hitStarted=key;await saveEncounter(state);}
       const poseOf=()=>{const activeTokens=target.getActiveTokens(false,true),token=recordedEncounterScene(state)?linkedFoot(target,encounterScene(state)):activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];if(!token)return null;const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};};
       const targetPose=target.type==="driver"?poseOf():null;
-      summaries.push(hit.coat?await applyCoatHit(target,hit,progress):hit.foam?await applyFoamHit(target,hit,progress):hit.gas||hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,hit.amount,state,{...(hit.collision?{physicalImpact:true}:{weaponHit:true}),flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:hit.collision?hit.cause??"collision":"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));}
+      const tagOrigin=state.fight?.now?.origins?.[0]??null,beforeHealth=target.type==="driver"?target.system.health.value:null;
+      summaries.push(hit.coat?await applyCoatHit(target,hit,progress):hit.foam?await applyFoamHit(target,hit,progress):hit.gas||hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,hit.amount,state,{...(hit.collision?{physicalImpact:true}:{weaponHit:true}),flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:hit.collision?hit.cause??"collision":"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));
+      // Optional Road Atlas 3 (p. 46) Tag scoreboard: damaging the marked target passes the mark (#311).
+      if(!hit.coat&&!hit.foam&&!hit.gas&&!hit.personalEffects&&(hit.amount??0)>0) {
+        const dealt=target.type==="driver"?Math.max(0,beforeHealth-target.system.health.value):hit.amount;
+        if(dealt>0) {
+          const tagNote=await tagOnHitApplied(state,{attackerUuid:hit.attackerUuid??tagOrigin?.vehicle??tagOrigin?.person??null,targetUuid:target.uuid,damage:dealt,resolveName:async uuid=>(await fromUuid(uuid))?.name??uuid});
+          if(tagNote)summaries.push(tagNote);
+        }
+      }
+      }
     } catch(error) {
       // A stop leaves its note; an entry-guard failure or a GM no longer active leaves the queue to the active GM.
       if(error.guard||!primaryGM()){error.publicMessage??=handoffMessage(key);throw error;}
@@ -2738,8 +2750,10 @@ async function buildVehicle(actor,state) {
   const originalArmor=actor.system.initialized&&actor.system.originalArmor?.recorded?clone(actor.system.originalArmor):armorPlan(actor.system.design,actor.system.armor,{legacy:!fresh});
   // The sidecar's original armor is recorded the same way, once a sidecar is part of the build.
   const originalSidecar=actor.system.design.sidecar&&!(actor.system.initialized&&actor.system.originalSidecarArmor?.recorded)?{"system.originalSidecarArmor":sidecarArmorPlan(actor.system.design,builtSidecarArmor,{legacy:!fresh})}:{};
+  // An open bed's armored weapon box records its original armor the same way.
+  const originalBedBox=isTruckBody(actor.system.design.body)&&actor.system.design.bed==="open"&&actor.system.design.bedBox&&!(actor.system.initialized&&actor.system.originalBedBoxArmor?.recorded)?{"system.originalBedBoxArmor":bedBoxArmorPlan(actor.system.design,builtBoxArmor,{legacy:!fresh})}:{};
   const wasInitialized=Boolean(actor.system.initialized);
-  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,...(original.driverSide?{}:{"system.design.driverSide":""}),"system.installedPlant":installedPlant,"system.armorTypes":armorTypes,"system.installedTires":installedTires,"system.installedArmor":installedArmor,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.bedBoxArmor":builtBoxArmor,"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar});
+  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,...(original.driverSide?{}:{"system.design.driverSide":""}),"system.installedPlant":installedPlant,"system.armorTypes":armorTypes,"system.installedTires":installedTires,"system.installedArmor":installedArmor,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.bedBoxArmor":builtBoxArmor,"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar,...originalBedBox});
   // A combustion engine's item names its engine and modifications, which is how play recognises it (#28).
   const gasRecord=stats.engine?{engine:installedPlant,mods:[...stats.engine.mods]}:null;
   const plantLocation=isDragster(actor.system.design.body)&&dragsterEnginePosition(actor.system.design)==="rear"?"rearPlant":"frontPlant";
@@ -3233,6 +3247,7 @@ async function advancePhase(user,payload) {
   // An explosion's five debris counters are scattered with the debris step.
   summaries.push(...Object.values(state.explosionPending??{}).map(incompleteExplosionNote));
   summaries.push(...await phaseEndDebris(state,{scenes:()=>game.scenes?.contents??[],counter:encounterCounter,tokenPose,participants:(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)}));
+  const previousTurn=state.turn;
   Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
   // A climber who comes round as the timers below run down still falls from where they were knocked out.
   await noteKnockedOut(state);
@@ -3304,6 +3319,8 @@ async function advancePhase(user,payload) {
   }
   // Laps are counted from where each vehicle counter now stands, and saved with the phase (issue #28).
   if(state.race)summaries.push(...raceAtPhaseEnd(state,raceCounters(state.race.scene),{turn:state.turn,phase:state.phase}));
+  // Optional Road Atlas 6 (p. 46) reinforcement clock checked automatically when a new turn begins (#311).
+  if(state.turn!==previousTurn&&state.reinforcementClock?.active)summaries.push(...await reinforcementClockOnNewTurn(state,{roll,rollReport}));
   await settleContacts(state,contactTokens);
   await saveEncounter(state);
   summaries.push(...reconciliationNotes(state));
@@ -3405,6 +3422,27 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const report=action==="startRace"?startRace(state,payload,{scene,scale:scene?scene.grid.size*15/scene.grid.distance:NaN,counters:scene?raceCounters(scene.id):[]}):action==="correctRace"?correctRace(state,payload):endRace(state);
     await saveEncounter(state);return report;
   }
+  // Optional Road Atlas GM scenario tools (issue #311): endless road & oncoming traffic, reinforcement clock,
+  // and optional Jousting/Tag event scoreboard. All inactive unless Road Atlases is allowed in world settings.
+  if(action==="atlasRoadSection"||action==="reinforcementClock"||action==="eventScoreboard") {
+    requireGM(user);const state=encounter();
+    if(!state.active)throw new Error("Use road-atlas scenario tools during an active encounter.");
+    if(payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
+    const report=action==="atlasRoadSection"
+      ?await atlasRoadSection(state,payload,{roll,rollReport})
+      :action==="reinforcementClock"
+        ?await reinforcementClockCommand(state,payload,{roll,rollReport})
+        :await eventScoreboardCommand(state,payload,{resolveName:async uuid=>(await fromUuid(uuid))?.name??uuid});
+    await saveEncounter(state);return report;
+  }
+  // Optional Road Atlas 4 (p. 53) uncontrolled/bystander driver roll for a vehicle (GM-only, #311).
+  if(action==="bystanderDriver") {
+    requireGM(user);const state=encounter();
+    if(!state.active)throw new Error("Roll for a bystander driver during an active encounter.");
+    if(payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
+    const vehicle=await fromUuid(actorUuid);
+    return bystanderDriverCommand(vehicle,payload,state,{roll,rollReport,topSpeedOf:v=>speedLimits(v,state).topSpeed});
+  }
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user,payload);
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
@@ -3447,6 +3485,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="changeBackpack")return changeBackpack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="movePersonalStorage")return movePersonalStorage(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll});
   if(action==="takeGrenadeFromBox")return takeGrenadeFromBox(actor,payload,encounter(),user,{assertMovementComplete,refresh:refreshCargoWeight});
+  if(action==="takeMagazineFromBox")return takeMagazineFromBox(actor,payload,encounter(),user,{assertMovementComplete,refresh:refreshCargoWeight});
   if(action==="changePortableKit")return changePortableKit(actor,payload,encounter(),user,{assertMovementComplete});
   if(action==="usePortableExtinguisher")return usePortableExtinguisher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll});
   if(action==="refillPortableExtinguisher")return refillPortableExtinguisher(actor,payload,encounter(),user);
@@ -3583,8 +3622,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="edgeCornerClear"){requireGM(user);return clearEdgeCorner(actor);}
   if(action==="edgeLandingClear"){requireGM(user);return clearEdgeLanding(actor);}
   if(action==="cycleFallMark"){requireGM(user);return markCycleFallen(actor,state);}
-  if(action==="purchaseArmor")return purchaseArmor(actor,payload,state,user,roll,(armor,sidecarArmor)=>designFor(actor,undefined,{armor,sidecarArmor}),()=>refreshInstalledPerformance(actor));
-  if(action==="installArmor")return installArmor(actor,payload,state,user,roll,(armor,sidecarArmor)=>designFor(actor,undefined,{armor,sidecarArmor}),()=>refreshInstalledPerformance(actor));
+  if(action==="purchaseArmor")return purchaseArmor(actor,payload,state,user,roll,(armor,sidecarArmor,bedBoxArmor)=>designFor(actor,undefined,{armor,sidecarArmor,bedBoxArmor}),()=>refreshInstalledPerformance(actor));
+  if(action==="installArmor")return installArmor(actor,payload,state,user,roll,(armor,sidecarArmor,bedBoxArmor)=>designFor(actor,undefined,{armor,sidecarArmor,bedBoxArmor}),()=>refreshInstalledPerformance(actor));
   if(action==="magazine") {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
     return configureMagazines(actor,payload,state);

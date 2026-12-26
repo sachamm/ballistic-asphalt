@@ -63,7 +63,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),
-      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),lightFrame:flag(),driverSideRecorded:flag(),driverSide:text()}),
+      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),lightFrame:flag(),driverSideRecorded:flag(),driverSide:text(),truckRecorded:flag(),bed:text(),cabDoors:flag(),bedBox:flag()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
       // The plastic armor types (body, sidecar) and metal finishes (bodyMetal, sidecarMetal) the vehicle was built or
@@ -81,6 +81,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       originalMagazines:new SchemaField({recorded:flag(),origin:text(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
       originalArmor:new SchemaField({recorded:flag(),origin:text(),body:text(),armorType:text(),metalFinish:text(),facings:new SchemaField(Object.fromEntries(RECORD_FACINGS.map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
       originalSidecarArmor:new SchemaField({recorded:flag(),origin:text(),frame:text(),armorType:text(),metalFinish:text(),facings:new SchemaField(Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
+      originalBedBoxArmor:new SchemaField({recorded:flag(),origin:text(),body:text(),armorType:text(),metalFinish:text(),facings:new SchemaField(Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
       // Preserve unsupported JSON values for export and fail-closed admission.
       // ObjectField casts malformed nonobjects to {}, which would imply legacy.
       tripMass:new AnyField({required:true,nullable:true,initial:()=>({})}),

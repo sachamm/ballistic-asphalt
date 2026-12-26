@@ -23,44 +23,49 @@ export const METAL_RECORD_REMEDY="Rebuild it or start an encounter to take the r
 // to its message (performService).
 const withRemedy=(reason,remedy)=>Object.assign(new Error(reason),{remedy});
 
-export const isFacingArmorTarget=target=>typeof target==="string"&&(target.startsWith("armor:")||target.startsWith("sidecar:"));
+export const isFacingArmorTarget=target=>typeof target==="string"&&(target.startsWith("armor:")||target.startsWith("sidecar:")||target.startsWith("bedBox:"));
 
 // The facing armor a target names, checked for repair: {section, facing, layer, resource:{value,max}, multiplier,
 // label, path}. Throws a refusal the player can act on.
 export function facingArmorRepair(system,target) {
   const parts=String(target).split(":");
   if(!isFacingArmorTarget(target)||parts.length<2||parts.length>3)throw new Error("Choose an armor facing.");
-  const section=parts[0]==="sidecar"?"sidecar":"body";
+  const section=parts[0]==="sidecar"?"sidecar":parts[0]==="bedBox"?"bedBox":"body";
   const design=system?.design??{},long=section==="body"&&(isTruckBody(design.body)?"truck":isLongBody(design.body));
-  // A long body's ten places (Compendium 1990 p. 63); a sidecar and every other body have six.
+  // A long body's ten places or truck's twelve (Compendium 1990 pp. 61-63); a sidecar, armored box and every other body have six.
   const facing=choice(parts[1],section==="body"?bodyFacings(design.body):FACINGS,"armor facing");
   const layer=parts[2]===undefined?"plastic":choice(parts[2],["metal"],"armor layer");
   if(section==="sidecar") {
     if(!design.sidecar)throw new Error("This vehicle has no sidecar.");
     if(system?.sidecar?.attached===false)throw new Error("The sidecar is detached; repair its armor once it is attached again.");
   }
-  const field=section==="sidecar"?"sidecarArmor":"armor";
+  if(section==="bedBox"&&(!isTruckBody(design.body)||design.bed!=="open"||!design.bedBox))throw new Error("This vehicle has no open-bed armored box.");
+  const field=section==="sidecar"?"sidecarArmor":section==="bedBox"?"bedBoxArmor":"armor";
   const armor=system?.[field]?.[facing]??{};
   const metal=layer==="metal";
   const value=Number(metal?armor.metal:armor.value)||0,max=Number(metal?armor.metalMax:armor.max)||0;
-  const where=`${section==="sidecar"?"sidecar ":""}${facingLabel(facing,long)}`;
+  const where=`${section==="sidecar"?"sidecar ":section==="bedBox"?"armored box ":""}${facingLabel(facing,long)}`;
   if(max<=0)throw new Error(`The ${where} facing has no ${layer} armor to repair.`);
   // The record bounds what a repair may restore.
   const record=system?.installedArmor;
   if(metal&&!record?.recorded)throw withRemedy(METAL_RECORD_MISSING,METAL_RECORD_REMEDY);
   if(record?.recorded&&max>(Number(record[section]?.[facing]?.[layer])||0))throw new Error(ARMOR_EXCEEDS_RECORD);
-  const multiplier=metal?metalRepairMultiplier(sectionMetalFinish(design,section)):ARMOR_REPAIR_MULTIPLIERS[section==="sidecar"?(design.sidecarArmorType??"plastic"):(design.armorType??"plastic")];
+  const materialSection=section==="sidecar"?"sidecar":"body";
+  const multiplier=metal?metalRepairMultiplier(sectionMetalFinish(design,materialSection)):ARMOR_REPAIR_MULTIPLIERS[materialSection==="sidecar"?(design.sidecarArmorType??"plastic"):(design.armorType??"plastic")];
   if(!multiplier)throw new Error("This armor type has no repair price.");
   return {section,facing,layer,resource:{value,max},multiplier,label:`${where}${metal?" metal":""} armor`,path:`system.${field}.${facing}.${metal?"metal":"value"}`};
 }
 
 // The facing armor the sheet offers for repair, beyond body plastic (listed for every facing, as before): body metal
-// where metal is installed, and an attached sidecar's plastic and metal where each is installed. Each value is a
-// target facingArmorRepair accepts.
+// where metal is installed, an attached sidecar's plastic and metal where each is installed, and an open-bed armored
+// box's plastic and metal where each is installed. Each value is a target facingArmorRepair accepts.
 export function repairableArmorTargets(system) {
-  const places=bodyFacings(system?.design?.body),long=isTruckBody(system?.design?.body)?"truck":isLongBody(system?.design?.body);
+  const design=system?.design??{},places=bodyFacings(design.body),long=isTruckBody(design.body)?"truck":isLongBody(design.body);
   const body=places.filter(side=>(Number(system?.armor?.[side]?.metalMax)||0)>0).map(side=>({value:`armor:${side}:metal`,label:`${facingLabel(side,long)} metal armor`}));
-  if(!system?.design?.sidecar||system?.sidecar?.attached===false)return body;
   const layers=[["plastic","max",""],["metal","metalMax",":metal"]];
-  return [...body,...FACINGS.flatMap(side=>layers.filter(([,key])=>(Number(system.sidecarArmor?.[side]?.[key])||0)>0).map(([layer,,suffix])=>({value:`sidecar:${side}${suffix}`,label:`sidecar ${side} ${layer==="metal"?"metal ":""}armor`})))];
+  const bedBox=isTruckBody(design.body)&&design.bed==="open"&&design.bedBox
+    ?FACINGS.flatMap(side=>layers.filter(([,key])=>(Number(system.bedBoxArmor?.[side]?.[key])||0)>0).map(([layer,,suffix])=>({value:`bedBox:${side}${suffix}`,label:`armored box ${side} ${layer==="metal"?"metal ":""}armor`})))
+    :[];
+  if(!design.sidecar||system?.sidecar?.attached===false)return [...body,...bedBox];
+  return [...body,...bedBox,...FACINGS.flatMap(side=>layers.filter(([,key])=>(Number(system.sidecarArmor?.[side]?.[key])||0)>0).map(([layer,,suffix])=>({value:`sidecar:${side}${suffix}`,label:`sidecar ${side} ${layer==="metal"?"metal ":""}armor`})))];
 }

@@ -5,7 +5,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {PRESETS} from "../module/data/equipment.mjs";
-import {AMMO_BOX_SOURCE,AMMO_BOX,isAmmoBox,boxStore,storedRounds,boxCapacity,boxFields,usableBox,scatteredVolatile,boxWeapon,planBoxFill,planBoxDraw,ammoBoxView} from "../module/rules/ammo-box.mjs";
+import {AMMO_BOX_SOURCE,AMMO_BOX,AMMO_BOX_MAGAZINE_GE,AMMO_BOX_MAGAZINE_KIND,PERSONAL_WEAPON_WEIGHTS,clipWeight,boxMagazineSpec,eligibleBoxMagazines,isAmmoBox,boxStore,storedRounds,storedMagazines,storedMagazineGe,boxCapacity,boxFields,usableBox,reachableMagazineBoxes,scatteredVolatile,boxWeapon,planBoxFill,planBoxDraw,planBoxMagazineFill,planBoxMagazineTake,magazineBoxTakeRows,ammoBoxView} from "../module/rules/ammo-box.mjs";
 import {fireproofCase} from "../module/rules/fire-insulation.mjs";
 import {ITEM_STAT_FIELDS} from "../module/rules/record-locks.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
@@ -267,4 +267,143 @@ test("a world without the Compendium is not sold a round from it",async()=>{
   assert.ok(later,"the machine gun has a round from the Compendium");
   await assert.rejects(command("service",f.a,{operation:"fillAmmoBox",target:f.box.id,weapon:f.gun.id,round:later,count:1}),/./);
   assert.equal(storedRounds(boxStore(f.box)),0);
+});
+
+test("hand-weapon magazines: up to 12 GE in a box, priced and weighed from Compendium pp. 49 and 88",()=>{
+  assert.equal(AMMO_BOX_MAGAZINE_GE,12);
+  assert.equal(AMMO_BOX_MAGAZINE_KIND,"ammoBoxMagazine");
+  assert.equal(PERSONAL_WEAPON_WEIGHTS.rifle,10);
+  assert.deepEqual([clipWeight("rifle","standard"),clipWeight("rifle","extended"),clipWeight("smg","standard"),clipWeight("smg","extended")],[2,3,1.8,2.7]);
+  const rifleStd=boxMagazineSpec("rifle","standard");
+  assert.deepEqual([rifleStd.ge,rifleStd.cost,rifleStd.weight],[0.5,70,2]);
+  const smgExt=boxMagazineSpec("smg","extended");
+  assert.deepEqual([smgExt.ge,smgExt.cost,smgExt.weight],[2,320,2.7]);
+  // Grenade launchers, bazooka shells, lasers and disposable tubes are refused.
+  assert.throws(()=>boxMagazineSpec("grenadeLauncher","standard"),/cargo box of 12 grenades/);
+  assert.throws(()=>boxMagazineSpec("bazooka","standard"),/not single bazooka shells/);
+  assert.throws(()=>boxMagazineSpec("laserRifle","standard"),/does not use ammunition clips/);
+  assert.throws(()=>boxMagazineSpec("shotgun","extended"),/no extended clip/);
+  assert.ok(eligibleBoxMagazines().some(entry=>entry.value==="rifle"&&entry.extended));
+  assert.ok(!eligibleBoxMagazines().some(entry=>["grenadeLauncher","bazooka","laserRifle"].includes(entry.value)));
+  // Mixing different hand-weapon magazines up to 12 GE.
+  const first=planBoxMagazineFill(boxItem(),{profile:"smg",clipType:"extended",count:5});
+  assert.deepEqual([first.ge,first.cost,first.weight],[10,5*320,13.5]);
+  assert.deepEqual(first.fields,{ammoStore:{box:true,mode:"hand",weapon:"",rounds:[],magazines:[{profile:"smg",clipType:"extended",count:5}]},cost:50+5*320,weight:23.5});
+  const half=boxItem(first.fields.ammoStore);
+  const full=planBoxMagazineFill(half,{profile:"rifle",clipType:"standard",count:4});
+  assert.equal(storedMagazineGe(full.fields.ammoStore),12);
+  assert.equal(storedMagazines(full.fields.ammoStore),9);
+  assert.throws(()=>planBoxMagazineFill(boxItem(full.fields.ammoStore),{profile:"lightPistol",clipType:"standard",count:1}),/12 GE of hand-weapon magazines; it has room for 0 GE more/);
+  assert.throws(()=>planBoxMagazineFill(half,{profile:"smg",clipType:"standard",count:3}),/room for 2 GE more/);
+  // Mode exclusivity: a hand-magazine box refuses vehicle rounds, and a vehicle box refuses hand magazines.
+  assert.throws(()=>planBoxFill(half,weaponItem("gun"),{count:1}),/hand-weapon magazines cannot hold vehicle weapon rounds/);
+  assert.throws(()=>planBoxDraw(half,weaponItem("gun",{ammunition:{value:0,max:20}}),{}),/not vehicle weapon rounds/);
+  assert.throws(()=>planBoxMagazineFill(boxItem({weapon:"gun",rounds:[{key:"gun",count:1}]}),{profile:"rifle",count:1}),/This box is for the Machine gun/);
+  // Emptied hand-magazine box keeps its mode.
+  const emptied=boxItem({mode:"hand",magazines:[]});
+  assert.throws(()=>planBoxFill(emptied,weaponItem("gun"),{count:1}),/hand-weapon magazines/);
+  // Defensive read drops corrupt magazine entries.
+  assert.deepEqual(boxStore(boxItem({mode:"hand",magazines:[{profile:"rifle",clipType:"standard",count:2},{profile:"bazooka",clipType:"standard",count:1},{profile:"rifle",clipType:"standard",count:0},null]})).magazines,[{profile:"rifle",clipType:"standard",count:2}]);
+  // Exterior boxes (on rack or in carrier) are not reachable from inside.
+  const interior=boxItem(first.fields.ammoStore,{location:"cargo"});
+  const racked=boxItem(first.fields.ammoStore,{location:"cargo",onRack:true});
+  const roof=boxItem(first.fields.ammoStore,{location:"cargo",inCarrier:true});
+  assert.equal(reachableMagazineBoxes([interior,racked,roof]).length,1);
+  assert.throws(()=>planBoxMagazineTake(racked,{profile:"smg",clipType:"extended"}),/packed inside the vehicle/);
+  assert.throws(()=>planBoxMagazineTake(roof,{profile:"smg",clipType:"extended"}),/packed inside the vehicle/);
+  assert.throws(()=>planBoxMagazineTake(boxItem(first.fields.ammoStore,{durability:{value:0,max:5}}),{profile:"smg",clipType:"extended"}),/scattered and cannot be used/);
+});
+
+test("hand-weapon magazines in a bulk box: sheet view, buying, overload check, and taking out between encounters",async()=>{
+  const f=await workshop();
+  f.a.system.service={fundsBase:5000,ledger:{},ledgerVersion:1,minutes:0,log:[],salvaged:[]};
+  const report=String(await command("service",f.a,{operation:"fillAmmoBoxMagazines",target:f.box.id,profile:"rifle",clipType:"standard",count:4}));
+  assert.match(report,/bought 4 × Standard clip: Rifle into Bulk ammunition box for \$280; the box and its magazines now weigh 18 lb/);
+  assert.deepEqual([f.box.system.cost,f.box.system.weight,fundsBalance(f.a.system.service)],[330,18,5000-280]);
+  assert.equal(f.a.system.service.log.at(-1).operation,"fillAmmoBoxMagazines");
+  // Antipersonnel variant clip requires the Compendium; disallowed world refuses it.
+  const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?false:get(scope,key);
+  await assert.rejects(command("service",f.a,{operation:"fillAmmoBoxMagazines",target:f.box.id,profile:"rifleAntipersonnel",clipType:"standard",count:1}),/./);
+  game.settings.get=get;allow();
+  // Sheet view and character sheet rows show the hand-weapon magazines.
+  const view=ammoBoxView(f.a.items.contents);
+  assert.equal(view.boxes[0].hand,true);
+  assert.deepEqual([view.boxes[0].geHeld,view.boxes[0].geCapacity],[2,12]);
+  assert.match(view.boxes[0].contents,/4 × Standard clip: Rifle/);
+  const rows=magazineBoxTakeRows([f.a]);
+  assert.equal(rows.length,1);
+  assert.deepEqual(rows[0].magazines,[{profile:"rifle",clipType:"standard",count:4,ge:0.5,label:"Standard clip: Rifle"}]);
+  // Template & sheet wiring checks.
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
+  for(const part of ["data-ammo-box-magazine-controls",'data-action="fillAmmoBoxMagazines"','data-input="ammoBoxMagBox"','data-input="ammoBoxMagProfile"','data-input="ammoBoxMagType"','data-input="ammoBoxMagCount"',"data-box-magazines",'data-action="takeMagazineFromBox"'])assert.equal(template.includes(part),true,part);
+  assert.match(sheet,/fillAmmoBoxMagazines: function\(\)/);
+  assert.match(sheet,/takeMagazineFromBox: function\(/);
+  // Character aboard takes one magazine out between encounters: immediately added to character, box updated.
+  const takeReport=String(await command("takeMagazineFromBox",f.p,{vehicleUuid:f.a.uuid,itemId:f.box.id,profile:"rifle",clipType:"standard"}));
+  assert.match(takeReport,/Standard clip: Rifle taken from Bulk ammunition box in A/);
+  assert.equal(f.box.system.ammoStore.magazines[0].count,3);
+  assert.deepEqual([f.box.system.cost,f.box.system.weight],[50+3*70,16]);
+  const clip=f.p.items.contents.find(item=>item.system.kind==="personalClip"&&item.system.personalProfile==="rifle");
+  assert.ok(clip,"character received the rifle clip");
+  assert.deepEqual([clip.system.ge,clip.system.ammunition.value,clip.system.ammunition.max],[0.5,20,20]);
+  // Someone not aboard cannot take from the box.
+  const outsider=driver("Outsider");game.actors.push(outsider);
+  await assert.rejects(command("takeMagazineFromBox",outsider,{vehicleUuid:f.a.uuid,itemId:f.box.id,profile:"rifle",clipType:"standard"}),/Only someone aboard/);
+  // Carrying limit respected: fill the remaining 5.5 GE (portable medikit is 5 GE carried, plus one 0.5 GE clip = 6 GE).
+  await command("setupPersonal",f.p,{preset:"portableMedikit"});
+  await command("takeMagazineFromBox",f.p,{vehicleUuid:f.a.uuid,itemId:f.box.id,profile:"rifle",clipType:"standard"});
+  await assert.rejects(command("takeMagazineFromBox",f.p,{vehicleUuid:f.a.uuid,itemId:f.box.id,profile:"rifle",clipType:"standard"}),/Make room in the carried load/);
+  // Vehicle maximum load limit respected when buying magazines into a box.
+  const heavy=await workshop();
+  heavy.a.system.service={fundsBase:100000,ledger:{},ledgerVersion:1,minutes:0,log:[],salvaged:[]};
+  let overloaded=null;
+  for(let i=0;i<60&&!overloaded;i++) {
+    await command("preset",heavy.a,{preset:"ammoBox"}).catch(()=>{});
+    const box=heavy.a.items.contents.filter(isAmmoBox).at(-1);
+    try{await command("service",heavy.a,{operation:"fillAmmoBoxMagazines",target:box.id,profile:"heavyAntiVehicleRifle",clipType:"standard",count:24});}catch(error){overloaded={error,box};}
+  }
+  assert.ok(overloaded,"a car cannot carry unlimited boxes of heavy AV rifle clips");
+  assert.match(overloaded.error.message,/would take the vehicle over its maximum load \(\d+(\.\d+)? lb > \d+ lb\)/);
+  assert.deepEqual(boxStore(overloaded.box),{box:true,weapon:"",rounds:[]});
+});
+
+test("taking a hand-weapon magazine during an encounter takes five phases and completes at phase end",async()=>{
+  const f=await workshop();
+  f.a.system.service={fundsBase:5000,ledger:{},ledgerVersion:1,minutes:0,log:[],salvaged:[]};
+  await command("service",f.a,{operation:"fillAmmoBoxMagazines",target:f.box.id,profile:"smg",clipType:"extended",count:2});
+  await command("start");
+  // Cannot buy into the box during an encounter.
+  await assert.rejects(command("service",f.a,{operation:"fillAmmoBoxMagazines",target:f.box.id,profile:"rifle",count:1}),/between encounters/i);
+  await command("skipMovement",f.a);
+  const started=String(await command("takeMagazineFromBox",f.p,{vehicleUuid:f.a.uuid,itemId:f.box.id,profile:"smg",clipType:"extended"}));
+  assert.match(started,/taking Extended clip: Submachine gun from Bulk ammunition box in A; it is in hand in five phases/);
+  assert.equal(f.p.system.personalOperation.kind,AMMO_BOX_MAGAZINE_KIND);
+  assert.equal(f.box.system.ammoStore.magazines[0].count,2,"not removed until the five phases finish");
+  // Advance five phases; each phase skip movement first.
+  for(let i=0;i<5;i++) {
+    await command("next");
+    if(i<4)await command("skipMovement",f.a);
+  }
+  assert.equal(f.p.system.personalOperation?.encounter,undefined);
+  assert.equal(f.box.system.ammoStore.magazines[0].count,1);
+  const clip=f.p.items.contents.find(item=>item.system.kind==="personalClip"&&item.system.personalProfile==="smg"&&item.system.clipType==="extended");
+  assert.ok(clip,"extended SMG clip delivered at phase end");
+  assert.deepEqual([clip.system.ge,clip.system.ammunition.value,clip.system.ammunition.max],[2,20,20]);
+});
+
+test("taking a magazine cancels at phase end if the box was destroyed before completion",async()=>{
+  const f=await workshop();
+  f.a.system.service={fundsBase:5000,ledger:{},ledgerVersion:1,minutes:0,log:[],salvaged:[]};
+  await command("service",f.a,{operation:"fillAmmoBoxMagazines",target:f.box.id,profile:"rifle",clipType:"standard",count:1});
+  await command("start");
+  await command("skipMovement",f.a);
+  await command("takeMagazineFromBox",f.p,{vehicleUuid:f.a.uuid,itemId:f.box.id,profile:"rifle",clipType:"standard"});
+  f.box.system.durability.value=0;
+  let lastReport="";
+  for(let i=0;i<5;i++) {
+    lastReport=String(await command("next"));
+    if(i<4)await command("skipMovement",f.a);
+  }
+  assert.match(lastReport,/no magazine was taken from cargo.*scattered and cannot be used/);
+  assert.equal(f.p.items.contents.filter(item=>item.system.kind==="personalClip").length,0);
 });

@@ -55,7 +55,7 @@ export function checkTireSources(spec,allowed,current={}) {
 // A transfer stamps that size before the tire leaves.
 export function fitStoredTire(design,stock,index=0,allowed) {
   const stored=stock.tireSpec;
-  if(stored?.size&&stored.size!==tireSize(design.body,index))throw new Error("This tire is the wrong size for the vehicle body.");
+  if(stored?.size&&tireSize(stored.size)!==tireSize(design.body,index))throw new Error("This tire is the wrong size for the vehicle body.");
   const current=currentTireSpec({...design,...tireType(wheelSpec(design,index))},index);
   if(!stored?.tire||stored.cycle!==current.cycle||(!stored.size||!splitAxles(design))&&!sameTireSpec(stored,current))
     throw new Error("The salvaged tire must match the vehicle's tire specification.");

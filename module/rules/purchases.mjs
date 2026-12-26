@@ -8,7 +8,7 @@ import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mj
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,wheelProfile,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
 import {FRONT_SLICK_REFUSAL,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
-import {BUS_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,isBusBody,isOversizedBody,isTruckPlant} from "./oversized.mjs";
+import {BUS_NEEDS_TRUCK_PLANT,TRUCK_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,isBusBody,isOversizedBody,isTruckCab,isTruckPlant,truckArmorRate} from "./oversized.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
@@ -62,6 +62,7 @@ function vehicleMetalTotal(armor,metal,body) {
 }
 
 function bodyTurretCapacity(body) {
+  if(isOversizedBody(body))return 4;
   if(body==="van")return 3;
   if(["subcompact","trikeLight"].includes(body)||body.startsWith("cycle"))return 0;
   if(["compact","trikeMedium"].includes(body))return 1;
@@ -353,10 +354,11 @@ export function armorPurchaseQuote({design,facing,layer="plastic",points,current
   if(layer==="plastic"&&resolvedArmorType!==(design.armorType??"plastic"))throw new Error("Plastic armor additions must match the vehicle's installed armor material.");
   finite(points,"Armor modification points",{min:1,integer:true});
   finite(currentArmor,"Current facing armor",{min:0,integer:true});
-  const [,,,,,armorCost,armorWeight]=BODIES[body];
+  const bedRate=truckArmorRate(body,facing);
+  const [armorCost,armorWeight]=bedRate?[bedRate.cost,bedRate.weight]:BODIES[body].slice(5,7);
   const [costFactor,weightFactor]=layer==="metal"?metalFactors(design.metalFinish):ARMOR[resolvedArmorType];
-  // Sloped armor costs a tenth more a point (Compendium 1990 p. 51).
-  const unitCost=armorCost*costFactor*(design.sloped?SLOPE_ARMOR_COST:1);
+  // Sloped armor costs a tenth more a point (Compendium 1990 p. 51); a truck's cab sloping does not change its bed.
+  const unitCost=armorCost*costFactor*(design.sloped&&!bedRate?SLOPE_ARMOR_COST:1);
   const unitWeight=armorWeight*weightFactor;
   const plan=activePlan(originalArmor)??activePlan(profile?.armor);
   if(plan?.body&&body!==plan.body)throw new Error("The original vehicle body cannot be changed on this vehicle.");
@@ -434,6 +436,61 @@ export function sidecarArmorPurchaseQuote({design,facing,layer="plastic",points,
     section:"sidecar",
     body,
     frame,
+    facing,
+    layer,
+    armorType,
+    points,
+    originalSlotPoints,
+    retrofitPoints,
+    originalMatch:retrofitPoints===0,
+    unitCost:roundCurrency(unitCost),
+    unitWeight:roundCurrency(unitWeight),
+    weight:roundCurrency(points*unitWeight),
+    base,
+    surcharge,
+    total:roundCurrency(base+surcharge),
+    difficulty,
+    batchSize,
+    minimumAttempts:Math.ceil(points/batchSize),
+    installDifficulty:difficulty,
+    installSupported:true
+  };
+}
+
+// Compendium 1990 p. 62: an open bed's armored weapon box carries six armor facings at $11 and 5 lb per point in the
+// cab's armor type and metal finish. Its original armor is recorded like the body's.
+export function bedBoxArmorPlan(design,bedBoxArmor={},{legacy=false}={}) {
+  const body=choice(design?.body,Object.keys(BODIES),"body");
+  if(!isTruckCab(body)||design?.bed!=="open"||!design?.bedBox)throw new Error("An armored box requires a ten-wheel truck with an open bed and armored box.");
+  const armorType=choice(design.armorType??"plastic",Object.keys(ARMOR),"armor type");
+  const facings=Object.fromEntries(FACINGS.map(facing=>[facing,{plastic:armorFacingPoints(bedBoxArmor,null,facing,"plastic"),metal:armorFacingPoints(bedBoxArmor,null,facing,"metal")}]));
+  return {recorded:true,origin:legacy?"legacy-current":"first-build",body,armorType,metalFinish:sectionMetalFinish(design,"body"),facings};
+}
+
+export function bedBoxArmorPurchaseQuote({design,facing,layer="plastic",points,currentArmor=0,originalBedBoxArmor=null}) {
+  const body=choice(design?.body,Object.keys(BODIES),"body");
+  if(!isTruckCab(body)||design?.bed!=="open"||!design?.bedBox)throw new Error("An armored box requires a ten-wheel truck with an open bed and armored box.");
+  choice(facing,FACINGS,"armor facing");
+  choice(layer,["plastic","metal"],"armor layer");
+  const armorType=layer==="metal"?"metal":choice(design.armorType??"plastic",Object.keys(ARMOR),"armor type");
+  finite(points,"Armor modification points",{min:1,integer:true});
+  finite(currentArmor,"Current facing armor",{min:0,integer:true});
+  const {cost:armorCost,weight:armorWeight}=truckArmorRate(body,facing,"bedBox");
+  const [costFactor,weightFactor]=layer==="metal"?metalFactors(design.metalFinish):ARMOR[armorType];
+  const unitCost=armorCost*costFactor,unitWeight=armorWeight*weightFactor;
+  const plan=activePlan(originalBedBoxArmor);
+  const finish=metalFinish(design.metalFinish);
+  const original=plan&&plan.body===body&&(layer==="metal"?(plan.metalFinish||finish)===finish:plan.armorType===armorType);
+  const originalPoints=original?(plan.facings?.[facing]?.[layer]??0):0;
+  const originalSlotPoints=Math.min(points,Math.max(0,originalPoints-currentArmor));
+  const retrofitPoints=points-originalSlotPoints;
+  const base=roundCurrency(points*unitCost);
+  const surcharge=roundCurrency(retrofitPoints*unitCost*0.1);
+  const {difficulty,batchSize}=installationProcedure({category:"armor"});
+  return {
+    category:"armor",
+    section:"bedBox",
+    body,
     facing,
     layer,
     armorType,
@@ -543,24 +600,26 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     weight=roundCurrency(guard.weight);
   } else if(kind==="plant") {
     const named=data.plant||data.gas?.engine||design.plant;
+    const oversized=isOversizedBody(body);
     if(isGasEngine(named)) {
       // A combustion engine fits any vehicle whose design passes with it (Compendium 1990 p. 52; issue #28): a
-      // truck engine in a bus, a car engine in anything else (p. 61).
-      if(isBusBody(body)!==isTruckEngine(named))throw new Error(isBusBody(body)?BUS_NEEDS_TRUCK_PLANT:TRUCK_ENGINE_NEEDS_BUS);
+      // truck engine in a bus or ten-wheel truck, a car engine in anything else (p. 61).
+      if(oversized!==isTruckEngine(named))throw new Error(oversized?(isBusBody(body)?BUS_NEEDS_TRUCK_PLANT:TRUCK_NEEDS_TRUCK_PLANT):TRUCK_ENGINE_NEEDS_BUS);
       const engine=gasEngine(named,engineModsOf(data,design));
       if(engine.errors.length)throw new Error(engine.errors.join(" "));
       base=roundCurrency(engine.cost);
       weight=roundCurrency(engine.weight);
     } else {
-      // A bus takes a truck plant, which has no plant options (Compendium 1990 p. 61).
-      const bus=isBusBody(body),plantKey=choice(named,Object.keys(bus?TRUCK_PLANTS:PLANTS),bus?"truck plant":"power plant");
-      if(!bus&&small!==plantKey.startsWith("cycle"))throw new Error("The power plant does not match the vehicle family.");
-      const [plantCost,plantWeight]=(bus?TRUCK_PLANTS:PLANTS)[plantKey];
+      // A bus or ten-wheel truck takes a truck plant, which has no plant options (Compendium 1990 p. 61).
+      const plantKey=choice(named,Object.keys(oversized?TRUCK_PLANTS:PLANTS),oversized?"truck plant":"power plant");
+      if(!oversized&&small!==plantKey.startsWith("cycle"))throw new Error("The power plant does not match the vehicle family.");
+      const [plantCost,plantWeight]=(oversized?TRUCK_PLANTS:PLANTS)[plantKey];
+      const boosters=oversized?{}:design;
       // A vehicle built with platinum catalysts, superconductors or extra power cells has them on its replacement plant too (Compendium 1990 p. 51).
       // High-output cells (2036 Catalog p. 22) come with the replacement plant of a cycle or trike built with them.
       const highOutput=highOutputPlant(plantCost,{highOutputCells:small&&design?.highOutputCells});
-      base=roundCurrency(boostedPlantCost(plantCost,design)+highOutput.cost);
-      weight=roundCurrency(cellsPlant({weight:plantWeight,spaces:0,dp:0},design).weight+highOutput.weight);
+      base=roundCurrency(boostedPlantCost(plantCost,boosters)+highOutput.cost);
+      weight=roundCurrency(cellsPlant({weight:plantWeight,spaces:0,dp:0},boosters).weight+highOutput.weight);
     }
   } else if(kind==="fuelTank") {
     // Priced empty from its type and size; its item carries no price of its own (Compendium 1990 p. 52).
@@ -668,10 +727,11 @@ export function createPaidModificationStock(quote,item=null) {
   if(!quote||typeof quote!=="object")throw new Error("Provide a valid modification quote.");
   if(quote.category==="armor") {
     const stockBody=quote.body===undefined?undefined:choice(quote.body,Object.keys(BODIES),"body");
-    const sidecar=choice(quote.section??"body",["body","sidecar"],"armor section")==="sidecar";
-    choice(quote.facing,sidecar?FACINGS:bodyFacings(stockBody),"armor facing");
+    const section=choice(quote.section??"body",["body","sidecar","bedBox"],"armor section");
+    const sidecar=section==="sidecar",bedBox=section==="bedBox";
+    choice(quote.facing,section==="body"?bodyFacings(stockBody):FACINGS,"armor facing");
     const stockFrame=sidecar?choice(quote.frame,Object.keys(SIDECAR_FRAMES),"sidecar frame"):null;
-    if(!sidecar&&stockBody?.startsWith("cycle")&&!["front","rear"].includes(quote.facing))throw new Error("Cycles use front and rear armor facings only.");
+    if(section==="body"&&stockBody?.startsWith("cycle")&&!["front","rear"].includes(quote.facing))throw new Error("Cycles use front and rear armor facings only.");
     choice(quote.layer,["plastic","metal"],"armor layer");
     const stockArmorType=quote.layer==="metal"
       ?(quote.armorType===undefined?"metal":choice(quote.armorType,["metal"],"armor type"))
@@ -683,7 +743,7 @@ export function createPaidModificationStock(quote,item=null) {
       category:"armor",
       paid:true,
       ...(stockBody?{body:stockBody}:{}),
-      ...(sidecar?{section:"sidecar",frame:stockFrame}:{}),
+      ...(sidecar?{section:"sidecar",frame:stockFrame}:bedBox?{section:"bedBox"}:{}),
       facing:quote.facing,
       layer:quote.layer,
       armorType:stockArmorType,
@@ -719,7 +779,8 @@ export function resolvePaidModificationInstall({stock,skill=-1,tools="basic",wou
   if(!stock?.paid)throw new Error("Provide a paid modification stock entry.");
   if(stock.category==="armor") {
     if(stock.body!==undefined)choice(stock.body,Object.keys(BODIES),"body");
-    choice(stock.facing,(stock.section??"body")==="sidecar"?FACINGS:bodyFacings(stock.body),"armor facing");
+    const section=choice(stock.section??"body",["body","sidecar","bedBox"],"armor section");
+    choice(stock.facing,section==="body"?bodyFacings(stock.body):FACINGS,"armor facing");
     choice(stock.layer,["plastic","metal"],"armor layer");
     const stockArmorType=stock.layer==="metal"
       ?(stock.armorType===undefined?"metal":choice(stock.armorType,["metal"],"armor type"))
@@ -727,9 +788,12 @@ export function resolvePaidModificationInstall({stock,skill=-1,tools="basic",wou
     if(design) {
       const body=choice(design.body,Object.keys(BODIES),"body");
       if(stock.body&&body!==stock.body)throw new Error("Armor stock does not match the vehicle body.");
-      if(stock.section==="sidecar") {
+      if(section==="sidecar") {
         if(!design.sidecar||design.sidecar!==stock.frame)throw new Error("Sidecar armor stock does not match the vehicle's sidecar.");
         if(stock.layer==="plastic"&&stockArmorType!==(design.sidecarArmorType??"plastic"))throw new Error("Plastic sidecar armor additions must match the sidecar's armor material.");
+      } else if(section==="bedBox") {
+        if(!isTruckCab(body)||design.bed!=="open"||!design.bedBox)throw new Error("Armored box armor stock requires a ten-wheel truck with an open bed and armored box.");
+        if(stock.layer==="plastic"&&stockArmorType!==(design.armorType??"plastic"))throw new Error("Plastic armor additions must match the vehicle's installed armor material.");
       } else {
         if(body.startsWith("cycle")&&!["front","rear"].includes(stock.facing))throw new Error("Cycles use front and rear armor facings only.");
         if(stock.layer==="plastic"&&stockArmorType!==(design.armorType??"plastic"))throw new Error("Plastic armor additions must match the vehicle's installed armor material.");

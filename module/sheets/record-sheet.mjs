@@ -163,7 +163,7 @@ import {boxPanel,takeRows,vehiclesAboard} from "../rules/grenade-box.mjs";
 import {rackPanel} from "../rules/cargo-racks.mjs";
 import {stationPanel} from "../rules/earth-station.mjs";
 import {solarPanelView} from "../rules/solar-panel.mjs";
-import {ammoBoxView} from "../rules/ammo-box.mjs";
+import {ammoBoxView,magazineBoxTakeRows} from "../rules/ammo-box.mjs";
 import {flareCoordinate} from "../rules/flares.mjs";
 import {CARRIER_SOURCE,carrierPanel,fittedCarrier} from "../rules/car-top-carrier.mjs";
 import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
@@ -598,6 +598,7 @@ function recordSheet(Base) {
         podWeapon: function(event,target) {return this._orderFitting("podWeapon",{itemId:target.dataset.itemId,side:target.dataset.side??""});},
         addGrenadeBox: function(event,target) {return this._command("addGrenadeBox",{paid:target.dataset.paid==="true",rounds:String(this._input("grenadeBoxRounds")).split(",").filter(entry=>entry.trim())});},
         takeGrenadeFromBox: function(event,target) {return this._command("takeGrenadeFromBox",{vehicleUuid:target.dataset.vehicleUuid,itemId:target.dataset.itemId,round:target.dataset.round});},
+        takeMagazineFromBox: function(event,target) {return this._command("takeMagazineFromBox",{vehicleUuid:target.dataset.vehicleUuid,itemId:target.dataset.itemId,profile:target.dataset.profile,clipType:target.dataset.clipType});},
         loadRack: function(event,target) {return this._command("loadRack",{itemId:target.dataset.itemId,to:target.dataset.to});},
         configureCarrier: function(event,target) {const panel=target.closest("section");if(target.dataset.remove)return this._orderFitting("configureCarrier",{size:0});return this._orderFitting("configureCarrier",{size:Number(panel.querySelector("[data-carrier-size]").value),armor:Object.fromEntries([...panel.querySelectorAll("[data-carrier-armor]")].map(input=>[input.dataset.carrierArmor,Number(input.value)]))});},
         configureWheelHub: function(event,target) {return this._orderFitting("configureWheelHub",{corner:target.dataset.corner,points:Number(target.closest("li").querySelector('[data-hub-points]')?.value),decoy:target.closest("li").querySelector('[data-hub-decoy]')?.checked===true});},
@@ -611,6 +612,7 @@ function recordSheet(Base) {
         operateSearchlight: function(event,target) {return this._command("operateSearchlight",{itemId:target.dataset.itemId,mode:target.dataset.mode,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,modifier:this._input("modifier",true)});},
         deployPanels: function(event,target) {return this._command("deployPanels",{person:this._input("firer"),out:target.dataset.out==="true"});},
         fillAmmoBox: function() {return this._command("service",{operation:"fillAmmoBox",target:this._input("ammoBox"),weapon:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),count:this._input("ammoBoxCount",true)});},
+        fillAmmoBoxMagazines: function() {return this._command("service",{operation:"fillAmmoBoxMagazines",target:this._input("ammoBoxMagBox"),profile:this._input("ammoBoxMagProfile"),clipType:this._input("ammoBoxMagType"),count:this._input("ammoBoxMagCount",true)});},
         reloadFromBox: function() {return this._command("service",{operation:"reloadFromBox",box:this._input("ammoBox"),target:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         solarCharge: function() {return this._command("service",{operation:"solarCharge",hours:this._input("solarHours",true),sky:this._input("solarSky")});},
         deployStation: function(event,target) {return this._command("deployStation",{itemId:target.dataset.itemId,person:this._input("firer"),setUp:target.dataset.setUp==="true"});},
@@ -2045,9 +2047,10 @@ function recordSheet(Base) {
         // A cargo box of grenades (Classic p. 34): the vehicle's boxes, and what someone aboard can take out.
         grenadeBoxes:vehicle&&inspector?boxPanel(document.items.contents):null,
         boxGrenades:document.type==="driver"?takeRows(vehiclesAboard(document,state,[...(game.actors??[])])):[],
+        boxMagazines:document.type==="driver"?magazineBoxTakeRows(vehiclesAboard(document,state,[...(game.actors??[])])):[],
         cargoRack:vehicle&&inspector?rackPanel(document.items.contents):null,
         satelliteStation:vehicle&&inspector?stationPanel(document.items.contents,encounter()):null,
-        ammoBoxes:vehicle&&inspector?ammoBoxView(document.items.contents):null,
+        ammoBoxes:vehicle&&inspector?ammoBoxView(document.items.contents,{publications:worldPublications()}):null,
         solarPanels:vehicle&&inspector?solarChargeView(solarPanelView(document.items.contents,encounter()),document.system.power):null,
         // The carrier's panel: on a vehicle that has one, or on a car in a world that allows its book.
         carTopCarrier:vehicle&&inspector?(panel=>panel.fitted||panel.carried.length||(panel.max&&worldPublications().has(CARRIER_SOURCE.publication))?{...panel,editable:mayAddEquipment(document,game.user)||!refitRefusal(document,game.user)}:null)(carrierPanel(document.items.contents,{body:document.system.design.body,spaces:BODIES[document.system.design.body]?.[3]??0})):null,
@@ -2120,7 +2123,7 @@ function recordSheet(Base) {
         insideGrenades,liveGrenades,hasGrenades:document.type==="driver"&&(insideGrenades.length>0||liveGrenades.length>0||document.items.some(item=>["personalGrenade","personalGrenadeLauncher"].includes(item.system.kind)||tripodLauncherItem(item))),
         grenadePending:(state.grenades??[]).filter(grenade=>grenade.actor===document.uuid).map(grenade=>{if(grenade.heldBy===document.uuid)return `${grenade.type}: in hand; goes off at the end of this phase`;const lands=grenade.fuse==="timer"?Math.min(grenade.landsAt,grenade.detonatesAt):grenade.landsAt;return `${grenade.type}: ${grenade.status}; lands turn ${Math.floor(lands/5)+1}, phase ${lands%5+1}; ${grenade.fuse==="impact"?"impact fuse":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`;}).join("; "),
         hasPortableExtinguisher:document.type==="driver"&&document.items.some(item=>item.system.kind==="personalExtinguisher"),
-        personalPending:document.system.personalOperation?.encounter?`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of ${document.system.personalOperation.kind==="portableKit"?(document.items.get(document.system.personalOperation.item)?.system.kind==="personalFieldRadio"?"changing the field radio":"changing the medical kit"):document.system.personalOperation.kind==="backpackStorage"?"backpack access":document.system.personalOperation.kind==="grenadeSetting"?"setting a grenade timer":document.system.personalOperation.kind==="grenadeBox"?"taking a grenade from cargo":"reloading"} remain; ${document.system.personalOperation.kind==="grenadeSetting"&&document.system.onFoot===false?"driving stays available, other actions are unavailable":"other actions are unavailable"}.`:null,
+        personalPending:document.system.personalOperation?.encounter?`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of ${document.system.personalOperation.kind==="portableKit"?(document.items.get(document.system.personalOperation.item)?.system.kind==="personalFieldRadio"?"changing the field radio":"changing the medical kit"):document.system.personalOperation.kind==="backpackStorage"?"backpack access":document.system.personalOperation.kind==="grenadeSetting"?"setting a grenade timer":document.system.personalOperation.kind==="grenadeBox"?"taking a grenade from cargo":document.system.personalOperation.kind==="ammoBoxMagazine"?"taking a magazine from cargo":"reloading"} remain; ${document.system.personalOperation.kind==="grenadeSetting"&&document.system.onFoot===false?"driving stays available, other actions are unavailable":"other actions are unavailable"}.`:null,
         personalEffectRows:document.type==="driver"?Object.entries(effectDurations(document.system.personalEffects)).filter(([,phases])=>phases>0).map(([key,phases])=>({label:({unconscious:"Unconsciousness",stunned:"Vehicle / weapon controls disabled",blind:"Blindness",gasSevere:"Severe irritant exposure",gasMild:"Mild irritant exposure"})[key],seconds:phases/5})):[],
         personalImpairment:document.type==="driver"?personalImpairment(document.system):null,
         medicalStatus:document.type==="driver"?medicalStatus(document.system.health.value,document.system.medical):null,

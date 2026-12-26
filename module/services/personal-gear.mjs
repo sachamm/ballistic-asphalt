@@ -5,6 +5,8 @@ import {finishGrenadeSetting} from "./grenades.mjs";
 import {finishPersonalStorage} from "./personal-storage.mjs";
 import {finishGrenadeBox} from "./grenade-box.mjs";
 import {GRENADE_BOX_KIND} from "../rules/grenade-box.mjs";
+import {finishAmmoBoxMagazine} from "./ammo-box.mjs";
+import {AMMO_BOX_MAGAZINE_KIND} from "../rules/ammo-box.mjs";
 import {portableKitChange,fieldRadioItem} from "../rules/personal-gear.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
@@ -41,6 +43,7 @@ export async function finishPersonalGear(actor,operation,state,{tokenPose,refres
   if(operation.kind==="grenadeSetting")return finishGrenadeSetting(actor,operation,state);
   if(operation.kind==="backpackStorage")return finishPersonalStorage(actor,operation,state,{tokenPose});
   if(operation.kind===GRENADE_BOX_KIND)return finishGrenadeBox(actor,operation,state,{refresh:refreshVehicle});
+  if(operation.kind===AMMO_BOX_MAGAZINE_KIND)return finishAmmoBoxMagazine(actor,operation,state,{refresh:refreshVehicle});
   let report,changed=null;
   try {
     if(operation.kind!=="portableKit")throw new Error("it is not a known action");

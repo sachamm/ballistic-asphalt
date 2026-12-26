@@ -34,15 +34,16 @@ import {DUELTRACK,tankRepairCost} from "../rules/engine-repair.mjs";
 import {funnyCarRepairBonus} from "../rules/drag-racing.mjs";
 import {repairEngineFault} from "./engine-repair.mjs";
 import {worldPublications} from "./publications.mjs";
-import {fillAmmoBox,reloadFromBox} from "./ammo-box.mjs";
+import {fillAmmoBox,fillAmmoBoxMagazines,reloadFromBox} from "./ammo-box.mjs";
 
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   // Players run refit on their own cars (Sacha, 2026-12-24); the active GM's client checks, rolls and writes.
   assertRefitRequester(actor,user);
   if(state.active)throw new Error("Resolve service work between encounters.");
   if(POWER_OPERATIONS.includes(payload.operation))return powerService(actor,payload,roll);
-  // Rounds are bought into a bulk ammunition box without a mechanic (Compendium 1990 p. 88).
+  // Rounds and hand-weapon magazines are bought into a bulk ammunition box without a mechanic (Compendium 1990 p. 88).
   if(payload.operation==="fillAmmoBox")return fillAmmoBox(actor,payload,{designFor,recalculate});
+  if(payload.operation==="fillAmmoBoxMagazines")return fillAmmoBoxMagazines(actor,payload,{designFor,recalculate});
   const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor","repairFault","setFuseArming","reloadFromBox","replaceAllArmor"],"service operation");
   if(action==="transferStock")return transferInventory(actor,payload,user);
   // A shop replaces the whole armor for its first price and a tenth (Classic p. 52): no mechanic, no roll.

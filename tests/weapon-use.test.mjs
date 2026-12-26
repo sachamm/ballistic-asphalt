@@ -49,8 +49,8 @@ NOT_WEAPON_USE.add("purchaseSuspension");
 NOT_WEAPON_USE.add("removeSidecar");
 // A mechanic changes a fused mine layer's arming time between fights (#27).
 NOT_WEAPON_USE.add("setFuseArming");
-// A mechanic reloads a weapon from a bulk ammunition box between fights (#27).
-NOT_WEAPON_USE.add("reloadFromBox");
+// A mechanic reloads a weapon from a bulk ammunition box between fights, or a person aboard takes a hand-weapon magazine out (#27).
+NOT_WEAPON_USE.add("reloadFromBox");NOT_WEAPON_USE.add("takeMagazineFromBox");
 // The GM takes armor points off into the parts inventory (#23).
 NOT_WEAPON_USE.add("removeArmor");
 // A shop's whole-armor replacement (Classic p. 52, #575).
@@ -73,6 +73,8 @@ for(const name of ["fallStart","fallImpact"])NOT_WEAPON_USE.add(name);
 for(const name of ["acknowledgeReconciliation","discardPendingHit"])NOT_WEAPON_USE.add(name);
 // Loading a stock design preset in the vehicle designer between encounters (#533).
 NOT_WEAPON_USE.add("stockDesign");
+// Optional Road Atlas GM scenario tools (#311).
+for(const name of ["atlasRoadSection","reinforcementClock","bystanderDriver","eventScoreboard"])NOT_WEAPON_USE.add(name);
 // Operating a ten-wheel truck's tipping bed controls (#28).
 NOT_WEAPON_USE.add("tipBed");
 
