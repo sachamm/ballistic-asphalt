@@ -1,5 +1,9 @@
 # Rule sources and provenance
 
+Equipment names follow [the naming rule](licensing.md#names-shown-to-players). Sections written before 2026-12-26
+use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
+`module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
+
 ## Weapons that make a burning vehicle explode
 
 Classic (2014) p. 30 names them: any flamethrower, flaming oil jet, rocket or missile weapon, or anti-tank gun. The
@@ -10063,6 +10067,43 @@ Sacha's rulings of December 25, 2026:
 - **A minibus may carry two turrets**, like the larger buses.
 - **Weapon pods on a bus:** pp. 82-83 are to be read again before pods are built for a bus (see reading 143).
 
+## A bus's second turret, December 25, 2026 (Compendium, second edition, 1990, pp. 64 and 82; issue #28)
+
+**Source.** Page 64 lets a bus carry two turrets with one set higher than the other; page 82 gives the turret
+sizes a bus takes. Sacha asked on December 25, 2026 for the second turret and a restricted arc for each. This
+section covers the second mount. The arcs and the choice of the higher turret follow in their own change.
+
+**Built.**
+- Every bus, the minibus included, takes up to two turrets: one toward the front of its top and one toward the
+  back. Each is checked on its own against the body's turret size and holds its own weapons.
+- A weapon is mounted in the front turret or the back turret, and fires only while its own turret works and, for a
+  concealed turret, is raised. A lowered concealed turret hides only its own weapons.
+- An aimed shot at a turret names the front or the back one. The sheet's aim lists offer "Back turret (bus)".
+- Fire through the top of a bus reaches turret weapons as below.
+
+**Readings (unconfirmed).**
+163. Front and back. The page says only that there are two and one is higher. We place one toward the front of the
+     top and one toward the back, since two turrets on one spot could not both turn.
+164. On a 30-foot or 40-foot bus the front turret sits on the front half of the top and the back turret on the back
+     half. Fire through one half of the top reaches the weapons of the turret on that half only, and a shot aimed
+     at the back turret must pass the back half's armor. With one turret, either half reaches it, as before.
+165. A minibus has one top. Fire through it reaches the weapons of both turrets as one group, picked from like the
+     weapons on any struck side.
+166. A shot aimed at "a turret" with neither named goes to the front one if it can be seen, else the back one.
+167. Only one of the two can be a turret that carries its gunner. The record keeps one such seat; page 82 does not
+     speak to two.
+168. A second turret costs, weighs and takes space exactly as a first one does; the page gives no surcharge.
+
+**Saved worlds.** Nothing is migrated. A turret item is the back one only when its mount field reads
+`turretBack`; every turret saved before this reads otherwise and stays the front turret, and weapons mounted on
+`turret` stay in it. A vehicle that is not a bus is refused a back turret at its next build check.
+
+**How to set it up.** On the turret's item, the "Weapon facing / turret" field takes `turretBack`. Weapons bought
+for the bus can be bought for "Back turret".
+
+**Not built here.** The restricted arcs and the higher turret (next change). Buses are still not offered in the
+designer.
+
 ## Race laps over a start/finish line, December 25, 2026 (Issue #28)
 
 **Source.** Sacha's ruling of December 25, 2026: find a simple way to automate race starts and laps. Dueltrack
@@ -12801,7 +12842,7 @@ Read from the page image. A plate of spikes carried under a vehicle and dropped 
 | Key | Our name | Price | Weight | Spaces | DP | Page |
 | --- | --- | --- | --- | --- | --- | --- |
 | `spikePlate` | Underbody spike plate | $200 | 50 lb | 1 | 4 | 80 |
-| `fakeSpikePlate` | Dummy underbody spike plate | $50 | 10 lb | 1 | 1 | 80 |
+| `fakeSpikePlate` | Fake underbody spike plate | $50 | 10 lb | 1 | 1 | 80 |
 
 - **Dropping it** is a firing action. The plate is a half-inch square counter centred under the vehicle that drops
   it (`aimDrop` in `module/services/gameplay.mjs`). That vehicle is not harmed by it as it drives off.
@@ -12946,39 +12987,39 @@ Rules: `module/rules/grenades.mjs`. Tests: `tests/ground-scatter.test.mjs`.
 Page 52 likens a sidecar to a small car without a top, and its next sentence gives it armor in all six of the normal
 places. **Sacha's ruling, December 25, 2026:** six places, top included, as built. No code change.
 
-## A bus's second turret, December 25, 2026 (Compendium, second edition, 1990, pp. 64 and 82; issue #28)
+## Light-reactive tinted windows (Compendium, second edition, 1990, p. 92; issue #27)
 
-**Source.** Page 64 lets a bus carry two turrets with one set higher than the other; page 82 gives the turret
-sizes a bus takes. Sacha asked on December 25, 2026 for the second turret and a restricted arc for each. This
-section covers the second mount. The arcs and the choice of the higher turret follow in their own change.
+Read from the page image. Hidden in a world until its GM allows the publication. Name ours.
 
-**Built.**
-- Every bus, the minibus included, takes up to two turrets: one toward the front of its top and one toward the
-  back. Each is checked on its own against the body's turret size and holds its own weapons.
-- A weapon is mounted in the front turret or the back turret, and fires only while its own turret works and, for a
-  concealed turret, is raised. A lowered concealed turret hides only its own weapons.
-- An aimed shot at a turret names the front or the back one. The sheet's aim lists offer "Back turret (bus)".
-- Fire through the top of a bus reaches turret weapons as below.
+| Key | Our name | Price | Weight | Space | Page |
+| --- | --- | --- | --- | --- | --- |
+| `tintedWindows` | Light-reactive tinted windows | $500 | none | none | 92 |
 
-**Readings (unconfirmed).**
-163. Front and back. The page says only that there are two and one is higher. We place one toward the front of the
-     top and one toward the back, since two turrets on one spot could not both turn.
-164. On a 30-foot or 40-foot bus the front turret sits on the front half of the top and the back turret on the back
-     half. Fire through one half of the top reaches the weapons of the turret on that half only, and a shot aimed
-     at the back turret must pass the back half's armor. With one turret, either half reaches it, as before.
-165. A minibus has one top. Fire through it reaches the weapons of both turrets as one group, picked from like the
-     weapons on any struck side.
-166. A shot aimed at "a turret" with neither named goes to the front one if it can be seen, else the back one.
-167. Only one of the two can be a turret that carries its gunner. The record keeps one such seat; page 82 does not
-     speak to two.
-168. A second turret costs, weighs and takes space exactly as a first one does; the page gives no surcharge.
+**The rule.** A searchlight has its full effect on the vehicle in the first turn its light falls there. From the
+next turn the windows are dark and the occupants ignore the light: they are not blinded, so their fire does not
+take the blinded penalty and the driver's maneuvers are not harder. The windows stay dark until five turns after
+the last light. While they are dark, the occupants' own penalty for firing at night is 1 worse
+(`windowsPolarized`, `searchlightVisibility` in `module/rules/searchlights.mjs`; `tintPolarized`,
+`searchlightConditions`, `crewBlinded` in `module/services/searchlights.mjs`).
 
-**Saved worlds.** Nothing is migrated. A turret item is the back one only when its mount field reads
-`turretBack`; every turret saved before this reads otherwise and stays the front turret, and weapons mounted on
-`turret` stay in it. A vehicle that is not a bus is refused a back turret at its next build check.
+**How it is stored.** Nothing new is written to the vehicle with the windows. A light already saves one record
+each turn it is used. That record now also lists the runs of light that still count, one for each target: the turn
+the run began and the last turn a light reached the target (`runs`; `runsToRecord`). A light that misses, or turns
+to another target, carries the earlier runs on in its new record, so none is lost. The windows' state is read from
+the lights' last records (`lightRuns`, `lightExposure`). The list joins the record's digest only when present, so
+records saved before it stay valid; such a record tells of its own target only.
 
-**How to set it up.** On the turret's item, the "Weapon facing / turret" field takes `turretBack`. Weapons bought
-for the bus can be bought for "Back turret".
+**Readings, for Sacha to confirm.**
+1. Any light that reaches the vehicle darkens the windows, a tracking light as much as a blinding one. The page
+   says "exposure" without naming the blinding use.
+2. A vehicle lit by a searchlight is still lit for those shooting at it: the windows help only the occupants.
+3. The extra 1 at night applies only where the occupants' shot has a night penalty left. A target that is itself
+   lit by a searchlight or an illumination shell draws none, so there is nothing to make worse. Automatic fire is
+   not the crew's and is exempt, as it is from blinding.
+4. The five turns are counted from the last turn a light reached the vehicle, so the windows are dark through the
+   fifth turn after it and clear in the sixth. Light within those turns continues the run and never blinds.
+5. Any vehicle may have them, cycles included; the page names no body. They have 1 DP, as other gear with none
+   printed, and do nothing packed as cargo or fitted to a sidecar.
+6. They protect the occupants from searchlights only. Flash grenades and other blinding are unchanged.
 
-**Not built here.** The restricted arcs and the higher turret (next change). Buses are still not offered in the
-designer.
+Tests: `tests/tinted-windows.test.mjs`.

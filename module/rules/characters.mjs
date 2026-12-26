@@ -2,7 +2,7 @@
 import {choice,finite} from "./validation.mjs";
 import {requireAllowedSource} from "./publications.mjs";
 
-const CLASSIC_SKILLS={driving:"Driving",gunnery:"Gunnery",cyclist:"Cycle handling",handgunner:"Personal weapons",mechanic:"Mechanic",running:"Running",climbing:"Climbing",areaKnowledge:"Local knowledge",computerTech:"Computer systems",fastTalk:"Persuasion",luck:"Luck",martialArts:"Martial arts",paramedic:"Paramedic",security:"Security",streetwise:"Street contacts"};
+const CLASSIC_SKILLS={driving:"Driving",gunnery:"Gunnery",cyclist:"Cyclist",handgunner:"Personal weapons",mechanic:"Mechanic",running:"Running",climbing:"Climbing",areaKnowledge:"Area knowledge",computerTech:"Computer tech",fastTalk:"Fast-talk",luck:"Luck",martialArts:"Martial arts",paramedic:"Paramedic",security:"Security",streetwise:"Streetwise"};
 // Compendium, second edition (1990), pp. 40-42: skills whose use is the
 // referee's to judge. Each is learned, improved and rolled like any other
 // skill and has no numbers of its own. `requires` names a skill the character

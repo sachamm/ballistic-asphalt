@@ -451,7 +451,7 @@ const LINE_WET=[cellAt(0.125,0.125),cellAt(0.125,0.375),cellAt(-0.125,0.125),cel
 const LINE_DRY=[cellAt(0.125,-0.125),cellAt(-0.125,-0.125)];
 
 test("burning oil on a partly wet field clouds a line only over its dry cells, and its smoke covers the whole field",async()=>{
-  assert.match(await laserAcross({kind:"burningOil",dry:LINE_WET}),/A, Infrared three-die beam → B: .*"visibility":0,.*damage queued/,"no cloud crossed");
+  assert.match(await laserAcross({kind:"burningOil",dry:LINE_WET}),/A, Infrared laser → B: .*"visibility":0,.*damage queued/,"no cloud crossed");
   resetGameplay();
   // Only a cloud over every line to the target stops the beam: it may be aimed at any part of the car (Classic p. 25).
   assert.match(await laserAcross({kind:"burningOil",dry:LINE_DRY}),/damage queued/);
@@ -461,7 +461,7 @@ test("burning oil on a partly wet field clouds a line only over its dry cells, a
   resetGameplay();
   await assert.rejects(laserAcross({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:0,expiresPhase:300,dry:LINE_WET}),/blocks this beam weapon/);
   resetGameplay();
-  assert.match(await laserAcross({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:1,expiresPhase:300,dry:LINE_WET}),/A, Infrared three-die beam → B: .*"visibility":0,.*damage queued/,"no cloud crossed");
+  assert.match(await laserAcross({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:1,expiresPhase:300,dry:LINE_WET}),/A, Infrared laser → B: .*"visibility":0,.*damage queued/,"no cloud crossed");
 });
 
 test("smoke whose every cell touches water still reads as in water; only mines and spikes take the stricter test",async()=>{

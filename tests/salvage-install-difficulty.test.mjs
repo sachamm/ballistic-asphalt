@@ -58,7 +58,7 @@ test("a computer installs at Medium; a failed roll keeps the paid part, and inst
 test("a smart link is bought at Easy; a failed roll keeps the paid link and a later roll installs it unconfigured",async()=>{
   const {p,a}=await shop(0,600);
   const report=await command("purchaseAccessory",a,{preset:"smartLink",person:p.id,tools:"basic"});
-  assert.match(report,/Purchased Coordinated trigger link: \$550, including \$50 retrofit surcharge/);
+  assert.match(report,/Purchased Smart link: \$550, including \$50 retrofit surcharge/);
   // Mechanic 0 with basic tools needs 9 for Easy; the fixture rolls 6.
   assert.equal(lastInstall(a).threshold,9);assert.equal(lastInstall(a).success,false);
   assert.equal(fundsBalance(a.system.service),50);assert.equal(a.system.service.salvaged.length,1);
