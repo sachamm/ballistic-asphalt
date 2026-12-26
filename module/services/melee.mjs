@@ -83,11 +83,11 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   if(tire!==undefined&&(target.actor.system.tires[tire].missing||target.actor.system.tires[tire].value<=0))throw new Error("That tire is already gone.");
   if(mountedCharge) {
     if(inArc(first,second,"rear"))throw new Error("A mounted pike charge cannot strike a target behind the vehicle.");
-    const role=carrier.system.crew.find(m=>m.actorId===actor.id)?.role??"sidecarPassenger";
-    const cycleDriver=vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver";
+    const onCycle=vehicleFamily(carrier.system.design.body)==="cycle";
+    const sidecarRider=onCycle&&carrier.system.sidecar?.attached&&carrier.system.sidecar?.passengerId===actor.id;
     const roof=handOpening(carrier,actor,state);
-    if(cycleDriver) {
-      if(windShellClosed(carrier.system.design))throw new Error("Open or jettison the cycle's wind shell before making a mounted pike charge.");
+    if(onCycle) {
+      if(!sidecarRider&&windShellClosed(carrier.system.design))throw new Error("Open or jettison the cycle's wind shell before making a mounted pike charge.");
     } else if(roof) {
       if(roof==="driver"&&inArc(first,second,"front"))throw new Error("The driver cannot charge forward through a lowered convertible top.");
     } else {

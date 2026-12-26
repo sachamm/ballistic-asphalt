@@ -174,17 +174,22 @@ test("pike: 2-square reach, set vs charge, mounted charge (exposure, GM override
   await command("next"); assert.equal(bk.system.bodyArmor.value, 8);
 
   await command("end"); const ln = await give(bk, "pike"); d.system.bodyArmor = {value: 30, max: 30}; cy.system.speed = 50;
+  const pax = funded("CyclePax", [{key: "handgunner", level: 2}]);
+  game.actors.push(pax); const paxPike = await give(pax, "pike");
+  cy.system.crew = [{actorId: bk.id, role: "driver"}, {actorId: pax.id, role: "passenger"}]; seat(pax, cy);
   await fight([d], [cy]); const s = encounter();
   await assert.rejects(execute({action: "meleeAttack", actorUuid: bk.uuid, payload: {phase: `${s.id}:${s.turn}:${s.phase}`, itemId: ln.id, targetUuid: dt.uuid, mode: "blade", pikeMode: "charge", collisionSpeed: 75}}, {id: "owner", isGM: false}), /Only the GM/);
   cy.system.design.windShell = true; cy.system.doors = {shell: false};
   await assert.rejects(command("meleeAttack", bk, {itemId: ln.id, targetUuid: dt.uuid, mode: "blade", pikeMode: "charge"}), /wind shell/);
+  await assert.rejects(command("meleeAttack", pax, {itemId: paxPike.id, targetUuid: dt.uuid, mode: "blade", pikeMode: "charge"}), /wind shell/);
   cy.system.design.windShell = false; ct.rotation = 90;
   await assert.rejects(command("meleeAttack", bk, {itemId: ln.id, targetUuid: dt.uuid, mode: "blade", pikeMode: "charge"}), /behind the vehicle/);
   ct.rotation = 0; rolls({"2d6": 11});
+  assert.match(await command("meleeAttack", pax, {itemId: paxPike.id, targetUuid: dt.uuid, mode: "blade", pikeMode: "charge"}), /mounted pike charge at 50 mph.*vs 8; hit/);
   assert.match(await command("meleeAttack", bk, {itemId: ln.id, targetUuid: dt.uuid, mode: "blade", pikeMode: "charge"}), /mounted pike charge at 50 mph.*vs 8; hit/);
   assert.equal(ln.system.durability.value, 1);
   for (let i = 0; i < 5; i++) { await command("next"); if (i < 4) await command("skipMovement", cy); }
-  assert.equal(d.system.bodyArmor.value, 19);
+  assert.equal(d.system.bodyArmor.value, 8);
   cy.system.speed = 75; await command("skipMovement", cy); rolls({"2d6": 12, "3d6": 15});
   assert.match(await command("meleeAttack", bk, {itemId: ln.id, targetUuid: dt.uuid, mode: "blade", pikeMode: "charge"}), /mounted pike charge at 75 mph.*15 damage queued.*Pike broke at 75 mph collision speed/);
   assert.equal(ln.system.durability.value, 0);
