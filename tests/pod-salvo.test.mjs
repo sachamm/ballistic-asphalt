@@ -48,6 +48,13 @@ test("ordered groups spend one feed once and queue each rocket against its own t
   assert.equal(saved.pending.length,6);
 });
 
+test("both vehicles are recorded as attacked even if the entire salvo misses",async()=>{
+  const {a,b,c,fire}=await range();
+  await fire({modifier:-10});
+  assert.equal(saved.pending.length,0);
+  assert.deepEqual(saved.fight.now.attacks.map(({from,to})=>[from,to]),[[a.uuid,b.uuid],[a.uuid,c.uuid]]);
+});
+
 test("malformed counts, unavailable targets, obstruction, ownership and total feed shortage refuse before dice",async()=>{
   const {p,pod,first,second,source,fire}=await range();
   const Base=Roll;

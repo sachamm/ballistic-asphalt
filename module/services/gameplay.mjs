@@ -4754,7 +4754,7 @@ async function rollShot(shot,state,{beam=false,offset=0}={}) {
       // rockets test aim again, without more laser damage or power expenditure.
       for(let i=0;i<part.shotCount;i++) {
         const index=start+i;
-        const aim=index?attackResult({dice:(await roll("2d6")).total,toHit:guide.key.weapon.system.toHit,
+        const aim=index?attackResult({dice:(await roll("2d6")).total,toHit:guide.key.weapon.system.toHit,inArc:guide.arc,
           modifiers:{...guide.modifiers,salvo:-index},range:guide.range,maxRange:guide.key.weapon.system.maxRange}):null;
         groups.push({shot:part,aim,rolled:await strike(part,1,state,{beam:aim?.hit??beam})});
       }
@@ -4859,7 +4859,8 @@ async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
 // What a shot writes and reports, from its aim and its dice.
 function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
   if(shot.salvoShots) {
-    // One expenditure and recovery unit, with the ordered outcomes of all targets.
+    // Plain pod rockets leave no fields or flights. Only the first part owns
+    // the shared expenditure. Each part contributes its hits and beacon effects.
     const parts=rolled.groups.map(({shot:part,rolled:roll},i)=>resolveShot(actor,part,roll,state,i?0:rounds));
     const first=parts[0];
     if(shot.salvoShots.length>1)Object.assign(first.patch,{"system.lastTarget":"","system.sustained":0});
@@ -5219,9 +5220,8 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   // From here the vehicle update has landed: every failure keeps that status.
   // What this vehicle's shots were aimed at and hit is its own work, or its gunner's (issue #590).
   entries.forEach(({shot},index)=>{
-    const by=vehicleSource(actor,shot.missile?shot.missile.gunner??null:undefined),aimed=shot.ground?null:shot.target?.actor?.uuid??shot.targetActor;
-    noteAttack(by,aimed);
-    for(const {shot:part} of shot.salvoShots?.slice(1)??[])noteAttack(by,part.targetActor);
+    const by=vehicleSource(actor,shot.missile?shot.missile.gunner??null:undefined);
+    for(const {shot:part} of shot.salvoShots??[{shot}])noteAttack(by,part.ground?null:part.target?.actor?.uuid??part.targetActor);
     noteQueued(by,results[index].hits);
     if(results[index].flight)results[index].flight.gunner=by.person;
     for(const field of results[index].fields)if(field.data.flags?.[ID]?.hazard)field.data.flags[ID].hazard.by=by;
