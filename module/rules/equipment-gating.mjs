@@ -22,6 +22,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   configureWheelguard: "Wheel guard corner and armor configuration",
   toggleWheelguardPair: "Timed retractable wheel guard pair raise/lower action",
   assignAiming: "Aiming hardware crew and weapon assignment",
+  antiTheft: "Connect and arm anti-theft dischargers",
   configureLaserWeb: "Set a laser sensor location, weapons and mechanism positions",
   configureLink: "Explicit ordinary or smart weapon link configuration",
   configureSeat: "Safety seat occupant and harness configuration",
@@ -158,6 +159,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["automaticTargeting"];
     } else if (kind === "iff") {
       readyActions = ["setIffCode"];
+    } else if (kind === "antiTheft") {
+      readyActions = ["antiTheft"];
     } else if (kind === "laserWeb") {
       readyActions = ["configureLaserWeb"];
     } else if (kind === "radarJammer") {

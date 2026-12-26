@@ -312,6 +312,7 @@ PRESETS.plantShortRocket = compendiumWeapon(77,"Plant-shorting rocket",9,"1d6-1"
 PRESETS.variablePod = compendiumWeapon(77,"Variable rocket pod",9,"1d6",2000,200,3,5,30,35,7.5,{burst: true,explosive: true,repairClass: "rocket",variablePod: true,burstRadius: 2});
 for(const key of ["radarMissile","wireMissile","plantShortRocket","variablePod"])PRESETS[key].flags["ballistic-asphalt"].supplementalSources=[{publication:COMPENDIUM,page:34,fields:["burstRadius"]}];
 // Compendium p. 86. One detector on a single armor location.
+PRESETS.antiTheft = {name:"Anti-theft system",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"antiTheft",cost:1000,weight:0,spaces:0,linkMembers:[],antiTheftArmed:false,durability:{value:1,max:1}}};
 PRESETS.laserWeb = {name:"Laser response sensor",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:86}}},system:{kind:"laserWeb",cost:100,weight:0,spaces:0,mount:"front",linkMembers:[],durability:{value:1,max:1}}};
 PRESETS.radarJammer = {name:"Radar jammer",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radarJammer",cost:3000,weight:0,spaces:0,requiresPlant:true,durability:{value:1,max:1}}};
 // Paint-proof windshield (p. 90): a paint cloud does nothing to the vehicle (module/rules/paint-proofing.mjs).

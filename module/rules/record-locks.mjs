@@ -7,6 +7,7 @@ import {FUNDS_LEDGER_VERSION} from "./funds-ledger.mjs";
 import {BASE_FACINGS as FACINGS,bodyFacings} from "./armor-locations.mjs";
 import {isWaterBody} from "./boats.mjs";
 import {isHoverBody} from "./hovercraft.mjs";
+import {isHelicopterBody} from "./helicopters.mjs";
 // A section's places: a long body's ten for the body, six otherwise (the system's design names the body).
 const placesOf=(system,section)=>section==="body"?bodyFacings(system?.design?.body):FACINGS;
 const SECTIONS={body:"armor",sidecar:"sidecarArmor",bedBox:"bedBoxArmor"};
@@ -118,7 +119,7 @@ export function vehicleUpdateRefusal(actor,changes,user,options={}) {
   if(changedBody!==undefined||changedWheels!==undefined) {
     const nextBody=changedBody??actor.system?.design?.body;
     const nextWheels=changedWheels??actor.system?.design?.wheels;
-    if(nextWheels!==undefined&&!isWaterBody(nextBody)&&!isHoverBody(nextBody)&&Number(nextWheels)<2)return LAND_WHEELS_MIN;
+    if(nextWheels!==undefined&&!isWaterBody(nextBody)&&!isHoverBody(nextBody)&&!isHelicopterBody(nextBody)&&Number(nextWheels)<2)return LAND_WHEELS_MIN;
   }
   if(user?.isGM)return null;
   const paths=changedSystemPaths(changes,options);

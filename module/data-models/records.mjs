@@ -63,7 +63,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),
-      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),lightFrame:flag(),windShell:flag(),windShellArmor:count(),driverSideRecorded:flag(),driverSide:text(),truckRecorded:flag(),bed:text(),cabDoors:flag(),bedBox:flag(),boatRecorded:flag(),boatTop:text(),boatDeck:flag(),jetDrive:flag(),hydrofoils:flag(),metalHydrofoils:flag(),twinHull:flag(),weightedKeel:flag(),hoverRecorded:flag(),thrustFans:count(),turbofans:flag(),skirtType:text(),skirts:state(),skirtFireproof:flag(),verticalStabilizer:flag()}),
+      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),lightFrame:flag(),windShell:flag(),windShellArmor:count(),driverSideRecorded:flag(),driverSide:text(),truckRecorded:flag(),bed:text(),cabDoors:flag(),bedBox:flag(),boatRecorded:flag(),boatTop:text(),boatDeck:flag(),jetDrive:flag(),hydrofoils:flag(),metalHydrofoils:flag(),twinHull:flag(),weightedKeel:flag(),hoverRecorded:flag(),thrustFans:count(),turbofans:flag(),skirtType:text(),skirts:state(),skirtFireproof:flag(),verticalStabilizer:flag(),heliRecorded:flag(),stowaway:flag(),cacr:flag(),extraMainBlades:count(),extraTailBlades:count(),improvedTail:flag(),maneuverFoils:count(),pontoons:flag(),retractableLandingGear:flag(),grasshopper:flag()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
       // The plastic armor types (body, sidecar) and metal finishes (bodyMetal, sidecarMetal) the vehicle was built or
@@ -148,6 +148,18 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         fanArmor: new ArrayField(count()),
         fanArmorType: new StringField({initial: "plastic", choices: ["plastic", "fireproof", "reflective", "reflectiveFireproof"]}),
         verticalStabilizer: flag(),
+        // Helicopter and grasshopper options (Compendium 1990 pp. 72-74); unused on other bodies.
+        stowaway: flag(),
+        cacr: flag(),
+        extraMainBlades: number({integer: true, min: 0, max: 3, initial: 0}),
+        extraTailBlades: number({integer: true, min: 0, max: 3, initial: 0}),
+        improvedTail: flag(),
+        maneuverFoils: count(),
+        pontoons: flag(),
+        retractableLandingGear: flag(),
+        mainRotorArmor: number({integer: true, min: 0, max: 10, initial: 0}),
+        tailRotorArmor: number({integer: true, min: 0, max: 10, initial: 0}),
+        grasshopper: flag(),
         sidecar: new StringField({initial: "", blank: true}),
         sidecarSide: new StringField({initial: "right", choices: ["left", "right"]}),
         sidecarSuspension: new StringField({initial: "light", choices: ["light", "improved", "heavy", "offroad"]}),
@@ -294,6 +306,7 @@ export class ComponentData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     // grenadeRounds: the load order of a hand-held launcher's spare clip.
     return {...equipmentFields(),cargoDoorMove:state(),sunroofMove:state(),topMove:state(),portClass:new StringField({initial:"",blank:true,choices:["",...PORT_CLASSES]}),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false})),requiresPlant:flag(),manned:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),sensor:text(),passcode:text(),scrambled:flag(),surgeHeld:number({min:0,max:999,initial:0}),packBurning:flag(),fireChecks:number({min:0,max:99,initial:0}),fireTurn:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),guardCorner:text(),guardSlot:number({integer:true,min:0,max:1,initial:0}),guardArmor:resource(),guardMetal:resource(),guardRaised:new BooleanField({initial:true}),guardConfigured:flag(),guardFake:flag(),guardMembers:new ArrayField(new StringField({blank:false})),guardOperation:state(),popUp:flag(),universal:flag(),rocketPlatform:flag(),rocketOnly:flag(),ejector:flag(),turretRaised:new BooleanField({initial:true}),turretOperation:state(),searchlightState:state(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text(),linkBroken:flag(),
+      antiTheftArmed:flag(),
       // The position each connected mechanism should take on a laser hit.
       webDeployments:new ArrayField(new SchemaField({itemId:new StringField({blank:false}),raised:flag()})),
       // A combustion engine's or fuel tank's own state (issue #28; module/rules/gasoline.mjs): engine {engine, hits},

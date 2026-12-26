@@ -70,6 +70,8 @@ import {assignTurretGunner,assignAiming,configureLink,settleDependents,configure
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
 import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
 import {attachedWebIds,beamContacts,cycleSideBeam,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact,screenedHits,hasWebResponse} from "../rules/laser-web.mjs";
+import {antiTheft,checkAlarm} from "../rules/anti-theft.mjs";
+import {configureAntiTheft,switchAntiTheft,triggerAntiTheft} from "./anti-theft.mjs";
 import {configureLaserWeb,settleExternalWebs,orderedLaserHits,startWebDeployments} from "./laser-web.mjs";
 import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
 import {throughWheelArmor,weakestFacing,FLAME_CLOUD,FLAME_CLOUD_DAMAGE,footBurnDue} from "../rules/flame-clouds.mjs";
@@ -2812,6 +2814,7 @@ async function buildVehicle(actor,state) {
   // And its armor points: no more than were built and paid for (issue #23; Sacha, 2026-12-24). A vehicle with no
   // sidecar has no sidecar armor (the build clears it).
   const installedArmor=builtArmor(installedArmorView(actor.system),actor.system.initialized?actor.system.installedArmor:{});
+  for(const unit of actor.items.contents.filter(antiTheft))checkAlarm(actor.items.contents,unit,unit.system.linkMembers);
   const stats = designFor(actor, undefined, {sidecarAttached: Boolean(actor.system.design.sidecar)});
   if (!stats.valid) throw new Error(stats.errors.join(" "));
   const plant = actor.items.find(item=>item.system.kind==="plant");
@@ -3665,7 +3668,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter,occupants,burstHits,layFlameSmoke});
   if(action==="personalFlare")return personalFlare(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,rejectionText});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
-  if(["door","jettisonWindShell","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
+  if(["door","jettisonWindShell","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants,answerIntrusion});
   if(action==="tipBed")return tipBed(actor,payload,encounter(),user,{owned,requireEncounter,phaseKey,turnKey,assertMovementComplete,crewActor,barredPassenger,tokenFor,tokenPose,linkedFoot,encounterCounters,rejectionText});
   if(BOAT_ACTIONS.includes(action))return boatAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,barredPassenger,roll,saveEncounter,rejectionText,designFor});
   if(HOVER_ACTIONS.includes(action))return hoverAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,roll,counter:veh=>encounterCounters(veh,encounter())[0]??encounterCounter(veh),pilotSkill:(veh,person)=>driverAbility(veh,person).skill,motiveCheck:veh=>{if(!installedWorking(veh.items.contents,"plant")||motiveSupply(veh.system,veh.items.contents)<=0||veh.system.ignition?.running===false)return "Acceleration requires a running operational power unit with fuel remaining.";return engineAccelerationRefusal(veh.items.contents)||"";}});
@@ -3722,6 +3725,21 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="setIffCode")return setIffCode(actor,payload,state);
   if(action==="configureWheelguard")return configureWheelguard(actor,payload,state);
   if(action==="configureComponentArmor")return configureComponentArmor(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
+  if(action==="configureAntiTheft")return configureAntiTheft(actor,payload,state);
+  if(action==="switchAntiTheft"||action==="intrusion") {
+    if(state.active){
+      requireEncounter(actor,state);
+      if(payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
+    }
+    if(action==="switchAntiTheft")return switchAntiTheft(actor,payload);
+    requireGM(user);
+    requireEncounter(actor,state);
+    const event=choice(payload.event,["entry","pry","dismantle"],"intrusion");
+    const tokens=encounterCounters(actor,state);
+    if(tokens.length!==1)throw new Error("Use one vehicle counter on the encounter scene.");
+    const report=await answerIntrusion(actor,tokens[0],state);
+    return actor.name+" ("+event+"): "+(report||"no anti-theft response.");
+  }
   if(action==="configureLaserWeb")return configureLaserWeb(actor,payload,state,mayAddEquipment(actor,user));
   if(action==="configureLaserGuidance")return configureLaserGuidance(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureWheelHub")return configureWheelHub(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
@@ -5890,6 +5908,24 @@ async function fireScheduled(actor,weapon,first,plan,state,{scheduledAuto=false}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
   return commitShots(actor,[{shot,rolled}],state,{scheduledAuto});
 }
+// Anti-theft charges use the same field, burst and expenditure paths as
+// crew-fired dischargers. The system supplies the firing action.
+async function answerIntrusion(actor,token,state) {
+  return triggerAntiTheft(actor,token,state,{
+    fire:(vehicle,weapon,source,current,check)=>{
+      const plan=()=>{
+        check();
+        const data=weapon.system;
+        if(data.automatic)throw new Error("The automatic schedule controls this discharger.");
+        spendShot({ammunition:data.ammunition.value,lastFired:data.lastFired,turnKey:turnKey(current),durability:data.durability.value});
+        return aimDrop(vehicle,weapon,{tokenUuid:source.uuid},current,game.user,{source});
+      };
+      return fireScheduled(vehicle,weapon,plan,plan,current);
+    },
+    notice:(weapon,error)=>gmNotice(actor.name+": "+weapon.name+" anti-theft response: "+failureText(error)+".")
+  });
+}
+
 async function answerLaser(actor,location,hit,state) {
   const responses=()=>webWeapons(actor.system,actor.items.contents,location);
   const reports=[];
