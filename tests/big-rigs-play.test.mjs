@@ -11,7 +11,7 @@ import {
   semiArmorPlaces,semiTrailerWheels,semiTankerLocationMeetsMinimum,
   tractorDesignerChoices,semiTrailerDesignerChoices,windjammerBlocksFrontTurret
 } from "../module/rules/big-rigs.mjs";
-import {CAR_TRAILERS,trailerBodyRow} from "../module/rules/car-trailers.mjs";
+import {trailerBodyRow} from "../module/rules/car-trailers.mjs";
 import {bodyFacings} from "../module/rules/armor-locations.mjs";
 import {turretBlockedEnd} from "../module/rules/turrets.mjs";
 import {armorPlan,armorPurchaseQuote,bedBoxArmorPlan,bedBoxArmorPurchaseQuote,partPurchaseQuote} from "../module/rules/purchases.mjs";
