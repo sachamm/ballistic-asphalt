@@ -4556,7 +4556,8 @@ async function collide(actor,payload,state,user) {
   const spikesB=initial.dice.count&&bumperSpikesAtContact(target.actor.items.contents,sideB)?await roll("1d6"):null;
   // A vehicle on a lightweight frame takes double damage in a collision (Compendium 1990 p. 50).
   const result=(raw=>({...raw,damageA:frameDamage(raw.damageA,actor.system.design),damageB:frameDamage(raw.damageB,target.actor.system.design)}))(collisionResult({...input,damageRoll:damage.total,spikeA:spikesA?.total??0,spikeB:spikesB?.total??0}));
-  // Optional concussion (pp. 21-22), rolled with the damage. In a T-bone both use the ramming vehicle's speed change.
+  // Optional concussion (pp. 21-22), rolled with the damage. In a T-bone both use the rammer's speed change; the plan
+  // above makes that always vehicle A.
   const changeA=Math.abs(result.speedA-input.speedA),changeB=selected.type==="t-bone"?changeA:Math.abs(result.speedB-input.speedB);
   const stunA=await ramConcussionFor(actor,changeA,state),stunB=await ramConcussionFor(target.actor,changeB,state);
   result.hazardA+=stunA.hazard;result.hazardB+=stunB.hazard;

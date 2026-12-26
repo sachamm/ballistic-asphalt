@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {test,beforeEach} from "node:test";
 import {saved,scene,driver,vehicle,token,command,resetGameplay} from "./support/gameplay-fixture.mjs";
 import {concussionTarget,concussionBonus,concussionPhases} from "../module/rules/ram-concussion.mjs";
-import {registerRamConcussion} from "../module/services/ram-concussion.mjs";
+import {registerRamConcussion,rollRamConcussion} from "../module/services/ram-concussion.mjs";
 
 beforeEach(resetGameplay);
 const turnOn=(value=true)=>{const get=game.settings.get;game.settings.get=(scope,key)=>key==="ramConcussion"?value:get(scope,key);};
@@ -64,6 +64,8 @@ test("a stunned driver makes the control hazard D2 harder; a stunned gunner does
   const lost=async(total,armored)=>{resetGameplay();turnOn();twoDice(total);const f=await ram({prepare:({p})=>{if(armored){p.system.bodyArmorType="impact";p.system.bodyArmor={value:20,max:20};}}});f.a.system.handling=6;f.a.system.armor.front.value=20;const before=f.a.system.handling;await f.hit();return {drop:before-f.a.system.handling,f};};
   const safe=await lost(12),driverOut=await lost(2);
   assert.equal(driverOut.drop,safe.drop+2);
+  // Impact armor saves the driver on a 2 against 3; the gunner is stunned.
+  const gunnerOut=await lost(2,true);assert.deepEqual([stun(gunnerOut.f.p),stun(gunnerOut.f.g)],[0,5]);assert.equal(gunnerOut.drop,safe.drop);
 });
 
 test("a sideswipe changes no speed, so nobody rolls",async()=>{
@@ -77,4 +79,10 @@ test("a stun that doesn't save leaves the collision interrupted, with the roll i
   turnOn();twoDice(2);const f=await ram();f.g.update=async()=>{};
   await assert.rejects(f.hit(),error=>/A gunner's stun from the collision \(5 phases\) did not save/.test(error.message)&&/recorded as interrupted/.test(error.message)&&/Concussion: A driver/.test(error.message));
   await assert.rejects(f.hit(),/was interrupted/);
+});
+
+test("a roll cage helps the crew but not a sidecar passenger",async()=>{
+  turnOn();twoDice(3);const [p,r]=["Rider","Sidecar"].map(name=>driver(name)),vehicleLike={items:{contents:[{system:{kind:"rollCage",location:"body",durability:{value:1,max:1}}}]}};
+  const {entries,hazard}=await rollRamConcussion({vehicle:vehicleLike,people:[p,r],driverId:p.id,sidecarRider:r.id,change:40,phase:3,roll:async formula=>{const bonus=Number(/\+(\d)/.exec(formula)?.[1]??0);return {total:3+bonus,dice:[1,2]};}});
+  assert.deepEqual(entries.map(entry=>entry.phases),[0,3]);assert.equal(hazard,0);
 });
