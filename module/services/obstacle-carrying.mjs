@@ -4,13 +4,13 @@
 // the Region; a put-down recreates it on the carrier's square. Every write is
 // read back, and a failure undoes only what persisted.
 import {carryingObstacle,obstacleHandlingRefusal,obstacleSquare,obstacleInReach,obstacleRegionData,placedOutline,shapesCenteredAt,shapesEquivalent,placedConfigMatches,putDownRefusal,obstacleCarryable,carriedRegionLoss,NO_CARRIED_RECORD,OBSTACLE_HANDLING_PHASES} from "../rules/obstacle-carrying.mjs";
-import {controlsAvailable} from "../rules/personal-effects.mjs";
+import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
 import {userCanViewScene,SCENE_NOT_VISIBLE} from "./scene-access.mjs";
 import {privateFailure} from "./gm-notice.mjs";
-import {encounterSceneId} from "./encounter-scene.mjs";
+import {encounterSceneId,encounterCounters,countersOn} from "./encounter-scene.mjs";
 
 const ID="ballistic-asphalt";
 export const CARRIED_OBSTACLES="carriedObstacles";
@@ -1225,6 +1225,26 @@ export async function finishRecordedObstacleOperations(state,{reset=false,tokenP
     if(report)reports.push(report);
   }
   return reports;
+}
+
+// A carrier who is unconscious or dead drops the obstacle in their own square (Sacha, 2026-12-25). Read from the GM's
+// store, so a carrier who was already out in a world saved before the rule drops it too. It is the GM's release, done
+// without being asked: the same one-time put-down, stopped if the carrier comes round before the copy is consumed. One
+// aboard a vehicle, with no single counter to drop it from, or whose pick-up never finished, keeps it.
+export async function dropFromHelpless(state,{tokenPose}) {
+  const reports=[],failures=[];
+  for(const entry of Object.values(carriedStore())) {
+    if(!entry?.carrier||!primaryGM())continue;
+    const actor=await fromUuid(entry.carrier).catch(()=>null);
+    if(actor?.type!=="driver"||conscious(actor.system)||actor.system.onFoot===false||carriedEntry(actor)?.id!==entry.id)continue;
+    const counters=state?.active?encounterCounters(actor,state):scenesOf(globalThis.canvas?.scene).flatMap(scene=>countersOn(actor,scene));
+    if(counters.length!==1||offEncounterScene(counters[0],state)||sourceBack(entry,counters[0].parent))continue;
+    const released=()=>actor.system.onFoot===false?"the carrier is no longer on foot":conscious(actor.system)?"the carrier has come round":null;
+    try{reports.push(`${actor.name} is unconscious or dead and drops the obstacle. ${await completePutDown(actor,counters[0],tokenPose,entry,{endOperation:obstacleOperation(actor),released,record:structuredClone(actor.system.carriedObstacle??{})})}`);}
+    // One who came round or got aboard meanwhile keeps it: nothing failed.
+    catch(error){if(!released())failures.push({name:actor.name,error});}
+  }
+  return {reports,failures};
 }
 
 // Completes or cancels a pending pick-up or put-down when its turn has passed.

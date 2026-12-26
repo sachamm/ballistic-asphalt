@@ -3161,7 +3161,10 @@ as an explicit interpretation, because the page does not limit it to one facing.
 The decoy face is not a ramplate and is allowed. The page does not state that
 the facing must be armored, but it prices spikes from that armor and destroys
 them with it, so construction requires armor on the spiked facing rather than
-let an unarmored facing count as already destroyed.
+let an unarmored facing count as already destroyed. Sacha confirmed both
+readings on December 25, 2026 (#9, question 5): spikes never share a vehicle with
+a ramplate or brushcutter, even at the other end, and both need armor on their
+side.
 
 In a collision, spikes participate only when their facing is the adjudicated
 contact facing, as the ram face does. Each participating set rolls its own 1d6,
@@ -3205,7 +3208,9 @@ adjacency is checked at the counter's position when the action is taken, not alo
 the path moved during the phase. A roll destroys body
 blades as it destroys cycle blades. Imitation blades ($20, no weight or space,
 pp. 53 and 57) are one record for both families with no effect, and survive a
-roll because neither page destroys them. Campaign retrofits quote the
+roll because neither page destroys them. Sacha confirmed on December 25, 2026
+(#9, question 6) that cycles use cycle blades only, that trikes may use body
+blades, and that fake blades survive a roll. Campaign retrofits quote the
 plastic-armor price and install at Easy (Issue #23 accessory installation).
 The +2 damage to a
 pedestrian the bladed vehicle hits is in "Vehicles hitting pedestrians". Both blade checks need movement in the current phase: a path
@@ -3247,9 +3252,24 @@ covers the bumper-spike entry's exclusion of this accessory. As with spikes,
 family restriction, so cars, cycles and trikes may carry it. It also does not
 state that the front must be armored, but because the blade is destroyed with
 the front armor, construction requires front armor (plastic or metal) rather
-than treat an unarmored front as already destroyed. The ramplate pairing is not
-addressed on p. 57 and is left unrestricted. Depleting all front plastic and
+than treat an unarmored front as already destroyed. Depleting all front plastic and
 metal armor destroys an installed blade; cargo spares are unaffected.
+
+**No brushcutter with a ramplate: Sacha's ruling, December 25, 2026** (#9,
+question 5). The two do not go together unless the rules say otherwise. Page 57
+does not: its brushcutter entry allows regular armor and rules out bumper spikes,
+and neither that entry nor the ramplate's mentions the other. So the pair is
+refused in the equipment list, at the first build, and when one is bought or
+installed later. This replaces our earlier reading, which allowed it.
+
+- A vehicle built with both before the ruling keeps them, and both still work.
+  Its record lists them as before, with no warning. Its other refits are not held
+  up. If either one is taken off, it cannot go back on while the other is fitted.
+- A vehicle that has both but was never built has to drop one before its first
+  build.
+- Our reading, for Sacha to confirm: a fake ramplate may still go with a
+  brushcutter, as it may with bumper spikes, because it is not a ramplate.
+- A spare carried as cargo does not count.
 
 The tree clearance uses p. 23, which rates small trees as D2 or D3 hazards.
 Trees are not map features, so the hazard command takes an explicit small-tree
@@ -3334,7 +3354,7 @@ Grenades (thrown on foot or from a vehicle, vehicle grenade launchers and the
 hand-held launcher) read searchlight state too. A grenade is aimed at a point
 (p. 35), not at an object. Interpretation: it attacks a tracked object when the
 aimed point lies on that object's counter, edges included, so it then takes no
-night penalty. A point off every tracked counter keeps the night entry, even if
+night penalty (confirmed by Sacha, December 25, 2026; #9, question 7). A point off every tracked counter keeps the night entry, even if
 the blast would reach a tracked object. A grenade placed in an adjacent square
 makes no landing roll, so no modifier applies to it. A grenade thrown from a
 vehicle, or fired from its launcher, takes the blinded −10 when that vehicle's
@@ -4252,7 +4272,7 @@ it exceeds its height; hand weapons and universal turrets have no such limit. `s
 rooftop, fourth floor or higher" as 30 ft or more and "farther away" as strictly
 greater horizontal distance. Exactly equal distance (a 45-degree line) is refused
 because p. 37 states the specific test; p. 58's general "no higher than 45°" would
-admit it, so this boundary is an interpretation to confirm. The item sheet shows
+admit it. Sacha confirmed this boundary on December 25, 2026 (#9, question 4). The item sheet shows
 each turret's elevation reach.
 
 Attacks apply both height rules (December 24, 2026, Issue #9). Heights are the
@@ -4268,7 +4288,7 @@ saved elevations of the two counters, in feet, and one tabletop inch is 15 ft.
   the same car are not. Hand weapons are exempt. An automatic weapon whose fixed
   line meets such a target spends its shot, as it does when a wall is in the way.
 
-Interpretations to confirm:
+Readings Sacha confirmed on December 25, 2026 (#9, question 4):
 
 - Height is measured from the firer's own elevation, not from the street. Page
   37 speaks of weapons at street level; p. 58 states the limit as an angle.
@@ -5843,7 +5863,10 @@ Commands and records:
   allowed. Boarding isn't refused: the obstacle stays on the person's record
   (p. 23 implies it can be carried aboard); its weight isn't added.
 
-Interpretations for confirmation:
+**Confirmed by Sacha, December 25, 2026** ("incapacitated carrier drops, otherwise yes"): reach is the carrier's square
+and the eight around it; the obstacle is put down centred on the carrier's own square; there is no melee while carrying;
+and boarding while carrying isn't refused. An incapacitated carrier used to keep the obstacle, and now drops it.
+
 - "In or beside": the Region must overlap the carrier's square or one of the
   eight adjacent squares.
 - The obstacle is put down with an interior point of its shape on the centre
@@ -5859,8 +5882,20 @@ Interpretations for confirmation:
 - "Cannot use a weapon" refuses every weapon command, on foot and aboard a
   vehicle, because both hands hold the obstacle (`carryingWeaponRefusal`,
   which the obstacle commands register with the shared weapon-use guard).
-- A carrier who becomes unable to act keeps the obstacle until it is set
-  down. Page 23 doesn't say whether an injured carrier drops it.
+- A carrier who falls unconscious or dies drops the obstacle at once, centred on
+  their own square (Sacha's ruling). The GM's client does it as soon as the
+  command or phase end that put them out has resolved, by the same one-time put-down as a
+  GM release, and it ends any pick-up or put-down under way. Page 23 is silent.
+- Our reading of "incapacitated" is unconscious or dead. A carrier who is only
+  stunned or prone keeps the obstacle, and the GM can still release it.
+- One aboard a vehicle has no square of their own, so they keep it until they
+  are on foot again. A drop that can't be made (no single counter to drop from
+  is skipped; a failed save is reported to the GM) is tried again after the next
+  command, and the GM's release still works.
+- **Existing worlds.** Nothing is migrated. A carrier already out when the world
+  is updated drops the obstacle after the next command the GM's client resolves,
+  in an encounter or between them.
+  Tests: `tests/helpless-carrier.test.mjs`.
 
 ## Graded Climbing checks
 
@@ -5901,7 +5936,7 @@ names the winner, or says the contest was inconclusive and may go on. The GM
 section of the sheet's skill controls picks the opponent, their skill and
 modifier, and the kind of contest.
 
-Interpretations for confirmation: both sides need 7, so "succeeds by 5 or
+Confirmed by Sacha on December 25, 2026: both sides need 7, so "succeeds by 5 or
 more" compares modified totals. A quick contest compares scores only, so a
 natural 2 is just a low score there rather than an automatic loss. The
 opponent is a world character, as for first-aid helpers; an unlinked counter's
@@ -6048,7 +6083,11 @@ on 2026-12-23 (issue #17), implemented by the `pickUpGrenade` command and
   is held, it goes off at the holder's position and the holder takes its full
   effect.
 
-Implementation choices, flagged for review:
+Sacha confirmed five of these choices on December 25, 2026 (#17): a grenade picked
+up as its timer runs out goes off in the holder's hands; the holder is hit even in
+cover; pick-up reach is the obstacle reach; a timer that runs out in flight brings
+the grenade down to go off there; and a holder who has boarded a vehicle has it go
+off inside. The choices:
 
 - The pick-up and the throw are one action in one phase, so the grenade is held
   at a timer's end only when the pick-up happens in the phase whose end the
@@ -6284,7 +6323,7 @@ Readings Sacha confirmed on December 23, 2026 (Issues #188 and #204):
   remote control (see Road-field levels). A field laid before levels were
   recorded carries none and still reaches every level.
 
-Interpretation for confirmation:
+Reading Sacha confirmed on December 25, 2026 (#9, question 8):
 
 - Setting mines off is a firing action, so its damage resolves at phase end
   with weapon fire. Mines that are run over still take effect at once.
@@ -11446,7 +11485,7 @@ Saved worlds are unchanged: `plantShort` is a new field, empty on every existing
 read from the page image. The racing bodies are cars (Compendium, second edition, 1990, p. 75).
 
 **The rule.** One table, `TARGET_SIZES` in `module/rules/target-size.mjs`, says what each body adds to a roll to hit
-it, by the arc the firer is in:
+it, by the facing picked as the target:
 
 | Target | Front | Side | Rear |
 | --- | --- | --- | --- |
@@ -11470,14 +11509,23 @@ is added on top, as before; a modifier typed in to make up for the missing size 
 arrive), hand weapons, tripods and searchlights. A guided rocket still rolls with no modifiers at all. An area sweep is
 aimed at people only, so it has none.
 
-**Our readings, for Sacha to confirm or change.**
+**Sacha's answers to our readings, December 25, 2026.** The facing picked as the target decides front, side or rear,
+not the arc the firer is in, as we had read it. So a shot from a car's front arc at its left side has the side's size.
+The −2 for a facing seen at an angle is separate, as before. The other two readings are confirmed:
 - *The parts later books add are treated as the searchlight is.* A weapon pod (−2), a cargo rack (−4), a satellite
   station (−2) and a car-top carrier (no modifier of its own) take the vehicle's size as well. Their pages word the
   penalty as the searchlight's page does, and none includes the vehicle's size.
 - *A blade that rolls to hit a vehicle counts its size too.* That roll already used the page's −3 for a tire. An
   improvised strike has no roll, so nothing changes there.
-- *The arc the firer is in decides front, side or rear*, not the facing chosen as the target. The −2 for a side seen at
-  an angle is separate, as before.
+
+**Our reading, for Sacha to confirm or change:** where no facing is picked, the arc the firer is in decides, as before.
+- *A turret, searchlight, cargo rack or satellite station* is aimed at as a part, and the attack ignores the chosen
+  facing for it. A weapon pod on top is aimed at as a turret is.
+- *A blade and a searchlight's own beam* have no facing to choose.
+- *A trike's top* is not a front, side or rear, so the firer's arc still gives the size that the −2 is added to.
+- *A tire, sidecar, side pod or car-top carrier* goes by the picked facing. That facing must already be in view, and it
+  already brings the −2 for an angle, so the whole shot is judged from one facing.
+- Fixed automatic fire, a carried-on miss and a guided missile name no facing; each uses the facing it strikes.
 
 **For a new body.** Add one row to the table: front, rear, side, and the extra for its top. A test fails when a body
 that can be built has no row. Large vehicles and the dragster are not in the table; they come with #28.
@@ -11501,7 +11549,7 @@ edge and runs 1 inch toward the target.
 - It covers every weapon of the `flame` kind, the Compendium's heavy and light flamethrowers included. A flame
   cloud streamer is not one.
 
-**Readings, for Sacha to confirm.**
+**Readings Sacha confirmed on December 25, 2026.**
 - A flamethrower fired from a tripod smokes from the edge of the counter that fires it: the person's on foot, or the
   vehicle's when fired from inside one.
 - An area sweep is one shot, so it leaves one cloud, toward the middle of the group it sweeps.

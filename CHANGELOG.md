@@ -2,16 +2,8 @@
 
 ## Unreleased
 
-- A falling vehicle now hits what it meets on the way down (Sacha's ruling of
-  2026-12-25): people on foot, and vehicles, walls and obstacles the GM then
-  resolves. Its height comes from the fall table, so what it clears is not
-  hit, and the ground does nothing to it until it lands. A vaulting vehicle
-  does the same along a 45 degree arc, and a jumping one along the arc of its
-  ramp's angle. After a hit in the air a fall lands when it would have, and a jump
-  covers less ground in proportion to its new speed. A vehicle that lands
-  across the edge it fell from stays there, and that edge is ignored until it
-  has driven clear. Saved worlds need no migration.
-
+- Someone carrying an obstacle who falls unconscious or dies now drops it at
+  once in their own square. Before, they kept it until the GM set it down.
 - Fix the service record of a paid mixed load, which listed a load that had
   worked as failed, with no weapon and no minutes. Loads already recorded that
   way (magazines and grenade launchers) are now listed correctly too; saved
@@ -24,6 +16,15 @@
 - A cycle that stops with nobody able to hold it up now falls over. Someone
   beside it can pick it up and restart it in 30 seconds (Classic p. 45),
   unless it rolled or is too damaged to ride.
+- A falling vehicle now hits what it meets on the way down (Sacha's ruling of
+  2026-12-25): people on foot, and vehicles, walls and obstacles the GM then
+  resolves. Its height comes from the fall table, so what it clears is not
+  hit, and the ground does nothing to it until it lands. A vaulting vehicle
+  does the same along a 45 degree arc, and a jumping one along the arc of its
+  ramp's angle. After a hit in the air a fall lands when it would have, and a jump
+  covers less ground in proportion to its new speed. A vehicle that lands
+  across the edge it fell from stays there, and that edge is ignored until it
+  has driven clear. Saved worlds need no migration.
 - Remove the unfinished campaign command modules behind the retired "Campaign
   record review" entry. Nothing in play used them. Records a world already
   holds are left untouched and need no migration; see
@@ -46,6 +47,11 @@
   stopped partway through drawing, Import Data and a player's copy of a
   vehicle failed on its funds ledger, and the lock on a built vehicle did not
   apply to a player's import.
+- A brushcutter can no longer be fitted with a ramplate (Classic p. 57). A
+  vehicle already built with both keeps them.
+- A vehicle's size modifier now follows the facing you pick as the target,
+  not the arc you fire from (Classic p. 27). Shots at a turret, searchlight,
+  cargo rack or satellite station still go by where you fire from.
 - New world setting, off by default: concussion from rams (Classic
   pp. 21-22, optional rule). Everyone in a vehicle that collides rolls two
   dice against its speed change, and a low roll stuns them.

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What a vehicle's size adds to a roll to hit it (Classic p. 27, "Vehicle Targets"; p. 26 for the trike's top).
 // Every attack that rolls to hit a vehicle reads this one table. A new body needs only a row here: what is added
-// when the firer is in its front arc, its rear arc or beside it, and `top` for the extra on a shot at its top.
+// at its front, at its rear or at a side, and `top` for the extra on a shot at its top.
+import {facingSurface} from "./armor-locations.mjs";
 
 const row=(front,rear,side,top=0)=>Object.freeze({front,rear,side,top});
 
@@ -21,11 +22,17 @@ export const SIDECAR_SIZE=CYCLE;
 // the front or rear. Kept apart from the table above, which lists the bodies the designer offers.
 export const BUS_TARGET_SIZES=Object.freeze({minibus:row(0,0,1),bus30:row(0,0,2),bus40:row(0,0,2)});
 
-// `firerArc`: the target's arc the firer is in. `side`: the facing aimed at. `targetType`: the part aimed at. The
+// Parts aimed at with no facing: an attack ignores the chosen facing for them, so it can't decide their size.
+const PARTS_WITHOUT_FACING=Object.freeze(["turret","searchlight","rack","station"]);
+
+// `side`: the facing picked as the target, which decides front, side or rear (Sacha, 2026-12-25, #293). `firerArc`:
+// the target's arc the firer is in, which decides where no facing is picked (our reading): the parts above, an attack
+// that names no facing, and the top or underbody, which are none of the three. `targetType`: the part aimed at. The
 // size counts for a shot at a part as well (the page's tire example; Sacha, 2026-12-26, for turrets and
 // searchlights); only a shot at the top armor itself takes the top's extra. A body with no row adds nothing.
 export function targetSizeModifier({body="",firerArc="front",side=firerArc,targetType="body"}={}) {
   const size=targetType==="sidecar"?SIDECAR_SIZE:Object.hasOwn(TARGET_SIZES,body)?TARGET_SIZES[body]:Object.hasOwn(BUS_TARGET_SIZES,body)?BUS_TARGET_SIZES[body]:null;
   if(!size)return 0;
-  return (firerArc==="front"?size.front:firerArc==="rear"?size.rear:size.side)+(side==="top"&&targetType==="body"?size.top:0);
+  const seen=PARTS_WITHOUT_FACING.includes(targetType)||["top","underbody"].includes(facingSurface(side))?firerArc:side;
+  return (seen==="front"?size.front:seen==="rear"?size.rear:size.side)+(side==="top"&&targetType==="body"?size.top:0);
 }
