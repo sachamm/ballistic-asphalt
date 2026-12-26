@@ -126,3 +126,12 @@ test("a rifleman aiming at a bus's back turret strikes the back half of its top"
   await command("personalAttack",p,shot);await phases(1);
   assert.ok(bus.system.armor.top.value<10,"the front half of the top lost armor");
 });
+
+test("a back turret takes the same body space as a front one, and can be a rocket platform",()=>{
+  const used=items=>build("bus30",items).usedSpaces;
+  assert.equal(used([turret(2,{spaces:2,mount:BACK_TURRET})]),used([turret(2,{spaces:2})]));
+  assert.equal(used([turret(2,{spaces:2}),turret(2,{spaces:2,mount:BACK_TURRET})]),used([turret(2,{spaces:2})])+2);
+  const platform=turret(3,{mount:BACK_TURRET,rocketPlatform:true}),rocket={type:"weapon",system:{kind:"rocket",repairClass:"rocket",disposable:true,mount:BACK_TURRET,location:"equipment",spaces:1,weight:0,cost:0,quantity:1}};
+  assert.deepEqual(build("bus30",[platform,rocket]).errors,[]);
+  assert.match(problems("bus30",[platform,gun(BACK_TURRET)]),/Back turret: A rocket platform holds only rockets/);
+});

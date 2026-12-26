@@ -12,7 +12,6 @@ export const turretPlace=item=>(item?.system??item)?.mount===BACK_TURRET?BACK_TU
 export const vehiclePurchaseMounts=body=>[...purchaseMounts(body),...(isBusBody(body)?[BACK_TURRET]:[])];
 // The armor a shot aimed at a turret must pass: the top, and on a long body the half of the top the turret sits on.
 export const turretFace=(body,place)=>place===BACK_TURRET&&isLongBody(body)?"topBack":"top";
-export const TURRET_PLACE_NAMES=Object.freeze({turret:"front turret",[BACK_TURRET]:"back turret"});
 export const installedTurrets=items=>items.filter(item=>item.system.kind==="turret"&&item.system.location!=="cargo");
 // The turret at a place, the front one unless the back is asked for.
 export const installedTurret=(items,place="turret")=>installedTurrets(items).find(item=>turretPlace(item)===place);

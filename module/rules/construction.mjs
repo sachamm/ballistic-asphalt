@@ -335,7 +335,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     // Cargo hung on a cargo rack is outside the body: the rack has its own eight spaces.
     if (data.location === "cargo") { if (!onRack(item) && !inCarrier(item)) cargoUsed += space; }
     // A weapon in a pod is outside the body: it takes no interior space and none of a facing's share.
-    else if (!isTurretMount(data.mount) && !podded(item)) usedSpaces += space;
+    // A turret's own item takes body space like any part; only a weapon inside a turret rides outside the body.
+    else if (!(item.type === "weapon" && isTurretMount(data.mount)) && !podded(item)) usedSpaces += space;
     if (item.type === "weapon" && data.location !== "cargo" && !podded(item)) mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
     // Component armor (Compendium 1990 p. 85): priced by the space of the part it protects, a weapon with its extra
     // magazines or the plant with what is fixed to it, and one space of its own.
@@ -347,7 +348,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
         const shell = componentArmorBuild(componentArmorFitted(data), data.kind === "plant" ? plantSpaces + plantAttached : set ? set.reduce((total, entry) => total + own(entry), 0) : own(item));
         weight += shell.weight; cost += shell.cost;
         // A turret weapon's armor rides in the turret with it; any other takes room in the body.
-        if (isTurretMount(data.mount)) mountSpaces[data.mount] += shell.space; else usedSpaces += shell.space;
+        if (item.type === "weapon" && isTurretMount(data.mount)) mountSpaces[data.mount] += shell.space; else usedSpaces += shell.space;
       }
     }
     // Fire insulation (Compendium 1990 p. 86): priced by the space of the part it protects, and one space of its own.
@@ -568,7 +569,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     const platform = Boolean(turret) && rocketPlatform(turret.system ?? turret);
     if (platform) {
       if (installedTurret > bodyPlatformCapacity(body) || mountSpaces[place] > installedTurret) say("Rocket platform capacity exceeded for this body.");
-      if (items.some(item => (item.system ?? item).mount === place && (item.system ?? item).location !== "cargo" && !platformRocket(item))) say("A rocket platform holds only rockets that are fired once.");
+      if (items.some(item => item.type === "weapon" && (item.system ?? item).mount === place && (item.system ?? item).location !== "cargo" && !platformRocket(item))) say("A rocket platform holds only rockets that are fired once.");
       if ((turret.system ?? turret).popUp) say("A rocket platform cannot be a concealed mount.");
     }
     else if (installedTurret > turretCapacity || mountSpaces[place] > installedTurret - (manned ? GUNNER_TURRET.gunnerSpaces : 0)) say(manned && installedTurret <= turretCapacity ? "Turret capacity exceeded: the gunner takes two of the turret's spaces." : "Turret capacity exceeded or no suitable turret is installed.");
