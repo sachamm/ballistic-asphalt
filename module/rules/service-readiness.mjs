@@ -9,6 +9,7 @@
 // that clears its refusal (error.remedy); otherwise it is empty.
 // The service stays authoritative; this never permits or blocks a command.
 // Record admission (rules profiles) is checked by the caller before this.
+import {alarmServiceRefusal} from "./anti-theft.mjs";
 import {reloadRefusal,roundSelectors,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {capacitorsCounted,capacitorDamage,capacitorRepair} from "./capacitor.mjs";
@@ -208,6 +209,8 @@ export function serviceBlocker({vehicle,user,active,operation,target,tire,tools,
     const notOwner=refitRefusal(vehicle,user);if(notOwner)refuse(notOwner);
     if(active)refuse("Resolve service work between encounters.","Service resumes once the encounter ends.");
     const action=choice(operation,SERVICE_OPERATIONS,"service operation");
+    const alarm=alarmServiceRefusal(system,items,action,target);
+    if(alarm)refuse(alarm);
     if(action==="transferStock"){transferChecks({system,target,destination,vehicleUuid,user});return null;}
     venue=serviceVenue(venue,action);
     if(venue!=="shop") {
