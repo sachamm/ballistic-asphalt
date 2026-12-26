@@ -43,6 +43,7 @@ import {registerLowTechCampaign,lowTechCampaignOn,configureLowTechMount,rotateRi
 import {articulatedMountModifier,lowTechBodySkin,lowTechPassThrough,lowTechInteriorBurstCrew,mountedOnLowTechMount,ringMountBlocksOtherVehicular} from "../rules/low-tech-campaign.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
 import { MINE_KINDS, zoneContact, zoneEffect, layerSpared, laidClearRecord, LAID_FLUSH_INSET, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
+import { SAND_KIND, SAND_NEGATED_KINDS, trimFieldBySand, hotSmokeBlocksIr } from "../rules/sand-and-hot-smoke.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {performService} from "./maintenance.mjs";
 import {garageToolsNote} from "../rules/refit-access.mjs";
@@ -114,7 +115,7 @@ import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehic
 import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
-import {counterElevation,sceneCloudVolumes,radarPath} from "./cloud-lines.mjs";
+import {counterElevation,sceneCloudVolumes,sceneHotSmokeVolumes,radarPath} from "./cloud-lines.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {originalGear} from "../rules/gear-refit.mjs";
 import {refitGear} from "./gear-refit.mjs";
@@ -136,7 +137,7 @@ import {plantShorting,plantShorted} from "../rules/plant-short.mjs";
 import {explosiveRound,halfBurstDamage,metalLossThreshold,EXPLOSIVE_ROUND_RADIUS} from "../rules/explosive-rounds.mjs";
 import {paintWindshieldFitted} from "../rules/paint-proofing.mjs";
 import {thrownMine,mineThrowRefusal,mineThrowRangeModifier,THROWN_MINE_SIZE} from "../rules/mine-thrower.mjs";
-import {groundFieldOf,glowBag,FIELD_GUN_VEHICLE_PENALTY,GROUND_FIELD_SIZE,UNDER_FIELD,coatFor,underFieldKind,paintPenalty} from "../rules/field-guns.mjs";
+import {groundFieldOf,groundFieldSize,glowBag,FIELD_GUN_VEHICLE_PENALTY,GROUND_FIELD_SIZE,UNDER_FIELD,coatFor,underFieldKind,paintPenalty} from "../rules/field-guns.mjs";
 import {CLOUD_BOMB_TO_HIT,CLOUD_BOMB_FUSE,CLOUD_BOMB_DAMAGE,CLOUD_BOMB_BURST_RADIUS,isCloudBomb,cloudBombMixes,cloudBombRecord,cloudBombDue} from "../rules/cloud-bombs.mjs";
 import {heavyShocksFitted,shockedHazard} from "../rules/heavy-shocks.mjs";
 import {tireChainsFitted} from "../rules/tire-chains.mjs";
@@ -1016,14 +1017,35 @@ async function updatePose(token, pose, scale,extra={}) {
 // The road fields on a scene. With `token`, only those reaching that counter's scene level (#204); `levels` is the field's own, empty for every level.
 function roadZones(scene,scale,state=encounter(),{token}={}) {
   const level=token?levelOf(token):undefined;
-  return (scene.drawings?.contents??[]).flatMap(drawing=>{
+  const all=(scene.drawings?.contents??[]).flatMap(drawing=>{
     const raw=drawing.getFlag(ID,"hazard"),data=raw&&hazardState(raw,state),levels=Array.from(drawing.levels??[]);
-    if(data&&token&&!(fieldReachesLevel(levels,level)&&fieldReachesClimber(token,data.kind,levels)))return [];
     return data?[{drawing,data,levels,pose:{x:(drawing.x+drawing.shape.width/2)/scale,y:(drawing.y+drawing.shape.height/2)/scale,rotation:drawing.rotation},length:drawing.shape.height/scale,width:drawing.shape.width/scale}]:[];
+  });
+  const sandZones=all.filter(zone=>zone.data.kind===SAND_KIND);
+  const sceneLevels=[...(scene.levels?.keys?.()??[])];
+  const coversAllLevels=(sand,target)=>{
+    if(!sand.levels.length)return true;
+    const effective=target.levels.length?target.levels:sceneLevels;
+    return effective.length>0&&effective.every(id=>sand.levels.includes(id));
+  };
+  return all.flatMap(zone=>{
+    if(token&&!(fieldReachesLevel(zone.levels,level)&&fieldReachesClimber(token,zone.data.kind,zone.levels)))return [];
+    if(SAND_NEGATED_KINDS.includes(zone.data.kind)&&sandZones.length) {
+      const covering=sandZones.filter(sand=>token?fieldReachesLevel(sand.levels,level):coversAllLevels(sand,zone));
+      if(covering.length) {
+        const {changed,dry}=trimFieldBySand(zone,covering);
+        if(changed) {
+          if(!dry.length)return [];
+          return [{...zone,dry,data:{...zone.data,dry}}];
+        }
+      }
+    }
+    if(Array.isArray(zone.data.dry)&&!zone.data.dry.length)return [];
+    return [zone];
   });
 }
 const SPIKE_PLATE_NAME="spike plate";
-const roadNames={chute:"detached chute",mine:"mines",improvedMine:"improved mines",heavyMine:"heavy mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint",irritant:"tear gas",ice:"ice",chaff:"chaff",flameCloud:"flame cloud",flameMist:"flame cloud (not yet alight)"};
+const roadNames={chute:"detached chute",mine:"mines",improvedMine:"improved mines",heavyMine:"heavy mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint",irritant:"tear gas",ice:"ice",chaff:"chaff",sand:"sand",flameCloud:"flame cloud",flameMist:"flame cloud (not yet alight)"};
 const rollReport=(formula,result)=>`${formula}${result.dice.length?` [${result.dice.join(", ")}]`:""} = ${result.total}`;
 const exposedPedestrians=(scene,state)=>scene.tokens.contents.filter(token=>token.actor?.type==="driver"&&token.actor.system.onFoot!==false&&state.participants.includes(token.actor.uuid));
 // With `levels` (a road field burst, #204), only a vehicle on the pedestrian's own level covers them, whatever levels the field reaches.
@@ -4799,7 +4821,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return `${actor.name}: ${skid?`turned ${Math.abs(skid.angle)} degrees into its skid (D${skid.difficulty}) and ended the sideways stop; `:""}moved ${skid?1:payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${reports.length?` ${reports.join("; ")}.`:""}`;
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
-  if(action==="shootCeiling")return shootCeiling(actor,payload,state,user,{owned,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,localState,crewActor,controllerId,requireWeaponPower,requireWeaponMount,operationalItems,exposedPedestrians,travelHeadingOf,roll,rollReport,saveEncounter,turnKey,recordCrewAction,wallsAt,arenaWallFireRefusal,wallBlocksSight,sceneClouds,lowestPoint,counterElevation,jammerOn,searchlightConditions});
+  if(action==="shootCeiling")return shootCeiling(actor,payload,state,user,{owned,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,localState,crewActor,controllerId,requireWeaponPower,requireWeaponMount,operationalItems,exposedPedestrians,travelHeadingOf,roll,rollReport,saveEncounter,turnKey,recordCrewAction,wallsAt,arenaWallFireRefusal,wallBlocksSight,sceneClouds,sceneHotClouds,lowestPoint,counterElevation,jammerOn,searchlightConditions});
   if(action==="attack") {
     const plan=await prepareAttackVolley(actor,payload,state,user);
     readmit();
@@ -5650,7 +5672,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(ground&&!object&&!pointEffect&&!groundBurst)throw new Error("This weapon has no supported ground effect.");
   if(lineCounters&&!ground)throw new Error(`Choose a ground point: a ${cloudStreamer(data)?"gas streamer":"smoke rocket"} lays its line from the vehicle's side toward that point.`);
   // A spike counter must lie on the scene; a smoke line's point gives only a direction and may be any point.
-  const point=!ground?null:lineCounters?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y"),rotation:0}:lightShot?{x:finite(payload.groundX,"Ground X",{min:0,max:source.parent.width?source.parent.width/tokenPose(source).scale:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0,max:source.parent.height?source.parent.height/tokenPose(source).scale:Infinity}),rotation:0}:(edge=>({x:finite(payload.groundX,"Ground X",{min:edge,max:source.parent.width?source.parent.width/tokenPose(source).scale-edge:Infinity}),y:finite(payload.groundY,"Ground Y",{min:edge,max:source.parent.height?source.parent.height/tokenPose(source).scale-edge:Infinity}),rotation:0}))(groundFieldOf(data)?GROUND_FIELD_SIZE/2:thrownMine(data)?THROWN_MINE_SIZE/2:groundBurst||directObject?0:0.25);
+  const point=!ground?null:lineCounters?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y"),rotation:0}:lightShot?{x:finite(payload.groundX,"Ground X",{min:0,max:source.parent.width?source.parent.width/tokenPose(source).scale:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0,max:source.parent.height?source.parent.height/tokenPose(source).scale:Infinity}),rotation:0}:(edge=>({x:finite(payload.groundX,"Ground X",{min:edge,max:source.parent.width?source.parent.width/tokenPose(source).scale-edge:Infinity}),y:finite(payload.groundY,"Ground Y",{min:edge,max:source.parent.height?source.parent.height/tokenPose(source).scale-edge:Infinity}),rotation:0}))(groundFieldOf(data)?groundFieldSize(groundFieldOf(data))/2:thrownMine(data)?THROWN_MINE_SIZE/2:groundBurst||directObject?0:0.25);
   if(lightShot) {
     // No target, no arc and no to-hit roll: the center lies within reach of the firer.
     const counter=tokenPose(source);flareCenter(counter.pose,point);
@@ -5661,7 +5683,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     const counter=tokenPose(source),corner=isCorner(data.mount)?cornerStream(counter,data.mount,point,automatic):null;
     const laid=data.burstCloud?burstCloud(counter,corner?.point??point,weapon.system,{shared:Boolean(feed)}):smokeLine(counter,corner?.point??point,lineCounters,corner?.origin);
     if(!corner&&!vehicleArc(counter.pose,point,data.mount,actor.system.design.body,weaponArcOptions(actor,data)))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The chosen direction is outside the weapon's firing arc.");
-    return keyed({round,type:"line",weapon,payload,automatic,source,scale:counter.scale,laid,fieldKind:data.burstCloud||smokeLineKind(data)});
+    const fieldKind=data.burstCloud||smokeLineKind(data),lineLoad=fieldLoad(fieldKind,data.fieldLoad);
+    return keyed({round,type:"line",weapon,payload,automatic,source,scale:counter.scale,laid,fieldKind,...(lineLoad?{fieldLoad:lineLoad}:{})});
   }
   const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))})`,actor:{system:{speed:0}}}:docs.target;
   const pedestrian=!ground&&target?.actor?.type==="driver",posture=pedestrian?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
@@ -5683,6 +5706,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const muzzle=missile?{x:first.x,y:first.y}:weaponPoint(actor,source,data),outward=lineHeading(first,muzzle,first.rotation);
   // Issue #225: the line of fire is traced in 3D from the weapon's height to the target point's.
   const clouds=sceneClouds(source.parent,tokenPose(source).scale,shared);
+  const hotClouds=sceneHotClouds(source.parent,tokenPose(source).scale,shared);
   const firerHeight=lowestPoint(source)+firingHeight({mount:data.pintle?"sunroof":data.mount,vehicle:source.actor});
   const aimedHeight=(ground?counterElevation(source):lowestPoint(target))+targetHeight({pedestrian,part:SIDE_POSITIONS.includes(payload.turretPlace)?"body":payload.targetType??"body",ground,vehicle:ground?null:target.actor});
   const scale=tokenPose(source).scale,poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,obstructionPose(token,shared));return poses.get(token);};
@@ -5700,9 +5724,11 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     if(thrownMine(data)){const refusal=mineThrowRefusal(range);if(refusal)throw new Error(refusal);}
     if(data.sponson&&!missile&&passed===null&&Math.abs(aimedHeight-firerHeight)>15*range+1e-8)throw outOfArc("A side or rear turret can aim up or down by at most 45 degrees.");
     const obscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},clouds);
-    if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke, paint or gas cloud blocks this laser.");
+    const hotObscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},hotClouds);
+    if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared,hotSmokeDistance:hotObscured}).blocked)throw new Error(hotSmokeBlocksIr(hotObscured)&&data.infrared?"Hot smoke blocks this infrared laser.":"A smoke, paint or gas cloud blocks this laser.");
+    const irBlocked=hotSmokeBlocksIr(hotObscured);
     // Optional road-atlas vegetation (Atlas 3 p. 46 dense wet woods, Atlas 6 p. 46 light brush; #311).
-    const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:energy,radarOrIr:sensors.radar||sensors.infrared||gunnerIr,tokenPose});
+    const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:energy,radarOrIr:sensors.radar||(!irBlocked&&(sensors.infrared||gunnerIr)),tokenPose});
     if(vegetation.blocked)throw new Error(vegetation.blocked);
     const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
     // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at and someone lying down can't be hit.
@@ -5714,9 +5740,10 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     // carries on does not, and neither does a guided missile already in flight.
     const {over}=requireOpenLine({source,target:ground?null:target,ray,range:automaticSolution?.range??lineLength(muzzle,impact),state,poseOf,except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source),turret:!missile&&passed===null&&isTurretMount(data.mount)});
     // Firing over a vehicle costs 2; a part beyond the weapon's range can't be hit at all.
-    return {impact:{...second,...impact},obscured,range,distance,ray,over,vegetation,worse:distance>(data.maxRange??Infinity)?2:over?1:0};
+    return {impact:{...second,...impact},obscured,hotObscured,range,distance,ray,over,vegetation,worse:distance>(data.maxRange??Infinity)?2:over?1:0};
   });
-  const {impact,obscured,range,distance,ray:firingRay,over:shotOver,vegetation}=line;
+  const {impact,obscured,hotObscured,range,distance,ray:firingRay,over:shotOver,vegetation}=line;
+  const irBlocked=hotSmokeBlocksIr(hotObscured);
   // Classic pp. 37, 58: a higher target is harder to hit, and a steep one is out of reach without a universal turret.
   // Judged once, on the line chosen: another corner a little farther off doesn't make a steep shot a level one.
   // A missile in flight is not held to its launcher's mount: no height entry and no steep-shot refusal.
@@ -5792,9 +5819,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
   const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
   const computer=computerOverride??aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
-  const vision=personalVision(gunner,{night:state.nightCombat,automatic});
-  // The vehicle's infrared sight takes away the night entry; its radar takes one off bad sight (Compendium 1990 pp. 89-90).
-  vision.night=sensedNight(vision.night,sensors);
+  const vision=personalVision(gunner,{night:state.nightCombat,automatic,irBlocked});
+  // The vehicle's infrared sight takes away the night entry unless hot smoke blocks infrared; its radar takes one off bad sight (Compendium 1990 pp. 89-90; Catalog from Hell p. 38).
+  vision.night=sensedNight(vision.night,sensors,{irBlocked});
   // Classic p. 59: a searchlight-tracked target draws no darkness penalty; a blinded crew fires at -10.
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic,targetToken:ground?null:target,scene:source.parent,firer:automatic?null:gunner});
   lit.night=radarSight(lit.night,sensors);
@@ -5871,14 +5898,14 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   }
   // A direct hit on a solid counter has neither an actor damage record nor the ground's +4 and scatter.
   if(directObject)return keyed({round,type:"aimed",gunnerId:automatic?null:gunner?.id??null,object,target:object,weapon,payload,automatic,energy,shotCount,source,
-    first,muzzle,second,impact,range:distance,arc:true,radius,burstPoint,bystanders,obscured,modifiers:rollModifiers,
+    first,muzzle,second,impact,range:distance,arc:true,radius,burstPoint,bystanders,obscured,hotObscured,modifiers:rollModifiers,
     ...(makesFlameSmoke(data)?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{})});
   const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorOnline(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
   const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
   const beamPath=energy&&!ground&&guidingLaser(data)?{
     from:{x:muzzle.x,y:muzzle.y,z:firerHeight},to:{x:impact.x,y:impact.y,z:aimedHeight},infrared:!!data.infrared
   }:null;
-  return keyed({round,gunnerId:automatic?null:gunner?.id??null,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,aimedFoil,chuteTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  return keyed({round,gunnerId:automatic?null:gunner?.id??null,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,aimedFoil,chuteTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,hotObscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -5898,6 +5925,12 @@ function sceneClouds(scene,scale,shared) {
   const kept=shared?.clouds;if(kept&&kept.scene===scene&&kept.scale===scale)return kept.volumes;
   const volumes=sceneCloudVolumes(scene,scale,roadZones);
   if(shared)shared.clouds={scene,scale,volumes};
+  return volumes;
+}
+function sceneHotClouds(scene,scale,shared) {
+  const kept=shared?.hotClouds;if(kept&&kept.scene===scene&&kept.scale===scale)return kept.volumes;
+  const volumes=sceneHotSmokeVolumes(scene,scale,roadZones);
+  if(shared)shared.hotClouds={scene,scale,volumes};
   return volumes;
 }
 
@@ -5956,7 +5989,7 @@ async function rollShot(shot,state,{beam=false,offset=0}={}) {
 // `count` attacks on one target, with their damage.
 async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false}={}) {
   // The weapon as planned: its key's record, not the live item.
-  const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,turretPlace:aimedPlace,aimedFace,lightTarget,rackTarget,stationTarget,carrierTarget,rider,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
+  const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,turretPlace:aimedPlace,aimedFace,lightTarget,rackTarget,stationTarget,carrierTarget,rider,tire,side,range,arc,radius,obscured,hotObscured=0,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
   const attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
   // A guided rocket rolls two dice with no modifiers when the beam is on the target, and cannot hit without it.
   const guided=guidedRocket(data);
@@ -6069,7 +6102,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false}
       continue;
     }
     const result=await roll(damageFormula(data));
-    const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:result.total;
+    const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,hotSmokeDistance:hotObscured,damage:result.total,dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:result.total;
     const baseAmount=pedestrian?onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;
     const amount=data.personal&&!pedestrian&&tire===undefined&&data.vehicleEffect==="half"?Math.floor(baseAmount/2):baseAmount;
     let hitSidecar=targetingSidecar;
@@ -6137,9 +6170,9 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields,report:({placed})=>`${actor.name}, ${weapon.name}: flare fired for light at (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))}); ${placed?`it lights ${FLARE_RADIUS} inches around that point for five turns`:"its light could not be marked on the scene, so it lights nothing"}.`};
   }
   if(shot.type==="line") {
-    // One ordinary smoke, tear gas or paint field for each counter of the line, end to end from the vehicle's side.
-    const {source,scale,laid,fieldKind}=shot,name=roadNames[fieldKind],wide=(laid.width??SMOKE_COUNTER_WIDTH)*scale,long=SMOKE_COUNTER_LENGTH*scale;
-    const fields=laid.counters.map(center=>({scene:source.parent,name:`${name} field`,at:center,data:{x:center.x*scale-wide/2,y:center.y*scale-long/2,rotation:laid.bearing,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:{chaff:"#dfe3e8",irritant:"#9aa86b",paint:"#c9a34b",flameCloud:"#c9a34b"}[fieldKind]??"#737b89",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(laid.range?{distanceRocket:true}:{}),...hazardTiming(fieldKind,state),created:state.turn,checked:[]},state)}}}}));
+    // One ordinary smoke, hot smoke, tear gas, paint or chaff field for each counter of the line, end to end from the vehicle's side.
+    const {source,scale,laid,fieldKind,fieldLoad:lineLoad=""}=shot,name=lineLoad==="hotSmoke"?"hot smoke":roadNames[fieldKind],wide=(laid.width??SMOKE_COUNTER_WIDTH)*scale,long=SMOKE_COUNTER_LENGTH*scale;
+    const fields=laid.counters.map(center=>({scene:source.parent,name:`${name} field`,at:center,data:{x:center.x*scale-wide/2,y:center.y*scale-long/2,rotation:laid.bearing,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:{chaff:"#dfe3e8",irritant:"#9aa86b",paint:"#c9a34b",flameCloud:"#c9a34b"}[fieldKind]??"#737b89",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(lineLoad?{load:lineLoad}:{}),...(laid.range?{distanceRocket:true}:{}),...hazardTiming(fieldKind,state),created:state.turn,checked:[]},state)}}}}));
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields,report:({placed})=>laid.range?`${actor.name}, ${weapon.name}: ${name} cloud at ${laid.range} inches${placed?" placed":" could not be placed"}.`:`${actor.name}, ${weapon.name}: ${name} line of ${fields.length} ${fields.length===1?"counter":"counters"} from its side${placed?" placed":"; not every counter could be placed"}.`};
   }
   const {attacks,damage,burstReports,training=false,lit,carried=null}=rolled,own=rolled.hits,hits=[...own,...(carried?.hits??[])],{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;
@@ -6164,11 +6197,15 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits,fields:[],report:({queued})=>`${actor.name}, ${weapon.name} → ${target.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${parts.join("; ")}${hits.length?`; ${queueStatus(hits,queued)}`:""}.`};
   }
   if(bagField&&bagHit) {
-    // On the ground: a square field centred on the point. On a vehicle: the usual counter under it, along its length.
-    const kind=ground?bagField:underFieldKind(bagField),under=ground?null:shot.second,at=ground?point:{x:under.x,y:under.y},long=(ground?GROUND_FIELD_SIZE:UNDER_FIELD.length)*scale,wide=(ground?GROUND_FIELD_SIZE:UNDER_FIELD.width)*scale,name=roadNames[kind];
-    const fields=[{scene:source.parent,name:`${name} field`,at,data:{x:at.x*scale-wide/2,y:at.y*scale-long/2,rotation:ground?0:under.rotation,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:{paint:"#c9a34b",oil:"#292535",burningOil:"#292535",ice:"#bfe3f2"}[kind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(ground?source:target)),flags:{[ID]:{hazard:hazardState({kind,...(glowBag(data)?{load:"glow"}:{}),...hazardTiming(kind,state),created:state.turn,checked:[]},state)}}}}];
+    // On the ground: a square field centred on the point (1"x1", or 1/2"x1/2" for sand). On a vehicle: the usual counter under it, except sand which has no effect.
+    const kind=ground?bagField:underFieldKind(bagField);
+    if(!kind) {
+      return {weapon,patch:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost,hits,fields:[],report:()=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; sand has no effect on a vehicle.`};
+    }
+    const size=groundFieldSize(kind),under=ground?null:shot.second,at=ground?point:{x:under.x,y:under.y},long=(ground?size:UNDER_FIELD.length)*scale,wide=(ground?size:UNDER_FIELD.width)*scale,name=roadNames[kind];
+    const fields=[{scene:source.parent,name:`${name} field`,at,data:{x:at.x*scale-wide/2,y:at.y*scale-long/2,rotation:ground?0:under.rotation,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:{paint:"#c9a34b",oil:"#292535",burningOil:"#292535",ice:"#bfe3f2",sand:"#d6c598"}[kind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(ground?source:target)),flags:{[ID]:{hazard:hazardState({kind,...(glowBag(data)?{load:"glow"}:{}),...hazardTiming(kind,state),created:state.turn,checked:[]},state)}}}}];
     const coat=own.find(hit=>hit.coat)?.coat;
-    return {weapon,patch:{...spent,"system.lastTarget":automatic||ground?"":target.uuid,"system.sustained":automatic||ground?0:nextSustained(shot.sustained,weapon.system)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${ground?`a ${GROUND_FIELD_SIZE} by ${GROUND_FIELD_SIZE} inch ${name} field ${placed?"placed":"could not be placed"}.`:`${coat?`it is coated${coat.double?", heavily,":""} through turn ${coat.until} (${queueStatus(own,queued)}); `:""}a ${name} field ${placed?"is left":"could not be left"} under it.`}`};
+    return {weapon,patch:{...spent,"system.lastTarget":automatic||ground?"":target.uuid,"system.sustained":automatic||ground?0:nextSustained(shot.sustained,weapon.system)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${ground?`a ${size} by ${size} inch ${name} field ${placed?"placed":"could not be placed"}.`:`${coat?`it is coated${coat.double?", heavily,":""} through turn ${coat.until} (${queueStatus(own,queued)}); `:""}a ${name} field ${placed?"is left":"could not be left"} under it.`}`};
   }
   // A thrown mine counter (Compendium 1990 p. 77) is laid like a projected spike counter: centred on the square, on a hit only.
   const thrown=thrownMine(data),counterSize=thrown?THROWN_MINE_SIZE:0.5,counterName=thrown==="improvedMine"?"improved mine counter":thrown?"mine counter":"spike counter";
@@ -6396,7 +6433,7 @@ function mineBlastTargets(scene,zone,{first=null,firstPose=null}={}) {
 // Chemical mines (Catalog from Hell p. 35) release a 1" x 1" cloud centered on the mine's counter when detonated.
 async function placeChemicalMineCloud(scene,zone,cloud,state) {
   const scale=scene.grid.size*15/scene.grid.distance,size=scale;
-  const name=roadNames[cloud.kind];
+  const name=cloud.load==="hotSmoke"?"hot smoke":roadNames[cloud.kind];
   const field={scene,name:`${name} cloud`,at:zone.pose,data:{x:zone.pose.x*scale-size/2,y:zone.pose.y*scale-size/2,rotation:zone.pose.rotation,shape:{type:"r",width:size,height:size},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b"}[cloud.kind]??"#737b89",fillAlpha:0.4,strokeWidth:2,...(zone.levels?.length?{levels:[...zone.levels]}:{}),flags:{[ID]:{hazard:hazardState({kind:cloud.kind,...(cloud.load?{load:cloud.load}:{}),...hazardTiming(cloud.kind,state),created:state.turn,checked:[],...(zone.data.by?{by:zone.data.by}:{})},state)}}}};
   const result=await placeField(field,state);
   return [result.placed?`1 by 1 inch ${name} cloud placed`:`1 by 1 inch ${name} cloud could not be placed`];
@@ -6618,6 +6655,25 @@ async function placeField(field,state) {
     // The reason goes to the GM's notice only; the report is public.
     if(!recorded?.saved&&recorded?.error)gmNotice(`The remote control of ${fieldAt(field)} could not be recorded (${rejectionText(recorded.error)}).`);
     if(!recorded?.saved)missed.push(`the remote control of ${fieldAt(field)} could not be recorded (the GM has the reason); it cannot be set off by remote control${hazard.trigger==="dual"?", only by contact":""}`);
+  }
+  if(placed?.length&&hazard?.kind===SAND_KIND) {
+    // Sand extinguishes burning oil over the covered area (Catalog from Hell p. 38).
+    const scale=field.scene.grid.size*15/field.scene.grid.distance,stamp=phaseStamp(state);
+    const sandZone={pose:{x:field.at.x,y:field.at.y,rotation:field.data.rotation??0},length:field.data.shape.height/scale,width:field.data.shape.width/scale,levels:Array.from(field.data.levels??[])};
+    for(const drawing of field.scene.drawings?.contents??[]) {
+      const raw=drawing.getFlag?.(ID,"hazard");
+      if(!raw||(raw.sourceKind??raw.kind)!=="burningOil")continue;
+      if(raw.expiresPhase!==undefined&&stamp>=raw.expiresPhase)continue;
+      if(raw.burnsOut!==undefined&&stamp>=raw.burnsOut)continue;
+      const levels=Array.from(drawing.levels??[]);
+      const sceneLevels=[...(field.scene.levels?.keys?.()??[])];
+      const effective=levels.length?levels:sceneLevels;
+      if(sandZone.levels.length&&(!effective.length||!effective.every(id=>sandZone.levels.includes(id))))continue;
+      const oilZone={pose:{x:(drawing.x+drawing.shape.width/2)/scale,y:(drawing.y+drawing.shape.height/2)/scale,rotation:drawing.rotation},length:drawing.shape.height/scale,width:drawing.shape.width/scale,dry:raw.dry};
+      const {changed,dry}=trimFieldBySand(oilZone,[sandZone]);
+      if(changed&&!dry.length)await drawing.setFlag(ID,"hazard",{...raw,dry:[],expiresPhase:stamp});
+      else if(changed)await drawing.setFlag(ID,"hazard",{...raw,dry});
+    }
   }
   if(!placed?.length){missed.push(unsure?`${fieldAt(field)} could not be confirmed placed (${failure}); check the scene for it before placing it by hand`:`${placeNote(field)} (${failure})`);}
   return {placed:Boolean(placed?.length),missed};
@@ -7050,8 +7106,10 @@ async function advancePersonalMissile(missile,state,{actor,weapon,source,target,
   const name=target.name??target.actor.name,step=missileStep(from,second);
   if(!step.arrived){missile.pose={x:step.x,y:step.y};missile.flown+=1;if(missileSpent(missile.flown)){await lost("is out of fuel");return [];}if(unseen()){await lost("is lost, because its firer can no longer see it");return [];}return [`${label} flies on: ${Number((step.distance-MISSILE_SPEED).toFixed(2))} inches from ${name}`];}
   if(unseen(second)){await lost("is lost, because its firer can no longer see it");return [];}
-  const crossed=cloudLineDistance({x:from.x,y:from.y,z:lowestPoint(source)+firingHeight({pedestrian:!missile.carrier})},{x:second.x,y:second.y,z:lowestPoint(target)+targetHeight({pedestrian:false,part:"body",vehicle:target.actor})},sceneCloudVolumes(source.parent,scale,roadZones));
-  const arc=facing(second,from),tSpd=Math.abs(target.actor.system.speed),vis=personalVision(actor,{night:state.nightCombat}),lit=searchlightConditions(state,{night:vis.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:missile.carrier??"",targetToken:target,firer:actor});
+  const from3={x:from.x,y:from.y,z:lowestPoint(source)+firingHeight({pedestrian:!missile.carrier})},to3={x:second.x,y:second.y,z:lowestPoint(target)+targetHeight({pedestrian:false,part:"body",vehicle:target.actor})};
+  const crossed=cloudLineDistance(from3,to3,sceneCloudVolumes(source.parent,scale,roadZones));
+  const hotCrossed=cloudLineDistance(from3,to3,sceneHotSmokeVolumes(source.parent,scale,roadZones));
+  const arc=facing(second,from),tSpd=Math.abs(target.actor.system.speed),vis=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=searchlightConditions(state,{night:vis.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:missile.carrier??"",targetToken:target,firer:actor});
   const mods=missileModifiers(attackModifiers({range:step.distance,firerSpeed:0,targetSpeed:tSpd,effectiveSpeed:effectiveTargetSpeed({firerSpeed:0,targetSpeed:tSpd,firerInTargetArc:["left","right"].includes(arc)?"side":arc,targetInFirerArc:"front",approaching:false}),skill:0,target:"body",size:targetSizeModifier({body:target.actor.system.design.body,firerArc:arc,side:arc,targetType:"body"}),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vis.paint-cloudSteps(crossed)}),{kind:WIRE_GUIDED,penalty:missile.penalty,bonus:missile.bonus});
   const attack=attackResult({dice:(await roll("2d6")).total,toHit:missile.toHit??weapon.system.toHit,modifiers:mods,inArc:true,range:step.distance,maxRange:weapon.system.maxRange??1000});
   drop();
@@ -8095,7 +8153,7 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   }
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped from the airborne vehicle has no effect; no field placed, shot used; ${ammoReport()}.`};
   if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ${ammoReport()}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",heavyMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...laidClearRecord(fieldKind,isCorner(shot.mount)?"rear":shot.mount,actor.uuid),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:[...MINE_KINDS,"spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ${ammoReport()}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",heavyMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",sand:"#d6c598",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...laidClearRecord(fieldKind,isCorner(shot.mount)?"rear":shot.mount,actor.uuid),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:[...MINE_KINDS,"spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ${ammoReport()}.`};
 }
 
 // The ice a napalm mine's blast melts (Compendium 1990 p. 79): patches within the mine burst's radius of the counter's centre, on a level it reaches.

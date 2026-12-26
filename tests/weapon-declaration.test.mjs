@@ -12,14 +12,14 @@ const texts=items=>weaponDeclaration(items).map(entry=>entry.text);
 test("every catalogue vehicle weapon falls under its heading (Classic pp. 55-56, Compendium pp. 76 and 78, 1992 catalogue pp. 200-202)",()=>{
   const expected={
     smallBore:["gun","rotary","heavyRotary","cannon","recoilless","scatterGun","dartGun","lightGun","heavyGun","needleGun"],
-    largeBore:["antiArmor","grenadeLauncher","autoGrenadeLauncher","spikeProjector","heavyCannon","heavyRecoilless","illuminationLauncher","mineThrower","mineThrowerImproved","oilGun","paintGun","paintGunGlow","oilGunFlaming","oilGunIce"],
+    largeBore:["antiArmor","grenadeLauncher","autoGrenadeLauncher","spikeProjector","heavyCannon","heavyRecoilless","illuminationLauncher","mineThrower","mineThrowerImproved","oilGun","oilGunSand","paintGun","paintGunGlow","paintGunSand","oilGunFlaming","oilGunIce"],
     rocket:["rocket","lightRocket","mediumRocket","miniRocket","rocketPod","variablePod","microLauncher","launcher","superRocket","radarMissile","wireMissile","plantShortRocket",
       ...["rocket","mediumRocket","lightRocket","miniRocket"].flatMap(key=>[1,2,3].map(size=>`${key}Magazine${size}`))],
     laser:["lightLaser","mediumLaser","laser","heavyLaser","infraredLightLaser","infraredMediumLaser","infraredLaser","infraredHeavyLaser","xrayLaser","heavyXrayLaser","targetingLaser","commLaser","pulseLightLaser","pulseMediumLaser","pulseLaser","pulseHeavyLaser","pulseXrayLaser","pulseHeavyXrayLaser","twinLaser","infraredTwinLaser","pulseTwinLaser","pulseInfraredLightLaser","pulseInfraredMediumLaser","pulseInfraredLaser","pulseInfraredHeavyLaser","pulseInfraredTwinLaser"],
     flamethrower:["flame","heavyFlame","lightFlame"],
     droppedSolid:["mine","improvedMine","heavyMine","remoteMine","dualMine","remoteImprovedMine","dualImprovedMine","remoteHeavyMine","dualHeavyMine","spikes","chaff","heavyChaff","spikePlate","fakeSpikePlate","dartDischarger","closeDefenseDischarger","mineProximityFuse","improvedMineProximityFuse","heavyMineProximityFuse"],
     droppedLiquid:["oil","burningOil","heavyOil","heavyBurningOil","iceDropper","heavyIceDropper","oilDischarger","burningOilDischarger","iceDischarger"],
-    droppedGas:["paint","smoke","tearGasSmoke","heavyPaint","heavySmoke","cloudBomb","smokeStreamer","tearGasStreamer","paintStreamer","flameCloud","heavyFlameCloud","flameStreamer","flameCloudDischarger","paintDischarger","glowPaintDischarger","smokeDischarger","tearGasDischarger"]
+    droppedGas:["paint","smoke","smokeHotSmoke","tearGasSmoke","heavyPaint","heavySmoke","heavySmokeHotSmoke","cloudBomb","smokeStreamer","smokeStreamerHotSmoke","tearGasStreamer","paintStreamer","flameCloud","heavyFlameCloud","flameStreamer","flameCloudDischarger","paintDischarger","glowPaintDischarger","smokeDischarger","tearGasDischarger"]
   };
   // A weapon loaded with an ammunition variant is checked against its own weapon below.
   const variantOf=key=>PRESETS[key].flags["ballistic-asphalt"].ammunition?.weapon;

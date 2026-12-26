@@ -34,7 +34,8 @@ import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {operationalItems} from "./equipment.mjs";
 import {phaseStamp,hazardTiming,hazardState,zoneDistance,zoneContact,tirePoint} from "../rules/hazards.mjs";
 import {firingHeight,cloudLineDistance} from "../rules/cloud-lines.mjs";
-import {counterElevation,groundTargetCloudDistance,sceneCloudVolumes,levelFloor} from "./cloud-lines.mjs";
+import {counterElevation,groundTargetCloudDistance,groundTargetHotSmokeDistance,sceneCloudVolumes,levelFloor} from "./cloud-lines.mjs";
+import {hotSmokeBlocksIr} from "../rules/sand-and-hot-smoke.mjs";
 import {climbedFeet,lowestPoint,reachTo} from "./climb-height.mjs";
 import {FEET_PER_INCH} from "../rules/jumping.mjs";
 import {counterCorners,counterPoint,targetBearing,inArc} from "../rules/geometry.mjs";
@@ -125,7 +126,8 @@ async function aimOnFoot(actor,payload,state,user,deps,check) {
   if(placed&&grenadeFirstImpact(origin,target,obstacles(scene,deps.tokenPose,null,blastLevels(levelOf(token)))))throw new Error("A solid object blocks placement into that adjacent square.");
   // Issue #229: the throw line is traced in 3D from a pedestrian's 5 ft.
   const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,climbed,height:firingHeight({pedestrian:true})});
-  const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose,firer:actor}),modifiers={range:rangeModifier,skill:grenadeSkill(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
+  const hotCrossed=groundTargetHotSmokeDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,climbed,height:firingHeight({pedestrian:true})});
+  const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose,firer:actor}),modifiers={range:rangeModifier,skill:grenadeSkill(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
   return {checked,token,scene,origin,target,placed,modifiers,lit};
 }
 export async function throwGrenade(actor,payload,state,user,deps) {
@@ -196,7 +198,8 @@ async function aimFromVehicle(actor,payload,state,user,deps,check) {
   if(!plan.inRange)throw new Error("Thrown grenades reach at most five inches.");
   // Issue #229: thrown from inside the vehicle, from half its height (#37).
   const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,height:firingHeight({vehicle:carrier})});
-  const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:carrier.uuid,tokenPose:deps.tokenPose,firer:actor});
+  const hotCrossed=groundTargetHotSmokeDistance({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,height:firingHeight({vehicle:carrier})});
+  const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:carrier.uuid,tokenPose:deps.tokenPose,firer:actor});
   const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,skill:grenadeSkill(actor.system),maneuver:-(local.maneuver??0)||0,...(hazardInPhase(local)?{hazard:-hazardInPhase(local)}:{}),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
   // Thrown from a vehicle in flight: -2, as for its own weapons.
   const airborne=airborneFireModifier(local);if(airborne)modifiers.airborne=airborne;
@@ -832,8 +835,10 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   }
   // Issue #229: launched from the weapon's mount height (half the vehicle's height, or its roof from a turret; #37).
   const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount,vehicle:actor})});
-  // The vehicle's infrared sight and radar help its launcher as they do its other weapons (Compendium 1990 pp. 89-90).
-  const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)}),vision=personalVision(gunner,{night:state.nightCombat});vision.night=sensedNight(vision.night,sensors);
+  const hotCrossed=groundTargetHotSmokeDistance({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount,vehicle:actor})});
+  const irBlocked=hotSmokeBlocksIr(hotCrossed);
+  // The vehicle's infrared sight and radar help its launcher as they do its other weapons (Compendium 1990 pp. 89-90; Catalog from Hell p. 38).
+  const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)}),vision=personalVision(gunner,{night:state.nightCombat,irBlocked});vision.night=sensedNight(vision.night,sensors,{irBlocked});
   const lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:actor.uuid,tokenPose,firer:gunner});lit.night=radarSight(lit.night,sensors);
   const computer=aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0});
   const modifiers={
