@@ -2,6 +2,9 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- A sheet no longer creeps down the page when its record changes. With a
+  section opened above the reader's place, every update from another player
+  or the GM moved the page down by that section's height.
 - Beacon mines (Compendium, 1990, p. 80), as Sacha ruled on 2026-12-25: a
   guided rocket drawn off to the mines now bursts there, on people on foot
   within its burst. The mine layer with remote control can be bought holding

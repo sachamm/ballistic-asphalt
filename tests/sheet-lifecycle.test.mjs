@@ -1630,3 +1630,14 @@ test("clearing a search that matched nothing remembers the preset then shown",as
     assert.deepEqual([sheet._controlValues.get("equipmentSearch"),sheet._controlValues.get("preset")],["",select.value]);
   }finally{game.settings=previous.settings;globalThis.Option=previous.Option;}
 });
+test("a re-render reopens the reader's sections before the scroll position is put back",()=>{
+  const {sheet}=renderFixture(),seen=[];
+  const section=(label,open)=>({open,querySelector:()=>({textContent:label})});
+  const fresh=[section("Movement",false),section("Notes",true),section("New section",false)];
+  const newElement={ownerDocument:{activeElement:null},querySelectorAll:selector=>selector==="details"?fresh:[]};
+  sheet._detailsState=new Map([["Movement",true],["Notes",false]]);
+  BaseSheet.prototype._syncPartState=()=>{seen.push(fresh.map(details=>details.open));};
+  try{sheet._syncPartState("record",newElement,{},{scrollPositions:[]});}finally{delete BaseSheet.prototype._syncPartState;}
+  // Foundry's own step restores scrollTop; by then the page has its final height.
+  assert.deepEqual(seen,[[true,false,false]]);
+});
