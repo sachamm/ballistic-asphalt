@@ -199,6 +199,7 @@ import {followRoofs} from "./roof-landing.mjs";
 import {climb,dropKnockedOut,noteKnockedOut} from "./climbing.mjs";
 import {openCoverContext,registerOpenGroundCover} from "./open-cover.mjs";
 import {bodyHeight,vehicleBodyHeight,climbedFeet,climbRange,fieldGround,fieldReachesClimber,inWayOfClimb,lowestPoint,reachTo} from "./climb-height.mjs";
+import {pairIgnition,sendIgnition} from "./remote-ignition.mjs";
 import {boardingAction,stopPickUp,finishBoarding,finishIgnition,jumpFromVehicle,linkedFoot} from "./boarding.mjs";
 import {openDoorDamage} from "../rules/boarding.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
@@ -3816,6 +3817,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter,occupants,burstHits,layFlameSmoke});
   if(action==="personalFlare")return personalFlare(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,rejectionText});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
+  if(action==="pairIgnition")return pairIgnition(actor,payload,current,user);
+  if(action==="sendIgnition")return sendIgnition(actor,payload,user,{encounter,phaseKey,ownedToken,tokenPose});
   if(["door","jettisonWindShell","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants,answerIntrusion});
   if(action==="tipBed")return tipBed(actor,payload,encounter(),user,{owned,requireEncounter,phaseKey,turnKey,assertMovementComplete,crewActor,barredPassenger,tokenFor,tokenPose,linkedFoot,encounterCounters,rejectionText});
   if(action==="coupleTrailer")return coupleTrailer(actor,payload,encounter(),user,{owned,designFor,singleCounter,tokenPose,updatePose,refreshPerformance:refreshInstalledPerformance});

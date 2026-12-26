@@ -150,6 +150,10 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- A paired remote ignition transmitter lets a character start or switch off
+  a vehicle, open its doors, sound the horn or flash the lights within 15 inches.
+  Each signal takes one firing action (Compendium p. 89).
+
 - A vehicle can fire weapons from a $50 bumper trigger on contact with another
   vehicle. Each switch takes a firing action to arm or turn off. The guns fire
   before collision damage, and losing the facing's armor destroys the trigger

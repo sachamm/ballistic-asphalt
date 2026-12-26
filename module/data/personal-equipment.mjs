@@ -49,6 +49,10 @@ PERSONAL_PRESETS.foamGrenade={name:"Foam grenade",type:"component",img:"systems/
 PERSONAL_PRESETS.vest={name:"Battle vest",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:45}}},system:{personal:true,kind:"personalVest",cost:75,ge:6,wearMode:"carried",durability:{value:1,max:1}}};
 PERSONAL_PRESETS.armoredVest={name:"Armored battle vest",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:46}}},system:{personal:true,kind:"personalVest",vestArmored:true,cost:225,ge:6,wearMode:"carried",durability:{value:3,max:3}}};
 PERSONAL_PRESETS.backpack={name:"Backpack",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:45}}},system:{personal:true,kind:"personalBackpack",cost:40,ge:5,wearMode:"carried",durability:{value:1,max:1}}};
+// Compendium 1990 p. 89. The separately installed receiver accounts for $100 of the $500 set.
+PERSONAL_PRESETS.ignitionTransmitter={name:"Remote ignition transmitter",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",
+  flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:89}}},
+  system:{personal:true,kind:"ignitionTransmitter",cost:400,ge:0.5,wearMode:"carried",durability:{value:1,max:1}}};
 // Two-way radio: p. 47, $250, 1 GE, three-mile range. The page gives no action, channel or interception rule, so it is a carried item only.
 PERSONAL_PRESETS.radio={name:"Walkie-talkie",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:47}}},system:{personal:true,kind:"personalRadio",repairClass:"radio",cost:250,ge:1,wearMode:"carried",durability:{value:1,max:1}}};
 // Hand-held launcher: p. 47 row (2 GE, to hit 7, $300, five rounds); grenades are bought by type, so it is sold empty.
