@@ -35,15 +35,23 @@ export function pedestrianInRubble(token,{tokenPose}) {
 // The climb grade where a climber is (Sacha, 2026-12-25; #15): {task, name} from the graded Region under their square,
 // else from one it touches, on their level; or {reason} when there is none, or the Regions there disagree.
 export function climbGradeAt(actor,scene,{tokenPose}) {
-  const counters=countersOn(actor,scene);
-  if(counters.length!==1)return {reason:counters.length?`${actor.name} has more than one counter on the scene, so the map can't give a climb grade.`:`${actor.name} has no counter on the scene, so the map can't give a climb grade.`};
-  const [token]=counters,shape=tokenPose(token),{regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
-  const graded=regions.filter(region=>region.climb&&counterTouchesPolygon(shape,region.points,{tolerance:savedPositionTolerance(shape.scale)}));
-  const corners=counterCorners(shape.pose,shape.length,shape.width),under=graded.filter(region=>polygonsOverlapInterior(corners,region.points)),here=under.length?under:graded;
-  if(!here.length)return {reason:"There is nothing with a climb grade here."};
+  const {reason,here}=climbablesAt(actor,scene,{tokenPose});
+  if(reason)return {reason};
   if(new Set(here.map(region=>region.climb)).size>1)return {reason:`The things to climb here have different grades (${here.map(region=>region.name).join(", ")}).`};
   return {task:here[0].climb,name:here[0].name};
 }
+// Everything with a climb grade in or beside the climber's square (`graded`), and those a climb starts on (`here`): the
+// ones the square is in, else the ones it touches. `reason` says why there is none.
+export function climbablesAt(actor,scene,{tokenPose}) {
+  const counters=countersOn(actor,scene);
+  if(counters.length!==1)return {reason:counters.length?`${actor.name} has more than one counter on the scene, so the map can't give a climb grade.`:`${actor.name} has no counter on the scene, so the map can't give a climb grade.`};
+  const [token]=counters,shape=tokenPose(token),{regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
+  const graded=regions.filter(region=>region.climb&&besideClimb(shape,region));
+  const corners=counterCorners(shape.pose,shape.length,shape.width),under=graded.filter(region=>polygonsOverlapInterior(corners,region.points)),here=under.length?under:graded;
+  if(!here.length)return {reason:"There is nothing with a climb grade here."};
+  return {graded,here};
+}
+export const besideClimb=(shape,region)=>counterTouchesPolygon(shape,region.points,{tolerance:savedPositionTolerance(shape.scale)});
 // A targeted pedestrian's cover and rubble modifier (see pedestrianTarget;
 // `fire: false` for melee).
 export const pedestrianPosture=(token,{tokenPose,fire=true})=>pedestrianTarget(token.actor.system,{inRubble:pedestrianInRubble(token,{tokenPose}),fire});

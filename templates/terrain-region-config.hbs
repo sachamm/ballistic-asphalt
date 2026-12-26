@@ -33,7 +33,9 @@
       <select id="{{ids.dm}}" name="dm"{{#unless view.show.fixedObstacle}} disabled{{/unless}}>{{#each view.values.dmOptions}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>
       <label for="{{ids.climb}}">Climb grade</label>
       <select id="{{ids.climb}}" name="climb" aria-describedby="{{ids.problem}}"{{#unless view.show.fixedObstacle}} disabled{{/unless}}>{{#each view.values.climbOptions}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>
-      <p class="hint">A Climbing check beside this object uses the grade. An arena wall takes none.</p>
+      <label for="{{ids.climbFeet}}">Height to climb (feet)</label>
+      <input id="{{ids.climbFeet}}" type="number" name="climbFeet" min="0" step="any" value="{{view.values.climbFeet}}" aria-describedby="{{ids.problem}}"{{#unless view.show.fixedObstacle}} disabled{{/unless}}>
+      <p class="hint">Climbing beside this object uses the grade and the height. Each success climbs 3.75 ft. Without a height, only a plain Climbing check works here. An arena wall takes neither.</p>
       <p class="hint">A fixed object has DM 1 unless you choose another. It sets a vehicle's Temporary Speed after a head-on that destroys the object. An arena wall doesn't use it.</p>
       <p class="hint">An arena wall has 80 DP unless you enter another value. Damage under its DP isn't tracked, a hit of its DP or more is reported as a breach, and pedestrians can't climb a heavy wall. A heavy wall blocks lines of fire; a low wall doesn't, but tires can't be targeted across it.</p>
     </div>
@@ -63,7 +65,9 @@
     <div class="form-group" data-terrain-field="climb"{{#unless view.show.climb}} hidden{{/unless}}>
       <label for="{{ids.climbGrade}}">Climb grade</label>
       <select id="{{ids.climbGrade}}" name="climbGrade" aria-describedby="{{ids.problem}}"{{#unless view.show.climb}} disabled{{/unless}}>{{#each view.values.climbGradeOptions}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>
-      <p class="hint">A Climbing check by someone in or beside this Region uses the grade. It has no other effect: use a fixed obstacle for something vehicles can hit.</p>
+      <label for="{{ids.climbHeight}}">Height to climb (feet)</label>
+      <input id="{{ids.climbHeight}}" type="number" name="climbHeight" min="0" step="any" value="{{view.values.climbHeight}}" aria-describedby="{{ids.problem}}"{{#unless view.show.climb}} disabled{{/unless}}>
+      <p class="hint">Climbing by someone in or beside this Region uses the grade and the height. Each success climbs 3.75 ft. Without a height, only a plain Climbing check works here. It has no other effect: use a fixed obstacle for something vehicles can hit.</p>
     </div>
     <button type="submit" data-terrain-save aria-describedby="{{ids.problem}} {{ids.error}}"{{#if pending}} disabled{{/if}}>Save terrain</button>
     <button type="button" data-action="clear" aria-describedby="{{ids.error}}"{{#if pending}} disabled{{/if}}>Remove terrain tag</button>

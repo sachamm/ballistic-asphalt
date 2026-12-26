@@ -3,11 +3,12 @@ import {characterSkill} from "./characters.mjs";
 import {movementSchedule} from "./movement.mjs";
 import {finite,choice} from "./validation.mjs";
 import {phaseStamp} from "./hazards.mjs";
-import {conscious,personalImpairment} from "./personal-effects.mjs";
+import {conscious,controlsAvailable,personalImpairment} from "./personal-effects.mjs";
 import {personalSpeedPenalty} from "./personal-armor.mjs";
 import {stairsBlockingFloor} from "./pedestrian-stairs.mjs";
 import {carryingObstacle,carriedAllowance,OBSTACLE_CARRY_SPEED} from "./obstacle-carrying.mjs";
 import {climbing,climbingRefusal} from "./pedestrian-water.mjs";
+import {climbRecord,offGroundRefusal,partWayUp} from "./climbing.mjs";
 import {inBunker,BUNKER_REFUSAL} from "./arena-walls.mjs";
 
 export const PEDESTRIAN_PACES=["run","sprint","stationary","crawl","rest"];
@@ -59,7 +60,7 @@ export function movementStopped(system,state) {
   const data=system.pedestrian??{};
   // A pedestrian in a bunker is out of the event (#12), so no movement waits on them.
   // Someone who ran into another person moves no more that turn (#15).
-  return !conscious(system)||inBunker(system)||system.onFoot===false||data.stoppedTurn===`${state.id}:${state.turn}`||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state))||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`||climbing(data.ditchClimb,{encounter:state.id,now:phaseStamp(state)});
+  return !conscious(system)||inBunker(system)||system.onFoot===false||data.stoppedTurn===`${state.id}:${state.turn}`||partWayUp(data,state)||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state))||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`||climbing(data.ditchClimb,{encounter:state.id,now:phaseStamp(state)});
 }
 // Whether the pedestrian may take a step at its own pace this turn, ignoring
 // the phase schedule (used for the fixed one-square rubble rate, p. 37).
@@ -122,6 +123,9 @@ export function pedestrianActionRefusal(system,action,state,{participant}) {
   if(system.boarding?.encounter)return "Finish the pending door or boarding action first.";
   if(system.personalOperation?.encounter)return "Finish the pending personal equipment action first.";
   const data=system.pedestrian??{};
+  // Part of the way up something, only climbing moves this character; at the top they may move about on it (#15).
+  const up=climbRecord(data,state);
+  if(up&&(["walkCycle","climbDitch"].includes(action)||partWayUp(data,state)&&["movePedestrian","dropProne","standUp"].includes(action)))return offGroundRefusal(up);
   if(action==="dropProne"&&resting(data))return "Finish resting before another action.";
   // A ditch climb is a five-phase commitment like standing up: no step, stance or pace change until it ends, and
   // it starts only in a phase without moving, while not resting or standing up.
@@ -138,6 +142,23 @@ export function pedestrianActionRefusal(system,action,state,{participant}) {
     if(resting(data))return "Finish resting before standing up.";
     if(data.standingUntil)return "This character is already standing up.";
   }
+  return null;
+}
+/**
+ * Why this person can't start something on foot that takes the whole turn's movement and its firing action, or null.
+ * The shared refusals above come first. `doing` and `Doing` name it within a sentence and at its start.
+ */
+export function wholeTurnRefusal(system,state,doing,Doing) {
+  const data=system.pedestrian??{},now=phaseStamp(state),turn=`${state.id}:${state.turn}`;
+  if(!controlsAvailable(system)||personalImpairment(system).crawlOnly)return `This character can't manage ${doing} now.`;
+  if(data.prone||data.standingUntil>now)return `Stand up before ${doing}.`;
+  if(resting(data))return `Finish resting before ${doing}.`;
+  if(data.pace==="sprint")return `Choose another pace than a sprint before ${doing}.`;
+  if(climbing(data.ditchClimb,{encounter:state.id,now}))return `Finish climbing out of the ditch before ${doing}.`;
+  if(stairsBlockingFloor(data,state))return `Leave the stairs before ${doing}.`;
+  if(carryingObstacle(system))return `Put the obstacle down before ${doing}.`;
+  if(system.lastFired===turn)return "This character has already used this turn's firing action.";
+  if((data.movementTurn===turn&&data.turnMoved>0)||pedestrianSpent(system,state)>0||data.movedPhase===pedestrianPhase(state)||data.declinedTurn===turn||data.stoppedTurn===turn)return `${Doing} is the whole turn's movement, and this character has already moved or finished moving this turn.`;
   return null;
 }
 // A quarter-inch step outside rubble needs a quarter inch left of this phase's allowance.

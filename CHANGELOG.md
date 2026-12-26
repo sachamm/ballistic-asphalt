@@ -6,6 +6,10 @@
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.
 
+- People on foot can climb up and down in an encounter (house rule). The GM sets
+  the height beside the climb grade. One check a turn moves the climber 3.75 ft
+  and is their whole move and firing action; a miss by 5 or more, or a natural
+  2, is a fall.
 - The vehicle designer now asks whether the driver sits on the left or the
   right (Classic p. 51). It is fixed at the first build and has no effect in
   play. Vehicles already built count as left-seated, and can name a side until

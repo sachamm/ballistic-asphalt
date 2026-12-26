@@ -270,6 +270,11 @@ form, on a fixed obstacle or on a Region of kind **Something to climb**. A
 Climbing check by someone in or beside it then uses that grade. Where there is
 none, only the GM can make the roll.
 
+Set the **Height to climb** beside the grade to use climbing in an encounter.
+Someone on foot beside it then has **Climb up** and **Climb down** on their
+sheet, one check a turn, 3.75 ft for each success. A bad miss is a fall. The GM
+can put a climber on the ground at any time.
+
 The GM can mark debris, obstacles, water, ditches, rubble and fixed obstacles
 with Foundry Regions. Draw a Region of any Foundry shape, or several shapes, as
 long as together they make one area with no holes (and no behaviors). A Region
