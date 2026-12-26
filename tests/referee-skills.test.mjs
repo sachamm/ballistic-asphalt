@@ -9,7 +9,7 @@ import {resetGameplay,driver,command} from "./support/gameplay-fixture.mjs";
 const BOOK="compendium-2e-1990",ON=allowedPublications({[BOOK]:true}),OFF=allowedPublications();
 const allow=on=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?on:get(scope,key);};
 const CLASSIC=["driving","gunnery","cyclist","handgunner","mechanic","running","climbing","areaKnowledge","computerTech","fastTalk","luck","martialArts","paramedic","security","streetwise"];
-const PAGES={animalHandling:40,communications:40,engineering:40,espionage:40,hobbies:41,journalism:41,law:41,leadership:41,navigation:42,politics:42,science:42,survival:42,teaching:42,theft:42};
+const PAGES={animalHandling:40,boatPilot:40,communications:40,engineering:40,espionage:40,hobbies:41,journalism:41,law:41,leadership:41,navigation:42,politics:42,science:42,survival:42,teaching:42,theft:42};
 const HIDDEN=/comes from Compendium, second edition \(1990\), which this world does not allow/;
 beforeEach(resetGameplay);
 

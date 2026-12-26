@@ -20,6 +20,8 @@
 // - The bed stands taller than the cab, so its front can be hit from ahead of the truck, and it hides the cab's
 //   back unless it is an open bed (pp. 29, 60-61).
 
+import {BOAT_BASE_FACINGS,YACHT_BASE_FACINGS,WATERCRAFT_FACINGS,isBoatHull,isWatercraftFrame,isWaterBody} from "./boats.mjs";
+
 export const BASE_FACINGS=Object.freeze(["front","rear","left","right","top","underbody"]);
 export const BACK_FACINGS=Object.freeze(["leftBack","rightBack","topBack","underbodyBack"]);
 export const LONG_FACINGS=Object.freeze([...BASE_FACINGS,...BACK_FACINGS]);
@@ -34,6 +36,10 @@ export const isLongBody=body=>LONG_BODIES.includes(body);
 export const TRUCK_EXTRA_FACINGS=Object.freeze(["cabBack","bedFront"]);
 export const TRUCK_FACINGS=Object.freeze([...LONG_FACINGS,...TRUCK_EXTRA_FACINGS]);
 export const RECORD_FACINGS=TRUCK_FACINGS;
+// Boat deck armor locations (Compendium 1990 p. 67): additive fields stored alongside land facings on VehicleData.
+export const BOAT_DECK_FACINGS=Object.freeze(["deck","deckBack"]);
+export const ARMOR_RECORD_FACINGS=Object.freeze([...RECORD_FACINGS,...BOAT_DECK_FACINGS]);
+export const isYachtBody=body=>body==="yacht";
 // Which of a truck's places belong to the cab and which to the bed.
 export const CAB_FACINGS=Object.freeze(["front","left","right","top","underbody","cabBack"]);
 export const BED_FACINGS=Object.freeze(["bedFront","leftBack","rightBack","topBack","underbodyBack","rear"]);
@@ -43,8 +49,13 @@ export const TALL_BEDS=Object.freeze(["box","chilled","tank","tipper"]);
 export const tallBed=bed=>TALL_BEDS.includes(bed);
 // The front share of a truck's counter that is its cab: 7.5 feet of 22.5 (p. 61's diagram; every bed is 15 feet).
 export const TRUCK_CAB_SHARE=1/3;
-// The body armor places a body has: six, ten for a long bus, or twelve for a truck.
-export const bodyFacings=body=>isTruckBody(body)?TRUCK_FACINGS:isLongBody(body)?LONG_FACINGS:BASE_FACINGS;
+// The body armor places a body has: six, ten for a long bus, twelve for a truck, or the water-body set.
+export const bodyFacings=body=>{
+  if(isWatercraftFrame(body))return WATERCRAFT_FACINGS;
+  if(isYachtBody(body))return Object.freeze([...YACHT_BASE_FACINGS,"top","topBack","deck","deckBack"]);
+  if(isBoatHull(body))return Object.freeze([...BOAT_BASE_FACINGS,"top","deck"]);
+  return isTruckBody(body)?TRUCK_FACINGS:isLongBody(body)?LONG_FACINGS:BASE_FACINGS;
+};
 // A counter's length and width as the arc rules below take them. A truck's also carries the length of its cab and
 // its bed, which decide its arcs and what can be seen.
 export const counterLayout=(body,length,width,bed="")=>isTruckBody(body)?{length,width,cab:length*TRUCK_CAB_SHARE,bed}:{length,width};
@@ -52,7 +63,7 @@ export const counterLayout=(body,length,width,bed="")=>isTruckBody(body)?{length
 // the back half of each long side as well (p. 64).
 export const purchaseMounts=body=>isLongBody(body)?["front","rear","left","leftBack","right","rightBack","turret"]:["front","rear","left","right","turret"];
 // The back half that goes with a front half, and the reverse.
-const BACK_OF=Object.freeze({left:"leftBack",right:"rightBack",top:"topBack",underbody:"underbodyBack"});
+const BACK_OF=Object.freeze({left:"leftBack",right:"rightBack",top:"topBack",underbody:"underbodyBack",deck:"deckBack"});
 const FRONT_OF=Object.freeze(Object.fromEntries(Object.entries(BACK_OF).map(([front,back])=>[back,front])));
 export const isBackHalf=facing=>Object.hasOwn(FRONT_OF,facing);
 // The side, top or underbody a place belongs to: "leftBack" is part of the left side.
@@ -69,7 +80,7 @@ export const facingHalf=(surface,half)=>half==="back"&&Object.hasOwn(BACK_OF,sur
 // its front, and what crosses the bed from its front leaves by its back.
 const TRUCK_LABELS=Object.freeze({front:"cab front",left:"cab left",right:"cab right",top:"cab top",underbody:"cab underbody",cabBack:"cab back",
   bedFront:"bed front",leftBack:"bed left",rightBack:"bed right",topBack:"bed top",underbodyBack:"bed underbody",rear:"bed back"});
-const OPPOSITE=Object.freeze({front:"rear",rear:"front",left:"right",right:"left",top:"underbody",underbody:"top",leftBack:"rightBack",rightBack:"leftBack",topBack:"underbodyBack",underbodyBack:"topBack",cabBack:"front",bedFront:"rear"});
+const OPPOSITE=Object.freeze({front:"rear",rear:"front",left:"right",right:"left",top:"underbody",underbody:"top",leftBack:"rightBack",rightBack:"leftBack",topBack:"underbodyBack",underbodyBack:"topBack",cabBack:"front",bedFront:"rear",deck:"underbody",deckBack:"underbodyBack"});
 // The place damage leaves by after crossing the vehicle: the same half on the other side.
 export const oppositeFacing=facing=>OPPOSITE[facing];
 // On a truck the cab and the bed are crossed apart: what enters the cab's front leaves by the cab's back, and what
@@ -99,8 +110,8 @@ export function facingLabel(facing,long=false) {
   if(!long||facing==="front")return facing;
   return `${isBackHalf(facing)?"back":"front"} ${facingSurface(facing)}`;
 }
-// Our name for a place on a body: a truck's are named for its cab and its bed.
-export const placeLabel=(facing,body)=>facingLabel(facing,isTruckBody(body)?"truck":isLongBody(body));
+// Our name for a place on a body: a truck's are named for its cab and its bed, a yacht's split front/back.
+export const placeLabel=(facing,body)=>facingLabel(facing,isTruckBody(body)?"truck":isLongBody(body)||isYachtBody(body));
 
 // The places on a long counter's edge whose arc holds a point (p. 64). `forward` and `right` are the point's offsets
 // from the counter's centre along and across it, in the units of `length` and `width`.

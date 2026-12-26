@@ -9,7 +9,7 @@ const CLASSIC_SKILLS={driving:"Driving",gunnery:"Gunnery",cyclist:"Cyclist",hand
 // must already have at base level (p. 40). A world offers them only when its GM
 // allows the publication; a character who already has one keeps using it.
 export const OPTIONAL_SKILLS=Object.freeze(Object.fromEntries(Object.entries({
-  animalHandling:["Animal handling",40],communications:["Communications",40],engineering:["Engineering",40,"mechanic"],
+  animalHandling:["Animal handling",40],boatPilot:["Boat pilot",40],communications:["Communications",40],engineering:["Engineering",40,"mechanic"],
   espionage:["Espionage",40],hobbies:["Hobbies and arts",41],journalism:["Journalism",41],law:["Law",41],leadership:["Leadership",41],
   navigation:["Navigation",42],politics:["Politics",42],science:["Science",42],survival:["Survival",42],teaching:["Teaching",42],theft:["Theft",42]
 }).map(([key,[label,page,requires]])=>[key,Object.freeze({label,source:Object.freeze({publication:"compendium-2e-1990",page}),...(requires?{requires}:{})})])));
@@ -90,7 +90,7 @@ export function skillCheck({dice,level=-1,modifier=0}) {
 
 // Classic p. 39: a roll against a vehicle skill adds how far the vehicle's handling class is above 2, or takes off how
 // far it is below.
-export const VEHICLE_SKILLS=Object.freeze(["driving","cyclist"]);
+export const VEHICLE_SKILLS=Object.freeze(["driving","cyclist","boatPilot"]);
 export const vehicleSkillModifier=handlingClass=>finite(handlingClass,"Handling class")-2;
 
 // Classic p. 39 Contests of Skill. The referee calls the contest, picks each
