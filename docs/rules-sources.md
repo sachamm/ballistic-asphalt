@@ -9967,6 +9967,10 @@ possible; the sheet lists are on #186.
 161. *Fitting it or taking it off is a Hard job*, as reading 135 has for every change but a carburetor's.
 162. *A bus may have any of the four engines and any of the five plants.* Page 62 keeps the two smallest plants from
      a tractor because they cannot pull a big rig; a bus pulls nothing.
+173. *A transmission fault on a bus.* The fault table (p. 53) takes 5 mph of acceleration a turn and is written
+     for cars. On a bus the loss comes off the step the bus has reached at its speed, so a turbocharged bus on its
+     10 mph step keeps 5 after one turn of the fault, and every smaller step is gone. (Numbered 173 because 163 to
+     172 are the second turret's.)
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 

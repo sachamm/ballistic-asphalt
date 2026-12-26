@@ -130,3 +130,13 @@ test("in play the truck turbocharger changes a bus's acceleration while its engi
   // Without the part, with the engine destroyed, or with an electric plant, the plain steps hold.
   for(const items of [[engine([])],[engine(["truckTurbo"],0)],[{type:"component",system:{kind:"plant",durability:{value:20,max:20}}}]])assert.equal(ownLimits(actor(40,items),state).acceleration,5);
 });
+
+test("a transmission fault takes its loss off the step the bus has reached",()=>{
+  const engine=(mods,turns)=>({type:"component",system:{kind:"plant",location:"frontPlant",durability:{value:32,max:32},gas:{engine:"truckGasLarge",mods,faults:[{key:"transmission",turns}]}}});
+  // The record's own acceleration is the standing-start 2.5 less the fault's 5 a turn: nothing.
+  const actor=(speed,items)=>({system:{design:{body:"bus40"},speed,acceleration:0,topSpeed:140,turnState:{}},items:{contents:items}});
+  const state={id:"e",turn:1},gain=(speed,mods,turns)=>ownLimits(actor(speed,[engine(mods,turns)]),state).acceleration;
+  // One turn of the fault: the turbocharger's 10 mph step keeps 5; every smaller step is gone.
+  assert.equal(gain(40,["truckTurbo"],1),5);assert.equal(gain(10,["truckTurbo"],1),0);assert.equal(gain(0,["truckTurbo"],1),0);
+  assert.equal(gain(40,[],1),0);assert.equal(gain(40,["truckTurbo"],2),0);
+});

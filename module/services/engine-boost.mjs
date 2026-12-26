@@ -3,7 +3,7 @@
 // action: the fault table is rolled first, the vehicle is read again, the firing action is recorded with a read-back,
 // and the bottle, the gallon of fuel, the fault and the boost record are one update of the vehicle. If that update
 // does not land, the firing action is given back.
-import {NITROUS,breakingDown,engineFaults,engineRuined,gasEngineOf} from "../rules/gasoline.mjs";
+import {NITROUS,breakingDown,engineFaults,engineRuined,gasEngineOf,transmissionLoss,transmissionTurns} from "../rules/gasoline.mjs";
 import {usableTanks,drawFuel} from "../rules/fuel-supply.mjs";
 import {boostPhase,boostRefusal,boostSlowing,boostTurnsLeft,boostedLimits,directionLimit,fullAcceleration,fullBottles,turboSpooled} from "../rules/engine-boost.mjs";
 import {engineRunning,rollEngineFault} from "./gasoline.mjs";
@@ -40,7 +40,13 @@ export function ownLimits(actor,state,topSpeed=actor.system.topSpeed) {
   let acceleration=actor.system.acceleration;const notes=[];
   // A bus gains 2.5 mph a turn until it reaches 25 mph, and 5 mph a turn from there (Compendium 1990 p. 61).
   // A working truck engine with the truck turbocharger steps up at 10 mph and at 40 mph.
-  if(acceleration>0&&isBusBody(actor.system.design.body))acceleration=oversizedAcceleration(Math.abs(actor.system.speed),{turbo:truckTurboWorking(actor)});
+  // A transmission fault (p. 53) takes its loss off the step the bus has reached, not off the standing-start figure
+  // the record keeps: a bus on a 10 mph step with one turn's fault still gains 5.
+  if(isBusBody(actor.system.design.body)) {
+    const step=oversizedAcceleration(Math.abs(actor.system.speed),{turbo:truckTurboWorking(actor)}),busEngine=gasEngineOf(actor.items.contents),turns=busEngine?transmissionTurns(engineFaults(busEngine)):0;
+    if(turns)acceleration=transmissionLoss({acceleration:step,topSpeed:0,turns}).acceleration;
+    else if(acceleration>0)acceleration=step;
+  }
   if(transmissionFitted(actor.items.contents)) {
     const geared=transmissionLimit(acceleration,actor.system.speed);
     if(geared<acceleration){acceleration=geared;notes.push(`heavy-duty transmission, ${geared} mph a turn below ${TRANSMISSION.slowBelow} mph`);}
