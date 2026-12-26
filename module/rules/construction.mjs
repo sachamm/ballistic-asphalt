@@ -87,8 +87,8 @@ export function wheelProfile({tire,steelbelt,radial,offroad,slick,snowTire,tireF
   return {cost:Math.round(cost*100)/100,weight:Math.round(weight*100)/100,dp};
 }
 export const FACINGS = BASE_FACINGS;
-// Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle (van and the offered buses).
-export const BUNK_BODIES = Object.freeze(["van", ...(BUSES_OFFERED ? Object.keys(BUS_BODIES) : [])]);
+// Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle (van, buses and ten-wheel trucks).
+export const BUNK_BODIES = Object.freeze(["van", ...(BUSES_OFFERED ? Object.keys(BUS_BODIES) : []), ...Object.keys(TRUCK_CABS)]);
 export const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], reflectiveFireproof: [2.5,1.1] };
 
 // The built chassis and suspension, and (issue #23; Sacha, 2026-12-23) the built sidecar frame and sidecar

@@ -21,11 +21,10 @@ export const OVERSIZED_UNAVAILABLE="Ten-wheel trucks cannot be built yet: their 
 // Parts a bus cannot be given, by equipment kind, with the reason the designer shows (issue #28).
 // - The pages rule three out: a car-top carrier is for cars (p. 88), active suspension is for cars, cycles and trikes
 //   (p. 87), and the braking computer is not for oversized vehicles (p. 87).
-// - Overdrive (p. 90) is worked out from power factors, which a truck plant does not have; the heavy-duty
-//   transmission (p. 89) gives a car the acceleration a bus already has; and the weapon pod table (p. 83) has no
-//   row for a bus. These three are our readings.
+// - Overdrive (p. 90) is worked out from power factors, which a truck plant does not have, and the heavy-duty
+//   transmission (p. 89) gives a car the acceleration a bus already has. These two are our readings.
 export const BUS_REFUSED_KINDS=Object.freeze({carTopCarrier:"A car-top carrier fits only a car.",activeSuspension:"Active suspension is made for cars, cycles and trikes, not for a bus.",brakeControl:"The braking computer cannot be fitted to a bus.",
-  overdrive:"Overdrive is worked out from power factors, which a truck plant does not have.",heavyTransmission:"A heavy-duty transmission gives a car a truck's pulling power; a bus already has it.",weaponPod:"The weapon pod table has no size for a bus."});
+  overdrive:"Overdrive is worked out from power factors, which a truck plant does not have.",heavyTransmission:"A heavy-duty transmission gives a car a truck's pulling power; a bus already has it."});
 // Counter lengths in feet (p. 64 names the two long buses by their length). The page gives no length for the
 // minibus, which keeps a car's counter.
 export const BUS_LENGTHS=Object.freeze({bus30:30,bus40:40});
@@ -93,9 +92,8 @@ export const BUSES_OFFERED=true;
 // Our own names for the bodies and the plants.
 export const BUS_BODY_NAMES=Object.freeze({minibus:"minibus",bus30:"30-foot bus",bus40:"40-foot bus"});
 export const TRUCK_PLANT_NAMES=Object.freeze({truckSmall:"truck plant, small",truckMedium:"truck plant, medium",truckRegular:"truck plant, regular",truckLarge:"truck plant, large",truckSuper:"truck plant, super"});
-// A truck is refused what a bus is, for the same reasons (the pages speak of oversized vehicles), but for weapon
-// pods: page 82 gives a cab and a bed a pod size, and pods on a truck are not built yet.
-export const TRUCK_REFUSED_KINDS=Object.freeze({...Object.fromEntries(Object.entries(BUS_REFUSED_KINDS).map(([kind,reason])=>[kind,reason.replaceAll("a bus","a truck")])),carTopCarrier:BUS_REFUSED_KINDS.carTopCarrier,weaponPod:"Weapon pods on a truck are not built yet."});
+// A truck is refused what a bus is, for the same reasons (the pages speak of oversized vehicles).
+export const TRUCK_REFUSED_KINDS=Object.freeze({...Object.fromEntries(Object.entries(BUS_REFUSED_KINDS).map(([kind,reason])=>[kind,reason.replaceAll("a bus","a truck")])),carTopCarrier:BUS_REFUSED_KINDS.carTopCarrier});
 export const TRUCK_NEEDS_TRUCK_PLANT="A truck takes a truck power plant or a truck engine.";
 export const BUS_NEEDS_TRUCK_PLANT="A bus takes a truck power plant or a truck engine.";
 export const TRUCK_PLANT_NEEDS_BUS="A truck power plant fits only a bus.";
