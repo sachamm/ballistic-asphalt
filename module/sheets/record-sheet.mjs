@@ -600,7 +600,13 @@ function recordSheet(Base) {
 
     async close(options={}) {
       this._rememberRecordDrafts();
-      if(this.isEditable&&this._rulesSupported!==false) {
+      // A deleted record has nowhere to save a draft. Trying to would fail and
+      // leave the sheet on screen with no way to close it.
+      // The same holds for an item whose owner is gone, and for a counter's
+      // own record once the counter or its scene is deleted.
+      let deleted=false;
+      for(let record=this.document;record&&!deleted;record=record.parent)deleted=Boolean(record.id&&record.collection?.has&&!record.collection.has(record.id));
+      if(!deleted&&this.isEditable&&this._rulesSupported!==false) {
         const permitted=this._permittedRecordNames();
         if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length){this.element.querySelector("[data-record-conflicts] button")?.focus();throw new Error(game.i18n.localize("BA.Drafts.Resolve"));}
         for(const input of this.element?.querySelectorAll("input[name],select[name],textarea[name]")??[])if(permitted.has(input.name)&&this._recordDrafts?.entries.has(input.name)&&input.checkValidity&&!input.checkValidity()){this._recordInvalidFields??=new Set();this._recordInvalidFields.add(input.name);this._markRecordSaveFailure({});input.reportValidity();throw new Error(game.i18n.localize("BA.Drafts.Invalid"));}
@@ -626,7 +632,7 @@ function recordSheet(Base) {
       for(const [event,id]of this._phaseStatusHooks??[])Hooks.off(event,id);
       this._phaseStatusHooks=undefined;
       try {
-        if(this.rendered&&this.isEditable&&this._rulesSupported!==false&&this.form)await this.submit();
+        if(!deleted&&this.rendered&&this.isEditable&&this._rulesSupported!==false&&this.form)await this.submit();
         const result=await super.close(options);
         this._lastActionRequest=undefined;this._actionFeedbackAnnounced=undefined;this._actionReportOpenError=false;
         this._sourceChoice=undefined;this._sourceError=undefined;this._sourceErrorKind=undefined;this._sourceKnown=false;this._lastSourceUuid=undefined;
