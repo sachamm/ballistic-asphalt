@@ -475,7 +475,9 @@ export const PERSONAL_ENTRIES=[
     portableCamera:[400,1,1],
     helmetCamera:[600,0,1],
     fieldRadio:[500,3,1],
-    tintedGoggles:[20,0,1]
+    tintedGoggles:[20,0,1],
+    riotShield:[750,3,7],
+    portableSearchlight:[100,2,1]
   }},
   {publication:"compendium-2e-1990",page:48,rows:{
     portableRocketLauncher:[800,6,1,9,"2d6",4,50],

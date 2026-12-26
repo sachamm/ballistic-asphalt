@@ -4,6 +4,8 @@ import {sightPenalty} from "../rules/personal-effects.mjs";
 import {launcherSpare,personalLauncherClipCost,planPersonalLauncherLoad,planPersonalLauncherShot,personalLauncherLimits,vehicleLauncherModifiers} from "../rules/personal-grenade-launcher.mjs";
 import {grenadeSchedule} from "../rules/grenades.mjs";
 import {personalGunnery} from "../rules/personal-equipment.mjs";
+import {laserScopeModifier} from "../rules/laser-scope.mjs";
+import {riotShieldFirePenalty} from "../rules/riot-shield.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {firingSurface} from "./shot-conditions.mjs";
 import {firingPoint} from "../rules/line-of-fire.mjs";
@@ -254,7 +256,7 @@ async function fireLauncher(actor,payload,state,user,deps) {
     // Issue #229: launched from a pedestrian's 5 ft, or half a vehicle's height (#37), traced in 3D to the target square.
     const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,climbed:climbedFeet(token),height:firingHeight({pedestrian:!seat,vehicle:carrier})});
     const vision=personalVision(actor,{night:current.nightCombat}),lit=grenadeSearchlight(current,{scene,point:target,night:vision.night,...(carrier?{firerVehicleUuid:carrier.uuid}:{}),tokenPose:deps.tokenPose,firer:actor});
-    return {...planPersonalLauncherShot(planned,{origin,target,climbed:climbedFeet(token),skill:tripod?tripodGunnery(actor.system):personalGunnery(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse,aboard:fromVehicle}),lit};
+    return {...planPersonalLauncherShot(planned,{origin,target,climbed:climbedFeet(token),skill:tripod?tripodGunnery(actor.system):personalGunnery(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+laserScopeModifier(item)+(!tripod&&!seat?riotShieldFirePenalty(actor,{onFoot:true}):0),delay:payload.delay??1,fuse:payload.fuse,aboard:fromVehicle}),lit};
   };
   const shot=aim(state),landing=plan=>stable({round:plan.round,fuse:plan.fuse,delay:plan.delay,required:plan.required,modifiers:plan.modifiers});
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,...(carrier?{vehicle:carrier.uuid}:{}),...(tripod?{tripod:true}:{}),scene:scene.id,...levelRecord(token),type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};

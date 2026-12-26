@@ -11,6 +11,7 @@ import {phaseStamp} from "../rules/hazards.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {targetBearing} from "../rules/geometry.mjs";
+import {hitFromFront} from "../rules/riot-shield.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
@@ -79,7 +80,7 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   }
   if(failure)console.warn("ballistic-asphalt | melee attack saved with an error",failure);
   if(amount>0) {
-    state.pending.push({actorUuid:target.actor.uuid,side,...(tire!==undefined?{tire,wheelDamage:true}:{}),amount,dice:result.dice,travelHeading:travelHeadingOf(target,target.actor.system.speed)});
+    state.pending.push({actorUuid:target.actor.uuid,side,...(person&&hitFromFront(second,first)?{fromFront:true,vehicleEffect:mode==="blade"&&bladeTargetAllowed(held,"body")?"full":"none"}:{}),...(tire!==undefined?{tire,wheelDamage:true}:{}),amount,dice:result.dice,travelHeading:travelHeadingOf(target,target.actor.system.speed)});
     try{await saveEncounter(state);}
     catch(error){const text=reason=>`${actor.name}: the melee attack is used, but its damage was not queued (${reason}). Do not attack again for it; the GM applies ${amount} damage to ${target.name??target.actor.name}${person?"":tire!==undefined?` (tire ${tire+1})`:` (${side})`} by hand.`;throw Object.assign(reasonedError(error,text),{committed:true});}
   }

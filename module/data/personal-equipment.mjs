@@ -84,6 +84,10 @@ for(const [key,name,cost,ge] of [["portableCamera","Portable camera",400,1],["he
 // Compendium p. 47: a long-range radio for people on foot, $500, 3 GE, 1 DP. Worn on the back, it is struck first on a
 // roll of 1 when its wearer is hit (module/rules/personal-gear.mjs). Its 25-mile range has no rule of its own.
 PERSONAL_PRESETS.fieldRadio={name:"Field radio",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalFieldRadio",repairClass:"radio",cost:500,ge:3,wearMode:"carried",durability:{value:1,max:1}}};
+// Compendium p. 47: riot shield ($750, 3 GE, 7 DP vehicular plastic armor, intercepts front hits on 1-4, -1 to hand-weapon fire).
+PERSONAL_PRESETS.riotShield={name:"Riot shield",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalRiotShield",cost:750,ge:3,durability:{value:7,max:7}}};
+// Compendium p. 47: portable searchlight ($100, 2 GE, 4 seconds full intensity at to-hit 7, $5 recharge).
+PERSONAL_PRESETS.portableSearchlight={name:"Portable searchlight",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalSearchlight",cost:100,ge:2,charges:{value:4,max:4},durability:{value:1,max:1}}};
 // 2039 Catalog Update (1989), p. 38: a two-shot pocket pistol, $30 and $1 a shot ($32 loaded). The first one carried
 // has no bulk; each further one is 1/4 GE (personalLoad).
 PERSONAL_PRESETS.derringer=weapon("Derringer",0,"2",8,30,2,1);

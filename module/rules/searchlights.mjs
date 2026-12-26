@@ -9,6 +9,11 @@ import {choice,finite} from "./validation.mjs";
 import {flareNight} from "./flares.mjs";
 
 export const SEARCHLIGHT_KIND="searchlight";
+export const PERSONAL_SEARCHLIGHT_KIND="personalSearchlight";
+export const PERSONAL_SEARCHLIGHT_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:47});
+export const PORTABLE_SEARCHLIGHT_REQUIRED=7;
+export const PORTABLE_SEARCHLIGHT_CHARGES=4;
+export const PORTABLE_SEARCHLIGHT_RECHARGE_COST=5;
 export const SEARCHLIGHT_MODES=Object.freeze(["track","blind"]);
 export const SEARCHLIGHT_REQUIRED=Object.freeze({track:3,blind:6});
 // Specific-target entry for shooting at the light itself.
@@ -27,38 +32,40 @@ export function blindedManeuverDifficulty({blinded=false,maneuver=false}={}) {
 
 const system=item=>item?.system??item??{};
 
-// An installed light that still has DP. Packed spares do nothing.
+// An installed vehicle light or an unstored portable searchlight that still has DP. Packed spares do nothing.
 export function workingSearchlight(item) {
   const data=system(item);
+  if(data.kind===PERSONAL_SEARCHLIGHT_KIND)return Boolean(data.personal)&&!data.storedIn&&(data.durability?.value??0)>0;
   return data.kind===SEARCHLIGHT_KIND&&data.location!=="cargo"&&(data.durability?.value??0)>0;
 }
 
 // Resolve one operator roll. `modifiers` must already exclude darkness: the
 // caller builds them like any other to-hit roll without the night entry.
-export function searchlightAttempt({mode,dice,modifiers={},night=false,smokeBetween=false}={}) {
+// Portable searchlights (Compendium 1990, p. 47) use a to-hit of 7.
+export function searchlightAttempt({mode,dice,modifiers={},night=false,smokeBetween=false,portable=false}={}) {
   choice(mode,SEARCHLIGHT_MODES,"searchlight use");
   finite(dice,"Searchlight roll",{min:2,max:12,integer:true});
   if(night!==true)throw new Error("Searchlights have no effect in daylight; enable night combat first.");
   if(mode==="blind"&&smokeBetween)throw new Error("A searchlight cannot blind through smoke.");
-  const result=attackResult({dice,toHit:SEARCHLIGHT_REQUIRED[mode],modifiers});
+  const toHit=portable?PORTABLE_SEARCHLIGHT_REQUIRED:SEARCHLIGHT_REQUIRED[mode];
+  const result=attackResult({dice,toHit,modifiers});
   // A missed blinding attempt records nothing; the source gives it no lesser effect.
-  return {mode,dice,modifiers:result.modifiers,total:result.total,required:result.required,success:result.hit,tracked:result.hit,blinded:mode==="blind"&&result.hit};
+  return {mode,dice,modifiers:result.modifiers,total:result.total,required:result.required,success:result.hit,tracked:result.hit,blinded:mode==="blind"&&result.hit,...(portable?{portable:true}:{})};
 }
 
 // The written fields of the per-turn record. The digest binds them together,
 // so a save that a hook changed is invalid for effects, for the once-per-turn
 // limit and for the command's report alike. Unrelated extra fields are ignored.
 export const SEARCHLIGHT_RECORD_FIELDS=Object.freeze(["turn","mode","operatorId","targetActorUuid","targetName","dice","total","required","tracked","blinded"]);
-// `runs` (tinted windows, below) joins the digest only when a record carries it, so a record saved before it
-// existed keeps its digest.
-const digestOf=record=>JSON.stringify([...SEARCHLIGHT_RECORD_FIELDS.map(key=>record[key]??null),...(record.runs===undefined?[]:[record.runs])]);
+// `runs` (tinted windows, below) and `portable` join the digest only when present, so older records keep their digest.
+const digestOf=record=>JSON.stringify([...SEARCHLIGHT_RECORD_FIELDS.map(key=>record[key]??null),...(record.runs===undefined?[]:[record.runs]),...(record.portable===true?[true]:[])]);
 
 // The persisted per-turn record on the light. It lapses when the turn changes.
 export function searchlightRecord({attempt,turn,operatorId,targetActorUuid,targetName,runs}) {
   if(typeof turn!=="string"||!turn)throw new Error("Searchlight records need the encounter turn.");
   if(typeof targetActorUuid!=="string"||!targetActorUuid)throw new Error("Searchlight records need a target.");
   if(runs!==undefined&&(!Array.isArray(runs)||!runs.length||!runs.every(validRun)))throw new Error("A searchlight record's runs of light must each name a target and its first and last turn.");
-  const record={turn,mode:attempt.mode,operatorId:String(operatorId??""),targetActorUuid,targetName:String(targetName??""),dice:attempt.dice,total:attempt.total,required:attempt.required,tracked:attempt.tracked,blinded:attempt.blinded,...(runs===undefined?{}:{runs:runs.map(run=>({target:run.target,first:run.first,last:run.last}))})};
+  const record={turn,mode:attempt.mode,operatorId:String(operatorId??""),targetActorUuid,targetName:String(targetName??""),dice:attempt.dice,total:attempt.total,required:attempt.required,tracked:attempt.tracked,blinded:attempt.blinded,...(runs===undefined?{}:{runs:runs.map(run=>({target:run.target,first:run.first,last:run.last}))}),...(attempt.portable===true?{portable:true}:{})};
   return {...record,digest:digestOf(record)};
 }
 
@@ -68,7 +75,8 @@ export function validSearchlightRecord(record,turn) {
   if(!record||typeof record!=="object"||record.turn!==turn||!SEARCHLIGHT_MODES.includes(record.mode))return false;
   if(typeof record.digest!=="string"||record.digest!==digestOf(record))return false;
   if(typeof record.targetActorUuid!=="string"||!record.targetActorUuid)return false;
-  if(record.required!==SEARCHLIGHT_REQUIRED[record.mode]||!Number.isInteger(record.dice)||record.dice<2||record.dice>12||!Number.isFinite(record.total))return false;
+  const expectedRequired=record.portable===true?PORTABLE_SEARCHLIGHT_REQUIRED:SEARCHLIGHT_REQUIRED[record.mode];
+  if(record.required!==expectedRequired||!Number.isInteger(record.dice)||record.dice<2||record.dice>12||!Number.isFinite(record.total))return false;
   const success=record.dice!==2&&record.total>=record.required;
   return record.tracked===success&&record.blinded===(record.mode==="blind"&&success);
 }
@@ -124,7 +132,7 @@ export function lightRuns(lights,{encounter,turn}={}) {
     runs.set(target,had?{first:Math.min(had.first,first),last:Math.max(had.last,last)}:{first,last});
   };
   for(const item of lights??[]) {
-    const data=system(item),record=data.kind===SEARCHLIGHT_KIND?data.searchlightState:null,at=turnParts(record?.turn);
+    const data=system(item),record=[SEARCHLIGHT_KIND,PERSONAL_SEARCHLIGHT_KIND].includes(data.kind)?data.searchlightState:null,at=turnParts(record?.turn);
     if(!at||at.encounter!==encounter||at.turn>turn||!validSearchlightRecord(record,record.turn))continue;
     if(Array.isArray(record.runs))for(const run of record.runs){if(validRun(run)&&run.last<=at.turn)join(run);}
     else if(record.tracked===true)join({target:record.targetActorUuid,first:at.turn,last:at.turn});
