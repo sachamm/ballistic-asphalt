@@ -23,7 +23,7 @@ import {shotHeightModifier} from "./aim-height.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {targetRider} from "./cycles-trikes.mjs";
 import {inArc,targetBearing,movementPreview} from "../rules/geometry.mjs";
-import {isLongBody,longAim} from "../rules/armor-locations.mjs";
+import {counterLayout,isLongBody,longAim} from "../rules/armor-locations.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {BACK_TURRET,TURRET_MOUNTS,aimedTurretPlace,turretFace} from "../rules/turrets.mjs";
 import {choice,finite} from "../rules/validation.mjs";
@@ -339,7 +339,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         return {impact, range, distance, ray, crossedCloud};
       });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
-      const long = !person && isLongBody(target.actor.system.design.body) ? longAim(second, first, {length: tokenPose(target).length, width: tokenPose(target).width}, carried ? undefined : payload.side) : null;
+      const long = !person && isLongBody(target.actor.system.design.body) ? longAim(second, first, counterLayout(target.actor.system.design.body, tokenPose(target).length, tokenPose(target).width, target.actor.system.design.bed), carried ? undefined : payload.side) : null;
       const side = person ? "front" : long ? long.side : carried ? facing(second, first) : choice(payload.side ?? facing(second, first), ["front", "rear", "left", "right"], "target facing");
       const sideBearing = {front: 0, right: 90, rear: 180, left: 270}[side];
       if (!person && part !== "turret" && (long ? !long.visible : Math.abs(((targetBearing(second, first) - sideBearing + 540) % 360) - 180) > 90)) {

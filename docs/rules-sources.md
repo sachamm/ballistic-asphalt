@@ -2693,9 +2693,9 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     between phases is met only if it is still there on the next move or at
     the landing.
 
-Not built yet, and said so on the sheet: the landing does not turn the vehicle to its counter's heading; a
-landing with some wheels over an edge does not start a new fall by itself;
-long ramps do not change speed; and the list above under "Not built".
+Not built yet: long ramps do not change speed; the counter's scene level is
+not moved when it lands on another level (#623, waiting for a live
+observation); and the list above under "Not built".
 
 ## Catalog From Hell falls and edge drops in play, December 25, 2026
 
@@ -2771,6 +2771,28 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     forced crash result) is not a hazard and is resolved at once. Handling
     recovers at the end of each turn as usual, as the page says. Classic
     jumps and falls roll hazards when they happen, as before.
+28. **After the landing, in place of GM steps** (Sacha, 2026-12-25: "prefer
+    automated solutions over gm-fiat"). A landing on higher ground raises the
+    counter's saved elevation by the rise, in the same way a fall lowers it,
+    and puts it back if the landing's own write fails.
+29. A vehicle that lands askew and keeps control goes on along the heading
+    of its counter (p. 152): the skid or spin that carried it is ended with
+    the landing's write. One that loses control, or goes onto its top, keeps
+    its crash.
+30. A landing with an edge under the counter counts the wheel positions over
+    each edge that passes between its wheels. More than half: it goes over at
+    once, a new fall from that edge, starting in the phase the landing is
+    resolved. Fewer: they are recorded, as if it had driven there. No hazard
+    is rolled for positions that are off because it landed there, and there
+    is no chance of stopping on the edge; the page gives neither for a
+    landing. The edges the flight itself left stay under Sacha's ruling of
+    2026-12-25 (ignored until the vehicle is clear). A vehicle that landed on
+    its top, or already has a corner or wheel record, is left to the GM. An edge
+    is as long as it is drawn: a wheel is over it when the way to that wheel
+    from another wheel crosses the edge onto its drop side, so a wheel past
+    the end of an edge or beside the inner corner of a pit stays on the
+    ground, and the far wheel of a vehicle hanging over an outer corner is
+    off.
 
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 
@@ -6744,7 +6766,7 @@ timer at one second until it is set.
   after a hit that reaches it, a blast inside the vehicle, damage past the armor of
   a car-top carrier holding it, and each end of turn at which the vehicle takes
   fire damage. The chat report is public, so which box it was and what is left in
-  it go to the GM's own notice. A destroyed cargo rack already asks the GM to place what fell off.
+  it go to the GM's own notice. A destroyed cargo rack leaves a cargo obstacle (#593).
 - A box on a cargo rack or in a car-top carrier is outside the body. It has to be
   brought inside, between encounters, before anyone can take a grenade from it.
 
@@ -10799,12 +10821,41 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- The hit path in play: aiming at a truck's twelve places, damage through the cab or the bed, and bed cargo.
 - An open bed shedding its load, the tipping bed's raising and lowering, and the armored box on an open bed
   (weapons on an open bed are refused until then).
-- Doors in the back of a cab (p. 61), and the braking crash on Crash Table 2 (p. 18).
+- Doors in the back of a cab (p. 61).
 - Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
 - The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
+
+## Ten-wheel trucks under fire and in a crash, December 25, 2026 (Issue #28)
+
+Compendium 1990 pp. 18 and 60-62. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided under
+Sacha's standing instruction of 2026-12-25 on edge cases.
+
+192. *A truck's cab and bed are crossed apart.* A hit on a place of the cab reaches only what the cab holds and
+     leaves by the cab's far place; the same holds for the bed. From the cab's front the far place is the cab's
+     back, and from the bed's back it is the bed's front. A side, top or underbody leaves by its own section's
+     opposite, as on a bus.
+193. *What each section holds.* The cab holds its weapons, the power plant, the crew and passengers and the fuel
+     tank. The bed holds its weapons and the cargo. Nobody rides in the bed and no part of the plant is there, so a
+     hit through the bed reaches weapons and cargo only. A hit through a top reaches the turret of that section.
+194. *A contact on a truck's side is on the cab or the bed by where the cab ends.* The cab is the front third of
+     the counter (reading 176); a contact exactly at the join counts as the cab. Collisions with vehicles, walls
+     and pedestrians use this, and reports name the place as the cab's or the bed's.
+195. *A bare cab has no bed to strike.* Behind the cab there is only its frame: a contact on that length of a side
+     counts on the cab's side, and one from behind counts on the cab's back. A bed place cannot be named for a
+     bare cab, in a collision or as the place damage is applied to; the cab's back is judged and drawn as the
+     counter's rear face.
+196. *A weapon fires from the middle of its own section's side.* A cab side weapon's firing point is the middle of
+     the cab's side and a bed side weapon's the middle of the bed's side; the cab's back and the bed's front fire
+     from the join.
+197. *The cab's turret cannot fire back past a tall bed* (reading 184), and the message names the bed. The bed's
+     turret fires all round.
+198. *Braking.* A truck that loses control through braking goes to the second crash table where other vehicles go
+     to the first (p. 18). Only a control loss that comes from braking is moved; every other check keeps its own
+     table.
+199. *Terrain and repair.* Where a rule asks for the front or back armor of a vehicle as a whole, the bed's front
+     counts with the front and the cab's back with the back. Repair lists the twelve places by their truck names.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
@@ -11430,9 +11481,11 @@ The points on pods in rolls, collisions, aimed shots, on top and ejected came la
 - The page gives ejection no cost in actions. Here it is a firing action, as triggering any other device is.
 - Both pods of a side pair carry the ejection system, or neither. A rocket pod's ejection system is $250 too;
   only the pod itself is half price.
-- The obstacle an ejected pod leaves is not placed by the system. The report tells the GM to place one counter
-  for each pod as for a dropped weapon, beside the vehicle (behind it for a top pod) and to mark it as an obstacle.
-  **Open:** we recommend that the game places it; see [#593](https://github.com/sachamm/ballistic-asphalt/issues/593).
+- Each ejected or torn-off pod leaves one obstacle Region (#593). A side pod lands against the middle of
+  its side and a top pod against the rear. A roll uses the counter after its movement and turn. As for other
+  road obstacles, each half-inch square uses the vehicle's level and elevation and triggers tire checks and a
+  D3 hazard on entry. The encounter, vehicle and part identify the drop. If the scene write fails after the
+  loss, the report names the side to check. The firing action or crash is never repeated to place a counter.
 - Ejecting the last pod gives back the tenth of top speed. Ejecting one side pod's survivor after a roll ends the
   lone-pod handling loss.
 - A pod that is off the vehicle takes no weapon and cannot be put back during an encounter. Saving the pods again
@@ -11443,7 +11496,6 @@ The points on pods in rolls, collisions, aimed shots, on top and ejected came la
 
 **Not built.**
 - The four-space pod's bodies (none of the bodies here take one).
-- Automatic placing of the obstacle an ejected pod leaves.
 - Pods on a cycle (the table gives a cycle a one-space pod).
 - Aiming a hand weapon or a tripod weapon at a pod: only vehicle weapons can pick it.
 
@@ -12471,7 +12523,7 @@ component `cargoRack`: $150, 25 lb, no space, 3 DP.
 - The rack is a target of its own at -4, for vehicle weapons and hand weapons. Its 3 DP take the damage.
 - The hit that destroys it drops everything on it behind the vehicle, in the same write. Dropped cargo stays on
   the record marked `dropped`: it has no weight, takes no space and cannot be damaged, and its owner loads it
-  back inside, or onto a working rack, between encounters if it is picked up. The GM places it on the road.
+  back inside, or onto a working rack, between encounters if it is picked up. The cargo leaves a road obstacle.
 - A packed spare weapon takes one more space for each extra magazine packed with it, on the rack as in the bed.
 - A move is refused only for a fault it would add to the design. Cargo left on a rack that has been taken off can
   always be brought inside.
@@ -12486,12 +12538,12 @@ component `cargoRack`: $150, 25 lb, no space, 3 DP.
   the loss of the rack harms it.
 - The weight on the rack still counts toward the vehicle's load.
 - The rack itself cannot be put on a sidecar. Packed as cargo it is only a spare part.
-- Dropped cargo is an obstacle the GM places; no counter is made for it. The page says only that it is left
-  behind the vehicle.
-  **Open:** we recommend that the game places it; see [#593](https://github.com/sachamm/ballistic-asphalt/issues/593).
+- The whole load makes one half-inch square obstacle behind the targeted pickup (#593). An empty rack
+  leaves none. The queued hit saves the placement with its damage plan, so a retry can finish a missed
+  placement or recognize the saved Region even if the pickup has moved. If the target counter is gone or
+  an old hit has no unique counter, the report asks the GM to check the road.
 
 **Not built.**
-- An automatic counter or debris Region for the dropped cargo.
 - Repairing a damaged rack. No repair chart row covers it, so it is taken off and replaced.
 - The car-top carrier (Compendium p. 88) has its own section below.
 
@@ -12737,6 +12789,52 @@ as the component `solarPanel`: $1,000, 100 lb, 2 spaces, 1 DP. Each number was r
 
 Saved worlds are unchanged: `panelDeploy` is a new field, empty on every existing item. Tests:
 `tests/solar-panel.test.mjs`.
+
+## Bulk ammunition box (#27)
+
+Source: Compendium, second edition (1990), p. 88. Hidden in a world until its GM allows the publication. Entered
+as the component `ammoBox`: $50, 10 lb, 1 space, 5 DP, fireproof. Each number was read from the page image. The
+price and weight are the empty box's; what it holds is paid for and weighed on top.
+
+**The rule.** Helpers are in `module/rules/ammo-box.mjs`; the two jobs are in `module/services/ammo-box.mjs`.
+
+- A box carries up to two full loads of rounds for one weapon. Kinds of round that could share that weapon's
+  magazine can share the box; kinds that could not share a magazine cannot share a box.
+- Between encounters, rounds are bought into a box from the sheet's Campaign service section, paid from the
+  vehicle's service funds at the catalogue price. The box's price and weight go up by the rounds' own, so they
+  count against the vehicle's load at once. A purchase that would overload the vehicle is refused.
+- Between encounters, a mechanic reloads a weapon from a box as a Trivial job with no charge. It fills the
+  weapon's selected magazine with the round named, as far as the box and the magazine allow, or by a stated number.
+  A failed job moves nothing. The time is recorded like any other job.
+- The box is one of the fireproof boxes: a vehicle fire does not burn it or what it holds. It is damaged like any
+  other carried part when a hit gets inside.
+- Rounds in a whole box never count as a volatile load in a fire. Once the box is destroyed its rounds lie loose:
+  they can no longer be loaded, and volatile ones count toward a burning vehicle's explosion check like a loaded
+  volatile weapon.
+
+**Decided** under Sacha's standing instruction of December 25, 2026 (build the recommendation for edge cases):
+
+- The book fixes the weapon when the box is bought. Here it is fixed the first time rounds are bought into the
+  box, which is the same moment in play and needs no separate catalogue entry for each weapon. An emptied box
+  keeps its weapon.
+- "Two full loads" is counted from the weapon's own magazine as the catalogue sells it; extra magazines do not
+  enlarge a box.
+- The box's five points of armor are its 5 DP. Like the armored refrigerators and safes, it has no repair job.
+- A weapon sold with another round (an incendiary machine gun, say) is the same weapon to a box as the plain one.
+- Packing a box needs no mechanic and takes no recorded time; only loading a weapon from it is a job.
+- The box serves weapons that are reloaded round by round. Lasers, single-shot rockets and dischargers, rocket
+  magazines and the grenade launcher are refused, since they are reloaded in other ways here.
+- A box taken off the vehicle into the parts inventory keeps what it holds.
+- One record is one box. A grouped record (a quantity above one) is refused until it is split, since it could not
+  say which box holds what.
+- A box that fell from a cargo rack is no longer aboard: it cannot be filled or drawn from, and its rounds do not
+  count in the vehicle's fire.
+
+**Not built.** The page also lets a box hold hand-weapon magazines (12 grenade-equivalents); carried loads for
+hand weapons are not counted yet, so that use waits. Reloading from a box during an encounter is not offered:
+the book makes it a mechanic's job, and those run between fights here.
+
+Saved worlds are unchanged: `ammoStore` is a new field on parts. Tests: `tests/ammo-box.test.mjs`.
 
 ## Tinted goggles (#27)
 

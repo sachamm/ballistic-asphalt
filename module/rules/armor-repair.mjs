@@ -16,7 +16,7 @@ import {ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
 import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {ARMOR_EXCEEDS_RECORD} from "./record-locks.mjs";
 
-import {BASE_FACINGS as FACINGS,bodyFacings,facingLabel,isLongBody} from "./armor-locations.mjs";
+import {BASE_FACINGS as FACINGS,bodyFacings,facingLabel,isLongBody,isTruckBody} from "./armor-locations.mjs";
 export const METAL_RECORD_MISSING="This vehicle has no record yet of the armor it was built with and bought, so its metal armor can't be repaired.";
 export const METAL_RECORD_REMEDY="Rebuild it or start an encounter to take the record, then try again.";
 // A refusal with the step that clears it: the readiness explanation shows it as its remedy, and the service adds it
@@ -31,7 +31,7 @@ export function facingArmorRepair(system,target) {
   const parts=String(target).split(":");
   if(!isFacingArmorTarget(target)||parts.length<2||parts.length>3)throw new Error("Choose an armor facing.");
   const section=parts[0]==="sidecar"?"sidecar":"body";
-  const design=system?.design??{},long=section==="body"&&isLongBody(design.body);
+  const design=system?.design??{},long=section==="body"&&(isTruckBody(design.body)?"truck":isLongBody(design.body));
   // A long body's ten places (Compendium 1990 p. 63); a sidecar and every other body have six.
   const facing=choice(parts[1],section==="body"?bodyFacings(design.body):FACINGS,"armor facing");
   const layer=parts[2]===undefined?"plastic":choice(parts[2],["metal"],"armor layer");
@@ -58,7 +58,7 @@ export function facingArmorRepair(system,target) {
 // where metal is installed, and an attached sidecar's plastic and metal where each is installed. Each value is a
 // target facingArmorRepair accepts.
 export function repairableArmorTargets(system) {
-  const places=bodyFacings(system?.design?.body),long=isLongBody(system?.design?.body);
+  const places=bodyFacings(system?.design?.body),long=isTruckBody(system?.design?.body)?"truck":isLongBody(system?.design?.body);
   const body=places.filter(side=>(Number(system?.armor?.[side]?.metalMax)||0)>0).map(side=>({value:`armor:${side}:metal`,label:`${facingLabel(side,long)} metal armor`}));
   if(!system?.design?.sidecar||system?.sidecar?.attached===false)return body;
   const layers=[["plastic","max",""],["metal","metalMax",":metal"]];

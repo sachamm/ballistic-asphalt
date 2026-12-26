@@ -2,10 +2,23 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- After a landing under the optional Catalog from Hell rule the game now does
+  three things the GM had to do by hand. A jump onto higher ground raises the
+  counter's elevation. A vehicle that lands askew and keeps control stops
+  skidding and travels the way its counter points. A vehicle that comes down
+  with an edge under it has its wheel positions counted, and goes straight
+  over when more than half are past the edge.
+
 - Under the optional Catalog from Hell jump and fall rule, a hazard met while
   the vehicle is in the air (a hit, a collision) no longer has its own control
   roll. Its difficulty is kept, shown on the sheet, and added to the landing's
   single hazard, as the book has it. Classic jumps and falls are unchanged.
+
+- New from the Compendium (p. 88): the bulk ammunition box. It carries up to
+  two full loads of rounds for one weapon in a fireproof 5-point box. Between
+  encounters, buy rounds into it from Campaign service, and have a mechanic
+  reload a weapon from it as a Trivial job at no charge. A destroyed box's
+  rounds are lost, and volatile ones then count in a vehicle fire.
 
 - The optional Catalog from Hell rule now covers falls and drops over an edge
   as well as jumps, and its setting is named "Jumps and falls from Catalog
@@ -157,6 +170,11 @@
   cab and on the bed, and their firing arcs (Compendium 1990 pp. 60-62). Trucks
   are not offered yet; their rules in play come next.
 
+- Ten-wheel trucks under fire and in a crash (#28, still unoffered): a hit
+  crosses the cab or the bed alone and reaches only what that section holds; a
+  ram or a scrape lands on the cab or the bed by where the cab ends; weapons
+  fire from their own section; a truck that loses control braking goes to the
+  second crash table.
 - Truck combustion engines and the truck turbocharger are built for buses:
   four engines rated by the weight they move, with fuel, tanks, faults and
   mileage as for a car engine. Buses are still not offered in the designer.

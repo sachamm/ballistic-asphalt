@@ -25,6 +25,8 @@ const GEAR={
   armoredSmallCooler:[85,100,30,1,10],
   smallSafe:[86,150,20,1,30],
   largeSafe:[86,700,150,4,30],
+  // The bulk ammunition box (p. 88) prints 5; its rounds are tested in ammo-box.test.mjs.
+  ammoBox:[88,50,10,1,5],
   navigationUnit:[88,500,0,0,1],
   camouflageNet:[88,35,20,0.5,1],
   mannequin:[89,50,25,1,1],
@@ -65,7 +67,7 @@ test("construction counts their price, weight and space and nothing else",()=>{
 });
 
 test("the armored coolers and small safes are fireproof boxes: a vehicle fire does not burn them",async()=>{
-  const boxes=["armoredCooler","armoredSmallCooler","smallSafe","largeSafe"];
+  const boxes=["armoredCooler","armoredSmallCooler","smallSafe","largeSafe","ammoBox"];
   assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.fireproofCase).sort(),[...boxes].sort());
   for(const key of boxes)assert.deepEqual([fireproofCase(PRESETS[key].system),fireInsulated(PRESETS[key].system)],[true,false],key);
   assert.equal(fireproofCase(PRESETS.galley.system),false);
