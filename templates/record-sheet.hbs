@@ -437,6 +437,22 @@
       </div>{{/each}}
     </section>
     {{/if}}
+    {{#if bombs.length}}
+    <section class="ba-panel" data-bombs>
+      <h2>Ramming bombs</h2>
+      <p>Each unit adds one blast point and two inches of reach. The vehicle carrying the charge takes the closest hit.</p>
+      {{#each bombs}}
+      <label>{{#if live}}{{#if ../active}}<input type="checkbox" data-bomb value="{{id}}">{{/if}}{{/if}}
+        Unit {{number}} &middot; {{#if spent}}Spent{{else}}{{#if live}}Ready{{else}}Destroyed{{/if}}{{/if}}</label>
+      {{/each}}
+      {{#if hasLiveBomb}}
+      {{#if active}}
+      <p>After movement, the selected firer can set off the checked units together at the front of this vehicle.</p>
+      <button type="button" data-action="detonateBomb">Detonate selected units (firing action)</button>
+      {{else}}<p>To trigger on vehicle contact, connect units to a bumper trigger. The blast starts at the middle of the contact facing.</p>{{/if}}
+      {{/if}}
+    </section>
+    {{/if}}
     {{#if bumpers.length}}
     <section class="ba-panel"><h2>Bumper triggers</h2>
       <p>Each switch uses one firing action from the selected Firer. On vehicle contact the guns fire along their own mounts before impact damage. A gun already fired this turn stays silent.</p>

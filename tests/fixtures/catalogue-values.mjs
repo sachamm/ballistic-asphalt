@@ -306,6 +306,7 @@ export const VEHICLE_ENTRIES=[
   }},
   {publication:"compendium-2e-1990",page:89,rows:{
     ignitionReceiver:[100,0,0,1],
+    rammingBomb:[100,100,1,2],
     convertibleTop:[1500,50,2,1],
     mannequin:[50,25,1,1],
     movingMannequin:[150,25,1,1],
