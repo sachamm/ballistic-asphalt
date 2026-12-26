@@ -24,7 +24,8 @@ import {activeRiotShield,riotShieldFirePenalty,hitFromFront} from "../rules/riot
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
-import {sceneCloudVolumes} from "./cloud-lines.mjs";
+import {sceneCloudVolumes,sceneHotSmokeVolumes} from "./cloud-lines.mjs";
+import {hotSmokeBlocksIr} from "../rules/sand-and-hot-smoke.mjs";
 import {climbRange,lowestPoint} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {finite,choice} from "../rules/validation.mjs";
@@ -120,10 +121,10 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const part=carried?"body":choice(payload.targetType??"body",person?["body","pedestrian"]:["body","tire","turret","searchlight",...FOIL_TARGETS,"chute","rack","station","solarPanel","pintle","carrier","rider","sunroof","convertible"],"target part");
       // Turrets and searchlights are separate target parts, exempt from armor-facing checks.
       const component=["turret","searchlight",...FOIL_TARGETS,"chute","rack","station","solarPanel","pintle","sunroof","convertible"].includes(part);
-      const second=tokenPose(target).pose,scale=tokenPose(source).scale,clouds=sceneCloudVolumes(source.parent,scale,roadZones);
+      const second=tokenPose(target).pose,scale=tokenPose(source).scale,clouds=sceneCloudVolumes(source.parent,scale,roadZones),hotClouds=sceneHotSmokeVolumes(source.parent,scale,roadZones);
       const poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,tokenPose(token));return poses.get(token);};
       // Any part of the target's counter will do: its middle first.
-      const {range,distance,ray,crossed,vegetation}=chooseLine(carried?[carried.point]:counterParts(tokenPose(target)),spot=>{
+      const {range,distance,ray,crossed,hotCrossed,vegetation}=chooseLine(carried?[carried.point]:counterParts(tokenPose(target)),spot=>{
         // Arc and range go by the spot itself; the line ends a hair inside the counter.
         const impact=carried?spot:justInside(spot,second),range=carried?.range??lineLength(muzzle,spot),distance=climbRange(source,target,range);
         if(roof==="driver"&&!carried&&inArc(first,spot,"front"))throw outOfArc("The driver cannot fire forward through a lowered convertible top.");
@@ -140,11 +141,12 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
         requireOpenLine({source,target,ray,range:carried?.range??lineLength(muzzle,impact),state,poseOf,except:new Set(carried?[carried.passed]:[]),only:carried?levelWith(source):undefined});
         // Issue #225: traced in 3D, from a pedestrian's 5 ft (a firer inside a vehicle shoots from half its height, #37) to the target point.
         const crossed=cloudLineDistance({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})},{...second,...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},clouds);
+        const hotCrossed=cloudLineDistance({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})},{...second,...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},hotClouds);
         if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal laser.");
-        const irGoggles=wornVision(actor).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted);
+        const irGoggles=!hotSmokeBlocksIr(hotCrossed)&&wornVision(actor).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted);
         const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:Boolean(data.personalBeam),radarOrIr:irGoggles,tokenPose});
         if(vegetation.blocked)throw new Error(vegetation.blocked);
-        return {range,distance,ray,crossed,vegetation};
+        return {range,distance,ray,crossed,hotCrossed,vegetation};
       });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
       const long=!person&&isLongBody(target.actor.system.design.body)?longAim(second,first,counterLayout(target.actor.system.design.body,tokenPose(target).length,tokenPose(target).width,target.actor.system.design.bed),carried?undefined:payload.side):null;
@@ -175,7 +177,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const firerArc=facing(second,first),targetArc=facing(first,second),relative=effectiveTargetSpeed({firerSpeed:speed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
       if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
       const sustained=!carried&&data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?data.sustained??0:0;
-      const vision=personalVision(actor,{night:state.nightCombat});
+      const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)});
       const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??"",targetToken:target,firer:actor});
       const sizeMod=person||roofTarget?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:part});
       const modifiers=attackModifiers({range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained,target:person?"pedestrian":part,size:sizeMod,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&!component?(long?long.modifier:inArc(second,first,side)?0:-2):0)});

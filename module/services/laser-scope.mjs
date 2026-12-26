@@ -21,7 +21,8 @@ import {hazardInPhase} from "../rules/handling.mjs";
 import {inArc,targetBearing} from "../rules/geometry.mjs";
 import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,outOfArc} from "../rules/line-of-fire.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
-import {sceneCloudVolumes} from "./cloud-lines.mjs";
+import {sceneCloudVolumes,sceneHotSmokeVolumes} from "./cloud-lines.mjs";
+import {hotSmokeBlocksIr} from "../rules/sand-and-hot-smoke.mjs";
 import {climbRange,lowestPoint} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
@@ -160,9 +161,9 @@ export async function aimLaserScope(actor,payload,state,user,{tokenFor,tokenPose
   const firingSide=carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")?choice(payload.firingSide??"left",["left","right"],"firing side"):null;
   const muzzle=firingPoint(sourceShape,firingSide??"");
   const maxRange=tripod?(data.maxRange??1000):Math.min(20,data.maxRange??20);
-  const clouds=sceneCloudVolumes(source.parent,scale,roadZones);
+  const clouds=sceneCloudVolumes(source.parent,scale,roadZones),hotClouds=sceneHotSmokeVolumes(source.parent,scale,roadZones);
   const poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,tokenPose(token));return poses.get(token);};
-  const {range,distance,vegetation}=chooseLine(counterParts(tokenPose(target)),spot=>{
+  const {range,distance,hotCrossed,vegetation}=chooseLine(counterParts(tokenPose(target)),spot=>{
     const impact=justInside(spot,second),range=lineLength(muzzle,spot),distance=climbRange(source,target,range);
     if(firingSide&&!inArc(first,spot,firingSide))throw outOfArc("Fire through the selected vehicle side arc.");
     if(distance>maxRange)throw new Error(`Target exceeds the maximum range of ${maxRange} inches.`);
@@ -173,11 +174,12 @@ export async function aimLaserScope(actor,payload,state,user,{tokenFor,tokenPose
     const ray={...first,...muzzle,rotation:lineHeading(muzzle,impact,lineHeading(first,muzzle,first.rotation))};
     requireOpenLine({source,target,ray,range:lineLength(muzzle,impact),state,poseOf});
     const crossed=cloudLineDistance({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier})},{...second,...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,part:person?"pedestrian":"body",vehicle:target.actor})},clouds);
+    const hotCrossed=cloudLineDistance({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier})},{...second,...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,part:person?"pedestrian":"body",vehicle:target.actor})},hotClouds);
     if(crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks the laser beam.");
-    const irGoggles=wornVision(actor).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted);
+    const irGoggles=!hotSmokeBlocksIr(hotCrossed)&&wornVision(actor).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted);
     const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:true,radarOrIr:irGoggles,tokenPose});
     if(vegetation.blocked)throw new Error(vegetation.blocked);
-    return {range,distance,vegetation};
+    return {range,distance,hotCrossed,vegetation};
   });
   const prevSustained=data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?data.sustained??0:0;
   const nextSustained=Math.min(2,prevSustained+1);
@@ -191,7 +193,7 @@ export async function aimLaserScope(actor,payload,state,user,{tokenFor,tokenPose
   const speed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed=person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
   const firerArc=facing(second,first),targetArc=facing(first,second);
   const relative=effectiveTargetSpeed({firerSpeed:speed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
-  const vision=personalVision(actor,{night:state.nightCombat});
+  const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)});
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??"",targetToken:target,firer:actor});
   const sizeMod=person?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side:firerArc,targetType:"body"});
   const modifiers=attackModifiers({range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:tripod?tripodGunnery(actor.system):personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:prevSustained,target:person?"pedestrian":"body",size:sizeMod,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint,other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed&&!tripod?(role==="driver"?-3:-1):0)+(local.firePenalty??0)});
