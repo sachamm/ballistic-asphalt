@@ -2402,6 +2402,7 @@ function hitInputs(actor,hit,state) {
   const facingLayer=face=>{
     const surface=facingSurface(face);
     if(surface!=="top"&&surface!=="underbody")return weapons(face);
+    if(hit.turret)return surface==="top"?turret:[];
     const jets=installed.filter(item=>booster(item)&&!podded(item)&&item.system.mount===face).map(component);
     return surface==="top"?[...turret,...jets]:jets;
   };
