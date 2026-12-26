@@ -22,6 +22,7 @@ const roundCurrency=value=>Math.round(value*100)/100;
 // The refusal for an entry that cannot be sold now, or null.
 export function saleRefusal(entry) {
   if(!entry||typeof entry!=="object"||!entry.system||typeof entry.system!=="object")return "The inventory entry cannot be read, so it cannot be sold.";
+  if(entry.carried)return "Unload the spare before selling it.";
   if(entry.installing)return `${entry.name||"This part"} is being installed; finish the installation before selling anything.`;
   if(entry.transfer)return `${entry.name||"This part"} is being transferred to another vehicle; finish or clear the transfer before selling it.`;
   if(entry.removing)return REMOVAL_PENDING(entry);

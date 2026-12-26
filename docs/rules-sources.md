@@ -7423,6 +7423,22 @@ Code: `module/rules/metal-finish.mjs`, `penetrateArmor` in
 `tests/metal-finish.test.mjs`, `tests/metal-finish-change.test.mjs`, and the
 guard metal repair cases in `tests/gameplay.test.mjs`.
 
+## Spare tires and body fit (Classic 2014 p. 50, #576)
+
+Decided 2026-12-25 under Sacha's direction to implement the recommended reading.
+
+- A stored tire can travel as cargo. Each one aboard consumes one space and
+  contributes its own weight and value to construction. The same inventory
+  entry holds its damage in storage, aboard and during transfer. Loading
+  costs nothing. Unload before selling or transferring. Fitting a carried
+  tire consumes that entry and frees its cargo space.
+- The two shared sizes are luxury with station wagon, and pickup with camper
+  and van. Each other body uses its own size. Size affects fit only. The
+  physical size is recorded on removal and follows the tire between stores.
+  Older unsized stock can still be fitted locally under the previous matching
+  rule. Loading or transferring such a tire records the current vehicle's
+  size. Editing a built design cannot change its original body for service.
+
 ## Tire type changes and removed parts, December 23, 2026 (Issue #236)
 
 Sacha's decision recorded in issue #236 (2026-12-23):
@@ -7440,8 +7456,7 @@ Sacha's decision recorded in issue #236 (2026-12-23):
   entry with its current damage, in the shape tire salvage already stores.
   It can be transferred, sold or installed like any stored tire. A missing
   tire has nothing to store, though its wheel still gets a new tire. A stored
-  tire fits only a vehicle with the same tire specification (the existing
-  installation check).
+  tire needs the correct body size and tire specification.
 - **Every removal path stores the old part.** Audit of the existing paths:
   - Tire and power-unit replacement need the old part salvaged first, and
     salvage already stores it with its damage.

@@ -23,6 +23,7 @@ import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetra
 import {RECORD_FACINGS,TRUCK_CAB_SHARE,counterLayout,contactPlace,isBedFacing,isEndFacing,isTruckBody,mountLayout,placeLabel,sectionOpposite,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
 import { construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION,weaponSpacesByFacing } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
+import {carriedTires} from "../rules/tire-fit.mjs";
 import {builtTires} from "../rules/tire-change.mjs";
 import {builtArmor,installedArmorView} from "../rules/record-locks.mjs";
 import {projectTokenPosition} from "../rules/token-position.mjs";
@@ -84,7 +85,7 @@ import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {changeArmorType,changeEngineMod,changeTireType,installArmor,purchaseAccessory,purchaseArmor,purchaseEnginePart,purchaseMagazine,purchasePlant,purchaseSidecar,purchaseSuspension,purchaseWeapon} from "./purchases.mjs";
-import {clearStuckTransfer,sellInventory} from "./inventory-service.mjs";
+import {carrySpare,clearStuckTransfer,sellInventory} from "./inventory-service.mjs";
 import {settleDrowning,settleDrowningOutside,clearDrowned,dryOutPlants} from "./drowning.mjs";
 import {plantDrowned} from "../rules/drowning.mjs";
 import {gasEngineOf,fuelTankItem,motiveSupply,engineAccelerationRefusal,fuelTankPart,beamBatteryPart,isGasEngine,GAS_SOURCE,ENGINE_MOD_NAMES,engineModSource} from "../rules/gasoline.mjs";
@@ -261,7 +262,7 @@ function setPreviewFeedback(value) {
 // `plant` checks the design with another power unit type (a type change being
 // bought); `design` overrides design fields for a proposed change (a tire type
 // change, issue #236).
-export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidecarArmor:sidecarArmorOverride,plant,design:designOverride}={}) {
+export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidecarArmor:sidecarArmorOverride,plant,stock=actor.system.service?.salvaged,design:designOverride}={}) {
   const crew = actor.system.crew;
   // A vehicle built before a rule changed keeps what it already carries.
   const built = actor.system.initialized || actor.items.some(item=>item.system.kind==="plant");
@@ -282,7 +283,7 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
     mountedAero: built ? aeroCounts(actor.items.contents) : {},
     mountedCutterRamplate: built && cutterWithRamplate(actor.items.contents),
     sidecarAttached: sidecarAttached ?? (hasSidecar && sc.attached !== false),
-    items: (items??actor.items.contents.map(item=>item.toObject())).filter(item=>item.system.kind!=="plant")
+    items: [...(items??actor.items.contents.map(item=>item.toObject())).filter(item=>item.system.kind!=="plant"),...carriedTires(stock)]
   });
 }
 
@@ -461,7 +462,7 @@ export function obstacleChoices(token,{gm=false}={}) {
 // (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
 // a time on one queue; a GM requester runs the same handler locally through the same queue.
 export const GM_QUERY=`${ID}.command`;
-const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","sellInventory","changeTireType","changeEngineMod","purchaseSidecar","purchaseSuspension"]);
+const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","purchaseSidecar","purchaseSuspension"]);
 export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
 let gmQueue=null;
 export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
@@ -3409,6 +3410,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="purchaseMagazine")return purchaseMagazine(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseAccessory")return purchaseAccessory(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="clearStuckTransfer")return clearStuckTransfer(actor,payload,user);
+  if(action==="carrySpare")return carrySpare(actor,payload,state,user,designFor,refreshInstalledPerformance);
   if(action==="sellInventory")return sellInventory(actor,payload,state,user);
   // Drowning out (Classic p. 24): the GM may clear a drowned power unit at any time.
   if(action==="clearDrowned"){requireGM(user);if(actor.type!=="vehicle")throw new Error("Only a vehicle has a power unit to clear.");return clearDrowned(actor);}
