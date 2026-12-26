@@ -14,7 +14,7 @@ import {inventoryService,transferInventory} from "./inventory-service.mjs";
 import {POWER_OPERATIONS,powerService} from "./power-supply.mjs";
 import {capacitorDamage,capacitorRepair} from "../rules/capacitor.mjs";
 import {removeSidecar} from "./sidecar-removal.mjs";
-import {antiTheft,alarmResponses} from "../rules/anti-theft.mjs";
+import {antiTheft,alarmServiceRefusal} from "../rules/anti-theft.mjs";
 import {setFuseArming} from "./fuse-arming.mjs";
 import {removeArmor} from "./armor-removal.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
@@ -46,9 +46,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(payload.operation==="fillAmmoBox")return fillAmmoBox(actor,payload,{designFor,recalculate});
   if(payload.operation==="fillAmmoBoxMagazines")return fillAmmoBoxMagazines(actor,payload,{designFor,recalculate});
   const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor","repairFault","disarmAntiTheft","setFuseArming","reloadFromBox","replaceAllArmor"],"service operation");
-  // A workshop has no scene on which to resolve a forced dismantling.
-  if(["salvage","salvageTire","removeArmor","replaceAllArmor","removeSidecar"].includes(action)&&alarmResponses(actor.system,actor.items.contents)?.length)
-    throw new Error("Switch off or disarm the anti-theft system before dismantling equipment. Resolve a forced attempt in an encounter.");
+  const alarm=alarmServiceRefusal(actor.system,actor.items.contents,action,payload.target);
+  if(alarm)throw new Error(alarm);
   if(action==="transferStock")return transferInventory(actor,payload,user);
   // A shop replaces the whole armor for its first price and a tenth (Classic p. 52): no mechanic, no roll.
   if(action==="replaceAllArmor"){assertSupportedRecord(actor);return replaceAllArmor(actor);}

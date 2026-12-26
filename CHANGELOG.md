@@ -83,6 +83,10 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- A live anti-theft system now stops a mechanic from removing a spent
+  launcher. If removal is already complete, the mechanic can still fit
+  the paid replacement.
+
 - Vehicles can connect an anti-theft system to one-shot dischargers.
   Opening a door from outside or boarding can set them off while the
   motor is stopped. The GM can record other intrusions. A mechanic can

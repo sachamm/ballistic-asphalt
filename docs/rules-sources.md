@@ -12073,7 +12073,9 @@ building or arming. A refitted controller starts off with its wiring cleared.
   2014 p. 41) between encounters. Record time on either outcome. Failure
   leaves the setting alone. Resolve forced dismantling in an encounter.
   Routine workshop removal requires any live protection to be switched off
-  or suspended first.
+  or suspended first. For a disposable launcher, the first service job
+  removes the spent unit and counts as dismantling. The second fits its
+  paid replacement and can proceed if the alarm has since been rearmed.
 
 Tests cover entry, dischargers, service, permissions and saved equipment in
 `tests/anti-theft.test.mjs` and `tests/catalogue-round-trip.test.mjs`.
