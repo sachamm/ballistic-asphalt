@@ -12300,7 +12300,7 @@ Read from the page images: the weapon's row on p. 78 and its line in the fire ta
   draw 3 either way. Sacha ruled that with one tube left a shot draws 2 (`shotPower`, `ONE_TUBE_POWER` in
   `module/rules/twin-laser.mjs`). It applies to the plain, infrared, pulse and pulse infrared versions alike: the
   page gives none of them a power figure of its own. Every place that checks or spends a shot's power reads it: the
-  readiness checks for a vehicle's weapons, links, crew weapons and hand weapons, aimed and automatic fire, sweeps
+  readiness checks for a vehicle's weapons, links and crew weapons, aimed and automatic fire, sweeps
   and tripod weapons. Our reading: a weapon altered to draw less than 2 keeps its own lower figure.
 - Confirmed: a pulse twin laser on its last point does one die and three: the single tube's one die and two, plus
   the pulse option's point a die. The page gives no number for it.
