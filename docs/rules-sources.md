@@ -10207,6 +10207,48 @@ No live Foundry check was possible; steps are on #186.
 Rules: `module/rules/race-laps.mjs`. Service: `module/services/race-laps.mjs`. Tests:
 `tests/race-laps.test.mjs`.
 
+## Truck combustion engines and the truck turbocharger, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 61, 62 and 64. Every number was read from the page image.
+
+- Four truck engines, small to super, each with a price, weight, spaces, damage points, the heaviest vehicle it
+  moves and a base mileage (p. 61). They sit in `module/rules/gasoline.mjs` beside the car engines, under our own
+  names. A bus picks its power unit as a tractor does, from the truck plants or these engines (pp. 62, 64).
+- Top speed uses the same formula as a truck's electric plant, from the rated load (p. 61).
+- A truck engine burns fuel from a tank, and its range is worked out as a car's is (p. 61). So tanks, mileage,
+  refuelling, engine faults, fire and the beam battery all work for it as they do for a car engine.
+- It takes a carburetor, the tuned exhaust and the hand-balanced build (p. 61).
+- The truck turbocharger: $2,000, 50 lb, one space, for truck engines only. With it a vehicle gains 2.5 mph a turn
+  below 10 mph, 5 mph a turn from 10 mph and 10 mph a turn from 40 mph (p. 61).
+
+**In the system.** The designer's sums take a truck engine in a bus, with its modifications and its tank. The bus's
+power unit list shows the four engines after the five plants. A replacement engine is priced from the table, and one
+modification is fitted or taken off as a paid job like any other. In play the turbocharger changes the acceleration
+steps while the engine works. A car engine in a bus, or a truck engine in anything else, is summed without an engine
+and listed as a problem. No bus is offered yet (`BUSES_OFFERED`), and ten-wheel trucks come next.
+
+Saved worlds are unchanged: no field is added. Tests: `tests/truck-engines.test.mjs`. No live Foundry check was
+possible; the sheet lists are on #186.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+155. *A modification that changes a car engine's power factors changes a truck engine's rated load by the same
+     share*: 15% less for the single carburetor, 10% less for the multi-barrel one, 5% more for the tuned exhaust,
+     10% more for the hand-balanced build. The page names the modifications and nothing else; a truck engine has no
+     power factors. Price and mileage change as on a car engine.
+156. *Either carburetor may be fitted.* The page says "carburetors".
+157. *A truck engine takes no other turbocharger and no supercharger.* The page names three modifications and calls
+     the truck turbocharger the one part that improves a truck engine's performance.
+158. *A boost bottle is refused with a truck engine*, for the same reason.
+159. *The truck turbocharger has no lag.* Its steps depend on speed only.
+160. *It counts as a turbocharger for the oil fault*, which seizes an engine on a 5 or 6 when one is fitted.
+161. *Fitting it or taking it off is a Hard job*, as reading 135 has for every change but a carburetor's.
+162. *A bus may have any of the four engines and any of the five plants.* Page 62 keeps the two smallest plants from
+     a tractor because they cannot pull a big rig; a bus pulls nothing.
+173. *A transmission fault on a bus.* The fault table (p. 53) takes 5 mph of acceleration a turn and is written
+     for cars. On a bus the loss comes off the step the bus has reached at its speed, so a turbocharged bus on its
+     10 mph step keeps 5 after one turn of the fault, and every smaller step is gone. (Numbered 173 because 163 to
+     172 are the second turret's.)
+
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
 Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.
