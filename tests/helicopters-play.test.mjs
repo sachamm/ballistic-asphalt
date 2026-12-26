@@ -489,10 +489,15 @@ test("Codex round-3 P2 fixes: powered-flight height metadata, airborne maneuver 
   await assert.rejects(command("move", craft, {kind: "controlledSkid", angle: 15, skid: 0.25, distance: 1, tokenUuid: tok.uuid, phase: phaseKey(encounter())}), /cannot perform controlledSkid/i);
   await assert.rejects(command("move", craft, {kind: "bootlegger", angle: 90, distance: 1, tokenUuid: tok.uuid, phase: phaseKey(encounter())}), /cannot perform bootlegger/i);
 
-  await carTok.update({x: 500, y: 700, rotation: 0});
+  await carTok.update({x: 500, y: 900, rotation: 0});
   await tok.update({x: 500, y: 500, rotation: 180});
   await craft.update({"system.turnState.spent": 1});
   await assert.rejects(command("attack", car, {itemId: carMg.id, targetUuid: tok.uuid, targetType: "tire", tire: 0, phase: phaseKey(encounter())}), /retracted.*cannot be targeted/i);
+
+  // Persisted flight altitude feeds weapon targeting height: steep upward shot from 0.5" away at 3" (45 ft) aloft is refused!
+  await carTok.update({x: 500, y: 550, rotation: 0});
+  await assert.rejects(command("attack", car, {itemId: carMg.id, targetUuid: tok.uuid, targetType: "body", phase: phaseKey(encounter())}), /cannot be aimed that high|elevation|steep/i);
+  await carTok.update({x: 500, y: 900, rotation: 0});
 
   queueRolls(11, 2);
   await command("heliCrash", craft, {difficulty: 3, skill: 0});
@@ -505,4 +510,36 @@ test("Codex round-3 P2 fixes: powered-flight height metadata, airborne maneuver 
   await command("skipMovement", craft, {});
   queueRolls(12, 4);
   assert.match(await command("attack", craft, {itemId: heliMg.id, targetUuid: carTok.uuid, targetType: "body", phase: phaseKey(encounter())}), new RegExp(heliMg.name, "i"));
+
+  // Airborne helicopter rotation (pivot) succeeds at 10 mph (D2) and is refused > 20 mph!
+  await advanceTurn(craft, car);
+  await craft.update({"system.speed": 10, "system.handling": 4, "system.turnState.spent": 0, "system.turnState.maneuvered": false});
+  const rotMsg = await command("move", craft, {kind: "pivot", angle: 90, distance: 0.5, tokenUuid: tok.uuid, phase: phaseKey(encounter())});
+  assert.match(rotMsg, /D2 airborne maneuver/i);
+  await craft.update({"system.speed": 25, "system.turnState.spent": 0, "system.turnState.maneuvered": false});
+  await assert.rejects(command("move", craft, {kind: "pivot", angle: 90, distance: 0.5, tokenUuid: tok.uuid, phase: phaseKey(encounter())}), /only rotate at 20 mph or less/i);
+
+  // Airborne grasshopper with two destroyed wheels can still change speed and steer, then regains wheel-disabled block on touchdown!
+  await command("end", craft, {});
+  const {hopper} = await makeHopper("WheelLossHopper");
+  const hopTok = token(hopper, 300, 300, 0);
+  await command("start", hopper, {participants: [hopper.uuid]});
+  await hopper.update({
+    "system.speed": 40, "system.handling": 4,
+    "system.tires": [
+      {label: "FL", corner: "front-left", value: 0, max: 9, wheelLost: true},
+      {label: "FR", corner: "front-right", value: 0, max: 9, wheelLost: true},
+      {label: "RL", corner: "rear-left", value: 9, max: 9, missing: false},
+      {label: "RR", corner: "rear-right", value: 9, max: 9, missing: false}
+    ],
+    "system.turnState.heli": heliState({altitude: 2, skidDPs: [0, 0]}),
+    "system.turnState.phase": phaseKey(encounter()), "system.turnState.spent": 0
+  });
+  await command("speed", hopper, {speed: 30, phase: phaseKey(encounter())});
+  assert.equal(hopper.system.speed, 30);
+  assert.match(await command("move", hopper, {kind: "bend", angle: 15, distance: 1, tokenUuid: hopTok.uuid, phase: phaseKey(encounter())}), /D1 airborne maneuver/i);
+  await command("skipMovement", craft, {});
+  await command("next", hopper, {});
+  await hopper.update({"system.turnState.heli.airborne": false, "system.turnState.heli.altitude": 0, "system.turnState.speedChangedTurn": null});
+  await assert.rejects(command("speed", hopper, {speed: 20, phase: phaseKey(encounter())}), /Missing wheels prevent/i);
 });

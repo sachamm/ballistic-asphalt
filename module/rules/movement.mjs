@@ -68,16 +68,20 @@ export function maneuverDifficulty({ kind, angle = 0, drift = 0.25, skid = 0.25,
   return kind === "straight" ? 0 : Math.max(0, difficulty + (reverse ? 1 : 0) + road);
 }
 
-export function consumeMovement({ allowance, spent = 0, maneuvered = false }, { distance, kind = "straight", speed, ultraSlow = false }) {
+export function consumeMovement({ allowance, spent = 0, maneuvered = false }, { distance, kind = "straight", speed, ultraSlow = false, heliRotate = false }) {
   nonnegative(allowance, "Allowance"); nonnegative(spent, "Spent movement");
   const ultraPivot = ultraSlow && kind === "pivot" && Math.abs(speed) === 2.5;
-  finite(distance, "Distance", { min: ultraPivot ? 0 : 0.25 });
+  const airRotate = heliRotate && kind === "pivot" && Math.abs(speed) <= 20;
+  finite(distance, "Distance", { min: ultraPivot || airRotate ? 0 : 0.25 });
   if (spent + distance > allowance + 1e-8) throw new Error("This phase has insufficient movement remaining.");
   if (kind !== "straight") {
     if (maneuvered) throw new Error("Only one maneuver is allowed per phase.");
     if (ultraPivot) {
       if (distance !== 0 && distance !== 0.25) throw new Error("At 2.5 mph, a pivot uses either a quarter-inch forward move or zero forward movement.");
       if (spent !== 0 || allowance !== 0.25) throw new Error("An ultra-slow pivot replaces the complete quarter-inch move in Phase 1.");
+    } else if (airRotate) {
+      if (allowance <= 0) throw new Error("This phase has no movement allowance for a rotation.");
+      if (spent !== 0) throw new Error("A helicopter rotation replaces this phase's movement.");
     } else {
       if (kind === "pivot" ? Math.abs(speed) !== 5 || distance !== 0.25 : distance !== 1) {
         throw new Error("This maneuver requires an ordinary one-inch move; pivots require 5 mph and a quarter-inch move.");

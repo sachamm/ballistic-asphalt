@@ -298,7 +298,7 @@ function requireWeaponPower(actor,data) {
 }
 const tireOptions=actor=>({family:vehicleFamily(actor.system.design.body),activeSuspension:installedWorking(actor.items.contents,"activeSuspension"),plasticCore:tireFact(actor.system.design,spec=>spec.tire===PLASTIC_CORE)});
 const driverAbility=(actor,person)=>drivingAbility(actor.system.design,person.system);
-const wheelDisabled=actor=>tireCondition(actor.system.tires,tireOptions(actor)).immobilized;
+const wheelDisabled=actor=>!(isAirCapable(actor.system.design)&&actor.system.turnState?.heli?.airborne)&&tireCondition(actor.system.tires,tireOptions(actor)).immobilized;
 const escape = value => foundry.utils.escapeHTML(String(value));
 const primaryGM = () => game.users.activeGM?.id === game.user.id;
 const ruleDocuments=actor=>{const seen=new Set((actor.system.crew??[]).map(member=>member.actorId));const scId=actor.system.design?.sidecar&&actor.system.sidecar?.attached!==false?actor.system.sidecar?.passengerId:"";const ids=[...seen,...(scId&&!seen.has(scId)?[scId]:[])];return [actor,...(actor.items?.contents??[]),...ids.flatMap(id=>{const person=game.actors.get(id);return person?[person,...person.items.contents]:[];})];};
@@ -3484,10 +3484,11 @@ async function advancePhase(user,payload) {
     }
     // An engine's oil slick or patch of burning fuel is laid behind it once its faults are saved (#28).
     if(gas.spills.length)summaries.push(...(gas.spillsSaved()?await placeEngineSpills(actor,gas.spills,state):[`${actor.name}: its engine's faults were not confirmed saved, so nothing was laid on the road; the GM checks the engine and places ${gas.spills.map(kind=>roadNames[kind]).join(" and ")} by hand if it is due`]));
-    // A vehicle in flight is not in the water below it (and keeps its speed).
-    if(!offGround(actor.system.turnState))summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
+    // A vehicle in flight (jump, fall or powered helicopter/grasshopper flight) is not in the water below it.
+    const aloft=offGround(actor.system.turnState)||(isAirCapable(actor.system.design)&&Boolean(actor.system.turnState?.heli?.airborne));
+    if(!aloft)summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
     // Drowning out (Classic p. 24): drowned in deep water, or the drying roll on leaving it.
-    summaries.push(...await settleDrowning(actor,{water:()=>{if(offGround(actor.system.turnState))return [];const token=encounterCounter(actor);return token?vehicleWater(token,{tokenPose}):null;},stamp:`${state.id}:${state.turn}`,roll}));
+    summaries.push(...await settleDrowning(actor,{water:()=>{if(aloft)return [];const token=encounterCounter(actor);return token?vehicleWater(token,{tokenPose}):null;},stamp:`${state.id}:${state.turn}`,roll}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
     if(fire.damage&&!fire.exploded){await burnWheelguards(actor);await settleExternalWebs(actor);}
@@ -4310,8 +4311,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // The crash state before anything along the move is resolved: a loss of control on the way to an obstacle, or in
     // the maneuver itself, leaves that obstacle to the GM.
     const crashAtMove=JSON.stringify(actor.system.turnState?.crash??null);
-    // A flight move touches no ground; it is resolved where it lands. Powered flight (airborne helicopter/grasshopper) also stays above ground contacts.
-    const zoneOutcome={},road=airborne?(travel?.air?await fallContacts(actor,token,travel,state,{what:isCatalogFall(airborne)?"dropping":"jumping",user,placed:zoneOutcome}):crossingNotes(actor,token,path,state,"jump")):heliAirborne?[]:await travelContacts(actor,token,travel??{ground:path},state,zoneOutcome,{user,...(special?.kind==="bootlegger"?{speedAt:()=>BOOTLEGGER_IMPACT_SPEED}:skid?{headingAt:()=>skid.travelHeading}:{})});
+    // A flight move touches no ground; powered flight still checks height-aware obstacles and pedestrians at its altitude.
+    const zoneOutcome={},road=airborne?(travel?.air?await fallContacts(actor,token,travel,state,{what:isCatalogFall(airborne)?"dropping":"jumping",user,placed:zoneOutcome}):crossingNotes(actor,token,path,state,"jump")):heliAirborne?(travel?.air?await fallContacts(actor,token,travel,state,{what:"flying",user,placed:zoneOutcome}):[]):await travelContacts(actor,token,travel??{ground:path},state,zoneOutcome,{user,...(special?.kind==="bootlegger"?{speedAt:()=>BOOTLEGGER_IMPACT_SPEED}:skid?{headingAt:()=>skid.travelHeading}:{})});
     // Coupled trailer counter follows the towing vehicle by the actual distance moved (Compendium 1990 pp. 16-17).
     const movedStart=path[0],movedEnd=zoneOutcome.end??path.at(-1);
     const movedDistance=movedStart&&movedEnd?Math.hypot(movedEnd.x-movedStart.x,movedEnd.y-movedStart.y):(payload.distance??1);

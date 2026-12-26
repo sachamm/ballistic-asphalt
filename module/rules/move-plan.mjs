@@ -60,7 +60,8 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   const blinded=blindedManeuverDifficulty({blinded:driverBlinded,maneuver:payload.kind!=="straight"});
   const climbTurnKey=typeof local.phase==="string"?local.phase.split(":").slice(0,2).join(":"):"";
   const climbDeduct=helicopterClimbDeduction(local.heli,phase,climbTurnKey);
-  const spent=consumeMovement({allowance:Math.max(0,movementSchedule(speed)[phase-1]-climbDeduct),spent:local.spent,maneuvered:local.maneuvered},{distance:payload.distance,kind:payload.kind,speed,ultraSlow:isOversizedBody(body)&&Math.abs(speed)===2.5});
+  if(poweredFlight&&payload.kind==="pivot"&&Math.abs(speed)>20)throw new MovePlanRejection("helicopter-maneuver","A helicopter can only rotate at 20 mph or less.");
+  const spent=consumeMovement({allowance:Math.max(0,movementSchedule(speed)[phase-1]-climbDeduct),spent:local.spent,maneuvered:local.maneuvered},{distance:payload.distance,kind:payload.kind,speed,ultraSlow:isOversizedBody(body)&&Math.abs(speed)===2.5,heliRotate:poweredFlight});
   const continuing=obstacles.filter(other=>other.episode?.finish);
   const sliding=continuing.find(other=>other.episode.type==="sideswipe");
   if(sliding&&payload.kind!=="straight")throw new Error("Finish this sideswipe by sliding straight along the other vehicle.");
