@@ -265,7 +265,7 @@ export function helicopterDesign({
 } = {}) {
   choice(body, Object.keys(HELICOPTER_BODIES), "helicopter body");
   choice(armorType, Object.keys(ARMOR_FACTORS), "armor type");
-  const [metalCost] = metalFactors(metalFinish);
+  const [metalCost, metalWeight] = metalFactors(metalFinish);
   const [baseCost, baseWeight, baseSpaces, baseCargo, baseHC, baseMainDP, baseTailDP, armorCost, armorWeight] = HELICOPTER_BODIES[body];
 
   for (const [val, name] of [[crew, "Crew"], [passengers, "Passengers"], [extraMainBlades, "Extra main rotor blades"], [extraTailBlades, "Extra tail rotor blades"], [maneuverFoils, "Maneuver foil sets"], [mainRotorArmor, "Main rotor armor"], [tailRotorArmor, "Tail rotor armor"]]) {
@@ -312,7 +312,7 @@ export function helicopterDesign({
   }
   if (plasticPoints > 0 && metalPoints > 0) errors.push("Helicopters cannot mix plastic and metal armor types.");
   const hullArmorCost = plasticPoints * armorCost * costFactor + metalPoints * armorCost * metalCost;
-  const hullArmorWeight = plasticPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5;
+  const hullArmorWeight = plasticPoints * armorWeight * weightFactor + metalPoints * armorWeight * metalWeight;
 
   // Accessories cost, weight, spaces & HC.
   const stowawayCost = stowaway ? HELICOPTER_ACCESSORIES.stowaway.cost : 0;
@@ -329,7 +329,7 @@ export function helicopterDesign({
   const tailWeight = improvedTail ? baseWeight * HELICOPTER_ACCESSORIES.improvedTail.weightFactor : 0;
 
   const foilCostPerSet = HELICOPTER_ACCESSORIES.maneuverFoil.costArmorMult * armorCost * (metalPoints > 0 ? metalCost : costFactor);
-  const foilWeightPerSet = HELICOPTER_ACCESSORIES.maneuverFoil.weightArmorMult * armorWeight * (metalPoints > 0 ? 5 : weightFactor);
+  const foilWeightPerSet = HELICOPTER_ACCESSORIES.maneuverFoil.weightArmorMult * armorWeight * (metalPoints > 0 ? metalWeight : weightFactor);
   const foilsCost = maneuverFoils * foilCostPerSet;
   const foilsWeight = maneuverFoils * foilWeightPerSet;
 

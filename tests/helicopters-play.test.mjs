@@ -1,0 +1,386 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Gameplay service tests for Compendium helicopters and grasshoppers in play (#28 Track C).
+import test, {beforeEach, after} from "node:test";
+import assert from "node:assert/strict";
+import {resetGameplay, vehicle, driver, command} from "./support/gameplay-fixture.mjs";
+import {execute, encounter} from "../module/services/gameplay.mjs";
+import {BODIES} from "../module/rules/construction.mjs";
+import {HELICOPTER_BODIES, HELICOPTER_PRESETS, helicopterBodyRow} from "../module/rules/helicopters.mjs";
+import {
+  heliHandlingBonus, heliManeuverModifier, heliHazardReduction,
+  heliEffectiveTopSpeed, heliBombBayOpen, helicopterSheetStatus
+} from "../module/services/helicopters.mjs";
+
+const added = [];
+for (const body of Object.keys(HELICOPTER_BODIES)) {
+  if (!Object.hasOwn(BODIES, body)) { BODIES[body] = helicopterBodyRow(body); added.push(body); }
+}
+after(() => {
+  for (const body of added) delete BODIES[body];
+});
+
+let queuedRolls = [];
+function queueRolls(...values) { queuedRolls.push(...values); }
+function installDeterministicRoll() {
+  const OriginalRoll = globalThis.Roll;
+  globalThis.Roll = class DeterministicRoll extends OriginalRoll {
+    constructor(formula) { super(formula); }
+    async evaluate() {
+      const next = queuedRolls.length ? queuedRolls.shift() : 3;
+      this.total = next;
+      this.dice = [{results: [{result: next}]}];
+      return this;
+    }
+  };
+}
+
+beforeEach(() => {
+  queuedRolls = [];
+  resetGameplay();
+  installDeterministicRoll();
+});
+
+async function advanceTurn(...actors) {
+  for (let i = 0; i < 5; i++) {
+    for (const actor of actors) await command("skipMovement", actor, {});
+    await command("next", actors[0], {});
+  }
+}
+
+async function makeHelicopter({
+  name = "Kestrel",
+  body = "heliSmall",
+  plant = "heliSmall",
+  pilotSkill = 0,
+  cacr = false,
+  improvedTail = false,
+  maneuverFoils = 0,
+  pontoons = false,
+  retractableLandingGear = false,
+  items = [],
+  armor = {front: 15, left: 10, right: 10, rear: 10, top: 10, underbody: 15},
+  start = true
+} = {}) {
+  const pilot = driver(`${name} Pilot`);
+  if (pilotSkill >= 0) {
+    pilot.system.campaign = {
+      ...(pilot.system.campaign ?? {}),
+      skills: [{key: "helicopterPilot", level: pilotSkill}]
+    };
+  }
+  const craft = vehicle(name, pilot);
+  game.actors.push(pilot, craft);
+  craft.system.design = {
+    ...craft.system.design,
+    body,
+    plant,
+    wheels: retractableLandingGear ? 3 : 0,
+    cacr,
+    improvedTail,
+    maneuverFoils,
+    pontoons,
+    retractableLandingGear
+  };
+  for (const [face, pts] of Object.entries(armor)) {
+    craft.system.armor[face] = {value: pts, max: pts, metal: 0, metalMax: 0};
+  }
+  if (items.length) await craft.createEmbeddedDocuments("Item", items);
+  await command("build", craft, {});
+  craft.system.speed = 0;
+  if (start) await command("start", craft, {});
+  return {craft, pilot};
+}
+
+test("untrained pilot is refused from helicopter takeoff and flight speed changes (pp. 27, 41)", async () => {
+  const {craft} = await makeHelicopter({pilotSkill: -1});
+  await assert.rejects(command("heliTakeoff", craft, {}), /Helicopter Pilot skill/i);
+  await assert.rejects(command("speed", craft, {speed: 10}), /Helicopter Pilot skill/i);
+});
+
+test("takeoff sequence progresses through warm-up and liftoff for helicopters and unfold for grasshoppers (pp. 26, 74)", async () => {
+  const {craft} = await makeHelicopter({pilotSkill: 1});
+  // Grounded helicopter cannot change speed before liftoff.
+  await assert.rejects(command("speed", craft, {speed: 10}), /must complete takeoff/i);
+
+  const startMsg = await command("heliTakeoff", craft, {});
+  assert.match(startMsg, /3 turns warm-up/i);
+  assert.equal(craft.system.turnState.heli.flightPhase, "warmingUp");
+  assert.equal(craft.system.turnState.heli.warmupTurnsLeft, 3);
+
+  // Advance 3 turns of warm-up -> transitions to liftoff.
+  await advanceTurn(craft);
+  assert.equal(craft.system.turnState.heli.warmupTurnsLeft, 2);
+  await advanceTurn(craft);
+  assert.equal(craft.system.turnState.heli.warmupTurnsLeft, 1);
+  await advanceTurn(craft);
+  assert.equal(craft.system.turnState.heli.flightPhase, "liftoff");
+  assert.equal(craft.system.turnState.heli.warmedUp, true);
+
+  // 4th turn end -> airborne at 0.25" altitude and acceleration speed (10 mph).
+  await advanceTurn(craft);
+  assert.equal(craft.system.turnState.heli.airborne, true);
+  assert.equal(craft.system.turnState.heli.altitude, 0.25);
+  assert.equal(craft.system.turnState.heli.dustingActive, true);
+  assert.equal(craft.system.speed, 10);
+
+  // Grasshopper adds 1 full turn to unfold rotors before 3-turn warm-up (p. 74).
+  const pilot2 = driver("Hopper Pilot");
+  pilot2.system.campaign = {skills: [{key: "helicopterPilot", level: 0}]};
+  const hopper = vehicle("Hopper", pilot2);
+  game.actors.push(pilot2, hopper);
+  hopper.system.design = {...hopper.system.design, body: "midsize", chassis: "heavy", plant: "heliMini", grasshopper: true, wheels: 4};
+  for (const face of ["front", "rear", "left", "right", "top", "underbody"]) {
+    hopper.system.armor[face] = {value: 5, max: 5, metal: 0, metalMax: 0};
+  }
+  await command("end", hopper, {});
+  await command("build", hopper, {});
+  await command("start", hopper, {});
+
+  const hopMsg = await command("heliTakeoff", hopper, {});
+  assert.match(hopMsg, /1 turn unfold/i);
+  assert.equal(hopper.system.turnState.heli.flightPhase, "unfolding");
+  await advanceTurn(craft, hopper);
+  assert.equal(hopper.system.turnState.heli.flightPhase, "warmingUp");
+  assert.equal(hopper.system.turnState.heli.warmupTurnsLeft, 3);
+});
+
+test("heliAltitude enforces climb, descent, dive, pullout, landing, movementStarted and speed caps (pp. 26-27)", async () => {
+  const {craft} = await makeHelicopter({pilotSkill: 1});
+  // Put helicopter airborne at 2" altitude, 40 mph.
+  await craft.update({
+    "system.speed": 40,
+    "system.handling": 4,
+    "system.turnState.heli": {
+      airborne: true, altitude: 2, diveSpeed: 0, flightPhase: "airborne", warmedUp: true,
+      mainRotorDP: 5, mainRotorMaxDP: 5, tailRotorDP: 3, tailRotorMaxDP: 3,
+      rotorsDamaged: false, rotorsFailed: false, tailRotorLost: false,
+      skidDPs: [8, 8], pontoonDPs: [0, 0], onWater: false, pontoonSinkTurnsLeft: null,
+      gearState: "none", gearTurnsLeft: 0, bombBayState: "closed", bombBayTurnsLeft: 0,
+      winchCableDP: 10, dustingActive: false
+    }
+  });
+
+  // Reverse > 20 mph and decel > 15 mph refused in speed command.
+  await assert.rejects(command("speed", craft, {speed: -25}), /faster than 20 mph/i);
+  await assert.rejects(command("speed", craft, {speed: 20}), /more than 15 mph/i);
+
+  // Climb 0.5" at 40 mph (4" forward -> 3" left), once per turn.
+  const climbMsg = await command("heliAltitude", craft, {mode: "climb", amount: 0.5});
+  assert.match(climbMsg, /climbs 0\.5" to altitude 2\.5"/i);
+  assert.equal(craft.system.turnState.heli.altitude, 2.5);
+  await assert.rejects(command("heliAltitude", craft, {mode: "descend", amount: 0.25}), /already been performed this turn/i);
+
+  // Next turn: dive 1" -> +10 mph to 50 mph, altitude 1.5", diveSpeed 10, D1 check (roll 6 passes).
+  await advanceTurn(craft);
+  queueRolls(6);
+  const diveMsg = await command("heliAltitude", craft, {mode: "dive", amount: 1});
+  assert.match(diveMsg, /dives 1" to altitude 1\.5".*speed 50 mph.*dive rate 10 mph/i);
+  assert.equal(craft.system.speed, 50);
+  assert.equal(craft.system.turnState.heli.diveSpeed, 10);
+
+  // Next turn: pullout 0.5" -> -5 mph dive rate (10 -> 5), speed 45, drops 0.5" to 1".
+  await advanceTurn(craft);
+  const pullMsg = await command("heliAltitude", craft, {mode: "pullout", amount: 0.5});
+  assert.match(pullMsg, /pulls out of dive.*altitude 1".*speed 45 mph.*dive rate 5 mph/i);
+  assert.equal(craft.system.turnState.heli.diveSpeed, 5);
+  assert.equal(craft.system.speed, 45);
+
+  // Next turn: complete pullout -> level flight.
+  await advanceTurn(craft);
+  const pull2 = await command("heliAltitude", craft, {mode: "pullout", amount: 0.5});
+  assert.match(pull2, /level flight restored/i);
+  assert.equal(craft.system.turnState.heli.diveSpeed, 0);
+
+  // Landing refused while above 0.5" or > 10 mph, then succeeds at 0.5" and 10 mph.
+  await advanceTurn(craft);
+  await assert.rejects(command("heliAltitude", craft, {mode: "land"}), /Descend to 1\/2"|Slow to 10 mph/i);
+  await craft.update({"system.speed": 10, "system.turnState.heli.altitude": 0.5});
+  await assert.rejects(command("heliAltitude", craft, {mode: "land", onWater: true}), /requires pontoons/i);
+  const landMsg = await command("heliAltitude", craft, {mode: "land"});
+  assert.match(landMsg, /lands/i);
+  assert.equal(craft.system.turnState.heli.airborne, false);
+  assert.equal(craft.system.turnState.heli.altitude, 0);
+  assert.equal(craft.system.speed, 0);
+});
+
+test("heliSystemToggle runs firing-action transitions for retractable landing gear (+10 mph, wheel protection) and bomb bay (no bottom armor)", async () => {
+  const {craft, pilot} = await makeHelicopter({
+    pilotSkill: 1,
+    retractableLandingGear: true,
+    items: [HELICOPTER_PRESETS.bombBay]
+  });
+  const baseTop = craft.system.topSpeed;
+  await craft.update({
+    "system.speed": 40,
+    "system.turnState.heli": {
+      airborne: true, altitude: 2, diveSpeed: 0, flightPhase: "airborne", warmedUp: true,
+      mainRotorDP: 5, mainRotorMaxDP: 5, tailRotorDP: 3, tailRotorMaxDP: 3,
+      rotorsDamaged: false, rotorsFailed: false, tailRotorLost: false,
+      skidDPs: [0, 0], pontoonDPs: [0, 0], onWater: false, pontoonSinkTurnsLeft: null,
+      gearState: "extended", gearTurnsLeft: 0, bombBayState: "closed", bombBayTurnsLeft: 0,
+      winchCableDP: 10, dustingActive: false
+    }
+  });
+
+  // Retracting landing gear uses pilot's firing action and completes at turn end.
+  const gearMsg = await command("heliSystemToggle", craft, {system: "landingGear", action: "retract"});
+  assert.match(gearMsg, /begins retracting landing gear/i);
+  assert.equal(craft.system.turnState.heli.gearState, "retracting");
+  // Same pilot cannot also open bomb bay in the same turn (already used firing action).
+  await assert.rejects(command("heliSystemToggle", craft, {system: "bombBay", action: "open"}), /already used this turn's firing action/i);
+
+  // Turn end completes retraction -> +10 mph top speed, wheels shielded from targeting!
+  await advanceTurn(craft);
+  assert.equal(craft.system.turnState.heli.gearState, "retracted");
+  assert.equal(craft.system.topSpeed, baseTop + 10);
+  assert.equal(heliEffectiveTopSpeed(craft.system, baseTop), baseTop + 10);
+  await assert.rejects(command("heliDamagePart", craft, {part: "landingGearWheel", index: 0, damage: 3}), /protected under underbody armor/i);
+
+  // Open bomb bay next turn -> ready at turn end -> heliBombBayOpen becomes true.
+  const bayMsg = await command("heliSystemToggle", craft, {system: "bombBay", action: "open", person: pilot.id});
+  assert.match(bayMsg, /bomb bay doors to open/i);
+  assert.equal(heliBombBayOpen(craft.system), false);
+  await advanceTurn(craft);
+  assert.equal(craft.system.turnState.heli.bombBayState, "open");
+  assert.equal(heliBombBayOpen(craft.system), true);
+});
+
+test("heliDamagePart, heliCrash, CACR blades, pontoon sinking and autorotation work accurately (pp. 11-12, 27, 73)", async () => {
+  const {craft} = await makeHelicopter({
+    pilotSkill: 1,
+    pontoons: true,
+    items: [HELICOPTER_PRESETS.winch]
+  });
+  await craft.update({
+    "system.speed": 40,
+    "system.handling": 3,
+    "system.turnState.heli": {
+      airborne: true, altitude: 6, diveSpeed: 0, flightPhase: "airborne", warmedUp: true,
+      mainRotorDP: 5, mainRotorMaxDP: 5, tailRotorDP: 3, tailRotorMaxDP: 3,
+      rotorsDamaged: false, rotorsFailed: false, tailRotorLost: false,
+      skidDPs: [8, 8], pontoonDPs: [7, 7], onWater: false, pontoonSinkTurnsLeft: null,
+      gearState: "none", gearTurnsLeft: 0, bombBayState: "closed", bombBayTurnsLeft: 0,
+      winchCableDP: 10, dustingActive: false
+    }
+  });
+
+  // Non-GM cannot invoke GM adjudication actions.
+  const player = {id: "p1", isGM: false};
+  await assert.rejects(execute({action: "heliDamagePart", actorUuid: craft.uuid, part: "mainRotor", roll: 6}, player), /GM/i);
+  await assert.rejects(execute({action: "heliCrash", actorUuid: craft.uuid}, player), /GM/i);
+
+  // Rotor hit roll 6 -> 2 dmg (5 -> 3 DP); roll 3 -> 1 dmg (3 -> 2 DP).
+  const hit6 = await command("heliDamagePart", craft, {part: "mainRotor", roll: 6});
+  assert.match(hit6, /1d6=6 -> 2 dmg; 3\/5 DP left/i);
+  const hit3 = await command("heliDamagePart", craft, {part: "mainRotor", roll: 3});
+  assert.match(hit3, /1d6=3 -> 1 dmg; 2\/5 DP left/i);
+
+  // Winch cable damage (10 -> 4).
+  const cable = await command("heliDamagePart", craft, {part: "winchCable", damage: 6});
+  assert.match(cable, /4 DP left/i);
+
+  // Tail rotor destroyed (3 -> 0 via 2 + 1) triggers D4 hazard & tailRotorLost (at 40 mph, handling -2 -> -6 -> control roll required).
+  await command("heliDamagePart", craft, {part: "tailRotor", roll: 6});
+  await craft.update({"system.handling": -2});
+  queueRolls(6);
+  const tailOut = await command("heliDamagePart", craft, {part: "tailRotor", roll: 3});
+  assert.match(tailOut, /stabilizing rotor destroyed/i);
+  assert.equal(craft.system.turnState.heli.tailRotorLost, true);
+  assert.equal(queuedRolls.length, 0);
+
+  // Crash Table 4 divingVeer (2d6=11 at 40 mph, D3) drops altitude 1.5", sets diveSpeed 10, fires Rotor Failure check -> 2d6=8 -> damaged!
+  queueRolls(11, 5); // 11 -> divingVeer; 5 + 4(rotorDamaged) = 9 -> rotors damaged
+  const crashMsg = await command("heliCrash", craft, {difficulty: 3, skill: 0});
+  assert.match(crashMsg, /divingVeer/i);
+  assert.match(crashMsg, /rotors damaged/i);
+  assert.equal(craft.system.turnState.heli.altitude, 4.5);
+  assert.equal(craft.system.turnState.heli.diveSpeed, 10);
+  assert.equal(craft.system.turnState.heli.rotorsDamaged, true);
+  assert.equal(craft.system.turnState.firePenalty, null);
+  assert.equal(craft.system.turnState.specialAimBlocked, true);
+
+  // Engine-out autorotation at turn end: slows by EXACTLY 5 mph (not 10 mph!) and drops 0.5" altitude + Crash Table 4 + damaged rotor check!
+  await craft.update({"system.ignition.running": false, "system.speed": 30, "system.turnState.heli.diveSpeed": 0});
+  queueRolls(2, 2); // Crash Table 4 roll=2 (involuntaryDrift, -0.25" alt), Rotor Failure roll=2 + 4 = 6 (ok)
+  await advanceTurn(craft);
+  assert.equal(craft.system.speed, 25); // 30 - 5 = 25 (no double coasting!)
+  assert.equal(craft.system.turnState.heli.altitude, 3.75); // 4.5 - 0.5 (autorotation) - 0.25 (involuntaryDrift)
+
+  // Main rotor hits 0 -> rotorsFailed + free-fall impact speed!
+  const fatal = await command("heliDamagePart", craft, {part: "mainRotor", roll: 6});
+  assert.match(fatal, /main rotor destroyed.*free fall.*impact speed 20 mph/i);
+  assert.equal(craft.system.turnState.heli.rotorsFailed, true);
+
+  // Pontoon destroyed while landed on water starts 3-turn sink countdown (p. 73).
+  await craft.update({
+    "system.ignition.running": true,
+    "system.speed": 0,
+    "system.turnState.heli.airborne": false,
+    "system.turnState.heli.altitude": 0,
+    "system.turnState.heli.flightPhase": "parked",
+    "system.turnState.heli.onWater": true,
+    "system.turnState.heli.rotorsFailed": false,
+    "system.turnState.heli.mainRotorDP": 5
+  });
+  const ponMsg = await command("heliDamagePart", craft, {part: "pontoon", index: 0, damage: 7});
+  assert.match(ponMsg, /3 turns to take off before sinking/i);
+  assert.equal(craft.system.turnState.heli.pontoonSinkTurnsLeft, 3);
+  await advanceTurn(craft);
+  assert.equal(craft.system.turnState.heli.pontoonSinkTurnsLeft, 2);
+  await advanceTurn(craft);
+  await advanceTurn(craft);
+  assert.equal(craft.system.turnState.heli.pontoonSinkTurnsLeft, 0);
+  await assert.rejects(command("heliTakeoff", craft, {}), /sunk too far/i);
+});
+
+test("CACR dual-blade loss, improved tail hazard absorption, maneuver foils and encounter-restart persistence work", async () => {
+  const {craft} = await makeHelicopter({
+    pilotSkill: 1,
+    cacr: true,
+    improvedTail: true,
+    maneuverFoils: 2
+  });
+  await craft.update({
+    "system.speed": 70,
+    "system.handling": 3,
+    "system.turnState.heli": {
+      airborne: true, altitude: 3, diveSpeed: 0, flightPhase: "airborne", warmedUp: true,
+      mainRotorDP: 2, mainRotorMaxDP: 5, tailRotorDP: 2, tailRotorMaxDP: 5,
+      rotorsDamaged: false, rotorsFailed: false, tailRotorLost: false,
+      skidDPs: [8, 8], pontoonDPs: [0, 0], onWater: false, pontoonSinkTurnsLeft: null,
+      gearState: "none", gearTurnsLeft: 0, bombBayState: "closed", bombBayTurnsLeft: 0,
+      winchCableDP: 10, dustingActive: false, altitudeChangedTurn: "old"
+    }
+  });
+
+  // Maneuver foils at 70 mph (> 60): +1 HC, -D1 maneuver; improved tail at >= 60 mph with intact rear armor: -1 hazard.
+  assert.equal(heliHandlingBonus(craft.system), 1);
+  assert.equal(heliManeuverModifier(craft), -1);
+  assert.equal(heliHazardReduction(craft), 1);
+  const hMsg = await command("hazard", craft, {difficulty: 1});
+  assert.match(hMsg, /improved tail assembly absorbs the D1 hazard/i);
+
+  // Sheet status summary works cleanly.
+  const status = helicopterSheetStatus(craft.system);
+  assert.equal(status.airborne, true);
+  assert.equal(status.altitude, 3);
+
+  // CACR: first blade destroyed -> acts as lost stabilizing rotor; second blade destroyed -> rotors fail!
+  queueRolls(6); // control check for D4 -> reduced to D3 by improved tail
+  const firstBlade = await command("heliDamagePart", craft, {part: "mainRotor", roll: 6});
+  assert.match(firstBlade, /coaxial rotor blade destroyed.*lost stabilizing rotor/i);
+  assert.equal(craft.system.turnState.heli.tailRotorLost, true);
+  assert.equal(craft.system.turnState.heli.rotorsFailed, false);
+  const secondBlade = await command("heliDamagePart", craft, {part: "mainRotor", roll: 6});
+  assert.match(secondBlade, /main rotor destroyed.*free fall/i);
+  assert.equal(craft.system.turnState.heli.rotorsFailed, true);
+
+  // Restart encounter preserves persistent helicopter state while clearing per-turn altitudeChangedTurn.
+  await command("end", craft, {});
+  await command("start", craft, {});
+  assert.equal(craft.system.turnState.heli.altitude, 3);
+  assert.equal(craft.system.turnState.heli.tailRotorLost, true);
+  assert.equal(craft.system.turnState.heli.rotorsFailed, true);
+  assert.equal(craft.system.turnState.heli.altitudeChangedTurn, undefined);
+  assert.equal(encounter().active, true);
+});

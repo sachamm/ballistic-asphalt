@@ -8,7 +8,7 @@ import {DRAG_RACERS_OFFERED} from "./drag-racing.mjs";
 import {TRAILERS_OFFERED} from "./car-trailers.mjs";
 import {BOATS_OFFERED,BOAT_TARGET_SIZES} from "./boats.mjs";
 import {HOVERCRAFT_OFFERED,HOVER_TARGET_SIZES} from "./hovercraft.mjs";
-import {HELICOPTERS_OFFERED,HELICOPTER_TARGET_SIZES} from "./helicopters.mjs";
+import {HELICOPTERS_OFFERED,HELICOPTER_TARGET_SIZES,isHelicopterBody} from "./helicopters.mjs";
 
 const row=(front,rear,side,top=0,bedFront=0)=>Object.freeze({front,rear,side,top,bedFront});
 
@@ -61,7 +61,7 @@ export function targetSizeModifier({body="",firerArc="front",side=firerArc,targe
   // Only a shot at the armor of a truck's bed front takes that place's own figure.
   if(side==="bedFront"&&targetType==="body")return size.bedFront;
   // Helicopters (Compendium 1990 p. 29) have explicit top and underbody size modifiers (+1 or +2).
-  if(targetType==="body"&&size.underbody!==undefined&&(side==="top"||side==="underbody"))return side==="top"?size.top:size.underbody;
+  if(targetType==="body"&&isHelicopterBody(body)&&(side==="top"||side==="underbody"))return side==="top"?size.top:size.underbody;
   const seen=PARTS_WITHOUT_FACING.includes(targetType)||["top","underbody"].includes(facingSurface(side))?firerArc:side;
   // A truck's bed front is seen from ahead and its cab back from behind: neither is a side.
   return (seen==="front"||seen==="bedFront"?size.front:seen==="rear"||seen==="cabBack"?size.rear:size.side)+(side==="top"&&targetType==="body"?size.top:0);
