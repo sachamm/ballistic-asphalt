@@ -24,6 +24,9 @@ import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {fieldReachesLevel,blastLevels,levelsMeet} from "../rules/field-levels.mjs";
 import {FEET_PER_INCH} from "../rules/jumping.mjs";
 import {choice,finite} from "../rules/validation.mjs";
+import {carriedRadio,RADIO_SOURCE} from "../rules/radio-control.mjs";
+import {requireAllowedSource} from "../rules/publications.mjs";
+import {worldPublications} from "./publications.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {aboardUuids,cycleRiders,levelRecord} from "./grenades.mjs";
 import {counterElevation} from "./cloud-lines.mjs";
@@ -174,13 +177,14 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
   }
   const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent,origin={x:pose.x,y:pose.y},levels=blastLevels(levelOf(token));
   const isLimpet=limpetMineItem(item);
-  const trigger=isLimpet?"timer":choice(payload.trigger??"timer",["timer","wired"],"explosive trigger");
-  const detonator=isLimpet?null:availableDetonator(actor.items.contents);
+  const trigger=isLimpet?"timer":choice(payload.trigger??"timer",["timer","wired","radio"],"explosive trigger");
+  if(trigger==="radio")requireAllowedSource("Radio detonator",RADIO_SOURCE,worldPublications());
+  const detonator=isLimpet?null:trigger==="radio"?carriedRadio(actor.items.contents,"radioDetonator"):availableDetonator(actor.items.contents);
   if(!isLimpet&&!detonator)throw new Error("Plastique requires an available unstored detonator to emplace.");
 
   let delay=null,wirePlan=null;
   if(trigger==="timer")delay=validateExplosiveDelay(item.system.kind,payload.delay??1);
-  else wirePlan=spendWirePlan(actor.items.contents,payload.wireLength??20);
+  else if(trigger==="wired")wirePlan=spendWirePlan(actor.items.contents,payload.wireLength??20);
 
   let targetVehicleUuid=null,side=null,targetItemId=null,targetPoint=null,targetLabel="the ground";
   if(payload.targetVehicleUuid) {
@@ -237,7 +241,7 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
     shaped:isLimpet?false:plastiqueShaped(item),
     bp:isLimpet?0:plastiqueBlastPoints(item),
     trigger,
-    ...(delay!==null?{delay,detonatesAt:now+delay*5-1}:{wireLength:wirePlan.length}),
+    ...(delay!==null?{delay,detonatesAt:now+delay*5-1}:wirePlan?{wireLength:wirePlan.length}:{}),
     position:targetPoint,
     ...(targetVehicleUuid?{targetVehicleUuid,side}:{ }),
     ...(targetItemId?{targetItemId}:{}),
@@ -249,7 +253,7 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
   } catch(error) {
     throw Object.assign(reasonedError(error,reason=>`${actor.name}: ${item.name} was emplaced, but the encounter state did not save (${reason}). Do not repeat the action; the GM tracks this explosive by hand.`),{committed:true});
   }
-  const triggerText=trigger==="timer"?`${delay}-second timer`:`wired for plunger (${wirePlan.length}" wire)`;
+  const triggerText=trigger==="radio"?"radio receiver":trigger==="timer"?`${delay}-second timer`:`wired for plunger (${wirePlan.length}" wire)`;
   return `${actor.name}: emplaced ${item.name} on ${targetLabel}; ${triggerText}.`;
 }
 
@@ -400,7 +404,7 @@ async function detonatePlastique(charge,scene,state,deps,point,coverOrigin,attac
   return {hits,report:`${charge.name} (${bp} BP${shaped?", shaped":""}, ${radius}" radius): ${maxDice}d6 [${dice.join(", ")}] = ${sumFirst(dice,maxDice)}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
 }
 
-async function detonateCharge(charge,scene,state,deps) {
+export async function detonateCharge(charge,scene,state,deps) {
   let point=charge.position,coverOrigin=point,attachedToken=null,isEdge=false;
   if(charge.targetVehicleUuid) {
     attachedToken=scene.tokens.contents.find(t=>t.actor?.uuid===charge.targetVehicleUuid)??null;

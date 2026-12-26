@@ -9,7 +9,7 @@ import {inBunker,BUNKER_REFUSAL} from "./arena-walls.mjs";
 // Every command that fires, throws, strikes with or aims a weapon.
 // tests/weapon-use.test.mjs requires every dispatcher action to be
 // classified, so a new attack command can't skip the guard.
-export const WEAPON_ACTIONS=Object.freeze(["attack","automatic","switchBumper","operateChute","moveWeaponCover","areaSweep","assignAiming","detonateMines","emplaceExplosive","emplaceLimpetBeacon","fireGrenadeLauncher","fireGyroslugger","firePersonalGrenadeLauncher","fireRifleGrenade","attachRifleGrenade","removeRifleGrenade","fireTripod","meleeAttack","personalAttack","personalFlare","setGrenadeTimer","shootCeiling","throwGrenade","throwOutGrenade","pickUpGrenade","toggleFoldingStock","toggleLimpetBeacon","aimLaserScope","triggerPedestrianDischarger","triggerPlunger"]);
+export const WEAPON_ACTIONS=Object.freeze(["attack","automatic","switchBumper","operateChute","moveWeaponCover","areaSweep","assignAiming","detonateMines","emplaceExplosive","emplaceLimpetBeacon","fireGrenadeLauncher","fireGyroslugger","firePersonalGrenadeLauncher","fireRifleGrenade","attachRifleGrenade","removeRifleGrenade","fireTripod","meleeAttack","personalAttack","personalFlare","setGrenadeTimer","shootCeiling","throwGrenade","throwOutGrenade","pickUpGrenade","toggleFoldingStock","toggleLimpetBeacon","aimLaserScope","triggerPedestrianDischarger","triggerPlunger","radioSignal"]);
 
 // Conditions that stop a person using any weapon: each takes the person's
 // system data and returns a refusal or null. Rules that add such a condition
@@ -29,7 +29,7 @@ export function weaponUseRefusal(system,checks=CHECKS) {
 // vehicle the selected crew member (else its driver). `actors` resolves ids.
 export function weaponUser(actor,payload,actors) {
   if(actor?.type!=="vehicle")return actor??null;
-  const id=payload?.person||actor.system?.crew?.find(member=>member.role==="driver")?.actorId;
+  const id=payload?.person||actor.system?.guidance?.operatorId||actor.system?.crew?.find(member=>member.role==="driver")?.actorId;
   return id?actors?.get(id)??null:null;
 }
 

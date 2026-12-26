@@ -61,7 +61,7 @@ function driverCommandBlocker({vehicle,driver,vehicleUuid,state}) {
   if(!person||person.type!=="driver")return blocker("Assign an appropriate crew member first.","Assign a driver to this vehicle between encounters.");
   if(!controlsAvailable(person.system))return blocker("This crew member cannot act.","The driver must be conscious and not stunned.");
   if(outsideCrew(person,state))return blocker("This crew member is on foot.","The driver must board this vehicle first.");
-  if(person.system.seatedVehicle&&person.system.seatedVehicle!==vehicleUuid)return blocker("This crew member occupies another vehicle.","The driver must leave the other vehicle and board this one.");
+  if(person.system.seatedVehicle&&person.system.seatedVehicle!==vehicleUuid&&!vehicle.guidance?.operatorId)return blocker("This crew member occupies another vehicle.","The driver must leave the other vehicle and board this one.");
   if(person.system.boarding?.encounter)return blocker("This crew member is busy with a door or seat action.","The driver's door or seat action must finish first.");
   if(operationBlocksDriving(person.system))return blocker("This crew member is busy with personal equipment.","The driver's personal equipment action must finish first.");
   if(resting(person.system.pedestrian??{}))return blocker("This crew member must finish resting.","The driver must complete the required rest first.");
@@ -71,7 +71,7 @@ function driverCommandBlocker({vehicle,driver,vehicleUuid,state}) {
 // Mirrors the move planner's driver inputs: an able driver at the controls.
 function driverAtControls({vehicle,driver,vehicleUuid,state}) {
   const person=controllerId(vehicle)?driver:null;
-  if(!person||!controlsAvailable(person.system)||outsideCrew(person,state)||operationBlocksDriving(person.system)||resting(person.system.pedestrian??{})||(person.system.seatedVehicle&&person.system.seatedVehicle!==vehicleUuid))return {available:false,busy:false};
+  if(!person||!controlsAvailable(person.system)||outsideCrew(person,state)||operationBlocksDriving(person.system)||resting(person.system.pedestrian??{})||(person.system.seatedVehicle&&person.system.seatedVehicle!==vehicleUuid&&!vehicle.guidance?.operatorId))return {available:false,busy:false};
   return {available:person.system.health?.value>=2,busy:Boolean(person.system.boarding?.encounter)};
 }
 

@@ -22,7 +22,7 @@ export function driverReflexes({system,uuid},driver,state) {
   if(check.status!=="rolled"||!Number.isSafeInteger(check.total))return REFLEXES_UNRECORDED;
   const able=driver&&controllerId(system)&&driver.uuid===check.driverUuid&&controlsAvailable(driver.system)
     &&!representedOnFoot(driver.system,(state.participants??[]).includes(driver.uuid))
-    &&(!driver.system.seatedVehicle||driver.system.seatedVehicle===uuid);
+    &&(!driver.system.seatedVehicle||driver.system.seatedVehicle===uuid||system.guidance?.operatorId===driver.id&&Boolean(driver.id));
   // A tie rolled again (breakReflexTies) places the winner just above the others with the same roll.
   const place=check.tie?.place;
   return able?check.total+(Number.isSafeInteger(place)&&place>0&&place<1000?place/1000:0):NO_REFLEXES;
