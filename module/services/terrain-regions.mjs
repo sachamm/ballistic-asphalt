@@ -5,6 +5,7 @@ import {wheelPositions} from "../rules/vehicles.mjs";
 import {readFalling} from "../rules/falls.mjs";
 import {readAirborne} from "../rules/airborne.mjs";
 import {vehicleHeightFeet} from "../rules/cloud-lines.mjs";
+import {tumbleOf} from "../rules/vehicle-heights.mjs";
 import {oversizedTerrain} from "../rules/oversized.mjs";
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
 import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,COUNTED_KINDS,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,dryCells,waterSubmerges,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
@@ -106,7 +107,9 @@ export function collisionRegionSources(scene,token) {
   const rise=Math.max(flight?flight.inches/4*Math.tan(flight.angle*Math.PI/180)*15:0,vault?(vault.inches??0)/4*15:0);
   if(!fall&&!(rise>0))return terrainRegionSources(scene,token);
   // A vault can stand the vehicle on its side or on end, so its reach upward allows for the counter's longer side.
-  const data=token.toObject(true),feet=Number(scene?.grid?.distance)>0?Number(scene.grid.distance):15,onEnd=vault?Math.max(Number(data.width)||0,Number(data.height)||0)*feet:0;
+  // One rolling, or left on its side, is as high as its counter is wide (tumbleOf).
+  const data=token.toObject(true),feet=Number(scene?.grid?.distance)>0?Number(scene.grid.distance):15,sides=[Number(data.width)||0,Number(data.height)||0];
+  const onEnd=vault?Math.max(...sides)*feet:tumbleOf(turnState).quarters%2?Math.min(...sides)*feet:0;
   const from=data.elevation??0,high=from+rise+Math.max(onEnd,vehicleHeightFeet(token.actor)),low=from-(fall?fall.heightInches*15:0);
   return terrainRegionSources(scene,token,range=>(range?.bottom??-Infinity)<high&&(range?.top??Infinity)>low);
 }

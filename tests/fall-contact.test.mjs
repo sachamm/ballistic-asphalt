@@ -3,7 +3,7 @@
 // follow Classic p. 16's fall table. Moves are pressed on the sheet by the vehicle's owner, as in the live game.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {fallHeightFeet,heightMeetsRange,heightsMeet,splitTravel,vaultHeightFeet,vehicleMet} from "../module/rules/fall-contact.mjs";
+import {fallHeightFeet,jumpHeightFeet,heightMeetsRange,heightsMeet,splitTravel,vaultHeightFeet,vehicleMet} from "../module/rules/fall-contact.mjs";
 import {fallImpactDue,fallStartRecord} from "../module/rules/falls.mjs";
 import {airborneRemaining,flightAtSpeed,readAirborne} from "../module/rules/airborne.mjs";
 import {airborneSummary} from "../module/sheets/airborne-status.mjs";
@@ -232,6 +232,15 @@ test("the move after a hit in the air saves the jump's new length and stops at i
   assert.match(last.text,/jump distance complete; the GM resolves the landing/);
   assert.match((await press(car,"move",straight(0.5))).text,/The jump distance is complete/);
 });
+test("settling a jump's new length after a hit in the air saves its arc with it",async()=>{
+  const {settleFlightReach}=await import("../module/services/jumping.mjs");
+  const {car,counter}=await rig({speed:60});await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid});
+  await press(car,"move",straight());car.system.speed=30;
+  await settleFlightReach(car);
+  // Hit 1" into a 4" jump: the 3" left become 1.5", and the arc goes on from where it was.
+  const flight=car.system.turnState.airborne;assert.deepEqual([flight.reach,flight.reachSpeed,flight.reachFrom,flight.reachArc],[2.5,30,1,1]);
+  assert.notEqual(jumpHeightFeet(readAirborne(flight),1.5),null);
+});
 
 test("a vault rises and falls along a 45 degree arc: it clears a person in mid-vault and hits one near its start",async()=>{
   [[2,0,0],[2,1,7.5],[2,2,0],[6,3,22.5],[1,0.5,3.75]].forEach(([inches,flown,feet])=>near(vaultHeightFeet(inches,flown),feet));
@@ -335,6 +344,11 @@ test("the collision controls reach a raised wall a jump or a vault can rise to, 
   assert.deepEqual(names(),["Raised"]);
   car.system.turnState.airborne=null;car.system.turnState.crash={kind:"vault",started:true,inches:2,remaining:1};
   assert.deepEqual(names(),["Raised"]);car.system.turnState.crash=null;assert.deepEqual(names(),[]);
+  // Falling on its side it is as high as its counter is wide (7.5 ft), not as its body (5.6 ft).
+  counter.elevation=30;region("Side high",4,0.2,{kind:"fixedObstacle",dp:20},{bottom:36,top:40});
+  car.system.turnState.falling=fallStartRecord({heightInches:1,speed:50,at:{turn:1,phase:1},id:"side"});
+  assert.deepEqual(names(),[]);car.system.turnState.rolledTo={side:"left side"};assert.deepEqual(names(),["Side high"]);
+  car.system.turnState.rolledTo=null;car.system.turnState.falling=null;counter.elevation=0;
   assert.equal(person.hurt(),0);
 });
 
