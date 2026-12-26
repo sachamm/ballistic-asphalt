@@ -466,4 +466,31 @@ test("pre-review P2 fixes: grasshopper single coasting, reverse-flight sign, pil
   await craft.update({"system.ignition.running": true});
   const secondTakeoff = await command("heliTakeoff", craft, {});
   assert.match(secondTakeoff, /3 turns warm-up/i);
+
+  // 7. Sinking pontoon helicopter starting cold takeoff on water cannot escape when 3-turn countdown expires!
+  await command("end", craft, {});
+  const {craft: seaplane} = await makeHelicopter({name: "SinkingHeli", pilotSkill: 1, pontoons: true});
+  await seaplane.update({
+    "system.turnState.heli": {
+      airborne: false, altitude: 0, diveSpeed: 0, flightPhase: "parked", warmedUp: false,
+      unfoldTurnsLeft: 0, warmupTurnsLeft: 0,
+      mainRotorDP: 5, mainRotorMaxDP: 5, tailRotorDP: 3, tailRotorMaxDP: 3,
+      rotorsDamaged: false, rotorsFailed: false, tailRotorLost: false,
+      skidDPs: [8, 8], pontoonDPs: [7, 7], onWater: true, pontoonSinkTurnsLeft: null,
+      gearState: "none", gearTurnsLeft: 0, bombBayState: "closed", bombBayTurnsLeft: 0,
+      winchCableDP: 10, dustingActive: false
+    }
+  });
+  await command("heliDamagePart", seaplane, {part: "pontoon", index: 0, damage: 7});
+  assert.equal(seaplane.system.turnState.heli.pontoonSinkTurnsLeft, 3);
+  await command("heliTakeoff", seaplane, {});
+  assert.equal(seaplane.system.turnState.heli.flightPhase, "warmingUp");
+  await advanceTurn(seaplane, craft, hopper); // countdown 2
+  await advanceTurn(seaplane, craft, hopper); // countdown 1
+  await advanceTurn(seaplane, craft, hopper); // countdown 0 -> aborts warm-up!
+  assert.equal(seaplane.system.turnState.heli.pontoonSinkTurnsLeft, 0);
+  assert.equal(seaplane.system.turnState.heli.flightPhase, "parked");
+  assert.equal(seaplane.system.turnState.heli.airborne, false);
+  await advanceTurn(seaplane, craft, hopper); // turn 4: remains sunk/parked, never lifts off!
+  assert.equal(seaplane.system.turnState.heli.airborne, false);
 });

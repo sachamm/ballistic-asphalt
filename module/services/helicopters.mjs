@@ -89,7 +89,12 @@ export function preserveHelicopterState(heli) {
   if (!heli || typeof heli !== "object") return {};
   const copy = structuredClone(heli);
   delete copy.altitudeChangedTurn;
-  if (!copy.airborne) copy.warmedUp = false;
+  if (!copy.airborne) {
+    copy.warmedUp = false;
+    copy.flightPhase = "parked";
+    copy.unfoldTurnsLeft = 0;
+    copy.warmupTurnsLeft = 0;
+  }
   return copy;
 }
 
@@ -161,7 +166,7 @@ export function heliEffectiveTopSpeed(system, baseTopSpeed) {
 
 // Open bomb bay removes underbody armor until closed (p. 73).
 export function heliBombBayOpen(system) {
-  return isHelicopterBody(system?.design?.body) && system?.turnState?.heli?.bombBayState === "open";
+  return isAirCapable(system?.design) && system?.turnState?.heli?.bombBayState === "open";
 }
 
 // Summary object for record-sheet display.
@@ -463,6 +468,10 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       next.flightPhase = "parked";
       next.onWater = onWater;
       next.dustingActive = false;
+      if (next.gearState === "retracting") {
+        next.gearState = "extended";
+        next.gearTurnsLeft = 0;
+      }
       if (grasshopper) next.warmedUp = false;
       if (onWater && design.pontoons && next.pontoonDPs.some(dp => dp <= 0) && next.pontoonSinkTurnsLeft === null) {
         next.pontoonSinkTurnsLeft = HELICOPTER_ACCESSORIES.pontoons.sinkTakeoffTurns;
@@ -720,21 +729,48 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
     changed = true;
   }
 
+  // Damaged pontoons on water countdown runs BEFORE takeoff progression (p. 73: 3 turns to take off before sinking).
+  if (!heli.airborne && heli.onWater && heli.pontoonSinkTurnsLeft !== null && heli.pontoonSinkTurnsLeft > 0) {
+    heli.pontoonSinkTurnsLeft = Math.max(0, heli.pontoonSinkTurnsLeft - 1);
+    changed = true;
+    if (heli.pontoonSinkTurnsLeft === 0) {
+      if (["unfolding", "warmingUp", "liftoff"].includes(heli.flightPhase)) {
+        heli.flightPhase = "parked";
+        heli.unfoldTurnsLeft = 0;
+        heli.warmupTurnsLeft = 0;
+        heli.warmedUp = false;
+      }
+      reports.push(`${actor.name}: damaged pontoon helicopter has sunk too far to take off (completely submerged in 10 turns).`);
+    } else {
+      reports.push(`${actor.name}: damaged pontoon sinking — ${heli.pontoonSinkTurnsLeft} turn${heli.pontoonSinkTurnsLeft === 1 ? "" : "s"} left to take off.`);
+    }
+  }
+  const sunkOnWater = Boolean(heli.onWater && heli.pontoonSinkTurnsLeft === 0);
+
   // Takeoff progression (pp. 26, 74).
   if (heli.flightPhase === "unfolding") {
-    heli.unfoldTurnsLeft = Math.max(0, heli.unfoldTurnsLeft - 1);
-    changed = true;
-    if (heli.unfoldTurnsLeft === 0) {
-      heli.flightPhase = "warmingUp";
-      reports.push(`${actor.name}: grasshopper rotors unfolded; beginning 3-turn rotor warm-up.`);
+    if (sunkOnWater) {
+      heli.flightPhase = "parked";
+      heli.unfoldTurnsLeft = 0;
+      heli.warmupTurnsLeft = 0;
+      heli.warmedUp = false;
+      changed = true;
+      reports.push(`${actor.name}: rotor deployment aborted (sunk too far to take off).`);
+    } else {
+      heli.unfoldTurnsLeft = Math.max(0, heli.unfoldTurnsLeft - 1);
+      changed = true;
+      if (heli.unfoldTurnsLeft === 0) {
+        heli.flightPhase = "warmingUp";
+        reports.push(`${actor.name}: grasshopper rotors unfolded; beginning 3-turn rotor warm-up.`);
+      }
     }
   } else if (heli.flightPhase === "warmingUp") {
-    if (engineOut || driverOut) {
+    if (engineOut || driverOut || sunkOnWater) {
       heli.flightPhase = "parked";
       heli.warmupTurnsLeft = 0;
       heli.warmedUp = false;
       changed = true;
-      reports.push(`${actor.name}: rotor warm-up aborted (engine or pilot unavailable).`);
+      reports.push(`${actor.name}: rotor warm-up aborted (${sunkOnWater ? "sunk too far to take off" : "engine or pilot unavailable"}).`);
     } else {
       heli.warmupTurnsLeft = Math.max(0, heli.warmupTurnsLeft - 1);
       changed = true;
@@ -747,11 +783,11 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
       }
     }
   } else if (heli.flightPhase === "liftoff") {
-    if (engineOut || driverOut || heli.rotorsFailed) {
+    if (engineOut || driverOut || heli.rotorsFailed || sunkOnWater) {
       heli.flightPhase = "parked";
-      if (engineOut || heli.rotorsFailed) heli.warmedUp = false;
+      if (engineOut || heli.rotorsFailed || sunkOnWater) heli.warmedUp = false;
       changed = true;
-      reports.push(`${actor.name}: liftoff aborted.`);
+      reports.push(`${actor.name}: liftoff aborted${sunkOnWater ? " (sunk too far to take off)" : ""}.`);
     } else {
       heli.flightPhase = "airborne";
       heli.airborne = true;
@@ -796,15 +832,10 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
     }
   }
 
-  // Damaged pontoons on water countdown (p. 73: 3 turns to take off before sinking).
-  if (!heli.airborne && heli.onWater && heli.pontoonSinkTurnsLeft !== null && heli.pontoonSinkTurnsLeft > 0) {
-    heli.pontoonSinkTurnsLeft = Math.max(0, heli.pontoonSinkTurnsLeft - 1);
-    changed = true;
-    if (heli.pontoonSinkTurnsLeft === 0) {
-      reports.push(`${actor.name}: damaged pontoon helicopter has sunk too far to take off (completely submerged in 10 turns).`);
-    } else {
-      reports.push(`${actor.name}: damaged pontoon sinking — ${heli.pontoonSinkTurnsLeft} turn${heli.pontoonSinkTurnsLeft === 1 ? "" : "s"} left to take off.`);
-    }
+  // Free-fall reminder when rotors have failed while airborne (p. 27).
+  if (heli.airborne && heli.rotorsFailed) {
+    const impact = helicopterFreeFallSpeed(heli.altitude, heli.diveSpeed);
+    reports.push(`${actor.name}: rotors failed — in free fall from altitude ${heli.altitude}" (impact speed ${impact} mph; GM adjudicates ground collision).`);
   }
 
   // Airborne turn-end mechanics (pp. 12, 27).
