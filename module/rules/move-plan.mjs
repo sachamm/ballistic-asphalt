@@ -88,7 +88,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   const oily=payload.kind!=="straight"&&(flight||groundPath)&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(flight?path:groundPath,geometry.length,geometry.width,zone));
   if(oily)difficulty+=2;
   // A maneuver on an ice patch is D4 harder (Compendium 1990, p. 79). A counter in flight is on no surface.
-  const icy=payload.kind!=="straight"&&!flight&&zones.some(zone=>zone.kind==="ice"&&zoneContact(path,geometry.length,geometry.width,zone));
+  const icy=payload.kind!=="straight"&&!flight&&groundPath&&zones.some(zone=>zone.kind==="ice"&&zoneContact(groundPath,geometry.length,geometry.width,zone));
   if(icy)difficulty+=ICE_DIFFICULTY;
   // Racing slicks make a maneuver on oil, rain, snow or ice D4 harder in all (Compendium 1990 p. 54). A counter
   // in flight is on no surface.

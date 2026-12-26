@@ -91,11 +91,11 @@ function savedOutcome(state,encounter,actor,person) {
  * rolling over. deps: roll, rollReport, prepareVehicleDamage, ensureHitStore, headStarted, saveEncounter, encounter,
  * resolveQueueHead, clearHitRecords.
  */
-export async function hitPedestrian(actor,token,person,plan,state,{at=null,heading,surface=null,inherit=true,hazard=true,onLoss=null,before=null},deps) {
+export async function hitPedestrian(actor,token,person,plan,state,{at=null,heading,surface=null,inherit=true,hazard=true,onLoss=null,before=null,aloft=false},deps) {
   const {face,input,spikes,formula,bladeName}=plan,{roll,rollReport}=deps,name=nameOf(person);
   const ram=await roll(formula),spike=spikes?await roll("1d6"):null;
   const result=pedestrianCollision({...input,damageRoll:ram.total,spike:spike?.total??0}),ownDamage=frameDamage(result.vehicleDamage,actor.system.design);
-  const vehicleHit={actorUuid:actor.uuid,side:face,amount:ownDamage,dice:[],collision:true,cause:"ram",...(hazard?{hazard:PEDESTRIAN_HAZARD}:{}),...(surface?{surface}:{}),travelHeading:heading,inherit,...(at?{controlAt:{...at}}:{})};
+  const vehicleHit={actorUuid:actor.uuid,side:face,amount:ownDamage,dice:[],collision:true,cause:"ram",...(hazard?{hazard:PEDESTRIAN_HAZARD}:{}),...(surface?{surface}:{}),travelHeading:heading,inherit,...(aloft?{aloft:true}:{}),...(at?{controlAt:{...at}}:{})};
   let excess="";
   // Damage past an armored part outside the body has no printed order: only that part of the hit is the GM's.
   if(ownDamage)try{await deps.prepareVehicleDamage(actor,vehicleHit,state,{exteriorBarrier:true});}

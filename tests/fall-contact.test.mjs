@@ -268,3 +268,11 @@ test("a vehicle slowed in the air can have its impact resolved from its landing 
   assert.equal(fallImpactDue(record,record.landing,20),true);assert.equal(fallImpactDue(record,record.departure,20),false);
   assert.equal(fallImpactDue(record,record.impactAt),true);
 });
+
+test("a person hit just past the edge is hit in the air: the road left behind adds nothing to the hazard",async()=>{
+  const {car}=await rig(),person=walker(7.1,"Below");edge([-100,750,200,750],0.25);await command("start");
+  car.system.conditions={...(car.system.conditions??{}),surface:"gravel"};car.system.handling=0;
+  const over=await press(car,"move",straight(1));
+  // D3 from handling 0, with nothing added for the gravel it has left.
+  assert.match(over.text,/Faller hits Below.*D3 hazard.*handling -3;/);assert.ok(person.hurt()>0);
+});

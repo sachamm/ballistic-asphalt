@@ -1099,11 +1099,11 @@ function pedestriansMet(actor,token,samples,state,arrival=false,meets=null) {
 // them with the face that leads, at its own speed.
 const FACES=["front","right","rear","left"];
 const leadingFace=(pose,heading)=>FACES[Math.round(((heading-pose.rotation)%360+360)%360/90)%4];
-async function strikePedestrian(actor,token,{pedestrian,pose},state,{speed,heading,surface=null,inherit=true,hazard=true,onLoss=null,before=null,down=false}) {
+async function strikePedestrian(actor,token,{pedestrian,pose},state,{speed,heading,surface=null,inherit=true,hazard=true,onLoss=null,before=null,down=false,aloft=false}) {
   let plan;
   try{plan=planPedestrianHit(actor,token,pedestrian,state,{pose,heading,speed,...(down?{type:"t-bone",side:leadingFace(pose,heading)}:{})},{tokenPose,designFor});}
   catch(error){return [`${actor.name}, ${pedestrian.name??pedestrian.actor.name}: the vehicle hits them, but nothing was applied (${rejectionText(error)}); the GM resolves it`];}
-  return hitPedestrian(actor,token,pedestrian,plan,state,{at:pose,heading,surface,inherit,hazard,onLoss,before},pedestrianDeps());
+  return hitPedestrian(actor,token,pedestrian,plan,state,{at:pose,heading,surface,inherit,hazard,onLoss,before,aloft},pedestrianDeps());
 }
 // Hitting things while falling or jumping (#37; Sacha's ruling of 2026-12-25). What a counter is above, in feet:
 // `fall` is splitTravel's, `fraction` how far along its move.
@@ -1152,7 +1152,7 @@ async function fallContacts(actor,token,{air,fall},state,{headingAt=null,speedAt
       stopped=`hitting ${name}`;continue;
     }
     let lost=false;const before=JSON.stringify(actor.system.turnState?.crash??null);
-    reports.push(...await strikePedestrian(actor,token,event,state,{speed:speedAt?.(event.pose)??actor.system.speed,heading:headingAt?.(event.pose)??travelHeadingOf(event.pose,actor.system.speed),hazard,down:true,onLoss:()=>{lost=true;}}));
+    reports.push(...await strikePedestrian(actor,token,event,state,{speed:speedAt?.(event.pose)??actor.system.speed,heading:headingAt?.(event.pose)??travelHeadingOf(event.pose,actor.system.speed),hazard,down:true,aloft:true,onLoss:()=>{lost=true;}}));
     if(lost||JSON.stringify(actor.system.turnState?.crash??null)!==before)stopped=`loss of control on hitting ${name}`;
   }
   return reports;
@@ -2143,7 +2143,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   await refreshHandlingEquipment(actor);
   // A hit that carries its own hazard (a pedestrian struck, p. 15) is checked like any road hazard, whoever is at the wheel.
   const own=hit.hazard!==undefined,hazard=own?hit.hazard:hit.collision?0:damageHazard(hit.controlAmount??record.amount,{oversized:isOversizedBody(actor.system.design.body)}),driver=vehicleDriver(actor,state);
-  const control=await hazardOnce(actor,progress,hazard&&(own||driver?.system.health.value>=2),()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,progress,driven:!own}),Boolean(hazard));
+  const control=await hazardOnce(actor,progress,hazard&&(own||driver?.system.health.value>=2),()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,progress,driven:!own,...(hit.aloft?{road:false}:{})}),Boolean(hazard));
   return {control,injuryReports,shorted};
 }
 
@@ -3744,8 +3744,8 @@ async function resolveCrash(actor,payload,state,user) {
   // collision. A vault passes over ground counters and is left to the GM.
   const flown=crash.kind==="fishtail"?0:distance,vaulting=crash.kind==="vault";
   // A vault's height along its inches (Sacha's ruling of 2026-12-25); one saved before the inches were kept has none.
-  const arc=vaulting&&!flying&&flownInches!=null?vaultTravel(path,{inches:flownInches,before:flownInches-crash.remaining,distance}):null;
-  let parts=flying||vaulting?arc:travelOf(actor,token,path,state,{spent:local.spent,distance:flown,kind:crash.kind});
+  const arc=vaulting&&!flying&&!falling&&flownInches!=null?vaultTravel(path,{inches:flownInches,before:flownInches-crash.remaining,distance}):null;
+  let parts=flying||(vaulting&&!falling)?arc:travelOf(actor,token,path,state,{spent:local.spent,distance:flown,kind:crash.kind});
   const rubbleHalt=parts?.ground?forcedRubbleStop(token,parts.ground,{tokenPose}):null;
   if(rubbleHalt){path=rubbleHalt.path;result={...rubbleHalt.pose};parts={ground:path};}
   // Contact is symmetric: crash movement in flight passes over grounded counters.
@@ -3837,16 +3837,16 @@ async function resolveCrash(actor,payload,state,user) {
   // slide, the rest of the move is ordinary travel.
   const onSlide=pose=>!skidCorner||Math.hypot(pose.x-geometry.pose.x,pose.y-geometry.pose.y)+Math.hypot(skidCorner.x-pose.x,skidCorner.y-pose.y)<=Math.hypot(skidCorner.x-geometry.pose.x,skidCorner.y-geometry.pose.y)+1e-6;
   // Crash travel in flight touches no ground.
-  const zoneOutcome={};road=flying?crossingNotes(actor,token,path,state,"jump"):vaulting?(arc?await fallContacts(actor,token,arc,state,{headingAt:()=>crash.travelHeading,speedAt:()=>dropSpeed,hazard:false,what:"vaulting"}):crossingNotes(actor,token,path,state,"vault")):crash.kind==="roll"?[]:await travelContacts(actor,token,parts,state,zoneOutcome,{headingAt:pose=>onSlide(pose)?crash.travelHeading:null,speedAt:pose=>onSlide(pose)?dropSpeed:speed});
+  const zoneOutcome={};road=flying?crossingNotes(actor,token,path,state,"jump"):vaulting?(arc?await fallContacts(actor,token,arc,state,{headingAt:()=>crash.travelHeading,speedAt:()=>dropSpeed,hazard:false,what:"vaulting"}):falling&&parts?.air?await fallContacts(actor,token,parts,state,{headingAt:()=>crash.travelHeading,speedAt:()=>dropSpeed,hazard:false}):crossingNotes(actor,token,path,state,"vault")):crash.kind==="roll"?[]:await travelContacts(actor,token,parts,state,zoneOutcome,{headingAt:pose=>onSlide(pose)?crash.travelHeading:null,speedAt:pose=>onSlide(pose)?dropSpeed:speed});
   // A rolling vehicle hits people as it goes, and a vaulting one those it lands on, with no hazard: it is already
   // out of control.
-  const people=flying?null:crash.kind==="roll"&&parts.ground?pedestriansMet(actor,token,sampleMovementPath(parts.ground),state):vaulting&&landed&&!arc?pedestriansMet(actor,token,[path.at(-1)],state,true):null;
+  const people=flying?null:crash.kind==="roll"&&parts.ground?pedestriansMet(actor,token,sampleMovementPath(parts.ground),state):vaulting&&landed&&!arc&&!falling?pedestriansMet(actor,token,[path.at(-1)],state,true):null;
   if(people) {
     road.push(...people.notes);
     for(const event of people.events)road.push(...await strikePedestrian(actor,token,event,state,{speed:dropSpeed,heading:crash.travelHeading,hazard:false,down:vaulting}));
   }
   if(crash.kind==="roll"&&parts?.air)road.push(...await fallContacts(actor,token,parts,state,{headingAt:()=>crash.travelHeading,speedAt:()=>dropSpeed,hazard:false}));
-  if(!flying&&vaulting&&landed)road.push(...vehiclesUnder(actor,token,state));
+  if(!flying&&!falling&&vaulting&&landed)road.push(...vehiclesUnder(actor,token,state));
   // A roll or vault resolves no zone events, but what it began on still counts as met this phase.
   if(!flying&&!falling&&["roll","vault"].includes(crash.kind))road.push(...await countTerrainUnder(actor,token,path[0],state,{tokenPose}));
   if(rubbleHalt)road.push(rubbleStopReport(actor,token,rubbleHalt,state,zoneOutcome.halted));
