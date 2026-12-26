@@ -13,6 +13,7 @@ import {representedOnFoot,resting} from "./pedestrians.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {installedWorking} from "./equipment.mjs";
 import {motiveSupply} from "./gasoline.mjs";
+import {cycleDown,FALLEN_REASON} from "./fallen-cycle.mjs";
 
 const blocker=(reason,remedy="")=>({reason,remedy});
 
@@ -91,6 +92,7 @@ export function ignitionBlocker({person,vehicle,state,start}) {
   if(!controlsAvailable(system))return blocker("This character cannot operate vehicle controls.","Ignition needs a character who is not stunned.");
   if(data.crew.find(member=>member.actorId===person.id)?.role!=="driver")return blocker("The seated driver operates ignition.");
   if(!start)return null;
+  if(cycleDown(data.turnState))return blocker(FALLEN_REASON);
   if(data.ignition?.running!==false)return blocker("The vehicle is already running.","Starting needs the vehicle switched off.");
   if(data.ignition?.operation?.encounter)return blocker("The vehicle is already starting.","A start completes fifteen phases after it began.");
   if(!installedWorking(vehicle.items.contents??vehicle.items,"plant")||motiveSupply(data,vehicle.items.contents??vehicle.items)<=0)return blocker("Starting requires an operational power unit with fuel.");

@@ -17,6 +17,7 @@ import {phaseStamp} from "./hazards.mjs";
 import {representedOnFoot,resting} from "./pedestrians.mjs";
 import {controlsAvailable} from "./personal-effects.mjs";
 import {rolledReason} from "./crash-endings.mjs";
+import {cycleDown,FALLEN_REASON} from "./fallen-cycle.mjs";
 import {controllerId,substituteManeuverRefusal,substituteSpeedRefusal} from "./substitute-driver.mjs";
 
 // One speed change per vehicle per turn is keyed to the encounter and turn;
@@ -49,7 +50,7 @@ export function waiveMovement(turnState,state,allowance) {
   return {spent:allowance,waivedMovement:{phase,distance:allowance-spent+(earlier?.phase===phase?earlier.distance:0)}};
 }
 
-const wheelsDisabled=(vehicle,items)=>tireCondition(vehicle.tires??[],{family:vehicleFamily(vehicle.design?.body),activeSuspension:installedWorking(items,"activeSuspension")}).immobilized;
+export const wheelsDisabled=(vehicle,items)=>tireCondition(vehicle.tires??[],{family:vehicleFamily(vehicle.design?.body),activeSuspension:installedWorking(items,"activeSuspension")}).immobilized;
 const outsideCrew=(person,state)=>representedOnFoot(person.system,state.participants?.includes(person.uuid));
 
 // Mirrors the driver lookup used by the speed command. `driver` is the assigned
@@ -85,6 +86,7 @@ export function vehicleSpeedBlocker({vehicle,items=[],driver=null,vehicleUuid,st
   if(local.crash?.kind==="roll")return blocker("A rolling vehicle is out of the driver's control until it stops.",CRASH_REMEDY);
   if(local.crash?.kind==="vault")return blocker("A vaulting vehicle is out of the driver's control.",CRASH_REMEDY);
   if(local.rolledTo&&!local.rolledTo.drivable)return blocker(rolledReason(local.rolledTo));
+  if(cycleDown(local))return blocker(FALLEN_REASON);
   if(wheelsDisabled(vehicle,items))return blocker("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.","The GM can record replacement wheels between encounters.");
   if(state.movementStarted)return blocker("Change speed before movement starts in this phase.","Speed can change only before any counter moves in a phase.");
   const crew=driverCommandBlocker({vehicle,driver,vehicleUuid,state});if(crew)return crew;

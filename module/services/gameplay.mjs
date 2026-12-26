@@ -133,7 +133,8 @@ import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
 import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
-import {boardingAction,finishBoarding,finishIgnition,jumpFromVehicle,linkedFoot} from "./boarding.mjs";
+import {cycleBalance,cycleDown,fallenRecord,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
+import {boardingAction,stopPickUp,finishBoarding,finishIgnition,jumpFromVehicle,linkedFoot} from "./boarding.mjs";
 import {openDoorDamage} from "../rules/boarding.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {MINE_BURST_RADIUS} from "../rules/area-sweeps.mjs";
@@ -352,6 +353,7 @@ function prepareSpeedChange(actor,payload,state) {
   if(local.crash?.kind==="roll")throw new Error("A rolling vehicle is out of the driver's control until it stops.");
   if(local.crash?.kind==="vault")throw new Error("A vaulting vehicle is out of the driver's control.");
   if(local.rolledTo&&!local.rolledTo.drivable)throw new Error(rolledReason(local.rolledTo));
+  if(cycleDown(local))throw new Error(FALLEN_REASON);
   if(readAirborne(local.airborne))throw new Error("A vehicle in flight cannot accelerate or decelerate until it lands.");
   if(readFalling(local.falling))throw new Error("A falling vehicle cannot accelerate or decelerate until it lands.");
   // A cycle's only reverse is its rider pushing it at 2.5 mph (Classic p. 14).
@@ -2289,7 +2291,7 @@ async function startEncounter(user) {
     // The reflex roll and the resets above wait on other work, so authority and
     // the saved encounter are checked again before this encounter's phase key is written.
     stillStarting();
-    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...Object.fromEntries(["edgeCorner","upsideDown","edgeSlide","rolledTo"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
+    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...Object.fromEntries(["edgeCorner","upsideDown","edgeSlide","rolledTo","fallenCycle"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
     // Read back (#35): an encounter never starts with a participant still carrying an earlier encounter's turn state.
     if(actor.system.turnState?.phase!==phaseKey(state))throw new Error(`${actor.name}: its record could not be reset for the new encounter (a hook or the server refused the update); the encounter was not started. Start it again.`);
   }
@@ -2642,14 +2644,14 @@ async function advancePhase(user,payload) {
   summaries.push(...await finishRecordedObstacleOperations(state,{tokenPose,people:withObstacleMirrors([...game.actors,...participants])}));
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
-    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,seatDriver,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=(scene=>scene?linkedFoot(actor,scene):undefined)(encounterScene(state));if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
+    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,seatDriver,occupants,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=(scene=>scene?linkedFoot(actor,scene):undefined)(encounterScene(state));if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
     if(actor){const ignition=await finishIgnition(actor,state);if(ignition)summaries.push(ignition);}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
     if(actor?.type==="vehicle")summaries.push(...await returnControl(actor,state));
     if(scheduled&&!offGround(actor.system.turnState)&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
     // After the scheduled loss, which can be what stops it.
-    if(actor?.type==="vehicle")summaries.push(...await settleStoppedCrash(actor,state));
+    if(actor?.type==="vehicle")summaries.push(...await settleStoppedCrash(actor,state),...await settleCycleBalance(actor,state));
   }
   if(state.phase===1)for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);
@@ -2786,7 +2788,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter});
   if(action==="personalFlare")return personalFlare(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,rejectionText});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
-  if(["door","board","disembark","changeDriver","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});
+  if(["door","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
+  if(action==="stopPickUp")return stopPickUp(actor,payload,encounter(),user);
   if(["pickUpObstacle","putDownObstacle","cancelObstaclePickUp","adoptCarriedObstacle","reconcileObstaclePutDown"].includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
   if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
@@ -3358,7 +3361,7 @@ export async function lostCycleDrivers(state,summaries) {
     if(driver?.type!=="driver")continue;
     if(conscious(driver.system)){if(mark)await actor.update({"system.turnState.driverLost":null});continue;}
     // In flight, the check waits for the landing. A rider pushing the cycle (p. 14) isn't riding it: losing them only stops it.
-    if(mark===driver.id||sidecarAttached(actor)||!actor.system.speed||actor.system.speed===-CYCLE_PUSH_SPEED||actor.system.turnState.airborne!=null||!occupants(actor,state).includes(driver))continue;
+    if(mark===driver.id||cycleDown(actor.system.turnState)||sidecarAttached(actor)||!actor.system.speed||actor.system.speed===-CYCLE_PUSH_SPEED||actor.system.turnState.airborne!=null||!occupants(actor,state).includes(driver))continue;
     const {update,crashRoll,crash,saved}=await directCrash(controlFacts(state)(actor),state,roll,{difficulty:LOST_DRIVER_DIFFICULTY,skill:0,modifier:LOST_DRIVER_CRASH_MODIFIER});
     await actor.update({...update,"system.turnState.driverLost":driver.id});
     summaries.push(`${actor.name}: its driver is out, so it goes to Crash Table 1 at +${LOST_DRIVER_CRASH_MODIFIER}, ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${saved?crash.kind:`${actor.system.turnState.crash.kind} retained over ${crash.kind}`}. Any passenger may jump first.`);
@@ -3372,6 +3375,17 @@ async function settleStoppedCrash(actor,state) {
   const rolled=crash.kind==="roll"?rollEnding({family:vehicleFamily(actor.system.design.body),quarters:turn.rollSide??0,direction:crash.direction,tires:actor.system.tires}):null;
   await actor.update({"system.turnState.crash":null,"system.turnState.rollSide":0,"system.turnState.stopStamp":turn.stopStamp??phaseStamp(state)-1,...(rolled?{"system.turnState.rolledTo":replace(rolled)}:{})});
   return [`${actor.name} stops ${crash.kind==="vault"?"and its vault is over":crash.kind==="spin"?"spinning":rolled?rolled.side==="wheels"?`rolling, on its wheels${rolled.drivable?" and drivable":" but not drivable"}`:`rolling, on its ${rolled.side}`:"before it rolls"}`];
+}
+// Classic p. 45: a cycle that stops with nobody able to hold it up falls over, and its engine stalls. One write, so a
+// repeated phase end finds it already down.
+async function settleCycleBalance(actor,state) {
+  const turnState=actor.system.turnState,riders=occupants(actor,state).map(person=>conscious(person.system));
+  const outcome=cycleBalance({family:vehicleFamily(actor.system.design.body),sidecar:sidecarAttached(actor),destroyed:actor.system.destroyed,offGround:offGround(turnState),speed:actor.system.speed,turnState,riders});
+  if(!outcome)return [];
+  if(outcome==="settled"){await actor.update({"system.turnState.fallenCycle":null,...(actor.system.speed===0?{"system.turnState.riderJumped":null}:{})});return [];}
+  const id=foundry.utils.randomID();
+  const result=await confirmedWrite(()=>actor.update({"system.turnState.fallenCycle":replace(fallenRecord(state,id)),"system.turnState.riderJumped":null,"system.turnState.crash":null,"system.ignition.running":false,"system.ignition.operation":replace({})}),()=>actor.system.turnState?.fallenCycle?.id===id);
+  return [result.saved?`${actor.name} has nobody able to hold it up and falls over; it can be picked up and restarted`:`${actor.name} has nobody able to hold it up, but its fall was not saved; it is checked again at the next phase end`];
 }
 // Facing backward after a recovered spin, faster than it can reverse: at least 5 mph slower each turn until under that.
 const reverseCoasts=actor=>actor.system.turnState.spinReverse===true&&actor.system.speed<0&&Math.abs(actor.system.speed)>reverseLimit(vehicleFamily(actor.system.design.body),actor.system.topSpeed)&&Math.abs(actor.system.turnState.turnStartSpeed??actor.system.speed)-Math.abs(actor.system.speed)<5;
