@@ -51,8 +51,10 @@
   ground (AADA Atlas 4 p. 54). One die gives up to -4 to fire at them until they
   leave that square, and looking carefully slows them for the turn.
 
-- A climber can always come down. Someone below no longer stops them from
-  climbing or jumping down; they share the space and can step clear.
+- Unfinished reloads, grenade timers, medical kit changes, backpack access and
+  grenades taken from cargo are now kept in the GM's records, so editing a
+  character can't finish, change or cancel one. Their times are unchanged, and
+  an encounter already under way carries on.
 
 - Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
   cage", and every buy list shows the book and page after the name. A search
@@ -994,6 +996,9 @@
   and in campaign retrofits, as the decoy already was. While an encounter runs,
   a weapon on automatic keeps its programmed magazine order, and its feed can
   be chosen by hand again once it is taken off automatic.
+- A climber can always come down. Someone below no longer stops them from
+  climbing or jumping down; they share the space and can step clear.
+
 - Searchlights now affect area sweeps, tripods and melee. A tracked target takes
   no darkness penalty from them, and an area sweep checks each pedestrian
   separately. A gunner in a blinded vehicle takes −10 on area sweeps and tripod

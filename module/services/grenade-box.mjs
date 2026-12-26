@@ -10,6 +10,7 @@ import {resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {savePerson,tryPerson,addPersonItem,itemPatch} from "./person-update.mjs";
+import {beforeOperation,holdOperation} from "./personal-operations.mjs";
 import {gmNotice} from "./gm-notice.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 
@@ -72,19 +73,19 @@ export async function takeGrenadeFromBox(person,payload,state,user,{assertMoveme
   const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+5;
   if(person.system.lastFired===key)throw new Error("This character has already used this turn's firing action.");
   await assertMovementComplete(state);
-  await savePerson(person,{"system.personalOperation":replace({kind:GRENADE_BOX_KIND,owner:person.uuid,encounter:state.id,vehicle:access.vehicle.uuid,item:access.box.id,round:payload.round,at}),"system.lastFired":key},
+  const operation={kind:GRENADE_BOX_KIND,owner:person.uuid,encounter:state.id,vehicle:access.vehicle.uuid,item:access.box.id,round:payload.round,at},before=beforeOperation([person]);
+  await savePerson(person,{"system.personalOperation":replace(operation),"system.lastFired":key},
     ()=>person.system.personalOperation?.kind===GRENADE_BOX_KIND&&person.system.personalOperation.at===at&&person.system.lastFired===key,"the start of taking a grenade from cargo");
+  await holdOperation(before,operation,state);
   return `${person.name}: taking a grenade from the cargo of ${access.vehicle.name}; it is in hand in five phases.`;
 }
 
 // Phase end. The operation is cleared first, so a grenade is never handed over twice.
-export async function finishGrenadeBox(person,state,{reset=false,refresh}={}) {
-  const operation=person.system.personalOperation??{};if(operation.kind!==GRENADE_BOX_KIND)return;
-  if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
-  const unsaved=await tryPerson(person,{"system.personalOperation":replace({})},()=>!person.system.personalOperation?.kind);
-  if(unsaved)return `${person.name}: the end of taking a grenade from cargo ${unsaved}; it stays pending and is tried again at the next phase end.`;
+export async function finishGrenadeBox(person,operation,state,{refresh}={}) {
+  const unsaved=await tryPerson(person,{"system.personalOperation":replace({})},()=>!person.system.personalOperation?.encounter);
+  if(unsaved)return {pending:`${person.name}: the end of taking a grenade from cargo ${unsaved}; it stays pending and is tried again at the next phase end.`};
   try {
-    if(reset||operation.encounter!==state.id)throw new Error("it was unfinished when a new encounter began");
+
     if(!conscious(person.system))throw new Error("the character is incapacitated");
     const access=boxAccess(person,{vehicleUuid:operation.vehicle,itemId:operation.item,round:operation.round},state);
     const note=await transfer(person,access,refresh);

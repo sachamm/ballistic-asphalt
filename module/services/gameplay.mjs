@@ -171,6 +171,7 @@ import {waiveMovement} from "../rules/movement-readiness.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {activeTripodShield} from "../rules/personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
+import {adoptOperations,clearCopy,heldPeople,registerPersonalOperations,resetOperations,restoreCopies,restoreCopy,runOperation} from "./personal-operations.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,dropFromHelpless,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,endTurnRecovered,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,throwOutGrenade,pickUpGrenade,levelRecord,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher,rollDeviation} from "./grenades.mjs";
@@ -693,6 +694,7 @@ export function registerGameplay() {
     if(flags?.terrain?.kind!=="obstacle"&&!flagged&&!records.length&&!mirrored.length)return;
     refreshObstacleSheets([...(region?.parent?.tokens?.contents??[]).map(token=>token.actor),...affected(records),...mirrored]);
   };
+  registerPersonalOperations();
   game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{},onChange:storeChanged});
   // A character's counter moving or being selected changes what is in reach.
   // Giving a counter another actor, or linking or unlinking it, may move it
@@ -2617,7 +2619,7 @@ async function startEncounter(user) {
   // start stops setup at the next actor rather than after all of them.
   const stillStarting=()=>{if(!primaryGM())throw new Error("The active GM changed while the encounter was being set up; actors set up so far keep their reset. Start the encounter again.");const saved=encounter();if(saved.active||(saved.id??"")!==(previous.id??""))throw new Error("Another encounter started while this one was being set up; actors set up so far keep their reset. End it before starting another.");};
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter)){stillStarting();await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});}
-  for(const person of withOperations([...game.actors,...actors])){stillStarting();await finishPersonalReload(person,state,{tokenPose,reset:true});stillStarting();await finishPersonalGear(person,state,{reset:true,tokenPose,refreshVehicle:refreshCargoWeight});}
+  for(const person of withOperations([...game.actors,...actors])){stillStarting();await clearCopy(person);}
   // Unfinished obstacle handling is cancelled; its reports (cleanup failures included) join the start summary.
   stillStarting();
   const obstacleReports=await finishRecordedObstacleOperations(state,{reset:true,tokenPose,people:withObstacleMirrors([...game.actors,...actors])});
@@ -2669,6 +2671,7 @@ async function startEncounter(user) {
   state.damageBaseline=damageBaselines(actors,{counter:encounterCounter});
   // What each automatic targeting sensor has inside as the first phase begins: only what comes in later is fired on.
   try{state.atad=targetingSnapshot(state,actors);}catch{/* a sensor that could not look now looks at the first phase end */}
+  stillStarting();await resetOperations(state);
   // The new encounter replaces whatever is saved when its turn in the queue
   // comes, so a save made during the setup above cannot leave it refused
   // after the vehicles were already reset. Night combat, the
@@ -3022,9 +3025,11 @@ async function advancePhase(user,payload) {
   summaries.push(...await expireMedical(state));
   // Participants include unlinked (token) pedestrians, which game.actors omits.
   const participants=(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean);
-  for(const person of withOperations([...game.actors,...participants])) {
-    const report=await finishPersonalReload(person,state,{tokenPose});if(report)summaries.push(report);
-    const gear=await finishPersonalGear(person,state,{tokenPose,refreshVehicle:refreshCargoWeight});if(gear)summaries.push(gear);
+  // Timed personal actions run from the GM's records too (#15), so whoever has one is visited even if their copy is gone.
+  const operating=(await Promise.all(heldPeople(state).map(uuid=>Promise.resolve().then(()=>fromUuid(uuid)).catch(()=>null)))).filter(actor=>actor?.type==="driver");
+  for(const person of [...new Map([...operating,...withOperations([...game.actors,...participants])].map(actor=>[actor.uuid,actor])).values()]) {
+    const report=await runOperation(person,state,operation=>operation.at<=phaseStamp(state),operation=>operation.kind?finishPersonalGear(person,operation,state,{tokenPose,refreshVehicle:refreshCargoWeight}):finishPersonalReload(person,operation,state,{tokenPose}));
+    if(report)summaries.push(report);
   }
   // Obstacle operations run from the GM's record even if a mirror was edited.
   summaries.push(...await finishRecordedObstacleOperations(state,{tokenPose,people:withObstacleMirrors([...game.actors,...participants])}));
@@ -3146,6 +3151,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(!participant)continue;
     for(const record of ruleDocuments(participant))validateRulesContext(record.system.rules);
   }
+  if(current.active)await adoptOperations(current,async()=>[...game.actors,...(await Promise.all(current.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)]);
+  // Someone part-way through a timed action stays busy, whatever became of their own copy of it (#15).
+  if(current.active)await restoreCopies(current);
   if(action==="next") {
     const scenes=game.scenes?.contents??[canvas.scene].filter(Boolean),grenadeScenes=new Set((current.grenades??[]).map(grenade=>grenade.scene));
     const timed=person=>person.type==="driver"&&(person.system.health.value<=0||person.system.boarding?.encounter||person.system.personalOperation?.encounter||Object.values(person.system.personalEffects??{}).some(value=>value>0));
@@ -3180,6 +3188,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   // play now could change what that step recorded.
   if(current.active&&phaseEndInProgress(current,action))throw new Error("Finish advancing the phase first: an earlier attempt at this phase end was saved part-way, or its debris record is damaged (discard it, then advance).");
   const actor=await fromUuid(actorUuid);
+  // Nobody acts while their own copy of a timed action can't be put back.
+  if(current.active)for(const person of [actor,payload.person?game.actors.get(payload.person):null])await restoreCopy(person,current);
   if(current.active&&pedestrianMovedOn(actor,current))throw new Error("Finish advancing the phase first: this pedestrian has already moved on to the next phase.");
   // A command message resolved again for this actor stops here (issue #141).
   assertCommandFresh(actor);
