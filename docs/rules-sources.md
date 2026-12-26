@@ -13082,12 +13082,13 @@ and either a radar set or infrared sight. A motorcycle needs its sidecar attache
   its own automatic line, so a different target or a shot into empty space is
   possible. An earlier shot in the turn prevents a second shot from a trigger.
   A dropped weapon uses its normal placement. No automatic schedule is started.
-- A connected autopilot can answer a bumper shot immediately, even while other
-  counters still have movement left. Resolve the trigger hits and those replies
-  ahead of the phase queue, then apply the collision to the remaining armor
-  and components. Do not move a hit whose resolution has
-  already begun. Continuing contact gives no new shot. Pedestrian impacts and
-  fixed obstacles use separate procedures and still need a table ruling.
+- A connected autopilot or a laser-web sensor struck by a bumper-fired beam can
+  answer immediately, even while other counters still have movement left.
+  Resolve the trigger hits and those replies ahead of the phase queue, then
+  apply the collision to the remaining armor and components. Do not move a hit
+  whose resolution has already begun. Continuing contact gives no new shot.
+  Pedestrian impacts and fixed obstacles use separate procedures and still need
+  a table ruling.
 
 See `tests/bumper-trigger.test.mjs` and `tests/catalogue-round-trip.test.mjs`.
 

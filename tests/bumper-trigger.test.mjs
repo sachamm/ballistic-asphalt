@@ -77,6 +77,69 @@ test("a bumper shot draws linked return fire before impact while normal gunner f
   assert.deepEqual(saved.pending,[held]);
 });
 
+test("a bumper-fired laser triggers a laser web's linked fixed gun while movement is outstanding and leaves unrelated hits queued",async()=>{
+  const {a,b,q,source,target,first,reply,left,collide,toggle}=await crossing({start:false});
+  await command("preset",a,{preset:"laser"});
+  const beam=a.items.at(-1);
+  beam.system.toHit=2;
+  beam.system.damage="3";
+  await command("connectBumper",a,{itemId:left.id,side:"front",members:[beam.id]});
+  await command("preset",b,{preset:"laserWeb"});
+  const web=b.items.at(-1);
+  await command("configureLaserWeb",b,{itemId:web.id,side:"right",members:[reply.id]});
+  for(const car of [a,b])await command("build",car);
+  await command("start");
+  await toggle();
+  a.system.speed=40;b.system.speed=20;a.system.handling=b.system.handling=6;
+  await assert.rejects(command("attack",b,{itemId:reply.id,tokenUuid:target.uuid,targetUuid:source.uuid,person:q.id,side:"front"}),/movement to resolve/);
+  const held={actorUuid:b.uuid,amount:1,side:"rear",queueId:"earlier"};
+  saved.pending.push(held);
+  const frontValues=[],update=a.update;
+  a.update=async function(...args) {
+    const result=await update.apply(this,args);
+    const value=this.system.armor.front.value;
+    if(value!==(frontValues.at(-1)??20))frontValues.push(value);
+    return result;
+  };
+  const report=String(await collide());
+  assert.match(report,/Bumper trigger:/);
+  assert.match(report,/Laser response:/);
+  assert.equal(first.system.ammunition.value,20);
+  assert.equal(reply.system.ammunition.value,19,report);
+  assert.equal(q.system.lastFired,"");
+  assert.equal(saved.resolvedHits,2,report);
+  assert.deepEqual(saved.pending,[held]);
+  assert.equal(frontValues.length,2,report);
+  assert.equal(frontValues[0],17,report);
+  assert.ok(frontValues[1]<frontValues[0]);
+});
+
+test("a bumper-fired laser triggers a laser web's illumination launcher while movement is outstanding",async()=>{
+  const {a,b,q,left,collide,toggle}=await crossing({start:false});
+  await command("preset",a,{preset:"targetingLaser"});
+  const beam=a.items.at(-1);
+  beam.system.toHit=2;
+  await command("connectBumper",a,{itemId:left.id,side:"front",members:[beam.id]});
+  await command("preset",b,{preset:"illuminationLauncher"});
+  const flare=b.items.at(-1);
+  flare.system.mount="top";
+  await command("preset",b,{preset:"laserWeb"});
+  const web=b.items.at(-1);
+  await command("configureLaserWeb",b,{itemId:web.id,side:"right",members:[flare.id]});
+  for(const car of [a,b])await command("build",car);
+  await command("start");
+  await toggle();
+  a.system.speed=40;b.system.speed=20;a.system.handling=b.system.handling=6;
+  const held={actorUuid:b.uuid,amount:1,side:"rear",queueId:"earlier"};
+  saved.pending.push(held);
+  const report=String(await collide());
+  assert.match(report,/Laser response:.*illumination shell fired/);
+  assert.equal(flare.system.ammunition.value,4,report);
+  assert.equal(q.system.lastFired,"");
+  assert.equal(saved.resolvedHits,1,report);
+  assert.deepEqual(saved.pending,[held]);
+});
+
 test("only contact shots jump the phase queue, and impact reads the damaged facing",async()=>{
   const {a,b,collide}=await crossing();
   const held={actorUuid:a.uuid,amount:1,side:"rear",queueId:"held"};
