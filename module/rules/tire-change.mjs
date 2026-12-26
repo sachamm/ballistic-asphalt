@@ -37,9 +37,9 @@ export function currentTireSpec(design) {
 // An inventory entry for one tire taken off, with its own damage, in the
 // shape the tire salvage service stores (so it installs, transfers and sells
 // like any salvaged tire).
-export function removedTireEntry(tire,design,inventoryId) {
+export function removedTireEntry(tire,design,inventoryId,typeLabel=design.tire) {
   const profile=tireUnitProfile(design,{});
-  return {inventoryId,name:`${tire.label} (${design.tire})`,type:"component",tireSpec:currentTireSpec(design),system:{kind:"tire",repairClass:"tire",weight:profile.weight,cost:profile.cost,spaces:0,durability:{value:tire.value,max:tire.max}}};
+  return {inventoryId,name:`${tire.label} (${typeLabel})`,type:"component",tireSpec:currentTireSpec(design),system:{kind:"tire",repairClass:"tire",weight:profile.weight,cost:profile.cost,spaces:0,durability:{value:tire.value,max:tire.max}}};
 }
 
 // The change: the requested specification (base type and options), the new
@@ -72,13 +72,12 @@ export function tireChangeQuote(design,tires,request) {
   } catch(error) {return error.message;}
 }
 // `slickAllowed`, `plasticCoreAllowed`: whether this world allows that tire's publication. A hidden one is offered
-// only to a vehicle already on it, so it can be taken off.
-export const TIRE_TYPE_LABELS={standard:"standard",reinforced:"reinforced",resistant:"resistant",solid:"solid",plasticCore:"plastic core"};
+// only to a vehicle already on it, so it can be taken off. `labelOf` names a tire type for the player.
 export const offeredTireTypes=(current,{plasticCoreAllowed=true}={})=>Object.keys(TIRES).filter(value=>value!==PLASTIC_CORE||plasticCoreAllowed||current===PLASTIC_CORE);
-export function tireChangeOffer(design,tires,{slickAllowed=true,plasticCoreAllowed=true,snowAllowed=true}={}) {
+export function tireChangeOffer(design,tires,{slickAllowed=true,plasticCoreAllowed=true,snowAllowed=true,labelOf=key=>key}={}) {
   const current=currentTireSpec(design);
   return {
-    types:offeredTireTypes(current.tire,{plasticCoreAllowed}).map(value=>({value,label:TIRE_TYPE_LABELS[value],selected:value===current.tire})),
+    types:offeredTireTypes(current.tire,{plasticCoreAllowed}).map(value=>({value,label:labelOf(value),selected:value===current.tire})),
     options:FLAGS.filter(key=>(key!=="slick"||slickAllowed||current.slick)&&(key!=="snowTire"||snowAllowed||current.snowTire)).map(key=>({key,label:TIRE_OPTION_LABELS[key],checked:current[key]})),
     quote:tireChangeQuote(design,tires,current)
   };

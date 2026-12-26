@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";

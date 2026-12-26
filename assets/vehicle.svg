@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
 <svg xmlns="http://www.w3.org/2000/svg" width="150" height="300" viewBox="0 0 150 300">
 <rect x="14" y="47" width="20" height="55" rx="5" fill="#111827"/><rect x="116" y="47" width="20" height="55" rx="5" fill="#111827"/>
 <rect x="14" y="207" width="20" height="55" rx="5" fill="#111827"/><rect x="116" y="207" width="20" height="55" rx="5" fill="#111827"/>

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {counterChoiceBlocker,encounterCandidates,encounterSceneBlocker,gmViewBlocker} from "../rules/counter-choice.mjs";
 import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs";
@@ -116,7 +117,7 @@ import {connectAtad,setAtadRange,setIffCode} from "./automatic-targeting.mjs";
 import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {pitCrewAction,pitStop,pitRefusal} from "./racing.mjs";
-import {startRace,endRace,raceAtPhaseEnd} from "./race-laps.mjs";
+import {startRace,endRace,correctRace,raceAtPhaseEnd} from "./race-laps.mjs";
 import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount,turretGunnerBonus,turretGunnerId,turretGunnerRefusal} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
@@ -2955,12 +2956,12 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="setFiringWeather") {requireGM(user);const state=encounter();if(state.active&&payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");const weather=firingWeather(payload.weather);await saveEncounter({...state,firingWeather:weather});return `Weather for firing: ${FIRING_WEATHER[weather]}. Each vehicle's road conditions are set separately.`;}
   if(action==="setNightCombat") {requireGM(user);const state=encounter();if(state.active&&payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");if(typeof payload.enabled!=="boolean")throw new Error("Choose whether night combat applies.");await saveEncounter({...state,nightCombat:payload.enabled});return `Night combat ${payload.enabled?"enabled":"disabled"}; personal optics apply to their wearer, automatic weapons use normal visibility.`;}
   // A race over a line the GM draws; laps are counted at each phase end (issue #28).
-  if(action==="startRace"||action==="endRace") {
+  if(action==="startRace"||action==="endRace"||action==="correctRace") {
     requireGM(user);const state=encounter();
     if(!state.active)throw new Error("Run a race during an encounter.");
     if(payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
     const scene=game.scenes?.get?.(encounterSceneId(state))??canvas.scene??null;
-    const report=action==="startRace"?startRace(state,payload,{scene,scale:scene?scene.grid.size*15/scene.grid.distance:NaN,counters:scene?raceCounters(scene.id):[]}):endRace(state);
+    const report=action==="startRace"?startRace(state,payload,{scene,scale:scene?scene.grid.size*15/scene.grid.distance:NaN,counters:scene?raceCounters(scene.id):[]}):action==="correctRace"?correctRace(state,payload):endRace(state);
     await saveEncounter(state);return report;
   }
   if(action==="start") return startEncounter(user);

@@ -26,6 +26,9 @@ ${noteSections.map(([title,hint])=>`## ${title}\n\n${noteSection(draft,title)||`
 The source archive holds the complete corresponding source for this version.
 Ballistic Asphalt is licensed under GPL-3.0-only and comes with no warranty.
 It is an independent project, not affiliated with or endorsed by Steve Jackson Games.
+Car Wars, Autoduel, AADA and Uncle Albert's are trademarks or registered trademarks of
+Steve Jackson Games Incorporated. They are used here only to identify the
+game this system is compatible with.
 `;
 }
 

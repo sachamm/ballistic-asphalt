@@ -1,7 +1,7 @@
 # Independent rules check: grouping and method
 
 > **Approved by Sacha on 2026-12-25.** The grouping is approved and the total is
-> frozen at 336 counted items. The check is under way, group by group. No share of
+> frozen at 335 counted items. The check is under way, group by group. No share of
 > the rules is reported until every counted item has a result.
 
 This page governs the independent rules check for
@@ -38,12 +38,12 @@ Each entry gets one of five kinds. The policy behind them is the existing
 | Kind | Counted | Meaning | Entries |
 | --- | --- | --- | --- |
 | Rule | Yes | One rule a player or the game can trigger, checked on its own. | 316 |
-| Table | Yes | A table of values or a notation, checked cell by cell. | 19, plus 1 added |
+| Table | Yes | A table of values or a notation, checked cell by cell. | 19 |
 | Part | With its parent | Every fact in it is already stated by another entry. It is still checked in full, and a wrong part makes its parent wrong. | 4 |
 | Heading | No | A chapter heading. Its facts all belong to the entries under it. | 12 |
 | Guidance | No | Advice on making maps and scenarios or on the referee, with nothing to compute. | 5 |
 
-That gives **336 counted items**: 316 rules and 20 tables. Folding a part into
+That gives **335 counted items**: 316 rules and 19 tables. Folding a part into
 its parent can only make the result stricter, never better.
 
 Of the 316 rules, 3 are marked optional by the book (concussion from rams, the
@@ -63,11 +63,10 @@ records, a loaded design, chassis and suspension, cycles, trikes, and electronic
 During the check each is confirmed to hold no fact of its own. One that does
 becomes a rule through a recorded change of scope.
 
-**No entry yet.** One gap was found: the 16 stock designs on pages 6, 60 and 61
-and their listed variants. The worksheet records how a variant changes a design,
-but not the designs. The system does not ship them. Sacha approved adding them as one
-table, used as worked examples for the design arithmetic. Whether to ship them is
-not decided and is not part of this check.
+**Left out on purpose.** The 16 stock designs on pages 6, 60 and 61 and their listed
+variants have no entry. The worksheet records how a variant changes a design, and that
+rule is checked. The designs themselves are not project data: the system does not ship
+them or keep them for tests (see Changes of scope).
 
 **Not counted and still open** are the four recorded questions: recovering a
 stranded vehicle, how temporary effects share one lifecycle, vehicle radios, and
@@ -98,11 +97,11 @@ rechecked, together with its parent, even where the two sit in different groups.
 | 11 | Characters, skills, repair and campaign | 38–43 | 32 | 1 | 2 |
 | 12 | Pedestrians | 24, 43–45 | 22 | 0 | 1 |
 | 13 | Personal equipment | 45–47 | 20 | 1 | 0 |
-| 14 | Car design, power and service | 6, 48–52, 60, 61 | 29 | 5 | 2 |
+| 14 | Car design, power and service | 6, 48–52, 60, 61 | 29 | 4 | 2 |
 | 15 | Cycles and trikes | 52–54 | 12 | 3 | 2 |
 | 16 | Vehicle weapons | 55, 56 | 8 | 2 | 1 |
 | 17 | Accessories | 57–59 | 22 | 0 | 1 |
-| **Total** | | | **316** | **20** | **21** |
+| **Total** | | | **316** | **19** | **21** |
 
 ## How the check will run
 
@@ -144,7 +143,7 @@ rechecked, or a ruling is recorded.
 checked for each group, or for a single item checked ahead of its group. A later code change to a checked rule makes
 that entry's result stale until it is rechecked.
 
-**Totals.** The counted total was frozen at 336 on 2026-12-25. It changes only
+**Totals.** The counted total was frozen on 2026-12-25 and is 335. It changes only
 through a dated change of scope that Sacha approves, listed on this page. A share
 is reported only when every counted item has a result. "Matches the book" and "follows Sacha's
 ruling" are reported as two separate numbers.
@@ -175,12 +174,21 @@ individual rule contracts, which remains a separate gate on #34.
 
 ## Sacha's decisions, 2026-12-25
 
-1. The five kinds and the total of 336 counted items: approved, and frozen.
+1. The five kinds and the counted total: approved, and frozen. It was 336 and is now
+   335 (see Changes of scope).
 2. Every cell of every table is checked, from the page images.
-3. The stock designs are added as one table of worked examples.
+3. The stock designs are not part of the check (changed the same day; see Changes of
+   scope). They were first added as one table of worked examples.
 4. Sacha checks a sample of 10 items picked by the script.
 5. Rules the system has not built stay in the total, reported as "not built".
 
 ## Changes of scope
 
-None since the total was frozen.
+- **2026-12-25, approved by Sacha ([#522](https://github.com/sachamm/ballistic-asphalt/issues/522)).**
+  The added table `construction.stock-designs` is removed. The counted total goes from
+  336 to 335: 316 rules and 19 tables. The named designs in a rulebook are their
+  designer's own choices of parts, not values the rules need, so the project does not
+  keep them as data or check them. The rule for changing a design into a variant stays
+  in the check. The design arithmetic is tested with the project's own designs, and
+  [#533](https://github.com/sachamm/ballistic-asphalt/issues/533) tracks a set of original
+  stock designs. No recorded result changes.

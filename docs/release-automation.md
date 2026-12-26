@@ -63,10 +63,13 @@ paths, and byte-for-byte agreement between runtime files and corresponding sourc
 directory stops packaging until it is listed. `release-content.mjs` rejects rulebook
 and scan files, Foundry worlds and settings, credentials and test output, by name
 and by content, and checks that every file the manifest, imports and templates
-name is in the ZIP. It cannot recognize copied prose: run `check-originality.mjs`
+name is in the ZIP. `content-rules.mjs` stops
+packaging when an image, font or sound has no matching row in
+[asset sources](../assets/SOURCES.md). These checks cannot recognize copied prose: run `check-originality.mjs`
 with [every owned book's text](release-checklist.md#copied-prose-texts) for that.
 Packaging fixes Git's line-ending configuration so Windows settings do not alter
-the source archive. Existing version tags and incomplete branch commits are refused.
+the source archive. The generated auto-merge workflow and its tests are left out of that
+archive (`.gitattributes`), because nothing here is built or run from them. Existing version tags and incomplete branch commits are refused.
 
 Install the exact candidate ZIP in the isolated Foundry runtime. Complete the
 policy's live, multiplayer, upgrade/recovery and provenance checks, recording the

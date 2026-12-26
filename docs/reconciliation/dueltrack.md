@@ -1,10 +1,10 @@
 # Dueltrack (1986)
 
-Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the owned scan with Classic (2014)
+Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the book with Classic (2014)
 and with the [1990 Compendium](compendium-1990.md). The [index](README.md) explains the columns.
 
 **Coverage.** Printed pp. 3–31 and the control table on the back cover were read from the page image. Printed page = PDF
-page − 1. The scan is complete. Pages 32–40 hold track maps and the index and were not compared; the
+page − 1. The copy is complete. Pages 32–40 hold track maps and the index and were not compared; the
 [guide audit](../guide-atlas-audit.md) covers the steep road rule on p. 35. Sample vehicles were read
 but their totals were not recalculated.
 

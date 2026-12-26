@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { finite, die, clamp, nonnegative } from "./validation.mjs";
 
 // Numeric control relationships, Classic p. 10. 7 represents unavoidable failure.
