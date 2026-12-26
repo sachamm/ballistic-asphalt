@@ -3031,7 +3031,7 @@ function reserveRows(actor) {
   const items=actor.items.contents,working=workingReserves(actor.system,items);
   return items.filter(reserveItem).map((item,index)=>{
     const value=reserveCharge(item),online=working.includes(item);
-    return {id:item.id,label:item.name+" "+(index+1),value,offline:!online,
+    return {id:item.id,label:item.name+" "+(index+1),value,capacity:LASER_BATTERY.powerUnits,offline:!online,
       recharge:online&&actor.system.initialized&&value<LASER_BATTERY.powerUnits};
   });
 }

@@ -170,6 +170,24 @@ test("a laser sweep spends its charge only once across both targets",async()=>{
   assert.deepEqual([cell.system.power.value,a.system.power.value],[98,0]);
 });
 
+test("a seated tripod laser draws from the carrier's battery",async()=>{
+  const p=driver("Driver"),gunner=driver("Gunner"),foe=driver("Target"),a=vehicle("Van",p);
+  a.system.design.body="van";
+  a.system.crew.push({actorId:gunner.id,role:"tripodGunner"});
+  gunner.system.onFoot=false;gunner.system.seatedVehicle=a.uuid;
+  foe.system.pedestrian={pace:"stationary"};
+  game.actors.push(p,gunner,foe,a);
+  token(a,0,400,0);
+  const target=token(foe,400,400,0);
+  const cell=await fit(a,battery);
+  await command("setupTripod",gunner,{preset:"lightLaser"});
+  await command("build",a);
+  a.system.power.value=0;
+  await command("start");
+  await command("fireTripod",gunner,{itemId:gunner.items.at(-1).id,targetUuid:target.uuid,firingSide:"right",modifier:10});
+  assert.deepEqual([cell.system.power.value,a.system.power.value],[99,0]);
+});
+
 test("electronic loads cannot overdraft the reserve",()=>{
   assert.throws(()=>electronicsDrain({power:{value:0}},[],1),/Insufficient/);
 });

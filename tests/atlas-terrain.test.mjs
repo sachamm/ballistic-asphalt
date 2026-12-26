@@ -374,7 +374,11 @@ test("shootCeiling enforces heavy arena walls, smoke clouds and light brush on t
   // Infrared laser fires through smoke, but cloud attenuation reduces 2d6 (6) below 5 DP so ceiling holds (#311 Codex review).
   await a.createEmbeddedDocuments("Item",[{name:"IR Laser",type:"weapon",system:{kind:"laser",infrared:true,mount:"front",toHit:7,damage:"2d6",energyCost:1,maxRange:20,durability:{value:3,max:3}}}]);
   const irLaser=a.items.at(-1);
+  a.system.power.value=0;
+  await a.createEmbeddedDocuments("Item",[{name:"Reserve",type:"component",system:{kind:"electricLaserBattery",durability:{value:1,max:1},power:{value:17,max:100}}}]);
+  const reserve=a.items.at(-1);
   const irReport=await command("shootCeiling",a,{tokenUuid:tA.uuid,itemId:irLaser.id,person:p1.id,x:2.25,y:2.5,phase:phaseKey(saved)});
+  assert.deepEqual([a.system.power.value,reserve.system.power.value],[0,16]);
   assert.match(irReport,/attenuated from 6.*under 5 DP threshold; ceiling holds/);
   assert.equal(saved.pending.length,0);
   // Crew restrictions: passengers cannot fire vehicle weapons at ceilings (#311 Codex review).

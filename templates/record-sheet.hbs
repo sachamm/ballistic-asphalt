@@ -253,7 +253,7 @@
       <h2>Laser battery reserve</h2>
       <p>Weapons and electronics draw from working batteries first, then from the electric plant. Only the plant powers travel. Each battery recharges separately for $10 in two minutes.</p>
       {{#each laserReserves}}
-        <div class="ba-controls"><strong>{{label}}</strong><span>{{value}} / 100 power units{{#if offline}} (offline){{/if}}</span>
+        <div class="ba-controls"><strong>{{label}}</strong><span>{{value}} / {{capacity}} power units{{#if offline}} (offline){{/if}}</span>
           {{#if recharge}}{{#if ../refitAllowed}}{{#unless ../encounterActive}}
           <button type="button" data-action="rechargeReserve" data-item-id="{{id}}">Recharge battery</button>
           {{/unless}}{{/if}}{{/if}}
