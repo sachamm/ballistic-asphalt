@@ -4057,7 +4057,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(lineCounters) {
     // No target and no to-hit roll: the direction must lie in the weapon's arc (Catalog from Hell 1992, p. 33).
     const counter=tokenPose(source),laid=smokeLine(counter,point,lineCounters);
-    if(!vehicleArc(counter.pose,point,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)}))throw new Error("The chosen direction is outside the weapon's firing arc.");
+    if(!vehicleArc(counter.pose,point,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)}))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?TURRET_BLOCKED:"The chosen direction is outside the weapon's firing arc.");
     return keyed({round,type:"line",weapon,payload,automatic,source,scale:counter.scale,laid,fieldKind:smokeLineKind(data)});
   }
   const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))})`,actor:{system:{speed:0}}}:docs.target;
@@ -4084,7 +4084,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // A mine thrower reaches 2 inches (Compendium 1990 p. 77): a farther square is refused before any roll.
   if(thrownMine(data)){const refusal=mineThrowRefusal(range);if(refusal)throw new Error(refusal);}
   const arc=missile?true:vehicleArc(first,impact,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)});
-  if(!arc)throw new Error(turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)&&vehicleArc(first,impact,data.mount,actor.system.design.body)?TURRET_BLOCKED:"The target is outside the weapon's firing arc.");
+  if(!arc)throw new Error(!data.onSidecar&&isTurretMount(data.mount)?TURRET_BLOCKED:"The target is outside the weapon's firing arc.");
   // Classic pp. 37, 58: a higher target is harder to hit, and a steep one is out of reach without a universal turret.
   // A missile in flight is not held to its launcher's mount: no height entry and no steep-shot refusal.
   const height=ground||missile?0:shotHeightModifier(source,target,{range,mount:data.mount,items:actor.items.contents});

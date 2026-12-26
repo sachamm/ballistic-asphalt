@@ -47,6 +47,10 @@ test("a blocked end takes that arc, and only that arc, from the turret",()=>{
     assert.equal(arc(ahead,"front","front"),true,body);
   }
   assert.equal(vehicleArc(pose,ahead,"turret","van",{blockedEnd:""}),true);
+  // On the line between the front arc and a side arc of a long bus both arcs hold the target: it counts as ahead.
+  const corner={x:-0.9,y:-2.2};
+  assert.equal(vehicleArc(pose,corner,"front","bus40"),true);assert.equal(vehicleArc(pose,corner,"left","bus40"),true);
+  assert.equal(vehicleArc(pose,corner,BACK_TURRET,"bus40",{blockedEnd:"front"}),false);
 });
 
 test("in play the back turret of a bus cannot fire ahead until the back one is made the higher",async()=>{

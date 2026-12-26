@@ -12606,8 +12606,8 @@ higher turret, and the builder picks the higher one, the front unless they say o
 **Readings (unconfirmed).**
 169. The higher turret is in the way while it is installed, working or destroyed. A concealed turret that is
      lowered is not in the way; raised, it is.
-170. On a 30-foot or 40-foot bus a target close in can lie in the end arc and a side arc at once. It counts as in
-     the end arc, and the lower turret cannot fire at it.
+170. A target exactly on the line between the end arc and a side arc lies in both. It counts as in the end arc,
+     and the lower turret cannot fire at it.
 171. Which turret is higher is a fact of the design that can be changed after the bus is built, since a second
      turret can be added later. It costs nothing.
 172. The lower turret's own weapons are no easier or harder to hit for being lower, and height figures do not
