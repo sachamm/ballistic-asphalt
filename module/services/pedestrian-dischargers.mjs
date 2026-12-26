@@ -156,5 +156,6 @@ export async function triggerPedestrianDischarger(actor,payload,state,user,deps)
   const drawing={...(eff?.hidden?{hidden:true}:{}),x:where.x*scale-zW*scale/2,y:where.y*scale-zL*scale/2,rotation:heading,shape:{type:"r",width:zW*scale,height:zL*scale},fillType:1,fillColor:COLORS[fKind]??"#737b89",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(where.level??levelOf(opTok)),flags:{[ID]:{placement,hazard}}};
   const created=await confirmedWrite(()=>scene.createEmbeddedDocuments("Drawing",[drawing]),()=>scene.drawings.contents.some(d=>d.getFlag(ID,"placement")===placement));
   if(!created.saved){if(created.error)gmNotice(`${actor.name}: ${item.name}'s ${fLabel} field failed (${failureText(created.error)}).`);return `${actor.name}: triggered ${item.name} via ${note}, but ${fLabel} field could not be placed; GM places by hand.`;}
-  return `${actor.name}: triggered ${item.name} via ${note}; ${fLabel} field placed at (${Number(where.x.toFixed(2))}, ${Number(where.y.toFixed(2))}).`;
+  const effectNotes=deps.settlePlacedField?await deps.settlePlacedField(scene,drawing,{x:where.x,y:where.y},state,fKind==="foam"?{cause:"pedestrian foam discharger",count:1}:null):[];
+  return `${actor.name}: triggered ${item.name} via ${note}; ${fLabel} field placed at (${Number(where.x.toFixed(2))}, ${Number(where.y.toFixed(2))}).${effectNotes.length?` ${effectNotes.join(" ")}`:""}`;
 }

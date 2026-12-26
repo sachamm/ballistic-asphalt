@@ -208,3 +208,78 @@ test("in play CfH p. 54 dischargers lay chaff, foam, hot smoke, and sand counter
   // Point rear IR laser from Car to Foe (behind Car at y=1200) through the rear hot smoke cloud: blocked!
   await assert.rejects(command("attack",a,{itemId:irLaser.id,tokenUuid:ta.uuid,targetUuid:tb.uuid,person:p.id,side:"front"}),/Hot smoke blocks this infrared laser/);
 });
+
+test("in play pedestrian-mounted foam and sand dischargers extinguish burning oil and negate oil",async()=>{
+  allow();
+  const p=driver("Sapper"),q=driver("Pilot"),c=vehicle("Car",q);
+  p.system.pedestrian={pace:"stationary"};
+  game.actors.push(p,q,c);
+  const tp=token(p,400,800,0);tp.width=0.25;tp.height=0.25;
+  const tc=token(c,400,900,0);canvas.scene=scene;
+  // Place burning oil right at sapper's spot (4.125, 8.125) and give sapper detonator + plunger + wire + pedestrian foam & sand dischargers.
+  const burn=roadDrawing({x:387.5,y:787.5,rotation:0,shape:{width:50,height:50},flags:hazard({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:25,expiresPhase:325})});
+  for(const pr of ["detonator","detonator","plunger","contactWire"])await command("setupPersonal",p,{preset:pr});
+  await command("setupPedestrianDischarger",p,{preset:"foamDischarger",initialMode:"carried"});
+  const pedFoam=p.items.at(-1);
+  await command("changePedestrianDischarger",p,{itemId:pedFoam.id,mode:"laidDown",trigger:"wired",wireLength:10});
+  await command("setupPedestrianDischarger",p,{preset:"sandDischarger",initialMode:"carried"});
+  const pedSand=p.items.at(-1);
+  await command("changePedestrianDischarger",p,{itemId:pedSand.id,mode:"laidDown",trigger:"wired",wireLength:10});
+  await command("start");
+
+  fixedDice(1,12);
+  const foamRep=String(await command("triggerPedestrianDischarger",p,{itemId:pedFoam.id,tokenUuid:tp.uuid}));
+  assert.match(foamRep,/foam field placed/);
+  assert.match(foamRep,/Foam extinguished burning oil/);
+  assert.ok(burn.getFlag(ID,"hazard").burnsOut<=5,"pedestrian foam discharger extinguished burning oil");
+
+  // Place a fresh burning oil patch at sapper's spot, advance turn, and trigger pedestrian sand discharger.
+  await phases(5);
+  const burn2=roadDrawing({x:387.5,y:787.5,rotation:0,shape:{width:50,height:50},flags:hazard({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:40,expiresPhase:340})});
+  const sandRep=String(await command("triggerPedestrianDischarger",p,{itemId:pedSand.id,tokenUuid:tp.uuid}));
+  assert.match(sandRep,/sand field placed/);
+  assert.deepEqual(burn2.getFlag(ID,"hazard").dry,[],"pedestrian sand discharger extinguished covered burning oil");
+});
+
+test("in play cumulative foam hits reset after non-foam extinguish, rear foam discharger skips self, and driving across foam causes no hazard",async()=>{
+  allow();
+  const p=driver("Gunner"),q=driver("Target"),a=vehicle("Shooter",p),b=vehicle("Victim",q);
+  game.actors.push(p,q,a,b);
+  await a.createEmbeddedDocuments("Item",[structuredClone(PRESETS.launcherFoamRocket)]);
+  const launcher=a.items.at(-1);
+  await b.createEmbeddedDocuments("Item",[structuredClone(PRESETS.foamDischarger),structuredClone(PRESETS.extinguisher)]);
+  const rearFoam=b.items.find(i=>i.system.kind==="foam");
+  const src=token(a,400,1200,0),tgt=token(b,400,800,0);canvas.scene=scene;
+  b.system.burning=true;
+  await command("start");
+
+  // 1st foam rocket misses extinguish roll (roll 2 vs 1-1) -> foamHits becomes 1.
+  fixedDice(2,12);
+  await command("attack",a,{itemId:launcher.id,tokenUuid:src.uuid,targetUuid:tgt.uuid,person:p.id,side:"rear"});
+  await command("next");
+  assert.equal(saved.foamHits[b.uuid],1);
+
+  // Rear-mounted foam discharger on Victim skips firing vehicle (p. 54): rolls nothing on Victim.
+  fixedDice(1,12);
+  const rearRep=String(await command("attack",b,{itemId:rearFoam.id,tokenUuid:tgt.uuid,person:q.id}));
+  assert.match(rearRep,/placed foam field/);
+  assert.doesNotMatch(rearRep,/fire put out/);
+
+  // Onboard extinguisher puts fire out at turn end (roll 1 <= 3), which resets foamHits.
+  fixedDice(1,12);
+  await phases(4);
+  assert.equal(b.system.burning,false,"onboard extinguisher put out the fire");
+  assert.equal(saved.foamHits[b.uuid],undefined,"foamHits cleared after non-foam extinguish");
+
+  // Vehicle reignites later: next foam hit starts back at 1-1 (roll 2 fails).
+  b.system.burning=true;
+  fixedDice(2,12);
+  const reigniteRep=String(await command("attack",a,{itemId:launcher.id,tokenUuid:src.uuid,targetUuid:tgt.uuid,person:p.id,side:"rear"}));
+  assert.match(reigniteRep,/1–1 \(burns on\)/,"new fire starts back at threshold 1");
+
+  // Driving through a persistent foam counter succeeds with no hazard or error.
+  await phases(5);
+  b.system.speed=10;
+  const driveRep=String(await command("move",b,{tokenUuid:tgt.uuid,kind:"straight",distance:1}));
+  assert.doesNotMatch(driveRep,/hazard|oil|ice|mine/i);
+});
