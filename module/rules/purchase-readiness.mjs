@@ -45,10 +45,15 @@ function stockChecks({part,quote,items,system,mechanic,tools,designFor}) {
   requireFunds(system.service,quote.total,`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`);
 }
 
-function weaponChecks({preset,mount,items,system,allowed}) {
+function weaponChecks({preset,mount,sidecar,items,system,allowed}) {
   const part=structuredClone(requireAllowedPreset(PRESETS[choice(preset,Object.keys(PRESETS),"weapon preset")],allowed));
   if(part.type!=="weapon")refuse("Choose a supported weapon preset for campaign installation.");
   part.system.mount=choice(mount,vehiclePurchaseMounts(system.design?.body,system.design?.bed),"weapon mount");part.system.location="equipment";
+  if(sidecar) {
+    if(!system.design?.sidecar)refuse("This vehicle has no sidecar.");
+    if(system.sidecar?.attached===false)refuse("The sidecar is detached. Reattach it before buying parts.");
+    part.system.onSidecar=true;
+  }
   const original=system.originalWeapons?.recorded?system.originalWeapons:weaponPlan(items,{legacy:true});
   return {part,quote:weaponPurchaseQuote(part,original,items)};
 }
@@ -68,12 +73,12 @@ function accessoryChecks({preset,corner,accessoryPart,accessoryQuote,allowed}) {
 // service's own `accessoryPart(payload)` and `accessoryQuote(part)`, so the
 // wheelguard position and accessory plan are prepared exactly as on purchase.
 // `allowed` is the world's set of publications; without one only the base publication is allowed.
-export function purchaseBlocker({kind,vehicle,user,active,preset,mount,corner,tools,items=[],system,mechanic,designFor,accessoryPart,accessoryQuote,allowed}) {
+export function purchaseBlocker({kind,vehicle,user,active,preset,mount,sidecar,corner,tools,items=[],system,mechanic,designFor,accessoryPart,accessoryQuote,allowed}) {
   // An unknown kind is a caller bug, not a refusal.
   choice(kind,PURCHASE_KINDS,"purchase kind");
   try{
     tools=contextChecks({vehicle,user,active,system,items,mechanic,tools});
-    const {part,quote}=kind==="weapon"?weaponChecks({preset,mount,items,system,allowed}):accessoryChecks({preset,corner,accessoryPart,accessoryQuote,allowed});
+    const {part,quote}=kind==="weapon"?weaponChecks({preset,mount,sidecar,items,system,allowed}):accessoryChecks({preset,corner,accessoryPart,accessoryQuote,allowed});
     stockChecks({part,quote,items,system,mechanic,tools,designFor});
     return null;
   }catch(error){

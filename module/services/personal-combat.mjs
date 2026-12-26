@@ -24,6 +24,7 @@ import {targetRider} from "./cycles-trikes.mjs";
 import {counterLayout,isLongBody,longAim} from "../rules/armor-locations.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
+import {SIDECAR_TURRET,sidecarAim} from "../rules/sidecar-turrets.mjs";
 import {BACK_TURRET,TURRET_MOUNTS,aimedTurretPlace,turretFace} from "../rules/turrets.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
 import {vegetationShotEffect} from "./atlas-terrain.mjs";
@@ -134,7 +135,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const tire=part==="tire"?finite(payload.tire??0,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
       const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
       // Which of a bus's two turrets: the one named, or the first that can be seen.
-      const turretAimed=part==="turret"?aimedTurretPlace(target.actor.items.contents,payload.turretPlace===undefined?undefined:choice(payload.turretPlace,TURRET_MOUNTS,"turret")):null;
+      const turretAimed=part==="turret"?sidecarAim(target.actor.system,second,first,payload.turretPlace)??aimedTurretPlace(target.actor.items.contents,payload.turretPlace===undefined?undefined:choice(payload.turretPlace,TURRET_MOUNTS,"turret")):null;
       if(part==="turret"&&!turretAimed)throw new Error(payload.turretPlace===BACK_TURRET?"The target has no exposed turret toward the back of its top.":"The target has no exposed installed turret.");
       // Classic p. 59 lets a light be targeted at -3 with no weapon restriction. It is
       // chosen before the roll and any write. p. 34 makes it a non-tire component, so
@@ -155,6 +156,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??"",targetToken:target,firer:actor});
       const sizeMod=person||roofTarget?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:part});
       const modifiers=attackModifiers({range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained,target:person?"pedestrian":part,size:sizeMod,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&!component?(long?long.modifier:inArc(second,first,side)?0:-2):0)});
+      if(turretAimed===SIDECAR_TURRET)modifiers.location=-3;
       if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
       if(vegetation?.brushModifier)modifiers.brush=vegetation.brushModifier;
       if(waterTire)modifiers.water=waterTire;
@@ -206,7 +208,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
     if(result.hit){damage=await roll(data.doubleBarrel?String(2*barrels):data.damage);// A rider is a person, not a part of the vehicle; antipersonnel and hollow-point bonuses apply to pedestrians (and tires for hollow-point), not exposed riders.
       amount=personalDamage(damage.total,{target:person||roofTarget||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider,hollowPoint:Boolean(data.hollowPoint)&&!rider});}
     if(result.hit&&amount>0){
-      const hitSidecar=sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
+      const hitSidecar = turretAimed===SIDECAR_TURRET||sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
       hit={actorUuid:roofTarget??target.actor.uuid,weapon:true,side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
     }
     const rollText=result.guided?(result.beam?`guided 2d6 ${result.dice} vs ${result.required}: ${result.hit?"hit":"miss"}`:"no guidance beam: miss"):automaticHit?"automatic point-blank hit":`2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"hit":"miss"}`;

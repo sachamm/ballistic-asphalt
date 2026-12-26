@@ -32,7 +32,7 @@ export function vehicleWeaponFireBlocker({weapon,items=[],vehicle,state}) {
   if(energy&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items));
   const draw=drawRefusal(items,vehicle,data);
   if(draw)return blocker(...draw);
-  try{requireWeaponMount(items,data);}
+  try{requireWeaponMount(items,data,vehicle);}
   catch(error){return blocker(error.message,/^Raise/.test(error.message)?"":"Repair or install a turret between encounters.");}
   if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))return blocker("This pod has no live rockets; replace it.");
   try{

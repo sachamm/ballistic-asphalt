@@ -25,6 +25,10 @@
   pedestrians, −1 to hand-weapon fire), and portable searchlight ($100, 2 GE,
   4 seconds full intensity at to-hit 7, $5 recharge).
 
+- Medium and heavy cycles can take a sidecar with a one- or two-space turret.
+  Each sweeps the outer half of the cycle, with an optional universal mount
+  for high targets. A shot aimed at it hits the sidecar's top armor first.
+
 - Cars can mount dropped weapons and gas streamers at any corner. Buses
   can use the back two. Damage through either adjoining plate reaches the
   weapon. Corner streamers can fire on a diagonal automatically, starting

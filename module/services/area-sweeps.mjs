@@ -106,7 +106,7 @@ export async function areaSweep(actor, payload, state, user, {
   finite(data.maxRange ?? 1000, "Maximum range", {min: 0});
   const energy = data.kind === "laser";
   requireWeaponPower(actor, data);
-  requireWeaponMount(actor.items.contents, data);
+  requireWeaponMount(actor.items.contents,data,actor.system);
   const gunner = crewActor(actor, payload.person, "driver");
   if (!gunner) throw new Error("Choose an eligible crew member.");
   if (barredPassenger(actor.system,gunner.id)) {

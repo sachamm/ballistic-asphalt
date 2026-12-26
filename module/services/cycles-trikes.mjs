@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {fittedTurret,sidecarGun} from "../rules/sidecar-turrets.mjs";
 import {placeSidecar,removeSidecars} from "./loose-sidecar.mjs";
 import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {componentFireMark} from "../rules/component-fire.mjs";
@@ -107,7 +108,11 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   // A queued hit's picks and dice are kept before the write and replayed on retry.
   const dice = progress ? stepDice(progress, "sidecar", roll) : null;
   // The vehicle as the step is worked out from, before its picks (stepBase), and its inputs: the sidecar, its armor type, attachment and items, its passenger aboard and their protection.
-  const inputs = vehicle => {const live = vehicle.system.sidecar, rider = live?.passengerId && occupants ? occupants(vehicle, state).find(p => p.id === live.passengerId) ?? null : null; return {armorType: vehicle.system.design.sidecarArmorType ?? "plastic", metalFinish: vehicle.system.design.sidecarMetalFinish ?? "plain", items: vehicle.items.contents.filter(i => i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0).map(i => [i.id, i.system.durability.value, Boolean(i.system.rocketPod), i.system.rockets ?? 0]), present: sidecarPresent(vehicle), attached: sidecarAttached(vehicle), passenger: live?.passengerId ?? null, aboard: Boolean(rider), gear: rider && protectionGear ? protectionGear(rider) : null};};
+  // The top shields the turret. A turret hit cannot spill into the body.
+  // Save the same candidate set in the recovery inputs and the damage roll.
+  const reachable=(vehicle,i)=>i.system.onSidecar&&i.system.location!=="cargo"&&i.system.durability?.value>0&&
+    (!fittedTurret(vehicle.system)||(side==="top"?(!hit.turret||sidecarGun(i.system)):!sidecarGun(i.system)));
+  const inputs = vehicle => {const live = vehicle.system.sidecar, rider = live?.passengerId && occupants ? occupants(vehicle, state).find(p => p.id === live.passengerId) ?? null : null; return {armorType: vehicle.system.design.sidecarArmorType ?? "plastic", metalFinish: vehicle.system.design.sidecarMetalFinish ?? "plain", items: vehicle.items.contents.filter(i=>reachable(vehicle,i)).map(i => [i.id, i.system.durability.value, Boolean(i.system.rocketPod), i.system.rockets ?? 0]), present: sidecarPresent(vehicle), attached: sidecarAttached(vehicle), passenger: live?.passengerId ?? null, aboard: Boolean(rider), gear: rider && protectionGear ? protectionGear(rider) : null};};
   const base = progress ? stepBase(actor, inputs) : null;
   const pick = async length => length <= 1 ? 0 : dice ? (await dice(`1d${length}`)).total - 1 : randomIndex ? randomIndex(length) : 0;
   const sidecarArmor = structuredClone(actor.system.sidecarArmor ?? {});
@@ -133,7 +138,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   if (remaining > 0) {
     // Classic p. 26: equal random selection among exposed sidecar interior targets (items and occupied passenger).
     const pool = actor.items.contents
-      .filter(i => i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0)
+      .filter(i=>reachable(actor,i))
       .map(item => ({kind: "item", item}));
     const passenger = sc.passengerId && occupants ? occupants(actor, state).find(p => p.id === sc.passengerId) ?? null : null;
     if (passenger) pool.push({kind: "passenger", passenger});

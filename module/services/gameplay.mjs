@@ -18,6 +18,7 @@ import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
 import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS, areaLightShell, areaLightRecord } from "../rules/flares.mjs";
 import { flameSmoke, makesFlameSmoke } from "../rules/flame-smoke.mjs";
+import {SIDECAR_TURRET_SOURCE,sidecarAim,turretFrame,fittedTurret} from "../rules/sidecar-turrets.mjs";
 import {CORNERS,cornerDrop,cornerErrors,cornerStream,isCorner,rearCorner,weaponOnFace} from "../rules/corner-mounts.mjs";
 import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
@@ -2744,6 +2745,7 @@ async function buildVehicle(actor,state) {
     requireAllowedSource("A combustion engine",GAS_SOURCE,worldPublications());
     for(const mod of actor.system.design.engineMods??[])if(engineModSource(mod))requireAllowedSource(ENGINE_MOD_NAMES[mod],engineModSource(mod),worldPublications());
   }
+  if(!actor.system.initialized&&turretFrame(actor.system.design.sidecar))requireAllowedSource("A turret sidecar",SIDECAR_TURRET_SOURCE,worldPublications());
   if(!actor.system.initialized&&isRacingBody(actor.system.design.body))requireAllowedSource("A racing body",RACING_SOURCE,worldPublications());
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.slick))requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.snowTire))requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,worldPublications());
@@ -3774,6 +3776,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const crew=actor.system.crew.filter(member=>member.actorId!==person.id&&!(role==="driver"&&member.role==="driver")).map(member=>({...member.toObject?.()??member}));
     if(role==="sidecarPassenger") {
       if(!actor.system.design.sidecar)throw new Error("Attach a sidecar before assigning a sidecar passenger.");
+      if(fittedTurret(actor.system))throw new Error("A turret sidecar has no passenger seat.");
       await actor.update({"system.crew":crew,"system.sidecar.passengerId":person.id});
       return `${person.name} assigned as sidecarPassenger.`;
     }
@@ -4207,7 +4210,7 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   for(const weapon of linked) {
     const data=weapon.system;
     requireWeaponPower(actor,data);
-    requireWeaponMount(actor.items.contents,data);
+    requireWeaponMount(actor.items.contents,data,actor.system);
     spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:stamped?undefined:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
   }
   const energy=linked.reduce((sum,weapon)=>sum+weaponPower(weapon.system),0);
@@ -4827,7 +4830,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(!missile&&data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
-  if(!missile){requireWeaponPower(actor,data);requireWeaponMount(actor.items.contents,data);requireLegalCorner(actor,data);}
+  if(!missile){requireWeaponPower(actor,data);requireWeaponMount(actor.items.contents,data,actor.system);requireLegalCorner(actor,data);}
   const guidance=missile?null:guidedMissile(data);
   if(guidance&&automatic)throw new Error("A guided missile is fired by a crew member, not on automatic.");
   if(guidance===RADAR_GUIDED&&jammerOn(actor,state))throw new Error("A radar-guided missile cannot be fired while this vehicle's radar jammer is on.");
@@ -4926,7 +4929,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const height=ground||missile?0:shotHeightModifier(source,target,{range,mount:data.mount,items:actor.items.contents});
   const targetIsTrike=!ground&&!pedestrian&&isTrikeBody(target.actor.system.design.body);
   const targetIsCycle=!ground&&!pedestrian&&isCycleBody(target.actor.system.design.body);
-  const targetingSidecar=!ground&&!pedestrian&&payload.targetType==="sidecar";
+  const turretSidecar=targetIsCycle&&payload.targetType==="turret"?sidecarAim(target.actor.system,second,first,payload.turretPlace):null;
+  const targetingSidecar=Boolean(turretSidecar)||!ground&&!pedestrian&&payload.targetType==="sidecar";
   const targetingBedBox=!ground&&!pedestrian&&payload.targetType==="bedBox";
   if(targetingBedBox&&(!isTruckBody(target.actor.system.design.body)||target.actor.system.design.bed!=="open"||!target.actor.system.design.bedBox))throw new Error("The target has no armored box on an open bed.");
   // Turrets and searchlights are separate target parts, not an armor facing.
@@ -4941,7 +4945,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const stationTarget=payload.targetType==="station"?targetStation(target.actor,state):payload.targetType==="solarPanel"?targetPanel(target.actor,state):null;
   if(payload.targetType==="searchlight"&&(ground||pedestrian))throw new Error("Select a vehicle to target its searchlight.");
   const lightTarget=payload.targetType==="searchlight"?targetSearchlight(target.actor,{id:payload.searchlightId,index:payload.searchlight}):null;
-  if(targetingSidecar) {
+  if(targetingSidecar&&!turretSidecar) {
     if(!targetIsCycle||!target.actor.system.design.sidecar||!target.actor.system.sidecar?.attached)throw new Error("Target a cycle with an attached sidecar.");
     if(!sidecarVisible(target.actor.system.sidecar.side,targetBearing(second,first)))throw new Error("The sidecar cannot be targeted from the opposite side of the cycle.");
   }
@@ -4974,9 +4978,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // A pod on top is aimed at as a turret is (Compendium 1990 p. 83).
   // A shot that names one of a bus's turrets is at that turret or nothing; only an unnamed one falls to a top pod.
   const namedTurret=payload.targetType==="turret"&&!ground&&!pedestrian&&payload.turretPlace!==undefined?choice(payload.turretPlace,TURRET_MOUNTS,"turret"):undefined;
-  const topPod=payload.targetType==="turret"&&namedTurret===undefined&&!ground&&!pedestrian&&!exposedTurret(target.actor.items.contents)?workingPodOn(target.actor.items.contents,POD_TOP):null;
+  const topPod=!turretSidecar&&payload.targetType==="turret"&&namedTurret===undefined&&!ground&&!pedestrian&&!exposedTurret(target.actor.items.contents)?workingPodOn(target.actor.items.contents,POD_TOP):null;
   // Which of a bus's two turrets the shot is aimed at: the one named, or the first that can be seen.
-  const turretAimed=payload.targetType==="turret"&&!topPod&&!ground&&!pedestrian?aimedTurretPlace(target.actor.items.contents,namedTurret):null;
+  const turretAimed=payload.targetType==="turret"&&!topPod&&!ground&&!pedestrian?turretSidecar??aimedTurretPlace(target.actor.items.contents,namedTurret):null;
   if(payload.targetType==="turret"&&!topPod&&!turretAimed)throw new Error(namedTurret===BACK_TURRET?"The target has no exposed turret toward the back of its top.":"The target has no exposed installed turret.");
   const trikeTopAutoTurret=trikeTopShot&&exposedTurret(target.actor.items.contents);
   const previousTurn=`${state.id}:${state.turn-1}`;
@@ -4997,7 +5001,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const slopeFace=ground||pedestrian||targetingSidecar||targetingBedBox||cargoSideOpen(target.actor.items.contents,target.actor.system.design.body,slopeSide,state)?null:target.actor.system.armor?.[slopeSide];
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian||roofTarget||targetingBedBox?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
-  const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope+seaStateFireModifier(actor,state)});
+  const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":turretSidecar?"turret":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope+seaStateFireModifier(actor,state)});
+  if(turretSidecar)modifiers.location=-3;
   if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
   // Point-blank range gives a mine thrower no bonus (Compendium 1990 p. 77).
   if(thrownMine(data))modifiers.range=mineThrowRangeModifier(modifiers.range);
@@ -5849,7 +5854,7 @@ async function answerLaser(actor,location,hit,state) {
         throw new Error("the sensor, counter or response weapon is unavailable");
       const data=weapon.system;
       if(data.automatic)throw new Error("the automatic schedule controls this weapon");
-      requireWeaponMount(actor.items.contents,data);
+      requireWeaponMount(actor.items.contents,data,actor.system);
       if(areaLightShell(data))return aimShot(actor,{itemId:id,tokenUuid:token.uuid},state,game.user,{automatic:true},{source:token});
       if(!DROPPED_KINDS.includes(data.kind))return planAutomaticShot(actor,weapon,state,game.user,token);
       spendShot({ammunition:ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),durability:data.durability.value});

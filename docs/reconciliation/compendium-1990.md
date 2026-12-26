@@ -129,7 +129,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Corner mounts for dropped weapons | New: Classic has six facings only | Space per corner, both adjoining damage faces and placement by direction of travel | Yes for supported cars and buses, including streamers | 31–33, 54–55, 64, 79 |
 | Three cycles, two sidecars, five cycle plants, four trikes, reversed trikes | Same | – | Yes | 56–57 |
 | Cycle wheelguards, jettison joining, cycle blades | Same | – | Yes | 56–57 |
-| Sidecar turrets, two sizes | New | Turret with a half-circle arc on a sidecar | No | 56 |
+| Sidecar turrets, two sizes | New | One or two weapon spaces above a separate body space, outward arc and top protection | Yes, including universal versions | 56 |
 | Cycle wind shell | New | Extra shell DP, streamlining, limited rider arcs, jettison | No | 56–57 |
 
 ## Accessories

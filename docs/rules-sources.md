@@ -4765,7 +4765,7 @@ the installation rolls, which are the same as for the part on the body). The
 GM's weapon and accessory purchases take a "Mount on the sidecar" choice on a
 vehicle with a sidecar. The part is marked as sidecar-mounted, and the design
 check applied before any charge enforces the sidecar's rules as construction
-does: a weapon faces front, rear or the sidecar's outer side (no turret), the
+does: a weapon faces front, rear or the sidecar's outer side (or uses the turret on a turret frame), the
 sidecar's space and load limits hold, and parts that construction keeps off a
 sidecar (bumper spikes, body blades, brush blades) are refused. Wheelguards are
 bought only for the vehicle's built wheel positions, since no source rule fits
@@ -15210,6 +15210,29 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 
 Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/folding-stock.mjs`. Service:
 `module/services/folding-stock.mjs`. Tests: `tests/hollow-point-folding-stock.test.mjs`.
+
+## Sidecar turrets (Compendium, second edition, 1990, p. 56, issue #27)
+
+Checked the printed frame and accessory entries in the external library. Each turret is part of a
+distinct sidecar frame for a medium or heavy cycle. The frame key records the size and whether the
+mount has universal elevation. An installed weapon uses the existing sidecar flag and turret mount.
+No extra turret item or new equipment preset is needed.
+
+- One weapon space costs $1,500 for the frame, weighs 250 lb and allows 550 lb loaded. Two spaces
+  cost $2,500, weigh 450 lb and allow 800 lb. The frames use the light and heavy sidecar armor rates
+  respectively. The universal option adds $1,000 after the suspension factor.
+- Each frame has one more space in the body, with no passenger seat. We count magazines and fixed
+  equipment there, separately from weapons in the turret. Use the combined space count for pass-through.
+  The five faces other than the top must each carry armor. A paid frame includes one point of the
+  selected material on each of those faces. A designer can allocate armor before the first build.
+- The outward half-circle includes both end bearings. Universal elevation uses the existing high-target
+  rules without widening the traverse. A turret shot from the same half-circle has a location modifier of
+  -3 in addition to target size. This applies to vehicle, hand and tripod weapons. The sidecar roof stops
+  damage before the turret weapons. We keep aimed turret penetration out of the lower compartment and
+  keep the turret guns out of the pool reached through the other five faces.
+- New frames require the Compendium publication. Built frames retain their operation. Detaching the
+  sidecar removes its turret from the cycle's firing and targeting choices. Live verification is pending
+  on #186.
 
 ## Corner mounts (Compendium, second edition, 1990, pp. 31–33, 54–55, 64 and 79, issue #27)
 

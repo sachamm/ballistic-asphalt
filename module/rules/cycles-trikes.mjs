@@ -3,13 +3,15 @@ import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import {tripodAmmoLoad,tripodMembers} from "./personal-tripods.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {choice, finite, nonnegative} from "./validation.mjs";
-import {inArc} from "./geometry.mjs";
+import {TURRET_FRAMES,SIDECAR_PLATES,elevationCost,outwardArc} from "./sidecar-turrets.mjs";
+import {inArc,targetBearing} from "./geometry.mjs";
 import {grenadeLauncherFeeds, grenadeRoundsCost, grenadeRoundsWeight} from "./grenade-launcher.mjs";
 
 // Classic Car Wars (2014) pp. 26-27, 52-54: cycles, sidecars, and trikes.
 export const SIDECAR_FRAMES = {
   lightSidecar: {cost: 300, weight: 200, maxLoad: 400, spaces: 2, armorCost: 5, armorWeight: 5},
-  heavySidecar: {cost: 450, weight: 350, maxLoad: 750, spaces: 3, armorCost: 5, armorWeight: 6}
+  heavySidecar: {cost: 450, weight: 350, maxLoad: 750, spaces: 3, armorCost: 5, armorWeight: 6},
+  ...TURRET_FRAMES
 };
 
 export const SIDECAR_SUSPENSIONS = {
@@ -74,9 +76,14 @@ export function sidecarConstruction({
   const metalPoints = facings.reduce((sum, face) => sum + finite(metal[face] ?? 0, "Sidecar metal armor", {min: 0, integer: true}), 0);
 
   let weight = spec.weight + nonnegative(tireWeight, "Sidecar tire weight") + armorPoints * spec.armorWeight * weightFactor + metalPoints * spec.armorWeight * 5 + (passenger ? 150 : 0);
-  let cost = spec.cost * (1 + susp.costFactor) + nonnegative(tireCost, "Sidecar tire cost") + armorPoints * spec.armorCost * costFactor + metalPoints * spec.armorCost * metalFactors(metalFinish)[0];
+  let cost = elevationCost(spec) + spec.cost * (1 + susp.costFactor) + nonnegative(tireCost, "Sidecar tire cost") + armorPoints * spec.armorCost * costFactor + metalPoints * spec.armorCost * metalFactors(metalFinish)[0];
   // Classic p. 51: a passenger takes one space, and someone with weapon controls two. A sidecar's rider can fire the
   // weapons mounted on it, so the controls are counted when it has any.
+  let turretSpaces=0;
+  if(spec.capacity) {
+    if(passenger)errors.push("A turret sidecar has no passenger seat.");
+    if(SIDECAR_PLATES.some(face=>!(armor[face]||metal[face])))errors.push("Armor each sidecar facing except the top with at least one point.");
+  }
   const armed = items.some(item => item.type === "weapon" && (item.system ?? item).location !== "cargo");
   let usedSpaces = passenger ? (armed ? 2 : 1) : 0;
 
@@ -113,7 +120,12 @@ export function sidecarConstruction({
     const primaryAmmoCost = (launcher ? grenadeRoundsCost(primaryRounds, ammo) : primaryLoad.cost) + primarySelector.cost;
     weight += (nonnegative(data.weight ?? 0, "Sidecar item weight") + primaryAmmoWeight) * count;
     cost += (nonnegative(data.cost ?? 0, "Sidecar item cost") + primaryAmmoCost) * count;
-    usedSpaces += nonnegative(data.spaces ?? 0, "Sidecar item space") * count;
+    const space=nonnegative(data.spaces ?? 0, "Sidecar item space") * count;
+    if(spec.capacity&&item.type==="weapon"&&data.location!=="cargo"&&data.mount==="turret") {
+      turretSpaces+=space;
+      continue;
+    }
+    usedSpaces+=space;
     if (item.type === "weapon" && data.location !== "cargo") {
       if (!["front", "rear", side].includes(data.mount ?? "front")) {
         errors.push(`Sidecar weapons can only mount on front, rear, or ${side}.`);
@@ -121,6 +133,11 @@ export function sidecarConstruction({
     }
   }
 
+  if(spec.capacity) {
+    if(turretSpaces>spec.capacity)errors.push("Sidecar turret capacity exceeded.");
+    if(usedSpaces>1)errors.push("A turret sidecar has only one body space.");
+    usedSpaces+=turretSpaces;
+  }
   if (weight > spec.maxLoad) errors.push("Sidecar maximum load exceeded.");
   if (usedSpaces > spec.spaces) errors.push("Sidecar interior space exceeded.");
 
@@ -149,6 +166,7 @@ export function cycleSidecarLinkAllowed(weapons = []) {
 
 export function sidecarArc(source, target, mount, sidecarSide = "right") {
   choice(sidecarSide, ["left", "right"], "sidecar side");
+  if(mount==="turret")return outwardArc(sidecarSide,targetBearing(source,target));
   if (!["front", "rear", sidecarSide].includes(mount)) return false;
   return inArc(source, target, mount);
 }
