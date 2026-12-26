@@ -5408,11 +5408,13 @@ async function detonateMines(actor,payload,state,user) {
 }
 
 // One vehicle update (Foundry v14: one database write, all or none); damage and fields follow it.
-async function commitShots(actor,entries,state,{deployment=null,note="",timed=false}={}) {
+async function commitShots(actor,entries,state,{deployment=null,note="",scheduledAuto=false}={}) {
   const results=entries.map(({shot,rolled})=>resolveShot(actor,shot,rolled,state)),items=new Map();
   const merge=(id,patch)=>{const item=items.get(id)??{_id:id};for(const [path,value] of Object.entries(patch))setPatch(item,path,value);items.set(id,item);};
   for(const result of results) {
-    if(timed)Object.assign(result.patch,timerExpenditure(result.weapon.system,actor.system));
+    const data=result.weapon.system;
+    if(data.automatic&&data.timer?.device&&(result.cost||result.patch["system.ammunition"]))
+      Object.assign(result.patch,timerExpenditure(data,actor.system,scheduledAuto));
     merge(result.weapon.id,result.patch);
   }
   for(const {_id,...patch} of deployment?.updates??[])merge(_id,Object.fromEntries(Object.entries(patch).map(([path,value])=>[path,new foundry.data.operators.ForcedReplacement(value)])));
@@ -5635,7 +5637,7 @@ async function fireScheduled(actor,weapon,first,plan,state,{scheduledAuto=false}
   if(!again&&!encounterHolds(state))throw new Error(`${actor.name}, ${weapon.name}: automatic fire stopped; the encounter moved on; nothing was spent`);
   if(!again)try{assertSupportedRecord(actor);again=supportedTarget(plan());}catch(error){again=fail(error);}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
-  return commitShots(actor,[{shot,rolled}],state,{timed:scheduledAuto&&Boolean(weapon.system.timer?.device)});
+  return commitShots(actor,[{shot,rolled}],state,{scheduledAuto});
 }
 // The end of a phase for automatic targeting (Compendium 1990 p. 87). Each connected weapon's sensor looks at the
 // counters inside its critical range and arc. One that was not there when it last looked has come in, and the weapon

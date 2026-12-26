@@ -36,10 +36,11 @@ export function timerText({at,remaining}) {
 
 // The same vehicle write that spends the shot advances the timer. A miss and
 // a shot down an empty line both spend ammunition. A skipped slot never gets here.
-export function timerExpenditure(data,vehicle) {
+export function timerExpenditure(data,vehicle,scheduledAuto) {
   const {remaining}=data.timer;
   const empty=data.kind==="laser"?vehicle.power.value<2*shotPower(data)
     :magazineFeeds(data).reduce((sum,feed)=>sum+feed.ammunition.value,0)<=1;
-  if(empty||remaining===1||data.rocketPod)return {"system.automatic":false,"system.timer":idleTimer()};
-  return remaining?{"system.timer.remaining":remaining-1}:{};
+  // Other triggers can empty the weapon without using a programmed shot.
+  if(empty||data.rocketPod||(scheduledAuto&&remaining===1))return {"system.automatic":false,"system.timer":idleTimer()};
+  return scheduledAuto&&remaining?{"system.timer.remaining":remaining-1}:{};
 }

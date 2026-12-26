@@ -42,7 +42,8 @@ and computer gunner orders keep their own triggers and share the weapon's firing
 from the timed schedule count toward its program. A spent shot counts even on a miss or an empty
 line. A skipped phase or a shot refused on recheck costs nothing. A disabled switch suspends the
 schedule. A counted run ends on the specified shot or when empty, whichever happens first. An
-open-ended run uses all programmed feeds. For a laser, the last shot is the one leaving too little
+open-ended run uses all programmed feeds. Another trigger spending the last round also frees the
+switch. A disposable rocket pod empties in one shot. For a laser, the last shot is the one leaving too little
 power for another. See `tests/weapon-timer.test.mjs`.
 
 ## Fake weapon

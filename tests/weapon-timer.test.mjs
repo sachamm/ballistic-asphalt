@@ -8,7 +8,7 @@ import {resetGameplay,driver,vehicle,token,command,saved,scene,phases} from "./s
 
 beforeEach(resetGameplay);
 const now={mode:"absolute",turn:1,phase:1,shots:2};
-async function setup(preset="gun",{target=false,speed=0}={}) {
+async function setup(preset="gun",{target=false,speed=0,sensor=false}={}) {
   const pilot=driver("Pilot"),car=vehicle("Car",pilot);
   game.actors.push(pilot,car);
   token(car,0,400,0);canvas.scene=scene;
@@ -20,6 +20,11 @@ async function setup(preset="gun",{target=false,speed=0}={}) {
   game.settings.get=(scope,key)=>key==="publication-compendium-2e-1990"||get(scope,key);
   await command("preset",car,{preset});const weapon=car.items.at(-1);
   await command("preset",car,{preset:"weaponTimer"});const device=car.items.at(-1);
+  if(sensor) {
+    await command("preset",car,{preset:"atadLaser"});
+    await command("connectAtad",car,{itemId:weapon.id,connected:true,range:3});
+  }
+  if(preset==="laser")await command("build",car);
   car.system.speed=speed;
   await command("start");
   const toggle=(timer,extra={})=>command("automatic",car,{person:pilot.id,itemId:weapon.id,timer,...extra});
@@ -112,8 +117,8 @@ test("starting another encounter disarms outstanding timers",async()=>{
 
 test("until empty for a beam ends when another shot would cost more power than remains",()=>{
   const data={kind:"laser",energyCost:3,timer:{remaining:0}};
-  assert.deepEqual(timerExpenditure(data,{power:{value:6}}),{});
-  assert.equal(timerExpenditure(data,{power:{value:5}})["system.automatic"],false);
+  assert.deepEqual(timerExpenditure(data,{power:{value:6}},true),{});
+  assert.equal(timerExpenditure(data,{power:{value:5}},true)["system.automatic"],false);
 });
 
 test("the sheet sends only the selected clock and limit, keeping ordinary automatic fire separate",async()=>{
@@ -127,4 +132,32 @@ test("the sheet sends only the selected clock and limit, keeping ordinary automa
   assert.deepEqual(click("true").payload,{...ordinary,timer:{mode:"delay",delay:5,shots:"empty"}});
   values.timerMode="absolute";values.timerLimit="count";
   assert.deepEqual(click("true").payload.timer,{mode:"absolute",turn:4,phase:3,shots:2});
+});
+
+test("a sensor shares the turn limit, leaves the count alone and frees the timer on empty",async()=>{
+  const {weapon,toggle,car,device}=await setup("gun",{target:true,sensor:true});
+  weapon.system.ammunition.value=2;
+  const target=scene.tokens.find(t=>t.actor!==car);
+  await toggle(now);target.y=150;
+  assert.match(await phases(1),/Automatic targeting/);
+  assert.equal(weapon.system.timer.remaining,2);assert.equal(weapon.system.ammunition.value,1);
+  target.y=0;await phases(4);
+  assert.equal(weapon.system.ammunition.value,1);
+  target.y=150;assert.match(await phases(1),/Automatic targeting/);
+  assert.equal(weapon.system.ammunition.value,0);assert.equal(weapon.system.automatic,false);
+  assert.equal(freeTimer(car.items.contents),device);
+});
+
+test("a timed beam spends only available power and stops on its last possible shot",async()=>{
+  const {weapon,car,toggle}=await setup("laser");
+  car.system.power.value=3;
+  await toggle({...now,shots:"empty"});
+  await phases(5);
+  assert.equal(car.system.power.value,1);assert.equal(weapon.system.automatic,false);
+});
+
+test("a disposable pod spends all its rockets on a single timed shot",async()=>{
+  const {weapon,toggle}=await setup("rocketPod");
+  await toggle(now);await phases(5);
+  assert.equal(weapon.system.rockets,0);assert.equal(weapon.system.automatic,false);
 });
