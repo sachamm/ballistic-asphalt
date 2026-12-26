@@ -22,6 +22,9 @@ export function droppedFieldSize(data) {
 // smoke dispenser loaded with tear gas (Classic p. 33).
 export const droppedFieldKind=data=>data.kind==="smoke"&&data.gasLoad===true?"irritant":data.kind;
 export const AERO_KINDS=["spoiler","airdam"];
+export const CYCLE_AERO_REFUSAL="Cycles cannot carry aerodynamic stabilizers.";
+// How many of each stabilizer are installed (not cargo).
+export const aeroCounts=items=>Object.fromEntries(AERO_KINDS.map(kind=>[kind,items.map(item=>item.system??item).filter(data=>data.kind===kind&&data.location!=="cargo").reduce((total,data)=>total+(data.quantity??1),0)]));
 // Real and decoy ram faces both follow the front armor (Classic pp. 57-58).
 export const RAM_FACE_KINDS=["ramplate","decoyRamplate"];
 // Classic p. 58: a fake ramplate cannot be told from the real thing without a
@@ -99,7 +102,8 @@ export function aidPosition(items,data) {
   return chosen&&chosen.system.onSidecar&&!saved.startsWith("sidecar ")?`sidecar ${saved}`:saved;
 }
 
-export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false}) {
+// `shared`: only what the weapon passes on to a linked volley, which leaves out the neural interface.
+export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false,shared=false}) {
   if(automatic||DROPPED_KINDS.includes(weapon?.system?.kind))return 0;
   const aids=items.filter(item=>AIMING_KINDS.includes(item.system.kind)&&item.system.location!=="cargo");
   // Retain explicitly saved pre-assignment overrides on older vehicles until
@@ -112,9 +116,16 @@ export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false
     const data=item.system;
     if(data.durability.value<=0||data.aimingPosition!==position||(data.requiresPlant&&!powered))return false;
     if(data.kind==="singleComputer"&&(data.assignedCrew!==personId||data.aimingWeaponType!==weaponType(weapon.system)||aidPosition(items,data)!==weaponPosition(weapon.system)))return false;
-    if(data.kind==="neuralAim"&&(data.assignedCrew!==personId||data.assignedWeapon!==itemId(weapon)))return false;
+    if(data.kind==="neuralAim"&&(shared||data.assignedCrew!==personId||data.assignedWeapon!==itemId(weapon)))return false;
     return true;
   }).map(item=>item.system.capacity));
+}
+
+// Each aimed weapon's bonus in a linked volley. Classic p. 33: aimed weapons share the best targeting computer among
+// them. The neural interface's bonus is its own weapon's alone (Sacha, 2026-12-25). Bonuses never stack.
+export function volleyAimingBonuses({weapons,aimed,...rest}) {
+  const best=aimed.length>1?Math.max(0,...aimed.map(weapon=>aimingBonus({...rest,weapon,shared:true}))):0;
+  return new Map(weapons.map(weapon=>[itemId(weapon),Math.max(best,aimingBonus({...rest,weapon}))]));
 }
 
 export function planAimingAssignment(items,crew,{itemId:aidId,person,weaponId}={}) {

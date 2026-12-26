@@ -15,7 +15,7 @@ Details and rule readings are in [rules-sources.md](rules-sources.md).
 | Spike gun | Done | |
 | Rockets, launchers and the six-rocket pod | Done | Pod shots breaching buildings: #18 |
 | Lasers and infrared lasers | Done | |
-| Flamethrower | Attack, range and fire done | Its smoke cloud (question 1) |
+| Flamethrower | Done, smoke cloud included | |
 | Paint spray and smokescreen, tear gas load included (p. 33) | Done | |
 | Oil jet and flaming oil jet | Done | |
 | Minedroppers, remote mines (p. 32), spikedropper | Done | |
@@ -55,23 +55,23 @@ Details and rule readings are in [rules-sources.md](rules-sources.md).
 
 ## Questions for Sacha
 
-Nothing here is implemented on a guess. Questions 1–3 need a ruling before the
-missing effect can be built. The rest are readings the game already follows.
+Sacha answered questions 1–3 on December 25, 2026: "all recommended". Questions
+4–8 are readings the game already follows; Sacha has not confirmed them.
 
 1. **Flamethrower smoke (pp. 32, 56).** Each shot leaves a 1 by 1/2 inch smoke
    cloud along the line of fire. The book does not say where on that line.
    Options: (a) it starts at the edge of the firing car and runs 1 inch toward the
    target; (b) it sits where a dropped weapon on that mount would leave it, turned
-   to the line of fire; (c) it ends at the target. *Recommended: (a).* Until then
-   no cloud is placed.
+   to the line of fire; (c) it ends at the target. **Ruled: (a).** Built.
 2. **A weapon that has fired (p. 55).** The exact weapon is unknown until it
    fires. How long does it stay known? Options: (a) for the rest of the
    encounter; (b) for good; (c) keep it hidden on the sheet and let the table
-   remember. *Recommended: (a).*
+   remember. **Ruled: (a).** Not built yet.
 3. **Bumper spikes against a pedestrian (p. 57).** This needs collisions between
    vehicles and pedestrians first (p. 45), which #15 and #22 do not have yet. Is
    "double damage" (a) the spike die alone, doubled after the vehicle's damage
-   modifier, or (b) all the collision damage, doubled? *Recommended: (a).*
+   modifier, or (b) all the collision damage, doubled? **Ruled: (a).** Not built:
+   it waits for those collisions.
 4. **Steep shots (pp. 37, 58).** Confirm: a target exactly as far away as it is
    high is out of reach; height counts from the firer, not the street; a tripod
    weapon keeps the limit; a searchlight does not have it.

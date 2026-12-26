@@ -75,7 +75,8 @@ export function phaseObligationLines(obligations,{gm=false,phaseEndWaiting=false
   if(obligations.sweeps)blocks.push(obligations.sweeps===1?"an area-sweep casualty selection":`${obligations.sweeps} area-sweep casualty selections`);
   if(obligations.attacks)lines.push(`${count(obligations.attacks,"hit is","hits are")} queued and will be applied when the phase ends.`);
   if(obligations.grenades)lines.push(`${count(obligations.grenades,"grenade is","grenades are")} in flight or on a timer.`);
-  for(const text of obligations.unresolved)lines.push(`Unresolved, waiting for the GM to reconcile: ${text}`);
+  // Notes for the GM can name records and results; players are not shown them.
+  if(gm)for(const text of obligations.unresolved)lines.push(`Unresolved, waiting for the GM to reconcile: ${text}`);
   if(!phaseEndWaiting)lines.push(blocks.length
     ?`The phase cannot end until this is resolved: ${blocks.join("; ")}.`
     :gm?"Nothing listed here blocks the phase. Use Resolve damage & next phase when the table is ready.":"Nothing listed here blocks the phase. The GM resolves damage and advances it.");

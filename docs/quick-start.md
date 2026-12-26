@@ -115,7 +115,8 @@ Install an aiming processor or neural interface, then use **Assign aiming aid**
 on its equipment row between encounters. Choose the crew member and, for a
 type-limited processor or neural interface, the weapon. Station processors follow
 that crew position; type-limited aids also require the chosen person, weapon type
-and mount. Neural interfaces aid the particular selected weapon. Bonuses do not
+and mount. Neural interfaces aid the particular selected weapon. Other weapons
+fired with it through a link do not get that bonus. Bonuses do not
 stack and automatic fire receives none. Plant loss destroys dependent processors
 and suppressants; repairing the plant does not replace them.
 
@@ -262,6 +263,9 @@ with Foundry Regions. Draw a Region of any Foundry shape, or several shapes, as
 long as together they make one area with no holes (and no behaviors). A Region
 restricted by walls must be one plain rectangle or polygon. Then open the Region's configuration
 sheet and choose **Ballistic Asphalt terrain** from its header menu (GMs only).
+Drawing or moving a Region on the map may need a mouse or another pointer: that
+is Foundry's own tool, and this system adds no keyboard way to place one. The
+helper below can tag a Region that is already there without using the map.
 Pick the kind, fill in the values it asks for and select **Save terrain**;
 **Remove terrain tag** clears it. The form explains, as you type, why a tag
 would be refused, using the same checks movement applies, and it warns when a
