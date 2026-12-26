@@ -103,6 +103,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         driverSide: new StringField({initial: "", blank: true, choices: ["", "left", "right"]}),
         budget: number({min: 0}),
         steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), snowTire: flag(), reversed: flag(), streamlined: flag(), sloped: flag(), lightFrame: flag(), platinumCatalysts: flag(), superconductors: flag(), extraCells: flag(), highOutputCells: flag(),
+        // Which of a bus's two turrets is set higher (Compendium 1990 p. 64): the front one unless the builder says the back.
+        higherTurret: new StringField({initial: "turret", choices: ["turret", "turretBack"]}),
         sidecar: new StringField({initial: "", blank: true}),
         sidecarSide: new StringField({initial: "right", choices: ["left", "right"]}),
         sidecarSuspension: new StringField({initial: "light", choices: ["light", "improved", "heavy", "offroad"]}),

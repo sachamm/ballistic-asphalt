@@ -110,8 +110,9 @@
 
 - A bus can carry a second turret toward the back of its top, with its own
   weapons, damage and aimed shots. Turrets already saved are front turrets and
-  work as before. The limited firing arcs for the two turrets come next, and
-  buses are still not offered in the designer.
+  work as before. One turret is set higher, the front unless the design says
+  the back, and the lower one cannot fire into the bus's end arc beyond it.
+  Buses are still not offered in the designer.
 
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it
