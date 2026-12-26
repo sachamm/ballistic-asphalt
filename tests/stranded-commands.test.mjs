@@ -4,7 +4,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {interruptedHere,closeInterruptedCommands,interruptedNotice,INTERRUPTED_TEXT} from "../module/services/stranded-commands.mjs";
 import {withCommandLock,createCommandGate,finishedCommands} from "../module/services/command-lock.mjs";
-import {gm,owner,driver,resetGameplay} from "./support/gameplay-fixture.mjs";
+import {gm,owner,driver,resetGameplay,mergePath} from "./support/gameplay-fixture.mjs";
 import {registerGameplay} from "../module/services/gameplay.mjs";
 
 const ID="ballistic-asphalt";
@@ -13,7 +13,7 @@ const escape=text=>String(text).replaceAll("&","&amp;").replaceAll("<","&lt;").r
 function card(id,status,{resolver,action="fire",update}={}) {
   const flags={status,command:{version:1,action,actorUuid:"Actor.a",payload:{}},...(resolver?{resolver}:{})};
   const message={id,content:"<p class=\"ba-command\">fire: awaiting GM resolution</p>",flags,updates:[],getFlag:(scope,key)=>scope===ID?flags[key]:undefined,
-    update:update??(async changes=>{message.updates.push(changes);for(const [path,value] of Object.entries(changes)){if(path==="content")message.content=value;else flags[path.split(".").at(-1)]=value;}return message;})};
+    update:update??(async changes=>{message.updates.push(changes);for(const [path,value] of Object.entries(changes)){if(path==="content")message.content=value;else mergePath(flags,path.split(".").at(-1),value);}return message;})};
   return message;
 }
 const scan=(messages,options={})=>closeInterruptedCommands(messages,{me:"gm",finished:new Set(),escape,...options});

@@ -5,7 +5,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {registerGameplay} from "../module/services/gameplay.mjs";
 import {moveOnGround} from "../module/services/ground-move.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,hooks} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,hooks,mergePath} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 
@@ -105,7 +105,7 @@ test("the step's failure reaches the chat card without the write's own text",asy
   counter.update=async()=>{throw new Error("secret hook detail");};
   registerGameplay();
   const flags={status:"pending",command:{version:1,action:"movePedestrian",actorUuid:walker.uuid,payload:{dx:1,dy:0,phase:`${saved.id}:${saved.turn}:${saved.phase}`}}};
-  const message={id:"step",author:owner,content:"",getFlag:(scope,key)=>flags[key],setFlag:async(scope,key,value)=>{flags[key]=value;},update:async change=>{message.content=change.content??message.content;flags.status=change["flags.ballistic-asphalt.status"]??flags.status;return message;}};
+  const message={id:"step",author:owner,content:"",getFlag:(scope,key)=>flags[key],setFlag:async(scope,key,value)=>{mergePath(flags,key,value);},update:async change=>{message.content=change.content??message.content;flags.status=change["flags.ballistic-asphalt.status"]??flags.status;return message;}};
   hooks.createChatMessage(message,{},owner.id);
   for(let i=0;i<20&&!["failed","complete"].includes(flags.status);i++)await new Promise(resolve=>setImmediate(resolve));
   assert.equal(flags.status,"failed");

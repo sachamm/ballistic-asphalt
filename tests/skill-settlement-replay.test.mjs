@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {prepareSkillSettlementProbe as prepare} from "../experiments/architecture/skill-settlement-replay.mjs";
 import {replayEffects,canonical} from "../experiments/architecture/effect-replay.mjs";
 import {foundryReceiptStore} from "../experiments/architecture/foundry-receipt-store.mjs";
+import {mergePath} from "./support/gameplay-fixture.mjs";
 import {memoryStore} from "./support/architecture-capture.mjs";
 import {ACQUISITION_SETTLEMENT_POLICY as acquisition} from "./fixtures/skill-advancement-policy.mjs";
 import {SKILL_RECEIPT_ORACLE as oracle} from "./fixtures/skill-settlement-receipt.mjs";
@@ -41,7 +42,7 @@ test("the target is bound into serialized state and cannot be substituted by ide
 });
 
 function document(notes) {
-  return {data:{system:{notes}},flags:{},calls:[],toObject(){return structuredClone(this.data);},getFlag(scope,key){return this.flags[key];},async update(patch){this.calls.push(structuredClone(patch));for(const [key,value]of Object.entries(patch)){if(key===oracle.path)this.data.system.notes=value;else this.flags[key.split(".").at(-1)]=structuredClone(value);}return this;}};
+  return {data:{system:{notes}},flags:{},calls:[],toObject(){return structuredClone(this.data);},getFlag(scope,key){return this.flags[key];},async update(patch){this.calls.push(structuredClone(patch));for(const [key,value]of Object.entries(patch)){if(key===oracle.path)this.data.system.notes=value;else mergePath(this.flags,key.split(".").at(-1),value);}return this;}};
 }
 test("adapter sends the full synthetic state and receipt together, preserving literal JSON",async()=>{
   const {replay,pathsByTarget}=prepare(input()),actor=document(oracle.before),journal=document(""),store=foundryReceiptStore({journalDocument:journal,resolve:async target=>target===oracle.targetUuid?actor:undefined,pathsByTarget});
