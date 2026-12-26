@@ -6424,14 +6424,27 @@ in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
   is broken and must be replaced, so it can't be set up again or jury-rigged;
   links whose weapons are all on one side stay whole), disables detached
   sidecar vehicular weapons and refreshes cycle HC and speed ratings.
+- **Loose sidecar (Classic 2014 pp. 7-8, 15-18, 22-23, 53, #577).** The half-inch square starts flush with
+  the chosen side. It keeps the departure heading, even in reverse. Release comes after movement, so it first
+  travels at the end of the following phase. Count its footprint as an ordinary road obstacle for a vehicle
+  entering it at that level and elevation. The counter stays there at rest until the encounter ends. A saved
+  release lacking coordinates resumes beside the cycle when it has one counter on the encounter scene.
+  A missing scene pauses that sidecar. Deleting its cycle actor retires the counter and reports the loss.
+  At turn end roll two dice on the first crash table at the incoming speed, without driver or difficulty shifts.
+  Apply the usual five mph coast loss, or the normal twenty for a continuing spin or roll. Resolve the crash
+  on the next scheduled travel, including skid slowdown, follow-up skid, spin, rolling damage or vault landing.
+  A worse continuing crash takes precedence over a lesser new roll. Keep the passenger aboard, using the
+  sidecar's position, arcs, speed and crash limits for hand fire. Its weapons stay disabled.
+  These readings follow the 2026-12-25 direction to automate edge cases. A failed marker move applies no damage.
+  If a crash stops during writes to separate documents, a retry reports the interruption and skips that crash
+  so damage cannot be applied twice. The GM checks for outstanding effects in that case.
   `cycleBladePass` resolves adjacent pedestrian passes at 20+ mph (1–3 on 1d6
   hits for `Math.floor(speed / 20)` damage and a D2 hazard), and cycle rolls
   destroy installed `cycleBlades`.
 - **Verification limits:** `tests/cycles-trikes-gameplay.test.mjs` covers pure
   rules, construction, schema fields and saved encounter workflows; sheet UI,
-  live Foundry verification, dedicated sidecar tire targeting, automated
-  detached-sidecar Crash Table 1 resolution, sidecar passenger ejection on
-  jettison, and cycle-blade ram/path-wide adjacency remain separate follow-up
+  live Foundry verification, dedicated sidecar tire targeting,
+  and cycle-blade ram/path-wide adjacency remain separate follow-up
   items.
 
 ## Pedestrian stairs movement

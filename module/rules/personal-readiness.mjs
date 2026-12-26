@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {looseSeat} from "./loose-sidecar.mjs";
 // Read-side explanations for a character's personal combat commands. These run
 // the same checks as the personal fire, reload and skill-check services, in
 // the same order, for everything that depends only on the character, its
@@ -60,9 +61,11 @@ export function personalFireBlocker({person,weapon,items=[],state,actors=[]}) {
     if(!state.participants.includes(person.uuid))return blocker("Include this pedestrian in the encounter first.","Ask the GM to add this character to the encounter.");
     if(["sprint","crawl"].includes(ped.pace))return blocker("Sprinting or crawling characters cannot fire.","Choose a pace other than sprinting or crawling.");
   } else {
-    const vehicles=personalFiringVehicles(person,state,actors);
+    const seat=looseSeat(person,state);
+    const vehicles=seat?actors.filter(actor=>actor.uuid===seat.cycleUuid):personalFiringVehicles(person,state,actors);
     if(vehicles.length!==1)return blocker("Record this character's occupied vehicle before firing a hand weapon from it.",seatRemedy);
-    if(vehicles[0].system.destroyed)return blocker("Resolve escape from the destroyed vehicle first.");
+    if(seat?.crash?.firePenalty===null)return blocker("The vehicle's current movement prevents aimed fire.");
+    if(!seat&&vehicles[0].system.destroyed)return blocker("Resolve escape from the destroyed vehicle first.");
   }
   const data=weapon.system;
   if(data.kind==="tripodWeapon")return blocker("Use the tripod firing action for tripod-mounted weapons.");
