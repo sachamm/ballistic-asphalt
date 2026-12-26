@@ -136,6 +136,7 @@ import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
+import {driverInjuryHazards} from "./driver-injury.mjs";
 import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
 import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {cycleBalance,cycleDown,fallenRecord,markFallenRefusal,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
@@ -2755,7 +2756,9 @@ async function advancePhase(user,payload) {
       if(made){state=encounter();if(!state.active||payload.phase!==phaseKey(state))throw new Error("The phase has changed; refresh before advancing.");}
     }
     let settled=false;
-    while(state.pending.length){await resolveQueueHead(state,summaries);settled=true;}
+    // Each hit that injures a driver is a hazard of its own; one left by an interrupted attempt comes first.
+    summaries.push(...await injuredDrivers(state,true));
+    while(state.pending.length){await resolveQueueHead(state,summaries);settled=true;summaries.push(...await injuredDrivers(state,true));}
     if(settled)await clearHitRecords().catch(()=>{});
   };
   await settleQueue();
@@ -2973,11 +2976,21 @@ export async function execute(command,user) {
   const rolled=mechanicRolls;
   const result=await resolveCommand(command,user);
   const garage=typeof result==="string"&&mechanicRolls>rolled?garageToolsNote(command,user):null;
+  const injured=await injuryHazards();
   const fallen=await climberFalls();
   const dropped=OBSTACLE_ACTIONS.includes(command.action)?"":await helplessDrops(command.action);
-  if(typeof result==="string")return [result,garage,fallen,dropped].filter(Boolean).join(" ");
-  for(const report of [fallen,dropped])if(report)gmNotice(report);
+  if(typeof result==="string")return [result,garage,injured,fallen,dropped].filter(Boolean).join(" ");
+  for(const report of [injured,fallen,dropped])if(report)gmNotice(report);
   return result;
+}
+// The D2 hazard of an injured driver (Classic pp. 15 and 30). `queued`: at a phase end, after the phase's shots.
+// A queued hit stopped part-way finds the vehicle as it left it: the hazard waits until that hit is settled or discarded.
+const injuredDrivers=async(state,queued=false)=>state.hitStarted&&state.pending?.length?[]:driverInjuryHazards(state,{sidecarAttached,control:(vehicle,difficulty,also)=>applyControl(vehicle,difficulty,2,state,undefined,{also,queued})});
+// Whatever a command did to a driver, the hazard follows before the next command. The command itself is done, so a
+// hazard that could not be saved is only reported, and rolled after the next command.
+async function injuryHazards() {
+  try{return (await injuredDrivers(encounter())).join(" ");}
+  catch(error){gmNotice(`A driver's injury hazard was not applied: ${failureText(error)}.`);return "A driver's injury hazard was not applied (the GM has the reason).";}
 }
 // Whatever a command did to a climber, one it left knocked out part of the way up falls before the next command.
 async function climberFalls() {

@@ -1585,8 +1585,8 @@ test("the airfoil step applies once on retry",async()=>{
 test("a retry after an injury saved and its control check failed skips the marked injury",async()=>{
   const {p,b}=await setup();queue(frontHit(b,21));
   const restore=fault(b,control);await stops(/socket lost/);restore();
-  assert.equal(p.system.health.value,2,"the injury applied");
-  await next();assert.equal(p.system.health.value,2,"not applied again");assert.equal(saved.pending.length,0);
+  assert.equal(p.system.health.value,2,"the injury applied");assert.equal(b.system.turnState.driverInjuries,undefined,"its own hazard waits for the hit");
+  await next();assert.equal(p.system.health.value,2,"not applied again");assert.equal(b.system.turnState.driverInjuries.length,1);assert.equal(saved.pending.length,0);
 });
 test("a last front shroud destroyed during its interception roll, then restored by the GM, lets the retry apply with the original die",async()=>{
   const {b}=car(),guard=await shroud(b,2);await command("start");queue({...tireHit(b),amount:1,controlAmount:0});

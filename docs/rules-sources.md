@@ -8470,6 +8470,33 @@ the driver comes round.
 
 Tests: `tests/lost-driver.test.mjs`.
 
+## A driver who is wounded or killed (Classic pp. 15 and 30, issue #586)
+
+A vehicle meets a D2 hazard when its driver is wounded or killed. The game rolls it by the usual control check, on
+Crash Table 2 if control is lost, whatever hurt the driver: fire, a collision, a burning vehicle, a hard landing or an
+injury the GM enters. Damage that body armor stops whole is no hazard (p. 30).
+
+*Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:*
+- It is a hazard of its own, besides the one for the damage the vehicle took. Each hit that takes DP from the driver is
+  one hazard, however many DP it takes.
+- "The driver" is whoever is at the controls, so a substitute counts and the driver they replaced doesn't. Someone
+  already unconscious isn't driving, so hurting them again is no hazard. A driver only stunned still counts.
+- Being knocked out is a wound too. The roll is then made without the driver's skill (p. 30).
+- A moving cycle without a sidecar whose driver is put out goes straight to Crash Table 1 (the section above). That
+  takes the place of this hazard; a driver who is only wounded still causes it.
+- It is a hazard like any other: the road adds to it, shock absorbers ease it, and one met before the phase's shots
+  counts against them. One from a phase's own fire comes after the shots and doesn't.
+
+**When.** Right after the hit that hurt the driver, or at the end of the command that did.
+
+**Retries.** The injury names the vehicle in the person's medical log, in the same write as the lost DP. The vehicle
+lists the injuries it has answered (`turnState.driverInjuries`) in the same write as the control roll. A roll that
+could not be saved is reported to the GM and made after the next command. While a queued hit is stopped part-way, the
+hazard waits until that hit is settled or discarded. Injuries saved before this rule existed name no vehicle and are
+not rolled for. DP the GM types over on the sheet is a correction, not an injury.
+
+Code: `module/services/driver-injury.mjs`. Tests: `tests/driver-injury.test.mjs`.
+
 ## Compendium gear with no game effect, December 25, 2026 (Issue #27, step 2)
 
 Source: Compendium, second edition (1990), pp. 47 and 88-92. Each number was read from the entry on its page. These
