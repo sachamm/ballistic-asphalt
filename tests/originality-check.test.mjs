@@ -48,5 +48,6 @@ test("shared runs are found at nine words, across a line-break hyphen and around
 test("a one-word coined name must match its capitals",()=>{
   const names=["Zephyrcat","Brass Otter"];
   assert.deepEqual(coinedNames("The Zephyrcat and the brass-otter plant.",names),names);
+  assert.deepEqual(coinedNames("The Zephyrcat's armor and the Brass Otter’s garage.",names),names);
   assert.deepEqual(coinedNames("A zephyrcat, Zephyrcats and a brass plant.",names),[]);
 });

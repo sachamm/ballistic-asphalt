@@ -2,6 +2,7 @@
 // Usage: check-github-text.mjs [YYYY-MM-DD]
 // Lists word runs that issues, pull requests and their comments share with the reference
 // books, optionally only for text changed since a date. It reads GitHub and changes nothing.
+// It does not cover the summary texts of pull request reviews.
 import {execFileSync} from "node:child_process";
 import {library,libraryList,referencePaths,sharedRuns} from "./text-runs.mjs";
 

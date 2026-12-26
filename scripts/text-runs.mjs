@@ -6,7 +6,7 @@ import {isAbsolute,relative,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 
 const root=fileURLToPath(new URL("../",import.meta.url));
-export const library=resolve(process.env.BA_REFERENCE_LIBRARY??"C:/Users/sacha/Projects/references/ballistic-asphalt");
+export const library=resolve(process.env.BA_REFERENCE_LIBRARY||"C:/Users/sacha/Projects/references/ballistic-asphalt");
 export const words=text=>text.toLowerCase().replace(/['’]/g,"").match(/[a-z]+|\d+/g)??[];
 /** Books break words across lines; join them so the break does not hide a match. */
 export const rejoined=text=>text.replace(/([A-Za-z])[-\u00ad\u2010\u2011]\s*\r?\n\s*([a-z])/g,"$1$2");
@@ -103,7 +103,7 @@ function lineFinder(text) {
 
 /** Coined names from the books. A name of one word must match its capitals, because many are ordinary words. */
 export function coinedNames(text,names) {
-  const spaced=` ${words(text).join(" ")} `;
+  const spaced=[text,text.replace(/['’]s\b/g,"")].map(version=>` ${words(version).join(" ")} `).join("");
   return names.filter(name=>{
     const parts=words(name);if(!parts.length)return false;
     if(!spaced.includes(` ${parts.join(" ")} `))return false;
