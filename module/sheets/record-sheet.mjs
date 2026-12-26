@@ -1650,7 +1650,7 @@ function recordSheet(Base) {
         quote();
       };
       select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);this.element.querySelector('[data-input="purchaseSidecar"]')?.addEventListener("change",quote,listenerOptions);purchaseCorner?.addEventListener("change",quote,listenerOptions);
-      bindEquipmentKeys({search,select,clear:()=>{this._rememberControls();filter();}},listenerOptions);
+      bindEquipmentKeys({search,select,clear:()=>{filter();this._rememberControls();}},listenerOptions);
       search.addEventListener("input",filter,listenerOptions);type.addEventListener("change",filter,listenerOptions);filter();
       this._bindPurchaseAvailability(listenerOptions);
       this._restoreRecordFocus();this._restoreRecordSelection();

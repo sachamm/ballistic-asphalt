@@ -10388,6 +10388,13 @@ more there, and a weapon over the limit that is taken off cannot go back on that
 built vehicle counts as already mounted. A compact
 television already on a vehicle keeps its saved values and is not lost with the engine; one added from now on is.
 
+**Ruled by Sacha, December 25, 2026.** All three confirm what the game already does.
+- A reversed heavy trike that was already over the limit keeps its weapons. It cannot add more on that side, or refit
+  one it takes off.
+- A sidecar's rider takes two spaces when a weapon is mounted on the sidecar.
+- The portable shop case, armored searchlight, sound system and tow bar can be salvaged and refitted, not repaired. The
+  repair list (Classic p. 41) names no job for them.
+
 ## Cargo rack for a pickup, December 25, 2026 (Issue #27)
 
 Source: Catalog from Hell (1992), p. 79. Hidden in a world until its GM allows the publication. Entered as the
