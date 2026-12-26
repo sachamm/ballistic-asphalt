@@ -135,7 +135,7 @@ export async function areaSweep(actor, payload, state, user, {
   const source = await tokenFor(actor, payload.tokenUuid, user);
   const sourceShape = tokenPose(source);
   const first = sourceShape.pose;
-  // Classic p. 25: the line starts at the middle of the side the weapon is mounted on, or of the counter for a turret.
+  // Classic p. 25: non-turret shots originate at the midpoint of their mounting facing; turret shots originate at counter center.
   const muzzle = firingPoint(sourceShape, data.mount, mountLayout(actor.system.design.body));
   const targetUuids = payload.targetUuids;
   if (!Array.isArray(targetUuids) || targetUuids.length < 2) {

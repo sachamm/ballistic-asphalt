@@ -135,9 +135,8 @@ test("a world that has not allowed the Compendium does not sell them",async()=>{
   await assert.rejects(command("preset",a,{preset:"mineProximityFuse"}),/./);
 });
 
-// Sacha, 2026-12-25: build changing a fused layer's arming time between fights. The page (p. 81): the time can be
-// adjusted between combats, an Easy job for a mechanic. The fixture's 2d6 always rolls 6, so a Mechanic+3 passes an
-// Easy job and a Mechanic+0 fails it.
+// Sacha, 2026-12-25: support changing a fused layer's arming delay between fights (Compendium 1990 p. 81: an Easy
+// Mechanic task between encounters). The fixture's 2d6 always rolls 6, so Mechanic +3 succeeds and Mechanic +0 fails.
 test("the arming time is the usual two phases unless the layer records another; it is at least one whole phase",()=>{
   assert.deepEqual(FUSE_ARMING_LIMITS,{min:1,max:99});
   assert.deepEqual([undefined,{},{fuseArming:0},{fuseArming:1},{fuseArming:7},{fuseArming:99},{fuseArming:100},{fuseArming:2.5},{fuseArming:-1}].map(fuseArmingPhases),[2,2,2,1,7,99,2,2,2]);
