@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {scene,saved,driver,vehicle,token,command,resetGameplay} from "./support/gameplay-fixture.mjs";
+import {documents,scene,saved,driver,vehicle,token,command,resetGameplay} from "./support/gameplay-fixture.mjs";
 import {encounter} from "../module/services/gameplay.mjs";
 import {sidecarTurn,sidecarTravel,releasePose} from "../module/rules/loose-sidecar.mjs";
 import {CYCLE_ACCESSORIES} from "../module/data/equipment.mjs";
@@ -135,4 +135,64 @@ test("a refused move and a lost effect confirmation never replay rolling damage"
   game.settings.set=set;
   assert.match(await command("next"),/not repeated/);
   assert.equal(cycle.system.sidecarArmor.right.value,7);
+});
+
+test("ordinary travel skips an unchanged actor write and reads back a changed one",async()=>{
+  const {cycle}=await rig();
+  await command("start");await command("jettisonSidecar",cycle);
+  await command("next");
+  const entry=saved.detachedSidecars[0],before=entry.pose.y;
+  entry.speed=cycle.system.sidecar.detachedSpeed=50;
+  cycle.system.sidecar.tire=entry.tire;
+  const write=cycle.update.bind(cycle);
+  let writes=0;
+  cycle.update=async patch=>{
+    if("system.sidecar.detachedSpeed" in patch){
+      writes++;
+      await write(patch);
+      return undefined;
+    }
+    return write(patch);
+  };
+  await command("next");
+  assert.equal(loose().pose.y,before-1);
+  assert.equal(writes,0);
+  cycle.system.sidecar.tire=0;
+  await command("next");
+  assert.equal(writes,1);
+  assert.equal(cycle.system.sidecar.tire,loose().tire);
+});
+
+test("unavailable scene skips a counter and a missing cycle clears it without blocking the phase",async()=>{
+  const {cycle}=await rig();
+  await command("start");await command("jettisonSidecar",cycle);
+  saved.detachedSidecars[0].scene="elsewhere";
+  assert.match(await command("next"),/scene is unavailable/);
+  assert.equal(encounter().phase,2);
+  saved.detachedSidecars[0].scene=scene.id;
+  saved.detachedSidecars[0].cycleUuid="Actor.removed";
+  assert.match(await command("next"),/cycle is missing/);
+  assert.equal(encounter().phase,3);
+  assert.equal(loose(),undefined);
+  assert.equal(scene.drawings.length,0);
+});
+
+test("a legacy speed record resumes beside the cycle when its token returns",async()=>{
+  const {cycle,counter}=await rig();
+  await command("start");await command("jettisonSidecar",cycle);
+  await scene.deleteEmbeddedDocuments("Drawing",[loose().marker]);
+  saved.detachedSidecars=[{id:"old",cycleUuid:cycle.uuid,side:"right",speed:20,turn:1}];
+  documents.delete(counter.uuid);
+  assert.match(await command("next"),/resume its loose sidecar/);
+  documents.set(counter.uuid,counter);
+  await command("next");
+  assert.equal(scene.drawings.get(loose().marker).x,counter.x+50);
+});
+
+test("the releasing cycle can drive straight alongside the loose square",async()=>{
+  const {cycle}=await rig();
+  await command("start");await command("jettisonSidecar",cycle);
+  await command("next");
+  cycle.system.speed=50;
+  assert.doesNotMatch(await command("move",cycle,{kind:"straight",distance:1}),/Loose sidecar/);
 });

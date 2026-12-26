@@ -3,7 +3,7 @@ import {SIDECAR_SIZE,releasePose,sidecarTravel,sidecarTurn} from "../rules/loose
 import {fieldLevelData} from "../rules/field-levels.mjs";
 import {fireInsulated,fireproofCase} from "../rules/fire-insulation.mjs";
 import {damageModifier} from "../rules/collision.mjs";
-import {encounterScene} from "./encounter-scene.mjs";
+import {encounterScene,encounterCounters} from "./encounter-scene.mjs";
 
 const ID="ballistic-asphalt";
 function placement(entry,scene) {
@@ -12,6 +12,7 @@ function placement(entry,scene) {
   return {x:Math.round(x*scale-size/2),y:Math.round(y*scale-size/2),rotation};
 }
 export async function placeSidecar(entry,token,geometry,state) {
+  if(token.parent?.id!==encounterScene(state)?.id)throw new Error("Release the sidecar on the encounter scene.");
   const scene=token.parent,source=token.toObject(true);
   Object.assign(entry,{scene:scene.id,level:source.level??null,elevation:source.elevation??0,
     released:state.turn+":"+state.phase,pose:releasePose(geometry,entry.side)});
@@ -60,18 +61,32 @@ async function applyEffect(effect,cycle,entry,state,{roll,injure,damage},reports
 
 export async function advanceSidecars(state,deps) {
   const reports=[],scene=encounterScene(state);
-  for(const [index,entry] of (state.detachedSidecars??[]).entries()) {
+  const detached=state.detachedSidecars??[];
+  for(let index=0;index<detached.length;index++) {
+    const entry=detached[index];
+    if(!scene||entry.pose&&entry.scene!==scene.id) {
+      reports.push("Loose sidecar skipped because its scene is unavailable");
+      continue;
+    }
     const cycle=await fromUuid(entry.cycleUuid);
-    if(!cycle)throw new Error("The cycle for a released sidecar is missing.");
+    if(!cycle||cycle.system.sidecar?.attached) {
+      await removeSidecars({...state,detachedSidecars:[entry]});
+      detached.splice(index--,1);
+      await deps.saveEncounter(state);
+      reports.push("Removed a loose sidecar record because its cycle is missing or still attached");
+      continue;
+    }
     if(!entry.pose) {
       // Old encounters saved only speed. Start beside the cycle at its first available position.
-      const token=deps.counter(cycle);
-      if(!token)throw new Error("Place the cycle's counter to resume its loose sidecar.");
+      const tokens=encounterCounters(cycle,state),token=tokens.length===1?tokens[0]:null;
+      if(!token||token.parent?.id!==scene.id) {
+        reports.push("Place the cycle on the encounter scene to resume its loose sidecar");
+        continue;
+      }
       const geometry=deps.tokenPose(token);
       Object.assign(entry,{heading:geometry.pose.rotation,weight:deps.designFor(cycle).sidecar.weight,tire:deps.designFor(cycle).tireDP});
       await placeSidecar(entry,token,geometry,state);
     }
-    if(!scene||entry.scene!==scene.id)throw new Error("The loose sidecar's encounter scene is unavailable.");
     if(scene.drawings.get(entry.marker)?.getFlag(ID,"sidecar")!==entry.id)await createCounter(entry,scene);
     const marker=scene.drawings.get(entry.marker);
     const stamp=state.turn+":"+state.phase;
@@ -114,9 +129,10 @@ export async function advanceSidecars(state,deps) {
       if(passenger)reports.push(await deps.injure(passenger,1,state,{vehicleFire:true,cause:"sidecar fire"}));
       reports.push("The loose sidecar burns");
     }
-    if(travel.distance||entry.speed!==next.speed||travel.effects.length||next.tire!==entry.tire) {
-      const saved=await cycle.update({"system.sidecar.detachedSpeed":next.speed,"system.sidecar.tire":next.tire});
-      if(!saved||cycle.system.sidecar.detachedSpeed!==next.speed||cycle.system.sidecar.tire!==next.tire)
+    const recorded=()=>cycle.system.sidecar.detachedSpeed===next.speed&&cycle.system.sidecar.tire===next.tire;
+    if(!recorded()) {
+      await cycle.update({"system.sidecar.detachedSpeed":next.speed,"system.sidecar.tire":next.tire});
+      if(!recorded())
         throw new Error("The loose sidecar's speed or tire was not saved. Check the cycle before continuing.");
     }
     delete next.resolving;

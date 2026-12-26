@@ -3011,7 +3011,7 @@ async function advancePhase(user,payload) {
   // Explosions hit those around them once every vehicle's fire is settled. A retry resolves what is left above.
   if(state.phase===5){await settleQueue();await lostCycleDrivers(state,summaries);}
   if(state.detachedSidecars?.length) {
-    summaries.push(...await advanceSidecars(state,{roll,saveEncounter,injure:injurePerson,counter:encounterCounter,tokenPose,designFor,
+    summaries.push(...await advanceSidecars(state,{roll,saveEncounter,injure:injurePerson,tokenPose,designFor,
       damage:(cycle,hit,state,passenger)=>damageSidecar(cycle,hit,state,{roll:pickRoll,randomIndex,injuryProtection,protectionGear,
         occupants:()=>passenger?[passenger]:[],injurePerson,suppressFire:true,suppressHazard:true})}));
   }

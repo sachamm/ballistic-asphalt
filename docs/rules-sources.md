@@ -6268,7 +6268,8 @@ in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
   the chosen side. It keeps the departure heading, even in reverse. Release comes after movement, so it first
   travels at the end of the following phase. Count its footprint as an ordinary road obstacle for a vehicle
   entering it at that level and elevation. The counter stays there at rest until the encounter ends. A saved
-  release lacking coordinates resumes beside the cycle.
+  release lacking coordinates resumes beside the cycle when it has one counter on the encounter scene.
+  A missing scene pauses that sidecar. Deleting its cycle actor retires the counter and reports the loss.
   At turn end roll two dice on the first crash table at the incoming speed, without driver or difficulty shifts.
   Apply the usual five mph coast loss, or the normal twenty for a continuing spin or roll. Resolve the crash
   on the next scheduled travel, including skid slowdown, follow-up skid, spin, rolling damage or vault landing.

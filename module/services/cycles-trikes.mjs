@@ -407,16 +407,17 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
   } catch(error) {
     if(actor.system.sidecar.attached) {
       state.detachedSidecars=prior;
-      await saveEncounter(state);
-      await removeSidecars({...state,detachedSidecars:[detached]});
+      try {await saveEncounter(state);}
+      finally {await removeSidecars({...state,detachedSidecars:[detached]});}
       throw error;
     }
   }
-  await gunner.update({"system.lastFired":turnKey});
-  if(gunner.system.lastFired!==turnKey)throw new Error("The sidecar detached but the firing action was not saved. Record the action and D2 hazard before continuing.");
+  try {await gunner.update({"system.lastFired":turnKey});}
+  catch(error) {if(gunner.system.lastFired!==turnKey)console.warn("Sidecar firing action could not be recorded.",error);}
   await refreshInstalledPerformance(actor);
   // No heading: applyControl reads the cycle's travel direction from its counter.
   const control = await applyControl(actor, 2, 2, state, null);
+  if(gunner.system.lastFired!==turnKey)throw new Error("The sidecar detached and the cycle took its D2 hazard. Record the unsaved firing action before continuing.");
   return `${actor.name}: sidecar jettisoned at ${detached.speed} mph (D2 hazard)${control ? `; ${control}` : ""}.`;
 }
 
