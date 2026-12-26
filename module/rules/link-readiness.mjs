@@ -16,6 +16,7 @@ import {brokenLink,BROKEN_LINK_MESSAGE,installedWorking,beamPowerWorking,beamPow
 import {planLinkedDeployment} from "./linked-deployments.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {fireTurnKey,vehicleWeaponFireBlocker} from "./weapon-readiness.mjs";
+import {shotPower} from "./twin-laser.mjs";
 
 const identity=item=>item.id??item._id;
 const blocker=(reason,remedy="",memberId="")=>({reason,remedy,memberId});
@@ -23,7 +24,7 @@ const blocker=(reason,remedy="",memberId="")=>({reason,remedy,memberId});
 // Mirrors the encounter check made before any vehicle encounter command.
 const destroyed=vehicle=>vehicle?.destroyed?blocker("This vehicle is destroyed."):null;
 
-const energyShots=(vehicle,data)=>Math.floor(vehicle.power.value/Math.max(1,data.energyCost));
+const energyShots=(vehicle,data)=>Math.floor(vehicle.power.value/Math.max(1,shotPower(data)));
 const shotsLeft=(vehicle,data)=>data.kind==="laser"?energyShots(vehicle,data):ammunitionSupply(data).ammunition.value;
 
 function shotRemedy(message,data) {
@@ -86,7 +87,7 @@ export function fireLinkBlocker({link,items=[],vehicle,state,trike=false,mixed=f
 // Fire link and Fire linked group.
 function volleyBlocker({group,items,vehicle,state}) {
   for(const weapon of group.weapons){const result=volleyMemberBlocker({weapon,items,vehicle,state});if(result)return result;}
-  const energy=group.weapons.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
+  const energy=group.weapons.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+shotPower(weapon.system),0);
   if(energy>vehicle.power.value)return blocker("Insufficient power for the linked volley.","The power unit needs enough charge for one shot from every linked beam weapon.");
   const unaimed=new Set(group.unaimed.map(identity));
   for(const weapon of group.weapons) {

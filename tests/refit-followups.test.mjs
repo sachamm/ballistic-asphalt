@@ -310,10 +310,15 @@ test("a combustion-engined vehicle's sheet lists the single engine changes with 
 test("the designer offers the driver's seat side, left by default, fixes it once recorded, and has none for a cycle",async()=>{
   const {a}=await car();renderable(a);game.user=gm;
   const seat=async()=>(await sheetFor(a)._prepareContext({})).designChoices.find(choice=>choice.name==="driverSide");
-  a.system.originalConstruction={};delete a.system.design.driverSide;
+  // A vehicle built before the choice existed is left-seated, and fixed; a design set to the right can be set back.
+  delete a.system.originalConstruction.driverSideRecorded;delete a.system.originalConstruction.driverSide;delete a.system.design.driverSide;
   let choice=await seat();
+  assert.equal(choice.locked,true);assert.equal(choice.options.find(option=>option.selected).value,"left");
+  a.system.design.driverSide="right";assert.equal((await seat()).locked,false);
+  a.system.initialized=false;a.system.originalConstruction={};delete a.system.design.driverSide;
+  choice=await seat();
   assert.equal(choice.locked,false);assert.deepEqual(choice.options.map(option=>[option.value,option.selected]),[["left",true],["right",false]]);
-  a.system.design.driverSide="right";a.system.originalConstruction={driverSideRecorded:true,driverSide:"right"};
+  a.system.design.driverSide="right";a.system.originalConstruction={chassis:"standard",driverSideRecorded:true,driverSide:"right"};
   choice=await seat();
   assert.equal(choice.locked,true);assert.equal(choice.options.find(option=>option.selected).value,"right");
   a.system.design.body="cycleHeavy";assert.equal(await seat(),undefined);

@@ -450,12 +450,14 @@ const HELL_ROUNDS = {
   incendiary: {page: 30, weapons: ["lightGun", "heavyGun"]},
   tracer: {page: 30, weapons: ["lightGun", "heavyGun"]},
   armorPiercing: {page: 30, weapons: ["superRocket"]},
+  // p. 32: the nine-die rocket's incendiary warhead, fire modifier 6 and burn duration 4, as printed (Sacha, 2026-12-25).
+  incendiaryWarhead: {page: 32, weapons: ["superRocket"], values: {fireModifier: 6, burnDuration: 4}},
   training: {page: 30, weapons: ["lightGun", "heavyGun", "heavyRecoilless", "superRocket"]}
 };
-for (const [variant, {page, weapons}] of Object.entries(HELL_ROUNDS)) {
+for (const [variant, {page, weapons, values}] of Object.entries(HELL_ROUNDS)) {
   const general = AMMUNITION_VARIANTS[variant], source = Object.freeze({publication: HELL, page});
   general.weapons.push(...weapons);
-  general.byWeapon = {...general.byWeapon, ...Object.fromEntries(weapons.map(key => [key, {...general.byWeapon?.[key], source}]))};
+  general.byWeapon = {...general.byWeapon, ...Object.fromEntries(weapons.map(key => [key, {...general.byWeapon?.[key], ...values, source}]))};
 }
 Object.freeze(AMMUNITION_VARIANTS);
 const diceIn = formula => Number(/^(\d{1,3})d6/.exec(formula)?.[1] ?? 0);
