@@ -162,9 +162,10 @@ export function towingManeuverRefusal({towing=false,hitchArmor=0,kind="straight"
 
 // Compendium 1990 p. 17: head-on and rear-end collisions use combined weight; side collisions use the struck counter's weight.
 export function towingCollisionWeight({type,towWeight,trailerWeight,struck="tow"}) {
-  choice(type,["headOn","rearEnd","tBone","sideswipe"],"collision type");
+  const normalized=type==="head-on"?"headOn":type==="rear-end"?"rearEnd":type==="t-bone"?"tBone":type;
+  choice(normalized,["headOn","rearEnd","tBone","sideswipe"],"collision type");
   finite(towWeight,"Towing weight",{min:0});finite(trailerWeight,"Trailer weight",{min:0});
-  if(type==="headOn"||type==="rearEnd")return towWeight+trailerWeight;
+  if(normalized==="headOn"||normalized==="rearEnd")return towWeight+trailerWeight;
   return struck==="trailer"?trailerWeight:towWeight;
 }
 

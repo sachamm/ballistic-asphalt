@@ -38,8 +38,9 @@ export function towingActorOf(trailerActor) {
 export async function coupleTrailer(actor,payload,state,user,deps) {
   deps.owned(actor,user);
   if(state.active)throw new Error("Couple, uncouple or repair a trailer coupling between encounters (use releaseTrailer during an encounter).");
-  // Between-encounters hitch or tongue repair/replacement so a broken coupling can be restored cleanly.
+  // Between-encounters GM hitch or tongue reset/replacement so a broken coupling can be restored cleanly.
   if(payload.repair===true) {
+    if(!user?.isGM)throw new Error("Only the GM can repair or replace a trailer hitch or tongue directly between encounters.");
     if(isCarTrailer(actor.system.design?.body)) {
       const tongueMax=trailerTongueDP(actor.system.design.body,actor.system.design.chassis);
       const next={...(actor.system.tow??{}),tongueDP:tongueMax,tongueMax,tongueBroken:false};
@@ -319,6 +320,11 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
 /** End-of-turn step for loose car trailers: slows 15 mph/turn (preserving sign) and takes tongue-ground damage at the new speed (p. 17). */
 export async function looseTrailerEndTurn(actor,state,{roll,damageVehicle}) {
   if(!isCarTrailer(actor.system.design?.body)||actor.system.tow?.loose!==true)return [];
+  // A rolling loose trailer already takes 20 mph/turn roll deceleration; only a controlled loose trailer slows 15 mph/turn (p. 17).
+  if(["spin","roll"].includes(actor.system.turnState?.crash?.kind)) {
+    if((actor.system.speed??0)===0)await actor.update({"system.tow.loose":false,"system.tow.looseSpeed":0});
+    return [];
+  }
   const step=looseTrailerStep(actor.system.speed??0);
   await actor.update({"system.speed":step.speed,"system.tow.looseSpeed":step.speed,...(step.stopped?{"system.tow.loose":false}:{})});
   const notes=[`${actor.name}: loose trailer decelerates to ${step.speed} mph${step.stopped?" and stops":""}`];

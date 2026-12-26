@@ -732,3 +732,97 @@ test("pre-review regressions: queued hit detachment, Crash Table 3 skidFishtail 
   } finally {globalThis.Roll=savedRoll;}
   void carTok;
 });
+
+
+test("Pass 2 regressions: Import Data with tow:{}, reverse towing move unblocked, bare-side tire update idempotence, rolling loose trailer single decel, rear-end trailer combined mass, and skidFishtail readiness",async()=>{
+  // P2-1: Non-GM Import Data (recursive:false) into an unbuilt vehicle with identical tow:{} succeeds; forged tow fails.
+  const unbuilt={type:"vehicle",_source:{system:{initialized:false,service:{},tow:{}}},system:{initialized:false,service:{},tow:{}}};
+  assert.equal(vehicleUpdateRefusal(unbuilt,{system:{speed:0,service:{},tow:{}}},{isGM:false},{recursive:false}),null);
+  assert.ok(vehicleUpdateRefusal(unbuilt,{system:{speed:0,service:{},tow:{hitchDP:99}}},{isGM:false},{recursive:false}));
+
+  // P3: skidFishtail is recognized by crashResolutionBlocker so second skid in same phase is blocked.
+  const {crashResolutionBlocker}=await import("../module/rules/maneuver-readiness.mjs");
+  const blocked=crashResolutionBlocker({vehicle:{speed:40,destroyed:false,turnState:{phase:"e:1:1",spent:0,skidPhase:"e:1:1",crash:{kind:"skidFishtail",notBefore:0}}},state:{id:"e",turn:1,phase:1}});
+  assert.ok(blocked&&/already skidded/.test(blocked.remedy));
+
+  // P2-2: Reversing while towing is NOT blocked by own coupled trailer; P2-5: already-bare side does NOT re-crash on later tire damage;
+  // P2-6: rolling loose trailer does NOT take double deceleration; P2-7: rear-ending a coupled trailer uses combined mass.
+  canvas.scene=scene;
+  const alice=driver("Dana");
+  const car=vehicle("Rev Car",alice);
+  Object.assign(car.system.design,towingCarDesign({hitch:"standard",hitchRelease:"explosive"}));
+  car.system.initialized=false;
+  for(const item of [...car.items])car.items.splice(car.items.indexOf(item),1);
+
+  const tr=vehicle("Rev Trailer",alice);
+  Object.assign(tr.system.design,vanTrailerDesign("trailer15Van"));
+  tr.system.crew=[];tr.system.initialized=false;
+  for(const item of [...tr.items])tr.items.splice(tr.items.indexOf(item),1);
+  for(const face of bodyFacings("trailer15Van"))tr.system.armor[face]={value:10,max:10,metal:0,metalMax:0};
+
+  game.actors.push(alice,car,tr);
+  await command("build",car);
+  await command("build",tr);
+  const carTok=token(car,400,400,0);
+  const trTok=token(tr,400,600,0);
+  await command("coupleTrailer",car,{trailerUuid:tr.uuid});
+  await command("start");
+
+  // P2-2: Two reverse moves at -20 mph succeed smoothly without colliding with own trailer!
+  await car.update({"system.speed":-20});
+  await tr.update({"system.speed":-20});
+  await command("move",car,{kind:"straight",distance:0.25});
+  await command("move",car,{kind:"straight",distance:0.5});
+  assert.ok(trTok.y>600);
+
+  // P2-5: Destroy both left tires on 4-wheel trailer -> Crash Table 3 once; subsequent 1-pt hit to surviving right tire does NOT re-trigger Crash Table 3!
+  await car.update({"system.speed":40,"system.turnState.crash":null});
+  await tr.update({"system.speed":40});
+  const savedRoll=globalThis.Roll;
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const n=/^2d6/i.test(this.formula)?2:1;this.total=n;this.dice=[{results:Array.from({length:n},()=>({result:1,active:true}))}];return this;}};
+  try {
+    await command("damage",tr,{side:"left",amount:20,tire:0});
+    await command("damage",tr,{side:"left",amount:20,tire:2});
+    assert.ok(car.system.turnState.crash);
+    await car.update({"system.turnState.crash":null});
+    // 1 pt damage to intact right tire (survives) must NOT trigger another Crash Table 3!
+    await command("damage",tr,{side:"right",amount:1,tire:1});
+    assert.equal(car.system.turnState.crash??null,null);
+  } finally {globalThis.Roll=savedRoll;}
+
+  // P2-6: Rolling loose trailer decelerates 20 mph (roll), NOT 20 + 15 = 35 mph!
+  await tr.update({"system.tow.towedBy":"","system.tow.loose":true,"system.speed":60,"system.turnState.crash":{kind:"roll",total:14,angle:90,distance:0,deceleration:20,damage:"1d6",ignition:false,firePenalty:null,direction:1,travelHeading:0,notBefore:0,remaining:0}});
+  await car.update({"system.tow.trailerUuid":"","system.speed":0,"system.turnState.crash":null});
+  for(let i=0;i<5;i++){
+    await command("skipMovement",tr);
+    await phases(1);
+  }
+  assert.equal(tr.system.speed,40);
+
+  // P2-7: Rear-ending a coupled trailer uses combined mass in collisionPreview!
+  await command("end");
+  await command("coupleTrailer",car,{repair:true});
+  await command("coupleTrailer",car,{trailerUuid:tr.uuid});
+  const eve=driver("Eve");
+  const rammer=vehicle("Rammer",eve);
+  Object.assign(rammer.system.design,towingCarDesign({hitch:""}));
+  rammer.system.initialized=false;
+  for(const item of [...rammer.items])rammer.items.splice(rammer.items.indexOf(item),1);
+  game.actors.push(eve,rammer);
+  await command("build",rammer);
+  const ramTok=token(rammer,trTok.x,trTok.y+trTok.height*100-1,0);
+  await command("start");
+  await rammer.update({"system.speed":40});
+  await car.update({"system.speed":20});
+  await tr.update({"system.speed":20});
+  const {collisionPreview}=await import("../module/services/gameplay.mjs");
+  const prevCoupled=collisionPreview(rammer,{tokenUuid:ramTok.uuid,targetUuid:trTok.uuid,type:"rear-end",sideA:"front",sideB:"rear"});
+  assert.equal(prevCoupled.ready,true,prevCoupled.text);
+  // Coupled combined weight (car + trailer > 6,000 lb) gives rammer a heavier speed-loss / damage modifier than solo trailer (< 4,000 lb).
+  await car.update({"system.tow.trailerUuid":""});
+  await tr.update({"system.tow.towedBy":""});
+  const prevSolo=collisionPreview(rammer,{tokenUuid:ramTok.uuid,targetUuid:trTok.uuid,type:"rear-end",sideA:"front",sideB:"rear"});
+  assert.equal(prevSolo.ready,true,prevSolo.text);
+  assert.notEqual(prevCoupled.text,prevSolo.text);
+  void carTok;
+});

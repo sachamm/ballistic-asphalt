@@ -113,7 +113,10 @@ export function vehicleUpdateRefusal(actor,changes,user,options={}) {
   const paths=changedSystemPaths(changes,options);
   const keptService=serviceUnchanged(actor,changes,options);
   if(!keptService&&touches(paths,["service"]))return LOCKED_SERVICE;
-  const towTouched=paths.some(path=>path==="tow"||path.startsWith("tow."))||(options?.recursive===false&&plain(changes?.system)&&!sameValue(changes.system.tow??{},actor?._source?.system?.tow??actor?.system?.tow??{}));
+  const replacingSystem=options?.recursive===false&&plain(changes?.system)&&!Object.keys(changes).some(key=>key!=="system"&&bare(key).split(".")[0]==="system");
+  const towTouched=replacingSystem
+    ?!sameValue(changes.system.tow??{},actor?._source?.system?.tow??actor?.system?.tow??{})
+    :paths.some(path=>path==="tow"||path.startsWith("tow."));
   if(towTouched)return LOCKED_VEHICLE_RECORD;
   if(!actor.system?.initialized)return null;
   // The rear choice and structural/towing design choices are editable throughout design; only refits or GM change them after the build.
@@ -143,6 +146,7 @@ export const emptyService=()=>({fundsBase:0,ledger:{},ledgerVersion:FUNDS_LEDGER
 const filled=value=>Array.isArray(value)?value.length>0:value&&typeof value==="object"?Object.keys(value).length>0:Boolean(value);
 // Whether a service record holds anything: funds, ledger entries, refit time, history, stored parts or replacements.
 export const serviceCarried=service=>Boolean(service)&&["fundsBase","ledger","minutes","log","salvaged","replacements","armorStock"].some(key=>filled(service[key]));
+export const towCarried=tow=>Boolean(tow&&typeof tow==="object"&&Object.keys(tow).length>0);
 export const SERVICE_CLEARED_ON_CREATE="The new vehicle's service funds, ledger, parts inventory and pending replacements start empty; only the GM creates a vehicle with service money or stock.";
 export const SERVICE_KEPT_ON_IMPORT="Imported data does not change a vehicle's service funds, ledger or parts inventory; the vehicle keeps its own. Only the GM imports them.";
 // The empty service record a non-GM's new vehicle gets, or null when nothing needs clearing.

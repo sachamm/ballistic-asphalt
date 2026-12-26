@@ -1694,8 +1694,10 @@ export function takeoffMarkerAngle(token) {
 // Whether a vehicle has finished the movement it has in this phase (one with none has).
 const movedThisPhase=(actor,state)=>{const {turnState={},speed}=actor.system;return (turnState.phase===phaseKey(state)?turnState.spent??0:0)>=movementSchedule(speed)[state.phase-1]-1e-8;};
 // The other vehicles' counters on the scene, for contact: saved shape and elevation, and how high one falling is now.
+// A towing vehicle and its coupled trailer move as one linked rig and do not block each other as obstacles.
 function vehiclesNear(token,state) {
-  return token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>{
+  const partnerUuid=(coupledTrailerActor(token.actor)??towingActorOf(token.actor))?.uuid??null;
+  return token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle"&&other.actor.uuid!==partnerUuid).map(other=>{
     const elevation=counterElevation(other),{turnState={},speed}=other.actor.system;
     let falling;try{falling=readFalling(turnState.falling);}catch{throw new Error(`${other.actor.name}'s saved fall record is unsupported; the GM reviews it before any counter moves past it.`);}
     const allowance=falling?movementSchedule(speed)[state.phase-1]:0,moved=falling&&allowance>0&&turnState.phase===phaseKey(state)?Math.min(1,(turnState.spent??0)/allowance):0;
@@ -1918,6 +1920,7 @@ const catalogLandingDeps=(actor,counter,local,state)=>{
     askew:()=>{const travel=local.crash?.travelHeading;if(!Number.isFinite(travel))return false;const turn=Math.abs(((travel-heading)%360+540)%360-180);return turn>0.5;},
     facts:target=>clone({...controlFacts(state,heading,counter)(target),oil:counter?oilAt(counter,state):false,...(counter?iceFact(counter,state):{}),brakeControl:installedWorking(target.items.contents,"brakeControl"),...shockFact(target)}),
     control:(seen,difficulty,dice,{table,lost=false})=>controlOutcome(seen,difficulty,table,state,dice,{lost,design:actor.system.design}),
+    detachTrailer:(target,crash,h)=>applyTable3Detach(target,crash,state,{reason:"Crash Table 3 jump landing",heading:h}),
     spill:(met,dice)=>openBedSpill(actor,met,dice,false)};
 };
 // The landing of a jump under either rule set, or of a fall under the Catalog From Hell rules, and then the ground
@@ -1960,6 +1963,7 @@ const landingRules=(state,heading)=>({
   control:(seen,difficulty,dice)=>controlOutcome(seen,difficulty,2,state,dice),
   spill:(actor,met,dice,dropped)=>openBedSpill(actor,met,dice,false,{dropped}),
   hazard:(actor,difficulty)=>state.active?hazardRecord(actor.system.turnState,phaseKey(state),difficulty):null,
+  detachTrailer:(target,crash,h)=>applyTable3Detach(target,crash,state,{reason:"Crash Table 3 jump landing",heading:h}),
   wheelLoss:(seen,dice)=>wheelLossCrash(seen,state,dice)
 });
 // The road conditions a control check reads, with a mark when working tire chains are fitted (Catalog from Hell
@@ -2011,6 +2015,29 @@ async function openBedSpill(actor,met,dice,braking,{dropped=null}={}) {
   return {changes:fallen.map(item=>itemChange(item.id,{"system.dropped":true})),
     summary:`${lead}: the load falls, 2d6 ${keep} spaces may stay (${result.kept} do)${fallen.length?`; fallen: ${fallen.map(item=>item.name).join(", ")}. GM: place it on the road behind the truck as an obstacle`:""}`};
 }
+// Unified Crash Table 3 detachment helper (Compendium 1990 p. 11): rolls 1d6-2 hitch damage, detaches trailer
+// (rolling it on 14-15/17/19+ and enabling fire-on-4-6 on 16+), refreshes performance, and applies the follow-up D2 hazard on hitchBreak.
+async function applyTable3Detach(actor,crash,state,{reason,heading=0,now=false}={}) {
+  if(!crash?.trailerLoose)return [];
+  const looseTrailer=coupledTrailerActor(actor);
+  if(!looseTrailer)return [];
+  const notes=await detachTrailerInPlay(actor,looseTrailer,state,{
+    reason,
+    hitchDamageFormula:crash.hitchDamage??"1d6-2",
+    trailerRoll:Boolean(crash.trailerRoll),
+    ignition:Boolean(crash.ignition),
+    travelHeading:heading,
+    direction:crash.direction??1,
+    roll,
+    damageVehicle
+  });
+  await refreshInstalledPerformance(actor);
+  if(crash.kind==="hitchBreak"&&crash.extraHazard) {
+    notes.push(`extra D${crash.extraHazard} hazard after hitch break: ${await applyControl(actor,crash.extraHazard,2,state,heading,{road:false,now})}`);
+  }
+  return notes;
+}
+
 async function applyControl(actor, difficulty, table, state, travelHeading, {impactSpeed=null,onSpill=null,crashTable=null,fishtailDirection=null,road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false,now=false,also=null,queued=Boolean(progress)}={}) {
   // The road under a vehicle in the air does nothing until it lands (#37): it adds nothing to the difficulty or to
   // the crash roll. `aloft` marks a hit on the move that takes it off the ground, before the fall is saved.
@@ -2059,26 +2086,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {imp
   // Item changes of both are kept: what fell from the bed and what the caller saves.
   if(also){const more=also(),items=[...(update.items??[]),...(more.items??[])];Object.assign(update,more,items.length?{items}:{});}
   await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`,undefined,base);
-  const trailerNotes=[];
-  if(outcome.crash?.trailerLoose) {
-    const looseTrailer=coupledTrailerActor(actor);
-    if(looseTrailer) {
-      trailerNotes.push(...await detachTrailerInPlay(actor,looseTrailer,state,{
-        reason:"Crash Table 3 hitch break",
-        hitchDamageFormula:outcome.crash.hitchDamage??"1d6-2",
-        trailerRoll:Boolean(outcome.crash.trailerRoll),
-        ignition:Boolean(outcome.crash.ignition),
-        travelHeading:seen.heading,
-        direction:outcome.crash.direction??1,
-        roll,
-        damageVehicle
-      }));
-      await refreshInstalledPerformance(actor);
-      if(outcome.crash.kind==="hitchBreak"&&outcome.crash.extraHazard) {
-        trailerNotes.push(`extra D${outcome.crash.extraHazard} hazard after hitch break: ${await applyControl(actor,outcome.crash.extraHazard,2,state,seen.heading,{road:false,now})}`);
-      }
-    }
-  }
+  const trailerNotes=outcome.crash?.trailerLoose?await applyTable3Detach(actor,outcome.crash,state,{reason:"Crash Table 3 hitch break",heading:seen.heading,now}):[];
   return `${outcome.summary}${spill?.summary??""}${trailerNotes.length?`; ${trailerNotes.join("; ")}`:""}`;
 }
 
@@ -2850,7 +2858,15 @@ async function refreshCargoWeight(actor) {
 async function refreshInstalledPerformance(actor) {
   if(!actor.system.initialized)return;
   const items=operationalItems(actor),driverPenalty=actor.system.turnState?.driverPenalty??0;
-  const stats=designFor(actor),handlingClass=stats.handlingClass-driverPenalty-tireCondition(actor.system.tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
+  const stats=designFor(actor);
+  let handlingClass=stats.handlingClass-driverPenalty-tireCondition(actor.system.tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
+  // Compendium 1990 p. 17: a coupled trailer with all tires lost on one side keeps towing HC at -3 until detached.
+  const coupled=coupledTrailerActor(actor);
+  if(coupled) {
+    const sideOf=t=>String(t?.corner??"").includes("left")?"left":"right";
+    const intact=side=>(coupled.system.tires??[]).filter(t=>sideOf(t)===side&&t.value>0&&!t.missing&&!t.wheelLost).length;
+    if(intact("left")===0||intact("right")===0)handlingClass=Math.min(handlingClass,-3);
+  }
   await actor.update({"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.turnState.driverPenalty":driverPenalty,"system.equipmentHandling":equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(items,"activeSuspension")});
   // A surge capacitor put in or taken out moves the plant's damage points with it (Compendium 1990 p. 51).
   const plant=actor.items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo"),fitted=gasEngineOf(actor.items.contents)?0:capacitorsFitted(actor.items.contents);
@@ -4323,21 +4339,28 @@ async function updateTires(actor,tires,state,heading,options) {
     const summaries=[];
     if(state.active&&state.participants.includes(towedBy.uuid)) {
       const sideOf=t=>String(t?.corner??"").includes("left")?"left":"right";
-      const leftRemaining=tires.filter(t=>sideOf(t)==="left"&&t.value>0&&!t.missing&&!t.wheelLost).length;
-      const rightRemaining=tires.filter(t=>sideOf(t)==="right"&&t.value>0&&!t.missing&&!t.wheelLost).length;
+      const intact=(list,side)=>list.filter(t=>sideOf(t)===side&&t.value>0&&!t.missing&&!t.wheelLost).length;
+      const oldLeft=intact(oldTires,"left"),oldRight=intact(oldTires,"right");
+      const leftRemaining=intact(tires,"left"),rightRemaining=intact(tires,"right");
+      const newlyBareSide=(oldLeft>0&&leftRemaining===0)||(oldRight>0&&rightRemaining===0);
+      // Group per axle pair (each 2 adjacent wheels on the same side form a dual pair on 8-wheel trailers; on 4-wheel, each side has 1 pair of 2).
       const lostIndices=tires.map((t,i)=>oldTires[i]?.value>0&&t.value<=0?i:-1).filter(i=>i>=0);
-      const lostFirstOfPair=lostIndices.some(i=>{const side=sideOf(tires[i]);return oldTires.filter(t=>sideOf(t)===side&&t.value>0).length===tires.filter(t=>sideOf(t)===side).length;});
-      const loss=trailerTireLoss({leftRemaining,rightRemaining,lostFirstOfPair});
+      const lostFirstOfPair=lostIndices.some(i=>{
+        const side=sideOf(tires[i]);
+        const sameSide=tires.map((t,idx)=>({t,idx})).filter(({t})=>sideOf(t)===side).map(({idx})=>idx);
+        const pos=sameSide.indexOf(i),pairStart=Math.floor(pos/2)*2,pairIdxs=sameSide.slice(pairStart,pairStart+2);
+        return pairIdxs.length>1&&pairIdxs.every(idx=>oldTires[idx]?.value>0&&!oldTires[idx]?.missing&&!oldTires[idx]?.wheelLost);
+      });
+      const loss=newlyBareSide
+        ?trailerTireLoss({leftRemaining,rightRemaining,lostFirstOfPair})
+        :trailerTireLoss({leftRemaining:Math.max(1,leftRemaining),rightRemaining:Math.max(1,rightRemaining),lostFirstOfPair});
       if(loss.crashTable===3) {
         onLoss?.();
         await towedBy.update({"system.handlingClass":Math.min(towedBy.system.handlingClass,loss.handlingClass),"system.handling":Math.min(towedBy.system.handling,loss.handlingClass)});
         const facts=controlFacts(state,heading)(towedBy),{update,crashRoll,crash}=await directCrash(facts,state,roll,{difficulty:6,skill:facts.skill,inherit:options?.inherit!==false,now:options?.now===true});
         await towedBy.update(update);
-        summaries.push(`${towedBy.name}: trailer lost all tires on one side (HC ${loss.handlingClass}), Crash Table 3 ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${crash.kind}`);
-        if(crash.trailerLoose) {
-          summaries.push(...await detachTrailerInPlay(towedBy,actor,state,{reason:"Crash Table 3 trailer tire loss",hitchDamageFormula:crash.hitchDamage??"1d6-2",trailerRoll:Boolean(crash.trailerRoll),ignition:Boolean(crash.ignition),travelHeading:facts.heading,direction:crash.direction??1,roll,damageVehicle}));
-          await refreshInstalledPerformance(towedBy);
-        }
+        summaries.push(`${towedBy.name}: trailer lost all tires on one side (HC ${loss.handlingClass}), Crash Table 3 ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${crash.kind==="hitchBreak"?"hitch break":crash.kind}`);
+        summaries.push(...await applyTable3Detach(towedBy,crash,state,{reason:"Crash Table 3 trailer tire loss",heading:facts.heading,now:options?.now===true}));
       } else if(loss.hazard>0) {
         summaries.push(`${towedBy.name} (trailer tire loss): ${await applyControl(towedBy,loss.hazard,2,state,heading,{crashTable:3,at:options?.at??null,onLoss,inherit:options?.inherit!==false,now:options?.now===true})}`);
       }
@@ -4360,13 +4383,7 @@ async function updateTires(actor,tires,state,heading,options) {
     await dice.save();
     await stepUpdate(actor,progress,"tireCrash",update,`${actor.name}: the wheel-loss crash`,undefined,base);
     summaries.push(`${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${crash.kind==="hitchBreak"?"hitch break":actor.system.turnState.crash?.kind??crash.kind}`);
-    if(crash.trailerLoose) {
-      const looseTrailer=coupledTrailerActor(actor);
-      if(looseTrailer) {
-        summaries.push(...await detachTrailerInPlay(actor,looseTrailer,state,{reason:"Crash Table 3 wheel loss",hitchDamageFormula:crash.hitchDamage??"1d6-2",trailerRoll:Boolean(crash.trailerRoll),ignition:Boolean(crash.ignition),travelHeading:seen.heading,direction:crash.direction??1,roll,damageVehicle}));
-        await refreshInstalledPerformance(actor);
-      }
-    }
+    summaries.push(...await applyTable3Detach(actor,crash,state,{reason:"Crash Table 3 wheel loss",heading:seen.heading,now:options?.now===true}));
     return summaries;
   }
   if(state.active&&state.participants.includes(actor.uuid))for(const hazard of result.hazards)summaries.push(`${actor.name}, ${hazard.corner}: ${control?await control(hazard.difficulty):await controlOnce(actor,progress,`tireHazard-${hazard.corner}`,"this tire-loss hazard",()=>applyControl(actor,hazard.difficulty,2,state,heading,{at:options?.at??null,onLoss,inherit:options?.inherit!==false,now:options?.now===true,progress,step:`tireHazard-${hazard.corner}`}))}`);
@@ -4398,9 +4415,10 @@ export async function lostCycleDrivers(state,summaries) {
     if(conscious(driver.system)){if(mark)await actor.update({"system.turnState.driverLost":null});continue;}
     // In flight, the check waits for the landing. A rider pushing the cycle (p. 14) isn't riding it: losing them only stops it.
     if(mark===driver.id||cycleDown(actor.system.turnState)||sidecarAttached(actor)||!actor.system.speed||actor.system.speed===-CYCLE_PUSH_SPEED||actor.system.turnState.airborne!=null||!occupants(actor,state).includes(driver))continue;
-    const {update,crashRoll,crash,saved}=await directCrash(controlFacts(state)(actor),state,roll,{difficulty:LOST_DRIVER_DIFFICULTY,skill:0,modifier:LOST_DRIVER_CRASH_MODIFIER});
+    const facts=controlFacts(state)(actor),{update,crashRoll,crash,saved}=await directCrash(facts,state,roll,{difficulty:LOST_DRIVER_DIFFICULTY,skill:0,modifier:LOST_DRIVER_CRASH_MODIFIER});
     await actor.update({...update,"system.turnState.driverLost":driver.id});
-    summaries.push(`${actor.name}: its driver is out, so it goes to Crash Table 1 at +${LOST_DRIVER_CRASH_MODIFIER}, ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${saved?crash.kind:`${actor.system.turnState.crash.kind} retained over ${crash.kind}`}. Any passenger may jump first.`);
+    summaries.push(`${actor.name}: its driver is out, so it goes to Crash Table ${facts.towing?3:1} at +${LOST_DRIVER_CRASH_MODIFIER}, ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${crash.kind==="hitchBreak"?"hitch break":saved?crash.kind:`${actor.system.turnState.crash?.kind??crash.kind} retained over ${crash.kind}`}. Any passenger may jump first.`);
+    summaries.push(...await applyTable3Detach(actor,crash,state,{reason:"Crash Table 3 lost driver",heading:facts.heading}));
   }
 }
 
@@ -4483,12 +4501,8 @@ async function recoverSpin(actor,payload,state,user) {
   } else if(check.success){Object.assign(turn,{lastDirection:1});result="the spin stops and the vehicle drives on";}
   await actor.update({"system.turnState":replace(turn),...(check.success?{"system.speed":facing==="backward"?-speed:speed}:{}),...(outcome?{"system.handling":outcome.update["system.handling"]}:{}),...(spill?.changes.length?{items:spill.changes}:{})});
   if(outcome?.crash?.trailerLoose) {
-    const looseTrailer=coupledTrailerActor(actor);
-    if(looseTrailer) {
-      const detachNotes=await detachTrailerInPlay(actor,looseTrailer,state,{reason:"Crash Table 3 spin recovery",hitchDamageFormula:outcome.crash.hitchDamage??"1d6-2",trailerRoll:Boolean(outcome.crash.trailerRoll),ignition:Boolean(outcome.crash.ignition),travelHeading:travel,direction:outcome.crash.direction??1,roll,damageVehicle});
-      await refreshInstalledPerformance(actor);
-      result+=`; ${detachNotes.join("; ")}`;
-    }
+    const detachNotes=await applyTable3Detach(actor,outcome.crash,state,{reason:"Crash Table 3 spin recovery",heading:travel});
+    if(detachNotes.length)result+=`; ${detachNotes.join("; ")}`;
   }
   return `${said}: ${result}.`;
 }
@@ -6044,7 +6058,13 @@ function planVehicleCollision(actor,source,target,payload,state) {
   // is superseded by a recorded departure mass.
   const designA=designFor(actor),designB=designFor(target.actor);
   const massA=collisionMass(actor.system,()=>designA.weight),massB=collisionMass(target.actor.system,()=>designB.weight);
-  const effectiveWeight=(veh,base)=>{const tr=coupledTrailerActor(veh);if(!tr)return base;return towingCollisionWeight({type:selected.type,towWeight:base,trailerWeight:collisionMass(tr.system,()=>designFor(tr).weight).mass,struck:"tow"});};
+  const effectiveWeight=(veh,base)=>{
+    const tr=coupledTrailerActor(veh);
+    if(tr)return towingCollisionWeight({type:selected.type,towWeight:base,trailerWeight:collisionMass(tr.system,()=>designFor(tr).weight).mass,struck:"tow"});
+    const tow=towingActorOf(veh);
+    if(tow)return towingCollisionWeight({type:selected.type,towWeight:collisionMass(tow.system,()=>designFor(tow).weight).mass,trailerWeight:base,struck:"trailer"});
+    return base;
+  };
   const input={type:selected.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:effectiveWeight(actor,massA.mass),weightB:effectiveWeight(target.actor,massB.mass),opposite:selected.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
   // A bus may run a small vehicle over (Compendium 1990 p. 19). Not judged for a vehicle in the air.
   // Only a moving vehicle drives over another: a parked bus that is hit runs nothing over. Nor does a contact
