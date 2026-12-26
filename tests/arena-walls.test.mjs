@@ -393,12 +393,12 @@ test("a grenade blast replayed against a breached arena wall reports the breach 
 // The grenadier stands at (0.125, 4.125) in and throws up the scene at (0.375, 2.5).
 for(const [label,shape] of [["a thin heavy wall across the flight",rect(-100,340,300,10)],["a heavy wall whose area holds the target",rect(-100,200,300,150)]])
   for(const fuse of ["timer","impact"])test(`a ${fuse} grenade meets ${label}: it bursts or bounces at the wall's face`,async()=>{
-    const p=onFoot("Wall grenadier",0,400);canvas.scene=scene;wall("heavy",shape);
+    const p=onFoot("Wall grenadier",0,400);canvas.scene=scene;wall("heavy",shape,"Flight wall");
     await command("setupPersonal",p,{preset:"smokeGrenade",impactFuse:fuse==="impact"});const item=p.items.at(-1);await command("start");
     await command("throwGrenade",p,{itemId:item.id,x:0.375,y:2.5});
     for(let i=0;i<(fuse==="impact"?5:10);i++)await command("next");
     const record=saved.grenadeHistory[0];
-    assert.match(record.landingReport,fuse==="impact"?/solid-object impact/:/bounce/);
+    assert.match(record.landingReport,fuse==="impact"?/solid-object impact at Flight wall$/:/bounce/);
     assert.ok(record.position.y>=3.5-1e-9,`ends on the thrower's side of the wall (y ${record.position.y})`);
   });
 

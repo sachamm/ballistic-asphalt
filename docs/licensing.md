@@ -58,4 +58,33 @@ Assess specific equipment compilations and expressive table descriptions when
 adding them. Necessary mechanical outcomes are not categorically excluded from
 the implementation plan.
 
+The named stock vehicle designs printed in the books are their designers' own
+choices of parts. The project does not ship them, keep them as test data or
+rename them. Its ready-made vehicles are original designs
+([#533](https://github.com/sachamm/ballistic-asphalt/issues/533)).
+
+## What the project relies on
+
+Sacha decided this on 2026-12-25
+([#522](https://github.com/sachamm/ballistic-asphalt/issues/522)).
+
+The project has no licence or permission from Steve Jackson Games and claims
+none. The publisher's
+[online policy](https://www.sjgames.com/general/online_policy.html), as read on
+2026-12-25, does not permit releasing game aids or computer games based on its
+games. Nothing here is released under that policy, and no notice in this
+project may say that it is.
+
+The project relies instead on taking nothing the publisher owns:
+
+- The code, wording, names, artwork, layouts and designs are the project's own.
+- Game mechanics and the numbers they need are implemented, not the books' text,
+  tables as printed, examples as written, art, maps or fiction.
+- Publisher titles are used only to say which game and which book a rule comes
+  from.
+
+Players need their own rulebooks. The publisher can still object or ask a host
+to remove the project. A request of that kind goes to Sacha before anyone
+answers it.
+
 This document records development decisions, not a legal clearance opinion.

@@ -7,7 +7,7 @@
  "totalsFrozen": true,
  "worksheet": "docs/classic-procedures.json",
  "registerRevision": 4,
- "limits": "The grouping and the counted total of 336 were approved by Sacha on 2026-12-25 and are frozen. This file holds no check result. No percentage may be derived until every counted item has a result.",
+ "limits": "The grouping was approved by Sacha on 2026-12-25 and the counted total is frozen. It was 336 until Sacha removed the stock designs the same day (see the page, Changes of scope) and is now 335. This file holds no check result. No percentage may be derived until every counted item has a result.",
  "kinds": {
   "rule": "Counted. One rule, checked on its own.",
   "table": "Counted. A table of values or a notation, checked cell by cell.",
@@ -109,21 +109,13 @@
   "part": 4,
   "heading": 12,
   "guidance": 5,
-  "additions": 1,
-  "counted": 336,
+  "additions": 0,
+  "counted": 335,
   "optionalRules": 3,
   "scenarioRules": 7,
   "openQuestions": 4
  },
- "additions": [
-  {
-   "id": "construction.stock-designs",
-   "group": "cars",
-   "kind": "table",
-   "pdfPages": [6, 60, 61],
-   "note": "The 16 stock designs and their listed variants. No worksheet entry holds their values. Added by Sacha's decision as worked examples for the design arithmetic. Shipping them is not decided."
-  }
- ],
+ "additions": [],
  "entries": [
   {"id": "foundation.dice-resolution", "group": "setup", "kind": "rule"},
   {"id": "setup.encounter-initialization", "group": "setup", "kind": "rule"},

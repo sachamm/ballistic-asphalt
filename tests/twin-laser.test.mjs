@@ -4,7 +4,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {PRESETS} from "../module/data/equipment.mjs";
-import {TWIN_LASER_SOURCE,ONE_TUBE_DAMAGE,twinLaser,twinTubes,damageFormula,cloudBonusLoss} from "../module/rules/twin-laser.mjs";
+import {TWIN_LASER_SOURCE,ONE_TUBE_DAMAGE,ONE_TUBE_POWER,twinLaser,twinTubes,damageFormula,cloudBonusLoss,shotPower} from "../module/rules/twin-laser.mjs";
 import {beamThroughCloud} from "../module/rules/combat.mjs";
 import {canGuide} from "../module/rules/laser-guidance.mjs";
 import {eligibleTripodPresets,tripodWeapon} from "../module/rules/personal-tripods.mjs";
@@ -45,6 +45,22 @@ test("at its last point of durability one tube is gone and the damage drops",()=
   const laser={...structuredClone(PRESETS.laser.system),durability:{value:1,max:2}};
   assert.deepEqual([twinLaser(laser),twinTubes(laser),damageFormula(laser)],[false,null,"3d6"]);
   assert.equal(damageFormula({...structuredClone(PRESETS.gun.system),twin:true,durability:{value:1,max:3}}),PRESETS.gun.system.damage);
+});
+
+// Sacha, 2026-12-25: with one tube left it draws 2 power units, not 3. The page changes only the damage.
+test("a twin laser with one tube left draws 2 power units a shot, in every version; whole, it draws 3",()=>{
+  assert.equal(ONE_TUBE_POWER,2);
+  for(const key of ["twinLaser","infraredTwinLaser","pulseTwinLaser","pulseInfraredTwinLaser"]) {
+    assert.equal(PRESETS[key].system.energyCost,3,key);
+    assert.deepEqual([3,2,1,0].map(dp=>shotPower(at(key,dp))),[3,3,2,3],key);
+    assert.equal(shotPower({...tripodWeapon(key).system,durability:{value:1,max:3}}),2,`${key} on a tripod`);
+    assert.equal(shotPower(tripodWeapon(key).system),3,`${key} on a tripod, whole`);
+  }
+  // Other weapons draw what they list, whatever their durability; a weapon that draws less than 2 still draws that.
+  const laser={...structuredClone(PRESETS.laser.system),durability:{value:1,max:2}};
+  assert.equal(shotPower(laser),PRESETS.laser.system.energyCost);
+  assert.equal(shotPower({...at("twinLaser",1),energyCost:1}),1);
+  assert.deepEqual([shotPower(PRESETS.gun.system),shotPower(undefined)],[0,0]);
 });
 
 test("a twin laser on a tripod follows the same rule",()=>{
@@ -91,7 +107,23 @@ test("in play a whole twin laser does two dice and six, and one die and two on i
   await phases(5);
   beam.system.durability.value=1;
   assert.match(await shot(),/: hit; .*\b5 damage queued/);
-  assert.equal(a.system.power.value,power-6,"one tube draws what two did: the page changes only the damage");
+  assert.equal(a.system.power.value,power-5,"one tube draws 2 power units (Sacha, 2026-12-25)");
+});
+
+test("in play a twin laser on its last point can fire with 2 power units left, where a whole one cannot",async()=>{
+  const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Beam car",p),b=vehicle("Target car",q);
+  game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
+  allow(true);
+  await command("preset",a,{preset:"twinLaser"});const beam=a.items.at(-1);
+  await command("build",a);
+  await command("start");
+  const shot=()=>command("attack",a,{itemId:beam.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:20});
+  a.system.power.value=2;
+  await assert.rejects(shot(),/empty/);
+  assert.equal(a.system.power.value,2);
+  beam.system.durability.value=1;
+  assert.match(await shot(),/: hit; .*\b5 damage queued/);
+  assert.equal(a.system.power.value,0);
 });
 
 test("the twin laser needs the Compendium allowed",async()=>{

@@ -74,12 +74,14 @@ test("the page gives the same totals, group by group", () => {
   assert.match(page, new RegExp(`\\*\\*${totals.counted} counted items\\*\\*`));
 });
 
-test("the approved total is frozen at 336 and the page gives no percentage", () => {
+test("the approved total is frozen at 335 and the page gives no percentage", () => {
   assert.equal(grouping.status, "approved");
   assert.equal(grouping.approvedBy, "Sacha");
   assert.equal(grouping.approvedOn, "2026-12-25");
   assert.equal(grouping.totalsFrozen, true);
-  assert.equal(grouping.totals.counted, 336);
+  assert.equal(grouping.totals.counted, 335);
+  // The books' stock designs are not data here (#522); original designs are #533.
+  assert.deepEqual(grouping.additions, []);
   assert.match(page, /Approved by Sacha on 2026-12-25/);
   assert.doesNotMatch(page, /\d\s?%|\bcertif/i);
 });
