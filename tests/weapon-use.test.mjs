@@ -22,6 +22,7 @@ NOT_WEAPON_USE.add("repairFault");
 NOT_WEAPON_USE.add("triggerCapacitors");NOT_WEAPON_USE.add("assignTurretGunner");NOT_WEAPON_USE.add("boostBottle");NOT_WEAPON_USE.add("openBoostBottle");
 // Overdrive is switched with a dashboard button: a firing action, not a weapon (#27).
 NOT_WEAPON_USE.add("switchOverdrive");
+NOT_WEAPON_USE.add("switchStealth");
 NOT_WEAPON_USE.add("switchJammer");
 // Packing a cargo box of grenades and taking one out (#16).
 NOT_WEAPON_USE.add("addGrenadeBox");NOT_WEAPON_USE.add("takeGrenadeFromBox");
@@ -72,6 +73,8 @@ for(const name of ["fallStart","fallImpact"])NOT_WEAPON_USE.add(name);
 for(const name of ["acknowledgeReconciliation","discardPendingHit"])NOT_WEAPON_USE.add(name);
 // Loading a stock design preset in the vehicle designer between encounters (#533).
 NOT_WEAPON_USE.add("stockDesign");
+// Optional Road Atlas GM scenario tools (#311).
+for(const name of ["atlasRoadSection","reinforcementClock","bystanderDriver","eventScoreboard"])NOT_WEAPON_USE.add(name);
 // Operating a ten-wheel truck's tipping bed controls (#28).
 NOT_WEAPON_USE.add("tipBed");
 

@@ -121,9 +121,10 @@ import {GAS_ENGINES,TRUCK_GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FU
 import {RACING_SOURCE as PIT_SOURCE,pitView} from "../rules/racing.mjs";
 import {raceView,raceLineChoices} from "../services/race-laps.mjs";
 import {encounterSceneId} from "../services/encounter-scene.mjs";
-import {overdriveEngaged,overdriveFitted,overdriveLimits,overdriveSlowing,overdriveSlowingDue} from "../rules/overdrive.mjs";
+import {overdriveEngaged,overdriveFitted,overdriveSlowing,overdriveSlowingDue} from "../rules/overdrive.mjs";
 import {BOOST_REFILL,boostBottleItem,bottleSpent,boostPhase,boostTurnsLeft,directionLimit,fullBottles} from "../rules/engine-boost.mjs";
-import {ownLimits} from "../services/engine-boost.mjs";
+import {stealthFitted,stealthOn,driveNoise} from "../rules/stealth.mjs";
+import {ownLimits,speedLimits} from "../services/engine-boost.mjs";
 import {CAPACITOR,capacitorsFitted,chargedCapacitors,spentCapacitors,surgeDamage,surgePhase,surgeTurnsLeft} from "../rules/capacitor.mjs";
 import {conscious,personalImpairment,effectDurations} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -215,6 +216,13 @@ const vehicleGroups = document => {
 };
 // The aim list names a bus's back turret as its own choice; the command carries it as a turret and its place.
 const aimPart = value => value === BACK_TURRET ? {targetType: "turret", turretPlace: BACK_TURRET} : {targetType: value};
+// Armor facing choices for Paid armor / Take armor off: body uses the body's places, while sidecar and open-bed
+// armored box each use the six base facings with section-specific labels.
+export function armorFacingChoices(body,section="body") {
+  if(section==="bedBox")return FACINGS.map(value=>({value,label:`armored box ${value}`}));
+  if(section==="sidecar")return FACINGS.map(value=>({value,label:`sidecar ${value}`}));
+  return bodyFacings(body).map(value=>({value,label:placeLabel(value,body)}));
+}
 const longVehicleInWorld = () => Boolean(game.actors?.some?.(actor => actor.type === "vehicle" && isLongBody(actor.system?.design?.body)));
 const truckInWorld = () => Boolean(game.actors?.some?.(actor => actor.type === "vehicle" && isTruckBody(actor.system?.design?.body)));
 const tipperInWorld = () => Boolean(game.actors?.some?.(actor => actor.type === "vehicle" && isTruckBody(actor.system?.design?.body) && actor.system?.design?.bed === "tipper"));
@@ -560,6 +568,7 @@ function recordSheet(Base) {
         rechargeCapacitors: function() {return this._command("service",{operation:"rechargeCapacitor"});},
         ejectPods: function(event,target) {return this._command("ejectPods",{person:this._input("firer"),group:target.dataset.group==="top"?"top":"sides"});},
         switchJammer: function(event,target) {return this._command("switchJammer",{person:this._input("firer"),on:target.dataset.on==="true"});},
+        switchStealth: function(event,target) {return this._command("switchStealth",{on:target.dataset.on==="true"});},
         switchOverdrive: function(event,target) {return this._command("switchOverdrive",{person:this._input("firer"),on:target.dataset.on==="true"});},
         tipBed: function(event,target) {return this.document.type==="driver"?this._command("tipBed",{targetUuid:game.user.targets.first()?.document.uuid,mode:target.dataset.mode}):this._command("tipBed",{control:"cab",person:this._input("firer"),mode:target.dataset.mode});},
         refillBoostBottles: function() {return this._command("service",{operation:"refillBoost"});},
@@ -1801,6 +1810,18 @@ function recordSheet(Base) {
         {...listenerOptions,keepInvalid:input=>Boolean(input.validity?.customError)||this._recordInvalidFields?.has(input.name)===true});
     }
 
+    // Sync the paid-armor facing select to the chosen section (e.g. 6 base facings for bedBox/sidecar vs 12 for a truck body).
+    _syncArmorFacings() {
+      const select=this.element?.querySelector('[data-input="armorFacing"]');
+      if(!select||this.document?.type!=="vehicle")return;
+      const section=this._input("armorSection")||"body";
+      const choices=armorFacingChoices(this.document.system.design.body,section);
+      const current=select.value;
+      const doc=select.ownerDocument;
+      select.replaceChildren(...choices.map(({value,label})=>{const opt=doc.createElement("option");opt.value=value;opt.textContent=label;return opt;}));
+      select.value=choices.some(choice=>choice.value===current)?current:choices[0]?.value??"front";
+    }
+
     // Quote paid armor with the same rules the GM purchase uses.
     _bindArmorPurchase(listenerOptions) {
       const output=this.element.querySelector('[data-armor-quote]');
@@ -1812,7 +1833,9 @@ function recordSheet(Base) {
           output.textContent=`$${price.total}: ${where}armor $${price.base}, retrofit $${price.surcharge} (${price.retrofitPoints} of ${price.points} points beyond the original facing); ${price.weight} lb; ${price.difficulty} installation, ${price.batchSize} points per successful roll. Failed installation keeps the paid armor in stock.`;
         } catch(error) {output.textContent=error.message;}
       };
-      for(const key of ["armorSection","armorFacing","armorLayer","armorPoints"])this.element.querySelector(`[data-input="${key}"]`)?.addEventListener(key==="armorPoints"?"input":"change",quote,listenerOptions);
+      this.element.querySelector('[data-input="armorSection"]')?.addEventListener("change",()=>{this._syncArmorFacings();quote();},listenerOptions);
+      for(const key of ["armorFacing","armorLayer","armorPoints"])this.element.querySelector(`[data-input="${key}"]`)?.addEventListener(key==="armorPoints"?"input":"change",quote,listenerOptions);
+      this._syncArmorFacings();
       quote();
     }
 
@@ -2244,6 +2267,7 @@ function recordSheet(Base) {
         ]:[],
         raceAwards:worldPublications().has(PIT_SOURCE.publication),
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
+        stealth:vehicle&&inspector&&state.active&&stealthFitted(document)?stealthView(document,state):null,
         gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[],document.system.design.plant),bottle:gasAllowed&&!isTruckEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,overdrive:vehicle&&document.system.initialized?overdriveView(document,state):null,guided:vehicle&&document.system.initialized?guidedView(document,state):null,capacitors:vehicle&&document.system.initialized?capacitorView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
         fuelTankTypes:vehicle&&gasAllowed&&isGasEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,
         designStatus:stat?designStatus(stat.errors):"",
@@ -2418,12 +2442,16 @@ function guidedView(actor,state) {
   if(!fitted&&!missiles.length)return null;
   return {jammer:fitted?{on:jammerRecordOn(actor.system.turnState?.jammer,state.id)}:null,missiles};
 }
+function stealthView(actor,state) {
+  const {topSpeed,acceleration}=speedLimits(actor,state,{quiet:true});
+  return {on:stealthOn(actor,state),topSpeed,acceleration,driveNoise};
+}
 // A vehicle's overdrive in an encounter: whether it is engaged, and this turn's figures either way. Null without one.
 function overdriveView(actor,state) {
   if(!state?.active||!overdriveFitted(actor.items.contents))return null;
   const engaged=overdriveEngaged(actor.system.turnState?.overdrive,state.id),due=overdriveSlowingDue(actor.system.turnState?.overdrive,state.id);
   // This turn's figures without overdrive: a heavy-duty transmission and an open boost bottle are counted.
-  const own=ownLimits(actor,state),with_=overdriveLimits(own);
+  const own=ownLimits(actor,state),with_=speedLimits(actor,state,{overdrive:true});
   // Braked back to its own top speed already, nothing more is due.
   const slowing=due&&overdriveSlowing({speed:actor.system.speed,topSpeed:own.topSpeed})!==null;
   return {engaged,slowing,topSpeed:with_.topSpeed,acceleration:with_.acceleration,ownTopSpeed:directionLimit(actor.system.speed,own.topSpeed),reverse:actor.system.speed<0};

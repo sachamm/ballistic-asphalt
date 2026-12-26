@@ -9,7 +9,7 @@ class Field {constructor(options={}){this.options=options;}}
 globalThis.foundry={applications:{api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:BaseSheet,ItemSheetV2:BaseSheet}},
   abstract:{TypeDataModel:class {}},data:{fields:Object.fromEntries(["NumberField","StringField","SchemaField","ArrayField","BooleanField","ObjectField","AnyField"].map(name=>[name,Field]))},utils:{}};
 
-const {BallisticActorSheet}=await import("../module/sheets/record-sheet.mjs");
+const {BallisticActorSheet,armorFacingChoices}=await import("../module/sheets/record-sheet.mjs");
 const {designDraft,designFieldLabel}=await import("../module/sheets/design-totals.mjs");
 const {BODIES}=await import("../module/rules/construction.mjs");
 const {TRUCK_PLANTS,TRUCK_ENGINES,TRUCK_BEDS,TRUCK_CAB_NAMES,TRUCK_BED_NAMES,TRUCKS_OFFERED,truckCabRow,truckDesignerChoices}=await import("../module/rules/oversized.mjs");
@@ -126,4 +126,66 @@ test("template includes armored box target option, armor sections and tipping be
   const draft=designDraft({querySelectorAll:()=>[input]});
   assert.deepEqual(draft.bedBoxArmor,{front:{max:12}});
   assert.equal(designFieldLabel(input),"Armored box front armor: Maximum");
+});
+
+test("switching paid armorSection to bedBox updates armorFacing to the six armored-box facings and dispatches valid purchase payloads",()=>{
+  const {p,a}=makeTruck({body:"cabLongHood",bed:"open",bedBox:true});
+  for(const face of ["bedFront","leftBack","rightBack","topBack","rear"])a.system.armor[face]={value:0,max:0,metal:0,metalMax:0};
+  assert.deepEqual(armorFacingChoices("cabLongHood","bedBox"),BASE_FACINGS.map(value=>({value,label:`armored box ${value}`})));
+  assert.deepEqual(armorFacingChoices("cabLongHood","body").map(c=>c.value),TRUCK_FACINGS);
+
+  // Minimal DOM stub for _bindArmorPurchase + purchaseArmor action.
+  const makeSelect=(initialValue)=>{
+    const listeners=[];
+    return {
+      value:initialValue,options:[],
+      ownerDocument:{createElement:()=>({value:"",textContent:""})},
+      replaceChildren(...nodes){this.options=nodes;},
+      addEventListener(type,fn){listeners.push({type,fn});},
+      trigger(type){for(const l of listeners)if(l.type===type)l.fn();}
+    };
+  };
+  const sectionSel=makeSelect("body"),facingSel=makeSelect("leftBack"),layerSel=makeSelect("plastic"),pointsInput=makeSelect("3");
+  const mechSel=makeSelect(p.id),toolsSel=makeSelect("basic"),output={textContent:""};
+  const controls={armorSection:sectionSel,armorFacing:facingSel,armorLayer:layerSel,armorPoints:pointsInput,mechanic:mechSel,serviceTools:toolsSel};
+  const sheet=sheetFor(a);
+  sheet.element={querySelector:sel=>{
+    if(sel==='[data-armor-quote]')return output;
+    const m=/\[data-input="([^"]+)"\]/.exec(sel);
+    return m?controls[m[1]]??null:null;
+  }};
+  sheet._bindArmorPurchase({});
+  assert.equal(facingSel.options.length,12);
+  assert.equal(facingSel.value,"leftBack");
+
+  // Switching to bedBox swaps to the 6 armored-box facings and resets invalid "leftBack" to "front".
+  sectionSel.value="bedBox";
+  sectionSel.trigger("change");
+  assert.deepEqual(facingSel.options.map(o=>[o.value,o.textContent]),BASE_FACINGS.map(v=>[v,`armored box ${v}`]));
+  assert.equal(facingSel.value,"front");
+  assert.match(output.textContent,/armored box armor \$33/);
+
+  // Selecting "left" on bedBox and invoking purchaseArmor sends section:"bedBox", facing:"left".
+  facingSel.value="left";
+  const calls=[];
+  sheet._command=(action,payload)=>{calls.push({action,payload});return Promise.resolve("ok");};
+  BallisticActorSheet.DEFAULT_OPTIONS.actions.purchaseArmor.call(sheet);
+  assert.deepEqual(calls,[{action:"purchaseArmor",payload:{section:"bedBox",facing:"left",layer:"plastic",points:3,person:p.id,tools:"basic"}}]);
+});
+
+test("tipBed sheet action dispatches cab crew payload from truck and targetUuid payload from on-foot pedestrian",()=>{
+  const {p,a}=makeTruck({body:"cabOverEngine",bed:"tipper"});
+  const calls=[];
+  const truckSheet=sheetFor(a);
+  truckSheet._input=key=>key==="firer"?p.id:"";
+  truckSheet._command=(action,payload)=>{calls.push({action,payload});return Promise.resolve("ok");};
+  BallisticActorSheet.DEFAULT_OPTIONS.actions.tipBed.call(truckSheet,null,{dataset:{mode:"raise"}});
+  assert.deepEqual(calls[0],{action:"tipBed",payload:{control:"cab",person:p.id,mode:"raise"}});
+
+  const ped=driver("Loader");
+  const pedSheet=sheetFor(ped);
+  pedSheet._command=(action,payload)=>{calls.push({action,payload});return Promise.resolve("ok");};
+  game.user.targets={first:()=>({document:{uuid:"Scene.s1.Token.t1"}})};
+  BallisticActorSheet.DEFAULT_OPTIONS.actions.tipBed.call(pedSheet,null,{dataset:{mode:"lower"}});
+  assert.deepEqual(calls[1],{action:"tipBed",payload:{targetUuid:"Scene.s1.Token.t1",mode:"lower"}});
 });

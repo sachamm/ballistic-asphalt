@@ -2,6 +2,10 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Cars, cycles and trikes can use stealth equipment. It halves acceleration
+  and top speed. The sheet gives the drive's hearing range, and control
+  reports show how far tire noise carries.
+
 - A fake weapon adds a port to the vehicle's public declaration. Choose the
   class it imitates on its item sheet. Other players can spot the fake when
   one of their counters comes within an inch.

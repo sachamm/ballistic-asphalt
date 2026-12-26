@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+<rect width="300" height="300" fill="#6b745d"/>
+<path d="M150 300 A150 150 0 0 0 0 150" fill="none" stroke="#7c8490" stroke-width="160"/>
+<path d="M150 300 A150 150 0 0 0 0 150" fill="none" stroke="#3a404a" stroke-width="130"/>
+<path d="M207 300 A207 207 0 0 0 0 93" fill="none" stroke="#e5e7eb" stroke-width="4"/>
+<path d="M93 300 A93 93 0 0 0 0 207" fill="none" stroke="#e5e7eb" stroke-width="4"/>
+<path d="M150 300 A150 150 0 0 0 0 150" fill="none" stroke="#e6c24a" stroke-width="5" stroke-dasharray="22 18"/>
+</svg>

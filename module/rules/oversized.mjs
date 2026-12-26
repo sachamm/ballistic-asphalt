@@ -12,7 +12,7 @@
 // Buses are offered; ten-wheel trucks are not offered until their movement, combat, damage and crew rules work together.
 import {finite,choice} from "./validation.mjs";
 import {metalFactors} from "./metal-finish.mjs";
-import {BASE_FACINGS,BED_FACINGS,bodyFacings} from "./armor-locations.mjs";
+import {BASE_FACINGS,BED_FACINGS,bodyFacings,isBedFacing} from "./armor-locations.mjs";
 import {TRUCK_GAS_ENGINES,TRUCK_STEPS,TRUCK_TURBO_STEPS,gasEngine,isTruckEngine} from "./gasoline.mjs";
 
 const rows=table=>Object.freeze(Object.fromEntries(Object.entries(table).map(([key,row])=>[key,Object.freeze(row)])));
@@ -168,6 +168,13 @@ export function openBedBoxSums({bed="",bedBox=false,armor={},metal={}}={},{facto
   return {cost:0,weight:0,armorCost:plastic*OPEN_BED_BOX_ARMOR.cost*factors[0]+steel*OPEN_BED_BOX_ARMOR.cost*metalCost,armorWeight:plastic*OPEN_BED_BOX_ARMOR.weight*factors[1]+steel*OPEN_BED_BOX_ARMOR.weight*5,errors};
 }
 export const isOversizedBody=body=>isBusBody(body)||isTruckCab(body);
+// Per-point plastic armor cost and weight for a truck bed facing ($30, 14 lb; p. 61) or an open-bed armored weapon
+// box ($11, 5 lb; p. 62); null for any other place, which uses its body or sidecar table.
+export function truckArmorRate(body,facing,section="body") {
+  if(section==="bedBox")return OPEN_BED_BOX_ARMOR;
+  if(isTruckCab(body)&&section==="body"&&isBedFacing(facing))return BED_ARMOR;
+  return null;
+}
 
 // Top speed (p. 61), kept to the 2.5 mph steps speeds use.
 export function oversizedTopSpeed(plantLoad,weight) {

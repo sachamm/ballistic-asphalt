@@ -4,6 +4,27 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Stealth equipment on land vehicles
+
+Compendium, second edition (1990), p. 92. The car fitting costs $6,000 and weighs 150 lb. Cycles and trikes
+use the $3,000, 75 lb set. Each takes one space. A vehicle can use one working set on its own body. A set
+in cargo does nothing. Buses and trucks are oversized and cannot use it. The aircraft and hovercraft set
+waits for those vehicles.
+
+The driver can switch stealth during an encounter. The page gives no firing action or delay for the switch.
+We require the vehicle to slow to its reduced limit before engaging, including the reverse limit. Switching
+does not change the speed on the counter. Apply the factor of one half to the final top speed and
+acceleration, after gearing and temporary boosts. The normal 2.5 mph steps still apply, so a limit below
+one step allows no powered increase. Walking a cycle backward uses the rider's effort.
+
+The sheet gives the drive's two-inch hearing range and the barrier rule. A ground control report gives
+the separate range for tire noise in inches from the total difficulty. Apply one reduction for anti-lock
+braking even on dry pavement, as in the page's 25 mph stop. This changes only the hearing range. The
+handling check keeps Classic's reduction for adverse conditions. The table judges who hears each sound.
+The system does not hide tokens or change Foundry vision or audio.
+
+See `tests/stealth.test.mjs` for installation, driver control, boosts, braking and maneuver reports.
+
 ## Fake weapon
 
 Compendium, second edition (1990), p. 86. The $100, 20 lb fitting takes no space. It has the installed/disabled
@@ -11218,7 +11239,7 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- Paid services for a truck's tires, plant and bed (tracked in PR #682) and live Foundry v14 verification on `#186`.
+- Live Foundry v14 verification on `#186` (before flipping `TRUCKS_OFFERED` to `true`).
 
 ## Ten-wheel trucks under fire and in a crash, December 25, 2026 (Issue #28)
 
@@ -11351,10 +11372,43 @@ Tests: `tests/bus-construction.test.mjs`, `tests/truck-construction.test.mjs`, `
      suspension, braking computer, overdrive, heavy-duty transmission, cycle blades and truck-engine boost bottles
      remain refused.
 
+## Paid campaign services and acceleration for ten-wheel trucks, December 26, 2026 (Issue #28)
+
+Compendium 1990 pp. 60-62; Classic p. 52. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided
+under Sacha's standing instruction of 2026-12-25 on edge cases.
+
+Rules: `module/rules/oversized.mjs` (`truckArmorRate`), `module/rules/purchases.mjs` (`bedBoxArmorPlan`,
+`bedBoxArmorPurchaseQuote`, `partPurchaseQuote`, `bodyTurretCapacity`), `module/rules/armor-repair.mjs`,
+`module/rules/armor-type-change.mjs`, `module/rules/armor-removal.mjs`, `module/rules/armor-replacement.mjs`,
+`module/rules/tire-fit.mjs`, `module/rules/construction.mjs` (`TRUCK_BED_LOCKED`), `module/rules/record-locks.mjs`.
+Services: `module/services/purchases.mjs`, `module/services/armor-removal.mjs`, `module/services/engine-boost.mjs`,
+`module/services/gameplay.mjs`.
+Tests: `tests/truck-services.test.mjs`.
+
+214. *Truck tires, truck plants, truck engines and four-space turrets in paid services.* Ten-wheel trucks use the
+     oversized truck tire, truck plant and truck engine tables in `partPurchaseQuote` and `tireUnitProfile` just as
+     buses do. All oversized bodies (buses and ten-wheel trucks) share the `"truck"` tire size in `tireSize` so
+     salvaged truck tires fit across oversized vehicles and not across cars, vans, cycles or trikes. Oversized
+     vehicles also carry `bodyTurretCapacity` of 4 for paid turret purchases, and `ownLimits` in
+     `module/services/engine-boost.mjs` applies `oversizedAcceleration` (including truck turbocharger steps and
+     transmission fault deductions) to ten-wheel trucks as well as buses.
+215. *Cab armor vs bed armor rates in paid services.* On a ten-wheel truck, bed facings (`bedFront`, `leftBack`,
+     `rightBack`, `topBack`, `underbodyBack`, `rear`) are priced and weighed at the bed armor rate ($30 and 14 lb/pt,
+     without the cab's sloped-armor surcharge) across paid armor purchases, armor removal/storage, whole-armor shop
+     replacement, and plastic/metal armor type changes, while cab facings keep the cab's own rate ($30/14 lb on
+     cab-over, $32/15 lb on long-hood, with sloped surcharge if the cab is sloped).
+216. *Open-bed armored box armor in paid services.* An open bed's armored weapon box (`section: "bedBox"`) supports
+     paid armor purchase/installation (`bedBoxArmorPurchaseQuote`, $11 and 5 lb/pt in the cab's armor type/metal
+     finish, with `originalBedBoxArmor` tracking the original retrofit waiver), repair (`bedBox:<facing>` and
+     `bedBox:<facing>:metal`), removal/reinstallation, whole-armor replacement, and automatic inclusion alongside
+     cab/bed armor when changing the vehicle's body armor type or metal finish.
+217. *Truck structure locked after first build.* Once built, `originalConstruction` locks `design.bed`,
+     `design.cabDoors`, and `design.bedBox` (`TRUCK_BED_LOCKED`), and `vehicleUpdateRefusal` locks `bedBoxArmor` and
+     `originalBedBoxArmor` against direct non-GM edits.
+
 ## Truck designer and sheet controls, December 26, 2026 (Issue #28)
 
-Compendium 1990 pp. 60-62. Trucks stay unoffered (`TRUCKS_OFFERED`) until paid services and `#186` live Foundry v14
-checks pass.
+Compendium 1990 pp. 60-62. Trucks stay unoffered (`TRUCKS_OFFERED`) until `#186` live Foundry v14 checks pass.
 
 Rules: `module/rules/oversized.mjs` (`truckDesignerChoices`, `TRUCK_DESIGN_FLAGS`).
 Sheet & template: `module/sheets/record-sheet.mjs`, `module/sheets/design-totals.mjs`, `templates/record-sheet.hbs`,
@@ -11366,9 +11420,10 @@ Tests: `tests/truck-designer.test.mjs`, `tests/bus-designer.test.mjs`.
      (`cabDoors`, `bedBox`). On a truck sheet, `vehicleGroups` renders all twelve cab/bed armor places
      (`BA.ArmorTruck.*`) plus the six `bedBoxArmor` places (`BA.ArmorBedBox.*`) when an open-bed armored box is
      fitted; `facings`, `targetFacings`, `personalBackHalves`, `collisionFacings`, and `serviceTargets` use
-     `placeLabel` and expose `cabBack`, `bedFront`, `bedBox` target options, and `armorSections` (including `bedBox`).
-     In active encounters, tipping-bed trucks expose cab `tipBed` controls (`raise`/`lower`/`stop`) and on-foot
-     characters in a world with a tipping truck expose bed-side `tipBed` controls. `plantPurchaseOffer` uses
+     `placeLabel` and expose `cabBack`, `bedFront`, `bedBox` target options, and `armorSections` (including `bedBox`,
+     with `armorFacingChoices` switching the paid-armor facing selector to the six base facings when `bedBox` is
+     selected). In active encounters, tipping-bed trucks expose cab `tipBed` controls (`raise`/`lower`/`stop`) and
+     on-foot characters in a world with a tipping truck expose bed-side `tipBed` controls. `plantPurchaseOffer` uses
      `isOversizedBody` so trucks list truck plants and engines for replacement.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
@@ -14742,3 +14797,42 @@ against the scanned source pages in the external library on 2026-12-26.
 
 Pure rules: `module/rules/atlas-terrain.mjs`, `module/rules/slope.mjs`. Service: `module/services/atlas-terrain.mjs`.
 Tests: `tests/atlas-terrain.test.mjs`.
+
+## Optional road-atlas scenario tools (issue #311)
+
+All four GM scenario tools below sit behind the same optional `Road Atlases (1987–1989)` publication setting
+(`publication-road-atlases`, off by default), are GM-only, and are completely inactive during encounters unless
+started explicitly by the GM. Every numeric table was verified against the scanned source pages in the external
+library on 2026-12-26; all names, civilian vehicle presets, and SVG road tiles are original to this project.
+
+- **Endless road and oncoming traffic generator (`atlasRoadSection`, Road Atlas 2, p. 27).** Rolls 2d6 for the next
+  road section (`2–3` sharp right, `4–5` right, `6–8` straight, `9–10` left, `11–12` sharp left), referencing five
+  original geometric SVG road-section tiles (`assets/road-straight.svg`, `assets/road-right.svg`,
+  `assets/road-sharp-right.svg`, `assets/road-left.svg`, `assets/road-sharp-left.svg`, recorded in `assets/SOURCES.md`).
+  Unless `withTraffic: false`, also rolls 2d6 for oncoming traffic (`2–9` none, `10` = 1 vehicle, `11` = 2 vehicles,
+  `12` = 3 vehicles) and 1d6 per oncoming vehicle (`1` compact, `2` midsize, `3` luxury, `4` van, `5` pickup,
+  `6` tractor-trailer rig) using original unarmed civilian presets (`CIVILIAN_TRAFFIC_PRESETS`).
+- **Reinforcement clock (`reinforcementClock`, Road Atlas 6, p. 46).** Defaults to the printed cadence: starting 30
+  turns (30 seconds) after the alarm, rolls 2d6 every 10 turns, adding `+1` per 10 turns elapsed since the alarm, and
+  arrives on `15+` (e.g., 30s -> `+3`, 40s -> `+4`, 120s -> `+12`). Configurable `delayTurns`, `intervalTurns`,
+  `bonusStepTurns`, and `target` parameters also cover the faster Atlas 6 p. 47 variant (every turn, `+1` per 5 turns,
+  arrives on `10+`). When active, checks run automatically and idempotently at due turn starts during `advancePhase`,
+  with manual `check`, `status`, and `stop` commands for the GM.
+- **Uncontrolled / bystander drivers (`bystanderDriver`, Road Atlas 4, p. 53).** *Edge-case reading (decided
+  2026-12-26 under Sacha's standing instruction):* the printed text misprints "one die" for a 2–12 table, so 2d6 is
+  rolled: `2–4` accelerate `+2.5 mph` (same direction, capped by the vehicle's top speed), `5–6` swerve right (same
+  speed), `7` brake `-10 mph` (same direction, floored at 0 mph), `8–9` swerve left (same speed), `10–11` continue
+  unchanged, `12` crew abandons vehicle (`turnState.bystanderAbandoned = true`, vehicle coasts uncontrolled).
+- **Optional event scoreboard (`eventScoreboard`, Road Atlas 1, p. 21; Road Atlas 3, p. 46).** Supports `joust`,
+  `tag`, and `custom` modes (absent/off by default).
+  - **Jousting (`mode: "joust"`, Atlas 1, p. 21):** `+50` kill, `+30` accepted surrender, `-2` leaving map/lane
+    boundaries, `-10` divider breach.
+  - **Tag (`mode: "tag"`, Atlas 3, p. 46):** Tracks the `"it"` participant. Damaging `"it"` with a weapon or hazard hit
+    from another participant transfers the `"it"` mark automatically when the hit resolves in `resolveQueueHead` (self-
+    damage and 0-damage armor-absorbed pedestrian hits do not transfer the mark). Calling `operation: "exit"` for the
+    participant currently marked `"it"` records them as the winner and ends the scoreboard.
+- **Declined from the road-atlas scenario list (`docs/guide-atlas-audit.md`).** Atlas 4 pp. 49–50's two-team batting
+  match is explicitly declined as too specialized.
+
+Pure rules: `module/rules/atlas-scenarios.mjs`. Service: `module/services/atlas-scenarios.mjs`.
+Tests: `tests/atlas-scenarios.test.mjs`.

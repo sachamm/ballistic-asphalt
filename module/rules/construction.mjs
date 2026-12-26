@@ -27,6 +27,7 @@ import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shock
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
 import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight,tireChainsFitted,chainedTopSpeed} from "./tire-chains.mjs";
 import {CAPACITOR,CAPACITOR_KIND,capacitorsFitted} from "./capacitor.mjs";
+import {stealthRefusal} from "./stealth.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal,transmissionAcceleration} from "./overdrive.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
 import {ATAD_KIND,atadSensorCost} from "./automatic-targeting.mjs";
@@ -111,7 +112,9 @@ export function checkBuiltBody(design,record) {
   const now=builtBody(design);
   if(now.body!==(record.body??"")||now.wheels!==Number(record.wheels)||now.reversed!==Boolean(record.reversed))throw new Error(BODY_LOCKED);
 }
-export const builtBody=design=>{const body=String(design.body??"");return {body,wheels:Number(design.wheels)||(body.startsWith("cycle")?2:body.startsWith("trike")?3:4),reversed:Boolean(design.reversed)};};
+export const builtBody=design=>{const body=String(design.body??"");return {body,wheels:Number(design.wheels)||(isBusBody(body)||isTruckCab(body)?OVERSIZED_WHEELS:body.startsWith("cycle")?2:body.startsWith("trike")?3:4),reversed:Boolean(design.reversed)};};
+export const TRUCK_BED_LOCKED="After the first build, a truck's load bed, cab back doors and open-bed armored box cannot be changed on this vehicle; they are part of the original design.";
+export const builtTruck=design=>isTruckCab(design?.body)?{bed:String(design.bed??""),cabDoors:Boolean(design.cabDoors),bedBox:Boolean(design.bedBox)}:{bed:"",cabDoors:false,bedBox:false};
 // Classic p. 51: the driver sits on the left or the right, said when the vehicle is built (Sacha, 2026-12-25, #34). No
 // rule reads the side. A cycle's driver sits astride, so it has none. A vehicle built before this
 // is left-seated, and that is fixed too: a build record without a side holds the left.
@@ -163,9 +166,14 @@ export function originalConstruction(design,record={},legacy=false) {
     }
     if(!record.bodyRecorded)next={...next,bodyRecorded:true,...builtBody(design)};
     else checkBuiltBody(design,record);
+    if(isTruckCab(design.body)||record.truckRecorded) {
+      const now=builtTruck(design);
+      if(record.truckRecorded&&(now.bed!==(record.bed??"")||now.cabDoors!==Boolean(record.cabDoors)||now.bedBox!==Boolean(record.bedBox)))throw new Error(TRUCK_BED_LOCKED);
+      if(!record.truckRecorded)next={...next,truckRecorded:true,...now};
+    }
     return {...next,...driverSideRecord(design,record)};
   }
-  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),cellsRecorded:true,...builtCells(design),highOutputRecorded:true,...builtHighOutput(design),frameRecorded:true,...builtFrame(design),...(legacy?driverSideRecord(design):{driverSideRecorded:true,driverSide:builtDriverSide(design)})};
+  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),cellsRecorded:true,...builtCells(design),highOutputRecorded:true,...builtHighOutput(design),frameRecorded:true,...builtFrame(design),...(isTruckCab(design.body)?{truckRecorded:true,...builtTruck(design)}:{}),...(legacy?driverSideRecord(design):{driverSideRecorded:true,driverSide:builtDriverSide(design)})};
 }
 
 // Sacha, 2026-12-23: once a vehicle is built, its power unit type changes only by
@@ -545,6 +553,8 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
     if(sets.some(data=>data.location==="cargo"||data.onSidecar))errors.push(`${name} is built into the vehicle; it cannot be packed as cargo or put on a sidecar.`);
     if(sets.reduce((count,data)=>count+(data.quantity??1),0)>1)errors.push(`${name} can be fitted only once.`);
   }
+  const stealthError=stealthRefusal(items,body);
+  if(stealthError)errors.push(stealthError);
   const geared=items.map(item=>item.system??item).some(data=>data.kind===TRANSMISSION_KIND&&data.location!=="cargo"&&!data.onSidecar);
   if(geared){const refusal=transmissionRefusal({family:vehicleFamily(body),chassis,plant});if(refusal)errors.push(refusal);}
   const brakeSets=items.map(item=>item.system??item).filter(data=>data.kind===HEAVY_BRAKES_KIND);
