@@ -97,6 +97,10 @@ test("damage to a back half comes off that half's armor; other vehicles have no 
   bus.system.armor.topBack.value=0;p.system.health.value=0;p.system.bodyArmor={value:0,max:0};
   report=await command("damage",bus,{side:"topBack",amount:4});
   assert.equal(bus.system.armor.underbodyBack.value,16);assert.equal(bus.system.armor.underbody.value,20);assert.equal(bus.system.armor.top.value,20);
+  // Either half of the top reaches the turret's weapon, and either half of the underbody reaches it last.
+  const weapon=await gun(bus);weapon.system.mount="turret";bus.system.armor.topBack.value=0;bus.system.armor.top.value=0;
+  await command("damage",bus,{side:"topBack",amount:2});assert.equal(weapon.system.durability.value,1);
+  await command("damage",bus,{side:"top",amount:1});assert.equal(weapon.system.durability.value,0);
   await assert.rejects(command("damage",car,{side:"leftBack",amount:3}),/Invalid damage facing: leftBack/);
   assert.equal(car.system.armor.leftBack,undefined);
 });
