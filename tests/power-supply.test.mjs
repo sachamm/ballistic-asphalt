@@ -56,4 +56,12 @@ test("neither can be done during an encounter",async()=>{
 test("the vehicle sheet offers both under Campaign service",()=>{
   const sheet=readFileSync("templates/record-sheet.hbs","utf8");
   for(const name of ["recordTrip","rechargePower","tripMiles","tripSpeed"])assert.ok(sheet.includes(name),name);
+  // Both trip services accept a positive fractional mile. The native number
+  // inputs must not mark a half-mile trip invalid before the request.
+  const distances=sheet.match(/<input[^>]*data-input="tripMiles"[^>]*>/g);
+  assert.equal(distances.length,2);
+  for(const field of distances) {
+    assert.equal(Number(field.match(/min="([^"]+)"/)[1]),Number.EPSILON);
+    assert.match(field,/step="any"/);
+  }
 });
