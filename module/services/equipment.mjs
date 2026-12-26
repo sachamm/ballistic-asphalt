@@ -2,7 +2,7 @@
 import {surgeLosses,surgeRestorations} from "../rules/surge-protector.mjs";
 import {LINK_KINDS,brokenLink,BROKEN_LINK_MESSAGE,dependentDestructions,plantDependentLosses,facingDependentLosses,installedWorking,equipmentHandling,aerodynamicDamage,planAimingAssignment,planSeatAssignment} from "../rules/equipment.mjs";
 import {cycleSidecarLinkAllowed} from "../rules/cycles-trikes.mjs";
-import {planTurretGunner} from "../rules/turrets.mjs";
+import {planTurretGunner,isTurretMount} from "../rules/turrets.mjs";
 import {inspectEquipmentLink} from "../rules/linked-deployments.mjs";
 import {brokenAncestorLinks,defaultLinkAim} from "../rules/link-validation.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
@@ -36,15 +36,15 @@ export function handlingEquipmentFields(actor,items) {
 }
 
 export async function configureWheelguard(actor,payload,state) {
-  if(state.active)throw new Error("Configure wheelguard construction between encounters.");
+  if(state.active)throw new Error("Configure wheel guard construction between encounters.");
   const item=actor.items.get(payload.itemId);
-  if(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo")throw new Error("Choose an installed wheel armor shroud.");
+  if(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo")throw new Error("Choose an installed wheel guard.");
   // A decoy shroud (Compendium 1990 p. 86) carries no armor and keeps its own material: only its wheel is chosen.
   const decoy=item.system.guardFake===true;
-  const plastic=decoy?1:finite(payload.plastic,"Wheelguard armor",{min:0,integer:true}),metal=decoy?0:finite(payload.metal,"Wheelguard metal",{min:0,integer:true});
+  const plastic=decoy?1:finite(payload.plastic,"Wheel guard armor",{min:0,integer:true}),metal=decoy?0:finite(payload.metal,"Wheel guard metal",{min:0,integer:true});
   const proposed={...item.system,guardCorner:payload.corner,armorType:decoy?item.system.armorType:actor.system.design.armorType,guardArmor:{max:plastic},guardMetal:{max:metal}};
   wheelguardConstruction(actor.system.design,proposed,ARMOR[actor.system.design.armorType]);
-  if(metal&&!Object.values(actor.system.armor).some(face=>face.metalMax>0))throw new Error("Metal wheelguards require metal armor on the vehicle.");
+  if(metal&&!Object.values(actor.system.armor).some(face=>face.metalMax>0))throw new Error("Metal wheel guards require metal armor on the vehicle.");
   {const refusal=guardPositionRefusal(actor.system.design,actor.items.contents,payload.corner,item.id);if(refusal)throw new Error(refusal);}
   // A guard keeps its pair of wheels where the corner has it free; otherwise it takes the first free pair there.
   const slot=seatedGuardSlot(actor.system.design,actor.items.contents,item,payload.corner);
@@ -247,7 +247,7 @@ export async function podWeapon(actor,payload,state,{allowed=true}={}) {
   if(side!==""&&!POD_MOUNTS.includes(side))throw new Error("Choose the left pod, the right pod, the top pod or the inside of the vehicle.");
   if(side&&!podOn(actor.items.contents,side))throw new Error(`This vehicle has no pod on the ${side}.`);
   if(side&&!workingPodOn(actor.items.contents,side))throw new Error(`The pod on the ${side} is off the vehicle; refit it first.`);
-  if(side&&item.system.mount==="turret")throw new Error("A turret weapon cannot go in a pod.");
+  if(side&&isTurretMount(item.system.mount))throw new Error("A turret weapon cannot go in a pod.");
   const proposed=actor.items.contents.map(other=>({type:other.type,system:other.id===item.id?{...other.system,podSide:side}:other.system}));
   const errors=podErrors(proposed,actor.system.design.body);
   if(side&&errors.length)throw new Error(errors[0]);

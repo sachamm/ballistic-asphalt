@@ -33,19 +33,19 @@ test("decoy ram face prices as five front armor points of the vehicle's material
   assert.deepEqual(increment({body:"van",plant:"car5",armor:{front:10}}),{cost:150,weight:70,errors:[]});
   // A packed spare is priced as cargo but is not an installed face.
   const spare=construction({body:"cycleMedium",plant:"cycle2",items:[decoy({location:"cargo"})]});
-  assert(!spare.errors.some(error=>/ram face/.test(error)));
+  assert(!spare.errors.some(error=>/ram plate/.test(error)));
 });
 
 test("ram faces follow the p. 57 family list and decoys mount only at the front",()=>{
-  const errors=(design,items)=>construction({...design,items}).errors.filter(error=>/ram face/.test(error));
+  const errors=(design,items)=>construction({...design,items}).errors.filter(error=>/ram plate/.test(error));
   for(const kind of ["ramplate","decoyRamplate"]) {
     const face={type:"component",system:{kind,mount:"front"}};
-    assert.deepEqual(errors({body:"cycleMedium",plant:"cycle2"},[face]),["Cycles cannot carry a real or decoy ram face."],kind);
-    assert.deepEqual(errors({body:"trikeLight",plant:"cycle2"},[face]),["Only reversed trikes can carry a real or decoy ram face."],kind);
+    assert.deepEqual(errors({body:"cycleMedium",plant:"cycle2"},[face]),["Cycles cannot carry a real or fake ram plate."],kind);
+    assert.deepEqual(errors({body:"trikeLight",plant:"cycle2"},[face]),["Only reversed trikes can carry a real or fake ram plate."],kind);
     assert.deepEqual(errors({body:"trikeLight",plant:"cycle2",reversed:true},[face]),[],kind);
     assert.deepEqual(errors({body:"midsize"},[face]),[],kind);
   }
-  assert.deepEqual(errors({body:"midsize"},[decoy({mount:"rear"})]),["A decoy ram face mounts only at the front."]);
+  assert.deepEqual(errors({body:"midsize"},[decoy({mount:"rear"})]),["A fake ram plate mounts only at the front."]);
 });
 
 test("a decoy face never transforms collision damage and is destroyed with front armor",()=>{

@@ -39,14 +39,13 @@ test("a dropped weapon stays off the front half of a bus",()=>{
   assert.doesNotMatch(construction({body:"midsize",items:[mines("front")]}).errors.join(" "),/front half/);
 });
 
-test("a bus takes one turret of up to four spaces, and a rocket platform of up to three",()=>{
+test("a bus takes turrets of up to four spaces, and a rocket platform of up to three",()=>{
   const turret=capacity=>({type:"gear",system:{kind:"turret",capacity,spaces:0,weight:0,cost:0,location:"equipment",quantity:1}});
   for(const body of Object.keys(BUS_BODIES)) {
     assert.deepEqual(build(body,[turret(4),gun("turret",4)]).errors,[],body);
     assert.match(problems(body,[turret(5)]),/Turret capacity exceeded/,body);
     assert.equal(bodyPlatformCapacity(body),3);
   }
-  assert.match(problems("bus40",[turret(2),turret(2)]),/one installed turret/);
   assert.equal(bodyPlatformCapacity("van"),3);assert.equal(bodyPlatformCapacity("midsize"),2);
 });
 

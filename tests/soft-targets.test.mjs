@@ -63,7 +63,7 @@ const armorOf=actor=>Object.values(actor.system.armor).reduce((sum,face)=>sum+fa
 test("in play a shot at a car's armor does nothing, and its round is spent",async()=>{
   const f=await range(),before=armorOf(f.b),parts=f.b.items.contents.map(item=>item.system.durability?.value);
   const report=String(await f.fire());
-  assert.match(report,/hit; .*no damage: the darts harm only people and tires/);
+  assert.match(report,/hit; .*no damage: the flechettes harm only people and tires/);
   await turn();
   assert.equal(armorOf(f.b),before);
   assert.deepEqual(f.b.items.contents.map(item=>item.system.durability?.value),parts);
@@ -80,7 +80,7 @@ test("in play a shot at a tire does its damage",async()=>{
 test("in play an armored hub that meets the shot stops it and is not harmed",async()=>{
   const f=await range("left",{hub:3}),before=f.b.system.tires[0].value,hub=()=>f.b.items.contents.find(item=>item.system.kind==="wheelHub");
   await f.fire({targetType:"tire",tire:0});const report=await turn();
-  assert.match(report,/hub intercepted \(3\); the darts harm only people and tires/);
+  assert.match(report,/hub intercepted \(3\); the flechettes harm only people and tires/);
   assert.equal(f.b.system.tires[0].value,before);
   assert.equal(hub().system.guardArmor.value,3);
   assert.doesNotMatch(report,/hazard|control/i,"a shot that did nothing gives no hazard");
@@ -89,7 +89,7 @@ test("in play an armored hub that meets the shot stops it and is not harmed",asy
 test("in play a wheelguard that meets the shot stops it and is not harmed",async()=>{
   const f=await range("left",{guards:true}),before=f.b.system.tires[0].value,guard=()=>f.b.items.contents.find(item=>item.system.kind==="wheelguard"&&item.system.guardCorner==="front-left");
   await f.fire({targetType:"tire",tire:0});const report=await turn();
-  assert.match(report,/shroud intercepted \(3\); the darts harm only people and tires/);
+  assert.match(report,/wheel guard intercepted \(3\); the flechettes harm only people and tires/);
   assert.equal(f.b.system.tires[0].value,before);
   assert.doesNotMatch(report,/hazard|control/i);
   assert.equal(guard().system.guardArmor.value,5);
@@ -97,7 +97,7 @@ test("in play a wheelguard that meets the shot stops it and is not harmed",async
 
 test("in play a shot at a trike's body does nothing",async()=>{
   const f=await range("front",{body:"trikeMedium"}),before=[armorOf(f.b),f.b.system.tires.map(tire=>tire.value)];
-  assert.match(String(await f.fire()),/no damage: the darts harm only people and tires/);
+  assert.match(String(await f.fire()),/no damage: the flechettes harm only people and tires/);
   await turn();
   assert.deepEqual([armorOf(f.b),f.b.system.tires.map(tire=>tire.value)],before);
 });
@@ -114,7 +114,7 @@ test("in play a tripod-mounted gun follows the same rule",async()=>{
   await command("changeTripod",operator,{itemId:tripod.id,mode:"laidDown"});
   await command("start");
   const before=armorOf(car);
-  assert.match(String(await command("fireTripod",operator,{itemId:tripod.id,targetUuid:parked.uuid,modifier:20})),/the darts harm only people and tires/);
+  assert.match(String(await command("fireTripod",operator,{itemId:tripod.id,targetUuid:parked.uuid,modifier:20})),/the flechettes harm only people and tires/);
   await phases(5);
   assert.equal(armorOf(car),before);
   await command("fireTripod",operator,{itemId:tripod.id,targetUuid:onFoot.uuid,modifier:20});await phases(5);
@@ -159,13 +159,13 @@ test("in play a shot at a cycle's side harms the rider, and does nothing to the 
   assert.deepEqual(f.state(),{...before,rider:before.rider-4},"the side table gives the rider");
   resetGameplay();
   f=await cycleRange("left");before=f.state();
-  assert.match(await f.fire(6),/struck the power plant; the darts harm only people and tires/);
+  assert.match(await f.fire(6),/struck the power plant; the flechettes harm only people and tires/);
   assert.deepEqual(f.state(),before);
 });
 
 test("in play a shot at a cycle's front harms its wheel on 11 or 12, and is stopped by the armor otherwise",async()=>{
   let f=await cycleRange("front"),before=f.state();
-  assert.match(await f.fire(7),/front armor struck; the darts harm only people and tires/);
+  assert.match(await f.fire(7),/front armor struck; the flechettes harm only people and tires/);
   assert.deepEqual(f.state(),before);
   resetGameplay();
   f=await cycleRange("front");before=f.state();
@@ -174,6 +174,6 @@ test("in play a shot at a cycle's front harms its wheel on 11 or 12, and is stop
   // With no front armor left the shot goes on to the side table (the next roll there is 6: the power plant).
   resetGameplay();
   f=await cycleRange("front");f.c.system.armor.front.value=0;f.c.system.armor.front.metal=0;before=f.state();
-  assert.match(await f.fire(7),/struck the power plant; the darts harm only people and tires/);
+  assert.match(await f.fire(7),/struck the power plant; the flechettes harm only people and tires/);
   assert.deepEqual(f.state(),before);
 });

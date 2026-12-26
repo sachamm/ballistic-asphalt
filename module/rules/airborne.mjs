@@ -6,6 +6,7 @@ import {AIRBORNE_RESTRICTIONS,LANDING_SLOPES,jumpLaunch} from "./jumping.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {movementSchedule,PHASES} from "./movement.mjs";
 import {choice,finite} from "./validation.mjs";
+import {catalogFlightOver,catalogMove,isCatalogFlight,readCatalogFlight} from "./catalog-airborne.mjs";
 
 const EPSILON=1e-6;
 // consumeMovement admits no move shorter than a quarter inch.
@@ -57,6 +58,8 @@ export function readAirborne(value) {
   if(value===undefined||value===null)return null;
   const invalid=()=>new Error("The saved flight record is unsupported; review this vehicle's turn state before continuing.");
   if(typeof value!=="object"||Array.isArray(value)||value.kind!=="jump")throw invalid();
+  // A jump begun under the Catalog From Hell rule set (#37) is timed by phases and keeps other numbers.
+  if(value.rules!==undefined)return readCatalogFlight(value);
   try {
     finite(value.angle,"Takeoff ramp angle",{min:15,max:45});
     // A launch needs more than 20 mph (Classic p. 15).
@@ -90,12 +93,15 @@ export function readAirborne(value) {
 }
 
 // Where the jump ends, in inches from takeoff: its launch distance, or less (or more) after a hit in the air.
-export const flightEnd=record=>record.reach??record.inches;
+// A Catalog jump has no set distance: it ends with its landing phase (catalog-airborne.mjs).
+export const flightEnd=record=>isCatalogFlight(record)?Infinity:record.reach??record.inches;
 // Sacha's ruling of 2026-12-25 (#37): after a hit in the air the vehicle goes on at the speed the collision left it,
 // and the ground it still has to cover changes in proportion; one that was stopped comes down where it is. Nothing
 // else changes a flying vehicle's speed, so a speed other than the one last counted means a hit. Returns the same
 // record when nothing changed.
 export function flightAtSpeed(record,speed) {
+  // A Catalog jump comes down in the same phase whatever speed a hit leaves it; it only covers other ground.
+  if(isCatalogFlight(record))return record;
   const now=Math.abs(speed),was=record.reachSpeed??record.speed;
   if(now===was)return record;
   const left=Math.max(0,flightEnd(record)-record.flownInches);
@@ -117,13 +123,15 @@ export function arcPosition(record,flown) {
   if(flown>=record.reach-EPSILON||span<=EPSILON)return record.inches;
   return record.reachArc+Math.max(0,flown-record.reachFrom)*(record.inches-record.reachArc)/span;
 }
-export const airborneRemaining=record=>round(Math.max(0,flightEnd(record)-record.flownInches));
-export const flightComplete=record=>airborneRemaining(record)<=EPSILON;
+export const airborneRemaining=record=>isCatalogFlight(record)?Infinity:round(Math.max(0,flightEnd(record)-record.flownInches));
+// `stamp`: the phase now, which is what ends a Catalog jump. A Classic jump ends with its distance.
+export const flightComplete=(record,stamp)=>isCatalogFlight(record)?Number.isFinite(stamp)&&catalogFlightOver(record,stamp):airborneRemaining(record)<=EPSILON;
 
 // One movement step in flight. Only straight movement is allowed, and the
 // step may not carry the counter past the end of the jump; when less than the
 // minimum move remains, a minimum move completes the flight.
-export function airborneMove(record,{kind,distance}) {
+export function airborneMove(record,{kind,distance},stamp) {
+  if(isCatalogFlight(record))return catalogMove(record,{kind},stamp);
   if(kind!=="straight")throw new Error("An airborne vehicle cannot maneuver; it continues straight until it lands.");
   finite(distance,"Distance",{min:MIN_MOVE});
   const remaining=airborneRemaining(record);
@@ -135,7 +143,7 @@ export function airborneMove(record,{kind,distance}) {
   return airborneTravel(record,distance);
 }
 // A flight record after the given travel, capped at the jump distance.
-export const airborneTravel=(record,distance)=>({...record,flownInches:round(Math.min(flightEnd(record),record.flownInches+Math.max(0,distance)))});
+export const airborneTravel=(record,distance)=>isCatalogFlight(record)?record:({...record,flownInches:round(Math.min(flightEnd(record),record.flownInches+Math.max(0,distance)))});
 
 // Off the ground: in a jump flight or falling (Classic p. 16 says "in flight"
 // of both). A present record counts even when it is unreadable.
