@@ -113,6 +113,14 @@ test("a ditch that makes no fall is refused for that reason, not for a ramplate"
   await assert.rejects(fall(),/30 mph this 3 ft ditch is not a fall/);
 });
 
+test("a ramplate impact with the far wall is still left to the GM",async()=>{
+  const {car,fall}=await setup({speed:15});
+  await car.createEmbeddedDocuments("Item",[{type:"equipment",name:"Ramplate",system:{kind:"ramplate",mount:"front",durability:{value:1,max:1}}}]);
+  const armor=JSON.stringify(car.system.armor);
+  await assert.rejects(fall(),/A ramplate impact with a ditch wall or rubble is not covered, so it is not automated/);
+  assert.equal(JSON.stringify(car.system.armor),armor);
+});
+
 test("bumper spikes are not rolled against the far wall",async()=>{
   const {car,fall}=await setup({speed:15});
   await car.createEmbeddedDocuments("Item",[{type:"equipment",name:"Spikes",system:{kind:"bumperSpikes",mount:"front",durability:{value:1,max:1}}}]);

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed-object collisions no longer ask for the obstacle's damage modifier.
+  An obstacle has DM 1 unless the GM sets another on its Region's terrain
+  form; Regions already tagged count as DM 1. A working front ramplate now
+  works in a front head-on with an object: the object takes double damage
+  and the car takes half. Against a crash barrier the car's damage is halved
+  again, and an arena wall's breach is judged on the doubled damage.
 - A vault caused by a tight bend or hard swerve (D4 or more) now flips the
   vehicle end over end, so its front tires take the takeoff damage (Classic
   p. 18).

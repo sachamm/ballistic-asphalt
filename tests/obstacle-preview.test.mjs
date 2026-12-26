@@ -5,7 +5,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,NO_FIXED_OBSTACLE} from "../module/rules/fixed-obstacle-collision.mjs";
+import {obstacleDmMismatch,SIDESWIPE_SIDE_REQUIRED,NO_FIXED_OBSTACLE} from "../module/rules/fixed-obstacle-collision.mjs";
 import {phaseKey,fixedObstaclePreview} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 
@@ -44,14 +44,14 @@ test("a ready obstacle selection previews the collision and its impact dice with
   const f=await setup();
   let dice=0;const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{constructor(formula){super(formula);dice++;}};
   const before=JSON.stringify([f.car.system,saved,f.target.source]);
-  let shown;try{shown=f.preview({type:"head-on",obstacleDm:"1",side:"auto"});}finally{globalThis.Roll=Previous;}
+  let shown;try{shown=f.preview({type:"head-on",side:"auto"});}finally{globalThis.Roll=Previous;}
   assert.equal(shown.ready,true);
-  assert.match(shown.text,/^Ready: head-on collision with Tree on the front facing at 40 mph; impact damage \d+d6[^,]*, rolled when resolved\.$/);
+  assert.match(shown.text,/^Ready: head-on collision with Tree on the front facing at 40 mph, obstacle DM 1; impact damage \d+d6[^,]*, rolled when resolved\.$/);
   assert.equal(dice,0);assert.equal(JSON.stringify([f.car.system,saved,f.target.source]),before);
   // The previewed dice are the ones the command rolls for the same selection.
   const formula=text=>/impact damage (\S+), rolled when resolved/.exec(text)?.[1];
   const rolled=report=>/impact (\S+) \[/.exec(report)?.[1];
-  assert.equal(formula(shown.text),rolled(await f.run({type:"head-on",obstacleDm:"1"})),"head-on dice");
+  assert.equal(formula(shown.text),rolled(await f.run({type:"head-on"})),"head-on dice");
   resetGameplay();let g=await setup();
   const swipe=g.preview({type:"sideswipe",side:"left"});
   assert.match(swipe.text,/^Ready: sideswipe collision with Tree on the left facing at 40 mph/);
@@ -59,14 +59,14 @@ test("a ready obstacle selection previews the collision and its impact dice with
   assert.notEqual(formula(swipe.text),formula(shown.text),"a sideswipe rolls for its swipe speed, not the full speed");
   // A reversing vehicle strikes with its rear (the Region lies behind it).
   resetGameplay();g=await setup({speed:-10,shape:rect(160,580,30,20)});
-  const reverse=g.preview({type:"head-on",obstacleDm:"1",side:"auto"});
+  const reverse=g.preview({type:"head-on",side:"auto"});
   assert.match(reverse.text,/^Ready: head-on collision with Tree on the rear facing at 10 mph/);
-  assert.equal(formula(reverse.text),rolled(await g.run({type:"head-on",obstacleDm:"1"})),"reverse dice");
+  assert.equal(formula(reverse.text),rolled(await g.run({type:"head-on"})),"reverse dice");
 });
 
 test("obstacle refusals match the command's: DM, sideswipe facing, contact, stationary, missing Region",async()=>{
   for(const [label,payload,pattern,prepare] of [
-    ["obstacle DM",{type:"head-on"},new RegExp(OBSTACLE_DM_REQUIRED.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"))],
+    ["obstacle DM",{type:"head-on",obstacleDm:"3"},new RegExp(obstacleDmMismatch("3","1").replace(/[.*+?^${}()|[\]\\]/g,"\\$&"))],
     ["sideswipe facing",{type:"sideswipe"},new RegExp(SIDESWIPE_SIDE_REQUIRED.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"))],
     ["unknown Region",{type:"head-on",obstacleDm:"1",regionId:"missing"},/Choose a fixed-obstacle Region/],
     ["no contact",{type:"head-on",obstacleDm:"1"},/Position the counter at actual contact with Tree/,f=>{f.target.source.shapes=[rect(160,300,30,20)];}],
@@ -79,20 +79,28 @@ test("obstacle refusals match the command's: DM, sideswipe facing, contact, stat
   }
 });
 
-test("a ramplate at the contact face is previewed as left to the GM, as the command refuses it",async()=>{
-  const f=await setup();
+test("a front ramplate is previewed for a front head-on only; the obstacle's own DM is shown",async()=>{
+  const f=await setup({terrain:{kind:"fixedObstacle",dp:40,dm:"3"}});
+  assert.equal(f.preview({type:"head-on"}).text,"Ready: head-on collision with Tree on the front facing at 40 mph, obstacle DM 3; impact damage 3d6, rolled when resolved.");
   await f.car.createEmbeddedDocuments("Item",[{type:"equipment",name:"Ramplate",system:{kind:"ramplate",mount:"front",durability:{value:1,max:1}}}]);
-  await sameRefusal(f,{type:"head-on",obstacleDm:"1"},"ramplate",/ramplate impact with a fixed obstacle is not automated/);
-  assert.equal(f.preview({type:"sideswipe",side:"left"}).ready,true,"a sideswipe on another facing is not a ramplate impact");
+  assert.equal(f.preview({type:"head-on"}).text,"Ready: head-on collision with Tree on the front facing at 40 mph, obstacle DM 3; impact damage 3d6, rolled when resolved; the front ramplate doubles the damage to the obstacle and halves the vehicle's.");
+  assert.doesNotMatch(f.preview({type:"sideswipe",side:"left"}).text,/ramplate/,"a sideswipe has no ramplate effect");
+});
+
+test("a crash barrier's preview, with and without a front ramplate",async()=>{
+  const f=await setup({terrain:{kind:"crashBarrier"}});
+  assert.equal(f.preview({type:"head-on"}).text,"Ready: head-on collision with Tree (crash barrier, does not break) on the front facing at 40 mph; impact damage 3d6, rolled when resolved, halved.");
+  await f.car.createEmbeddedDocuments("Item",[{type:"equipment",name:"Ramplate",system:{kind:"ramplate",mount:"front",durability:{value:1,max:1}}}]);
+  assert.equal(f.preview({type:"head-on"}).text,"Ready: head-on collision with Tree (crash barrier, does not break) on the front facing at 40 mph; impact damage 3d6, rolled when resolved, halved; the front ramplate halves the vehicle's damage again.");
 });
 
 test("earlier contact: continued and interrupted collisions are previewed with the command's refusal",async()=>{
   let f=await setup();
-  await f.run({type:"head-on",obstacleDm:"1"});f.car.system.speed=40;
+  await f.run({type:"head-on"});f.car.system.speed=40;
   await sameRefusal(f,{type:"head-on",obstacleDm:"1"},"continued",/has stayed in contact with Tree since their collision in turn 1, phase 1/);
   resetGameplay();f=await setup();
   f.target.update=async()=>{throw new Error("Region save failed.");};
-  await assert.rejects(f.run({type:"head-on",obstacleDm:"1"}),/Region save failed/);
+  await assert.rejects(f.run({type:"head-on"}),/Region save failed/);
   await sameRefusal(f,{type:"head-on",obstacleDm:"1"},"interrupted",/was interrupted and may be partly applied/);
 });
 
@@ -134,7 +142,7 @@ test("the sheet's preview paragraphs follow the chosen Region and selection, and
   foundry.applications??={api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:class{},ItemSheetV2:class{}}};
   const {BallisticActorSheet}=await import("../module/sheets/record-sheet.mjs");
   const f=await setup();
-  const inputs={obstacleRegion:{value:""},obstacleType:{value:"head-on"},obstacleSide:{value:""},obstacleDm:{value:""},ditchRegion:{value:""}};
+  const inputs={obstacleRegion:{value:""},obstacleType:{value:"head-on"},obstacleSide:{value:""},ditchRegion:{value:""}};
   const previews={obstacle:{textContent:""},ditch:{textContent:""}};
   const sheet=new BallisticActorSheet();sheet.document=f.car;sheet._tokenUuid=()=>f.counter.uuid;
   sheet.element={querySelector:selector=>{
@@ -147,8 +155,7 @@ test("the sheet's preview paragraphs follow the chosen Region and selection, and
   assert.deepEqual([previews.obstacle.textContent,previews.ditch.textContent],["",""],"nothing chosen, nothing previewed");
   inputs.obstacleRegion.value=f.target.id;sheet._refreshObstaclePreviews();
   assert.equal(previews.obstacle.textContent,f.preview({type:"head-on",side:"auto"}).text);
-  assert.match(previews.obstacle.textContent,/damage modifier \(DM\)/);
-  inputs.obstacleDm.value="1";sheet._refreshObstaclePreviews();
-  assert.match(previews.obstacle.textContent,/^Ready: head-on collision with Tree/);
-  assert.deepEqual(sheet._obstacleSelection(),{regionId:f.target.id,type:"head-on",side:"auto",obstacleDm:"1"},"the command sends the same selection");
+  // No DM is asked for: the obstacle's own (1 here) is used.
+  assert.match(previews.obstacle.textContent,/^Ready: head-on collision with Tree on the front facing at 40 mph, obstacle DM 1;/);
+  assert.deepEqual(sheet._obstacleSelection(),{regionId:f.target.id,type:"head-on",side:"auto"},"the command sends the same selection");
 });
