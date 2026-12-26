@@ -6550,6 +6550,23 @@ own copy isn't offered. Whether an inconclusive contest continues is left to
 the GM, who rolls it again.
 `tests/skill-contests.test.mjs` drives the command path.
 
+## Checks on a vehicle skill (Classic p. 39, issue #587)
+
+A skill check on Driving or Cyclist adds the handling class of the vehicle the character is driving, less 2: +1 for a
+handling class of 3, −1 for 1. The game works it out and names the vehicle in the report. A contest does the same for
+each side, since the page has contests use the same rolls. The check modifier is still added on top.
+
+*Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:*
+- The handling class is the vehicle's present one, so lost tires and off-road ground count.
+- What an untrained driver takes off a vehicle's handling class isn't counted again: the roll already has its own −4.
+- The vehicle is the one whose controls the character is at, and only for the skill that drives it: Cyclist for a
+  cycle or a trike with one front wheel, Driving for the rest. In an encounter only those taking part count, when
+  there are any. A driver of several picks one on the sheet.
+- Someone driving nothing rolls with no adjustment, and the report says so. The GM can leave the vehicle out of a roll.
+- Control rolls don't change. The page keeps this roll for when a control roll doesn't fit.
+
+Code: `module/services/vehicle-skill.mjs`. Tests: `tests/vehicle-skill-check.test.mjs`.
+
 ## Cargo box of twelve grenades
 
 Source: Classic (2014) p. 34, checked on the rendered page. A box of 12 grenades
@@ -13491,6 +13508,65 @@ records saved before it stay valid; such a record tells of its own target only.
 6. They protect the occupants from searchlights only. Flash grenades and other blinding are unchanged.
 
 Tests: `tests/tinted-windows.test.mjs`.
+
+## Awards after a fight: kills, skill points and prestige (Classic 2014 pp. 38-39, 41-43; issue #590)
+
+Read from the page images. `module/rules/fight-awards.mjs` works out the awards from the facts of a finished fight.
+Recording those facts in play, and the GM's one-step entry of the awards, are separate steps of the same issue. Until
+they are in, the GM still enters awards by hand.
+
+**When a vehicle is beaten.** It can neither move nor fire, it gives up, or its crew abandons it. One that can still do
+either is not beaten, and neither is one that gets away. The people in it need not be hurt. Putting down someone on
+foot is not a kill.
+
+**Skill points.** Driving in combat and living through it: 1 toward that vehicle's skill, and 1 more for each vehicle
+beaten. Being in control of a weapon: 1 toward Gunnery, and 1 for each kill with it, so a driver who fires gets both. On
+foot: 1 general point for going into combat, 1 in the skill used for each pedestrian downed, 5 for a vehicle. Hand
+weapons fired from a vehicle earn none.
+
+**General points.** Arena event: 3 for its winner, 1 for surviving it. Road fight won: 1, or 2 against more opponents
+than your own side had. A vehicle knocked out so that it can be salvaged: 1. Bravery, a rescue, an unusual tactic,
+escaping an ambush and a finished mission are the table's to judge, so the GM adds them.
+
+**Prestige.** An arena fight always counts. A road fight counts on 2 chances in 6, which the GM may change for the
+place; otherwise nobody in it gains or loses any.
+
+| What happened | Prestige |
+| --- | --- |
+| Entered combat | +1 |
+| Won | +2 |
+| Each vehicle beaten | +2 |
+| It carried someone with prestige 15 to 20, or over 20 | +1, or +2 |
+| Attacked with hand weapons outside a vehicle | +1 |
+| Own vehicle beaten: unhurt, or injured | -1, or -2 |
+| Left a vehicle that could still move and fire | -1 |
+| Left the arena in one that could do both | -1 |
+| Died: heroic, ordinary, mundane, cowardly | -1, -2, -3, -5 |
+| Fifth confirmed kill, tenth confirmed kill | +5, +10 |
+| The table's vote | up to +3 |
+
+**Decided under Sacha's standing instruction of 2026-12-25** (take the recommendation on edge cases):
+1. A kill goes to the last foe whose attack struck the vehicle before it was beaten. A crash or a surrender with no
+   such attack is a loss for its crew and a kill for nobody.
+2. A foe is anyone on another side. A fighter with no side is a side of its own. Attacks on your own side are neither
+   combat nor kills.
+3. Combat takes an attack, whether it hits or not. Attacking a foe or being attacked by one is enough.
+4. A side wins when it is the only one that still has someone in the fight. Its living members who did not leave all
+   win, a member whose own vehicle was beaten included.
+5. The arena's 3 for winning takes the place of its 1 for surviving. They are not added together. The same holds for
+   the road fight's 2 and 1.
+6. Everyone in a vehicle shares its prestige, gains and losses alike, and its kills count toward each one's ace. The
+   crew is the one aboard when the credited attack was made.
+7. Beating a vehicle on foot earns the same prestige as beating it from a vehicle.
+8. The bonus for a famous foe goes by the highest prestige aboard when the credited attack struck, once for each vehicle.
+9. Someone who dies earns no skill points. Their prestige still counts, with the loss for the death; the loss for the
+   vehicle is not added to it. A death is an ordinary one unless the GM says otherwise.
+   Someone who was in two vehicles that were beaten bears the loss of each.
+10. Getting out of a vehicle and fighting on is not going into combat on foot. The +1 for hand weapons still applies.
+    Someone who got out is still in the fight; someone who got back in stands or falls with the vehicle. With no side of
+    their own, people keep the side of the vehicle they came in, also when another one picks them up.
+
+Tests: `tests/fight-awards.test.mjs`.
 
 ## A vehicle and the field it has just laid (Compendium, second edition, 1990, pp. 79 and 85; issue #27)
 

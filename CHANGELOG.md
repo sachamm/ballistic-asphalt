@@ -17,11 +17,19 @@
 - The personal equipment and tripod weapon lists have a search box, like the
   vehicle equipment list.
 
+- The rules for what a fight earns are in: when a vehicle counts as beaten and by
+  whom, the skill points, and the prestige (Classic pp. 38-39, 41-43). The game
+  does not use them in play yet; the GM still enters awards by hand.
+
 - Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
   cage", and every buy list shows the book and page after the name. A search
   also finds an entry by the rulebook's own term or short form. Five skills
   have clearer names too. Items already on a sheet keep their saved names, and
   no number or rule changed. Entries below use the earlier names.
+
+- A skill check or contest on Driving or Cyclist now adds the handling class of
+  the vehicle being driven, less 2 (Classic p. 39). The report names the vehicle.
+  The check modifier still works, and the GM can leave the vehicle out.
 
 - A vehicle now meets a D2 hazard by itself when its driver is wounded or killed
   (Classic pp. 15 and 30). The GM used to enter it. What body armor stops is no
