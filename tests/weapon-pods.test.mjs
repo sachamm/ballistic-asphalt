@@ -9,6 +9,9 @@ import {ITEM_STAT_FIELDS} from "../module/rules/record-locks.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {execute} from "../module/services/gameplay.mjs";
 import {POD_AFTER_BUILD} from "../module/services/equipment.mjs";
+import {terrainRegionSources} from "../module/services/terrain-regions.mjs";
+import {sceneTerrainRegions,terrainMovementPlan} from "../module/rules/terrain-scene.mjs";
+import {detectTerrainRegions} from "../module/rules/terrain.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command,owner,gm,saved,gun} from "./support/gameplay-fixture.mjs";
 
 const BOOK="compendium-2e-1990";
@@ -282,7 +285,12 @@ test("in play a roll tears off the pod on the side that lands, with its weapon; 
   const f=await target();dice(1);const t=f.token;
   f.b.system.speed=10;
   f.b.system.turnState.crash={kind:"roll",total:11,direction:-1,travelHeading:0,damage:"1d6",firePenalty:null};
-  await command("crash",f.b,{tokenUuid:t.uuid});
+  assert.match(await command("crash",f.b,{tokenUuid:t.uuid}),/Weapon pod obstacle placed on the vehicle's left/);
+  assert.equal(scene.regions.size,1);
+  assert.equal(scene.regions[0].flags["ballistic-asphalt"].producedBy.placement,"left");
+  const points=scene.regions[0].source.shapes[0].points;
+  assert.equal(t.rotation,270);
+  assert.equal(Math.round(Math.min(...points.filter((_,i)=>i%2))),t.y+75,"left of the vehicle after its quarter-turn");
   assert.deepEqual([f.left().system.durability.value,f.outside.system.durability.value],[0,0]);
   assert.deepEqual([f.right().system.durability.value,f.inside.system.durability.value],[1,3]);
   assert.equal(f.left().system.guardArmor.value,3,"the pod's armor absorbed nothing: the pod is gone");
@@ -357,15 +365,36 @@ test("in play the pair is fitted with ejection systems and ejected as one firing
   assert.deepEqual(podsOf(f.b).map(item=>item.system.ejector),[true,true]);
   const before=f.b.system.topSpeed;
   const report=String(await command("ejectPods",f.b,{person:p.id}));
-  assert.match(report,/Driver ejects both weapon pods \(firing action\), with the weapons in them\. GM: place 2 obstacle counters beside the vehicle/);
+  assert.match(report,/Driver ejects both weapon pods \(firing action\), with the weapons in them\. Weapon pod obstacle placed on the vehicle's left\. Weapon pod obstacle placed on the vehicle's right/);
+  assert.equal(scene.regions.size,2);
+  assert.notEqual(scene.regions[0].id,scene.regions[1].id);
+  const {regions}=sceneTerrainRegions(terrainRegionSources(scene,f.token),100);
+  assert.deepEqual(regions.map(region=>region.kind),["obstacle","obstacle"]);
+  for(const x of [-0.25,0.75]) {
+    const contact=detectTerrainRegions([{x,y:2,rotation:0},{x,y:0,rotation:0}],{length:1,width:0.5},regions);
+    const {steps}=terrainMovementPlan(contact,{speed:20});
+    assert.deepEqual(steps.map(step=>[step.type,step.difficulty]),[["tires",undefined],["hazard",3]]);
+  }
   assert.deepEqual([f.left().system.durability.value,f.right().system.durability.value,f.outside.system.durability.value,f.inside.system.durability.value],[0,0,0,3]);
   assert.equal(podTopSpeed(f.b.system.topSpeed),before,"the tenth of top speed comes back");
   await assert.rejects(command("ejectPods",f.b,{person:p.id}),/already used this turn's firing action/);
   p.system.lastFired=null;
   await assert.rejects(command("ejectPods",f.b,{person:p.id}),/already off the vehicle/);
+  assert.equal(scene.regions.size,2,"no extra counter after a repeated ejection");
   // A later hit on a side meets no pod.
   dice(1);f.hit("left",2);
   assert.doesNotMatch(String(await command("next")),/pod/);
+});
+
+test("a cancelled obstacle save leaves the other pod in play and reports the missing side",async()=>{
+  const f=await target(b=>command("configureWeaponPods",b,{size:2,ejection:true}));
+  const create=scene.createEmbeddedDocuments;
+  scene.createEmbeddedDocuments=async(type,records,options)=>records[0].flags["ballistic-asphalt"].producedBy.placement==="left"?[]:create(type,records,options);
+  const report=await command("ejectPods",f.b,{person:game.actors.find(actor=>actor.name==="Driver").id});
+  assert.match(report,/GM: check for the left pod/);
+  assert.match(report,/obstacle placed on the vehicle's right/);
+  assert.equal(scene.regions.size,1);
+  assert.equal(scene.regions[0].flags["ballistic-asphalt"].producedBy.placement,"right");
 });
 
 test("in play pods without an ejection system are not ejected, and a failed write gives the firing action back",async()=>{
@@ -378,6 +407,7 @@ test("in play pods without an ejection system are not ejected, and a failed writ
   f.b.updateEmbeddedDocuments=async()=>{throw new Error("refused");};
   await assert.rejects(command("ejectPods",f.b,{person:q.id}),/was not saved/);
   f.b.updateEmbeddedDocuments=original;
+  assert.equal(scene.regions.size,0);
   assert.equal(q.system.lastFired||null,null,"the firing action is still available");
   assert.deepEqual([f.left().system.durability.value,f.right().system.durability.value],[1,1]);
   await command("ejectPods",f.b,{person:q.id});
@@ -459,7 +489,10 @@ test("in play other fire on the top passes a top pod; a collision there goes thr
   assert.deepEqual([f.top().system.guardArmor.value,f.b.system.armor.top.value],[3,top-1]);
   assert.match(String(await command("damage",f.b,{side:"top",amount:2,collision:true})),/the top pod is struck, its armor takes 2, 0 goes on to the top/);
   assert.equal(f.top().system.guardArmor.value,1);
-  assert.match(String(await command("ejectPods",f.b,{person:f.p.id})),/ejects the top weapon pod \(firing action\), with the weapons in it\. GM: place an obstacle counter behind the vehicle/);
+  assert.match(String(await command("ejectPods",f.b,{person:f.p.id})),/ejects the top weapon pod \(firing action\), with the weapons in it\. Weapon pod obstacle placed behind the vehicle/);
+  assert.equal(scene.regions.size,1);
+  assert.equal(scene.regions[0].flags["ballistic-asphalt"].producedBy.placement,"rear");
+  assert.equal(Math.min(...scene.regions[0].source.shapes[0].points.filter((_,i)=>i%2)),100);
   assert.deepEqual([f.top().system.durability.value,f.outside.system.durability.value],[0,0]);
   f.q.system.lastFired=null;
   await assert.rejects(command("attack",f.a,{itemId:f.shot.id,targetUuid:f.token.uuid,person:f.q.id,modifier:0,targetType:"turret"}),/no exposed installed turret/);
