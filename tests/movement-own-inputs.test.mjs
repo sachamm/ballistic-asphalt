@@ -86,9 +86,10 @@ for(const [name,setup,change]of [
   const f=await fixture();setup(f);const restore=injectAfterCapture(f,"final-consumer-return",()=>change(f));
   try{await execute({action:"move",actorUuid:f.car.uuid,payload:f.payload},owner);assert.equal(f.source.y,400);assert.equal(f.car.system.turnState.spent,1);}finally{restore();}
 });
-test("changed driver identity with the same eligibility stays outside the normalized-input contract",async()=>{
+test("a new driver during preparation refuses the move: they did not make this fight's reflex roll",async()=>{
   const f=await fixture(),replacement=driver("Replacement pilot");game.actors.push(replacement);const restore=injectAfterCapture(f,"final-consumer-return",()=>f.car.system.crew=[{actorId:replacement.id,role:"driver"}]);
-  try{await execute({action:"move",actorUuid:f.car.uuid,payload:f.payload},owner);assert.equal(f.source.y,400);}finally{restore();}
+  const y=f.source.y;
+  try{await assert.rejects(execute({action:"move",actorUuid:f.car.uuid,payload:f.payload},owner),/changed while preparing movement/);assert.equal(f.source.y,y);}finally{restore();}
 });
 test("changes before capture and during refresh use fresh own input frames",async()=>{
   const f=await fixture(),resolve=fromUuid,update=f.car.update;let first=false,refreshed=false;

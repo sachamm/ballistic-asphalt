@@ -121,7 +121,7 @@ export async function dropKnockedOut({roll,rollReport,ensureHitStore,headStarted
   const reports=[],failures=[],first=encounter();
   for(const uuid of first?.active?first.participants:[]) {
     // Read again for each: an earlier fall has saved the encounter.
-    const state=encounter();if(!state.active||state.id!==first.id)break;
+    const state=encounter();if(!state?.active||state.id!==first.id)break;
     const person=await fromUuid(uuid),walker=person?.type==="driver"&&person.system.onFoot!==false?person.system.pedestrian:null;
     const up=walker&&partWayUp(walker,state)?climbRecord(walker,state):null;
     if(!up)continue;

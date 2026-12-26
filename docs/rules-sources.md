@@ -1363,6 +1363,70 @@ Code: `fixedObstacleCollision`, `crashBarrierCollision` and
 `obstacleCollision` command. Tests: `tests/fixed-obstacle-collision.test.mjs`,
 `tests/obstacle-preview.test.mjs`.
 
+### Collisions with a long counter, and running small vehicles over, December 25, 2026 (Issue #22)
+
+Source: Compendium (1990) pp. 9, 19 and 63, read from the page images.
+
+- Oversized vehicles collide by the rules cars use (p. 19). Nothing in the collision procedure changes for a bus:
+  the type, the speed, the damage and the speeds after come from the same tables.
+- A long vehicle is armored in ten places, with each long side split into a front and a back half (p. 63). A
+  collision on a side therefore lands on one half.
+- A ten-wheel truck or anything larger that hits a cycle in any collision but a sideswipe may drive over it. One
+  die is rolled: 1 or 2 is an ordinary collision, 3 to 6 runs the cycle over (p. 19).
+- Buses and big rigs can also run over compact and subcompact cars and light and medium trikes (p. 19).
+- A vehicle run over stops, and takes twice the ordinary collision damage shared evenly over the whole vehicle.
+  The big vehicle drives on over its counter (p. 19).
+- For the big vehicle that is one more hazard on top of the collision's own: D1 for a cycle (pp. 9, 19), D3 for a
+  car or a trike (p. 19).
+
+**In the system.** `longCollisionPlace` in `module/rules/collision-contact.mjs` names the half from the point of
+contact, and `counterCollisionGeometry` and `selectCollision` use it when a vehicle is long. The GM's facing lists
+add the two back halves when the world holds a long vehicle. A scrape along a fixed obstacle, rubble or a wall
+uses `longSideHalf` in `module/rules/fixed-obstacle-collision.mjs`, and a person on foot hit by a long vehicle
+uses the person's place along the side. The canvas preview draws the half. The run-over rule is
+`module/rules/run-over.mjs`; the GM collision command rolls its die with the damage, and the sheet preview says
+when a die will decide. Tests: `tests/long-counter-collisions.test.mjs`.
+
+No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
+
+**Our readings, for Sacha to confirm or change** (L1 to L12).
+- L1. *The half of a long side that is struck is the one the point of contact lies on.* The pages give the ten
+  places and send collisions to the car rules; they do not say which half a collision strikes.
+- L2. *Contact exactly at the middle of the side counts as the front half.* The GM may name the other.
+- L3. *When the GM names "left" or "right" on a long vehicle, that is the front half*, as everywhere else on a
+  long vehicle's record. The back halves are named apart.
+- L4. *Against a fixed obstacle, the half whose edge lies nearer the obstacle is struck*, and the front half when
+  neither is nearer or both reach into it.
+- L5. *All three buses can run small vehicles over, the minibus included.* The page says buses.
+- L6. *In a rear-end or a T-bone only the ramming vehicle can run the other over; in a head-on either can.* A
+  cycle that drives into a bus's side is not run over. The page says the big vehicle "hits" the small one.
+- L7. *The big vehicle's own side of the collision is unchanged*: its damage, its speed after and its collision
+  hazard are worked out as usual, and the run-over hazard is added to that hazard as one control roll.
+- L8. *"Shared evenly over the whole vehicle" is an equal share to each of the small vehicle's six armor places*
+  (front, back, both sides, top and underbody), with spare points going to the first places in that order. What a
+  place's armor does not stop goes on inside the way collision damage does. The other reading gives every tire,
+  weapon, power plant and person a share of its own.
+- L9. *The doubled figure is twice the damage the small vehicle would have taken*, after its own ramplate or a
+  lightweight frame has been counted.
+- L10. *The stopped vehicle's collision hazard is one step for each 10 mph it lost*, as for any speed change in a
+  collision, and never less than the ordinary collision would have given it.
+- L11. *No run-over is rolled while either vehicle is falling, jumping or vaulting, or when the big vehicle is
+  standing still or the collision has no impact speed.* A parked bus that is hit drives over nothing.
+- L12. *After a run-over the counters are left where they are*; the continued contact is recorded, so driving on
+  over the small vehicle is not a second collision.
+
+**Limits.**
+- Each share is checked before anything is written: one that would pass a part outside the armor stops the whole
+  collision for the GM, as an ordinary collision's damage does. The check reads the vehicle as it stands before
+  the collision; once the shares are being applied it is not made again, so a collision is never stopped half
+  applied by what an earlier share did inside.
+- Against a fixed obstacle the GM cannot name the half; the nearer one is always used (L4).
+- A vehicle run over takes its shares one after another. If one fails to save, the collision is reported as
+  interrupted with its numbers, as any collision is, and is not repeated.
+- A roll onto a long vehicle's side (a crash-table result) still damages the front half of that side only.
+- Ten-wheel trucks and big rigs are not bodies in play; the rule already names what a ten-wheel truck can run over.
+- Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
+
 ### Ditch falls, December 21, 2026 (Issue #13, slice b)
 
 Classic p. 24: a vehicle that tries to cross a 2–4 ft ditch at less than
@@ -1897,9 +1961,15 @@ replaces the earlier rule that a vehicle in the air passes over everything.
 - What the path clears is not hit.
 - Driving over an edge Wall divides that move: up to the drop it is on the
   ground, and from there it is falling from the edge's height.
-- A jump whose length a hit in the air has changed has no known height. Each
-  vehicle, person and solid Region its path then crosses is named once for
-  the GM, who decides what is hit.
+- **Sacha's ruling, December 25, 2026:** a jump whose length a hit in the air
+  has changed follows the same arc shape over its new length, from the point
+  of the hit, so what it then crosses is resolved like the rest. What was left
+  of the first arc is fitted to the distance now left (`arcPosition` in
+  `module/rules/airborne.mjs`): the height is unbroken at the hit and the jump
+  comes down at its new end. The flight record keeps where the hit came
+  (`reachFrom`) and how far along the first arc it was (`reachArc`). A record
+  saved after a hit but before these were kept has no known height: what its
+  path crosses is still named once for the GM.
 
 **After a hit in the air. Sacha's ruling, December 25, 2026:**
 - The vehicle goes on at the speed the collision leaves it and lands in the
@@ -1935,13 +2005,25 @@ while the vehicle falls. The drop's report and the refusal both tell the GM
 to waive the movement it cannot make and to decide how the maneuver ends
 after the landing.
 
-Our readings, for Sacha to confirm or change:
+Readings Sacha confirmed on December 25, 2026, except the second, which Sacha
+changed:
 1. A vehicle that comes down on a person has no face that met them first. It
    rams them with the face that leads, a T-bone at its own speed. A falling
    vehicle that lost control still makes the D3 hazard check; a rolling or
    vaulting one does not.
-2. A vaulting vehicle is treated as being as high as its body however it is
-   turned.
+2. **Changed by Sacha:** "a vaulting vehicle changes height depending on which
+   side is up". On its wheels or roof a vaulting or rolling vehicle is as high
+   as its body; on its side, as high as its counter is wide; on its nose or
+   tail in an end-over-end vault, as high as its counter is long
+   (`turnedHeightFeet`, `tumbleOf` in `module/rules/vehicle-heights.mjs`).
+   *Our reading of when, for Sacha:* page 18 turns a vault half over for each
+   inch it flies, so it is on its wheels for its first half inch and makes a
+   quarter turn every half inch after that. A roll uses its own count of
+   quarter turns, and a vehicle a roll left on its side stays that high. A
+   vault's own move reads the height at each point along it; anything else
+   reads the vehicle as it is at that moment. The height is used for what it
+   hits in the air and what hits it; lines of fire still use the body's
+   height.
 3. The landing after a jump cut short still uses the takeoff speed and the
    full jump's hazard, as the landing rule already reads them from the record.
 4. A vault that hits something goes on at the speed it was left with. Whether
@@ -1950,8 +2032,8 @@ Our readings, for Sacha to confirm or change:
 5. If a hit speeds a jumping vehicle up, the distance left grows in the same
    proportion.
 
-Left to the GM, with a message: every crossing on the path of a jump that a
-hit in the air has changed; a solid
+Left to the GM, with a message: every crossing on the path of a jump whose
+record was saved after a hit but before its arc was kept; a solid
 Region with no saved bottom or top elevation, whose height is unknown; a person in
 cover; a drop the edge rules already leave to the GM (corners the rules do
 not name together, or edges of different heights); a vault saved before its
@@ -2734,6 +2816,7 @@ not converted into fabricated dice. P. 8's equal-speed timing choice and optiona
 alternating increments remain separate, unimplemented workflow contracts.
 Raw-versus-adjusted reflex comparison and exact ties are not settled by this
 recording increment. See [the audit](rule-audit.md#selected-reflex-evidence).
+Both are answered under "Three movement rulings" below.
 
 ## Selected damage audit, December 3, 2026
 
@@ -2827,8 +2910,9 @@ The [braking audit](rule-audit.md#braking-and-declaration-bookkeeping) confirms
 printed difficulties/tire expressions and original-speed control. Rapid braking
 now consumes the phase's maneuver and records effective difficulty once for the
 existing firing ledger. The single-driver contribution is checked on dry roads,
-in heavy rain and with working ABS. Physical crash timing and gunner treatment
-remain source-interpretation domains; this correction changes neither.
+in heavy rain and with working ABS. Gunner treatment remains a
+source-interpretation domain. Physical crash timing was one too, until Sacha's
+ruling of December 25, 2026 ("Three movement rulings" below).
 
 The [car-construction audit](rule-audit.md#selected-car-construction-and-performance)
 checks printed car values and independently calculated selected designs. It
@@ -5413,6 +5497,7 @@ selected further-aimed-fire restriction. The adapter fixtures check those branch
 without certifying an ordinary crash speed basis, physical start, wear sequence or
 full procedure. T-stop and controlled-skid instructions remain separate. This
 source-review increment changes no runtime mechanic or profile certification.
+Sacha settled the timing on December 25, 2026: see "Three movement rulings" below.
 
 ## Point-based ordinary skill settlement candidate
 
@@ -8475,7 +8560,8 @@ Sacha accepted every recommendation, so these stay as built:
 - *Lost drivers (p. 30):* no extra difficulty on the crash, no roll to take over, and
   no +D2 for a sidecar passenger who steers.
 - *Spin recovery (p. 18):* one try in each phase the vehicle moves. Breaking off the
-  T-stop that can follow is left to the GM.
+  T-stop that can follow was left to the GM until December 25, 2026 (see "Turning
+  into the skid out of a forced sideways stop").
 - *Power drain above top speed (p. 50):* not built until something can take a vehicle
   past its top speed.
 
@@ -8574,7 +8660,8 @@ success the spin stops, and what follows depends on where the vehicle faces:
 *Our readings:* one try in each phase the vehicle moves, before it moves. Facing
 goes to the nearest quarter turn, and exactly halfway counts as sideways. The
 page also lets the driver break off that T-stop by turning into the skid; it
-doesn't say what that costs, so it is left to the GM.
+doesn't say what that costs. Sacha ruled on that on December 25, 2026: see
+"Turning into the skid out of a forced sideways stop" below.
 
 **After a roll.** The quarter-rolls made give the side the vehicle lies on. It can
 be driven on only if it is on its wheels with tires on at least three corners. A
@@ -9587,7 +9674,8 @@ body.
      front half of a side.
 
 **Limits.**
-- Collisions with a long counter are not changed: they wait for #22, and the collision controls keep six facings.
+- Collisions with a long counter were built later under #22: see "Collisions with a long counter, and running small
+  vehicles over".
 - Hand weapons and tripod weapons still aim at front, back, left and right only, by bearing from the centre. On a
   long vehicle that reaches the front halves alone. This belongs with the buses.
 - The top and underbody halves are reached only through the GM damage tool, as the top and underbody are on a car.
@@ -12517,20 +12605,101 @@ Read from the page images. Four cargo boxes with damage points of their own, ent
 **Sacha's ruling, December 25, 2026.** The safes' "30 points of armor" are entered as 30 DP of the box, like the
 coolers' printed DP: confirmed.
 
-**Reading, with Sacha.**
-- Flame weapons damage the boxes as they do any other part. Fireproof here means the vehicle's own fire does not
-  burn them, which is what fireproof armor means elsewhere in the rules. Asked on December 25, 2026, Sacha said
-  the boxes should take flame-weapon damage as fireproof armor does. Page 50 gives fireproof armor no reduction:
-  it takes full damage from every weapon, flamethrowers named among them, and only stops the fire roll until it is
-  breached. The game does the same, so nothing is changed here; the one lower number, an incendiary round's point
-  less against fireproof armor (p. 81), is not applied to the boxes. Passed back to Sacha.
+**Sacha's ruling, December 25, 2026: the boxes take flame weapons as fireproof armor does.** Page 50 gives
+fireproof armor no reduction against flame weapons: it takes full damage from every weapon, flamethrowers named
+among them, and only stops the fire roll until it is breached. The one lower number is on p. 81: an incendiary round
+does a point less to fireproof armor, and an incendiary warhead loses its extra point a die. So:
+- A flamethrower, a laser and every other weapon do full damage to a cooler or safe, as before.
+- An incendiary round or warhead loses those same points on reaching a cooler or safe (`fireproofLess` in
+  `damageLayers`, `module/rules/combat.mjs`; `boxLess` in `module/services/gameplay.mjs`). The lost points are not
+  passed on to what lies behind the box.
+- The points are lost once for a hit, however many boxes it reaches; a box with no damage points left takes none
+  off. If fireproof armor on the struck side already took them, the box takes the
+  rest in full. Our reading.
+- A box is struck by a shot when it is carried as cargo, as other carried gear is. Cargo on a cycle is not reached
+  by shots in this system, so this does not arise there.
+- The vehicle's own fire still does not burn the boxes.
 
 **Not entered.** The cargo safe (p. 85) weighs 12,000 lb and takes 15 spaces, so it fits only the large vehicles of
 #28; its refrigeration, air supply and self-destruct options wait with it. A cooler as a float for people in the
 water is not modelled.
 
-Saved worlds are unchanged: four new catalogue entries and one new optional flag. Tests:
-`tests/compendium-carried-gear.test.mjs`.
+Saved worlds are unchanged: four new catalogue entries and one new optional flag; the ruling on incendiary
+rounds reads that same flag. Tests: `tests/compendium-carried-gear.test.mjs`, `tests/fireproof-boxes.test.mjs`.
+
+## Three movement rulings: braking crashes, 7.5 mph and equal speeds (Classic 2014 pp. 7-9 and 17; issue #34)
+
+Read from the page images. All three, and the points marked as confirmed or ruled under them, are **Sacha's rulings,
+December 25, 2026.** The next section has a fourth.
+
+**1. A crash caused by hard braking takes effect in the braking phase.** Page 8 has the results of a speed change
+handled in the phase it is made. Page 17 starts a crash in the next phase the vehicle moves. Sacha chose page 8 for
+speed changes. A crash from anything else keeps page 17's timing.
+- The driver brakes, rolls, and then resolves the skid, spin or roll as that phase's movement, at the new speed. The
+  straight move it used to make first is refused.
+- The new speed, the control check and the crash are saved in one write (`applyControl`'s `also`), after the dice and a
+  second check of the speed change.
+- *Confirmed by Sacha.* Tires lost to the braking itself are part of the speed change, so a crash they cause has the
+  same timing. If the slower vehicle has no movement left in that phase, the crash waits for the next phase it moves:
+  page 8 lets nothing move in a phase the chart doesn't give it.
+- *Our reading.* A worse crash already waiting is kept, with its own timing. One at least as bad from another cause, before the vehicle moves, replaces the braking crash and follows page 17.
+- *Fights under way.* Each crash carries the phase it starts in (`notBefore`), and the game still goes by the saved
+  one. A braking crash saved under the old timing finishes under it: a straight move in the braking phase, then the
+  crash once. Nothing is migrated.
+
+**2. A speed ending in 7.5 mph moves three quarters of an inch for the odd part.** Page 8 gives a speed between two
+chart lines a quarter inch in the half-move phase, using the line below it. It doesn't say what to do when that line
+has no half move, as at 7.5 mph. Confirmed as built (`movementSchedule`): 7.5 mph moves 3/4 inch in phase 1. No code
+change.
+
+**3. At equal speeds the driver with the faster reflexes chooses when to move, and the game enforces it.** It used to
+let either go first.
+- *Who rolls what.* Each driver's reflex roll at the start of the fight (p. 9): one die plus driving skill, with the
+  body armor penalty. The whole result is compared, not just the handling bonus, so an 8 beats a 6.
+- *What the choice is.* That driver moves when they like. Until they move, or use **Let others go first** in the "This
+  phase" panel, vehicles at the same speed with slower reflexes wait. Letting them go lasts for the phase, or until the
+  vehicle's speed changes for any reason; the vehicle still owes its movement and can take any inch of it between the others' inches. With three or more at one speed,
+  each waits only for those with better reflexes who haven't let them go.
+- Nothing is asked when speeds differ, and nobody is prompted: moving is the choice. The rule also covers crash
+  movement and the later stages of special maneuvers. Resolving a crash now waits for faster vehicles too, as every
+  other move did.
+- *Ties.* The page gives no tie-break. **Sacha's ruling: roll again until one wins.** The game does it as the fight
+  starts, for every tie, so nobody stops to roll later. Each tied driver makes the whole reflex roll again, skill
+  included; those still level roll once more. The start report shows the rolls. The handling bonus stays that of the
+  first roll.
+- *Confirmed by Sacha.* A vehicle has no choice when nobody able is at the controls, or when whoever drives did not
+  make this fight's roll (a substitute or a new driver). It waits for one whose driver has the choice, and never holds
+  anyone up.
+- *Our reading.* A vehicle with no readable roll for this fight, such as one begun by a much older version, is left
+  out: either goes first, as before.
+- *Fights under way.* The roll was already saved with each vehicle, so the order applies from the next move. A tie in
+  such a fight was never rolled again, so either goes first until the next fight.
+
+Pure rules: `module/rules/movement-order.mjs`. Tests: `tests/movement-order.test.mjs`,
+`tests/braking-workflow.test.mjs` and `tests/phase-obligations.test.mjs`.
+
+## Turning into the skid out of a forced sideways stop (Classic 2014 p. 18; issue #34)
+
+Page 18 sends a driver who ends a spinout sideways straight into a T-stop, and lets them break it off by turning into
+the skid and driving on. It gives no difficulty. **Sacha's ruling, December 25, 2026:** the difficulty of a bend of the
+angle corrected, D1 for each 15 degrees, so D6 for a full 90.
+
+- In a later phase it moves, the driver uses **Turn into the skid** instead of sliding another inch. The vehicle moves
+  one inch along the skid, turns its nose to face that way and keeps its speed. It loses no 20 mph for that inch. The
+  sideways stop is over, and with it the stop's ban on aimed fire; the spinout's own ban lasts its turn (p. 17).
+- It is made and priced as a bend is: the phase's one maneuver, in place of a full inch, never in a half move. Road,
+  weather, bank, oil, ice, spoilers, a blinded or a substitute driver all count. A driver who can't act can't do it.
+  Nor can it be done in water when it is over D3 (p. 24).
+- A failed control roll is a failed bend: Crash Table 1 at that difficulty, along the skid, from the next phase the
+  vehicle moves. The T-stop's crash modifier is not added, because the stop is over.
+- *Our readings.* The whole angle is corrected at once. A vehicle more than 90 degrees off pays D1 for each 15 degrees
+  beyond too, though a chosen bend stops at 90. Only a T-stop forced by a spinout can be broken off, as the page says it
+  there; one the driver chose runs its course.
+- *Fights under way.* A forced T-stop now carries a mark (`fromSpin`). One saved before that has none and finishes as it
+  would have. Nothing is migrated.
+
+Pure rules: `module/rules/special-movement.mjs` (`turnIntoSkid`), planned by `module/rules/move-plan.mjs`. Tests:
+`tests/crash-endings.test.mjs`.
 
 ## Point-defense charge: rounding (issue #27)
 
@@ -12597,8 +12766,8 @@ says which when the car is built. **Sacha's ruling, December 25, 2026:** add the
   we had first let it do.
 - A cycle has no seat side. The designer offers none, and a build leaves its side blank.
 
-**Our reading, for Sacha to confirm or change.** A trike has the choice: page 54 armors it like a car, on six sides, so
-its driver sits inside a body rather than astride. A sidecar has no driver, so it has no seat side.
+**Confirmed by Sacha, December 25, 2026.** A trike has the choice: page 54 armors it like a car, on six sides, so its
+driver sits inside a body rather than astride. A sidecar has no driver, so it has no seat side.
 
 Saved worlds load as before: one new design field, blank (which means left) by default, and two new fields in the build
 record. Nothing is migrated. Tests: `tests/driver-side.test.mjs` and `tests/refit-followups.test.mjs`.

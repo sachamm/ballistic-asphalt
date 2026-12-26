@@ -61,8 +61,9 @@ export const BUS_PASSENGER_WEIGHT=200;
 
 export const isBusBody=body=>Object.hasOwn(BUS_BODIES,body);
 export const isTruckPlant=plant=>Object.hasOwn(TRUCK_PLANTS,plant);
-// Whether the designer offers the bus bodies. They wait for collisions with a long counter and for running over
-// small vehicles (issue #22); every other bus rule is in place. Turning this on is the whole change.
+// Whether the designer offers the bus bodies. Collisions with a long counter and running over small vehicles are
+// built (issue #22), so every bus rule is in place; the switch waits for Sacha's word. Turning this on is the
+// whole change.
 export const BUSES_OFFERED=false;
 // Our own names for the bodies and the plants.
 export const BUS_BODY_NAMES=Object.freeze({minibus:"minibus",bus30:"30-foot bus",bus40:"40-foot bus"});
