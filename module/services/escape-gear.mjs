@@ -50,7 +50,11 @@ export async function fireEjectionSeat(actor, payload, state, person, {turnKey, 
   if (!state.active) throw new Error("Fire an ejection seat during an active encounter.");
   if (!person || person.type !== "driver") throw new Error("Choose an assigned occupant to fire the ejection seat.");
   if (!conscious(person.system)) throw new Error(`${person.name} is not conscious and cannot trigger the ejection seat.`);
-  if (activeEscapeFlight(person.system, state) || (person.system.seatedVehicle && person.system.seatedVehicle !== actor.uuid)) {
+  if (
+    activeEscapeFlight(person.system, state)
+    || representedOnFoot(person.system, state.participants.includes(person.uuid))
+    || (person.system.seatedVehicle && person.system.seatedVehicle !== actor.uuid)
+  ) {
     throw new Error(`${person.name} must be seated in ${actor.name} to fire an ejection seat.`);
   }
   const key = turnKey(state);

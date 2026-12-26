@@ -322,7 +322,13 @@ export function planHangGliderMove(flight, {
   let diveGainThisTurn = sameTurn ? (flight.diveGainThisTurn ?? 0) : 0;
 
   const currentSpeed = flight.speed ?? HANG_GLIDER_BASE_SPEED;
-  const isDive = dive === true || maneuver === "dive" || (altitudeChange < 0 && altitudeChange < -0.5);
+  if (dive === true && maneuver !== "dive") {
+    throw new Error("Choose the Dive maneuver to dive.");
+  }
+  if (altitudeChange < -0.5 && maneuver !== "dive") {
+    throw new Error("Descending more than 0.5 inches requires choosing the Dive maneuver.");
+  }
+  const isDive = maneuver === "dive";
   const currentlyStalled = Boolean(flight.stalled) || currentSpeed <= HANG_GLIDER_STALL_SPEED;
   if (currentlyStalled && !(isDive && altitudeChange < 0)) {
     throw new Error(`The hang glider has stalled at ${currentSpeed} mph and must immediately dive to regain safe speed.`);
@@ -351,24 +357,36 @@ export function planHangGliderMove(flight, {
   let nextSpeed = currentSpeed;
   let nextDiveRate = flight.diveRate ?? 0;
   let sacrificedForward = 0;
+  let effectiveAltitudeChange = altitudeChange;
 
   if (altitudeChange > 0) {
-    if (updraft <= 0) throw new Error("A hang glider needs a referee-declared updraft to climb.");
-    const maxClimbRemaining = Math.max(0, roundThousandth(Math.min(0.5, updraft) - climbThisTurn));
-    if (altitudeChange > maxClimbRemaining + 1e-9) {
-      throw new Error(`A hang glider can climb at most ${maxClimbRemaining} more inches this turn in this updraft.`);
-    }
-    climbThisTurn = roundThousandth(climbThisTurn + altitudeChange);
-    // Helicopter p. 26: 1/2" forward movement sacrificed per 1/4" climb; must offset existing dive rate first.
+    // Helicopter p. 26: pulling out of a dive offsets existing dive rate first
+    // (1/2" forward per 1/4" pull-out = -5 mph dive speed, no updraft needed);
+    // only leftover altitude gain climbs in a referee-declared updraft.
     if (nextDiveRate > 0) {
-      const pullOutSteps = Math.min(2, Math.ceil(altitudeChange / 0.25));
+      const pullOutInches = Math.min(altitudeChange, (nextDiveRate / 5) * 0.25);
+      const pullOutSteps = Math.min(2, Math.ceil((pullOutInches - 1e-9) / 0.25));
       const offset = Math.min(nextDiveRate, pullOutSteps * 5);
       nextDiveRate -= offset;
       nextSpeed = Math.max(0, nextSpeed - offset);
-      sacrificedForward = pullOutSteps * 0.5;
-    } else {
-      sacrificedForward = altitudeChange * 2;
+      sacrificedForward += pullOutSteps * 0.5;
+      effectiveAltitudeChange = roundThousandth(Math.max(0, altitudeChange - pullOutSteps * 0.25));
     }
+    if (effectiveAltitudeChange > 0) {
+      if (updraft <= 0) throw new Error("A hang glider needs a referee-declared updraft to climb.");
+      const maxClimbRemaining = Math.max(0, roundThousandth(Math.min(0.5, updraft) - climbThisTurn));
+      if (effectiveAltitudeChange > maxClimbRemaining + 1e-9) {
+        throw new Error(`A hang glider can climb at most ${maxClimbRemaining} more inches this turn in this updraft.`);
+      }
+      climbThisTurn = roundThousandth(climbThisTurn + effectiveAltitudeChange);
+      sacrificedForward += effectiveAltitudeChange * 2;
+    }
+  } else if (altitudeChange === 0 && nextDiveRate > 0) {
+    // Leveling off pulls out of an active dive (5 mph per move, sacrificing 0.5" forward).
+    const offset = Math.min(nextDiveRate, 5);
+    nextDiveRate -= offset;
+    nextSpeed = Math.max(0, nextSpeed - offset);
+    sacrificedForward = 0.5;
   } else if (altitudeChange < 0) {
     const drop = Math.abs(altitudeChange);
     if (isDive) {
@@ -399,7 +417,7 @@ export function planHangGliderMove(flight, {
     );
   }
 
-  const nextAltitude = roundThousandth(Math.max(0, (flight.altitude ?? 0) + altitudeChange));
+  const nextAltitude = roundThousandth(Math.max(0, (flight.altitude ?? 0) + effectiveAltitudeChange));
   const nextHeading = (((flight.heading ?? 0) + headingChange) % 360 + 360) % 360;
   const currentHandling = Math.max(-6, flight.handling ?? HANG_GLIDER_HC);
   const rawControl = controlRequirement({handling: currentHandling, speed: nextSpeed, difficulty: maneuverDifficulty});

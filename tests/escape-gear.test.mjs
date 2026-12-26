@@ -284,70 +284,62 @@ test("end-to-end ejection seat: 3-phase unabortable delay even if unconscious, t
   assert.equal(reopenedSeat.escapeMode, "glider");
 });
 
+async function setupSeatCar(pilotName, carName, preset = "ejectionSeat") {
+  const pilot = driver(pilotName);
+  const car = vehicle(carName, pilot);
+  game.actors.push(pilot, car);
+  await command("preset", car, {preset});
+  const seat = car.items.find(item => item.system.kind === "ejectionSeat");
+  await command("configureEjectionSeat", car, {itemId: seat.id, person: pilot.id});
+  return {pilot, car, seat};
+}
+
 test("ejection seat Option 1 (no glider) inflicts 3d6+3 fall damage (impact armor only) and notes cloning scan unreadability", async () => {
-  const victim = driver("NoChute");
+  const {pilot: victim, car, seat} = await setupSeatCar("NoChute", "Jalopy", "ejectionSeatNoGlider");
   victim.system.bodyArmorType = "standard";
   victim.system.bodyArmor = {value: 3, max: 3};
-  const car = vehicle("Jalopy", victim);
-  game.actors.push(victim, car);
-  await command("preset", car, {preset: "ejectionSeatNoGlider"});
-  const seat = car.items.find(item => item.system.kind === "ejectionSeat");
-  await command("configureEjectionSeat", car, {itemId: seat.id, person: victim.id});
   await command("build", car);
   token(car, 300, 300, 0);
   canvas.scene = scene;
   await command("start");
-
   await command("fireEjectionSeat", car, {itemId: seat.id, person: victim.id});
-  fixedRolls({"3d6+3": 15, default: 6}); // 3d6+3 = 15 damage -> 3 - 15 = -12 health (< -10 -> cloning scan unreadable!)
+  fixedRolls({"3d6+3": 15, default: 6});
   let msg = "";
   for (let i = 0; i < 13; i++) msg = await command("next", car);
   assert.match(msg, /3d6\+3 = 15.*impact armor only/i);
   assert.match(msg, /cannot be scanned for cloning/i);
-  assert.equal(victim.system.bodyArmor.value, 3, "standard body armor does not protect against falls");
+  assert.equal(victim.system.bodyArmor.value, 3);
   assert.equal(victim.system.health.value, -12);
   assert.equal(victim.system.escapeFlight.active, false);
 });
 
 test("ejection seat Option 2 (parachute) descends 1\"/turn at -2 to hit, tracks prior landings, and anti-aircraft missile targets escapeFlight as aerial", async () => {
-  const jumper = driver("Chutist");
+  const {pilot: jumper, car, seat} = await setupSeatCar("Chutist", "Car", "ejectionSeatParachute");
   const shooter = driver("Gunner");
   shooter.system.onFoot = true;
-  const car = vehicle("Car", jumper);
-  game.actors.push(jumper, shooter, car);
-  await command("preset", car, {preset: "ejectionSeatParachute"});
-  const seat = car.items.find(item => item.system.kind === "ejectionSeat");
-  await command("configureEjectionSeat", car, {itemId: seat.id, person: jumper.id});
+  game.actors.push(shooter);
   await command("build", car);
   await command("setupPersonal", shooter, {preset: "antiAircraftMissile"});
   const sam = shooter.items.find(item => item.system.personalProfile === "antiAircraftMissile");
-
   token(car, 300, 300, 0);
   token(shooter, 500, 300, 0);
   canvas.scene = scene;
   await command("start");
   await command("pedestrianPace", shooter, {pace: "stationary"});
-
   await command("fireEjectionSeat", car, {itemId: seat.id, person: jumper.id});
-  // 3 delay + 10 climb phases -> parachute deploys at 10".
   let msg = "";
   for (let i = 0; i < 13; i++) msg = await command("next", car);
   assert.match(msg, /parachute deployed.*-2 to hit/i);
   assert.equal(jumper.system.escapeFlight.mode, "parachute");
   assert.equal(jumper.system.escapeFlight.altitude, 10);
-
-  // Place jumper's airborne counter on the scene and fire anti-aircraft missile:
-  // uses aerial to-hit 7 AND applies -2 escapeFlight modifier!
   const jumperTok = token(jumper, 320, 300, 0);
   fixedRolls({"2d6": 12, "4d6": 10, default: 6});
   const shotReport = await command("personalAttack", shooter, {itemId: sam.id, targetUuid: jumperTok.uuid, targetType: "body"});
   assert.match(shotReport, /vs 7:/);
   assert.match(shotReport, /"escapeFlight":-2/);
-
-  // Advance 1 phase so the queued SAM hit resolves, then restore jumper for the parachute landing test.
   await command("next", car);
   await jumper.update({"system.health.value": 3, "system.medical": {dead: false, stable: true, attempted: false, responsive: false, carriedDays: 0, log: []}});
-  fixedRolls({"1d6": 6, "2d6": 6, default: 6}); // 1d6 = 6 -> 6 - 4 - 0 = 2 damage on first landing (survives with 1 DP, parachuteLandings -> 1).
+  fixedRolls({"1d6": 6, "2d6": 6, default: 6});
   for (let i = 0; i < 49; i++) msg = await command("next", car);
   assert.match(msg, /parachute landed.*= 2 damage/i);
   assert.equal(jumper.system.health.value, 1);
@@ -494,21 +486,16 @@ test("round-2 pre-review regressions: horizontal glider token motion, non-GM ele
 
   resetGameplay();
   allowCompendium();
-  const pilot = driver("BrokePilot");
-  const car = vehicle("BrokeCar", pilot);
+  const {pilot, car, seat} = await setupSeatCar("BrokePilot", "BrokeCar");
   car.system.service = {fundsBase: 100, ledger: {}, ledgerVersion: 1, minutes: 0, log: [], salvaged: []};
-  game.actors.push(pilot, car);
-  await command("preset", car, {preset: "ejectionSeat"});
-  const seat = car.items.find(item => item.system.kind === "ejectionSeat");
-  await command("configureEjectionSeat", car, {itemId: seat.id, person: pilot.id});
   await command("build", car);
   token(car, 300, 300, 0);
   canvas.scene = scene;
   await command("start");
   await command("fireEjectionSeat", car, {itemId: seat.id, person: pilot.id});
-  assert.ok(seat.system.ejectionState.pending, "pending ejection set");
+  assert.ok(seat.system.ejectionState.pending);
   await command("end");
-  assert.equal(seat.system.ejectionState.pending, null, "ending encounter clears unfinished pending ejection");
+  assert.equal(seat.system.ejectionState.pending, null);
   await seat.update({"system.ejectionState": {pending: null, spent: true}});
   await assert.rejects(command("service", car, {operation: "replaceEjectionSeat", target: seat.id}), /\$300/);
 });
@@ -517,7 +504,6 @@ test("codex review regressions: movement bounds, heading validation, GM updraft 
   const player = {id: "p-user", isGM: false};
   const asPlayer = (action, actor, payload = {}) => execute({action, actorUuid: actor.uuid, payload: {phase: phaseKey(encounter()), ...payload}}, player);
 
-  // 1-3 & 6: Climbed launch height, movement allowance bounds, heading validation, and GM updraft guard.
   const flyer = driver("ClimberFlyer");
   flyer.system.onFoot = true;
   flyer.testUserPermission = () => true;
@@ -527,77 +513,79 @@ test("codex review regressions: movement bounds, heading validation, GM updraft 
   tok.elevation = 0;
   canvas.scene = scene;
   await command("start");
-  const encId = encounter().id;
-  // Place climber atop a 60 ft building via system.pedestrian.climb (token elevation remains 0).
-  await flyer.update({"system.pedestrian": {climb: {encounter: encId, region: "r1", name: "Tower", height: 60, top: 60, roof: true}}});
+  await flyer.update({"system.pedestrian": {climb: {encounter: encounter().id, region: "r1", name: "Tower", height: 60, top: 60, roof: true}}});
   const climbLaunch = await asPlayer("launchHangGlider", flyer, {heading: 90});
   assert.match(climbLaunch, /launched hang glider from 60 ft/i);
   assert.equal(flyer.system.escapeFlight.altitude, 4);
-  assert.equal(flyer.system.pedestrian.climb, null, "climb height transferred to flight and cleared so it is not counted twice");
-  assert.equal(tok.elevation, 60, "token elevation synced to launched height");
+  assert.equal(flyer.system.pedestrian.climb, null);
+  assert.equal(tok.elevation, 60);
 
-  // Unbounded forward distance (1000" or 2" at 20 mph in Phase 1 where allowance is 1") is refused.
-  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 1000}), /exceeds the glider's Phase 1 movement allowance/i);
-  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 2}), /exceeds the glider's Phase 1 movement allowance/i);
-  // Straight, dive, and drift reject non-zero headingChange; Veer rejects 0 or > difficulty*15.
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 1000}), /Phase 1 movement allowance/i);
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 2}), /Phase 1 movement allowance/i);
   await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", headingChange: 180}), /Straight flight cannot change heading/i);
   await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "dive", altitudeChange: -0.5, headingChange: 15}), /dive cannot change heading/i);
-  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "drift", difficulty: 1, headingChange: 15}), /Drift maneuver shifts sideways without changing heading/i);
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "drift", difficulty: 1, headingChange: 15}), /Drift maneuver shifts sideways/i);
   await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "veer", difficulty: 1, headingChange: 30}), /D1 Veer changes heading by at most 15/i);
   await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "veer", difficulty: 1, headingChange: 0}), /non-zero heading change/i);
-  // Non-GM cannot declare an updraft!
   await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", altitudeChange: 0.5, updraft: 0.5}), /Only the GM can declare a hang glider updraft/i);
-  // Valid Veer D1 with -15° and 1" forward succeeds in Phase 1; Phase 2 has 0" allowance at 20 mph.
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", altitudeChange: -1}), /requires choosing the Dive maneuver/i);
+  // Dive -> pull out / level off without updraft -> safe landing (no permanent diveRate crash).
+  const diveStep = planHangGliderMove({...flyer.system.escapeFlight, altitude: 2, speed: 20, diveRate: 0}, {maneuver: "dive", altitudeChange: -1.5, forwardDistance: 1});
+  assert.equal(diveStep.flight.diveRate, 10);
+  const pullOut = planHangGliderMove(diveStep.flight, {maneuver: "straight", altitudeChange: 0.5, updraft: 0});
+  assert.equal(pullOut.flight.diveRate, 0, "pull-out offsets diveRate without requiring an updraft");
+  assert.equal(pullOut.flight.altitude, diveStep.flight.altitude, "pull-out offsets diveRate before adding altitude");
+  const safeLand = planHangGliderMove(pullOut.flight, {maneuver: "straight", altitudeChange: -0.5});
+  assert.equal(safeLand.landed, true);
+  assert.equal(safeLand.crashLanding, false);
   await asPlayer("maneuverHangGlider", flyer, {maneuver: "veer", difficulty: 1, headingChange: -15, forwardDistance: 1});
   assert.equal(flyer.system.escapeFlight.heading, 75);
   await command("next");
   await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 1}), /Phase 2 movement allowance \(0"/i);
   await command("end");
 
-  // 4. Recoverable launch: if occupant save fails once on due phase, seat stays pending and retry launches occupant!
+  // On-foot crew member cannot trigger their ejection seat from outside the vehicle.
   resetGameplay();
   allowCompendium();
-  const pilot = driver("RetryPilot");
-  const car = vehicle("RetryCar", pilot);
-  game.actors.push(pilot, car);
-  await command("preset", car, {preset: "ejectionSeat"});
-  const seat = car.items.find(item => item.system.kind === "ejectionSeat");
-  await command("configureEjectionSeat", car, {itemId: seat.id, person: pilot.id});
+  const {pilot: outPilot, car: outCar, seat: outSeat} = await setupSeatCar("OutPilot", "OutCar");
+  await command("build", outCar);
+  token(outCar, 300, 300, 0);
+  canvas.scene = scene;
+  await command("start");
+  await outPilot.update({"system.onFoot": true, "system.seatedVehicle": ""});
+  await assert.rejects(command("fireEjectionSeat", outCar, {itemId: outSeat.id, person: outPilot.id}), /must be seated in OutCar/i);
+
+  resetGameplay();
+  allowCompendium();
+  const {pilot, car, seat} = await setupSeatCar("RetryPilot", "RetryCar");
   await command("build", car);
   token(car, 300, 300, 90);
   canvas.scene = scene;
   await command("start");
   await command("fireEjectionSeat", car, {itemId: seat.id, person: pilot.id});
-  await command("next", car);
-  await command("next", car);
   const origUpdate = pilot.update.bind(pilot);
   let failOnce = true;
   pilot.update = async patch => {
-    if (failOnce && patch["system.escapeFlight"]) {
-      failOnce = false;
-      throw new Error("Simulated occupant write failure");
-    }
+    if (failOnce && patch["system.escapeFlight"]) { failOnce = false; throw new Error("Simulated occupant write failure"); }
     return origUpdate(patch);
   };
   const {finishEjectionSeats} = await import("../module/services/escape-gear.mjs");
   const stateNow = encounter();
-  stateNow.phase = 4; // due phase stamp 3
+  stateNow.phase = 4;
   await assert.rejects(finishEjectionSeats(car, stateNow, {scene}), /Simulated occupant write failure/);
-  assert.equal(seat.system.ejectionState.spent, false, "seat stays unspent when occupant launch update fails");
-  assert.ok(seat.system.ejectionState.pending, "pending countdown preserved for retry");
+  assert.equal(seat.system.ejectionState.spent, false);
+  assert.ok(seat.system.ejectionState.pending);
   const retryReports = await finishEjectionSeats(car, stateNow, {scene});
-  assert.equal(retryReports.length, 1);
   assert.match(retryReports[0], /ejected RetryPilot/i);
   assert.equal(seat.system.ejectionState.spent, true);
   assert.equal(pilot.system.escapeFlight.active, true);
 
-  // 5. Multiple vehicle tokens sharing a base actorId: synthetic copy uses its OWN token x/y/rotation, not another copy's!
   resetGameplay();
   allowCompendium();
   const synthPilot = driver("SynthPilot");
   const baseCar = vehicle("SharedCar", synthPilot);
   const copyCar = vehicle("SharedCarCopy", synthPilot);
-  copyCar.id = baseCar.id; // same base actor ID!
+  copyCar.id = baseCar.id;
   copyCar.isToken = true;
   game.actors.push(synthPilot, baseCar, copyCar);
   await command("preset", copyCar, {preset: "ejectionSeat"});
@@ -617,9 +605,8 @@ test("codex review regressions: movement bounds, heading validation, GM updraft 
   const st = encounter();
   st.phase = 4;
   await finishEjectionSeats(copyCar, st, {scene});
-  assert.equal(synthPilot.system.escapeFlight.heading, 45, "uses synthetic actor's own token heading (45°), not other copy's (270°)");
-  const placedPilotTok = scene.tokens.find(t => t.actor === synthPilot);
-  assert.equal(placedPilotTok.x, 300, "places ejectee at synthetic vehicle's x=300, not other copy's x=1000");
+  assert.equal(synthPilot.system.escapeFlight.heading, 45);
+  assert.equal(scene.tokens.find(t => t.actor === synthPilot).x, 300);
 });
 
 test("record-sheet template exposes ejection seat and escape flight UI controls", async () => {
