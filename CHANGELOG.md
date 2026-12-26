@@ -10,6 +10,11 @@
   it: $1,000, no weight or space. A paint cloud does nothing to a vehicle
   that has one. A gas mask, a combined mask or the six-point armor's
   helmet can be bought with the same treatment for $100 more.
+- Cycles can no longer be fitted with a spoiler or an airdam. A cycle already
+  built with one keeps it, and it still works.
+- In a linked shot, the neural interface's +3 now applies only to the weapon
+  it is assigned to. The other linked weapons still share the best targeting
+  computer among them.
 - Illumination launcher (Compendium, 1990, p. 77), for worlds that allow
   it: $500, 100 lb, 1 space, 2 damage points, 5 shells, mounted on top.
   A shell needs no target. It removes the night penalty over the whole

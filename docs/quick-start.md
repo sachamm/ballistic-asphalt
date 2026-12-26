@@ -115,7 +115,8 @@ Install an aiming processor or neural interface, then use **Assign aiming aid**
 on its equipment row between encounters. Choose the crew member and, for a
 type-limited processor or neural interface, the weapon. Station processors follow
 that crew position; type-limited aids also require the chosen person, weapon type
-and mount. Neural interfaces aid the particular selected weapon. Bonuses do not
+and mount. Neural interfaces aid the particular selected weapon. Other weapons
+fired with it through a link do not get that bonus. Bonuses do not
 stack and automatic fire receives none. Plant loss destroys dependent processors
 and suppressants; repairing the plant does not replace them.
 
