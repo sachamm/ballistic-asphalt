@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {assertRefitRequester} from "../rules/refit-access.mjs";
+import {suppressorChange} from "../rules/catalog-refits.mjs";
 import {fittedItems} from "../rules/external-refit.mjs";
 import {gearRefitPlan} from "../rules/gear-refit.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
@@ -23,6 +25,14 @@ export function fittingEffects(actor,plan) {
 // The sheet's quote must still match at the time of the order. Only the GM's fresh plan supplies
 // the item updates, difficulty and amount for the ledger.
 export async function refitGear(actor,order,state,user,roll,designFor,recalculate) {
+  if(!actor.system.initialized&&["fitSuppressor","removeSuppressor"].includes(order.job)) {
+    assertRefitRequester(actor,user);
+    if(state.active)throw new Error("Change a suppressor between encounters.");
+    const item=actor.items.get(order.itemId);
+    const change=suppressorChange(item,order.job==="fitSuppressor",worldPublications());
+    await item.update({"system.silencer":change.silencer});
+    return `${item.name}: suppressor ${change.silencer?"fitted":"removed"}.`;
+  }
   const read=()=>{
     const {person,tools}=purchaseContext(actor,order,state,user);
     const plan=gearRefitPlan(actor.items.contents,actor.system,order,worldPublications(),designFor);
@@ -43,7 +53,7 @@ export async function refitGear(actor,order,state,user,roll,designFor,recalculat
   service.log??=[];
   service.log.push({operation:"refitGear",target:plan.label,mechanicId,tools,...(portableShop?{portableShop}:{}),
     ...attempt,cost,txId,baseCost:attempt.success?plan.base:0,retrofitCost:attempt.success?plan.surcharge:0});
-  const effects=attempt.success?{items:fittingEffects(actor,plan),"system.originalGear":plan.original}:{};
+  const effects=attempt.success?{...(plan.effects??{items:fittingEffects(actor,plan)}),"system.originalGear":plan.original}:{};
   const saved=await applyFundsTransaction(actor,{txId,delta:-cost,kind:"purchase",label:plan.label,insufficient},{"system.service":service,...effects});
   if(saved.cancelled||saved.duplicate)throw new Error("The work was not saved again. Check the vehicle's service log.");
   const time=`${attempt.minutes} service minutes${portableShopReport(portableShop)}.`;

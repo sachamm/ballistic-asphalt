@@ -229,6 +229,7 @@ import {wornFireSuit} from "../rules/fire-suits.mjs";
 import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {addFoldingStock,toggleFoldingStock} from "./folding-stock.mjs";
 import {addLaserScope,configurePersonalGuidance,aimLaserScope} from "./laser-scope.mjs";
+import {suppressedShot} from "../rules/catalog-refits.mjs";
 import {addSilencer} from "./silencer.mjs";
 import {addRifleGrenadeAdapter,attachRifleGrenade,removeRifleGrenade,finishRifleGrenadeOperation,fireRifleGrenade,applyNeedleHit,advanceNeedleDrugs,clearEncounterNeedleDrugs} from "./cfh-personal-weapons.mjs";
 import {activeRiotShield,hitFromFront} from "../rules/riot-shield.mjs";
@@ -352,7 +353,7 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
   const coupled = !trailerBody ? coupledTrailerActor(actor) : null;
   const coupledStats = coupled ? designFor(coupled) : null;
   const carriedCargo = (actor.system.tow?.carriedVehicles ?? []).map((entry, idx) => ({ id: `carried-${idx}`, type: "component", system: { kind: "cargo", location: "cargo", weight: Number(entry.weight ?? 0), spaces: Number(entry.spaces ?? 0), cost: 0 } }));
-  return construction({ ...actor.system.design,...designOverride,...(plant?{plant}:{}),...(coupledStats?{towedWeight:coupledStats.weight,towedTireMismatch:Boolean(coupledStats.trailerTireMismatch||coupledStats.tireMismatch)}:{}),coupledRig:isTractorBody(effectiveDesign.body)&&Boolean(coupled),conditions:actor.system.conditions,speed:actor.system.speed, crew: trailerBody ? crew.filter(member => member.role !== "passenger").length : (crew.filter(member => member.role !== "passenger").length || 1),
+  return construction({ ...actor.system.design,camperShell:actor.system.originalConstruction?.camperShell,...designOverride,...(plant?{plant}:{}),...(coupledStats?{towedWeight:coupledStats.weight,towedTireMismatch:Boolean(coupledStats.trailerTireMismatch||coupledStats.tireMismatch)}:{}),coupledRig:isTractorBody(effectiveDesign.body)&&Boolean(coupled),conditions:actor.system.conditions,speed:actor.system.speed, crew: trailerBody ? crew.filter(member => member.role !== "passenger").length : (crew.filter(member => member.role !== "passenger").length || 1),
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
     passengers: crew.filter(member => member.role === "passenger").length,
@@ -4035,7 +4036,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="service")return performService(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="changeArmorType")return changeArmorType(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
-  if(action==="refitGear")return refitGear(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
+  if(action==="refitGear")return refitGear(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="changeEngineMod")return changeEngineMod(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="changeTireType")return changeTireType(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseSidecar")return purchaseSidecar(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
@@ -6223,7 +6224,7 @@ async function followUps(actor,results,state,note,hits) {
   for(const field of results.flatMap(result=>result.fields)) {
     const result=await placeField(field,state);if(!result.placed)unplaced.add(field);missed.push(...result.missed);
   }
-  const reports=[...results.map(result=>result.report({queued:hit=>!unqueued.has(hit),placed:!result.fields.some(field=>unplaced.has(field))})),...extra,...(note?[note]:[])];
+  const reports=[...results.map(result=>result.report({queued:hit=>!unqueued.has(hit),placed:!result.fields.some(field=>unplaced.has(field))})+suppressedShot(result.weapon)),...extra,...(note?[note]:[])];
   if(missed.length){const error=new Error(`${reports.join(" ")} Saved, but not completed: ${missed.join("; ")}.`);error.committed=true;throw error;}
   return reports;
 }
