@@ -38,10 +38,11 @@ export function equipmentContextRefusal(system,state,{participant,checkAction=tr
 // everything else that needs the character's action or hands.
 export const operationBlocksDriving=system=>Boolean(system?.personalOperation?.encounter)&&system.personalOperation.kind!=="grenadeSetting";
 
-// A grenade that can be thrown or have its timer set.
+// A grenade (or a limpet mine, which can be thrown like an explosive grenade without sticking; Compendium p. 46)
+// that can be thrown or have its timer set.
 export function grenadeItemRefusal(item) {
   const data=item?.system;
-  if(data?.kind!=="personalGrenade"||!GRENADE_PAYLOADS.includes(data.grenadeType)||data.storedIn||data.charges.value!==1||data.durability.value<=0||(data.quantity??1)!==1)return "Choose an available individual retrieved grenade with a supported payload.";
+  if(!["personalGrenade","personalLimpetMine"].includes(data?.kind)||!GRENADE_PAYLOADS.includes(data.grenadeType)||data.storedIn||data.charges.value!==1||data.durability.value<=0||(data.quantity??1)!==1)return "Choose an available individual retrieved grenade with a supported payload.";
   return null;
 }
 
