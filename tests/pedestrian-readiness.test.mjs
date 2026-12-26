@@ -33,8 +33,8 @@ async function walker({start=true}={}) {
 
 test("a ready pedestrian gets no explanations (a standing one is told it already stands), and each command goes through",async()=>{
   const p=await walker();
-  assert.deepEqual(Object.values(help(p)).map(entry=>entry.text),["","","","","This character is already standing.","",""]);
-  assert.deepEqual(Object.keys(help(p)),["pace","step","finish","prone","stand","climb","climbObject"]);
+  assert.deepEqual(Object.values(help(p)).map(entry=>entry.text),["","","","","This character is already standing.","","",""]);
+  assert.deepEqual(Object.keys(help(p)),["pace","step","finish","prone","stand","climb","climbObject","jump"]);
   assert.equal(help(p).step.id,"sheet-pedestrian-step-unavailable");
   await commands.pace(p);await commands.prone(p);
   assert.equal(help(p).stand.text,"");await commands.stand(p);
@@ -102,9 +102,9 @@ test("a used-up allowance explains the steps, except on a scene with rubble",asy
 
 test("outside an encounter, or seated, nothing is explained",async()=>{
   const p=await walker({start:false});
-  assert.deepEqual(Object.values(help(p)).map(entry=>entry.text),["","","","","","",""]);
+  assert.deepEqual(Object.values(help(p)).map(entry=>entry.text),["","","","","","","",""]);
   await command("start");p.system.onFoot=false;
-  assert.deepEqual(Object.values(help(p)).map(entry=>entry.text),["","","","","","",""]);
+  assert.deepEqual(Object.values(help(p)).map(entry=>entry.text),["","","","","","","",""]);
 });
 
 test("the template describes each control by its explanation and escapes it",()=>{

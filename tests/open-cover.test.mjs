@@ -4,9 +4,9 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {coverFound,lookAllows,lookLimit} from "../module/rules/open-cover.mjs";
 import {pedestrianTarget} from "../module/rules/pedestrians.mjs";
-import {foundCover,openCoverContext,registerOpenGroundCover} from "../module/services/open-cover.mjs";
+import {foundCover,registerOpenGroundCover} from "../module/services/open-cover.mjs";
 import {pedestrianPosture} from "../module/services/terrain-regions.mjs";
-import {encounter} from "../module/services/gameplay.mjs";
+import {encounter,openCoverHere} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
 beforeEach(()=>{resetGameplay();turnOn(true);});
 
@@ -36,20 +36,29 @@ test("cover found adds to lying prone, not to a strike or to other cover",()=>{
 
 test("the setting is a world setting, off by default, and off refuses the look",async()=>{
   let registered;const {register}=game.settings;game.settings.register=(scope,key,data)=>{registered={key,...data};};
-  try{registerOpenGroundCover();}finally{game.settings.register=register;}
-  assert.deepEqual([registered.key,registered.scope,registered.config,registered.type,registered.default],["openGroundCover","world",true,Boolean,false]);
-  const f=await walker();turnOn(false);rolls(6);await assert.rejects(f.look(),/this world has it off/);assert.deepEqual([formulas,openCoverContext(f.foot,{tokenPose})],[[],null]);
+  const changed=()=>{};try{registerOpenGroundCover(changed);}finally{game.settings.register=register;}
+  assert.deepEqual([registered.key,registered.scope,registered.config,registered.type,registered.default,registered.onChange],["openGroundCover","world",true,Boolean,false,changed]);
+  const f=await walker();turnOn(false);rolls(6);await assert.rejects(f.look(),/this world has it off/);assert.deepEqual([formulas,openCoverHere(f.foot)],[[],null]);
 });
 
 test("cover counts in its square until they leave, and one look a turn and a square",async()=>{
   const f=await walker();rolls(5);
   assert.match(await f.look(),/Walker looks for cover: .*; fire at them is at -2 until they leave this square\.$/);
-  assert.equal(f.fire(),-2);assert.match(openCoverContext(f.foot,{tokenPose}).text,/at -2/);await assert.rejects(f.look(),/already looked for cover this turn/);
+  assert.equal(f.fire(),-2);assert.match(openCoverHere(f.foot).text,/at -2/);await assert.rejects(f.look(),/already looked for cover this turn/);
   await command("pedestrianPace",f.p,{pace:"stationary"});await phases(5);assert.equal(f.fire(),-2,"it lasts");await assert.rejects(f.look(),/in this square. Move first/);
   await command("pedestrianPace",f.p,{pace:"run",speed:12.5});
   for(let phase=0;phase<5&&f.foot.y===400;phase++){try{await f.step();}catch{await phases(1);}}
-  assert.equal(f.foot.y,425);assert.equal(f.fire(),0);assert.equal(openCoverContext(f.foot,{tokenPose}).text,"");
+  assert.equal(f.foot.y,425);assert.equal(f.fire(),0);assert.equal(openCoverHere(f.foot).text,"");
   rolls(2);assert.match(await f.look(),/nothing here/);assert.equal(f.fire(),0);
+});
+
+test("cover stops with the setting, on another level, and where rubble counts instead",async()=>{
+  const f=await walker();rolls(6);await f.look();assert.equal(f.fire(),-4);
+  turnOn(false);assert.equal(f.fire(),0);turnOn(true);
+  const level=f.foot.level,saved=f.foot.toObject;f.foot.toObject=()=>({...saved?.call(f.foot,true),level:"upstairs"});assert.equal(f.fire(),0);f.foot.toObject=saved;f.foot.level=level;assert.equal(f.fire(),-4);
+  f.p.system.pedestrian.cover="rubble";assert.deepEqual([f.fire(),openCoverHere(f.foot).text],[-4,""]);f.p.system.pedestrian.cover="open";
+  assert.match(openCoverHere(f.foot).text,/at -4/);
+  scene.grid.distance=0;assert.equal(openCoverHere(f.foot).text,"","a scene that can't be read breaks nothing");assert.equal(openCoverHere(null).text,"");
 });
 
 test("a careful look adds to the die and keeps the turn to that speed",async()=>{

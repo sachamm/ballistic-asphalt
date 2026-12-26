@@ -50,7 +50,7 @@ export async function climb(person,payload,state,user,{climbables,blocker,...dep
   }
   if(up&&fallWaits(state,fallId(person,up)))throw new Error(`${person.name} has fallen from here, but the fall is not fully applied. It is tried again after the next command; the GM can also put them on the ground.`);
   const participant=Boolean(state.active&&state.participants.includes(person.uuid));
-  const refusal=pedestrianActionRefusal(person.system,"climb",state,{participant})??wholeTurnRefusal(person.system,state,"climbing","Climbing");
+  const refusal=pedestrianActionRefusal(person.system,"climb",state,{participant})??(payload.direction==="jump"?wholeTurnRefusal(person.system,state,"jumping down","Jumping down"):wholeTurnRefusal(person.system,state,"climbing","Climbing"));
   if(refusal)throw new Error(refusal);
   // Jumping down (#15) needs no check and no way down: only whatever is below can stop it.
   const jump=direction==="jump";if(jump&&!up)throw new Error("This character is on the ground.");

@@ -432,7 +432,7 @@ export function liveGrenadeChoices(token,state=encounter()) {
   try{const pose=tokenPose(token).pose,level=levelOf(token)??null;return (state.grenades??[]).filter(grenade=>!grenadePickupRefusal(grenade,{scene:token.parent.id,level,center:pose}));}catch{return [];}
 }
 // Looking for cover, for the sheet (#15); null while the optional rule is off.
-export const openCoverHere=token=>openCoverContext(token,{tokenPose});
+export const openCoverHere=token=>openCoverContext(token,{tokenPose,posture:pedestrianPosture});
 // The water and ditches under a pedestrian's square, with its pose, for the sheet (#278); null when they can't be
 // read, so the sheet says nothing rather than guess.
 export function pedestrianTerrainHere(token) {
@@ -634,7 +634,7 @@ export function registerGameplay() {
   game.settings.register(ID,"encounter",{scope: "world",config: false,type: Object,default: {active: false,id: "",turn: 1,phase: 1,participants: [],pending: []},onChange: refreshSheets});
   // Open sheets list only the publications the world allows (#27).
   registerPublicationSettings(refreshSheets);
-  registerRamConcussion();registerOpenGroundCover();
+  registerRamConcussion();registerOpenGroundCover(refreshSheets);
   // Copies of carried obstacle Regions: GM-writable, player-readable.
   // Open character sheets show obstacle choices, carried state and the GM's
   // corrections. Every trigger goes through refreshObstacleSheets, which

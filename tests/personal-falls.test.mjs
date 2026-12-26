@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {encounter,execute} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,owner,phases,gmNotices,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,owner,phases,gmNotices,RegionDocument,roadDrawing} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 let rolled;
@@ -26,6 +26,17 @@ test("a step over an edge is a fall by its height: prone, lower and done moving"
   assert.match(report,/Walker: steps over an edge, falls 15 ft and lands prone; 1d6-2.*1 damage.*lowered from 15 ft to 0 ft/);assert.deepEqual(rolled,["1d6-2"]);
   assert.deepEqual([f.foot.y,f.foot.elevation,f.p.system.pedestrian.prone,f.p.system.health.value,f.p.system.bodyArmor.value,encounter().pending.length],[425,0,true,2,10,0]);
   await assert.rejects(step(f,0,1));await phases(1);assert.equal(f.p.system.health.value,2,"applied once");
+  await command("pedestrianPace",f.p,{pace:"crawl"});const turn=encounter().turn;
+  while(encounter().turn===turn){await assert.rejects(step(f,0,1),/No quarter-inch step/);await phases(1);}
+  assert.equal(f.foot.y,425,"no crawling on in the same turn");
+});
+
+test("where they landed counts even when the fall's injury can't be saved",async()=>{
+  canvas.scene=scene;const f=person("Walker");await command("start");edge(425,1);rolls(1);
+  scene.drawings.push(roadDrawing({x:380,y:426,rotation:0,shape:{width:60,height:60},flags:{"ballistic-asphalt":{hazard:{kind:"oil",created:1,checked:[]}}}}));
+  const settings=game.settings,set=settings.set;let refused=0;settings.set=function(scope,key,value){if(key==="encounter"&&!refused++)throw new Error("offline");return set.apply(this,arguments);};
+  try{await assert.rejects(step(f,0,1),/1 damage.*The fall is recorded, but the injury was not applied; the GM records it/);}finally{settings.set=set;}
+  assert.deepEqual([f.p.system.pedestrian.oilSteps,encounter().movementStarted,encounter().pending.length,f.p.system.health.value],[1,true,0,3]);
 });
 
 test("a step along an edge or up over it from below is no fall",async()=>{
@@ -47,7 +58,7 @@ test("an edge fall that can't move the counter changes nothing, and one that can
   const update=f.foot.update;f.foot.update=async()=>undefined;
   await assert.rejects(step(f,0,1));assert.deepEqual([f.p.system.pedestrian.prone??false,f.p.system.health.value,encounter().pending.length],[false,3,0]);f.foot.update=update;
   const settings=game.settings,set=settings.set;settings.set=function(scope,key,value){if(key==="encounter")throw new Error("offline");return set.apply(this,arguments);};
-  try{await assert.rejects(step(f,0,1),/falls 15 ft and lands prone; 1d6-2.*1 damage\. The fall is recorded, but the injury was not applied; the GM records it/);}finally{settings.set=set;}
+  try{await assert.rejects(step(f,0,1),/falls 15 ft and lands prone; 1d6-2.*1 damage\. The fall is recorded, but the injury was not applied; the GM records it\. \(offline\) What is on the ground where they landed was not all applied: the GM checks/);}finally{settings.set=set;}
   assert.deepEqual([f.p.system.pedestrian.prone,f.p.system.health.value],[true,3]);
 });
 
