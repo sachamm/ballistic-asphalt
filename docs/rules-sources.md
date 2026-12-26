@@ -11605,8 +11605,44 @@ phase end finds either already done. The fall is kept across a new encounter's s
 Pure rules: `module/rules/fallen-cycle.mjs`. Services: `module/services/boarding.mjs` and `settleCycleBalance` in
 `module/services/gameplay.mjs`. Tests: `tests/fallen-cycle.test.mjs`.
 
-**Two people on foot colliding (p. 45).** Sacha chose on December 25, 2026 to automate it. The page leaves out how one
-starts, its type and its speed; those wait on Sacha's answers, and nothing is built yet.
+## Two people on foot colliding (Classic 2014 p. 45; issue #15)
+
+Page 45 allows a collision between two people on foot to be worked out with the vehicle rules, and rates a person's
+damage modifier at 1/5. It leaves out how one starts, its type and its speed.
+
+**Sacha's rulings, December 25, 2026.**
+1. *When.* Automatically, whenever a runner's step would enter someone's square. Only running and sprinting steps count;
+   any other step into an occupied square stays refused. Sacha accepts that doorways will cause checks.
+2. *Type and speed.* As for vehicles: head-on adds the two speeds, from behind subtracts them, and anything else,
+   including someone standing still, uses the runner's speed alone.
+3. *Damage.* One roll for that speed; each person takes a fifth of it, rounded down. Body armor doesn't help and impact
+   armor halves it, as in any collision.
+4. *Afterwards.* The runner stops where they are and moves no more that turn. Nobody falls over.
+
+**Example.** Two people running at each other at 12.5 mph meet at 25 mph, so one die is rolled: a 5 or 6 costs each of
+them 1 point. At 17.5 mph each it is 35 mph and two dice.
+
+**Our readings, for Sacha to confirm or change.**
+- *Direction.* A person has no facing, so the way they are going is that of their last step, if it was within the last
+  five phases and they haven't stopped, fired or finished moving since. Within 45 degrees of the runner's own way is
+  from behind; within 45 degrees of the opposite way is head-on.
+- *Not catching up.* If the person ahead goes the same way at least as fast, there is no collision and the step is
+  refused.
+- *Staying in contact.* As on p. 20, two people still beside each other after a collision don't collide again. That ends
+  at the end of a phase in which they have parted.
+- *Who.* Anyone alive on foot in the encounter, lying down or unconscious included. The step stays refused into a dead
+  person, someone in complete cover or peeking, and someone outside the encounter.
+- *Not running.* Someone carrying an obstacle, and a step through rubble.
+- *Deep water* halves the speeds counted, as it does the movement.
+- If a step reaches several people, the first one reached is hit.
+
+**How it is saved.** The dice are rolled first and everything is read again. The runner's stop is saved, then one save
+records the contact and queues both injuries, which apply like any queued hit. An interrupted one resolves at the phase
+end without applying twice; one that could not be saved hurts nobody. Saved worlds need no change: a step taken before
+the update gives no direction, so that person counts as standing.
+
+Pure rules: `module/rules/foot-collision.mjs`. Service: `module/services/foot-collision.mjs`. Tests:
+`tests/foot-collision.test.mjs`.
 
 ## Walking a cycle (house rule; issue #15)
 

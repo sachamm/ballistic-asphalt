@@ -58,7 +58,8 @@ export function pedestrianAllowance(system,state,{halved=false}={}) {
 function movementStopped(system,state) {
   const data=system.pedestrian??{};
   // A pedestrian in a bunker is out of the event (#12), so no movement waits on them.
-  return !conscious(system)||inBunker(system)||system.onFoot===false||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state))||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`||climbing(data.ditchClimb,{encounter:state.id,now:phaseStamp(state)});
+  // Someone who ran into another person moves no more that turn (#15).
+  return !conscious(system)||inBunker(system)||system.onFoot===false||data.stoppedTurn===`${state.id}:${state.turn}`||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state))||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`||climbing(data.ditchClimb,{encounter:state.id,now:phaseStamp(state)});
 }
 // Whether the pedestrian may take a step at its own pace this turn, ignoring
 // the phase schedule (used for the fixed one-square rubble rate, p. 37).
