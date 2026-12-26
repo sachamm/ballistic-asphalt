@@ -3047,9 +3047,16 @@ async function advancePhase(user,payload) {
   }
   // Obstacle operations run from the GM's record even if a mirror was edited.
   summaries.push(...await finishRecordedObstacleOperations(state,{tokenPose,people:withObstacleMirrors([...game.actors,...participants])}));
+  // A landing and the field contacts it causes share one public report (#17).
+  // Resolve hidden counters normally, but keep their contact and status lines with the GM.
+  const reportField=(token,lines)=>{
+    if(!lines.length)return;
+    if(token.hidden)gmNotice(lines.join("; "));
+    else summaries.push(...lines);
+  };
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
-    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,seatDriver,occupants,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=(scene=>scene?linkedFoot(actor,scene):undefined)(encounterScene(state));if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
+    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,seatDriver,occupants,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=(scene=>scene?linkedFoot(actor,scene):undefined)(encounterScene(state));if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)reportField(token,[paint]);}continue;}
     if(actor){const ignition=await finishIgnition(actor,state);if(ignition)summaries.push(ignition);}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
@@ -3085,12 +3092,12 @@ async function advancePhase(user,payload) {
     for(const uuid of state.participants) {
       const actor=await fromUuid(uuid);
       // People on foot are checked where they stand: a cloud may have lit around them, or a turn may have passed.
-      if(actor?.type==="driver"&&actor.system.onFoot!==false){const foot=linkedFoot(actor,phaseScene);if(foot)summaries.push(...await burnOnFoot(actor,foot,[tokenPose(foot).pose],state));continue;}
+      if(actor?.type==="driver"&&actor.system.onFoot!==false){const foot=linkedFoot(actor,phaseScene);if(foot)reportField(foot,await burnOnFoot(actor,foot,[tokenPose(foot).pose],state));continue;}
       if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
       const token=linkedFoot(actor,phaseScene);
       // No ground contact in flight, falling, or part-way through a vault.
       const vaulting=actor.system.turnState?.crash?.kind==="vault"&&Boolean(actor.system.turnState.crash.started);
-      if(token&&!counterInFlight(token)&&actor.system.turnState?.falling==null&&!vaulting)summaries.push(...await processZones(actor,token,[tokenPose(token).pose],state));
+      if(token&&!counterInFlight(token)&&actor.system.turnState?.falling==null&&!vaulting)reportField(token,await processZones(actor,token,[tokenPose(token).pose],state));
     }
   }
   // Laps are counted from where each vehicle counter now stands, and saved with the phase (issue #28).
