@@ -209,7 +209,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Plastic explosive, whole or divided; shaped form; detonators; wired trigger | New | Blast-point explosions (shared with ramming bombs, p. 89) | No | 47 |
 | Portable searchlight | New | Searchlight rules exist; needs a hand-held mount with its own charge | Part | 47 |
 | Riot shield | New | Shield that takes hits on a roll, front only | No | 47 |
-| Tinted goggles | New | Protection after one turn of glare | No | 47 |
+| Tinted goggles | New | Protection after one turn of glare | Yes | 47 |
 | Portable camera; long-range field radio | New | Carried item only | Data | 47 |
 | Spear gun and swim fins | New | Underwater movement | Part | 47 |
 | Rocket pistol-carbines, one and two barrels, with seven shell types | New | Ammunition variants per shot, burst and fire effects | No | 47–48 |

@@ -133,7 +133,7 @@ export async function purchaseWeapon(actor,payload,state,user,roll,designFor,rec
   const context=purchaseContext(actor,payload,state,user);
   const part=foundry.utils.deepClone(requireAllowedPreset(PRESETS[choice(payload.preset,Object.keys(PRESETS),"weapon preset")],worldPublications()));
   if(part.type!=="weapon")throw new Error("Choose a supported weapon preset for campaign installation.");
-  part.system.mount=choice(payload.mount,vehiclePurchaseMounts(actor.system.design.body),"weapon mount");part.system.location="equipment";
+  part.system.mount=choice(payload.mount,vehiclePurchaseMounts(actor.system.design.body,actor.system.design.bed),"weapon mount");part.system.location="equipment";
   mountOnSidecar(actor,part,payload);
   const original=actor.system.originalWeapons?.recorded?foundry.utils.deepClone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:true});
   const quote=weaponPurchaseQuote(part,original,actor.items.contents);

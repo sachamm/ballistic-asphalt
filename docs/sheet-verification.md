@@ -1527,6 +1527,12 @@ A tripod weapon's row now has:
 A tripod magazine's row has **Deploy tripod magazine** or **Pick up tripod
 magazine**.
 
+A grenade launcher on a tripod (issue #15) has the hand-held launcher's controls
+in place of **Fire tripod weapon**: between encounters, **Launcher rounds in load
+order** with **Replace load during setup** and **Buy and load rounds**, on the
+launcher and on each of its magazines; during an encounter, **Fire grenade
+launcher**, aimed with the grenade target fields. Not checked in live Foundry.
+
 Tripod rows no longer show **Fire personal weapon**, **Start reload**, the
 spare-clip buttons or **Buy missing ammunition**. Each of those commands refuses
 tripod gear, so the buttons could never work.

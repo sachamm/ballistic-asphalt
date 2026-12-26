@@ -618,7 +618,7 @@ test("the sheet offers no launcher actions for a stored, destroyed or stacked la
   const {readFileSync}=await import("node:fs");
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   assert.match(template,/\{\{else\}\}\{\{#if launcherUsable\}\}<div class="ba-controls"><label>Launcher rounds in load order/);
-  assert.match(template,/<p>Retrieve, repair or separate this \{\{#if launcher\}\}launcher\{\{else\}\}clip\{\{\/if\}\} before loading it\{\{#if launcher\}\} or adding a spare clip\{\{\/if\}\}\.<\/p>/);
+  assert.match(template,/<p>Retrieve, repair or separate this \{\{launcherNoun\}\} before loading it\{\{#if launcher\}\} or adding a spare clip\{\{\/if\}\}\.<\/p>/);
 });
 
 test("a setup load is undone when an encounter starts while the launcher write is pending",async()=>{
