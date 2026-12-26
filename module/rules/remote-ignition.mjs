@@ -16,9 +16,11 @@ export const ignitionTransmitter=item=>item?.type==="component"&&item.system.kin
 export const ignitionReceiver=item=>item?.type==="component"&&item.system.kind==="ignitionReceiver"&&
   item.system.location!=="cargo"&&!item.system.onSidecar&&!item.system.dropped&&(item.system.quantity??1)===1;
 
+export const transmitterReady=item=>ignitionTransmitter(item)&&!item.system.storedIn&&!item.system.dropped&&
+  (item.system.quantity??1)===1&&item.system.durability.value>0;
+
 export function usableTransmitter(item) {
-  if(!ignitionTransmitter(item)||item.system.storedIn||item.system.dropped||(item.system.quantity??1)!==1||!(item.system.durability.value>0))
-    throw new Error("Choose one working remote ignition transmitter carried by this character.");
+  if(!transmitterReady(item))throw new Error("Choose one working remote ignition transmitter carried by this character.");
 }
 
 export function remoteRange(from,to) {

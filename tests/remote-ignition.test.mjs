@@ -57,6 +57,29 @@ test("a half-GE transmitter pairs with one installed receiver and can be disconn
   await assert.rejects(pair(receiver.uuid),/confirmed/);
 });
 
+test("a damaged or unavailable receiver stays selected until explicitly disconnected",async()=>{
+  const {person,receiver,transmitter}=await setup({start:false});
+  transmitter.system.ignitionReceiver=receiver.uuid;
+  const row=()=>ignitionRows(person,game.actors,owner)[0];
+  transmitter.system.dropped=true;
+  assert.equal(row().ready,false);
+  transmitter.system.dropped=false;
+  receiver.system.durability.value=0;
+  assert.equal(row().ready,false);
+  assert.match(row().target,/damaged/);
+  assert.equal(row().choices.find(entry=>entry.selected).uuid,receiver.uuid);
+  receiver.system.location="cargo";
+  assert.equal(row().choices.find(entry=>entry.selected).uuid,receiver.uuid);
+});
+
+test("the sheet offers an unlinked vehicle's own receiver separately",async()=>{
+  const {car,target,person,receiver}=await setup({start:false});
+  car.isToken=true;car.token=target;target.actorLink=false;target.name="Spare";
+  const [row]=ignitionRows(person,[],owner,[target]);
+  assert.equal(row.choices[0].uuid,receiver.uuid);
+  assert.match(row.choices[0].label,/Spare/);
+});
+
 test("the signal limit includes exactly 15 inches, using elevation in feet",()=>{
   assert.equal(remoteRange({x:0,y:0},{x:9,y:12}),15);
   assert.equal(remoteRange({x:0,y:0},{x:9,y:0,feet:180}),15);

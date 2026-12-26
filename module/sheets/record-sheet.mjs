@@ -2411,7 +2411,7 @@ function recordSheet(Base) {
         medicalResponsive:document.system.medical?.responsive??false,
         pickingUpCycle:state.active&&document.system.boarding?.action==="pickUpCycle",
         boardingPending:document.system.boarding?.encounter?`${document.system.boarding.action==="changeDriver"?"Taking the driver's seat":document.system.boarding.action==="pickUpCycle"?"Picking up a cycle":document.system.boarding.motion?document.system.boarding.motion+" wind shell":document.system.boarding.shell?(document.system.boarding.open?"Raising body shell":"Lowering body shell"):document.system.boarding.action}: ${state.active?Math.max(0,document.system.boarding.at-phaseStamp(state))+" phases remaining":"unfinished; a new encounter cancels the action"}`:null,
-        ignitionRows:this._rulesSupported?ignitionRows(document,game.actors,game.user):[],
+        ignitionRows:this._rulesSupported?ignitionRows(document,game.actors,game.user,globalThis.canvas?.scene?.tokens?.contents):[],
         ignitionStatus:vehicle?(document.system.ignition.operation?.encounter?"Starting":document.system.ignition.running?"Running":"Switched off"):null,
         plantDrowned:vehicle?drownedText(document.items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo")?.system,game.time?.worldTime,secondsPerHour()):"",
         openDoors:vehicle&&!isFunnyCar(document.system.design.body)?["left","right"].filter(side=>document.system.doors[side]).join(", "):null,

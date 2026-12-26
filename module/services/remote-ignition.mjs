@@ -33,7 +33,7 @@ export async function pairIgnition(person,{itemId,receiverUuid},state,user) {
 // and unoccupied crew reservations cannot bring a transmitter into range.
 function sender(person,state,payload,user,ownedToken) {
   const walking=representedOnFoot(person.system,state.participants.includes(person.uuid));
-  const carrier=walking?person:occupiedEncounterVehicle({person,state,actors:[...game.actors]});
+  const carrier=walking?person:occupiedEncounterVehicle({person,state,actors:state.participants.map(uuid=>foundry.utils.fromUuidSync(uuid))});
   if(!carrier||!state.participants.includes(carrier.uuid))throw new Error("Use a participating pedestrian or seated crew member.");
   const tokens=encounterCounters(carrier,state);
   const choice=walking?payload.tokenUuid:payload.carrierTokenUuid;
