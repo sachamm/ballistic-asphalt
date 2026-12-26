@@ -63,39 +63,37 @@ function makeSemi(name,p,body="semiVan",extra={}) {
 
 test("build, couple/uncouple, HC 0->1, linked follow, guard D3 cap, 2.5 mph pivot & GM repair",async()=>{
   canvas.scene=scene;
-  const alice=trucker("Alice"),tractor=makeTractor("Big Rig",alice,{fifthWheelGuard:5}),semi=makeSemi("Box 40",alice,"semiVan",{kingpin:"quickRelease",emergencyPlate:true}),car=vehicle("Sedan",alice);
-  game.actors.push(alice,tractor,semi,car);
-  await command("build",tractor);await command("build",semi);
-  // Cross-family, coupling, HC 0->1, linked follow, guard D3 cap, 2.5 mph pivot & GM repair.
+  const alice=trucker("Alice"),t=makeTractor("Big Rig",alice,{fifthWheelGuard:5}),semi=makeSemi("Box 40",alice,"semiVan",{kingpin:"quickRelease",emergencyPlate:true}),car=vehicle("Sedan",alice);
+  game.actors.push(alice,t,semi,car);
+  await command("build",t);await command("build",semi);
   assert.equal(semi.items.some(i=>i.system.kind==="plant"),false);
-  assert.deepEqual([tractor.system.handlingClass,tractor.system.tow.fifthWheelDP,tractor.system.tow.fifthWheelGuard,semi.system.tow.landingLegDP,semi.system.tow.emergencyPlateDP],[0,FIFTH_WHEEL_DP,5,LANDING_LEG_DP,EMERGENCY_PLATE.dp]);
-  await assert.rejects(()=>command("coupleTrailer",tractor,{trailerUuid:car.uuid}),/40-foot trailer/);
+  assert.deepEqual([t.system.handlingClass,t.system.tow.fifthWheelDP,t.system.tow.fifthWheelGuard,semi.system.tow.landingLegDP,semi.system.tow.emergencyPlateDP],[0,FIFTH_WHEEL_DP,5,LANDING_LEG_DP,EMERGENCY_PLATE.dp]);
+  await assert.rejects(()=>command("coupleTrailer",t,{trailerUuid:car.uuid}),/40-foot trailer/);
   car.system.design.hitch="heavy";
   await assert.rejects(()=>command("coupleTrailer",car,{trailerUuid:semi.uuid}),/fifth wheel/);
-  const tTok=token(tractor,300,300,0),sTok=token(semi,600,600,90),soloTop=tractor.system.topSpeed;
-  assert.match(await command("coupleTrailer",tractor,{trailerUuid:semi.uuid}),/coupled Box 40/);
-  assert.equal(coupledTrailerActor(tractor),semi);assert.equal(towingActorOf(semi),tractor);
-  assert.equal(tractor.system.handlingClass,1);assert.ok(tractor.system.topSpeed<soloTop);
-  assert.equal(sTok.rotation,0);assert.ok(sTok.y>tTok.y);
+  const tTok=token(t,300,300,0),sTok=token(semi,600,600,90),soloTop=t.system.topSpeed;
+  assert.match(await command("coupleTrailer",t,{trailerUuid:semi.uuid}),/coupled Box 40/);
+  assert.equal(coupledTrailerActor(t),semi);assert.equal(towingActorOf(semi),t);
+  assert.equal(t.system.handlingClass,1);assert.ok(t.system.topSpeed<soloTop);assert.equal(sTok.rotation,0);assert.ok(sTok.y>tTok.y);
   await command("start");
-  await tractor.update({"system.speed":30,"system.turnState.turnStartSpeed":30});await semi.update({"system.speed":30});
+  await t.update({"system.speed":30,"system.turnState.turnStartSpeed":30});await semi.update({"system.speed":30});
   await assert.rejects(()=>command("move",semi,{kind:"straight",distance:0.5}),/coupled trailer.*cannot move independently/i);
-  await assert.rejects(()=>command("move",tractor,{kind:"bootlegger",angle:180,distance:1}),/bootlegger/);
-  await assert.rejects(()=>command("move",tractor,{kind:"swerve",distance:1,lateral:0.5,angle:90}),/fifth wheel guard.*D3/i);
-  const y0=sTok.y;await command("move",tractor,{kind:"straight",distance:1});assert.ok(sTok.y<y0);
-  await tractor.update({"system.speed":0});await semi.update({"system.speed":0});await phases(5);
-  await tractor.update({"system.speed":2.5,"system.turnState.turnStartSpeed":2.5});await semi.update({"system.speed":2.5});
-  await command("move",tractor,{kind:"pivot",distance:0,angle:45});assert.equal(tTok.rotation,45);
+  await assert.rejects(()=>command("move",t,{kind:"bootlegger",angle:180,distance:1}),/bootlegger/);
+  await assert.rejects(()=>command("move",t,{kind:"swerve",distance:1,lateral:0.5,angle:90}),/fifth wheel guard.*D3/i);
+  const y0=sTok.y;await command("move",t,{kind:"straight",distance:1});assert.ok(sTok.y<y0);
+  await t.update({"system.speed":0});await semi.update({"system.speed":0});await phases(5);
+  await t.update({"system.speed":2.5,"system.turnState.turnStartSpeed":2.5});await semi.update({"system.speed":2.5});
+  await command("move",t,{kind:"pivot",distance:0,angle:45});assert.equal(tTok.rotation,45);
   await command("end");
-  assert.match(await command("damageFifthWheel",tractor,{target:"fifthWheel",amount:13}),/guard absorbed 5 \(0 left\), 8 to fifth wheel \(0 DP left\)/);
-  assert.equal(tractor.system.tow.fifthWheelBroken,true);assert.equal(coupledTrailerActor(tractor),null);
+  assert.match(await command("damageFifthWheel",t,{target:"fifthWheel",amount:13}),/guard absorbed 5 \(0 left\), 8 to fifth wheel \(0 DP left\)/);
+  assert.equal(t.system.tow.fifthWheelBroken,true);assert.equal(coupledTrailerActor(t),null);
   assert.match(await command("damageFifthWheel",semi,{target:"landingLegs",amount:5}),/0 DP left; legs collapse/);
   assert.equal(semi.system.tow.landingLegsBroken,true);
-  await assert.rejects(()=>command("coupleTrailer",tractor,{trailerUuid:semi.uuid}),/broken fifth wheel/);
-  await command("coupleTrailer",tractor,{repair:true});await command("coupleTrailer",semi,{repair:true});
-  assert.equal(tractor.system.tow.fifthWheelDP,FIFTH_WHEEL_DP);assert.equal(tractor.system.tow.fifthWheelGuard,5);assert.equal(semi.system.tow.landingLegDP,LANDING_LEG_DP);
-  await command("coupleTrailer",tractor,{trailerUuid:semi.uuid});assert.equal(tractor.system.handlingClass,1);
-  await command("coupleTrailer",tractor,{uncouple:true});assert.equal(tractor.system.handlingClass,0);
+  await assert.rejects(()=>command("coupleTrailer",t,{trailerUuid:semi.uuid}),/broken fifth wheel/);
+  await command("coupleTrailer",t,{repair:true});await command("coupleTrailer",semi,{repair:true});
+  assert.deepEqual([t.system.tow.fifthWheelDP,t.system.tow.fifthWheelGuard,semi.system.tow.landingLegDP],[FIFTH_WHEEL_DP,5,LANDING_LEG_DP]);
+  await command("coupleTrailer",t,{trailerUuid:semi.uuid});assert.equal(t.system.handlingClass,1);
+  await command("coupleTrailer",t,{uncouple:true});assert.equal(t.system.handlingClass,0);
 });
 
 test("releaseTrailer kingpins, emergency plate vs full trailer loose resolution & weapon fire rules",async()=>{

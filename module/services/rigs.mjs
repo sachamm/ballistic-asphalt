@@ -97,14 +97,16 @@ export async function toggleWindjammer(actor,payload,state,user,deps) {
   return `${actor.name}: ${person.name} begins ${lowered?"lowering":"raising"} the windjammer; completes in ${WINDJAMMER_RETRACT.phases} phases.`;
 }
 
-export async function finishWindjammerOperations(actor,state,{reset=false}={}) {
-  const op=actor?.system?.turnState?.windjammerMove;
+const finishTimed=async(actor,state,reset,key,label,apply,check,doneMsg)=>{
+  const op=actor?.system?.turnState?.[key];
   if(!op?.encounter)return [];
-  if(reset||op.encounter!==state.id){await actor.update({"system.turnState.windjammerMove":clearOp()});return [];}
+  if(reset||op.encounter!==state.id){await actor.update({[`system.turnState.${key}`]:clearOp()});return [];}
   if(op.at>phaseStamp(state))return [];
-  const u=await mechanismWrite("Windjammer",()=>actor.update({"system.design.windjammerState":replace({lowered:Boolean(op.lowered)}),"system.turnState.windjammerMove":clearOp()}),()=>actor.system.design?.windjammerState?.lowered===Boolean(op.lowered)&&!actor.system.turnState?.windjammerMove?.encounter);
-  return [u?`${actor.name}: windjammer state ${u}; completes at a phase end that saves it.`:`${actor.name}: windjammer ${op.lowered?"lowered (front turret arc clear)":"raised (front turret arc blocked)"}.`];
-}
+  const u=await mechanismWrite(label,()=>apply(op),()=>check(op)&&!actor.system.turnState?.[key]?.encounter);
+  return [u?`${actor.name}: ${label.toLowerCase()} state ${u}; completes at a phase end that saves it.`:doneMsg(op)];
+};
+export const finishWindjammerOperations=(actor,state,{reset=false}={})=>finishTimed(actor,state,reset,"windjammerMove","Windjammer",op=>actor.update({"system.design.windjammerState":replace({lowered:Boolean(op.lowered)}),"system.turnState.windjammerMove":clearOp()}),op=>actor.system.design?.windjammerState?.lowered===Boolean(op.lowered),op=>`${actor.name}: windjammer ${op.lowered?"lowered (front turret arc clear)":"raised (front turret arc blocked)"}.`);
+export const finishRampOperations=(actor,state,{reset=false}={})=>finishTimed(actor,state,reset,"assaultRampMove","Assault ramp",op=>actor.update({"system.tow.assaultRampOpen":Boolean(op.open),"system.turnState.assaultRampMove":clearOp()}),op=>actor.system.tow?.assaultRampOpen===Boolean(op.open),op=>`${actor.name}: assault ramp ${op.open?"opened":"closed"}.`);
 
 export async function toggleAssaultRamp(actor,payload,state,user,deps) {
   deps.owned(actor,user);
@@ -129,15 +131,6 @@ export async function toggleAssaultRamp(actor,payload,state,user,deps) {
   const at=phaseStamp(state)+ASSAULT_RAMP.closePhases,op=()=>actor.system.turnState?.assaultRampMove;
   await startCrewOperation({name:"Assault ramp",start:()=>actor.update({"system.turnState.assaultRampMove":replace({encounter:state.id,at,open:false})}),started:()=>op()?.encounter===state.id&&op().at===at&&op().open===false,cancel:()=>actor.update({"system.turnState.assaultRampMove":clearOp()}),idle:()=>!op()?.encounter,spend:()=>person.update({"system.lastFired":key}),spent:()=>person.system.lastFired===key});
   return `${actor.name}: ${person.name} begins closing the assault ramp; completes in ${ASSAULT_RAMP.closePhases} phases.`;
-}
-
-export async function finishRampOperations(actor,state,{reset=false}={}) {
-  const op=actor?.system?.turnState?.assaultRampMove;
-  if(!op?.encounter)return [];
-  if(reset||op.encounter!==state.id){await actor.update({"system.turnState.assaultRampMove":clearOp()});return [];}
-  if(op.at>phaseStamp(state))return [];
-  const u=await mechanismWrite("Assault ramp",()=>actor.update({"system.tow.assaultRampOpen":Boolean(op.open),"system.turnState.assaultRampMove":clearOp()}),()=>actor.system.tow?.assaultRampOpen===Boolean(op.open)&&!actor.system.turnState?.assaultRampMove?.encounter);
-  return [u?`${actor.name}: assault ramp state ${u}; completes at a phase end that saves it.`:`${actor.name}: assault ramp ${op.open?"opened":"closed"}.`];
 }
 
 export async function rampCargo(actor,payload,state,user,deps) {
