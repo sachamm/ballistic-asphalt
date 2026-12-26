@@ -4,7 +4,7 @@
 // injury is queued in one save of the encounter and applies as any queued hit does. A climber knocked out part of the way
 // up falls the same way, without a check (dropKnockedOut).
 import {pedestrianActionRefusal,pedestrianPhase,wholeTurnRefusal} from "../rules/pedestrians.mjs";
-import {climbFall,climbGoal,climbOutcome,climbRecord,climbText,knockedOffClimb} from "../rules/climbing.mjs";
+import {climbFall,climbGoal,climbOutcome,climbRecord,climbText,knockedOffClimb,partWayUp} from "../rules/climbing.mjs";
 import {climbingTask,climbGradeText,requireUsableSkill} from "../rules/characters.mjs";
 import {choice} from "../rules/validation.mjs";
 import {worldPublications} from "./publications.mjs";
@@ -110,10 +110,13 @@ export async function dropKnockedOut({roll,rollReport,ensureHitStore,headStarted
   for(const uuid of first?.active?first.participants:[]) {
     // Read again for each: an earlier fall has saved the encounter.
     const state=encounter();if(!state.active||state.id!==first.id)break;
-    const person=await fromUuid(uuid),up=person?.type==="driver"?knockedOffClimb(person.system,state):null;
+    const person=await fromUuid(uuid),walker=person?.type==="driver"&&person.system.onFoot!==false?person.system.pedestrian:null;
+    const up=walker&&partWayUp(walker,state)?climbRecord(walker,state):null;
     if(!up)continue;
     // One check a turn moves a climber, so the turn of the last one tells this fall from any later one.
     const id=`${uuid} ${person.system.pedestrian.movementTurn??""} ${up.height}`,fell=()=>(encounter().climbFalls??[]).includes(id);
+    // A fall already recorded still lands, even if they have come round since.
+    if(!knockedOffClimb(person.system,state)&&!(state.climbFalls??[]).includes(id))continue;
     let hit=null,waits=false,summary=`${person.name}, knocked out ${climbText(up)}, falls ${up.height} ft and lands prone`;
     try {
       if(!(state.climbFalls??[]).includes(id)) {

@@ -6166,7 +6166,8 @@ as it was.
 - *Hand to hand.* A blow, or a vehicle's blades in passing, needs the two heights to meet.
 - *Hit but awake*, a climber holds on.
 - *In the way.* A climb is refused, before any roll, if it would bring the climber into someone's space. After a fall
-  onto a person or a vehicle, anyone in the same space may step clear.
+  onto a person or a vehicle, anyone in the same space may step clear, or head away from its middle if one step
+  isn't enough.
 
 **Not changed.** Vehicles, people and walls between two others still block a shot or shield from a blast at any height,
 except that a turret fires over shorter vehicles (#37), and a climber counts as tall as they stand there.

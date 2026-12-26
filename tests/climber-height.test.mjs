@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {bodiesMeet,bodyGap} from "../module/rules/climbing.mjs";
 import {vehicleHeightFeet} from "../module/rules/cloud-lines.mjs";
 import {pedestrianControlsContext} from "../module/sheets/pedestrian-availability.mjs";
+import {levelWith} from "../module/services/missed-shots.mjs";
 import {climbRange,reachTo} from "../module/services/climb-height.mjs";
 import {encounter,execute} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,owner,phases,gun,gmNotices,roadDrawing,RegionDocument} from "./support/gameplay-fixture.mjs";
@@ -163,5 +164,31 @@ test("blows reach only someone whose height meets the attacker's",async()=>{
     resetGameplay();const f=await climber(),r=await other("Puncher",375,400,"stationary");f.aloft(height);
     const strike=command("meleeAttack",r.p,{tokenUuid:r.foot.uuid,targetUuid:f.foot.uuid,mode:"fist"});
     if(reached)assert.match(await strike,/melee 2d6/);else await assert.rejects(strike,/up a climb, out of the other's reach/);
+  }
+});
+
+test("someone in the middle of a vehicle walks out of it, never further in",async()=>{
+  const f=await climber(),car=vehicle("Car",driver("Pilot"));game.actors.push(car);token(car,387.5,362.5,0);f.p.system.pedestrian.pace="run";
+  // The car's middle is the climber's own square, so any step heads out and the way back is refused.
+  const step=dx=>command("movePedestrian",f.p,{dx,dy:0,tokenUuid:f.foot.uuid});
+  await step(-1);assert.equal(f.foot.x,375);await phases(1);await assert.rejects(step(1),/The step enters Car/);await step(-1);assert.equal(f.foot.x,350);
+});
+
+test("a recorded fall still lands someone who came round before it was written",async()=>{
+  const f=await climber();f.aloft(11.25);f.p.system.personalEffects={unconscious:50};rolls(0);const update=f.p.update;gmNotices();
+  f.p.update=async function(change,...rest){if(change["system.pedestrian"]?.value?.climb===null)throw new Error("offline");return update.call(this,change,...rest);};
+  await phases(1);assert.equal(encounter().climbFalls.length,1);f.p.update=update;f.p.system.personalEffects={};
+  await phases(1);assert.deepEqual([f.p.system.pedestrian.climb,f.p.system.pedestrian.prone,f.p.system.health.value],[null,true,3]);
+});
+
+test("a vehicle's blades pass under a climber above them, and a miss carries on only at the same height",async()=>{
+  for(const [height,cut] of [[TALL-0.5,true],[TALL,false]]) {
+    resetGameplay();const p=driver("Pilot"),car=vehicle("Bladed",p),f={};await command("preset",car,{preset:"bodyBlades"});car.system.speed=60;game.actors.push(p,car);
+    const counter=token(car,200,500,0);Object.assign(f,await climber());await save(state=>{if(!state.participants.includes(car.uuid))state.participants.push(car.uuid);});
+    Object.assign(f.foot,{x:250,y:350});f.aloft(height);scene.regions.length=0;
+    for(let i=0;i<2;i++)await command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid});
+    const pass=command("cycleBladePass",car,{tokenUuid:counter.uuid,targetUuid:f.foot.uuid});
+    if(cut)assert.match(await pass,/body blades -> /);else await assert.rejects(pass,/climb/);
+    assert.equal(levelWith(counter)(f.foot),false);f.aloft(0);assert.equal(levelWith(counter)(f.foot),true);
   }
 });

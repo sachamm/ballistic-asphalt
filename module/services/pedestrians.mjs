@@ -135,7 +135,9 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     const reached=path.findIndex(pose=>overlaps(counterCorners(pose,0.25-1e-8,0.25-1e-8),counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8)));
     if(reached<0||!heightsTouch(token,other))continue;
     // Someone already in the same space, such as a climber who fell onto a person or a vehicle, may step clear of it.
-    if(reached===0&&!overlaps(counterCorners(preview,0.25-1e-8,0.25-1e-8),counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8)))continue;
+    // A step can't always clear a car in one go, so one that heads away from its middle is enough.
+    const away=pose=>Math.hypot(pose.x-shape.pose.x,pose.y-shape.pose.y);
+    if(reached===0&&(!overlaps(counterCorners(preview,0.25-1e-8,0.25-1e-8),counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8))||away(preview)>away(geometry.pose)+1e-6))continue;
     (runs&&other.actor.uuid!==actor.uuid&&canBeRunInto(other,state)?met:barred).push({other,reached,shape});
   }
   const first=list=>list.reduce((best,next)=>!best||next.reached<best.reached?next:best,null),struck=first(met),bar=first(barred);
