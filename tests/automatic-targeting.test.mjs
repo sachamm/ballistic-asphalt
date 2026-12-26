@@ -3,7 +3,9 @@
 // 10). Numbers were read from the page images. The fixture's dice always show 3.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {scene,driver,vehicle,token,gun,command,phases,resetGameplay,owner} from "./support/gameplay-fixture.mjs";
+import {scene,driver,vehicle,token,gun,command,phases,resetGameplay,owner,roadDrawing,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
+import {atadRegionPoint,atadSolidField} from "../module/rules/automatic-targeting.mjs";
+import {SPENT_MINE_FLAG} from "../module/rules/hazards.mjs";
 import {execute,encounter} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {ATAD,ATAD_SOURCE,IFF_SOURCE,atadUnit,atadWeapon,atadConnected,atadRange,atadSensors,atadCost,atadEntered,atadSeen,atadSees,iffCode,iffFriend,iffPassword} from "../module/rules/automatic-targeting.mjs";
@@ -84,6 +86,176 @@ async function field(inches,{sensor="atadLaser",own=[],theirs=[]}={}) {
   const find=(actor,kind)=>actor.items.contents.find(item=>item.system.kind===kind);
   return {p,q,a,b,weapon,source,target,unit:find(a,"atad"),find,place:distance=>{target.y=3000-distance*100;}};
 }
+
+const ID="ballistic-asphalt";
+function solid(kind,distance,extra={}) {
+  const region=new RegionDocument();
+  region.name="Road "+kind;region.documentName="Region";region.uuid=`Scene.scene.Region.${region.id}`;
+  const shape={type:"rectangle",x:400,y:3025-distance*100,width:50,height:50,rotation:0,anchorX:0,anchorY:0,gridBased:false,hole:false};
+  Object.assign(region.source,{name:region.name,shapes:[shape],flags:{[ID]:{terrain:{kind,...extra}}}});
+  region.update=async update=>{for(const [path,value]of Object.entries(update))mergePath(region.source,path,value);return region;};
+  region.unsetFlag=async(scope,key)=>{delete region.source.flags[scope][key];return region;};
+  scene.regions.push(region);return region;
+}
+const dropped=(kind,distance,extra={})=>roadDrawing({x:400,y:3025-distance*100,rotation:0,shape:{type:"r",width:50,height:50},flags:{[ID]:{hazard:{kind,created:1,checked:[],...extra}}}});
+async function watchObjects({before=()=>{},sensor,weapon}={}) {
+  const f=await field(20,{sensor});
+  if(weapon)Object.assign(f.weapon.system,structuredClone(PRESETS[weapon].system),{mount:"front"});
+  await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:6});
+  await command("build",f.a);await command("build",f.b);
+  before(f);await command("start");
+  return {...f,rounds:f.weapon.system.ammunition.value,seen:()=>encounter().atad[`${f.a.uuid}|${f.weapon.id}`].uuids};
+}
+
+test("automatic targeting distinguishes solid counters from small objects, holes and clouds (#594)",()=>{
+  const points=[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];
+  for(const kind of ["debris","obstacle","rubble","fixedObstacle","crashBarrier","bunker"])assert.deepEqual(atadRegionPoint({kind,points}),{x:0.5,y:0.5});
+  for(const data of [{kind:"ditch"},{kind:"obstacle",immovable:true},{kind:"fixedObstacle",wall:"heavy"},{kind:"water"}])assert.equal(atadRegionPoint({...data,points}),null);
+  for(const kind of ["grenade","oil","smoke","paint","ice","chaff"])assert.equal(atadSolidField({data:{kind},length:2,width:2}),false);
+  assert.equal(atadSolidField({data:{kind:"mine"},length:0.05,width:0.05}),false);
+});
+
+test("an existing counter is remembered, and driving into range of another draws fire once (#594)",async()=>{
+  let old;
+  const f=await watchObjects({before:()=>{old=solid("obstacle",3);solid("debris",8);}});
+  assert.deepEqual(f.seen(),[old.uuid]);
+  assert.doesNotMatch(String(await phases(1)),/Automatic targeting/);
+  f.source.y-=250;
+  const report=String(await phases(1));
+  assert.match(report,/Automatic targeting: Guard, Test gun → Road debris/);
+  assert.match(report,/"location":0/);
+  assert.doesNotMatch(String(await phases(1)),/Automatic targeting/);
+  assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
+});
+
+test("a moved obstacle competes with vehicles and dropped counters by distance (#594)",async()=>{
+  let crate;
+  const f=await watchObjects({before:()=>{crate=solid("obstacle",-2);}});
+  assert.deepEqual(f.seen(),[]);
+  crate.source.shapes[0].y=2825;f.place(5);dropped("mine",4);
+  const report=String(await phases(1));
+  assert.match(report,/Automatic targeting: Guard, Test gun → Road obstacle/);
+  assert.equal(f.seen().length,3);
+  assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
+});
+
+for(const [kind,load,name] of [["mine","","mines"],["improvedMine","","improved mines"],["spikes","","spikes"],["spikes","plate","spike plate"]])test(`a newly laid ${name} counter triggers radar targeting (#594)`,async()=>{
+  const f=await watchObjects({sensor:"atadRadar"}),field=dropped(kind,4,{load});
+  const report=String(await phases(1));
+  assert.ok(report.includes("Automatic targeting: Guard, Test gun → "+name+":"),report);
+  assert.deepEqual(f.seen(),[`Scene.scene.Drawing.${field.id}`]);
+  assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
+  assert.equal(scene.drawings.length,1,"a hit does not lay another field");
+});
+
+test("excluded fields and a grenade marker never enter the sensor history (#594)",async()=>{
+  const f=await watchObjects();
+  dropped("oil",2);dropped("smoke",4);
+  const spent=dropped("mine",2);spent.flags[ID][SPENT_MINE_FLAG]=true;
+  dropped("spikes",3).levels=["anotherLevel"];
+  dropped("mine",4).hidden=true;
+  solid("obstacle",3).hidden=true;
+  solid("debris",3).includedInLevel=()=>false;
+  roadDrawing({x:400,y:2800,shape:{width:50,height:50},flags:{[ID]:{grenade:{}}}});
+  assert.doesNotMatch(String(await phases(1)),/Automatic targeting/);
+  assert.deepEqual(f.seen(),[]);assert.equal(f.weapon.system.ammunition.value,f.rounds);
+});
+
+test("a hidden mine still triggers on contact although it cannot draw fire (#594)",async()=>{
+  const f=await watchObjects({before:()=>{dropped("mine",1.25).hidden=true;}});
+  assert.deepEqual(f.seen(),[]);
+  f.a.system.speed=10;
+  const report=await command("move",f.a,{tokenUuid:f.source.uuid,kind:"straight",distance:1});
+  assert.match(report,/mines: direct contact; .*detonated/);
+  assert.equal(scene.drawings.length,0);
+});
+
+test("an obstacle hidden behind smoke cannot draw laser-directed fire (#594)",async()=>{
+  const f=await watchObjects();dropped("smoke",2);solid("debris",4);
+  assert.match(String(await phases(1)),/laser sensor does not see through the cloud/);
+  assert.equal(f.weapon.system.ammunition.value,f.rounds);
+});
+
+test("automatic flare rounds target the object directly and the laser sensor still needs a clear line (#594)",async()=>{
+  const f=await watchObjects({weapon:"launcherFlare"});
+  dropped("smoke",2);solid("crashBarrier",4);
+  assert.match(String(await phases(1)),/laser sensor does not see through the cloud/);
+  assert.equal(f.weapon.system.ammunition.value,f.rounds);
+  solid("bunker",1);
+  assert.match(String(await phases(1)),/Road bunker: 2d6/);
+  assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
+  assert.ok(!scene.drawings.some(drawing=>drawing.flags?.[ID]?.flare));
+});
+
+test("a spike projector lays its field at the entering solid counter (#594)",async()=>{
+  const f=await watchObjects({weapon:"spikeProjector"});
+  f.weapon.system.toHit=6;
+  solid("crashBarrier",3);
+  const report=String(await phases(1));
+  assert.match(report,/Automatic targeting: .*spike counter placed/);
+  assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
+  assert.equal(scene.drawings.length,1);
+  const field=scene.drawings[0];
+  assert.equal(field.flags[ID].hazard.kind,"spikes");
+  assert.deepEqual([field.x,field.y],[400,2725]);
+});
+
+test("a direct shot saves a legacy fixed obstacle's DP without requiring a height (#594, #589)",async()=>{
+  const f=await watchObjects(),block=solid("fixedObstacle",3,{dp:7});
+  assert.match(String(await phases(1)),/Road fixedObstacle: DP 7 to 4/);
+  assert.deepEqual(block.flags[ID].terrain,{kind:"fixedObstacle",dp:4});
+  assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
+});
+
+test("a fixed obstacle reduced to zero loses its terrain tag (#594)",async()=>{
+  await watchObjects();const block=solid("fixedObstacle",3,{dp:3});
+  assert.match(String(await phases(1)),/Road fixedObstacle destroyed/);
+  assert.equal(block.flags[ID].terrain,undefined);
+});
+
+test("a laser-guided rocket fired automatically at an object still needs a beam (#594)",async()=>{
+  const f=await watchObjects({weapon:"rocket"});f.weapon.system.laserGuided=true;
+  const block=solid("fixedObstacle",3,{dp:7});
+  assert.match(String(await phases(1)),/no guiding beam on the target: miss/);
+  assert.equal(block.flags[ID].terrain.dp,7);
+  assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
+});
+
+test("a solid target is hit by a rocket as a direct target and the burst reaches nearby pedestrians (#594)",async()=>{
+  let walker;
+  const f=await watchObjects({weapon:"rocket",before:()=>{
+    walker=driver("Walker");walker.system.pedestrian={pace:"stationary"};game.actors.push(walker);token(walker,475,2700,0);
+  }});
+  solid("debris",3);f.weapon.system.toHit=6;
+  const report=String(await phases(1));
+  assert.match(report,/Road debris: .*hit.*Walker: burst/);
+  assert.equal(walker.system.health.value,0);
+  assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
+});
+
+test("beacon mines take damage from direct fire and disperse (#594)",async()=>{
+  const f=await watchObjects();f.weapon.system.damage="2d6";
+  dropped("mine",3,{load:"beacon"});
+  assert.match(String(await phases(1)),/beacon field is dispersed/);
+  assert.equal(scene.drawings.length,0);
+});
+
+test("a cancelled terrain write is reported and never refunds the fired round (#594)",async()=>{
+  const f=await watchObjects(),block=solid("fixedObstacle",3,{dp:7});
+  block.update=async()=>null;
+  assert.match(String(await phases(1)),/could not confirm 3 damage/);
+  assert.equal(block.flags[ID].terrain.dp,7);
+  assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
+});
+
+test("a changed object during the attack roll invalidates the shot before spending (#594)",async()=>{
+  const f=await watchObjects(),field=dropped("mine",3);
+  const Base=Roll;
+  globalThis.Roll=class extends Base {async evaluate(){await super.evaluate();field.y-=50;return this;}};
+  try{assert.match(String(await phases(1)),/changed while its dice were rolled/);}
+  finally{globalThis.Roll=Base;}
+  assert.equal(f.weapon.system.ammunition.value,f.rounds);
+});
 
 test("connecting a weapon costs $1,000 on the unit, a new distance costs nothing, and the owner cannot do it after the build",async()=>{
   const f=await field(20);
