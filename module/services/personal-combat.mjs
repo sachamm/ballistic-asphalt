@@ -179,7 +179,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       if(shieldMod)modifiers.riotShield=shieldMod;
       if(carried)modifiers.missedShot=MISSED_SHOT_MODIFIER;
       const hitSide=!person&&isCycleBody(target.actor.system.design.body)&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&!rider&&!component&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
-      return {target,person,part,roofTarget,...(rider?{rider:rider.id}:{}),side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,range,distance,ray,crossed,fromFront:person&&hitFromFront(second,first),sustained,modifiers,sidecarSplit:Boolean(hitSide),automaticHit:!carried&&!person&&!rider&&!data.laserGuided&&distance<1&&targetSpeed===0,travelHeading:travelHeadingOf(target,target.actor.system.speed)};
+      return {target,person,part,roofTarget,...(rider?{rider:rider.id}:{}),side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,range,distance,ray,crossed,fromFront:person&&hitFromFront(second,first),sustained,modifiers,sidecarSplit:Boolean(hitSide),automaticHit:!carried&&!person&&!rider&&!roofTarget&&!data.laserGuided&&distance<1&&targetSpeed===0,travelHeading:travelHeadingOf(target,target.actor.system.speed)};
     };
     const shot=aim(target);
     const carry=payload.carryMiss&&!shot.automaticHit?planNextTarget({source,target,ray:shot.ray,range:shot.range,maxRange:Math.min(20,data.maxRange??20),state,own:[actor.uuid,...(carrier?[carrier.uuid]:[])],poseOf:tokenPose},({token,...carried})=>aim(token,{...carried,passed:target.id})):null;

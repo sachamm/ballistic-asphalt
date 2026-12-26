@@ -3,14 +3,14 @@ import {isBusBody,isTruckCab} from "./oversized.mjs";
 import {isLongBody,purchaseMounts,tallBed} from "./armor-locations.mjs";
 import {isDragster,dragsterTurretBlockedEnd,dragsterTurretBlockedMessage} from "./drag-racing.mjs";
 import {isRacingBody} from "./vehicles.mjs";
-// A bus may carry two turrets (Compendium 1990 p. 64; Sacha, 2026-12-25): one toward the front of its top and one
-// toward the back. A weapon in the back one is mounted on "turretBack", and the back turret's own item names that
-// mount too. Every other turret, and every turret in a world saved before this, is the front one: "turret".
 export function turretCapacity(body) {
   if(!body||body.startsWith("cycle")||["subcompact","trikeLight"].includes(body))return 0;
   if(isBusBody(body)||isTruckCab(body))return 4;
   return body==="van"?3:["compact","trikeMedium"].includes(body)?1:2;
 }
+// A bus may carry two turrets (Compendium 1990 p. 64; Sacha, 2026-12-25): one toward the front of its top and one
+// toward the back. A weapon in the back one is mounted on "turretBack", and the back turret's own item names that
+// mount too. Every other turret, and every turret in a world saved before this, is the front one: "turret".
 export const BACK_TURRET="turretBack";
 export const TURRET_MOUNTS=Object.freeze(["turret",BACK_TURRET]);
 export const isTurretMount=mount=>TURRET_MOUNTS.includes(mount);
