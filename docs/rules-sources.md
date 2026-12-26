@@ -1941,7 +1941,7 @@ replaces the earlier rule that a vehicle in the air passes over everything.
   the fall's id and the feet lowered), read back before the fall record is
   removed. A repeat that finds the mark lowers nothing; if the record's
   removal fails the counter is put back (`lowerCounter` in
-  `module/services/falls.mjs`). *Our reading, for Sacha to confirm:* the
+  `module/services/falls.mjs`). *Our reading, decided under Sacha's standing instruction of 2026-12-25 ("go with your recommendation for all edge cases, raise anything major to me"):* the
   counter is not lowered below the lowest floor of the scene's levels. A
   scene with no elevations saved therefore keeps the counter where it is,
   which is where the reading above already puts the ground. When the fall
@@ -2403,7 +2403,7 @@ is shorter than both the firing vehicle and the target, at -2. The check is
 (`module/services/shot-conditions.mjs`) to aimed and automatic vehicle fire
 and to area sweeps; the report shows the modifier as `shootOver`.
 
-Readings of ours on that rule, for Sacha to confirm:
+Readings of ours on that rule, decided under Sacha's standing instruction of 2026-12-25 ("go with your recommendation for all edge cases, raise anything major to me"):
 
 1. "Taller" compares tops: each counter's saved elevation plus its height. A
    compact on a deck 10 ft up is taller than a van on the road.
@@ -2472,7 +2472,7 @@ What the pages give, in our words:
 - **Long ramps (p. 154).** A vehicle on a ramp for more than five phases gains
   or loses the chart's speed at the start of its 6th phase, its 11th, and so on.
 
-Readings taken where the page leaves a choice (ours, for Sacha to confirm):
+Readings taken where the page leaves a choice (ours, decided under Sacha's standing instruction of 2026-12-25 ("go with your recommendation for all edge cases, raise anything major to me")):
 
 1. Only full steps of speed add to the climb. The page says "per 30 mph" for
    the climb and "each full 30 mph" for the speed lost, and its examples use
@@ -2549,7 +2549,7 @@ are on #186.
   so resolving again rolls and queues nothing twice. A landing below the
   takeoff lowers the counter's saved elevation as a fall's does.
 
-Readings taken in play (ours, for Sacha to confirm):
+Readings taken in play (ours, decided under Sacha's standing instruction of 2026-12-25 ("go with your recommendation for all edge cases, raise anything major to me")):
 
 9. The phase a vehicle leaves the ramp in is the first phase of its flight:
    it finishes that phase's movement in the air and then climbs. The page's
