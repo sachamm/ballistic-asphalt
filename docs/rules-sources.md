@@ -12753,6 +12753,10 @@ price and weight are the empty box's; what it holds is paid for and weighed on t
 - The box serves weapons that are reloaded round by round. Lasers, single-shot rockets and dischargers, rocket
   magazines and the grenade launcher are refused, since they are reloaded in other ways here.
 - A box taken off the vehicle into the parts inventory keeps what it holds.
+- One record is one box. A grouped record (a quantity above one) is refused until it is split, since it could not
+  say which box holds what.
+- A box that fell from a cargo rack is no longer aboard: it cannot be filled or drawn from, and its rounds do not
+  count in the vehicle's fire.
 
 **Not built.** The page also lets a box hold hand-weapon magazines (12 grenade-equivalents); carried loads for
 hand weapons are not counted yet, so that use waits. Reloading from a box during an encounter is not offered:

@@ -67,6 +67,14 @@ test("a box refuses more than two loads, another weapon's rounds, and rounds the
   for(const count of [0,-1,1.5,NaN])assert.throws(()=>planBoxFill(boxItem(),gun,{count}),/Rounds to buy/,String(count));
   assert.throws(()=>planBoxFill(boxItem({},{durability:{value:0,max:5}}),gun,{count:1}),/destroyed/);
   assert.throws(()=>planBoxFill(boxItem({},{dropped:true}),gun,{count:1}),/dropped/);
+  // One record is one box.
+  assert.throws(()=>planBoxFill(boxItem({},{quantity:2}),gun,{count:1}),/Split grouped bulk ammunition boxes/);
+  assert.throws(()=>planBoxDraw(boxItem({weapon:"gun",rounds:[{key:"gun",count:1}]},{quantity:2}),weaponItem("gun",{ammunition:{value:0,max:20}}),{}),/Split grouped bulk ammunition boxes/);
+  // Rounds that cannot share a magazine cannot share a box.
+  assert.throws(()=>planBoxFill(boxItem({weapon:"antiArmor",rounds:[{key:"antiArmor",count:1}]}),weaponItem("antiArmor"),{round:"sabot",count:1}),/cannot share a magazine with other rounds\. They cannot share a box either/);
+  // A typed round name may carry stray spaces; only spaces means the weapon's own kind.
+  assert.equal(planBoxFill(boxItem(),gun,{round:" incendiary ",count:1}).key,"gunIncendiary");
+  assert.equal(planBoxFill(boxItem(),gun,{round:"  ",count:1}).key,"gun");
   assert.throws(()=>planBoxFill({type:"component",system:PRESETS.smallSafe.system},gun,{count:1}),/Choose a bulk ammunition box/);
   // An emptied box keeps its weapon.
   assert.throws(()=>planBoxFill(boxItem({weapon:"gun",rounds:[]}),weaponItem("cannon"),{count:1}),/This box is for the Machine gun/);
@@ -101,6 +109,19 @@ test("rounds move from the box to a weapon's selected feed, as many as fit unles
   assert.throws(()=>planBoxDraw(box,weaponItem("gun",{ammunition:{value:0,max:20},location:"cargo"}),{}),/working installed weapon/);
 });
 
+test("an extra magazine is filled when it is the one chosen",()=>{
+  const box=boxItem({weapon:"gun",rounds:[{key:"gun",count:30}]});
+  const gun=weaponItem("gun",{selectedMagazine:"m1",magazines:[{id:"m1",ammunition:{value:2,max:20},rounds:[]}]});
+  const plan=planBoxDraw(box,gun,{count:5});
+  assert.equal(plan.feedId,"m1");
+  assert.equal(plan.weaponPatch["system.magazines"][0].ammunition.value,7);
+  assert.equal(plan.weaponPatch["system.ammunition"].value,20,"the weapon's own magazine is untouched");
+  const jet=weaponItem("oil",{magazines:[{id:"m1",ammunition:{value:0,max:25}}]});
+  const single=planBoxDraw(boxItem({weapon:"oil",rounds:[{key:"oil",count:30}]}),jet,{magazineId:"m1"});
+  assert.deepEqual(single.weaponPatch,{"system.magazines":[{id:"m1",ammunition:{value:25,max:25}}]});
+  assert.throws(()=>planBoxDraw(box,gun,{magazineId:"none"}),/selected magazine is missing/);
+});
+
 test("a weapon that takes one kind of round only counts them",()=>{
   const box=boxItem({weapon:"oil",rounds:[{key:"oil",count:30}]}),jet=weaponItem("oil",{ammunition:{value:10,max:25}});
   const plan=planBoxDraw(box,jet,{});
@@ -117,6 +138,9 @@ test("a destroyed box's volatile rounds count as a volatile load in a fire; an i
   assert.equal(scatteredVolatile([broken]),true);
   assert.equal(scatteredVolatile([boxItem({weapon:"gun",rounds:[{key:"gun",count:2}]},{durability:{value:0,max:5}})]),PRESETS.gun.system.explosive===true);
   assert.equal(scatteredVolatile([boxItem({},{durability:{value:0,max:5}})]),false);
+  // A destroyed box that fell from a rack is not aboard to burn.
+  assert.equal(scatteredVolatile([boxItem({weapon,rounds:[{key:volatile,count:2}]},{durability:{value:0,max:5},dropped:true})]),false);
+  assert.equal(scatteredVolatile([boxItem({weapon:"mine",rounds:[{key:"mineNapalmMines",count:1}]},{durability:{value:0,max:5}})]),true);
 });
 
 test("the sheet lists each box, what it holds and the weapons it could serve",()=>{
@@ -208,6 +232,19 @@ test("an unskilled hand can do the trivial job too, in an hour",async()=>{
   await f.fill(5);f.gun.system.ammunition.value=0;
   assert.match(String(await f.reload()),/5 .*moved from Bulk ammunition box; .* 60 minutes recorded/);
   assert.equal(f.gun.system.ammunition.value,5);
+});
+
+test("a failed job moves nothing but its time is recorded",async()=>{
+  const f=await workshop(-1);
+  await f.fill(5);f.gun.system.ammunition.value=0;
+  // Untrained and with improvised tools, snake eyes is not enough even for a trivial job.
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="2d6"){this.total=2;for(const result of this.dice[0].results)result.result=1;}return this;}};
+  const before=structuredClone(f.box.system.ammoStore),funds=fundsBalance(f.a.system.service);
+  const report=String(await f.reload({tools:"improvised"}));
+  assert.match(report,/Machine gun: the job failed, and nothing was moved from Bulk ammunition box; 0 against 2; 60 minutes recorded/);
+  assert.deepEqual([f.gun.system.ammunition.value,f.box.system.ammoStore,fundsBalance(f.a.system.service),f.a.system.service.minutes],[0,before,funds,60]);
+  const entry=f.a.system.service.log.at(-1);
+  assert.deepEqual([entry.operation,entry.success,entry.cost],["reloadFromBox",false,0]);
 });
 
 test("a destroyed box gives up nothing, and neither job runs during an encounter",async()=>{

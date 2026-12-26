@@ -10,6 +10,7 @@
 import {PRESETS} from "../data/equipment.mjs";
 import {catalogueKey,loadableRounds,roundWeapon,roundLabel,roundName,mixRefusal,loadRoundFeed} from "./mixed-loads.mjs";
 import {magazineFeeds} from "./ammunition.mjs";
+import {isNapalmField} from "./napalm-mines.mjs";
 import {finite} from "./validation.mjs";
 
 export const AMMO_BOX_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:88});
@@ -36,8 +37,12 @@ export function boxFields(store) {
 // A box that still protects and gives up its rounds: aboard (not dropped from a rack) and not destroyed.
 const lost=item=>data(item).dropped===true;
 export const usableBox=item=>isAmmoBox(item)&&!lost(item)&&(data(item).durability?.value??0)>0;
-// A destroyed box's rounds lie loose in the cargo space. Volatile ones then count as a volatile load in a fire.
-export const scatteredVolatile=items=>(items??[]).some(item=>isAmmoBox(item)&&(data(item).durability?.value??0)<=0&&boxStore(item).rounds.some(({key})=>PRESETS[key].system.explosive===true));
+// A destroyed box's rounds lie loose in the cargo space. Volatile ones then count as a volatile load in a fire,
+// by the same test as a loaded weapon's. A box dropped from a rack is no longer aboard.
+const volatileRound=key=>{const round=PRESETS[key].system;return round.explosive===true||isNapalmField({kind:round.kind,load:round.fieldLoad});};
+export const scatteredVolatile=items=>(items??[]).some(item=>isAmmoBox(item)&&!lost(item)&&(data(item).durability?.value??0)<=0&&boxStore(item).rounds.some(({key})=>volatileRound(key)));
+// One record is one box: a grouped record cannot say which box holds what.
+const single=box=>{if((data(box).quantity??1)!==1)throw new Error("Split grouped bulk ammunition boxes into individual records first.");};
 
 // The catalogue weapon a record is a kind of, and the rounds it takes; null for a weapon a box cannot serve.
 export function boxWeapon(weapon) {
@@ -49,6 +54,7 @@ export function boxWeapon(weapon) {
 const UNSERVED="A bulk ammunition box holds rounds for a catalogue weapon that is reloaded round by round; this weapon is not one.";
 // The round asked for: a catalogue key, a round's short name ("incendiary"), or nothing for the weapon's own kind.
 function wantedRound(served,round) {
+  if(typeof round==="string")round=round.trim();
   if(round===undefined||round===null||round==="")return served.own;
   const key=served.takes.find(entry=>entry===round||roundName(entry).toLowerCase()===String(round).toLowerCase());
   if(!key)throw new Error(`"${round}" is not a round for this weapon. It takes: ${served.takes.map(roundName).join(", ")}.`);
@@ -63,6 +69,7 @@ const withRounds=(store,key,change)=>{
 // Buying rounds into a box. Returns the box's new fields and what was bought.
 export function planBoxFill(box,weapon,{round,count}={}) {
   if(!isAmmoBox(box))throw new Error("Choose a bulk ammunition box.");
+  single(box);
   if(!usableBox(box))throw new Error(lost(box)?"The box was dropped and is no longer aboard.":"The box is destroyed.");
   const served=boxWeapon(weapon);
   if(!served)throw new Error(UNSERVED);
@@ -81,6 +88,7 @@ export function planBoxFill(box,weapon,{round,count}={}) {
 // the box's and the weapon's new fields and what moved.
 export function planBoxDraw(box,weapon,{round,count,magazineId}={}) {
   if(!isAmmoBox(box))throw new Error("Choose a bulk ammunition box.");
+  single(box);
   if(lost(box))throw new Error("The box was dropped and is no longer aboard.");
   if((data(box).durability?.value??0)<=0)throw new Error("The box is destroyed: its rounds are scattered and cannot be used.");
   const served=boxWeapon(weapon),system=data(weapon);
@@ -109,7 +117,7 @@ export function planBoxDraw(box,weapon,{round,count,magazineId}={}) {
 export function ammoBoxView(items) {
   const boxes=(items??[]).filter(isAmmoBox);
   if(!boxes.length)return null;
-  const weapons=(items??[]).filter(item=>item.type==="weapon"&&data(item).location!=="cargo"&&boxWeapon(item)).map(item=>({id:item.id??item._id,name:item.name,rounds:boxWeapon(item).takes.map(roundName).join(", ")}));
+  const weapons=(items??[]).filter(item=>item.type==="weapon"&&data(item).location!=="cargo"&&boxWeapon(item)).map(item=>({id:item.id??item._id,name:item.name,mount:data(item).mount??"",rounds:boxWeapon(item).takes.map(roundName).join(", ")}));
   return {weapons,boxes:boxes.map((item,index)=>{
     const store=boxStore(item),held=storedRounds(store),destroyed=(data(item).durability?.value??0)<=0;
     return {id:item.id??item._id,name:`${item.name} ${index+1}`,destroyed,dropped:lost(item),weapon:store.weapon?PRESETS[store.weapon].name:"",held,capacity:store.weapon?boxCapacity(store.weapon):0,
