@@ -55,7 +55,7 @@ export async function recordingFight({action,actorUuid,payload={}},task) {
   let result,done=false;
   try {
     result=await task();
-    if(source&&ATTACKS.includes(action))for(const uuid of [payload?.targetUuid,...(Array.isArray(payload?.targetUuids)?payload.targetUuids:[])].filter(value=>typeof value==="string")){const target=lookup(uuid);noteAttack(source,(target?.actor??target)?.uuid);}
+    if(source&&ATTACKS.includes(action)&&payload?.targetType!=="ground")for(const uuid of [payload?.targetUuid,...(Array.isArray(payload?.targetUuids)?payload.targetUuids:[])].filter(value=>typeof value==="string")){const target=lookup(uuid);noteAttack(source,(target?.actor??target)?.uuid);}
     done=true;
   } finally {
     source=null;
@@ -165,8 +165,8 @@ export function recordFight(current,next) {
     const origins=after.map((hit,index)=>slots[index]===null?claim(hit):now.origins[slots[index]]??null);
     const attacks=[...taken.filter(note=>note.kind==="attack"),...after.flatMap((hit,index)=>slots[index]===null&&origins[index]?[{by:origins[index],target:hit.actorUuid}]:[])].map(({by,target})=>({by,target}));
     // The hit at the head of the queue counts from when it starts to apply: what it does can be saved before it leaves.
-    const head=next.hitStarted&&after.length&&origins[0]?[{by:origins[0],target:after[0].actorUuid}]:[];
-    const struck=[...(discarded?[]:gone.map(index=>({by:now.origins[index]??null,target:before[index].actorUuid}))),...taken.filter(note=>note.kind==="struck").map(({by,target})=>({by,target})),...head];
+    const head=next.hitStarted&&(fresh||!held.now||next.hitStarted!==current.hitStarted)&&after.length&&origins[0]?[{by:origins[0],target:after[0].actorUuid}]:[];
+    const struck=[...taken.filter(note=>note.kind==="struck").map(({by,target})=>({by,target})),...(discarded?[]:gone.map(index=>({by:now.origins[index]??null,target:before[index].actorUuid}))),...head];
     const updated=updateFight(now,{...views(next.active?next:{...next,active:true},now),attacks,struck,turn:next.turn});
     now=JSON.stringify(updated.origins)===JSON.stringify(origins)?updated:{...updated,origins};
     const saved=()=>{notes=notes.filter(note=>!taken.includes(note));};
