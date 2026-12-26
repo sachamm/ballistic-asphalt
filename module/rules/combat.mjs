@@ -133,9 +133,13 @@ export class DamageDecisionRequired extends Error {
 }
 
 // Each layer contains competing components; a projectile selects one, a ram shares damage.
-export function damageLayers(amount, layers, { collision = false, selections = [], outside = false } = {}) {
+// `fireproofLess`: the points an incendiary hit still has to lose against a fireproof box (`fireproofBox`; Sacha,
+// 2026-12-25). They are lost once for the hit, at the first such boxes it reaches that have damage points left;
+// `fireproofLeft` in the result is what was not used.
+export function damageLayers(amount, layers, { collision = false, selections = [], outside = false, fireproofLess = 0 } = {}) {
   finite(amount, "Damage", { min: 0, integer: true });
-  const changes = [], events = [];
+  finite(fireproofLess, "Fireproof reduction", { min: 0, integer: true });
+  const budgeted = fireproofLess > 0, changes = [], events = [];
   for (let index = 0; index < layers.length && amount > 0; index++) {
     const layer = layers[index];
     if (!layer.length) continue;
@@ -145,8 +149,8 @@ export function damageLayers(amount, layers, { collision = false, selections = [
     selected.forEach((component, i) => {
       finite(component.value, "Component durability", { min: 0, integer: true });
       const raw=collision&&component.impactProtection?Math.ceil(shares[i]/2):shares[i];
-      // `fireproofLess`: what an incendiary hit loses against a fireproof box (Sacha, 2026-12-25).
-      const shielded=Math.max(0,raw-(component.personalShield??0)-(component.fireproofLess??0));
+      const worn=Math.max(0,raw-(component.personalShield??0)),off=component.fireproofBox&&component.value>0?Math.min(fireproofLess,worn):0,shielded=worn-off;
+      fireproofLess-=off;
       const received=collision&&component.impactArmor||!collision&&component.flameProtection?Math.floor(shielded/2):shielded;
       const loss = Math.min(component.value, received);
       changes.push({ id: component.id, value: component.value - loss });
@@ -156,7 +160,7 @@ export function damageLayers(amount, layers, { collision = false, selections = [
     if(outside&&collision&&overflow>0&&current.some(change=>change.value>0))throw new DamageDecisionRequired({amount,excess:overflow,components:selected.map((component,i)=>({id:component.id,before:component.value,assigned:shares[i],after:current[i].value}))});
     amount = overflow;
   }
-  return { changes, events, remaining: amount };
+  return { changes, events, remaining: amount, ...(budgeted ? { fireproofLeft: fireproofLess } : {}) };
 }
 
 // `ignited`: a fire started by another cause this turn (a combustion engine's or breached tank's own chance).
@@ -172,9 +176,9 @@ export function fireEndTurn({ burning, ignition = 0, ignitionRoll = 12, extingui
   return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll <= explosionChance };
 }
 
-export function interiorDamage(amount, {near = [], locations = [], far = [], sideHit = false}, {collision = false, location = 0, selections = [], exteriorBarrier = false, interiorProtection = {}} = {}) {
+export function interiorDamage(amount, {near = [], locations = [], far = [], sideHit = false}, {collision = false, location = 0, selections = [], exteriorBarrier = false, interiorProtection = {}, fireproofLess = 0} = {}) {
   const changes=[],events=[];
-  const apply=(value,layers,choices=[],outside=false)=>{const result=damageLayers(value,layers,{collision,selections:choices,outside});changes.push(...result.changes);events.push(...result.events);return result.remaining;};
+  const apply=(value,layers,choices=[],outside=false)=>{const result=damageLayers(value,layers,{collision,selections:choices,outside,fireproofLess});fireproofLess=result.fireproofLeft??0;changes.push(...result.changes);events.push(...result.events);return result.remaining;};
   // Enabled by callers that can stop the whole action before its first write.
   // Legacy roll/vault callers need their own movement preflight before opting in.
   amount=apply(amount,[near],[selections[0]??0],exteriorBarrier);

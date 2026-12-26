@@ -3,7 +3,7 @@
 // safe takes an incendiary round as fireproof armor does, one point less. The fixture's die always shows 3.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {damageLayers} from "../module/rules/combat.mjs";
+import {damageLayers,interiorDamage} from "../module/rules/combat.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
 
@@ -12,11 +12,29 @@ const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key=
 beforeEach(resetGameplay);
 
 test("a box loses the round's points before its own damage points, and passes on only what it could not take",()=>{
-  const box=(value,less)=>[[{id:"item:box",value,...(less?{fireproofLess:less}:{})}]];
-  assert.deepEqual(damageLayers(5,box(20,1)),{changes:[{id:"item:box",value:16}],events:[{id:"item:box",loss:4}],remaining:0});
-  assert.deepEqual(damageLayers(5,box(20,0)).changes,[{id:"item:box",value:15}]);
-  assert.deepEqual(damageLayers(1,box(20,2)),{changes:[{id:"item:box",value:20}],events:[{id:"item:box",loss:0}],remaining:0},"never below nothing");
-  assert.deepEqual(damageLayers(8,box(3,2)).remaining,3,"6 reach the box, 3 go on");
+  const box=(value,id="item:box")=>({id,value,fireproofBox:true}),part={id:"item:part",value:20};
+  assert.deepEqual(damageLayers(5,[[box(20)]],{fireproofLess:1}),{changes:[{id:"item:box",value:16}],events:[{id:"item:box",loss:4}],remaining:0,fireproofLeft:0});
+  assert.deepEqual(damageLayers(5,[[box(20)]]),{changes:[{id:"item:box",value:15}],events:[{id:"item:box",loss:5}],remaining:0},"a plain hit");
+  assert.deepEqual(damageLayers(5,[[part]],{fireproofLess:1}),{changes:[{id:"item:part",value:15}],events:[{id:"item:part",loss:5}],remaining:0,fireproofLeft:1},"other parts take the round in full");
+  assert.deepEqual(damageLayers(1,[[box(20)]],{fireproofLess:2}),{changes:[{id:"item:box",value:20}],events:[{id:"item:box",loss:0}],remaining:0,fireproofLeft:1},"never below nothing");
+  assert.equal(damageLayers(8,[[box(3)]],{fireproofLess:2}).remaining,3,"6 reach the box, 3 go on");
+});
+
+test("the points are lost once for a hit, however many boxes it reaches",()=>{
+  const box=(value,id)=>({id,value,fireproofBox:true});
+  // One box behind another: the first takes the point off, the second takes the rest in full.
+  const through=damageLayers(9,[[box(3,"item:a")],[box(20,"item:b")]],{fireproofLess:1});
+  assert.deepEqual([through.changes,through.remaining,through.fireproofLeft],[[{id:"item:a",value:0},{id:"item:b",value:15}],0,0]);
+  // Two boxes sharing a collision's damage: 3 each, and only one point is lost between them.
+  const shared=damageLayers(6,[[box(20,"item:a"),box(20,"item:b")]],{collision:true,fireproofLess:1});
+  assert.deepEqual(shared.changes,[{id:"item:a",value:18},{id:"item:b",value:17}]);
+  // A box with nothing left takes nothing off: the next one does.
+  const spent=damageLayers(5,[[box(0,"item:a")],[box(20,"item:b")]],{fireproofLess:1});
+  assert.deepEqual([spent.changes,spent.fireproofLeft],[[{id:"item:a",value:0},{id:"item:b",value:16}],0]);
+  // Across the layers of one hit inside a vehicle.
+  const inside=interiorDamage(9,{near:[],locations:[[box(3,"item:a")],[box(20,"item:b")]],far:[]},{fireproofLess:1});
+  assert.deepEqual(inside.changes,[{id:"item:a",value:0},{id:"item:b",value:15}]);
+  assert.throws(()=>damageLayers(5,[[box(20,"item:a")]],{fireproofLess:-1}),/Fireproof reduction/);
 });
 
 async function shootBox(round,{armorType="plastic",front=0}={}) {

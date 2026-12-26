@@ -12458,7 +12458,8 @@ does a point less to fireproof armor, and an incendiary warhead loses its extra 
 - An incendiary round or warhead loses those same points on reaching a cooler or safe (`fireproofLess` in
   `damageLayers`, `module/rules/combat.mjs`; `boxLess` in `module/services/gameplay.mjs`). The lost points are not
   passed on to what lies behind the box.
-- The points are lost once for a hit. If fireproof armor on the struck side already took them, the box takes the
+- The points are lost once for a hit, however many boxes it reaches; a box with no damage points left takes none
+  off. If fireproof armor on the struck side already took them, the box takes the
   rest in full. Our reading.
 - A box is struck by a shot when it is carried as cargo, as other carried gear is. Cargo on a cycle is not reached
   by shots in this system, so this does not arise there.
