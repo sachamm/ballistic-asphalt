@@ -2,6 +2,17 @@
 import { finite, die, clamp, nonnegative } from "./validation.mjs";
 
 // Numeric control relationships, Classic p. 10. 7 represents unavoidable failure.
+// Dueltrack (1986), back cover extends the table with handling columns +8 and +9,
+// both safe across every printed speed band up to 300 mph.
+export const MAX_CLASSIC_CONTROL_HANDLING = 7;
+export const MAX_CONTROL_HANDLING = 9;
+export const DUELTRACK_CONTROL_SOURCE = Object.freeze({ publication: "dueltrack-1986", page: 42 });
+
+export function controlHandlingColumns({ dueltrack = false } = {}) {
+  const top = dueltrack ? MAX_CONTROL_HANDLING : MAX_CLASSIC_CONTROL_HANDLING;
+  return Array.from({ length: top + 7 }, (_, index) => top - index);
+}
+
 const CONTROL = [
   [-6,2], [-5,2,3], [-5,2,4], [-4,2,3,4], [-3,2,3,4,5],
   [-2,2,3,4,4,5], [-2,2,3,4,5,6], [-2,3,4,5,5,6],
