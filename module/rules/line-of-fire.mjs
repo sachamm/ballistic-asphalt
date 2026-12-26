@@ -55,5 +55,5 @@ export function reachesCounter(ray,{pose,length,width}) {
   const corners=counterCorners(pose,length,width),behind=movementPreview(ray,{distance:HAIR,reverse:true});
   return pointInPolygon(behind,corners)?0:Math.max(0,rayIntersection(behind,corners)-HAIR);
 }
-// The heading from one point to another, north at zero and clockwise.
-export const lineHeading=(from,to)=>Math.atan2(to.x-from.x,from.y-to.y)*180/Math.PI;
+// The heading from one point to another, north at zero and clockwise; `none` when they are one point.
+export const lineHeading=(from,to,none=0)=>Math.hypot(to.x-from.x,to.y-from.y)<HAIR?none:Math.atan2(to.x-from.x,from.y-to.y)*180/Math.PI;

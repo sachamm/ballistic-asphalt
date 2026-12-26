@@ -4,8 +4,10 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {checkFactRecord} from "./check-classic-facts.mjs";
+import {readWorksheet} from "./classic-worksheet.mjs";
 const root=fileURLToPath(new URL("../",import.meta.url));
-const inventory=JSON.parse(await readFile(new URL("../docs/classic-procedures.json",import.meta.url),"utf8"));
+const inventory=JSON.parse(await readWorksheet());
 const manifest=JSON.parse(await readFile(new URL("../docs/classic-source-manifest.json",import.meta.url),"utf8"));
 const text=value=>typeof value==="string"&&value.trim().length>0;
 const id=value=>text(value)&&/^[a-z][a-z0-9]*(?:\.[a-z0-9-]+)+$/.test(value);
@@ -62,8 +64,7 @@ for(const record of inventory.procedures) {
   assert(Array.isArray(record.applicability.familyTargets)&&record.applicability.familyTargets.length>0&&unique(record.applicability.familyTargets));
   assert(record.applicability.familyTargets.every(f=>["car","cycle","trike","pedestrian"].includes(f)));
   assert(text(record.applicability.familyRestrictions)&&text(record.applicability.options));
-  assert(Array.isArray(record.knownDecisions)&&record.knownDecisions.every(d=>text(d.owner)&&text(d.choice)));
-  for(const field of ["knownRandomness","knownEffects","unresolved"])assert(Array.isArray(record[field])&&record[field].every(text));
+  assert(Array.isArray(record.unresolved)&&record.unresolved.every(text));
   assert(Array.isArray(record.relatedProcedureIds)&&unique(record.relatedProcedureIds)&&record.relatedProcedureIds.every(id));
   assert(!record.relatedProcedureIds.includes(record.id),`Self-related candidate: ${record.id}`);
   if(record.relatedObligationIds!==undefined)assert(Array.isArray(record.relatedObligationIds)&&unique(record.relatedObligationIds)&&record.relatedObligationIds.every(id),`Invalid obligation references: ${record.id}`);
@@ -83,6 +84,8 @@ for(const record of inventory.procedures) {
   assert(text(record.enumerationReview.author));
   if(record.enumerationReview.status!=="author-candidate")assert(text(record.enumerationReview.independentChecker)&&text(record.enumerationReview.scope));
 }
+// Fact lists live in the external library; this checks their pin, not their content.
+checkFactRecord(inventory);
 const unresolved=[...new Set(inventory.procedures.flatMap(r=>r.relatedProcedureIds))].filter(id=>!ids.has(id)).sort();
 assert.deepEqual(inventory.unenumeratedRelatedIds,unresolved,"Keep known related-ID gaps explicit.");
 // Open source/workflow questions are not procedures or completed denominator units.

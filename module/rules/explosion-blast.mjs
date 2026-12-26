@@ -12,7 +12,8 @@ export function counterGap(first,second) {
   if(overlaps(a,b))return 0;
   return Math.min(...a.map(point=>zoneDistance(point,second)),...b.map(point=>zoneDistance(point,first)));
 }
-export const inExplosion=(wreck,counter)=>counterGap(wreck,counter)<=EXPLOSION_REACH+1e-8;
+// `reach`: the distance once a climber's height is counted (#15).
+export const inExplosion=(wreck,counter,reach=gap=>gap)=>reach(counterGap(wreck,counter))<=EXPLOSION_REACH+1e-8;
 
 // The side of a vehicle toward the wreck. With two exposed, the owner may pick; the system takes the one facing it.
 export function sideToward(pose,point) {

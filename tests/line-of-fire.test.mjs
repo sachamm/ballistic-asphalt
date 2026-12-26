@@ -128,3 +128,14 @@ test("a shot at a target beyond the weapon's range still goes off, and misses",a
   const f=await duel();f.weapon.system.maxRange=2;
   assert.match(await f.fire({modifier:20}),/: miss/);
 });
+
+test("a target wholly on the wrong side is refused for its arc, even when part of it is also out of range",async()=>{
+  const p=driver("Driver"),r=driver("Passenger"),q=driver("Target pilot"),a=vehicle("Car",p),b=vehicle("Target",q);game.actors.push(p,q,r,a,b);
+  a.system.crew.push({actorId:r.id,role:"passenger"});
+  await command("setupPersonal",r,{preset:"rifle"});const rifle=r.items.at(-1);
+  // To the right, its middle 19.75 inches from the car's left side and its far edge at 20.
+  const source=token(a,400,400,0),target=token(b,2345,400,0);canvas.scene=scene;await command("start");
+  const fire=firingSide=>command("personalAttack",r,{itemId:rifle.id,carrierTokenUuid:source.uuid,targetUuid:target.uuid,firingSide});
+  await assert.rejects(fire("left"),/selected vehicle side arc/);
+  assert.match(await fire("right"),/→ Target/);
+});
