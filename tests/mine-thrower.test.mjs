@@ -32,6 +32,7 @@ test("it reaches 2 inches, throws only the two plain mines, and point-blank rang
   assert.equal(MINE_THROWER_REACH,2);assert.equal(THROWN_MINE_SIZE,0.5);assert.deepEqual([...THROWN_MINES],["mine","improvedMine"]);
   assert.deepEqual([mineThrowRefusal(0),mineThrowRefusal(2)],["",""]);
   assert.match(mineThrowRefusal(2.01),/reaches 2 inches; that square is 2\.01 inches away/);
+  assert.match(mineThrowRefusal(2.004),/that square is 2\.01 inches away/,"rounded up, never shown as 2");
   assert.match(mineThrowRefusal(NaN),/unknown number/);
   assert.deepEqual([mineThrowRangeModifier(4),mineThrowRangeModifier(0),mineThrowRangeModifier(-3)],[0,0,-3]);
   assert.deepEqual([thrownMine({thrownField:"spikes"}),thrownMine({}),thrownMine(undefined),thrownMine({kind:"mine"})],["","","",""]);
@@ -78,13 +79,16 @@ test("in play a throw at a vehicle is refused: that use is not built",async()=>{
 });
 
 test("in play a car that drives over the thrown counter sets the mines off like any other mines",async()=>{
-  const f=await range("mineThrower",950);
-  await f.ground(0,10.75);
-  assert.equal(f.countersOf().length,1);
-  f.b.system.speed=10;
-  const report=String(await command("move",f.b,{tokenUuid:f.target.uuid,kind:"straight",distance:1}));
-  assert.match(report,/mines: direct contact; trigger 1d6 \[3\] = 3, detonated/);
-  assert.match(report,/underbody 2d6/);
-  assert.deepEqual(f.countersOf(),[],"the counter is used up");
-  assert.ok(f.b.system.armor.underbody.value<20);
+  for(const [preset,underbody] of [["mineThrower",/underbody 2d6 /],["mineThrowerImproved",/underbody 2d6\+3 /]]) {
+    resetGameplay();
+    const f=await range(preset,950);
+    await f.ground(0,10.75);
+    assert.equal(f.countersOf().length,1);
+    f.b.system.speed=10;
+    const report=String(await command("move",f.b,{tokenUuid:f.target.uuid,kind:"straight",distance:1}));
+    assert.match(report,/mines: direct contact; trigger 1d6 \[3\] = 3, detonated/,preset);
+    assert.match(report,underbody,preset);
+    assert.deepEqual(f.countersOf(),[],"the counter is used up");
+    assert.ok(f.b.system.armor.underbody.value<20,preset);
+  }
 });

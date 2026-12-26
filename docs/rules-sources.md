@@ -10267,9 +10267,9 @@ Helpers are in `module/rules/proximity-fuses.mjs`; `zoneEffect` takes `fused`.
 - The vehicle that laid fused mines is not exempt from them once they arm; the arming time is its protection.
 - Wide-trigger mines keep their half inch; a fuse does not shorten it.
 - Mines set off by remote control or by fire are not held back by an unarmed fuse.
-
 - The mine thrower takes no fused mines: none is sold for it (see its section below).
-- The mine thrower's refusal of fused mines: that weapon is not entered.
+
+**Not built.**
 - Fuses on the remote-control layers and on layers holding another load: only the two plain layers are sold fused.
 
 Tests: `tests/proximity-fuses.test.mjs`.
