@@ -129,10 +129,10 @@ export function collisionRegionSources(scene,token) {
 // obstacles, arena walls, crash barriers and rubble. Every elevation is given; the caller compares heights. A Region
 // off the counter's level counts only when its range says where it is.
 const SOLID_KINDS=[...FIXED_OBSTACLE_KINDS,"rubble"];
-export function solidRegions(token,scale) {
+export function solidRegions(token,scale,include=()=>true) {
   const level=token.toObject(true).level,ranges=new Map();
   const entries=terrainRegionSources(token.parent).filter(source=>{
-    if(!SOLID_KINDS.includes(source.terrain?.kind))return false;
+    if(!SOLID_KINDS.includes(source.terrain?.kind)||!include(source.terrain))return false;
     const region=token.parent.regions.get(source.id),{bottom=null,top=null}=region.toObject(true).elevation??{};
     if(bottom===null&&top===null&&level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(level))return false;
     ranges.set(source.id,obstacleRange({bottom,top},source.terrain.heightFeet)??{bottom,top});return true;

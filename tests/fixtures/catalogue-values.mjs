@@ -330,6 +330,7 @@ export const VEHICLE_ENTRIES=[
     radioBomb:[150,100,1,2],
     longRadar:[10000,100,1,1],
     radarJammer:[3000,0,0,1],
+    radarLink:[50,0,0,1],
     radarDetector:[300,0,0,1],
     paintWindshield:[1000,0,0,1],
     gunTraining:[1000,150,1,3,7,"0",20,1,2.5],
