@@ -5969,6 +5969,9 @@ async function cloudBombBursts(state) {
     noteStruck(by,actor.uuid);
     try{reports.push(...await engulfVehicle(actor,{engulf:CLOUD_BOMB_DAMAGE,label:"burst"},state,{heading:travelHeadingOf(pose,actor.system.speed),inherit:true,at:pose}));}
     catch(error){noteForGM(state,`cloudBomb:${actor.uuid}:${phaseStamp(state)}`,`${actor.name}: the bursting smoke cloud's damage could not be applied in full (${rejectionText(error)}); check the vehicle and apply the rest by hand.`);reports.push(`${actor.name}: the burst's damage could not be applied in full; the GM has the reason`);}
+    // What this burst did is credited before another burst or a queued hit strikes the same vehicle. A save that fails here
+    // leaves the note for the phase's next one, which reports the failure.
+    if(by)try{await saveEncounter(state);}catch{/* reported by the next save */}
   }
   return burst?[`${burst===1?"A smoke cloud bursts":`${burst} smoke clouds burst`}${reports.length?`: ${reports.join("; ")}`:"; nothing is in or near"}.`]:[];
 }
