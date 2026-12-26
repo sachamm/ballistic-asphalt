@@ -540,7 +540,7 @@
         <label>Elapsed minutes<input type="number" min="1" step="1" data-input="airMinutes" value="1"></label>
         <button type="button" data-action="crewAir" data-operation="exposure">Record exposure</button>
       </div>
-      <p>Record each interval once. Hazardous air draws on the reserve for everyone aboard.</p>
+      <p>Record each interval once. Hazardous air draws on the reserve for everyone aboard. Confirming a repaired seal leaves DP unchanged. Replace destroyed shielding first.</p>
       {{#unless ../encounterActive}}
       {{#if used}}<button type="button" data-action="crewAir" data-operation="refill">Confirm air refill</button>{{/if}}
       {{#if breached}}<button type="button" data-action="crewAir" data-operation="reseal">Confirm seal repaired</button>{{/if}}

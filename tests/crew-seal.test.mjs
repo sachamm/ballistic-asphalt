@@ -140,6 +140,28 @@ test("an open door can admit a blast without permanently breaching the seal",asy
   assert.match(await air(),/Reserve air/);
 });
 
+test("an empty vehicle or ordinary air needs no exposure ruling",async()=>{
+  const {car,pilot,air}=await setup();
+  car.system.sealBreached=true;
+  assert.match(await air("exposure",15,"filtered"),/No hazardous exposure/);
+  pilot.system.health.value=0;
+  assert.match(await air(),/nobody aboard/);
+  assert.ok(!car.system.reserveAirUsed);
+});
+
+test("tire damage is external, while a turret shot can pierce the same roof armor",async()=>{
+  const {car,hit}=await setup({start:true});
+  hit(1,{side:"left",tire:0,wheelDamage:true});
+  await phases(1);
+  assert.ok(!car.system.sealBreached);
+  await car.createEmbeddedDocuments("Item",[structuredClone(PRESETS.turret1)]);
+  car.system.armor.top.value=1;
+  hit(2,{turret:true});
+  await phases(1);
+  assert.equal(car.system.armor.top.value,0);
+  assert.equal(car.system.sealBreached,true);
+});
+
 test("the GM confirms repairs and refills separately",async()=>{
   const {car,unit,air}=await setup();
   car.system.sealBreached=true;car.system.reserveAirUsed=60;

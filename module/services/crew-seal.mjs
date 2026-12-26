@@ -21,10 +21,12 @@ export async function crewAir(actor,payload,state,people) {
     return actor.name+": seal restored after repairs.";
   }
   if(payload.operation!=="exposure")throw new Error("Choose a crew air operation.");
+  if(!people)return actor.name+": nobody aboard. Reserve unchanged.";
   const {minutes,hazard}=payload;
   const result=environmentalProtection(view,{minutes,hazard,people});
   if(result.spent)await save("reserveAirUsed",view.used+result.spent);
-  const source=view.failure||(hazard==="filtered"?"Filtered air":"Reserve air");
+  if(hazard==="filtered")return actor.name+": filterable air for "+minutes+" min. No hazardous exposure. "+result.left+" person-minutes left.";
+  const source=view.failure||"Reserve air";
   const duration=time=>Number(time.toFixed(3));
   return actor.name+" ("+hazard+", "+people+" aboard): "+source+". Protected for "+duration(result.covered)+
     " min, unprotected for "+duration(result.unprotected)+" min. "+result.left+" person-minutes left.";
