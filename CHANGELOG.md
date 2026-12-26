@@ -6,6 +6,9 @@
   vehicle record can hold ten armor places, with a front and a back half
   for each side, the top and the underbody. No long vehicle can be built
   yet, and existing vehicles are unchanged.
+- New world setting, off by default: concussion from rams (Classic
+  pp. 21-22, optional rule). Everyone in a vehicle that collides rolls two
+  dice against its speed change, and a low roll stuns them.
 - Fixed-object collisions no longer ask for the obstacle's damage modifier.
   An obstacle has DM 1 unless the GM sets another on its Region's terrain
   form; Regions already tagged count as DM 1. A working front ramplate now
@@ -88,6 +91,10 @@
   p. 86), for worlds that allow them: $2 and 1 lb each. The first shot or
   flame that meets one destroys it and loses no damage. A decoy need not be
   of the vehicle's armor type and does not change handling.
+- A cargo box of 12 grenades: 50 lb and one space until it is empty, at the
+  price of its grenades. Anyone aboard can take one out; in an encounter it takes
+  their turn. When the box is hit or the vehicle burns, the report asks the GM to
+  decide what happens to it.
 - Hand-held grenade launchers can use extended clips: ten grenades in the order
   you choose, $80 plus the grenades, 2 GE. A fitted one makes the launcher 1 GE
   heavier.
@@ -363,6 +370,10 @@
   (Classic p. 18), at the speed it began at. Only the tires on the side it goes
   over are damaged when it takes off, and its driver can't change speed in the
   air.
+- Handling now recovers as a turn begins (Classic, p. 40) instead of as it
+  ends. Handling lost to fire or a nearby explosion at the end of a turn is
+  recovered from straight away. Encounters in progress carry on without a
+  missed or repeated recovery.
 - Spinouts and rolls now end (Classic p. 18). Both are over when the vehicle
   stops, and the driver can try to recover from a spinout before that. A
   vehicle that stops on its side or roof, or without tires on three corners,
