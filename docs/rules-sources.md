@@ -4074,10 +4074,20 @@ and the GM see every weapon as before. This is presentation only: Foundry still
 sends the full Item data to any client that may view the Actor, so it doesn't
 hide weapons from someone reading document data directly. Chat reports of
 attacks, construction totals and validation messages in the vehicle designer
-aren't changed. Not implemented: revealing a weapon once it has fired. Page 55
-says the exact weapon stays unknown until it fires, but not how long it stays
-known after that, for example whether to the end of the encounter or for good,
-so no reveal is recorded.
+aren't changed.
+
+A weapon that has fired is known. Page 55 says the exact weapon stays unknown
+until it fires, but not how long it stays known after that. Sacha ruled on
+December 25, 2026 (#9, question 2, "all recommended"): for the rest of the
+encounter. The vehicle sheet lists those weapons by name and location, for every
+viewer, under "Weapons seen firing" (`knownWeapons` in
+`module/rules/weapon-declaration.mjs`). It reads the encounter id each shot already
+stamps on its weapon, so nothing more is saved, and the list empties when the
+encounter ends. A weapon in a turret lowered since stays listed. Only the name is
+given: its record and its equipment row, with its damage points and ammunition, stay
+closed to other players. A radar-guided missile that a jammer keeps on its launcher
+is listed as well, since the attempt used the weapon's shot for the turn and the chat
+report names it. Tests: `tests/known-weapons.test.mjs`.
 
 ## Bootlegger reversals and T-stops
 

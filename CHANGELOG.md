@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Once a vehicle weapon has fired, its sheet names it to every player for the
+  rest of the encounter. Until then, other players see only each firing
+  port's class and location, as before.
 - Every flamethrower shot now leaves its smoke cloud: 1 by 1/2 inch, from
   the firer's edge toward the target, for a minute. This goes for vehicle
   weapons, automatic fire, area sweeps and tripods.
