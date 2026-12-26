@@ -12,6 +12,7 @@
 // These vehicles are not offered until their movement, combat, damage and crew rules work together.
 import {finite,choice} from "./validation.mjs";
 import {BASE_FACINGS,bodyFacings} from "./armor-locations.mjs";
+import {TRUCK_GAS_ENGINES,TRUCK_STEPS,TRUCK_TURBO_STEPS,gasEngine,isTruckEngine} from "./gasoline.mjs";
 
 const rows=table=>Object.freeze(Object.fromEntries(Object.entries(table).map(([key,row])=>[key,Object.freeze(row)])));
 export const OVERSIZED_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:60});
@@ -33,9 +34,9 @@ export const OVERSIZED_HANDLING_CLASS=1;
 export const TRUCK_TIRES=rows({standard:[150,60,8],reinforced:[300,80,12],resistant:[600,100,18],solid:[1500,150,24],plasticCore:[3000,300,40]});
 // Electric truck plants (p. 61): [price, weight, spaces, damage points, heaviest vehicle moved].
 export const TRUCK_PLANTS=rows({truckSmall:[8000,2500,8,16,15000],truckMedium:[10000,2800,9,18,20000],truckRegular:[15000,3000,10,20,40000],truckLarge:[20000,3500,13,26,60000],truckSuper:[25000,4000,16,32,80000]});
-// Truck combustion engines (p. 61): the same columns, then miles to the gallon. Listed for the record; a design
-// with one is refused until fuel, engine modifications and the truck turbocharger are built for them.
-export const TRUCK_ENGINES=rows({truckGasSmall:[12000,1500,6,18,18000,12],truckGasMedium:[18000,3000,8,24,25000,10],truckGasLarge:[27500,4000,12,32,60000,8],truckGasSuper:[35000,6500,14,38,90000,5]});
+// Truck combustion engines (p. 61): the same columns, then miles to the gallon. The table and the engine's
+// modifications are in module/rules/gasoline.mjs, with every other combustion engine.
+export const TRUCK_ENGINES=TRUCK_GAS_ENGINES;
 // Cabs of ten-wheel trucks (p. 60): [price, weight, heaviest loaded weight, spaces, armor price, armor weight].
 export const TRUCK_CABS=rows({cabOverEngine:[10500,3000,15000,17,30,14],cabLongHood:[12500,3200,16500,20,32,15]});
 // Load beds, all 15 feet long (p. 61): [price, weight, spaces]. An open bed's spaces are a safe load, not a limit.
@@ -67,8 +68,9 @@ export const BUSES_OFFERED=false;
 // Our own names for the bodies and the plants.
 export const BUS_BODY_NAMES=Object.freeze({minibus:"minibus",bus30:"30-foot bus",bus40:"40-foot bus"});
 export const TRUCK_PLANT_NAMES=Object.freeze({truckSmall:"truck plant, small",truckMedium:"truck plant, medium",truckRegular:"truck plant, regular",truckLarge:"truck plant, large",truckSuper:"truck plant, super"});
-export const BUS_NEEDS_TRUCK_PLANT="A bus takes a truck power plant.";
+export const BUS_NEEDS_TRUCK_PLANT="A bus takes a truck power plant or a truck engine.";
 export const TRUCK_PLANT_NEEDS_BUS="A truck power plant fits only a bus.";
+export const TRUCK_ENGINE_NEEDS_BUS="A truck engine fits only a bus.";
 // What the designer offers for a bus (pp. 60-62, 64): no light chassis, the one suspension its price includes,
 // the five truck plants, of the tire options only steel belts and fireproofing, and the three options any body may
 // have: streamlining, sloped armor and a lightweight frame (pp. 50-51). A choice the record already
@@ -78,7 +80,7 @@ export const BUS_DESIGN_FLAGS=Object.freeze(["steelbelt","tireFireproof","stream
 const kept=(offered,current)=>current===undefined||current===""||offered.includes(current)?[...offered]:[...offered,current];
 export function busDesignerChoices(design={}) {
   if(!isBusBody(design.body))throw new RangeError(`Not a bus body: ${design.body}`);
-  return {chassis:kept(BUS_CHASSIS,design.chassis),suspension:kept(["heavy"],design.suspension),plant:kept(Object.keys(TRUCK_PLANTS),design.plant),
+  return {chassis:kept(BUS_CHASSIS,design.chassis),suspension:kept(["heavy"],design.suspension),plant:kept([...Object.keys(TRUCK_PLANTS),...Object.keys(TRUCK_GAS_ENGINES)],design.plant),
     flag:name=>BUS_DESIGN_FLAGS.includes(name)||Boolean(design[name]),wheels:OVERSIZED_WHEELS};
 }
 export const isTruckCab=body=>Object.hasOwn(TRUCK_CABS,body);
@@ -89,10 +91,11 @@ export function oversizedTopSpeed(plantLoad,weight) {
   finite(plantLoad,"Plant load",{min:Number.EPSILON});finite(weight,"Weight",{min:Number.EPSILON});
   return Math.floor(200*plantLoad/(plantLoad+weight)/2.5)*2.5;
 }
-// Acceleration at a speed (p. 61): 2.5 mph a turn until 25 mph is reached, 5 mph a turn from there.
-export function oversizedAcceleration(speed) {
+// Acceleration at a speed (p. 61): 2.5 mph a turn until 25 mph is reached, 5 mph a turn from there. A truck engine
+// with the truck turbocharger steps up at 10 mph and again, to 10 mph a turn, at 40 mph.
+export function oversizedAcceleration(speed,{turbo=false}={}) {
   finite(speed,"Speed",{min:0});
-  return speed<25?2.5:5;
+  return (turbo?TRUCK_TURBO_STEPS:TRUCK_STEPS).find(([below])=>speed<below)[1];
 }
 // One tire with its options (p. 60): steel belting and fireproofing at the usual prices, never on a plastic-core
 // tire; no radial or off-road truck tire is made.
@@ -109,7 +112,7 @@ const points=(armor,places,name)=>places.reduce((sum,place)=>sum+finite(armor?.[
 // A whole design's totals and problems. `body` is a bus body or a truck cab; a cab takes a `bed` ("" for none).
 // `armor` is the body's or cab's points by place and `bedArmor` the bed's. `used` is the space its other parts
 // take in the body or cab, `bedUsed` in the bed, and `otherWeight` and `otherCost` what those parts add.
-export function oversizedDesign({body,chassis="standard",plant,tire="standard",steelbelt=false,tireFireproof=false,bed="",armor={},bedArmor={},armorType="plastic",crew=1,passengers=0,used=0,bedUsed=0,otherWeight=0,otherCost=0}={}) {
+export function oversizedDesign({body,chassis="standard",plant,engineMods=[],tire="standard",steelbelt=false,tireFireproof=false,bed="",armor={},bedArmor={},armorType="plastic",crew=1,passengers=0,used=0,bedUsed=0,otherWeight=0,otherCost=0}={}) {
   if(!isOversizedBody(body))throw new RangeError(`Invalid oversized body: ${body}`);
   const bus=isBusBody(body),[bodyCost,bodyWeight,load,spaces,armorCost,armorWeight]=(bus?BUS_BODIES:TRUCK_CABS)[body];
   const [chassisCost,chassisLoad]=OVERSIZED_CHASSIS[choice(chassis,Object.keys(OVERSIZED_CHASSIS),"chassis")];
@@ -117,9 +120,11 @@ export function oversizedDesign({body,chassis="standard",plant,tire="standard",s
   for(const [value,name] of [[crew,"Crew"],[passengers,"Passengers"]])finite(value,name,{min:0,integer:true});
   for(const [value,name] of [[used,"Used spaces"],[bedUsed,"Used bed spaces"],[otherWeight,"Other weight"],[otherCost,"Other cost"]])finite(value,name,{min:0});
   const errors=[];
-  const engine=Object.hasOwn(TRUCK_ENGINES,plant);
-  if(engine)errors.push("Truck combustion engines are not built yet; choose an electric truck plant.");
-  const [plantCost,plantWeight,plantSpaces,plantDP,plantLoad]=engine?TRUCK_ENGINES[plant]:TRUCK_PLANTS[choice(plant,Object.keys(TRUCK_PLANTS),"truck plant")];
+  // A truck engine carries its modifications in its own price, weight, spaces and rated load. Its fuel tank is one
+  // of the other parts: count its price, weight and space there.
+  const engine=isTruckEngine(plant)?gasEngine(plant,engineMods):null;
+  if(engine)errors.push(...engine.errors);
+  const [plantCost,plantWeight,plantSpaces,plantDP,plantLoad]=engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.load]:TRUCK_PLANTS[choice(plant,Object.keys(TRUCK_PLANTS),"truck plant")];
   const wheel=truckTire(tire,{steelbelt,fireproof:tireFireproof});errors.push(...wheel.errors);
   if(bus&&bed)errors.push("A bus has no load bed.");
   const carried=!bus&&bed?TRUCK_BEDS[choice(bed,Object.keys(TRUCK_BEDS),"load bed")]:null;
@@ -144,7 +149,7 @@ export function oversizedDesign({body,chassis="standard",plant,tire="standard",s
   if(weight>plantLoad)errors.push("The power plant cannot move this weight.");
   if(usedSpaces>spaces)errors.push("Interior space exceeded.");
   if(carried&&bed!=="open"&&bedUsed>carried[2])errors.push("Load bed space exceeded.");
-  return {cost:Math.round(cost),weight,maxLoad,plantLoad,spaces,usedSpaces,bedSpaces:carried?carried[2]:0,bedUsed:carried?bedUsed:0,handlingClass:OVERSIZED_HANDLING_CLASS,wheels:OVERSIZED_WHEELS,tireDP:wheel.dp,plantDP,
+  return {cost:Math.round(cost),weight,maxLoad,plantLoad,spaces,usedSpaces,bedSpaces:carried?carried[2]:0,bedUsed:carried?bedUsed:0,handlingClass:OVERSIZED_HANDLING_CLASS,wheels:OVERSIZED_WHEELS,tireDP:wheel.dp,plantDP,...(engine?{mpg:engine.mpg}:{}),
     topSpeed:oversizedTopSpeed(plantLoad,weight),acceleration:oversizedAcceleration(0),errors,valid:errors.length===0};
 }
 // An open bed loaded past its safe spaces may shed its load (p. 61): on each maneuver or hazard of difficulty 3 or

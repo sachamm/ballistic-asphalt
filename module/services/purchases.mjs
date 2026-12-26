@@ -7,12 +7,12 @@ import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
 import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
-import {FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE} from "../rules/construction.mjs";
+import {FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,BOTTLE_NOT_FOR_TRUCK_ENGINE} from "../rules/construction.mjs";
 import {bodyFacings,purchaseMounts} from "../rules/armor-locations.mjs";
 import {guardPositionRefusal,freeGuardSlot} from "../rules/wheelguards.mjs";
 // A section's armor places: a long body's ten for the body (Compendium 1990 p. 63), six otherwise.
 const sectionFacings=(design,section)=>section==="sidecar"?FACINGS:bodyFacings(design?.body);
-import {ENGINE_MODS,ENGINE_MOD_NAMES,GAS_SOURCE,beamBatteryPart,engineModSource,engineRuined,fuelTankItem,fuelTankPart,gasEngineOf,isGasEngine} from "../rules/gasoline.mjs";
+import {ENGINE_MODS,ENGINE_MOD_NAMES,GAS_SOURCE,beamBatteryPart,engineModSource,engineRuined,fuelTankItem,fuelTankPart,gasEngineOf,gasEngineSource,isGasEngine,isTruckEngine} from "../rules/gasoline.mjs";
 import {engineModChange} from "../rules/engine-mod-change.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,originalEnginePlan,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
@@ -221,7 +221,7 @@ export function plantPurchaseRequest(actor,payload={}) {
   if(!isGasEngine(plant))return quoted(actor,purchasedPlantPart(design,plant));
   // A combustion engine (Compendium 1990 pp. 52-53; issue #28), with the modifications asked for. A replacement of
   // the design's own engine keeps the design's modifications unless others are named.
-  requireAllowedSource("A combustion engine",GAS_SOURCE,worldPublications());
+  requireAllowedSource("A combustion engine",gasEngineSource(plant),worldPublications());
   // An electric vehicle is changed to combustion in two steps: its fuel tank first, then the engine. The design
   // needs the tank before the engine passes.
   if(!isGasEngine(design.plant)&&!actor.items.some(item=>fuelTankItem(item)&&item.system.location!=="cargo"))throw new Error(ELECTRIC_NEEDS_TANK);
@@ -246,6 +246,7 @@ export function enginePartRequest(actor,payload={}) {
   // A fuel tank may go into an electric vehicle, as the first step of changing it to combustion. A beam battery and
   // a boost bottle work only beside an engine.
   if(!isGasEngine(actor.system.design.plant)&&kind!=="fuelTank")throw new Error("Beam batteries and boost bottles are fitted only to a combustion-engined vehicle.");
+  if(kind==="boostBottle"&&isTruckEngine(actor.system.design.plant))throw new Error(BOTTLE_NOT_FOR_TRUCK_ENGINE);
   const part=kind==="fuelTank"?fuelTankPart(payload.tank,finite(Number(payload.gallons),"Tank capacity",{min:1,integer:true})):kind==="boostBottle"?boostBottlePart():beamBatteryPart();
   requireAllowedSource(kind==="fuelTank"?"A fuel tank":kind==="boostBottle"?"A boost bottle":"A beam battery",part.flags["ballistic-asphalt"].source,worldPublications());
   if(kind==="fuelTank")part.system.gas.fuel=0;

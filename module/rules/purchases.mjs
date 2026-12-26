@@ -8,7 +8,7 @@ import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mj
 import {snowTireCost} from "./snow-tires.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,SLICK,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
-import {BUS_NEEDS_TRUCK_PLANT,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,TRUCK_TIRES,isBusBody,isTruckPlant} from "./oversized.mjs";
+import {BUS_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,TRUCK_TIRES,isBusBody,isTruckPlant} from "./oversized.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
@@ -19,7 +19,7 @@ import {extraMagazine} from "./ammunition.mjs";
 import {bodyPlatformCapacity,rocketPlatform} from "./turrets.mjs";
 import {SLOPE_ARMOR_COST,LIGHT_FRAME_COST} from "./body-options.mjs";
 import {boostedPlantCost,cellsPlant,highOutputPlant} from "./plant-boosters.mjs";
-import {GAS_SOURCE,fuelTank,gasEngine,gasEngineSize,isGasEngine} from "./gasoline.mjs";
+import {fuelTank,gasEngine,gasEngineSize,gasEngineSource,isGasEngine,isTruckEngine,TRUCK_ENGINE_NAMES} from "./gasoline.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
 const activePlan=plan=>plan&&plan.recorded!==false?plan:null;
@@ -548,8 +548,9 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   } else if(kind==="plant") {
     const named=data.plant||data.gas?.engine||design.plant;
     if(isGasEngine(named)) {
-      // A combustion engine fits any vehicle whose design passes with it (Compendium 1990 p. 52; issue #28).
-      if(isBusBody(body))throw new Error(BUS_NEEDS_TRUCK_PLANT);
+      // A combustion engine fits any vehicle whose design passes with it (Compendium 1990 p. 52; issue #28): a
+      // truck engine in a bus, a car engine in anything else (p. 61).
+      if(isBusBody(body)!==isTruckEngine(named))throw new Error(isBusBody(body)?BUS_NEEDS_TRUCK_PLANT:TRUCK_ENGINE_NEEDS_BUS);
       const engine=gasEngine(named,engineModsOf(data,design));
       if(engine.errors.length)throw new Error(engine.errors.join(" "));
       base=roundCurrency(engine.cost);
@@ -650,7 +651,7 @@ export function purchasedPlantPart(design,plant=design?.plant,engineMods=[]) {
   if(isGasEngine(plant)) {
     const engine=gasEngine(plant,engineMods);
     if(engine.errors.length)throw new Error(engine.errors.join(" "));
-    return {name:`Engine (${gasEngineSize(plant)} cu in)`,type:"component",arrivesCharged:true,flags:{"ballistic-asphalt":{source:{...GAS_SOURCE}}},system:{kind:"plant",plant,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:engine.dp,max:engine.dp},gas:{engine:plant,mods:[...engine.mods]}}};
+    return {name:isTruckEngine(plant)?`Engine (${TRUCK_ENGINE_NAMES[plant]})`:`Engine (${gasEngineSize(plant)} cu in)`,type:"component",arrivesCharged:true,flags:{"ballistic-asphalt":{source:{...gasEngineSource(plant)}}},system:{kind:"plant",plant,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:engine.dp,max:engine.dp},gas:{engine:plant,mods:[...engine.mods]}}};
   }
   if(isTruckPlant(plant)){const dp=TRUCK_PLANTS[plant][3];return {name:plant===design?.plant?"Power unit":`Power unit (${TRUCK_PLANT_NAMES[plant]})`,type:"component",arrivesCharged:true,flags:{"ballistic-asphalt":{source:{...OVERSIZED_SOURCE}}},system:{kind:"plant",plant,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:dp,max:dp}}};}
   const plantKey=choice(plant,Object.keys(PLANTS),"power plant"),plantDP=cellsPlant({weight:0,spaces:0,dp:PLANTS[plantKey][3]},design).dp+highOutputPlant(0,{highOutputCells:plantKey.startsWith("cycle")&&design?.highOutputCells}).dp;

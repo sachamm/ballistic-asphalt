@@ -6,6 +6,9 @@
   In Foundry the retry always stopped with "the target changed since this
   hit's plan was saved", so the GM had to apply the rest by hand and discard
   the hit. It now carries on from where it stopped.
+- Truck combustion engines and the truck turbocharger are built for buses:
+  four engines rated by the weight they move, with fuel, tanks, faults and
+  mileage as for a car engine. Buses are still not offered in the designer.
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.

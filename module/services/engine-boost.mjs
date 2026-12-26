@@ -27,6 +27,10 @@ export function speedLimits(actor,state) {
   }
   return limits;
 }
+function truckTurboWorking(actor) {
+  const engine=gasEngineOf(actor.items.contents);
+  return Boolean(engine)&&engine.system.durability.value>0&&!engineRuined(engine)&&modsOf(engine).includes("truckTurbo");
+}
 const overdriveWorking=(actor,state)=>overdriveEngaged(actor.system.turnState?.overdrive,state.id)&&overdriveFitted(actor.items.contents);
 // The same without overdrive: what the vehicle falls back to when overdrive is switched off. `topSpeed` stands in
 // for the vehicle's own top speed when an update in progress is about to change it.
@@ -35,7 +39,8 @@ export function ownLimits(actor,state,topSpeed=actor.system.topSpeed) {
   // turbocharger or a boost bottle adds in play comes on top of that.
   let acceleration=actor.system.acceleration;const notes=[];
   // A bus gains 2.5 mph a turn until it reaches 25 mph, and 5 mph a turn from there (Compendium 1990 p. 61).
-  if(acceleration>0&&isBusBody(actor.system.design.body))acceleration=oversizedAcceleration(Math.abs(actor.system.speed));
+  // A working truck engine with the truck turbocharger steps up at 10 mph and at 40 mph.
+  if(acceleration>0&&isBusBody(actor.system.design.body))acceleration=oversizedAcceleration(Math.abs(actor.system.speed),{turbo:truckTurboWorking(actor)});
   if(transmissionFitted(actor.items.contents)) {
     const geared=transmissionLimit(acceleration,actor.system.speed);
     if(geared<acceleration){acceleration=geared;notes.push(`heavy-duty transmission, ${geared} mph a turn below ${TRANSMISSION.slowBelow} mph`);}
