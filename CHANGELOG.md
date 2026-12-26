@@ -2,6 +2,17 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New sourcebook personal tactical hardware from the 2036 Catalog Update
+  (p. 33), 2038 Catalog Update (p. 37), and Catalog from Hell (p. 141):
+  homing beacon ($250, 1 GE, hand-placed on vehicle exterior with active
+  switch, +2 to hit for radar- and laser-guided weapons, 2-in-6 diversion
+  within 4" with self-fire immunity and multi-beacon chaining), tripod
+  wire-guided missile ($500 launcher, 5 GE, 3d6, to-hit 7, 1 shot, $2,000
+  CPS, 3 GE reloads, full phase-end wire-guided flight), and pedestrian
+  discharger mounts (discharger cost +$25, 2 GE, 2-second setup /
+  firing-action takedown, wired plunger and remote detonation for all ten
+  field-laying and burst-charge dischargers).
+
 - New personal weapons from Catalog from Hell (pp. 134, 136–137):
   rifle-launched grenade adapter (+$150 on rifles, +$5/grenade surcharge, 15"
   max range, host rifle to-hit, 3-second attach / 1-second remove, blocks
@@ -11,6 +22,10 @@
   end-of-turn drug DP progression and 2d6 action checks, and stun gun ($750,
   2 GE, to-hit 7, unlimited ammo, 5" max range, −2 vs riot shields, blocked
   by vehicular armor, and armor-modified 1d6 stun/unconsciousness table).
+
+- The 2035 Catalog (pp. 24, 26) adds paid pickup conversions and universal
+  turret refits. The 2036 Update (p. 32) adds suppressors for vehicle machine
+  guns and rotary machine guns, with sound and flash ranges in attack reports.
 
 - New sourcebook personal gear from the 2036 Catalog Update (pp. 17, 32–33)
   and Catalog from Hell (pp. 140–142): anti-vehicular ammunition for five

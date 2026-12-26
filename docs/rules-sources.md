@@ -30,6 +30,35 @@ existing building threshold, roof damage and debris rules for collapse. Only tag
 have these wall sections. Vehicle-pair contact is the existing bumper trigger path. Radio activation is a
 separate control.
 
+## Pickup, turret and vehicle gun fittings (#27)
+
+The 2035 Catalog (1985), printed p. 26, prices enclosing a pickup at $500 and
+200 lb. We treat this as the complete conversion price and match the shell to
+the vehicle's plastic armor finish using the usual multipliers. Its value and weight
+follow the current finish. The pickup retains its frame, chassis and suspension
+costs. Both bodies have a 6,500 lb base load limit. On success it uses the camper
+body for cargo protection, 17 interior spaces, seven cargo spaces and armor at
+$30 and 14 lb per plain point (also Classic 2014, p. 48). The new rates apply
+to design value and future purchases. Conversion preserves paid armor and damage.
+
+Printed p. 24 distinguishes buying a universal mount ($1,000 extra) from
+converting an installed turret or rocket platform ($1,500 total). We value
+the fitted hardware as on a new mount and charge the remaining $500 as labor.
+The existing 90° elevation check applies. The restriction on gunner-occupied
+turrets remains. Sidecar frames with integral mounts use separate body choices.
+
+The 2036 Catalog Update (1986), printed p. 32, adds suppression to the machine
+gun and rotary machine gun at half the unloaded gun price, with no added mass
+or space. The fitting leaves weapon and ammunition identity intact. A shot
+reports maximum sound and flash distances of one inch and half an inch
+respectively. Players judge individual observers at the table. The range note is public.
+Weapon declarations and chat recipients stay the same. We apply the
+usual 10% campaign surcharge when adding a suppressor after construction.
+A salvaged gun retains its suppressor. The inventory sale uses the combined
+hardware price before the usual repair deduction and half-value calculation
+(Classic 2014, p. 52). Neither ammunition nor installation charges contribute.
+All three jobs use the campaign accessory installation procedure.
+
 ## Rocket boosters and jump jets
 
 Compendium, second edition (1990), pp. 89 and 91. A land vehicle buys a charge in 10 lb steps at $50 a step.
@@ -249,7 +278,9 @@ sheet presentation only, since clients can receive the underlying records.
 Use the usual turret target. One status point records whether the imitation is still
 there. The first damaging hit removes it from view along with its ports. The guns stay
 on the equipment list for bookkeeping. Even simultaneous shots at the same decoy
-leave the roof intact. See `tests/fake-turret.test.mjs`.
+leave the roof intact. Enemy fire still causes the usual handling hazard (Classic,
+printed p. 15). A grouped volley uses its combined damage once. See
+`tests/fake-turret.test.mjs`.
 
 ## Fake weapon
 
@@ -16194,3 +16225,13 @@ Pure rules: `module/rules/cfh-personal-weapons.mjs`, `module/rules/weapon-use.mj
 Schemas: `module/data-models/records.mjs` (`DriverData.needleDrug`, `WeaponData.rifleGrenadeAdapter`, `WeaponData.rifleGrenade`, `WeaponData.needleDrug`, `WeaponData.stunGun`).
 Services & UI: `module/services/cfh-personal-weapons.mjs`, `module/services/personal-combat.mjs`, `module/services/gameplay.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`.
 Tests: `tests/cfh-personal-weapons.test.mjs`.
+
+## Personal tactical hardware pack 3 (2036 Catalog Update, 1986, p. 33; 2038 Catalog Update, 1988, pp. 5, 37; Catalog from Hell, 1992, pp. 81, 141; issue #27)
+
+Gated behind `catalog-2036-1986`, `catalog-2038-1988`, and `catalog-from-hell-1992` (pedestrian dischargers also require `compendium-2e-1990`). Numbers verified from `cat2036/034.png`, `cat2038/038.png`, `cat2038/006.png`, `hell/143.png`, `hell/083.png`.
+
+- **Homing beacon (`limpetBeacon`, 2036 p. 33).** $250, 1 GE (counts as one grenade in pack/vest). Hand-attached on foot within 1/2" of an unblocked vehicle exterior facing (`emplaceLimpetBeacon`) and toggled on/off while adjacent (`toggleLimpetBeacon`, firing action). While active: `+2` to hit (`limpetBeacon: 2`, natural 2 still misses) for radar- and laser-guided weapons targeting that vehicle; `2-in-6` (`1–2` on 1d6) diversion for radar-/laser-guided weapons passing within `4"` in flight (self-fire immune, never returns to an earlier target, may divert again to another beacon, rolls to hit new target with `+2`). WGMs unaffected.
+- **Tripod wire-guided missile (`tripodWireMissile`, `tripodWireMissileReload`, 2038 p. 37).** $500 unloaded ($2,500 loaded, 1 shot at $2,000 CPS), 5 GE carried (0 GE deployed), to-hit `7`, `3d6`, 2" burst, `3 GE` ($2,000) reloads (consuming reload zeroes its GE). Launches into `state.missiles` via `fireTripod` and flies/arrives via `missileFlight` like vehicular WGM (stationary firer, conscious operator, LOS to missile/target, close-range penalty `-1` per full `4"` < `24"`, firer gunnery bonus, ground burst on miss/loss). *Readings (2026-12-26):* p. 37's "see p. 4" points to WGM on p. 5; flight speed follows Compendium p. 77 (`4"`/phase, 25 phases) per reconciliation policy; durability uses the 1 DP personal-weapon default.
+- **Pedestrian discharger mount (CfH p. 141).** Tripod mount for all ten Compendium p. 85 single-shot dischargers at `base + $25`, `2 GE` carried (`0 GE` deployed) via `setupPedestrianDischarger` / `buyPedestrianDischarger`. Setup (`changePedestrianDischarger`, `mode: "laidDown"`) takes `2 s` (`10` phases in combat via `personal-operations.mjs`) and consumes a detonator (+ wire for wired setup); takedown (`mode: "carried"`) takes a firing action while adjacent. `triggerPedestrianDischarger` fires via carried plunger within laid wire length (automatic) or remote trigger (`4+` on 2d6, `-1` per full `20"`, retryable every other turn, CfH p. 81 / Compendium pp. 90–91), placing the discharger's hazard field or end-of-phase burst charge. *Reading (2026-12-26):* remote trigger applies the p. 81 roll directly after consuming a detonator without adding a separate Compendium radio-detonator unit.
+
+Rules: `limpet-beacon.mjs`, `laser-guidance.mjs`, `personal-tripods.mjs`, `pedestrian-dischargers.mjs`, `personal-equipment.mjs`, `personal-readiness.mjs`, `personal-storage.mjs`, `weapon-use.mjs`. Schema: `records.mjs` (`WeaponData.dischargerTrigger`). Services/UI: `limpet-beacon.mjs`, `pedestrian-dischargers.mjs`, `personal-tripods.mjs`, `personal-combat.mjs`, `personal-gear.mjs`, `personal-equipment.mjs`, `gameplay.mjs`, `tripod-controls.mjs`, `record-sheet.mjs`, `record-sheet.hbs`. Tests: `tests/extra-personal-pack3.test.mjs`.

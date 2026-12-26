@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {suppressorPrice} from "./catalog-refits.mjs";
 import {installedCover} from "./weapon-covers.mjs";
 import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import {metalFactors,metalFinish,sectionMetalFinish} from "./metal-finish.mjs";
@@ -106,6 +107,9 @@ export function tireUnitProfile(design,spec={},{index=null,axle=null}={}) {
 
 function weaponFeedsProfile(data) {
   let hardwareCost=finite(data.cost,"Weapon purchase price",{min:Number.EPSILON});
+  // An attached suppressor goes with the gun on salvage and sale.
+  // Use the bare gun's price, before magazines and other feed hardware.
+  if(data.silencer&&!data.personal)hardwareCost+=suppressorPrice(data);
   let ammunitionCost=0;
   let weight=nonnegative(data.weight??0,"Weapon weight");
   const ammo=finite(data.ammunition?.max??0,"Initial ammunition",{min:0,integer:true});
