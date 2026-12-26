@@ -55,7 +55,7 @@ export function fallRate(phase) {
 export const climbRate=(climb,phase)=>finite(climb,"Climb",{min:0})-fallRate(phase);
 /** Inches above (or below) the takeoff point after a number of whole phases. The height is that of the lowest wheels. */
 export function altitudeAfter(climb,phases) {
-  phaseCount(phases);
+  phaseCount(phases);finite(climb,"Climb",{min:0});
   let altitude=0;
   for(let phase=1;phase<=phases;phase++)altitude+=climbRate(climb,phase);
   return altitude;
@@ -80,7 +80,7 @@ export function pitchAfter({pitch=0,speed,phases,cycle=false}) {
  * `climb` is 0 for a fall.
  */
 export function flightPhases({climb=0,pitch=0,speed,cycle=false,phases}) {
-  phaseCount(phases);
+  phaseCount(phases);finite(climb,"Climb",{min:0});pitchAfter({pitch,speed,phases:0,cycle});
   const rows=[];let altitude=0;
   for(let phase=1;phase<=phases;phase++) {
     const rate=climbRate(climb,phase);altitude+=rate;
@@ -128,6 +128,7 @@ export const landingDamageDice=options=>ramDice(landingCollisionSpeed(options));
 export function splitWheelDamage({damage,positions,picks=[]}) {
   finite(damage,"Landing damage",{min:0,integer:true});
   if(!Array.isArray(positions)||!positions.length)throw new RangeError("A landing needs at least one wheel position.");
+  if(new Set(positions.map(position=>position?.id)).size!==positions.length||positions.some(position=>typeof position.id!=="string"||!position.id))throw new RangeError("Each wheel position needs its own id.");
   const share=Math.floor(damage/positions.length),left=damage-share*positions.length;
   if(!Array.isArray(picks)||picks.length!==left)throw new RangeError(`Landing damage of ${damage} over ${positions.length} wheel positions needs ${left} random pick${left===1?"":"s"}.`);
   const taken=positions.map(()=>share);
@@ -144,7 +145,8 @@ export const LANDING_ON=Object.freeze(["wheels","leadingSide","top"]);
  * down onto its wheels; past 60 degrees on its leading side and over onto its top.
  */
 export function landingAttitude({slope=0,pitch=0}={}) {
-  const difference=Math.abs(finite(slope,"Landing slope",{min:-90,max:90})-finite(pitch,"Pitch",{min:-3600,max:3600}));
+  // A long fall turns the vehicle right over, so the difference is the shorter way round: 0 to 180 degrees.
+  const turn=((finite(slope,"Landing slope",{min:-90,max:90})-finite(pitch,"Pitch",{min:-36000,max:36000}))%360+360)%360,difference=Math.min(turn,360-turn);
   return {difference,on:difference>60?"top":difference>45?"leadingSide":"wheels"};
 }
 /**
@@ -163,8 +165,8 @@ export function landingHazard({downward,slope=0,pitch=0,heavyShocks=false,airbor
 export const wheelPositions=family=>({car:4,cycle:2,trike:3})[choice(family,["car","cycle","trike"],"vehicle family")];
 /**
  * Going over an edge (p. 150). A vehicle falls in the phase that half its wheel positions are off. One with more
- * than two positions takes a D6 hazard for each position that goes off before that. At 2.5 mph or less it has an
- * even chance of stopping on the edge instead (`stuckCheck`).
+ * than two positions takes a D6 hazard for each position that goes off before that. Moving at 2.5 mph or less it
+ * has an even chance of stopping on the edge instead (`stuckCheck`).
  */
 export function edgeDeparture({family,off,speed}) {
   const positions=wheelPositions(family);finite(off,"Wheel positions off the edge",{min:0,max:positions,integer:true});speedOf(speed);
@@ -179,7 +181,8 @@ export function edgeDeparture({family,off,speed}) {
  */
 export function rampSpeedChange({angle,phase,uphill=true}) {
   const {accel}=chartRow(angle);finite(phase,"Phase on the ramp",{min:1,integer:true});
-  return accel===null?null:(uphill?-1:1)*accel*Math.floor((phase-1)/5);
+  const times=Math.floor((phase-1)/5);
+  return accel===null?null:times?(uphill?-1:1)*accel*times:0;
 }
 
 // What a vehicle in the air may do (p. 151): no maneuvers, and no speed change without gear this system has not

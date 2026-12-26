@@ -2192,7 +2192,8 @@ Readings taken where the page leaves a choice (ours, for Sacha to confirm):
    wheels, and the hazard never goes below 0.
 6. Each odd point of wheel damage goes to a position picked at random, and two
    odd points may go to the same position.
-7. The pitch is not limited: a long fall keeps turning.
+7. The pitch is not limited: a long fall keeps turning, and the difference
+   from the landing slope is measured the shorter way round.
 8. The landing dice are the collision table's dice for the landing's speed.
    How the vehicle's weight changes them is left to the play work, which will
    follow the fixed-object collision.

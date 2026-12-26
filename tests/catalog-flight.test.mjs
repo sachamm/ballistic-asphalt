@@ -46,6 +46,8 @@ test("falling: a quarter inch a phase, a quarter more every third phase (the pag
   assert.equal(altitudeAfter(0,7),-3);
   assert.equal(altitudeAfter(0,0),0);
   assert.throws(()=>fallRate(0),/Flight phase/);
+  assert.throws(()=>altitudeAfter(-5,0),/Climb/);
+  assert.throws(()=>flightPhases({climb:0,speed:-10,phases:0}),/Speed/);
 });
 
 test("jumping: the page's 60 mph, 30 degree example comes back to its takeoff height at the end of phase 15",()=>{
@@ -109,6 +111,7 @@ test("wheel damage: equal shares, odd points where the dice put them, lost posit
   assert.throws(()=>splitWheelDamage({damage:10,positions:four,picks:[1]}),/2 random picks/);
   assert.throws(()=>splitWheelDamage({damage:5,positions:four,picks:[4]}),/pick/);
   assert.throws(()=>splitWheelDamage({damage:5,positions:[]}),/wheel position/);
+  assert.throws(()=>splitWheelDamage({damage:4,positions:[{id:"a"},{id:"a"}]}),/own id/);
 });
 
 test("landing hazard: the page's example, then each thing that adds to it",()=>{
@@ -133,6 +136,11 @@ test("landing attitude: past 45 degrees on the leading side, past 60 over onto t
   assert.equal(landingAttitude({slope:30,pitch:-30}).on,"leadingSide");
   assert.equal(landingAttitude({slope:0,pitch:75}).on,"top");
   assert.deepEqual(landingAttitude(),{difference:0,on:"wheels"});
+  // A fall long enough to turn right over is measured the shorter way round.
+  assert.deepEqual(landingAttitude({slope:0,pitch:-360}),{difference:0,on:"wheels"});
+  assert.deepEqual(landingAttitude({slope:0,pitch:-315}),{difference:45,on:"wheels"});
+  assert.deepEqual(landingAttitude({slope:0,pitch:-195}),{difference:165,on:"top"});
+  assert.equal(landingHazard({downward:0.25,slope:0,pitch:-360}).difficulty,1);
 });
 
 test("edges: a vehicle falls when half its wheel positions are off, with a D6 hazard for each before that",()=>{
@@ -153,7 +161,7 @@ test("edges: a vehicle falls when half its wheel positions are off, with a D6 ha
 });
 
 test("long ramps: the chart's speed change at the start of every fifth phase after the first five",()=>{
-  assert.deepEqual([1,5,6,10,11,16].map(phase=>rampSpeedChange({angle:30,phase})),[-0,-0,-10,-10,-20,-30]);
+  assert.deepEqual([1,5,6,10,11,16].map(phase=>rampSpeedChange({angle:30,phase})),[0,0,-10,-10,-20,-30]);
   assert.equal(rampSpeedChange({angle:15,phase:6,uphill:false}),5);
   assert.equal(rampSpeedChange({angle:75,phase:6}),-22.5);
   assert.equal(rampSpeedChange({angle:90,phase:6}),null);
