@@ -2637,17 +2637,19 @@ function engineModOptions(chosen,engine) {
   const allowed=worldPublications();
   return Object.keys(ENGINE_MODS).filter(value=>chosen.includes(value)||(engineTakesMod(engine,value)&&(!engineModSource(value)||allowed.has(engineModSource(value).publication)))).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:chosen.includes(value)}));
 }
-// A vehicle's computer gunners (Compendium 1990 p. 88): what each is joined to, the weapons it may be joined to, and
-// the target it holds in this encounter.
 function responseRows(actor) {
   const items=actor.items.contents;
-  return items.filter(responseLink).map(link=>{
+  const links=items.filter(responseLink),taken=new Set(links.map(responseTarget));
+  return links.map(link=>{
     const selected=responseTarget(link),gunners=items.filter(item=>isComputerGunner(item)&&item.system.location!=="cargo");
     return {id:link.id,name:link.name,broken:link.system.durability.value<=0,
       connected:gunners.find(gunner=>gunner.id===selected)?.name??(selected?"Missing gunner":"Disconnected"),
-      choices:gunners.map(gunner=>({id:gunner.id,name:gunner.name,selected:gunner.id===selected}))};
+      choices:gunners.filter(gunner=>gunner.id===selected||(!taken.has(gunner.id)&&joinedWeapon(items,gunner)))
+        .map(gunner=>({id:gunner.id,name:gunner.name,selected:gunner.id===selected}))};
   });
 }
+// A vehicle's computer gunners (Compendium 1990 p. 88): what each is joined to, the weapons it may be joined to, and
+// the target it holds in this encounter.
 function computerGunnerRows(actor,state) {
   const items=actor.items.contents,weapons=items.filter(gunnerWeapon);
   return items.filter(item=>isComputerGunner(item)&&item.system.location!=="cargo").map(item=>{

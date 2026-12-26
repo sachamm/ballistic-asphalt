@@ -6139,7 +6139,7 @@ async function answerIncomingFire(shooter,contacts,state,reports) {
         assertSupportedRecord(actor);
         const report=await computerGunnerFire(actor,{itemId:gunner.id,tokenUuid:defender.uuid},state,game.user,
           {target:attacker.uuid,eligible});
-        reports.push(actor.name+" return fire. "+report);
+        if(report)reports.push(actor.name+" return fire. "+report);
       } catch(error) {
         // A missing arc, empty gun or second shot cannot undo the incoming fire.
         // Preserve the committed status of an incomplete response for the GM.
@@ -6196,7 +6196,14 @@ async function fireScheduled(actor,weapon,first,plan,state,{scheduledAuto=false,
   // Losing the encounter stops the whole phase's automatic fire.
   if(!again&&!encounterHolds(state))throw new Error(`${actor.name}, ${weapon.name}: automatic fire stopped; the encounter moved on; nothing was spent`);
   if(!again)try{assertSupportedRecord(actor);again=supportedTarget(plan());}catch(error){again=fail(error);}
-  if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
+  if(again instanceof Error||!sameValue(again.key,shot.key)) {
+    const reason=again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled";
+    if(response) {
+      gmNotice(actor.name+", "+weapon.name+": return fire cancelled ("+reason+"). Nothing was spent.");
+      return [];
+    }
+    return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${reason}; nothing was spent`];
+  }
   return commitShots(actor,[{shot,rolled}],state,{scheduledAuto,response});
 }
 // Anti-theft charges use the same field, burst and expenditure paths as

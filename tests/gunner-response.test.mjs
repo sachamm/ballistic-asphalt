@@ -103,6 +103,20 @@ for(const [why,change] of [
   assert.equal(f.reply.system.ammunition.value,20);
 });
 
+test("a guided missile draws fire on launch, before it reaches the defender",async()=>{
+  const {a,b,p,source,target,reply}=await road({start:false});
+  const weapon=await preset(a,"radarMissile");
+  weapon.system.mount="front";
+  for(const car of [a,b])await command("build",car);
+  await command("programAutopilot",b,program);
+  await command("start");
+  const report=String(await command("attack",a,{person:p.id,itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,targetType:"body"}));
+  assert.match(report,/the missile is away/);
+  assert.equal(encounter().missiles.length,1);
+  assert.match(report,/Defender return fire/);
+  assert.equal(reply.system.ammunition.value,19);
+});
+
 test("a rejected attack cannot trigger an answer or consume a defender's shot",async()=>{
   const {first,reply,attack}=await road();
   first.system.ammunition.value=0;
@@ -114,7 +128,7 @@ test("split lines count each targeted counter once and ignore ground, self and a
   const source={uuid:"a",actor:{uuid:"one",type:"vehicle"}},target={uuid:"b",actor:{uuid:"two",type:"vehicle"}},other={uuid:"c",actor:{uuid:"three",type:"vehicle"}};
   const shot={source,target,type:"aimed"};
   assert.deepEqual(incomingFire([{shot:{salvoShots:[{shot},{shot:{...shot,target:other}}]}},{shot}]).map(pair=>pair.defender.uuid),["b","c"]);
-  for(const patch of [{ground:true},{target:source},{missile:{id:"flight"}},{type:"drop"}])
+  for(const patch of [{source:{actor:{type:"driver"}}},{ground:true},{target:source},{missile:{id:"flight"}},{type:"drop"}])
     assert.deepEqual(incomingFire([{shot:{...shot,...patch}}]),[]);
 });
 
@@ -138,7 +152,11 @@ test("losing the response link during the return roll saves only the original at
     if(first.system.ammunition.value===19)link.system.durability.value=0;
     return this;
   }};
-  try{assert.match(String(await attack()),/connection or its firing conditions changed/);}
+  const notices=gmNotices();
+  try{
+    assert.doesNotMatch(String(await attack()),/return fire|connection or its firing conditions changed/);
+    assert.match(JSON.stringify(notices),/connection or its firing conditions changed/);
+  }
   finally{globalThis.Roll=Dice;}
   assert.equal(first.system.ammunition.value,19);
   assert.equal(reply.system.ammunition.value,20);

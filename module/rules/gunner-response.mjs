@@ -20,7 +20,7 @@ export function responseConnection(items,link,id) {
 export function incomingFire(entries) {
   const counters=new Map();
   for(const {shot} of entries)for(const {shot:line} of shot.salvoShots??[{shot}]) {
-    if(line.type!=="aimed"||line.ground||line.missile||!line.source||line.target?.actor?.type!=="vehicle")continue;
+    if(line.type!=="aimed"||line.ground||line.missile||line.source?.actor?.type!=="vehicle"||line.target?.actor?.type!=="vehicle")continue;
     if(line.target.actor.uuid===line.source.actor?.uuid)continue;
     if(!counters.has(line.target.uuid))counters.set(line.target.uuid,{defender:line.target,attacker:line.source});
   }
