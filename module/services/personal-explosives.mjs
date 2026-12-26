@@ -14,7 +14,8 @@ import {GRENADE_BLASTS,grenadeBlastDamage} from "../rules/grenade-payloads.mjs";
 import {grenadeFirstImpact} from "../rules/grenades.mjs";
 import {cycleRiderBlastPlan} from "../rules/grenade-interactions.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
-import {bodyFacings,facingSurface} from "../rules/armor-locations.mjs";
+import {bodyFacings,facingSurface,mountLayout} from "../rules/armor-locations.mjs";
+import {firingPoint} from "../rules/line-of-fire.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
 import {phaseStamp,zoneDistance,tirePoint} from "../rules/hazards.mjs";
 import {counterCorners,targetBearing} from "../rules/geometry.mjs";
@@ -62,6 +63,23 @@ function poolDice(pool,expected) {
 }
 
 const sumFirst=(dice,count)=>dice.slice(0,count).reduce((sum,value)=>sum+value,0);
+
+function attachedSurfacePoint(token,side,tokenPose) {
+  const shape=tokenPose(token);
+  const edge=firingPoint(shape,side,mountLayout(token.actor?.system?.design?.body));
+  const dx=edge.x-shape.pose.x,dy=edge.y-shape.pose.y,len=Math.hypot(dx,dy);
+  return {
+    point:edge,
+    coverOrigin:len>1e-8?{x:edge.x+dx/len*1e-4,y:edge.y+dy/len*1e-4}:edge,
+    isEdge:len>1e-8
+  };
+}
+
+function activeDirectWeapon(vehicle,itemId) {
+  if(!itemId)return null;
+  const weapon=vehicle.items.get(itemId);
+  return weapon?.type==="weapon"&&weapon.system.location!=="cargo"&&(weapon.system.durability?.value??0)>0?weapon:null;
+}
 
 // Direct weapon-port damage (limpet mine or shaped plastique placed on a weapon port, Compendium pp. 46-47).
 export async function damageDirectWeapon(actor,hit,progress=null) {
@@ -154,7 +172,7 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
       targetLabel=`${vehicleToken.actor.name}'s ${side} armor`;
     }
     targetVehicleUuid=vehicleToken.actor.uuid;
-    targetPoint={x:shape.pose.x,y:shape.pose.y};
+    targetPoint=attachedSurfacePoint(vehicleToken,side,deps.tokenPose).point;
   } else {
     targetPoint={x:finite(payload.x??origin.x,"Explosive X",{min:0}),y:finite(payload.y??origin.y,"Explosive Y",{min:0})};
     if(scene.width&&targetPoint.x*pose.scale>scene.width||scene.height&&targetPoint.y*pose.scale>scene.height)throw new Error("Choose a placement point within the scene.");
@@ -201,7 +219,7 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
   return `${actor.name}: emplaced ${item.name} on ${targetLabel}; ${triggerText}.`;
 }
 
-async function detonateLimpet(charge,scene,state,deps,point,attachedToken) {
+async function detonateLimpet(charge,scene,state,deps,point,coverOrigin,attachedToken,isEdge) {
   const levels=blastLevels(charge.level),segments=obstacles(scene,deps.tokenPose,null,levels),aboard=aboardUuids(scene,state);
   const blastRoll=await deps.roll("1d6"),directRoll=attachedToken?.actor?await deps.roll("1d6"):null;
   const hits=[],reports=[],struck=new Set(),profile=GRENADE_BLASTS.fragmentation;
@@ -209,9 +227,10 @@ async function detonateLimpet(charge,scene,state,deps,point,attachedToken) {
   if(attachedToken?.actor) {
     const vehicle=attachedToken.actor,amount=directRoll.total+1;
     struck.add(vehicle.uuid);
-    if(charge.targetItemId&&vehicle.items.get(charge.targetItemId)?.type==="weapon") {
-      hits.push({actorUuid:vehicle.uuid,directItemId:charge.targetItemId,side:charge.side,amount,dice:directRoll.dice,burst:true,controlAmount:amount,travelHeading:travelHeadingOf(attachedToken,vehicle.system.speed),cause:"limpet mine on weapon port"});
-      reports.push(`${vehicle.name}, ${vehicle.items.get(charge.targetItemId).name} (direct): ${amount} queued`);
+    const targetWeapon=activeDirectWeapon(vehicle,charge.targetItemId);
+    if(targetWeapon) {
+      hits.push({actorUuid:vehicle.uuid,directItemId:targetWeapon.id,side:charge.side,amount,dice:directRoll.dice,burst:true,controlAmount:amount,travelHeading:travelHeadingOf(attachedToken,vehicle.system.speed),cause:"limpet mine on weapon port"});
+      reports.push(`${vehicle.name}, ${targetWeapon.name} (direct): ${amount} queued`);
     } else {
       hits.push({actorUuid:vehicle.uuid,side:charge.side,amount,dice:directRoll.dice,burst:true,controlAmount:amount,travelHeading:travelHeadingOf(attachedToken,vehicle.system.speed),cause:"limpet mine"});
       reports.push(`${vehicle.name}, ${charge.side} armor: ${amount} queued`);
@@ -222,11 +241,11 @@ async function detonateLimpet(charge,scene,state,deps,point,attachedToken) {
     const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token)))continue;
     const person=actor.type==="driver";
     if(person&&(actor.system.onFoot===false||struck.has(actor.uuid)||aboard.has(actor.uuid)))continue;
-    const shape=deps.tokenPose(token),radius=person?profile.personRadius:profile.vehicleRadius,others=segments.filter(s=>s.id!==token.uuid&&(!attachedToken||s.id!==attachedToken.uuid));
+    const shape=deps.tokenPose(token),radius=person?profile.personRadius:profile.vehicleRadius,others=segments.filter(s=>s.id!==token.uuid&&(isEdge||!attachedToken||s.id!==attachedToken.uuid));
     if(!person) {
       const riders=cycleRiders(actor,token,state).filter(r=>!struck.has(r.uuid));
       if(riders.length) {
-        const plan=cycleRiderBlastPlan({payload:"fragmentation",family:"cycle",distance:reachTo(token,zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width}),{ground:charge.elevation??0}),covered:Boolean(grenadeFirstImpact(point,shape.pose,others)),riders:riders.map(r=>r.uuid),roll:blastRoll.total});
+        const plan=cycleRiderBlastPlan({payload:"fragmentation",family:"cycle",distance:reachTo(token,zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width}),{ground:charge.elevation??0}),covered:Boolean(grenadeFirstImpact(coverOrigin,shape.pose,others)),riders:riders.map(r=>r.uuid),roll:blastRoll.total});
         for(const hit of plan.hits) {
           const rider=riders.find(r=>r.uuid===hit.rider);struck.add(rider.uuid);
           hits.push({actorUuid:rider.uuid,amount:hit.damage,dice:blastRoll.dice,personalBurst:true,rider:actor.uuid,cause:"limpet mine blast"});
@@ -237,7 +256,7 @@ async function detonateLimpet(charge,scene,state,deps,point,attachedToken) {
     }
     if(reachTo(token,zoneDistance(point,{pose:shape.pose,length:person?0.25:shape.length,width:person?0.25:shape.width}),{ground:charge.elevation??0})>radius+1e-8)continue;
     if(person&&["safe","peeking"].includes(actor.system.pedestrian?.cover))continue;
-    if(grenadeFirstImpact(point,shape.pose,others)||person&&lowWallShields(scene,levels,point,shape.pose,actor.system,{where:{scene,levels}}))continue;
+    if(grenadeFirstImpact(coverOrigin,shape.pose,others)||person&&lowWallShields(scene,levels,coverOrigin,shape.pose,actor.system,{where:{scene,levels}}))continue;
     const amount=grenadeBlastDamage("fragmentation",blastRoll.total,person?"person":"vehicle");
     struck.add(actor.uuid);
     if(person) {
@@ -259,7 +278,7 @@ async function detonateLimpet(charge,scene,state,deps,point,attachedToken) {
   }
 
   const collapses=[];
-  const obstacleReports=await blastFixedObstacles({id:charge.id,position:point,coverOrigin:point,level:charge.level,type:"fragmentation"},scene,blastRoll.total,{collapses,collapseDeps:deps,dice:blastRoll.dice,segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.explosives??[]).map(e=>e.id))});
+  const obstacleReports=await blastFixedObstacles({id:charge.id,position:point,coverOrigin,level:charge.level,type:"fragmentation"},scene,blastRoll.total,{collapses,collapseDeps:deps,dice:blastRoll.dice,segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.explosives??[]).map(e=>e.id))});
   reports.push(...obstacleReports);
   for(const {target,collapse} of collapses) {
     const fallen=collapseHits(scene,collapse,{tokenPose:deps.tokenPose,aboard,riders:(actor,token)=>cycleRiders(actor,token,state)});
@@ -271,7 +290,7 @@ async function detonateLimpet(charge,scene,state,deps,point,attachedToken) {
   return {hits,report:`${charge.name}: burst 1d6 [${blastRoll.dice.join(", ")}] = ${blastRoll.total}${directText}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
 }
 
-async function detonatePlastique(charge,scene,state,deps,point,attachedToken) {
+async function detonatePlastique(charge,scene,state,deps,point,coverOrigin,attachedToken,isEdge) {
   const levels=blastLevels(charge.level),segments=obstacles(scene,deps.tokenPose,null,levels),aboard=aboardUuids(scene,state);
   const bp=charge.bp,shaped=Boolean(charge.shaped),radius=plastiqueBlastRadius(bp,{shaped});
   const maxDice=blastDiceCount(bp,0,{shaped});
@@ -282,9 +301,10 @@ async function detonatePlastique(charge,scene,state,deps,point,attachedToken) {
     const vehicle=attachedToken.actor,raw=sumFirst(dice,maxDice);
     const amount=plastiqueTargetDamage(raw,{target:"vehicle",shaped,placedOnVehicle:true});
     struck.add(vehicle.uuid);
-    if(shaped&&charge.targetItemId&&vehicle.items.get(charge.targetItemId)?.type==="weapon") {
-      hits.push({actorUuid:vehicle.uuid,directItemId:charge.targetItemId,side:charge.side,amount,dice,burst:true,controlAmount:amount,travelHeading:travelHeadingOf(attachedToken,vehicle.system.speed),cause:"shaped plastique on weapon port"});
-      reports.push(`${vehicle.name}, ${vehicle.items.get(charge.targetItemId).name} (direct): ${amount} queued`);
+    const targetWeapon=shaped?activeDirectWeapon(vehicle,charge.targetItemId):null;
+    if(targetWeapon) {
+      hits.push({actorUuid:vehicle.uuid,directItemId:targetWeapon.id,side:charge.side,amount,dice,burst:true,controlAmount:amount,travelHeading:travelHeadingOf(attachedToken,vehicle.system.speed),cause:"shaped plastique on weapon port"});
+      reports.push(`${vehicle.name}, ${targetWeapon.name} (direct): ${amount} queued`);
     } else {
       hits.push({actorUuid:vehicle.uuid,side:charge.side,amount,dice,burst:true,controlAmount:amount,travelHeading:travelHeadingOf(attachedToken,vehicle.system.speed),cause});
       reports.push(`${vehicle.name}, ${charge.side} armor: ${amount} queued`);
@@ -295,13 +315,13 @@ async function detonatePlastique(charge,scene,state,deps,point,attachedToken) {
     const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token)))continue;
     const person=actor.type==="driver";
     if(person&&(actor.system.onFoot===false||struck.has(actor.uuid)||aboard.has(actor.uuid)))continue;
-    const shape=deps.tokenPose(token),others=segments.filter(s=>s.id!==token.uuid&&(!attachedToken||s.id!==attachedToken.uuid));
+    const shape=deps.tokenPose(token),others=segments.filter(s=>s.id!==token.uuid&&(isEdge||!attachedToken||s.id!==attachedToken.uuid));
     const distance=reachTo(token,zoneDistance(point,{pose:shape.pose,length:person?0.25:shape.length,width:person?0.25:shape.width}),{ground:charge.elevation??0});
     const count=blastDiceCount(bp,distance,{shaped});
     if(!count)continue;
     if(!person) {
       const riders=cycleRiders(actor,token,state).filter(r=>!struck.has(r.uuid));
-      if(riders.length&&!grenadeFirstImpact(point,shape.pose,others)) {
+      if(riders.length&&!grenadeFirstImpact(coverOrigin,shape.pose,others)) {
         const riderDamage=plastiqueTargetDamage(sumFirst(dice,count),{target:"person",shaped});
         for(const rider of riders) {
           struck.add(rider.uuid);
@@ -312,7 +332,7 @@ async function detonatePlastique(charge,scene,state,deps,point,attachedToken) {
       if(struck.has(actor.uuid))continue;
     }
     if(person&&["safe","peeking"].includes(actor.system.pedestrian?.cover))continue;
-    if(grenadeFirstImpact(point,shape.pose,others)||person&&lowWallShields(scene,levels,point,shape.pose,actor.system,{where:{scene,levels}}))continue;
+    if(grenadeFirstImpact(coverOrigin,shape.pose,others)||person&&lowWallShields(scene,levels,coverOrigin,shape.pose,actor.system,{where:{scene,levels}}))continue;
     const bandDice=dice.slice(0,count),raw=sumFirst(dice,count);
     struck.add(actor.uuid);
     if(person) {
@@ -342,18 +362,19 @@ async function detonatePlastique(charge,scene,state,deps,point,attachedToken) {
 }
 
 async function detonateCharge(charge,scene,state,deps) {
-  let point=charge.position,attachedToken=null;
+  let point=charge.position,coverOrigin=point,attachedToken=null,isEdge=false;
   if(charge.targetVehicleUuid) {
     attachedToken=scene.tokens.contents.find(t=>t.actor?.uuid===charge.targetVehicleUuid)??null;
     if(attachedToken) {
-      point=deps.tokenPose(attachedToken).pose;
+      const anchor=attachedSurfacePoint(attachedToken,charge.side,deps.tokenPose);
+      point=anchor.point;coverOrigin=anchor.coverOrigin;isEdge=anchor.isEdge;
       charge.position={x:point.x,y:point.y};
       Object.assign(charge,levelRecord(attachedToken));
     }
   }
   const planned=charge.kind===LIMPET_MINE_KIND
-    ?await detonateLimpet(charge,scene,state,deps,point,attachedToken)
-    :await detonatePlastique(charge,scene,state,deps,point,attachedToken);
+    ?await detonateLimpet(charge,scene,state,deps,point,coverOrigin,attachedToken,isEdge)
+    :await detonatePlastique(charge,scene,state,deps,point,coverOrigin,attachedToken,isEdge);
   const queued=state.pending.length;
   state.pending.push(...planned.hits);
   noteQueued({person:charge.actor,skill:"handgunner",hand:true},state.pending.slice(queued));
@@ -374,7 +395,7 @@ export async function triggerPlunger(actor,payload,state,user,deps) {
   let point=charge.position;
   if(charge.targetVehicleUuid) {
     const vehicleToken=scene.tokens.contents.find(t=>t.actor?.uuid===charge.targetVehicleUuid);
-    if(vehicleToken)point=deps.tokenPose(vehicleToken).pose;
+    if(vehicleToken)point=attachedSurfacePoint(vehicleToken,charge.side,deps.tokenPose).point;
   }
   const distance=Math.hypot(point.x-pose.x,point.y-pose.y);
   if(distance>charge.wireLength+1e-8)throw new Error(`The contact wire does not reach the explosive (${distance.toFixed(2)}" away, ${charge.wireLength}" wire laid).`);

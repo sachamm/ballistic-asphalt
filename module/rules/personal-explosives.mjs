@@ -53,7 +53,7 @@ export function blastDiceCount(bp,distance,{shaped=false}={}) {
   const range=finite(distance,"Blast distance",{min:0});
   const radius=plastiqueBlastRadius(points,{shaped});
   if(range>radius+1e-8)return 0;
-  const band=range<=0.25+1e-8?0:Math.ceil(Math.log2(range/0.25));
+  const band=range<=0.25+1e-8?0:Math.ceil(Math.log2(Math.max(1,(range-1e-8)/0.25)));
   return Math.ceil((4*points)/(2**band));
 }
 

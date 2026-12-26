@@ -137,7 +137,7 @@ test("emplaced limpet mine rides with a vehicle and deals 2-inch burst plus 1d6+
   const mine=sapper.items.at(-1);
   token(sapper,200,200,0);
   const carToken=token(car,240,200,0);
-  token(bystander,320,200,0);
+  token(bystander,250,120,0);
   canvas.scene=scene;
   fixedRoll(4);
   await command("start");
@@ -367,4 +367,39 @@ test("ground-emplaced limpet mine deals standard 1d6 burst to fixed obstacles, n
   await command("emplaceExplosive",sapper,{itemId:mine.id,delay:1});
   for(let i=0;i<5;i++)await command("next");
   assert.equal(block.source.flags["ballistic-asphalt"].terrain.dp,7,"fixed obstacle takes standard 1d6=3 structural damage, not direct 1d6+1=4");
+});
+
+test("vehicle-attached explosive detonates from the chosen facing edge and the vehicle body shields the opposite side",async()=>{
+  allow();
+  const sapper=driver("Sapper"),pilot=driver("Pilot"),rearPed=driver("Rear"),frontPed=driver("Front");
+  const car=vehicle("Sedan",pilot);
+  car.system.armor.rear={value:50,max:50,metal:0,metalMax:0};
+  game.actors.push(sapper,pilot,rearPed,frontPed,car);
+  await command("setupPersonal",sapper,{preset:"plastique"});
+  const brick=sapper.items.at(-1);
+  await command("setupPersonal",sapper,{preset:"detonator"});
+
+  // Car at (200, 200) rotation 0 (facing north/up: front edge y=200, rear edge y=300, center x=225, y=250).
+  token(car,200,200,0);
+  // Sapper & Rear pedestrian right behind the rear edge (y ~ 310 -> center at y=360? Wait: token height=100, so top y=260 -> center y=310 -> 0.1" behind rear edge y=300!)
+  token(sapper,200,270,0);
+  token(rearPed,200,270,0);
+  // Front pedestrian right in front of the front edge (y=140 -> center y=190, shielded by car body!)
+  token(frontPed,200,140,0);
+  canvas.scene=scene;
+  fixedRoll(3); // Full brick 2 BP: band 0 (<= 0.25") = 8d6 @ 3 = 24
+  await command("start");
+  await command("pedestrianPace",rearPed,{pace:"stationary"});
+  await command("pedestrianPace",frontPed,{pace:"stationary"});
+  await command("finishPedestrianMove",sapper);
+  await command("finishPedestrianMove",rearPed);
+  await command("finishPedestrianMove",frontPed);
+
+  await command("emplaceExplosive",sapper,{itemId:brick.id,targetVehicleUuid:car.uuid,side:"rear",trigger:"timer",delay:1});
+  for(let i=0;i<5;i++)await command("next");
+
+  // Rear pedestrian (within 0.25" of rear facing) takes full band-0 24 damage (3 - 24 = -21);
+  // Front pedestrian on opposite side of vehicle is shielded by the vehicle body and stays at 3 HP!
+  assert.equal(rearPed.system.health.value,-21,"pedestrian behind rear facing takes full band-0 damage");
+  assert.equal(frontPed.system.health.value,3,"pedestrian on opposite side of vehicle is shielded by vehicle body");
 });
