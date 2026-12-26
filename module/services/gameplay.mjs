@@ -74,7 +74,7 @@ import {isMixedLink} from "../rules/link-validation.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
-import {changeArmorType,changeTireType,installArmor,purchaseAccessory,purchaseArmor,purchaseEnginePart,purchaseMagazine,purchasePlant,purchaseSidecar,purchaseSuspension,purchaseWeapon} from "./purchases.mjs";
+import {changeArmorType,changeEngineMod,changeTireType,installArmor,purchaseAccessory,purchaseArmor,purchaseEnginePart,purchaseMagazine,purchasePlant,purchaseSidecar,purchaseSuspension,purchaseWeapon} from "./purchases.mjs";
 import {clearStuckTransfer,sellInventory} from "./inventory-service.mjs";
 import {settleDrowning,settleDrowningOutside,clearDrowned,dryOutPlants} from "./drowning.mjs";
 import {plantDrowned} from "../rules/drowning.mjs";
@@ -430,7 +430,7 @@ export function obstacleChoices(token,{gm=false}={}) {
 // (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
 // a time on one queue; a GM requester runs the same handler locally through the same queue.
 export const GM_QUERY=`${ID}.command`;
-const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","sellInventory","changeTireType","purchaseSidecar","purchaseSuspension"]);
+const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","sellInventory","changeTireType","changeEngineMod","purchaseSidecar","purchaseSuspension"]);
 export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
 let gmQueue=null;
 export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
@@ -2914,6 +2914,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="service")return performService(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="changeArmorType")return changeArmorType(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
+  if(action==="changeEngineMod")return changeEngineMod(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="changeTireType")return changeTireType(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseSidecar")return purchaseSidecar(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseSuspension")return purchaseSuspension(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));

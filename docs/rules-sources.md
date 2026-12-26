@@ -8759,8 +8759,8 @@ is needed.
   direction works once the tanks and batteries are out.
 - A vehicle built with tanks before this change recorded them under one
   shared key, so a replacement tank for it pays the retrofit charge.
-- The modifications of an installed engine still cannot be changed one at a
-  time; the page's job difficulties for fitting a carburetor are not used.
+- The modifications of an installed engine are changed one at a time: see
+  "Changing one engine modification" below.
 - No live Foundry check was possible; the sheet controls are listed on #186.
 
 Rules: `purchasedPlantPart`, `partPurchaseQuote` and `accessoryDesignKey`
@@ -9359,6 +9359,36 @@ the jobs are those of any bought part (Classic pp. 41 and 52).
 
 Saved worlds are unchanged: no field is added. Tests: `tests/engine-purchase.test.mjs`,
 `tests/refit-followups.test.mjs`. No live Foundry check was possible; the sheet controls are listed on #186.
+
+## Changing one engine modification, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 52–53. The prices and the two carburetor jobs were read from the page.
+
+One modification of the installed combustion engine is fitted or taken off as a paid job
+(`module/rules/engine-mod-change.mjs`; `changeEngineMod` in `module/services/purchases.mjs`). The dice are rolled
+first, the vehicle is read again, and the design, the engine, the log and the payment are one update. The sheet
+lists each change the engine can take with its price and job.
+
+- Fitting either carburetor is a Medium job. Going from the single carburetor to the multi-barrel one is an Easy
+  job (p. 52). Fitting one carburetor takes the other out.
+- The page's limits hold: one carburetor system, one turbocharger system, a supercharger only on 150 cubic inches
+  or more.
+- A modification from another book is fitted only while that book is allowed.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+132. *The price is what the changed engine costs over the engine as it is now.* The page prices each modification
+     against the engine, at design time only.
+133. *A change that makes the engine cheaper pays nothing back.* That covers fitting a carburetor and taking off
+     any other part. The part taken off is not kept.
+134. *Taking a carburetor off costs the saving it gave*, since the engine returns to its dearer fuel injection.
+135. *Any change but a carburetor's is a Hard job*, as fitting the engine is. The page gives jobs for the
+     carburetors only.
+136. *The retrofit charge of a tenth applies unless the change returns the engine to the way the vehicle was
+     built*, following reading 51.
+137. *A failed job charges nothing and changes nothing*; the time is still spent.
+
+Saved worlds are unchanged: no field is added. Tests: `tests/engine-mod-change.test.mjs`,
+`tests/refit-followups.test.mjs`. No live Foundry check was possible; the sheet control is listed on #186.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
