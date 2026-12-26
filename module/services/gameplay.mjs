@@ -1234,18 +1234,20 @@ function vehiclesUnder(actor,token,state,mover={elevation:counterElevation(token
 // record; a landing that is not wheels down leaves the road and terrain under it to the GM, as a roll does.
 async function fallLanding(actor,token,fall,state,speed) {
   const at=tokenPose(token).pose,path=[at,{...at}],body={dropFeet:fall.heightInches*15,feetAt:()=>0},outcome={},plain=!fall.drop||dropLanding(fall,fall.drop).plain;
-  const reports=vehiclesUnder(actor,token,state,fallBody(token,body,1)),meets=personMeets(token,body);
-  // A wall or obstacle under the counter as it comes straight down: no move swept it, so it is checked here, at each
-  // foot of the drop, and left to the GM like any other. One at the counter's own saved elevation is met as ground
+  // What is under the counter as it comes straight down was swept by no move, so it is checked here at each foot of
+  // the drop and at the ground itself: vehicles, people, and walls or obstacles.
+  const descent=[...Array.from({length:Math.ceil(body.dropFeet)},(_,index)=>body.dropFeet-index),0],above=feet=>({...fallBody(token,body,1),feet});
+  const reports=[...new Set(descent.flatMap(feet=>vehiclesUnder(actor,token,state,above(feet))))],meets=person=>descent.some(feet=>heightsMeet(above(feet),{elevation:counterElevation(person)},PERSON_HEIGHT_FT));
+  // A wall or obstacle is left to the GM like any other. One at the counter's own saved elevation is met as ground
   // contact below.
   try {
     const shape=tokenPose(token),corners=counterCorners(shape.pose,shape.length,shape.width),{solids}=solidRegions(token,shape.scale),level=new Set(terrainRegionSources(token.parent,token).map(source=>source.id));
     for(const {region,range} of solids) {
       if(level.has(region.id)||findContact(state.collisionContacts,actor.uuid,regionReference(token.parent.id,region.id))||!polygonsOverlapInterior(corners,region.points))continue;
       let known=false,unknown=false;
-      // Each foot of the drop, and the ground itself.
-      for(const feet of [...Array.from({length:Math.ceil(body.dropFeet)},(_,index)=>body.dropFeet-index),0]){const meet=heightMeetsRange({elevation:counterElevation(token),height:vehicleHeightFeet(actor),dropFeet:body.dropFeet,feet},range);if(meet===true)known=true;else if(meet===null)unknown=true;}
-      if(known)reports.push(`${actor.name}, ${region.name||region.id}: the vehicle came down onto it. The GM resolves it with the collision tools`);
+      for(const feet of descent){const meet=heightMeetsRange(above(feet),range);if(meet===true)known=true;else if(meet===null)unknown=true;}
+      // The collision controls offer Regions at the counter's saved elevation, and this one is not.
+      if(known)reports.push(`${actor.name}, ${region.name||region.id}: the vehicle came down onto it. It is not at the counter's saved elevation, so the collision controls do not offer it: the GM applies the collision, or sets the counter's elevation within the Region's range and uses the controls`);
       else if(unknown)reports.push(`${actor.name}, ${region.name||region.id}: the vehicle came down over it, and it has no height saved; the GM decides whether it is hit`);
     }
   } catch(error){reports.push(`${actor.name}: what it came down onto was not checked (${rejectionText(error)}); the GM checks it`);}

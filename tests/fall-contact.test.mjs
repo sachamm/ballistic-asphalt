@@ -316,7 +316,7 @@ test("coming straight down onto a wall is reported at the landing, since no move
   const moves=await fall(car,3);for(const move of moves)assert.doesNotMatch(move.text,/Under wall/);
   await next(car);await next(car);await next(car);assert.equal(counter.y,500);
   const landed=await command("fallImpact",car);
-  assert.match(landed,/Faller, Under wall: the vehicle came down onto it\. The GM resolves it with the collision tools/);
+  assert.match(landed,/Faller, Under wall: the vehicle came down onto it\. It is not at the counter's saved elevation, so the collision controls do not offer it/);
   assert.doesNotMatch(landed,/Deep wall/);
 });
 
@@ -341,4 +341,14 @@ test("a special maneuver stage carried out in a jump flight passes over people o
   const stage=await press(car,"continueSpecial");
   assert.equal(stage.status,"complete",stage.text);assert.doesNotMatch(stage.text,/hits Under/);assert.match(stage.text,/the jump crosses Under\. No height is known for it here/);
   assert.equal(person.hurt(),0);
+});
+
+test("coming straight down past someone on a ledge hits them, though they are above the ground it lands on",async()=>{
+  // Saved 30 ft up, falling 15 ft; the person stands at 20 ft, 5 ft above the landing ground.
+  // It moves over them once, still high above, and the GM waives the rest of its movement before it lands.
+  const {car,counter}=await rig({speed:30});counter.elevation=30;const ledge=walker(7.5,"Ledge");ledge.counter.elevation=20;
+  const [over]=await fall(car,1);assert.doesNotMatch(over.text,/hits/);assert.equal(counter.y,700);
+  while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
+  assert.equal(ledge.hurt(),0);
+  assert.match(await command("fallImpact",car),/Faller hits Ledge/);assert.ok(ledge.hurt()>0);
 });
