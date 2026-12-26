@@ -8,6 +8,7 @@ import {zoneEffect,fieldLoad} from "../module/rules/hazards.mjs";
 import {BEACON_SOURCE,BEACON_REACH,BEACON_DIVERT_ROLL,BEACON_DISPERSAL,isBeaconField,beaconDiverts,beaconApproach,beaconsPassed,beaconTally,beaconLaidOff,beaconSwitchedOff,beaconLive} from "../module/rules/beacon-mines.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {encounter} from "../module/services/gameplay.mjs";
+import {remoteMineFields} from "../module/sheets/remote-mine-fields.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command,phases,roadDrawing} from "./support/gameplay-fixture.mjs";
 
 const BOOK="compendium-2e-1990",ID="ballistic-asphalt";
@@ -182,12 +183,13 @@ test("in play a switched-off beacon field draws nothing",async()=>{
 
 test("in play the remote layer lays beacon mines switched off, and its vehicle switches them on by radio as a firing action",async()=>{
   allow();
-  const p=driver("Layer driver"),g=driver("Gunner"),a=vehicle("Layer",p);a.system.crew.gunner=g.id;game.actors.push(p,g,a);const t=token(a,0,400,0);canvas.scene=scene;
+  const p=driver("Layer driver"),a=vehicle("Layer",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
   await command("build",a);const layer=await added(a,"remoteMineBeaconMines");
   await command("start");await command("attack",a,{tokenUuid:t.uuid,itemId:layer.id,person:p.id});
   const drawing=beacons()[0],field=()=>drawing.getFlag(ID,"hazard");
   assert.equal(field().beaconOff,true);assert.equal(beaconLive(field()),false);
-  // The layer's firing action is spent this turn; someone else at the controls can switch them on at once.
+  assert.deepEqual(remoteMineFields(a,encounter()).map(entry=>[entry.id,/^Beacon mines, switched off, laid turn 1, /.test(entry.label)]),[[drawing.id,true]]);
+  // Laying them was this turn's firing action; switching them on waits for the next turn.
   await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/already used this turn's firing action/);
   assert.equal(field().beaconOff,true);
   await phases(5);
@@ -195,6 +197,7 @@ test("in play the remote layer lays beacon mines switched off, and its vehicle s
   assert.match(report,/switched on the beacon mine field by radio/);
   assert.equal(field().beaconOff,false);assert.equal(beaconLive(field()),true);assert.equal(beacons().length,1,"the counter stays");
   assert.equal(encounter().pending?.length??0,0,"nothing is damaged");
+  assert.deepEqual(remoteMineFields(a,encounter()),[],"a working beacon field has nothing left to do");
   await phases(5);
   await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/already working/);
 });

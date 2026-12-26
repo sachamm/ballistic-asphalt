@@ -4042,7 +4042,7 @@ async function strike(shot,count,state,{beam=false}={}) {
     const drawn=(await roll("1d6")).total;if(!beaconDiverts(drawn))continue;
     const result=await roll(damageFormula(data));attack.hit=false;attack.diverted=true;beaconHits.push({...beacon,die:drawn,amount:Math.max(0,result.total),dice:result.dice});
     // A rocket with a burst bursts at the field it hit, on the people on foot the burst reaches there.
-    if(radius){const burst=await burstHits(source.parent,{x:beacon.x,y:beacon.y},radius,state);hits.push(...burst.hits);burstReports.push(...burst.reports.map(text=>`at the beacon mines, ${text}`));}
+    if(radius){const burst=await burstHits(source.parent,{x:beacon.x,y:beacon.y},radius,state,{levels:beacon.levels});hits.push(...burst.hits);burstReports.push(...burst.reports.map(text=>`at the beacon mines, ${text}`));}
     break;
   }
   // A targeting beam does no damage: its hit only lights the target.
@@ -4148,7 +4148,7 @@ export function keyData(value) {
 // (Compendium 1990 p. 80). Read from the scene as it is; a shot's plan keeps the list in its key.
 function beaconsOnPath(scene,from,to,state,level) {
   const scale=scene.grid.size*15/scene.grid.distance;
-  return beaconsPassed(from,to,roadZones(scene,scale,state).filter(zone=>beaconLive(zone.data)&&!mineGoneOff(scene,zone.drawing,state)&&fieldReachesLevel(zone.levels,level))).map(zone=>({id:zone.drawing.id,scene:scene.id,key:mineFieldKey(scene,zone.drawing),x:zone.pose.x,y:zone.pose.y}));
+  return beaconsPassed(from,to,roadZones(scene,scale,state).filter(zone=>beaconLive(zone.data)&&!mineGoneOff(scene,zone.drawing,state)&&fieldReachesLevel(zone.levels,level))).map(zone=>({id:zone.drawing.id,scene:scene.id,key:mineFieldKey(scene,zone.drawing),x:zone.pose.x,y:zone.pose.y,levels:zone.levels}));
 }
 // What the rockets drawn off did. Whether a field is dispersed is said once its damage is recorded (followUps).
 function beaconText(hits) {
@@ -4580,10 +4580,10 @@ async function missileFlight(state,afterSave=[]) {
     const label=`${actor?.name??"A vehicle"}'s ${missile.name}`,at=point=>`(${Number(point.x.toFixed(2))}, ${Number(point.y.toFixed(2))})`;
     const drop=()=>{state.missiles=(state.missiles??[]).filter(entry=>entry.id!==missile.id);};
     // The burst on the ground: the exposed pedestrians it reaches, queued with the phase's other hits.
-    const burstAt=async point=>{
+    const burstAt=async(point,levels=null)=>{
       const ground=source?.parent??target?.parent??encounterScene(state);
       if(!missile.radius||!ground)return "";
-      try{const burst=await burstHits(ground,point,missile.radius,state);state.pending.push(...burst.hits);return burst.reports.length?`. ${burst.reports.join("; ")}`:"";}
+      try{const burst=await burstHits(ground,point,missile.radius,state,levels?{levels}:{});state.pending.push(...burst.hits);return burst.reports.length?`. ${burst.reports.join("; ")}`:"";}
       catch(error){gmNotice(`${label}: its burst on the ground could not be worked out (${rejectionText(error)}).`);return ". Its burst could not be worked out; the GM decides who it reaches";}
     };
     const lost=async why=>{drop();reports.push(`${label} ${why}; it comes down at ${at(missile.pose)} and bursts${await burstAt(missile.pose)}`);};
@@ -4607,7 +4607,7 @@ async function missileFlight(state,afterSave=[]) {
         const result=await roll(weapon.system.damage),hit={...drawn,amount:Math.max(0,result.total)},dispersed=recordBeaconHits(state,[hit]);
         drop();
         if(dispersed.length)afterSave.push(()=>removeBeaconCounter(hit));
-        reports.push(`${label} is drawn off by beacon mines (1d6 = ${drawn.die}) and hits them: ${rollReport(weapon.system.damage,result)}${dispersed.length?"; the beacon field is dispersed":""}. It bursts there${await burstAt({x:drawn.x,y:drawn.y})}`);
+        reports.push(`${label} is drawn off by beacon mines (1d6 = ${drawn.die}) and hits them: ${rollReport(weapon.system.damage,result)}${dispersed.length?"; the beacon field is dispersed":""}. It bursts there${await burstAt({x:drawn.x,y:drawn.y},drawn.levels)}`);
         continue;
       }
     }
