@@ -16,6 +16,8 @@ import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {worldPublications} from "./publications.mjs";
+import {lowTechCampaignOn} from "./low-tech-campaign.mjs";
+import {lowTechWeaponCostMultiplier} from "../rules/low-tech-campaign.mjs";
 import {resolvePortableShop} from "./portable-shop.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {savePerson,tryPerson,addPersonItem,itemPatch} from "./person-update.mjs";
@@ -38,6 +40,7 @@ export async function fillAmmoBox(actor,payload,{designFor,recalculate}={}) {
   const plan=planBoxFill(box,weapon,{round:payload.round,count:["number","string"].includes(typeof payload.count)?Number(payload.count):NaN});
   // A round from a book this world has not allowed is not sold.
   requireAllowedPreset(PRESETS[plan.key],worldPublications());
+  const boxCost=Math.round(plan.cost*lowTechWeaponCostMultiplier(weapon,{lowTech:lowTechCampaignOn()})*100)/100;
   if(designFor) {
     const proposed=actor.items.contents.map(item=>{
       const copy=typeof item.toObject==="function"?item.toObject():{...item,system:{...item.system}};
@@ -48,11 +51,11 @@ export async function fillAmmoBox(actor,payload,{designFor,recalculate}={}) {
     if(stats.weight>stats.maxLoad)throw new Error(`These rounds would take the vehicle over its maximum load (${stats.weight} lb > ${stats.maxLoad} lb).`);
   }
   const service=serviceOf(actor);
-  service.log.push({operation:"fillAmmoBox",target:plan.label,itemId:box.id,cost:plan.cost,minutes:0,success:true});
-  const saved=await applyFundsTransaction(actor,{delta:-plan.cost,kind:"service-fillAmmoBox",label:plan.label,insufficient:`${plan.label} cost $${plan.cost} from the vehicle's service funds.`},{"system.service":service,items:[boxPatch(box,plan.fields)]});
+  service.log.push({operation:"fillAmmoBox",target:plan.label,itemId:box.id,cost:boxCost,minutes:0,success:true});
+  const saved=await applyFundsTransaction(actor,{delta:-boxCost,kind:"service-fillAmmoBox",label:plan.label,insufficient:`${plan.label} cost $${boxCost} from the vehicle's service funds.`},{"system.service":service,items:[boxPatch(box,plan.fields)]});
   if(!saved||saved.cancelled||!boxSaved(actor,box,plan.fields))throw new Error(`${actor.name}: the rounds were not confirmed in the box; check the box and the funds before trying again.`);
   if(actor.system.initialized&&recalculate)await recalculate();
-  return `${actor.name}: bought ${plan.label} into ${box.name} for $${plan.cost}; the box and its rounds now weigh ${plan.fields.weight} lb.`;
+  return `${actor.name}: bought ${plan.label} into ${box.name} for $${boxCost}; the box and its rounds now weigh ${plan.fields.weight} lb.`;
 }
 
 // Buying extra hand-weapon magazines into a box (Compendium 1990 p. 88: up to 12 GE), paid from vehicle service funds.

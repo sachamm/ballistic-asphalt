@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
+import {LOW_TECH_OCCUPANT_TO_HIT} from "../rules/low-tech-campaign.mjs";
+import {lowTechCampaignOn} from "./low-tech-campaign.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,cloudSteps,headingsApproaching} from "../rules/combat.mjs";
 import {airborneFireModifier,readAirborne} from "../rules/airborne.mjs";
 import {isHelicopterBody} from "../rules/helicopters.mjs";
@@ -179,6 +181,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const modifiers=attackModifiers({range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained,target:person?"pedestrian":part,size:sizeMod,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&!component?(long?long.modifier:inArc(second,first,side)?0:-2):0)});
       if(chuteTarget?.open)modifiers.location=2;
       if(turretAimed===SIDECAR_TURRET)modifiers.location=-3;
+      if(lowTechCampaignOn()&&["sunroof","convertible"].includes(part))modifiers.location=LOW_TECH_OCCUPANT_TO_HIT;
       if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
       if(vegetation?.brushModifier)modifiers.brush=vegetation.brushModifier;
       if(waterTire)modifiers.water=waterTire;
@@ -267,12 +270,12 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       amount=personalDamage(damage.total,{target:diverted?"vehicle":person||roofTarget||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider&&!diverted,hollowPoint:Boolean(data.hollowPoint)&&!rider&&!diverted});
       if((amount>0||(data.fireModifier??0)>0)&&!diverted){
         const hitSidecar = turretAimed===SIDECAR_TURRET||sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
-        hit={actorUuid:roofTarget??target.actor.uuid,...mountHit,weapon:true,side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(aimedFoil?{foil:aimedFoil.id}:{}),...(chuteTarget?{chute:chuteTarget.id,chuteArea:areaEffectWeapon(data)}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(portableFlamethrowerItem(weapon)?{flamethrower:true}:{}),...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
+        hit={actorUuid:roofTarget??target.actor.uuid,...mountHit,weapon:true,handWeapon:true,antiVehicle:data.vehicleEffect==="full"||data.vehicleEffect==="half",side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(aimedFoil?{foil:aimedFoil.id}:{}),...(chuteTarget?{chute:chuteTarget.id,chuteArea:areaEffectWeapon(data)}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(portableFlamethrowerItem(weapon)?{flamethrower:true}:{}),...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
       }
     }
     if(result.hit&&diverted&&(amount>0||(data.fireModifier??0)>0)){
       const divTok=diverted.token,divVeh=divTok.actor,divSide=facing(tokenPose(divTok).pose,muzzle);
-      hit={actorUuid:divVeh.uuid,weapon:true,side:divSide,...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading:travelHeadingOf(divTok,divVeh.system.speed)};
+      hit={actorUuid:divVeh.uuid,weapon:true,handWeapon:true,antiVehicle:data.vehicleEffect==="full"||data.vehicleEffect==="half",side:divSide,...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading:travelHeadingOf(divTok,divVeh.system.speed)};
     }
     if(result.hit&&antiAircraftMissileItem(weapon)&&burstHits) {
       const hitDist=!person?reachesCounter(ray,{...tokenPose(target),pose:second}):NaN;

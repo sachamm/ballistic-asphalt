@@ -36,7 +36,7 @@ function host(key) {
   car.system.design=cycle
     ?{body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle4",tire:"standard",armorType:"plastic",wheels:2,budget:0,sidecar:"heavySidecar",sidecarSide:"right",sidecarSuspension:"light",sidecarArmorType:"plastic"}
     :{body:PICKUP_HOST.includes(key)?"pickup":"van",chassis:"extraHeavy",suspension:"heavy",plant:["heavyTransmission","convertibleTop"].includes(key)?"car5":"car6",tire:"resistant",armorType:"plastic",wheels:6,budget:0};
-  for(const face of Object.keys(car.system.armor))car.system.armor[face]=plain(cycle&&!["front","rear"].includes(face)?0:5);
+  for(const face of Object.keys(car.system.armor))car.system.armor[face]=plain(cycle&&!["front","rear"].includes(face)?0:key==="ringMount"&&face==="top"?0:5);
   if(key==="sponson4") {
     Object.assign(car.system.design,{body:"bus40",chassis:"standard",plant:"truckRegular",wheels:10,tire:"standard"});
     for(const face of ["leftBack","rightBack","topBack","underbodyBack"])car.system.armor[face]=plain(5);
@@ -220,7 +220,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[195,365]);
+  assert.deepEqual([repaired,refitted],[195,367]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{
