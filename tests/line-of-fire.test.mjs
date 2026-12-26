@@ -103,3 +103,8 @@ test("a hand weapon fired from aboard starts at the side fired through",async()=
   const report=await command("personalAttack",r,{itemId:rifle.id,carrierTokenUuid:source.uuid,targetUuid:target.uuid,firingSide:"left"});
   assert.equal(modifiersOf(report).range,0);
 });
+
+test("a shot at a target beyond the weapon's range still goes off, and misses",async()=>{
+  const f=await duel();f.weapon.system.maxRange=2;
+  assert.match(await f.fire({modifier:20}),/: miss/);
+});
