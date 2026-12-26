@@ -163,7 +163,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const turnMoved=(sameTurn?data.turnMoved??0:0)+0.25;
   // The record and the counter are two documents. Each write is confirmed by reading it back, as for a vehicle's ordinary move (#98, #35): a counter
   // that does not move puts the record back, so nothing is spent and nothing below runs. The counter is compared within the Token's pixel rounding.
-  const priorRecord=foundry.utils.deepClone(data),nextRecord={...data,...(up?{climb:{...up,region:stood.id,name:stood.name}}:{}),...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),lastStep:{encounter:state.id,turn:state.turn,at:phaseStamp(state),dx:payload.dx,dy:payload.dy,...(rubble.length?{rubble:true}:{})},phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path],...(fall?{prone:true,pace:"stationary",standingUntil:null,declinedTurn:movementTurn}:{})};
+  const priorRecord=foundry.utils.deepClone(data),nextRecord={...data,...(up?{climb:{...up,region:stood.id,name:stood.name}}:{}),...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),lastStep:{encounter:state.id,turn:state.turn,at:phaseStamp(state),dx:payload.dx,dy:payload.dy,...(rubble.length?{rubble:true}:{})},phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path],...(fall?{prone:true,pace:"stationary",standingUntil:null,stoppedTurn:movementTurn}:{})};
   const inches=at=>`${Math.round(at.x*1000)/1000} in, ${Math.round(at.y*1000)/1000} in`,near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<=savedPositionTolerance(geometry.scale);
   try{await moveOnGround({name:actor.name,subject:"pedestrian",readTurn:()=>actor.system.pedestrian??{},turnState:nextRecord,saveTurn:()=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(nextRecord))}),restoreTurn:()=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(priorRecord))}),moveToken:()=>updatePose(token,preview,geometry.scale),readToken:()=>tokenPose(token).pose,original:geometry.pose,intended:preview,samePosition:near,where:inches});}
   catch(error) {
@@ -175,12 +175,22 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const terrainNotes=[...(halved?[`${HALF_SPEED_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(ditchesLeft(from,to).length?[`climbed out of ${ditchesLeft(from,to).map(ditch=>ditch.name).join(", ")}`]:[]),...(bunker.length?[`entered the pedestrian bunker ${bunker.join(", ")}: safe, but out of the event until the GM changes their cover`]:[])];
   const above=up?[`${climbText(up)}, so nothing on the ground is checked, only fire, smoke and gas that reach that high`]:[];
   // The step and the fall are recorded, so the fall's injury comes first: nothing else that fails can lose it.
-  const lowered=fall?await lowerFallen(token,edge.feet):"";let fell="";
+  const lowered=fall?await lowerFallen(token,edge.feet):"";let fell="",failed=null;
   if(fall) {
     const summary=`${actor.name}: steps over an edge, falls ${edge.feet} ft and lands prone; ${fall.text}${lowered?`; ${lowered}`:""}`;
-    fell=fall.damage?await queueFall(actor,fall.damage,summary,state,"a fall",{...collisionDeps(),movement:true}):summary;
+    try{fell=fall.damage?await queueFall(actor,fall.damage,summary,state,"a fall",{...collisionDeps(),movement:true}):summary;}
+    catch(error){failed=error;}
   }
-  const reports=[...terrainNotes,...notes,...above,...await afterMove(actor,token,path,state)];
+  // The step can't be taken again, so where they landed still counts; or the GM is told to check it. The encounter is
+  // read again, since what this step holds may not match what was saved.
+  if(failed) {
+    let landing;
+    try{const now=collisionDeps().encounter(),found=await afterMove(actor,token,path,now);now.movementStarted=true;await saveEncounter(now);landing=found.length?`Where they landed: ${found.join("; ")}.`:"";}
+    catch{landing="What is on the ground where they landed was not all applied: the GM checks fire, spikes, mines, paint, oil and gas there.";}
+    throw landing?amendError(failed,text=>`${text} ${landing}`):failed;
+  }
+  const ground=fall?await afterMove(actor,token,path,state).catch(error=>{throw amendError(error,text=>`${fell}. ${text}`);}):await afterMove(actor,token,path,state);
+  const reports=[...terrainNotes,...notes,...above,...ground];
   state.movementStarted=true;await saveEncounter(state);
   const moved=rubble.length?`through rubble (${rubble.join(", ")}); no further movement this turn`:`${spent+0.25}/${allowance} this phase`;
   if(fall)return `${fell}. No further movement this turn.${reports.length?` ${reports.join("; ")}.`:""}`;
