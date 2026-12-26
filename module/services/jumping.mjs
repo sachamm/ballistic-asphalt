@@ -76,7 +76,9 @@ export function planJumpLanding(actor,payload) {
 export async function settleFlightReach(actor) {
   const saved=readAirborne(actor.system.turnState?.airborne),next=saved?flightAtSpeed(saved,actor.system.speed):null;
   if(!saved||next===saved||saved.landing)return;
-  await writeFlight(actor,{"system.turnState.airborne.reach":next.reach,"system.turnState.airborne.reachSpeed":next.reachSpeed},record=>record?.reach===next.reach&&record?.reachSpeed===next.reachSpeed,"The jump's new length after its hit in the air was not saved; nothing was applied. Try again.");
+  // With where on its arc the hit came (reachFrom, reachArc), when the arc is known, so its height stays known.
+  const arc=next.reachFrom===undefined?{}:{reachFrom:next.reachFrom,reachArc:next.reachArc};
+  await writeFlight(actor,Object.fromEntries(Object.entries({reach:next.reach,reachSpeed:next.reachSpeed,...arc}).map(([key,value])=>[`system.turnState.airborne.${key}`,value])),record=>record?.reach===next.reach&&record?.reachSpeed===next.reachSpeed&&Object.entries(arc).every(([key,value])=>record?.[key]===value),"The jump's new length after its hit in the air was not saved; nothing was applied. Try again.");
 }
 
 const eligible=tire=>!tire.solid&&!tire.wheelLost&&!tire.missing&&tire.value>0;
@@ -178,7 +180,7 @@ async function landingOutcome(actor,plan,facts,dice,rules) {
   for(const tire of tireEntries(facts))rolled.push(eligible(tire)?{...tire,roll:(await dice("1d6")).total}:tire);
   const result=jumpLanding({distanceFeet:plan.launch.feet,slope:plan.slope,tires:rolled});
   // The landing uses the takeoff speed; the facts keep the current one.
-  const update={},lines=[],now={...facts,speed:plan.speed};
+  const update={},lines=[],now={...facts,speed:plan.speed};let met=0;
   const apply=(changes,crash=null)=>{Object.assign(update,changes);if("system.handling" in changes)now.handling=changes["system.handling"];if(crash)now.crash=crash;};
   const checks=result.tireChecks.map((check,index)=>{
     const label=facts.tires[index]?.label??`Tire ${index+1}`;
@@ -194,12 +196,15 @@ async function landingOutcome(actor,plan,facts,dice,rules) {
     if(facts.participant&&events.forcedCrash) {
       const crash=await rules.wheelLoss(now,dice);apply(crash.update,crash.saved);
       lines.push(`wheel-loss crash 2d6 ${crash.crashRoll.total}, modified ${crash.crash.total}; next movement ${(crash.saved??now.crash).kind}`);
-    } else if(facts.participant)for(const hazard of events.hazards){const control=await rules.control(now,hazard.difficulty,dice);apply(control.update,control.crash);lines.push(`${hazard.corner}: ${control.summary}`);}
+    } else if(facts.participant)for(const hazard of events.hazards){const control=await rules.control(now,hazard.difficulty,dice);met+=control.difficulty;apply(control.update,control.crash);lines.push(`${hazard.corner}: ${control.summary}`);}
   }
-  const hazard=await rules.control({...now,speed:plan.speed},result.difficulty,dice);apply(hazard.update,hazard.crash);
+  const hazard=await rules.control({...now,speed:plan.speed},result.difficulty,dice);met+=hazard.difficulty;apply(hazard.update,hazard.crash);
+  // The landing's hazards count against this phase's shots, as any other's do (Classic pp. 27-28).
+  const kept=met&&rules.hazard?rules.hazard(actor,met):null;
+  if(kept)update["system.turnState.hazard"]=new foundry.data.operators.ForcedReplacement(kept);
   lines.push(`landing hazard D${result.difficulty}: ${hazard.summary}`);
   // What each written path should read afterwards (the crash as saved, not its replacement wrapper).
-  const expected={...update,...(update["system.turnState.crash"]?{"system.turnState.crash":now.crash}:{})};
+  const expected={...update,...(update["system.turnState.crash"]?{"system.turnState.crash":now.crash}:{}),...(kept?{"system.turnState.hazard":kept}:{})};
   return {update,expected,lines};
 }
 

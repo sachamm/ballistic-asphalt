@@ -1,4 +1,4 @@
-# Classic discovery register v2, revision 4
+# Classic discovery register v2, revision 5
 
 [Register](classic-register-v2.json) for #34, slice B. Run
 `node scripts/check-classic-register.mjs` for the reconciliation and
@@ -95,6 +95,11 @@ Revision 4 records Sacha's ruling of 2026-12-26 that handling recovers at the
 beginning of a turn, and refreshes the pins. Counts, owners, links and variants
 match revision 3, which is on `main` at `c430a27`.
 
+Revision 5 follows wording changes and a licence scope note in the worksheet and
+refreshes the pins.
+Counts, owners, links and variants match revision 4, which is on `main` at
+`a734ef9`.
+
 Revision identity hashes the parsed register serialized with JSON.stringify
 in file key order. Preserve old revisions and pin a new reviewed revision for
 changes, with an explicit diff of links, variants and scope. Recheck affected
@@ -134,7 +139,7 @@ Further admission needs P0, source and referee review, signed contracts and
 separate frozen publication, section, procedure and catalogue baselines.
 No rules, runtime or installation changes are made here.
 
-## PDF target revision 4
+## PDF target revision 5
 
 Sacha selected the existing 2014 PDF with its applicable corrections and
 all documented options tracked separately. The [target](classic-pdf-target-v1.json)
@@ -143,7 +148,7 @@ discovery revision. Both local source files matched their SHA-256 pins at
 selection. The nine corrections are already present. No second application,
 future revision or physical printing equivalence is implied. Revision 2 of the target
 follows register revision 2 and drops the settled curb gate. Revisions 3
-and 4 follow the register's own with no other change.
+to 5 follow the register's own with no other change.
 
 Run `node scripts/check-classic-register.mjs --target` to check repository
 metadata and list each candidate's open applicability review. The command

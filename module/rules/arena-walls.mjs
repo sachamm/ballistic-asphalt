@@ -111,7 +111,7 @@ export const heavyWallRefusal=heavy=>heavy.length?`The line of fire is blocked b
 export function lowWallFireRefusal({low,part="body",target={},firer={}}) {
   if(!low?.length)return null;
   if(part==="tire")return `Tires can't be targeted across the low wall ${names(low)} (house rule).`;
-  if(firer.pedestrian&&firer.prone&&!firer.peeking)return `A pedestrian lying down behind the low wall ${names(low)} can't fire over it. The GM sets peeking cover to let them shoot, and they can then be hit at -2.`;
+  if(firer.pedestrian&&firer.prone&&!firer.peeking)return `A pedestrian lying down behind the low wall ${names(low)} can't fire over it. The GM sets peeking cover to let them shoot, and they can then be hit at -6.`;
   if(target.pedestrian&&target.prone&&!target.peeking)return `The target is lying down behind the low wall ${names(low)} and can't be hit from this side.`;
   return null;
 }

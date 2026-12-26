@@ -33,7 +33,9 @@ test("the rules: -4 standing and -5 prone in rubble, GM cover first, melee witho
   assert.equal(at({cover:"rubble"}),-4,"the GM's rubble cover counts too");
   assert.equal(at({prone:true},{inRubble:true}),-5);
   assert.equal(at({prone:true}),-1);
-  assert.equal(at({cover:"peeking"},{inRubble:true}),-2,"the GM's other cover choices keep their own effect");
+  assert.equal(at({cover:"peeking"},{inRubble:true}),-3,"the GM's other cover choices keep their own effect");
+  assert.equal(at({cover:"peeking",prone:true}),-3,"head up behind cover is -6 in all, lying down or not");
+  assert.equal(at({cover:"peeking"},{fire:false}),-2,"a melee strike is not a shot");
   assert.equal(pedestrianTarget({pedestrian:{cover:"safe"}},{inRubble:true}).blocked,true);
   assert.equal(at({},{inRubble:true,fire:false}),0,"melee is not being fired on");
   assert.equal(at({prone:true},{inRubble:true,fire:false}),-5);

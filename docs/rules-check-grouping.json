@@ -1,6 +1,7 @@
 {
  "schemaVersion": 1,
  "license": "GPL-3.0-only",
+ "licenseScope": "Covers the project's own wording and arrangement only, not the game's mechanics, statistics or titles. See docs/licensing.md.",
  "status": "approved",
  "approvedBy": "Sacha",
  "approvedOn": "2026-12-25",

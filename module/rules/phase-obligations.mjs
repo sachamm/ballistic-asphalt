@@ -8,27 +8,29 @@
 // about order only, not whether a particular move is legal.
 import {participantMovementLeft} from "./encounter-readiness.mjs";
 import {pedestrianSpeed} from "./pedestrians.mjs";
+import {choiceRank,choosesBefore,driverReflexes,movementHeld,movesBefore} from "./movement-order.mjs";
 
 const onFoot=actor=>actor.type==="driver";
 // The speed the movement order compares, as the services read it.
 export const orderSpeed=actor=>onFoot(actor)?pedestrianSpeed(actor.system):Math.abs(actor.system.speed);
 
-// Whether `other` must finish moving before `mover` (both {onFoot,speed}).
-// A vehicle waits for anything faster and for a pedestrian at its own speed;
-// a pedestrian waits only for something faster.
-const movesBefore=(other,mover)=>other.speed>mover.speed||(!mover.onFoot&&other.onFoot&&other.speed===mover.speed);
 
 // `participants` are the encounter's participant records in encounter order,
 // as {uuid,name,type,system}; records that no longer resolve are omitted, as
-// the services skip them. Returns null between encounters.
+// the services skip them. A vehicle's `driver` is the record of whoever has its
+// controls, for the choice at equal speeds. Returns null between encounters.
 export function phaseObligations({state,participants}) {
   if(!state?.active)return null;
   const movers=participants.filter(actor=>!actor.system.destroyed)
-    .map((actor,index)=>({uuid:actor.uuid,name:actor.name,onFoot:onFoot(actor),speed:orderSpeed(actor),remaining:participantMovementLeft(actor,state),index}))
+    .map((actor,index)=>({uuid:actor.uuid,name:actor.name,onFoot:onFoot(actor),speed:orderSpeed(actor),remaining:participantMovementLeft(actor,state),...(onFoot(actor)?{}:{reflexes:driverReflexes(actor,actor.driver,state),held:movementHeld(actor.system,state)}),index}))
     .filter(mover=>mover.remaining>0);
   // Sorted first, so each waiting list reads in movement order too.
-  movers.sort((a,b)=>b.speed-a.speed||Number(b.onFoot)-Number(a.onFoot)||a.index-b.index);
-  for(const mover of movers)mover.waitsFor=movers.filter(other=>other.uuid!==mover.uuid&&movesBefore(other,mover)).map(other=>other.name);
+  movers.sort((a,b)=>b.speed-a.speed||Number(b.onFoot)-Number(a.onFoot)||choiceRank(b)-choiceRank(a)||a.index-b.index);
+  for(const mover of movers) {
+    mover.waitsFor=movers.filter(other=>other.uuid!==mover.uuid&&movesBefore(other,mover)).map(other=>other.name);
+    // Those waiting on this driver's choice.
+    mover.choosesOver=movers.filter(other=>other.uuid!==mover.uuid&&choosesBefore(mover,other)).map(other=>other.name);
+  }
   const notes=(Array.isArray(state.reconcile)?state.reconcile:[]).filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>note.text);
   return {
     turn:state.turn,phase:state.phase,
@@ -54,7 +56,13 @@ export function ownObligationText(obligations,own) {
   const mover=obligations.movers.find(entry=>entry.uuid===own.uuid);
   if(!mover)return `${subject} has no movement left to resolve this phase.`;
   if(mover.waitsFor.length)return `${subject} still has ${inches(mover.remaining)} to move, after ${list(mover.waitsFor)}.`;
-  return `${subject} is next to move: ${inches(mover.remaining)} still to resolve this phase.`;
+  const choice=mover.choosesOver.length?` Its driver has better reflexes than ${list(mover.choosesOver)} at this speed, so it moves now or lets them go first.`:mover.held?" It has let the others at its speed go first, and may still move at any time.":"";
+  return `${subject} is next to move: ${inches(mover.remaining)} still to resolve this phase.${choice}`;
+}
+// Whether the viewed vehicle can let others at its speed go first now.
+export function mayHoldMovement(obligations,uuid) {
+  const mover=obligations?.movers.find(entry=>entry.uuid===uuid);
+  return Boolean(mover&&!mover.waitsFor.length&&mover.choosesOver.length);
 }
 
 // Encounter-wide lines, in the order a table works through a phase.

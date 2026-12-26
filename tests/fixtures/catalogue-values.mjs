@@ -154,6 +154,8 @@ export const VEHICLE_ENTRIES=[
   }},
   {publication:"compendium-2e-1990",page:80,rows:{
     heavyChaff:[600,50,2,2,7,"0",10,40,8],
+    spikePlate:[200,50,1,4,7,"2d6",1,0,0],
+    fakeSpikePlate:[50,10,1,1,7,"0",1,0,0],
     gunHighDensity:[1000,150,1,3,7,"1d6+1",20,50,5],
     rotaryHighDensity:[2000,350,2,3,6,"2d6+2",20,70,10],
     gunExplosiveRounds:[1000,150,1,3,7,"1d6",20,50,5],

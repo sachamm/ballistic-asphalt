@@ -3,14 +3,14 @@
 // follow Classic p. 16's fall table. Moves are pressed on the sheet by the vehicle's owner, as in the live game.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {fallHeightFeet,heightMeetsRange,heightsMeet,splitTravel,vaultHeightFeet,vehicleMet} from "../module/rules/fall-contact.mjs";
+import {fallHeightFeet,jumpHeightFeet,heightMeetsRange,heightsMeet,splitTravel,vaultHeightFeet,vehicleMet} from "../module/rules/fall-contact.mjs";
 import {fallImpactDue,fallStartRecord} from "../module/rules/falls.mjs";
 import {airborneRemaining,flightAtSpeed,readAirborne} from "../module/rules/airborne.mjs";
 import {airborneSummary} from "../module/sheets/airborne-status.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {fallProfile} from "../module/rules/jumping.mjs";
 import {encounter,previewMove,movementPreviewFeedback,phaseKey} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,gmNotices,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {press} from "./support/sheet-press.mjs";
 
 beforeEach(()=>{resetGameplay();scene.walls=new Collection();});
@@ -232,6 +232,15 @@ test("the move after a hit in the air saves the jump's new length and stops at i
   assert.match(last.text,/jump distance complete; the GM resolves the landing/);
   assert.match((await press(car,"move",straight(0.5))).text,/The jump distance is complete/);
 });
+test("settling a jump's new length after a hit in the air saves its arc with it",async()=>{
+  const {settleFlightReach}=await import("../module/services/jumping.mjs");
+  const {car,counter}=await rig({speed:60});await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid});
+  await press(car,"move",straight());car.system.speed=30;
+  await settleFlightReach(car);
+  // Hit 1" into a 4" jump: the 3" left become 1.5", and the arc goes on from where it was.
+  const flight=car.system.turnState.airborne;assert.deepEqual([flight.reach,flight.reachSpeed,flight.reachFrom,flight.reachArc],[2.5,30,1,1]);
+  assert.notEqual(jumpHeightFeet(readAirborne(flight),1.5),null);
+});
 
 test("a vault rises and falls along a 45 degree arc: it clears a person in mid-vault and hits one near its start",async()=>{
   [[2,0,0],[2,1,7.5],[2,2,0],[6,3,22.5],[1,0.5,3.75]].forEach(([inches,flown,feet])=>near(vaultHeightFeet(inches,flown),feet));
@@ -315,13 +324,84 @@ test("the collision controls reach a wall a falling vehicle passes on the way do
 
 test("coming straight down onto a wall is reported at the landing, since no move swept it",async()=>{
   // As above, it does not move in its last phases: the low wall under where it stops is met only on the way down.
-  // The counter is saved 30 ft up and falls 15 ft: the wall from 17 to 20 ft is not at its saved elevation.
+  // The counter is saved 30 ft up and falls 15 ft to ground at 15 ft: the wall from 17 to 20 ft is above that ground.
   const {car,counter}=await rig();counter.elevation=30;region("Under wall",5.3,0.3,{kind:"fixedObstacle",dp:20},{bottom:17,top:20});region("Deep wall",5.7,0.2,{kind:"fixedObstacle",dp:20},{bottom:0,top:10});
   const moves=await fall(car,3);for(const move of moves)assert.doesNotMatch(move.text,/Under wall/);
   await next(car);await next(car);await next(car);assert.equal(counter.y,500);
   const landed=await command("fallImpact",car);
-  assert.match(landed,/Faller, Under wall: the vehicle came down onto it\. It is not at the counter's saved elevation, so the collision controls do not offer it/);
+  assert.match(landed,/Faller, Under wall: the vehicle came down onto it\. It is not at the elevation the counter landed at, so the collision controls do not offer it/);
   assert.doesNotMatch(landed,/Deep wall/);
+});
+
+// Sacha's ruling of 2026-12-25 (#37): the landing lowers the counter's saved elevation by the fall's height.
+test("the landing lowers the counter to the ground it fell to, and what is there is read at that height",async()=>{
+  const {terrainRegionSources}=await import("../module/services/terrain-regions.mjs");
+  // Saved 30 ft up, falling 15 ft. A wall standing on the ground it lands on (15 to 22 ft) is under where it stops.
+  const {car,counter}=await rig();counter.elevation=30;region("Ground wall",5.3,0.3,{kind:"fixedObstacle",dp:20},{bottom:15,top:22});
+  await fall(car,3);await next(car);await next(car);await next(car);
+  const id=car.system.turnState.falling.id,names=()=>terrainRegionSources(scene,counter).map(source=>source.name);
+  assert.deepEqual(names(),[]);
+  const landed=await command("fallImpact",car);
+  assert.equal(counter.elevation,15);assert.deepEqual(counter.flags["ballistic-asphalt"].landedFall,{id,feet:15});assert.equal(car.system.turnState.falling,null);
+  assert.match(landed,/its counter is lowered from 30 ft to 15 ft elevation, the ground it fell to/);
+  assert.doesNotMatch(landed,/still saved at|not at the elevation the counter landed at/);
+  // The wall is now at the counter's own elevation: the collision controls offer it.
+  assert.deepEqual(names(),["Ground wall"]);
+});
+
+test("a landing does not lower the counter below the lowest floor of the scene",async()=>{
+  // No elevations saved: the counter is on the scene's floor, where the ground below the drop already is.
+  const flat=await rig();await fall(flat.car,1);while(phaseStamp(saved)<phaseStamp(flat.car.system.turnState.falling.impactAt))await next(flat.car);
+  const landed=await command("fallImpact",flat.car);
+  assert.equal(flat.counter.elevation,0);assert.equal(flat.counter.flags?.["ballistic-asphalt"]?.landedFall,undefined);assert.doesNotMatch(landed,/lowered|elevation/);
+});
+
+test("a landing that would pass the scene's lowest floor stops there and tells the GM",async()=>{
+  // Saved 10 ft up in a scene whose floor is 0, falling 15 ft.
+  const {car,counter}=await rig();counter.elevation=10;
+  await fall(car,1);while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
+  const landed=await command("fallImpact",car);
+  assert.equal(counter.elevation,0);assert.equal(counter.flags["ballistic-asphalt"].landedFall.feet,10);
+  assert.match(landed,/its counter is lowered from 10 ft to 0 ft elevation, the lowest floor of the scene; the fall ends 5 ft lower, so if the ground there is below that floor the GM sets the counter's elevation/);
+});
+
+test("a counter already below the scene's floor is lowered as far as it fell",async()=>{
+  const {car,counter}=await rig();counter.elevation=-5;
+  await fall(car,1);while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
+  assert.match(await command("fallImpact",car),/its counter is lowered from -5 ft to -20 ft elevation, the ground it fell to\./);assert.equal(counter.elevation,-20);
+});
+
+test("a fall from an upper level's floor lowers the counter and tells the GM its level is unchanged",async()=>{
+  const {car,counter}=await rig();scene.levels.set("upperLevel000000",{elevation:{bottom:30}});counter.level="upperLevel000000";counter.elevation=30;
+  await fall(car,1);while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
+  const landed=await command("fallImpact",car);
+  assert.equal(counter.elevation,15);assert.equal(counter.level,"upperLevel000000");
+  assert.match(landed,/its counter is lowered from 30 ft to 15 ft elevation, the ground it fell to\. That is below the floor of its scene level, which is not changed: the GM moves the counter to the level it landed on/);
+});
+
+test("a landing whose counter cannot be lowered is not applied, and a repeat lowers it once",async()=>{
+  const {car,counter}=await rig();counter.elevation=30;
+  await fall(car,1);while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
+  const gm=gmNotices(),move=counter.update;
+  counter.update=async data=>{if("elevation" in data)throw new Error("token lost");return move.call(counter,data);};
+  await assert.rejects(command("fallImpact",car),/counter's elevation was not lowered to the ground it fell to, so the landing was not applied and the fall stays recorded.*the GM has the reason/);
+  assert.ok(gm.some(text=>text.includes("token lost")));assert.equal(counter.elevation,30);assert.notEqual(car.system.turnState.falling,null);
+  counter.update=move;const queued=saved.pending.length;
+
+  // Now the counter lowers but the fall record's removal is lost: the counter goes back up with the fall recorded.
+  const write=car.update.bind(car);
+  car.update=async data=>"system.turnState.falling" in data?car:write(data);
+  await assert.rejects(command("fallImpact",car),/record could not be removed/);
+  assert.equal(counter.elevation,30);assert.equal(counter.flags?.["ballistic-asphalt"]?.landedFall??null,null);assert.notEqual(car.system.turnState.falling,null);
+
+  // It cannot be put back either: it stays lowered and marked, and the repeat does not lower it again.
+  let writes=0;counter.update=async data=>{if(writes++)throw new Error("token lost again");return move.call(counter,data);};
+  await assert.rejects(command("fallImpact",car),/record could not be removed.*The counter stays lowered to 15 ft elevation although the landing was not applied; resolving the impact again does not lower it twice/);
+  assert.equal(counter.elevation,15);
+  car.update=write;counter.update=move;
+  const landed=await command("fallImpact",car);
+  assert.equal(counter.elevation,15);assert.equal(car.system.turnState.falling,null);assert.equal(saved.pending.length,queued);
+  assert.doesNotMatch(landed,/is lowered from/);
 });
 
 test("the collision controls reach a raised wall a jump or a vault can rise to, and the preview names who a jump will hit",async()=>{
@@ -331,10 +411,15 @@ test("the collision controls reach a raised wall a jump or a vault can rise to, 
   assert.deepEqual(names(),[]);
   const person=walker(5.6,"Walker");
   await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"});
-  // A 3" jump from 30 degrees peaks 6.5 ft up, and the vehicle is 3 ft high.
+  // A 3" jump from 30 degrees peaks 6.5 ft up, and the vehicle is 5.6 ft high.
   assert.deepEqual(names(),["Raised"]);
   car.system.turnState.airborne=null;car.system.turnState.crash={kind:"vault",started:true,inches:2,remaining:1};
   assert.deepEqual(names(),["Raised"]);car.system.turnState.crash=null;assert.deepEqual(names(),[]);
+  // Falling on its side it is as high as its counter is wide (7.5 ft), not as its body (5.6 ft).
+  counter.elevation=30;region("Side high",4,0.2,{kind:"fixedObstacle",dp:20},{bottom:36,top:40});
+  car.system.turnState.falling=fallStartRecord({heightInches:1,speed:50,at:{turn:1,phase:1},id:"side"});
+  assert.deepEqual(names(),[]);car.system.turnState.rolledTo={side:"left side"};assert.deepEqual(names(),["Side high"]);
+  car.system.turnState.rolledTo=null;car.system.turnState.falling=null;counter.elevation=0;
   assert.equal(person.hurt(),0);
 });
 

@@ -66,7 +66,7 @@ and by content, and checks that every file the manifest, imports and templates
 name is in the ZIP. `content-rules.mjs` stops
 packaging when an image, font or sound has no matching row in
 [asset sources](../assets/SOURCES.md). These checks cannot recognize copied prose: run `check-originality.mjs`
-with [every owned book's text](release-checklist.md#copied-prose-texts) for that.
+where the [reference library](release-checklist.md#copied-prose-texts) is for that.
 Packaging fixes Git's line-ending configuration so Windows settings do not alter
 the source archive. The generated auto-merge workflow and its tests are left out of that
 archive (`.gitattributes`), because nothing here is built or run from them. Existing version tags and incomplete branch commits are refused.
