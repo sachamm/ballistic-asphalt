@@ -117,3 +117,10 @@ test("an open bed loaded past 20 spaces may shed its load: one chance in six for
   assert.equal(openBedSpills(28,1),true);assert.equal(openBedSpills(28,2),false);assert.equal(openBedSpills(20,1),false);
   assert.throws(()=>openBedSpills(28,7),RangeError);
 });
+
+test("the whole pound, not the fraction, sets the top speed",()=>{
+  // 3,000 + 2,500 + 600 + 150 + 568.1 = 6,818.1 lb, taken to 6,819. 200 x 15,000 / 21,819 = 137.49, so 135 mph;
+  // the fraction would have given 137.5.
+  const built=oversizedDesign({body:"minibus",plant:"truckSmall",crew:1,otherWeight:568.1});
+  assert.equal(built.weight,6819);assert.equal(built.topSpeed,135);
+});

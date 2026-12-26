@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Buses in the designer's sums (issue #28; Compendium 1990 pp. 29, 60-61 and 64). The designer does not offer a bus
 // yet, so these tests put the three bodies in the body table for this process only.
-import test from "node:test";
+import test,{after} from "node:test";
 import assert from "node:assert/strict";
 import {BODIES,construction} from "../module/rules/construction.mjs";
 import {BUS_BODIES,busBodyRow} from "../module/rules/oversized.mjs";
@@ -11,6 +11,7 @@ import {TARGET_SIZES,targetSizeModifier} from "../module/rules/target-size.mjs";
 
 const offered=Object.keys(BODIES);
 for(const body of Object.keys(BUS_BODIES))BODIES[body]=busBodyRow(body);
+after(()=>{for(const body of Object.keys(BUS_BODIES))delete BODIES[body];});
 const ten=points=>Object.fromEntries(LONG_FACINGS.map(place=>[place,points]));
 const bus=(extra={})=>construction({body:"bus40",plant:"truckRegular",tire:"standard",armor:ten(10),crew:1,passengers:10,...extra});
 
