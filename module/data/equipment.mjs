@@ -237,6 +237,9 @@ for(const mount of ["left","right"]) {
   PRESETS[key]={name:"Side cargo door, "+mount,type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:91}}},
     system:{kind:"cargoDoor",mount,cost:1000,weight:500,spaces:0,durability:{value:1,max:1}}};
 }
+// Two spaces on a pickup. Other installations scale with the body.
+PRESETS.convertibleTop={name:"Convertible top",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},
+  system:{kind:"convertibleTop",mount:"top",cost:1500,weight:50,spaces:2,durability:{value:1,max:1}}};
 PRESETS.sunroof={name:"Sunroof",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:92}}},
   system:{kind:"sunroof",mount:"top",cost:500,weight:25,spaces:0,durability:{value:1,max:1}}};
 PRESETS.solarPanel={name:"Solar panel",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:91}}},system:{kind:"solarPanel",cost:1000,weight:100,spaces:2,durability:{value:1,max:1}}};

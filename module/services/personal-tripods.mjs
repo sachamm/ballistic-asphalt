@@ -26,7 +26,7 @@ import {counterElevation, sceneCloudVolumes} from "./cloud-lines.mjs";
 import {climbRange, climbedFeet, climbPose, lowestPoint, requireSameHeight} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
-import {targetSunroof} from "../rules/sunroof.mjs";
+import {roofPerson,targetRoofPerson} from "../rules/convertible-top.mjs";
 import {targetRider} from "./cycles-trikes.mjs";
 import {inArc,targetBearing,movementPreview} from "../rules/geometry.mjs";
 import {counterLayout,isLongBody,longAim} from "../rules/armor-locations.mjs";
@@ -375,7 +375,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       if (projectedSpikes && !person && (payload.targetType ?? "body") !== "tire") {
         throw new Error("Projected spikes cannot target vehicle armor or turrets; target a tire or pedestrian.");
       }
-      const part = carried ? "body" : choice(payload.targetType ?? (person ? "pedestrian" : projectedSpikes ? "tire" : "body"), person ? ["body", "pedestrian"] : projectedSpikes ? ["tire"] : ["body", "tire", "turret", "rider", "sunroof"], "target part");
+      const part = carried ? "body" : choice(payload.targetType ?? (person ? "pedestrian" : projectedSpikes ? "tire" : "body"), person ? ["body", "pedestrian"] : projectedSpikes ? ["tire"] : ["body", "tire", "turret", "rider", "sunroof", "convertible"], "target part");
       const second = tokenPose(target).pose;
       const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
       const poses = new Map(), poseOf = token => {if (!poses.has(token)) poses.set(token, tokenPose(token)); return poses.get(token);};
@@ -410,10 +410,10 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       const long = !person && isLongBody(target.actor.system.design.body) ? longAim(second, first, counterLayout(target.actor.system.design.body, tokenPose(target).length, tokenPose(target).width, target.actor.system.design.bed), carried ? undefined : payload.side) : null;
       const side = person ? "front" : long ? long.side : carried ? facing(second, first) : choice(payload.side ?? facing(second, first), ["front", "rear", "left", "right"], "target facing");
       const sideBearing = {front: 0, right: 90, rear: 180, left: 270}[side];
-      if (!person && part !== "sunroof" && part !== "turret" && (long ? !long.visible : Math.abs(((targetBearing(second, first) - sideBearing + 540) % 360) - 180) > 90)) {
+      if (!person && !roofPerson(part) && part !== "turret" && (long ? !long.visible : Math.abs(((targetBearing(second, first) - sideBearing + 540) % 360) - 180) > 90)) {
         throw new Error("The requested armor facing is hidden.");
       }
-      const roofTarget = part === "sunroof" ? targetSunroof(target.actor, occupants(target.actor, state), state) : null;
+      const roofTarget = roofPerson(part) ? targetRoofPerson(part, target.actor, occupants(target.actor, state), state, payload.crewPosition) : null;
       const rider = part === "rider" ? targetRider(target.actor, side, occupants(target.actor, state), inArc(second, first, side)) : null;
       const tire = part === "tire" ? finite(payload.tire ?? 0, "Tire", {min: 0, max: target.actor.system.tires.length - 1, integer: true}) : undefined;
       const waterTire = tire === undefined ? 0 : tireWaterTargeting(target, {tokenPose},tire).modifier;
@@ -451,7 +451,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         target: person ? "pedestrian" : part,
         size: person || roofTarget ? 0 : targetSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
         visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint - cloudMeasures,
-        other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "sunroof" && part !== "turret" ? (long ? long.modifier : inArc(second, first, side) ? 0 : -2) : 0) + (projectedSpikes ? -4 : 0)
+        other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && !roofPerson(part) && part !== "turret" ? (long ? long.modifier : inArc(second, first, side) ? 0 : -2) : 0) + (projectedSpikes ? -4 : 0)
       });
       if (vegetation?.rangeModifier !== null && vegetation?.rangeModifier !== undefined) modifiers.range = vegetation.rangeModifier;
       if (vegetation?.brushModifier) modifiers.brush = vegetation.brushModifier;

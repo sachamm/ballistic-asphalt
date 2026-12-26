@@ -60,6 +60,9 @@
   after a delay. Choose a shot count or let the weapon run until empty.
   Skipped shots leave the count unchanged.
 
+- Lower a convertible top over five phases to fire hand weapons across more arcs.
+  Opponents can aim at a numbered crew member while the car keeps its roof armor.
+
 - A sunroof can replace the turret above the crew. Open it in one phase to
   let a gunner or passenger stand and fire in any direction. Opponents can
   aim at that person, and hits from above can reach the interior.

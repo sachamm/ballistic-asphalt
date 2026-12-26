@@ -680,7 +680,8 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     if(kind==="plant"&&!isGasEngine(firstPlant)&&!plan.slots.some(slot=>slot.key.startsWith('["plant"'))&&key===accessoryDesignKey({type:"component",system:{kind:"plant",plant:firstPlant}},design,keyed))originalCount=Math.max(originalCount,1);
     originalMatch=installedOf(key)<originalCount;
   }
-  const surcharge=originalMatch?0:roundCurrency(base*0.1);
+  // Compendium p. 89 gives a specific retrofit price in place of the usual percentage.
+  const surcharge=originalMatch?0:kind==="convertibleTop"?1000:roundCurrency(base*0.1);
   const procedure=resolveInstallationProcedure(item);
   const installDifficulty=procedure?.difficulty??null,batchSize=procedure?.batchSize??null,installSupported=Boolean(procedure);
   return {

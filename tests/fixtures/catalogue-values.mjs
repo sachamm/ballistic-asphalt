@@ -283,6 +283,7 @@ export const VEHICLE_ENTRIES=[
     gunnerSoftware:[2500,0,0,1]
   }},
   {publication:"compendium-2e-1990",page:89,rows:{
+    convertibleTop:[1500,50,2,1],
     mannequin:[50,25,1,1],
     movingMannequin:[150,25,1,1],
     galley:[750,150,2,1],

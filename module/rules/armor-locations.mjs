@@ -39,6 +39,8 @@ export const TRUCK_FACINGS=Object.freeze([...LONG_FACINGS,...TRUCK_EXTRA_FACINGS
 export const RECORD_FACINGS=TRUCK_FACINGS;
 // Boat deck armor locations (Compendium 1990 p. 67): additive fields stored alongside land facings on VehicleData.
 export const BOAT_DECK_FACINGS=Object.freeze(["deck","deckBack"]);
+export const BOAT_ALL_FACINGS=Object.freeze([...BOAT_BASE_FACINGS,"top","deck"]);
+export const YACHT_ALL_FACINGS=Object.freeze([...YACHT_BASE_FACINGS,"top","topBack","deck","deckBack"]);
 export const ARMOR_RECORD_FACINGS=Object.freeze([...RECORD_FACINGS,...BOAT_DECK_FACINGS]);
 export const isYachtBody=body=>body==="yacht";
 // Which of a truck's places belong to the cab and which to the bed.
@@ -53,8 +55,8 @@ export const TRUCK_CAB_SHARE=1/3;
 // The body armor places a body has: six, ten for a long bus, twelve for a truck, or the water-body set.
 export const bodyFacings=body=>{
   if(isWatercraftFrame(body))return WATERCRAFT_FACINGS;
-  if(isYachtBody(body))return Object.freeze([...YACHT_BASE_FACINGS,"top","topBack","deck","deckBack"]);
-  if(isBoatHull(body))return Object.freeze([...BOAT_BASE_FACINGS,"top","deck"]);
+  if(isYachtBody(body))return YACHT_ALL_FACINGS;
+  if(isBoatHull(body))return BOAT_ALL_FACINGS;
   return isTruckBody(body)?TRUCK_FACINGS:isLongBody(body)?LONG_FACINGS:BASE_FACINGS;
 };
 // A counter's length and width as the arc rules below take them. A truck's also carries the length of its cab and

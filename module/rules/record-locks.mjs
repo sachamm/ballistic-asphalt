@@ -5,6 +5,7 @@
 // Pure helpers only; the hooks in module/services/record-locks.mjs apply them to document saves.
 import {FUNDS_LEDGER_VERSION} from "./funds-ledger.mjs";
 import {BASE_FACINGS as FACINGS,bodyFacings} from "./armor-locations.mjs";
+import {isWaterBody} from "./boats.mjs";
 // A section's places: a long body's ten for the body, six otherwise (the system's design names the body).
 const placesOf=(system,section)=>section==="body"?bodyFacings(system?.design?.body):FACINGS;
 const SECTIONS={body:"armor",sidecar:"sidecarArmor",bedBox:"bedBoxArmor"};
@@ -108,8 +109,17 @@ export const LOCKED_ITEM_ADD="After the vehicle's first build only the GM can ad
 // own commands, run on the GM's client, change them, before the first build as after it. Players run refit through
 // those commands (Sacha, 2026-12-24); a hand edit is a GM correction.
 export const LOCKED_SERVICE="A vehicle's service funds, ledger and parts inventory change only through refit work and the GM's corrections; only the GM edits them by hand.";
+export const LAND_WHEELS_MIN="Land vehicles require at least two wheels.";
 export function vehicleUpdateRefusal(actor,changes,user,options={}) {
-  if(actor?.type!=="vehicle"||user?.isGM)return null;
+  if(actor?.type!=="vehicle")return null;
+  const changedBody=changes?.["system.design.body"]??changes?.system?.design?.body;
+  const changedWheels=changes?.["system.design.wheels"]??changes?.system?.design?.wheels;
+  if(changedBody!==undefined||changedWheels!==undefined) {
+    const nextBody=changedBody??actor.system?.design?.body;
+    const nextWheels=changedWheels??actor.system?.design?.wheels;
+    if(nextWheels!==undefined&&!isWaterBody(nextBody)&&Number(nextWheels)<2)return LAND_WHEELS_MIN;
+  }
+  if(user?.isGM)return null;
   const paths=changedSystemPaths(changes,options);
   const keptService=serviceUnchanged(actor,changes,options);
   if(!keptService&&touches(paths,["service"]))return LOCKED_SERVICE;
