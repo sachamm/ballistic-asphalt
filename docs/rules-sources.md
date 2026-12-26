@@ -1404,8 +1404,8 @@ No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
   weapon, power plant and person a share of its own.
 - L9. *The doubled figure is twice the damage the small vehicle would have taken*, after its own ramplate or a
   lightweight frame has been counted.
-- L10. *The stopped vehicle's collision hazard is one step for each 10 mph it lost*, at least D1, as for any
-  speed change in a collision.
+- L10. *The stopped vehicle's collision hazard is one step for each 10 mph it lost*, as for any speed change in a
+  collision, and never less than the ordinary collision would have given it.
 - L11. *No run-over is rolled while either vehicle is falling, jumping or vaulting, or when the big vehicle is
   standing still or the collision has no impact speed.* A parked bus that is hit drives over nothing.
 - L12. *After a run-over the counters are left where they are*; the continued contact is recorded, so driving on
@@ -1413,7 +1413,9 @@ No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
 
 **Limits.**
 - Each share is checked before anything is written: one that would pass a part outside the armor stops the whole
-  collision for the GM, as an ordinary collision's damage does.
+  collision for the GM, as an ordinary collision's damage does. The check reads the vehicle as it stands before
+  the collision; once the shares are being applied it is not made again, so a collision is never stopped half
+  applied by what an earlier share did inside.
 - Against a fixed obstacle the GM cannot name the half; the nearer one is always used (L4).
 - A vehicle run over takes its shares one after another. If one fails to save, the collision is reported as
   interrupted with its numbers, as any collision is, and is not repeated.

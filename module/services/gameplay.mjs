@@ -4972,8 +4972,9 @@ async function collide(actor,payload,state,user) {
   // whole vehicle; the big one adds a hazard to its own and drives on over the counter.
   const overDie=runOver?await roll("1d6"):null,over=overDie&&runOverRoll(overDie.total)?runOver.over:null;
   const flat=over==="A"?actor:over==="B"?target.actor:null,flatShares=flat?runOverShares(over==="A"?result.damageA:result.damageB,bodyFacings(flat.system.design.body)):[];
-  if(over==="A"){result.speedA=0;result.hazardA=Math.max(1,Math.ceil(input.speedA/10));result.hazardB+=runOver.hazard;}
-  if(over==="B"){result.speedB=0;result.hazardB=Math.max(1,Math.ceil(input.speedB/10));result.hazardA+=runOver.hazard;}
+  // Being stopped never makes its hazard less than the ordinary collision's.
+  if(over==="A"){result.speedA=0;result.hazardA=Math.max(result.hazardA,Math.ceil(input.speedA/10));result.hazardB+=runOver.hazard;}
+  if(over==="B"){result.speedB=0;result.hazardB=Math.max(result.hazardB,Math.ceil(input.speedB/10));result.hazardA+=runOver.hazard;}
   const overReport=!overDie?"":over?` Run-over die ${overDie.total}: ${flat.name} is run over. It stops and takes twice its damage, ${flatShares.reduce((sum,share)=>sum+share.amount,0)}, shared over the whole vehicle (${flatShares.map(share=>`${share.place} ${share.amount}`).join(", ")||"none"}); ${(over==="A"?target.actor:actor).name} drives on over its counter with a D${runOver.hazard} hazard added.`:` Run-over die ${overDie.total}: not run over; an ordinary collision.`;
   // Optional concussion (pp. 21-22), rolled with the damage. In a T-bone both use the rammer's speed change; the plan
   // above makes that always vehicle A.
@@ -5012,8 +5013,10 @@ async function collide(actor,payload,state,user) {
   await saveEncounter(state);
   try {
     await refreshHandlingEquipment(actor);
-    // A share is read again as it is applied: an earlier share may have reached the same parts inside.
-    const applyShares=async vehicle=>{for(const hit of shareHits)await damageVehicle(vehicle,hit,state,await prepareVehicleDamage(vehicle,hit,state,{exteriorBarrier:true}));};
+    // A share is read again as it is applied: an earlier share may have reached the same parts inside. The check
+    // for parts outside the armor was made on every share before the first write and is not made again here, so
+    // what an earlier share did can never stop the collision half applied.
+    const applyShares=async vehicle=>{for(const hit of shareHits)await damageVehicle(vehicle,hit,state);};
     if(over==="A")await applyShares(actor);
     else await damageVehicle(actor,hitA,state,preparedA);
     if(over==="B")await applyShares(target.actor);
