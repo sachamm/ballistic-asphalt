@@ -48,8 +48,9 @@ node scripts/check-github-text.mjs 2026-12-25
 
 The date is optional and limits the second one to text changed since then.
 The library's `originality-lists/` folder holds `coined-names.txt`, names that only the
-planning documents may use, and `allowed-runs.txt`, titles and notices that may match.
-Keep both short lists there and not in Git.
+planning documents may use, `allowed-runs.txt`, titles and notices that may match, and
+`search-terms.txt`, the coined item names that `module/data/also-called.mjs` may hold as
+search terms. Keep these short lists there and not in Git.
 
 The result must say 21 reference texts, one for each book:
 

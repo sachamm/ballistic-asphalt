@@ -81,6 +81,27 @@ choices of parts. The project does not ship them, keep them as test data or
 rename them. Its ready-made vehicles are original designs
 ([#533](https://github.com/sachamm/ballistic-asphalt/issues/533)).
 
+## Names shown to players
+
+This is the one naming rule for equipment, skills and other entries players see
+([#522](https://github.com/sachamm/ballistic-asphalt/issues/522)). New entries follow it.
+
+1. An ordinary word for a thing is its name: "Machine gun", "Roll cage".
+2. A term made up for the game gets a plain description as its name. The book's
+   term is kept only as an "also called" search term, in
+   `module/data/also-called.mjs`, so someone reading the book can still find the entry.
+3. When it is unclear which of the two applies, treat the term as made up.
+4. Before a search term is added, read it on the printed page. If it can't be
+   confirmed there, leave it out.
+5. Names of the books' stock vehicles are never used, not even as search terms.
+6. Book titles appear only to say where a rule comes from. The lists show the
+   short title and page after each name.
+7. Rule words, such as the names of maneuvers, stay as the rules need them.
+
+A search term is never shown as a name and never saved on an item. A new name
+changes no preset key, number or rule. Items already on a sheet keep the name
+saved with them.
+
 ## What the project relies on
 
 Sacha decided this on 2026-12-25
@@ -95,7 +116,8 @@ project may say that it is.
 
 The project relies instead on taking nothing the publisher owns:
 
-- The code, wording, names, artwork, layouts and designs are the project's own.
+- The code, wording, artwork, layouts and designs are the project's own, and names
+  follow [the naming rule](#names-shown-to-players).
 - Game mechanics and the numbers they need are implemented, not the books' text,
   tables as printed, examples as written, art, maps or fiction.
 - Publisher titles are used only to say which game and which book a rule comes

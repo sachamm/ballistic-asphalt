@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Original preset names. Bare mechanics verified against Classic pp. 55-58.
+// Names follow the item naming rule in docs/licensing.md; the books' own terms are search terms only, in
+// also-called.mjs. Bare mechanics verified against Classic pp. 55-58.
 import {smokeLineCounters,STREAMER_COUNTERS} from "../rules/smoke-rockets.mjs";
 import {presetAllowed,presetListLabel} from "../rules/publications.mjs";
-import {buyListOrder} from "../rules/buy-list.mjs";
+import {buyListOrder,buyListSearch} from "../rules/buy-list.mjs";
+import {vehicleTerms} from "./also-called.mjs";
 const reference = page => ({"ballistic-asphalt": {source: {publication: "classic-2014", page}}});
 const weapon = (page, name, toHit, damage, cost, weight, spaces, dp, shots, ammoCost, ammoWeight, extras = {}) => ({
   name, type: "weapon", img: "systems/ballistic-asphalt/assets/weapon.svg",
@@ -10,62 +12,62 @@ const weapon = (page, name, toHit, damage, cost, weight, spaces, dp, shots, ammo
   system: { kind: "projectile", toHit, damage, cost, weight, spaces, durability: {value: dp,max: dp}, ammunition: {value: shots,max: shots}, ammoCost, ammoWeight, ...extras }
 });
 export const PRESETS = {
-  rollCage: {name:"Integral roll frame",type:"component",flags:reference(58),system:{kind:"rollCage",spaces:1,durability:{value:1,max:1}}},
-  safetySeat: {name:"Restrained impact seat",type:"component",flags:reference(59),system:{kind:"safetySeat",cost:500,weight:25,spaces:0,durability:{value:1,max:1}}},
-  brakeControl: {name:"Anti-lock brake controller",type:"component",flags:reference(59),system:{kind:"brakeControl",cost:1000,weight:0,spaces:0,durability:{value:1,max:1}}},
-  activeSuspension: {name:"Adaptive suspension controller",type:"component",flags:reference(59),system:{kind:"activeSuspension",cost:4000,weight:100,spaces:0,durability:{value:1,max:1}}},
-  spoiler: {name:"Rear aerodynamic stabilizer",type:"component",flags:reference(59),system:{kind:"spoiler",mount:"rear",armorType:"plastic",weight:0,cost:0,spaces:0,durability:{value:1,max:1}}},
-  airdam: {name:"Front aerodynamic stabilizer",type:"component",flags:reference(59),system:{kind:"airdam",mount:"front",armorType:"plastic",weight:0,cost:0,spaces:0,durability:{value:1,max:1}}},
-  wheelguard: {name:"Wheel armor shroud",type:"component",flags:reference(59),system:{kind:"wheelguard",armorType:"plastic",guardArmor:{value:5,max:5},guardMetal:{value:0,max:0},guardRaised:true,weight:0,cost:0,spaces:0,durability:{value:1,max:1}}},
+  rollCage: {name:"Roll cage",type:"component",flags:reference(58),system:{kind:"rollCage",spaces:1,durability:{value:1,max:1}}},
+  safetySeat: {name:"Safety seat",type:"component",flags:reference(59),system:{kind:"safetySeat",cost:500,weight:25,spaces:0,durability:{value:1,max:1}}},
+  brakeControl: {name:"Anti-lock braking system",type:"component",flags:reference(59),system:{kind:"brakeControl",cost:1000,weight:0,spaces:0,durability:{value:1,max:1}}},
+  activeSuspension: {name:"Active suspension",type:"component",flags:reference(59),system:{kind:"activeSuspension",cost:4000,weight:100,spaces:0,durability:{value:1,max:1}}},
+  spoiler: {name:"Spoiler",type:"component",flags:reference(59),system:{kind:"spoiler",mount:"rear",armorType:"plastic",weight:0,cost:0,spaces:0,durability:{value:1,max:1}}},
+  airdam: {name:"Air dam",type:"component",flags:reference(59),system:{kind:"airdam",mount:"front",armorType:"plastic",weight:0,cost:0,spaces:0,durability:{value:1,max:1}}},
+  wheelguard: {name:"Wheel guard",type:"component",flags:reference(59),system:{kind:"wheelguard",armorType:"plastic",guardArmor:{value:5,max:5},guardMetal:{value:0,max:0},guardRaised:true,weight:0,cost:0,spaces:0,durability:{value:1,max:1}}},
   // A shroud that only looks like one (Compendium 1990 p. 86): $2 and 1 lb, priced by construction.
-  decoyWheelguard: {name:"Decoy wheel shroud",type:"component",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:86}}},system:{kind:"wheelguard",guardFake:true,armorType:"plastic",guardArmor:{value:1,max:1},guardMetal:{value:0,max:0},guardRaised:true,weight:0,cost:0,spaces:0,durability:{value:1,max:1}}},
-  guardActuator: {name:"Paired shroud actuators",type:"component",flags:reference(58),system:{kind:"guardActuator",cost:250,weight:50,spaces:1,durability:{value:1,max:1}}},
-  gun: weapon(55,"Standard kinetic gun",7,"1d6",1000,150,1,3,20,25,2.5,{areaEffect: true}),
-  rotary: weapon(55,"Twin-die rotary gun",6,"2d6",2000,350,2,3,20,35,5,{areaEffect: true}),
-  cannon: weapon(55,"Heavy automatic cannon",6,"3d6",6500,500,3,4,10,75,10,{burst: true}),
-  recoilless: weapon(55,"Recoilless launcher",7,"2d6",1500,300,2,4,10,35,5,{burst: true}),
-  antiArmor: weapon(55,"Three-die anti-armor gun",8,"3d6",2000,600,3,5,10,50,10,{burst: true,explosive: true}),
-  rocket: weapon(55,"Single heavy rocket",9,"3d6",200,100,1,2,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true}),
-  lightRocket: weapon(55,"Single light rocket",9,"1d6",75,25,0.5,1,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true}),
-  mediumRocket: weapon(55,"Single medium rocket",9,"2d6",140,50,1,2,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true}),
-  miniRocket: weapon(55,"Single compact rocket",9,"1d6-1",50,20,1/3,1,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true}),
-  rocketPod: weapon(55,"Six-rocket disposable pod",9,"1d6",450,150,2,3,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true,rocketPod: true,rockets: 6}),
-  microLauncher: weapon(55,"One-die rocket launcher",8,"1d6",750,100,1,2,10,20,2.5,{burst: true,explosive: true,repairClass: "rocket"}),
-  launcher: weapon(56,"Twin-die rocket launcher",8,"2d6",1000,200,2,2,10,35,5,{burst: true,explosive: true,repairClass: "rocket"}),
-  laser: weapon(56,"Three-die beam",6,"3d6",8000,500,2,2,0,0,0,{kind: "laser",energyCost: 2,fireModifier: 1,areaEffect: true}),
-  lightLaser: weapon(56,"One-die beam",6,"1d6",3000,200,1,2,0,0,0,{kind: "laser",energyCost: 1,areaEffect: true}),
-  mediumLaser: weapon(56,"Two-die beam",6,"2d6",5500,350,2,2,0,0,0,{kind: "laser",energyCost: 2,fireModifier: 1,areaEffect: true}),
-  heavyLaser: weapon(56,"Four-die beam",6,"4d6",12000,1000,3,2,0,0,0,{kind: "laser",energyCost: 3,fireModifier: 2,areaEffect: true}),
-  flame: weapon(56,"Flame projector",6,"1d6",500,450,2,2,10,25,5,{kind: "flame",fireModifier: 4,burnDuration: 3,maxRange: 10,explosive: true,areaEffect: true}),
-  mine: weapon(56,"Underbody mine layer",7,"2d6",500,150,2,2,10,50,5,{kind: "mine",mount: "rear"}),
-  improvedMine: weapon(56,"Reinforced underbody mine layer",7,"2d6+3",750,150,2,2,5,100,10,{kind: "improvedMine",mount: "rear"}),
-  spikes: weapon(56,"Tire spike layer",7,"1d6",100,25,1,4,10,20,5,{kind: "spikes",mount: "rear"}),
-  spikeProjector: weapon(55,"Projected tire spikes",7,"1d6",750,150,2,2,10,40,10,{kind: "projectedSpikes",areaEffect: true}),
-  grenadeLauncher: weapon(55,"Vehicle grenade launcher",7,"0",1000,200,2,2,10,0,4,{kind: "grenadeLauncher",ammunition: {value: 0,max: 10},grenadeRounds: []}),
-  oil: weapon(56,"Oil dispenser",7,"0",250,25,2,3,25,10,2,{kind: "oil",mount: "rear"}),
-  burningOil: weapon(56,"Igniting oil dispenser",7,"1d6-2",300,30,2,3,25,35,2,{kind: "burningOil",mount: "rear",explosive: true,fireModifier: 3,burnDuration: 2}),
-  smoke: weapon(56,"Smoke dispenser",7,"0",250,25,1,4,10,10,5,{kind: "smoke",mount: "rear"}),
-  paint: weapon(56,"Paint dispenser",7,"0",400,25,1,2,25,10,2,{kind: "paint",mount: "rear"}),
-  extinguisher: {name: "Fire suppressant",type: "component",flags: reference(58),system: {kind: "extinguisher",cost: 300,weight: 150,spaces: 1,capacity: 3,durability: {value: 1,max: 1}}},
-  improvedExtinguisher: {name: "Enhanced fire suppressant",type: "component",flags: reference(58),system: {kind: "extinguisher",cost: 500,weight: 200,spaces: 1,capacity: 4,durability: {value: 1,max: 1}}},
-  turret1: {name: "One-space rotating mount",type: "component",flags: reference(58),system: {kind: "turret",cost: 1000,weight: 150,spaces: 1,capacity: 1,durability: {value: 1,max: 1}}},
-  turret2: {name: "Two-space rotating mount",type: "component",flags: reference(58),system: {kind: "turret",cost: 1500,weight: 200,spaces: 2,capacity: 2,durability: {value: 1,max: 1}}},
-  turret3: {name: "Three-space rotating mount",type: "component",flags: reference(58),system: {kind: "turret",cost: 2500,weight: 300,spaces: 2,capacity: 3,durability: {value: 1,max: 1}}},
-  popup1: {name:"Concealed one-space mount",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:2000,weight:300,spaces:3,capacity:1,durability:{value:1,max:1}}},
-  popup2: {name:"Concealed two-space mount",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:2500,weight:350,spaces:4,capacity:2,durability:{value:1,max:1}}},
-  popup3: {name:"Concealed three-space mount",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:3500,weight:450,spaces:5,capacity:3,durability:{value:1,max:1}}},
-  ramplate: {name: "Reinforced ram face",type: "component",flags: reference(57),system: {kind: "ramplate",mount: "front",durability: {value: 1,max: 1}}},
-  decoyRamplate: {name: "Decoy ram face",type: "component",flags: reference(57),system: {kind: "decoyRamplate",mount: "front",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
-  bumperSpikesFront: {name: "Spiked front bumper",type: "component",flags: reference(57),system: {kind: "bumperSpikes",mount: "front",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
-  bumperSpikesRear: {name: "Spiked rear bumper",type: "component",flags: reference(57),system: {kind: "bumperSpikes",mount: "rear",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
+  decoyWheelguard: {name:"Fake wheel guard",type:"component",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:86}}},system:{kind:"wheelguard",guardFake:true,armorType:"plastic",guardArmor:{value:1,max:1},guardMetal:{value:0,max:0},guardRaised:true,weight:0,cost:0,spaces:0,durability:{value:1,max:1}}},
+  guardActuator: {name:"Retractable wheel guards",type:"component",flags:reference(58),system:{kind:"guardActuator",cost:250,weight:50,spaces:1,durability:{value:1,max:1}}},
+  gun: weapon(55,"Machine gun",7,"1d6",1000,150,1,3,20,25,2.5,{areaEffect: true}),
+  rotary: weapon(55,"Rotary machine gun",6,"2d6",2000,350,2,3,20,35,5,{areaEffect: true}),
+  cannon: weapon(55,"Autocannon",6,"3d6",6500,500,3,4,10,75,10,{burst: true}),
+  recoilless: weapon(55,"Recoilless rifle",7,"2d6",1500,300,2,4,10,35,5,{burst: true}),
+  antiArmor: weapon(55,"Anti-tank gun",8,"3d6",2000,600,3,5,10,50,10,{burst: true,explosive: true}),
+  rocket: weapon(55,"Heavy rocket",9,"3d6",200,100,1,2,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true}),
+  lightRocket: weapon(55,"Light rocket",9,"1d6",75,25,0.5,1,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true}),
+  mediumRocket: weapon(55,"Medium rocket",9,"2d6",140,50,1,2,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true}),
+  miniRocket: weapon(55,"Mini rocket",9,"1d6-1",50,20,1/3,1,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true}),
+  rocketPod: weapon(55,"Multi-fire rocket pod",9,"1d6",450,150,2,3,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true,rocketPod: true,rockets: 6}),
+  microLauncher: weapon(55,"Micro-missile launcher",8,"1d6",750,100,1,2,10,20,2.5,{burst: true,explosive: true,repairClass: "rocket"}),
+  launcher: weapon(56,"Rocket launcher",8,"2d6",1000,200,2,2,10,35,5,{burst: true,explosive: true,repairClass: "rocket"}),
+  laser: weapon(56,"Laser",6,"3d6",8000,500,2,2,0,0,0,{kind: "laser",energyCost: 2,fireModifier: 1,areaEffect: true}),
+  lightLaser: weapon(56,"Light laser",6,"1d6",3000,200,1,2,0,0,0,{kind: "laser",energyCost: 1,areaEffect: true}),
+  mediumLaser: weapon(56,"Medium laser",6,"2d6",5500,350,2,2,0,0,0,{kind: "laser",energyCost: 2,fireModifier: 1,areaEffect: true}),
+  heavyLaser: weapon(56,"Heavy laser",6,"4d6",12000,1000,3,2,0,0,0,{kind: "laser",energyCost: 3,fireModifier: 2,areaEffect: true}),
+  flame: weapon(56,"Flamethrower",6,"1d6",500,450,2,2,10,25,5,{kind: "flame",fireModifier: 4,burnDuration: 3,maxRange: 10,explosive: true,areaEffect: true}),
+  mine: weapon(56,"Mine dropper",7,"2d6",500,150,2,2,10,50,5,{kind: "mine",mount: "rear"}),
+  improvedMine: weapon(56,"Improved mine dropper",7,"2d6+3",750,150,2,2,5,100,10,{kind: "improvedMine",mount: "rear"}),
+  spikes: weapon(56,"Spike dropper",7,"1d6",100,25,1,4,10,20,5,{kind: "spikes",mount: "rear"}),
+  spikeProjector: weapon(55,"Spike gun",7,"1d6",750,150,2,2,10,40,10,{kind: "projectedSpikes",areaEffect: true}),
+  grenadeLauncher: weapon(55,"Grenade launcher",7,"0",1000,200,2,2,10,0,4,{kind: "grenadeLauncher",ammunition: {value: 0,max: 10},grenadeRounds: []}),
+  oil: weapon(56,"Oil jet",7,"0",250,25,2,3,25,10,2,{kind: "oil",mount: "rear"}),
+  burningOil: weapon(56,"Flaming oil jet",7,"1d6-2",300,30,2,3,25,35,2,{kind: "burningOil",mount: "rear",explosive: true,fireModifier: 3,burnDuration: 2}),
+  smoke: weapon(56,"Smokescreen",7,"0",250,25,1,4,10,10,5,{kind: "smoke",mount: "rear"}),
+  paint: weapon(56,"Paint spray",7,"0",400,25,1,2,25,10,2,{kind: "paint",mount: "rear"}),
+  extinguisher: {name: "Fire extinguisher",type: "component",flags: reference(58),system: {kind: "extinguisher",cost: 300,weight: 150,spaces: 1,capacity: 3,durability: {value: 1,max: 1}}},
+  improvedExtinguisher: {name: "Improved fire extinguisher",type: "component",flags: reference(58),system: {kind: "extinguisher",cost: 500,weight: 200,spaces: 1,capacity: 4,durability: {value: 1,max: 1}}},
+  turret1: {name: "One-space turret",type: "component",flags: reference(58),system: {kind: "turret",cost: 1000,weight: 150,spaces: 1,capacity: 1,durability: {value: 1,max: 1}}},
+  turret2: {name: "Two-space turret",type: "component",flags: reference(58),system: {kind: "turret",cost: 1500,weight: 200,spaces: 2,capacity: 2,durability: {value: 1,max: 1}}},
+  turret3: {name: "Three-space turret",type: "component",flags: reference(58),system: {kind: "turret",cost: 2500,weight: 300,spaces: 2,capacity: 3,durability: {value: 1,max: 1}}},
+  popup1: {name:"One-space pop-up turret",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:2000,weight:300,spaces:3,capacity:1,durability:{value:1,max:1}}},
+  popup2: {name:"Two-space pop-up turret",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:2500,weight:350,spaces:4,capacity:2,durability:{value:1,max:1}}},
+  popup3: {name:"Three-space pop-up turret",type:"component",flags:reference(58),system:{kind:"turret",popUp:true,turretRaised:false,cost:3500,weight:450,spaces:5,capacity:3,durability:{value:1,max:1}}},
+  ramplate: {name: "Ram plate",type: "component",flags: reference(57),system: {kind: "ramplate",mount: "front",durability: {value: 1,max: 1}}},
+  decoyRamplate: {name: "Fake ram plate",type: "component",flags: reference(57),system: {kind: "decoyRamplate",mount: "front",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
+  bumperSpikesFront: {name: "Bumper spikes, front",type: "component",flags: reference(57),system: {kind: "bumperSpikes",mount: "front",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
+  bumperSpikesRear: {name: "Bumper spikes, rear",type: "component",flags: reference(57),system: {kind: "bumperSpikes",mount: "rear",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
   // Car/trike blades price from the body's plastic armor rate (construction.mjs).
-  bodyBlades: {name: "Body-mounted blade set",type: "component",flags: reference(57),system: {kind: "bodyBlades",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
-  fakeBlades: {name: "Imitation blade set",type: "component",flags: reference(57),system: {kind: "fakeBlades",cost: 20,weight: 0,spaces: 0,durability: {value: 1,max: 1}}},
+  bodyBlades: {name: "Body blades",type: "component",flags: reference(57),system: {kind: "bodyBlades",weight: 0,cost: 0,spaces: 0,durability: {value: 1,max: 1}}},
+  fakeBlades: {name: "Fake body blades",type: "component",flags: reference(57),system: {kind: "fakeBlades",cost: 20,weight: 0,spaces: 0,durability: {value: 1,max: 1}}},
   // One of the four separately recorded cases of a field workshop (p. 59).
-  portableShopCase: {name: "Field workshop case",type: "component",flags: reference(59),system: {kind: "portableShopCase",cost: 1000,weight: 75,spaces: 1,durability: {value: 2,max: 2}}},
-  brushcutter: {name: "Front brush blade",type: "component",flags: reference(57),system: {kind: "brushcutter",mount: "front",cost: 100,weight: 20,spaces: 0,durability: {value: 1,max: 1}}},
-  searchlight: {name: "Vehicle spotlight",type: "component",flags: reference(59),system: {kind: "searchlight",cost: 200,weight: 50,spaces: 1,durability: {value: 1,max: 1}}},
-  armoredSearchlight: {name: "Armored vehicle spotlight",type: "component",flags: reference(59),system: {kind: "searchlight",cost: 500,weight: 75,spaces: 1,durability: {value: 5,max: 5}}}
+  portableShopCase: {name: "Portable shop case",type: "component",flags: reference(59),system: {kind: "portableShopCase",cost: 1000,weight: 75,spaces: 1,durability: {value: 2,max: 2}}},
+  brushcutter: {name: "Brushcutter",type: "component",flags: reference(57),system: {kind: "brushcutter",mount: "front",cost: 100,weight: 20,spaces: 0,durability: {value: 1,max: 1}}},
+  searchlight: {name: "Searchlight",type: "component",flags: reference(59),system: {kind: "searchlight",cost: 200,weight: 50,spaces: 1,durability: {value: 1,max: 1}}},
+  armoredSearchlight: {name: "Armored searchlight",type: "component",flags: reference(59),system: {kind: "searchlight",cost: 500,weight: 75,spaces: 1,durability: {value: 5,max: 5}}}
 };
 
 export const CYCLE_ACCESSORIES = {
@@ -103,7 +105,7 @@ for (const key of ["mine", "improvedMine"]) {
 // Tear gas can be loaded in a smokescreen (Classic p. 33): $50 and 1 lb per
 // shot instead of smoke's price. The dispenser itself is unchanged.
 PRESETS.tearGasSmoke = structuredClone(PRESETS.smoke);
-PRESETS.tearGasSmoke.name = "Smoke dispenser loaded with tear gas";
+PRESETS.tearGasSmoke.name = "Smokescreen, tear gas";
 PRESETS.tearGasSmoke.flags["ballistic-asphalt"].source.page = 33;
 Object.assign(PRESETS.tearGasSmoke.system, {gasLoad: true,ammoCost: 50,ammoWeight: 1});
 
@@ -125,15 +127,15 @@ for(const [key,radius]of Object.entries({cannon:2,recoilless:2,antiArmor:2,rocke
 }
 
 for(const [key,name,kind,cost,capacity,page,weight,spaces]of [
-  ["aimComputer","Station aim processor","aimingComputer",1000,1,58,0,0],
-  ["precisionAimComputer","Precision station aim processor","aimingComputer",4000,2,58,0,0],
-  ["singleComputer","Type-limited aim processor","singleComputer",500,1,58,0,0],
-  ["precisionSingleComputer","Precision type-limited aim processor","singleComputer",2500,2,58,0,0],
-  ["neuralAim","Neural weapon interface","neuralAim",16000,3,57,100,1],
-  ["vehicleComputer","Station utility processor","vehicleComputer",4000,1,58,0,0]
+  ["aimComputer","Targeting computer","aimingComputer",1000,1,58,0,0],
+  ["precisionAimComputer","High-resolution targeting computer","aimingComputer",4000,2,58,0,0],
+  ["singleComputer","Single-weapon computer","singleComputer",500,1,58,0,0],
+  ["precisionSingleComputer","High-resolution single-weapon computer","singleComputer",2500,2,58,0,0],
+  ["neuralAim","Neural weapon link","neuralAim",16000,3,57,100,1],
+  ["vehicleComputer","Vehicle computer","vehicleComputer",4000,1,58,0,0]
 ])PRESETS[key]={name,type:"component",flags:reference(page),system:{kind,cost,capacity,weight,spaces,repairClass:"computer",requiresPlant:kind!=="neuralAim",durability:{value:1,max:1}}};
 
-for(const [key,name,kind,cost,page]of [["weaponLink","Weapon trigger link","weaponLink",50,33],["smartLink","Coordinated trigger link","smartLink",500,58]])PRESETS[key]={name,type:"component",flags:reference(page),system:{kind,cost,weight:0,spaces:0,linkMembers:[],durability:{value:1,max:1}}};
+for(const [key,name,kind,cost,page]of [["weaponLink","Weapon link","weaponLink",50,33],["smartLink","Smart link","smartLink",500,58]])PRESETS[key]={name,type:"component",flags:reference(page),system:{kind,cost,weight:0,spaces:0,linkMembers:[],durability:{value:1,max:1}}};
 
 // Compendium, second edition (1990): weapons Classic does not have, which the
 // present rules run from their numbers alone (#27 step 2). Each line was read
@@ -147,38 +149,38 @@ const compendiumWeapon = (...values) => {
 };
 Object.assign(PRESETS, {
   // Heavy-duty dispensers (p. 79): the same cloud or slick on a counter twice as long and twice as wide.
-  heavySmoke: compendiumWeapon(79,"Heavy-duty smoke dispenser",7,"0",500,50,2,4,10,40,20,{kind: "smoke",mount: "rear",heavyField: true}),
-  heavyPaint: compendiumWeapon(79,"Heavy-duty paint dispenser",7,"0",800,50,2,3,10,40,8,{kind: "paint",mount: "rear",heavyField: true}),
-  heavyOil: compendiumWeapon(79,"Heavy-duty oil dispenser",7,"0",500,50,3,4,10,40,8,{kind: "oil",mount: "rear",heavyField: true}),
-  heavyBurningOil: compendiumWeapon(79,"Heavy-duty igniting oil dispenser",7,"1d6-2",550,60,3,4,10,140,8,{kind: "burningOil",mount: "rear",explosive: true,fireModifier: 3,burnDuration: 2,heavyField: true}),
+  heavySmoke: compendiumWeapon(79,"Heavy-duty smokescreen",7,"0",500,50,2,4,10,40,20,{kind: "smoke",mount: "rear",heavyField: true}),
+  heavyPaint: compendiumWeapon(79,"Heavy-duty paint spray",7,"0",800,50,2,3,10,40,8,{kind: "paint",mount: "rear",heavyField: true}),
+  heavyOil: compendiumWeapon(79,"Heavy-duty oil jet",7,"0",500,50,3,4,10,40,8,{kind: "oil",mount: "rear",heavyField: true}),
+  heavyBurningOil: compendiumWeapon(79,"Heavy-duty flaming oil jet",7,"1d6-2",550,60,3,4,10,140,8,{kind: "burningOil",mount: "rear",explosive: true,fireModifier: 3,burnDuration: 2,heavyField: true}),
   // Ice dispensers (p. 79): a patch of ice on the road; the heavy-duty one lays a counter twice as long and wide.
-  iceDropper: compendiumWeapon(79,"Ice patch dispenser",7,"0",750,50,2,3,25,20,2,{kind: "ice",mount: "rear"}),
-  heavyIceDropper: compendiumWeapon(79,"Heavy-duty ice patch dispenser",7,"0",1000,100,3,4,10,100,10,{kind: "ice",mount: "rear",heavyField: true}),
+  iceDropper: compendiumWeapon(79,"Ice dropper",7,"0",750,50,2,3,25,20,2,{kind: "ice",mount: "rear"}),
+  heavyIceDropper: compendiumWeapon(79,"Heavy-duty ice dropper",7,"0",1000,100,3,4,10,100,10,{kind: "ice",mount: "rear",heavyField: true}),
   // Cloud streamers (p. 79): one weapon sold with one of three loads, two shots of the same load. A shot lays a
   // straight line of five 1 by 1/2 inch cloud counters out from its mount side, aimed inside that side's arc.
-  smokeStreamer: compendiumWeapon(79,"Cloud streamer, smoke",7,"0",100,50,1,1,2,50,25,{smokeLine: STREAMER_COUNTERS,lineKind: "smoke"}),
-  tearGasStreamer: compendiumWeapon(79,"Cloud streamer, tear gas",7,"0",100,50,1,1,2,100,25,{smokeLine: STREAMER_COUNTERS,lineKind: "irritant",gasLoad: true}),
-  paintStreamer: compendiumWeapon(79,"Cloud streamer, paint",7,"0",100,50,1,1,2,50,10,{smokeLine: STREAMER_COUNTERS,lineKind: "paint"}),
+  smokeStreamer: compendiumWeapon(79,"Gas streamer, smoke",7,"0",100,50,1,1,2,50,25,{smokeLine: STREAMER_COUNTERS,lineKind: "smoke"}),
+  tearGasStreamer: compendiumWeapon(79,"Gas streamer, tear gas",7,"0",100,50,1,1,2,100,25,{smokeLine: STREAMER_COUNTERS,lineKind: "irritant",gasLoad: true}),
+  paintStreamer: compendiumWeapon(79,"Gas streamer, paint",7,"0",100,50,1,1,2,50,10,{smokeLine: STREAMER_COUNTERS,lineKind: "paint"}),
   // One-shot dischargers (p. 85): a single charge on the outside of a facing, 5 lb and no space. Each lays the
   // counter its dispenser lays. Flame cloud, flechette and point-defense charges are not entered.
   oilDischarger: compendiumWeapon(85,"Oil discharger",7,"0",50,5,0,1,1,0,0,{kind: "oil",mount: "rear",disposable: true,discharger: true}),
-  burningOilDischarger: compendiumWeapon(85,"Igniting oil discharger",7,"1d6-2",100,5,0,1,1,0,0,{kind: "burningOil",mount: "rear",fireModifier: 3,burnDuration: 2,disposable: true,discharger: true}),
-  iceDischarger: compendiumWeapon(85,"Ice patch discharger",7,"0",75,5,0,1,1,0,0,{kind: "ice",mount: "rear",disposable: true,discharger: true}),
+  burningOilDischarger: compendiumWeapon(85,"Flaming oil discharger",7,"1d6-2",100,5,0,1,1,0,0,{kind: "burningOil",mount: "rear",fireModifier: 3,burnDuration: 2,disposable: true,discharger: true}),
+  iceDischarger: compendiumWeapon(85,"Ice discharger",7,"0",75,5,0,1,1,0,0,{kind: "ice",mount: "rear",disposable: true,discharger: true}),
   paintDischarger: compendiumWeapon(85,"Paint discharger",7,"0",40,5,0,1,1,0,0,{kind: "paint",mount: "rear",disposable: true,discharger: true}),
   glowPaintDischarger: compendiumWeapon(85,"Glow paint discharger",7,"0",160,5,0,1,1,0,0,{kind: "paint",mount: "rear",fieldLoad: "glow",disposable: true,discharger: true}),
   smokeDischarger: compendiumWeapon(85,"Smoke discharger",7,"0",50,5,0,1,1,0,0,{kind: "smoke",mount: "rear",disposable: true,discharger: true}),
   tearGasDischarger: compendiumWeapon(85,"Tear gas discharger",7,"0",75,5,0,1,1,0,0,{kind: "smoke",mount: "rear",gasLoad: true,disposable: true,discharger: true}),
   // p. 76: harms people on foot and tires only (rules/soft-targets.mjs).
-  dartGun: compendiumWeapon(76,"Dart-stream gun",6,"1d6+1",700,100,1,2,20,10,2.5,{areaEffect: true,softOnly: true}),
-  scatterGun: compendiumWeapon(76,"Two-point scatter gun",6,"2",950,90,1,2,10,5,1,{areaEffect: true}),
-  heavyCannon: compendiumWeapon(76,"Four-die heavy cannon",7,"4d6",4500,500,4,5,10,100,10,{burst: true,burstRadius: 2}),
+  dartGun: compendiumWeapon(76,"Flechette gun",6,"1d6+1",700,100,1,2,20,10,2.5,{areaEffect: true,softOnly: true}),
+  scatterGun: compendiumWeapon(76,"Vehicle shotgun",6,"2",950,90,1,2,10,5,1,{areaEffect: true}),
+  heavyCannon: compendiumWeapon(76,"Heavy cannon",7,"4d6",4500,500,4,5,10,100,10,{burst: true,burstRadius: 2}),
   // The fire table on p. 31 has no row for either X-ray beam, so neither has a
   // fire modifier. They have no infrared version (p. 78).
-  xrayLaser: compendiumWeapon(78,"Four-die X-ray beam",7,"4d6",15000,750,3,3,0,0,0,{kind: "laser",energyCost: 4,areaEffect: true}),
-  heavyXrayLaser: compendiumWeapon(78,"Five-die X-ray beam",7,"5d6",20000,1500,5,3,0,0,0,{kind: "laser",energyCost: 5,areaEffect: true}),
+  xrayLaser: compendiumWeapon(78,"X-ray laser",7,"4d6",15000,750,3,3,0,0,0,{kind: "laser",energyCost: 4,areaEffect: true}),
+  heavyXrayLaser: compendiumWeapon(78,"Heavy X-ray laser",7,"5d6",20000,1500,5,3,0,0,0,{kind: "laser",energyCost: 5,areaEffect: true}),
   // The twin laser (p. 78): two tubes in one mount. At its last point of durability one tube is gone and it does
   // one die and two (twin-laser.mjs). Its fire modifier is from the table on p. 31.
-  twinLaser: compendiumWeapon(78,"Twin beam",6,"2d6+6",10000,750,2,3,0,0,0,{kind: "laser",energyCost: 3,fireModifier: 1,areaEffect: true,twin: true}),
+  twinLaser: compendiumWeapon(78,"Twin laser",6,"2d6+6",10000,750,2,3,0,0,0,{kind: "laser",energyCost: 3,fireModifier: 1,areaEffect: true,twin: true}),
   // Flame clouds (p. 79; fire table p. 31): the cloud lights a phase after it is laid and burns two turns.
   // Chaff dispensers (pp. 79-80): a cloud of foil that spoils radar-directed fire for one second (rules/chaff.mjs).
   chaff: compendiumWeapon(79,"Chaff dispenser",7,"0",300,25,1,2,10,10,2,{kind: "chaff",mount: "rear"}),
@@ -188,28 +190,31 @@ Object.assign(PRESETS, {
   // to-hit number or damage, as nothing is rolled: the stored 7 is the dropped weapons' unused default.
   illuminationLauncher: compendiumWeapon(77,"Illumination launcher",7,"0",500,100,1,2,5,50,5,{areaLight: true,mount: "top"}),
   mineThrower: compendiumWeapon(77,"Mine thrower",5,"2d6",2250,275,3,3,5,50,5,{thrownField: "mine",maxRange: 2}),
-  mineThrowerImproved: compendiumWeapon(77,"Mine thrower, reinforced mines",5,"2d6+3",2250,275,3,3,5,100,10,{thrownField: "improvedMine",maxRange: 2}),
+  mineThrowerImproved: compendiumWeapon(77,"Mine thrower, improved mines",5,"2d6+3",2250,275,3,3,5,100,10,{thrownField: "improvedMine",maxRange: 2}),
   // p. 77: aimed bags of oil or paint that lay a field where they hit (rules/field-guns.mjs).
-  oilGun: compendiumWeapon(77,"Oil bag launcher",5,"0",1000,250,3,3,10,25,5,{groundField: "oil"}),
-  paintGun: compendiumWeapon(77,"Paint bag launcher",5,"0",1000,250,3,3,10,25,5,{groundField: "paint"}),
+  oilGun: compendiumWeapon(77,"Oil gun",5,"0",1000,250,3,3,10,25,5,{groundField: "oil"}),
+  paintGun: compendiumWeapon(77,"Paint gun",5,"0",1000,250,3,3,10,25,5,{groundField: "paint"}),
   // p. 79: one shot; a heavy smoke cloud that bursts two phases later if its roll succeeds (rules/cloud-bombs.mjs).
-  cloudBomb: compendiumWeapon(79,"Bursting smoke bomb",6,"0",1000,100,1,1,1,0,0,{kind: "smoke",mount: "rear",heavyField: true,cloudBomb: true}),
+  cloudBomb: compendiumWeapon(79,"Cloud bomb",6,"0",1000,100,1,1,1,0,0,{kind: "smoke",mount: "rear",heavyField: true,cloudBomb: true}),
   heavyChaff: compendiumWeapon(80,"Heavy-duty chaff dispenser",7,"0",600,50,2,2,10,40,8,{kind: "chaff",mount: "rear",heavyField: true}),
   // Spike plates (p. 80): one plate, dropped straight down, that harms every tire of a vehicle touching it; and its
   // harmless look-alike. The large plate is for buses and semitrailers and is not entered.
   spikePlate: compendiumWeapon(80,"Underbody spike plate",7,"2d6",200,50,1,4,1,0,0,{kind: "spikes",mount: "underbody",fieldLoad: "plate",disposable: true}),
-  fakeSpikePlate: compendiumWeapon(80,"Dummy underbody spike plate",7,"0",50,10,1,1,1,0,0,{kind: "spikes",mount: "underbody",fieldLoad: "fakePlate",disposable: true}),
-  flameCloud: compendiumWeapon(79,"Flame cloud dispenser",7,"0",500,50,2,2,10,60,5,{kind: "flameCloud",mount: "rear"}),
-  heavyFlameCloud: compendiumWeapon(79,"Heavy-duty flame cloud dispenser",7,"0",1000,100,3,2,10,240,20,{kind: "flameCloud",mount: "rear",heavyField: true}),
-  flameStreamer: compendiumWeapon(79,"Cloud streamer, flame",7,"0",200,100,2,1,2,300,25,{smokeLine: STREAMER_COUNTERS,lineKind: "flameCloud"}),
+  fakeSpikePlate: compendiumWeapon(80,"Fake underbody spike plate",7,"0",50,10,1,1,1,0,0,{kind: "spikes",mount: "underbody",fieldLoad: "fakePlate",disposable: true}),
+  flameCloud: compendiumWeapon(79,"Flame cloud ejector",7,"0",500,50,2,2,10,60,5,{kind: "flameCloud",mount: "rear"}),
+  heavyFlameCloud: compendiumWeapon(79,"Heavy-duty flame cloud ejector",7,"0",1000,100,3,2,10,240,20,{kind: "flameCloud",mount: "rear",heavyField: true}),
+  flameStreamer: compendiumWeapon(79,"Gas streamer, flame",7,"0",200,100,2,1,2,300,25,{smokeLine: STREAMER_COUNTERS,lineKind: "flameCloud"}),
   // 1d to people on foot and exposed cycle riders within 2 inches; nothing to tires or vehicle parts (p. 85).
-  dartDischarger: compendiumWeapon(85,"Dart-burst discharger",7,"1d6",50,5,0,1,1,0,0,{kind: "smoke",mount: "rear",disposable: true,discharger: true,burstCharge: "needles"}),
+  dartDischarger: compendiumWeapon(85,"Flechette discharger",7,"1d6",50,5,0,1,1,0,0,{kind: "smoke",mount: "rear",disposable: true,discharger: true,burstCharge: "needles"}),
+  // 1d to everything within 1 inch: armor takes it whole, tires and parts half, rounded up; the firing vehicle is
+  // struck on the charge's facing, and its own tires only from the underbody (p. 85).
+  closeDefenseDischarger: compendiumWeapon(85,"Close-defense discharger",7,"1d6",100,5,0,1,1,0,0,{kind: "smoke",mount: "rear",disposable: true,discharger: true,burstCharge: "closeDefense"}),
   flameCloudDischarger: compendiumWeapon(85,"Flame cloud discharger",7,"0",150,5,0,1,1,0,0,{kind: "flameCloud",mount: "rear",disposable: true,discharger: true}),
   // A beam that does no damage and draws no power; with a guidance link it guides rockets (pp. 78, 83).
-  targetingLaser: compendiumWeapon(78,"Targeting beam",6,"0",1000,50,0,1,0,0,0,{kind: "laser",energyCost: 0,targetingLaser: true}),
+  targetingLaser: compendiumWeapon(78,"Targeting laser",6,"0",1000,50,0,1,0,0,0,{kind: "laser",energyCost: 0,targetingLaser: true}),
   // Fire modifier and burn duration: p. 31.
-  heavyFlame: compendiumWeapon(78,"Heavy flame projector",6,"2d6",1250,650,3,3,10,50,10,{kind: "flame",fireModifier: 5,burnDuration: 3,maxRange: 15,explosive: true,areaEffect: true}),
-  lightFlame: compendiumWeapon(78,"Light flame projector",6,"1d6-2",350,250,1,1,10,15,3,{kind: "flame",fireModifier: 2,burnDuration: 3,maxRange: 5,explosive: true,areaEffect: true})
+  heavyFlame: compendiumWeapon(78,"Heavy-duty flamethrower",6,"2d6",1250,650,3,3,10,50,10,{kind: "flame",fireModifier: 5,burnDuration: 3,maxRange: 15,explosive: true,areaEffect: true}),
+  lightFlame: compendiumWeapon(78,"Light flamethrower",6,"1d6-2",350,250,1,1,10,15,3,{kind: "flame",fireModifier: 2,burnDuration: 3,maxRange: 5,explosive: true,areaEffect: true})
 });
 PRESETS.heavyCannon.flags["ballistic-asphalt"].supplementalSources = [{publication: COMPENDIUM,page: 34,fields: ["burstRadius"]}];
 
@@ -223,7 +228,7 @@ const carriedGear = (page, name, cost, weight, spaces, dp = 1, extras = {}) => (
 });
 // Satellite station (p. 90): stowed under the roof, set up in two turns, a target of its own at -2 while set up
 // (module/rules/earth-station.mjs).
-PRESETS.earthStation={name:"Roof satellite station",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"earthStation",cost:700,weight:150,spaces:2,durability:{value:1,max:1}}};
+PRESETS.earthStation={name:"Portable earth station",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"earthStation",cost:700,weight:150,spaces:2,durability:{value:1,max:1}}};
 // Rocket platforms (p. 84; body limits p. 82): a top mount that takes no space and holds one, two or three spaces
 // of single rockets.
 for(const [key,name,cost,weight,capacity] of [["rocketPlatform1","One-space rocket platform",75,50,1],["rocketPlatform2","Two-space rocket platform",100,100,2],["rocketPlatform3","Three-space rocket platform",150,200,3]])
@@ -237,7 +242,7 @@ for(const [key,name,cost,weight,capacity] of [["rocketPlatform1","One-space rock
 // Rocket magazines (Compendium 1990, p. 84): one, two or three spaces of one kind of single rocket behind one
 // mount, at $50 and 15 lb a space. The rockets are its ammunition; it is lost when one rocket's worth of damage
 // reaches it.
-for(const [rocket,label] of [["rocket","heavy"],["mediumRocket","medium"],["lightRocket","light"],["miniRocket","compact"]])
+for(const [rocket,label] of [["rocket","heavy"],["mediumRocket","medium"],["lightRocket","light"],["miniRocket","mini"]])
   for(const [size,word] of [[1,"One"],[2,"Two"],[3,"Three"]]) {
     const base=PRESETS[rocket].system,shots=Math.round(size/base.spaces);
     PRESETS[`${rocket}Magazine${size}`]=compendiumWeapon(84,`${word}-space ${label} rocket magazine`,base.toHit,base.damage,50*size,15*size,size,base.durability.max,shots,base.cost,base.weight,
@@ -246,40 +251,40 @@ for(const [rocket,label] of [["rocket","heavy"],["mediumRocket","medium"],["ligh
     PRESETS[`${rocket}Magazine${size}`].flags["ballistic-asphalt"].supplementalSources=structuredClone(PRESETS[rocket].flags["ballistic-asphalt"].supplementalSources);
   }
 Object.assign(PRESETS, {
-  navigationUnit: carriedGear(88, "Map navigation unit", 500, 0, 0, 1, {repairClass: "computer"}),
-  camouflageNet: carriedGear(88, "Camouflage net, one-inch square", 35, 20, 0.5),
-  mannequin: carriedGear(89, "Posable crew mannequin", 50, 25, 1),
-  movingMannequin: carriedGear(89, "Motorized crew mannequin", 150, 25, 1),
-  galley: carriedGear(89, "Compact galley", 750, 150, 2),
-  longRangeRadio: carriedGear(90, "Long-range vehicle radio", 600, 0, 0, 1, {repairClass: "radio"}),
-  soundSystem: carriedGear(91, "Loudspeaker system", 1000, 100, 1, 2),
+  navigationUnit: carriedGear(88, "Navigation computer", 500, 0, 0, 1, {repairClass: "computer"}),
+  camouflageNet: carriedGear(88, "Camouflage netting, one-inch square", 35, 20, 0.5),
+  mannequin: carriedGear(89, "Fake passenger", 50, 25, 1),
+  movingMannequin: carriedGear(89, "Fake passenger, moving", 150, 25, 1),
+  galley: carriedGear(89, "Galley", 750, 150, 2),
+  longRangeRadio: carriedGear(90, "Long-distance radio", 600, 0, 0, 1, {repairClass: "radio"}),
+  soundSystem: carriedGear(91, "Sound system", 1000, 100, 1, 2),
   towBar: carriedGear(92, "Tow bar", 500, 25, 1, 2),
   // Armored coolers (p. 85) and small safes (p. 86): cargo boxes with damage points of their own that a vehicle
   // fire does not burn. What is kept in one is the players' and the GM's to track.
-  armoredCooler: carriedGear(85, "Armored drinks cooler", 250, 50, 2, 20, {fireproofCase: true}),
-  armoredSmallCooler: carriedGear(85, "Armored small cooler", 100, 30, 1, 10, {fireproofCase: true}),
-  smallSafe: carriedGear(86, "Small strongbox", 150, 20, 1, 30, {fireproofCase: true}),
-  largeSafe: carriedGear(86, "Large strongbox", 700, 150, 4, 30, {fireproofCase: true}),
-  vehicleCamera: carriedGear(92, "Vehicle video camera", 1500, 25, 0.5),
-  largeVehicleCamera: carriedGear(92, "Ten-cube vehicle video camera", 1700, 25, 1)
+  armoredCooler: carriedGear(85, "Armored refrigerator", 250, 50, 2, 20, {fireproofCase: true}),
+  armoredSmallCooler: carriedGear(85, "Small armored refrigerator", 100, 30, 1, 10, {fireproofCase: true}),
+  smallSafe: carriedGear(86, "Small safe", 150, 20, 1, 30, {fireproofCase: true}),
+  largeSafe: carriedGear(86, "Large safe", 700, 150, 4, 30, {fireproofCase: true}),
+  vehicleCamera: carriedGear(92, "Vehicle camera", 1500, 25, 0.5),
+  largeVehicleCamera: carriedGear(92, "Vehicle camera, ten-cube", 1700, 25, 1)
 });
 // Compendium p. 90: a bunk for one passenger, bought once for each. It fits only a van or a larger body
 // (construction.mjs) and may go in cargo space. No game effect beyond that.
-PRESETS.bunk = carriedGear(90, "Convertible passenger bunk", 500, 100, 2);
+PRESETS.bunk = carriedGear(90, "Passenger bunk", 500, 100, 2);
 PRESETS.bunk.system.kind = "bunk";
 // Compendium p. 89: heavy-duty brakes, one set for the whole vehicle at $100 a wheel (priced in construction.mjs),
 // with no weight or space. Every step of the braking table comes 5 mph later (rules/heavy-brakes.mjs).
 // Compendium p. 90: overdrive, one set at $100 a wheel with no weight or space, switched on and off in play. p. 89:
 // the heavy-duty transmission, priced as the body with its chassis, 300 lb and 2 spaces (rules/overdrive.mjs).
-PRESETS.overdrive = {name:"Overdrive gearing",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"overdrive",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
+PRESETS.overdrive = {name:"Overdrive",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"overdrive",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 // Compendium p. 82: a turret that carries its gunner (rules/turrets.mjs). The gunner takes two of its three spaces.
 PRESETS.gunnerTurret3 = {name:"Three-space gunner's turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:82}}},system:{kind:"turret",manned:true,cost:3500,weight:400,spaces:2,capacity:3,durability:{value:1,max:1}}};
-PRESETS.gunnerPopup3 = {name:"Concealed three-space gunner's turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:82}}},system:{kind:"turret",manned:true,popUp:true,turretRaised:false,cost:4500,weight:600,spaces:5,capacity:3,durability:{value:1,max:1}}};
+PRESETS.gunnerPopup3 = {name:"Three-space pop-up gunner's turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:82}}},system:{kind:"turret",manned:true,popUp:true,turretRaised:false,cost:4500,weight:600,spaces:5,capacity:3,durability:{value:1,max:1}}};
 // Compendium pp. 89-90: the infrared sight (no night modifier for the vehicle's weapons) and the two radar sets (one
 // off a penalty for bad sight). Each runs off the power unit (rules/vehicle-sensors.mjs).
 PRESETS.irSight = {name:"Infrared sight",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"irSight",cost:4000,weight:100,spaces:1,durability:{value:1,max:1}}};
-PRESETS.radar = {name:"Radar set",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radar",cost:2500,weight:0,spaces:0,durability:{value:1,max:1}}};
-PRESETS.longRadar = {name:"Long-range radar set",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"longRadar",cost:10000,weight:100,spaces:1,durability:{value:1,max:1}}};
+PRESETS.radar = {name:"Radar",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radar",cost:2500,weight:0,spaces:0,durability:{value:1,max:1}}};
+PRESETS.longRadar = {name:"Long-range radar",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"longRadar",cost:10000,weight:100,spaces:1,durability:{value:1,max:1}}};
 // Compendium p. 77: the two guided missiles, which fly to their target and are rolled for when they reach it, and
 // p. 90: the radar jammer and the radar detector (rules/guided-missiles.mjs).
 PRESETS.radarMissile = compendiumWeapon(77,"Radar-guided missile",7,"3d6",3000,100,1,1,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true,missileGuidance: "radar",burstRadius: 2});
@@ -291,6 +296,9 @@ for(const key of ["radarMissile","wireMissile","plantShortRocket"])PRESETS[key].
 PRESETS.radarJammer = {name:"Radar jammer",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radarJammer",cost:3000,weight:0,spaces:0,requiresPlant:true,durability:{value:1,max:1}}};
 // Paint-proof windshield (p. 90): a paint cloud does nothing to the vehicle (module/rules/paint-proofing.mjs).
 PRESETS.paintWindshield = {name:"Paint-proof windshield",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"paintWindshield",cost:1000,weight:0,spaces:0,durability:{value:1,max:1}}};
+// Light on the vehicle darkens them: from the turn after, its occupants ignore a blinding searchlight, at 1 more for
+// their own fire at night, until five turns after the last light (p. 92; module/rules/searchlights.mjs).
+PRESETS.tintedWindows = {name:"Light-reactive tinted windows",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:92}}},system:{kind:"tintedWindows",cost:500,weight:0,spaces:0,durability:{value:1,max:1}}};
 PRESETS.radarDetector = {name:"Radar detector",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radarDetector",cost:300,weight:0,spaces:0,requiresPlant:true,durability:{value:1,max:1}}};
 // Compendium pp. 87 and 89: automatic targeting, with a laser or a radar sensor, and the friend-or-foe identifier
 // (rules/automatic-targeting.mjs). The unit's price grows by $1,000 for each weapon or linked set connected to it.
@@ -320,7 +328,7 @@ for (const key of PULSE_INFRARED_LASERS) {
 }
 // The infrared twin laser (p. 78): twice the price, as for the other infrared lasers.
 PRESETS.infraredTwinLaser = structuredClone(PRESETS.twinLaser);
-PRESETS.infraredTwinLaser.name = "Infrared twin beam";
+PRESETS.infraredTwinLaser.name = "Infrared twin laser";
 Object.assign(PRESETS.infraredTwinLaser.system,{cost:PRESETS.twinLaser.system.cost * 2,infrared:true});
 PRESETS.atadLaser = {name:"Automatic targeting unit, laser sensors",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"atad",sensor:"laser",cost:4000,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
 PRESETS.atadRadar = {name:"Automatic targeting unit, radar sensors",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"atad",sensor:"radar",cost:4000,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
@@ -334,12 +342,12 @@ PRESETS.computerGunner = {name:"Computer gunner",type:"component",flags:{"ballis
 PRESETS.surgeProtector = {name:"Surge protector",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:92}}},system:{kind:"surgeProtector",cost:250,weight:0,spaces:0,durability:{value:1,max:1}}};
 PRESETS.gunnerSoftware = {name:"Computer gunner software",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:88}}},system:{kind:"gunnerSoftware",cost:2500,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
 // Compendium p. 51: the surge capacitor, a burst of acceleration and top speed for an electric vehicle (rules/capacitor.mjs).
-PRESETS.capacitor = {name:"Surge capacitor",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:51}}},system:{kind:"capacitor",cost:500,weight:75,spaces:1,durability:{value:1,max:1}}};
+PRESETS.capacitor = {name:"Acceleration capacitor",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:51}}},system:{kind:"capacitor",cost:500,weight:75,spaces:1,durability:{value:1,max:1}}};
 PRESETS.heavyTransmission = {name:"Heavy-duty transmission",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"heavyTransmission",cost:0,weight:300,spaces:2,durability:{value:1,max:1}}};
 // Compendium p. 86: heavy-duty shock absorbers, one set for the whole vehicle at $400 and 5 lb a tire (priced in
 // construction.mjs), with no space. Every hazard is one difficulty easier (rules/heavy-shocks.mjs).
-PRESETS.heavyShocks = {name:"Heavy-duty shock absorber set",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:86}}},system:{kind:"heavyShocks",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
-PRESETS.heavyBrakes = {name:"Heavy-duty brake set",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"heavyBrakes",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
+PRESETS.heavyShocks = {name:"Heavy-duty shock absorbers",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:86}}},system:{kind:"heavyShocks",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
+PRESETS.heavyBrakes = {name:"Heavy-duty brakes",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"heavyBrakes",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 
 // Catalog from Hell (1992): vehicle weapons and gear the present rules run from their numbers alone (#27 step 2).
 // Each line was read from the weapon's own entry and checked against the pp. 201-202 table, which also gives the
@@ -347,19 +355,19 @@ PRESETS.heavyBrakes = {name:"Heavy-duty brake set",type:"component",flags:{"ball
 // rule here. Hidden in a world until its GM allows the publication.
 const HELL = "catalog-from-hell-1992";
 // Tire chains (Catalog from Hell p. 89): $25 and 5 lb a tire, priced by construction.
-PRESETS.tireChains = {name:"Tire chain set",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:89}}},system:{kind:"tireChains",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
+PRESETS.tireChains = {name:"Tire chains",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:89}}},system:{kind:"tireChains",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 // Cargo rack for a pickup (Catalog from Hell p. 79): eight cargo spaces outside the body, a target of its own.
 PRESETS.cargoRack = {name:"Pickup cargo rack",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:79}}},system:{kind:"cargoRack",cost:150,weight:25,spaces:0,durability:{value:3,max:3}}};
 const hellSource = preset => { preset.flags["ballistic-asphalt"].source.publication = HELL; return preset; };
 Object.assign(PRESETS, {
-  lightGun: hellSource(weapon(19,"Light kinetic gun",7,"1d6-1",850,100,1,2,20,20,2.5,{areaEffect: true})),
-  heavyGun: hellSource(weapon(19,"Heavy kinetic gun",7,"2d6-2",1500,250,1,4,20,50,5,{areaEffect: true})),
-  heavyRecoilless: hellSource(weapon(22,"Seven-die recoilless launcher",7,"7d6",9000,1000,8,9,10,150,15,{burst: true,burstRadius: 2})),
-  superRocket: hellSource(weapon(23,"Single nine-die rocket",9,"9d6",15000,150,1,2,1,0,0,{burst: true,burstRadius: 2,explosive: true,repairClass: "rocket",disposable: true})),
+  lightGun: hellSource(weapon(19,"Light machine gun",7,"1d6-1",850,100,1,2,20,20,2.5,{areaEffect: true})),
+  heavyGun: hellSource(weapon(19,"Heavy machine gun",7,"2d6-2",1500,250,1,4,20,50,5,{areaEffect: true})),
+  heavyRecoilless: hellSource(weapon(22,"Heavy recoilless rifle",7,"7d6",9000,1000,8,9,10,150,15,{burst: true,burstRadius: 2})),
+  superRocket: hellSource(weapon(23,"Super rocket",9,"9d6",15000,150,1,2,1,0,0,{burst: true,burstRadius: 2,explosive: true,repairClass: "rocket",disposable: true})),
   // No game effect: a part to buy, carry and lose, like the Compendium's carried gear.
   // It runs off the engine and is lost with it.
-  compactTelevision: hellSource(carriedGear(67, "Compact television set", 700, 0, 0, 1, {requiresPlant: true})),
-  deluxeGalley: hellSource(carriedGear(72, "Full-size galley", 2000, 500, 8))
+  compactTelevision: hellSource(carriedGear(67, "Compact television", 700, 0, 0, 1, {requiresPlant: true})),
+  deluxeGalley: hellSource(carriedGear(72, "Deluxe galley", 2000, 500, 8))
 });
 // The burst radii are the table's (pp. 201-202); the rocket's own entry prints none.
 PRESETS.heavyRecoilless.flags["ballistic-asphalt"].supplementalSources = [{publication: HELL,page: 201,fields: ["burstRadius"]}];
@@ -525,7 +533,7 @@ for (const key of ["mine", "improvedMine"]) {
 }
 // Rounds for the oil bag launcher (Compendium 1990 pp. 80-81): igniting oil at $90 a bag, ice at $40, 5 lb each.
 // Each is a weapon entry of its own: the launcher sold loaded with that round.
-for (const [key, label, page, groundField, ammoCost] of [["oilGunFlaming", "igniting oil bags", 80, "burningOil", 90], ["oilGunIce", "ice bags", 81, "ice", 40]]) {
+for (const [key, label, page, groundField, ammoCost] of [["oilGunFlaming", "flaming oil bags", 80, "burningOil", 90], ["oilGunIce", "ice bags", 81, "ice", 40]]) {
   const preset = structuredClone(PRESETS.oilGun);
   preset.name = `${preset.name}, ${label}`;
   preset.flags["ballistic-asphalt"] = {source: {publication: COMPENDIUM, page}};
@@ -537,11 +545,9 @@ export const INSTALLABLE_PRESETS = {...PRESETS, ...CYCLE_ACCESSORIES};
 
 // `allowed` is the world's set of publications (module/rules/publications.mjs);
 // without one, only the base publication's entries are listed. The matches come
-// in buy-list order (module/rules/buy-list.mjs), not catalogue order.
+// in buy-list order (module/rules/buy-list.mjs), not catalogue order. A search finds an item by its name or by the
+// books' own term for it (also-called.mjs).
 export function searchEquipment(query = "", type = "", {allowed} = {}) {
-  const terms = String(query).trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  return buyListOrder(Object.entries(INSTALLABLE_PRESETS).filter(([, preset]) => {
-    const searchable = `${preset.name} ${preset.system.kind} ${preset.type}`.toLocaleLowerCase();
-    return presetAllowed(preset, allowed) && (!type || preset.type === type) && terms.every(term => searchable.includes(term));
-  })).map(([value, preset]) => ({value, label: presetListLabel(preset)}));
+  const offered = Object.entries(INSTALLABLE_PRESETS).filter(([, preset]) => presetAllowed(preset, allowed) && (!type || preset.type === type));
+  return buyListOrder(buyListSearch(offered, query, vehicleTerms)).map(([value, preset]) => ({value, label: presetListLabel(preset)}));
 }

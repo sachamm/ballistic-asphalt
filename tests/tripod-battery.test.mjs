@@ -31,7 +31,7 @@ async function fixture({preset="lightLaser",batteries=1}={}) {
 test("the battery has the printed price, bulk, condition and twelve light shots, under its own book",()=>{
   const preset=PERSONAL_PRESETS.tripodBattery,data=preset.system;
   assert.deepEqual([data.kind,data.cost,data.ge,data.durability,data.power],["tripodBattery",1000,3,{value:2,max:2},{value:12,max:12}]);
-  assert.equal(sourceLabel(sourceOf(preset)),"Uncle Albert's 2035 Catalog (1985), p. 33");assert.match(presetListLabel(preset),/ · 2035 Catalog$/);
+  assert.equal(sourceLabel(sourceOf(preset)),"Uncle Albert's 2035 Catalog (1985), p. 33");assert.match(presetListLabel(preset),/ · 2035 Catalog p\. 33$/);
 });
 
 test("a world without the 2035 Catalog does not sell it; one with it charges $1,000 through the ledger",async()=>{

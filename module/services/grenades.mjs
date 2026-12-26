@@ -7,7 +7,8 @@ import {jammerOn} from "./radar-jammer.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {grenadeSkill,grenadeRangeModifier,vehicleGrenadeThrow,grenadeTimerSetting,grenadeSchedule,grenadePhaseStatus,grenadeDeviation,grenadeDirection,grenadeSquares,grenadePlacement,grenadeLanding,grenadeBounce,grenadeClampBehindThrower,grenadeFirstImpact} from "../rules/grenades.mjs";
-import {GRENADE_BLASTS,grenadeBlastDamage} from "../rules/grenade-payloads.mjs";
+import {GRENADE_BLASTS,grenadeBlastDamage,blastPartScale} from "../rules/grenade-payloads.mjs";
+import {DISCHARGER_FACINGS} from "../rules/dischargers.mjs";
 import {interiorBlastPayload} from "../rules/grenade-interior.mjs";
 import {grenadePickupRefusal,timerEndsWhileHeld} from "../rules/grenade-pickup.mjs";
 import {cycleRiderBlastPlan,foamGrenadeEffect,FOAM_GRENADE} from "../rules/grenade-interactions.mjs";
@@ -21,6 +22,8 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {firingSurface} from "./shot-conditions.mjs";
+import {firingPoint} from "../rules/line-of-fire.mjs";
+import {isLongBody} from "../rules/armor-locations.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {operationalItems} from "./equipment.mjs";
 import {phaseStamp,hazardTiming,hazardState,zoneDistance,zoneContact,tirePoint} from "../rules/hazards.mjs";
@@ -280,6 +283,12 @@ function struckName(scene,impact,solid) {
   }
   return solid.find(segment=>segment.id===impact.id)?.name||"a wall";
 }
+// The dice for how far and which way something strays (Classic pp. 34-35), with a separate distance roll for each way it is off.
+export async function rollDeviation(roll,profile) {
+  const directionRoll=await roll("1d6"),longShort=directionRoll.total>=5?(await roll("1d6")).total:2,direction=grenadeDirection(directionRoll.total,longShort),distances={acrossSquares:0,alongSquares:0};
+  const rolls=[];for(const [axis,key]of [["across","acrossSquares"],["along","alongSquares"]])if(direction[axis]){const result=await roll(profile.formula);distances[key]=grenadeSquares(profile,result.total);rolls.push(`${axis} ${profile.formula} [${result.dice.join(", ")}] = ${result.total}${distances[key]===result.total?"":`, counted as ${distances[key]}`}`);}
+  return {offset:{...direction,...distances},text:`direction ${directionRoll.total}${directionRoll.total>=5?`, long/short die ${longShort}`:""}; ${rolls.join("; ")}`};
+}
 async function land(grenade,scene,deps) {
   let position=grenade.target,report="placed in the chosen square";
   if(!grenade.placed) {
@@ -292,9 +301,8 @@ async function land(grenade,scene,deps) {
       return `${grenade.type} grenade: ${grenade.landingReport}; ${grenade.fuse==="impact"?"its impact fuse sets it off at once":"an occupant may throw it out before its timer runs out"}.`;
     }
     if(!profile.exact) {
-      const directionRoll=await deps.roll("1d6"),longShort=directionRoll.total>=5?(await deps.roll("1d6")).total:2,direction=grenadeDirection(directionRoll.total,longShort),distances={acrossSquares:0,alongSquares:0};
-      const rolls=[];for(const [axis,key]of [["across","acrossSquares"],["along","alongSquares"]])if(direction[axis]){const result=await deps.roll(profile.formula);distances[key]=grenadeSquares(profile,result.total);rolls.push(`${axis} ${profile.formula} [${result.dice.join(", ")}] = ${result.total}`);}
-      position=grenadeLanding(grenade.origin,grenade.target,{...direction,...distances});report=`landing 2d6 ${attack.total}, total ${total} vs ${required}; direction ${directionRoll.total}${directionRoll.total>=5?`, long/short die ${longShort}`:""}; ${rolls.join("; ")}`;
+      const strayed=await rollDeviation(deps.roll,profile);
+      position=grenadeLanding(grenade.origin,grenade.target,strayed.offset);report=`landing 2d6 ${attack.total}, total ${total} vs ${required}; ${strayed.text}`;
     }else report=`landing natural 12, total ${total}; exact square`;
   }
   // Each fifth of the actual path meets the other counters where they stood during
@@ -387,16 +395,19 @@ async function blast(grenade,scene,state,deps) {
     const amount=grenadeBlastDamage(grenade.type,damage.total,person?"person":"vehicle");
     struck.add(actor.uuid);
     if(person){hits.push({actorUuid:actor.uuid,amount,dice:damage.dice,personalBurst:true,cause:"grenade blast"});reports.push(`${actor.name}: ${amount} personal damage queued`);continue;}
-    const angle=targetBearing(shape.pose,point),side=angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";let total=amount;
+    // The vehicle that fired a charge is struck on the facing the charge is on, and its own tires only from the
+    // underbody (Compendium 1990 p. 85).
+    const own=Boolean(grenade.charge)&&grenade.own===token.uuid&&DISCHARGER_FACINGS.includes(grenade.mount),partScale=blastPartScale(grenade.type);
+    const angle=targetBearing(shape.pose,point),side=own?grenade.mount:angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";let total=amount;
     for(const [index,tire]of actor.system.tires.entries()) {
-      if(tire.missing||Math.hypot(tirePoint(shape.pose,tire.corner,shape.length,shape.width).x-point.x,tirePoint(shape.pose,tire.corner,shape.length,shape.width).y-point.y,feet?((grenade.elevation??0)+feet-counterElevation(token))/FEET_PER_INCH:0)>radius+1e-8)continue;
+      if(tire.missing||own&&grenade.mount!=="underbody"||Math.hypot(tirePoint(shape.pose,tire.corner,shape.length,shape.width).x-point.x,tirePoint(shape.pose,tire.corner,shape.length,shape.width).y-point.y,feet?((grenade.elevation??0)+feet-counterElevation(token))/FEET_PER_INCH:0)>radius+1e-8)continue;
       const tireDamage=grenadeBlastDamage(grenade.type,damage.total,"tire");if(!tireDamage)continue;total+=tireDamage;hits.push({actorUuid:actor.uuid,side,tire:index,wheelDamage:true,amount:tireDamage,dice:damage.dice,burst:true,controlAmount:0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, tire ${index+1}: ${tireDamage} queued`);
     }
-    hits.push({actorUuid:actor.uuid,side,amount,dice:damage.dice,burst:true,controlAmount:total,fireModifier:profile.fireModifier??0,burnDuration:profile.burnDuration??0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, ${side}: ${amount} queued`);
+    hits.push({actorUuid:actor.uuid,side,amount,dice:damage.dice,burst:true,...(partScale<1?{partScale}:{}),controlAmount:total,fireModifier:profile.fireModifier??0,burnDuration:profile.burnDuration??0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, ${side}: ${amount} queued`);
   }
   // DP-rated fixed obstacles in reach take structural damage now (issue #18). It is a world write before any hit is
   // queued; a retry finds the blast recorded on the obstacle and keeps its roll.
-  reports.push(...await blastFixedObstacles(grenade,scene,damage.total,{dice:damage.dice,segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.grenades??[]).map(entry=>entry.id))}));
+  reports.push(...await blastFixedObstacles(grenade,scene,damage.total,{dice:damage.dice,segments:grenade.clearOf?segments.filter(segment=>segment.id!==grenade.clearOf):segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.grenades??[]).map(entry=>entry.id))}));
   return {roll:damage.total,hits,report:`${grenadeLabel(grenade)}: 1d6 [${damage.dice.join(", ")}] = ${damage.total}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
 }
 const EFFECT_NAMES={unconscious:"unconscious",stunned:"stunned",blind:"blind",gasSevere:"severe gas",gasMild:"mild gas"};
@@ -752,7 +763,8 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const consumed=consumeGrenadeRound(data);
   spendShot({ammunition:1,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:`${state.id}:${state.turn}`,durability:data.durability.value});
   await assertMovementComplete(state);
-  const source=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(source),scene=source.parent,origin={x:shape.pose.x,y:shape.pose.y};
+  // The launcher fires from its own side of the counter, as any weapon does (Classic p. 25).
+  const source=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(source),scene=source.parent,origin=firingPoint(shape,data.mount,{long:isLongBody(actor.system.design.body)});
   const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*shape.scale>scene.width||scene.height&&target.y*shape.scale>scene.height)throw new Error("Choose a target square within the scene.");
   const range=Math.hypot(target.x-origin.x,target.y-origin.y),maxRange=data.maxRange??1000;

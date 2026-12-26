@@ -130,13 +130,23 @@ test("fired at a target, the flare is a weak shot: to hit 10, one die less two, 
   assert.equal(before-total(),1,"3 less 2");
 });
 
-test("a flare left burning when its encounter ends lights nothing in the next one, and its marker is cleared",async()=>{
+test("a flare's marker is taken off the scene when its encounter ends",async()=>{
+  const {p,a,launcher,center}=await night();
+  await command("attack",a,{itemId:launcher.id,person:p.id,targetType:"ground",groundX:center.x,groundY:center.y-8});
+  assert.equal(scene.drawings.length,1);
+  assert.equal(String(await command("end")),"Encounter ended.");
+  assert.equal(scene.drawings.length,0);
+});
+
+test("a flare's marker that could not be removed at the end lights nothing in the next encounter, and is cleared there",async()=>{
   const {p,a,near,launcher,center}=await night();
   await command("attack",a,{itemId:launcher.id,person:p.id,targetType:"ground",groundX:center.x,groundY:center.y-8});
   const lit=()=>searchlightConditions(saved,{night:-3,targetActorUuid:near.actor.uuid,targetToken:near}).night;
   assert.equal(lit(),-1);
   const first=saved.id;
-  await command("end");
+  // The removal at the encounter's end fails, so the marker is left behind.
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("locked");};
+  try{assert.match(String(await command("end")),/A light marker could not be removed/);}finally{scene.deleteEmbeddedDocuments=remove;}
   const randomID=foundry.utils.randomID;foundry.utils.randomID=()=>"rematch";
   try{await command("start");}finally{foundry.utils.randomID=randomID;}
   assert.notEqual(saved.id,first);

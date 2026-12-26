@@ -57,6 +57,8 @@ NOT_WEAPON_USE.add("jumpTakeoff");
 // The GM clears a corner recorded over a scene edge (#209).
 NOT_WEAPON_USE.add("edgeCornerClear");
 NOT_WEAPON_USE.add("edgeLandingClear");
+// The GM marks a cycle as fallen (#15).
+NOT_WEAPON_USE.add("cycleFallMark");
 // The GM records a fall and resolves its impact (#209).
 for(const name of ["fallStart","fallImpact"])NOT_WEAPON_USE.add(name);
 // The GM's hit-recovery commands (#164).

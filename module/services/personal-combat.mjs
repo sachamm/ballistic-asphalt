@@ -13,6 +13,7 @@ import {climbRange,lowestPoint} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {inArc,targetBearing} from "../rules/geometry.mjs";
+import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,outOfArc} from "../rules/line-of-fire.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {targetRider} from "./cycles-trikes.mjs";
 import {isLongBody,longAim} from "../rules/armor-locations.mjs";
@@ -77,6 +78,9 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const plan=state=>{
     if(payload.carryMiss)requireBuildingScenario(state);
     const first=tokenPose(source).pose,local=carrier?localState(carrier,state):{};
+    // Classic p. 25: from aboard, the line starts at the middle of the side fired through; a cycle's driver and someone on foot fire from the middle.
+    const firingSide=carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")?choice(payload.firingSide??"left",["left","right"],"firing side"):null;
+    const muzzle=firingPoint(tokenPose(source),firingSide??"");
     // The shot at `target`, read only. `carried` is where a miss at another target (`passed`) enters this one's counter
     // (Classic p. 37): it hits the body, on the first shot's line, and wasn't aimed, so it earns no sustained fire.
     const aim=(target,carried=null)=>{
@@ -86,16 +90,26 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const part=carried?"body":choice(payload.targetType??"body",person?["body","pedestrian"]:["body","tire","turret","searchlight","rack","station","carrier","rider"],"target part");
       // Turrets and searchlights are separate target parts, exempt from armor-facing checks.
       const component=["turret","searchlight","rack","station"].includes(part);
-      const second=tokenPose(target).pose,impact=carried?.point??second,range=carried?.range??Math.hypot(second.x-first.x,second.y-first.y),distance=climbRange(source,target,range);
-      if(distance>Math.min(20,data.maxRange??20))throw new Error("Hand weapons have a maximum range of twenty inches.");
-      if(carrier&&!carried&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(first,second,choice(payload.firingSide??"left",["left","right"],"firing side")))throw new Error("Fire through the selected vehicle side arc.");
-      const origin={x:first.x*tokenPose(source).scale,y:first.y*tokenPose(source).scale},destination={x:impact.x*tokenPose(source).scale,y:impact.y*tokenPose(source).scale};
-      // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at, and someone lying down can neither be hit nor fire unless peeking.
-      const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part,target:person?wallStance(target.actor.system):{},firer:carrier?{}:wallStance(actor.system)});
-      if(wallRefusal)throw new Error(wallRefusal);
-      if(wallBlocksSight(wallsAt(source),origin,destination))throw new Error("A wall blocks the line of fire.");
-      const ray=carried?.ray??{...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
-      requireOpenLine({source,target,ray,range,state,poseOf:tokenPose,except:new Set(carried?[carried.passed]:[]),only:carried?levelWith(source):undefined});
+      const second=tokenPose(target).pose,scale=tokenPose(source).scale,clouds=sceneCloudVolumes(source.parent,scale,roadZones);
+      const poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,tokenPose(token));return poses.get(token);};
+      // Any part of the target's counter will do: its middle first.
+      const {range,distance,ray,crossed}=chooseLine(carried?[carried.point]:counterParts(tokenPose(target)),spot=>{
+        // Arc and range go by the spot itself; the line ends a hair inside the counter.
+        const impact=carried?spot:justInside(spot,second),range=carried?.range??lineLength(muzzle,spot),distance=climbRange(source,target,range);
+        if(firingSide&&!carried&&!inArc(first,spot,firingSide))throw outOfArc("Fire through the selected vehicle side arc.");
+        if(distance>Math.min(20,data.maxRange??20))throw new Error("Hand weapons have a maximum range of twenty inches.");
+        const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
+        // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at, and someone lying down can neither be hit nor fire unless peeking.
+        const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part,target:person?wallStance(target.actor.system):{},firer:carrier?{}:wallStance(actor.system)});
+        if(wallRefusal)throw new Error(wallRefusal);
+        if(wallBlocksSight(wallsAt(source),origin,destination))throw new Error("A wall blocks the line of fire.");
+        const ray=carried?.ray??{...first,...muzzle,rotation:lineHeading(muzzle,impact,lineHeading(first,muzzle,first.rotation))};
+        requireOpenLine({source,target,ray,range:carried?.range??lineLength(muzzle,impact),state,poseOf,except:new Set(carried?[carried.passed]:[]),only:carried?levelWith(source):undefined});
+        // Issue #225: traced in 3D, from a pedestrian's 5 ft (a firer inside a vehicle shoots from half its height, #37) to the target point.
+        const crossed=cloudLineDistance({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier})},{...second,...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},clouds);
+        if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal beam.");
+        return {range,distance,ray,crossed};
+      });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
       const long=!person&&isLongBody(target.actor.system.design.body)?longAim(second,first,{length:tokenPose(target).length,width:tokenPose(target).width},carried?undefined:payload.side):null;
       const side=person?"front":long?long.side:carried?facing(second,first):choice(payload.side??facing(second,first),["front","rear","left","right"],"target facing"),sideBearing={front:0,right:90,rear:180,left:270}[side];
@@ -117,10 +131,6 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const speed=carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed=person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
       const firerArc=facing(second,first),targetArc=facing(first,second),relative=effectiveTargetSpeed({firerSpeed:speed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
       if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
-      // Issue #225: traced in 3D, from a pedestrian's 5 ft (a firer inside a vehicle shoots from half its height, #37) to the target point.
-      const clouds=sceneCloudVolumes(source.parent,tokenPose(source).scale,roadZones);
-      const crossed=cloudLineDistance({...first,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier})},{...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},clouds);
-      if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal beam.");
       const sustained=!carried&&data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?data.sustained??0:0;
       const vision=personalVision(actor,{night:state.nightCombat});
       const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??"",targetToken:target});

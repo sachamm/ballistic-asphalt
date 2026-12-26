@@ -115,7 +115,7 @@ test("the sheet's help map covers every listed turret and wheelguard pair row",a
 test("the record sheet links each unavailable crew mechanism command to its visible explanation",()=>{
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   const open=String.raw`\{\{#with \(lookup \.\./crewMechanismHelp id\) as \|help\|\}\}`;
-  for(const [key,label] of [["raise","Raise turret"],["conceal","Conceal turret"],["raise","Raise wheelguards"],["retract","Retract wheelguards"]]) {
+  for(const [key,label] of [["raise","Raise turret"],["conceal","Conceal turret"],["raise","Raise wheel guards"],["retract","Retract wheel guards"]]) {
     assert.match(template,new RegExp(`<p id="\\{\\{help\\.${key}HelpId\\}\\}"[^>]*>${label} unavailable now: \\{\\{help\\.${key}Unavailable\\}\\}</p>`),label);
     assert.match(template,new RegExp(`${open}\\{\\{#if help\\.${key}Unavailable\\}\\} aria-describedby="\\{\\{help\\.${key}HelpId\\}\\}"\\{\\{/if\\}\\}\\{\\{/with\\}\\}>${label}</button>`),label);
   }

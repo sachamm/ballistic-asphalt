@@ -10,7 +10,7 @@ import {airborneSummary} from "../module/sheets/airborne-status.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {fallProfile} from "../module/rules/jumping.mjs";
 import {encounter,previewMove,movementPreviewFeedback,phaseKey} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,gmNotices,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,gmNotices,Collection,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 import {press} from "./support/sheet-press.mjs";
 
 beforeEach(()=>{resetGameplay();scene.walls=new Collection();});
@@ -73,6 +73,8 @@ function parked(y,name="Parked"){const other=driver(`${name} driver`),car=vehicl
 function region(name,y,height,terrain,elevation) {
   const area=new RegionDocument();area.name=name;area.documentName="Region";
   Object.assign(area.source,{name,shapes:[{type:"rectangle",x:-100,y:y*100,width:300,height:height*100,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],...(elevation?{elevation}:{}),flags:{"ballistic-asphalt":{terrain}}});
+  area.uuid=`Scene.scene.Region.${area.id}`;area.update=async update=>{for(const [path,value]of Object.entries(update))mergePath(area.source,path,value);return area;};
+  area.unsetFlag=async(scope,key)=>{delete area.source.flags?.[scope]?.[key];return area;};
   scene.regions.push(area);return area;
 }
 const straight=(distance=1)=>({maneuver:"straight",distance});
@@ -126,14 +128,62 @@ test("a car on the ground passes under one falling, until that one is down to it
   assert.match((await press(car,"move",straight())).text,/Above's saved fall record is unsupported/);
 });
 
-test("a wall is hit by its saved height; one with no saved top is left to the GM; what lies past a hit is only reported",async()=>{
-  const {car}=await rig();region("Low wall",6.6,0.2,{kind:"fixedObstacle",dp:20},{bottom:0,top:6});region("Plain wall",5.8,0.2,{kind:"fixedObstacle",dp:20});
-  region("Tower",5.2,0.1,{kind:"fixedObstacle",dp:20},{bottom:0,top:60});const past=walker(4.2,"Past");
+test("a wall is hit by its saved height and the game resolves the crash; one with no saved top is left to the GM",async()=>{
+  const {car,counter}=await rig();region("Low wall",6.6,0.2,{kind:"fixedObstacle",dp:20},{bottom:0,top:6});region("Plain wall",5.8,0.2,{kind:"fixedObstacle",dp:20});
+  const tower=region("Tower",5.2,0.1,{kind:"fixedObstacle",dp:20},{bottom:0,top:60}),past=walker(4.2,"Past");
   const [first,second,third,fourth]=await fall(car,4);
   assert.doesNotMatch(first.text,/wall|Tower/i);assert.doesNotMatch(second.text,/wall|Tower/i);
   assert.match(third.text,/Plain wall: the falling vehicle passes over it [\d.]+ ft up, and it has no height saved/);
-  assert.match(third.text,/Tower: the falling vehicle hits it [\d.]+ ft above the ground below\. The GM places the counter at contact/);
-  assert.match(fourth.text,/Past: reached after hitting Tower; not applied/);assert.equal(past.hurt(),0);
+  // The owner pressed the move (issue #22): the crash is resolved as on the ground, and the fall goes on.
+  assert.match(third.text,/Tower: the falling vehicle hits it [\d.]+ ft above the ground below; Faller, Tower: met at 90 degrees to its face, head-on; the counter is placed where it met the obstacle/);
+  assert.match(third.text,/Faller, head-on with Tower: 50 mph impact on the front .*Tower has 10 DP left; the vehicle stops\. Final speed 0 mph/);
+  assert.match(third.text,/Faller is still falling: it comes straight down where it is and lands in turn/);
+  assert.doesNotMatch(third.text,/collision tools|The GM positions the counter|The GM places the counter/);
+  // Its front is on the tower's near face (y = 5.3 in.), and it stays there: stopped, it meets nothing farther on.
+  assert.ok(Math.abs(counter.y-530)<=1,String(counter.y));assert.equal(car.system.speed,0);
+  assert.equal(tower.source.flags["ballistic-asphalt"].terrain.dp,10);
+  assert.doesNotMatch(fourth.text,/Tower|Past/);assert.equal(past.hurt(),0);assert.ok(car.system.turnState.falling);
+});
+
+test("a falling vehicle that breaks what it hits ends its move there and goes on slower",async()=>{
+  const {car,counter}=await rig(),post=region("Post",7.3,0.1,{kind:"fixedObstacle",dp:2},{bottom:0,top:60});
+  const [first]=await fall(car,1);
+  assert.match(first.text,/Post: the falling vehicle hits it [\d.]+ ft above the ground below/);
+  assert.match(first.text,/Post is destroyed and its fixed-obstacle tag is removed/);
+  assert.equal(post.source.flags["ballistic-asphalt"].terrain,undefined);
+  assert.ok(Math.abs(counter.y-740)<=1,String(counter.y));assert.ok(car.system.speed>0&&car.system.speed<50);
+});
+
+test("a falling vehicle that scrapes a wall that holds is turned along it and slides on",async()=>{
+  const {car,counter}=await rig();counter.rotation=70;
+  region("Side wall",7.9,0.1,{kind:"fixedObstacle",dp:30},{bottom:0,top:60});
+  const [first]=await fall(car,1);
+  assert.match(first.text,/Faller, Side wall: met at 20 degrees to its face, a scrape/);
+  assert.match(first.text,/Faller is turned along Side wall and slides [\d.]+ in\. along it/);
+  assert.equal(counter.rotation,90);assert.equal(car.system.speed,50);
+});
+
+test("a jumping vehicle that hits a wall at its height has the crash resolved and stays in flight",async()=>{
+  const {car,counter}=await rig({speed:60}),wall=region("High wall",7.5,0.1,{kind:"fixedObstacle",dp:40},{bottom:0,top:60});
+  await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid});
+  const move=await press(car,"move",straight());
+  assert.match(move.text,/High wall: the jumping vehicle hits it [\d.]+ ft above the ground below; Faller, High wall: met at 90 degrees to its face, head-on/);
+  assert.match(move.text,/Faller, head-on with High wall: 60 mph impact on the front .*the vehicle stops\. Final speed 0 mph/);
+  assert.match(move.text,/Faller is still in flight: it comes straight down where it is; the GM resolves the landing/);
+  assert.doesNotMatch(move.text,/collision tools/);
+  assert.ok(Math.abs(counter.y-760)<=1,String(counter.y));assert.ok(wall.source.flags["ballistic-asphalt"].terrain.dp<40);
+});
+
+test("a vaulting vehicle that scrapes a wall is not turned along it: the crash is resolved and the move ends there",async()=>{
+  const crash={kind:"vault",total:15,distance:"1d6",remaining:4,tireDamage:"0",occupantDamage:0,firePenalty:null,direction:1,travelHeading:70,notBefore:0};
+  const {car,counter}=await rig({speed:50});counter.rotation=70;
+  region("Side wall",7.9,0.1,{kind:"fixedObstacle",dp:30},{bottom:0,top:60});
+  await command("start");car.system.turnState.crash=structuredClone(crash);
+  const report=await command("crash",car,{tokenUuid:counter.uuid});
+  assert.match(report,/Side wall: the vaulting vehicle hits it [\d.]+ ft above the ground below; Faller, Side wall: met at 20 degrees to its face, a scrape/);
+  assert.match(report,/Faller, sideswipe with Side wall/);assert.doesNotMatch(report,/is turned along|collision tools/);
+  assert.match(report,/Faller is tumbling out of control, so it is not turned along Side wall: its move ends there/);
+  assert.equal(counter.rotation,70);
 });
 
 const debris=()=>region("Scrap",-50,100,{kind:"debris"});

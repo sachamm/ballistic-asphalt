@@ -37,7 +37,7 @@ test("a stopped vehicle's occupant fires through the chosen side at no vehicle p
   const report=await fire(p,item);assert.match(report,/launched smoke grenade from Launch car \(to hit 7/);
   const [grenade]=saved.grenades;
   assert.equal(grenade.actor,p.uuid);assert.equal(grenade.vehicle,a.uuid);assert.equal(grenade.fromVehicle,undefined);assert.equal(grenade.required,7);
-  assert.deepEqual(grenade.origin,{x:4.25,y:4.5});assert.deepEqual(grenade.modifiers,{range:-1,skill:-2,visibility:0,other:0,vehicle:0,maneuver:0});
+  assert.deepEqual(grenade.origin,{x:4,y:4.5},"the middle of the left side");assert.deepEqual(grenade.modifiers,{range:0,skill:-2,visibility:0,other:0,vehicle:0,maneuver:0});
   assert.deepEqual(item.system.grenadeRounds,["paint"]);assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
   await assert.rejects(fire(p,item),/firing action/);assert.equal(saved.grenades.length,1);
 });

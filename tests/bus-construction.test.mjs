@@ -72,7 +72,8 @@ test("a bus takes truck tires and a truck plant only",()=>{
   const light=bus({chassis:"light"});
   assert.match(light.errors.join(" "),/A bus takes a standard, heavy or extra-heavy chassis/);assert.equal(light.maxLoad,18900);
   // A name no table holds is still refused outright.
-  assert.throws(()=>bus({plant:"truckGasSmall"}),/truck plant/);
+  // A truck engine is a power unit a bus may name (tests/truck-engines.test.mjs); it needs its fuel tank.
+  assert.deepEqual(bus({plant:"truckGasLarge"}).errors,["A combustion engine needs an installed fuel tank."]);
   assert.throws(()=>bus({plant:"warp"}),/truck plant/);assert.throws(()=>construction({body:"midsize",plant:"warp"}),/plant/);
   const belted=bus({tire:"resistant",steelbelt:true,tireFireproof:true});
   // 600 x 1.5 x 2 = 1,800 a tire against 150; 100 x 1.5 = 150 lb against 60; 18 x 1.25 = 22.5, taken down.

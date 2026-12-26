@@ -271,7 +271,7 @@ test("a cancelled or failed damage write to a light keeps the hit pending; one t
   // The light's DP is saved through its vehicle's update, with the hit's marker.
   const original=b.update.bind(b);
   b.update=async()=>undefined;
-  await assert.rejects(command("next"),/Armored vehicle spotlight damage was cancelled before it saved.*The hit stays pending/);
+  await assert.rejects(command("next"),/Armored searchlight damage was cancelled before it saved.*The hit stays pending/);
   // No hazard is applied for damage that was not recorded.
   assert.equal(lamp.system.durability.value,5);assert.equal(b.system.handling,3);assert.equal(saved.pending.length,1);assert.equal(saved.phase,1);
   b.update=async()=>{throw new Error("database refused");};

@@ -118,3 +118,22 @@ test("in play neither the illumination launcher nor the mine thrower can be set 
   assert.ok(!launcher.system.automatic);
   await assert.rejects(command("automatic",a,{itemId:thrower.id,person:p.id}),/mine thrower is fired by hand/);
 });
+
+test("in play the marker is taken off the scene when the encounter ends; other drawings stay",async()=>{
+  const {p,a,launcher}=await night();
+  await command("attack",a,{itemId:launcher.id,person:p.id});
+  scene.drawings.push({id:"sketch",getFlag:()=>undefined});
+  assert.equal(scene.drawings.length,2);
+  assert.equal(String(await command("end")),"Encounter ended.");
+  assert.deepEqual([...scene.drawings].map(drawing=>drawing.id),["sketch"]);
+});
+
+test("in play a marker that cannot be removed does not stop the encounter ending, and the GM is told",async()=>{
+  const {p,a,launcher}=await night();
+  await command("attack",a,{itemId:launcher.id,person:p.id});
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("locked");};
+  try {
+    assert.match(String(await command("end")),/^Encounter ended\. A light marker could not be removed from the scene; delete it by hand, or the next encounter's first phase end will\.$/);
+  } finally {scene.deleteEmbeddedDocuments=remove;}
+  assert.equal(saved.active,false);assert.equal(scene.drawings.length,1);
+});
