@@ -130,7 +130,9 @@
 - Catalog from Hell weapons can be bought with incendiary rounds (both
   kinetic guns) and squash-head shells (the seven-die recoilless launcher),
   for worlds that allow that catalogue. The Compendium's version of each
-  rule applies, as Sacha ruled on 2026-12-25.
+  rule applies, as Sacha ruled on 2026-12-25. The nine-die rocket can be
+  bought with an incendiary warhead (Catalog from Hell, 1992, p. 32), with
+  the page's fire modifier 6 and burn duration 4.
 - Explosive rounds now take a point of metal armor on each damage die of 5
   or 6, as Sacha ruled on 2026-12-25; before, only a 6 did. Guns already
   bought follow the rule from their next shot, and nothing saved is changed.

@@ -361,6 +361,9 @@ export const VEHICLE_ENTRIES=[
     heavyRecoillessTraining:[9000,1000,8,9,7,"0",10,1,15],
     superRocketTraining:[7500,150,1,2,9,"0",1,0,0]
   }},
+  {publication:"catalog-from-hell-1992",page:32,rows:{
+    superRocketIncendiaryWarhead:[30000,225,1,2,9,"9d6+9",1,0,0]
+  }},
   {publication:"catalog-from-hell-1992",page:67,rows:{
     compactTelevision:[700,0,0,1]
   }},
