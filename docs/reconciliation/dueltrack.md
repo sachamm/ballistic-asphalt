@@ -55,7 +55,7 @@ Start from the Compendium for everything it covers.
 | Reusing metal armor from a wreck, and patching it | Repair rules by armor weight | No | 12 |
 | Low-tech campaign: rare and very rare weapons, no modern equipment, weak bodywork, shots that pass through | A campaign setting; a pass-through roll; burst damage to the whole crew | No | 14–17 |
 | Two gun mounts for that campaign, one swinging 90° a turn | An exposed gunner; a limited swing each turn | No | 14 |
-| Bows, crossbows, pike, chains, bat, bricks, fire bomb | Hand-weapon data; the pike's charge and the fire bomb's burning squares need rules | Part: the bat and the two chains are entered; bows and crossbows need a reload count in turns, bricks a throw, the tripod crossbow its range shift and crew | 16 |
+| Bows, crossbows, pike, chains, bat, bricks, fire bomb | Hand-weapon data; the pike's charge and the fire bomb's burning squares need rules | Yes: all nine weapons entered with bow/crossbow turn reloads, tripod AV crossbow shifted ranges and 2-person reload, pike 2-square reach/set/charge/break, thrown bricks, and fire bomb 3/4" burning square with +4 engine/fuel-tank fire modifier | 16 |
 | Race starts, laps, pit stops, crew skill and hire | Race scenario tools | Part (#28): pit stops, crews and a lap count over a line the GM draws; the start itself stays with the GM | 28–30 |
 | Prestige and skill points for racing | Referee awards | Yes (#28): the GM records a race result | 30 |
 | Control table columns for handling classes 8 and 9. The Compendium stops at 7 (p. 6) | Racing cars (#28) | No | Back cover |

@@ -17,8 +17,8 @@ import {tripodLauncherItem,tripodLauncherMagazineItem} from "./personal-tripods.
 import {personalFiringVehicles} from "./personal-readiness.mjs";
 import {limpetMineItem,limpetThrowable} from "./personal-explosives.mjs";
 
-// Concussion, flash, tear gas and foam (#19 slices 1 to 4) are applied automatically.
-export const GRENADE_PAYLOADS=Object.freeze(["smoke","paint","burningOil","inert",...HAND_GRENADE_BLASTS,"concussion","flash","irritant","foam"]);
+// Concussion, flash, tear gas and foam (#19 slices 1 to 4) and Dueltrack's fire bomb are applied automatically.
+export const GRENADE_PAYLOADS=Object.freeze(["smoke","paint","burningOil","inert",...HAND_GRENADE_BLASTS,"concussion","flash","irritant","foam","fireBomb"]);
 const turnKey=state=>`${state.id}:${state.turn}`;
 
 // The encounter checks shared by on-foot personal equipment actions
