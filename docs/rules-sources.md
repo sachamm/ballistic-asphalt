@@ -6267,6 +6267,10 @@ as it was.
   a grenade still in their hands, is at their lowest point, so people below may be out of its reach. An exploding vehicle and a bursting cloud are as tall as they are.
 - *What lies on the ground* (oil, spikes, mines, ice) does nothing to someone up a climb. A mine's burst still can.
 - *Hand to hand.* A blow, or a vehicle's blades in passing, needs the two heights to meet.
+- *Equipment laid down* (a tripod weapon, its battery or magazine, or a backpack) is worked and picked up only at the
+  height it was laid down at, and a tripod's gunshield covers only someone at that height. It can be laid down at the top
+  of a climb but not part of the way up. A live grenade on the ground is out of a climber's reach. As with a climber, no
+  height is kept after the encounter.
 - *Hit but awake*, a climber holds on.
 - *In the way.* A climb is refused, before any roll, if it would bring the climber into someone's space. After a fall
   onto a person or a vehicle, anyone in the same space may step clear, or head away from its middle if one step
@@ -6277,7 +6281,8 @@ except that a turret fires over shorter vehicles (#37), and a climber counts as 
 A thrown grenade still lands on the ground, not on top of what was climbed.
 
 Pure rules: `module/rules/climbing.mjs`. Services: `module/services/climbing.mjs` and
-`module/services/climb-height.mjs`. Tests: `tests/climbing.test.mjs` and `tests/climber-height.test.mjs`.
+`module/services/climb-height.mjs`. Tests: `tests/climbing.test.mjs`, `tests/climber-height.test.mjs` and
+`tests/climber-fire.test.mjs`.
 
 ## Contests of skill
 

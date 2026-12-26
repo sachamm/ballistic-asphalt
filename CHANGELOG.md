@@ -30,6 +30,10 @@
 - A climber's height now counts, as Sacha ruled on 2026-12-25. A vehicle or a
   runner hits a climber only if the climber's feet are below its top, and passes
   under otherwise. The height also counts for range, blasts, fire, smoke and gas.
+- A tripod weapon, its battery or magazine, or a backpack laid down on the
+  ground can no longer be used by someone up a climb, and one laid down at the
+  top stays out of reach from below. A climber can't pick up a live grenade
+  from the ground either.
 - Someone knocked out part of the way up a climb falls from there, hurt as by a
   failed climb. In a saved world, one already unconscious up there falls after
   the next command.

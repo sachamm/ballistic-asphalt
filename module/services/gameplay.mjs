@@ -1836,7 +1836,7 @@ const personGear=person=>({...(wornFlakJacket(person)?{jacket:wornFlakJacket(per
 // A queued injury outside crew layers (a pedestrian, a sidecar passenger): its protection and interception dice are kept in the GM-only record before it applies, so a retry uses the same dice and stops if the protection changed.
 // The protection worn (tripod shield by item and DP) and its interception dice, in injurePerson's order.
 // With the on-foot state and encounter injurePerson reads, taken before the protection roll.
-const protectionGear=(person,pose)=>{const shield=activeTripodShield(person,pose??null);return {...personGear(person),shield:shield?{id:shield.id,value:shield.system.tripodShield.value}:null,onFoot:person.system.onFoot??null,encounter:person.system.pedestrian?.encounter??null};};
+const protectionGear=(person,pose)=>{const shield=activeTripodShield(person,pose??null,encounter());return {...personGear(person),shield:shield?{id:shield.id,value:shield.system.tripodShield.value}:null,onFoot:person.system.onFoot??null,encounter:person.system.pedestrian?.encounter??null};};
 async function injuryProtection(person,amount,options,dice=roll) {
   const gear=protectionGear(person,options.pose),rolls=options.weaponHit&&amount>0,kept={shield:null,kit:null,vest:null};
   if(rolls&&gear.shield!==null)kept.shield=(await dice("1d6")).total;

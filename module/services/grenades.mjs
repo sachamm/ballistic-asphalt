@@ -136,6 +136,7 @@ export async function pickUpGrenade(actor,payload,state,user,deps) {
   if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))throw new Error("Only a person on foot can pick up a live grenade.");
   const now=state.active?phaseStamp(state):null;let grenade=null;
   const aimed=await aimOnFoot(actor,payload,state,user,deps,(pose,token)=>{
+    if(climbedFeet(token))throw new Error("The grenade is on the ground, out of reach from up a climb.");
     grenade=(state.grenades??[]).find(entry=>entry.id===payload.grenadeId)??null;
     const refusal=grenadePickupRefusal(grenade,{scene:token.parent.id,level:levelOf(token)??null,center:pose});if(refusal)throw new Error(refusal);
     return timerEndsWhileHeld(grenade,now)?{settled:true,pose}:null;
