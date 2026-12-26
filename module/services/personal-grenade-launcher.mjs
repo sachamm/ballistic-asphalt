@@ -8,6 +8,7 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {firingSurface} from "./shot-conditions.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {firingHeight} from "../rules/cloud-lines.mjs";
+import {climbedFeet} from "./climb-height.mjs";
 import {cloudSteps} from "../rules/combat.mjs";
 import {groundTargetCloudDistance} from "./cloud-lines.mjs";
 import {choice,finite} from "../rules/validation.mjs";
@@ -19,7 +20,7 @@ import {vehicleFamily} from "../rules/vehicles.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {privateFailure,failureText} from "./gm-notice.mjs";
-import {levelOf} from "./evening-out.mjs";
+import {levelRecord} from "./grenades.mjs";
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // Key-order-independent fingerprint of a document's system data without the fields a step
 // writes, so any other edit made while a command runs (range, to-hit, storage, durability,
@@ -244,12 +245,12 @@ async function fireLauncher(actor,payload,state,user,deps) {
     const surface=now?firingSurface(carrier,token,{state:current,tokenPose:deps.tokenPose,roadZones:deps.roadZones}):0;
     if(surface)fromVehicle.surface=surface;
     // Issue #229: launched from a pedestrian's 5 ft, or half a vehicle's height (#37), traced in 3D to the target square.
-    const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,height:firingHeight({pedestrian:!seat,vehicle:carrier})});
+    const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,climbed:climbedFeet(token),height:firingHeight({pedestrian:!seat,vehicle:carrier})});
     const vision=personalVision(actor,{night:current.nightCombat}),lit=grenadeSearchlight(current,{scene,point:target,night:vision.night,...(carrier?{firerVehicleUuid:carrier.uuid}:{}),tokenPose:deps.tokenPose});
-    return {...planPersonalLauncherShot(planned,{origin,target,skill:personalGunnery(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse,aboard:fromVehicle}),lit};
+    return {...planPersonalLauncherShot(planned,{origin,target,climbed:climbedFeet(token),skill:personalGunnery(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse,aboard:fromVehicle}),lit};
   };
   const shot=aim(state),landing=plan=>stable({round:plan.round,fuse:plan.fuse,delay:plan.delay,required:plan.required,modifiers:plan.modifiers});
-  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,...(carrier?{vehicle:carrier.uuid}:{}),scene:scene.id,...(levelOf(token)==null?{}:{level:levelOf(token)}),type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
+  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,...(carrier?{vehicle:carrier.uuid}:{}),scene:scene.id,...levelRecord(token),type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
   const recorded=current=>(current?.grenades??[]).some(entry=>entry.id===grenade.id);
   if(recorded(state))throw new Error("This launcher already has a grenade recorded this phase.");
   // A firing action spent meanwhile must refuse the shot, never look like a no-op write.

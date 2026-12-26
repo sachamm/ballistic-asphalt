@@ -8,7 +8,9 @@ This page governs the independent rules check for
 [#34](https://github.com/sachamm/ballistic-asphalt/issues/34). The checker is an
 agent that wrote none of the project's code and will not write or fix game code.
 It sets out how the 356 entries of the [Classic worksheet](classic-procedures.json)
-are grouped and counted, and how the check will run.
+are grouped and counted, and how the check will run. The worksheet keeps each
+entry's ID, page, status and open questions; its lists of facts are in the external
+reference library.
 
 The per-entry assignment is in [rules-check-grouping.json](rules-check-grouping.json).
 `node --test tests/rules-check-grouping.test.mjs` confirms that it places every
