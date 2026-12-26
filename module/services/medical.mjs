@@ -27,7 +27,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   if(stepDone(person,progress,step)!==undefined)return `${person.name}: the injury from this hit was already applied.`;
   const gear=new Map(),change=(item,paths)=>gear.set(item.id,{...gear.get(item.id),...paths});
   const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null;let shieldReport="",suitReport="",kitReport="",jacketReport="",vestReport="";
-  const shield=!bypassArmor&&weaponHit&&amount>0?activeTripodShield(person,pose):null;
+  const shield=!bypassArmor&&weaponHit&&amount>0?activeTripodShield(person,pose,state):null;
   if(shield) {
     const die=finite(tripodShieldInterceptionDie??(await new Roll("1d6").evaluate()).total,"Tripod gunshield interception die",{min:1,max:6,integer:true});
     const intercepted=tripodShieldInterception({amount,shieldDP:shield.system.tripodShield.value,die,vehicleEffect});

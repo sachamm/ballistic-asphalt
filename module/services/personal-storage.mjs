@@ -9,6 +9,8 @@ import {phaseStamp} from "../rules/hazards.mjs";
 import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
 import {gearContextRefusal,backpackPositionRefusal,backpackLoadRefusal,vestPositionRefusal} from "../rules/gear-readiness.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
+import {LAY_DOWN_REFUSAL,partWayUp} from "../rules/climbing.mjs";
+import {climbPose,requireSameHeight} from "./climb-height.mjs";
 import {countersOn,sceneById} from "./encounter-scene.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function fits(actor,items) {
@@ -29,17 +31,19 @@ export async function personalEquipmentContext(actor,payload,state,user,{tokenFo
   if(!foot&&allowSeated){if(checkAction)await assertMovementComplete(state);return {};}
   if(checkAction)await assertMovementComplete(state);
   const token=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(token);
-  return {scene:token.parent.id,level:wallsAt(token).level,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
+  return {scene:token.parent.id,level:wallsAt(token).level,x:shape.pose.x,y:shape.pose.y,scale:shape.scale,...climbPose(token)};
 }
 function reach(pack,pose) {
   const where=pack.system.storagePose;
   if(!pose.scene)return;
   if(!where?.scene||where.scene!==pose.scene||Math.max(Math.abs(where.x-pose.x),Math.abs(where.y-pose.y))>0.25+1e-8)throw new Error("Stand beside the laid-down backpack in its recorded scene.");
+  requireSameHeight(where,pose,"backpack");
   if(wallBlocksSight({scene:pose.scene,level:pose.level},{x:pose.x*pose.scale,y:pose.y*pose.scale},{x:where.x*pose.scale,y:where.y*pose.scale}))throw new Error("A wall blocks access to the backpack.");
 }
 export async function changeBackpack(actor,payload,state,user,deps) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps),pack=actor.items.get(payload.itemId),mode=choice(payload.mode,["carried","worn","laidDown"],"backpack position");
   const refusal=backpackPositionRefusal(pack,mode);if(refusal)throw new Error(refusal);
+  if(mode==="laidDown"&&partWayUp(actor.system.pedestrian,state))throw new Error(LAY_DOWN_REFUSAL);
   if(pack.system.wearMode==="laidDown")reach(pack,pose);
   const load=backpackLoadRefusal(actor.system,actor.items.contents,pack,mode);if(load)throw new Error(load);
   const key=`${state.id}:${state.turn}`,ge=mode==="carried"?5:0;
@@ -84,7 +88,7 @@ export async function finishPersonalStorage(actor,state,{reset=false,tokenPose}=
     if((parts.item.system.storedIn??"")!==operation.previous)throw new Error("the item's storage position changed");
     const token=countersOn(actor,sceneById(operation.pose.scene))[0];
     if(!token||actor.system.onFoot===false)throw new Error("the pedestrian is no longer beside the backpack");
-    const shape=tokenPose(token),pose={...operation.pose,level:wallsAt(token).level,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
+    const shape=tokenPose(token),pose={...operation.pose,level:wallsAt(token).level,x:shape.pose.x,y:shape.pose.y,scale:shape.scale,climb:null,...climbPose(token)};
     for(const pack of [parts.old,parts.pack].filter(item=>item&&backpackItem(item)))reach(pack,pose);
     fits(actor,parts.proposed);moved=parts.item;
     report=`${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:"retrieved from the backpack"}; condition and ammunition unchanged.`;

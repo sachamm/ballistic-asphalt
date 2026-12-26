@@ -16,8 +16,9 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
+import {LAY_DOWN_REFUSAL, partWayUp} from "../rules/climbing.mjs";
 import {counterElevation, sceneCloudVolumes} from "./cloud-lines.mjs";
-import {climbRange, climbedFeet, lowestPoint} from "./climb-height.mjs";
+import {climbRange, climbedFeet, climbPose, lowestPoint, requireSameHeight} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {targetRider} from "./cycles-trikes.mjs";
@@ -55,6 +56,7 @@ function checkReach(item, pose, label = "tripod") {
   if (!where?.scene || where.scene !== pose.scene || Math.max(Math.abs(where.x - pose.x), Math.abs(where.y - pose.y)) > 0.25 + 1e-8) {
     throw new Error(`Stand beside the deployed ${label} in its recorded scene.`);
   }
+  requireSameHeight(where, pose, label);
   if (wallBlocksSight({scene: pose.scene, level: pose.level}, {x: pose.x * pose.scale, y: pose.y * pose.scale}, {x: where.x * pose.scale, y: where.y * pose.scale})) {
     throw new Error(`A wall blocks access to the ${label}.`);
   }
@@ -142,7 +144,7 @@ async function onFootPose(actor, payload, state, user, {tokenFor, tokenPose, ass
   await assertMovementComplete(state);
   const token = await tokenFor(actor, payload.tokenUuid, user);
   const shape = tokenPose(token);
-  return {scene: token.parent.id, level: wallsAt(token).level, x: shape.pose.x, y: shape.pose.y, scale: shape.scale};
+  return {scene: token.parent.id, level: wallsAt(token).level, x: shape.pose.x, y: shape.pose.y, scale: shape.scale, ...climbPose(token)};
 }
 
 export async function changeTripod(actor, payload, state, user, deps) {
@@ -155,6 +157,7 @@ export async function changeTripod(actor, payload, state, user, deps) {
   const mode = choice(payload.mode, tripodModes(item), "tripod position");
   if (item.system.wearMode === mode) throw new Error("This tripod equipment is already in that position.");
   if (mode === "laidDown" && !pose.scene) throw new Error("Place this character on a scene before deploying tripod equipment.");
+  if (mode === "laidDown" && partWayUp(actor.system.pedestrian, state)) throw new Error(LAY_DOWN_REFUSAL);
   if (item.system.wearMode === "laidDown") checkReach(item, pose, tripodItem(item) ? "tripod weapon" : tripodMagazineItem(item) ? "tripod magazine" : "tripod battery");
   const proposed = actor.items.map(entry => entry.id === item.id ? {id: entry.id, type: entry.type, system: {...entry.system, wearMode: mode}} : entry);
   checkCarryLimit(actor, proposed);
@@ -258,7 +261,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   const source = await tokenFor(carrier ?? actor, carrier ? payload.carrierTokenUuid : payload.tokenUuid, user);
   const sourceShape = tokenPose(source);
   if (foot) {
-    const pose = {scene: source.parent.id, level: wallsAt(source).level, x: sourceShape.pose.x, y: sourceShape.pose.y, scale: sourceShape.scale};
+    const pose = {scene: source.parent.id, level: wallsAt(source).level, x: sourceShape.pose.x, y: sourceShape.pose.y, scale: sourceShape.scale, ...climbPose(source)};
     checkReach(weapon, pose, "tripod weapon");
     if (battery?.system.wearMode === "laidDown") {
       // With none named, one left behind elsewhere does not stop the shot while another is in reach.
