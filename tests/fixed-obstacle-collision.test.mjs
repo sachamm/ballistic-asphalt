@@ -3,8 +3,10 @@
 // it points to) through the pure rules and the GM collision command.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {fixedObstacleChoices,fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,obstacleDm,NO_FIXED_OBSTACLE,UNSUPPORTED_OBSTACLES,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE} from "../module/rules/fixed-obstacle-collision.mjs";
-import {temporarySpeed,damageModifier} from "../module/rules/collision.mjs";
+import {fixedObstacleChoices,fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,obstacleDm,NO_FIXED_OBSTACLE,UNSUPPORTED_OBSTACLES,obstacleDmMismatch,crashBarrierCollision,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE} from "../module/rules/fixed-obstacle-collision.mjs";
+import {terrainRegionData} from "../module/rules/terrain-scene.mjs";
+import {terrainFormData,terrainFormValues,describeTerrain} from "../module/sheets/terrain-region-form.mjs";
+import {temporarySpeed,damageModifier,collisionResult} from "../module/rules/collision.mjs";
 import {readContacts,recordContact,regionReference,FIXED_OBSTACLE_CONTACT} from "../module/rules/collision-contact.mjs";
 import {phaseKey,execute,registerGameplay} from "../module/services/gameplay.mjs";
 import {mutateEncounter} from "../module/services/encounter-store.mjs";
@@ -41,14 +43,22 @@ test("a sideswipe uses the swipe speed, keeps the vehicle's speed and slides alo
   assert.deepEqual([swipe.collisionSpeed,swipe.dice.count,swipe.dice.modifier,swipe.finalSpeed,swipe.hazard,swipe.slides,swipe.stopped],[15,1,-1,50,2,true,false]);
   const breaks=fixedObstacleCollision({type:"sideswipe",speed:50,weight:5000,dp:2,damageRoll:3});
   assert.deepEqual([breaks.destroyed,breaks.slides,breaks.finalSpeed,breaks.vehicleDamage],[true,false,50,2]);
-  assert.throws(()=>fixedObstacleCollision({type:"head-on",speed:40,weight:5000,dp:20}),{message:OBSTACLE_DM_REQUIRED});
+  // No DM given is the default, DM 1 (Sacha's ruling, 2026-12-25).
+  const broken={type:"head-on",speed:80,weight:5000,dp:5,damageRoll:9};
+  assert.deepEqual(fixedObstacleCollision(broken),fixedObstacleCollision({...broken,obstacleDm:1}));
+  assert.deepEqual([fixedObstacleCollision(broken).finalSpeed,fixedObstacleCollision({...broken,obstacleDm:3}).finalSpeed],[temporarySpeed(80,1,1),temporarySpeed(80,1,3)]);
+  assert.notEqual(temporarySpeed(80,1,1),temporarySpeed(80,1,3));
 });
 
 test("selection validates the type, facing and obstacle DM before any dice",()=>{
-  assert.deepEqual(selectFixedObstacleCollision({type:"head-on",obstacleDm:"2/3"},{speed:30}),{type:"head-on",side:"front",derived:["side"],obstacleDm:2/3,obstacleDmLabel:"2/3"});
-  assert.equal(selectFixedObstacleCollision({type:"head-on",obstacleDm:"3"},{speed:-10}).side,"rear","a reversing vehicle leads with its rear");
+  assert.deepEqual(selectFixedObstacleCollision({type:"head-on"},{speed:30,dm:"2/3"}),{type:"head-on",side:"front",derived:["side"],obstacleDm:2/3,obstacleDmLabel:"2/3"});
+  assert.equal(selectFixedObstacleCollision({type:"head-on"},{speed:-10,dm:"3"}).side,"rear","a reversing vehicle leads with its rear");
+  // The obstacle's own DM is used: 1 when its Region saves none. A selection that sends the same DM is accepted; a different one is refused.
+  assert.deepEqual([selectFixedObstacleCollision({type:"head-on"},{speed:30}).obstacleDmLabel,selectFixedObstacleCollision({type:"head-on",obstacleDm:"1"},{speed:30}).obstacleDmLabel,selectFixedObstacleCollision({type:"head-on",obstacleDm:"2"},{speed:30,dm:"2"}).obstacleDm],["1","1",2]);
+  assert.throws(()=>selectFixedObstacleCollision({type:"head-on",obstacleDm:"3"},{speed:30}),{message:obstacleDmMismatch("3","1")});
+  assert.throws(()=>selectFixedObstacleCollision({type:"head-on",obstacleDm:"1"},{speed:30,dm:"2"}),{message:obstacleDmMismatch("1","2")});
+  assert.equal(selectFixedObstacleCollision({type:"sideswipe",side:"left",obstacleDm:"3"},{speed:30}).obstacleDm,null,"a sideswipe uses no DM");
   assert.equal(selectFixedObstacleCollision({type:"sideswipe",side:"left"},{speed:30}).obstacleDm,null);
-  assert.throws(()=>selectFixedObstacleCollision({type:"head-on"},{speed:30}),{message:OBSTACLE_DM_REQUIRED});
   assert.throws(()=>selectFixedObstacleCollision({type:"sideswipe"},{speed:30}),{message:SIDESWIPE_SIDE_REQUIRED});
   assert.throws(()=>selectFixedObstacleCollision({type:"sideswipe",side:"front"},{speed:30}),/sideswipe side/);
   assert.throws(()=>selectFixedObstacleCollision({type:"head-on",side:"left",obstacleDm:"1"},{speed:30}),/head-on facing/);
@@ -87,9 +97,9 @@ function obstacle(name,terrain,shape) {
   scene.regions.push(region);return region;
 }
 // The counter's front edge is at y = 500 px; the tree sits flush against it.
-async function setup({speed=40,dp=20,shape=rect(160,480,30,20)}={}) {
+async function setup({speed=40,dp=20,dm,terrain={kind:"fixedObstacle",dp,...(dm?{dm}:{})},shape=rect(160,480,30,20)}={}) {
   const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
-  const counter=token(car,150,500,0),tree=obstacle("Tree",{kind:"fixedObstacle",dp},shape);
+  const counter=token(car,150,500,0),tree=obstacle("Tree",terrain,shape);
   canvas.scene=scene;await command("start");car.system.speed=speed;car.system.handling=6;
   const collide=payload=>command("obstacleCollision",car,{tokenUuid:counter.uuid,regionId:tree.id,phase:phaseKey(saved),...payload});
   return {car,counter,tree,collide};
@@ -109,8 +119,8 @@ test("a head-on collision that leaves the obstacle standing stops the vehicle an
 });
 
 test("destroying the obstacle removes its tag and leaves the vehicle at its Temporary Speed",async()=>{
-  const {car,tree,collide}=await setup({speed:80,dp:5});
-  const report=await collide({type:"head-on",obstacleDm:"2"});
+  const {car,tree,collide}=await setup({speed:80,dp:5,dm:"2"});
+  const report=await collide({type:"head-on"});
   const dm=damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])),expected=temporarySpeed(80,dm,2);
   assert.match(report,/Tree is destroyed and its fixed-obstacle tag is removed; the vehicle continues at its Temporary Speed against obstacle DM 2\./);
   assert.match(report,/5 taken by each/);
@@ -132,7 +142,7 @@ test("refusals come before any dice or writes",async()=>{
   let dice=0;const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{constructor(formula){super(formula);dice++;}};
   const snapshot=()=>JSON.stringify([car.system,saved.collisionContacts]),before=snapshot();
   try {
-    await assert.rejects(collide({type:"head-on"}),{message:OBSTACLE_DM_REQUIRED});
+    await assert.rejects(collide({type:"head-on",obstacleDm:"3"}),{message:obstacleDmMismatch("3","1")});
     await assert.rejects(collide({type:"sideswipe"}),{message:SIDESWIPE_SIDE_REQUIRED});
     await assert.rejects(collide({type:"head-on",obstacleDm:"1",regionId:"missing"}),/Choose a fixed-obstacle Region/);
     car.system.speed=0;await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/stationary vehicle/);car.system.speed=40;
@@ -142,12 +152,148 @@ test("refusals come before any dice or writes",async()=>{
   assert.equal(dice,0);assert.equal(snapshot(),before);
 });
 
-test("a ramplate impact is left to the GM",async()=>{
-  const {car,collide}=await setup();
-  await car.createEmbeddedDocuments("Item",[{type:"equipment",name:"Ramplate",system:{kind:"ramplate",mount:"front",durability:{value:1,max:1}}}]);
-  const armor=JSON.stringify(car.system.armor);
-  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/ramplate impact with a fixed obstacle is not automated/);
-  assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(saved.collisionContacts,undefined);
+// ---- Sacha's ruling of 2026-12-25: DM 1 unless the Region sets another; a front ramplate works on objects ----
+test("the rule: a front ramplate doubles the object's damage and halves the vehicle's normal share",()=>{
+  const at=(dp,damageRoll,extra={})=>fixedObstacleCollision({type:"head-on",speed:40,weight:5000,dp,damageRoll,ramplate:true,...extra});
+  const pick=result=>[result.damageGiven,result.objectDamage,result.remainingDp,result.destroyed,result.vehicleDamage,result.stopped];
+  // The object survives: 9 normal, 18 to the object, 4 (half of 9, rounded down) to the vehicle.
+  assert.deepEqual(pick(at(40,9)),[18,18,22,false,4,true]);
+  // It breaks only because of the doubling: 9 would leave a 15 DP object standing.
+  assert.equal(fixedObstacleCollision({type:"head-on",speed:40,weight:5000,dp:15,damageRoll:9}).destroyed,false);
+  assert.deepEqual(pick(at(15,9)),[18,15,0,true,4,false]);
+  assert.equal(at(15,9,{obstacleDm:3}).finalSpeed,temporarySpeed(40,1,3),"then the Temporary Speed, from the obstacle's DM");
+  // At its DP limit: 18 breaks an 18 DP object, and leaves a 19 DP one with 1.
+  assert.deepEqual(pick(at(18,9)),[18,18,0,true,4,false]);
+  assert.deepEqual(pick(at(19,9)),[18,18,1,false,4,true]);
+  // The vehicle's normal share stops at the object's DP before it is halved.
+  assert.deepEqual(pick(at(6,9)),[18,6,0,true,3,false]);
+  assert.deepEqual(pick(at(40,7)),[14,14,26,false,3,true],"7 halves to 3");
+  // A light vehicle's DM of 2/3 or 1/3: the doubling comes before the one rounding down, as in a vehicle collision.
+  for(const [weight,roll] of [[3000,10],[3000,7],[3000,1],[1000,5],[1000,2]]) {
+    const dm=damageModifier(weight),light=fixedObstacleCollision({type:"head-on",speed:40,weight,dp:40,damageRoll:roll,ramplate:true});
+    assert.ok(dm<1,`${weight} lb has a fractional DM`);
+    assert.deepEqual([light.normalDamage,light.damageGiven,light.vehicleDamage],[Math.floor(roll*dm),Math.floor(roll*dm*2),Math.floor(Math.floor(roll*dm)/2)],`${weight} lb, roll ${roll}`);
+    assert.equal(light.damageGiven,collisionResult({type:"head-on",speedA:40,speedB:0,weightA:weight,weightB:weight,damageRoll:roll,ramplateA:true}).damageB,"the same rounding as a vehicle collision");
+  }
+  assert.deepEqual((r=>[r.normalDamage,r.damageGiven])(fixedObstacleCollision({type:"head-on",speed:40,weight:3000,dp:40,damageRoll:10,ramplate:true})),[6,13]);
+  // A sideswipe has no ramplate effect.
+  const swipe={type:"sideswipe",speed:50,weight:5000,dp:30,damageRoll:3};
+  assert.deepEqual(fixedObstacleCollision({...swipe,ramplate:true}),fixedObstacleCollision(swipe));
+});
+
+test("the rule: an arena wall's breach uses the doubled damage; a crash barrier's half is halved again",()=>{
+  const wall=(damageRoll,ramplate)=>fixedObstacleCollision({type:"head-on",speed:40,weight:5000,dp:80,wall:"heavy",damageRoll,ramplate});
+  const pick=result=>[result.damageGiven,result.vehicleDamage,result.breach,result.breakThrough,result.remainingDp];
+  assert.deepEqual(pick(wall(45,false)),[45,45,false,false,80]);
+  assert.deepEqual(pick(wall(45,true)),[90,22,true,false,80],"90 breaches an 80 DP wall; the vehicle takes half of 45");
+  assert.deepEqual(pick(wall(85,true)),[170,40,true,true,80],"the vehicle's normal share stops at the wall's 80 DP");
+  const barrier=(type,ramplate)=>crashBarrierCollision({type,speed:40,weight:5000,damageRoll:9,ramplate}).vehicleDamage;
+  assert.deepEqual([barrier("head-on",false),barrier("head-on",true),barrier("sideswipe",false),barrier("sideswipe",true)],[4,2,4,4]);
+});
+
+test("a Region's DM is a printed value, saved only when it is not 1; an older tag reads as DM 1",()=>{
+  assert.deepEqual(terrainRegionData({kind:"fixedObstacle",dp:20}),{kind:"fixedObstacle",dp:20});
+  assert.deepEqual(terrainRegionData({kind:"fixedObstacle",dp:20,dm:"1"}),{kind:"fixedObstacle",dp:20});
+  assert.deepEqual(terrainRegionData({kind:"fixedObstacle",dp:20,dm:"2/3"}),{kind:"fixedObstacle",dp:20,dm:"2/3"});
+  assert.deepEqual(terrainRegionData({kind:"fixedObstacle",dp:20,dm:4}),{kind:"fixedObstacle",dp:20,dm:"4"});
+  assert.deepEqual(terrainRegionData({kind:"fixedObstacle",dp:80,wall:"heavy",dm:"2"}),{kind:"fixedObstacle",dp:80,wall:"heavy",dm:"2"});
+  assert.throws(()=>terrainRegionData({kind:"fixedObstacle",dp:20,dm:"21"}),/printed value/);
+  assert.throws(()=>terrainRegionData({kind:"fixedObstacle",dp:20,dm:0.5}),/printed value/);
+  // The form: the default shows as 1 and saves no value.
+  assert.deepEqual(terrainFormData({kind:"fixedObstacle",dp:"20",wall:"",dm:"1"}),{kind:"fixedObstacle",dp:20});
+  assert.deepEqual(terrainFormData({kind:"fixedObstacle",dp:"20",wall:"",dm:"3"}),{kind:"fixedObstacle",dp:20,dm:"3"});
+  assert.equal(terrainFormValues({kind:"fixedObstacle",dp:20}).dm,"1");
+  assert.equal(terrainFormValues({kind:"fixedObstacle",dp:20,dm:"2/3"}).dm,"2/3");
+  assert.deepEqual([describeTerrain({kind:"fixedObstacle",dp:20}),describeTerrain({kind:"fixedObstacle",dp:20,dm:"3"})],["Fixed obstacle, 20 DP, DM 1","Fixed obstacle, 20 DP, DM 3"]);
+  assert.deepEqual(fixedObstacleChoices([{id:"a",name:"Tree",shapes:[rect(0,0,10,10)],terrain:{kind:"fixedObstacle",dp:20,dm:"3"}}]).options.map(option=>option.label),["Tree (20 DP, DM 3)"]);
+});
+
+const ramplate=(car,system={})=>car.createEmbeddedDocuments("Item",[{type:"equipment",name:"Ramplate",system:{kind:"ramplate",mount:"front",durability:{value:1,max:1},...system}}]);
+const givenBy=report=>Math.floor(9*damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])));
+
+test("a Region saved without a DM counts as DM 1, with no prompt",async()=>{
+  const {car,tree,collide}=await setup({speed:80,dp:5});
+  const report=await collide({type:"head-on"});
+  assert.match(report,/the vehicle continues at its Temporary Speed against obstacle DM 1\./);
+  assert.equal(car.system.speed,temporarySpeed(80,damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])),1));
+  assert.equal(tree.source.flags["ballistic-asphalt"].terrain,undefined);
+});
+
+test("a surviving obstacle keeps its own DM when its DP is lowered",async()=>{
+  const {tree,collide}=await setup({dp:40,dm:"3"});
+  const report=await collide({type:"head-on"});
+  assert.deepEqual(tree.source.flags["ballistic-asphalt"].terrain,{kind:"fixedObstacle",dp:40-givenBy(report),dm:"3"});
+});
+
+test("a front ramplate in a head-on: the obstacle takes double and the car half",async()=>{
+  const {car,tree,collide}=await setup({dp:40});await ramplate(car);
+  const front=car.system.armor.front.value,report=await collide({type:"head-on"}),given=givenBy(report);
+  assert.match(report,/impact 3d6 \[3, 3, 3\] = 9; front ramplate;/);
+  assert.match(report,new RegExp(`${given*2} damage given \\(doubled by the front ramplate before rounding down; ${given} without it\\), ${given*2} taken by Tree and ${Math.floor(given/2)} by the vehicle \\(half its share without the ramplate, rounded down\\)\\. Tree has ${40-given*2} DP left; the vehicle stops\\.`));
+  assert.equal(dpOf(tree),40-given*2);assert.equal(front-car.system.armor.front.value,Math.floor(given/2));assert.equal(car.system.speed,0);
+});
+
+test("a front ramplate breaks an obstacle that the normal damage would leave standing",async()=>{
+  const plain=await setup({dp:20});
+  const given=givenBy(await plain.collide({type:"head-on"}));
+  assert.equal(dpOf(plain.tree),20-given,"with no ramplate it stands");
+  resetGameplay();
+  // One point more than the normal damage, and exactly the doubled damage.
+  for(const dp of [given+1,given*2]) {
+    const {car,tree,collide}=await setup({speed:40,dp,dm:"2"});await ramplate(car);
+    const front=car.system.armor.front.value,report=await collide({type:"head-on"});
+    assert.match(report,/Tree is destroyed and its fixed-obstacle tag is removed; the vehicle continues at its Temporary Speed against obstacle DM 2\./,String(dp));
+    assert.equal(tree.source.flags["ballistic-asphalt"].terrain,undefined);
+    assert.equal(front-car.system.armor.front.value,Math.floor(Math.min(given,dp)/2));
+    assert.equal(car.system.speed,temporarySpeed(40,damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])),2));
+    resetGameplay();
+  }
+  // One point over the doubled damage: it stands with 1 DP.
+  const {car,tree,collide}=await setup({dp:given*2+1});await ramplate(car);
+  await collide({type:"head-on"});assert.equal(dpOf(tree),1);assert.equal(car.system.speed,0);
+});
+
+test("no ramplate effect: a rear or reversing head-on, a sideswipe, a fake ramplate and a destroyed one",async()=>{
+  const each=/damage given, (\d+) taken by each\./;
+  // Reversing into the obstacle with the rear.
+  let f=await setup({speed:-40,dp:40,shape:rect(160,600,30,20)});await ramplate(f.car);
+  let report=await f.collide({type:"head-on"});
+  assert.match(report,/on the rear \(leading face\)/);assert.match(report,each);assert.doesNotMatch(report,/ramplate/);
+  assert.equal(dpOf(f.tree),40-givenBy(report));
+  resetGameplay();
+  // A sideswipe.
+  f=await setup({speed:40,dp:30,shape:rect(200,500,20,100)});await ramplate(f.car);
+  report=await f.collide({type:"sideswipe",side:"right"});
+  assert.match(report,each);assert.doesNotMatch(report,/ramplate/);
+  resetGameplay();
+  // A fake ramplate, and a real one that has been destroyed.
+  for(const system of [{kind:"decoyRamplate"},{durability:{value:0,max:1}}]) {
+    f=await setup({dp:40});await ramplate(f.car,system);
+    report=await f.collide({type:"head-on"});
+    assert.match(report,each,JSON.stringify(system));assert.doesNotMatch(report,/ramplate/);
+    assert.equal(dpOf(f.tree),40-givenBy(report));
+    resetGameplay();
+  }
+});
+
+test("a front ramplate against an arena wall and a crash barrier",async()=>{
+  // The wall's DP is one more than the normal damage: only the doubled damage breaches it.
+  const probe=await setup({dp:40}),given=givenBy(await probe.collide({type:"head-on"}));
+  resetGameplay();
+  let f=await setup({terrain:{kind:"fixedObstacle",dp:given+1,wall:"heavy"}});
+  assert.match(await f.collide({type:"head-on"}),/is unharmed/,"no ramplate: no breach");
+  resetGameplay();
+  f=await setup({terrain:{kind:"fixedObstacle",dp:given+1,wall:"heavy"}});await ramplate(f.car);
+  let front=f.car.system.armor.front.value,report=await f.collide({type:"head-on"});
+  assert.match(report,new RegExp(`${given*2} damage given \\(doubled by the front ramplate before rounding down; ${given} without it\\), ${Math.floor(given/2)} taken by the vehicle \\(half its share without the ramplate, rounded down\\)\\.`));
+  assert.match(report,/a breach at that spot/);
+  assert.equal(front-f.car.system.armor.front.value,Math.floor(given/2));
+  assert.deepEqual(f.tree.source.flags["ballistic-asphalt"].terrain,{kind:"fixedObstacle",dp:given+1,wall:"heavy"},"the wall's Region is unchanged");
+  resetGameplay();
+  f=await setup({terrain:{kind:"crashBarrier"}});await ramplate(f.car);
+  front=f.car.system.armor.front.value;report=await f.collide({type:"head-on"});
+  assert.match(report,new RegExp(`${Math.floor(given/4)} damage taken, a quarter of the ${given} of its crash damage, rounded down: half for the barrier and half again for the front ramplate`));
+  assert.equal(front-f.car.system.armor.front.value,Math.floor(given/4));assert.equal(f.car.system.speed,0);
 });
 
 test("continued contact is not a new collision until a phase end finds the counter clear",async()=>{
@@ -209,9 +355,9 @@ test("a Region with more than one shape is refused before any dice",async()=>{
 });
 
 test("a reversing vehicle strikes with its rear and keeps its reverse sign; spikes add their die",async()=>{
-  const {car,counter,tree,collide}=await setup({speed:-20,dp:40,shape:rect(160,600,30,20)});
+  const {car,counter,tree,collide}=await setup({speed:-20,dp:40,dm:"2/3",shape:rect(160,600,30,20)});
   await car.createEmbeddedDocuments("Item",[{type:"equipment",name:"Spikes",system:{kind:"bumperSpikes",mount:"rear",durability:{value:1,max:1}}}]);
-  const rear=car.system.armor.rear.value,report=await collide({type:"head-on",obstacleDm:"2/3"});
+  const rear=car.system.armor.rear.value,report=await collide({type:"head-on"});
   assert.match(report,/20 mph impact on the rear \(leading face\); impact 1d6 \[3\] = 3; bumper spikes 1d6 \[3\] = 3;/);
   const given=Math.floor(6*damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])));
   assert.equal(dpOf(tree),40-given);assert.ok(car.system.armor.rear.value<rear);assert.equal(car.system.speed,0);assert.ok(counter);
@@ -776,12 +922,12 @@ test("oil added far from the counter during the control roll does not interrupt 
 });
 
 test("removing a destroyed obstacle's tag through a Foundry-style unsetFlag is the collision's own write",async()=>{
-  const {car,tree,collide}=await setup({speed:80,dp:5});registerGameplay();
+  const {car,tree,collide}=await setup({speed:80,dp:5,dm:"2"});registerGameplay();
   const update=tree.update;
   tree.update=async function(data,options){const result=await update(data);hooks.updateRegion(this,data,options,game.user.id);return result;};
   // Like Foundry's unsetFlag, it writes through this.update (the stub merge clears the value).
   tree.unsetFlag=async function(scope,key){return this.update({[`flags.${scope}.${key}`]:undefined});};
-  await collide({type:"head-on",obstacleDm:"2"});
+  await collide({type:"head-on"});
   assert.equal(tree.source.flags["ballistic-asphalt"].terrain,undefined);assert.ok(car.system.speed>0);
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
 });
@@ -903,4 +1049,19 @@ test("a control write that drops its crash record leaves the collision interrupt
   car.update=async(data,options)=>{if("system.turnState.crash" in data){const {"system.turnState.crash":_,...rest}=data;return update(rest,options);}return update(data,options);};
   await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/a vehicle write while the control roll did not save/);
   assert.equal(car.system.turnState.crash,undefined);assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
+});
+
+test("with the optional rule on, hitting a fixed object can stun the driver and makes the hazard D2 harder",async()=>{
+  const get=game.settings.get;
+  for(const on of [false,true]) {
+    resetGameplay();const {car,collide}=await setup(),pilot=game.actors.find(actor=>actor.type==="driver"),plain=game.settings.get;
+    if(on)game.settings.get=(scope,key)=>key==="ramConcussion"?true:plain(scope,key);
+    const Base=globalThis.Roll;globalThis.Roll=class extends Base{async evaluate(){await super.evaluate();if(this.formula==="2d6")this.total=2;return this;}};
+    const report=await collide({type:"head-on",obstacleDm:"1"});
+    // A stop from 40 mph needs a 4.
+    if(on){assert.match(report,/D6 hazard\. Concussion: Pilot 2d6 .* against 4, stunned for 5 phases\./);assert.equal(pilot.system.personalEffects.stunned,5);}
+    else{assert.match(report,/D4 hazard\./);assert.doesNotMatch(report,/Concussion/);}
+    assert.equal(car.system.speed,0);assert.equal(saved.collisionContacts[0].status,"applied");
+  }
+  game.settings.get=get;
 });

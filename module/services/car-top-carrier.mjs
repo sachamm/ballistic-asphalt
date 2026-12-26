@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Car-top carrier in play (Compendium 1990, p. 88; issue #27): fitting it between encounters, and the hit that
 // damages it. Its armor on the side struck and the cargo inside it are changed in one update of the vehicle.
-import {CARRIER_KIND,CARRIER_SOURCE,CARRIER_SIZES,CARRIER_FACES,bodyCarrierCapacity,carrierArmor,carrierArmorMax,carrierAimRefusal,carrierCargo,carrierDamage,carrierErrors,fittedCarrier,fittedCarriers,isCarrier} from "../rules/car-top-carrier.mjs";
+import {CARRIER_KIND,CARRIER_SOURCE,CARRIER_SIZES,CARRIER_FACES,bodyCarrierCapacity,carrierArmor,carrierArmorMax,carrierAimRefusal,carrierCargo,carrierDamage,carrierErrors,fittedCarrier,fittedCarriers,inCarrier,isCarrier} from "../rules/car-top-carrier.mjs";
 import {BODIES} from "../rules/construction.mjs";
 import {finite} from "../rules/validation.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
+import {boxesAboard,boxSentence,struckBoxText} from "../rules/grenade-box.mjs";
+import {tellGm} from "./grenade-box.mjs";
 import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 
 export const CARRIER_AFTER_BUILD="After the vehicle's first build only the GM can fit, change or remove a car-top carrier.";
@@ -18,6 +20,9 @@ export function targetCarrier(actor,side) {
   return fittedCarrier(actor.items.contents);
 }
 
+// Damage past the carrier's armor reaches a box of grenades in it (Classic p. 34; #16): the GM decides what happens.
+const boxNote=(actor,through)=>{const boxes=through>0?boxesAboard(actor.items.contents).filter(inCarrier):[];return tellGm(actor,boxes,boxSentence(struckBoxText(boxes,"car-top carrier")));};
+
 // Phase-end damage to the carrier: its armor on the side struck, then the cargo inside, in one update. Nothing
 // passes on to the vehicle. `progress` marks a queued hit, as for a searchlight.
 export async function damageCarrier(actor,hit,progress=null) {
@@ -25,7 +30,7 @@ export async function damageCarrier(actor,hit,progress=null) {
   if(done!==undefined) {
     const kept=stepResult(progress,"carrier");
     if(!isCount(kept?.armor))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-    return `${actor.name}: ${carrier?.name??"the car-top carrier"} damage was already recorded (${kept.side} armor ${kept.armor}).`;
+    return `${actor.name}: ${carrier?.name??"the car-top carrier"} damage was already recorded (${kept.side} armor ${kept.armor}).${boxNote(actor,hit.amount-(kept.before-kept.armor))}`;
   }
   if(!carrier||!isCarrier(carrier))throw new Error("The targeted car-top carrier is no longer on the vehicle.");
   // A shot is aimed only at a side in view (targetCarrier); the GM's adjudicated damage may also strike the top.
@@ -38,7 +43,7 @@ export async function damageCarrier(actor,hit,progress=null) {
   await stepUpdate(actor,progress,"carrier",changes.length?{items:changes}:{},`${actor.name}: ${carrier.name} damage`,{id:carrier.id,side,before:armor,armor:armor-result.armorLost,cargo:result.changes},progress?stepBase(actor,seen):null);
   const names=new Map(cargo.map(item=>[item.id,item.name]));
   const inside=result.changes.length?`; inside it ${result.changes.map(change=>`${names.get(change.id)} takes ${change.from-change.value}${change.value===0?" and is destroyed":""}`).join(", ")}`:"";
-  return `${actor.name}: ${carrier.name} struck on its ${side} for ${amount}: its armor takes ${result.armorLost} (${armor-result.armorLost} left)${inside}${result.excess?`; ${result.excess} excess not applied`:""}.`;
+  return `${actor.name}: ${carrier.name} struck on its ${side} for ${amount}: its armor takes ${result.armorLost} (${armor-result.armorLost} left)${inside}${result.excess?`; ${result.excess} excess not applied`:""}.${boxNote(actor,amount-result.armorLost)}`;
 }
 
 // Fits, changes or removes the carrier (size 0), between encounters. A carrier refitted keeps the damage its armor

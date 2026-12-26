@@ -5,24 +5,22 @@ import {validatePersonalStorage,containerItem,containerBulk} from "./personal-st
 import {tripodGearItem,tripodCarryBulk} from "./personal-tripods.mjs";
 import {finite,choice} from "./validation.mjs";
 import {validateGrenadeRounds} from "./grenade-launcher.mjs";
-import {PERSONAL_LAUNCHER_CAPACITY,personalLauncherClipCost} from "./personal-grenade-launcher.mjs";
+import {personalLauncherClipCapacity,personalLauncherClipCost} from "./personal-grenade-launcher.mjs";
 import {characterSkill} from "./characters.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {baseProfile} from "./personal-rounds.mjs";
 export const EXTENDED_CLIPS=["smg","rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","heavyPistol","lightPistol","machinePistol","gaussRifle","gaussPistol"];
 // `rounds` is the ordered load of a hand-held launcher's clip (Classic p. 45:
-// $50 plus its grenades, one GE); other clips are described full.
+// $50 plus its grenades, one GE; extended, $80 and two GE); other clips are described full.
 // Compendium p. 48 prices these launchers' rockets one at a time and lists no spare load to carry.
 export const NO_SPARE_LOAD=Object.freeze(["portableRocketLauncher","portableMicroLauncher"]);
 export function personalClip(profile,type="standard",{rounds=[]}={}) {
   const weapon=PERSONAL_PRESETS[choice(profile,Object.keys(PERSONAL_PRESETS),"weapon profile")];
   if(NO_SPARE_LOAD.includes(profile))throw new Error("No spare load is listed for this launcher. Refill it between encounters.");
   if(profile==="grenadeLauncher") {
-    // p. 45 gives an extended launcher clip a bulk but leaves launchers off the
-    // list of weapons that have one, so it is not offered (issue #16).
-    if(choice(type,["standard","extended"],"clip type")==="extended")throw new Error("This weapon has no extended clip in the selected profile.");
-    const load=validateGrenadeRounds(rounds,PERSONAL_LAUNCHER_CAPACITY);
-    return {name:`Standard clip: ${weapon.name}`,type:"component",img:weapon.img,flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:45}}},system:{personal:true,kind:"personalClip",personalProfile:profile,clipType:type,ge:1,cost:personalLauncherClipCost(load),ammunition:{value:load.length,max:PERSONAL_LAUNCHER_CAPACITY},grenadeRounds:load,durability:{value:1,max:1}}};
+    choice(type,["standard","extended"],"clip type");
+    const extended=type==="extended",max=personalLauncherClipCapacity(type),load=validateGrenadeRounds(rounds,max);
+    return {name:`${extended?"Extended":"Standard"} clip: ${weapon.name}`,type:"component",img:weapon.img,flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:45}}},system:{personal:true,kind:"personalClip",personalProfile:profile,clipType:type,ge:extended?2:1,cost:personalLauncherClipCost(load,type),ammunition:{value:load.length,max},grenadeRounds:load,durability:{value:1,max:1}}};
   }
   if(weapon.type!=="weapon"||weapon.system.kind!=="personalWeapon"||weapon.system.personalBeam||weapon.system.personalMelee)throw new Error("This equipment does not use ammunition clips.");
   if(weapon.system.disposable)throw new Error("Replace disposable weapons rather than reloading them.");
@@ -31,7 +29,7 @@ export function personalClip(profile,type="standard",{rounds=[]}={}) {
   const variant=baseProfile(profile)!==profile,shell=profile==="bazooka",capacity=weapon.system.ammunition.max*(type==="extended"?2:1),cost=(shell?0:type==="extended"?80:50)+capacity*weapon.system.ammoCost;
   return {name:shell?"Spare three-die anti-armor shell":`${type==="extended"?"Extended":"Standard"} clip: ${weapon.name}`,type:"component",img:weapon.img,flags:{"ballistic-asphalt":{source:variant?structuredClone(weapon.flags["ballistic-asphalt"].source):{publication:"classic-2014",page:shell?47:45}}},system:{personal:true,kind:shell?"personalShell":"personalClip",personalProfile:profile,clipType:type,ge:shell?1:(baseProfile(profile)==="smg"?1:0.5)*(type==="extended"?2:1),cost,ammunition:{value:capacity,max:capacity},durability:{value:1,max:1}}};
 }
-export const installedClipBulk=(profile,type)=>type==="extended"?(baseProfile(profile)==="smg"?1:0.5):0;
+export const installedClipBulk=(profile,type)=>type==="extended"?(["smg","grenadeLauncher"].includes(baseProfile(profile))?1:0.5):0;
 export const personalPresetAmmoNote=system=>system.ammunition?.value>0?" loaded":system.ammunition?.max>0?" empty":"";
 export const personalLoadedPrice=preset=>preset.system.cost+(preset.system.ammunition?.max??0)*(preset.system.ammoCost??0);
 // 2039 Catalog Update p. 38: one derringer has no bulk; each one after the first is 1/4 GE.

@@ -299,8 +299,8 @@ and changed records.
 - **Added:** movement at speeds between chart rows (page 8), braking harder than
   45 mph (page 9), the remaining Crash Table 2 rows and the random fishtail side
   (page 18).
-- **Recorded as open:** page 9 restores handling at the end of a turn, page 40 at
-  the beginning.
+- **Disagreement found:** page 9 restores handling at the end of a turn, page 40
+  at the beginning. Sacha ruled for page 40 on 2026-12-26.
 
 The reread did not verify diagrams, large tables cell by cell, sample vehicles or
 the wording of open questions. It is one review. It signs no contract, settles no

@@ -29,6 +29,9 @@
       <input id="{{ids.dp}}" type="number" name="dp" min="1" step="any" value="{{view.values.dp}}" aria-describedby="{{ids.problem}}"{{#unless view.show.fixedObstacle}} disabled{{/unless}}>
       <label for="{{ids.wall}}">Arena wall</label>
       <select id="{{ids.wall}}" name="wall"{{#unless view.show.fixedObstacle}} disabled{{/unless}}>{{#each view.values.wallOptions}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>
+      <label for="{{ids.dm}}">Damage modifier (DM)</label>
+      <select id="{{ids.dm}}" name="dm"{{#unless view.show.fixedObstacle}} disabled{{/unless}}>{{#each view.values.dmOptions}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>
+      <p class="hint">A fixed object has DM 1 unless you choose another. It sets a vehicle's Temporary Speed after a head-on that destroys the object. An arena wall doesn't use it.</p>
       <p class="hint">An arena wall has 80 DP unless you enter another value. Damage under its DP isn't tracked, a hit of its DP or more is reported as a breach, and pedestrians can't climb a heavy wall. A heavy wall blocks lines of fire; a low wall doesn't, but tires can't be targeted across it.</p>
     </div>
     <div class="form-group" data-terrain-field="ramp"{{#unless view.show.ramp}} hidden{{/unless}}>
