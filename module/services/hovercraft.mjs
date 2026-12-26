@@ -8,6 +8,7 @@ import {
   hoverManeuverLimit, hoverVectorAccelerate, hoverEmergencyBrake, hoverCrashResult, hoverTurretRearBlocked
 } from "../rules/hovercraft.mjs";
 import {normalizeAngle} from "../rules/geometry.mjs";
+import {controlRequirement, controlCheck} from "../rules/handling.mjs";
 import {conscious, controlsAvailable} from "../rules/personal-effects.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
 import {choice, finite, nonnegative} from "../rules/validation.mjs";
@@ -185,6 +186,36 @@ function applyUnderbodyDamage(actor, amount) {
   };
 }
 
+async function resolveHoverControl({speed, handling, difficulty, skill = 0, roll, hover}) {
+  if (difficulty <= 0) return {handling, crash: null, note: ""};
+  const req = controlRequirement({speed, handling, difficulty});
+  let success = true;
+  let controlRoll = null;
+  if (req.target >= 7) {
+    success = false;
+  } else if (req.target > 0) {
+    controlRoll = (await roll("1d6")).total;
+    success = controlCheck({speed, handling, difficulty, roll: controlRoll}).success;
+  }
+  if (success) {
+    return {
+      handling: req.handling,
+      crash: null,
+      note: req.target > 0 ? `; control 1d6=${controlRoll} vs ${req.target} passed` : ""
+    };
+  }
+  const dice = (await roll("2d6")).total;
+  const crash = hoverCrashResult({dice, speed, difficulty, skill});
+  if (crash.kind === "spinout") hover.spinout = true;
+  if (crash.plenumCollapsed) hover.plenumCollapsed = true;
+  const nextHandling = crash.kind === "spinout" || crash.plenumCollapsed ? -6 : req.handling;
+  return {
+    handling: nextHandling,
+    crash,
+    note: `; control ${req.target >= 7 ? "auto-fail" : `1d6=${controlRoll} vs ${req.target} failed`} -> Crash Table 6 (2d6=${dice}, total ${crash.total}: ${crash.kind})`
+  };
+}
+
 export async function hoverAction(actor, action, payload, state, user, deps) {
   requireHoverVehicle(actor);
   const body = actor.system.design.body;
@@ -198,8 +229,11 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
   }
 
   const hover = hoverStateOf(actor);
+  const activeToken = deps.counter ? deps.counter(actor) : null;
+  const tokenRotation = activeToken ? normalizeAngle(activeToken.toObject?.(true)?.rotation ?? activeToken.rotation ?? 0) : null;
 
   if (action === "hoverVectorAccelerate") {
+    if (state.movementStarted) throw new Error("Change speed before movement starts in this phase.");
     const refusal = hoverAccelerationRefusal(actor.system);
     if (refusal) throw new Error(refusal);
     const key = deps.turnKey(state);
@@ -229,7 +263,7 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
     const currentSpeed = Math.abs(rawSpeed);
     const facing = gm && payload.facing !== undefined
       ? normalizeAngle(finite(payload.facing, "Facing"))
-      : normalizeAngle(hover.facing ?? hover.vectorHeading ?? 0);
+      : (tokenRotation ?? normalizeAngle(hover.facing ?? hover.vectorHeading ?? 0));
     const defaultVector = rawSpeed < 0 ? normalizeAngle(facing + 180) : normalizeAngle(hover.vectorHeading ?? facing);
     const vectorHeading = gm && payload.vectorHeading !== undefined
       ? normalizeAngle(finite(payload.vectorHeading, "Vector heading"))
@@ -249,7 +283,6 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
     const topSpeed = actor.system.topSpeed ?? 0;
     const clampedSpeed = res.newSpeed > currentSpeed && topSpeed > 0 ? Math.min(topSpeed, res.newSpeed) : res.newSpeed;
     const finalSpeed = clampedSpeed === 0 ? 0 : clampedSpeed;
-    const nextHandling = res.hazard > 0 ? Math.max(-6, (actor.system.handling ?? 0) - res.hazard) : (actor.system.handling ?? 0);
     const next = {
       ...hover,
       facing,
@@ -258,21 +291,35 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
       gradualOriginalSpeed: res.gradualOriginalSpeed,
       thrustUsedTurn: key
     };
+    const skill = deps.pilotSkill ? deps.pilotSkill(actor, controller) : 0;
+    const ctrl = await resolveHoverControl({
+      speed: finalSpeed,
+      handling: actor.system.handling ?? 0,
+      difficulty: res.hazard,
+      skill,
+      roll: deps.roll,
+      hover: next
+    });
     const patch = {
       "system.turnState.hover": replace(next),
       "system.turnState.speedChangedTurn": key,
       "system.speed": finalSpeed,
-      ...(res.hazard > 0 ? {"system.handling": nextHandling} : {})
+      ...(res.hazard > 0 || ctrl.crash ? {"system.handling": ctrl.handling} : {}),
+      ...(ctrl.crash ? {
+        "system.turnState.firePenalty": ctrl.crash.firePenalty,
+        "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
+      } : {})
     };
     const saved = await confirmedWrite(
       () => actor.update(patch),
       () => sameFacts(actor.system.turnState?.hover ?? null, next)
         && actor.system.turnState?.speedChangedTurn === key
         && (actor.system.speed ?? 0) === finalSpeed
-        && (actor.system.handling ?? 0) === nextHandling
+        && (actor.system.handling ?? 0) === ctrl.handling
+        && (!ctrl.crash || actor.system.turnState?.firePenalty === ctrl.crash.firePenalty)
     );
     if (!saved.saved) throw new Error(`${actor.name}: hovercraft vector acceleration was not saved.`);
-    return `${actor.name}: ${res.category} thrust (${accel} mph at ${thrustHeading}°) -> speed ${finalSpeed} mph, vector ${res.newVectorHeading}°${res.hazard > 0 ? ` (D${res.hazard} side-thrust hazard; handling ${nextHandling})` : ""}.`;
+    return `${actor.name}: ${res.category} thrust (${accel} mph at ${thrustHeading}°) -> speed ${finalSpeed} mph, vector ${res.newVectorHeading}°${res.hazard > 0 ? ` (D${res.hazard} side-thrust hazard; handling ${ctrl.handling}${ctrl.note})` : ""}.`;
   }
 
   if (action === "hoverRotate") {
@@ -293,19 +340,44 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
     });
     const currentFacing = gm && payload.facing !== undefined
       ? normalizeAngle(finite(payload.facing, "Facing"))
-      : normalizeAngle(hover.facing ?? hover.vectorHeading ?? 0);
+      : (tokenRotation ?? normalizeAngle(hover.facing ?? hover.vectorHeading ?? 0));
     const preservedVector = hover.vectorHeading !== undefined
       ? normalizeAngle(hover.vectorHeading)
       : normalizeAngle((actor.system.speed ?? 0) < 0 ? currentFacing + 180 : currentFacing);
     const nextFacing = normalizeAngle(currentFacing + angle);
-    const nextHandling = Math.max(-6, (actor.system.handling ?? 0) - limit.difficulty);
     const next = {...hover, facing: nextFacing, vectorHeading: preservedVector};
+    const skill = deps.pilotSkill ? deps.pilotSkill(actor, controller) : 0;
+    const ctrl = await resolveHoverControl({
+      speed,
+      handling: actor.system.handling ?? 0,
+      difficulty: limit.difficulty,
+      skill,
+      roll: deps.roll,
+      hover: next
+    });
+    const patch = {
+      "system.turnState.hover": replace(next),
+      "system.handling": ctrl.handling,
+      ...(ctrl.crash ? {
+        "system.turnState.firePenalty": ctrl.crash.firePenalty,
+        "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
+      } : {})
+    };
     const saved = await confirmedWrite(
-      () => actor.update({"system.turnState.hover": replace(next), "system.handling": nextHandling}),
-      () => sameFacts(actor.system.turnState?.hover ?? null, next) && (actor.system.handling ?? 0) === nextHandling
+      () => actor.update(patch),
+      () => sameFacts(actor.system.turnState?.hover ?? null, next)
+        && (actor.system.handling ?? 0) === ctrl.handling
+        && (!ctrl.crash || actor.system.turnState?.firePenalty === ctrl.crash.firePenalty)
     );
     if (!saved.saved) throw new Error(`${actor.name}: hovercraft rotation was not saved.`);
-    return `${actor.name}: rotates ${angle > 0 ? `+${angle}` : angle}° to facing ${nextFacing}° (D${limit.difficulty}; handling ${nextHandling}).`;
+    if (activeToken) {
+      const tokSaved = await confirmedWrite(
+        () => activeToken.update({rotation: nextFacing}, {animate: false}),
+        () => normalizeAngle(activeToken.toObject?.(true)?.rotation ?? activeToken.rotation ?? 0) === nextFacing
+      );
+      if (!tokSaved.saved) throw new Error(`${actor.name}: hovercraft counter rotation was not saved.`);
+    }
+    return `${actor.name}: rotates ${angle > 0 ? `+${angle}` : angle}° to facing ${nextFacing}° (D${limit.difficulty}; handling ${ctrl.handling}${ctrl.note}).`;
   }
 
   if (action === "hoverEmergencyBrake") {
@@ -345,13 +417,27 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
     const signedSpeed = mag === 0 ? 0 : sign * mag;
     const nextHC = (actor.system.handlingClass ?? 0) - hcDelta;
     const effectiveHazard = !spec.dropsToGround && !wasCollapsed && hover.plenumCollapsed ? Math.max(spec.hazard, 5) : spec.hazard;
-    const nextHandling = hcDelta > 0 ? -6 : Math.max(-6, (actor.system.handling ?? 0) - effectiveHazard);
+    const startHandling = hcDelta > 0 ? -6 : (actor.system.handling ?? 0);
+    const skill = deps.pilotSkill ? deps.pilotSkill(actor, controller) : 0;
+    const ctrl = await resolveHoverControl({
+      speed: Math.abs(rawSpeed),
+      handling: startHandling,
+      difficulty: effectiveHazard,
+      skill,
+      roll: deps.roll,
+      hover
+    });
+    const nextHandling = hcDelta > 0 ? -6 : ctrl.handling;
     const patch = {
       "system.turnState.hover": replace(hover),
       "system.speed": signedSpeed,
       "system.handling": nextHandling,
       ...(hcDelta > 0 ? {"system.handlingClass": nextHC} : {}),
       ...(spec.dropsToGround ? {"system.ignition.running": false} : {}),
+      ...(ctrl.crash ? {
+        "system.turnState.firePenalty": ctrl.crash.firePenalty,
+        "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
+      } : {}),
       ...ubResult.patch
     };
     const saved = await confirmedWrite(
@@ -361,10 +447,11 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
         && (actor.system.handling ?? 0) === nextHandling
         && (hcDelta <= 0 || (actor.system.handlingClass ?? 0) === nextHC)
         && (!spec.dropsToGround || actor.system.ignition?.running === false)
+        && (!ctrl.crash || actor.system.turnState?.firePenalty === ctrl.crash.firePenalty)
         && (!ubResult.expected || ((actor.system.armor?.underbody?.value ?? 0) === ubResult.expected.value && (actor.system.armor?.underbody?.metal ?? 0) === ubResult.expected.metal))
     );
     if (!saved.saved) throw new Error(`${actor.name}: emergency braking outcome was not saved.`);
-    return `${actor.name}: emergency ${mode} braking (-${spec.extraDeceleration} mph to ${Math.abs(signedSpeed)} mph, D${effectiveHazard} hazard, ${skirtRoll} dmg to ${affected.join("/")} skirt${affected.length === 1 ? "" : "s"}${underbodyRoll ? `, ${underbodyRoll} dmg to underbody` : ""}${hover.plenumCollapsed ? `; plenum collapsed!${collapseImpactNote}` : ""}).`;
+    return `${actor.name}: emergency ${mode} braking (-${spec.extraDeceleration} mph to ${Math.abs(signedSpeed)} mph, D${effectiveHazard} hazard, ${skirtRoll} dmg to ${affected.join("/")} skirt${affected.length === 1 ? "" : "s"}${underbodyRoll ? `, ${underbodyRoll} dmg to underbody` : ""}${hover.plenumCollapsed ? `; plenum collapsed!${collapseImpactNote}` : ""}${ctrl.note}).`;
   }
 
   if (action === "hoverDamagePart") {
@@ -433,11 +520,19 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
     }
 
     const nextHC = (actor.system.handlingClass ?? 0) - hcDelta;
-    const nextHandling = dropHandlingToFloor ? -6 : (hazard > 0 ? Math.max(-6, (actor.system.handling ?? 0) - hazard) : (actor.system.handling ?? 0));
+    const startHandling = dropHandlingToFloor ? -6 : (actor.system.handling ?? 0);
+    const ctrl = hazard > 0
+      ? await resolveHoverControl({speed: Math.abs(actor.system.speed ?? 0), handling: startHandling, difficulty: hazard, skill: 0, roll: deps.roll, hover})
+      : {handling: startHandling, crash: null, note: ""};
+    const nextHandling = dropHandlingToFloor ? -6 : ctrl.handling;
     const patch = {
       "system.turnState.hover": replace(hover),
       ...(hcDelta > 0 ? {"system.handlingClass": nextHC} : {}),
-      ...(dropHandlingToFloor || hazard > 0 ? {"system.handling": nextHandling} : {}),
+      ...(dropHandlingToFloor || hazard > 0 || ctrl.crash ? {"system.handling": nextHandling} : {}),
+      ...(ctrl.crash ? {
+        "system.turnState.firePenalty": ctrl.crash.firePenalty,
+        "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
+      } : {}),
       ...ubResult.patch
     };
     const saved = await confirmedWrite(
@@ -445,10 +540,11 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
       () => sameFacts(actor.system.turnState?.hover ?? null, hover)
         && (hcDelta <= 0 || (actor.system.handlingClass ?? 0) === nextHC)
         && (actor.system.handling ?? 0) === nextHandling
+        && (!ctrl.crash || actor.system.turnState?.firePenalty === ctrl.crash.firePenalty)
         && (!ubResult.expected || ((actor.system.armor?.underbody?.value ?? 0) === ubResult.expected.value && (actor.system.armor?.underbody?.metal ?? 0) === ubResult.expected.metal))
     );
     if (!saved.saved) throw new Error(`${actor.name}: hovercraft part damage was not saved.`);
-    return `${actor.name}: ${detail}.`;
+    return `${actor.name}: ${detail}${ctrl.note}.`;
   }
 
   if (action === "hoverCrash") {
@@ -474,11 +570,16 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
     }
     const patch = {
       "system.turnState.hover": replace(next),
+      "system.turnState.firePenalty": result.firePenalty,
+      "system.turnState.specialAimBlocked": result.firePenalty === null,
       ...(nextHandling !== (actor.system.handling ?? 0) ? {"system.handling": nextHandling} : {})
     };
     const saved = await confirmedWrite(
       () => actor.update(patch),
-      () => sameFacts(actor.system.turnState?.hover ?? null, next) && (actor.system.handling ?? 0) === nextHandling
+      () => sameFacts(actor.system.turnState?.hover ?? null, next)
+        && (actor.system.handling ?? 0) === nextHandling
+        && actor.system.turnState?.firePenalty === result.firePenalty
+        && Boolean(actor.system.turnState?.specialAimBlocked) === (result.firePenalty === null)
     );
     if (!saved.saved) throw new Error(`${actor.name}: Crash Table 6 outcome was not saved.`);
     return `${actor.name}: Crash Table 6 roll 2d6=${dice} (total ${result.total}) -> ${result.kind}${result.plenumCollapsed ? " (plenum blowout!)" : result.kind === "spinout" ? " (spinout, -5 mph/turn)" : ""}${result.firePenalty === null ? "; no aimed fire" : result.firePenalty < 0 ? `; fire ${result.firePenalty}` : ""}.`;
@@ -489,10 +590,11 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
 
 /**
  * Advances hovercraft turn-end state inside phase 5: plenum-collapsed ground skid (-30 mph/turn),
- * lost-thrust-fans deceleration (-5 mph/turn), spinout deceleration (-5 mph/turn), or natural
- * coasting deceleration (-5 mph/turn when no thrust was applied this turn).
+ * lost-thrust-fans deceleration (-5 mph/turn), spinout deceleration (-5 mph/turn), unpowered/driverless
+ * deceleration (-5 mph/turn), or natural coasting deceleration (-5 mph/turn when no thrust/speed
+ * change occurred this turn). Replaces generic engine-out coasting so losses never stack twice.
  */
-export function hoverEndTurn(actor, state, update, {turnKey}) {
+export function hoverEndTurn(actor, state, update, {turnKey, engineOut = false, driverOut = false}) {
   const design = actor.system.design;
   if (!isHoverBody(design?.body) || actor.system.destroyed) return [];
   const hover = hoverStateOf(actor);
@@ -513,7 +615,7 @@ export function hoverEndTurn(actor, state, update, {turnKey}) {
     speed = Math.max(0, speed - 5);
     changed = true;
     reports.push(`${actor.name}: spinout slows hovercraft by 5 mph to ${speed} mph.`);
-  } else if (speed > 0 && hover.thrustUsedTurn !== turnKey(state) && actor.system.turnState?.speedChangedTurn !== turnKey(state)) {
+  } else if (speed > 0 && (engineOut || driverOut || (hover.thrustUsedTurn !== turnKey(state) && actor.system.turnState?.speedChangedTurn !== turnKey(state)))) {
     speed = Math.max(0, speed - HOVER_NATURAL_DECELERATION);
     changed = true;
     reports.push(`${actor.name}: natural coasting slows hovercraft by ${HOVER_NATURAL_DECELERATION} mph to ${speed} mph.`);
@@ -521,6 +623,8 @@ export function hoverEndTurn(actor, state, update, {turnKey}) {
 
   if (hover.spinout && speed === 0) {
     hover.spinout = false;
+    update["system.turnState.specialAimBlocked"] = false;
+    update["system.turnState.firePenalty"] = 0;
     changed = true;
     reports.push(`${actor.name}: hovercraft comes to a halt and ends its spinout.`);
   }

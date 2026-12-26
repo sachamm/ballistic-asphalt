@@ -403,6 +403,7 @@ function crewActor(actor, id, role, {driving=false}={}) {
 // movement can turn it without a recorded move); `fallback` is used only
 // when the vehicle has no active counter.
 function headingOfTravel(actor,fallback,token=encounterCounters(actor,encounter())[0]) {
+  if(isHoverBody(actor?.system?.design?.body)&&Number.isFinite(actor.system.turnState?.hover?.vectorHeading))return actor.system.turnState.hover.vectorHeading;
   const rotation=token?.toObject?.(true)?.rotation??token?.rotation??fallback;
   return rotation===undefined?0:travelHeadingOf({rotation},actor.system.speed);
 }
@@ -3272,7 +3273,7 @@ async function advancePhase(user,payload) {
     const engineOut=!plant || plant.system.durability.value<=0 || plantDrowned(plant) || motiveSupply(actor.system,actor.items.contents)<=0||actor.system.ignition?.running===false;
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     // A spinning or rolling vehicle loses its 20 mph a turn instead, whoever is at the controls.
-    else if(!["spin","roll"].includes(actor.system.turnState.crash?.kind)&&(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state) || (engineOut&&!riderPush) || reverseCoasts(actor))) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
+    else if(!isHoverBody(actor.system.design?.body)&&!["spin","roll"].includes(actor.system.turnState.crash?.kind)&&(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state) || (engineOut&&!riderPush) || reverseCoasts(actor))) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     // Classic pp. 15-16: a vehicle in flight cannot decelerate; it keeps its
     // takeoff speed until the GM resolves the landing. A falling one keeps its speed until the impact.
     // An engine fault's forced slowing, and its own item change, go into the same update (#28).
@@ -3293,7 +3294,7 @@ async function advancePhase(user,payload) {
     // Boats and personal watercraft turn-end flooding, bilge pumps, anchors, hydrofoils and weighted keel (#28 Track C).
     summaries.push(...await boatEndTurn(actor,state,update,{roll,designFor}));
     // Hovercraft turn-end plenum skid, fan loss, spinout and natural coasting deceleration (#28 Track C).
-    summaries.push(...hoverEndTurn(actor,state,update,{turnKey}));
+    summaries.push(...hoverEndTurn(actor,state,update,{turnKey,engineOut,driverOut:!driver||driver.system.health.value<2}));
     if(offGround(actor.system.turnState))delete update["system.speed"];
     await actor.update(update);
     // An explosion whose wreck update did not land (refused without an error)
@@ -3617,7 +3618,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(["door","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
   if(action==="tipBed")return tipBed(actor,payload,encounter(),user,{owned,requireEncounter,phaseKey,turnKey,assertMovementComplete,crewActor,barredPassenger,tokenFor,tokenPose,linkedFoot,encounterCounters,rejectionText});
   if(BOAT_ACTIONS.includes(action))return boatAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,barredPassenger,roll,saveEncounter,rejectionText,designFor});
-  if(HOVER_ACTIONS.includes(action))return hoverAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,roll,motiveCheck:veh=>{if(!installedWorking(veh.items.contents,"plant")||motiveSupply(veh.system,veh.items.contents)<=0||veh.system.ignition?.running===false)return "Acceleration requires a running operational power unit with fuel remaining.";return engineAccelerationRefusal(veh.items.contents)||"";}});
+  if(HOVER_ACTIONS.includes(action))return hoverAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,roll,counter:veh=>encounterCounters(veh,encounter())[0]??encounterCounter(veh),pilotSkill:(veh,person)=>driverAbility(veh,person).skill,motiveCheck:veh=>{if(!installedWorking(veh.items.contents,"plant")||motiveSupply(veh.system,veh.items.contents)<=0||veh.system.ignition?.running===false)return "Acceleration requires a running operational power unit with fuel remaining.";return engineAccelerationRefusal(veh.items.contents)||"";}});
   if(action==="fallPerson")return gmFall(actor,payload,encounter(),user,pedestrianDeps());
   if(action==="climb")return climb(actor,payload,encounter(),user,{tokenPose,updatePose,footFor:person=>linkedFoot(person,encounterScene(encounter())),climbables:person=>climbablesAt(person,encounterScene(encounter()),{tokenPose}),blocker:(person,from,to)=>{const token=linkedFoot(person,encounterScene(encounter()));return token?inWayOfClimb(token,from,to,{tokenPose}):null;},...pedestrianDeps()});
   if(action==="walkCycle")return walkCycle(actor,payload,encounter(),user,{tokenFor,tokenPose,occupants,offGround,phaseKey,localState,saveEncounter,processZones,afterMove:processPedestrianZones,refresh:refreshHandlingEquipment,fallDeps:pedestrianDeps()});
@@ -4002,7 +4003,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="move") {
     const {token,geometry,local:moveLocal,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet,special,skid,difficulty,ground,bank,spent,tokenPatch,path,airborne,travel,pushing=[],sliding}=await prepareVehicleMove(actor,payload,user,state);
     // A vehicle turning into its skid is still travelling along it, not the way it faces.
-    const travelling=skid?skid.travelHeading:travelHeadingOf(geometry.pose,actor.system.speed);
+    const travelling=skid?skid.travelHeading:isHoverBody(actor.system.design?.body)&&Number.isFinite(moveLocal.hover?.vectorHeading)?moveLocal.hover.vectorHeading:travelHeadingOf(geometry.pose,actor.system.speed);
     // A banked-turn Region under the counter's centre as the maneuver began (#12).
     const names=bank?.regions.map(region=>region.name).join(", ");
     const bankNote=!bank?"":bank.conflict?`banked Regions ${names} under the vehicle are marked differently, so the bank set by hand (${BANKS[roadConditions(actor.system.conditions).bank]}) was used; the GM rules on it`:`banked turn ${names}: ${BANKS[bank.bank]}`;
