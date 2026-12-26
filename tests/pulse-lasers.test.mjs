@@ -2,7 +2,8 @@
 // Compendium, second edition (1990), p. 78: the pulse option for lasers (#27). Numbers were read from the page image.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {PRESETS,PULSE_LASERS} from "../module/data/equipment.mjs";
+import {PRESETS,PULSE_LASERS,PULSE_INFRARED_LASERS} from "../module/data/equipment.mjs";
+import {beamThroughCloud} from "../module/rules/combat.mjs";
 import {canGuide,guidingLaser} from "../module/rules/laser-guidance.mjs";
 import {areaEffectWeapon} from "../module/rules/area-sweeps.mjs";
 import {construction} from "../module/rules/construction.mjs";
@@ -32,10 +33,33 @@ test("a pulse laser costs half as much again, weighs the same, adds a point a di
     assert.equal(weaponDeclarationClass(pulse.system),"laser",key);
   }
   assert.equal(PRESETS.pulseXrayLaser.name,"Pulse four-die X-ray beam");
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.pulse).sort(),Object.keys(rows).map(pulseKey).sort());
-  // Not offered: the beam that does no damage, and the pulse and infrared options together (the price is not clear).
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.pulse&&!PRESETS[key].system.infrared).sort(),Object.keys(rows).map(pulseKey).sort());
+  // Not offered: the beam that does no damage.
   assert.equal(PRESETS.pulseTargetingLaser,undefined);
-  assert.equal(Object.values(PRESETS).some(preset=>preset.system.pulse&&preset.system.infrared),false);
+});
+
+test("pulse and infrared together cost two and a half times the laser's basic price (Sacha, 2026-12-25)",()=>{
+  // key: price, damage. The options add: half as much again for pulse, as much again for infrared.
+  const rows={lightLaser:[7500,"1d6+1"],mediumLaser:[13750,"2d6+2"],laser:[20000,"3d6+3"],heavyLaser:[30000,"4d6+4"]};
+  const both=key=>`pulseInfrared${key[0].toUpperCase()}${key.slice(1)}`;
+  assert.deepEqual([...PULSE_INFRARED_LASERS].sort(),Object.keys(rows).sort());
+  for(const [key,[cost,damage]] of Object.entries(rows)) {
+    const base=PRESETS[key],pulse=PRESETS[pulseKey(key)],preset=PRESETS[both(key)];
+    assert.deepEqual(preset.flags[ID].source,{publication:BOOK,page:78},key);
+    assert.deepEqual([preset.system.cost,preset.system.damage,preset.system.areaEffect,preset.system.pulse,preset.system.infrared],[cost,damage,false,true,true],key);
+    assert.equal(preset.system.cost,base.system.cost+base.system.cost*0.5+base.system.cost,key);
+    const {cost:_c,infrared:_i,...rest}=preset.system,{cost:_p,...plain}=pulse.system;
+    assert.deepEqual(rest,plain,`${key}: everything else is the pulse laser's`);
+    assert.equal(weaponDeclarationClass(preset.system),"laser",key);
+    assert.equal(canGuide({type:"weapon",system:preset.system}),false,key);
+    // Through a cloud it loses a point a die for each half inch, like any infrared laser, and is not stopped.
+    const dice=Number(damage[0]);
+    assert.deepEqual(beamThroughCloud({distance:1,infrared:preset.system.infrared,damage:dice*4,dice}),{blocked:false,reduction:dice*2,damage:dice*2},key);
+  }
+  assert.equal(PRESETS.pulseInfraredLaser.name,"Pulse infrared three-die beam");
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.pulse&&PRESETS[key].system.infrared).sort(),Object.keys(rows).map(both).sort());
+  // The X-ray lasers have no infrared version, so none here either.
+  assert.equal(PRESETS.pulseInfraredXrayLaser,undefined);
 });
 
 test("a pulse laser cannot guide rockets",async()=>{

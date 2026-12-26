@@ -293,6 +293,16 @@ for (const key of PULSE_LASERS) {
   preset.system.pulse = true;
   PRESETS[`pulse${key[0].toUpperCase()}${key.slice(1)}`] = preset;
 }
+// Pulse and infrared together (p. 78). Sacha's ruling, December 25, 2026: the two options add, so the laser costs
+// two and a half times its basic price. Only the four lasers that have an infrared version.
+export const PULSE_INFRARED_LASERS = Object.freeze(["lightLaser","mediumLaser","laser","heavyLaser"]);
+for (const key of PULSE_INFRARED_LASERS) {
+  const name = `${key[0].toUpperCase()}${key.slice(1)}`,preset = structuredClone(PRESETS[`pulse${name}`]);
+  preset.name = `Pulse infrared ${PRESETS[key].name.toLowerCase()}`;
+  preset.system.cost = PRESETS[key].system.cost * 2.5;
+  preset.system.infrared = true;
+  PRESETS[`pulseInfrared${name}`] = preset;
+}
 PRESETS.atadLaser = {name:"Automatic targeting unit, laser sensors",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"atad",sensor:"laser",cost:4000,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
 PRESETS.atadRadar = {name:"Automatic targeting unit, radar sensors",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"atad",sensor:"radar",cost:4000,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
 PRESETS.iff = {name:"Friend-or-foe identifier",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"iff",cost:200,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};

@@ -3144,8 +3144,9 @@ installed later. This replaces our earlier reading, which allowed it.
   up. If either one is taken off, it cannot go back on while the other is fitted.
 - A vehicle that has both but was never built has to drop one before its first
   build.
-- Our reading, for Sacha to confirm: a fake ramplate may still go with a
-  brushcutter, as it may with bumper spikes, because it is not a ramplate.
+- A fake ramplate may still go with a brushcutter, as it may with bumper
+  spikes, because it is not a ramplate. Sacha confirmed this reading on
+  December 25, 2026.
 - A spare carried as cargo does not count.
 
 The tree clearance uses p. 23, which rates small trees as D2 or D3 hazards.
@@ -11395,7 +11396,8 @@ The −2 for a facing seen at an angle is separate, as before. The other two rea
 - *A blade that rolls to hit a vehicle counts its size too.* That roll already used the page's −3 for a tire. An
   improvised strike has no roll, so nothing changes there.
 
-**Our reading, for Sacha to confirm or change:** where no facing is picked, the arc the firer is in decides, as before.
+**Confirmed by Sacha on December 25, 2026:** where no facing is picked, the arc the firer is in decides, as before.
+So a turret, a searchlight, a cargo rack or a satellite station goes by the firer's arc, and a tire by the facing picked.
 - *A turret, searchlight, cargo rack or satellite station* is aimed at as a part, and the attack ignores the chosen
   facing for it. A weapon pod on top is aimed at as a turret is.
 - *A blade and a searchlight's own beam* have no facing to choose.
@@ -11730,8 +11732,11 @@ damage for each die, no area effect, and it cannot guide rockets.
 
 **Decisions, for Sacha to confirm.**
 - No pulse version of the targeting beam: it does no damage and exists to guide, which a pulse laser cannot do.
-- No entry combines the pulse and infrared options. The page prices each from the laser's "basic cost" and does not
-  say whether the two multiply (three times the price) or add (two and a half times). Question for Sacha.
+- **Pulse and infrared together: Sacha's ruling, December 25, 2026.** The page prices each option from the laser's
+  "basic cost" and does not say whether the two multiply or add. Sacha ruled that they add: two and a half times the
+  basic price. Four entries (`PULSE_INFRARED_LASERS`, the `pulseInfrared…` entries), for the four lasers that have
+  an infrared version. Each is its pulse laser with the infrared option: no area effect, no guiding, and through a
+  cloud it loses a point a die for each half inch.
 - The twin laser has no entry here yet, so its pulse version (the page's 2d+8 example) waits for it.
 
 Saved worlds are unchanged: these are new catalogue entries and one new optional flag. Tests:
