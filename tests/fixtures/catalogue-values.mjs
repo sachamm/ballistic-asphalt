@@ -318,10 +318,13 @@ export const VEHICLE_ENTRIES=[
   {publication:"catalog-from-hell-1992",page:29,rows:{
     lightGunHighDensity:[850,100,1,2,7,"1d6",20,40,5],
     heavyGunHighDensity:[1500,250,1,4,7,"2d6",20,100,10],
-    heavyRecoillessShapedCharge:[9000,1000,8,9,7,"7d6+7",10,225,15]
+    heavyRecoillessShapedCharge:[9000,1000,8,9,7,"7d6+7",10,225,15],
+    heavyRecoillessSquashHead:[9000,1000,8,9,7,"7d6",10,225,15]
   }},
   {publication:"catalog-from-hell-1992",page:30,rows:{
     superRocketArmorPiercing:[22500,150,1,2,9,"9d6+9",1,0,0],
+    lightGunIncendiary:[850,100,1,2,7,"1d6-1",20,30,2.5],
+    heavyGunIncendiary:[1500,250,1,4,7,"2d6-2",20,75,5],
     lightGunTracer:[850,100,1,2,7,"1d6-2",20,20,2.5],
     heavyGunTracer:[1500,250,1,4,7,"2d6-4",20,50,5],
     lightGunTraining:[850,100,1,2,7,"0",20,1,2.5],

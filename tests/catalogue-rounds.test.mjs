@@ -24,6 +24,11 @@ const ROWS={
   lightGunTracer:["lightGun","tracer",30,"1d6-2",850,100,20,2.5],
   heavyGunTracer:["heavyGun","tracer",30,"2d6-4",1500,250,50,5],
   heavyRecoillessShapedCharge:["heavyRecoilless","shapedCharge",29,"7d6+7",9000,1000,225,15],
+  // Squash-head (p. 29) and incendiary (p. 30): the catalogue's price factors, which match the Compendium's, with
+  // the Compendium's rule (Sacha, 2026-12-25).
+  heavyRecoillessSquashHead:["heavyRecoilless","squashHead",29,"7d6",9000,1000,225,15],
+  lightGunIncendiary:["lightGun","incendiary",30,"1d6-1",850,100,30,2.5],
+  heavyGunIncendiary:["heavyGun","incendiary",30,"2d6-2",1500,250,75,5],
   superRocketArmorPiercing:["superRocket","armorPiercing",30,"9d6+9",22500,150,0,0],
   lightGunTraining:["lightGun","training",30,"0",850,100,1,2.5],
   heavyGunTraining:["heavyGun","training",30,"0",1500,250,1,5],
@@ -55,7 +60,11 @@ test("the rounds keep their rules: marks, burst and everything else about the we
     assert.deepEqual([system(key).burst,system(key).burstRadius,burstSpecification(system(key)).radius],[false,undefined,0],key);
     assert.equal(PRESETS[key].flags["ballistic-asphalt"].supplementalSources,undefined,key);
   }
-  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","antipersonnel","tracer","training"];
+  // The Compendium's version of each: the shell costs metal a point on a die of 4 or more and sends nothing on; the
+  // incendiary round loses 1 point against fireproof armor only, with fire modifier 2 for one turn.
+  assert.deepEqual([system("heavyRecoillessSquashHead").metalLossFrom,system("heavyRecoillessSquashHead").burst],[4,true]);
+  assert.deepEqual(["lightGunIncendiary","heavyGunIncendiary"].map(key=>[system(key).fireModifier,system(key).burnDuration,system(key).fireproofLess]),[[2,1,1],[2,1,1]]);
+  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","antipersonnel","tracer","training","metalLossFrom","fireModifier","burnDuration","fireproofLess"];
   const rest=data=>Object.fromEntries(Object.entries(data).filter(([field])=>!changed.includes(field)));
   for(const [key,preset] of entries)assert.deepEqual(rest(preset.system),rest(PRESETS[preset.flags["ballistic-asphalt"].ammunition.weapon].system),key);
   assert.equal(system("superRocketArmorPiercing").explosive,true,"the rocket stays volatile");
@@ -72,8 +81,8 @@ test("the entries need only the catalogue allowed, and the Compendium's own entr
   assert.deepEqual(shown({[BOOK]:true}).sort(),[...keys].sort());
   assert.deepEqual(sourceOf(PRESETS.gunHighDensity),{publication:COMPENDIUM,page:80});
   assert.deepEqual(sourceOf(PRESETS.gunTraining),{publication:COMPENDIUM,page:90});
-  // The incendiary round and squash-head shell follow other rules in this book and are not sold for its weapons.
-  for(const key of ["lightGunIncendiary","heavyGunIncendiary","heavyRecoillessSquashHead","superRocketIncendiaryWarhead"])assert.equal(PRESETS[key],undefined,key);
+  // The nine-die rocket's incendiary warhead is not sold: its fire numbers were not read.
+  assert.equal(PRESETS.superRocketIncendiaryWarhead,undefined);
 });
 
 test("a light gun's high-density round rolls a full die, and its antipersonnel round doubles on a person on foot",async()=>{
@@ -94,4 +103,49 @@ test("a light gun's high-density round rolls a full die, and its antipersonnel r
   await command("attack",a,{itemId:hot.id,person:p.id,targetUuid:walker.uuid,targetType:"pedestrian",modifier:20});await phases(5);
   assert.equal(before-w.system.bodyArmor.value,4,"twice the 2 a plain round does");
   assert.equal(saved.pending.length,0);
+});
+
+// Sacha, 2026-12-25: where this book words the incendiary round and squash-head shell differently, the Compendium's
+// version governs.
+test("in play the light gun's incendiary round loses its point to fireproof armor only, never to metal",async()=>{
+  allow();
+  const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Gun car",p),b=vehicle("Target car",q);
+  game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
+  await command("preset",a,{preset:"lightGun"});const plain=a.items.at(-1);
+  await command("preset",a,{preset:"lightGunIncendiary"});const hot=a.items.at(-1);
+  await command("build",a);await command("start");
+  b.system.armor.front.value=30;
+  const shoot=async item=>{
+    const before={...b.system.armor.front};
+    await command("attack",a,{itemId:item.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:20});await phases(5);
+    return [(before.metal??0)-(b.system.armor.front.metal??0),before.value-b.system.armor.front.value];
+  };
+  const normal=await shoot(plain);
+  assert.deepEqual(normal,[0,2],"one die less one");
+  assert.deepEqual(await shoot(hot),normal,"plastic armor takes the full damage");
+  b.system.armor.front.metal=1;b.system.armor.front.metalMax=1;
+  assert.deepEqual(await shoot(hot),await shoot(plain),"metal armor treats it as a plain round");
+  b.system.armor.front.metal=0;b.system.armor.front.metalMax=0;b.system.design.armorType="fireproof";
+  assert.deepEqual(await shoot(hot),[0,1],"fireproof armor takes 1 point less");
+  assert.deepEqual(await shoot(plain),[0,2]);
+});
+
+test("in play the seven-die launcher's squash-head shell costs metal a point on a 4 and sends nothing extra through",async t=>{
+  allow();
+  // Every die in this test comes up 4.
+  const Fixed=globalThis.Roll;t.after(()=>{globalThis.Roll=Fixed;});
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();const match=/^(\d+)d6([+-]\d+)?$/.exec(this.formula);if(match){const values=Array(Number(match[1])).fill(4);this.total=values.reduce((x,y)=>x+y,0)+Number(match[2]??0);this.dice=[{results:values.map(result=>({result,active:true}))}];}return this;}};
+  const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Gun car",p),b=vehicle("Target car",q);
+  game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
+  await command("preset",a,{preset:"heavyRecoillessSquashHead"});const squash=a.items.at(-1);
+  await command("preset",a,{preset:"heavyRecoilless"});const plain=a.items.at(-1);
+  // Two of these launchers fit no car, so the vehicle is left unbuilt: the shots are what is tested.
+  await command("start");
+  const shoot=async item=>{
+    b.system.armor.front.metal=20;b.system.armor.front.metalMax=20;b.system.armor.front.value=60;
+    await command("attack",a,{itemId:item.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:20});await phases(5);
+    return [20-b.system.armor.front.metal,60-b.system.armor.front.value];
+  };
+  assert.deepEqual(await shoot(plain),[0,8],"7d6 = 28: metal stops 20 and keeps its points, plastic takes 8");
+  assert.deepEqual(await shoot(squash),[7,8],"each of the seven 4s costs the metal a point; the plastic still takes only 8");
 });
