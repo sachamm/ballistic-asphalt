@@ -47,7 +47,12 @@ test("shell lining inherits material and 50 lb limit, sidecars and other bodies 
   assert.deepEqual([full.cost-bare.cost,full.weight-bare.weight],[200,50]);
   assert.equal(construction({...design,windShellArmor:9,armorType:"reflective"}).valid,true);
   for(const windShellArmor of [10,11,-1,2.5])assert.equal(construction({...design,windShellArmor,armorType:"reflective"}).valid,false);
-  assert.throws(()=>construction({...design,body:"midsize"}),/Only a cycle/);
+  for(const options of [{windShell:true},{windShellArmor:2}]){
+    const draft=construction({body:"midsize",...options});
+    assert.equal(draft.valid,false);
+    assert.match(draft.errors.join(),/Only a cycle/);
+  }
+  assert.throws(()=>originalConstruction(design,originalConstruction({...design,windShell:false})),/wind shell/);
   assert.match(construction({...design,sidecar:"lightSidecar"}).errors.join(),/wind shell/);
   assert.throws(()=>originalConstruction({...design,windShellArmor:1},originalConstruction(design)),/wind shell/);
 });
@@ -91,6 +96,16 @@ test("boarding needs an open shell, with independent opening and closing times",
   assert.equal(cycle.system.design.windShellState.open,true);
   await phases(1);
   assert.equal(cycle.system.design.windShellState.open,false);
+});
+
+test("a new encounter cancels a pending wind shell operation and frees the controls",async()=>{
+  const {rider,cycle,targetUuid}=await start();
+  await command("door",rider,{targetUuid,side:"left",open:true});
+  await command("end");
+  await command("start");
+  assert.equal(cycle.system.design.windShellState.motion,"");
+  assert.equal(rider.system.boarding.encounter,undefined);
+  assert.equal(windShellDP(cycle.system.design),2);
 });
 
 test("jettison completes only after a full turn and applies a D3 hazard",async()=>{

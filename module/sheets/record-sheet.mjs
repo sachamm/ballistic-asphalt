@@ -2408,7 +2408,7 @@ function recordSheet(Base) {
         gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[],document.system.design.plant),bottle:gasAllowed&&!isTruckEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,overdrive:vehicle&&document.system.initialized?overdriveView(document,state):null,guided:vehicle&&document.system.initialized?guidedView(document,state):null,capacitors:vehicle&&document.system.initialized?capacitorView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
         fuelTankTypes:vehicle&&gasAllowed&&isGasEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,
         designStatus:stat?designStatus(stat.errors):"",
-        windShell:vehicle&&(document.system.design.windShell||(shapeAllowed&&document.system.design.body.startsWith("cycle")))?{
+        windShell:vehicle&&(document.system.design.windShell||document.system.design.windShellArmor||(shapeAllowed&&document.system.design.body.startsWith("cycle")))?{
           fitted:windShellFitted(document.system.design),dp:windShellDP(document.system.design),
           position:document.system.design.windShellState?.motion||(document.system.design.windShellState?.open?"open":"latched"),
           locked:Boolean(document.system.initialized||document.system.originalConstruction?.chassis)

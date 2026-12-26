@@ -41,8 +41,8 @@ NOT_WEAPON_USE.add("changeEngineMod");
 NOT_WEAPON_USE.add("refitGear");
 // Someone takes over from a driver who is out (Classic p. 30).
 NOT_WEAPON_USE.add("takeControl");NOT_WEAPON_USE.add("changeDriver");
-// A fallen cycle is picked up, or the work stopped (Classic p. 45; #15).
 NOT_WEAPON_USE.add("jettisonWindShell");
+// A fallen cycle is picked up, or the work stopped (Classic p. 45; #15).
 NOT_WEAPON_USE.add("pickUpCycle");NOT_WEAPON_USE.add("walkCycle");NOT_WEAPON_USE.add("climb");NOT_WEAPON_USE.add("fallPerson");NOT_WEAPON_USE.add("lookForCover");NOT_WEAPON_USE.add("stopPickUp");
 // The driver tries to end a spinout (Classic p. 18).
 NOT_WEAPON_USE.add("recoverSpin");

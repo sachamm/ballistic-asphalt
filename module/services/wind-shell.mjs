@@ -18,7 +18,7 @@ async function dropShell(actor,state,{encounterCounter,tokenPose}) {
 }
 
 function lossFields(state) {
-  return {[`${path}.lost`]:true,[`${path}.motion`]:"",[`${path}.open`]:false,[`${path}.slowAfter`]:state.id};
+  return {[`${path}.lost`]:true,[`${path}.motion`]:"",[`${path}.open`]:false,[`${path}.slowAfter`]:state?.id??""};
 }
 
 export async function finishWindShell(actor,operation,state,deps) {
