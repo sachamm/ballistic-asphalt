@@ -463,7 +463,20 @@ test("a wheel record from another scene cannot borrow the height of a local Wall
 
 test("a flight already in progress keeps its own landing information",async()=>{
   const {b,target,hit}=await collisionPair();
+  stuck(b,"gone");
   b.system.turnState.airborne={...catalogFall({at,height:1,speed:0,edges:["e"]}),id:"older",counter:target.uuid};
   assert.match(await hit(),/flight is already recorded.*B is still in flight.*comes down/);
   assert.equal(b.system.turnState.airborne.id,"older");
+});
+
+test("a reversing rubble scrape starts a fall without reporting a slide or changing direction",async()=>{
+  rules();edgeWall([-100,900,300,900],{height:1.5});
+  const {car,counter}=await rig({speed:-10});stuck(car);
+  const rubble=barrier(780);
+  rubble.source.flags["ballistic-asphalt"].terrain={kind:"rubble"};
+  const report=await command("rubbleCollision",car,{tokenUuid:counter.uuid,regionId:rubble.id,type:"sideswipe",side:"right"});
+  assert.match(report,/stays at contact.*collision knocks Drop off the edge/);
+  assert.doesNotMatch(report,/sliding along the rubble/);
+  assert.equal(car.system.speed,-10);
+  assert.equal(readCatalogFlight(car.system.turnState.airborne).launchSpeed,10);
 });

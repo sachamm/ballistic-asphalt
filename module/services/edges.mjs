@@ -201,9 +201,9 @@ export function collisionDrop(actor,token,scale,state,speed) {
   const turn=actor.system.turnState;
   if(!turn?.edgeWheels?.stuck)return null;
   try {
-    const drop=stuckEdgeDrop(turn.edgeWheels,token.parent.id,levelEdges(token,scale).edges);
     if(!state.active||!state.participants.includes(actor.uuid))throw new Error("the vehicle is outside the encounter");
     if(turn.airborne!=null||turn.falling!=null)throw new Error("a fall or flight is already recorded");
+    const drop=stuckEdgeDrop(turn.edgeWheels,token.parent.id,levelEdges(token,scale).edges);
     return {record:catalogFall({...drop,speed,at:{turn:state.turn,phase:state.phase}})};
   } catch(error) {
     return {report:" "+actor.name+" was stuck on the edge, but "+error.message+". The GM checks the fall."};
