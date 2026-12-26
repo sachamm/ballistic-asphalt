@@ -145,13 +145,40 @@ test("underbody mine blasts reach the shell but wheel hits and collisions bypass
   }
 });
 
-test("a remote mine spends shell points and still causes a hazard and tire damage",async()=>{
+for(const [armorType,tireFireproof,lining,ignites] of [
+  ["plastic",false,6,true],["plastic",true,6,true],["fireproof",false,6,true],
+  ["fireproof",true,6,false],["reflectiveFireproof",true,6,false],
+  ["plastic",false,2,true],["plastic",false,1,true]
+])
+test(`napalm against ${armorType} with ${lining} lining and tire protection ${tireFireproof} records the fire modifier at most once`,async()=>{
+  const {cycle}=await start({armorType,tireFireproof,windShellArmor:lining});
+  const prior={modifier:1,expires:saved.turn+1};
+  cycle.system.turnState.fireEffects=[prior];
+  saved.pending.push({actorUuid:cycle.uuid,mine:true,cause:"mine",side:"underbody",amount:4,dice:[4],
+    fireModifier:4,burnDuration:3,napalm:true,travelHeading:0});
+  const fire={modifier:4,expires:saved.turn+3};
+  await command("next");
+  assert.equal(windShellDP(cycle.system.design),Math.max(0,lining-2));
+  assert.deepEqual(cycle.system.turnState.fireEffects,ignites?[prior,fire]:[prior]);
+});
+
+for(const armorType of ["plastic","fireproof"])
+test(`a stopped incendiary shot checks ${armorType} armor without requiring fireproof tires`,async()=>{
+  const {cycle}=await start({armorType,windShellArmor:3});
+  saved.pending.push({actorUuid:cycle.uuid,weapon:true,side:"left",amount:2,fireModifier:1,burnDuration:2,travelHeading:0});
+  await command("next");
+  assert.deepEqual(cycle.system.turnState.fireEffects??[],armorType==="plastic"?[{modifier:1,expires:saved.turn+2}]:[]);
+});
+
+for(const napalm of [false,true])
+test(`a remote ${napalm?"napalm ":""}mine spends shell points and still causes a hazard and tire damage`,async()=>{
   const layerDriver=driver("Layer driver"),layer=vehicle("Layer",layerDriver);
   game.actors.push(layerDriver,layer);
   const counter=token(layer,0,400,0);
   canvas.scene=scene;
   await command("build",layer);
   await command("preset",layer,{preset:"remoteMine"});
+  if(napalm)layer.items.at(-1).system.fieldLoad="napalm";
   const {cycle,targetUuid}=await start({windShellArmor:6});
   await command("attack",layer,{tokenUuid:counter.uuid,itemId:layer.items.at(-1).id,person:layerDriver.id});
   const field=scene.drawings[0],target=await fromUuid(targetUuid);
@@ -160,11 +187,13 @@ test("a remote mine spends shell points and still causes a hazard and tire damag
   saved.turn+=1;
   const tire=cycle.system.tires[0].value,handling=cycle.system.handling;
   await command("detonateMines",layer,{fieldId:field.id,person:layerDriver.id});
-  assert.ok(saved.pending.some(hit=>hit.actorUuid===cycle.uuid&&hit.mine&&hit.side==="underbody"&&hit.amount===6));
+  const damage=napalm?3:6;
+  assert.ok(saved.pending.some(hit=>hit.actorUuid===cycle.uuid&&hit.mine&&hit.side==="underbody"&&hit.amount===damage));
   await command("next");
-  assert.equal(windShellDP(cycle.system.design),2);
+  assert.equal(windShellDP(cycle.system.design),8-damage);
   assert.equal(cycle.system.tires[0].value,tire-3);
-  assert.equal(cycle.system.handling,handling-2);
+  assert.equal(cycle.system.handling,handling-(napalm?1:2));
+  assert.deepEqual(cycle.system.turnState.fireEffects??[],napalm?[{modifier:4,expires:saved.turn+3}]:[]);
 });
 
 test("a reflective lining halves laser damage before spending DP and wears out first",async()=>{

@@ -63,6 +63,7 @@
 
 - Underbody mine blasts now hit a latched wind shell. Reflective and
   fireproof lining reduces eligible damage until the lining wears out.
+  A hit stopped by the shell still checks for fire, including napalm.
 
 - A cycle without a sidecar can fit an armored wind shell. It improves
   speed and high-speed handling. Riders can raise, latch or jettison it
