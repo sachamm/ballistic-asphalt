@@ -127,6 +127,11 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- A vehicle can fire weapons from a $50 bumper trigger on contact with another
+  vehicle. Each switch takes a firing action to arm or turn off. The guns fire
+  before collision damage, and losing the facing's armor destroys the trigger
+  (Compendium p. 88).
+
 - A $500 autopilot link lets a computer gunner answer an incoming vehicle shot
   immediately, even on a miss. The gunner keeps its standing order and still
   checks for friendly targets and weapons already fired (Compendium p. 87).

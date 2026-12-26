@@ -10,7 +10,7 @@ export const bumperTrigger=item=>item?.type==="component"&&item.system.kind==="b
   item.system.location!=="cargo"&&!item.system.dropped&&!item.system.onSidecar;
 export const bumperSides=body=>isCycleBody(body)?["front","rear"]:
   bodyFacings(body).filter(side=>["front","rear","left","right","leftBack","rightBack"].includes(side));
-export const bumperWeapon=(item,vehicle,items)=>responseWeapon(item,vehicle,items);
+export {responseWeapon as bumperWeapon};
 const bare=face=>face&&face.value===0&&(face.metal??0)===0;
 export const brokenBumpers=(vehicle,items)=>items.filter(item=>bumperTrigger(item)&&
   item.system.durability.value>0&&bare(vehicle.armor?.[item.system.mount])).map(item=>item.id);
@@ -21,7 +21,7 @@ export function checkBumper(vehicle,items,trigger,side,members) {
   if(!Array.isArray(members)||!members.length||new Set(members).size!==members.length)
     throw new Error("Choose at least one weapon and connect each weapon once.");
   for(const id of members) {
-    if(typeof id!=="string"||!bumperWeapon(items.find(item=>item.id===id),vehicle,items))
+    if(typeof id!=="string"||!responseWeapon(items.find(item=>item.id===id),vehicle,items))
       throw new Error("Choose an installed weapon that can fire automatically.");
     if(items.some(other=>other!==trigger&&bumperTrigger(other)&&other.system.mount===side&&other.system.linkMembers?.includes(id)))
       throw new Error("A weapon can answer only one bumper trigger on this facing.");
@@ -33,6 +33,6 @@ export function bumperShots(vehicle,items,side,turn) {
   const connected=new Set(items.filter(item=>bumperTrigger(item)&&item.system.mount===side&&
     item.system.triggerArmed===true&&item.system.durability.value>0&&(item.system.quantity??1)===1)
     .flatMap(item=>item.system.linkMembers??[]));
-  return items.filter(item=>connected.has(item.id)&&bumperWeapon(item,vehicle,items)&&item.system.durability.value>0&&
+  return items.filter(item=>connected.has(item.id)&&responseWeapon(item,vehicle,items)&&item.system.durability.value>0&&
     item.system.lastFired!==turn&&!item.system.lastFired?.startsWith(turn+":"));
 }

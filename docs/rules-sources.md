@@ -12884,6 +12884,27 @@ and either a radar set or infrared sight. A motorcycle needs its sidecar attache
   communications, loss of positioning, detours needing a control roll and arrival. Disengage
   when navigation fails. Route finding remains with the table.
 
+### Bumper trigger (p. 88)
+
+- Fit each $50 switch separately. It takes no space and adds no weight. Use a
+  single damage point to record its loss with the last plastic or metal armor
+  on its facing. Choose a front, rear or side position, including the matching
+  side section of a long body. Cycles have only the two end positions.
+- Wire one or more individual weapons between encounters. Switches on the same
+  facing must control different weapons. Each change from off to armed or back
+  takes one crew firing action in play. Firing on contact takes no further action.
+- On a new collision between vehicles, take the contact faces from the collision
+  decision. Both vehicles fire before either takes impact damage. Each gun uses
+  its own automatic line, so a different target or a shot into empty space is
+  possible. An earlier shot in the turn prevents a second shot from a trigger.
+  A dropped weapon uses its normal placement. No automatic schedule is started.
+- Resolve the new hits ahead of the phase queue, then apply the collision to the
+  armor and components left in place. Do not move a hit whose resolution has
+  already begun. Continuing contact gives no new shot. Pedestrian impacts and
+  fixed obstacles use separate procedures and still need a table ruling.
+
+See `tests/bumper-trigger.test.mjs` and `tests/catalogue-round-trip.test.mjs`.
+
 ### Autopilot response link (p. 87)
 
 - A $500 link connects the driving computer to one armed computer gunner. We model it

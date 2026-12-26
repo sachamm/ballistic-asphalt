@@ -176,7 +176,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Computer gunner and its software | New | Non-character gunner with orders and a skill of 0 | Part: the gunner and its to-hit software; autopilot response link for vehicle shots, no roll for confused orders | 88 |
 | Radio blocker | New | Radio and radar rules | No | 87–88 |
 | Bulk ammunition box | New | Armored cargo container for ammunition | Yes (vehicle weapon rounds and 12 GE of hand-weapon magazines) | 88 |
-| Bumper trigger | New | Weapons fire on contact, before collision damage | No | 88 |
+| Bumper trigger | New | Weapons fire on contact, before collision damage | Part: vehicle pairs, switching, multiple triggers, facing loss and immediate automatic fire. Pedestrians and fixed obstacles pending | 88 |
 | Camouflage net | New | Carried item; hiding is a referee matter | Data | 88 |
 | Roof carrier, three sizes, and a dummy | New | Own armor on five sides, speed penalty, cargo only | Part: the three sizes, their armor, the speed loss and the hit; no dummy carrier and no explosive bolts | 88 |
 | Navigation computer, galley, bunks, long-distance radio, satellite station, vehicle camera, sound systems, tow bar, mannequins | New | Mostly description, cost and weight | Data, with navigation computer and map card used by road autopilot | 88–92 |
