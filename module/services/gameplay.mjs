@@ -2595,7 +2595,6 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
   // A hit that harms only people and tires (Compendium 1990 p. 76) does nothing to anything but a tire or a cycle's own body.
   if (hit.softOnly && hit.tire === undefined && (hit.sidecar === true || hit.bedBox === true || hit.turret || hit.searchlight || hit.rack || hit.station || hit.carrier || hit.pod || !isCycleBody(actor.system.design.body) || !["front", "rear", "left", "right"].includes(hit.side ?? "front"))) return `${actor.name}: ${SOFT_NOTHING}; nothing is damaged.`;
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state, progress);
-  if(hit.turret&&hit.fakeTurret)return damageFakeTurret(actor,hit,progress);
   if (hit.directItemId) {
     const report = await damageDirectWeapon(actor, hit, progress, state);
     await settleDependents(actor);
@@ -2611,12 +2610,21 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
     const control=await hazardOnce(actor,progress,hazard&&hasController(actor,state),()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress,driven:true}),Boolean(hazard));
     return actor.name+": standing weapon lost "+loss+" DP, shield lost "+shieldDamage+"."+(control?" "+control:"");
   }
-  if (hit.searchlight || hit.rack || hit.station || hit.carrier) {
+  const decoy=hit.turret&&hit.fakeTurret;
+  if (decoy || hit.searchlight || hit.rack || hit.station || hit.carrier) {
     // The light's DP takes the hit, but Classic's hazard table (p. 15) rates
     // enemy fire by the damage the vehicle takes, so the control check applies.
     // A cargo rack (Catalog from Hell p. 79) and a car-top carrier (Compendium 1990 p. 88) are targets of their own in the same way.
-    const report = hit.carrier ? await damageCarrier(actor, hit, progress) : hit.rack ? await damageRack(actor, hit, progress, state, tokenPose) : hit.station ? await damageStation(actor, hit, progress) : await damageSearchlight(actor, hit, progress);
-    await settleExternalWebs(actor);
+    // A fake turret saves the roof, but the same enemy-fire hazard applies.
+    let report;
+    if(decoy) {
+      const result=await damageFakeTurret(actor,hit,progress);
+      if(result.missing)return result.report;
+      report=result.report;
+    } else {
+      report = hit.carrier ? await damageCarrier(actor, hit, progress) : hit.rack ? await damageRack(actor, hit, progress, state, tokenPose) : hit.station ? await damageStation(actor, hit, progress) : await damageSearchlight(actor, hit, progress);
+      await settleExternalWebs(actor);
+    }
     const hazard = damageHazard(hit.controlAmount ?? hit.amount,{oversized:isOversizedBody(actor.system.design.body)});
     const control = await hazardOnce(actor, progress, hazard && hasController(actor,state), () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
     return control ? `${report} ${control}` : report;
