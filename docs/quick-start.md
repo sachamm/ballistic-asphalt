@@ -74,8 +74,8 @@ already counted by the selected plant.
 Use the equipment search and type filter to narrow installation choices. The
 personal equipment, tripod weapon and character skill lists have a search box
 too. Typing a rulebook term or design abbreviation (such as "RR") also finds the
-matching entry in the search box alongside its plain name, and the list shows
-the book and page after each name.
+entry in the search box, and equipment lists show the book and page after each
+name.
 The GM's **Campaign service** panel resolves repairs, one-time jury rigs and
 component salvage between encounters. Choose a mechanic, tools and installed
 target. Successful armor work restores up to three points; component work restores

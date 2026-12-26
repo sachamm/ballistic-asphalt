@@ -37,8 +37,8 @@ const reviewQuery=`query($owner:String!,$name:String!,$after:String){
 }`;
 let cursor=null;
 for(;;) {
-  const args=["api","graphql","-f",`query=${reviewQuery}`,"-F",`owner=${owner}`,"-F",`name=${name}`];
-  if(cursor)args.push("-F",`after=${cursor}`);
+  const args=["api","graphql","-f",`query=${reviewQuery}`,"-f",`owner=${owner}`,"-f",`name=${name}`];
+  if(cursor)args.push("-f",`after=${cursor}`);
   const result=ghJson(args);
   if(result.errors?.length)throw new Error(result.errors.map(error=>error.message).join("; "));
   const connection=result.data.repository.pullRequests;
