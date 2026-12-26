@@ -75,3 +75,10 @@ test("in play an ordinary weapon that damages the plant leaves its power alone",
   assert.ok(f.plant.system.durability.value<10,"the shot reached the plant");
   assert.equal(f.b.system.power.value,60);assert.doesNotMatch(report,/shorted/);
 });
+
+test("in play a rocket that damages a combustion engine leaves the vehicle's power alone",async()=>{
+  const f=await range({engine:true});dice();await f.fire();
+  const report=String(await phases(1));
+  assert.ok(f.plant.system.durability.value<10,"the rocket reached the engine");
+  assert.equal(f.b.system.power.value,60);assert.doesNotMatch(report,/shorted/);
+});
