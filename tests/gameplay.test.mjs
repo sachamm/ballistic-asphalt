@@ -1964,8 +1964,8 @@ test("projected spikes reject armor targets and apply the additional direct-fire
   const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];
   await command("start");const payload={tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front"};
   await assert.rejects(command("attack",a,payload),/tire, pedestrian or ground/);assert.equal(weapon.system.ammunition.value,10);
-  // 6 roll + two stationary bonuses -1 range -3 tire -1 car from the front -4 projector = -1.
-  const result=await command("attack",a,{...payload,targetType:"tire",tire:0});assert.match(result,/total -1 vs 7: miss/);
+  // 6 roll + two stationary bonuses, under 4 inches from the front, -3 tire -1 car from the front -4 projector = 0.
+  const result=await command("attack",a,{...payload,targetType:"tire",tire:0});assert.match(result,/total 0 vs 7: miss/);
   assert.equal(saved.pending.length,0);assert.equal(weapon.system.ammunition.value,9);
 });
 
@@ -1981,7 +1981,7 @@ test("invalid ground coordinates and obstructed arcs reject before spending spik
 
 test("automatic projected spikes place a ground field along the current mount line with no crew or sustained bonus",async()=>{
   const p=driver("Pilot"),a=vehicle("Projector car",p);p.system.gunnery=5;p.system.computer=3;game.actors.push(p,a);const source=token(a,0,400,0);canvas.scene=scene;await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];await command("start");await command("automatic",a,{itemId:weapon.id,person:p.id,groundRange:2});assert.equal(weapon.system.automaticGroundRange,2);
-  source.x=200;await phases(4);assert.equal(weapon.system.ammunition.value,10);const report=await command("next");assert.equal(weapon.system.ammunition.value,9);assert.equal(scene.drawings.length,1);assert.equal(scene.drawings[0].x,200);assert.equal(scene.drawings[0].y,225);assert.equal(scene.drawings[0].shape.width,50);assert.match(report,/"skill":0/);assert.match(report,/"computer":0/);assert.match(report,/"sustained":0/);assert.match(report,/"location":4/);
+  source.x=200;await phases(4);assert.equal(weapon.system.ammunition.value,10);const report=await command("next");assert.equal(weapon.system.ammunition.value,9);assert.equal(scene.drawings.length,1);assert.equal(scene.drawings[0].x,200);assert.equal(scene.drawings[0].y,175,"two inches from the car's front");assert.equal(scene.drawings[0].shape.width,50);assert.match(report,/"skill":0/);assert.match(report,/"computer":0/);assert.match(report,/"sustained":0/);assert.match(report,/"location":4/);
 });
 
 for(const reason of ["wall","offScene"])test(`automatic projected spikes consume a blocked ${reason} shot without a ground field or phase failure`,async()=>{

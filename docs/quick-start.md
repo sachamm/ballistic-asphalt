@@ -456,6 +456,8 @@ beside it targets it and selects **Pick up fallen cycle** in **Vehicle doors,
 seats & ignition**. After 30 seconds it is upright and running, and anyone
 helpless on it is moved off. The helper can do nothing else meanwhile, but can
 select **Stop picking up the cycle**. A cycle that rolled can't be picked up.
+The GM can also put any stopped cycle down with **Mark cycle as fallen** on its
+sheet, and stand one up with **Clear edge landing, roll or fall**.
 
 To move a stopped cycle that nobody is on, stand beside it, target it and select
 **Walk cycle forward** or **Push cycle back** in phase 1. It moves one square and

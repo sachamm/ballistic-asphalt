@@ -15,6 +15,8 @@ const NEEDED=7,FEET_PER_INCH=15,tidy=feet=>Math.round(feet*1e6)/1e6;
 
 /** Where this person is on a climb in this encounter: {region, name, height, top} in feet, or null on the ground. */
 export const climbRecord=(data,state)=>data?.climb&&state?.active&&data.climb.encounter===state.id&&data.climb.height>0?data.climb:null;
+/** Feet up a climb in this encounter, for a person's record or for gear laid down up there; 0 on the ground. */
+export const climbHeight=(data,state)=>climbRecord(data,state)?.height??0;
 /** Whether they are part of the way up, holding on. At the top they stand on what they climbed. */
 export const partWayUp=(data,state)=>{const up=climbRecord(data,state);return Boolean(up)&&up.height<up.top;};
 /**
@@ -26,6 +28,7 @@ export const knockedOffClimb=(system,state)=>system.onFoot!==false&&!conscious(s
 export const bodyGap=(low,height,otherLow,otherHeight)=>Math.max(0,otherLow-(low+height),low-(otherLow+otherHeight));
 /** Whether their heights overlap: one whose lowest point is level with the other's top is clear of it. */
 export const bodiesMeet=(low,height,otherLow,otherHeight)=>low<otherLow+otherHeight-1e-6&&otherLow<low+height-1e-6;
+export const LAY_DOWN_REFUSAL="Part of the way up a climb there is nowhere to lay equipment down.";
 export const climbText=up=>`${up.height} of ${up.top} ft up ${up.name}`;
 export const offGroundRefusal=up=>`This character is ${climbText(up)}; climb down first.`;
 

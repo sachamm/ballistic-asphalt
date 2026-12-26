@@ -2,23 +2,35 @@
 // How high a climber is, for what reaches them (Sacha, 2026-12-25; issue #15): their lowest point and the 5 ft above it
 // decide collisions, range, blasts, fire and smoke. See docs/rules-sources.md, "A climber's height". Everything here
 // changes only what involves someone up a climb: for anyone else each distance and reach is what it was.
-import {bodiesMeet,bodyGap,climbRecord} from "../rules/climbing.mjs";
+import {bodiesMeet,bodyGap,climbHeight} from "../rules/climbing.mjs";
 import {counterCorners,overlaps} from "../rules/geometry.mjs";
 import {CLOUD_DEPTH_FT,fieldFloors,personHeightFeet,vehicleHeightFeet} from "../rules/cloud-lines.mjs";
 import {FEET_PER_INCH} from "../rules/jumping.mjs";
 import {counterElevation,sceneLevelFloors} from "./cloud-lines.mjs";
 import {levelOf} from "./evening-out.mjs";
 
+const encounterNow=()=>game.settings.get("ballistic-asphalt","encounter");
 /** Feet from the ground under this counter to the lowest point of the climber it shows; 0 for anyone else. */
 export function climbedFeet(token) {
   const system=token?.actor?.type==="driver"?token.actor.system:null;
   if(!system?.pedestrian?.climb||system.onFoot===false)return 0;
-  return climbRecord(system.pedestrian,game.settings.get("ballistic-asphalt","encounter"))?.height??0;
+  return climbHeight(system.pedestrian,encounterNow());
 }
 /** The lowest point of what a counter shows, in feet: its saved elevation and any climb. */
 export const lowestPoint=token=>counterElevation(token)+climbedFeet(token);
 /** How tall what a counter shows is, in feet. */
 export const bodyHeight=token=>token?.actor?.type==="vehicle"?vehicleHeightFeet(token.actor):personHeightFeet();
+
+/** What a position records of a climb: the height, in this encounter, for gear laid down there. Nothing on the ground. */
+export function climbPose(token) {
+  const height=climbedFeet(token);
+  return height?{climb:{encounter:encounterNow().id,height}}:{};
+}
+/** Refuses gear laid down at one height to someone at another. Outside the encounter it was laid down in, no height is kept. */
+export function requireSameHeight(where,pose,label) {
+  const state=encounterNow(),up=climbHeight(where,state);
+  if(up!==climbHeight(pose,state))throw new Error(`The ${label} is ${up?`${up} ft up a climb`:"on the ground"}, out of reach from this height.`);
+}
 
 /** The range between two counters: straight, from lowest point to lowest point, when either is up a climb. */
 export function climbRange(source,target,inches) {

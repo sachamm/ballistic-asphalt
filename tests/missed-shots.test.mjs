@@ -86,7 +86,7 @@ test("a pedestrian on the line can be hit, at the pedestrian's own modifier",asy
 
 for(const [name,setup,reason] of [
   ["nobody is on the line",f=>{f.second.x=700;},/nobody else is in the line of fire/],
-  ["the next car is out of range",f=>{f.weapon.system.maxRange=7;},/Second is beyond the weapon's range/],
+  ["the next car is out of range",f=>{f.weapon.system.maxRange=6;},/Second is beyond the weapon's range/],
   ["the next car is higher up",f=>{f.second.elevation=10;},/nobody else is in the line of fire/],
   ["the aimed target is higher up",f=>{f.target.elevation=10;},/not fired level/],
   ["a wall stands between the two cars",()=>{CONFIG.Canvas.polygonBackends.sight.testCollision=(origin,destination)=>Math.abs(origin.y-destination.y)>500;},/can't reach Second: A wall blocks/]

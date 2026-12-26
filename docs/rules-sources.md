@@ -6267,6 +6267,10 @@ as it was.
   a grenade still in their hands, is at their lowest point, so people below may be out of its reach. An exploding vehicle and a bursting cloud are as tall as they are.
 - *What lies on the ground* (oil, spikes, mines, ice) does nothing to someone up a climb. A mine's burst still can.
 - *Hand to hand.* A blow, or a vehicle's blades in passing, needs the two heights to meet.
+- *Equipment laid down* (a tripod weapon, its battery or magazine, or a backpack) is worked and picked up only at the
+  height it was laid down at, and a tripod's gunshield covers only someone at that height. It can be laid down at the top
+  of a climb but not part of the way up. A live grenade on the ground is out of a climber's reach. As with a climber, no
+  height is kept after the encounter.
 - *Hit but awake*, a climber holds on.
 - *In the way.* A climb is refused, before any roll, if it would bring the climber into someone's space. After a fall
   onto a person or a vehicle, anyone in the same space may step clear, or head away from its middle if one step
@@ -6277,7 +6281,8 @@ except that a turret fires over shorter vehicles (#37), and a climber counts as 
 A thrown grenade still lands on the ground, not on top of what was climbed.
 
 Pure rules: `module/rules/climbing.mjs`. Services: `module/services/climbing.mjs` and
-`module/services/climb-height.mjs`. Tests: `tests/climbing.test.mjs` and `tests/climber-height.test.mjs`.
+`module/services/climb-height.mjs`. Tests: `tests/climbing.test.mjs`, `tests/climber-height.test.mjs` and
+`tests/climber-fire.test.mjs`.
 
 ## Contests of skill
 
@@ -8105,7 +8110,7 @@ Pure rules: `module/rules/missed-shots.mjs`. Scene side:
 **Pedestrians block the line of fire** (p. 25), as vehicles already did. This
 covers vehicle, hand and tripod weapons and area sweeps. Only on-foot
 participants of the encounter count.
-- The line is the one the system already traces for vehicles, center to center.
+- The line is the shot's own: see "Where a line of fire starts and ends".
 - A pedestrian's counter can overlap a vehicle's. One within the firing
   counter, or no nearer than the target's edge, blocks nothing.
 - The targets of one area sweep don't shield one another.
@@ -12237,6 +12242,23 @@ damaged such that it can't be ridden, which a roll will do".
 **Left to the GM.** Anything else that would knock a cycle over, and what a fallen cycle's weapons can bear on. The GM
 can stand a cycle up at once with **Clear edge landing, roll or fall**.
 
+**The GM marks a cycle as fallen.** *Sacha's ruling, December 25, 2026 (question 72):* the GM can mark any cycle as
+fallen, or clear the mark. The GM's **Mark cycle as fallen** control saves exactly what a fall saves, so the refusals,
+the 30-turn pick-up and the clear control treat it the same.
+
+*The coordinator's readings, not Sacha's words.*
+- Cycles only. "Any cycle" includes one with a sidecar and one with a conscious rider aboard.
+- It is refused, with the reason, for a cycle that is moving, is already fallen, or has rolled or landed upside down.
+- Marking does no damage and stops the engine, as falling does. A conscious rider stays aboard and gets off in the
+  usual way; the pick-up can't start until they have.
+
+*Our choices.*
+- A destroyed cycle and one off the ground (in a jump or fall) are refused too, and so is one whose crash is still
+  being resolved, since a roll would leave it unrideable.
+- The control works outside an encounter, like the clear control.
+- A cycle the GM stood up can be marked again.
+- The sheet shows the control to the GM for any cycle the mark could apply to once it is stopped and on the ground.
+
 **How it is saved.** One write records the fall under its own id, and one stands the cycle up and restarts it. A repeated
 phase end finds either already done. The fall is kept across a new encounter's start. Saved worlds need no change.
 
@@ -12854,6 +12876,36 @@ counts too, as in the page's own example of a cycle's tire.
 Saved worlds load as before. A vehicle's turn state gains a `hazard` note with its phase, and it means nothing in any
 other phase. Rules: `module/rules/handling.mjs`, `module/rules/pedestrians.mjs` and `module/rules/combat.mjs`.
 Tests: `tests/shot-rulings.test.mjs`.
+
+## Where a line of fire starts and ends (Classic 2014 p. 25; issue #34)
+
+Read from the page image. **Sacha's ruling, December 25, 2026:** follow the book. Until then every line ran from the
+middle of the firing counter to the middle of the target's.
+
+**Start.** A turret weapon fires from the middle of its counter. Any other vehicle weapon fires from the middle of the
+side it is mounted on. On a long vehicle each half of a side has its own middle (Compendium 1990 pp. 59, 64). A hand or
+tripod weapon fired from aboard starts at the side it is fired through. A cycle's driver and a person on foot fire from
+their own middle.
+
+**End.** Any part of the target's counter that is in the weapon's arc and that nothing hides. The system tries the
+target's middle first, then points a quarter inch apart or less over the whole counter, corners included, the nearest to the middle
+first. The first free line is the shot. A line that costs something (firing over a lower vehicle at -2, or beyond the
+weapon's range) is used only when no other is free. A target is refused only when every part is.
+
+- The range, the clouds crossed, walls, a miss that carries on, a burst's place and a flamethrower's smoke all follow
+  this line. A front weapon's range is therefore half an inch shorter on a car than before.
+- The arc is still drawn from the middle of the firing counter, as the page's picture has it. Which side of the target
+  is struck, and the -2 for a side out of its arc, still go by the two middles.
+- An unaimed shot runs straight out from the middle of the weapon's side and strikes what it meets there. Automatic
+  projected spikes land at their set distance from that side.
+- A guided missile starts from the weapon's side. In flight it keeps one line, to the target's middle.
+- Launched grenades start at the launcher's side too. Thrown grenades and searchlights are not weapons on a side and
+  keep the counter's middle, and so does automatic targeting's watch distance (Compendium 1990 p. 87).
+- *Our reading, open for Sacha:* the range ends at the point aimed at, so usually the target's middle. The page does
+  not say which part of the target to measure to.
+
+Nothing saved changes. Rules: `module/rules/line-of-fire.mjs` and `module/rules/shot-conditions.mjs`.
+Tests: `tests/line-of-fire.test.mjs`.
 
 ## A sidecar's top armor (Classic 2014 p. 52; issue #34)
 

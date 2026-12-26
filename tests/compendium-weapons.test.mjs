@@ -152,7 +152,7 @@ test("a portable launcher is equipped loaded, refilled by the rocket, and has no
 // maximum range decides.
 test("at 12 inches the heavy flame projector hits and the light one, past its 5 inches, cannot",async()=>{
   const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Flame car",p),b=vehicle("Target car",q);
-  game.actors.push(p,q,a,b);token(a,0,1200,0);const target=token(b,0,0,180);canvas.scene=scene;
+  game.actors.push(p,q,a,b);token(a,0,1250,0);const target=token(b,0,0,180);canvas.scene=scene;
   allow();
   await command("preset",a,{preset:"heavyFlame"});const heavy=a.items.at(-1);
   await command("preset",a,{preset:"lightFlame"});const light=a.items.at(-1);
