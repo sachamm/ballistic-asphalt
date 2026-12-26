@@ -2550,8 +2550,9 @@ Hell (1992), pp. 150-154, publication `catalog-from-hell-1992`. Every number
 was read from the page images, because the text layer loses fractions.
 
 The pure rules are in `module/rules/catalog-flight.mjs`, tested in
-`tests/catalog-flight.test.mjs`. Jumps use them in play (see "Catalog From Hell
-jumps in play" below); falls and drops over an edge do not yet.
+`tests/catalog-flight.test.mjs`. Jumps, falls and drops over an edge use them
+in play (see "Catalog From Hell jumps in play" and "Catalog From Hell falls
+and edge drops in play" below).
 
 What the pages give, in our words:
 
@@ -2624,8 +2625,9 @@ Vehicle heights by body (p. 154) are separate work under #37.
 
 ## Catalog From Hell jumps in play, December 25, 2026
 
-The GM's world setting "Jumps from Catalog from Hell (1992) (optional rule)"
-(`catalogJumps`, off by default) turns the rule set on for jumps (#37). It is
+The GM's world setting "Jumps and falls from Catalog from Hell (1992)
+(optional rule)" (`catalogJumps`, off by default; it was named for jumps
+alone until falls were built) turns the rule set on (#37). It is
 listed only while the world allows that publication, and it changes nothing
 unless both are on. Code: `module/rules/catalog-airborne.mjs` (the flight
 record) and `module/services/catalog-jumps.mjs` (setting, takeoff, landing),
@@ -2695,10 +2697,71 @@ Not built yet, and said so on the sheet: difficulty taken in the air is rolled
 when it happens, as in Classic, instead of being added to the landing's single
 hazard; the landing does not turn the vehicle to its counter's heading; a
 landing with some wheels over an edge does not start a new fall by itself;
-long ramps do not change speed; and the list above under "Not built". Falls
-and drops over an edge still use Classic's fall table whatever the setting
-says: the edge rule (more than half the wheel positions) and falling by phase
-are the next part.
+long ramps do not change speed; and the list above under "Not built".
+
+## Catalog From Hell falls and edge drops in play, December 25, 2026
+
+The same setting puts falls and drops over an edge under the rule set (#37;
+pp. 150-152). Code: `catalogFall` in `module/rules/catalog-airborne.mjs`,
+`traceWheelPositions` in `module/rules/edges.mjs`, the edge rule in
+`module/services/edges.mjs` and the recording in
+`module/services/catalog-jumps.mjs`, tested in `tests/catalog-falls.test.mjs`.
+Not run in live Foundry; the steps are on #186.
+
+- **A fall is a flight with no climb.** It is saved where a jump is, marked
+  as a fall, level when it starts. It moves straight each phase and drops
+  after its movement: a quarter inch a phase, and a quarter inch more after
+  every third phase (p. 151). What it meets on the way is found by its height,
+  as for a jump. It lands by the jump's landing: collision speed from how fast
+  it is coming down, the damage divided among the wheel positions, one hazard.
+- **Which rules a fall uses.** A fall recorded by the GM, or begun at an edge,
+  starts under the rules the world uses at that moment. Classic's fall record
+  is a different record, so a fall saved under Classic finishes on Classic's
+  table. A vehicle with a corner recorded over an edge under Classic stays
+  under Classic's edge rule until that record is gone, and one with wheel
+  positions recorded under this rule set stays under it.
+- **Edges (p. 150).** After each move the wheel positions are traced over the
+  scene's edge Walls. Each position that goes off is a D6 hazard for a vehicle
+  with more than two positions. Once more than half are off (Sacha's ruling,
+  reading 4) the vehicle falls from the edge's height, in that phase. There is
+  no handling class penalty. At 2.5 mph or less it rolls a die: on 1 to 3 it
+  stops, stuck on the edge, and on 4 to 6 it goes over.
+- **A landing with a wheel still behind the edge** keeps Sacha's ruling of
+  2026-12-25 for Classic: the vehicle stays where it landed and that edge is
+  ignored until it has driven clear.
+
+Readings taken in play (ours, decided under Sacha's standing instruction of 2026-12-25 ("go with your recommendation for all edge cases, raise anything major to me")):
+
+18. The phase in which more than half the wheel positions go off is the first
+    phase of the fall: the vehicle finishes that phase's movement level with
+    the edge and then drops. The page's example moves an inch and then drops.
+19. Positions that go off on the very step that takes the vehicle over bring
+    no hazard; those that went off earlier, even earlier in the same move,
+    each bring one. The page gives hazards "until" the vehicle falls.
+20. The hazards replace Classic's single-corner rule (handling class 2 worse,
+    handling held at -6) while the rule set is on; the later book gives only
+    the hazards.
+21. A vehicle that stops stuck on the edge stops where its move ended, at
+    0 mph, and keeps its record of the positions off. If it later moves and
+    still has more than half off at the end of that move, it goes over (with
+    the even chance again at 2.5 mph or less). "Any collision will knock it
+    over" is not automatic yet: the report tells the GM to record its fall
+    (#610). The page's "roll 2 dice and pray" for other cases is left
+    to the GM, as the page leaves it.
+22. Every wheel position counts, whether or not its tires are left; the later
+    book does not exempt a bare corner as Classic's ruling does.
+23. A side-first or end-first drop has no separate outcome under this rule
+    set: the vehicle noses down 15 degrees after every third phase and the
+    landing is judged from its pitch. Its leading end takes a landing past
+    45 degrees (front, or rear when reversing), also when it left sideways.
+24. Edges of different heights under one vehicle, a vehicle outside the
+    encounter, and one tumbling in a roll or vault go to the GM, as under
+    Classic.
+25. A fall may be up to 100 inches, the limit a jump's drop has. A vehicle
+    with no speed can fall: it drops straight down and does not rotate.
+26. The fall controls resolve the landing of a fall saved under this rule
+    set, with the landing ground chosen in the jump controls; the jump
+    landing control does the same.
 
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 
