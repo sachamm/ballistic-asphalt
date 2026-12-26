@@ -20,6 +20,7 @@ import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
 import {stationErrors} from "./earth-station.mjs";
 import {convertibleErrors,convertibleSpaces} from "./convertible-top.mjs";
 import {pintleHardware} from "./pintle.mjs";
+import {crewSealErrors} from "./crew-seal.mjs";
 import {sunroofErrors} from "./sunroof.mjs";
 import {turretCapacity as bodyTurretCapacity} from "./turrets.mjs";
 import {cargoDoorErrors} from "./cargo-door.mjs";
@@ -316,6 +317,7 @@ export function construction(options) {
   fittings.push(...mount.fittings);
   errors.push(...mount.errors);
   const body=options.body??"midsize";
+  errors.push(...crewSealErrors(options.items??[],body));
   const items=reserveFakeTurrets(options.items??[],body,options.trailerConversion,errors);
   const stats=vehicleConstruction({...options,items:fittings.length?[...items,...fittings]:items});
   if (options.items?.some(booster)&&(isHelicopterBody(body)||isWaterBody(body)||isHoverBody(body)||isCarTrailer(body)||isSemiTrailer(body)))
