@@ -2,6 +2,11 @@
 // Compendium (1990), pp. 89-90. Each installed unit is one space. Combine
 // the units fired together before choosing the radius or counting dice.
 import {blastDiceCount,plastiqueBlastRadius} from "./personal-explosives.mjs";
+import {mountLayout,counterLayout,longAim} from "./armor-locations.mjs";
+import {sideToward} from "./explosion-blast.mjs";
+import {obstacleRange} from "./terrain-scene.mjs";
+import {bodyGap} from "./climbing.mjs";
+import {FEET_PER_INCH} from "./jumping.mjs";
 import {finite} from "./validation.mjs";
 import {wallOpening} from "./wall-breaches.mjs";
 import {breachedBuilding} from "./buildings.mjs";
@@ -29,9 +34,20 @@ export function bombRoll(bp,dice) {
   };
 }
 
+export function bombFacing({pose,length,width},{body,bed},point) {
+  const {long,truck}=mountLayout(body);
+  return long||truck?longAim(pose,point,counterLayout(body,length,width,bed)).side:sideToward(pose,point);
+}
+
+export function bombWallHeightGap({feet,elevation},bounds,heightFeet) {
+  if(!feet)return 0;
+  const range=obstacleRange(bounds??{},heightFeet);
+  return bodyGap(elevation+feet,0,range?.bottom??elevation,range?range.top-range.bottom:0)/FEET_PER_INCH;
+}
+
 // Walk the original outside edge in quarter-inch intervals. Existing gaps
 // never shift the next test along the wall. Points and distances are inches.
-export function bombWallCuts(sections,origin,radius,damage,scale,clear) {
+export function bombWallCuts(sections,origin,radius,damage,scale,clear,verticalGap=0) {
   const cuts=[],seen=new Set();
   for(const {run,wallOutline,points,dp} of sections) {
     const [a,b]=wallOutline,dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
@@ -44,7 +60,7 @@ export function bombWallCuts(sections,origin,radius,damage,scale,clear) {
       const middle=(i/4+Math.min(length,(i+1)/4))/2;
       if(seen.has(key)||middle<start-1e-8||middle>end+1e-8)continue;
       const p={x:a.x+dx*middle/length,y:a.y+dy*middle/length};
-      const distance=Math.hypot(p.x-origin.x,p.y-origin.y);
+      const distance=Math.hypot(p.x-origin.x,p.y-origin.y,verticalGap);
       if(distance>radius+1e-8||!clear(p,run)||damage(distance).amount<dp)continue;
       seen.add(key);
       cuts.push({...wallOpening(points,p,scale,{outline:wallOutline}),run});

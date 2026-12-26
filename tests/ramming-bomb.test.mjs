@@ -61,6 +61,33 @@ test("full damage to carrier and target, one crew action, single use after a rep
   assert.ok(a.system.armor.front.value<initial);
 });
 
+test("an airborne blast reaches another aircraft at its height but misses a ground vehicle",async()=>{
+  const {a,b,fire}=await setup();
+  const other=vehicle("Aircraft",driver("Pilot"));
+  game.actors.push(other);
+  token(other,510,320,0);
+  for(const car of [a,other])car.system.turnState.heli={airborne:true,altitude:10};
+  await fire();
+  assert.deepEqual(saved.pending.map(h=>h.actorUuid),[a.uuid,other.uuid]);
+  assert.ok(!saved.pending.some(h=>h.actorUuid===b.uuid));
+});
+
+test("a high airborne blast does not breach a low building",async()=>{
+  const {a,fire}=await setup();
+  a.system.turnState.heli={airborne:true,altitude:10};
+  const region=garage(5,5);
+  await fire();
+  assert.equal(region.flags["ballistic-asphalt"].terrain.breaches.length,0);
+});
+
+test("a blast beside the rear half of a bus strikes the corresponding side armor",async()=>{
+  const {b,target,fire}=await setup();
+  b.system.design.body="bus30";
+  await target.update({height:2,x:450,y:260});
+  await fire();
+  assert.equal(saved.pending.find(h=>h.actorUuid===b.uuid)?.side,"leftBack");
+});
+
 test("a front charge hits the carrier but its body screens the car behind it",async()=>{
   const {a,target,fire}=await setup();
   await target.update({y:560});
@@ -127,6 +154,9 @@ test("a spent unit can remain on an installed link but cannot be newly wired",as
   await command("end");
   await command("build",a);
   await assert.rejects(command("connectBumper",a,{itemId:trigger.id,side:"rear",members:[units[0].id]}),/Rewire/);
+  await command("start");
+  saved.turn=2;
+  await assert.rejects(command("switchBumper",a,{itemId:trigger.id,armed:true}),/No usable connection/);
 });
 
 test("a cycle carrying a charge exposes its rider to the closest band",async()=>{

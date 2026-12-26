@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Compendium (1990), pp. 89-90. Vehicle contact and the crew command share
 // one blast plan. Measure all cover before opening any wall.
-import {BOMB_SOURCE,bombBuilding,bombGroup,bombRoll,bombWallCuts} from "../rules/ramming-bomb.mjs";
+import {BOMB_SOURCE,bombBuilding,bombFacing,bombWallHeightGap,bombGroup,bombRoll,bombWallCuts} from "../rules/ramming-bomb.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {firingPoint} from "../rules/line-of-fire.mjs";
 import {mountLayout} from "../rules/armor-locations.mjs";
 import {zoneDistance} from "../rules/hazards.mjs";
-import {sideToward} from "../rules/explosion-blast.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {counterCorners} from "../rules/geometry.mjs";
 import {grenadeFirstImpact} from "../rules/grenades.mjs";
@@ -17,7 +16,7 @@ import {worldPublications} from "./publications.mjs";
 import {confirmedWrite,levelOf} from "./evening-out.mjs";
 import {aboardUuids,cycleRiders,levelRecord} from "./grenades.mjs";
 import {lowWallShields,arenaWallSegments} from "./scene-walls.mjs";
-import {reachTo} from "./climb-height.mjs";
+import {flightFeet,reachTo} from "./climb-height.mjs";
 import {configureTerrainRegion,terrainRegionSources,terrainTagRecord,sameTerrain} from "./terrain-regions.mjs";
 import {planCollapse,collapseHits,scatterCollapse} from "./building-collapse.mjs";
 import {startCrewOperation} from "./crew-operation.mjs";
@@ -59,14 +58,14 @@ function exposed(scene,source,side,state,plan,tokenPose) {
     } else if(actor.type!=="vehicle"||actor.system.destroyed)continue;
     const shape=tokenPose(token);
     const gap=zoneDistance(point,person?{pose:shape.pose,length:0.25,width:0.25}:shape);
-    const band=damage(host?0:reachTo(token,gap,{ground:plan.elevation}));
+    const band=damage(host?0:reachTo(token,gap,{ground:plan.elevation,feet:plan.feet}));
     if(!band.amount)continue;
     if(!host&&grenadeFirstImpact(point,shape.pose,segments.filter(s=>s.id!==token.uuid)))continue;
     if(person) {
       if(!lowWallShields(scene,levels,point,shape.pose,actor.system,{where:{scene,levels}}))
         add(actor,band,{personalBurst:true});
     } else {
-      add(actor,band,{side:host?side:sideToward(shape.pose,point),burst:true,controlAmount:band.amount,
+      add(actor,band,{side:host?side:bombFacing(shape,actor.system.design,point),burst:true,controlAmount:band.amount,
         travelHeading:travelHeadingOf(token,actor.system.speed)});
       for(const rider of cycleRiders(actor,token,state))add(rider,band,{personalBurst:true,rider:actor.uuid});
     }
@@ -78,6 +77,9 @@ async function buildings(scene,source,state,plan,deps) {
   const {point,radius,scale,damage,segments}=plan,changes=[],planned=[];
   for(const target of terrainRegionSources(scene,source)) {
     if(!target.terrain?.collapseAt)continue;
+    const region=scene.regions.get(target.id);
+    const verticalGap=bombWallHeightGap(plan,region.toObject(true).elevation,target.terrain.heightFeet);
+    if(verticalGap>radius+1e-8)continue;
     const {regions,unsupported}=sceneTerrainRegions([target],scale);
     if(unsupported.length) {
       gmNotice(target.name+": unreadable building footprint. Check blast cover and wall damage manually.");
@@ -92,9 +94,9 @@ async function buildings(scene,source,state,plan,deps) {
       const first=grenadeFirstImpact(point,end,blockers);
       return !first||first.fraction>=1-1e-8;
     };
-    const cuts=bombWallCuts(regions,point,radius,damage,scale,clear);
+    const cuts=bombWallCuts(regions,point,radius,damage,scale,clear,verticalGap);
     if(!cuts.length)continue;
-    const region=scene.regions.get(target.id),snapshot=terrainTagRecord(region);
+    const snapshot=terrainTagRecord(region);
     const next=bombBuilding(target.terrain,cuts);
     const collapse=next.kind==="rubble"?await planCollapse(scene,{...target,building:target.terrain},
       levelRecord(source),{roll:deps.roll,tokenPose:deps.tokenPose,scale},planned):null;
@@ -134,13 +136,15 @@ export async function detonateBomb(actor,source,ids,side,state,person,deps) {
   const {bp,count,radius,units}=bombGroup(actor.items.contents,ids);
   const scene=source.parent,shape=deps.tokenPose(source),{scale}=shape;
   const point=firingPoint(shape,side,mountLayout(actor.system.design.body));
-  const {level,elevation=0}=levelRecord(source),levels=blastLevels(level);
+  const {level,elevation=0}=levelRecord(source),levels=blastLevels(level),feet=flightFeet(source);
   const segments=cover(scene,source,levels,scale,deps.tokenPose);
   const {dice}=await deps.roll(count+"d6");
-  const plan={point,levels,scale,elevation,segments,radius,damage:bombRoll(bp,dice)};
+  const plan={point,levels,scale,elevation,feet,segments,radius,damage:bombRoll(bp,dice)};
   const {hits,reports}=exposed(scene,source,side,state,plan,deps.tokenPose);
   const changes=await buildings(scene,source,state,plan,deps);
+  const current=levelRecord(source);
   if(!deps.holds(state)||foundry.utils.fromUuidSync(source.uuid)!==source||source.actor!==actor||
+    flightFeet(source)!==feet||(current.elevation??0)!==elevation||current.level!==level||
     JSON.stringify(deps.tokenPose(source).pose)!==JSON.stringify(shape.pose))throw new Error("Check the counter and phase before detonation.");
   bombGroup(actor.items.contents,ids);
   const priorUnits=units.map(unit=>({_id:unit.id,"system.bombSpent":false,"system.durability.value":unit.system.durability.value}));
