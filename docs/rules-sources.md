@@ -12527,8 +12527,7 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
   flight does nothing to it.
 - A missile that comes down bursts as its weapon's burst does: exposed pedestrians in reach are rolled for. It does
   no damage to vehicles near that point.
-- The jammer draws 1 power unit a minute. An encounter turn is one second, so nothing is drawn in an encounter, and
-  the trip tool does not count it.
+- See the update below for jammer power and lock warnings. The trip tool does not run the jammer.
 - With its own jammer on, a vehicle's radar gives no help to its aim (p. 90: it cannot use radar devices).
 
 **Not built.**
@@ -12538,6 +12537,27 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
   entered in its own section below.
 - Armor-piercing missiles, and missiles on rocket platforms, in rocket weapon pods and in rocket magazines.
 - The radar-proof coating (p. 87), automatic targeting (p. 87) and the surface-to-air missile (p. 77).
+
+### Radar power and warnings, December 26, 2026 (issue #27)
+
+Rechecked the 1990 Compendium images on pp. 83 and 90. A minute of jammer use costs one
+power unit. A vehicle with a combustion engine needs its laser battery for this load.
+The detector reports direction and distance and distinguishes guidance from tracking.
+
+- Count the phases that end with a working jammer on. Five phases make a second, so the
+  300th costs one whole unit. Switching off pauses the count. A new encounter starts at zero.
+  A phase stamp prevents charging twice on a retry. No fractional weapon credit is spent.
+- Require a working supply and at least one whole unit to jam. Losing either stops the effect
+  immediately and clears the switch at phase end. An unsuccessful switch spends no action.
+- Report the bearing clockwise from map north to the firing port, rounded to a degree.
+  Use the shot range. A missile announces a homing lock and a radar sensor acquiring a
+  target announces tracking, even if the ensuing shot misses. A vehicle jamming its own
+  receiver gets neither warning. Ordinary searches beyond the map and firing a linked
+  screen in response still need table handling.
+
+Tests cover the lock reports, switches, power and saved partial minute in
+`tests/guided-missiles.test.mjs`, `tests/automatic-targeting.test.mjs` and
+`tests/catalogue-round-trip.test.mjs`.
 
 ## Automatic targeting and the friend-or-foe identifier, December 25, 2026 (Issue #27, step 10)
 

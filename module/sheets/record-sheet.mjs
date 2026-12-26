@@ -168,7 +168,8 @@ import {FOLDING_STOCK_SOURCE,foldingStockClass,foldingStockSummary,hasFoldingSto
 import {flareCoordinate} from "../rules/flares.mjs";
 import {CARRIER_SOURCE,carrierPanel,fittedCarrier} from "../rules/car-top-carrier.mjs";
 import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
-import {jammerFitted,jammerRecordOn,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
+import {jammerOn,jammerPowered} from "../services/radar-jammer.mjs";
+import {jammerFitted,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
 import {ATAD,ATAD_KIND,IFF_KIND,atadWeapon,atadConnected,atadCost} from "../rules/automatic-targeting.mjs";
 import {isComputerGunner,gunnerWeapon,joinedWeapon,gunnerWeapons,gunnerOrder,gunnerFireRefusal,sharedSetRefusal,softwareFor,softwareModifier,softwareFitted,softwareGunner} from "../rules/computer-gunner.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
@@ -2448,7 +2449,9 @@ function guidedView(actor,state) {
     return {name:missile.name,target:target?.name||target?.actor?.name||"a counter that is gone",x:Number(missile.pose.x.toFixed(2)),y:Number(missile.pose.y.toFixed(2)),left:MISSILE_PHASES-missile.flown};
   });
   if(!fitted&&!missiles.length)return null;
-  return {jammer:fitted?{on:jammerRecordOn(actor.system.turnState?.jammer,state.id)}:null,missiles};
+  const meter=actor.system.turnState?.jammerUse;
+  const phases=meter?.encounter===state.id?meter.phases:0;
+  return {jammer:fitted?{on:jammerOn(actor,state),powered:jammerPowered(actor),seconds:phases/5}:null,missiles};
 }
 function stealthView(actor,state) {
   const {topSpeed,acceleration}=speedLimits(actor,state,{quiet:true});

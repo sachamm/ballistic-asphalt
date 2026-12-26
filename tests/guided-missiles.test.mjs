@@ -7,6 +7,8 @@ import {scene,driver,vehicle,token,command,phases,resetGameplay} from "./support
 import {encounter} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {MISSILE_SOURCE,JAMMER_SOURCE,MISSILE_SPEED,MISSILE_PHASES,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,guidedMissile,jammerBlocks,jammerRefusal,jammerRecordOn,jammerFitted,detectorFitted} from "../module/rules/guided-missiles.mjs";
+import {settleJammer,jammerOn} from "../module/services/radar-jammer.mjs";
+import {radarBearing,jammerTick} from "../module/rules/guided-missiles.mjs";
 import {vehicleSensors} from "../module/rules/vehicle-sensors.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 import {dependentDestructions} from "../module/rules/equipment.mjs";
@@ -136,7 +138,7 @@ test("in play a wire-guided missile has its firer's skill, and is lost when the 
 
 test("in play a jammer on the target has its die when a radar-guided missile is fired, and a detector sounds",async()=>{
   const f=await field("radarMissile",25,{targetParts:["radarJammer","radarDetector"]});
-  assert.match(String(await f.fire()),/the missile is away\..*radar detector sounds: a missile's homing radar, 24\.5 inches away/);
+  assert.match(String(await f.fire()),/the missile is away\..*radar detector sounds: a missile's homing radar, 24\.5 inches away, bearing 180 degrees clockwise from north/);
   assert.doesNotMatch(String(await phases(5)),/jammer/);
   // The target's crew switches the jammer on: a firing action.
   await assert.rejects(command("switchJammer",f.b,{person:f.q.id,on:false}),/already off/);
@@ -168,6 +170,72 @@ test("in play a jammed radar-guided missile stays on its launcher and the firing
   assert.equal(f.weapon.system.ammunition.value,1);
   assert.equal((encounter().missiles??[]).length,0);
   await assert.rejects(f.fire(),/already/);
+});
+
+test("the detector measures clockwise from north and has no bearing at its own position",()=>{
+  const from={x:3,y:5};
+  assert.deepEqual([{x:3,y:4},{x:4,y:5},{x:2,y:5},from].map(to=>radarBearing(from,to)),[0,90,270,null]);
+});
+
+test("a minute of active phases costs one unit even across pauses and phase retries",async()=>{
+  let meter;
+  for(let i=0;i<299;i++){
+    const state={id:"fight",turn:1+Math.floor(i/5),phase:i%5+1};
+    const tick=jammerTick(meter,state);
+    assert.equal(tick.cost,0);
+    meter=tick.meter;
+    assert.equal(jammerTick(meter,state),null);
+  }
+  assert.equal(jammerTick(meter,{id:"other",turn:1,phase:1}).meter.phases,1);
+  const f=await field("radarMissile",25,{targetParts:["radarJammer"]});
+  const toggle=on=>command("switchJammer",f.b,{person:f.q.id,on});
+  await toggle(true);
+  await phases(5);
+  await toggle(false);
+  await phases(5);
+  assert.equal(f.b.system.turnState.jammerUse.phases,5);
+  await toggle(true);
+  f.b.system.turnState.jammerUse.phases=meter.phases;
+  f.b.system.power.value=2;
+  f.b.system.powerCredit=0.5;
+  const state=encounter();
+  assert.match(String(await phases(1)),/jammer used one power unit/);
+  assert.deepEqual(await settleJammer(f.b,state),[]);
+  assert.deepEqual([f.b.system.power.value,f.b.system.powerCredit,f.b.system.turnState.jammerUse.phases],[1,0.5,0]);
+  f.b.system.turnState.jammerUse.phases=299;
+  assert.match(String(await phases(1)),/jammer shut down/);
+  assert.equal(f.b.system.power.value,0);
+  assert.equal(f.b.system.turnState.jammer,null);
+});
+
+test("an unpowered jammer cannot take a firing action or block radar",async()=>{
+  const f=await field("radarMissile",25,{targetParts:["radarJammer"]});
+  const start=()=>command("switchJammer",f.b,{person:f.q.id,on:true});
+  f.b.system.power.value=0;
+  await assert.rejects(start(),/needs power/);
+  f.b.system.power.value=10;
+  const plant=f.b.items.contents.find(item=>item.system.kind==="plant");
+  plant.system.gas={engine:"gas200"};
+  await assert.rejects(start(),/laser battery/);
+  await f.b.createEmbeddedDocuments("Item",[{name:"Battery",type:"component",system:{kind:"laserBattery",location:"equipment",durability:{value:1,max:1}}}]);
+  await start();
+  assert.equal(jammerOn(f.b,encounter()),true);
+  f.b.items.at(-1).system.durability.value=0;
+  assert.equal(jammerOn(f.b,encounter()),false);
+  assert.match(String(await f.fire()),/the missile is away/);
+});
+
+test("a cancelled jammer debit leaves the minute available to retry",async()=>{
+  const f=await field("radarMissile",25,{targetParts:["radarJammer"]});
+  await command("switchJammer",f.b,{person:f.q.id,on:true});
+  const state=encounter(),before=f.b.system.power.value,update=f.b.update;
+  f.b.system.turnState.jammerUse={encounter:state.id,through:-1,phases:299};
+  f.b.update=async()=>null;
+  await assert.rejects(settleJammer(f.b,state),/not confirmed saved/);
+  f.b.update=update;
+  await settleJammer(f.b,state);
+  await settleJammer(f.b,state);
+  assert.equal(f.b.system.power.value,before-1);
 });
 
 test("in play a wire-guided missile is not stopped by a jammer",async()=>{

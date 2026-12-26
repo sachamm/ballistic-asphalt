@@ -2,11 +2,37 @@
 // The radar jammer in play (issue #27; Compendium 1990 p. 90). Switching it on or off is a firing action with no
 // dice: the firing action is recorded with a read-back, then the jammer's record is one update of the vehicle, read
 // back. If that update does not land, the firing action is given back.
-import {jammerFitted,jammerRecordOn,jammerRefusal} from "../rules/guided-missiles.mjs";
+import {beamPowerWorking} from "../rules/equipment.mjs";
+import {jammerTick,jammerFitted,jammerRecordOn,jammerRefusal} from "../rules/guided-missiles.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 
-// Whether the jammer is on now: its record says so and the part still works.
-export const jammerOn=(actor,state)=>Boolean(actor?.type==="vehicle"&&state?.id&&jammerRecordOn(actor.system.turnState?.jammer,state.id)&&jammerFitted(actor.items.contents));
+// A gas engine supplies the jammer through a laser battery (p. 83).
+export const jammerPowered=actor=>!actor.system.destroyed&&actor.system.power?.value>0&&beamPowerWorking(actor.items.contents);
+export const jammerOn=(actor,state)=>Boolean(actor?.type==="vehicle"&&state?.id&&jammerRecordOn(actor.system.turnState?.jammer,state.id)&&jammerFitted(actor.items.contents)&&jammerPowered(actor));
+
+// Keep the meter apart from the switch so that switching off cannot erase
+// partial minutes. The debit and phase stamp share a single vehicle write.
+export async function settleJammer(actor,state) {
+  const local=actor.system.turnState;
+  if(!jammerRecordOn(local?.jammer,state.id))return [];
+  const active=jammerOn(actor,state),tick=active?jammerTick(local.jammerUse,state):null;
+  if(active&&!tick)return [];
+  const cost=tick?.cost??0,remaining=actor.system.power?.value-cost,stop=!active||remaining===0;
+  const patch={};
+  if(tick)patch["system.turnState.jammerUse"]=tick.meter;
+  if(cost)patch["system.power.value"]=remaining;
+  if(stop)patch["system.turnState.jammer"]=null;
+  const result=await confirmedWrite(()=>actor.update(patch),()=>{
+    const saved=actor.system.turnState?.jammerUse;
+    return (!tick||(saved?.encounter===state.id&&saved.through===tick.meter.through&&saved.phases===tick.meter.phases))&&
+      (!cost||actor.system.power.value===remaining)&&(!stop||actor.system.turnState?.jammer==null);
+  });
+  if(!result.saved)throw new Error("Radar jammer use was not confirmed saved. Check the vehicle's power and jammer before advancing.");
+  const reports=[];
+  if(cost)reports.push(actor.name+": radar jammer used one power unit for a minute of operation.");
+  if(stop)reports.push(actor.name+": radar jammer shut down without a working supply.");
+  return reports;
+}
 
 // `deps`: crewActor, barredPassenger, turnKey, rejectionText from the dispatcher.
 export async function switchJammer(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText}) {
@@ -19,6 +45,7 @@ export async function switchJammer(actor,payload,state,{crewActor,barredPassenge
   if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already used this turn's firing action.");
   const refusal=jammerRefusal({fitted:jammerFitted(actor.items.contents),on:jammerOn(actor,state),wanted:payload.on});
   if(refusal)throw new Error(refusal);
+  if(payload.on&&!jammerPowered(actor))throw new Error("The radar jammer needs power and a working supply. A combustion engine also needs a laser battery.");
   const record=payload.on?{encounter:state.id,on:true}:null,key=turnKey(state),prior=person.system.lastFired??null;
   const fired=await confirmedWrite(()=>person.update({"system.lastFired":key}),()=>person.system.lastFired===key);
   if(!fired.saved)throw Object.assign(new Error(`The firing action was not recorded${fired.error?` (${rejectionText(fired.error)})`:""}; the radar jammer was not switched.`),{publicMessage:"The firing action was not recorded; the radar jammer was not switched. The GM has the reason."});

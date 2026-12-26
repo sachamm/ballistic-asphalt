@@ -9,6 +9,10 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- Radar detectors report range and bearing for missile and automatic targeting
+  locks. The jammer now uses one power unit per minute of active play and
+  switches off when its supply runs out. The vehicle sheet shows elapsed use.
+
 - Bulk ammunition boxes (Compendium, p. 88) can now also hold up to 12
   grenade-equivalents of extra hand-weapon magazines. Buy magazines into a box
   from Campaign service between encounters; anyone aboard can take a magazine

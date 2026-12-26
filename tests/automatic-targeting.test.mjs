@@ -341,6 +341,21 @@ test("in play the identifier holds fire on a vehicle with the same password, and
   assert.doesNotMatch(String(await phases(1)),/Automatic targeting|identifier/);
 });
 
+test("a detector distinguishes a tracking lock from missile guidance and ignores a laser sensor",async()=>{
+  for(const sensor of ["atadRadar","atadLaser"]){
+    resetGameplay();
+    const f=await field(20,{sensor,theirs:["radarDetector"]});
+    await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:6});
+    await command("build",f.a);await command("build",f.b);
+    await command("start");
+    await phases(1);
+    f.place(5);
+    const report=String(await phases(1));
+    if(sensor==="atadRadar")assert.match(report,/Runner's radar detector sounds: tracking radar, 4\.5 inches away, bearing 180 degrees/);
+    else assert.doesNotMatch(report,/radar detector sounds/);
+  }
+});
+
 test("in play a radar sensor is hidden from by a working jammer, and does nothing while its own vehicle jams",async()=>{
   const f=await field(20,{sensor:"atadRadar",theirs:["radarJammer"]});
   await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:6});
