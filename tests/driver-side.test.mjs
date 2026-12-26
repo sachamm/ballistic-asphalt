@@ -36,17 +36,30 @@ test("the first build records the chosen side, and a rebuild, an encounter and a
   await command("build",a);await command("start",a);
 });
 
-test("a vehicle built before the choice loads, plays left-seated, and may name its side once",async()=>{
-  for(const [side,recorded] of [[undefined,"left"],["right","right"]]) {
+test("a vehicle built before the choice loads and plays left-seated, and cannot be given another side",async()=>{
+  // As saved before the choice: no side in the design or in the build record; the oldest have no build record at all.
+  for(const oldest of [false,true]) {
     resetGameplay();
     const a=car();await command("build",a);
-    // As saved before this change: no side in the design or in the record.
-    delete a.system.design.driverSide;delete a.system.originalConstruction.driverSide;delete a.system.originalConstruction.driverSideRecorded;
+    delete a.system.design.driverSide;
+    if(oldest)a.system.originalConstruction={};
+    else {delete a.system.originalConstruction.driverSide;delete a.system.originalConstruction.driverSideRecorded;}
     const armor=structuredClone(a.system.armor);
-    if(side)a.system.design.driverSide=side;
-    token(a,200,500,0);canvas.scene=scene;await command("start",a);
-    assert.deepEqual([a.system.originalConstruction.driverSideRecorded,a.system.originalConstruction.driverSide],[true,recorded]);
+    token(a,200,500,0);canvas.scene=scene;
+    a.system.design.driverSide="right";
+    await assert.rejects(command("build",a),locked);await assert.rejects(command("start",a),locked);
+    delete a.system.design.driverSide;
+    await command("start",a);
+    assert.deepEqual([a.system.originalConstruction.driverSideRecorded,a.system.originalConstruction.driverSide],[true,"left"]);
     assert.deepEqual(a.system.armor,armor);
-    assert.throws(()=>originalConstruction({...a.system.design,driverSide:recorded==="left"?"right":"left"},a.system.originalConstruction),locked);
   }
+});
+
+test("a cycle's build leaves no side recorded, even one left from a car design",async()=>{
+  const a=car("right");
+  Object.assign(a.system.design,{body:"cycleHeavy",plant:"cycle3",tire:"standard",wheels:2});
+  for(const face of ["left","right","top","underbody"])a.system.armor[face]={value:0,max:0,metal:0,metalMax:0};
+  await command("build",a);
+  assert.deepEqual([a.system.design.driverSide,a.system.originalConstruction.driverSide],["",""]);
+  await command("build",a);
 });

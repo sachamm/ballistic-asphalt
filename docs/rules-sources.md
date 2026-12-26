@@ -12327,14 +12327,17 @@ says which when the car is built. **Sacha's ruling, December 25, 2026:** add the
   that side to the seat. So the side is still chosen at each shot.
 - Cost, weight, space and handling do not depend on it.
 
-**Our readings, for Sacha to confirm or change.**
+**Sacha's answers to our readings, December 25, 2026.**
 - A vehicle that has no side recorded is left-seated. The page gives no default.
-- A vehicle built before this choice may still name its side. The side it has at its next rebuild or encounter start is
-  the one recorded.
-- A cycle has no seat side, because its driver sits astride. The page says "each vehicle" and then speaks of a car.
+- A vehicle built before this choice is left-seated, and that is fixed like any other. It cannot name another side, as
+  we had first let it do.
+- A cycle has no seat side. The designer offers none, and a build leaves its side blank.
 
-Saved worlds load as before: one new design field, left by default, and two new fields in the build record. Nothing is
-migrated. Tests: `tests/driver-side.test.mjs` and `tests/refit-followups.test.mjs`.
+**Our reading, for Sacha to confirm or change.** A trike has the choice: page 54 armors it like a car, on six sides, so
+its driver sits inside a body rather than astride. A sidecar has no driver, so it has no seat side.
+
+Saved worlds load as before: one new design field, blank (which means left) by default, and two new fields in the build
+record. Nothing is migrated. Tests: `tests/driver-side.test.mjs` and `tests/refit-followups.test.mjs`.
 
 ## A sidecar's top armor (Classic 2014 p. 52; issue #34)
 
