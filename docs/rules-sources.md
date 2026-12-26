@@ -1621,10 +1621,12 @@ The readings as put to Sacha:
   where the maneuver left it (not after it has moved, turned or changed scene
   level, or been resized). Its landing snapshot (saved position, size,
   rotation, scene level and elevation) is read as it lands, before road
-  effects, along with the token's last modification time. Every pose
+  effects, along with a stamp counting the changes the GM's client has seen to
+  the token (Foundry keeps no modification time on tokens). Every pose
   confirmation compares that whole snapshot. Any later
-  change to the token, even a move away and back, changes that time and ends
-  eligibility. A token without a modification time cannot even out, so the
+  change to the token, even a move away and back, changes that stamp and ends
+  eligibility. The count is lost if the GM's page reloads or another GM takes
+  over; evening-out is then refused with that reason, so the
   check fails closed, including after unrelated edits to the token. Braking and special-maneuver continuations don't qualify. It
   is refused while a crash or special maneuver is pending.
 - **Grid.** Grid lines are every quarter inch from the canvas's upper-left
@@ -1661,7 +1663,7 @@ The readings as put to Sacha:
   the call threw. A spend that is saved but reports an error is refunded
   (nothing has moved); if that refund cannot be confirmed, the outcome is
   reported as uncertain for the GM. A counter update that is saved but reports
-  an error counts as done. A landing whose token has no modification time
+  an error counts as done. A landing whose token's changes are not tracked
   records no eligibility, and the move result says evening-out is unavailable.
   Once the counter update has been attempted, the use
   stays spent: a refused update leaves it spent, and an update that puts the
@@ -7731,7 +7733,7 @@ weapon in `flags["ballistic-asphalt"].ammunition`. The Classic weapon's own entr
   built, so the book's notes on which variants may be mixed do not apply yet.
 - Changing a weapon's kind of round means selling it and buying the other entry. There is no reload into another kind.
 
-**Not entered: each needs a rule first.** Antipersonnel (entered later for the vehicle guns, see "Antipersonnel rounds" below), explosive (a half-die burst),
+**Not entered: each needs a rule first.** Antipersonnel (entered later for the vehicle guns, see "Antipersonnel rounds" below), explosive (entered later, see "Explosive rounds" below),
 incendiary rounds and rockets (entered later, see "Incendiary rounds and warheads" below), tracer (entered later, see "Tracer rounds" below), squash-head
 (entered later, see "Squash-head shells" below), high-temperature fuel for burning oil, explosive spikes and three mine loads (entered later, see "Loads for the spike, mine and
 igniting-oil layers" below), glowing paint (entered later, see "Glow paint" below), flare rounds (entered later, see "Flare rounds" below), smoke and tear gas rockets (entered later, see "Smoke and tear gas rockets" below), and the other mine loads and fuses.
@@ -11081,3 +11083,65 @@ once as recorded steps. An interrupted hit finishes at phase end and never appli
 
 Pure rules: `module/rules/pedestrian-collision.mjs`. Service: `module/services/pedestrian-collision.mjs`. Tests:
 `tests/pedestrian-collision.test.mjs`.
+
+## Rulings by Sacha, 2026-12-25 (issue #27)
+
+Sacha answered the questions passed on from this issue's first four parts with "all recommended". These readings
+are therefore ruled, not open.
+
+**To build.**
+- Explosive rounds: the half-die burst rounds up, and the rounds leave the loss of metal armor unchanged. Built;
+  see "Explosive rounds" below.
+- Flame clouds: people on foot burn, if the page's wording allows it. If it does not, they stay unharmed and the
+  notes say so.
+- Incendiary and squash-head rounds, where Catalog from Hell and the Compendium differ: the Compendium governs.
+- Mixed loads and the choice of round come last, after the other ammunition variants, as one step with one
+  migration. Sacha accepts that this changes how existing worlds store ammunition. The migration must be safe to
+  run twice, keep every saved round, be tested on data saved before the change, and never delete what it cannot
+  convert.
+
+**Kept as built.**
+- Publications: other books are off by default; a hidden book also stops the GM installing or buying from it; a
+  hidden skill can be used but not improved.
+- Ammunition: antipersonnel rounds do normal damage in a sweep, and only the plain rifle takes them; tracers make
+  the third turn +3; X-ray lasers have no fire modifier; portable launchers have no blast and no spares.
+- Gear: 1 DP where none is printed; one back unit at a time; the knife hits on 5; Science is one skill.
+- Counters: heavy-duty counters lie 2 inches along the path; a hot slick lasts two turns and its fire effect on a
+  vehicle one; glow paint lasts the encounter.
+- Design options with no refit price stay limited to new vehicles, and part 3's other listed readings stand.
+
+**Still open: no recommendation was given.** How the point-defense charge rounds and treats other armor; what
+happens to a rocket drawn to beacon mines, and whether they switch on by radio; adjustable proximity fuses; target
+sizes (#293).
+
+## Explosive rounds (Compendium, second edition, 1990, pp. 34 and 80; issue #27)
+
+Entered as `gunExplosiveRounds` and `rotaryExplosiveRounds`: the two machine guns loaded with explosive rounds at
+twice the plain shot's price and weight ($50 and 5 lb; $70 and 10 lb). Each number was read from the page images.
+
+**The rule.** Helpers are in `module/rules/explosive-rounds.mjs`.
+
+- The gun's own hit is unchanged: the same to-hit number and the same damage.
+- Each hit also bursts on every exposed person within half an inch of the point struck. One die is rolled for each
+  and halved.
+- A person hit directly takes the shot and the burst, as with any burst weapon.
+- The rounds work the same from a tripod.
+
+**Ruled by Sacha, 2026-12-25.**
+- The half die rounds up: 1 or 2 is 1 point, 3 or 4 is 2, 5 or 6 is 3.
+- The gun does not become a burst weapon for metal armor: a hit takes from metal armor what a plain round would.
+
+**Decisions, for Sacha to confirm.**
+- The burst reaches half an inch, as the text on p. 80 says. The list on p. 34 prints a quarter inch.
+- Following the ruling on metal armor, the hit is not a burst weapon's hit in any other respect either: it is
+  split through an open door as a plain round is.
+- A weapon loaded with them is no more likely to explode when hit than the plain gun.
+- Catalog from Hell's two machine guns are not given these rounds here; the Compendium names only its own two.
+
+**Not built.**
+- The single burst over the whole area of a sweep. A sweep with these rounds does its ordinary damage, and its
+  report says the burst is left to the GM.
+- Mixing them with other rounds in one magazine: see the ruling on mixed loads above.
+
+Saved worlds are unchanged: `halfBurst` is a new field, empty on every existing item. Tests:
+`tests/explosive-rounds.test.mjs`.

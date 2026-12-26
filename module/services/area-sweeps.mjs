@@ -6,6 +6,9 @@ import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mj
 import {jammerOn} from "./radar-jammer.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud,cloudSteps,headingsApproaching,trainingRound} from "../rules/combat.mjs";
+import {explosiveRound} from "../rules/explosive-rounds.mjs";
+// A sweep with explosive rounds has one burst over the whole swept area (Compendium 1990 p. 80). That burst is not built.
+const sweepBurstNote=data=>explosiveRound(data)?" Explosive rounds: the single burst over the swept area is not worked out here; the GM applies it.":"";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -285,7 +288,7 @@ export async function areaSweep(actor, payload, state, user, {
     }
     if (queued) await queueSweep(actor, state, saveEncounter, targetRecords.filter(entry => victimDamage[entry.id] > 0).map(entry => `${victimDamage[entry.id]} to ${entry.name}`).join(", "));
     const damageSummary = uniformDamage !== null ? `${uniformDamage} damage queued to all ${cluster.length} targets` : `per-target damage [${amounts.join(", ")}] queued to ${cluster.length} targets`;
-    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total}; ${damageSummary} for phase end.${smoke}`;
+    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total}; ${damageSummary} for phase end.${smoke}${sweepBurstNote(data)}`;
   }
 
   const sweepId = foundry.utils.randomID();
@@ -309,7 +312,7 @@ export async function areaSweep(actor, payload, state, user, {
   state.pendingSweeps = [...(state.pendingSweeps ?? []), pendingSweep];
   await queueSweep(actor, state, saveEncounter, `${hits} adjacent ${hits === 1 ? "victim" : "victims"} of the defender's choice among ${targetRecords.map(entry => `${entry.name} (${victimDamage[entry.id]})`).join(", ")}`);
   const pendingSummary = uniformDamage !== null ? `${uniformDamage} damage each` : `per-target damage [${amounts.join(", ")}]`;
-  return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total} (${pendingSummary}); awaiting defender casualty selection (sweep ${sweepId}).${smoke}`;
+  return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total} (${pendingSummary}); awaiting defender casualty selection (sweep ${sweepId}).${smoke}${sweepBurstNote(data)}`;
 }
 
 export async function selectSweepCasualties(actor, payload, state, user, {saveEncounter}) {

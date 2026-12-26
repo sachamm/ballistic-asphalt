@@ -7,9 +7,19 @@
   Blades and a front brushcutter each add 2 damage, and bumper spikes add a
   doubled die (pp. 53 and 57). The movement preview names anyone on the path,
   and the GM's vehicle collision control also takes a person as its target.
+- Fix evening out, which Foundry worlds always refused as unavailable. If the
+  GM's page reloads after the maneuver, it is refused for that phase.
+- Fix three faults found in a live world: a player's sheet of a built vehicle
+  stopped partway through drawing, Import Data and a player's copy of a
+  vehicle failed on its funds ledger, and the lock on a built vehicle did not
+  apply to a player's import.
 - New world setting, off by default: concussion from rams (Classic
   pp. 21-22, optional rule). Everyone in a vehicle that collides rolls two
   dice against its speed change, and a low roll stuns them.
+- Explosive rounds for the two machine guns (Compendium, 1990, p. 80), for
+  worlds that allow it: twice the price and weight of a shot, the same
+  damage, and a burst of half a die, rounded up, on people within half
+  an inch of the point struck.
 - Fixed-object collisions no longer ask for the obstacle's damage modifier.
   An obstacle has DM 1 unless the GM sets another on its Region's terrain
   form; Regions already tagged count as DM 1. A working front ramplate now
