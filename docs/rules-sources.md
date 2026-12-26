@@ -15082,9 +15082,11 @@ are complete. Boat Wars-exclusive material stays blocked on `#24`.
 
 **Readings, decided 2026-12-26 under Sacha's standing instruction:**
 - *Spoiler on boats (p. 23 vs p. 67):* p. 67 explicitly states a spoiler's sole naval benefit is -1 on Crash Table 5
-  rolls at 40+ mph on speedboats and smaller craft, and p. 65 forbids HC modifiers other than hydrofoils, twin
-  propellers, or jet drives. We implement p. 67 literally and do not apply a blanket maneuver reduction from the p. 23
-  speedboat example.
+  rolls at 40+ mph on speedboats and smaller boat hulls (rowboats, dinghies, speedboats; personal watercraft follow
+  p. 68's cycle-accessory list), and p. 65 forbids HC modifiers other than hydrofoils, twin propellers, or jet drives.
+  We implement p. 67 literally and do not apply a blanket maneuver reduction from the p. 23 speedboat example.
+- *Twin-hull space cut (p. 68):* the 10% (rounded up) reduction applies to internal hull spaces (`spaces`), leaving
+  open/deck cargo spaces (`cargoSpaces`) untouched.
 - *Personal watercraft target size (p. 29):* p. 29 prints no separate row for personal watercraft; because they are
   the waterborne equivalent of motorcycles on the same counter size, they share the motorcycle target-size modifier
   (-3 front/rear, -2 side).

@@ -168,6 +168,62 @@ test("boatDesign validates hulls, decks, propulsion, hydrofoils, twin-hull, keel
   const twinCruiser = boatDesign({body: "cruiser", plant: "boatLarge", propellers: 2, twinHull: true});
   assert.equal(twinCruiser.spaces, 22);
   assert.equal(twinCruiser.handlingClass, 3); // base 1 + 1 twin-hull + 1 two propellers
+
+  // Oar-only unpowered rowboat (P2 fix): valid with 2.5 mph accel and 2.5 mph/rower top speed.
+  const rowed = boatDesign({body: "rowboat", plant: null, oars: 2, crew: 2});
+  assert.equal(rowed.valid, true, rowed.errors.join("; "));
+  assert.equal(rowed.acceleration, 2.5);
+  assert.equal(rowed.topSpeed, 5);
+  assert.equal(rowed.cost, 2050); // 2000 hull + 2*25 oars
+  assert.equal(rowed.weight, 420); // 100 hull + 2*10 oars + 2*150 crew
+
+  // Hand-computed cost and weight fixture: jet-drive speedboat with metal propeller/hydrofoil options, full top, keel & accessories.
+  const jetSpeedboat = boatDesign({
+    body: "speedboat",
+    plant: "boatLarge",
+    jetDrive: true,
+    top: "full",
+    hydrofoils: true,
+    hydrofoilArmor: 5,
+    hydrofoilMetal: 1,
+    weightedKeel: true,
+    bilgePumps: 1,
+    depthFinder: true,
+    armor: {front: 10, underbody: 10},
+    metal: {rear: 2},
+    crew: 1
+  });
+  // Cost: 8000 hull + 5000 plant + 5000 jet + 800 top + 8000 foil + (5*10 + 1*10*2.5) foilArmor + 4000 keel
+  //       + 500 bilge + 500 depth + (20*20 + 2*20*2.5) armor = 32,375
+  // Weight: 2700 hull + 2000 plant + 200 jet + 270 top + 1350 foil + (5*4 + 1*4*5) foilArmor + 700 keel
+  //         + 200 bilge + (20*10 + 2*10*5) armor + 150 crew = 7,910 -> exceeds 7,000 maxLoad
+  assert.equal(jetSpeedboat.cost, 32375);
+  assert.equal(jetSpeedboat.weight, 7910);
+  assert.equal(jetSpeedboat.valid, false);
+  assert(jetSpeedboat.errors.some(e => /Maximum boat load exceeded/i.test(e)));
+
+  // Valid jet-drive speedboat and valid gas-engine cruiser with metal propeller armor.
+  const lightJet = boatDesign({body: "speedboat", plant: "boatLarge", jetDrive: true, crew: 1});
+  assert.equal(lightJet.valid, true, lightJet.errors.join("; "));
+  assert.equal(lightJet.cost, 18000); // 8000 + 5000 + 5000
+  assert.equal(lightJet.weight, 5050); // 2700 + 2000 + 200 + 150
+  assert.equal(lightJet.handlingClass, 3); // base 2 + 1 jet drive
+
+  const gasCruiser = boatDesign({
+    body: "cruiser",
+    plant: "gas350",
+    propellers: 2,
+    propellerArmor: [{plastic: 4, metal: 1}, {plastic: 5, metal: 0}],
+    equipmentKinds: ["overdrive", "heavyTransmission"],
+    belowDeckSpaces: 99
+  });
+  assert.equal(gasCruiser.valid, false);
+  assert(gasCruiser.errors.some(e => /Overdrive/i.test(e)));
+  assert(gasCruiser.errors.some(e => /heavy-duty transmission/i.test(e)));
+  assert(gasCruiser.errors.some(e => /one third of total spaces/i.test(e)));
+  // Propeller armor cost: (4*10 + 1*10*2.5) + (5*10) = 115; weight: (4*4 + 1*4*5) + (5*4) = 56
+  assert.equal(gasCruiser.cost, 20000 + 9500 + 200 + 115);
+  assert.equal(gasCruiser.weight, 5400 + 975 + 80 + 56 + 150);
 });
 
 test("watercraftDesign validates personal watercraft frames, facings and turret prohibition", () => {
@@ -212,6 +268,12 @@ test("boat movement restrictions, stern-pivot bend geometry, deceleration and an
   assert(Math.abs(bent.x - 1.5) < 1e-9);
   assert(Math.abs(bent.y - 0.5) < 1e-9);
   assert.equal(bent.rotation, 90);
+
+  // Reverse stern-pivot bend: pivots at stern (0, 0.5), then moves backward 1" west -> (-0.5, 0.5).
+  const revBent = boatBendPose({x: 0, y: 0, rotation: 0}, {angle: 90, distance: 1, length: 1, width: 0.5, reverse: true});
+  assert(Math.abs(revBent.x - (-0.5)) < 1e-9);
+  assert(Math.abs(revBent.y - 0.5) < 1e-9);
+  assert.equal(revBent.rotation, 90);
 
   // Deceleration: 5 natural + half accel (if not jet) + 15 bottomed anchor + 10 sea anchor.
   assert.equal(boatMaxDeceleration({acceleration: 10}), 10);

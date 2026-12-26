@@ -21,6 +21,15 @@ export const TORPEDO_SOURCE = Object.freeze({publication: "compendium-2e-1990", 
 export const AMPHIBIOUS_SOURCE = Object.freeze({publication: "compendium-2e-1990", page: 87});
 export const BOAT_SKILL = Object.freeze({key: "boatPilot", label: "Boat pilot", page: 40, publication: "compendium-2e-1990"});
 
+// Land-vehicle driveline and handling parts refused on boats and personal watercraft (pp. 65, 67).
+export const BOAT_REFUSED_KINDS = Object.freeze({
+  overdrive: "Overdrive cannot be fitted to a boat or personal watercraft.",
+  heavyTransmission: "A heavy-duty transmission cannot be fitted to a boat or personal watercraft.",
+  activeSuspension: "Active suspension is for wheeled land vehicles, not boats.",
+  brakeControl: "Anti-lock brakes are for wheeled land vehicles, not boats.",
+  carTopCarrier: "A car-top carrier fits only a car."
+});
+
 // Boat hulls (p. 65): [cost, weight, maxLoad, spaces, cargoSpaces, armorCost, armorWeight, baseHC].
 export const BOAT_HULLS = rows({
   rowboat: [2000, 100, 800, 6, 0, 5, 3, 3],
@@ -354,9 +363,11 @@ export function boatDesign({
   hydrofoils = false,
   metalHydrofoils = false,
   hydrofoilArmor = 0,
+  hydrofoilMetal = 0,
   twinHull = false,
   weightedKeel = false,
   oars = 0,
+  rowers = null,
   bilgePumps = 0,
   depthFinder = false,
   sonar = false,
@@ -378,7 +389,8 @@ export function boatDesign({
   waterproofWeaponBaseCost = 0,
   underwaterTurret = false,
   underwaterTurretPopUp = false,
-  underwaterTurretCost = 0
+  underwaterTurretCost = 0,
+  equipmentKinds = []
 } = {}) {
   choice(body, Object.keys(BOAT_HULLS), "boat hull");
   choice(top, ["none", "half", "full"], "boat roof");
@@ -387,7 +399,7 @@ export function boatDesign({
   const [baseCost, baseWeight, maxLoad, baseSpaces, baseCargo, armorCost, armorWeight, baseHC] = BOAT_HULLS[body];
   for (const [value, name] of [
     [crew, "Crew"], [passengers, "Passengers"], [oars, "Oar sets"], [bilgePumps, "Bilge pumps"],
-    [lifeRafts, "Life rafts"], [seaAnchors, "Sea anchors"], [hydrofoilArmor, "Hydrofoil armor"]
+    [lifeRafts, "Life rafts"], [seaAnchors, "Sea anchors"], [hydrofoilArmor, "Hydrofoil armor"], [hydrofoilMetal, "Hydrofoil metal armor"]
   ]) finite(value, name, {min: 0, integer: true});
   for (const [value, name] of [
     [used, "Used spaces"], [cargoUsed, "Cargo spaces"], [otherWeight, "Other weight"],
@@ -395,11 +407,21 @@ export function boatDesign({
   ]) nonnegative(value, name);
 
   const errors = [];
-  const gas = isCarEngine(plant);
-  const electric = isBoatPlant(plant);
-  if (!gas && !electric) errors.push(`A boat requires a boat electric plant or a car combustion engine, not ${plant}.`);
+  const canUseOars = body === "rowboat" || body === "dinghy";
+  const unpowered = plant === null || plant === "" || plant === "none";
+  const gas = !unpowered && isCarEngine(plant);
+  const electric = !unpowered && isBoatPlant(plant);
+  if (unpowered) {
+    if (!canUseOars || oars === 0) errors.push("An unpowered boat must be a rowboat or dinghy equipped with oars.");
+  } else if (!gas && !electric) {
+    errors.push(`A boat requires a boat electric plant or a car combustion engine, not ${plant}.`);
+  }
   const engine = gas ? gasEngine(plant, engineMods) : null;
   if (engine) errors.push(...engine.errors);
+
+  for (const kind of new Set(equipmentKinds)) {
+    if (Object.hasOwn(BOAT_REFUSED_KINDS, kind)) errors.push(BOAT_REFUSED_KINDS[kind]);
+  }
 
   const [plantCost, plantWeight, plantSpaces, plantDP, power] = engine
     ? [engine.cost, engine.weight, engine.spaces, engine.dp, engine.power]
@@ -420,7 +442,7 @@ export function boatDesign({
   // Hydrofoils, twin-hull, weighted keel, oars, spoiler (pp. 67-68).
   if (hydrofoils && twinHull) errors.push("Twin-hull cannot be combined with hydrofoils.");
   if (weightedKeel && (body === "rowboat" || body === "dinghy")) errors.push("A weighted keel cannot be fitted to a rowboat or dinghy.");
-  if (oars > 0 && body !== "rowboat" && body !== "dinghy") errors.push("Oars can only be carried on rowboats and dinghies.");
+  if (oars > 0 && !canUseOars) errors.push("Oars can only be carried on rowboats and dinghies.");
   if (spoiler && (body === "cruiser" || body === "yacht")) errors.push("A spoiler can only be mounted on speedboats and smaller boats.");
 
   // Space calculation: twin-hull reduces internal space by 10% rounded up (p. 68), then streamlining/sloping.
@@ -431,17 +453,20 @@ export function boatDesign({
   // Deck split check: neither section may have less than 1/3 of total spaces (p. 67).
   const totalDeckPool = spaces + cargoSpaces;
   if (hasDeck && belowDeckSpaces !== null) {
-    finite(belowDeckSpaces, "Below-deck spaces", {min: 0, max: totalDeckPool, integer: true});
+    finite(belowDeckSpaces, "Below-deck spaces", {min: 0, integer: true});
     const minSection = totalDeckPool / 3;
-    if (belowDeckSpaces < minSection - 1e-9 || (totalDeckPool - belowDeckSpaces) < minSection - 1e-9) {
+    if (belowDeckSpaces > totalDeckPool || belowDeckSpaces < minSection - 1e-9 || (totalDeckPool - belowDeckSpaces) < minSection - 1e-9) {
       errors.push("Neither the below-deck nor above-deck section may hold less than one third of total spaces.");
     }
   }
 
-  // Propulsion: propellers or jet drive (p. 66).
+  // Propulsion: propellers or jet drive (p. 66). Unpowered oar craft carry neither.
   let driveCost = 0, driveWeight = 0, driveSpaces = 0, propCount = 0, propDP = 0;
   let propArmorCost = 0, propArmorWeight = 0;
-  if (jetDrive) {
+  if (unpowered) {
+    if (jetDrive) errors.push("A jet drive requires a power unit.");
+    if (propellers !== null && propellers > 0) errors.push("Propellers require a power unit.");
+  } else if (jetDrive) {
     if (propellers !== null && propellers > 0) errors.push("A jet drive replaces all propellers.");
     if (engine && engineMods.some(mod => ["turbo", "variableTurbo", "turboSupercharger"].includes(mod))) {
       errors.push("Turbochargers are incompatible with a jet drive.");
@@ -461,10 +486,24 @@ export function boatDesign({
     propDP = spec.dp;
     if (!Array.isArray(propellerArmor)) throw new RangeError("Propeller armor must be an array of point counts.");
     if (propellerArmor.length > propCount) errors.push("Propeller armor entries cannot exceed propeller count.");
-    for (const pts of propellerArmor) {
-      const pa = propellerArmorSpec(pts, {armorType});
-      propArmorCost += pa.cost;
-      propArmorWeight += pa.weight;
+    for (const entry of propellerArmor) {
+      if (typeof entry === "number") {
+        const pa = propellerArmorSpec(entry, {armorType});
+        propArmorCost += pa.cost;
+        propArmorWeight += pa.weight;
+      } else if (entry && typeof entry === "object") {
+        const plasticPts = finite(entry.plastic ?? 0, "Propeller plastic armor", {min: 0, integer: true});
+        const metalPts = finite(entry.metal ?? 0, "Propeller metal armor", {min: 0, integer: true});
+        if (plasticPts + metalPts > PROPELLER_ARMOR.maxPoints) errors.push(`Propeller armor cannot exceed ${PROPELLER_ARMOR.maxPoints} points per propeller.`);
+        else {
+          const pSpec = propellerArmorSpec(plasticPts, {armorType});
+          const mSpec = propellerArmorSpec(metalPts, {armorType, metal: true, metalFinish});
+          propArmorCost += pSpec.cost + mSpec.cost;
+          propArmorWeight += pSpec.weight + mSpec.weight;
+        }
+      } else {
+        throw new RangeError("Each propeller armor entry must be a point count or {plastic, metal} object.");
+      }
     }
   }
 
@@ -489,9 +528,9 @@ export function boatDesign({
   const foilCost = hydrofoils ? baseCost * HYDROFOIL_SPEC.costFactor : 0;
   const foilWeight = hydrofoils ? baseWeight * HYDROFOIL_SPEC.weightFactor : 0;
   const foilSpaces = hydrofoils ? HYDROFOIL_SPEC.spaces : 0;
-  const foilArmorCost = hydrofoilArmor * HYDROFOIL_SPEC.armorCost * costFactor;
-  const foilArmorWeight = hydrofoilArmor * HYDROFOIL_SPEC.armorWeight * weightFactor;
-  if (!hydrofoils && hydrofoilArmor > 0) errors.push("Hydrofoil armor requires hydrofoils.");
+  const foilArmorCost = hydrofoilArmor * HYDROFOIL_SPEC.armorCost * costFactor + hydrofoilMetal * HYDROFOIL_SPEC.armorCost * metalCost;
+  const foilArmorWeight = hydrofoilArmor * HYDROFOIL_SPEC.armorWeight * weightFactor + hydrofoilMetal * HYDROFOIL_SPEC.armorWeight * 5;
+  if (!hydrofoils && (hydrofoilArmor > 0 || hydrofoilMetal > 0)) errors.push("Hydrofoil armor requires hydrofoils.");
   if (foilArmorWeight > HYDROFOIL_SPEC.maxArmorWeight) errors.push("Hydrofoil armor cannot exceed 40 lbs.");
 
   const twinCost = twinHull ? baseCost * TWIN_HULL_SPEC.costFactor : 0;
@@ -526,6 +565,10 @@ export function boatDesign({
   const streamlineCost = streamlined ? baseCost * STREAMLINE_COST : 0;
 
   if (crew < 1) errors.push("A boat requires at least one pilot.");
+  const activeRowers = oars > 0 && canUseOars ? finite(rowers ?? Math.min(crew, oars), "Rowers", {min: 0, integer: true}) : 0;
+  if (activeRowers > crew) errors.push("Active rowers cannot exceed crew count.");
+  if (activeRowers > oars) errors.push("Each rower requires a pair of oars.");
+
   const crewWeight = (crew + passengers) * 150;
   const crewSpaces = crew * 2;
   const cargoOverflow = Math.max(0, cargoUsed + passengers - cargoSpaces);
@@ -542,13 +585,20 @@ export function boatDesign({
   const foilHandlingClass = hydrofoils ? baseHandlingClass + HYDROFOIL_SPEC.handlingBonus : baseHandlingClass;
 
   const drag = underwaterTurret && !underwaterTurretPopUp;
-  const perf = boatPerformance(power, weight, {gas, jetDrive, streamlined, underwaterTurretDrag: drag});
-  if (jetDrive && power / weight < JET_DRIVE.minPowerWeightRatio) {
+  let perf = unpowered ? {acceleration: 0, topSpeed: 0} : boatPerformance(power, weight, {gas, jetDrive, streamlined, underwaterTurretDrag: drag});
+  if (activeRowers > 0) {
+    const rowed = oarsPerformance(activeRowers, perf.topSpeed);
+    perf = {
+      acceleration: perf.acceleration > 0 ? perf.acceleration : rowed.acceleration,
+      topSpeed: rowed.topSpeed
+    };
+  }
+  if (!unpowered && jetDrive && power / weight < JET_DRIVE.minPowerWeightRatio) {
     errors.push("A jet drive requires power factors of at least half the boat's weight.");
   }
-  if (perf.acceleration === 0 && oars === 0) errors.push("Insufficient power to move this boat.");
+  if (perf.acceleration === 0) errors.push("Insufficient power to move this boat.");
 
-  const topSpeedFoils = hydrofoils && perf.topSpeed >= HYDROFOIL_LIFT_SPEED
+  const topSpeedFoils = hydrofoils && !unpowered && perf.topSpeed >= HYDROFOIL_LIFT_SPEED
     ? boatTopSpeed(power, weight, {gas, jetDrive, hydrofoilsRaised: true, streamlined, underwaterTurretDrag: drag})
     : perf.topSpeed;
 
@@ -573,7 +623,7 @@ export function boatDesign({
     acceleration: perf.acceleration,
     topSpeed: perf.topSpeed,
     topSpeedFoils,
-    ...(engine ? {mpg: engine.mpg} : {powerUnits: BOAT_BATTERY_UNITS}),
+    ...(engine ? {mpg: engine.mpg} : electric ? {powerUnits: BOAT_BATTERY_UNITS} : {powerUnits: 0}),
     validPlaces,
     errors,
     valid: errors.length === 0
@@ -597,7 +647,8 @@ export function watercraftDesign({
   used = 0,
   otherWeight = 0,
   otherCost = 0,
-  hasTurret = false
+  hasTurret = false,
+  equipmentKinds = []
 } = {}) {
   choice(body, Object.keys(WATERCRAFT_FRAMES), "personal watercraft frame");
   choice(armorType, Object.keys(ARMOR_FACTORS), "armor type");
@@ -608,6 +659,9 @@ export function watercraftDesign({
   }
   const errors = [];
   if (hasTurret) errors.push("Personal watercraft cannot mount turrets of any kind.");
+  for (const kind of new Set(equipmentKinds)) {
+    if (Object.hasOwn(BOAT_REFUSED_KINDS, kind)) errors.push(BOAT_REFUSED_KINDS[kind]);
+  }
   const gas = isCarEngine(plant);
   const electric = isBoatPlant(plant);
   if (!gas && !electric) errors.push(`Personal watercraft require a boat electric plant or a car combustion engine, not ${plant}.`);
@@ -716,10 +770,10 @@ export function boatBendPose(pose, {angle, distance = 1, length = 1, width = 0.5
   nonnegative(distance, "Distance");
   finite(length, "Length", {min: Number.EPSILON});
   finite(width, "Width", {min: Number.EPSILON});
-  // Pivot point lies at the rear center (protractor method, p. 23-24) or rear corner; using rear center matches Fig. 26.
+  // Boats steer from the stern (pp. 23-24, Fig. 26), so the pivot point lies at the stern even in reverse.
   const rad0 = pose.rotation * Math.PI / 180;
   const f0 = {x: Math.sin(rad0), y: -Math.cos(rad0)};
-  const pivotOffset = reverse ? length / 2 : -length / 2;
+  const pivotOffset = -length / 2;
   const px = pose.x + f0.x * pivotOffset;
   const py = pose.y + f0.y * pivotOffset;
   const rad = angle * Math.PI / 180;
@@ -948,6 +1002,7 @@ export function boatCrashResult({
   modifier = 0
 } = {}) {
   finite(dice, "Crash roll", {min: 2, max: 12, integer: true});
+  finite(speed, "Speed", {min: -300, max: 300});
   finite(difficulty, "Difficulty", {min: 0, integer: true});
   finite(skill, "Skill", {integer: true});
   finite(modifier, "Crash modifier", {integer: true});
@@ -1076,7 +1131,7 @@ export const SONAR_RANGES = Object.freeze({
 });
 
 export function sonarDetectionRange(targetKind) {
-  return SONAR_RANGES[choice(targetKind, Object.keys(SONAR_RANGES), "sonar target")] ?? 100;
+  return SONAR_RANGES[choice(targetKind, Object.keys(SONAR_RANGES), "sonar target")];
 }
 
 export function sonarDepthReading(actualDepth, roll) {
