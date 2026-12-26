@@ -672,6 +672,26 @@ test("Codex P2 fixes: climb horizontal deduction, >10 mph decel Crash Table 4, a
   await command("speed", craft, {speed: 10, phase: phaseKey(encounter())}); // 10 mph [1,0,0,0,0] -> recomputed [0.5,0,0,0,0]!
   assert.deepEqual(craft.system.turnState.heli.climbDeductions, [0.5, 0, 0, 0, 0]);
 
+  // 8b. Once a climb's forward deduction was already paid in an earlier phase, changing speed in a later phase does NOT re-charge or refuse!
+  await advanceTurn(craft, hopper, flyBoat);
+  await craft.update({
+    "system.speed": 20,
+    "system.handling": 4,
+    "system.turnState.heli.airborne": true,
+    "system.turnState.heli.altitude": 2,
+    "system.turnState.heli.flightPhase": "airborne",
+    "system.turnState.heli.altitudeChangedTurn": null,
+    "system.turnState.speedChangedTurn": null
+  });
+  await command("heliAltitude", craft, {mode: "climb", amount: 0.5}); // 20 mph [1,0,1,0,0] -> deducts 1" in Phase 1 ([1,0,0,0,0])
+  assert.deepEqual(craft.system.turnState.heli.climbDeductions, [1, 0, 0, 0, 0]);
+  // Advance past Phase 1 into Phase 2 (1" already paid in Phase 1): slowing to 10 mph succeeds without double-charging!
+  for (const a of [craft, hopper, flyBoat]) await command("skipMovement", a, {});
+  await command("next", craft, {});
+  await command("speed", craft, {speed: 10, phase: phaseKey(encounter())});
+  assert.equal(craft.system.speed, 10);
+  assert.deepEqual(craft.system.turnState.heli.climbDeductions, [1, 0, 0, 0, 0]);
+
   // 9. Grasshopper in unfolding/warmingUp/liftoff cannot change ground speed!
   await hopper.update({
     "system.speed": 0,
@@ -700,7 +720,9 @@ test("Codex P2 fixes: climb horizontal deduction, >10 mph decel Crash Table 4, a
   await craft.update({"system.speed": 40, "system.handling": 4});
   await command("hazard", craft, {difficulty: 2, phase: phaseKey(encounter())});
   assert.equal(craft.system.turnState.hazard?.phase, phaseKey(encounter()));
-  assert.equal(craft.system.turnState.hazard?.difficulty, 5); // 3 from earlier hazard + 2 in same phase!
+  assert.equal(craft.system.turnState.hazard?.difficulty, 2);
+  await command("hazard", craft, {difficulty: 1, phase: phaseKey(encounter())});
+  assert.equal(craft.system.turnState.hazard?.difficulty, 3); // accumulates 2 + 1 in same phase!
 
   // 12. Airborne maneuver failure routes through Crash Table 4 (never ground Crash Table 1 skid) and skips ground spikes!
   await craft.update({

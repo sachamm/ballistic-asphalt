@@ -130,17 +130,23 @@ export function heliSpeedRefusal(actor, controller, targetSpeed) {
   return "";
 }
 
-// Recomputes committed climb horizontal deductions when speed changes in the same turn (p. 26).
-// Throws if the new speed leaves insufficient remaining movement for the already-committed climb.
+// Recomputes only the unpaid portion of committed climb horizontal deductions when speed changes in the same turn (p. 26).
+// Throws if the new speed leaves insufficient remaining movement for the unpaid remainder; returns null once fully paid.
 export function heliRecomputeClimbForSpeed(actor, targetSpeed, state, {turnKey, spent = 0}) {
   const heli = actor?.system?.turnState?.heli;
   if (!heli || heli.climbTurn !== turnKey(state) || !(heli.climbInches > 0)) return null;
+  const existing = Array.isArray(heli.climbDeductions) ? heli.climbDeductions : [0, 0, 0, 0, 0];
+  let alreadyPaid = 0;
+  for (let p = 1; p < state.phase; p++) alreadyPaid += Number(existing[p - 1] ?? 0) || 0;
+  const unpaidForward = Math.max(0, Math.round((heli.climbInches * 2 - alreadyPaid) * 4) / 4);
+  if (unpaidForward <= 0) return null;
   const {deductions} = helicopterClimbDeductions({
     schedule: movementSchedule(targetSpeed),
     phase: state.phase,
     spent,
-    climbInches: heli.climbInches
+    climbInches: unpaidForward / 2
   });
+  for (let p = 1; p < state.phase; p++) deductions[p - 1] = Number(existing[p - 1] ?? 0) || 0;
   return deductions;
 }
 
@@ -305,9 +311,11 @@ function groundedPatch(actor, {designFor, faultedPerformance} = {}) {
     const stats = designFor(actor);
     const basePerf = faultedPerformance ? faultedPerformance(actor, stats) : stats;
     const driverPenalty = actor.system.turnState?.driverPenalty ?? 0;
+    const hc = stats.handlingClass - driverPenalty;
     patch["system.acceleration"] = basePerf.acceleration;
     patch["system.topSpeed"] = basePerf.topSpeed;
-    patch["system.handlingClass"] = stats.handlingClass - driverPenalty;
+    patch["system.handlingClass"] = hc;
+    if ((actor.system.handling ?? 0) > hc) patch["system.handling"] = Math.max(-6, hc);
   }
   return patch;
 }
@@ -436,6 +444,7 @@ export async function heliForcedCrash(actor, {speed, difficulty = 3, skill = 0, 
     delete heli.climbTurn;
     delete heli.climbInches;
     delete heli.climbDeductions;
+    if ("system.turnState.stopStamp" in cleanExtra) cleanExtra["system.turnState.stopStamp"] = null;
   }
   const nextHandling = outcome.result.kind === "spinout" || outcome.result.rotorsFail || heli.rotorsFailed
     ? -6
