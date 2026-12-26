@@ -15,7 +15,7 @@ import { controlRequirement,controlCheck, crashResult, LOST_DRIVER_DIFFICULTY,LO
 import { movementPreview, counterCorners, counterPoint, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
-import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS } from "../rules/flares.mjs";
+import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS, areaLightShell, areaLightRecord } from "../rules/flares.mjs";
 import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION,weaponSpacesByFacing } from "../rules/construction.mjs";
@@ -2982,6 +2982,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(weapon.system.mount==="turret"&&!weapon.system.automatic)throw new Error("A rotating mount cannot use automatic fire.");
     // Compendium 1990, p. 79: a streamer on automatic fires at once and then each turn in that same phase. That timing is not built.
     if(cloudStreamer(weapon.system)&&!weapon.system.automatic)throw new Error("A cloud streamer's automatic fire is not supported yet; fire it by hand.");
+    // Neither has an automatic shot: a shell has no line to fire along, and thrown mines need a chosen square (Compendium 1990, p. 77).
+    if(areaLightShell(weapon.system)&&!weapon.system.automatic)throw new Error("An illumination launcher is fired by hand, not on automatic.");
+    if(thrownMine(weapon.system)&&!weapon.system.automatic)throw new Error("A mine thrower is fired by hand at a chosen square, not on automatic.");
     const groundRange=weapon.system.kind==="projectedSpikes"&&!weapon.system.automatic?finite(payload.groundRange,"Automatic ground distance",{min:0.25,max:weapon.system.maxRange??1000}):undefined;
     const person=crewActor(actor,payload.person,"driver");if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already acted this turn.");
     // The weapon (an Item of the vehicle) and the crew member's action are two documents: each is read back, the weapon first, and it is
@@ -3663,6 +3666,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(local.specialAimBlocked&&actor.system.speed!==0&&!automatic)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
   const source=ownedToken(actor,docs.source,user),ground=payload.targetType==="ground";
+  // An illumination shell (Compendium 1990, p. 77) has no target and no to-hit roll: it goes up over the firer.
+  if(areaLightShell(data)){const counter=tokenPose(source);return keyed({type:"flare",whole:true,weapon,payload,automatic,source,scale:counter.scale,point:{x:counter.pose.x,y:counter.pose.y}});}
   const lineCounters=smokeLineLength(data);
   // A flare round fired at a ground point lights the area around it (Compendium 1990, p. 81).
   const lightShot=ground&&data.flare===true;
@@ -3766,7 +3771,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // The vehicle's infrared sight takes away the night entry; its radar takes one off bad sight (Compendium 1990 pp. 89-90).
   const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)});vision.night=sensedNight(vision.night,sensors);
   // Classic p. 59: a searchlight-tracked target draws no darkness penalty; a blinded crew fires at -10.
-  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic,targetToken:ground?null:target});
+  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic,targetToken:ground?null:target,scene:source.parent});
   lit.night=radarSight(lit.night,sensors);
   // Sloped armor (Compendium 1990 p. 51): -1 to hit the body or a turret, unless the facing aimed at has no armor left.
   const slopeFace=ground||pedestrian||targetingSidecar?null:target.actor.system.armor?.[payload.targetType==="turret"?"top":side];
@@ -3916,6 +3921,12 @@ function resolveShot(actor,shot,rolled,state) {
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost:0,hits:[],fields:[],flight,report:()=>`${actor.name}, ${weapon.name} → ${name}: the missile is away.${jam} It flies ${MISSILE_SPEED} inches at the end of each phase and is rolled for when it reaches its target${launch.penalty?` (${launch.penalty} for a target this near)`:""}.${heard}`};
   }
   if(shot.type==="fixed")return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields:[],report:()=>`${actor.name}, ${weapon.name}: unaimed shot spent; ${shot.reason}.`};
+  if(shot.type==="flare"&&shot.whole) {
+    // A small marker over the firer carries the shell's record; it goes when the encounter does.
+    const {source,scale,point}=shot,size=scale;
+    const fields=[{scene:source.parent,name:"illumination shell",at:point,data:{x:point.x*scale-size/2,y:point.y*scale-size/2,rotation:0,shape:{type:"e",width:size,height:size},fillType:1,fillColor:"#f5e7a1",fillAlpha:0.4,strokeWidth:2,strokeColor:"#f5e7a1",...fieldLevelData(levelOf(source)),flags:{[ID]:{flare:areaLightRecord(point,state)}}}}];
+    return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields,report:({placed})=>`${actor.name}, ${weapon.name}: illumination shell fired; ${placed?`it lights the whole play area for the rest of the encounter${state.nightCombat===true?"":" (it is daylight: nothing changes)"}`:"its light could not be marked on the scene, so it lights nothing"}.`};
+  }
   if(shot.type==="flare") {
     // A marker circle that carries the flare's record; it is removed when the flare goes out.
     const {source,scale,point}=shot,size=FLARE_RADIUS*2*scale;

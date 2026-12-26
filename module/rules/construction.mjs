@@ -9,6 +9,7 @@ import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtS
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,workingPods} from "./weapon-pods.mjs";
 import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
 import {stationErrors} from "./earth-station.mjs";
+import {areaLightMountError} from "./flares.mjs";
 import {CARRIER_KIND,carrierConstruction,carrierErrors,carrierTopSpeed,fittedCarrier,inCarrier} from "./car-top-carrier.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
@@ -451,6 +452,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   handlingClass-=podHandlingLoss(items);
   errors.push(...componentArmorErrors(items,{cycle}));
   errors.push(...stationErrors(items));
+  // An illumination launcher goes on top (Compendium 1990 p. 77).
+  errors.push(...new Set(items.filter(item=>(item.system??item).location!=="cargo").map(item=>areaLightMountError(item.system??item)).filter(Boolean)));
   errors.push(...fireInsulationErrors(items,{cycle}));
   // Classic p. 59: a portable shop is four separately recorded 2-DP cases.
   const shopCases=items.filter(item=>(item.system??item).kind==="portableShopCase").map(item=>item.system??item);

@@ -55,7 +55,7 @@ weapons.
 | Bomb, cluster bomb | New | Aircraft; two burst rings | No | 76 |
 | Mine thrower | New | Mine counter laid on a ground square within 2"; thrown at a vehicle: not built | Part | 77 |
 | Oil gun, paint gun | New | Ground target that places a slick; direct hit coats a vehicle | Yes | 77 |
-| Illumination launcher | New | Night penalty removed over the whole map | No | 77 |
+| Illumination launcher | New | Night penalty removed over the whole map | Yes | 77 |
 | Tank gun | New | Oversized vehicle, front or back only | No | 77 |
 | Plant-shorting rocket | New | Electric plant loses all power on any plant damage | No | 77 |
 | Radar-guided and wire-guided missiles | New | Missile counter that moves over several phases and needs line of sight | Part: both missiles; no armor-piercing ones, none on platforms or in magazines | 77 |
@@ -187,7 +187,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Rocket boosters; jump jets | New | One-use acceleration by weight; climb rate in the air | No | 89, 91 |
 | Ramming bomb | New | Explosion sized by spaces, damage by distance | No | 89–90 |
 | Radar, long-range radar, detector, jammer | New | Radar rules; power drain over time | Part: the two radar sets, and the detector and jammer against radar-guided missiles; no spotting at a distance | 90 |
-| Paint-proof windshield | New | Exemption from paint clouds | No | 90 |
+| Paint-proof windshield | New | Exemption from paint clouds | Yes | 90 |
 | Sealed crew compartment | New | Air supply; gas protection until armor is breached | No | 90 |
 | Training paint ammunition | New | Rounds that do no damage | Yes | 90 |
 | Radio detonator; remote control | New | Remote actions on a to-hit roll | No | 90–91 |

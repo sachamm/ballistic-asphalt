@@ -10670,3 +10670,61 @@ type", so those come from Classic's two mines: $50 and 5 lb for an ordinary mine
 
 Saved worlds are unchanged: `thrownField` is a new field, empty on every existing item. Tests:
 `tests/mine-thrower.test.mjs`.
+
+## Illumination launcher (Compendium, second edition, 1990, p. 77; issue #27)
+
+Entered as the weapon `illuminationLauncher`: 2 DP, $500, 100 lb, 1 space, 5 shells at $50 and 5 lb each. Each
+number was read from the page image. The page's loaded cost and weight ($750, 125 lb) are the sum of these.
+
+**The rule.** Helpers are in `module/rules/flares.mjs`; the shot goes through the ordinary attack.
+
+- Firing it is a firing action that needs no target and rolls nothing. One shell is spent.
+- While a shell's light lasts, the night entry is removed for every shot, thrown grenade and hand-to-hand attack on
+  that scene.
+- A marker over the firing vehicle carries the record.
+- It is mounted on top, in a turret or not. Any other mount is a design fault. It does not use up the turret's place.
+
+**Decisions, for Sacha to confirm.**
+- The light lasts for the rest of the encounter. The page gives no duration. Catalog from Hell (1992, p. 20) gives
+  90 seconds, which is longer than most encounters, and a 20 inch radius on a larger map; this entry follows the
+  Compendium, so neither limit is applied.
+- The page gives no to-hit number or damage. The stored to-hit number is the unused default the dropped weapons
+  carry; nothing reads it.
+- Only the night entry is removed. Weather, smoke and a searchlight's glare still apply.
+- It is declared with the large-bore projectile weapons, as its neighbours on the page are.
+- It cannot be set to automatic fire. Nor can the mine thrower, which needs a chosen square; that refusal is added
+  here.
+- A shell fired in daylight is spent and changes nothing.
+
+**Not built.**
+- The extra magazine the page prices ($300, 40 lb loaded).
+- The launcher as a hand weapon or on a tripod.
+
+Saved worlds are unchanged: `areaLight` is a new field, empty on every existing item. Tests:
+`tests/illumination-launcher.test.mjs`.
+
+## Paint-proof windshield (Compendium, second edition, 1990, p. 90; issue #27)
+
+Entered as the component `paintWindshield`: $1,000, no weight, no space. The same treatment on a mask or helmet
+costs $100; it is entered as three items for people, each $100 dearer than the plain one:
+`gasMaskPaintProof`, `nightMaskPaintProof` and `improvedArmorPaintProof`. Each number was read from the page image.
+
+**The rule.** Helpers are in `module/rules/paint-proofing.mjs`.
+
+- A vehicle with the windshield that touches a paint cloud is not coated, and glow paint does not mark it.
+- Paint-proof face equipment is not coated when its wearer is in a paint cloud.
+
+**Decisions, for Sacha to confirm.**
+- Only clouds are stopped. A paint bag from the paint launcher still coats the vehicle, as do oil and foam: the page
+  names paint clouds.
+- A paint cloud still hides a target behind it. The windshield keeps paint off; it does not let anyone see through
+  the cloud.
+- "Helmets" is read as the six-point armor's helmet, the one helmet in the system that covers the face. Night
+  goggles and infrared goggles are neither masks nor helmets, so they are not sold treated.
+- The treatment is sold as part of a new item. Treating a mask the character already owns is not built; the old
+  one can be sold and the treated one bought.
+- The page gives the windshield no damage points. It carries the 1 DP that other parts without weight or space
+  carry, and it stops working if that is lost.
+
+Saved worlds are unchanged: `paintProof` is a new field, empty on every existing item. Tests:
+`tests/paint-proofing.test.mjs`.

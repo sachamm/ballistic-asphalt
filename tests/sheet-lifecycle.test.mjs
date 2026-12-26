@@ -257,6 +257,12 @@ test("ground, dropped and linked-dropped firing do not require a scene-token tar
   sheet.document={system:{design:{body:"luxury"}},items:{contents:items,get:id=>items.find(i=>i.id===id),filter:predicate=>items.filter(predicate)}};
   for(const payload of [{itemId:"gun",targetType:"ground"},{itemId:"oil"},{itemId:"mine",single:true},{itemId:"drops"}])assert.equal(sheet._usesSceneTarget("attack",payload),false);
   for(const payload of [{itemId:"gun"},{itemId:"mine"},{itemId:"mixed"}])assert.equal(sheet._usesSceneTarget("attack",payload),true);
+  // An illumination launcher has no target either (Compendium 1990 p. 77), alone or linked with its like or with dropped weapons.
+  const shell=id=>({...weapon(id,"projectile"),system:{...weapon(id,"projectile").system,areaLight:true}}),lit=[shell("shell"),shell("shell2"),{...shell("grouped"),system:{...shell("grouped").system,link:"legacy"}}];
+  const more=[...lit,{id:"shells",type:"component",system:{kind:"weaponLink",linkMembers:["shell","shell2"],durability:{value:1}}},{id:"shellDrop",type:"component",system:{kind:"weaponLink",linkMembers:["shell","oil"],durability:{value:1}}},{id:"shellGun",type:"component",system:{kind:"weaponLink",linkMembers:["shell","gun"],durability:{value:1}}}];
+  items.push(...more);
+  for(const payload of [{itemId:"shell"},{itemId:"shell",single:true},{itemId:"shells"},{itemId:"shellDrop"},{itemId:"grouped",single:true}])assert.equal(sheet._usesSceneTarget("attack",payload),false,JSON.stringify(payload));
+  for(const payload of [{itemId:"shellGun"},{itemId:"grouped"}])assert.equal(sheet._usesSceneTarget("attack",payload),true,JSON.stringify(payload));
 });
 
 test("a queued save cannot read unprojected replacement markup over a newer local edit",async()=>{
