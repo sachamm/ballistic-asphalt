@@ -10834,5 +10834,7 @@ on foot in it.
 - No fire is started on the person: the fire table's modifier is for vehicles.
 - A person in cover is burned like anyone else; the cloud is around them.
 
-Saved worlds are unchanged: the cloud's own record of who it has burned, already kept for vehicles, now also
-lists people on foot. Tests: `tests/flame-cloud-foot.test.mjs`.
+- The dead are not burned again.
+
+Saved worlds are unchanged: a burning cloud gains its own list of the people on foot it has burned (`footBurns`),
+empty on every existing cloud. Tests: `tests/flame-cloud-foot.test.mjs`.

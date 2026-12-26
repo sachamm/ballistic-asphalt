@@ -34,5 +34,5 @@ export function weakestFacing(armor,facings) {
   return facings.reduce((worst,face)=>total(face)<total(worst)?face:worst,facings[0]);
 }
 // A person on foot is burned on entering a burning cloud and again once a turn (five phases) while they stay.
-// `prior`: the cloud's record of them, {kind, stamp}, or nothing.
-export const footBurnDue=(prior,stamp)=>!prior||prior.kind!==FLAME_CLOUD||stamp-prior.stamp>=5;
+// `prior`: the burning cloud's record of them, {uuid, stamp}, or nothing.
+export const footBurnDue=(prior,stamp)=>!prior||stamp-prior.stamp>=5;

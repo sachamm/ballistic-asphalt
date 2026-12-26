@@ -898,17 +898,18 @@ function pedestrianRoadKinds(token,state) {
 }
 // A person on foot in a burning flame cloud (Compendium 1990 p. 79; Sacha, 2026-12-25): one roll for each cloud, on
 // walking into it or being found in it when it lights, and again once a turn while they stay. The cloud keeps the
-// record, as it does for vehicles. `path` is the move just made, or only where they stand.
+// record. `path` is the move just made, or only where they stand.
 async function burnOnFoot(actor,token,path,state) {
+  // The dead are not burned again.
+  if(!(actor.system.health?.value>0))return [];
   const shape=tokenPose(token),stamp=phaseStamp(state),reports=[];
   for(const zone of roadZones(token.parent,shape.scale,state,{token})) {
     if(zone.data.kind!==FLAME_CLOUD)continue;
-    const reach=0.25-1e-8,crossed=zoneContact(path,reach,reach,zone),inside=zoneContact([shape.pose],reach,reach,zone),prior=zone.data.contacts?.[actor.uuid];
-    if(!crossed&&!prior)continue;
-    const contacts={...(zone.data.contacts??{})};
-    if(inside)contacts[actor.uuid]={kind:FLAME_CLOUD,stamp:prior&&!footBurnDue(prior,stamp)?prior.stamp:stamp};else delete contacts[actor.uuid];
-    await zone.drawing.setFlag(ID,"hazard",{...zone.data,contacts});
-    if(!crossed||!footBurnDue(prior,stamp))continue;
+    // A list, not a map keyed by uuid: Foundry replaces a list whole, and would split a dotted key.
+    const burned=zone.data.footBurns??[],prior=burned.find(entry=>entry.uuid===actor.uuid);
+    const reach=0.25-1e-8,crossed=zoneContact(path,reach,reach,zone),inside=zoneContact([shape.pose],reach,reach,zone),due=crossed&&footBurnDue(prior,stamp);
+    if(due?inside:prior&&!inside)await zone.drawing.setFlag(ID,"hazard",{...zone.data,footBurns:[...burned.filter(entry=>entry!==prior),...(inside?[{uuid:actor.uuid,stamp}]:[])]});
+    if(!due)continue;
     const damage=await roll(FLAME_CLOUD_DAMAGE);
     reports.push(`${actor.name}, flame cloud: ${rollReport(FLAME_CLOUD_DAMAGE,damage)}`,await injurePerson(actor,Math.max(0,damage.total),state,{flamethrower:true,cause:"a flame cloud"}));
   }

@@ -22,10 +22,9 @@ const armor=person=>person.system.bodyArmor.value;
 
 test("the cloud's record says when a person on foot is burned again",()=>{
   assert.equal(footBurnDue(undefined,7),true,"never burned by this cloud");
-  assert.equal(footBurnDue({kind:FLAME_MIST,stamp:7},7),true,"it was not alight then");
-  assert.equal(footBurnDue({kind:FLAME_CLOUD,stamp:7},7),false);
-  assert.equal(footBurnDue({kind:FLAME_CLOUD,stamp:7},11),false);
-  assert.equal(footBurnDue({kind:FLAME_CLOUD,stamp:7},12),true,"a turn later");
+  assert.equal(footBurnDue({uuid:"Actor.a",stamp:7},7),false);
+  assert.equal(footBurnDue({uuid:"Actor.a",stamp:7},11),false);
+  assert.equal(footBurnDue({uuid:"Actor.a",stamp:7},12),true,"a turn later");
 });
 
 test("in play a person standing in a cloud is burned when it lights, and again a turn later, not in between",async()=>{
@@ -51,11 +50,11 @@ test("in play walking into a burning cloud burns at once; walking out and back i
   const report=String(await command("movePedestrian",person,{dx:-1,dy:0}));
   assert.match(report,/Walker, flame cloud: 1d6-1/);
   assert.equal(armor(person),18);
-  assert.ok(drawing.getFlag(ID,"hazard").contacts[person.uuid]);
+  assert.deepEqual(drawing.getFlag(ID,"hazard").footBurns.map(entry=>entry.uuid),[person.uuid],"kept as a list, which Foundry replaces whole");
   await command("next");
   assert.equal(armor(person),18,"not twice in one turn");
   await command("movePedestrian",person,{dx:1,dy:0});
-  assert.equal(drawing.getFlag(ID,"hazard").contacts[person.uuid],undefined,"left the cloud");
+  assert.deepEqual(drawing.getFlag(ID,"hazard").footBurns,[],"left the cloud");
   await command("next");
   assert.match(String(await command("movePedestrian",person,{dx:-1,dy:0})),/Walker, flame cloud: 1d6-1/);
   assert.equal(armor(person),16);
@@ -81,4 +80,26 @@ test("in play a die of 1 burns for nothing",async()=>{
   await command("start");dice(1);
   assert.match(String(await command("next")),/Walker, flame cloud: 1d6-1/);
   assert.equal(armor(person),20);
+});
+
+test("in play a fire suit halves the burn, two clouds burn twice, and the dead are left alone",async()=>{
+  const suited=walker("Suited",10,240);canvas.scene=scene;
+  suited.system.bodyArmor={value:0,max:0};suited.system.health={value:3,max:3};
+  const [suit]=await suited.createEmbeddedDocuments("Item",[{name:"Fire suit",type:"component",system:{kind:"personalFireSuit",personal:true,durability:{value:1,max:1}}}]);suited.system.wornFireSuit=suit.id;
+  cloud(FLAME_MIST,{ignites:1});
+  await command("start");dice(5);
+  assert.match(String(await command("next")),/fire suit halves flame injury to 2/);
+  assert.equal(suited.system.health.value,1);
+  resetGameplay();
+  const twice=walker("Twice",10,240);canvas.scene=scene;
+  cloud(FLAME_MIST,{ignites:1});cloud(FLAME_MIST,{ignites:1});
+  await command("start");dice(4);
+  await command("next");
+  assert.equal(armor(twice),14,"one roll for each cloud");
+  resetGameplay();
+  const gone=walker("Gone",10,240);canvas.scene=scene;gone.system.health={value:0,max:3};
+  cloud(FLAME_MIST,{ignites:1});
+  await command("start");dice(6);
+  assert.doesNotMatch(String(await command("next")),/Gone, flame cloud/);
+  assert.equal(armor(gone),20);
 });
