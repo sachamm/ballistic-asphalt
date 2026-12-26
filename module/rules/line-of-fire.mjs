@@ -11,8 +11,11 @@ const LONG_SIDES=Object.freeze({...SIDES,left:[0.25,-0.5],right:[0.25,0.5],leftB
 
 // The point a weapon fires from. `counter` is {pose,length,width} in inches. Anything without a side of its own (a
 // turret, a person on foot, a cycle's driver) fires from the middle.
-export function firingPoint({pose,length,width},mount="",{long=false}={}) {
-  const sides=long?LONG_SIDES:SIDES;
+// A truck's cab is the front third of its counter (p. 61): a weapon on the cab fires from the middle of the cab's
+// side, one on the bed from the middle of the bed's, and one on the cab's back or the bed's front from the join.
+const TRUCK_SIDES=Object.freeze({...SIDES,left:[1/3,-0.5],right:[1/3,0.5],leftBack:[-1/6,-0.5],rightBack:[-1/6,0.5],cabBack:[1/6,0],bedFront:[1/6,0]});
+export function firingPoint({pose,length,width},mount="",{long=false,truck=false}={}) {
+  const sides=truck?TRUCK_SIDES:long?LONG_SIDES:SIDES;
   if(!Object.hasOwn(sides,mount))return {x:pose.x,y:pose.y};
   const [forward,right]=sides[mount];
   return counterPoint(pose,forward*length,right*width);

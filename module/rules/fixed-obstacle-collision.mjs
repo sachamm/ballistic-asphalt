@@ -156,14 +156,15 @@ export function slideAlongFace(counter, impact, distance, { clearance = 0, rever
  * The half of a long counter's side that meets an obstacle polygon (issue #22;
  * Compendium 1990 p. 63 splits each long side in two). Our reading: the half
  * whose edge lies nearer the obstacle, and the front half when neither is.
- * `side` is "left" or "right"; returns "front" or "back".
+ * `side` is "left" or "right"; returns "front" or "back". `frontShare` is
+ * how much of the side the front place takes: half, or a truck's cab.
  */
-export function longSideHalf(counter, side, polygon) {
+export function longSideHalf(counter, side, polygon, frontShare = 0.5) {
   choice(side, ["left", "right"], "counter side");
   // Corners run front-right, front-left, rear-left, rear-right.
   const corners = counterCorners(counter.pose, counter.length, counter.width);
   const [front, back] = side === "left" ? [corners[1], corners[2]] : [corners[0], corners[3]];
-  const middle = { x: (front.x + back.x) / 2, y: (front.y + back.y) / 2 };
+  const middle = { x: front.x + (back.x - front.x) * frontShare, y: front.y + (back.y - front.y) * frontShare };
   // A half with an end inside the obstacle touches it, however far its outline is.
   const inside = point => polygon.reduce((within, a, index) => {
     const b = polygon[(index + 1) % polygon.length];

@@ -17,6 +17,12 @@
   over an edge recorded before the setting changed finishes under the rules
   it began with. Worlds with the setting off play as before.
 
+- New personal equipment from the Compendium (p. 47): tinted goggles, $20.
+  Against a searchlight they protect their wearer as tinted windows protect
+  a car: the first turn of light has its full effect, and from the next turn
+  the wearer ignores it. While they are dark the wearer fires at 1 worse at
+  night. They cannot be worn with other goggles.
+
 - The mine thrower is no longer sold loaded with improved mines, plain or
   napalm: its page (Compendium 1990 p. 77) does not allow them. A thrower
   already carrying them keeps working as before.
@@ -102,6 +108,12 @@
 - A climber's height now counts, as Sacha ruled on 2026-12-25. A vehicle or a
   runner hits a climber only if the climber's feet are below its top, and passes
   under otherwise. The height also counts for range, blasts, fire, smoke and gas.
+- The grenade launcher can go on a tripod. It is sold empty with its tripod
+  for $1,100, is loaded in firing order like the other launchers, and has its
+  own extra magazines. It fires from its character's sheet with the grenade
+  target fields. A tripod weapon fired from a vehicle now counts as a gunner's
+  shot for what a fight earns.
+
 - A tripod weapon, its battery or magazine, or a backpack laid down on the
   ground can no longer be used by someone up a climb, and one laid down at the
   top stays out of reach from below. A climber can't pick up a live grenade
@@ -140,6 +152,16 @@
   turn for the minute it lasts, or until they get out. It used to be left to
   the GM.
 
+- Ten-wheel trucks are worked out by the designer's sums: a cab with a load bed,
+  twelve armor places, the bed as the cargo area, weapons and a turret on the
+  cab and on the bed, and their firing arcs (Compendium 1990 pp. 60-62). Trucks
+  are not offered yet; their rules in play come next.
+
+- Ten-wheel trucks under fire and in a crash (#28, still unoffered): a hit
+  crosses the cab or the bed alone and reaches only what that section holds; a
+  ram or a scrape lands on the cab or the bed by where the cab ends; weapons
+  fire from their own section; a truck that loses control braking goes to the
+  second crash table.
 - Truck combustion engines and the truck turbocharger are built for buses:
   four engines rated by the weight they move, with fuel, tanks, faults and
   mileage as for a car engine. Buses are still not offered in the designer.
@@ -996,6 +1018,9 @@
   and in campaign retrofits, as the decoy already was. While an encounter runs,
   a weapon on automatic keeps its programmed magazine order, and its feed can
   be chosen by hand again once it is taken off automatic.
+- A climber can always come down. Someone below no longer stops them from
+  climbing or jumping down; they share the space and can step clear.
+
 - Searchlights now affect area sweeps, tripods and melee. A tracked target takes
   no darkness penalty from them, and an area sweep checks each pedestrian
   separately. A gunner in a blinded vehicle takes −10 on area sweeps and tripod

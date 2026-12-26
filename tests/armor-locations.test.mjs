@@ -27,7 +27,7 @@ test("six places on every body there is; ten on a long body, with our names for 
   assert.deepEqual([...BACK_FACINGS],["leftBack","rightBack","topBack","underbodyBack"]);
   assert.deepEqual([...LONG_FACINGS],[...BASE_FACINGS,...BACK_FACINGS]);
   assert.deepEqual(LONG_SOURCE,{publication:"compendium-2e-1990",page:63});
-  assert.deepEqual([...LONG_BODIES],["bus30","bus40"]);
+  assert.deepEqual([...LONG_BODIES],["bus30","bus40","cabOverEngine","cabLongHood"]);
   for(const body of Object.keys(BODIES).filter(body=>body!==LONG)){assert.equal(isLongBody(body),false,body);assert.equal(bodyFacings(body),BASE_FACINGS);}
   assert.equal(bodyFacings("bus30"),LONG_FACINGS);assert.equal(bodyFacings(undefined),BASE_FACINGS);
   assert.deepEqual(LONG_FACINGS.map(place=>facingLabel(place,true)),["front","back","front left","front right","front top","front underbody","back left","back right","back top","back underbody"]);
