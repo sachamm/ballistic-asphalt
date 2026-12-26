@@ -5740,7 +5740,10 @@ Commands and records:
   allowed. Boarding isn't refused: the obstacle stays on the person's record
   (p. 23 implies it can be carried aboard); its weight isn't added.
 
-Interpretations for confirmation:
+**Confirmed by Sacha, December 25, 2026** ("incapacitated carrier drops, otherwise yes"): reach is the carrier's square
+and the eight around it; the obstacle is put down centred on the carrier's own square; there is no melee while carrying;
+and boarding while carrying isn't refused. An incapacitated carrier used to keep the obstacle, and now drops it.
+
 - "In or beside": the Region must overlap the carrier's square or one of the
   eight adjacent squares.
 - The obstacle is put down with an interior point of its shape on the centre
@@ -5756,8 +5759,20 @@ Interpretations for confirmation:
 - "Cannot use a weapon" refuses every weapon command, on foot and aboard a
   vehicle, because both hands hold the obstacle (`carryingWeaponRefusal`,
   which the obstacle commands register with the shared weapon-use guard).
-- A carrier who becomes unable to act keeps the obstacle until it is set
-  down. Page 23 doesn't say whether an injured carrier drops it.
+- A carrier who falls unconscious or dies drops the obstacle at once, centred on
+  their own square (Sacha's ruling). The GM's client does it as soon as the
+  command or phase end that put them out has resolved, by the same one-time put-down as a
+  GM release, and it ends any pick-up or put-down under way. Page 23 is silent.
+- Our reading of "incapacitated" is unconscious or dead. A carrier who is only
+  stunned or prone keeps the obstacle, and the GM can still release it.
+- One aboard a vehicle has no square of their own, so they keep it until they
+  are on foot again. A drop that can't be made (no single counter to drop from
+  is skipped; a failed save is reported to the GM) is tried again after the next
+  command, and the GM's release still works.
+- **Existing worlds.** Nothing is migrated. A carrier already out when the world
+  is updated drops the obstacle after the next command the GM's client resolves,
+  in an encounter or between them.
+  Tests: `tests/helpless-carrier.test.mjs`.
 
 ## Graded Climbing checks
 
@@ -5798,7 +5813,7 @@ names the winner, or says the contest was inconclusive and may go on. The GM
 section of the sheet's skill controls picks the opponent, their skill and
 modifier, and the kind of contest.
 
-Interpretations for confirmation: both sides need 7, so "succeeds by 5 or
+Confirmed by Sacha on December 25, 2026: both sides need 7, so "succeeds by 5 or
 more" compares modified totals. A quick contest compares scores only, so a
 natural 2 is just a low score there rather than an automatic loss. The
 opponent is a world character, as for first-aid helpers; an unlinked counter's

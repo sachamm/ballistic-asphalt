@@ -156,7 +156,7 @@ import {waiveMovement} from "../rules/movement-readiness.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {activeTripodShield} from "../rules/personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
-import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
+import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,dropFromHelpless,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,endTurnRecovered,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,throwOutGrenade,pickUpGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
@@ -2731,7 +2731,23 @@ export async function execute(command,user) {
   const rolled=mechanicRolls;
   const result=await resolveCommand(command,user);
   const garage=typeof result==="string"&&mechanicRolls>rolled?garageToolsNote(command,user):null;
-  return garage?`${result} ${garage}`:result;
+  const dropped=OBSTACLE_ACTIONS.includes(command.action)?"":await helplessDrops(command.action);
+  if(typeof result==="string")return [result,garage,dropped].filter(Boolean).join(" ");
+  if(dropped)gmNotice(dropped);
+  return result;
+}
+const OBSTACLE_ACTIONS=["pickUpObstacle","putDownObstacle","cancelObstaclePickUp","adoptCarriedObstacle","reconcileObstaclePutDown"];
+// Whatever a command did to a carrier, an obstacle they can no longer hold drops before the next command. The command
+// itself is already done, so a drop that fails is only reported (once a phase in an encounter), and tried again after the next command.
+async function helplessDrops(action) {
+  try {
+    const state=encounter(),{reports,failures}=await dropFromHelpless(state,{tokenPose});
+    if(!state?.active||["next","start"].includes(action))for(const {name,error} of failures) {
+      gmNotice(`${name}: the obstacle they can no longer carry was not set down: ${failureText(error)}.`);
+      reports.push(`${name} can no longer carry their obstacle, but it could not be set down (the GM has the reason).`);
+    }
+    return reports.join(" ");
+  } catch(error){gmNotice(`Obstacles held by unconscious carriers were not checked: ${failureText(error)}.`);return "";}
 }
 async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(!primaryGM()) throw new Error("Only the active GM resolves shared commands.");
@@ -2824,7 +2840,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
   if(["door","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
   if(action==="stopPickUp")return stopPickUp(actor,payload,encounter(),user);
-  if(["pickUpObstacle","putDownObstacle","cancelObstaclePickUp","adoptCarriedObstacle","reconcileObstaclePutDown"].includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
+  if(OBSTACLE_ACTIONS.includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
   if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll);

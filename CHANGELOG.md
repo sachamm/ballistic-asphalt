@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Someone carrying an obstacle who falls unconscious or dies now drops it at
+  once in their own square. Before, they kept it until the GM set it down.
 - Fix the service record of a paid mixed load, which listed a load that had
   worked as failed, with no weapon and no minutes. Loads already recorded that
   way (magazines and grenade launchers) are now listed correctly too; saved
