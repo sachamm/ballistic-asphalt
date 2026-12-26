@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The practice window keeps keyboard focus on its status line while a request
+  is being sent. Focus used to drop to the page, where Tab could not bring it
+  back while a scene was on view.
+
 - Someone carrying an obstacle who falls unconscious or dies now drops it at
   once in their own square. Before, they kept it until the GM set it down.
 - Fix the service record of a paid mixed load, which listed a load that had
