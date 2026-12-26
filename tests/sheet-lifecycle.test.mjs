@@ -1630,3 +1630,14 @@ test("clearing a search that matched nothing remembers the preset then shown",as
     assert.deepEqual([sheet._controlValues.get("equipmentSearch"),sheet._controlValues.get("preset")],["",select.value]);
   }finally{game.settings=previous.settings;globalThis.Option=previous.Option;}
 });
+test("a sheet whose record was deleted closes without trying to save its draft",async()=>{
+  for(const Sheet of [BallisticActorSheet,BallisticItemSheet]){
+    const world=new Map([["kept",{}]]);
+    const gone=new Sheet();gone.document={id:"gone",name:"Deleted",system:{},collection:world};
+    // A failing save used to keep the window open with no way to close it.
+    gone.submit=async()=>{gone.events.push("submit");throw new Error("Document creation is not supported.");};
+    await gone.close();assert.deepEqual(gone.events,["closed"]);assert.equal(gone.rendered,false);
+    const kept=new Sheet();kept.document={id:"kept",name:"Kept",system:{},collection:world};
+    await kept.close();assert.deepEqual(kept.events,["submit","saved","closed"]);
+  }
+});

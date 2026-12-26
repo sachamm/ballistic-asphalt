@@ -2,6 +2,9 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- A sheet with an unsaved change now closes when its record is deleted. It
+  used to stay on screen, and its Close button did nothing until the page
+  was reloaded.
 - Beacon mines (Compendium, 1990, p. 80), as Sacha ruled on 2026-12-25: a
   guided rocket drawn off to the mines now bursts there, on people on foot
   within its burst. The mine layer with remote control can be bought holding
