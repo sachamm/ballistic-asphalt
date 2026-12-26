@@ -138,17 +138,18 @@ test("in play a light on a wearer on foot darkens the goggles: 1 worse at night 
   await command("setNightCombat",null,{enabled:true});await command("start");
   if(!encounter().participants.includes(w.uuid))encounter().participants.push(w.uuid);
   const first=encounter().turn,sight=()=>searchlightConditions(encounter(),{night:-3,firer:w});
-  assert.match(String(await command("operateSearchlight",a,{itemId:light.id,mode:"track",person:p.id,targetUuid:walker.uuid,modifier:10})),/is lit for attackers this turn; tinted goggles darken \(Walker\)/);
+  assert.match(String(await command("operateSearchlight",a,{itemId:light.id,mode:"track",person:p.id,targetUuid:walker.uuid,modifier:10})),/is lit for attackers this turn; tinted goggles darken \(Walker\): dark from next turn\./);
   assert.deepEqual([sight().night,sight().polarized],[-3,false]);
   while(encounter().turn<first+1)await command("next");
   assert.deepEqual([sight().night,sight().polarized,tintedGogglesDark(encounter(),w)],[-4,true,true]);
 });
 
 test("by day the goggles do nothing, and a world that has not allowed the Compendium does not sell them",async()=>{
-  const f=await lamps();
-  await command("setNightCombat",null,{enabled:false}).catch(()=>{});
+  const f=await lamps(),first=f.state().turn;
+  await f.blind();await f.turn(first+1);await f.blind();
+  assert.deepEqual([tintedGogglesDark(f.state(),f.q,f.b.uuid),crewBlinded(f.state(),f.b.uuid,f.r)],[true,true]);
   f.state().nightCombat=false;
-  assert.deepEqual([tintedGogglesDark(f.state(),f.q,f.b.uuid),crewBlinded(f.state(),f.b.uuid,f.q)],[false,false]);
+  assert.deepEqual([tintedGogglesDark(f.state(),f.q,f.b.uuid),crewBlinded(f.state(),f.b.uuid,f.q),crewBlinded(f.state(),f.b.uuid,f.r)],[false,false,false]);
   resetGameplay();
   const p=driver("Buyer");p.system.pedestrian={pace:"stationary"};game.actors.push(p);
   await assert.rejects(command("setupPersonal",p,{preset:"tintedGoggles"}),/which this world does not allow/);

@@ -74,7 +74,7 @@ export function tintedGogglesDark(state,person,vehicleUuid="",lights=encounterLi
 // People in a vehicle, or the person on foot, whose tinted goggles a light on `target` darkens.
 function tintedWearers(target) {
   if(target?.type==="driver")return wearsTintedGoggles(target)?[target]:[];
-  return (target?.system?.crew??[]).map(member=>game.actors.get(member.actorId)).filter(person=>person&&wearsTintedGoggles(person));
+  return [...new Set((target?.system?.crew??[]).map(member=>member.actorId).filter(Boolean))].map(id=>game.actors.get(id)).filter(person=>person&&wearsTintedGoggles(person));
 }
 
 // Read-side visibility for an attack: `night` is the firer's own night entry
@@ -247,6 +247,6 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   if(failure)gmNotice(`${actor.name}, ${light.name}: the searchlight update reported an error after saving: ${errorText(failure)}.`);
   // Tinted goggles (Compendium 1990, p. 47) on anyone the light reached: dark from the turn after it first fell.
   const wearers=attempt.tracked?tintedWearers(target.actor):[],run=runs?.find(entry=>entry.target===target.actor.uuid);
-  const goggles=!wearers.length||dark?"":run.first<state.turn?`; tinted goggles are dark (${wearers.map(person=>person.name).join(", ")})${attempt.blinded?": not blinded":""}`:`; tinted goggles darken (${wearers.map(person=>person.name).join(", ")}): from next turn the light is ignored`;
+  const goggles=!wearers.length||dark?"":run.first<state.turn?`; tinted goggles are dark (${wearers.map(person=>person.name).join(", ")})${attempt.blinded?": not blinded":""}`:`; tinted goggles darken (${wearers.map(person=>person.name).join(", ")}): ${pedestrian?"dark from next turn":"from next turn the light is ignored"}`;
   return `${summary}; ${outcome}${goggles}.${failure?" The update reported an error after saving (the GM has the reason); the saved record matches this roll.":""}`;
 }
