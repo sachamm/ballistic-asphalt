@@ -29,17 +29,22 @@ export const TURRET_BLOCKED="The bus's higher turret stands in the way: the lowe
 export const CAB_TURRET_BLOCKED="The bed stands in the way: the cab's turret cannot fire to the back.";
 export const HOVER_TURRET_BLOCKED="A hovercraft with three or four thrust fans cannot fire top-mounted weapons into its rear arc.";
 export const HOVER_HIGHER_TURRET_BLOCKED="The hovercraft's higher turret stands in the way: the lower turret cannot fire into that end's arc.";
-export const turretBlockedMessage=design=>isTruckCab(design?.body)?CAB_TURRET_BLOCKED:isDragster(design?.body)?dragsterTurretBlockedMessage(design):isHoverBody(design?.body)?(hoverTurretRearBlocked(Number(design?.thrustFans??3))?HOVER_TURRET_BLOCKED:HOVER_HIGHER_TURRET_BLOCKED):TURRET_BLOCKED;
+export const HOVER_OVERSIZED_TURRET_BLOCKED="Top-mounted weapons on this hovercraft cannot fire into the rear arc past three or four thrust fans, and a lower turret cannot fire past a higher turret.";
+export const turretBlockedMessage=design=>isTruckCab(design?.body)?CAB_TURRET_BLOCKED:isDragster(design?.body)?dragsterTurretBlockedMessage(design):isHoverBody(design?.body)?(hoverTurretRearBlocked(Number(design?.thrustFans??3))?(isOversizedHover(design?.body)?HOVER_OVERSIZED_TURRET_BLOCKED:HOVER_TURRET_BLOCKED):HOVER_HIGHER_TURRET_BLOCKED):TURRET_BLOCKED;
 export function turretBlockedEnd(items,design,mount) {
   if(isTruckCab(design?.body))return mount==="turret"&&tallBed(design.bed)?"cabBack":"";
   if(isDragster(design?.body)&&mount==="turret")return dragsterTurretBlockedEnd(design);
-  if(isHoverBody(design?.body)&&isTurretMount(mount)&&hoverTurretRearBlocked(Number(design?.thrustFans??3)))return "rear";
-  if(!isTurretMount(mount)||(!isBusBody(design?.body)&&!isOversizedHover(design?.body)))return "";
-  const high=higherTurret(design);
-  if(mount===high)return "";
-  const other=installedTurrets([...items]).find(item=>turretPlace(item)===high);
-  if(!other||(other.system.popUp&&!other.system.turretRaised))return "";
-  return high==="turret"?"front":"rear";
+  const hoverRear=isHoverBody(design?.body)&&isTurretMount(mount)&&hoverTurretRearBlocked(Number(design?.thrustFans??3));
+  let higherBlocked="";
+  if(isTurretMount(mount)&&(isBusBody(design?.body)||isOversizedHover(design?.body))) {
+    const high=higherTurret(design);
+    if(mount!==high) {
+      const other=installedTurrets([...items]).find(item=>turretPlace(item)===high);
+      if(other&&!(other.system.popUp&&!other.system.turretRaised))higherBlocked=high==="turret"?"front":"rear";
+    }
+  }
+  if(hoverRear&&higherBlocked&&higherBlocked!=="rear")return Object.freeze([higherBlocked,"rear"]);
+  return higherBlocked||(hoverRear?"rear":"");
 }
 // Where a bought weapon may go: the body's own mounts, and the back turret on a bus or oversized hovercraft.
 // A truck's cab also takes a weapon on its back when no tall bed stands behind it (`bed` is the design's bed).

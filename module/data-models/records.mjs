@@ -138,7 +138,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         skirtFireproof: flag(),
         skirtGuards: new ArrayField(new ObjectField()),
         fanArmor: new ArrayField(count()),
-        fanArmorType: new StringField({initial: "plastic"}),
+        fanArmorType: new StringField({initial: "plastic", choices: ["plastic", "fireproof", "reflective", "reflectiveFireproof"]}),
         verticalStabilizer: flag(),
         sidecar: new StringField({initial: "", blank: true}),
         sidecarSide: new StringField({initial: "right", choices: ["left", "right"]}),

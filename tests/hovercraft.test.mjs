@@ -308,7 +308,7 @@ test("armor, turrets, arcs, heights, skills, target sizes, tires and record-lock
   assert.equal(turretFace("hoverCargo", "turretBack"), "topBack");
   assert.equal(vehiclePurchaseMounts("hoverCargo").includes("turretBack"), true);
 
-  // Turret rear arc blocked with 3 or 4 thrust fans, open with 2 thrust fans (oversized 2-fan 2-turret uses higherTurret).
+  // Turret rear arc blocked with 3 or 4 thrust fans, open with 2 thrust fans; oversized 2-turret combines higherTurret and fan blocks.
   assert.equal(turretBlockedEnd([], {body: "hoverStandard", thrustFans: 3}, "turret"), "rear");
   assert.equal(turretBlockedEnd([], {body: "hoverCargo", thrustFans: 4}, "turretBack"), "rear");
   assert.equal(turretBlockedEnd([], {body: "hoverStandard", thrustFans: 2}, "turret"), "");
@@ -317,6 +317,13 @@ test("armor, turrets, arcs, heights, skills, target sizes, tires and record-lock
   const backTurret = {system: {kind: "turret", mount: "turretBack", location: "equipment"}};
   assert.equal(turretBlockedEnd([frontTurret, backTurret], {body: "hoverCargo", thrustFans: 2, higherTurret: "turret"}, "turretBack"), "front");
   assert.match(turretBlockedMessage({body: "hoverCargo", thrustFans: 2}), /hovercraft's higher turret/i);
+  const bothBlocked = turretBlockedEnd([frontTurret, backTurret], {body: "hoverCargo", thrustFans: 3, higherTurret: "turret"}, "turretBack");
+  assert.deepEqual([...bothBlocked], ["front", "rear"]);
+  assert.equal(turretBlockedEnd([frontTurret, backTurret], {body: "hoverCargo", thrustFans: 3, higherTurret: "turretBack"}, "turret"), "rear");
+  assert.equal(vehicleArc({x: 0, y: 0, rotation: 0}, {x: 0, y: -5}, "turretBack", "hoverCargo", {blockedEnd: bothBlocked}), false);
+  assert.equal(vehicleArc({x: 0, y: 0, rotation: 0}, {x: 0, y: 5}, "turretBack", "hoverCargo", {blockedEnd: bothBlocked}), false);
+  assert.equal(vehicleArc({x: 0, y: 0, rotation: 0}, {x: 5, y: 0}, "turretBack", "hoverCargo", {blockedEnd: bothBlocked}), true);
+  assert.match(turretBlockedMessage({body: "hoverCargo", thrustFans: 3}), /rear arc.*higher turret/i);
 
   assert.equal(vehicleFamily("hoverStandard"), "hovercraft");
   assert.deepEqual(counterSize("hoverStandard"), {width: 0.5, height: 1});

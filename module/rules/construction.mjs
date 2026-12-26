@@ -817,7 +817,6 @@ function waterConstruction({
       if (!record || typeof record !== "object" || !Object.hasOwn(FUEL_TANKS, record.tank) || !Number.isSafeInteger(record.gallons) || record.gallons < 1) {
         errors.push("A fuel tank needs a type and a whole number of gallons."); continue;
       }
-      if (count !== 1) { errors.push("Record each fuel tank as a separate item."); continue; }
       const tank = fuelTank(record.tank, record.gallons);
       itemWeight += tank.weight + tank.fuelWeight;
       itemCost += tank.cost + tank.fuelCost;

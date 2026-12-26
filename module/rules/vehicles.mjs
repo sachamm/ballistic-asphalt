@@ -55,8 +55,9 @@ export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide
   // The lower of a bus's two turrets cannot fire into the end arc beyond the higher one, and the turret on a truck's
   // cab cannot fire back past a bed that stands behind it (module/rules/turrets.mjs).
   if(blockedEnd&&(mount==="turret"||mount==="turretBack")) {
+    const ends=Array.isArray(blockedEnd)?blockedEnd:[blockedEnd];
     const size=splitSides?counterSize(body):null;
-    if(size?longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(blockedEnd):inArc(source,target,blockedEnd))return false;
+    if(ends.some(end=>size?longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(end):inArc(source,target,end)))return false;
   }
   // A weapon on a long vehicle or yacht fires through the arc of the place it is mounted on (Compendium 1990 pp. 59, 64, 66):
   // the front, the rear, or the front or back half of a side.
