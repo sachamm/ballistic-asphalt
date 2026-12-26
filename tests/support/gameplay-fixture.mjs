@@ -147,7 +147,8 @@ export function beforeLookup(uuid,hook){lookupHooks.set(uuid,hook);}
 export class JournalDocument {
   constructor(data){Object.assign(this,structuredClone(data));this.id=`j${++sequence}`;this.flags??={};}
   getFlag(scope,key){return this.flags[scope]?.[key];}
-  async update(update){for(const [path,value]of Object.entries(update))mergePath(this,path,value);return this;}
+  // A flag saved whole still has its dotted keys expanded into nested objects, as Foundry 14.371 does (checked live for #186).
+  async update(update){for(const [path,value]of Object.entries(update))mergePath(this,path,value instanceof ForcedReplacement?new ForcedReplacement(expandKeys(value.value)):value);return this;}
   async delete(){const index=game.journal.indexOf(this);if(index>=0)game.journal.splice(index,1);return this;}
 }
 // Foundry's FIFO semaphore (common/utils/semaphore.mjs): add(fn) runs fn after the ones before it.

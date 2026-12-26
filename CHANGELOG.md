@@ -2,6 +2,10 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Fix retrying a phase-end hit after one of its saves was cancelled or failed.
+  In Foundry the retry always stopped with "the target changed since this
+  hit's plan was saved", so the GM had to apply the rest by hand and discard
+  the hit. It now carries on from where it stopped.
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.
