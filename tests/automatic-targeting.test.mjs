@@ -200,10 +200,10 @@ test("a spike projector lays its field at the entering solid counter (#594)",asy
   assert.deepEqual([field.x,field.y],[400,2725]);
 });
 
-test("a direct shot saves a fixed obstacle's DP without queuing an actor hit (#594)",async()=>{
+test("a direct shot saves a legacy fixed obstacle's DP without requiring a height (#594, #589)",async()=>{
   const f=await watchObjects(),block=solid("fixedObstacle",3,{dp:7});
   assert.match(String(await phases(1)),/Road fixedObstacle: DP 7 to 4/);
-  assert.equal(block.flags[ID].terrain.dp,4);
+  assert.deepEqual(block.flags[ID].terrain,{kind:"fixedObstacle",dp:4});
   assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
 });
 
