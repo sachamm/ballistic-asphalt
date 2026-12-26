@@ -501,7 +501,8 @@ function recordSheet(Base) {
           const onVehicle=targeted?.type==="vehicle";
           const trigger=target.dataset.trigger||"timer";
           const weaponId=this._input("explosiveTargetItemId")||undefined;
-          const rawX=this._input("explosiveX",true),rawY=this._input("explosiveY",true);
+          const xText=String(this._input("explosiveX")??"").trim(),yText=String(this._input("explosiveY")??"").trim();
+          const rawX=xText===""?NaN:Number(xText),rawY=yText===""?NaN:Number(yText);
           return this._command("emplaceExplosive",{
             itemId:target.dataset.itemId,
             trigger,

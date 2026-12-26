@@ -29,7 +29,7 @@ import {counterElevation} from "./cloud-lines.mjs";
 import {climbedFeet,reachTo} from "./climb-height.mjs";
 import {levelOf} from "./evening-out.mjs";
 import {arenaWallSegments,lowWallShields} from "./scene-walls.mjs";
-import {blastFixedObstacles} from "./grenade-obstacles.mjs";
+import {blastFixedObstacles,recordedBlastRoll,recordedBlastCover} from "./grenade-obstacles.mjs";
 import {collapseHits,scatterCollapse} from "./building-collapse.mjs";
 import {savePerson,itemPatch} from "./person-update.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
@@ -37,17 +37,17 @@ import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./comp
 import {reasonedError} from "./gm-notice.mjs";
 import {noteQueued} from "./fight-record.mjs";
 
-function walls(scene,levels=[]) {
+function walls(scene,levels=[],breachLimits=null) {
   const segments=[],scale=scene.grid.size*15/scene.grid.distance;
   for(const wall of scene.walls?.contents??[]) {
     if(wall.move===0||wall.door&&wall.ds===1||!levelsMeet(levels,wall.levels))continue;
     const c=wall.c;segments.push({id:wall.id,a:{x:c[0]/scale,y:c[1]/scale},b:{x:c[2]/scale,y:c[3]/scale}});
   }
-  return [...segments,...arenaWallSegments({scene,levels},scale)];
+  return [...segments,...arenaWallSegments({scene,levels,breachLimits},scale)];
 }
 
-function obstacles(scene,tokenPose,excludeActorUuid=null,levels=[]) {
-  const segments=walls(scene,levels);
+function obstacles(scene,tokenPose,excludeActorUuid=null,levels=[],breachLimits=null) {
+  const segments=walls(scene,levels,breachLimits);
   for(const token of scene.tokens.contents.filter(t=>t.actor?.type==="vehicle"&&t.actor.uuid!==excludeActorUuid&&fieldReachesLevel(levels,levelOf(t)))) {
     const shape=tokenPose(token),corners=counterCorners(shape.pose,shape.length,shape.width);
     for(let i=0;i<corners.length;i++)segments.push({id:token.uuid,a:corners[i],b:corners[(i+1)%corners.length]});
@@ -245,8 +245,9 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
 }
 
 async function detonateLimpet(charge,scene,state,deps,point,coverOrigin,attachedToken,isEdge) {
-  const levels=blastLevels(charge.level),segments=obstacles(scene,deps.tokenPose,null,levels),aboard=aboardUuids(scene,state);
-  const blastRoll=await deps.roll("1d6"),directRoll=attachedToken?.actor?await deps.roll("1d6"):null;
+  const breachLimits=recordedBlastCover(scene,charge);
+  const levels=blastLevels(charge.level),segments=obstacles(scene,deps.tokenPose,null,levels,breachLimits),aboard=aboardUuids(scene,state);
+  const blastRoll=recordedBlastRoll(scene,charge)??await deps.roll("1d6"),directRoll=attachedToken?.actor?await deps.roll("1d6"):null;
   const hits=[],reports=[],struck=new Set(),profile=GRENADE_BLASTS.fragmentation;
 
   if(attachedToken?.actor) {
@@ -281,7 +282,7 @@ async function detonateLimpet(charge,scene,state,deps,point,coverOrigin,attached
     }
     if(reachTo(token,zoneDistance(point,{pose:shape.pose,length:person?0.25:shape.length,width:person?0.25:shape.width}),{ground:charge.elevation??0})>radius+1e-8)continue;
     if(person&&["safe","peeking"].includes(actor.system.pedestrian?.cover))continue;
-    if(grenadeFirstImpact(coverOrigin,shape.pose,others)||person&&lowWallShields(scene,levels,coverOrigin,shape.pose,actor.system,{where:{scene,levels}}))continue;
+    if(grenadeFirstImpact(coverOrigin,shape.pose,others)||person&&lowWallShields(scene,levels,coverOrigin,shape.pose,actor.system,{where:{scene,levels,breachLimits}}))continue;
     const amount=grenadeBlastDamage("fragmentation",blastRoll.total,person?"person":"vehicle");
     struck.add(actor.uuid);
     if(person) {

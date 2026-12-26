@@ -405,3 +405,24 @@ test("vehicle-attached explosive detonates from the chosen facing edge and the v
   assert.equal(rearPed.system.health.value,-21,"pedestrian behind rear facing takes full band-0 damage");
   assert.equal(frontPed.system.health.value,3,"pedestrian on opposite side of vehicle is shielded by vehicle body");
 });
+
+test("live emplaced explosives are reported on encounter end and carried over into the next encounter on the same scene",async()=>{
+  allow();
+  const sapper=driver("Sapper");
+  game.actors.push(sapper);
+  await command("setupPersonal",sapper,{preset:"limpetMine"});
+  const mine=sapper.items.at(-1);
+  token(sapper,200,200,0);
+  canvas.scene=scene;
+  await command("start");
+  await command("finishPedestrianMove",sapper);
+  await command("emplaceExplosive",sapper,{itemId:mine.id,delay:60});
+  await command("next"); // advance 1 phase (now turn 1 phase 2, stamp 1)
+
+  const ended=await command("end");
+  assert.match(ended,/1 emplaced explosive remains active/);
+  await command("start");
+  const carried=game.settings.get("ballistic-asphalt","encounter").explosives;
+  assert.equal(carried.length,1,"live explosive carried over into new encounter");
+  assert.equal(carried[0].detonatesAt,298,"remaining timer phases preserved across encounter restart");
+});
