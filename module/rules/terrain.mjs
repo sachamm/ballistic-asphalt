@@ -530,7 +530,7 @@ export function phaseDamageTaken(before, after) {
   }
   const bySide = Object.fromEntries(DAMAGE_PLACEMENTS.map(side => [side, 0]));
   let phaseDamage = 0, metalArmorLost = 0, wholeWheelLost = false;
-  for (const key of ["armor", "sidecarArmor"]) {
+  for (const key of ["armor", "sidecarArmor", "bedBoxArmor"]) {
     // A long body's back halves are part of the same sides (module/rules/armor-locations.mjs).
     for (const place of RECORD_FACINGS) {
       // A truck's cab back faces backward and its bed front forward.

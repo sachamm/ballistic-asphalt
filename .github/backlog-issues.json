@@ -311,11 +311,8 @@
         {
           "project": "ballistic-asphalt",
           "file": "docs/todo.md",
-          "start": 198,
-          "end": 200,
-          "sha": "046ccf733450e5d8b139c3451a1b46e80dec3080",
           "section": "All classic sourcebooks",
-          "url": "https://github.com/sachamm/ballistic-asphalt/blob/046ccf733450e5d8b139c3451a1b46e80dec3080/docs/todo.md#L198-L200"
+          "url": "https://github.com/sachamm/ballistic-asphalt/blob/main/docs/todo.md"
         }
       ],
       "aliases": [],

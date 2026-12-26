@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {PORT_CLASSES} from "../rules/weapon-declaration.mjs";
 import {legacyRules} from "../rules/profiles.mjs";
 import {RawRulesField} from "./rules-field.mjs";
 import {RawLedgerField} from "./ledger-field.mjs";
@@ -76,6 +77,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       originalPlant:text(),
       originalWeapons:new SchemaField({recorded:flag(),origin:text(),sidecarKeys:flag(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
       originalAccessories:new SchemaField({recorded:flag(),origin:text(),sidecarKeys:flag(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
+      originalGear:state(),
       originalMagazines:new SchemaField({recorded:flag(),origin:text(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
       originalArmor:new SchemaField({recorded:flag(),origin:text(),body:text(),armorType:text(),metalFinish:text(),facings:new SchemaField(Object.fromEntries(RECORD_FACINGS.map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
       originalSidecarArmor:new SchemaField({recorded:flag(),origin:text(),frame:text(),armorType:text(),metalFinish:text(),facings:new SchemaField(Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
@@ -111,6 +113,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         bed: new StringField({initial: "", blank: true}),
         // Doors in the back of a truck's cab, into its bed (p. 61).
         cabDoors: flag(),
+        // Small armored weapon box on the back of an open bed (p. 62).
+        bedBox: flag(),
         sidecar: new StringField({initial: "", blank: true}),
         sidecarSide: new StringField({initial: "right", choices: ["left", "right"]}),
         sidecarSuspension: new StringField({initial: "light", choices: ["light", "improved", "heavy", "offroad"]}),
@@ -126,6 +130,9 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         RECORD_FACINGS.map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
       )),
       sidecarArmor: new SchemaField(Object.fromEntries(
+        ["front", "rear", "left", "right", "top", "underbody"].map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
+      )),
+      bedBoxArmor: new SchemaField(Object.fromEntries(
         ["front", "rear", "left", "right", "top", "underbody"].map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
       )),
       notes: text()
@@ -242,6 +249,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       burstCharge:text(),
       burstRadius:number({min:0}),
       tripodShield:resource(),
+      tripodLinked:new ArrayField(new SchemaField({profile:text(),rounds:count(),lastFired:text(),lastTarget:text(),sustained:count()})),
       link: text(), lastFired: text(), lastTarget: text(), sustained: count()
     };
   }
@@ -250,7 +258,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
 export class ComponentData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     // grenadeRounds: the load order of a hand-held launcher's spare clip.
-    return {...equipmentFields(),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false})),requiresPlant:flag(),manned:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),sensor:text(),passcode:text(),scrambled:flag(),surgeHeld:number({min:0,max:999,initial:0}),packBurning:flag(),fireChecks:number({min:0,max:99,initial:0}),fireTurn:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),guardCorner:text(),guardSlot:number({integer:true,min:0,max:1,initial:0}),guardArmor:resource(),guardMetal:resource(),guardRaised:new BooleanField({initial:true}),guardConfigured:flag(),guardFake:flag(),guardMembers:new ArrayField(new StringField({blank:false})),guardOperation:state(),popUp:flag(),universal:flag(),rocketPlatform:flag(),rocketOnly:flag(),ejector:flag(),turretRaised:new BooleanField({initial:true}),turretOperation:state(),searchlightState:state(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text(),linkBroken:flag(),
+    return {...equipmentFields(),portClass:new StringField({initial:"",blank:true,choices:["",...PORT_CLASSES]}),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false})),requiresPlant:flag(),manned:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),sensor:text(),passcode:text(),scrambled:flag(),surgeHeld:number({min:0,max:999,initial:0}),packBurning:flag(),fireChecks:number({min:0,max:99,initial:0}),fireTurn:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),guardCorner:text(),guardSlot:number({integer:true,min:0,max:1,initial:0}),guardArmor:resource(),guardMetal:resource(),guardRaised:new BooleanField({initial:true}),guardConfigured:flag(),guardFake:flag(),guardMembers:new ArrayField(new StringField({blank:false})),guardOperation:state(),popUp:flag(),universal:flag(),rocketPlatform:flag(),rocketOnly:flag(),ejector:flag(),turretRaised:new BooleanField({initial:true}),turretOperation:state(),searchlightState:state(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text(),linkBroken:flag(),
       // A combustion engine's or fuel tank's own state (issue #28; module/rules/gasoline.mjs): engine {engine, hits},
       // tank {tank, gallons, fuel, breached, hits}. Empty on every other component.
       gas:state(),

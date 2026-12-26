@@ -47,6 +47,10 @@ export const TRUCK_CABS=rows({cabOverEngine:[10500,3000,15000,17,30,14],cabLongH
 export const TRUCK_BEDS=rows({open:[1100,750,20],box:[2300,1150,30],chilled:[3800,1350,25],tank:[6150,1900,25],tipper:[4000,2300,30]});
 // A bed's armor costs the same whatever the bed (p. 61): price and weight of one point.
 export const BED_ARMOR=Object.freeze({cost:30,weight:14});
+// An open bed may fit an armored weapon enclosure at its rear (p. 62): up to six spaces of weapons, armored across
+// six faces at $11 and 5 lb a point, adjusted for the cab's armor type.
+export const OPEN_BED_BOX_SPACES=6;
+export const OPEN_BED_BOX_ARMOR=Object.freeze({cost:11,weight:5});
 // An open bed loaded past its safe figure may shed its load (p. 61): at each maneuver or hazard of this difficulty
 // or more one die is thrown, and the load falls on a result up to one for each full five spaces over.
 export const SPILL_DIFFICULTY=3;
@@ -133,7 +137,6 @@ export function bedArmorPlaces(bed) {
 // metal's unless given).
 // - A bed has its own price and weight and no load of its own (p. 61).
 // - Its armor is $30 and 14 lb a point whatever the bed, in the cab's armor type (p. 61; reading 110).
-export const BED_WEAPONS_NOT_BUILT="Weapons on an open bed go in an armored box, which is not built yet.";
 export function truckBedSums({bed="",armor={},metal={}},{factors=[1,1],metalCost=metalFactors("plain")[0]}={}) {
   const errors=[],none={cost:0,weight:0,spaces:0,armorCost:0,armorWeight:0,errors};
   // Every place is checked as a count first, the ones this bed cannot armor included.
@@ -146,6 +149,18 @@ export function truckBedSums({bed="",armor={},metal={}},{factors=[1,1],metalCost
   if(bed==="tank"&&places.some(place=>on(place)<TANK_MINIMUM_ARMOR))errors.push(`A tank bed needs at least ${TANK_MINIMUM_ARMOR} points of armor in each place.`);
   const plastic=points(armor,places,"Bed armor"),steel=points(metal,places,"Bed metal armor");
   return {cost,weight,spaces,armorCost:plastic*BED_ARMOR.cost*factors[0]+steel*BED_ARMOR.cost*metalCost,armorWeight:plastic*BED_ARMOR.weight*factors[1]+steel*BED_ARMOR.weight*5,errors};
+}
+// What an open bed's armored weapon box adds to the designer's sums (p. 62). The box itself carries no separate
+// price or weight; its six armor places are priced at $11 and 5 lb a point in the cab's armor type (reading 179).
+export function openBedBoxSums({bed="",bedBox=false,armor={},metal={}}={},{factors=[1,1],metalCost=metalFactors("plain")[0]}={}) {
+  const errors=[],none={cost:0,weight:0,armorCost:0,armorWeight:0,errors};
+  const plastic=points(armor,BASE_FACINGS,"Armored box armor"),steel=points(metal,BASE_FACINGS,"Armored box metal armor");
+  if(!bedBox) {
+    if(plastic>0||steel>0)errors.push("Armored box armor requires an armored box on an open bed.");
+    return none;
+  }
+  if(bed!=="open"){errors.push("An armored box can only be mounted on an open bed.");return none;}
+  return {cost:0,weight:0,armorCost:plastic*OPEN_BED_BOX_ARMOR.cost*factors[0]+steel*OPEN_BED_BOX_ARMOR.cost*metalCost,armorWeight:plastic*OPEN_BED_BOX_ARMOR.weight*factors[1]+steel*OPEN_BED_BOX_ARMOR.weight*5,errors};
 }
 export const isOversizedBody=body=>isBusBody(body)||isTruckCab(body);
 

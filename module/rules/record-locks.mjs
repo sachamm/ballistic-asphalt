@@ -7,7 +7,7 @@ import {FUNDS_LEDGER_VERSION} from "./funds-ledger.mjs";
 import {BASE_FACINGS as FACINGS,bodyFacings} from "./armor-locations.mjs";
 // A section's places: a long body's ten for the body, six otherwise (the system's design names the body).
 const placesOf=(system,section)=>section==="body"?bodyFacings(system?.design?.body):FACINGS;
-const SECTIONS={body:"armor",sidecar:"sidecarArmor"};
+const SECTIONS={body:"armor",sidecar:"sidecarArmor",bedBox:"bedBoxArmor"};
 
 // --- Armor points: a record of the points built and paid for ----------------------------------------------------
 // {recorded:true, body:{front:{plastic,metal},...}, sidecar:{...}}: each facing's installed plastic and metal points.
@@ -30,7 +30,7 @@ export function builtArmor(system,recorded) {
   return now;
 }
 // The armor a vehicle has installed: a cycle without a sidecar has no sidecar armor, whatever stale values it keeps.
-export const installedArmorView=system=>({armor:system?.armor,sidecarArmor:system?.design?.sidecar?system?.sidecarArmor:{},design:{body:system?.design?.body}});
+export const installedArmorView=system=>({armor:system?.armor,sidecarArmor:system?.design?.sidecar?system?.sidecarArmor:{},bedBoxArmor:system?.design?.bedBox?system?.bedBoxArmor:{},design:{body:system?.design?.body}});
 // Refuse to work from armor over its record: a service that moves or adds armor points must not turn typed-in points
 // into recorded or stored ones. An unbuilt or unrecorded vehicle has nothing to check.
 export function assertArmorWithinRecord(system) {
@@ -57,13 +57,13 @@ export const CALCULATED_VEHICLE_FIELDS=["handlingClass","acceleration","topSpeed
 export const LIVE_VEHICLE_FIELDS=["speed","handling","power.value","powerCredit"];
 // The build, construction and service records the system keeps, and the flag that says the first build happened:
 // written only by the system's own commands (on the GM), never typed in by a player after the first build.
-export const VEHICLE_RECORD_FIELDS=["initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalArmor","originalSidecarArmor","service"];
+export const VEHICLE_RECORD_FIELDS=["initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalGear","originalArmor","originalSidecarArmor","service"];
 // A part's own stats and settings on a built vehicle (Sacha: components change by buying, installing from inventory
 // or selling): GM-only after the first build. Its notes stay open.
 export const ITEM_STAT_FIELDS=["weight","cost","spaces","quantity","mount","location","kind","repairClass","capacity","durability.value","durability.max",
   "damage","toHit","maxRange","ammoCost","ammoWeight","energyCost","shotDraw","burstRadius","rockets","fireModifier","burnDuration","link","ammunition.value","ammunition.max",
-  "automatic","explosive","burst","disposable","infrared","pulse","twin","rocketPod","variablePod","rocketMagazine","podSide","rocketOnly","ejector","gasLoad","fieldLoad","proximityFuse","guardFake","heavyField","armorType","aeroMetal",
-  "training","fireproofCase","ammoStore","smokeLine","lineKind","flare","halfBurst","rounds","roundSelector","plantShort","areaLight","thrownField","discharger","burstCharge","componentArmor.value","componentArmor.max","fireInsulated","targetingLaser","guidanceLink","laserGuided","guidanceCost","rocketPlatform",
+  "automatic","explosive","burst","disposable","infrared","pulse","twin","rocketPod","variablePod","portClass","rocketMagazine","podSide","rocketOnly","ejector","gasLoad","fieldLoad","proximityFuse","guardFake","heavyField","armorType","aeroMetal",
+  "training","fireproofCase","ammoStore","smokeLine","lineKind","flare","halfBurst","rounds","roundSelector","plantShort","areaLight","thrownField","discharger","burstCharge","componentArmor.value","componentArmor.max","fireInsulated","atadRange","linkMembers","targetingLaser","guidanceLink","laserGuided","guidanceCost","rocketPlatform",
   // A combustion engine's or fuel tank's own state, fuel included (issue #28).
   "gas"];
 

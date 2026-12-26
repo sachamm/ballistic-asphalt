@@ -20,7 +20,7 @@ import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS, areaLightShell, a
 import { flameSmoke, makesFlameSmoke } from "../rules/flame-smoke.mjs";
 import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
-import {RECORD_FACINGS,TRUCK_CAB_SHARE,counterLayout,contactPlace,isBedFacing,isEndFacing,isTruckBody,mountLayout,placeLabel,sectionOpposite,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
+import {RECORD_FACINGS,TRUCK_CAB_SHARE,counterFace,counterLayout,contactPlace,isBedFacing,isEndFacing,isTruckBody,mountLayout,placeLabel,sectionOpposite,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
 import { construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION,weaponSpacesByFacing } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
 import {carriedTires} from "../rules/tire-fit.mjs";
@@ -85,6 +85,8 @@ import {isMixedLink} from "../rules/link-validation.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
+import {originalGear} from "../rules/gear-refit.mjs";
+import {refitGear} from "./gear-refit.mjs";
 import {changeArmorType,changeEngineMod,changeTireType,installArmor,purchaseAccessory,purchaseArmor,purchaseEnginePart,purchaseMagazine,purchasePlant,purchaseSidecar,purchaseSuspension,purchaseWeapon} from "./purchases.mjs";
 import {carrySpare,clearStuckTransfer,sellInventory} from "./inventory-service.mjs";
 import {settleDrowning,settleDrowningOutside,clearDrowned,dryOutPlants} from "./drowning.mjs";
@@ -268,14 +270,17 @@ function setPreviewFeedback(value) {
 // `plant` checks the design with another power unit type (a type change being
 // bought); `design` overrides design fields for a proposed change (a tire type
 // change, issue #236).
-export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidecarArmor:sidecarArmorOverride,plant,stock=actor.system.service?.salvaged,design:designOverride}={}) {
+export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidecarArmor:sidecarArmorOverride,bedBoxArmor:bedBoxArmorOverride,plant,stock=actor.system.service?.salvaged,design:designOverride}={}) {
   const crew = actor.system.crew;
   // A vehicle built before a rule changed keeps what it already carries.
   const built = actor.system.initialized || actor.items.some(item=>item.system.kind==="plant");
   // A design override that names a sidecar (a stored sidecar being refitted) checks it with its own armor.
-  const hasSidecar = Boolean((designOverride && "sidecar" in designOverride ? designOverride : actor.system.design).sidecar);
+  const effectiveDesign = {...actor.system.design, ...designOverride};
+  const hasSidecar = Boolean(effectiveDesign.sidecar);
   const sc = hasSidecar ? (actor.system.sidecar ?? {}) : {};
   const scArmor = hasSidecar ? (sidecarArmorOverride ?? actor.system.sidecarArmor ?? {}) : {};
+  const hasBox = Boolean(effectiveDesign.bedBox);
+  const boxArmor = hasBox ? (bedBoxArmorOverride ?? actor.system.bedBoxArmor ?? {}) : {};
   return construction({ ...actor.system.design,...designOverride,...(plant?{plant}:{}),conditions:actor.system.conditions,speed:actor.system.speed, crew: crew.filter(member => member.role !== "passenger").length || 1,
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
@@ -284,12 +289,20 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
     metal: Object.fromEntries(bodyFacings((designOverride?.body)??actor.system.design.body).map(face => [face,(armorOverride??actor.system.armor)[face]?.metalMax??0])),
     sidecarArmor: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.max ?? 0])) : {},
     sidecarMetal: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.metalMax ?? 0])) : {},
+    bedBoxArmor: hasBox ? Object.fromEntries(FACINGS.map(face => [face, boxArmor[face]?.max ?? 0])) : {},
+    bedBoxMetal: hasBox ? Object.fromEntries(FACINGS.map(face => [face, boxArmor[face]?.metalMax ?? 0])) : {},
     sidecarPassenger: hasSidecar && Boolean(sc.passengerId),
     mountedSpaces: built ? weaponSpacesByFacing(actor.items.contents) : {},
     mountedAero: built ? aeroCounts(actor.items.contents) : {},
     mountedCutterRamplate: built && cutterWithRamplate(actor.items.contents),
     sidecarAttached: sidecarAttached ?? (hasSidecar && sc.attached !== false),
-    items: [...(items??actor.items.contents.map(item=>item.toObject())).filter(item=>item.system.kind!=="plant"),...carriedTires(stock)]
+    // Construction already counts the plant. Include only its protective fittings here.
+    items: [...(items??actor.items.contents.map(item=>item.toObject())).flatMap(item=>{
+      const data=item.system;
+      if(data.kind!=="plant")return [item];
+      if(!data.componentArmor?.max&&!data.fireInsulated)return [];
+      return [{id:item.id??item._id,type:item.type,system:{kind:"plant",location:data.location,gas:data.gas,componentArmor:data.componentArmor,fireInsulated:data.fireInsulated}}];
+    }),...carriedTires(stock)]
   });
 }
 
@@ -474,7 +487,7 @@ export function obstacleChoices(token,{gm=false}={}) {
 // (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
 // a time on one queue; a GM requester runs the same handler locally through the same queue.
 export const GM_QUERY=`${ID}.command`;
-const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","purchaseSidecar","purchaseSuspension"]);
+const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension"]);
 export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
 let gmQueue=null;
 export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
@@ -860,7 +873,7 @@ function sceneDocs(actor,payload) {
   const uuid=payload.tokenUuid||singleCounter(actor),lookup=foundry.utils.fromUuidSync;
   return {source:uuid?lookup(uuid):actor.getActiveTokens(false,true)[0],target:payload.targetType!=="ground"&&payload.targetUuid?lookup(payload.targetUuid):null};
 }
-function tokenPose(token,source=readTokenGeometry(token)) {
+export function tokenPose(token,source=readTokenGeometry(token)) {
   // Foundry can interpolate live Token properties during animation. Rules use
   // persisted document geometry, independent of the client's display frame.
   const scale = source.gridSize * 15 / source.gridDistance;
@@ -2112,15 +2125,30 @@ const injureQueued=(person,amount,state,{progress=null,...options}={})=>protecte
 function hitInputs(actor,hit,state) {
   // A truck's cab and bed are crossed apart (Compendium 1990 pp. 60-62): a hit on a place of one reaches only what
   // that section holds and leaves by that section's far place.
-  const data=actor.system,side=choice(hit.side,bodyFacings(data.design.body),"damage facing"),truck=isTruckBody(data.design.body),bedHit=truck&&isBedFacing(side),opposite=truck?sectionOpposite(side,data.design.body):OPPOSITE_FACE[side];
-  if(bedHit&&!data.design.bed)throw new Error("A bare cab has no bed to hit.");
-  // Either half of a long body's top or underbody reaches what the top or underbody reaches: the turret and its gunner.
-  const surface=facingSurface(side);
+  const data=actor.system,truck=isTruckBody(data.design.body);
   const installed=actor.items.contents.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar),items={};
   // Component armor counts as more DP of the part it is around (Compendium 1990 p. 85); a part without any reads as it always did.
   // Against a flame weapon an insulated part takes half damage (p. 86): the hit works through twice its DP.
   const flame=flameHit(hit);
   const component=item=>{const insulated=flame&&fireInsulated(item.system),armor=insulated?0:componentArmorShield(item.system);items[item.id]={pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0,...(armor?{armor}:{}),...(insulated?{insulated:true}:{})};return {id:`item:${item.id}`,value:insulated?insulatedValue(item.system.durability.value):item.system.durability.value+armor,...(fireproofCase(item.system)?{fireproofBox:true}:{})};};
+  // An open bed's armored weapon box (Compendium 1990 p. 62) has its own six armor locations and protects only the
+  // bed's weapons; penetrating fire crosses the box apart from the open bed's loose cargo and the cab.
+  if(hit.bedBox===true) {
+    if(!truck||data.design.bed!=="open"||!data.design.bedBox)throw new Error("This vehicle has no armored box on an open bed.");
+    const boxSide=choice(counterFace(hit.side??"rear"),FACINGS,"armored box facing"),boxOpp=OPPOSITE_FACE[boxSide];
+    const boxWeapons=installed.filter(item=>item.type==="weapon"&&!isDischarger(item.system)&&!podded(item)&&isBedFacing(item.system.mount));
+    const onBox=face=>boxWeapons.filter(item=>counterFace(item.system.mount)===face).map(component);
+    const middle=boxWeapons.filter(item=>{const f=counterFace(item.system.mount);return f!==boxSide&&f!==boxOpp;}).map(component);
+    const boxFace=f=>({plastic:data.bedBoxArmor?.[f]?.value??0,metal:data.bedBoxArmor?.[f]?.metal??0,metalMax:data.bedBoxArmor?.[f]?.metalMax??0});
+    return {side:boxSide,opposite:boxOpp,bedBox:true,open:false,armorType:data.design.armorType,tireFireproof:Boolean(data.design.tireFireproof),metalFinish:data.design.metalFinish,
+      faces:{[boxSide]:boxFace(boxSide),[boxOpp]:boxFace(boxOpp)},
+      near:onBox(boxSide),center:[middle.length?middle:[{id:"empty:box",value:0}]],far:onBox(boxOpp),turret:[],
+      cage:false,barrier:false,items,gear:{},turn:state.turn};
+  }
+  const side=choice(hit.side,bodyFacings(data.design.body),"damage facing"),bedHit=truck&&isBedFacing(side),opposite=truck?sectionOpposite(side,data.design.body):OPPOSITE_FACE[side];
+  if(bedHit&&!data.design.bed)throw new Error("A bare cab has no bed to hit.");
+  // Either half of a long body's top or underbody reaches what the top or underbody reaches: the turret and its gunner.
+  const surface=facingSurface(side);
   // A discharger is outside the armor (Compendium 1990 p. 85): it is never a component a penetrating hit reaches.
   // A weapon in a pod is outside the armor too (p. 83): it is reached through its pod, never from inside.
   const weapons=mount=>installed.filter(item=>item.type==="weapon"&&item.system.mount===mount&&!isDischarger(item.system)&&!podded(item)).map(component);
@@ -2155,14 +2183,17 @@ function hitInputs(actor,hit,state) {
   const internals=(bedHit?[cargo]:[plants,crew,cargo,rearPlants]).filter(group=>group.length);
   const face=f=>({plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax});
   const turret=reached.flatMap(weapons);
+  // Weapons on an open bed sit inside its armored box: an ordinary open-bed hit reaches exposed cargo, never the box's weapons.
+  const boxShielded=bedHit&&data.design.bed==="open"&&Boolean(data.design.bedBox);
   return {side,open:hit.amount>0&&Boolean(data.doors?.[side])&&!hit.collision,armorType:data.design.armorType,tireFireproof:Boolean(data.design.tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
-    near:surface==="top"?turret:surface==="underbody"?[]:weapons(side),center:side==="rear"||side==="cabBack"?[...internals].reverse():internals,...(truck?{opposite}:{}),far:surface==="underbody"?turret:surface==="top"?[]:weapons(opposite),turret,
+    near:boxShielded?[]:surface==="top"?turret:surface==="underbody"?[]:weapons(side),center:side==="rear"||side==="cabBack"?[...internals].reverse():internals,...(truck?{opposite}:{}),far:boxShielded?[]:surface==="underbody"?turret:surface==="top"?[]:weapons(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:false,items,gear,turn:state.turn,...(pod?{pod}:{}),...(cupola?{cupola}:{})};
 }
 // The damage those inputs and rolls (door die, layer and location picks, personal interception dice) give.
 function vehicleHitPlan(inputs,hit,rolls) {
   // Facing and open-door eligibility come from the hit, never the inputs, so a record naming another facing never matches.
-  const amount=finite(hit.amount,"Damage",{min:0,integer:true}),side=choice(hit.side,RECORD_FACINGS,"damage facing"),opposite=inputs.opposite??OPPOSITE_FACE[side];
+  const amount=finite(hit.amount,"Damage",{min:0,integer:true}),side=hit.bedBox===true?choice(counterFace(hit.side??"rear"),FACINGS,"armored box facing"):choice(hit.side,RECORD_FACINGS,"damage facing"),opposite=inputs.opposite??OPPOSITE_FACE[side];
+  if(Boolean(inputs.bedBox)!==(hit.bedBox===true))throw new Error("The hit's inputs do not match the hit.");
   if(inputs.opposite!==undefined&&!inputs.faces[inputs.opposite])throw new Error("The hit's inputs do not match the hit.");
   if(inputs.side!==side||(inputs.open&&(amount===0||hit.collision)))throw new Error("The hit's inputs do not match the hit.");
   const rules={laser:hit.laser,reflective:inputs.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(inputs.metalFinish),collision:hit.collision,dice:hit.dice??[],burst:hit.burst,metalLossFrom:hit.metalLossFrom??0};
@@ -2315,7 +2346,7 @@ async function damageInterior(actor,hit,progress) {
 async function damageVehicle(actor, hit, state, prepared, progress=null) {
   if (hit.interior === true) return damageInterior(actor, hit, progress);
   // A hit that harms only people and tires (Compendium 1990 p. 76) does nothing to anything but a tire or a cycle's own body.
-  if (hit.softOnly && hit.tire === undefined && (hit.sidecar === true || hit.turret || hit.searchlight || hit.rack || hit.station || hit.carrier || hit.pod || !isCycleBody(actor.system.design.body) || !["front", "rear", "left", "right"].includes(hit.side ?? "front"))) return `${actor.name}: ${SOFT_NOTHING}; nothing is damaged.`;
+  if (hit.softOnly && hit.tire === undefined && (hit.sidecar === true || hit.bedBox === true || hit.turret || hit.searchlight || hit.rack || hit.station || hit.carrier || hit.pod || !isCycleBody(actor.system.design.body) || !["front", "rear", "left", "right"].includes(hit.side ?? "front"))) return `${actor.name}: ${SOFT_NOTHING}; nothing is damaged.`;
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state, progress);
   if (hit.searchlight || hit.rack || hit.station || hit.carrier) {
     // The light's DP takes the hit, but Classic's hazard table (p. 15) rates
@@ -2400,13 +2431,13 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     // A retry works the damage out again from the stored inputs and rolls, never the vehicle as it is now.
     const {inputs}=keyed.record,plan=storedPlan(actor,hit,keyed.record),record=plan.record,recorded=stepDone(actor,keyed,"damage")!==undefined;
     const {control,injuryReports,shorted}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
-    return `${actor.name}: ${record.amount} damage to ${record.side}${recorded?" was already recorded":" (from this hit's record)"}; ${podText(record)}armor absorbed ${record.absorbed}; ${record.remaining} penetrated${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+    return `${actor.name}: ${record.amount} damage to ${inputs.bedBox?`armored box ${record.side}`:record.side}${recorded?" was already recorded":" (from this hit's record)"}; ${podText(record)}armor absorbed ${record.absorbed}; ${record.remaining} penetrated${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
   }
   const prep=prepared??await prepareVehicleDamage(actor,hit,state),{side,amount,open,doorRoll,exposure,armor,inputs,rolls,plan}=prep;
   // Saved before the first effect, so every retry applies the same damage.
   if(keyed){const record={...keyed.record,inputs,rolls};await saveHitRecord(keyed.key,record);keyed.record=record;}
   const {control,injuryReports,shorted}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
-  return `${actor.name}: ${amount} damage to ${side}; ${podText(plan.record)}armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+  return `${actor.name}: ${amount} damage to ${inputs.bedBox?`armored box ${side}`:side}; ${podText(plan.record)}armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
 // Whether stored rolls hold every die the inputs call for: door die, one pick per layer, location, and interception dice for exactly the struck crew wearing a kit or vest.
 function rollsComplete(inputs,hit,rolls) {
@@ -2445,12 +2476,12 @@ const hitFacts=({turn,...facts})=>facts;
 const ITEM_PATHS={durability:"system.durability.value",rockets:"system.rockets",armor:"system.componentArmor.value",podArmor:"system.guardArmor.value"};
 // A vehicle hit's steps, each once when queued: damage (armor, fire, items in one update), each crew injury, airfoils and hazard; dependents and handling equipment are worked out again from what is saved.
 async function runHitSteps(state,actor,hit,progress,plan,inputs) {
-  const record=plan.record;
+  const record=plan.record,armorBlock=inputs.bedBox?actor.system.bedBoxArmor:actor.system.armor,armorPath=inputs.bedBox?"system.bedBoxArmor":"system.armor";
   // A plant-shorting rocket that damages an electric plant empties it (Compendium 1990 p. 77). Read from the hit's own plan, so a retry says the same.
   const electric=gasEngineOf(actor.items.contents)?null:actor.items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo"),shorted=plantShorted(hit,plan.items,electric?.id);
   if(stepDone(actor,progress,"damage")===undefined) {
     // Its absolute values apply only over the armor the hit found.
-    if(progress)for(const entry of [record,record.far].filter(Boolean)){const now=actor.system.armor[entry.side];if(now.value!==entry.from.plastic||now.metal!==entry.from.metal)throw new Error(`${actor.name}: the ${entry.side} armor changed since this hit struck; nothing was applied. Restore it to retry. ${RECONCILE}`);}
+    if(progress)for(const entry of [record,record.far].filter(Boolean)){const now=armorBlock?.[entry.side]??{value:0,metal:0};if(now.value!==entry.from.plastic||now.metal!==entry.from.metal)throw new Error(`${actor.name}: the ${inputs.bedBox?`armored box ${entry.side}`:entry.side} armor changed since this hit struck; nothing was applied. Restore it to retry. ${RECONCILE}`);}
     // Its penetration used the crew's protection, so a change to it (after a cancelled damage write) stops the hit before any write.
     const crewCheck=()=>{for(const {id,received} of record.crew??[]){const person=game.actors.get(id);if(person&&!sameFacts(personGear(person),inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing was applied. ${RECONCILE}`);}
     // Every person it injures must still exist, or none of it applies.
@@ -2461,7 +2492,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     // Every other fact the plan read (each item's place, mount, pod and rockets, the cage, doors and crew) must be as it was read.
     if(progress&&!sameFacts(hitFacts(inputs),hitFacts(hitInputs(actor,hit,state))))throw new Error(`${actor.name}: an item or crew member this hit's damage was worked out from was moved, reconfigured, added or removed since it struck; nothing was applied. Restore it to retry. ${RECONCILE}`);
     const update={};
-    for(const entry of [record,record.far].filter(Boolean))Object.assign(update,{[`system.armor.${entry.side}.value`]:entry.to.plastic,[`system.armor.${entry.side}.metal`]:entry.to.metal});
+    for(const entry of [record,record.far].filter(Boolean))Object.assign(update,{[`${armorPath}.${entry.side}.value`]:entry.to.plastic,[`${armorPath}.${entry.side}.metal`]:entry.to.metal});
     if(record.fire)update["system.turnState.fireEffects"]=[...(actor.system.turnState.fireEffects??[]),structuredClone(record.fire)];
     const ignitable=componentFireMark(hit,plan.items.filter(entry=>entry.to.durability<entry.from.durability).map(entry=>actor.items.get(entry.id)).filter(Boolean),{turn:turnKey(state),previous:actor.system.turnState.componentFire});
     if(ignitable)update["system.turnState.componentFire"]=replace(ignitable);
@@ -2489,19 +2520,21 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     if(progress&&stepDone(person,progress,`injury-${person.id}`)===undefined&&!sameFacts(personGear(person),inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing more was applied. ${RECONCILE}`);
     injuryReports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,jacketInterceptionDie:jacket??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration"),progress,inputs:personGear}));
   }
-  await settleDependents(actor,armorLossFlags(actor.system.armor));
-  // Front and rear airfoils take a body hit (never a turret hit), both faces in one update.
-  if(!hit.turret&&!progress) {
-    await settleAerodynamics(actor,record.side,record.amount);
-    if(plan.result.remaining)await settleAerodynamics(actor,plan.opposite,plan.result.remaining);
-  } else if(!hit.turret&&stepDone(actor,progress,"aero")===undefined) {
-    // Its inputs are its changes, worked out again before the write.
-    const aero=target=>{const changes=new Map();for(const [side,amount] of [[record.side,record.amount],...(plan.result.remaining?[[plan.opposite,plan.result.remaining]]:[])])for(const {_id,...paths} of aerodynamicUpdates(target,side,amount))changes.set(_id,{...changes.get(_id),...paths});return [...changes];};
-    const changes=aero(actor);
-    await stepUpdate(actor,progress,"aero",changes.length?{items:changes.map(([id,paths])=>itemChange(id,paths))}:{},`${actor.name}: the airfoil damage`,undefined,stepBase(actor,aero));
+  if(!inputs.bedBox) {
+    await settleDependents(actor,armorLossFlags(actor.system.armor));
+    // Front and rear airfoils take a body hit (never a turret hit), both faces in one update.
+    if(!hit.turret&&!progress) {
+      await settleAerodynamics(actor,record.side,record.amount);
+      if(plan.result.remaining)await settleAerodynamics(actor,plan.opposite,plan.result.remaining);
+    } else if(!hit.turret&&stepDone(actor,progress,"aero")===undefined) {
+      // Its inputs are its changes, worked out again before the write.
+      const aero=target=>{const changes=new Map();for(const [side,amount] of [[record.side,record.amount],...(plan.result.remaining?[[plan.opposite,plan.result.remaining]]:[])])for(const {_id,...paths} of aerodynamicUpdates(target,side,amount))changes.set(_id,{...changes.get(_id),...paths});return [...changes];};
+      const changes=aero(actor);
+      await stepUpdate(actor,progress,"aero",changes.length?{items:changes.map(([id,paths])=>itemChange(id,paths))}:{},`${actor.name}: the airfoil damage`,undefined,stepBase(actor,aero));
+    }
+    // Dischargers on the facing struck (never a turret hit).
+    if(!hit.turret){const lost=await dischargerLoss(actor,hit,record.side,progress);if(lost)injuryReports.push(lost);}
   }
-  // Dischargers on the facing struck (never a turret hit).
-  if(!hit.turret){const lost=await dischargerLoss(actor,hit,record.side,progress);if(lost)injuryReports.push(lost);}
   await refreshHandlingEquipment(actor);
   // A hit that carries its own hazard (a pedestrian struck, p. 15) is checked like any road hazard, whoever is at the wheel.
   const own=hit.hazard!==undefined,hazard=own?hit.hazard:hit.collision?0:damageHazard(hit.controlAmount??record.amount,{oversized:isOversizedBody(actor.system.design.body)}),driver=vehicleDriver(actor,state);
@@ -2640,7 +2673,7 @@ async function buildVehicle(actor,state) {
   const corners = wheelPositions(actor.system.design,stats.wheels);
   const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
   const handlingClass=stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
-  await actor.update({"system.originalConstruction":original,"system.originalWeapons":actor.system.originalWeapons?.recorded?clone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:!fresh}),"system.originalMagazines":actor.system.originalMagazines?.recorded?clone(actor.system.originalMagazines):magazinePlan(actor.items.contents,{legacy:!fresh}),"system.originalAccessories":actor.system.originalAccessories?.recorded?clone(actor.system.originalAccessories):accessoryPlan(actor.items.contents,{legacy:!fresh,design:actor.system.design}),"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
+  await actor.update({"system.originalGear":actor.system.originalGear?.recorded?actor.system.originalGear:originalGear(actor.items.contents),"system.originalConstruction":original,"system.originalWeapons":actor.system.originalWeapons?.recorded?clone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:!fresh}),"system.originalMagazines":actor.system.originalMagazines?.recorded?clone(actor.system.originalMagazines):magazinePlan(actor.items.contents,{legacy:!fresh}),"system.originalAccessories":actor.system.originalAccessories?.recorded?clone(actor.system.originalAccessories):accessoryPlan(actor.items.contents,{legacy:!fresh,design:actor.system.design}),"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
   const sidecarFresh = fresh || !actor.system.sidecar?.frame;
   const builtSidecarArmor = Object.fromEntries(FACINGS.map(face => {
     const src = actor.system.sidecarArmor?.[face] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
@@ -2648,6 +2681,11 @@ async function buildVehicle(actor,state) {
     return [face, {value: sidecarFresh ? max : Math.min(src.value ?? 0, max), max, metal: sidecarFresh ? metalMax : Math.min(src.metal ?? 0, metalMax), metalMax}];
   }));
   const emptySidecarArmor = Object.fromEntries(FACINGS.map(face => [face, {value: 0, max: 0, metal: 0, metalMax: 0}]));
+  const builtBoxArmor = actor.system.design.bedBox ? Object.fromEntries(FACINGS.map(face => {
+    const src = actor.system.bedBoxArmor?.[face] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
+    const max = src.max ?? 0, metalMax = src.metalMax ?? 0;
+    return [face, {value: fresh ? max : Math.min(src.value ?? 0, max), max, metal: fresh ? metalMax : Math.min(src.metal ?? 0, metalMax), metalMax}];
+  })) : emptySidecarArmor;
   const sidecarUpdate = actor.system.design.sidecar ? {
     "system.sidecarArmor": builtSidecarArmor,
     "system.sidecar": {
@@ -2668,7 +2706,7 @@ async function buildVehicle(actor,state) {
   // The sidecar's original armor is recorded the same way, once a sidecar is part of the build.
   const originalSidecar=actor.system.design.sidecar&&!(actor.system.initialized&&actor.system.originalSidecarArmor?.recorded)?{"system.originalSidecarArmor":sidecarArmorPlan(actor.system.design,builtSidecarArmor,{legacy:!fresh})}:{};
   const wasInitialized=Boolean(actor.system.initialized);
-  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,...(original.driverSide?{}:{"system.design.driverSide":""}),"system.installedPlant":installedPlant,"system.armorTypes":armorTypes,"system.installedTires":installedTires,"system.installedArmor":installedArmor,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar});
+  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,...(original.driverSide?{}:{"system.design.driverSide":""}),"system.installedPlant":installedPlant,"system.armorTypes":armorTypes,"system.installedTires":installedTires,"system.installedArmor":installedArmor,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.bedBoxArmor":builtBoxArmor,"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar});
   // A combustion engine's item names its engine and modifications, which is how play recognises it (#28).
   const gasRecord=stats.engine?{engine:installedPlant,mods:[...stats.engine.mods]}:null;
   const plantData = {name:gasRecord?"Engine":"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP},...(gasRecord?{gas:gasRecord}:{capacitor:{fitted:stats.capacitors}})}};
@@ -3084,6 +3122,9 @@ async function advancePhase(user,payload) {
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
       for(const face of bodyFacings(actor.system.design.body)) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
+      if(isTruckBody(actor.system.design.body)&&actor.system.design.bed==="open"&&actor.system.design.bedBox) {
+        for(const face of FACINGS) update[`system.bedBoxArmor.${face}.value`]=Math.max(0,(actor.system.bedBoxArmor?.[face]?.value??0)-1);
+      }
       // An insulated part or a fireproof box takes no damage from the fire (pp. 85-86); an explosion spares nothing.
       await actor.updateEmbeddedDocuments("Item",operationalItems(actor).filter(item=>fire.exploded||(!STATUS_KINDS.includes(item.system.kind)&&!fireInsulated(item.system)&&!fireproofCase(item.system))).map(item=>{
         // Component armor takes the fire's point before its part does (Compendium 1990 p. 85); an explosion leaves neither.
@@ -3477,6 +3518,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="service")return performService(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="changeArmorType")return changeArmorType(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
+  if(action==="refitGear")return refitGear(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="changeEngineMod")return changeEngineMod(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="changeTireType")return changeTireType(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseSidecar")return purchaseSidecar(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
@@ -4597,6 +4639,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const targetIsTrike=!ground&&!pedestrian&&isTrikeBody(target.actor.system.design.body);
   const targetIsCycle=!ground&&!pedestrian&&isCycleBody(target.actor.system.design.body);
   const targetingSidecar=!ground&&!pedestrian&&payload.targetType==="sidecar";
+  const targetingBedBox=!ground&&!pedestrian&&payload.targetType==="bedBox";
+  if(targetingBedBox&&(!isTruckBody(target.actor.system.design.body)||target.actor.system.design.bed!=="open"||!target.actor.system.design.bedBox))throw new Error("The target has no armored box on an open bed.");
   // Turrets and searchlights are separate target parts, not an armor facing.
   const partTarget=["turret","searchlight","rack","station","solarPanel"].includes(payload.targetType);
   // A pickup's cargo rack is aimed at as a part of its own (Catalog from Hell p. 79).
@@ -4615,8 +4659,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   }
   // A long vehicle is aimed at by its ten places (Compendium 1990 pp. 59, 64): the firer names the half of a side, and
   // each half's arc comes from the counter's own length and width.
-  const longTarget=!ground&&!pedestrian&&isLongBody(target.actor.system.design.body)?(geometry=>({size:counterLayout(target.actor.system.design.body,geometry.length,geometry.width,target.actor.system.design.bed),point:longCounterOffset(second,first)}))(tokenPose(target)):null;
-  const side=ground||pedestrian?"front":longTarget?choice(payload.side??longDefaultPlace(longTarget.point,longTarget.size),bodyFacings(target.actor.system.design.body),"target facing"):choice(payload.side??facing(second,first),FACINGS,"target facing");
+  const longTarget=!ground&&!pedestrian&&!targetingBedBox&&isLongBody(target.actor.system.design.body)?(geometry=>({size:counterLayout(target.actor.system.design.body,geometry.length,geometry.width,target.actor.system.design.bed),point:longCounterOffset(second,first)}))(tokenPose(target)):null;
+  const side=ground||pedestrian?"front":targetingBedBox?choice(counterFace(payload.side??facing(second,first)),FACINGS,"target facing"):longTarget?choice(payload.side??longDefaultPlace(longTarget.point,longTarget.size),bodyFacings(target.actor.system.design.body),"target facing"):choice(payload.side??facing(second,first),FACINGS,"target facing");
   const firerArc=facing(second,first),targetArc=facing(first,second);
   const trikeTopShot=targetIsTrike&&side==="top"&&!partTarget;
   if(trikeTopShot&&!trikeTopTargetable({firerArc}))throw new Error("A trike's top cannot be targeted from behind.");
@@ -4659,9 +4703,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic,targetToken:ground?null:target,scene:source.parent,firer:automatic?null:gunner});
   lit.night=radarSight(lit.night,sensors);
   // Sloped armor (Compendium 1990 p. 51): -1 to hit the body or a turret, unless the facing aimed at has no armor left.
-  const slopeFace=ground||pedestrian||targetingSidecar?null:target.actor.system.armor?.[payload.targetType==="turret"?turretFace(target.actor.system.design.body,turretAimed):side];
+  const slopeFace=ground||pedestrian||targetingSidecar||targetingBedBox?null:target.actor.system.armor?.[payload.targetType==="turret"?turretFace(target.actor.system.design.body,turretAimed):side];
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
-  const sizeMod=ground||pedestrian?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
+  const sizeMod=ground||pedestrian||targetingBedBox?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
   const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope});
   // Point-blank range gives a mine thrower no bonus (Compendium 1990 p. 77).
   if(thrownMine(data))modifiers.range=mineThrowRangeModifier(modifiers.range);
@@ -4829,9 +4873,9 @@ async function strike(shot,count,state,{beam=false,indices}={}) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
     }
     // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
-    if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||attack.pod==="pod"})==="none"){harmless++;continue;}
+    if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||payload.targetType==="bedBox"||attack.pod==="pod"})==="none"){harmless++;continue;}
     damage+=amount;
-    if(!shot.object)hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?aimedFace??"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(aimedPlace===BACK_TURRET&&payload.targetType==="turret"&&!topPod?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:shot.target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(payload.targetType==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
+    if(!shot.object)hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?aimedFace??"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(aimedPlace===BACK_TURRET&&payload.targetType==="turret"&&!topPod?{turretPlace:BACK_TURRET}:{}),...(payload.targetType==="bedBox"?{bedBox:true}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:shot.target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(payload.targetType==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders,half:explosiveRound(data)});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}

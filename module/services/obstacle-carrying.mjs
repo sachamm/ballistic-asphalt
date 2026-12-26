@@ -305,11 +305,20 @@ function transferRefusal(scene,region,actor,resumeId="",gm=false) {
   const loss=carriedRegionLoss(source);
   return loss?`This obstacle can't be carried: ${loss}.`:null;
 }
+// Layer display alone does not restrict handling a plain obstacle. Respect
+// hidden, GM-only, observer-only and explicit user restrictions in both
+// the sheet and the command, even when the active GM acts for a player.
+function availableTo(region,user,gm) {
+  if(gm)return true;
+  const source=region.toObject(true),access=source.ownership?.[user?.id];
+  if(source.hidden||region.hidden||source.visibility===1||access<=0)return false;
+  return source.visibility!==3||Boolean(region.testUserPermission?.(user,"OBSERVER"));
+}
 // Movable obstacles within reach that this character could pick up now.
-export function pickUpChoices(token,tokenPose,{gm=false}={}) {
+export function pickUpChoices(token,tokenPose,{gm=false,user=game.user}={}) {
   return reachableObstacles(token,tokenPose).filter(candidate=>{
     const region=token.parent.regions?.get(candidate.id);
-    return region&&!transferRefusal(token.parent,region,token.actor,"",gm)&&!placementRefusal(token,region,tokenPose);
+    return region&&availableTo(region,user,gm)&&!transferRefusal(token.parent,region,token.actor,"",gm)&&!placementRefusal(token,region,tokenPose);
   });
 }
 // The exact put-down placement at the carrier's centre and scale, shared by the
@@ -670,9 +679,9 @@ function adoptionOutcome({actor,entry,scene,head,before,snapshot,previous,origin
   return new Error(`${head}; ${unconfirmed.join("; ")}${remedy}.`);
 }
 
-function reachableRegion(token,regionId,tokenPose,actor,resumeId="") {
+function reachableRegion(token,regionId,tokenPose,actor,user,resumeId="") {
   const region=token.parent.regions?.get(regionId);
-  if(!region)throw new Error(!regionId&&!pickUpChoices(token,tokenPose).length?NO_OBSTACLE_IN_REACH:"Choose an obstacle Region on this character's scene.");
+  if(!region||!availableTo(region,user,user.isGM))throw new Error(!regionId&&!pickUpChoices(token,tokenPose,{user,gm:user.isGM}).length?NO_OBSTACLE_IN_REACH:"Choose an obstacle Region on this character's scene.");
   const source=region.toObject(true),terrain=source.flags?.[ID]?.terrain;
   if(terrain?.kind!=="obstacle")throw new Error("Only obstacle Regions can be picked up.");
   if(terrain.immovable===true)throw new Error("This obstacle can't be moved.");
@@ -1142,7 +1151,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   // An interrupted pick-up on another scene is named first: choosing again can't fix it.
   if(kind==="pickUp"&&resumable&&resumable.from?.scene!==token.parent.id)throw new Error(RESUME_ON_OTHER_SCENE);
   if(kind==="pickUp"&&typeof payload.sceneId==="string"&&payload.sceneId!==token.parent.id)throw new Error("This obstacle was chosen on another scene; choose it again from this character's sheet.");
-  const region=kind==="pickUp"?reachableRegion(token,payload.regionId,tokenPose,actor,resumable?.id):null;
+  const region=kind==="pickUp"?reachableRegion(token,payload.regionId,tokenPose,actor,user,resumable?.id):null;
   if(kind==="putDown"&&!entry) {
     // A departed carrier's stored copy is resolved only by a GM correction.
     const backing=carriedStore()[actor.system.carriedObstacle?.id];
@@ -1296,7 +1305,7 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
     if(operation.action==="pickUp") {
       // The GM's store, not the owner-editable mirror, says what is carried.
       if(carriedEntry(actor))throw new Error("the character is already carrying an obstacle");
-      report=await completePickUp(actor,token,reachableRegion(token,operation.region,tokenPose,actor),tokenPose);
+      report=await completePickUp(actor,token,reachableRegion(token,operation.region,tokenPose,actor,requester),tokenPose);
     } else {
       const entry=carriedEntry(actor);
       if(!entry)throw new Error("the character is no longer carrying an obstacle");

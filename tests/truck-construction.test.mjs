@@ -4,7 +4,7 @@
 import test,{after} from "node:test";
 import assert from "node:assert/strict";
 import {BODIES,construction} from "../module/rules/construction.mjs";
-import {TRUCK_CABS,TRUCK_BEDS,TRUCKS_OFFERED,TRUCK_LENGTH,TRUCK_REFUSED_KINDS,TRUCK_CAB_NAMES,TRUCK_BED_NAMES,BED_WEAPONS_NOT_BUILT,bedArmorPlaces,truckBedSums,truckCabRow,isTruckCab} from "../module/rules/oversized.mjs";
+import {TRUCK_CABS,TRUCK_BEDS,TRUCKS_OFFERED,TRUCK_LENGTH,TRUCK_REFUSED_KINDS,TRUCK_CAB_NAMES,TRUCK_BED_NAMES,OPEN_BED_BOX_SPACES,OPEN_BED_BOX_ARMOR,bedArmorPlaces,truckBedSums,openBedBoxSums,truckCabRow,isTruckCab} from "../module/rules/oversized.mjs";
 import {TRUCK_BODIES,TRUCK_FACINGS,CAB_FACINGS,BED_FACINGS,RECORD_FACINGS,LONG_FACINGS,bodyFacings,isLongBody,isTruckBody,isBedFacing,tallBed,counterLayout,longCounterArcs,longPlaceVisible,longDefaultPlace,longAim,longAimModifier,oppositeFacing,placeLabel,OUT_OF_ARC} from "../module/rules/armor-locations.mjs";
 import {counterSize,vehicleArc,wheelPositions} from "../module/rules/vehicles.mjs";
 import {TARGET_SIZES,TRUCK_TARGET_SIZES,targetSizeModifier} from "../module/rules/target-size.mjs";
@@ -211,7 +211,30 @@ test("weapons go on the cab's front and sides and on the bed's sides and back",(
   assert.deepEqual(truck({items:[weapon("cabBack")]}).errors,["A weapon cannot fire from the back of a cab that has a bed standing behind it."]);
   const open={bed:"open",armor:places(CAB_FACINGS,10)};
   assert.deepEqual(truck({...open,items:[weapon("cabBack")]}).errors,[]);assert.deepEqual(truck({bed:"",armor:places(CAB_FACINGS,10),items:[weapon("cabBack")]}).errors,[]);
-  assert.deepEqual(truck({...open,items:[weapon("rear")]}).errors,[BED_WEAPONS_NOT_BUILT]);
+  assert.deepEqual(truck({...open,items:[weapon("rear")]}).errors,["Weapons on an open bed require an armored box."]);
+  // With an armored box on the open bed, up to 6 spaces of defensive weapons mount on the bed's sides/rear/top/underbody.
+  assert.equal(OPEN_BED_BOX_SPACES,6);assert.deepEqual(OPEN_BED_BOX_ARMOR,{cost:11,weight:5});
+  const boxed=truck({...open,bedBox:true,bedBoxArmor:places(["front","rear","left","right","top","underbody"],10),items:[weapon("rear",{spaces:4}),weapon("leftBack",{spaces:2})]});
+  assert.deepEqual(boxed.errors,[]);
+  // 60 points of box armor at $11 and 5 lb = $660 and 300 lb, plus 2 weapons ($1000, 200 lb).
+  const plainOpen=truck({...open});
+  assert.equal(boxed.cost-plainOpen.cost,660+1000);
+  assert.equal(boxed.weight-plainOpen.weight,300+200);
+  assert.equal(boxed.cargoUsed,6);assert.equal(boxed.bedOverload,0);
+  // Over 6 spaces of weapons (including extra magazines) is refused.
+  assert.deepEqual(truck({...open,bedBox:true,items:[weapon("rear",{spaces:4}),weapon("leftBack",{spaces:3})]}).errors,["An open bed's armored box holds at most 6 spaces of weapons."]);
+  assert.deepEqual(truck({...open,bedBox:true,items:[weapon("rear",{spaces:6,ammunition:{max:10},magazines:[{id:"m1",ammunition:{max:10},rounds:[]}]})]}).errors,["An open bed's armored box holds at most 6 spaces of weapons."]);
+  // Box armor uses the cab's armor type and metal finish (5x weight, metalCost), never cab sloped factor.
+  assert.equal(truck({...open,bedBox:true,armorType:"fireproof",bedBoxArmor:{rear:10}}).cost-truck({...open,armorType:"fireproof"}).cost,220);
+  const steelBox=openBedBoxSums({bed:"open",bedBox:true,metal:{rear:2}},{factors:[1,1],metalCost:2.5});
+  assert.equal(steelBox.armorWeight,50);assert.equal(steelBox.armorCost,55);
+  assert.equal(truck({...open,bedBox:true,sloped:true,bedBoxArmor:{rear:10}}).cost-truck({...open,sloped:true}).cost,110);
+  // Refusals: box only on an open bed, box armor needs a box, non-truck cannot mount a box, no bedFront weapon, no turret.
+  assert.deepEqual(truck({bed:"box",bedBox:true}).errors,["An armored box can only be mounted on an open bed."]);
+  assert.deepEqual(truck({...open,bedBoxArmor:{rear:5}}).errors,["Armored box armor requires an armored box on an open bed."]);
+  assert.deepEqual(construction({body:"van",bedBox:true}).errors,["Only a truck with an open bed can mount an armored box."]);
+  assert.deepEqual(truck({...open,bedBox:true,items:[weapon("bedFront")]}).errors,["A bed mounts no weapon on its front."]);
+  assert.deepEqual(truck({...open,bedBox:true,items:[turret(BACK_TURRET)]}).errors,["An open bed cannot carry a turret."]);
   assert.deepEqual(truck({bed:"",armor:places(CAB_FACINGS,10),items:[weapon("rear")]}).errors,["A weapon on the bed needs a load bed.","Weapon space on a facing exceeds one third of body space."]);
   // A third of the section's spaces a place: 5 of a cab's 17, 10 of a box bed's 30.
   assert.deepEqual(truck({items:[weapon("left",{spaces:5})]}).errors,[]);

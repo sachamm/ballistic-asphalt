@@ -10,7 +10,7 @@ import {gasEngineOf} from "../rules/gasoline.mjs";
 import {plantPrice} from "../rules/construction.mjs";
 import {METAL_FINISHES} from "../rules/metal-finish.mjs";
 import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
-import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, openCoverHere, pedestrianTerrainHere, liveGrenadeChoices, vehicleWaterNames, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
+import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, openCoverHere, pedestrianTerrainHere, liveGrenadeChoices, vehicleWaterNames, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview, tokenPose } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {stopDetails} from "../services/hit-store.mjs";
 import {mayAddEquipment,mayRemoveEquipment} from "../services/wheelguards.mjs";
@@ -38,7 +38,7 @@ import {itemActionLabels} from "./item-labels.mjs";
 import {deploymentLinkContext} from "./deployment-links.mjs";
 import {weaponAvailabilityContext} from "./weapon-availability.mjs";
 import {personalWeaponAvailabilityContext,skillCheckAvailabilityContext} from "./personal-availability.mjs";
-import {tripodRowContext,tripodPurchaseContext} from "./tripod-controls.mjs";
+import {tripodRowContext,tripodPurchaseContext,tripodPurchase,tripodSelection} from "./tripod-controls.mjs";
 import {pedestrianControlsContext,rubbleOnScene} from "./pedestrian-availability.mjs";
 // The pace choices offered: irritant exposure leaves only crawling or staying still.
 const offeredPaces=system=>[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].filter(([value])=>!personalImpairment(system).crawlOnly||!["run","sprint"].includes(value)).map(([value,label])=>({value,label}));
@@ -141,13 +141,14 @@ import {edgeCornerSummary,edgeWheelsSummary,edgeLandingSummary,cycleFallMarkOffe
 import {jumpAngleValue} from "./jump-angle.mjs";
 import {catalogJumpsOn} from "../services/catalog-jumps.mjs";
 import {isCatalogFlight} from "../rules/catalog-airborne.mjs";
-import {weaponDeclaration,knownWeapons} from "../rules/weapon-declaration.mjs";
-import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "./weapon-concealment.mjs";
+import {weaponDeclaration,knownWeapons,PORT_CLASSES,DECLARATION_CLASSES} from "../rules/weapon-declaration.mjs";
+import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed,seesDecoys} from "./weapon-concealment.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {repairableArmorTargets} from "../rules/armor-repair.mjs";
 import {bindDesignTotals,bindEquipmentKeys,designStatus,goToDesignCause} from "./design-totals.mjs";
 import {bindBuyListSearches} from "./buy-list-search.mjs";
 import {MAX_FALL_INCHES} from "../rules/jumping.mjs";
+import {gearRefitPlan} from "../rules/gear-refit.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorFits,componentArmorFitted,componentArmorLeft,componentArmorSet} from "../rules/component-armor.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationFits} from "../rules/fire-insulation.mjs";
 import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidingLaser,guidedRocket} from "../rules/laser-guidance.mjs";
@@ -452,13 +453,13 @@ function recordSheet(Base) {
         refillPersonal: function(event,target) {return this._command("refillPersonal",{itemId:target.dataset.itemId});},
         recordPersonalCharge: function(event,target) {return this._command("recordPersonalCharge",{itemId:target.dataset.itemId,note:this._input("personalChargeReason")});},
         reloadPersonal: function(event,target) {return this._command("reloadPersonal",{itemId:target.dataset.itemId,clipId:this._input(`personalSpare_${target.dataset.itemId}`),person:this._input("personalReloadHelper")});},
-        setupTripod: function() {return this._command("setupTripod",{preset:this._input("tripodPreset"),gunshieldArmor:this._input("tripodGunshield",true)});},
-        buyTripod: function() {return this._command("buyTripod",{preset:this._input("tripodPreset"),gunshieldArmor:this._input("tripodGunshield",true)});},
-        setupTripodMagazine: function(event,target) {return this._command("setupTripodMagazine",{itemId:target.dataset.itemId});},
-        buyTripodMagazine: function(event,target) {return this._command("buyTripodMagazine",{itemId:target.dataset.itemId});},
+        setupTripod: function() {return this._command("setupTripod",tripodPurchase(this));},
+        buyTripod: function() {return this._command("buyTripod",tripodPurchase(this));},
+        setupTripodMagazine: function(event,target) {return this._command("setupTripodMagazine",tripodSelection(target));},
+        buyTripodMagazine: function(event,target) {return this._command("buyTripodMagazine",tripodSelection(target));},
         fireTripod: function(event,target) {return this._command("fireTripod",{itemId:target.dataset.itemId,targetUuid:game.user.targets.first()?.document.uuid,...aimPart(this._input("personalTarget")),side:this._input("personalFacing"),firingSide:this._input("personalFiringSide"),tire:this._input("personalTire",true)-1,...(this._checked("personalCarryMiss")?{carryMiss:true}:{}),modifier:this._input("personalModifier",true)});},
         changeTripod: function(event,target) {return this._command("changeTripod",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
-        reloadTripod: function(event,target) {return this._command("reloadTripod",{itemId:target.dataset.itemId,magazineId:this._input(`tripodMagazine_${target.dataset.itemId}`)});},
+        reloadTripod: function(event,target) {return this._command("reloadTripod",{...tripodSelection(target),magazineId:this._input(`tripodMagazine_${target.dataset.suffix??target.dataset.itemId}`)});},
         personalFlare: function(event,target) {const row=target.closest("li"),coordinate=selector=>flareCoordinate(row?.querySelector(selector)?.value);return this._command("personalFlare",{itemId:target.dataset.itemId,x:coordinate("[data-flare-x]"),y:coordinate("[data-flare-y]")});},
         personalAttack: function(event,target) {return this._command("personalAttack",{itemId:target.dataset.itemId,powerPackId:this._input("personalPowerPack"),targetUuid:game.user.targets.first()?.document.uuid,...aimPart(this._input("personalTarget")),side:this._input("personalFacing"),firingSide:this._input("personalFiringSide"),tire:this._input("personalTire",true)-1,searchlight:this._input("personalSearchlight",true)-1,barrels:this._input("personalBarrels",true),...(this._checked("personalCarryMiss")?{carryMiss:true}:{}),modifier:this._input("personalModifier",true)});},
         openDoor: function() {return this._command("door",{...this._boardingInput(),open:true});},
@@ -552,7 +553,7 @@ function recordSheet(Base) {
         clearStuckTransfer: function(event,target) {return this._command("clearStuckTransfer",{target:`stock:${target.dataset.stock}`});},
         installArmor: function(event,target) {return this._command("installArmor",{stock:target.dataset.stock,person:this._input("mechanic"),tools:this._input("serviceTools")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
-        connectAtad: function(event,target) {return this._command("connectAtad",{itemId:target.dataset.itemId,connected:target.dataset.off!=="true",range:rangeEntered(target)});},
+        connectAtad: function(event,target) {return this._orderFitting("connectAtad",{itemId:target.dataset.itemId,connected:target.dataset.off!=="true",range:rangeEntered(target)});},
         setAtadRange: function(event,target) {return this._command("setAtadRange",{itemId:target.dataset.itemId,person:this._input("firer"),range:rangeEntered(target)});},
         setIffCode: function(event,target) {return this._command("setIffCode",{itemId:target.dataset.itemId,code:target.closest("li").querySelector("[data-iff-code]")?.value??""});},
         douseBattery: function(event,target) {return this._command("douseBattery",{itemId:target.dataset.itemId});},
@@ -562,7 +563,7 @@ function recordSheet(Base) {
         computerGunnerFire: function(event,target) {return this._command("computerGunnerFire",{itemId:target.dataset.itemId});},
         assignTurretGunner: function(event,target) {return this._command("assignTurretGunner",{itemId:target.dataset.itemId,person:target.closest("li").querySelector('[data-turret-gunner]')?.value??""});},
         configureSeat: function(event,target) {const row=target.closest("li");return this._command("configureSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-seat-person]')?.value,harness:row.querySelector('[data-seat-harness]')?.checked});},
-        configureFireInsulation: function(event,target) {return this._command("configureFireInsulation",{itemId:target.dataset.itemId,insulated:target.dataset.insulated==="true"});},
+        configureFireInsulation: function(event,target) {return this._orderFitting("configureFireInsulation",{itemId:target.dataset.itemId,insulated:target.dataset.insulated==="true"});},
         configureWeaponPods: function(event,target) {const panel=target.closest("section");if(target.dataset.mount==="top")return this._command("configureWeaponPods",target.dataset.remove?{mount:"top",size:0}:{mount:"top",size:Number(panel.querySelector("[data-top-pod-size]")?.value),armor:Number(panel.querySelector("[data-top-pod-armor]")?.value??0),rocketOnly:Boolean(panel.querySelector("[data-top-pod-rockets]")?.checked),ejection:Boolean(panel.querySelector("[data-top-pod-ejection]")?.checked)});if(target.dataset.remove)return this._command("configureWeaponPods",{size:0});return this._command("configureWeaponPods",{size:Number(panel.querySelector("[data-pod-size]")?.value),armor:Number(panel.querySelector("[data-pod-armor]")?.value??0),rocketOnly:Boolean(panel.querySelector("[data-pod-rockets]")?.checked),ejection:Boolean(panel.querySelector("[data-pod-ejection]")?.checked)});},
         podWeapon: function(event,target) {return this._command("podWeapon",{itemId:target.dataset.itemId,side:target.dataset.side??""});},
         addGrenadeBox: function(event,target) {return this._command("addGrenadeBox",{paid:target.dataset.paid==="true",rounds:String(this._input("grenadeBoxRounds")).split(",").filter(entry=>entry.trim())});},
@@ -571,7 +572,7 @@ function recordSheet(Base) {
         configureCarrier: function(event,target) {const panel=target.closest("section");if(target.dataset.remove)return this._command("configureCarrier",{size:0});return this._command("configureCarrier",{size:Number(panel.querySelector("[data-carrier-size]").value),armor:Object.fromEntries([...panel.querySelectorAll("[data-carrier-armor]")].map(input=>[input.dataset.carrierArmor,Number(input.value)]))});},
         configureWheelHub: function(event,target) {return this._command("configureWheelHub",{corner:target.dataset.corner,points:Number(target.closest("li").querySelector('[data-hub-points]')?.value),decoy:target.closest("li").querySelector('[data-hub-decoy]')?.checked===true});},
         configureLaserGuidance: function(event,target) {return this._command("configureLaserGuidance",{itemId:target.dataset.itemId,guided:target.dataset.guided==="true"});},
-        configureComponentArmor: function(event,target) {return this._command("configureComponentArmor",{itemId:target.dataset.itemId,points:Number(target.closest("li").querySelector('[data-component-armor]')?.value),...(target.dataset.linked?{linked:true}:{})});},
+        configureComponentArmor: function(event,target) {return this._orderFitting("configureComponentArmor",{itemId:target.dataset.itemId,points:Number(target.closest("li").querySelector('[data-component-armor]')?.value),...(target.dataset.linked?{linked:true}:{})});},
         configureWheelguard: function(event,target) {const row=target.closest("li");return this._command("configureWheelguard",{itemId:target.dataset.itemId,corner:row.querySelector('[data-guard-corner]')?.value,plastic:Number(row.querySelector('[data-guard-plastic]')?.value),metal:Number(row.querySelector('[data-guard-metal]')?.value)});},
         configureGuardPair: function(event,target) {const row=target.closest("li");return this._command("configureGuardPair",{itemId:target.dataset.itemId,members:[...row.querySelectorAll('[data-guard-member]:checked')].map(input=>input.value),raised:row.querySelector('[data-guard-initial]')?.checked});},
         deployGuardPair: function(event,target) {return this._command("deployGuardPair",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
@@ -1493,6 +1494,21 @@ function recordSheet(Base) {
       this._phaseStatusSignature=phaseStatusSignature(view);
       return view;
     }
+    _declaredPorts() {
+      const items=this.document.items.contents;
+      const revealDecoys=items.some(item=>item.system.kind==="fakeWeapon")&&
+        (equipmentInspector(this.document,game.user)||seesDecoys(this.document,this._sceneTargetState(),tokenPose));
+      return weaponDeclaration(items,{revealDecoys});
+    }
+
+    _refreshDeclaredPorts() {
+      const list=this.element?.querySelector("[data-declared-ports]");
+      if(!list||!this.document.items?.contents?.some(item=>item.system.kind==="fakeWeapon"))return;
+      const lines=this._declaredPorts().map(port=>port.text);
+      if(lines.length===list.children.length&&lines.every((line,i)=>list.children[i].textContent===line))return;
+      list.replaceChildren(...lines.map(text=>{const li=list.ownerDocument.createElement("li");li.textContent=text;return li;}));
+    }
+
     _refreshPhaseStatus() {
       const panel=this.element?.querySelector("[data-phase-status]");if(!panel)return;
       const before=this._phaseStatusSignature,view=this._phaseStatusView();
@@ -1507,9 +1523,9 @@ function recordSheet(Base) {
     _bindPhaseStatus() {
       if(this._phaseStatusHooks||this.document?.documentName!=="Actor"||!["vehicle","driver"].includes(this.document.type))return;
       const refresh=()=>{
-        if(this._closing||!this.rendered||this._phaseStatusQueued||!encounter()?.active)return;
+        if(this._closing||!this.rendered||this._phaseStatusQueued)return;
         this._phaseStatusQueued=true;
-        queueMicrotask(()=>{this._phaseStatusQueued=false;if(!this._closing&&this.rendered)this._refreshPhaseStatus();});
+        queueMicrotask(()=>{this._phaseStatusQueued=false;if(!this._closing&&this.rendered){this._refreshDeclaredPorts();if(encounter()?.active)this._refreshPhaseStatus();}});
       };
       // A participant, or whoever has a participating vehicle's controls: a driver knocked out loses the choice at equal
       // speeds, and a seated driver is not a participant.
@@ -1837,6 +1853,22 @@ function recordSheet(Base) {
       const shown=this.element?.querySelector?.('[data-obstacle-unavailable="pickUp"]')?.textContent?.replace(/^Pick up obstacle unavailable now:\s*/,"").trim();
       return `Obstacle: ${shown||NO_OBSTACLE_IN_REACH}`;
     }
+    async _orderFitting(job,payload) {
+      const actor=this.document;
+      const rangeOnly=job==="connectAtad"&&payload.connected&&atadConnected(actor.items.get(payload.itemId));
+      if(!actor.system.initialized||rangeOnly||(game.user.isGM&&this.element.querySelector("[data-gear-correction]")?.checked))
+        return this._command(job,payload);
+      const order={...payload,job,person:this._input("mechanic"),tools:this._input("serviceTools")};
+      let plan;
+      try{plan=gearRefitPlan(actor.items.contents,actor.system,order,worldPublications(),items=>designFor(actor,items));}
+      catch(error){ui.notifications.warn(error.message);return;}
+      const confirmed=await foundry.applications.api.DialogV2.confirm({
+        window:{title:"Order a refit"},
+        content:`<p>Parts $${plan.base} plus retrofit charge $${plan.surcharge}. Pay $${plan.total} on success.</p><p>This ${plan.difficulty} job uses the mechanic and tools selected in Campaign service. A failed roll still takes time.</p>`
+      });
+      if(confirmed)return this._command("refitGear",{...order,quoted:plan.total});
+    }
+
     async _command(action,payload={}) {
       const request={action,actorUuid:this.document.uuid,authorId:game.user?.id,stage:"checking"};
       this._lastActionRequest=request;this._actionReportOpenError=false;
@@ -1999,7 +2031,8 @@ function recordSheet(Base) {
         remoteMineFields:vehicle&&state.active?remoteMineFields(document,state):[],
         searchlights:vehicle?installedLights(document).map((item,index)=>({id:item.id,number:index+1,name:item.name,condition:`${item.system.durability.value} / ${item.system.durability.max} DP`,last:searchlightStatus(item.system.searchlightState,{active:state.active,turn:`${state.id}:${state.turn}`})})):[],
         knownWeapons:vehicle?knownWeapons(document.items.contents,state):[],
-        weaponDeclaration:vehicle?weaponDeclaration(document.items.map(item=>({type:item.type,system:item.system}))):[],
+        weaponDeclaration:vehicle?this._declaredPorts():[],
+        fakePorts:document.type==="component"&&document.system.kind==="fakeWeapon"?PORT_CLASSES.map(value=>({value,label:DECLARATION_CLASSES[value],selected:value===document.system.portClass})):[],
         popupTurrets:vehicle?document.items.filter(item=>item.system.kind==="turret"&&item.system.popUp&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,raised:item.system.turretRaised,pending:Boolean(item.system.turretOperation?.encounter)})):[],
         guardActuators:vehicle?document.items.filter(item=>item.system.kind==="guardActuator"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,configured:item.system.guardMembers?.length===2,pending:Boolean(item.system.guardOperation?.encounter),raised:item.system.guardMembers?.length===2&&item.system.guardMembers.every(id=>document.items.get(id)?.system.guardRaised===true),members:document.items.filter(guard=>guard.system.kind==="wheelguard"&&guard.system.location!=="cargo").map(guard=>({value:guard.id,label:`${guard.name} · ${guard.system.guardCorner||"unassigned"}`,checked:(item.system.guardMembers??[]).includes(guard.id)}))})):[],
         crewMechanismHelp:vehicle?crewMechanismHelp({sheetId:this.id,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state}):{},

@@ -264,3 +264,55 @@ test("in play a shot from ahead with no place named strikes the cab's front, wit
   await command("next");
   assert.ok(armor(big.record).front<before.front);assert.equal(armor(big.record).bedFront,before.bedFront);
 });
+
+test("in play an open bed's armored box protects bed weapons apart from exposed cargo, and takes aimed and GM box hits",async()=>{
+  resetGameplay();canvas.scene=scene;
+  const big=rig("open",10);
+  big.record.system.design.bedBox=true;
+  big.record.system.bedBoxArmor=Object.fromEntries(["front","rear","left","right","top","underbody"].map(face=>[face,{value:6,max:6,metal:0,metalMax:0}]));
+  await big.record.createEmbeddedDocuments("Item",[gun("rear"),gun("leftBack"),crate("Crate",4)]);
+  const other=driver("Car driver"),car=vehicle("Car",other);game.actors.push(other,car);
+  token(car,1000,1800,0);
+  await car.createEmbeddedDocuments("Item",[gun("front")]);
+  await command("build",big.record);await command("build",car);await command("start");
+  assert.equal(big.record.system.bedBoxArmor.rear.value,6);
+
+  // An ordinary hit on the open bed's rear (0 body armor) strikes exposed cargo and NEVER bypasses the armored box to hit bed weapons!
+  await command("damage",big.record,{side:"rear",amount:10});
+  assert.equal(part(big.record,"Crate").system.durability.value,0);
+  assert.equal(part(big.record,"rear gun").system.durability.value,3);
+  assert.equal(big.record.system.bedBoxArmor.rear.value,6);
+
+  // Targeting bedBox on a vehicle without one is refused (both GM damage and aimed attack, before spending a shot).
+  const plain=rig("box",10);plain.counter.x=1200;
+  await assert.rejects(command("damage",plain.record,{side:"rear",bedBox:true,amount:5}),/no armored box on an open bed/);
+  await assert.rejects(command("attack",car,{itemId:part(car,"front gun").id,targetUuid:plain.counter.uuid,person:other.id,targetType:"bedBox",side:"rear",modifier:0}),/no armored box on an open bed/);
+
+  // Aiming at the armored box from behind hits with location 0 and size 0, reducing bedBoxArmor.rear.
+  const shotReport=await command("attack",car,{itemId:part(car,"front gun").id,targetUuid:big.counter.uuid,person:other.id,targetType:"bedBox",side:"rear",modifier:0});
+  assert.match(shotReport,/"location":0,"size":0/);
+  await command("next");
+  // Fixture's 1d6 damage = 3 -> rear box armor goes 6 -> 3.
+  assert.equal(big.record.system.bedBoxArmor.rear.value,3);
+  assert.equal(part(big.record,"rear gun").system.durability.value,3);
+
+  // GM damage directly on the armored box rear: 3 stops in box rear armor, 3 breaks rear gun, 3 breaks leftBack gun, 2 hits box front armor (6 -> 4).
+  const dmgReport=await command("damage",big.record,{side:"rear",bedBox:true,amount:11});
+  assert.match(dmgReport,/damage to armored box rear; armor absorbed 3; 8 penetrated/);
+  assert.equal(big.record.system.bedBoxArmor.rear.value,0);
+  assert.equal(part(big.record,"rear gun").system.durability.value,0);
+  assert.equal(part(big.record,"leftBack gun").system.durability.value,0);
+  assert.equal(big.record.system.bedBoxArmor.front.value,4);
+  // Cab armor untouched.
+  assert.equal(big.record.system.armor.cabBack.value,10);
+});
+
+test("after build, typed-in armored box points are refused on rebuild",async()=>{
+  resetGameplay();canvas.scene=scene;
+  const big=rig("open",10);
+  big.record.system.design.bedBox=true;
+  big.record.system.bedBoxArmor=Object.fromEntries(["front","rear","left","right","top","underbody"].map(face=>[face,{value:5,max:5,metal:0,metalMax:0}]));
+  await command("build",big.record);
+  big.record.system.bedBoxArmor.rear.max=8;big.record.system.bedBoxArmor.rear.value=8;
+  await assert.rejects(command("build",big.record),/After the first build, armor points are added only through a paid armor purchase/);
+});

@@ -197,6 +197,26 @@ test("the scatter gun does a flat 2 points and an X-ray beam draws 4 power units
   assert.equal(a.system.power.value,power-4);
 });
 
+test("a fake weapon is an inert accessory and cannot receive an attack or automatic order",async()=>{
+  const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Decoy car",p),b=vehicle("Target car",q);
+  game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
+  await assert.rejects(command("preset",a,{preset:"fakeWeapon"}),/which this world does not allow/);
+  allow();
+  await command("preset",a,{preset:"fakeWeapon"});
+  const fake=a.items.at(-1);
+  assert.equal(fake.type,"component");
+  assert.deepEqual([...equipmentGateFor("fakeWeapon").readyActions],["passive"]);
+  assert.equal(fake.system.portClass,"smallBore");
+  const turretFake={...fake.system,mount:"turret"};
+  assert.ok(construction({body:"luxury",items:[turretFake]}).errors.some(text=>text.includes("needs that turret")));
+  assert.deepEqual(construction({body:"luxury",items:[turretFake,PRESETS.turret2]}).errors,[]);
+  await command("build",a);
+  await command("start");
+  for(const action of ["attack","automatic"])await assert.rejects(command(action,a,{itemId:fake.id,person:p.id,targetUuid:target.uuid,side:"front"}),/Choose a weapon/);
+  assert.equal(p.system.lastFired,"");
+  assert.deepEqual(saved.pending,[]);
+});
+
 async function podCar() {
   const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Rocket car",p),b=vehicle("Target car",q);
   game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;

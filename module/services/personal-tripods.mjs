@@ -2,7 +2,7 @@
 import {takingOffBattery,batteryBackSwap} from "../rules/personal-gear.mjs";
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
-import {damageFormula,cloudBonusLoss,shotPower} from "../rules/twin-laser.mjs";
+import {damageFormula,cloudBonusLoss} from "../rules/twin-laser.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,headingsApproaching,onFootDamage,sustainedLimit,nextSustained,trainingRound} from "../rules/combat.mjs";
 import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
@@ -30,7 +30,7 @@ import {BACK_TURRET,TURRET_MOUNTS,aimedTurretPlace,turretFace} from "../rules/tu
 import {choice,finite} from "../rules/validation.mjs";
 import {
   tripodItem,tripodMagazineItem,tripodBatteryItem,tripodGearItem,chargedTripodBatteries,tripodModes,
-  tripodWeapon,tripodMagazine,tripodCarryBulk,tripodGunnery,tripodLauncherItem,tripodLauncherMagazineLoad,TRIPOD_LAUNCHER_FIRE
+  tripodMembers,tripodPower,tripodAimed,tripodWeapon,tripodMagazine,tripodCarryBulk,tripodGunnery,tripodLauncherItem,tripodLauncherMagazineLoad,TRIPOD_LAUNCHER_FIRE
 } from "../rules/personal-tripods.mjs";
 import {planTripodLauncherReload} from "../rules/personal-grenade-launcher.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
@@ -72,6 +72,12 @@ function checkCarryLimit(actor, items) {
   }
 }
 
+function selectedMember(weapon, payload) {
+  const members = tripodMembers(weapon.system);
+  const index = finite(payload.member ?? 0, "Tripod weapon number", {integer: true, min: 0, max: members.length - 1});
+  return {index, data: members[index]};
+}
+
 export async function tripodEquipment(actor, action, payload, state, user, {tokenPose} = {}) {
   if (actor?.type !== "driver" || !actor.testUserPermission(user, "OWNER")) {
     throw new Error("Own this character to change tripod equipment.");
@@ -107,7 +113,7 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
   if (["setupTripodMagazine", "buyTripodMagazine"].includes(action)) {
     const weapon = actor.items.get(payload.itemId);
     if (!tripodItem(weapon)) throw new Error("Select an owned tripod weapon for the extra magazine.");
-    const mag = tripodMagazine(weapon.system.personalProfile, {wearMode: payload.initialMode ?? "carried"});
+    const mag = tripodMagazine(selectedMember(weapon, payload).data.personalProfile, {wearMode: payload.initialMode ?? "carried"});
     if (mag.system.wearMode === "laidDown") {
       const pose = initialPose();
       if (!pose.scene) throw new Error("Place this character on a scene before deploying tripod equipment.");
@@ -182,31 +188,34 @@ export async function reloadTripod(actor, payload, state, user, deps) {
   const magazine = actor.items.get(payload.magazineId);
   if (!tripodItem(weapon) || weapon.system.durability.value <= 0) throw new Error("Choose an operational tripod weapon.");
   if (!tripodMagazineItem(magazine) || magazine.system.durability.value <= 0) throw new Error("Choose an available external tripod magazine.");
-  if (weapon.system.personalProfile !== magazine.system.personalProfile) throw new Error("The external magazine does not match this tripod weapon.");
-  if (weapon.system.disposable || (weapon.system.energyCost ?? 0) > 0 || !(weapon.system.ammunition?.max > 0)) {
+  const {index, data} = selectedMember(weapon, payload);
+  if (data.personalProfile !== magazine.system.personalProfile) throw new Error("The external magazine does not match this tripod weapon.");
+  if (data.disposable || (data.energyCost ?? 0) > 0 || !(data.ammunition?.max > 0)) {
     throw new Error("This tripod weapon cannot be reloaded from an external magazine.");
   }
-  const missing = weapon.system.ammunition.max - weapon.system.ammunition.value;
+  const missing = data.ammunition.max - data.ammunition.value;
   if (missing <= 0) throw new Error("This tripod weapon is already full.");
   if ((magazine.system.ammunition?.value ?? 0) <= 0) throw new Error("The selected tripod magazine is empty.");
   if (state.active) {
     const pose = await onFootPose(actor, payload, state, user, deps);
-    if (weapon.system.wearMode !== "laidDown") throw new Error("Deploy the tripod weapon before reloading from an external magazine.");
+    if (data.wearMode !== "laidDown") throw new Error("Deploy the tripod weapon before reloading from an external magazine.");
     checkReach(weapon, pose, "tripod weapon");
     if (magazine.system.wearMode === "laidDown") checkReach(magazine, pose, "tripod magazine");
   }
   // A launcher's grenades move in firing order, and the magazine is worth what is left in it.
   const launcher = tripodLauncherItem(weapon) ? planTripodLauncherReload(weapon.system, magazine.system) : null, worth = launcher ? tripodLauncherMagazineLoad(launcher.magazine) : null;
   const transfer = Math.min(missing, magazine.system.ammunition.value);
-  const loaded = weapon.system.ammunition.value + transfer, left = magazine.system.ammunition.value - transfer, key = `${state.id}:${state.turn}`;
+  const loaded = data.ammunition.value + transfer, left = magazine.system.ammunition.value - transfer, key = `${state.id}:${state.turn}`;
+  const update = index ? {"system.tripodLinked": weapon.system.tripodLinked.map((entry, i) =>
+    i === index - 1 ? {...entry, rounds: loaded} : {...entry})} : {"system.ammunition.value": loaded};
   // The rounds, both loads and the firing action in one update of the character, read back (#35).
   await savePerson(actor, {
     ...(state.active ? {"system.lastFired": key, "system.pedestrian.pace": "stationary"} : {}),
     items: [
-      itemPatch(weapon, {"system.ammunition.value": loaded, ...(launcher ? {"system.grenadeRounds": launcher.weapon} : {})}),
+      itemPatch(weapon, {...update, ...(launcher ? {"system.grenadeRounds": launcher.weapon} : {})}),
       itemPatch(magazine, {"system.ammunition.value": left, ...(launcher ? {"system.grenadeRounds": launcher.magazine, "system.cost": worth.cost, "system.weight": worth.weight} : {})})
     ]
-  }, () => weapon.system.ammunition.value === loaded && magazine.system.ammunition.value === left && (!launcher || JSON.stringify([weapon.system.grenadeRounds, magazine.system.grenadeRounds, magazine.system.cost, magazine.system.weight]) === JSON.stringify([launcher.weapon, launcher.magazine, worth.cost, worth.weight])) && (!state.active || actor.system.lastFired === key), `the reload of ${weapon.name}`);
+  }, () => selectedMember(weapon, payload).data.ammunition.value === loaded && magazine.system.ammunition.value === left && (!launcher || JSON.stringify([weapon.system.grenadeRounds, magazine.system.grenadeRounds, magazine.system.cost, magazine.system.weight]) === JSON.stringify([launcher.weapon, launcher.magazine, worth.cost, worth.weight])) && (!state.active || actor.system.lastFired === key), `the reload of ${weapon.name}`);
   return `${actor.name}: loaded ${transfer} round${transfer === 1 ? "" : "s"} into ${weapon.name} from ${magazine.name}${state.active ? "; firing action used" : ""}.`;
 }
 
@@ -244,30 +253,27 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   if (!foot && (data.wearMode !== "carried" || data.storagePose?.scene)) {
     throw new Error("Pick up this ground-deployed tripod before operating it from a vehicle.");
   }
-  if (!/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(data.damage)) throw new Error("Use a whole number or Nd6 damage formula.");
-  const energy = (data.energyCost ?? 0) > 0;
+  const members = tripodMembers(data);
+  const power = tripodPower(members);
+  const key = `${state.id}:${state.turn}`;
   let battery = null;
-  if (energy) {
-    if (foot) {
-      battery = payload.batteryId ? actor.items.get(payload.batteryId) : chargedTripodBatteries(actor.items.contents, shotPower(data))[0];
-      if (!battery || !chargedTripodBatteries([battery], shotPower(data)).length) {
-        throw new Error("Powered tripod weapons require an operational battery with sufficient power.");
-      }
-    } else {
-      if (!beamPowerWorking(carrier.items.contents) || carrier.system.power.value < shotPower(data)) {
-        throw new Error("Insufficient vehicle power for this tripod laser.");
-      }
+  if (power && foot) {
+    battery = payload.batteryId ? actor.items.get(payload.batteryId) : chargedTripodBatteries(actor.items.contents, power)[0];
+    if (!battery || !chargedTripodBatteries([battery], power).length) {
+      throw new Error("Powered tripod weapons require an operational battery with sufficient power.");
     }
+  } else if (power && (!beamPowerWorking(carrier.items.contents) || carrier.system.power.value < power)) {
+    throw new Error("Insufficient vehicle power for this tripod laser.");
   }
-  const shotCount = data.rocketPod ? rocketPodSize(data.durability.value, data.rockets) : 1;
-  if (data.rocketPod && !shotCount) throw new Error("This pod has no live rockets; replace it.");
-  const availableSupply = energy ? (foot ? battery.system.power.value : carrier.system.power.value) : (data.rocketPod ? shotCount : data.ammunition.value);
-  spendShot({
-    ammunition: energy ? Math.floor(availableSupply / shotPower(data)) : availableSupply,
-    lastFired: data.lastFired,
-    crewLastFired: actor.system.lastFired,
-    turnKey: `${state.id}:${state.turn}`,
-    durability: data.durability.value
+  const counts = members.map(member => {
+    if (!/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(member.damage)) throw new Error("Use a whole number or Nd6 damage formula.");
+    const count = member.rocketPod ? rocketPodSize(member.durability.value, member.rockets) : 1;
+    if (!count) throw new Error("This pod has no live rockets; replace it.");
+    spendShot({
+      ammunition: member.energyCost > 0 ? 1 : member.rocketPod ? count : member.ammunition.value,
+      lastFired: member.lastFired, crewLastFired: actor.system.lastFired, turnKey: key, durability: member.durability.value
+    });
+    return count;
   });
   await assertMovementComplete(state);
   const source = await tokenFor(carrier ?? actor, carrier ? payload.carrierTokenUuid : payload.tokenUuid, user);
@@ -278,7 +284,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     if (battery?.system.wearMode === "laidDown") {
       // With none named, one left behind elsewhere does not stop the shot while another is in reach.
       const inReach = item => {try {checkReach(item, pose);return true;} catch {return false;}};
-      if (!payload.batteryId) battery = chargedTripodBatteries(actor.items.contents, shotPower(data)).find(inReach) ?? battery;
+      if (!payload.batteryId) battery = chargedTripodBatteries(actor.items.contents, power).find(inReach) ?? battery;
       checkReach(battery, pose, "tripod battery");
     }
   }
@@ -286,9 +292,61 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   if (!target || target.documentName !== "Token" || !["vehicle", "driver"].includes(target.actor?.type) || target.parent.id !== source.parent.id || target.id === source.id || target.actor.uuid === actor.uuid) {
     throw new Error("Target another vehicle or pedestrian in this scene.");
   }
+  // Preflight the whole set before the first die. A mixed set shares the
+  // tripod's bearing, but only the lead type is aimed (Classic pp. 33, 46).
+  const snapshot = () => JSON.stringify([weapon.system, actor.system.lastFired, battery?.system, carrier?.system.power]);
+  const before = snapshot();
+  const prepare = spot => members.map((member, index) => prepareTripodShot({
+    data: member, aimed: tripodAimed(data, member), shotCount: counts[index], actor, state, source, target, foot, carrier,
+    spot, payload, tokenPose, localState, roadZones, occupants, roll, burstHits, layFlameSmoke
+  }));
+  // A beam and a projectile can see different parts through smoke. Require
+  // a single line that works for all members before rolling any of them.
+  const plans = members.length === 1 ? prepare() : chooseLine(counterParts(tokenPose(target)), prepare);
+  const results = [];
+  for (const plan of plans) results.push(await plan.resolve());
+  const latest = encounter();
+  if (!latest.active || latest.id !== state.id || latest.turn !== state.turn || latest.phase !== state.phase ||
+      before !== snapshot() || plans.some(plan => !plan.current(latest))) {
+    throw new Error("The shot changed while the dice were rolled, so nothing was spent. Check the target and fire again.");
+  }
+  const primary = results[0];
+  const weaponUpdate = {
+    "system.lastFired": key, "system.lastTarget": primary.lastTarget, "system.sustained": primary.sustained
+  };
+  if (!data.energyCost) weaponUpdate["system.ammunition.value"] = primary.rounds;
+  if (data.rocketPod) weaponUpdate["system.rockets"] = 0;
+  if (members.length > 1) {
+    weaponUpdate["system.tripodLinked"] = results.slice(1).map(({profile, rounds, lastTarget, sustained}) =>
+      ({profile, rounds, lastFired: key, lastTarget, sustained}));
+  }
+  const charge = battery ? battery.system.power.value - power : null;
+  await savePerson(actor, {
+    "system.lastFired": key, ...(foot ? {"system.pedestrian.pace": "stationary"} : {}),
+    items: [itemPatch(weapon, weaponUpdate), ...(battery ? [itemPatch(battery, {"system.power.value": charge})] : [])]
+  }, () => actor.system.lastFired === key && tripodMembers(weapon.system).every((member, i) =>
+    member.lastFired === key && member.ammunition.value === results[i].rounds && member.sustained === results[i].sustained &&
+    member.lastTarget === results[i].lastTarget) && (!battery || battery.system.power.value === charge), `the shot from ${weapon.name}`);
+  if (power && !foot) await carrier.update({"system.power.value": carrier.system.power.value - power});
+  const hits = results.flatMap(result => result.hits);
+  if (hits.length) {
+    state.pending.push(...hits);
+    await saveEncounter(state);
+  }
+  const reports = [];
+  for (const [index, result] of results.entries()) {
+    const label = results.length > 1 ? `${index + 1}. ${PRESETS[result.profile].name}${result.aimed ? "" : " (unaimed)"}: ` : "";
+    reports.push(label + result.report + await result.smoke(latest));
+  }
+  return `${actor.name}, ${weapon.name} → ${target.name ?? target.actor.name}: ${reports.join(" ")}`;
+}
+
+function prepareTripodShot({data, aimed, shotCount, actor, state, source, target, foot, carrier, payload, spot: sharedSpot,
+  tokenPose, localState, roadZones, occupants, roll, burstHits, layFlameSmoke}) {
+  const energy = data.energyCost > 0;
+  if (!aimed) payload = {...payload, targetType: "body", side: undefined, modifier: 0, carryMiss: false};
   const projectedSpikes = data.personalProfile === "spikeProjector";
   const maxRange = data.maxRange ?? 1000;
-  const key = `${state.id}:${state.turn}`;
   // Explosive rounds keep their half-die burst on a tripod (Compendium 1990 p. 80).
   const radius = explosiveRound(data) ? EXPLOSIVE_ROUND_RADIUS : data.burst ? burstSpecification(data).radius : 0;
   // The whole shot, read only, from the scene and the encounter as they are when it is called.
@@ -317,7 +375,8 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
       const poses = new Map(), poseOf = token => {if (!poses.has(token)) poses.set(token, tokenPose(token)); return poses.get(token);};
       // Any part of the target's counter will do: its middle first.
-      const {impact, range, distance, ray, crossedCloud, vegetation} = chooseLine(carried ? [carried.point] : counterParts(tokenPose(target)), spot => {
+      const points = carried ? [carried.point] : sharedSpot ? [sharedSpot] : counterParts(tokenPose(target));
+      const {impact, range, distance, ray, crossedCloud, vegetation} = chooseLine(points, spot => {
         // Arc and range go by the spot itself; the line ends a hair inside the counter.
         const impact = carried ? spot : justInside(spot, second), range = carried?.range ?? lineLength(muzzle, spot), distance = climbRange(source, target, range);
         if (firingSide && !carried && !inArc(first, spot, firingSide)) {
@@ -368,7 +427,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       });
       if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
       const cloudMeasures = cloudSteps(crossedCloud);
-      const sustained = !carried && data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === target.uuid ? data.sustained ?? 0 : 0;
+      const sustained = aimed && !carried && data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === target.uuid ? data.sustained ?? 0 : 0;
       const vision = personalVision(actor, {night: state.nightCombat});
       // Classic p. 59: a tracked target takes no darkness penalty; a tripod gunner
       // inside a blinded vehicle fires at -10. Blinding reaches vehicle occupants only.
@@ -378,7 +437,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         firerSpeed: speed,
         targetSpeed,
         effectiveSpeed: relative,
-        skill: tripodGunnery(actor.system),
+        skill: aimed ? tripodGunnery(actor.system) : 0,
         maneuver: local.maneuver ?? 0,
         hazard: hazardInPhase(local),
         sustained,
@@ -483,38 +542,17 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     const summary = attacks.map(a => `2d6 ${a.dice}, total ${a.total} vs ${a.required}: ${a.hit ? "hit" : "miss"}`).join("; ");
     return {hits, missed: attacks.filter(attack => !attack.hit).length, report: `${summary}; modifiers ${JSON.stringify(modifiers)}; ${training && attacks.some(a => a.hit) ? "training round: the hit is marked and does nothing" : `${damageRolls.length ? `${damageRolls.join("; ")}; ` : ""}${totalDamage} damage queued for phase end${burstReports.length ? `; ${burstReports.join("; ")}` : ""}`}.`};
   };
-  const {shot, carry} = planned;
-  const {sustained} = shot;
-  const rolled = await strike(shot, shotCount);
-  const carriedOn = rolled.missed && carry && !carry.none ? await strike(carry, rolled.missed) : null;
-  const latest = encounter();
-  if (!latest.active || latest.id !== state.id || latest.turn !== state.turn || latest.phase !== state.phase || planKey(plan(latest)) !== planKey(planned)) throw new Error("The shot changed while the dice were rolled, so nothing was spent. Check the target and fire again.");
-  const weaponUpdate = {
-    "system.lastFired": key,
-    "system.lastTarget": target.uuid,
-    "system.sustained": nextSustained(sustained, data)
+  const resolve = async () => {
+    const {shot, carry} = planned;
+    const rolled = await strike(shot, shotCount);
+    const carriedOn = rolled.missed && carry && !carry.none ? await strike(carry, rolled.missed) : null;
+    const carriedReport = !rolled.missed || !carry ? "" : carry.none ? ` The miss goes no further: ${carry.none}.` : ` The miss carries on to ${carry.target.name ?? carry.target.actor.name}: ${carriedOn.report}`;
+    return {
+      profile: data.personalProfile, aimed, rounds: energy ? data.ammunition.value : data.rocketPod ? 0 : data.ammunition.value - 1,
+      lastTarget: aimed ? target.uuid : "", sustained: aimed ? nextSustained(shot.sustained, data) : 0,
+      hits: [...rolled.hits, ...(carriedOn?.hits ?? [])], report: rolled.report + carriedReport,
+      smoke: latest => flame ? layFlameSmoke(source, shot.impact, latest, shot.muzzle, shot.ray.rotation) : ""
+    };
   };
-  if (!energy) {
-    if (data.rocketPod) {
-      weaponUpdate["system.rockets"] = 0;
-      weaponUpdate["system.ammunition.value"] = 0;
-    } else {
-      weaponUpdate["system.ammunition.value"] = data.ammunition.value - 1;
-    }
-  }
-  // The weapon, the battery it draws on and the character's action in one update of the character, read back (#35).
-  const charge = battery ? battery.system.power.value - shotPower(data) : null;
-  await savePerson(actor, {
-    "system.lastFired": key, ...(foot ? {"system.pedestrian.pace": "stationary"} : {}),
-    items: [itemPatch(weapon, weaponUpdate), ...(battery ? [itemPatch(battery, {"system.power.value": charge})] : [])]
-  }, () => actor.system.lastFired === key && weapon.system.lastFired === key && (!battery || battery.system.power.value === charge), `the shot from ${weapon.name}`);
-  if (energy && !foot) await carrier.update({"system.power.value": carrier.system.power.value - shotPower(data)});
-  const hits = [...rolled.hits, ...(carriedOn?.hits ?? [])];
-  if (hits.length) {
-    state.pending.push(...hits);
-    await saveEncounter(state);
-  }
-  const smoke = flame ? await layFlameSmoke(source, shot.impact, latest, shot.muzzle, shot.ray.rotation) : "";
-  const carriedReport = !rolled.missed || !carry ? "" : carry.none ? ` The miss goes no further: ${carry.none}.` : ` The miss carries on to ${carry.target.name ?? carry.target.actor.name}: ${carriedOn.report}`;
-  return `${actor.name}, ${weapon.name} → ${target.name ?? target.actor.name}: ${rolled.report}${carriedReport}${smoke}`;
+  return {resolve, current: latest => planKey(plan(latest)) === planKey(planned)};
 }

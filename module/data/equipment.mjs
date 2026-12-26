@@ -303,6 +303,8 @@ PRESETS.variablePod = compendiumWeapon(77,"Variable rocket pod",9,"1d6",2000,200
 for(const key of ["radarMissile","wireMissile","plantShortRocket","variablePod"])PRESETS[key].flags["ballistic-asphalt"].supplementalSources=[{publication:COMPENDIUM,page:34,fields:["burstRadius"]}];
 PRESETS.radarJammer = {name:"Radar jammer",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radarJammer",cost:3000,weight:0,spaces:0,requiresPlant:true,durability:{value:1,max:1}}};
 // Paint-proof windshield (p. 90): a paint cloud does nothing to the vehicle (module/rules/paint-proofing.mjs).
+// Compendium (1990), p. 86. The visible port belongs to a fitting with no firing mechanism.
+PRESETS.fakeWeapon = {name:"Fake weapon",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:86}}},system:{kind:"fakeWeapon",portClass:"smallBore",mount:"front",cost:100,weight:20,spaces:0,durability:{value:1,max:1}}};
 PRESETS.paintWindshield = {name:"Paint-proof windshield",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"paintWindshield",cost:1000,weight:0,spaces:0,durability:{value:1,max:1}}};
 // Light on the vehicle darkens them: from the turn after, its occupants ignore a blinding searchlight, at 1 more for
 // their own fire at night, until five turns after the last light (p. 92; module/rules/searchlights.mjs).
