@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {wingFitErrors,wingPair} from "./air-marine-fittings.mjs";
 import {accessoryPrice} from "./combat-accessories.mjs";
 import {PROTECTED_STORAGE,storageWeight,rotatingGun,SIDE_POSITIONS} from "./vehicle-mounts.mjs";
 import {suppressorPrice} from "./catalog-refits.mjs";
@@ -235,7 +236,7 @@ export function originalConstruction(design,record={},legacy=false) {
     }
     if(isWaterBody(design.body)||record.boatRecorded) {
       const now=builtBoat(design);
-      if(record.boatRecorded&&(now.boatTop!==(record.boatTop??"none")||now.boatDeck!==Boolean(record.boatDeck)||now.jetDrive!==Boolean(record.jetDrive)||now.hydrofoils!==Boolean(record.hydrofoils)||now.metalHydrofoils!==Boolean(record.metalHydrofoils)||now.twinHull!==Boolean(record.twinHull)||now.weightedKeel!==Boolean(record.weightedKeel)))throw new Error(BOAT_LOCKED);
+      if(record.boatRecorded&&(now.boatTop!==(record.boatTop??"none")||now.boatDeck!==Boolean(record.boatDeck)||now.jetDrive!==Boolean(record.jetDrive)||now.hydrofoils!==Boolean(record.hydrofoils)||now.metalHydrofoils!==Boolean(record.metalHydrofoils)||now.twinHull!==Boolean(record.twinHull)||Boolean(now.externalKeel)!==Boolean(record.externalKeel)||now.weightedKeel!==Boolean(record.weightedKeel)))throw new Error(BOAT_LOCKED);
       if(!record.boatRecorded)next={...next,boatRecorded:true,...now};
     }
     if(isHoverBody(design.body)||record.hoverRecorded) {
@@ -246,7 +247,7 @@ export function originalConstruction(design,record={},legacy=false) {
     }
     if(isHelicopterBody(design.body)||Boolean(design.grasshopper)||record.heliRecorded) {
       const now=builtHelicopter(design);
-      const changed=now.stowaway!==Boolean(record.stowaway)||now.cacr!==Boolean(record.cacr)||now.extraMainBlades!==Number(record.extraMainBlades??0)||now.extraTailBlades!==Number(record.extraTailBlades??0)||now.improvedTail!==Boolean(record.improvedTail)||now.maneuverFoils!==Number(record.maneuverFoils??0)||now.pontoons!==Boolean(record.pontoons)||now.retractableLandingGear!==Boolean(record.retractableLandingGear)||now.grasshopper!==Boolean(record.grasshopper);
+      const changed=now.stowaway!==Boolean(record.stowaway)||now.cacr!==Boolean(record.cacr)||now.extraMainBlades!==Number(record.extraMainBlades??0)||now.extraTailBlades!==Number(record.extraTailBlades??0)||now.improvedTail!==Boolean(record.improvedTail)||(now.weaponWingSize??0)!==(record.weaponWingSize??0)||(now.wingArmor??0)!==(record.wingArmor??0)||now.maneuverFoils!==Number(record.maneuverFoils??0)||now.pontoons!==Boolean(record.pontoons)||now.retractableLandingGear!==Boolean(record.retractableLandingGear)||now.grasshopper!==Boolean(record.grasshopper);
       if(record.heliRecorded&&changed)throw new Error(HELICOPTER_LOCKED);
       if(!record.heliRecorded) {
         if(!isHelicopterBody(design.body)&&changed)throw new Error(HELICOPTER_LOCKED);
@@ -349,17 +350,21 @@ export function construction(options) {
   if (options.items?.some(booster)&&(isHelicopterBody(body)||isWaterBody(body)||isHoverBody(body)||isCarTrailer(body)||isSemiTrailer(body)))
     return {...stats,valid:false,errors:[...stats.errors,...errors,"Booster controls require a powered land vehicle."]};
   if(errors.length)return {...stats,valid:false,errors:[...stats.errors,...errors]};
+  const installed=(options.items??[]).map(item=>item.system??item).filter(data=>data.location!=="cargo");
+  if((!isBoatHull(options.body)&&(options.externalKeel||installed.some(data=>["propSilencer","depthCharge","torpedo"].includes(data.kind))))||
+     (!isHelicopterBody(options.body)&&(options.weaponWingSize||options.wingArmor||installed.some(data=>data.wingSide||data.kind==="rotorCamera"))))
+    return {...stats,valid:false,errors:[...stats.errors,"Fit the accessory on its own boat or helicopter body."]};
   if (!coverFamily(vehicleFamily(options.body??"midsize")) && options.items?.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"))
     return {...stats,valid:false,errors:[...stats.errors,"Weapon concealment requires a land vehicle."]};
   return stats;
 }
 
-function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, trailerConversion = "", hitch = "", hitchRelease = "", hitchArmor = 0, towedWeight = 0, towedTireMismatch = false, trailerFrontWheels = 0, kingpin = "standard", fifthWheelGuard = 0, sleeperAreas = 0, wheelRamps = false, assaultRamp = false, emergencyPlate = false, windjammer = false, windjammerArmor = 0, windjammerRetract = false, coupledRig = false, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, improvedTail = false, maneuverFoils = 0, pontoons = false, retractableLandingGear = false, mainRotorArmor = 0, tailRotorArmor = 0, grasshopper = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, windShell = false, windShellArmor = 0, windShellState = {}, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, trailerConversion = "", hitch = "", hitchRelease = "", hitchArmor = 0, towedWeight = 0, towedTireMismatch = false, trailerFrontWheels = 0, kingpin = "standard", fifthWheelGuard = 0, sleeperAreas = 0, wheelRamps = false, assaultRamp = false, emergencyPlate = false, windjammer = false, windjammerArmor = 0, windjammerRetract = false, coupledRig = false, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, externalKeel = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, improvedTail = false, weaponWingSize = 0, wingArmor = 0, maneuverFoils = 0, pontoons = false, retractableLandingGear = false, mainRotorArmor = 0, tailRotorArmor = 0, grasshopper = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, windShell = false, windShellArmor = 0, windShellState = {}, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body");
   if (isHelicopterBody(body)) {
     const heliPlant = plant === undefined ? helicopterDefaultPlant(body) : plant;
     return helicopterConstruction({
-      body, plant: heliPlant, stowaway, cacr, extraMainBlades, extraTailBlades, improvedTail, maneuverFoils,
+      body, plant: heliPlant, stowaway, cacr, extraMainBlades, extraTailBlades, improvedTail, weaponWingSize, wingArmor, maneuverFoils,
       pontoons, retractableLandingGear, mainRotorArmor, tailRotorArmor, armor, armorType, metal, metalFinish,
       crew, gunners, passengers, items, budget
     });
@@ -368,7 +373,7 @@ function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", 
   if (isWaterBody(body)) {
     const waterPlant = plant === undefined ? (grasshopper ? "heliMini" : isWatercraftFrame(body) ? "boatMini" : "boatMedium") : plant;
     return waterConstruction({
-      body, plant: waterPlant, engineMods, boatTop, boatDeck, propellers, jetDrive, hydrofoils, metalHydrofoils, twinHull, weightedKeel, oars,
+      body, plant: waterPlant, engineMods, boatTop, boatDeck, propellers, jetDrive, hydrofoils, metalHydrofoils, twinHull, externalKeel, weightedKeel, oars,
       grasshopper, cacr, extraMainBlades, extraTailBlades, retractableLandingGear,
       armor, armorType, metal, metalFinish, crew, gunners, passengers, items, budget, streamlined, sloped
     });
@@ -1035,7 +1040,7 @@ function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", 
 // Boats and personal watercraft construction integration (Compendium 1990 pp. 65-68; gated behind BOATS_OFFERED).
 function waterConstruction({
   body, plant = "boatMedium", engineMods = [], boatTop = "none", boatDeck = false, propellers = null, jetDrive = false,
-  hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0,
+  hydrofoils = false, metalHydrofoils = false, twinHull = false, externalKeel = false, weightedKeel = false, oars = 0,
   grasshopper = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, retractableLandingGear = false,
   armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0,
   items = [], budget = 0, streamlined = false, sloped = false
@@ -1153,7 +1158,7 @@ function waterConstruction({
       })
     : boatDesign({
         body, plant, engineMods, propellers: propellers || null, jetDrive,
-        top: boatTop, deck: boatDeck, hydrofoils, metalHydrofoils, twinHull, weightedKeel,
+        top: boatTop, deck: boatDeck, hydrofoils, metalHydrofoils, twinHull, externalKeel, weightedKeel,
         oars: totalOars, spoiler, streamlined, sloped, armor, metal, armorType, metalFinish,
         crew, passengers, used: itemSpaces, cargoUsed, otherWeight: itemWeight, otherCost: itemCost,
         grasshopper, equipmentKinds
@@ -1447,7 +1452,7 @@ function hoverConstruction({
 // Helicopter construction integration (Compendium 1990 pp. 72-74; gated behind HELICOPTERS_OFFERED).
 function helicopterConstruction({
   body, plant = "heliSmall", stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0,
-  improvedTail = false, maneuverFoils = 0, pontoons = false, retractableLandingGear = false,
+  improvedTail = false, weaponWingSize = 0, wingArmor = 0, maneuverFoils = 0, pontoons = false, retractableLandingGear = false,
   mainRotorArmor = 0, tailRotorArmor = 0, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain",
   crew = 1, gunners = 0, passengers = 0, items = [], budget = 0
 }) {
@@ -1457,6 +1462,10 @@ function helicopterConstruction({
   if (crew - gunners !== 1) errors.push("Allocate one pilot and count each gunner among the crew.");
 
   let itemCost = 0, itemWeight = 0, itemSpaces = 0, cargoUsed = 0, fittedGearCost = 0;
+  const wingLoads=[];
+  let wings;
+  try {wings=wingPair(body,weaponWingSize,wingArmor);} catch(error){errors.push(error.message);}
+  itemCost+=wings?.cost??0; itemWeight+=wings?.weight??0;
   let backWeaponSpaces = 0, sideBottomCargoSpaces = 0, stretcherSeats = 0, batteries = 0;
   const equipmentKinds = [];
   const mountSpaces = {};
@@ -1495,23 +1504,21 @@ function helicopterConstruction({
       cargoUsed += space + extraMagSpaces;
     } else {
       if (data.kind === "turret") turrets.push(item);
+      const inWing=data.wingSide&&!podded(item)&&data.kind!==POD_KIND;
+      wingLoads.push({data,space:space+extraMagSpaces,weight:((data.weight??0)+podExtra.weight+primaryLoad.weight)*count+extraMagWeight});
       if (item.type === "weapon" && !podded(item)) {
         const mount = data.mount ?? "front";
         const mountErr = helicopterWeaponMountError(body, data.kind, mount);
         if (mountErr) errors.push(mountErr);
         if (isBackHalf(mount)) errors.push("Helicopters have six standard armor facings and no back-half weapon mounts.");
         mountSpaces[mount] = (mountSpaces[mount] ?? 0) + space;
-        if (mount === "rear") {
+        if (!inWing && mount === "rear") {
           backWeaponSpaces += space + extraMagSpaces;
-        } else if (!isTurretMount(mount)) {
-          itemSpaces += space + extraMagSpaces;
-        } else {
-          itemSpaces += extraMagSpaces;
+        } else if (!inWing) {
+          itemSpaces += (isTurretMount(mount)?0:space) + extraMagSpaces;
         }
-      } else if (!(item.type === "weapon" && isTurretMount(data.mount)) && !podded(item)) {
-        itemSpaces += space + extraMagSpaces;
-      } else {
-        itemSpaces += extraMagSpaces;
+      } else if (!inWing) {
+        itemSpaces += (podded(item)?0:space) + extraMagSpaces;
       }
       if (item.type === "weapon") {
         const rotaryErr = heavyRotaryMountRefusal(data, body);
@@ -1536,6 +1543,7 @@ function helicopterConstruction({
   }
   itemCost += new Set(items.filter(item => item.type === "weapon" && (item.system ?? item).link).map(item => (item.system ?? item).link)).size * 50;
 
+  if(wings)errors.push(...wingFitErrors({body,weaponWingSize,wingArmor,maneuverFoils},wingLoads));
   errors.push(...podErrors(items, body));
   errors.push(...componentArmorErrors(items, {plantSpaces}));
   errors.push(...fireInsulationErrors(items, {plantSpaces}));
@@ -1610,8 +1618,9 @@ function helicopterConstruction({
     cargoSpaces: result.cargoSpaces,
     cargoUsed: result.cargoUsed,
     handlingClass,
-    foilHandlingClass: result.foilHandlingClass,
-    foilManeuverReduction: result.foilManeuverReduction,
+    foilHandlingClass: weaponWingSize ? handlingClass+1 : result.foilHandlingClass,
+    foilManeuverReduction: weaponWingSize && maneuverFoils ? 1 : result.foilManeuverReduction,
+    ...(weaponWingSize?{wings}:{}),
     wheelProfiles: retractableLandingGear ? Array.from({length: 3}, () => ({cost: 0, weight: 0, dp: 6})) : [],
     tireMismatch: false,
     tireDP: retractableLandingGear ? 6 : 0,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {keelActive,keelHazard,effectiveSea} from "../rules/air-marine-fittings.mjs";
 // Boats and personal watercraft in play (issue #28 Track C; Compendium 1990 pp. 12, 23-26, 65-68).
 // Persists naval state under `system.turnState.boat` using read-back confirmed writes.
 import {
@@ -47,13 +48,13 @@ export function preserveBoatState(boat) {
 // Sea-state modifiers applied to water-body weapon fire and maneuvers/hazards (Compendium p. 26).
 export function seaStateFireModifier(actor, state) {
   if (!isWaterBody(actor?.system?.design?.body)) return 0;
-  const sea = SEA_STATES[state?.seaState ?? "calm"];
-  return sea?.fireModifier ?? 0;
+  const sea = SEA_STATES[effectiveSea(actor.system,state?.seaState)];
+  return (sea?.fireModifier ?? 0)+Number(keelActive(actor.system));
 }
 
 export function seaStateManeuverModifier(actor, state) {
   if (!isWaterBody(actor?.system?.design?.body)) return 0;
-  const sea = SEA_STATES[state?.seaState ?? "calm"];
+  const sea = SEA_STATES[effectiveSea(actor.system,state?.seaState)];
   return sea?.maneuverModifier ?? 0;
 }
 
@@ -266,6 +267,7 @@ export async function boatAction(actor, action, payload, state, user, deps) {
       bottom,
       hydrofoils: Boolean(actor.system.design.hydrofoils),
       foilsRaised: Boolean(boat.foilsRaised),
+      externalKeel: Boolean(actor.system.design.externalKeel),
       weightedKeel: Boolean(actor.system.design.weightedKeel),
       hardScrapeDie: hardDie,
       propDamageDie: propDie,
@@ -283,8 +285,8 @@ export async function boatAction(actor, action, payload, state, user, deps) {
     );
     if (!saved.saved) throw new Error(`${actor.name}: grounding state was not saved.`);
     if (res.status === "clear") return `${actor.name}: clears ${depth}\" water (draft ${res.draft}\").`;
-    if (res.status === "scraping") return `${actor.name}: scrapes ${bottom} bottom at ${depth}\" (D${res.hazard} hazard${res.takesSideswipe ? "; underbody takes sideswipe collision damage" : ""}${res.propDamaged ? "; propellers hit" : ""}).`;
-    return `${actor.name}: runs aground on ${bottom} bottom (${depth}\" < draft ${res.draft}\")! Speed drops to ${res.speedAfter} mph, D${res.hazard} hazard, underbody sideswipe (${res.damagePerDieModifier > 0 ? "+1" : "-1"}/die)${res.propDamaged ? ", propellers hit" : ""}.`;
+    if (res.status === "scraping") return `${actor.name}: scrapes ${bottom} bottom at ${depth}\" (D${keelHazard(actor.system,res.hazard)} hazard${res.takesSideswipe ? "; underbody takes sideswipe collision damage" : ""}${res.propDamaged ? "; propellers hit" : ""}).`;
+    return `${actor.name}: runs aground on ${bottom} bottom (${depth}\" < draft ${res.draft}\")! Speed drops to ${res.speedAfter} mph, D${keelHazard(actor.system,res.hazard)} hazard, underbody sideswipe (${res.damagePerDieModifier > 0 ? "+1" : "-1"}/die)${res.propDamaged ? ", propellers hit" : ""}.`;
   }
 
   if (action === "boatCrash") {
@@ -293,7 +295,7 @@ export async function boatAction(actor, action, payload, state, user, deps) {
     const difficulty = finite(payload.difficulty ?? 3, "Difficulty", {min: 0, integer: true});
     const skill = finite(payload.skill ?? 0, "Skill", {integer: true});
     const modifier = finite(payload.modifier ?? 0, "Modifier", {integer: true});
-    const seaState = state.seaState ?? "calm";
+    const seaState = effectiveSea(actor.system,state.seaState);
     const result = boatCrashResult({
       dice,
       speed: Math.abs(actor.system.speed ?? 0),

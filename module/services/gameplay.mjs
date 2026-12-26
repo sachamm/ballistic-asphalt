@@ -23,7 +23,10 @@ import {CORNERS,cornerDrop,cornerErrors,cornerStream,isCorner,rearCorner,weaponO
 import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import {RECORD_FACINGS,TRUCK_CAB_SHARE,counterFace,counterLayout,contactPlace,isBedFacing,isEndFacing,isTruckBody,mountLayout,placeLabel,sectionOpposite,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
-import { construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION,weaponSpacesByFacing } from "../rules/construction.mjs";
+import {advanceNaval,fireNaval,navalContact} from "./naval-ordnance.mjs";
+import {craftFitting,craftFitted,tuningLaser} from "./air-marine-fittings.mjs";
+import {keelHazard,keelPerformance} from "../rules/air-marine-fittings.mjs";
+import { BODIES, construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION,weaponSpacesByFacing } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
 import {carriedTires,wheelSpecs,wheelSpec,allTires,tireFact} from "../rules/tire-fit.mjs";
 import {builtTires} from "../rules/tire-change.mjs";
@@ -2214,6 +2217,10 @@ const trailerFollowDeps=state=>({
 });
 
 async function applyControl(actor, difficulty, table, state, travelHeading, {impactSpeed=null,onSpill=null,crashTable=null,fishtailDirection=null,road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false,now=false,also=null,queued=Boolean(progress)}={}) {
+  if(table===2&&difficulty>0&&!lost&&!forceCrash&&!braking) {
+    difficulty=keelHazard(actor.system,difficulty);
+    if(!difficulty)return "External keel absorbs the hazard.";
+  }
   // The road under a vehicle in the air does nothing until it lands (#37): it adds nothing to the difficulty or to
   // the crash roll. `aloft` marks a hit on the move that takes it off the ground, before the fall is saved.
   if(actor.system.turnState?.falling!=null)aloft=true;
@@ -3083,6 +3090,8 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.items.some(item=>item.system.ammoEjector||item.system.stabilized||item.system.sponson||item.system.protectedAmmo||item.system.kind==="sponson"||item.system.retractableBlade))
     requireAllowedSource("Vehicle fittings",{publication:"catalog-from-hell-1992",page:48},worldPublications());
+  if(!actor.system.initialized&&craftFitted(actor))
+    requireAllowedSource("Craft fittings",{publication:"catalog-from-hell-1992",page:isHelicopterBody(actor.system.design.body)?121:126},worldPublications());
   if(!actor.system.initialized&&actor.system.design.cabExtension)requireAllowedSource("Pickup cab extension",{publication:"catalog-from-hell-1992",page:71},worldPublications());
   if(!actor.system.initialized&&actor.system.design.lightFrame)requireAllowedSource("A lightweight frame",LIGHT_FRAME_SOURCE,worldPublications());
   for(const [key,name] of Object.entries({...BOOSTER_NAMES,extraCells:EXTRA_CELLS_NAME}))if(!actor.system.initialized&&actor.system.design[key])requireAllowedSource(name,PLANT_BOOSTER_SOURCE,worldPublications());
@@ -3179,13 +3188,13 @@ async function buildVehicle(actor,state) {
 // Acceleration and top speed after cargo weight changes, during an encounter too.
 async function refreshCargoWeight(actor) {
   if(!actor.system.initialized)return;
-  const {acceleration,topSpeed}=faultedPerformance(actor,designFor(actor));
+  const {acceleration,topSpeed}=faultedPerformance(actor,keelPerformance(actor.system,designFor(actor)));
   await actor.update({"system.acceleration":acceleration,"system.topSpeed":topSpeed});
 }
 async function refreshInstalledPerformance(actor) {
   if(!actor.system.initialized)return;
   const items=operationalItems(actor),driverPenalty=actor.system.turnState?.driverPenalty??0;
-  const stats=designFor(actor),basePerf=faultedPerformance(actor,stats),heliPerf=heliEffectivePerformance(actor.system,stats,basePerf);
+  const stats=keelPerformance(actor.system,designFor(actor)),basePerf=faultedPerformance(actor,stats),heliPerf=heliEffectivePerformance(actor.system,stats,basePerf);
   let handlingClass=actor.system.rocketFrameBent?-6:heliPerf.handlingClass!==null?heliPerf.handlingClass-driverPenalty:stats.handlingClass-driverPenalty-tireCondition(actor.system.tires,tireOptions(actor)).penalty-hoverHandlingPenalty(actor.system)+heliHandlingBonus(actor.system)+terrainHandling(actor.system.design,actor.system.conditions);
   // Compendium 1990 p. 17: a coupled trailer with all tires lost on one side keeps towing HC at -3 until detached.
   const coupled=coupledTrailerActor(actor);
@@ -3517,6 +3526,7 @@ async function advancePhase(user,payload) {
   // Guided missiles in flight move on, and those that arrive are rolled for (Compendium 1990 p. 77).
   const afterSave=[];
   summaries.push(...await missileFlight(state,afterSave));
+  summaries.push(...advanceNaval(state,{turnKey,phaseKey,resolve:uuid=>foundry.utils.fromUuidSync(uuid),tokenPose}));
   summaries.push(...await resolveGrenades(state,{tokenPose,roll,roadZones},{endPhase:true}));
   summaries.push(...await resolveExplosives(state,{tokenPose,roll,roadZones},{endPhase:true}));
   // Tear gas on the encounter's scene: each exposed person's one roll this turn, saved below with its queued hit.
@@ -4117,6 +4127,16 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
   owned(actor,user);
   const state=encounter();
+  if(action==="craftFitting"||action==="fireNaval"||action==="navalContact") {
+    if(!Object.hasOwn(BODIES,actor.system.design.body))throw new Error("This craft family is unavailable.");
+    if(action==="craftFitting")return craftFitting(actor,payload,state,worldPublications());
+    if(!state.active||!state.participants.includes(actor.uuid)||payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
+    if(action==="navalContact"){requireGM(user);return navalContact(actor,payload,state,{saveEncounter,roll});}
+    requireEncounter(actor,state);
+    await assertMovementComplete(state);
+    return fireNaval(actor,payload,state,{crewActor,barredPassenger,turnKey,tokenPose,counter:()=>tokenFor(actor,payload.tokenUuid,user),
+      roll,rollDeviation,saveEncounter,seaStateFireModifier});
+  }
   // A single write to the vehicle's own light; no shared handling refresh.
   if(action==="operateSearchlight")return operateSearchlight(actor,payload,state,user,{crewActor,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,roadZones,localState,roll});
   if(action==="recordTripMass") {
@@ -5559,6 +5579,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(gunner&&barredSidecarRider(actor.system,gunner.id)&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   // The gunner in a gunner's turret fires its weapons only (Compendium 1990 p. 82).
   if(gunner){const refusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,gunner.id,weapon);if(refusal)throw new Error(refusal);}
+  if(data.kind==="depthCharge"||data.kind==="torpedo")throw new Error("Use the naval launch controls.");
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(!missile&&data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   if(!missile&&isSemiTrailer(actor.system.design?.body)&&!isFullTrailer(actor.system.design)&&actor.system.tow?.loose&&actor.system.speed!==0)throw new Error("A moving loose semi-trailer cannot fire weapons.");
@@ -6063,6 +6084,8 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields,report:({placed})=>laid.range?`${actor.name}, ${weapon.name}: ${name} cloud at ${laid.range} inches${placed?" placed":" could not be placed"}.`:`${actor.name}, ${weapon.name}: ${name} line of ${fields.length} ${fields.length===1?"counter":"counters"} from its side${placed?" placed":"; not every counter could be placed"}.`};
   }
   const {attacks,damage,burstReports,training=false,lit,carried=null}=rolled,own=rolled.hits,hits=[...own,...(carried?.hits??[])],{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;
+  if(tuningLaser(weapon)&&(lit||attacks.some(attack=>attack.hit))&&!ground&&target?.uuid)
+    spent["system.naval.beam"]={turn:turnKey(state),target:target.uuid};
   const message=data.commLaser&&lit&&(shot.payload.targetType??"body")==="body"&&!shot.targetingSidecar?
     communicationReport(actor,target.actor,shot.side):"";
   const bagField=groundFieldOf(data),bagHit=attacks.some(attack=>attack.hit);
