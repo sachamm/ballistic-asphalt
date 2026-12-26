@@ -116,6 +116,7 @@ import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
 import {OVERSPEED_SOURCE} from "../rules/plant-overspeed.mjs";
+import {laserWeb,webChoice,webCovered} from "../rules/laser-web.mjs";
 import {worldPublications} from "../services/publications.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
@@ -626,6 +627,11 @@ function recordSheet(Base) {
         setIffCode: function(event,target) {return this._command("setIffCode",{itemId:target.dataset.itemId,code:target.closest("li").querySelector("[data-iff-code]")?.value??""});},
         douseBattery: function(event,target) {return this._command("douseBattery",{itemId:target.dataset.itemId});},
         restoreSoftware: function(event,target) {return this._command("restoreSoftware",{itemId:target.dataset.itemId});},
+        configureLaserWeb: function(event,target) {
+          const row=target.closest("[data-web]");
+          return this._command("configureLaserWeb",{itemId:target.dataset.itemId,side:row.querySelector("[data-web-side]").value,
+            members:[...row.querySelectorAll("[data-web-member]:checked")].map(input=>input.value)});
+        },
         linkComputerGunner: function(event,target) {return this._command("linkComputerGunner",{itemId:target.dataset.itemId,weaponId:target.closest("li").querySelector("[data-gunner-weapon]")?.value??""});},
         orderComputerGunner: function(event,target) {return this._command("orderComputerGunner",{itemId:target.dataset.itemId,person:this._input("firer"),...(target.dataset.stop?{stop:true}:{targetUuid:game.user.targets.first()?.document.uuid??""})});},
         computerGunnerFire: function(event,target) {return this._command("computerGunnerFire",{itemId:target.dataset.itemId});},
@@ -2310,6 +2316,14 @@ function recordSheet(Base) {
         ]:[],
         raceAwards:worldPublications().has(PIT_SOURCE.publication),
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
+        laserWebs:vehicle&&inspector?document.items.contents.filter(laserWeb).map(web=>{
+          const members=web.system.linkMembers??[],mount=web.system.mount;
+          return {id:web.id,location:placeLabel(mount,document.system.design.body),working:web.system.durability.value>0&&webCovered(document.system,mount),
+            edit:!state.active&&mayAddEquipment(document,game.user),
+            faces:armorFacingChoices(document.system.design.body).map(face=>({...face,selected:mount===face.value})),
+            choices:document.items.contents.filter(webChoice).map(item=>({id:item.id,name:item.name,selected:members.includes(item.id)})),
+            names:members.map(id=>document.items.get(id)?.name??"removed item").join(", ")};
+        }):[],
         canPushPlant:vehicle&&inspector&&state.active&&worldPublications().has(OVERSPEED_SOURCE.publication),
         pushingPlant:vehicle&&state.active&&document.system.turnState?.overwork?.encounter===state.id,
         stealth:vehicle&&inspector&&state.active&&stealthFitted(document)?stealthView(document,state):null,
