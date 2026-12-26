@@ -155,6 +155,7 @@ import {boxPanel,takeRows,vehiclesAboard} from "../rules/grenade-box.mjs";
 import {rackPanel} from "../rules/cargo-racks.mjs";
 import {stationPanel} from "../rules/earth-station.mjs";
 import {solarPanelView} from "../rules/solar-panel.mjs";
+import {ammoBoxView} from "../rules/ammo-box.mjs";
 import {flareCoordinate} from "../rules/flares.mjs";
 import {CARRIER_SOURCE,carrierPanel,fittedCarrier} from "../rules/car-top-carrier.mjs";
 import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
@@ -569,6 +570,8 @@ function recordSheet(Base) {
         detonateMines: function() {return this._command("detonateMines",{fieldId:this._input("mineField"),person:this._input("firer")});},
         operateSearchlight: function(event,target) {return this._command("operateSearchlight",{itemId:target.dataset.itemId,mode:target.dataset.mode,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,modifier:this._input("modifier",true)});},
         deployPanels: function(event,target) {return this._command("deployPanels",{person:this._input("firer"),out:target.dataset.out==="true"});},
+        fillAmmoBox: function() {return this._command("service",{operation:"fillAmmoBox",target:this._input("ammoBox"),weapon:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),count:this._input("ammoBoxCount",true)});},
+        reloadFromBox: function() {return this._command("service",{operation:"reloadFromBox",box:this._input("ammoBox"),target:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         solarCharge: function() {return this._command("service",{operation:"solarCharge",hours:this._input("solarHours",true),sky:this._input("solarSky")});},
         deployStation: function(event,target) {return this._command("deployStation",{itemId:target.dataset.itemId,person:this._input("firer"),setUp:target.dataset.setUp==="true"});},
         deployTurret: function(event,target) {return this._command("deployTurret",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
@@ -1970,6 +1973,7 @@ function recordSheet(Base) {
         boxGrenades:document.type==="driver"?takeRows(vehiclesAboard(document,state,[...(game.actors??[])])):[],
         cargoRack:vehicle&&inspector?rackPanel(document.items.contents):null,
         satelliteStation:vehicle&&inspector?stationPanel(document.items.contents,encounter()):null,
+        ammoBoxes:vehicle&&inspector?ammoBoxView(document.items.contents):null,
         solarPanels:vehicle&&inspector?solarChargeView(solarPanelView(document.items.contents,encounter()),document.system.power):null,
         // The carrier's panel: on a vehicle that has one, or on a car in a world that allows its book.
         carTopCarrier:vehicle&&inspector?(panel=>panel.fitted||panel.carried.length||(panel.max&&worldPublications().has(CARRIER_SOURCE.publication))?{...panel,editable:mayAddEquipment(document,game.user)}:null)(carrierPanel(document.items.contents,{body:document.system.design.body,spaces:BODIES[document.system.design.body]?.[3]??0})):null,
