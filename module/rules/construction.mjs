@@ -15,6 +15,7 @@ import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./gren
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {BASE_FACINGS,bodyFacings} from "./armor-locations.mjs";
+import {BUS_NOT_BUILT,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed} from "./oversized.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
@@ -159,13 +160,17 @@ export function weaponSpacesByFacing(items) {
 export const CYCLE_PILLION = 1;
 
 export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
-  choice(body, Object.keys(BODIES), "body"); if(!isPlantKey(plant))choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
-  choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
+  choice(body, Object.keys(BODIES), "body");
+  // A bus (Compendium 1990 pp. 60-61, 64) runs on ten truck tires and a truck plant, on a standard or stronger chassis.
+  const bus = isBusBody(body);
+  if(bus){choice(plant, Object.keys(TRUCK_PLANTS), "truck plant"); choice(tire, Object.keys(TRUCK_TIRES), "truck tire");}
+  else{if(!isPlantKey(plant))choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");}
+  choice(chassis, bus ? ["standard", "heavy", "extraHeavy"] : ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
   if (tripodOperators > gunners) throw new Error("Count each vehicle tripod operator among the vehicle's gunners.");
   const cycle = body.startsWith("cycle"), trike = body.startsWith("trike"), small = cycle || trike;
-  wheels ??= cycle ? 2 : trike ? 3 : 4;
-  finite(wheels, "Wheels", { min: 2, max: 6, integer: true }); nonnegative(budget, "Budget");
+  wheels ??= bus ? OVERSIZED_WHEELS : cycle ? 2 : trike ? 3 : 4;
+  finite(wheels, "Wheels", { min: 2, max: OVERSIZED_WHEELS, integer: true }); nonnegative(budget, "Budget");
   const [baseCost, baseWeight, load, bodySpaces, bodyCargo, armorCost, armorWeight] = BODIES[body];
   // Streamlining and sloped armor take interior space, the cargo area's worked out separately (Compendium 1990 p. 51).
   const spaces = shapedSpaces(bodySpaces, {streamlined, sloped}), cargoSpaces = shapedSpaces(bodyCargo, {streamlined, sloped});
@@ -175,12 +180,14 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const frameCost = baseCost * (lightFrame ? LIGHT_FRAME_COST : 1), frameWeight = baseWeight * (lightFrame ? LIGHT_FRAME_WEIGHT : 1);
   // A combustion engine carries its modifications in its own price, weight, spaces and power (Compendium 1990 pp. 52-53).
   // An electric plant has none: modifications left in a design from an engine it no longer names are not read.
-  const gas=isGasEngine(plant),engine=gas?gasEngine(plant,engineMods):null;
-  const [barePlantCost, ownPlantWeight, ownPlantSpaces, ownPlantDP, barePower] = engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:PLANTS[plant];
+  const gas=!bus&&isGasEngine(plant),engine=gas?gasEngine(plant,engineMods):null;
+  // A truck plant is rated by the heaviest vehicle it moves, not in power factors (p. 61).
+  const plantLoad = bus ? TRUCK_PLANTS[plant][4] : 0;
+  const [barePlantCost, ownPlantWeight, ownPlantSpaces, ownPlantDP, barePower] = bus?[...TRUCK_PLANTS[plant].slice(0,4),0]:engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:PLANTS[plant];
   // Platinum catalysts and superconductors (Compendium 1990 p. 51) add to an electric plant's price and power factors.
   // They do nothing for a combustion engine, which has its own list: a vehicle built with them and later given an engine keeps working.
   // Extra power cells (same page) add to an electric plant's price, weight, spaces, damage points and power units.
-  const boosters = gas ? {} : {platinumCatalysts, superconductors, extraCells};
+  const boosters = gas || bus ? {} : {platinumCatalysts, superconductors, extraCells};
   // High-output cells (2036 Catalog p. 22) are for a cycle's or a trike's electric plant only.
   const highOutput = highOutputPlant(barePlantCost, {highOutputCells: highOutputCells && !gas && small});
   const celled = cellsPlant({weight:ownPlantWeight,spaces:ownPlantSpaces,dp:ownPlantDP},boosters);
@@ -193,15 +200,16 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // A racing body's own suspension sets its handling class and is in its price. The design's suspension stays at
   // heavy (checked below), so nothing else reads an off-road or other suspension the body does not have.
   const racing = isRacingBody(body) ? RACING_BODIES[body] : null;
-  const suspensionCost = racing ? 0 : (small ? [0,1,2,3] : [0,1,1.5,5])[suspensionIndex];
-  let handlingClass = racing ? racing.handling : (small ? [0,1,2,2] : [1,2,3,2])[suspensionIndex] + (body === "subcompact" ? 1 : 0) + (reversed && trike ? 1 : 0);
+  const suspensionCost = racing || bus ? 0 : (small ? [0,1,2,3] : [0,1,1.5,5])[suspensionIndex];
+  // A bus has the one suspension its price includes, at handling class 1 (p. 64).
+  let handlingClass = bus ? OVERSIZED_HANDLING_CLASS : racing ? racing.handling : (small ? [0,1,2,2] : [1,2,3,2])[suspensionIndex] + (body === "subcompact" ? 1 : 0) + (reversed && trike ? 1 : 0);
   const [costFactor, weightFactor] = ARMOR[armorType];
   // Metal's cost factor carries its finish (p. 49: a laser-reflective finish adds 10%, no weight).
   const [metalCost] = metalFactors(metalFinish);
   // A long body's ten places all count (module/rules/armor-locations.mjs).
   const armorPoints = bodyFacings(body).reduce((sum, face) => sum + finite(armor[face] ?? 0, "Armor", { min: 0, integer: true }), 0);
   const metalPoints = bodyFacings(body).reduce((sum, face) => sum + finite(metal[face] ?? 0, "Metal armor", { min: 0, integer: true }), 0);
-  let [tireCost, tireWeight, tireDP] = TIRES[tire];
+  let [tireCost, tireWeight, tireDP] = (bus ? TRUCK_TIRES : TIRES)[tire];
   if (small) tireWeight /= 2;
   if (steelbelt) { tireCost *= 1.5; tireWeight *= 1.5; tireDP = Math.floor(tireDP * 1.25); }
   if (radial) { tireCost *= 2.5; tireWeight *= 1.2; tireDP--; handlingClass++; }
@@ -212,7 +220,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // Snow tires (Catalog from Hell p. 85) add a flat sum to each tire, less on an off-road tire.
   if (snowTire) tireCost += snowTireCost(offroad);
   if(trike&&reversed)handlingClass=Math.min(3,handlingClass);
-  let weight = frameWeight + plantWeight + wheels * tireWeight + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * (crew + passengers);
+  let weight = frameWeight + plantWeight + wheels * tireWeight + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * crew + (bus ? BUS_PASSENGER_WEIGHT : 150) * passengers;
   let cost = frameCost * (1 + chassisCost + suspensionCost) + (reversed && trike ? baseCost * 0.5 : 0) + plantCost + wheels * tireCost + (armorPoints * armorCost * costFactor + metalPoints * armorCost * metalCost) * slopeCost + (streamlined ? baseCost * STREAMLINE_COST : 0) + (wheels === 6 ? 100 : 0);
   // A gunner's turret carries one gunner inside it (Compendium 1990 p. 82): that gunner takes no room in the body.
   const mannedTurret = items.map(item => item.system ?? item).find(data => data.kind === "turret" && data.manned === true && data.location !== "cargo");
@@ -339,7 +347,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   usedSpaces+=tankSpaces(tankGallons);
   // Classic p. 51: a passenger takes one space, in a cargo area while it has room and in the body otherwise. One
   // passenger rides behind a cycle's driver and takes none.
-  const seatedPassengers = Math.max(0, passengers - (cycle ? CYCLE_PILLION : 0));
+  // A bus passenger, with luggage and aisle, takes two spaces (Compendium 1990 p. 64).
+  const seatedPassengers = Math.max(0, passengers - (cycle ? CYCLE_PILLION : 0)) * (bus ? BUS_PASSENGER_SPACES : 1);
   const cargoPassengers = Math.min(seatedPassengers, Math.max(0, Math.floor(cargoSpaces - cargoUsed + 1e-9)));
   cargoUsed += cargoPassengers;
   usedSpaces += seatedPassengers - cargoPassengers;
@@ -352,6 +361,17 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   const errors = [...guardErrors,...tankErrors,...(engine?.errors??[])];
   if(gas&&!tanks)errors.push("A combustion engine needs an installed fuel tank.");
+  if(bus) {
+    // What a bus cannot have (pp. 60-61), and what is not built for one yet.
+    if(radial||offroad||slick||snowTire)errors.push("Truck tires are not made as radial, off-road, racing or snow tires.");
+    if(tire===PLASTIC_CORE&&tireFireproof)errors.push("A plastic-core truck tire cannot be fireproofed.");
+    if(suspension!=="heavy")errors.push("A bus comes with its own suspension. Leave the suspension choice at heavy; it adds no cost.");
+    if(platinumCatalysts||superconductors||extraCells||highOutputCells)errors.push("Truck plants take no plant options.");
+    if(streamlined||sloped||lightFrame)errors.push(`Streamlining, sloped armor and a lightweight frame: ${BUS_NOT_BUILT}`);
+    if(sidecar||reversed)errors.push("A bus has no sidecar and no reversed layout.");
+    const refused=new Map([["wheelguard","Wheelguards"],[HUB_KIND,"Armored hubs"],["guardActuator","Wheelguard actuators"],["turret","Turrets"],[TRANSMISSION_KIND,"A heavy-duty transmission"],[OVERDRIVE_KIND,"Overdrive"],[POD_KIND,"Weapon pods"],[CARRIER_KIND,"A car-top carrier"]]);
+    for(const kind of new Set(items.map(item=>(item.system??item).kind).filter(kind=>refused.has(kind))))errors.push(`${refused.get(kind)}: ${BUS_NOT_BUILT}`);
+  }
   if(mainItems.some(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location==="cargo"))errors.push("Install a beam battery in the vehicle, not in cargo.");
   // A boost bottle feeds a combustion engine (Compendium 1990 p. 53).
   if(items.some(item=>(item.system??item).kind==="boostBottle")) {
@@ -419,7 +439,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(chainSets.some(data=>data.location==="cargo"||data.onSidecar))errors.push("Tire chains are fitted on the vehicle's own tires; they cannot be packed as cargo or put on a sidecar.");
   if(chainSets.reduce((count,data)=>count+(data.quantity??1),0)>1)errors.push("Install only one set of tire chains.");
   if(items.filter(item=>(item.system??item).kind==="rollCage"&&(item.system??item).location!=="cargo").reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("Install only one integral roll frame.");
-  if (cycle ? wheels !== 2 : trike ? wheels !== 3 : ![4,6].includes(wheels)) errors.push("Wheel count does not match the body family.");
+  if (bus ? wheels !== OVERSIZED_WHEELS : cycle ? wheels !== 2 : trike ? wheels !== 3 : ![4,6].includes(wheels)) errors.push("Wheel count does not match the body family.");
   if (wheels === 6 && (["subcompact","compact"].includes(body) || racing)) errors.push("This body cannot use six wheels.");
   if (racing) {
     if (suspension !== "heavy") errors.push("A racing body comes with its own suspension. Leave the suspension choice at heavy; it adds no cost.");
@@ -467,7 +487,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(shopCases.reduce((total,data)=>total+(data.quantity??1),0)>4)errors.push("A portable shop has only four cases.");
   // Installed or in cargo space, a bunk needs the larger body (Compendium 1990 p. 90).
   if(!BUNK_BODIES.includes(body)&&items.some(item=>(item.system??item).kind==="bunk"))errors.push("Passenger bunks fit only a van or a larger vehicle.");
-  if (!gas && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
+  if (!gas && !bus && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
   if (slick && (radial || offroad)) errors.push(SLICK_ALONE);
   if (slick && snowTire) errors.push(SNOW_NOT_SLICK);
@@ -501,7 +521,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const totalWeight = weight + (sidecarAttached ? (sidecarResult?.weight ?? 0) : 0);
   // A combustion engine's top speed uses its own formula (p. 55). A supercharger's acceleration always applies;
   // a plain turbocharger's waits for turbo lag in play and is not part of the design's figure.
-  const stats = gas ? gasPerformance(power, totalWeight) : performance(power, totalWeight);
+  // A bus's top speed comes from its plant's rated load, and it gains 2.5 mph a turn from a stand (p. 61). A plant
+  // asked to move more than its rated load moves nothing.
+  const stats = bus ? {acceleration: totalWeight > plantLoad ? 0 : oversizedAcceleration(0), topSpeed: oversizedTopSpeed(plantLoad, totalWeight)} : gas ? gasPerformance(power, totalWeight) : performance(power, totalWeight);
   // A heavy-duty transmission (p. 89) lets the plant move twice the load, at a truck's fixed acceleration. The top
   // speed is still worked out from the plant's own power factors.
   if (geared) stats.acceleration = transmissionAcceleration(power, totalWeight);
@@ -521,5 +543,5 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // Tire chains take 10 mph off the top speed (Catalog from Hell p. 89).
   if (tireChainsFitted(items)) stats.topSpeed = chainedTopSpeed(stats.topSpeed);
   const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);
-  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
+  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, ...(bus?{plantLoad}:{}), powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
 }

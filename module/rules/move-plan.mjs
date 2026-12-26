@@ -10,6 +10,7 @@ import {zoneContact} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
 import {projectTokenPosition} from "./token-position.mjs";
 import {airborneMove,readAirborne} from "./airborne.mjs";
+import {readFalling,requireFallMovement} from "./falls.mjs";
 import {blindedManeuverDifficulty} from "./searchlights.mjs";
 import {sceneTerrainRegions,waterUnder,waterManeuverRefusal,WATER_MANEUVER_CAP} from "./terrain-scene.mjs";
 import {rubbleEntered,vehicleRubbleRefusal} from "./rubble-vehicles.mjs";
@@ -27,6 +28,8 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // Classic pp. 15-16: a vehicle in flight only continues straight, and only
   // as far as the jump distance before the GM resolves its landing.
   const airborne=readAirborne(local.airborne),flight=airborne?airborneMove(airborne,payload):null;
+  // A falling vehicle goes straight on too, until its impact is due (p. 16).
+  const falling=readFalling(local.falling);if(falling)requireFallMovement(falling,{kind:payload.kind,stamp});
   if(wheelDisabled&&payload.kind!=="straight")throw new Error("Missing wheels prevent steering.");
   if(local.crash&&(!(local.crash.notBefore>stamp)||payload.kind!=="straight"))throw new Error("Resolve the pending crash before choosing a maneuver; any remaining movement this phase must be straight.");
   if(!driverAvailable&&payload.kind!=="straight")throw new Error("A driverless vehicle continues straight.");

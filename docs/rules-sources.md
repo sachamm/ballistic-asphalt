@@ -1797,7 +1797,54 @@ Implementation policies (not settled source contracts):
   Its excess goes to the underbody hit. Fall damage to tires is not intercepted
   by wheelguards and causes no damage hazard; tire-loss consequences follow the
   ordinary tire rules when the hits resolve.
-- Movement during the fall is left to the GM. The record only times the impact.
+- Movement and weapon fire during the fall: see Moving and firing while
+  falling, below.
+
+### Moving and firing while falling, December 25, 2026
+
+Issue #37, after a live check found a falling vehicle could still brake, turn
+and fire without a penalty. Rechecked on the page image of Classic 2014, p. 16,
+the Falling text:
+- A vehicle cannot accelerate, decelerate, maneuver or jump while in flight,
+  and its weapons fire at −2.
+- It keeps going forward meanwhile. The printed example has a car at 20 mph
+  drive off a 1" cliff and hit the ground after 2" of forward movement, at the
+  start of its move in the landing phase. A vehicle that goes over by its side
+  or end continues at its original speed.
+
+So from the moment a fall is recorded, by the GM or over an edge Wall, until
+the GM resolves its impact:
+- Speed changes and every move but a straight one are refused, and so are a
+  special maneuver's later stages, spinout recovery and evening out. Once the
+  impact phase arrives, straight moves and crash travel are refused too until
+  the impact is resolved.
+- Nothing else slows or speeds it up: coasting, lost wheels, engine faults, a
+  steep road, water, scheduled deceleration and a skid's slowdown wait or are
+  skipped, as in a jump flight.
+- All weapon fire that takes the −2 in a jump flight takes it in a fall, and
+  gravel or oil below no longer counts.
+- The vehicle goes over no edge again during the fall. The record keeps the
+  ids of the edge Walls it went over (`edges`). Crossing any other edge is
+  reported to the GM and records no new drop.
+
+Implementation policies (not settled source contracts):
+- Sacha's 2026-12-23 decisions for a vehicle in flight (issue #205) are read as
+  covering a fall: personal weapons and thrown grenades used aboard take the
+  −2, and dropped weapons have no effect.
+- A special maneuver under way when the vehicle drops is kept and waits for the
+  landing. The GM waives the movement it cannot make.
+
+Open, for Sacha:
+- Road fields, terrain and other counters under a falling vehicle still affect
+  it as if it were on the ground. A jump flight touches no ground.
+- A vehicle that lands with its rear still behind the edge can go over that
+  edge again when it next moves. The page does not say where such a vehicle's
+  counter stands after it lands.
+
+Code: `offGround` in `module/rules/airborne.mjs`, `requireFallMovement` and
+`requireStillFalling` in `module/rules/falls.mjs`. Tests:
+`tests/falling-controls.test.mjs`, which presses the sheet's own buttons as the
+vehicle's owner.
 
 ### Ramp markers, December 22, 2026
 
@@ -2999,9 +3046,9 @@ with no damage dice (zero relative speed) rolls no spike die. The roll is made
 before any write, and a blocked exterior-excess decision records it with the
 impact dice so the collision is never repeated. Depleting all plastic and metal
 armor on a facing destroys the spikes there; cargo spares neither operate nor
-follow that dependency. Not implemented: the doubled damage to pedestrians,
-because vehicle-pedestrian impacts are not modelled here and the page does not
-fix how the doubling interacts with the damage modifier.
+follow that dependency. Against a pedestrian the spike die alone is doubled, after
+the vehicle's damage modifier (Sacha, 2026-12-25); see "Vehicles hitting
+pedestrians".
 
 Campaign spikes and decoy faces (issue #23): Sacha decided on 2026-12-23 that
 a bumper spike set or a decoy ram face bought between encounters is priced the
@@ -3035,9 +3082,8 @@ blades as it destroys cycle blades. Imitation blades ($20, no weight or space,
 pp. 53 and 57) are one record for both families with no effect, and survive a
 roll because neither page destroys them. Campaign retrofits quote the
 plastic-armor price and install at Easy (Issue #23 accessory installation).
-Not implemented: the +2 damage to a
-pedestrian struck by the bladed vehicle, because vehicle-pedestrian impacts are
-not modelled. Both blade checks need movement in the current phase: a path
+The +2 damage to a
+pedestrian the bladed vehicle hits is in "Vehicles hitting pedestrians". Both blade checks need movement in the current phase: a path
 recorded earlier in the turn, or movement the GM waived, does not count
 (`movedThisPhase`, Issue #36).
 
@@ -3088,9 +3134,8 @@ the flagged request is the ordinary hazard. Only forward travel uses the
 blade; a reversing vehicle takes the hazard. The flag is for frontal travel
 through a small tree; the GM adjudicates side contacts and larger trees
 (fixed barriers) as before. The blade's lack of effect on rocks and vehicles
-needs no code: it has no collision or debris effect. Not implemented: the two
-extra damage to a pedestrian struck by the front of the vehicle, because
-vehicle-pedestrian impacts are not modelled. Campaign retrofits quote the
+needs no code: it has no collision or debris effect. The two extra damage to a
+pedestrian struck by the front are in "Vehicles hitting pedestrians". Campaign retrofits quote the
 listed price and install at Easy (Issue #23 accessory installation).
 
 Restrained impact seats use rendered Classic p. 59: $500, 25 lb and no space;
@@ -9111,6 +9156,102 @@ body.
 - Target sizes for long vehicles are #293's.
 - Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
+## Design rules for ten-wheel trucks and buses, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 60–62 and 64. Every number was read from the page images.
+
+`module/rules/oversized.mjs` holds the tables and the sums, as pure functions: the five truck tires, the five
+electric truck plants, the four truck engines, the two cabs, the five 15-foot load beds and the three buses. It works
+out a design's price, weight, spaces, top speed and problems. Our own names are used: the cabs are `cabOverEngine`
+and `cabLongHood`, and the beds are `open`, `box`, `chilled`, `tank` and `tipper`.
+
+- Ten truck tires of one type. Steel belts and fireproofing at the usual prices, not on the plastic-core tire. No
+  radial or off-road truck tire (p. 60).
+- The body price includes the one suspension. Handling class 1 (pp. 60, 62, 64).
+- A heavy chassis adds half the body price and a tenth to the load; an extra-heavy one adds the whole price and a
+  fifth (pp. 60, 62).
+- A plant is rated by the heaviest vehicle it moves. Top speed is 200 × that load ÷ (that load + weight).
+  Acceleration is 2.5 mph a turn below 25 mph and 5 mph a turn from there (p. 61).
+- A bed has no load limit of its own: the cab's chassis carries everything. Its armor costs $30 and 14 lb a point
+  whatever the bed. An open bed is armored underneath only, a tipping bed has no top, and a tank bed needs 20 points
+  in each place (p. 61).
+- An open bed may shed its load on a maneuver or hazard of difficulty 3 or more: one chance in six for every 5
+  full spaces over 20, so 21 to 24 spaces are still safe (p. 61).
+- A bus passenger takes two spaces and 200 lb (p. 64).
+
+**Nothing in play uses these yet.** None of these bodies is in the body table, so the designer does not offer them
+and no record can name one. They become available when movement, combat, damage and crew work for them. Tests:
+`tests/oversized-design.test.mjs`.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+105. *Top speed is rounded down to a 2.5 mph step*, as every top speed in the system is. The page gives the bare
+     formula.
+106. *A vehicle heavier than its plant's rated load is refused.* The page calls the figure the most the plant can
+     pull, and gives no speed penalty for going over.
+107. *The 5 mph acceleration starts at 25 mph exactly.* The page says 2.5 "until they reach 25".
+108. *Crew take two spaces and 150 lb each in a bus and in a ten-wheeler's cab*, as the page says for a tractor's
+     cab and as cars do. The page gives no figure for these two.
+109. *The stronger chassis raises the cab's load, and the bed's weight and cargo count against it.*
+110. *Fireproof and reflective armor on a bed use the usual factors on the bed's own price.* The page says bed
+     armor "can be modified normally".
+111. *Weight is taken to the next whole pound before it is compared with a limit.* Reflective armor weighs a tenth
+     more, which gives fractions of a pound.
+
+**Not built.**
+- Putting these bodies in the record and the designer, with their tires, plants and beds as parts.
+- Truck combustion engines, their modifications and the truck turbocharger: a design with one is refused.
+- Metal armor on a ten-wheel truck. A bus takes it through the designer's sums (next section).
+- The armored box on an open bed, doors in the back of a cab, the tipping mechanism's turns, and shedding a load in
+  play.
+- Weapon places and turret limits on cabs, beds and buses (pp. 61–62, 64).
+- Movement, crash tables 2 and 3, hazards for oversized vehicles, and running over small vehicles (pp. 9, 18–19).
+- Target sizes are #293's, and collisions with long counters are #22's.
+
+## Buses in the designer's sums, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 29, 60–61 and 64. Every number was read from the page images.
+
+The designer's own sums (`construction` in `module/rules/construction.mjs`) now work for the three bus bodies:
+ten truck tires, a truck plant, a standard, heavy or extra-heavy chassis, the one suspension at handling class 1,
+passengers at two spaces and 200 lb, armor in six places on a minibus and ten on a longer bus, the top speed from
+the plant's rated load, and 2.5 mph a turn from a stand. Metal armor is priced and weighed as on any body.
+
+- Ten tires: two in front, and two pairs of two on each side at the back (p. 64). The eight back tires stand at
+  the two back corners, as a six-wheeler's second pair does.
+- A 30-foot bus has a counter 30 feet long and a 40-foot bus one 40 feet long.
+- A minibus is +1 to hit from the side and a longer bus +2 (p. 29). These sit on #293's rule, in
+  `BUS_TARGET_SIZES` beside its table.
+- The wheel count a record may hold goes up from 6 to 10. Saved worlds are unchanged.
+
+**No bus is offered yet.** The body table does not list them, so the designer cannot name one and no record can
+hold one. The tests put them in the table for the test process only. Tests: `tests/bus-construction.test.mjs`.
+
+**Refused on a bus, by name, because their bus rules are not written:** turrets, wheelguards, armored hubs,
+wheelguard actuators, weapon pods, a car-top carrier, overdrive, a heavy-duty transmission, streamlining, sloped
+armor and a lightweight frame. Refused because the page rules them out: radial, off-road, racing and snow tires,
+fireproofing or steel belts on a plastic-core tire, plant options, a sidecar, a light chassis, a car plant.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+112. *Truck tires are the five types cars have*, so they use the same names in a record. The page says "the
+     standard five types".
+113. *The minibus keeps a car's 15-foot counter.* The page gives no length for it. It has six armor places, so it
+     is not one of the "very long" bodies.
+114. *A truck plant holds 50 power units a space*, as a car plant does. The page gives no figure.
+115. *A bus adds nothing to the roll from the front or rear.* The page lists buses from the side only, and they are
+     not cars.
+116. *In the designer a bus's exact weight is compared with its limits*, as for every other body, and the weight
+     shown is rounded. Reading 111 stays for the ten-wheel truck sums, which the designer does not use yet.
+
+**Not built, before a bus can be offered.**
+- Movement: the 5 mph acceleration from 25 mph, crash tables 2 and 3, hazards for oversized vehicles, and running
+  over small vehicles (pp. 9, 18–19).
+- Weapons on the front and back halves, two turrets with one higher, no dropped weapons on the front half, and
+  the turret sizes a bus takes (pp. 64, 82).
+- Wheelguards, up to three a side, and hubs (p. 64).
+- A check of every other accessory against a bus.
+- Tire damage with eight tires at two corners, and the record sheet and designer controls.
+- Collisions with a long counter (#22).
+
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
 Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.
@@ -9170,12 +9311,12 @@ the two books agree on these six rounds. `HELL_ROUNDS` in `module/data/equipment
 round's list and labels the entries with this book.
 
 **Not entered, because this book's rule differs from the one built.**
-- Incendiary rounds for the two guns: here the round also does 1 point less to metal armor, where the
-  Compendium's loses the point only against fireproof armor.
-- Squash-head shells for the launcher: here the metal points the shell removes go on as damage to what lies
-  behind the metal.
+- Incendiary rounds for the two guns, and squash-head shells for the launcher, were left out at first. They are
+  entered now with the Compendium's rule; see "Catalog from Hell: incendiary rounds and squash-head shells" below.
 - Incendiary warhead for the nine-die rocket: its fire numbers were not read.
-- Explosive rounds stay with Sacha, as for the Compendium's guns.
+- Explosive rounds for the two guns (p. 28). Sacha's ruling of 2026-12-25 settled them for the Compendium's guns
+  and left metal armor loss unchanged; this catalogue says the round costs metal armor a point on a 5 or 6.
+  Whether these guns get the Compendium's version too is a question for Sacha.
 
 Tests: `tests/catalogue-rounds.test.mjs`.
 
@@ -11106,6 +11247,52 @@ edge and runs 1 inch toward the target.
 
 Tests: `tests/flame-smoke.test.mjs`.
 
+## Vehicles hitting pedestrians (Classic 2014 pp. 15, 18-21, 45, 53 and 57; issue #15)
+
+Page 45 sends a vehicle that hits a pedestrian to the collision rules, with a damage modifier of 1/5 for the person.
+Page 15 makes hitting one a D3 hazard. The page gives no dodge roll.
+
+**What happens.** When a move, a bootlegger or sideways stop, or crash movement takes a vehicle's counter over the
+square of a participating person on foot, on the same level:
+- The ram dice are rolled for the collision speed. The person takes the roll times the vehicle's modifier; the
+  vehicle's struck face takes the roll times 1/5. Each is rounded down.
+- Body armor doesn't help, and impact armor halves the damage, as in any collision (p. 46).
+- The vehicle then makes a D3 hazard check where it hit. If it loses control, anyone further along is reported and
+  left to the GM.
+- The accessories add: blades 2, on any face (pp. 53, 57); a brushcutter 2, at the front (p. 57); bumper spikes at
+  the face that hit, one die that is doubled for the person after the vehicle's modifier.
+- Someone the vehicle hit can't also be given a passing blade strike while that contact is recorded.
+- Staying in contact is not a new collision (p. 20). A phase end that finds the counters apart clears it.
+
+**Sacha's ruling, December 25, 2026:** the spikes' double damage covers only the spike die, doubled after the
+vehicle's damage modifier.
+
+**Our readings, for Sacha to confirm or change.**
+1. *Type.* A person has no front or side. A vehicle face within 45 degrees of the direction of travel rams them: a
+   T-bone, at the vehicle's own speed. Any other face brushes them: a sideswipe, at a quarter of it. The person's own
+   pace is not counted.
+2. *Speed.* The vehicle's speed doesn't change, because the Temporary Speed Table has no 1/5 entry. So there is no
+   concussion roll, and the D3 hazard stands in for the one a speed change would give.
+3. *Ramplate.* It doubles what the person takes and halves the vehicle's damage, as against a vehicle or an object.
+4. *Flat points.* The 2 for blades and the 2 for a brushcutter are added last. No modifier or ramplate changes them,
+   and they apply even when the ram itself does nothing.
+5. *Rolling vehicles* hurt people they roll over, with no hazard check: they are already out of control.
+6. *Bootlegger.* Page 18 rates a car in one at 15 mph with its leading side as its front, so it hits at 15 mph.
+7. *A sideways stop* hits at the speed it has left where it struck. A skid hits at the speed it began with.
+
+A vehicle in flight or falling passes over people.
+
+**Left to the GM, with a message.** A person in cover; a person already under the counter when the move begins; a
+person a vehicle lands on after a jump or vault; anyone past the point where control was lost. The GM's vehicle
+collision control now takes a person on foot as its target and resolves the same hit. The GM also moves the person's
+counter clear, since the page doesn't say where they end up. A dead person is not hit.
+
+**How it is saved.** All dice are rolled first. One save then records the contact and queues both hits, which apply at
+once as recorded steps. An interrupted hit finishes at phase end and never applies twice. Saved worlds are unchanged.
+
+Pure rules: `module/rules/pedestrian-collision.mjs`. Service: `module/services/pedestrian-collision.mjs`. Tests:
+`tests/pedestrian-collision.test.mjs`.
+
 ## Rulings by Sacha, 2026-12-25 (issue #27)
 
 Sacha answered the questions passed on from this issue's first four parts with "all recommended". These readings
@@ -11167,6 +11354,31 @@ twice the plain shot's price and weight ($50 and 5 lb; $70 and 10 lb). Each numb
 
 Saved worlds are unchanged: `halfBurst` is a new field, empty on every existing item. Tests:
 `tests/explosive-rounds.test.mjs`.
+
+## Catalog from Hell: incendiary rounds and squash-head shells (1992, pp. 29 and 30; issue #27)
+
+The catalogue sells both for its own weapons at the Compendium's factors (half again the price, the same weight),
+but words each rule differently. Sacha ruled on 2026-12-25 that the Compendium's version governs. Each number was
+read from the page images.
+
+| Weapon | Round | Damage | A shot | Page |
+|---|---|---|---|---|
+| Light kinetic gun | Incendiary | 1 die - 1 | $30, 2.5 lb | 30 |
+| Heavy kinetic gun | Incendiary | 2 dice - 2 | $75, 5 lb | 30 |
+| Seven-die recoilless launcher | Squash-head | 7 dice, keeps its burst | $225, 15 lb | 29 |
+
+- Incendiary: fire modifier 2 for one turn, and 1 point less against fireproof armor. The catalogue's extra point
+  less against metal armor is not applied.
+- Squash-head: metal armor loses a point on each die of 4 or more. The catalogue's rule that the removed metal
+  points go on as damage to what lies behind is not applied.
+- The entries carry this catalogue's pages and need only this catalogue allowed, like its other rounds
+  (`HELL_ROUNDS` in `module/data/equipment.mjs`).
+
+**Not entered.** The incendiary warhead for the nine-die rocket (fire numbers not read); the catalogue's other
+weapons for these rounds that are not in our catalogue. The catalogue also says the two rounds can be mixed with
+plain ones; that waits for mixed loads.
+
+Saved worlds are unchanged: three new catalogue entries, nothing altered. Tests: `tests/catalogue-rounds.test.mjs`.
 
 ## Flame clouds and people on foot (Compendium, second edition, 1990, p. 79; issue #27)
 

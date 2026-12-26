@@ -8,7 +8,7 @@ export function movementPreviewText(feedback) {
   if(feedback.status==="rejected")return `Movement unavailable: ${feedback.message}`;
   if(["invalidated","cleared"].includes(feedback.status))return feedback.message;
   if(feedback.status!=="ready")return MOVEMENT_PREVIEW_EMPTY;
-  const {pose,difficulty,spent,allowance}=feedback;
+  const {pose,difficulty,spent,allowance,pedestrians=[]}=feedback;
   if(![pose?.x,pose?.y,pose?.rotation,difficulty,spent,allowance].every(Number.isFinite))return "Movement preview is unavailable. Preview again.";
-  return `Preview available. Center X ${number(pose.x)}, Y ${number(pose.y)} inches; facing ${number(pose.rotation)} degrees. Difficulty D${number(difficulty)}. Phase movement used if committed: ${number(spent)} of ${number(allowance)} inches. No movement committed.`;
+  return `Preview available. Center X ${number(pose.x)}, Y ${number(pose.y)} inches; facing ${number(pose.rotation)} degrees. Difficulty D${number(difficulty)}. Phase movement used if committed: ${number(spent)} of ${number(allowance)} inches.${pedestrians.length?` This path hits ${pedestrians.join(", ")}, on foot.`:""} No movement committed.`;
 }

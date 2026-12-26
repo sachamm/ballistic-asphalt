@@ -25,9 +25,9 @@ Details and rule readings are in [rules-sources.md](rules-sources.md).
 
 | Entry | State | What is left |
 | --- | --- | --- |
-| Body blades, cycle blades (p. 53), fake blades | Passing strike and loss in a roll done | +2 to a pedestrian hit by the vehicle: needs vehicle-pedestrian collisions, #15/#22 |
-| Brushcutter | Small trees done | +2 to a pedestrian hit by the front: needs the same collisions |
-| Bumper spikes | Vehicle collisions done | Double damage to pedestrians (question 3) |
+| Body blades, cycle blades (p. 53), fake blades | Done, including +2 to a pedestrian hit by the vehicle (#15) | |
+| Brushcutter | Done, including +2 to a pedestrian hit by the front (#15) | |
+| Bumper spikes | Done, including the doubled die against pedestrians (question 3, #15) | |
 | Ramplate and fake ramplate | Done | |
 | Extra magazines and magazine switch | Done | |
 | Cyberlink, targeting computers, links, smart links | #11 | |
@@ -70,8 +70,8 @@ Sacha answered questions 1–3 on December 25, 2026: "all recommended". Question
 3. **Bumper spikes against a pedestrian (p. 57).** This needs collisions between
    vehicles and pedestrians first (p. 45), which #15 and #22 do not have yet. Is
    "double damage" (a) the spike die alone, doubled after the vehicle's damage
-   modifier, or (b) all the collision damage, doubled? **Ruled: (a).** Not built:
-   it waits for those collisions.
+   modifier, or (b) all the collision damage, doubled? **Ruled: (a).** Built with
+   those collisions (#15).
 4. **Steep shots (pp. 37, 58).** Confirm: a target exactly as far away as it is
    high is out of reach; height counts from the firer, not the street; a tripod
    weapon keeps the limit; a searchlight does not have it.

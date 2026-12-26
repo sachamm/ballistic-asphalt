@@ -98,7 +98,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         engineMods: new ArrayField(new StringField()),
         armorType: new StringField({initial: "plastic"}),
         metalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]}),
-        wheels: number({integer: true,min: 2,max: 6,initial: 4}),
+        wheels: number({integer: true,min: 2,max: 10,initial: 4}),
         budget: number({min: 0}),
         steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), snowTire: flag(), reversed: flag(), streamlined: flag(), sloped: flag(), lightFrame: flag(), platinumCatalysts: flag(), superconductors: flag(), extraCells: flag(), highOutputCells: flag(),
         sidecar: new StringField({initial: "", blank: true}),

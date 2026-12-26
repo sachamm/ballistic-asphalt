@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A falling vehicle can no longer change speed or maneuver, and its weapons
+  fire at -2 (Classic p. 16), as already in a jump flight. It moves straight on
+  at its speed until it lands, and goes over no edge again on the way down.
+- The "Campaign record review" entry in the system settings is gone. It was a
+  read-only view of an unfinished campaign design that is no longer planned.
+  Campaign play is unchanged, and records a world already holds are left as
+  they are.
 - Fix evening out, which Foundry worlds always refused as unavailable. If the
   GM's page reloads after the maneuver, it is refused for that phase.
 - Fix three faults found in a live world: a player's sheet of a built vehicle
@@ -11,10 +18,19 @@
 - New world setting, off by default: concussion from rams (Classic
   pp. 21-22, optional rule). Everyone in a vehicle that collides rolls two
   dice against its speed change, and a low roll stuns them.
+- Catalog from Hell weapons can be bought with incendiary rounds (both
+  kinetic guns) and squash-head shells (the seven-die recoilless launcher),
+  for worlds that allow that catalogue. The Compendium's version of each
+  rule applies, as Sacha ruled on 2026-12-25.
 - Explosive rounds for the two machine guns (Compendium, 1990, p. 80), for
   worlds that allow it: twice the price and weight of a shot, the same
   damage, and a burst of half a die, rounded up, on people within half
   an inch of the point struck.
+- A vehicle that moves, skids, rolls or slides over a person on foot now hits
+  them (Classic p. 45): ram damage to both and a D3 hazard for the vehicle.
+  Blades and a front brushcutter each add 2 damage, and bumper spikes add a
+  doubled die (pp. 53 and 57). The movement preview names anyone on the path,
+  and the GM's vehicle collision control also takes a person as its target.
 - Fixed-object collisions no longer ask for the obstacle's damage modifier.
   An obstacle has DM 1 unless the GM sets another on its Region's terrain
   form; Regions already tagged count as DM 1. A working front ramplate now

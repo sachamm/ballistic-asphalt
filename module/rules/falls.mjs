@@ -66,11 +66,13 @@ export function readDrop(value) {
 // `heightInches`. Timing is the fall table's (impact assessed at the start of
 // the first movement phase at or after landing). `drop` is the side or end
 // drop over a scene edge that starts it (module/rules/edge-drops.mjs).
-export function fallStartRecord({heightInches,speed,at,id,drop}) {
+// `edges` are the ids of the edge Walls it went over, if any.
+export function fallStartRecord({heightInches,speed,at,id,drop,edges}) {
   const row=fallRow(heightInches);
   const plan=fallPlan({heightInches,speed:Math.abs(finite(speed,"Speed",{min:-300,max:300})),departure:at});
   if(typeof id!=="string"||!id)throw new TypeError("Fall id");
-  return {kind:"fall",id,heightInches,speed:plan.speed,damage:row.damage,departure:{turn:at.turn,phase:at.phase},landing:plan.landing,impactAt:plan.impactAssessment,...(drop!=null?{drop:readDrop(drop)}:{})};
+  if(edges!=null&&(!Array.isArray(edges)||!edges.length||!edges.every(edge=>typeof edge==="string"&&edge)))throw new TypeError("Fall edges");
+  return {kind:"fall",id,heightInches,speed:plan.speed,damage:row.damage,departure:{turn:at.turn,phase:at.phase},landing:plan.landing,impactAt:plan.impactAssessment,...(drop!=null?{drop:readDrop(drop)}:{}),...(edges!=null?{edges:[...edges]}:{})};
 }
 
 // Admits a saved fall record (null when none). A record whose timing does not
@@ -80,11 +82,23 @@ export function readFalling(value) {
   const invalid=()=>new Error("The saved fall record is unsupported; the GM reviews this vehicle's turn state before resolving the fall.");
   if(!plainObject(value)||value.kind!=="fall")throw invalid();
   let expected;
-  try{expected=fallStartRecord({heightInches:value.heightInches,speed:value.speed,at:value.departure??{},id:value.id,drop:value.drop});}
+  try{expected=fallStartRecord({heightInches:value.heightInches,speed:value.speed,at:value.departure??{},id:value.id,drop:value.drop,edges:value.edges});}
   catch{throw invalid();}
-  if(JSON.stringify(expected)!==JSON.stringify({kind:value.kind,id:value.id,heightInches:value.heightInches,speed:value.speed,damage:value.damage,departure:value.departure,landing:value.landing,impactAt:value.impactAt,...(expected.drop?{drop:expected.drop}:{})}))throw invalid();
+  if(JSON.stringify(expected)!==JSON.stringify({kind:value.kind,id:value.id,heightInches:value.heightInches,speed:value.speed,damage:value.damage,departure:value.departure,landing:value.landing,impactAt:value.impactAt,...(expected.drop?{drop:expected.drop}:{}),...(expected.edges?{edges:expected.edges}:{})}))throw invalid();
   return expected;
 }
 
 // Whether the impact can be assessed at `now` ({turn, phase}).
 export const fallImpactDue=(record,now)=>phaseStamp(now)>=phaseStamp(record.impactAt);
+
+// Movement while falling (Classic p. 16): the vehicle goes straight on at its
+// original speed, and lands at the start of its move in the impact phase, so
+// from then on it does not move until the GM has resolved the impact.
+// `stamp` is the current phase stamp.
+export function requireFallMovement(record,{kind,stamp}) {
+  requireStillFalling(record,stamp);
+  if(kind!=="straight")throw new Error("A falling vehicle cannot maneuver; it continues straight until it lands.");
+}
+export function requireStillFalling(record,stamp) {
+  if(stamp>=phaseStamp(record.impactAt))throw new Error("The fall is over; the GM must resolve the impact before this vehicle moves again.");
+}

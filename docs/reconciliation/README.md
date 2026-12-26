@@ -136,7 +136,8 @@ each one with the step it belongs to.
 3. **Shared base for large vehicles:** ten armor locations, long counters, target-size modifiers (pp. 29, 60–64).
    The ten armor locations and their arcs are built ([notes](../rules-sources.md)); no long body is offered yet.
    Long counters in collisions wait for #22, and target sizes for #293.
-4. **Ten-wheel trucks and buses** (pp. 60–62, 64).
+4. **Ten-wheel trucks and buses** (pp. 60–62, 64). Their design rules are written and tested as pure functions
+   ([notes](../rules-sources.md)); they are not in the record or the designer yet.
 5. **Two linked counters:** car trailers (pp. 16–17, 58–59), then tractors with semi-trailers (pp. 62–64).
 6. **Boats** (pp. 23–26, 65–68), then torpedoes and underwater lasers (p. 78).
 7. **Hovercraft** (pp. 19–23, 69–71): facing separate from travel direction.
