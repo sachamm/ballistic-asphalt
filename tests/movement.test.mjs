@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { movementSchedule, nextPhase, braking, changeSpeed, maneuverDifficulty, consumeMovement } from "../module/rules/movement.mjs";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {zoneContact,zoneEffect,cloudDistance,hazardTiming,hazardState,phaseStamp,tirePoint,zoneDistance,fieldContacts,fieldContact,withFieldContact} from "../module/rules/hazards.mjs";

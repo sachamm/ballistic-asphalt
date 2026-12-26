@@ -8,10 +8,9 @@ reprints do not automatically represent additional rules sources.
 This is an initial publisher-verified inventory, not an exhaustive list of every
 historical article, licensed spinoff or printing. Store listings confirm titles,
 not the contents needed to implement rules. The [digital reference index](digital-editions.md)
-records 25 official PDF listings and acquired public previews. A broader search
-acquired [19 third-party scan candidates](third-party-references.md); edition,
-OCR and full page-coverage review remain separate work. Full Classic (2014) rules
-are also available.
+records 25 official PDF listings and public previews. The
+[reference editions list](third-party-references.md) records the exact editions the
+rules follow. Full Classic (2014) rules are available from the publisher.
 
 ## Confirmed starting collection
 
@@ -40,7 +39,7 @@ Exact physical printings still need to be recorded when comparing page reference
 | Original Car Wars / Pocket Box | Reprint bundles listed; edition audit pending. |
 | Car Wars Classic | Publisher's 2014 PDF available; partially implemented. Check earlier printings separately. |
 | Car Wars Deluxe Edition | Digital edition listed; physical printing and rules audit pending. |
-| Car Wars Compendium, first and second editions | Second edition (1990) owned as a full scan, [reconciled with Classic](reconciliation/compendium-1990.md). First edition not acquired. |
+| Car Wars Compendium, first and second editions | Second edition (1990) [reconciled with Classic](reconciliation/compendium-1990.md). No reference for the first edition. |
 | Truck Stop | Listed; reference and rules audit pending. |
 | Crash City | Listed; reference and rules audit pending. |
 | Dueltrack, including Chassis & Crossbow | Listed; reference and rules audit pending. |
@@ -75,7 +74,7 @@ pages above. [Catalog from Hell](https://warehouse23.com/products/uncle-alberts-
 overlaps the Compendium, Boat Wars, Aeroduel, Tanks, earlier catalogues and ADQ.
 The [Compendium](https://warehouse23.com/products/car-wars-compendium) overlaps
 Deluxe, Boat Wars, Dueltrack, earlier catalogues and ADQ. Compare actual entries
-and errata before deduplicating. Listings are not marked as acquired references.
+and errata before deduplicating. A listing does not count as a reference.
 
 ## Magazines and campaign books
 
@@ -118,8 +117,8 @@ Challenge. Do not import publisher maps, counter art or stock compositions.
 
 ## Coverage records
 
-The [external coverage ledger](coverage-ledger.md) now tracks every acquired
-source and PDF page, with separate preview records and acquisition gaps. Its
+The [external coverage ledger](coverage-ledger.md) now tracks every reference
+and PDF page, with separate preview records and missing titles. Its
 initial unreviewed states remain open until the corresponding audit is performed.
 
 For every reviewed publication/section, record: title, edition/printing, page,

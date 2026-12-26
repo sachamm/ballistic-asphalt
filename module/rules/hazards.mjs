@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { counterCorners, counterPoint, overlaps, sweptPoses } from "./geometry.mjs";
 import { choice, die, finite } from "./validation.mjs";
 import {FLAME_CLOUD,FLAME_MIST,FLAME_CLOUD_DAMAGE,FLAME_CLOUD_HAZARD,FLAME_CLOUD_FUSE,FLAME_CLOUD_BURN,FLAME_CLOUD_FIRE} from "./flame-clouds.mjs";

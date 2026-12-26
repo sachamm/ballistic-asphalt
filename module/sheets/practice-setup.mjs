@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { requestAction } from "../services/gameplay.mjs";
 import { applyPracticeRequestState, practiceRequestState, resetPracticeRequestState, runPracticeRequest } from "./practice-request.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;

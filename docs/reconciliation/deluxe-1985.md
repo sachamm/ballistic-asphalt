@@ -1,10 +1,10 @@
 # Deluxe Edition rulebook (1985)
 
-Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the owned scan with Classic (2014)
+Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the book with Classic (2014)
 and with the [1990 Compendium](compendium-1990.md). The [index](README.md) explains the columns.
 
 **Coverage.** The rules and equipment (printed pp. 8–52, and the off-road rules on p. 58) were read from the page image.
-Setup (p. 7) and the scenarios (pp. 53–57) were read as extracted text. Printed page = PDF page − 2. The scan is complete.
+Setup (p. 7) and the scenarios (pp. 53–57) were read as extracted text. Printed page = PDF page − 2. The copy is complete.
 Sample vehicles were not recalculated. The short starter rules (pp. 3–6) are a cut-down version of the same game and were
 not compared.
 

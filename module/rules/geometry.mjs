@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { finite, nonnegative } from "./validation.mjs";
 
 export const normalizeAngle = angle => ((angle % 360) + 360) % 360;

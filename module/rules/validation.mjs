@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 export function finite(value, name, { min = -Infinity, max = Infinity, integer = false } = {}) {
   if (!Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value))) {
     throw new RangeError(`${name} must be ${integer ? "an integer" : "a number"} from ${min} to ${max}.`);

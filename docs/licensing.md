@@ -1,9 +1,12 @@
 # Licensing and project identity
 
-Ballistic Asphalt is an independent, unofficial implementation of classic Car Wars
-for Foundry VTT. It is not affiliated with or endorsed by Steve Jackson Games.
-Car Wars identifies the game this project supports; its trademarks and publisher
-materials are not project-owned assets.
+Ballistic Asphalt is an independent, unofficial system for Foundry VTT, compatible with
+the classic Car Wars rules. It is not affiliated with or endorsed by Steve Jackson Games.
+
+Car Wars, Autoduel, AADA and Uncle Albert's are trademarks or registered trademarks of
+Steve Jackson Games Incorporated. They are used here only to identify the
+game this system is compatible with. These marks and publisher materials are not
+project-owned assets.
 
 ## Project license
 
@@ -57,6 +60,9 @@ publisher text, scans, artwork, logos, and setting fiction out of the repository
 Assess specific equipment compilations and expressive table descriptions when
 adding them. Necessary mechanical outcomes are not categorically excluded from
 the implementation plan.
+
+[Asset sources](../assets/SOURCES.md) records who or what made each image, and the project
+checks and packaging refuse an image, font or sound without a matching record.
 
 The named stock vehicle designs printed in the books are their designers' own
 choices of parts. The project does not ship them, keep them as test data or

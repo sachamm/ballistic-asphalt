@@ -1,6 +1,6 @@
 # Catalog from Hell (1992)
 
-Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the owned scan, the large catalogue
+Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the book, the large catalogue
 dated 2041, with Classic (2014) and with the [1990 Compendium](compendium-1990.md). The [index](README.md) explains the
 columns.
 
