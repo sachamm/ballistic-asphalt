@@ -5,6 +5,7 @@
 import {finite} from "./validation.mjs";
 import {vehicleFamily,isRacingBody} from "./vehicles.mjs";
 import {platformRocket} from "./turrets.mjs";
+import {facingSurface} from "./armor-locations.mjs";
 
 export const POD_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:83});
 export const POD_KIND="weaponPod";
@@ -47,11 +48,13 @@ export function podAimOutcome(attack,clear=true) {
   if(attack.hit)return "pod";
   return clear&&attack.dice!==2&&attack.total>=attack.required-POD_NEAR_MISS?"side":"miss";
 }
-// Why a pod cannot be aimed at, or "". `side`: the facing asked for; `seen`: the target's facing toward the firer.
+// Why a pod cannot be aimed at, or "". `side`: the facing asked for (long-body back halves map to their side);
+// `seen`: the target's facing toward the firer.
 export function podAimRefusal(items,side,seen) {
-  if(!POD_SIDES.includes(side))return "A weapon pod is aimed at on the target's left or right side.";
-  if(side!==seen)return "A weapon pod is aimed at from its own side of the target.";
-  return workingPodOn(items,side)?"":`The target has no weapon pod on its ${side} side.`;
+  const surface=facingSurface(side);
+  if(!POD_SIDES.includes(surface))return "A weapon pod is aimed at on the target's left or right side.";
+  if(surface!==seen)return "A weapon pod is aimed at from its own side of the target.";
+  return workingPodOn(items,surface)?"":`The target has no weapon pod on its ${surface} side.`;
 }
 // An ejection system is $250 a pod (p. 83). A pod goes with the weapons in it.
 export const POD_EJECTOR_COST=250;
@@ -66,12 +69,14 @@ export const podsEjected=(items,group="sides")=>podEjectors(items,group).flatMap
 export const podded=item=>item.type==="weapon"&&POD_MOUNTS.includes(data(item).podSide)&&data(item).location!=="cargo";
 export const podWeapons=(items,side)=>items.filter(item=>podded(item)&&data(item).podSide===side);
 // The largest pod a body carries (p. 82's table): one space on a subcompact, a compact and the light, medium and
-// heavy trikes; two on the other cars, the pickup, the station wagon and the extra-heavy trike; three on a van or
-// camper. The table gives a cycle a one-space pod, which is not supported yet; racing bodies are not in it.
+// heavy trikes; two on the other cars, the pickup, the station wagon and the extra-heavy trike; three on a van,
+// camper, minibus or ten-wheel truck cab/carrier; four on a 30-foot or 40-foot bus. The table gives a cycle a
+// one-space pod, which is not supported yet; racing bodies are not in it.
 export function bodyPodCapacity(body) {
   if(typeof body!=="string"||vehicleFamily(body)==="cycle"||isRacingBody(body))return 0;
   if(["subcompact","compact","trikeLight","trikeMedium","trikeHeavy"].includes(body))return 1;
-  if(["van","camper"].includes(body))return 3;
+  if(["van","camper","minibus","cabOverEngine","cabLongHood"].includes(body))return 3;
+  if(["bus30","bus40"].includes(body))return 4;
   return ["midsize","sedan","luxury","wagon","pickup","trikeXL"].includes(body)?2:0;
 }
 // The price and weight of one pod with its armor. A rocket pod is half the price and weight and has no armor.

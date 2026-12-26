@@ -2,9 +2,9 @@
 // Overdrive in play (issue #27; Compendium 1990 p. 90). Switching it on or off is a firing action with no dice:
 // the vehicle is read, the firing action is recorded with a read-back, and the overdrive record is one update of the
 // vehicle, read back. If that update does not land, the firing action is given back.
-import {OVERDRIVE,overdriveEngaged,overdriveFitted,overdriveLimits,overdriveRefusal,overdriveSlowing,overdriveSlowingDue} from "../rules/overdrive.mjs";
+import {OVERDRIVE,overdriveEngaged,overdriveFitted,overdriveRefusal,overdriveSlowing,overdriveSlowingDue} from "../rules/overdrive.mjs";
 import {directionLimit} from "../rules/engine-boost.mjs";
-import {ownLimits} from "./engine-boost.mjs";
+import {ownLimits,speedLimits} from "./engine-boost.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 
 // Whether overdrive is engaged now: its record says so and the part still works.
@@ -35,7 +35,7 @@ export async function switchOverdrive(actor,payload,state,{crewActor,barredPasse
     throw Object.assign(new Error(`${actor.name}: switching overdrive was not saved${switched.error?` (${rejectionText(switched.error)})`:""}; nothing changed${back.saved?" and the firing action is still available":", but the firing action may still show as used"}.`),{publicMessage:`${actor.name}: switching overdrive was not saved; nothing changed. The GM has the reason.`});
   }
   if(payload.on) {
-    const limits=overdriveLimits(own);
+    const limits=speedLimits(actor,state);
     return `${actor.name}: ${person.name} engages overdrive (firing action). Top speed ${limits.topSpeed} mph, acceleration ${limits.acceleration} mph a turn.`;
   }
   return `${actor.name}: ${person.name} disengages overdrive (firing action).${record?` It is above its own top speed of ${directionLimit(actor.system.speed,own.topSpeed)} mph${actor.system.speed<0?" in reverse":""} and loses ${OVERDRIVE.slowing} mph a turn until it is back at or under it.`:""}`;

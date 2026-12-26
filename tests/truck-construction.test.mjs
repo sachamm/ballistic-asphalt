@@ -303,8 +303,18 @@ test("a truck is refused what an oversized vehicle cannot have",()=>{
   assert.match(truck({suspension:"improved"}).errors.join(" "),/A truck comes with its own suspension/);
   assert.deepEqual(truck({radial:true}).errors.slice(0,1),["Truck tires are not made as radial, off-road, racing or snow tires."]);
   assert.deepEqual(truck({wheels:6}).errors,["Wheel count does not match the body family."]);
-  assert.equal(TRUCK_REFUSED_KINDS.weaponPod,"Weapon pods on a truck are not built yet.");assert.match(TRUCK_REFUSED_KINDS.overdrive,/truck plant/);assert.match(TRUCK_REFUSED_KINDS.activeSuspension,/not for a truck/);
+  assert.equal(Object.hasOwn(TRUCK_REFUSED_KINDS,"weaponPod"),false);assert.match(TRUCK_REFUSED_KINDS.overdrive,/truck plant/);assert.match(TRUCK_REFUSED_KINDS.activeSuspension,/not for a truck/);
   for(const [kind,reason] of Object.entries(TRUCK_REFUSED_KINDS))assert.deepEqual(truck({items:[{type:"equipment",system:{kind,location:"equipment",spaces:0,weight:0,cost:0,durability:{value:1,max:1}}}]}).errors.filter(error=>error===reason),[reason],kind);
+  // Weapon pods up to 3 spaces fit a truck; 4 spaces are refused (Compendium p. 82).
+  const pod=(mount,capacity)=>({type:"component",system:{kind:"weaponPod",location:"equipment",mount,capacity,guardArmor:{value:0,max:0},quantity:1,durability:{value:1,max:1}}});
+  assert.deepEqual(truck({items:[pod("left",3),pod("right",3)]}).errors,[]);
+  assert.ok(truck({items:[pod("left",4),pod("right",4)]}).errors.includes("Weapon pod size exceeded for this body."));
+  // Passenger bunks fit a truck (Compendium p. 90: van or larger vehicle), installed or in cargo.
+  const bunk=(location="equipment")=>({type:"component",system:{kind:"bunk",location,spaces:2,weight:100,cost:500,quantity:1,durability:{value:1,max:1}}});
+  assert.deepEqual(truck({items:[bunk()]}).errors,[]);
+  assert.deepEqual(truck({items:[bunk("cargo")]}).errors,[]);
+  // A cargo rack fits only a pickup, not a truck.
+  assert.ok(truck({items:[{type:"component",system:{kind:"cargoRack",location:"equipment",spaces:0,weight:0,cost:0,durability:{value:1,max:1}}}]}).errors.includes("A cargo rack fits only a pickup."));
   // Too heavy for the cab's chassis, and for the plant.
   const heavy=truck({plant:"truckSmall",items:[{type:"equipment",system:{location:"cargo",spaces:1,weight:7000,cost:0}}]});
   assert.deepEqual(heavy.errors,["Maximum chassis load exceeded.","Insufficient power to move the loaded vehicle."]);

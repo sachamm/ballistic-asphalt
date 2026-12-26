@@ -4,6 +4,27 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Stealth equipment on land vehicles
+
+Compendium, second edition (1990), p. 92. The car fitting costs $6,000 and weighs 150 lb. Cycles and trikes
+use the $3,000, 75 lb set. Each takes one space. A vehicle can use one working set on its own body. A set
+in cargo does nothing. Buses and trucks are oversized and cannot use it. The aircraft and hovercraft set
+waits for those vehicles.
+
+The driver can switch stealth during an encounter. The page gives no firing action or delay for the switch.
+We require the vehicle to slow to its reduced limit before engaging, including the reverse limit. Switching
+does not change the speed on the counter. Apply the factor of one half to the final top speed and
+acceleration, after gearing and temporary boosts. The normal 2.5 mph steps still apply, so a limit below
+one step allows no powered increase. Walking a cycle backward uses the rider's effort.
+
+The sheet gives the drive's two-inch hearing range and the barrier rule. A ground control report gives
+the separate range for tire noise in inches from the total difficulty. Apply one reduction for anti-lock
+braking even on dry pavement, as in the page's 25 mph stop. This changes only the hearing range. The
+handling check keeps Classic's reduction for adverse conditions. The table judges who hears each sound.
+The system does not hide tokens or change Foundry vision or audio.
+
+See `tests/stealth.test.mjs` for installation, driver control, boosts, braking and maneuver reports.
+
 ## Fake weapon
 
 Compendium, second edition (1990), p. 86. The $100, 20 lb fitting takes no space. It has the installed/disabled
@@ -11218,7 +11239,6 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
 - The designer and sheet controls for ten-wheel trucks.
 
 ## Ten-wheel trucks under fire and in a crash, December 25, 2026 (Issue #28)
@@ -11324,6 +11344,33 @@ Tests: `tests/truck-construction.test.mjs`, `tests/truck-hits.test.mjs`.
      the hit face, cross only the box's weapons, and exit through the opposite box face. Vehicle fire burns 1 point
      from each box face at phase 5, `bedBoxArmor` is locked after build in `installedArmor`, and lost box armor
      counts in phase debris baselines.
+
+## Weapon pods on buses and ten-wheel trucks, and truck accessory audit, December 26, 2026 (Issue #28)
+
+Compendium 1990 pp. 82–83 and 90. Trucks stay unoffered (`TRUCKS_OFFERED`); buses are offered (`BUSES_OFFERED`) and
+now support weapon pods. The readings below were decided under Sacha's standing instruction of 2026-12-25 on edge
+cases.
+
+Rules: `module/rules/weapon-pods.mjs`, `module/rules/oversized.mjs`, `module/rules/construction.mjs`.
+Service: `module/services/gameplay.mjs`.
+Tests: `tests/bus-construction.test.mjs`, `tests/truck-construction.test.mjs`, `tests/weapon-pods.test.mjs`,
+`tests/compendium-bunks-field-radio.test.mjs`.
+
+211. *Correction to reading 143: weapon pod sizes on buses and trucks (p. 82 table).* The EWP row of page 82's
+     table lists **Minibus** under "Up To 3 Spaces", **Buses** (30-foot and 40-foot buses) under "4 Spaces", and
+     **Tractors & 10-wheel Cabs** and **10-wheel Carriers** under "Up To 3 Spaces". `weaponPod` is removed from
+     `BUS_REFUSED_KINDS` and `TRUCK_REFUSED_KINDS`, and `bodyPodCapacity` returns 3 for `minibus`, `cabOverEngine`
+     and `cabLongHood`, and 4 for `bus30` and `bus40`.
+212. *Side pods on long bodies.* On a 30-foot or 40-foot bus or a ten-wheel truck, side hits on either half of a
+     side (`left`/`leftBack`, `right`/`rightBack`) check the pod mounted on that side (`facingSurface(side)`) and
+     pass overflow damage on to the struck half; aiming at a side pod (`targetType: "pod"`) accepts either half of
+     that side. A top pod replaces turrets on top (as on any vehicle) and is checked on aimed/collision top hits.
+213. *Truck accessory check.* Ten-wheel trucks (`cabOverEngine`, `cabLongHood`) are added to `BUNK_BODIES` (p. 90:
+     a van or larger vehicle). Dischargers already scale by the 22.5-foot counter (1 front/rear, 3 per side/top/
+     underbody), wheelguards allow pairs on each rear side, brakes/shocks/tire chains scale to 10 wheels, ramplates
+     mount on the cab front, roll cages count the cab's six faces, and car-top carriers, cargo racks, active
+     suspension, braking computer, overdrive, heavy-duty transmission, cycle blades and truck-engine boost bottles
+     remain refused.
 
 ## Paid campaign services and acceleration for ten-wheel trucks, December 26, 2026 (Issue #28)
 

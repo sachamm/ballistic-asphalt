@@ -27,6 +27,7 @@ import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shock
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
 import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight,tireChainsFitted,chainedTopSpeed} from "./tire-chains.mjs";
 import {CAPACITOR,CAPACITOR_KIND,capacitorsFitted} from "./capacitor.mjs";
+import {stealthRefusal} from "./stealth.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal,transmissionAcceleration} from "./overdrive.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
 import {ATAD_KIND,atadSensorCost} from "./automatic-targeting.mjs";
@@ -87,8 +88,8 @@ export function wheelProfile({tire,steelbelt,radial,offroad,slick,snowTire,tireF
   return {cost:Math.round(cost*100)/100,weight:Math.round(weight*100)/100,dp};
 }
 export const FACINGS = BASE_FACINGS;
-// Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle (van and the offered buses).
-export const BUNK_BODIES = Object.freeze(["van", ...(BUSES_OFFERED ? Object.keys(BUS_BODIES) : [])]);
+// Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle (van, buses and ten-wheel trucks).
+export const BUNK_BODIES = Object.freeze(["van", ...(BUSES_OFFERED ? Object.keys(BUS_BODIES) : []), ...Object.keys(TRUCK_CABS)]);
 export const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], reflectiveFireproof: [2.5,1.1] };
 
 // The built chassis and suspension, and (issue #23; Sacha, 2026-12-23) the built sidecar frame and sidecar
@@ -552,6 +553,8 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
     if(sets.some(data=>data.location==="cargo"||data.onSidecar))errors.push(`${name} is built into the vehicle; it cannot be packed as cargo or put on a sidecar.`);
     if(sets.reduce((count,data)=>count+(data.quantity??1),0)>1)errors.push(`${name} can be fitted only once.`);
   }
+  const stealthError=stealthRefusal(items,body);
+  if(stealthError)errors.push(stealthError);
   const geared=items.map(item=>item.system??item).some(data=>data.kind===TRANSMISSION_KIND&&data.location!=="cargo"&&!data.onSidecar);
   if(geared){const refusal=transmissionRefusal({family:vehicleFamily(body),chassis,plant});if(refusal)errors.push(refusal);}
   const brakeSets=items.map(item=>item.system??item).filter(data=>data.kind===HEAVY_BRAKES_KIND);
