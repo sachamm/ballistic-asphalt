@@ -333,6 +333,18 @@ export function addEngineFault(faults,key,{stopDie=null}={}) {
 }
 // A fuel fault needs a stopping die when the engine has none running.
 export const needsStopDie=(faults,key)=>key==="fuel"&&!faults.some(fault=>fault.key==="fuel");
+// Between encounters, skip only whole seconds in which nothing can happen. The next second uses
+// faultsSecond, including ties in saved order. A new wear fault joins the clocks on the next pass.
+export function quietRunningTime(faults,remaining) {
+  finite(remaining,"Seconds left",{min:0,integer:true});
+  let seconds=remaining;
+  for(const fault of faults) {
+    const check=ENGINE_FAULTS[fault.key].recheck;
+    if(!check)return {seconds:0,faults};
+    seconds=Math.min(seconds,Math.max(0,check.seconds-fault.ran-1));
+  }
+  return {seconds,faults:faults.map(fault=>({...fault,ran:fault.ran+seconds}))};
+}
 // One second of a running engine's wear, cooling, oil and fuel faults, and one turn of a transmission fault or a
 // breakdown. `dice` supplies each die as it is asked for: dice.seize(key), dice.fire(). Returns the new faults and
 // the events of the second; rechecks due are returned for the caller to roll on the fault table. A breakdown is
