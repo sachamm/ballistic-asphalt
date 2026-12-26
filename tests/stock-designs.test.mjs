@@ -165,50 +165,98 @@ test("stockDesign command loads a preset onto an unbuilt vehicle, resets stale f
   await assert.rejects(()=>command("stockDesign",fresh,{design:"copperRivet"}),/between encounters/);
 });
 
-test("practice command supports selecting any two allowed stock designs including cycles and two-crew vehicles",async()=>{
+test("stockDesign clears unused car facings and stale sidecar keys when loading a cycle, preserves budget, and attaches sidecar designs",async()=>{
   resetGameplay();
+  const pilot=driver("Rider");
+  const car=vehicle("Converted Car",pilot);
+  car.system.design.budget=15000;
+  game.actors.push(pilot,car);
+
+  // Load sidecar cycle onto an unbuilt car with existing 6-facing armor and budget.
+  await execute({action:"stockDesign",actorUuid:car.uuid,payload:{design:"anvilRig"}},owner);
+  assert.equal(car.system.design.budget,15000,"existing budget is preserved");
+  assert.equal(car.system.design.body,"cycleHeavy");
+  assert.equal(car.system.design.sidecar,"heavySidecar");
+  assert.equal(car.system.sidecar.attached,true);
+  assert.equal(car.system.armor.left.max,0,"non-cycle facings zeroed");
+  assert.equal(car.system.armor.right.max,0);
+  assert.equal(car.system.armor.top.max,0);
+  assert.equal(car.system.armor.underbody.max,0);
+
+  // Loading a solo cycle afterwards clears stale sidecar keys completely.
+  await execute({action:"stockDesign",actorUuid:car.uuid,payload:{design:"tinSprocket"}},owner);
+  assert.equal(car.system.design.sidecar,"");
+  assert.deepEqual(car.system.sidecar,{attached:false});
+  assert.equal(car.system.design.budget,15000,"existing budget still preserved");
+  await command("build",car);
+  assert.equal(car.system.initialized,true);
+  assert.equal(car.system.topSpeed,EXPECTED.tinSprocket.topSpeed);
+
+  // Loading Anvil Rig onto a fresh vehicle builds cleanly with sidecar attached and exact stats.
+  const rig=vehicle("Rig",pilot);
+  game.actors.push(rig);
+  await execute({action:"stockDesign",actorUuid:rig.uuid,payload:{design:"anvilRig"}},owner);
+  await command("build",rig);
+  assert.equal(rig.system.initialized,true);
+  assert.equal(rig.system.sidecar.attached,true);
+  assert.equal(rig.system.acceleration,EXPECTED.anvilRig.acceleration);
+  assert.equal(rig.system.topSpeed,EXPECTED.anvilRig.topSpeed);
+  assert.equal(rig.system.handlingClass,EXPECTED.anvilRig.handlingClass);
+});
+
+test("practice command supports selecting any two allowed stock designs including cycles, sidecars and two-crew vehicles",async()=>{
+  resetGameplay();
+  const savedActor=globalThis.Actor,savedScene=globalThis.Scene;
   const createdActors=[];
   let createdTokens=[];
-  globalThis.Actor={
-    createDocuments:async records=>{
-      const people=records.map(record=>driver(record.name));
-      game.actors.push(...people);
-      return people;
-    },
-    create:async data=>{
-      const actor=new Document("vehicle",data.name,{
-        speed:0,handling:0,handlingClass:0,reflex:0,acceleration:0,topSpeed:0,
-        power:{value:0,max:0},tires:[],turnState:{},burning:false,destroyed:false,
-        conditions:{surface:"paved",weather:"dry",bank:"flat"},
-        ...data.system
-      });
-      actor.getTokenDocument=async tokenData=>({toObject:()=>tokenData});
-      game.actors.push(actor);
-      createdActors.push(actor);
-      return actor;
-    }
-  };
-  globalThis.Scene={create:async()=>({createEmbeddedDocuments:async(type,records)=>{createdTokens=records;},activate:async()=>{}})};
+  try {
+    globalThis.Actor={
+      createDocuments:async records=>{
+        const people=records.map(record=>driver(record.name));
+        game.actors.push(...people);
+        return people;
+      },
+      create:async data=>{
+        const actor=new Document("vehicle",data.name,{
+          speed:0,handling:0,handlingClass:0,reflex:0,acceleration:0,topSpeed:0,
+          power:{value:0,max:0},tires:[],turnState:{},burning:false,destroyed:false,
+          conditions:{surface:"paved",weather:"dry",bank:"flat"},
+          ...data.system
+        });
+        actor.getTokenDocument=async tokenData=>({toObject:()=>tokenData});
+        game.actors.push(actor);
+        createdActors.push(actor);
+        return actor;
+      }
+    };
+    globalThis.Scene={create:async()=>({createEmbeddedDocuments:async(type,records)=>{createdTokens=records;},activate:async()=>{}})};
 
-  // Refuses Compendium design when publication is not enabled.
-  await assert.rejects(()=>execute({action:"practice",payload:{first:"meridianFormula",second:"tarmacPacer"}},gm),/Compendium/);
+    // Refuses Compendium design when publication is not enabled.
+    await assert.rejects(()=>execute({action:"practice",payload:{first:"meridianFormula",second:"tarmacPacer"}},gm),/Compendium/);
 
-  // Creates a cycle vs a two-crew heavy van cleanly.
-  const report=await execute({action:"practice",payload:{first:"tinSprocket",second:"gantryVault"}},gm);
-  assert.match(report,/Amber Tin Sprocket/);
-  assert.match(report,/Slate Gantry Vault/);
-  assert.equal(createdActors.length,2);
-  const [cycle,van]=createdActors;
-  assert.equal(cycle.system.initialized,true);
-  assert.equal(cycle.system.design.body,"cycleLight");
-  assert.equal(cycle.system.topSpeed,EXPECTED.tinSprocket.topSpeed);
-  assert.equal(cycle.system.crew.length,1);
-  assert.equal(van.system.initialized,true);
-  assert.equal(van.system.design.body,"van");
-  assert.equal(van.system.topSpeed,EXPECTED.gantryVault.topSpeed);
-  assert.equal(van.system.crew.length,2);
-  assert(van.system.crew.some(member=>member.role==="gunner"),"two-crew stock design gets an assigned gunner");
-  assert.equal(createdTokens.length,2);
-  assert.equal(createdTokens[0].height,0.5,"cycle uses half-inch counter length");
-  assert.equal(createdTokens[1].height,1,"van uses one-inch counter length");
+    // Creates a sidecar cycle vs a two-crew heavy van cleanly.
+    const report=await execute({action:"practice",payload:{first:"anvilRig",second:"gantryVault"}},gm);
+    assert.match(report,/Amber Anvil Rig/);
+    assert.match(report,/Slate Gantry Vault/);
+    assert.equal(createdActors.length,2);
+    const [cycle,van]=createdActors;
+    assert.equal(cycle.system.initialized,true);
+    assert.equal(cycle.system.design.body,"cycleHeavy");
+    assert.equal(cycle.system.sidecar.attached,true,"sidecar is attached in practice creation");
+    assert.equal(cycle.system.acceleration,EXPECTED.anvilRig.acceleration);
+    assert.equal(cycle.system.topSpeed,EXPECTED.anvilRig.topSpeed);
+    assert.equal(cycle.system.handlingClass,EXPECTED.anvilRig.handlingClass);
+    assert.equal(cycle.system.crew.length,1);
+    assert.equal(van.system.initialized,true);
+    assert.equal(van.system.design.body,"van");
+    assert.equal(van.system.topSpeed,EXPECTED.gantryVault.topSpeed);
+    assert.equal(van.system.crew.length,2);
+    assert(van.system.crew.some(member=>member.role==="gunner"),"two-crew stock design gets an assigned gunner");
+    assert.equal(createdTokens.length,2);
+    assert.equal(createdTokens[0].height,0.5,"cycle uses half-inch counter length");
+    assert.equal(createdTokens[1].height,1,"van uses one-inch counter length");
+  } finally {
+    globalThis.Actor=savedActor;
+    globalThis.Scene=savedScene;
+  }
 });

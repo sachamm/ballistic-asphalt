@@ -3384,7 +3384,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);
     const key=choice(payload.design,Object.keys(STOCK_DESIGNS),"stock design"),entry=requireAllowedStockDesign(STOCK_DESIGNS[key],worldPublications());
     const data=stockDesignActorData(entry),existing=actor.items.contents.map(item=>item.id);
-    const updated=await actor.update({"system.design":data.design,"system.armor":data.armor,"system.sidecarArmor":data.sidecarArmor,"system.notes":data.notes,"system.sidecar":data.design.sidecar?{attached:true,frame:data.design.sidecar,side:data.design.sidecarSide}:{attached:false}});
+    const budget=Number.isFinite(actor.system.design?.budget)?actor.system.design.budget:0;
+    const updated=await actor.update({"system.design":replace({...data.design,budget}),"system.armor":data.armor,"system.sidecarArmor":data.sidecarArmor,"system.notes":data.notes,"system.sidecar":replace(data.sidecar)});
     if(!updated)throw new Error(`Could not load stock design ${entry.name} onto ${actor.name}.`);
     if(existing.length)await actor.deleteEmbeddedDocuments("Item",existing);
     const items=stockDesignItems(entry);

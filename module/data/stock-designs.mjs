@@ -4,7 +4,6 @@
 // scratch for this project and verified against construction().
 import {INSTALLABLE_PRESETS} from "./equipment.mjs";
 import {BODIES,FACINGS,PLASTIC_CORE,PLASTIC_CORE_SOURCE,construction} from "../rules/construction.mjs";
-import {bodyFacings} from "../rules/armor-locations.mjs";
 import {RACING_BODY_NAMES,RACING_SOURCE,isRacingBody} from "../rules/vehicles.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
@@ -363,8 +362,14 @@ export function requireAllowedStockDesign(entry,allowed) {
   return entry;
 }
 
-export function stockDesignLabel(entry) {
-  const stats=evaluateStockDesign(entry);
+const statsCache=new WeakMap();
+const cachedStockDesignStats=entry=>{
+  let cached=statsCache.get(entry);
+  if(!cached){cached=Object.freeze(evaluateStockDesign(entry));statsCache.set(entry,cached);}
+  return cached;
+};
+
+export function stockDesignLabel(entry,stats=cachedStockDesignStats(entry)) {
   return `${entry.name} · ${bodyDisplayName(entry.design.body)} · $${stats.cost.toLocaleString("en-US")} · HC ${stats.handlingClass} · ${stats.topSpeed} mph`;
 }
 
@@ -373,8 +378,8 @@ export function stockDesignChoices({allowed}={}) {
   return Object.entries(STOCK_DESIGNS)
     .filter(([,entry])=>stockDesignAllowed(entry,allowed))
     .map(([value,entry])=>{
-      const stats=evaluateStockDesign(entry);
-      return {value,name:entry.name,body:entry.design.body,cost:stats.cost,label:stockDesignLabel(entry),role:entry.role};
+      const stats=cachedStockDesignStats(entry);
+      return {value,name:entry.name,body:entry.design.body,cost:stats.cost,label:stockDesignLabel(entry,stats),role:entry.role};
     })
     .sort((a,b)=>a.cost-b.cost||a.name.localeCompare(b.name));
 }
@@ -383,7 +388,8 @@ export function stockDesignChoices({allowed}={}) {
 export function stockDesignActorData(entry) {
   const design={...DEFAULT_DESIGN_FIELDS,...clone(entry.design)};
   if(design.body.startsWith("cycle"))design.driverSide="";
-  const armor=Object.fromEntries(bodyFacings(design.body).map(face=>{
+  // Write all six standard facings so loading a cycle onto a car zeroes unused sides cleanly.
+  const armor=Object.fromEntries(FACINGS.map(face=>{
     const max=entry.armor?.[face]??0,metalMax=entry.metal?.[face]??0;
     return [face,{value:max,max,metal:metalMax,metalMax}];
   }));
@@ -391,10 +397,12 @@ export function stockDesignActorData(entry) {
     const max=entry.sidecarArmor?.[face]??0,metalMax=entry.sidecarMetal?.[face]??0;
     return [face,{value:max,max,metal:metalMax,metalMax}];
   }));
+  const sidecar=design.sidecar?{attached:true,frame:design.sidecar,side:design.sidecarSide}:{attached:false};
   return {
     design,
     armor,
     sidecarArmor,
+    sidecar,
     notes:`${entry.name} (${bodyDisplayName(design.body)}): ${entry.role}`
   };
 }
