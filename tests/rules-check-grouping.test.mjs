@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+
+const read = async name => JSON.parse(await readFile(new URL(`../docs/${name}`, import.meta.url), "utf8"));
+const grouping = await read("rules-check-grouping.json");
+const worksheet = await read("classic-procedures.json");
+const page = await readFile(new URL("../docs/rules-check-proposal.md", import.meta.url), "utf8");
+const count = (list, key, value) => list.filter(entry => entry[key] === value).length;
+
+test("the proposed grouping places every worksheet entry exactly once, in worksheet order", () => {
+  assert.deepEqual(grouping.entries.map(entry => entry.id), worksheet.procedures.map(entry => entry.id));
+  const groups = new Set(grouping.groups.map(group => group.id));
+  assert.equal(groups.size, grouping.groups.length);
+  for (const entry of [...grouping.entries, ...grouping.additions]) {
+    assert(groups.has(entry.group), `${entry.id} names an unknown group`);
+    assert(entry.kind in grouping.kinds, `${entry.id} names an unknown kind`);
+  }
+  for (const group of groups) assert(grouping.entries.some(entry => entry.group === group), `${group} is empty`);
+});
+
+test("a part names a counted parent, and only a rule is marked optional or scenario-only", () => {
+  const byId = new Map(grouping.entries.map(entry => [entry.id, entry]));
+  for (const entry of grouping.entries) {
+    assert.equal("parent" in entry, entry.kind === "part", `${entry.id} parent`);
+    if (entry.kind === "part") assert(["rule", "table"].includes(byId.get(entry.parent)?.kind), `${entry.id} parent is not counted`);
+    if ("applies" in entry) {
+      assert(["optional", "scenario"].includes(entry.applies));
+      assert.equal(entry.kind, "rule");
+    }
+  }
+  for (const added of grouping.additions) {
+    assert(!byId.has(added.id), `${added.id} already has a worksheet entry`);
+    assert(["rule", "table"].includes(added.kind));
+  }
+});
+
+test("the stated totals are the ones the entries give", () => {
+  const {entries, additions, totals} = grouping;
+  assert.deepEqual(totals, {
+    entries: entries.length,
+    rule: count(entries, "kind", "rule"),
+    table: count(entries, "kind", "table"),
+    part: count(entries, "kind", "part"),
+    heading: count(entries, "kind", "heading"),
+    guidance: count(entries, "kind", "guidance"),
+    additions: additions.length,
+    counted: count(entries, "kind", "rule") + count(entries, "kind", "table") + additions.length,
+    optionalRules: count(entries, "applies", "optional"),
+    scenarioRules: count(entries, "applies", "scenario"),
+    openQuestions: worksheet.openObligations.length
+  });
+  assert.equal(totals.rule + totals.table + totals.part + totals.heading + totals.guidance, 356);
+});
+
+test("the page gives the same totals, group by group", () => {
+  const rows = [...page.matchAll(/^\| \d+ \| ([^|]+) \| [^|]+ \| (\d+) \| (\d+) \| (\d+) \|$/gm)];
+  assert.equal(rows.length, grouping.groups.length);
+  for (const [, title, rules, tables, uncounted] of rows) {
+    const group = grouping.groups.find(candidate => candidate.title === title.trim());
+    assert(group, `${title} is not a group`);
+    const mine = [...grouping.entries, ...grouping.additions].filter(entry => entry.group === group.id);
+    assert.equal(Number(rules), count(mine, "kind", "rule"), `${title} rules`);
+    assert.equal(Number(tables), count(mine, "kind", "table"), `${title} tables`);
+    assert.equal(Number(uncounted), mine.length - count(mine, "kind", "rule") - count(mine, "kind", "table"), `${title} uncounted`);
+  }
+  const {totals} = grouping;
+  assert.match(page, new RegExp(`\\| \\*\\*Total\\*\\* \\| \\| \\| \\*\\*${totals.rule}\\*\\* \\| \\*\\*${totals.table + totals.additions}\\*\\* \\| \\*\\*${totals.part + totals.heading + totals.guidance}\\*\\* \\|`));
+  assert.match(page, new RegExp(`\\*\\*${totals.counted} counted items\\*\\*`));
+});
+
+test("the proposal stays unapproved, unfrozen and without a percentage", () => {
+  assert.equal(grouping.status, "proposal-awaiting-approval");
+  assert.equal(grouping.approvedBy, null);
+  assert.equal(grouping.totalsFrozen, false);
+  assert.equal(worksheet.denominatorFrozen, false);
+  assert.match(page, /Awaiting Sacha's approval/);
+  assert.doesNotMatch(page, /\d\s?%|\bcertif/i);
+});
