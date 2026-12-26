@@ -98,6 +98,24 @@ test("boarding needs an open shell, with independent opening and closing times",
   assert.equal(cycle.system.design.windShellState.open,false);
 });
 
+test("changing riders cannot put an injured driver through a latched shell, even if closed during the change",async()=>{
+  const {cycle,rider,targetUuid}=await start(),mate=driver("Pillion");
+  mate.system.onFoot=false;
+  mate.system.seatedVehicle=cycle.uuid;
+  game.actors.push(mate);
+  cycle.system.crew.push({actorId:mate.id,role:"passenger"});
+  rider.system.health.value=1;
+  const change=()=>command("changeDriver",mate,{targetUuid,side:"left"});
+  await assert.rejects(change(),/Open the wind shell/);
+  await cycle.update({"system.design.windShellState.open":true});
+  await change();
+  await cycle.update({"system.design.windShellState.open":false});
+  assert.match(await command("next"),/wind shell closed before the driver/);
+  assert.equal(mate.system.boarding.encounter,undefined);
+  assert.equal(rider.system.onFoot,false);
+  assert.equal(cycle.system.crew.find(member=>member.role==="driver").actorId,rider.id);
+});
+
 test("a new encounter cancels a pending wind shell operation and frees the controls",async()=>{
   const {rider,cycle,targetUuid}=await start();
   await command("door",rider,{targetUuid,side:"left",open:true});

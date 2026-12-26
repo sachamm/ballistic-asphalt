@@ -211,6 +211,7 @@ const stillAboard=(driver,vehicle,state)=>Boolean(driver)&&!isOutside(driver,sta
 function driverChangeEnded(vehicle,operation,state) {
   const driver=assignedDriver(vehicle);
   if((driver?.id??"")!==operation.driver)return "the driver's seat changed";
+  if(stillAboard(driver,vehicle,state)&&windShellClosed(vehicle.system.design))return "the wind shell closed before the driver could get out";
   if(stillAboard(driver,vehicle,state)&&trapped(vehicle,state))return "rubble traps the driver";
   return stillAboard(driver,vehicle,state)&&controlsAvailable(driver.system)?"the driver can drive again":"";
 }
@@ -364,6 +365,7 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
     if(outside)throw new Error("Board the vehicle first.");
     const driver=assignedDriver(vehicle),aboard=stillAboard(driver,vehicle,state);
     if(driver===person)throw new Error("This person is already the driver.");
+    if(aboard&&windShellClosed(vehicle.system.design))throw new Error("Open the wind shell before putting the driver outside.");
     if(aboard&&trapped(vehicle,state))throw new Error("Rubble still traps the driver.");
     if(aboard&&controlsAvailable(driver.system))throw new Error("The driver can still drive.");
     // Checked and registered now: the driver is put out beside the vehicle when the change finishes.
@@ -464,7 +466,7 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
       await written("The wind shell action could not be cleared",()=>person.update({"system.boarding":replace({})}));
       return `${person.name}: ${report}`;
     }
-    if(["board","disembark"].includes(operation.action)&&windShellClosed(vehicle.system.design))throw new Error("wind shell closed");
+    if(["board","disembark"].includes(operation.action)&&windShellClosed(vehicle.system.design))throw new Error("the wind shell closed before the rider could get on or off");
     if(operation.action==="door") {
       if(operation.shell)await written("The body shell change could not be confirmed saved",()=>vehicle.update({"system.doors.shell":operation.open?"open":"closed"}));
       else await written("The door change could not be confirmed saved",()=>vehicle.update({[`system.doors.${operation.side}`]:operation.open}));
