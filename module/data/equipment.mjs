@@ -285,11 +285,11 @@ PRESETS.radarDetector = {name:"Radar detector",type:"component",flags:{"ballisti
 export const PULSE_LASERS = Object.freeze(["lightLaser","mediumLaser","laser","heavyLaser","xrayLaser","heavyXrayLaser"]);
 for (const key of PULSE_LASERS) {
   const preset = structuredClone(PRESETS[key]),dice = Number(/^(\d+)d6$/.exec(preset.system.damage)[1]);
-  preset.name = `Pulse ${preset.name.toLowerCase()}`;
+  preset.name = `Pulse ${preset.name.toLowerCase().replace("x-ray","X-ray")}`;
   preset.flags = {"ballistic-asphalt":{source:{publication:COMPENDIUM,page:78}}};
   preset.system.cost *= 1.5;
   preset.system.damage = `${dice}d6+${dice}`;
-  delete preset.system.areaEffect;
+  preset.system.areaEffect = false;
   preset.system.pulse = true;
   PRESETS[`pulse${key[0].toUpperCase()}${key.slice(1)}`] = preset;
 }

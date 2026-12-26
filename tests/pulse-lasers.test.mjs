@@ -4,6 +4,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {PRESETS,PULSE_LASERS} from "../module/data/equipment.mjs";
 import {canGuide,guidingLaser} from "../module/rules/laser-guidance.mjs";
+import {areaEffectWeapon} from "../module/rules/area-sweeps.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {weaponDeclarationClass} from "../module/rules/weapon-declaration.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
@@ -21,7 +22,8 @@ test("a pulse laser costs half as much again, weighs the same, adds a point a di
   for(const [key,[cost,damage]] of Object.entries(rows)) {
     const base=PRESETS[key],pulse=PRESETS[pulseKey(key)];
     assert.deepEqual(pulse.flags[ID].source,{publication:BOOK,page:78},key);
-    assert.deepEqual([pulse.system.cost,pulse.system.damage,pulse.system.areaEffect,pulse.system.pulse],[cost,damage,undefined,true],key);
+    assert.deepEqual([pulse.system.cost,pulse.system.damage,pulse.system.areaEffect,pulse.system.pulse],[cost,damage,false,true],key);
+    assert.deepEqual([areaEffectWeapon(base.system),areaEffectWeapon(pulse.system),areaEffectWeapon({...pulse.system,areaEffect:null})],[true,false,false],key);
     assert.equal(pulse.system.cost,base.system.cost*1.5,key);
     const {cost:_cost,damage:_damage,areaEffect:_area,pulse:_pulse,...rest}=pulse.system,{cost:_c,damage:_d,areaEffect:_a,...plain}=base.system;
     assert.deepEqual(rest,plain,`${key}: weight, spaces, DP, power and fire values are the laser's own`);
@@ -29,6 +31,7 @@ test("a pulse laser costs half as much again, weighs the same, adds a point a di
     assert.deepEqual([upgraded.cost-ordinary.cost,upgraded.weight-ordinary.weight,upgraded.usedSpaces-ordinary.usedSpaces],[base.system.cost/2,0,0],key);
     assert.equal(weaponDeclarationClass(pulse.system),"laser",key);
   }
+  assert.equal(PRESETS.pulseXrayLaser.name,"Pulse four-die X-ray beam");
   assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.pulse).sort(),Object.keys(rows).map(pulseKey).sort());
   // Not offered: the beam that does no damage, and the pulse and infrared options together (the price is not clear).
   assert.equal(PRESETS.pulseTargetingLaser,undefined);
