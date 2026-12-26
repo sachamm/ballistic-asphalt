@@ -97,4 +97,10 @@ test("the sample is ten counted items from ten groups with a table, fixed by the
   }
   assert.notDeepEqual(pickSample(grouping, "0".repeat(40)), pickSample(grouping, "a".repeat(40)));
   assert.throws(() => pickSample(grouping, "184ba42"), /40-character/);
+  const few = pickSample(grouping, "0".repeat(40), 1);
+  assert.deepEqual(few.map(pick => pick.kind), ["table"]);
+  const {spawnSync} = await import("node:child_process");
+  const run = spawnSync(process.execPath, [new URL("../scripts/pick-rules-check-sample.mjs", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"), "a".repeat(40)], {encoding: "utf8"});
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(run.stdout.trim().split("\n").map(line => line.split("\t")[2]), pickSample(grouping, "a".repeat(40)).map(pick => pick.id));
 });
