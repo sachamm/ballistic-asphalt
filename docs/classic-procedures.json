@@ -1583,6 +1583,150 @@
       "enumerationKind": "procedure-candidate"
     },
     {
+      "id": "combat.aimed-fire-eligibility",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          25,
+          26,
+          27
+        ],
+        "printedPages": [
+          25,
+          26,
+          27
+        ]
+      },
+      "summary": "Admit a normal aimed attack with a legal firer, weapon and target.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Full permissions, resource checks, firer state, target visibility and declaration timing are not certified by this source-fact entry."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.firing-action-limits",
+        "combat.line-of-fire",
+        "combat.firing-arcs",
+        "combat.to-hit-roll",
+        "combat.sustained-fire",
+        "damage.weapon-roll",
+        "handling.crash-aimed-fire-limits"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.aiming-equipment-skill-accuracy",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          27,
+          28
+        ],
+        "printedPages": [
+          27,
+          28
+        ]
+      },
+      "summary": "Apply entitled aiming hardware and firer skill contributions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Hardware eligibility/nonstacking, assigned crew/weapons, hand-weapon exclusions and damaged dependencies need full equipment contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.to-hit-roll",
+        "equipment.electronics-eligibility",
+        "character.combat-skills",
+        "combat.hand-weapon-accuracy"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.area-effect-pedestrian-fire",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          28
+        ],
+        "printedPages": [
+          28
+        ]
+      },
+      "summary": "Resolve a qualifying sweeping weapon against a compact pedestrian group.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Group/adjacency geometry, expenditure, common versus individual damage rolls and full weapon eligibility need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.to-hit-roll",
+        "damage.weapon-roll",
+        "pedestrian.weapon-eligibility",
+        "equipment.area-effect-weapons"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
       "id": "combat.cover",
       "scopeId": "classic.attacks-and-effects",
       "source": {
@@ -1625,6 +1769,193 @@
         "damage.occupant-protection",
         "combat.pedestrian-target-accuracy",
         "combat.line-of-fire"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.cycle-hit-location",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          26
+        ],
+        "printedPages": [
+          26
+        ]
+      },
+      "summary": "Determine a cycle’s single component hit and possible opposite-sidecar spill.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Explicitly aimed rider/tire attacks, destroyed versus absent items, pass-through timing and all sidecar geometry need full contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.sidecar-targeting",
+        "combat.specific-vehicle-targets",
+        "damage.weapon-location-selection",
+        "damage.armor-penetration",
+        "family.cycle-workflow"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.firing-action-limits",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          25,
+          31
+        ],
+        "printedPages": [
+          25,
+          31
+        ]
+      },
+      "summary": "Apply weapon/character turn limits and their stated exceptions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Exact arming/removal-turn entitlement, linked bundles, automatic exceptions and character assignment need contracts.",
+        "Do not infer dropped/gas automatic emission timing from this normal-weapon turn-limit statement."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.phase-fire-declaration",
+        "combat.automatic-fire-toggle",
+        "combat.automatic-direct-fire",
+        "combat.linked-fire",
+        "pedestrian.weapon-eligibility"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.firing-arcs",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          25,
+          26
+        ],
+        "printedPages": [
+          25,
+          26
+        ]
+      },
+      "summary": "Admit a shot within the mount or handheld firing arc.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "No numeric angular cutoffs or diagram geometry are certified here; special family/mount/height restrictions remain separate."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.line-of-fire",
+        "combat.vehicle-facing-targeting",
+        "combat.hand-weapon-accuracy",
+        "construction.weapon-facing-space"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.ground-burst-placement",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          27
+        ],
+        "printedPages": [
+          27
+        ]
+      },
+      "summary": "Aim a burst near a moving vehicle while preserving the source adjudication.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Exact target point, burst versus direct hit, speed-table interaction, scatter timing and per-weapon eligibility need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.range-accuracy",
+        "combat.relative-speed-accuracy",
+        "combat.grenade-scatter",
+        "damage.burst-effect"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -1720,6 +2051,51 @@
       "enumerationKind": "procedure-candidate"
     },
     {
+      "id": "combat.line-of-fire",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          25
+        ],
+        "printedPages": [
+          25
+        ]
+      },
+      "summary": "Trace the appropriate weapon origin to an exposed part of its target.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Three-dimensional traces, openings, exact contact tolerances and weapon-specific exceptions need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.firing-arcs",
+        "combat.cover",
+        "combat.visibility-accuracy",
+        "combat.height-modifiers"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
       "id": "combat.maneuver-firing-penalty",
       "scopeId": "classic.motion-and-contact",
       "source": {
@@ -1763,6 +2139,552 @@
         "movement.controlled-skid",
         "movement.bootlegger",
         "movement.tstop"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.pedestrian-target-accuracy",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          27,
+          36
+        ],
+        "printedPages": [
+          27,
+          36
+        ]
+      },
+      "summary": "Apply posture/cover and specified small-target accuracy contributions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Cover geometry, door/window procedures, exact exposure, target ownership and interaction with body/facing modifiers need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent motion/oracle reviewer, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.cover",
+        "combat.cycle-hit-location",
+        "combat.ground-burst-placement",
+        "combat.to-hit-roll"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.phase-fire-declaration",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          25
+        ],
+        "printedPages": [
+          25
+        ]
+      },
+      "summary": "Declare fire after movement and retain simultaneous phase results.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Declaration windows, hidden-order delivery, phase membership, queued costs and interruptions require a complete contract."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.firing-action-limits",
+        "combat.aimed-fire-eligibility",
+        "damage.weapon-roll",
+        "damage.record-resources"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.range-accuracy",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          27
+        ],
+        "printedPages": [
+          27
+        ]
+      },
+      "summary": "Apply the normal point-blank and long-range accuracy contributions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Trace endpoints, exact boundaries, weapon maximum range and thrown-weapon exceptions need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.line-of-fire",
+        "combat.to-hit-roll",
+        "combat.hand-weapon-accuracy",
+        "combat.grenade-throw-accuracy"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.relative-speed-accuracy",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          27
+        ],
+        "printedPages": [
+          27
+        ]
+      },
+      "summary": "Locate the arc-based movement table and its defender-favorable ambiguity rule.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Every printed expression/sign, negative/intermediate effective values, approaching test and complete geometric/rounding domain need an independent numeric oracle before implementation changes."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.firing-arcs",
+        "combat.speed-band-accuracy",
+        "combat.to-hit-roll"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.rough-surface-fire",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          28
+        ],
+        "printedPages": [
+          28
+        ]
+      },
+      "summary": "Apply the firing penalty for a vehicle on a bad, oily or gravel surface.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Eligibility across firer families, partial contact, stacking with maneuver/hazard penalties and the declaration/effect snapshot need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.to-hit-roll",
+        "terrain.road-condition-modifiers",
+        "combat.maneuver-firing-penalty"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.sidecar-targeting",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          26
+        ],
+        "printedPages": [
+          26
+        ]
+      },
+      "summary": "Resolve direct sidecar targeting and whole-cycle sidecar-side hits.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Counter geometry, empty/destroyed interior groups and relationship to the cycle’s opposite-side spill need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.cycle-hit-location",
+        "damage.weapon-location-selection",
+        "combat.vehicle-facing-targeting",
+        "family.cycle-workflow"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.specific-vehicle-targets",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          26,
+          27
+        ],
+        "printedPages": [
+          26,
+          27
+        ]
+      },
+      "summary": "Target a tire or turret with its separate restrictions and accuracy.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Visibility, wheelguard geometry, submerged tires, exact roof/turret exposure and special families need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.vehicle-facing-targeting",
+        "combat.submerged-tire-targeting",
+        "combat.trike-targeting",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.speed-band-accuracy",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          27
+        ],
+        "printedPages": [
+          27
+        ]
+      },
+      "summary": "Select the printed moving-target speed penalty band.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Nonprinted speed gaps, movement-table interpretation, stationary state at declaration/effect time and modifier interactions need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.relative-speed-accuracy",
+        "combat.to-hit-roll",
+        "terrain.rubble"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.submerged-tire-targeting",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          24
+        ],
+        "printedPages": [
+          24
+        ]
+      },
+      "summary": "Apply the depth-specific tire targeting restriction.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Depth measurement, exact boundary eligibility, visibility and modifier stacking need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "terrain.water-travel",
+        "combat.aimed-fire-eligibility"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.sustained-fire",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          28,
+          31
+        ],
+        "printedPages": [
+          28,
+          31
+        ]
+      },
+      "summary": "Retain the same-weapon/same-target consecutive-turn accuracy benefit.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Firer reassignment, missed declarations, multiple linked weapons, target identity and phase timing need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.firing-action-limits",
+        "combat.to-hit-roll",
+        "combat.automatic-fire-toggle",
+        "combat.automatic-direct-fire"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.target-size-accuracy",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          27
+        ],
+        "printedPages": [
+          27
+        ]
+      },
+      "summary": "Apply the listed vehicle body/facing size contribution.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Additive versus alternative rows, exact facing boundaries and reversed-family composition need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.vehicle-facing-targeting",
+        "combat.cycle-hit-location",
+        "combat.sidecar-targeting",
+        "combat.trike-targeting"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.to-hit-roll",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          26,
+          27
+        ],
+        "printedPages": [
+          26,
+          27
+        ]
+      },
+      "summary": "Compare a normal attack’s actual dice with its modified accuracy requirement.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Automatic/dropped/gas/grenade exceptions, modifier ordering, expenditure and hidden information need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent motion/oracle reviewer, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.range-accuracy",
+        "combat.relative-speed-accuracy",
+        "combat.speed-band-accuracy",
+        "combat.target-size-accuracy",
+        "combat.pedestrian-target-accuracy",
+        "combat.visibility-accuracy",
+        "combat.aiming-equipment-skill-accuracy",
+        "combat.sustained-fire"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -1811,6 +2733,102 @@
       "enumerationKind": "procedure-candidate"
     },
     {
+      "id": "combat.trike-targeting",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          26,
+          27
+        ],
+        "printedPages": [
+          26,
+          27
+        ]
+      },
+      "summary": "Apply trike roof exposure, single-wheel selection and reversed-family changes.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Explicit wheel targets, full family arcs, exact roof geometry and size/facing modifier composition require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex reconciliation of independent completeness discovery, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected amended source facts and locators in author draft 0f1a07c, after correcting the half-move page-seven locator, bootlegger next-phase timing and weapon-metal excess wording. Earlier implementation/evidence scopes remain unchanged. Complete contracts, grouping, enumeration, runtime coverage and denominator are not approved.",
+        "independentChecker": "Independent motion/oracle reviewer, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.target-size-accuracy",
+        "combat.specific-vehicle-targets",
+        "combat.vehicle-facing-targeting",
+        "damage.armor-penetration",
+        "family.trike-workflow"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.vehicle-facing-targeting",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          25,
+          26
+        ],
+        "printedPages": [
+          25,
+          26
+        ]
+      },
+      "summary": "Preserve the attacker’s choice among visible vehicle faces.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Exact visible-face geometry, rolled poses, roof access and the distinction between physical and relative faces need full contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.line-of-fire",
+        "combat.firing-arcs",
+        "combat.specific-vehicle-targets",
+        "combat.trike-targeting",
+        "terrain.mines"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
       "id": "combat.vertical-missed-shot",
       "scopeId": "classic.attacks-and-effects",
       "source": {
@@ -1852,6 +2870,52 @@
         "combat.horizontal-missed-shot",
         "combat.grenade-scatter",
         "combat.grenade-flight-and-detonation"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "combat.visibility-accuracy",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          27
+        ],
+        "printedPages": [
+          27
+        ]
+      },
+      "summary": "Apply the listed cloud/weather/darkness and vision interference modifiers.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Cumulative versus overlapping clouds, exact clipped lengths, illumination aids, cover and source-specific exceptions need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "combat.line-of-fire",
+        "terrain.smoke-paint-clouds",
+        "terrain.rubble",
+        "equipment.searchlight",
+        "equipment.vision-aids"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -2418,6 +3482,54 @@
       "enumerationKind": "procedure-candidate"
     },
     {
+      "id": "damage.armor-penetration",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          28,
+          29
+        ],
+        "printedPages": [
+          28,
+          29
+        ]
+      },
+      "summary": "Route a weapon hit from the struck exterior toward later eligible locations.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Full directional routes, absent/destroyed items, layered armor, special families and choice/randomness scope require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "damage.weapon-location-selection",
+        "damage.internal-layout",
+        "damage.record-resources",
+        "combat.cycle-hit-location",
+        "combat.trike-targeting"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
       "id": "damage.building-collapse",
       "scopeId": "classic.attacks-and-effects",
       "source": {
@@ -2461,6 +3573,184 @@
         "terrain.rubble",
         "terrain.collapse-debris",
         "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "damage.burst-effect",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          28
+        ],
+        "printedPages": [
+          28
+        ]
+      },
+      "summary": "Apply the normal burst rider and the stated grenade exception.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "General grenade wording versus individually listed grenade expressions, fractional damage rounding, exact radius/cover geometry and overlapping effects need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "damage.weapon-roll",
+        "combat.cover",
+        "effects.explosive-grenade",
+        "equipment.grenade-catalogue-values"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "damage.record-resources",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          28
+        ],
+        "printedPages": [
+          28
+        ]
+      },
+      "summary": "Apply damage-point loss and the ordinary destroyed-component threshold.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Overkill, negative/fractional damage, component-specific exceptions, dependencies and durable write ordering require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "damage.armor-penetration",
+        "campaign.repair",
+        "character.mechanic-skill"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "damage.weapon-location-selection",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          29
+        ],
+        "printedPages": [
+          29
+        ]
+      },
+      "summary": "Select one eligible item at each weapon-hit location and handle absent versus destroyed locations.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Uniform selection domains, item-versus-location identity, grouped occupants, top/underbody routes and mutation dependencies need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "damage.internal-layout",
+        "damage.armor-penetration",
+        "damage.record-resources"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "damage.weapon-roll",
+      "scopeId": "classic.attacks-and-effects",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          28
+        ],
+        "printedPages": [
+          28
+        ]
+      },
+      "summary": "Resolve the hit weapon’s listed damage expression.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets are review obligations, not certified eligibility for this complete procedure.",
+        "options": "Core, equipment-dependent or source-granted optional choices require complete applicability contracts.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike",
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Additional effects, half dice, modified/fractional results, shared versus per-target rolls and damage timing require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page combat-resolution pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete combat contracts, family eligibility, runtime, effect timing/overlap, diagram geometry, speed oracle, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "damage.record-resources",
+        "damage.armor-penetration",
+        "damage.burst-effect",
+        "combat.area-effect-pedestrian-fire"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -3000,6 +4290,49 @@
         "equipment.extra-magazines",
         "campaign.component-installation",
         "campaign.salvage"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "equipment.dropped-weapon-water-use",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          24
+        ],
+        "printedPages": [
+          24
+        ]
+      },
+      "summary": "Resolve dropped-weapon effects and backwash while submerged.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Damage floor, weapon availability/ports, per-use aggregation, hidden-data delivery and interaction with depth require contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "terrain.water-travel",
+        "equipment.dropped-weapons",
+        "damage.record-resources"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -4419,6 +5752,49 @@
       "enumerationKind": "procedure-candidate"
     },
     {
+      "id": "handling.offroad-roll-damage",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          24
+        ],
+        "printedPages": [
+          24
+        ]
+      },
+      "summary": "Substitute the off-road face/tire roll damage expression.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Damage floor, tire/armor protections, exact terrain transition and full rolling eligibility remain open."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "handling.rollover-continuation",
+        "terrain.offroad-driving",
+        "damage.armor-penetration"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
       "id": "handling.rollover-continuation",
       "scopeId": "classic.motion-and-contact",
       "source": {
@@ -5240,6 +6616,100 @@
       "enumerationKind": "procedure-candidate"
     },
     {
+      "id": "pedestrian.movement",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          24,
+          43,
+          44
+        ],
+        "printedPages": [
+          24,
+          43,
+          44
+        ]
+      },
+      "summary": "Resolve the selected ordinary pedestrian pace and its phase-schedule dependency.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Movement-chart entries larger than a simple indication, speed cap/penalty ordering, fractional pace, prone/standing, obstacles, timing authority and geometry require complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page pedestrian extension, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice and domain statements only; no complete pedestrian/equipment contracts, runtime, full hand-weapon catalogue fixtures, family/role eligibility, physical geometry/timing, unresolved interpretation, complete enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "geometry.tabletop-units",
+        "timing.turn-and-phase",
+        "pedestrian.obstacle-handling",
+        "pedestrian.stairs",
+        "pedestrian.footprint",
+        "pedestrian.sprinting",
+        "pedestrian.crawling",
+        "character.running-skill",
+        "movement.phase-distance",
+        "movement.phase-order"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "pedestrian.offroad-bailout",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          24
+        ],
+        "printedPages": [
+          24
+        ]
+      },
+      "summary": "Determine the effective impact speed for an off-road vehicle exit.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "pedestrian"
+        ]
+      },
+      "unresolved": [
+        "Below-thirty outcomes, airborne exits, protective equipment, geometry and the full exit timing procedure need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "pedestrian.vehicle-exit",
+        "collision.sideswipe-resolution",
+        "terrain.fall-flight-and-impact",
+        "damage.occupant-protection"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
       "id": "scenario.arena-budget-team-scoring",
       "scopeId": "classic.encounter-variants",
       "source": {
@@ -5983,6 +7453,50 @@
       "enumerationKind": "umbrella-candidate"
     },
     {
+      "id": "terrain.ditch-crossing",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          24
+        ],
+        "printedPages": [
+          24
+        ]
+      },
+      "summary": "Resolve ditch/gully traversal by width, speed and available route.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "The printed two-to-four-foot procedure leaves exact twenty mph unstated. Nonprinted speed/width domains, ramp geometry and the force of the wider-jump caution need explicit interpretation."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "terrain.jump-launch",
+        "terrain.fall-flight-and-impact",
+        "collision.fixed-object",
+        "terrain.water-travel"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
       "id": "terrain.end-over-edge",
       "scopeId": "classic.motion-and-contact",
       "source": {
@@ -6283,6 +7797,52 @@
         "collision.fixed-object",
         "pedestrian.movement",
         "combat.cover"
+      ],
+      "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.offroad-feature-contact",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          23,
+          24
+        ],
+        "printedPages": [
+          23,
+          24
+        ]
+      },
+      "summary": "Classify natural off-road features and their collision properties.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Unprinted dimensions/DP, the strict displacement threshold, exact positions and scenario authority need complete contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "terrain.offroad-driving",
+        "terrain.obstacle-contact",
+        "collision.fixed-object",
+        "terrain.ditch-crossing"
       ],
       "enumerationKind": "procedure-candidate"
     },
@@ -6594,6 +8154,53 @@
         "handling.tire-wheel-loss"
       ],
       "enumerationKind": "procedure-candidate"
+    },
+    {
+      "id": "terrain.water-travel",
+      "scopeId": "classic.motion-and-contact",
+      "source": {
+        "publication": "classic-2014",
+        "pdfPages": [
+          24
+        ],
+        "printedPages": [
+          24
+        ]
+      },
+      "summary": "Apply water depth, temporary flooding and travel restrictions.",
+      "applicability": {
+        "profileId": "classic-2014",
+        "familyRestrictions": "Family targets remain review obligations; these source facts do not certify complete family eligibility.",
+        "options": "Core or source-granted choices require complete applicability review.",
+        "familyTargets": [
+          "car",
+          "cycle",
+          "trike"
+        ]
+      },
+      "unresolved": [
+        "Deceleration timing, interaction with ordinary off-road modifiers, drying eligibility and recovery authority need contracts."
+      ],
+      "contractStatus": "pending-complete-contract",
+      "implementationStatus": "not-mapped",
+      "behavioralEvidence": [],
+      "workflowEvidence": [],
+      "enumerationReview": {
+        "author": "Codex original-page contact/terrain pass, 2026-12-04",
+        "status": "bounded-locator-and-content-review",
+        "scope": "Selected original-page locator, numeric, choice, trigger and source-timing statements only; no complete contracts, full family eligibility, workflow execution, whole-chapter/book enumeration or denominator approval.",
+        "independentChecker": "Independent source-review agent /root/review_motion_oracle, 2026-12-04"
+      },
+      "relatedProcedureIds": [
+        "terrain.offroad-driving",
+        "construction.offroad-suspension",
+        "movement.acceleration-eligibility",
+        "movement.maneuver-difficulty"
+      ],
+      "enumerationKind": "procedure-candidate",
+      "relatedObligationIds": [
+        "campaign.vehicle-recovery"
+      ]
     }
   ],
   "relationGraphStatus": "Procedure links are untyped candidate references, not a verified prerequisite DAG. Four separately typed open source/shared-lifecycle obligations are not procedure nodes or completed work.",
