@@ -75,12 +75,6 @@ node scripts/check-classic-facts.mjs /path/to/classic-worksheet/facts.json
 After changing a fact, update the pinned digest and, if needed, `optionMentions`,
 then `inventorySha256` in the [pilot](classic-unit-pilot.json).
 
-The records are moving into `classic-procedures.json` a slice at a time. Those not
-moved yet, with their lists, are in
-[classic-procedures-unsorted.json](classic-procedures-unsorted.json). The checks read
-both files as one sorted worksheet, whose digest in the pilot stays the same until
-the move is finished.
-
 ## Next enumeration gates
 
 The first batch of the [original procedure worksheet](classic-procedures.json)
