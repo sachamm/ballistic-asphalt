@@ -38,7 +38,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   // Players run refit on their own cars (Sacha, 2026-12-24); the active GM's client checks, rolls and writes.
   assertRefitRequester(actor,user);
   if(state.active)throw new Error("Resolve service work between encounters.");
-  if(POWER_OPERATIONS.includes(payload.operation))return powerService(actor,payload);
+  if(POWER_OPERATIONS.includes(payload.operation))return powerService(actor,payload,roll);
   // Rounds are bought into a bulk ammunition box without a mechanic (Compendium 1990 p. 88).
   if(payload.operation==="fillAmmoBox")return fillAmmoBox(actor,payload,{designFor,recalculate});
   const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor","repairFault","setFuseArming","reloadFromBox","replaceAllArmor"],"service operation");

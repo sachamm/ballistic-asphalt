@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The road surface under a vehicle's counter (issue #245). Classic (2014) has no rule for a vehicle on two
 // surfaces at once (p. 23 off-road, p. 6 optional shoulders), so this follows Sacha's house rule of 2026-12-23:
-// - A vehicle is on the worst surface any part of its counter is on: paved, then gravel, then off-road.
+// - A vehicle is on the worst surface any part of its counter is on: paved, then road shoulder, then gravel, then off-road.
 // - If its wheels are on different surfaces it is straddling, which adds +D1 to maneuvers only, once in all.
 // - The wheels are the counter's corners: four for a car or six-wheeler, three for a trike (the single wheel at
 //   the centre of its end), two for a cycle (front and rear centres).
