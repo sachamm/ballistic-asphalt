@@ -99,6 +99,8 @@ export function requireFallMovement(record,{kind,stamp}) {
   requireStillFalling(record,stamp);
   if(kind!=="straight")throw new Error("A falling vehicle cannot maneuver; it continues straight until it lands.");
 }
+// It lands in the phase the table gives, whatever speed a hit on the way down left it (Sacha's ruling of 2026-12-25):
+// at its original speed no phase between the landing and the impact phase has movement, so this is the same check.
 export function requireStillFalling(record,stamp) {
-  if(stamp>=phaseStamp(record.impactAt))throw new Error("The fall is over; the GM must resolve the impact before this vehicle moves again.");
+  if(stamp>=phaseStamp(record.landing))throw new Error("The fall is over; the GM must resolve the impact before this vehicle moves again.");
 }

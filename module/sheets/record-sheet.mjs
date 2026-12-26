@@ -2003,7 +2003,7 @@ function recordSheet(Base) {
         phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${document.type==="driver"?pedestrianAllowance(document.system,state):movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
         spent:active?(document.type==="driver"?pedestrianSpent(document.system,state):document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0):0,
         pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,spinning:vehicle&&document.system.turnState.crash?.kind==="spin"&&document.system.turnState.crash.started===true,
-        airborne:vehicle?airborneSummary(document.system.turnState.airborne):null,
+        airborne:vehicle?airborneSummary(document.system.turnState.airborne,document.system.speed):null,
         falling:vehicle?fallingSummary(document.system.turnState.falling):null,
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,
         maneuverCommandHelp:vehicle&&this._rulesSupported!==false?maneuverCommandContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,state,gm:game.user.isGM}):null,

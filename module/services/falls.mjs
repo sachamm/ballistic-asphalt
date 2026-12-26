@@ -133,6 +133,8 @@ export async function resolveFallImpact(actor,payload,state,deps) {
     after=kept?.after??{};
     lines=[`${actor.name}: this fall's impact was already queued; only its record remains to be cleared${Object.keys(after).length?`, with the landing as rolled (${kept.lines.slice(1).join("; ")})`:""}`];
   }
-  await writeFalling(actor,null,`${lines.join("; ")}. The fall record could not be removed${Object.keys(after).length?" and the landing was not applied":""}; resolve the impact again (its damage is not queued twice)`,after);
+  // `landed(record)`: what else is written as it lands (the edges still under it), with the same write.
+  const also={...after,...(deps.landed?.(record)??{})};
+  await writeFalling(actor,null,`${lines.join("; ")}. The fall record could not be removed${Object.keys(also).length?" and the landing was not applied":""}; resolve the impact again (its damage is not queued twice)`,also);
   return `${lines.join("; ")}.`;
 }

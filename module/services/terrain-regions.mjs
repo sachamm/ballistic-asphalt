@@ -11,6 +11,7 @@ import {slopeAtPoint,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
+import {FIXED_OBSTACLE_KINDS} from "../rules/fixed-obstacle-collision.mjs";
 import {pedestrianTarget} from "../rules/pedestrians.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 import {drownPlant} from "./drowning.mjs";
@@ -61,6 +62,22 @@ export function terrainRegionSources(scene,token) {
     const terrain=source.flags?.[ID]?.terrain,outline=terrain===undefined||terrain===null?null:regionOutline(region);
     return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:source.flags?.[ID]?.terrain,...(outline?{outline}:{})}];
   });
+}
+
+// The solid terrain Regions a vehicle in the air can meet (#37), each with its saved elevation range: fixed
+// obstacles, arena walls, crash barriers and rubble. Every elevation is given; the caller compares heights. A Region
+// off the counter's level counts only when its range says where it is.
+const SOLID_KINDS=[...FIXED_OBSTACLE_KINDS,"rubble"];
+export function solidRegions(token,scale) {
+  const level=token.toObject(true).level,ranges=new Map();
+  const entries=terrainRegionSources(token.parent).filter(source=>{
+    if(!SOLID_KINDS.includes(source.terrain?.kind))return false;
+    const region=token.parent.regions.get(source.id),{bottom=null,top=null}=region.toObject(true).elevation??{};
+    if(bottom===null&&top===null&&level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(level))return false;
+    ranges.set(source.id,{bottom,top});return true;
+  });
+  const {regions,unsupported}=sceneTerrainRegions(entries,scale);
+  return {solids:regions.map(region=>({region,range:ranges.get(region.id)})),unsupported};
 }
 
 // The ramp marker under a counter's centre, on its level and elevation.

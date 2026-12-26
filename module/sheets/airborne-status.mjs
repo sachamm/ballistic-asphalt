@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Sheet text for a vehicle's saved flight record.
-import {airborneRemaining,flightComplete,readAirborne} from "../rules/airborne.mjs";
+import {airborneRemaining,flightAtSpeed,flightComplete,flightEnd,readAirborne} from "../rules/airborne.mjs";
 import {readFalling} from "../rules/falls.mjs";
 
 // Sheet text for a vehicle's saved fall record (issue #209).
@@ -13,9 +13,10 @@ export function fallingSummary(value) {
   return `Falling ${record.heightInches}"${drop} (${record.damage} on impact): lands in turn ${record.landing.turn}, phase ${record.landing.phase}; the GM resolves the impact from turn ${record.impactAt.turn}, phase ${record.impactAt.phase}. Until then: straight movement only; no speed changes; weapon fire -2, including personal fire from aboard; dropped weapons have no effect.`;
 }
 
-export function airborneSummary(value) {
+// `speed`: the vehicle's speed now; a hit in the air changes how far the jump still goes.
+export function airborneSummary(value,speed=null) {
   let record;
-  try {record=readAirborne(value);}
+  try {record=readAirborne(value);if(record&&speed!==null)record=flightAtSpeed(record,speed);}
   catch {return "In flight: the saved flight record is unsupported; the GM should review it.";}
   if(!record)return null;
   const landing=record.expectedLanding;
@@ -23,6 +24,6 @@ export function airborneSummary(value) {
   const timing=landing?` Estimated at takeoff to end in turn ${landing.turn}, phase ${landing.phase}; it ends once the full distance is moved.`:"";
   if(record.landing)return "Landing rolled and saved, not yet applied. Select Resolve jump landing again to apply it with the saved rolls; it stops if the vehicle changed since.";
   return flightComplete(record)
-    ?`Jump distance complete (${record.inches}"). The GM resolves the landing before this vehicle moves again.`
-    :`In flight: ${record.flownInches} of ${record.inches} inches flown, ${airborneRemaining(record)}" remain.${timing} Straight movement only; no speed changes or new jumps; weapon fire -2, including personal fire from aboard; dropped weapons have no effect.`;
+    ?`Jump distance complete (${flightEnd(record)}"${record.reach===undefined?"":", after a hit in the air"}). The GM resolves the landing before this vehicle moves again.`
+    :`In flight: ${record.flownInches} of ${flightEnd(record)} inches flown${record.reach===undefined?"":" (changed by a hit in the air)"}, ${airborneRemaining(record)}" remain.${timing} Straight movement only; no speed changes or new jumps; weapon fire -2, including personal fire from aboard; dropped weapons have no effect.`;
 }

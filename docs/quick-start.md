@@ -463,6 +463,24 @@ splits the damage evenly among the remaining tires, gives remainders to random
 tires, and sends any excess (or everything, with no tires left) to the
 underbody. It queues the damage for phase end. Solid tires take no damage.
 
+A vehicle in the air hits what its path and height meet:
+- **Falling or vaulting.** It hits people on foot it comes down to, and anyone
+  under it when it lands. A vehicle at its height refuses the move, and a wall
+  or obstacle at its height is reported; the GM puts the counter at contact and
+  resolves either with the collision controls. A vehicle counts as 3 ft high
+  and a person as 5 ft. A wall or obstacle is as high as its Region's elevation
+  range, so give those Regions a top elevation; one without a top is reported
+  for the GM to decide. What the vehicle clears is not hit.
+- **Jumping.** The rules give a jump no height, so each thing its path crosses
+  is named for the GM to decide. Whoever is under it when it lands is hit.
+- **The ground** (mines, spikes, oil, debris, water, the road surface) does
+  nothing to a vehicle in the air. It counts when the landing is resolved.
+- **After a hit in the air**, a falling vehicle goes on at its new speed and
+  lands in the same phase. A jumping vehicle's remaining distance changes in
+  proportion to its new speed; one that was stopped lands where it is.
+- A vehicle that lands with part of it still over the edge it fell from stays
+  there. That edge is ignored until it has driven clear.
+
 Gameplay state is stored in Actor/Item documents and a world encounter setting.
 Commands appear in chat with pending, completed or failed status. Ownership is
 checked against the authenticated requesting user. Keep one active GM resolver

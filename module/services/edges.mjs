@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Scene edges after a move (issue #209): the move is already committed, so
 // anything unexpected becomes a GM note rather than a refusal.
-import {edgeFromWall,edgeCrossing,traceEdgeSupport,readEdgeCorner,EDGE_FLAG} from "../rules/edges.mjs";
+import {edgeFromWall,edgeCrossing,traceEdgeSupport,readEdgeCorner,supportPoints,EDGE_FLAG} from "../rules/edges.mjs";
 import {edgeDropOutcome} from "../rules/jumping.mjs";
 import {fieldReachesLevel} from "../rules/field-levels.mjs";
 import {tireCondition} from "../rules/tires.mjs";
@@ -32,6 +32,29 @@ export function levelEdges(token,scale) {
   return {edges,unusable};
 }
 
+// What finds a drop on a move that has not happened yet (splitTravel): the level's edges, the vehicle's support
+// corners and one already over an edge. Null when there are no edges, or its corner record is the GM's to clear.
+export function edgeSupport(actor,token,scale) {
+  const behind=edgesBehind(actor),edges=levelEdges(token,scale).edges.filter(edge=>!behind.includes(edge.id));if(!edges.length)return null;
+  let record;try{record=readEdgeCorner(actor.system.turnState?.edgeCorner);}catch{return null;}
+  if(record&&(record.scene!==token.parent.id||!edges.some(edge=>edge.id===record.edge)))return null;
+  return {edges,family:vehicleFamily(actor.system.design.body),reversed:Boolean(actor.system.design.reversed),off:record?{[record.corner]:record.edge}:{}};
+}
+
+// Sacha's ruling of 2026-12-25 (#37): a vehicle that lands with part of it still over the edge it fell from stays
+// where it landed, and that edge is ignored until it has driven clear of it. `edgesBehind` keeps those Walls' ids.
+export const edgesBehind=actor=>{const value=actor.system.turnState?.edgesBehind;return Array.isArray(value)?value.filter(id=>typeof id==="string"):[];};
+const straddles=(edge,points)=>points.some((p,index)=>points.slice(index+1).some(q=>edgeCrossing(edge,p,q)!==0));
+function straddled(actor,token,ids,all,tokenPose) {
+  const {pose,length,width}=tokenPose(token),points=Object.values(supportPoints(pose,length,width,{family:vehicleFamily(actor.system.design.body),reversed:Boolean(actor.system.design.reversed)}));
+  return ids.filter(id=>{const edge=all.find(entry=>entry.id===id);return edge&&straddles(edge,points);});
+}
+// What a landing writes with the removal of its fall record: the edges it fell from that are still under the counter.
+export function landingEdges(actor,token,fall,{tokenPose}) {
+  try{const still=straddled(actor,token,fall.edges??[],levelEdges(token,tokenPose(token).scale).edges,tokenPose);return still.length?{"system.turnState.edgesBehind":still}:{};}
+  catch{return {};}
+}
+
 const dropText=drop=>drop.kind==="side"?`${drop.side} side first`:DROP_NAMES[drop.kind];
 
 // Checks the move's path against the edges and applies the single-corner
@@ -43,9 +66,17 @@ export async function settleEdges(actor,token,options) {
 }
 
 async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,roll,hazard,tumbling=false,dropSpeed=actor.system.speed}) {
-  const geometry=tokenPose(token),{edges,unusable}=levelEdges(token,geometry.scale);
+  const geometry=tokenPose(token),{edges:all,unusable}=levelEdges(token,geometry.scale),behind=edgesBehind(actor),edges=all.filter(edge=>!behind.includes(edge.id));
   const reports=unusable.map(entry=>{gmNotice(`${actor.name}: edge Wall ${entry.id} is not used: ${entry.reason}`);return `${actor.name}: edge Wall ${entry.id} is not usable (the GM has the reason); GM checks it`;});
   const record=readEdgeCorner(actor.system.turnState?.edgeCorner);
+  // Once the counter stands clear of an edge it landed across, that edge counts again (after this move).
+  if(behind.length&&!halted) {
+    const still=straddled(actor,token,behind,all,tokenPose);
+    if(still.length<behind.length) {
+      const next=still.length?still:null,result=await confirmedWrite(()=>actor.update({"system.turnState.edgesBehind":next}),()=>sameFacts(actor.system.turnState?.edgesBehind??null,next));
+      reports.push(result.saved?`${actor.name}: clear of the edge it fell from (Wall ${behind.filter(id=>!still.includes(id)).join(", ")}), which counts again from now`:`${actor.name}: it is clear of the edge it fell from, but that was not saved; the GM clears the record`);
+    }
+  }
   if(!edges.length&&!record)return reports;
   if(halted)return [...reports,`${actor.name}: automation stopped at ${halted}, so the GM checks the scene edges once the vehicle is placed`];
   const at=geometry.pose;
@@ -124,6 +155,9 @@ async function startDrop(actor,drop,edges,record,{state,roll,speed}) {
   try{await writeFalling(actor,fall,"the drop was not recorded",also);}
   catch(error){return gm(error.message);}
   if(record)lines.push(`the ${record.corner} corner record is cleared, HC ${actor.system.handlingClass}`);
+  // Sacha's ruling of 2026-12-25: a bootlegger or sideways stop under way at the drop is left as it is.
+  const special=actor.system.turnState?.special;
+  if(special)lines.push(`its ${special.kind==="bootlegger"?"bootlegger reversal":"sideways stop"} is not finished and does nothing more while it falls: the GM waives the movement it cannot make, and decides how the maneuver ends once the vehicle has landed`);
   lines.push(`falls ${fall.heightInches}" (${fall.damage} on impact), landing in turn ${fall.landing.turn}, phase ${fall.landing.phase}; the GM resolves the impact from turn ${fall.impactAt.turn}, phase ${fall.impactAt.phase} and places the counter where it went over`);
   return `${text}; ${lines.join("; ")}`;
 }

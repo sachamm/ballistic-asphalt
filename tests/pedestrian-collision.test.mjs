@@ -180,7 +180,7 @@ test("blades already used in a passing strike this phase add nothing to a later 
   const text=collisionPreview(f.car,{tokenUuid:f.source.uuid,targetUuid:f.walker.uuid,type:"auto",sideA:"front"}).text;
   assert.match(text,/^Ready/);assert.doesNotMatch(text,/body blades/);
 });
-test("a falling vehicle passes over people",async()=>{
+test("a falling vehicle passes over people it is still above",async()=>{
   const f=await meeting();f.car.system.turnState.falling=fallStartRecord({heightInches:1,speed:60,at:{turn:1,phase:1},id:"fall"});
   const report=await f.go();assert.doesNotMatch(report,/Walker/);assert.equal(f.ped.system.health.value,30);
 });

@@ -1,0 +1,261 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// A falling vehicle hits what its path and height meet, and nothing else (#37; Sacha's ruling of 2026-12-25). Heights
+// follow Classic p. 16's fall table. Moves are pressed on the sheet by the vehicle's owner, as in the live game.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {fallHeightFeet,heightMeetsRange,heightsMeet,splitTravel,vaultHeightFeet,vehicleMet} from "../module/rules/fall-contact.mjs";
+import {fallStartRecord} from "../module/rules/falls.mjs";
+import {airborneRemaining,flightAtSpeed,readAirborne} from "../module/rules/airborne.mjs";
+import {airborneSummary} from "../module/sheets/airborne-status.mjs";
+import {phaseStamp} from "../module/rules/hazards.mjs";
+import {fallProfile} from "../module/rules/jumping.mjs";
+import {encounter,previewMove,movementPreviewFeedback,phaseKey} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {press} from "./support/sheet-press.mjs";
+
+beforeEach(()=>{resetGameplay();scene.walls=new Collection();});
+const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-6,`${actual} is not ${expected}`);
+
+test("a vehicle's height after each phase is the fall table's",()=>{
+  // The table's 1/4, 1/2, 3/4 and 1 inch falls take 2, 3, 4 and 5 phases.
+  [[0,15],[1,15],[2,11.25],[3,7.5],[4,3.75],[4.5,1.875],[5,0],[9,0]].forEach(([elapsed,feet])=>near(fallHeightFeet(1,elapsed),feet));
+  for(let height=0.25;height<=100;height+=0.25) {
+    const {phases}=fallProfile(height);let last=height*15;
+    near(fallHeightFeet(height,0),last);near(fallHeightFeet(height,phases),0);assert.ok(fallHeightFeet(height,phases-0.5)>0,`${height} is still up just before it lands`);
+    for(let elapsed=0;elapsed<=phases;elapsed+=0.5){const feet=fallHeightFeet(height,elapsed);assert.ok(feet<=last+1e-9);last=feet;}
+  }
+});
+
+test("heights meet between the ground a counter stands on and its top",()=>{
+  const faller=feet=>({elevation:0,dropFeet:15,feet});
+  // Same saved elevation: the other counter is on the ground below.
+  assert.equal(heightsMeet(faller(3),{elevation:0},3),false);assert.equal(heightsMeet(faller(2.9),{elevation:0},3),true);assert.equal(heightsMeet(faller(4),{elevation:0},5),true);
+  // Saved elevations: the vehicle fell from 30 ft to ground at 15 ft.
+  const high={elevation:30,dropFeet:15,feet:6};
+  assert.equal(heightsMeet(high,{elevation:15},3),false);assert.equal(heightsMeet(high,{elevation:20},3),true);assert.equal(heightsMeet(high,{elevation:24},3),false);
+  // Both falling, and one on the ground passing under one that falls.
+  assert.equal(heightsMeet(faller(9),{elevation:0,dropFeet:15,feet:10},3),true);assert.equal(heightsMeet({elevation:0},{elevation:0,dropFeet:15,feet:3},3),false);
+  // A Region's range; no saved top is unknown until the vehicle is down to its foot.
+  assert.equal(heightMeetsRange(faller(9),{bottom:0,top:10}),true);assert.equal(heightMeetsRange(faller(10),{bottom:0,top:10}),false);
+  assert.equal(heightMeetsRange(faller(2),{bottom:null,top:null}),null);assert.equal(heightMeetsRange(faller(0),{}),true);
+  assert.equal(heightMeetsRange(high,{bottom:24,top:40}),false);assert.equal(heightMeetsRange(high,{bottom:15,top:22}),true);
+});
+
+test("a move over an edge is on the ground up to the drop and falling after it",()=>{
+  const path=Array.from({length:21},(_,index)=>({x:0,y:-index/20,rotation:0})),edge={id:"e",height:1,a:{x:-2,y:-1},b:{x:2,y:-1},normal:{x:0,y:-1}};
+  const input={path,support:{edges:[edge],family:"car",reversed:false,off:{}},stamp:0,allowance:1,distance:1,length:1,width:0.5};
+  const split=splitTravel(input);near(split.ground.at(-1).y,-0.55);assert.deepEqual(split.air[0],split.ground.at(-1));near(split.air.at(-1).y,-1);
+  assert.equal(split.fall.dropFeet,15);near(split.fall.feetAt(0),15);
+  const below={pose:{x:0,y:-1.6,rotation:0},length:1,width:0.5};
+  assert.equal(vehicleMet(split,{length:1,width:0.5},[below]),null);
+  assert.equal(vehicleMet(splitTravel({...input,support:null}),{length:1,width:0.5},[below]),below);
+  // Two edges of different heights are the GM's drop, so the move stays an ordinary one.
+  assert.equal(splitTravel({...input,support:{...input.support,edges:[{...edge,b:{x:0,y:-1}},{...edge,id:"f",height:2,a:{x:0,y:-1}}]}}).air,null);
+});
+
+const CORNERS=["front-left","front-right","rear-left","rear-right"];
+// A 1" by 0.5" car heading north at 50 mph, an inch a phase, centred at (0.25", 8.5").
+async function rig({speed=50}={}) {
+  const pilot=driver("Pilot"),car=vehicle("Faller",pilot);
+  car.system.tires=CORNERS.map((corner,index)=>({label:`Tire ${index+1}`,corner,value:20,max:20,missing:false,wheelLost:false}));
+  await car.createEmbeddedDocuments("Item",[{name:"Power unit",type:"component",system:{kind:"plant",durability:{value:10,max:10}}}]);
+  game.actors.push(pilot,car);const counter=token(car,0,800,0);canvas.scene=scene;Object.assign(car.system,{speed,handling:3});
+  return {car,counter};
+}
+// Counters centred at the given inches, added before the encounter starts.
+function walker(y,name="Walker"){const ped=driver(name);ped.system.pedestrian={pace:"stationary"};ped.system.health={value:60,max:60};game.actors.push(ped);const counter=token(ped,12.5,y*100-12.5,0);counter.width=counter.height=0.25;return {ped,counter,hurt:()=>60-ped.system.health.value};}
+function parked(y,name="Parked"){const other=driver(`${name} driver`),car=vehicle(name,other);car.system.speed=0;game.actors.push(other,car);return {car,counter:token(car,0,y*100-50,0)};}
+function region(name,y,height,terrain,elevation) {
+  const area=new RegionDocument();area.name=name;area.documentName="Region";
+  Object.assign(area.source,{name,shapes:[{type:"rectangle",x:-100,y:y*100,width:300,height:height*100,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],...(elevation?{elevation}:{}),flags:{"ballistic-asphalt":{terrain}}});
+  scene.regions.push(area);return area;
+}
+const straight=(distance=1)=>({maneuver:"straight",distance});
+const next=async car=>{await command("skipMovement",car).catch(()=>{});await command("next");};
+// Starts a 1" fall in phase 1 and drives an inch a phase: after n moves the car is centred at 8.5 - n.
+async function fall(car,moves,height=1) {
+  await command("start");await command("fallStart",car,{height});const out=[];
+  for(let count=0;count<moves;count++){if(count)await next(car);out.push(await press(car,"move",straight()));}
+  return out;
+}
+
+test("people the fall clears are untouched, and one at its height is hit on the way down",async()=>{
+  const {car,counter}=await rig(),cleared=walker(6.9,"Cleared"),hit=walker(4.6,"Hit");
+  const moves=await fall(car,3);
+  for(const move of moves){assert.equal(move.status,"complete",move.text);assert.doesNotMatch(move.text,/hits/);}
+  assert.equal(cleared.hurt()+hit.hurt(),0);
+  await next(car);const down=await press(car,"move",straight());
+  assert.equal(down.status,"complete",down.text);assert.match(down.text,/Faller hits Hit: t-bone on the front at 50 mph.*D3 hazard/);
+  assert.ok(hit.hurt()>0);assert.equal(cleared.hurt(),0);assert.equal(counter.y,400);assert.equal(car.system.speed,50);
+  assert.equal(encounter().collisionContacts.length,1);
+  // Staying over the same person is not a new collision, in the air or on landing.
+  const once=hit.hurt();await next(car);await press(car,"move",straight());await next(car);await command("fallImpact",car);assert.equal(hit.hurt(),once);
+});
+
+test("a vehicle under the fall is cleared while it is higher, then blocks the move at its own height",async()=>{
+  const {car,counter}=await rig();parked(6,"Cleared");const low=parked(3,"Low");
+  const moves=await fall(car,4);for(const move of moves)assert.equal(move.status,"complete",move.text);
+  await next(car);const blocked=await press(car,"move",straight());
+  assert.equal(blocked.status,"failed");assert.match(blocked.text,/Movement contacts Low; resolve the collision instead/);assert.equal(counter.y,400);
+  // The GM puts the counter at contact and resolves the collision.
+  counter.y=350;
+  const report=await command("collision",car,{targetUuid:low.counter.uuid,tokenUuid:counter.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"});
+  // Sacha's ruling: it goes on at the speed the collision left it and lands when and as it would have.
+  const record=structuredClone(car.system.turnState.falling),speed=car.system.speed;
+  assert.match(report,/50 mph impact/);assert.ok(speed<50);
+  assert.match(report,new RegExp(`Faller is still falling: it ${speed?`goes on at ${speed} mph`:"comes straight down where it is"} and lands in turn 2, phase 1, as before, with the same landing damage\\.`));
+  assert.doesNotMatch(report,/Low is still/);assert.deepEqual(car.system.turnState.falling,record);
+  low.car.system.speed=0;await next(car);assert.match((await press(car,"move",straight(0.25))).text,/The fall is over; the GM must resolve the impact/);
+  assert.match(await command("fallImpact",car),/1" fall impact, 1d6/);
+});
+
+test("a car on the ground passes under one falling, until that one is down to its height",async()=>{
+  const {car}=await rig(),faller=parked(7.5,"Above"),{turn,phase}={turn:1,phase:1};
+  await command("start");
+  faller.car.system.turnState.falling=fallStartRecord({heightInches:1,speed:0,at:{turn,phase},id:"above"});
+  assert.equal((await press(car,"move",straight(0.5))).status,"complete");
+  faller.car.system.turnState.falling=fallStartRecord({heightInches:0.25,speed:0,at:{turn,phase},id:"above"});
+  await next(car);await next(car);
+  const met=await press(car,"move",straight());assert.equal(met.status,"failed");assert.match(met.text,/Movement contacts Above/);
+  faller.car.system.turnState.falling={kind:"fall"};
+  assert.match((await press(car,"move",straight())).text,/Above's saved fall record is unsupported/);
+});
+
+test("a wall is hit by its saved height; one with no saved top is left to the GM; what lies past a hit is only reported",async()=>{
+  const {car}=await rig();region("Low wall",6.6,0.2,{kind:"fixedObstacle",dp:20},{bottom:0,top:6});region("Plain wall",5.8,0.2,{kind:"fixedObstacle",dp:20});
+  region("Tower",5.2,0.1,{kind:"fixedObstacle",dp:20},{bottom:0,top:60});const past=walker(4.2,"Past");
+  const [first,second,third,fourth]=await fall(car,4);
+  assert.doesNotMatch(first.text,/wall|Tower/i);assert.doesNotMatch(second.text,/wall|Tower/i);
+  assert.match(third.text,/Plain wall: the falling vehicle passes over it [\d.]+ ft up, and it has no height saved/);
+  assert.match(third.text,/Tower: the falling vehicle hits it [\d.]+ ft above the ground below\. The GM places the counter at contact/);
+  assert.match(fourth.text,/Past: reached after hitting Tower; not applied/);assert.equal(past.hurt(),0);
+});
+
+const debris=()=>region("Scrap",-50,100,{kind:"debris"});
+const tires=car=>car.system.tires.map(tire=>tire.value);
+test("the ground does nothing to a falling vehicle, at phase ends either, and is a fresh contact when it lands",async()=>{
+  const {car}=await rig();debris();const under=walker(3.5,"Under");region("Pond",-50,100,{kind:"water",depthFeet:1});
+  const moves=await fall(car,3);for(const move of moves){assert.equal(move.status,"complete",move.text);assert.doesNotMatch(move.text,/Scrap|Pond/);}
+  assert.deepEqual(tires(car),[20,20,20,20]);assert.equal(car.system.speed,50);
+  await next(car);await next(car);await next(car);
+  const landed=await command("fallImpact",car);
+  assert.match(landed,/1" fall impact/);assert.match(landed,/Scrap \(debris\): tire 1 /);assert.match(landed,/Pond \(water\)/);assert.equal(car.system.turnState.falling,null);assert.equal(under.hurt(),0);
+});
+
+test("landing on someone hits them, and landing on a vehicle is the GM's to resolve",async()=>{
+  // It never moves in the last phases, so it comes straight down on both.
+  const {car,counter}=await rig(),under=walker(5.5,"Under");parked(6.2,"Below");
+  await fall(car,3);await next(car);await next(car);await next(car);assert.equal(under.hurt(),0);assert.equal(counter.y,500);
+  const landed=await command("fallImpact",car);
+  assert.match(landed,/Faller comes down on Below; the GM resolves it with the collision control/);assert.match(landed,/Faller hits Under: t-bone on the front at 50 mph/);
+  const once=under.hurt();assert.ok(once>0);await assert.rejects(command("fallImpact",car),/No fall is recorded/);assert.equal(under.hurt(),once);
+});
+
+test("driving over an edge clears what stands just below it, and the drop is still recorded",async()=>{
+  const {car,counter}=await rig();parked(6.7,"Below");const below=walker(6.9,"Under");
+  const source={_id:"w1",c:[-100,750,200,750],dir:2,levels:[],move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:4}}};
+  scene.walls.push({id:"w1",toObject:()=>structuredClone(source)});await command("start");
+  globalThis.PIXI={Graphics:class{lineStyle(){}beginFill(){}drawPolygon(){}endFill(){}destroy(){}}};canvas.controls={addChild(){}};
+  await previewMove(car,{tokenUuid:counter.uuid,kind:"straight",distance:1,phase:phaseKey(encounter())},gm);assert.deepEqual([...movementPreviewFeedback(car.uuid).pedestrians],[]);
+  const move=await press(car,"move",straight());
+  assert.equal(move.status,"complete",move.text);assert.match(move.text,/went over the edge front end first/);assert.ok(car.system.turnState.falling);assert.equal(below.hurt(),0);
+});
+
+test("someone in cover on the way down is left to the GM",async()=>{
+  const {car}=await rig(),hidden=walker(4.6,"Hidden");hidden.ped.system.pedestrian.cover="safe";
+  const moves=await fall(car,4);assert.match(moves[3].text,/Hidden: the path crosses a pedestrian in cover; not applied/);assert.equal(hidden.hurt(),0);
+});
+
+test("a jump's path has no height in the rules, so each thing it crosses is named for the GM once",async()=>{
+  const {car,counter}=await rig();parked(6.6,"Crossed");const person=walker(5.6,"Walker");region("Wall",5,0.2,{kind:"fixedObstacle",dp:20});
+  await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"});
+  const first=await press(car,"move",straight());assert.equal(first.status,"complete",first.text);
+  assert.match(first.text,/the jump crosses Crossed\. The rules give no height for it, so the GM decides what is hit/);
+  // Still over the same car: it is not named again.
+  await next(car);const second=await press(car,"move",straight());assert.doesNotMatch(second.text,/crosses/);
+  await next(car);const third=await press(car,"move",straight());assert.match(third.text,/the jump crosses Walker, Wall\./);assert.equal(person.hurt(),0);
+});
+
+test("after a hit in the air a jump covers ground in proportion to its new speed, and a stopped one comes down where it is",async()=>{
+  const flight={kind:"jump",angle:30,speed:60,feet:60,inches:4,flownInches:1,takeoff:{turn:1,phase:1},id:"f"};
+  assert.equal(flightAtSpeed(flight,60),flight);assert.equal(flightAtSpeed(flight,-60),flight);
+  const slowed=flightAtSpeed(flight,30);assert.deepEqual([slowed.reach,slowed.reachSpeed,airborneRemaining(slowed)],[2.5,30,1.5]);
+  // Counted once: the same speed again changes nothing, and a second hit scales what is left.
+  assert.equal(flightAtSpeed(slowed,30),slowed);assert.equal(airborneRemaining(flightAtSpeed(slowed,10)),0.5);
+  assert.equal(airborneRemaining(flightAtSpeed(flight,0)),0);assert.deepEqual(readAirborne(slowed),slowed);
+  for(const bad of [{reach:2},{reachSpeed:30},{reach:0.5,reachSpeed:30},{reach:2.5,reachSpeed:-1}])assert.throws(()=>readAirborne({...flight,...bad}),/unsupported/);
+  assert.match(airborneSummary(flight,30),/1 of 2\.5 inches flown \(changed by a hit in the air\), 1\.5" remain/);assert.match(airborneSummary(flight),/1 of 4 inches flown, 3" remain/);
+
+  const {car,counter}=await rig({speed:60});const other=parked(6.5,"Parked");
+  await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"});
+  await press(car,"move",straight());counter.y=700;
+  const report=await command("collision",car,{targetUuid:other.counter.uuid,tokenUuid:counter.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"}),speed=car.system.speed;
+  assert.ok(speed<60);const left=Math.round(3*speed/60*1e6)/1e6;
+  assert.match(report,speed?new RegExp(`Faller is still in flight: it goes on at ${speed} mph, with ${left}" of its jump left, in proportion to its speed`):/Faller is still in flight: it comes straight down where it is; the GM resolves the landing/);
+  // Stopped, it comes down where it is.
+  other.car.system.speed=0;car.system.speed=0;
+  const landed=await command("jumpLanding",car,{slope:"level",flight:car.system.turnState.airborne.id});
+  assert.match(landed,/landing hazard/);assert.equal(car.system.turnState.airborne??null,null);
+});
+test("the move after a hit in the air saves the jump's new length and stops at it",async()=>{
+  const {car,counter}=await rig({speed:60});await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid});
+  await press(car,"move",straight());
+  // A collision left it at half its takeoff speed: half of the 3" it had left remain.
+  car.system.speed=30;
+  let moved;for(let tries=0;tries<6;tries++){moved=await press(car,"move",straight(0.5));if(moved.status==="complete")break;await next(car);}
+  assert.equal(moved.status,"complete",moved.text);assert.match(moved.text,/in flight, 1\.5\/4 inches flown/);
+  const flight=car.system.turnState.airborne;assert.deepEqual([flight.reach,flight.reachSpeed,flight.flownInches],[2.5,30,1.5]);
+  let last;for(let tries=0;tries<12&&car.system.turnState.airborne.flownInches<2.5;tries++){last=await press(car,"move",straight(0.5));await next(car);}
+  assert.match(last.text,/jump distance complete; the GM resolves the landing/);
+  assert.match((await press(car,"move",straight(0.5))).text,/The jump distance is complete/);
+});
+
+test("a vault rises and falls along a 45 degree arc: it clears a person in mid-vault and hits one near its start",async()=>{
+  [[2,0,0],[2,1,7.5],[2,2,0],[6,3,22.5],[1,0.5,3.75]].forEach(([inches,flown,feet])=>near(vaultHeightFeet(inches,flown),feet));
+  const crash={kind:"vault",total:15,distance:"1d6",remaining:4,tireDamage:"0",occupantDamage:0,firePenalty:null,direction:1,travelHeading:0,notBefore:0};
+  const {car,counter}=await rig({speed:50}),low=walker(7.8,"Low"),cleared=walker(6.5,"Cleared");
+  await command("start");car.system.turnState.crash=structuredClone(crash);
+  const first=await command("crash",car,{tokenUuid:counter.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"});
+  assert.match(first,/Faller hits Low: t-bone on the front at 50 mph/);assert.doesNotMatch(first,/D3 hazard/);assert.ok(low.hurt()>0);
+  await next(car);const second=await command("crash",car,{tokenUuid:counter.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"});
+  assert.doesNotMatch(second,/Cleared/);assert.equal(cleared.hurt(),0);
+  // One saved before its inches were kept has no arc: what it crosses is named for the GM.
+  resetGameplay();scene.walls=new Collection();const old=await rig({speed:50}),person=walker(7.5,"Crossed");
+  await command("start");old.car.system.turnState.crash={...structuredClone(crash),started:true};
+  assert.match(await command("crash",old.car,{tokenUuid:old.counter.uuid}),/the vault crosses Crossed\. The rules give no height for it/);assert.equal(person.hurt(),0);
+});
+
+const edge=(c,height=1)=>{const source={_id:"w1",c,dir:2,levels:[],move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:height}}};scene.walls.push({id:"w1",toObject:()=>structuredClone(source)});};
+test("landing with the rear still over the edge: it stays put, and that edge is ignored until it has driven clear",async()=>{
+  // 10 mph moves an inch only in phase 1 of the turn, so the 1/4" fall ends with the car across the edge.
+  const {car,counter}=await rig({speed:10});edge([-100,750,200,750],0.25);await command("start");
+  const over=await press(car,"move",straight(0.75));assert.match(over.text,/went over the edge front end first/);assert.equal(counter.y,725);
+  while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
+  const landed=await command("fallImpact",car);
+  assert.match(landed,/part of it is still over the edge it fell from \(Wall w1\)\. It stays where it landed, and that edge is ignored until it has driven clear of it/);
+  assert.deepEqual(car.system.turnState.edgesBehind,["w1"]);assert.equal(counter.y,725);
+  while(saved.phase!==1)await next(car);
+  car.system.speed=10;const on=await press(car,"move",straight());
+  assert.equal(on.status,"complete",on.text);assert.doesNotMatch(on.text,/went over/);assert.match(on.text,/clear of the edge it fell from \(Wall w1\), which counts again from now/);
+  assert.equal(car.system.turnState.falling??null,null);assert.equal(car.system.turnState.edgesBehind,null);
+});
+test("a landing clear of its edge records nothing, and without this ruling's record the rear would drop again",async()=>{
+  const {car}=await rig({speed:50});edge([-100,750,200,750],1);await fallOver(car);
+  assert.doesNotMatch(await command("fallImpact",car),/still over the edge/);assert.equal(car.system.turnState.edgesBehind,undefined);
+});
+async function fallOver(car){await command("start");await press(car,"move",straight());while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt)){await press(car,"move",straight());await next(car);}}
+
+test("a sideways stop under way at the drop is left as it is, and the GM is told what to do",async()=>{
+  const {car}=await rig();edge([-100,750,200,750],4);await command("start");
+  car.system.turnState.special={kind:"tStop",direction:1,initialSpeed:50,lost:0,difficulty:5,notBefore:99,travelHeading:0};
+  const special=structuredClone(car.system.turnState.special);
+  // The stage that carries it over is crash travel here, so the pending maneuver is still recorded at the drop.
+  car.system.turnState.crash={kind:"skid",total:0,distance:1,deceleration:0,tireDamage:"0",firePenalty:null,followup:0,travelHeading:0,direction:1,controlled:true};
+  const move=await press(car,"crash");
+  assert.match(move.text,/went over the edge front end first/);
+  if(car.system.turnState.special)assert.match(move.text,/its sideways stop is not finished and does nothing more while it falls: the GM waives the movement it cannot make, and decides how the maneuver ends once the vehicle has landed/);
+  car.system.turnState.special=special;car.system.turnState.crash=null;await next(car);
+  const refused=await press(car,"continueSpecial");
+  assert.match(refused.text,/A falling vehicle cannot continue a special maneuver until it lands; the GM waives its movement now and decides how the maneuver ends after the landing\./);
+  assert.deepEqual(car.system.turnState.special,special);
+});

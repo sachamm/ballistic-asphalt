@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A falling vehicle now hits what it meets on the way down (Sacha's ruling of
+  2026-12-25): people on foot, and vehicles, walls and obstacles the GM then
+  resolves. Its height comes from the fall table, so what it clears is not
+  hit, and the ground does nothing to it until it lands. A vaulting vehicle
+  does the same along a 45 degree arc. What a jump crosses is named for the
+  GM. After a hit in the air a fall lands when it would have, and a jump
+  covers less ground in proportion to its new speed. A vehicle that lands
+  across the edge it fell from stays there, and that edge is ignored until it
+  has driven clear. Saved worlds need no migration.
 - Remove the unfinished campaign command modules behind the retired "Campaign
   record review" entry. Nothing in play used them. Records a world already
   holds are left untouched and need no migration; see

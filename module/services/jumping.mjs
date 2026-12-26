@@ -8,7 +8,7 @@
 // with them in the flight record, then applied in one update that also
 // removes the record (the record's removal marks the landing done).
 import {jumpLanding,LANDING_SLOPES} from "../rules/jumping.mjs";
-import {airborneRemaining,flightComplete,jumpTakeoff,readAirborne,requireLaunch} from "../rules/airborne.mjs";
+import {airborneRemaining,flightAtSpeed,flightComplete,flightEnd,jumpTakeoff,readAirborne,requireLaunch} from "../rules/airborne.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {readFalling} from "../rules/falls.mjs";
 // The shared write-then-read-back helper (also used by evening-out).
@@ -54,12 +54,13 @@ const tireEntries=facts=>facts.tires.map((tire,index)=>({id:index,corner:tire.co
 // A flight's unique id; records saved before ids existed fall back to the takeoff phase.
 export const flightKey=record=>record?.id??(record?.takeoff?`${record.takeoff.turn}:${record.takeoff.phase}`:null);
 export function planJumpLanding(actor,payload) {
-  const airborne=readAirborne(actor.system.turnState?.airborne);
+  // A hit in the air changes where the jump ends (flightAtSpeed); settleFlightReach saves that before a landing.
+  const saved=readAirborne(actor.system.turnState?.airborne),airborne=saved?flightAtSpeed(saved,actor.system.speed):null;
   // A request made for a recorded flight names it, so a repeated request
   // after that flight has landed never runs the unrecorded shortcut.
   if(payload.flight!==undefined&&payload.flight!==null&&(!airborne||flightKey(airborne)!==payload.flight))throw new Error("This landing request is for a flight that has already landed or been replaced; refresh the sheet.");
   if(airborne) {
-    if(!flightComplete(airborne))throw new Error(`The vehicle is still in flight: ${airborneRemaining(airborne)}" of its ${airborne.inches}" jump remain.`);
+    if(!flightComplete(airborne))throw new Error(`The vehicle is still in flight: ${airborneRemaining(airborne)}" of its ${flightEnd(airborne)}" jump remain.`);
     // A landing already rolled keeps its slope.
     const slope=airborne.landing?.slope??choice(payload.slope??"level",LANDING_SLOPES,"landing slope");
     const launch=requireLaunch({speed:airborne.speed,angle:airborne.angle});
@@ -69,6 +70,13 @@ export function planJumpLanding(actor,payload) {
   const speed=Math.abs(actor.system.speed);
   const launch=requireLaunch({speed,angle});
   return {angle,slope,speed,launch,airborne:null};
+}
+
+// Saves where a jump now ends after a hit in the air, so the saved record agrees with the landing made from it.
+export async function settleFlightReach(actor) {
+  const saved=readAirborne(actor.system.turnState?.airborne),next=saved?flightAtSpeed(saved,actor.system.speed):null;
+  if(!saved||next===saved||saved.landing)return;
+  await writeFlight(actor,{"system.turnState.airborne.reach":next.reach,"system.turnState.airborne.reachSpeed":next.reachSpeed},record=>record?.reach===next.reach&&record?.reachSpeed===next.reachSpeed,"The jump's new length after its hit in the air was not saved; nothing was applied. Try again.");
 }
 
 const eligible=tire=>!tire.solid&&!tire.wheelLost&&!tire.missing&&tire.value>0;
