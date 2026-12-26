@@ -21,8 +21,9 @@
   chassis-modified tongue DP, 10 armor locations and dual turrets on 20'+ box
   trailers, towing hitches (light through extra-heavy, explosive and
   quick-release, and hitch armor), Crash Table 3, two-counter movement and
-  jackknife rules, towing braking/reversing helpers, schema fields and record
-  locks (play services and sheet integration follow in Part 2b).
+  jackknife rules, towing braking/reversing helpers, schema fields, record
+  locks, two-counter towing/hitch/release/Crash Table 3 gameplay services,
+  flatbed armored box play parity, and gated sheet designer integration.
 
 - New aquatic personal gear from the Compendium (p. 47): speargun ($200
   unloaded, 2 GE, to-hit 8, 2 damage, 1 shot, 2-second / 10-phase reload,
@@ -82,6 +83,10 @@
   pistols, rifles, shotguns and SMGs (+1 GE and +1 to hit unfolded on pistols;
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
+
+- A live anti-theft system now stops a mechanic from removing a spent
+  launcher. If removal is already complete, the mechanic can still fit
+  the paid replacement.
 
 - Vehicles can connect an anti-theft system to one-shot dischargers.
   Opening a door from outside or boarding can set them off while the

@@ -3,6 +3,8 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,scene,saved,driver,vehicle,token,command,phases,owner,observer} from "./support/gameplay-fixture.mjs";
 import {execute,phaseKey,encounter,designFor} from "../module/services/gameplay.mjs";
+import {serviceBlocker} from "../module/rules/service-readiness.mjs";
+import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {alarmResponses,motorRunning} from "../module/rules/anti-theft.mjs";
@@ -229,4 +231,41 @@ test("a missing charge requires reconnecting the controller before a rebuild",as
   await connect([replacement.id]);
   await command("build",car);
   assert.equal(car.system.initialized,true);
+});
+
+test("a live alarm blocks removal of a spent launcher but allows its paid installation",async()=>{
+  const {car,person,connect,arm,weapons:[live,spent]}=await setup({start:false,charges:["smokeDischarger","oilDischarger"]});
+  await connect();
+  await command("build",car);
+  car.system.ignition={running:false};
+  car.system.service={funds:500,minutes:0,log:[],salvaged:[],replacements:[]};
+  person.system.mechanic=3;
+  spent.system.ammunition.value=0;
+  const request={operation:"replaceDisposable",target:spent.id,person:person.id,tools:"garage"};
+  const replaceLauncher=()=>command("service",car,request);
+  const preview=()=>serviceBlocker({...request,vehicle:car,user:owner,active:false,items:car.items.contents,
+    system:car.system,mechanic:person,designFor:items=>designFor(car,items)});
+  await arm(true);
+  const before=structuredClone(car.system.service);
+  await assert.rejects(replaceLauncher(),/disarm the anti-theft/);
+  assert.match(preview().reason,/disarm the anti-theft/);
+  assert.deepEqual(car.system.service,before);
+  assert.equal(spent.system.durability.value,1);
+  await arm(false);
+  assert.equal(preview(),null);
+  await replaceLauncher();
+  assert.equal(car.system.service.log.at(-1).stage,"remove");
+  assert.equal(car.system.service.replacements[0].itemId,spent.id);
+  const paid=fundsBalance(car.system.service);
+  await arm(true);
+  // A pending replacement protects only the installation of that item.
+  assert.match(serviceBlocker({...request,target:live.id,vehicle:car,user:owner,active:false,
+    items:car.items.contents,system:car.system,mechanic:person}).reason,/disarm the anti-theft/);
+  assert.equal(preview(),null);
+  await replaceLauncher();
+  assert.equal(car.system.service.log.at(-1).stage,"install");
+  assert.equal(fundsBalance(car.system.service),paid);
+  assert.equal(car.system.service.replacements.length,0);
+  assert.equal(spent.system.ammunition.value,1);
+  assert.equal(live.system.ammunition.value,1);
 });

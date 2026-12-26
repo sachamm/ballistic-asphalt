@@ -183,8 +183,8 @@ async function landingOutcome(actor,plan,facts,dice,rules) {
   for(const tire of tireEntries(facts))rolled.push(eligible(tire)?{...tire,roll:(await dice("1d6")).total}:tire);
   const result=jumpLanding({distanceFeet:plan.launch.feet,slope:plan.slope,tires:rolled});
   // The landing uses the takeoff speed; the facts keep the current one.
-  const update={},lines=[],now={...facts,speed:plan.speed},dropped=new Set(),items=[];let met=0;
-  const apply=(changes,crash=null)=>{Object.assign(update,changes);if("system.handling" in changes)now.handling=changes["system.handling"];if(crash)now.crash=crash;};
+  const update={},lines=[],now={...facts,speed:plan.speed},dropped=new Set(),items=[];let met=0,detachedCrash=null;
+  const apply=(changes,crash=null)=>{Object.assign(update,changes);if("system.handling" in changes)now.handling=changes["system.handling"];if(crash&&crash.kind!=="hitchBreak")now.crash=crash;if(crash?.trailerLoose)detachedCrash=crash;};
   const checkSpill=async difficulty=>{const spill=await rules.spill?.(actor,difficulty,dice,dropped);if(spill?.changes?.length)items.push(...spill.changes);return spill?.summary??"";};
   const checks=result.tireChecks.map((check,index)=>{
     const label=facts.tires[index]?.label??`Tire ${index+1}`;
@@ -199,7 +199,8 @@ async function landingOutcome(actor,plan,facts,dice,rules) {
     // As for any tire loss, a crash or tire hazards apply to an encounter participant.
     if(facts.participant&&events.forcedCrash) {
       const crash=await rules.wheelLoss(now,dice);apply(crash.update,crash.saved);
-      lines.push(`wheel-loss crash 2d6 ${crash.crashRoll.total}, modified ${crash.crash.total}; next movement ${(crash.saved??now.crash).kind}`);
+      if(crash.crash?.trailerLoose)detachedCrash=crash.crash;
+      lines.push(`wheel-loss crash 2d6 ${crash.crashRoll.total}, modified ${crash.crash.total}; next movement ${crash.crash.kind==="hitchBreak"?"hitch break":crash.saved?crash.saved.kind:now.crash?`${now.crash.kind} retained over ${crash.crash.kind}`:crash.crash.kind}`);
     } else if(facts.participant)for(const hazard of events.hazards){const control=await rules.control(now,hazard.difficulty,dice);met+=control.difficulty;apply(control.update,control.crash);lines.push(`${hazard.corner}: ${control.summary}${await checkSpill(control.difficulty)}`);}
   }
   const hazard=await rules.control({...now,speed:plan.speed},result.difficulty,dice);met+=hazard.difficulty;apply(hazard.update,hazard.crash);
@@ -209,7 +210,7 @@ async function landingOutcome(actor,plan,facts,dice,rules) {
   lines.push(`landing hazard D${result.difficulty}: ${hazard.summary}${await checkSpill(hazard.difficulty)}`);
   // What each written path should read afterwards (the crash as saved, not its replacement wrapper).
   const expected={...update,...(update["system.turnState.crash"]?{"system.turnState.crash":now.crash}:{}),...(kept?{"system.turnState.hazard":kept}:{})};
-  return {update,expected,items,lines};
+  return {update,expected,items,lines,detachedCrash};
 }
 
 const readPath=(document,path)=>path.split(".").reduce((value,key)=>value?.[key],document);
@@ -268,6 +269,9 @@ export async function resolveJumpLanding(actor,payload,state,rules) {
   }
   if(error)console.warn("ballistic-asphalt | landing saved with an error",error);
   const lines=[`${actor.name}: ${saved?"resuming the ":""}jump landing from a ${plan.angle} degree ramp at ${plan.speed} mph, ${plan.launch.feet} ft (${plan.launch.inches}") of flight, ${plan.slope} landing`,...outcome.lines];
+  if(outcome.detachedCrash&&rules.detachTrailer) {
+    lines.push(...await rules.detachTrailer(actor,outcome.detachedCrash,facts.heading));
+  }
   try{await rules.refresh(actor);}catch(caught){lines.push(`the landing is saved, but refreshing handling equipment failed (${caught?.message??caught}); refresh the vehicle before play`);}
   return lines.join("; ");
 }

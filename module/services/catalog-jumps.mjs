@@ -196,6 +196,7 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
     }
     const control=await deps.control(deps.facts(actor),plan.difficulty,deps.roll,plan.on==="top"?{table:1,lost:true}:{table:2});
     Object.assign(after,control.update,control.update["system.turnState.crash"]!==undefined?{"system.turnState.crash":control.crash}:{});
+    const detachedCrash=control.crash?.trailerLoose?control.crash:null;
     const spill=await deps.spill?.(control.difficulty,deps.roll);
     if(spill?.changes?.length)items.push(...spill.changes);
     const parts=[askew?"D3 of it for landing askew":"",inAir?`D${inAir} of it taken in the air`:""].filter(Boolean);
@@ -209,7 +210,7 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
     // The hits, the flight's id and what the landing changes are saved together; the id read back confirms them.
     const falls=[...(state.falls??[]),record.id].slice(-KEPT);
     state.pending.push(...hits);state.falls=falls;
-    state.fallLandings=Object.fromEntries(Object.entries({...(state.fallLandings??{}),[record.id]:{after,...(items.length?{items}:{}),lines}}).filter(([id])=>falls.includes(id)));
+    state.fallLandings=Object.fromEntries(Object.entries({...(state.fallLandings??{}),[record.id]:{after,...(items.length?{items}:{}),...(detachedCrash?{detachedCrash}:{}),lines}}).filter(([id])=>falls.includes(id)));
     let error=null;
     try{await deps.saveEncounter(state);}catch(caught){error=caught;}
     if(!(deps.encounter().falls??[]).includes(record.id)) {
@@ -237,6 +238,8 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
   }
   if(lowered&&record.drop<0)lines.push(`its counter is raised from ${lowered.from} ft to ${lowered.to} ft elevation, the ground it landed on${lowered.transfer}`);
   else if(lowered)lines.push(`its counter is lowered from ${lowered.from} ft to ${lowered.to} ft elevation${lowered.short>0?`, the lowest floor of the scene; the ${isCatalogFall(record)?"fall":"jump"} ends ${lowered.short} ft lower, so the GM sets the counter's elevation if the ground there is below that floor`:""}${lowered.transfer}`);
+  const detachPending=deps.encounter().fallLandings?.[record.id]?.detachedCrash??null;
+  if(detachPending&&deps.detachTrailer)lines.push(...await deps.detachTrailer(actor,detachPending,deps.travelHeading));
   try{await deps.refresh(actor);}catch(caught){lines.push(`the landing is saved, but refreshing handling equipment failed (${failureText(caught)}); refresh the vehicle before play`);}
   return lines.join("; ");
 }
