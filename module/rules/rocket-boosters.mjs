@@ -24,11 +24,12 @@ export function rocketDesign({weight,burn,mount,podSide=""}) {
 }
 
 const paired=(item,items)=>["left","right"].includes(data(item).podSide)&&["left","right"].every(side=>podOn(items,side));
+const designKey=item=>{
+  const {weight,rocketBurn,mount}=data(item);
+  return [weight,rocketBurn,mount].join("/");
+};
 function pairs(items) {
-  const keys=side=>items.filter(i=>booster(i)&&data(i).podSide===side).map(i=>{
-    const {weight,rocketBurn,mount}=data(i);
-    return [weight,rocketBurn,mount].join("/");
-  }).sort().join(",");
+  const keys=side=>items.filter(i=>booster(i)&&data(i).podSide===side).map(designKey).sort().join(",");
   return keys("left")===keys("right");
 }
 export function boosterErrors(items) {
@@ -82,11 +83,15 @@ export function selectRockets(items,ids) {
   if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length)throw new Error("Select unused boosters.");
   const selected=ids.map(id=>items.find(i=>i.id===id&&booster(i)));
   if(selected.some(i=>!i||!readyRocket(i,items)||data(i).rocketSpent))throw new Error("Choose intact, unused boosters.");
-  if(selected.some(i=>paired(i,items))) {
-    for(const item of items.filter(i=>booster(i)&&paired(i,items))) {
-      if(!readyRocket(item,items)||data(item).rocketSpent)throw new Error("Both side pods must be ready to ignite together.");
-      if(!selected.includes(item))selected.push(item);
-    }
+  // Identical pairs use installation order within the two pods. Keep spent and
+  // damaged units in that ordering so a surviving unit never changes partners.
+  for(const item of selected.filter(i=>paired(i,items))) {
+    const side=data(item).podSide;
+    const matching=place=>items.filter(i=>booster(i)&&data(i).podSide===place&&designKey(i)===designKey(item));
+    const partner=matching(side==="left"?"right":"left")[matching(side).indexOf(item)];
+    if(!partner||!readyRocket(partner,items)||data(partner).rocketSpent)
+      throw new Error("Both members of the selected booster pair must be ready.");
+    if(!selected.includes(partner))selected.push(partner);
   }
   if(new Set(selected.map(i=>data(i).mount)).size!==1)throw new Error("Select boosters on one facing.");
   return selected;

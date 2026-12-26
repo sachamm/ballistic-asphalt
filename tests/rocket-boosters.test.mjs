@@ -197,3 +197,25 @@ test("a continuing vertical burn extends the same saved flight",async()=>{
   assert.equal(flight.jets.length,2);
   assert.ok(flight.phases>initial.phases);
 });
+
+test("each side-pod ignition includes just its match and leaves other pairs in reserve",()=>{
+  const pod=mount=>({type:"component",system:{kind:"weaponPod",mount,durability:{value:1}}});
+  const unit=(id,podSide,burn,mount="rear")=>({type:"component",id,system:{kind:"rocketBooster",
+    ...rocketDesign({weight:100,burn,mount,podSide})}});
+  const l1=unit("l1","left",50),r1=unit("r1","right",50);
+  const l2=unit("l2","left",50),r2=unit("r2","right",50);
+  const l3=unit("l3","left",100),r3=unit("r3","right",100);
+  const items=[pod("left"),pod("right"),l1,l2,l3,r3,r1,r2];
+  assert.deepEqual(boosterErrors(items),[]);
+  assert.deepEqual(selectRockets(items,["l2"]),[l2,r2]);
+  assert.deepEqual(selectRockets(items,["r3"]),[r3,l3]);
+  assert.deepEqual(selectRockets(items,["l1","r1"]),[l1,r1]);
+  r1.system.durability.value=0;
+  assert.throws(()=>selectRockets(items,["l1"]),/both members/i);
+  assert.deepEqual(selectRockets(items,["l2"]),[l2,r2]);
+  l1.system.rocketSpent=r1.system.rocketSpent=100;
+  assert.deepEqual(selectRockets(items,["r2"]),[r2,l2]);
+  // The general pod construction rule separately disallows mixed directions.
+  const front=[unit("lf","left",50,"front"),unit("rf","right",50,"front")];
+  assert.deepEqual(selectRockets([...items,...front],["lf"]),front);
+});

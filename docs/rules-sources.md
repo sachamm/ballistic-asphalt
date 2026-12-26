@@ -9,7 +9,7 @@ use the names of their time, such as "mine layer" for today's "mine dropper". Th
 Compendium, second edition (1990), pp. 89 and 91. A land vehicle buys a charge in 10 lb steps at $50 a step.
 Each started 100 lb uses a space and adds one damage point. Each unit has a facing and an equal, whole-pound
 burn for each turn, fixed at construction. The facing shares its space limit with weapons. Ordinary external
-weapon pods can carry horizontal units. Side pods need matching installations and ignite together. A burning
+weapon pods can carry horizontal units. Each selected side-pod unit ignites its match across the vehicle. Identical pairs use installation order. A burning
 pod cannot be ejected. Losing one pod leaves just the other burn and triples its hazard. Unspent fuel is volatile.
 
 Before movement, spend a crew firing action to start one or more units on one facing. Ordinary speed changes
