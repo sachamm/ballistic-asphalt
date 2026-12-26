@@ -137,6 +137,7 @@ import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weapo
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {repairableArmorTargets} from "../rules/armor-repair.mjs";
 import {bindDesignTotals,bindEquipmentKeys,designStatus,goToDesignCause} from "./design-totals.mjs";
+import {bindBuyListSearches} from "./buy-list-search.mjs";
 import {MAX_FALL_INCHES} from "../rules/jumping.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorFits,componentArmorFitted,componentArmorLeft,componentArmorSet} from "../rules/component-armor.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationFits} from "../rules/fire-insulation.mjs";
@@ -159,7 +160,7 @@ const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){
 // Whether an obstacle choice offers any obstacle (beyond its empty option).
 const offersObstacle=select=>[...(select?.options??[])].some(option=>option.value);
 
-const RAM_FACE_INSPECTION_NOTICE="Only a close inspection shows how this ram face is built.";
+const RAM_FACE_INSPECTION_NOTICE="Only a close inspection shows how this ram plate is built.";
 // Records hidden from this viewer: a ram face (p. 58) or a vehicle weapon (p. 55).
 const concealmentNotice=(item,user)=>itemConcealedFrom(item,user)?RAM_FACE_INSPECTION_NOTICE:weaponConcealedFrom(item,user)?WEAPON_CONCEALMENT_NOTICE:"";
 const resourceRows = path => [
@@ -180,7 +181,7 @@ const equipmentGroups = [
     ["location", "equipment / cargo / frontPlant / rearPlant", "text"],
     ["kind", "Equipment kind", "text"],
     ["repairClass", "Repair category (standard, rocket, laser, radio, computer, tire)", "text"],
-    ["capacity", "Capacity / suppressant threshold", "number", 0, 1]
+    ["capacity", "Capacity / extinguisher threshold", "number", 0, 1]
   ] },
   { label: "BA.Durability", rows: resourceRows("durability") }
 ];
@@ -239,7 +240,7 @@ const groupsByType = {
 
 function personalItemGroups(document) {
   const data=document.system,armor=data.kind==="personalArmor",suit=data.kind==="personalFireSuit",pack=["personalPowerPack","tripodBattery"].includes(data.kind),uses=["personalExtinguisher","personalGrenade"].includes(data.kind),gear=document.type!=="weapon"&&!["personalClip","personalShell"].includes(data.kind);
-  const resourceLabel=armor?"Body armor":suit?"Fire suit exposure":data.personalBeam?"Internal beam shots":pack?(data.kind==="tripodBattery"?"Battery charge (power units)":"Shared pack charge (300 = full)"):uses?(data.kind==="personalGrenade"?"Unused grenade (1 = available)":"Extinguisher uses"):gear?"Gear condition":"BA.Ammunition";
+  const resourceLabel=armor?"Body armor":suit?"Fire suit exposure":data.personalBeam?"Internal laser shots":pack?(data.kind==="tripodBattery"?"Battery charge (power units)":"Shared pack charge (300 = full)"):uses?(data.kind==="personalGrenade"?"Unused grenade (1 = available)":"Extinguisher uses"):gear?"Gear condition":"BA.Ammunition";
   const resourcePath=armor?"durability":data.personalBeam?"personalPower":pack?"power":uses?"charges":gear?"durability":"ammunition";
   return [{label:"Personal equipment",rows:[["cost",document.type==="weapon"?"Unloaded price":"Equipment price","number",0,"any"],...(data.fullLoad?[]:[["ge","Bulk (GE)","number",0,0.5]]),...(document.type==="weapon"?[["damage","Damage","text"],["toHit","To-hit threshold","number",2,1],["vehicleEffect","Vehicle damage (none / half / full)","text"]]:[])]},
     ...(!suit&&!uses&&!data.vestArmored&&gear&&STATUS_KINDS.includes(data.kind)?[]:[{label:resourceLabel,rows:suit?[["thermalExposure.turns","Cumulative environmental fire turns","number",0,1]]:resourceRows(resourcePath)}])];
@@ -1024,7 +1025,7 @@ function recordSheet(Base) {
       const notes=["Head-on: the obstacle's damage modifier (DM) is the one set on its Region, 1 unless the GM set another; it sets the vehicle's Temporary Speed if the obstacle is destroyed.",`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`];
       if((view.options??[]).some(option=>option.unbreakable))notes.push("Crash barrier: it never breaks, so no DM is used; the vehicle takes half its crash damage.");
       if(this.document?.system?.speed===0)notes.push(STATIONARY_VEHICLE);
-      if(ramplateAtContact(this.document?.items?.contents??[],"front"))notes.push("Front head-on: the working front ramplate doubles the damage to the obstacle and halves the vehicle's.");
+      if(ramplateAtContact(this.document?.items?.contents??[],"front"))notes.push("Front head-on: the working front ram plate doubles the damage to the obstacle and halves the vehicle's.");
       notes.push(...(view.unsupported??[]).map(reason=>`Not usable: ${reason}`));
       return {...ids,...view,sceneId:token?.parent?.id??null,notes};
     }
@@ -1620,6 +1621,7 @@ function recordSheet(Base) {
       this._bindServiceAvailability(listenerOptions);
       this._bindFirstAidAvailability(listenerOptions);
       this._bindGmEncounterHelp(listenerOptions);
+      bindBuyListSearches(this.element,{...listenerOptions,remember:()=>this._rememberControls()});
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       const conflicts=[];
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {
@@ -2013,7 +2015,7 @@ function recordSheet(Base) {
         personalCapacity:document.type==="driver"?personalCarryLimit(document.system):0,
         ...(document.type==="driver"?tripodPurchaseContext({allowed:preset=>presetAllowed(preset,worldPublications()),labelOf:presetListLabel}):{}),
         personalPresets:buyListOrder(Object.entries(PERSONAL_PRESETS).filter(([,item])=>presetAllowed(item,worldPublications())),personalLoadedPrice).map(([value,item])=>({value,label:`${presetListLabel(item)} · ${item.system.fullLoad?"full carrying load":`${item.system.ge} GE`} · $${personalLoadedPrice(item)}${personalPresetAmmoNote(item.system)}`})),
-        personalPowerPacks:document.type==="driver"?document.items.filter(item=>item.system.kind==="personalPowerPack").map(item=>({value:item.id,label:`${item.name} · ${Math.floor(item.system.power.value/15)} beam / ${Math.floor(item.system.power.value/5)} rifle / ${Math.floor(item.system.power.value/3)} pistol shots of power` })):[],
+        personalPowerPacks:document.type==="driver"?document.items.filter(item=>item.system.kind==="personalPowerPack").map(item=>({value:item.id,label:`${item.name} · ${Math.floor(item.system.power.value/15)} laser / ${Math.floor(item.system.power.value/5)} rifle / ${Math.floor(item.system.power.value/3)} pistol shots of power` })):[],
         personalEquipment:document.type==="driver"?personalEquipmentRows(document,{reloadErrors:this._actionControlsWritable()?this._reloadInputErrors:undefined,id:this.id}):[],
         insideGrenades,liveGrenades,hasGrenades:document.type==="driver"&&(insideGrenades.length>0||liveGrenades.length>0||document.items.some(item=>["personalGrenade","personalGrenadeLauncher"].includes(item.system.kind))),
         grenadePending:(state.grenades??[]).filter(grenade=>grenade.actor===document.uuid).map(grenade=>{if(grenade.heldBy===document.uuid)return `${grenade.type}: in hand; goes off at the end of this phase`;const lands=grenade.fuse==="timer"?Math.min(grenade.landsAt,grenade.detonatesAt):grenade.landsAt;return `${grenade.type}: ${grenade.status}; lands turn ${Math.floor(lands/5)+1}, phase ${lands%5+1}; ${grenade.fuse==="impact"?"impact fuse":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`;}).join("; "),
