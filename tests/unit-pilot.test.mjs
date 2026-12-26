@@ -4,11 +4,10 @@ import {createHash} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import test from "node:test";
 import {validateUnitPilot} from "../scripts/check-unit-pilot.mjs";
-import {readWorksheet} from "../scripts/classic-worksheet.mjs";
 
 const [pilotText,inventoryText,policyText]=await Promise.all([
   readFile(new URL("../docs/classic-unit-pilot.json",import.meta.url),"utf8"),
-  readWorksheet(),
+  readFile(new URL("../docs/classic-procedures.json",import.meta.url),"utf8"),
   readFile(new URL("../docs/classic-procedure-units.md",import.meta.url),"utf8")
 ]);
 const pilot=JSON.parse(pilotText),inventory=JSON.parse(inventoryText);

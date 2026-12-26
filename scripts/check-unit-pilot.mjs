@@ -5,7 +5,6 @@ import {createHash} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
 import {fileURLToPath} from "node:url";
-import {readWorksheet} from "./classic-worksheet.mjs";
 
 const nonempty=value=>typeof value==="string"&&value.trim().length>0;
 const unique=values=>new Set(values).size===values.length;
@@ -96,7 +95,7 @@ export async function checkUnitPilot() {
   // Fixed local paths only; no reference traversal, imports or linked execution.
   const [pilotText,inventoryText,policyText]=await Promise.all([
     readFile(new URL("../docs/classic-unit-pilot.json",import.meta.url),"utf8"),
-    readWorksheet(),
+    readFile(new URL("../docs/classic-procedures.json",import.meta.url),"utf8"),
     readFile(new URL("../docs/classic-procedure-units.md",import.meta.url),"utf8")
   ]);
   const result=validateUnitPilot(JSON.parse(pilotText),{inventory:JSON.parse(inventoryText),inventorySha256:hash(inventoryText),policySha256:hash(policyText)});
