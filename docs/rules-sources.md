@@ -4816,6 +4816,35 @@ Implementation readings. *Decided December 25, 2026, under Sacha's standing inst
 
 Tests are in `tests/shop-repair.test.mjs`.
 
+Issue #592, slice A: repairing the armor on fitted parts. Component armor
+(Compendium 1990 p. 85), an armored hub's armor (p. 85), a weapon pod's armor
+(p. 83) and a car-top carrier's armor on each side (p. 88) had no repair job,
+so the GM set the points by hand. Those pages give no repair of their own, so
+the armor is patched the way any vehicle armor is (Classic pp. 41, 48, 52, in
+our words). It is a Medium job restoring up to 3 points a roll, at $50 a point
+times the armor's repair multiplier, with a third off for the owner's mechanic.
+A shop (#575) mends it all at its full price, and a hired bay works as for any
+repair. The targets are in the Campaign service form's Target list
+(`partArmorRepair`, `repairablePartArmorTargets`,
+`module/rules/part-armor-repair.mjs`).
+
+Implementation readings. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
+- **Repair multiplier.** An armored hub carries the vehicle's armor type
+  (p. 85), so it takes that type's multiplier (p. 48). Component armor, pod
+  armor and carrier armor are priced on their pages as plain armor of their
+  own, so their multiplier is 1.
+- **Linked sets.** Component armor shared by a linked set of identical weapons
+  (p. 85) is one armor: a repair restores the points on every weapon of the set,
+  and the set is listed once.
+- **Not repaired.** A decoy hub carries no armor, and a pod torn off the vehicle
+  is not on it; refit them instead. A repaired hub with armor counts as working
+  again.
+
+Paid fitting, changing or removal of this gear after the first build (the rest
+of #592) is not in this slice: after the build it is still the GM's change, and
+the GM settles its price by hand. Tests are in `tests/part-armor-repair.test.mjs`.
+
 Successful stored-part installation and campaign component removal now refresh
 saved acceleration, powered speed limit and derived handling from current equipment
 weight (Classic pp. 49–52). This refresh changes no ammunition, power, armor,
