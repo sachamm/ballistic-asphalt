@@ -42,6 +42,8 @@ function queueRolls(...values) {
 const allowAll=()=>{if(game.settings.get._all)return;const g=game.settings.get;const w=(s,k)=>k.startsWith("publication-")?true:g(s,k);w._all=true;game.settings.get=w;};
 beforeEach(()=>{resetGameplay();allowAll();});
 
+const mgItem=(mount="rear",maxRange=10)=>({name:"MG",type:"weapon",system:{kind:"projectile",mount,location:"equipment",toHit:7,damage:"1d6",maxRange,cost:1000,weight:150,spaces:1,quantity:1,durability:{value:3,max:3},ammunition:{value:10,max:10},ammoCost:25,ammoWeight:2.5,lastFired:""}});
+const cargoItem=(name,spaces)=>({name,type:"component",system:{kind:"cargo",location:"cargo",weight:500,spaces,cost:0,durability:{value:1,max:1}}});
 const trucker=name=>{const p=driver(name);p.system.campaign={skills:[{key:"trucker",level:2}]};return p;};
 function makeTractor(name,p,extra={}) {
   const t=vehicle(name,p);
@@ -103,11 +105,7 @@ test("releaseTrailer kingpins, emergency plate vs full trailer loose resolution 
   canvas.scene=scene;
   const alice=trucker("Alice"),bob=driver("Bob"),tractor=makeTractor("Rig One",alice),stdSemi=makeSemi("Std Semi",alice,"semiVan",{kingpin:"standard"}),plateSemi=makeSemi("Plate Semi",alice,"semiVan",{kingpin:"quickRelease",emergencyPlate:true}),fullTr=makeSemi("Full Trailer",alice,"semiVan",{kingpin:"explosive",trailerFrontWheels:4}),targetCar=vehicle("Target",bob);
   const gunIds={};
-  for(const tr of [plateSemi,fullTr]) {
-    tr.system.crew=[{actorId:bob.id,role:"gunner"}];
-    const [mg]=await tr.createEmbeddedDocuments("Item",[{name:"MG",type:"weapon",system:{kind:"projectile",mount:"rear",location:"equipment",toHit:7,damage:"1d6",maxRange:10,cost:1000,weight:150,spaces:1,quantity:1,durability:{value:3,max:3},ammunition:{value:10,max:10},ammoCost:25,ammoWeight:2.5,lastFired:""}}]);
-    gunIds[tr.name]=mg.id;
-  }
+  for(const tr of [plateSemi,fullTr]){tr.system.crew=[{actorId:bob.id,role:"gunner"}];const [mg]=await tr.createEmbeddedDocuments("Item",[mgItem()]);gunIds[tr.name]=mg.id;}
   game.actors.push(alice,bob,tractor,stdSemi,plateSemi,fullTr,targetCar);
   for(const a of [tractor,stdSemi,plateSemi,fullTr])await command("build",a);
   const tTok=token(tractor,300,300,0),sTok=token(stdSemi,300,450,0),pTok=token(plateSemi,500,450,0),tgtTok=token(targetCar,300,650,0);
@@ -148,7 +146,7 @@ test("releaseTrailer kingpins, emergency plate vs full trailer loose resolution 
 test("retractable windjammer (5 phases), assault ramp drop/close & rampCargo",async()=>{
   canvas.scene=scene;
   const alice=trucker("Alice"),bob=driver("Bob"),tractor=makeTractor("Wind Rig",alice,{body:"tractorSleeperLongnose",windjammer:true,windjammerArmor:6,windjammerRetract:true}),van=makeSemi("Assault Van",alice,"semiVan",{assaultRamp:true}),van2=makeSemi("Second Van",alice,"semiVan",{wheelRamps:true}),cargoCar=vehicle("Cargo Car",alice);
-  await tractor.createEmbeddedDocuments("Item",[{name:"Turret",type:"component",system:{kind:"turret",capacity:2,location:"equipment",cost:1500,weight:200,spaces:2,durability:{value:4,max:4}}},{name:"MG",type:"weapon",system:{kind:"projectile",mount:"front",location:"equipment",toHit:7,damage:"1d6",maxRange:20,cost:1000,weight:150,spaces:1,quantity:1,durability:{value:3,max:3},ammunition:{value:10,max:10},ammoCost:25,ammoWeight:2.5,lastFired:""}}]);
+  await tractor.createEmbeddedDocuments("Item",[{name:"Turret",type:"component",system:{kind:"turret",capacity:2,location:"equipment",cost:1500,weight:200,spaces:2,durability:{value:4,max:4}}},mgItem("front",20)]);
   const gun=tractor.items.find(i=>i.type==="weapon");
   game.actors.push(alice,bob,tractor,van,van2,cargoCar);
   await command("build",tractor);await command("build",van);await command("build",van2);await command("coupleTrailer",tractor,{trailerUuid:van.uuid});
@@ -191,11 +189,7 @@ test("40' flatbed box, 3d6 overload spill, campaign refit parity & designer choi
   canvas.scene=scene;
   const alice=trucker("Alice"),tractor=makeTractor("Flat Rig",alice),flat=makeSemi("Flat 40",alice,"semiFlatbed",{bedBox:true,wheelRamps:true});
   for(const f of ["front","rear","left","right","top","underbody"])flat.system.bedBoxArmor[f]={value:5,max:5,metal:0,metalMax:0};
-  const [crateA]=await flat.createEmbeddedDocuments("Item",[
-    {name:"Crate A",type:"component",system:{kind:"cargo",location:"cargo",weight:500,spaces:30,cost:0,durability:{value:1,max:1}}},
-    {name:"Crate B",type:"component",system:{kind:"cargo",location:"cargo",weight:500,spaces:20,cost:0,durability:{value:1,max:1}}},
-    {name:"Crate C",type:"component",system:{kind:"cargo",location:"cargo",weight:500,spaces:15,cost:0,durability:{value:1,max:1}}}
-  ]);
+  const [crateA]=await flat.createEmbeddedDocuments("Item",[cargoItem("Crate A",30),cargoItem("Crate B",20),cargoItem("Crate C",15)]);
   game.actors.push(alice,tractor,flat);await command("build",tractor);await command("build",flat);
   assert.equal(flat.system.originalBedBoxArmor.recorded,true);
   const boxQuote=bedBoxArmorPurchaseQuote({design:flat.system.design,facing:"front",layer:"plastic",points:2,currentArmor:5,originalBedBoxArmor:flat.system.originalBedBoxArmor});
