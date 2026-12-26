@@ -264,7 +264,8 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
     const facing = gm && payload.facing !== undefined
       ? normalizeAngle(finite(payload.facing, "Facing"))
       : (tokenRotation ?? normalizeAngle(hover.facing ?? hover.vectorHeading ?? 0));
-    const defaultVector = rawSpeed < 0 ? normalizeAngle(facing + 180) : normalizeAngle(hover.vectorHeading ?? facing);
+    const baseVector = normalizeAngle(hover.vectorHeading ?? facing);
+    const defaultVector = rawSpeed < 0 ? normalizeAngle(baseVector + 180) : baseVector;
     const vectorHeading = gm && payload.vectorHeading !== undefined
       ? normalizeAngle(finite(payload.vectorHeading, "Vector heading"))
       : defaultVector;
@@ -343,7 +344,7 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
       : (tokenRotation ?? normalizeAngle(hover.facing ?? hover.vectorHeading ?? 0));
     const preservedVector = hover.vectorHeading !== undefined
       ? normalizeAngle(hover.vectorHeading)
-      : normalizeAngle((actor.system.speed ?? 0) < 0 ? currentFacing + 180 : currentFacing);
+      : currentFacing;
     const nextFacing = normalizeAngle(currentFacing + angle);
     const next = {...hover, facing: nextFacing, vectorHeading: preservedVector};
     const skill = deps.pilotSkill ? deps.pilotSkill(actor, controller) : 0;

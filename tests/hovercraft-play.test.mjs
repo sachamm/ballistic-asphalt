@@ -304,6 +304,20 @@ test("hovercraft connects counter rotation/vector movement, movementStarted gate
     await command("next", craft, {});
   }
   assert.equal(craft.system.speed, 35); // NOT 30!
+
+  // Reverse with NO stored vector: rotate 90° then move straight -> still moves backward (+100 px south, NOT doubly flipped north!).
+  await command("end", craft, {});
+  craft.system.speed = 0;
+  const {craft: backer} = await makeHovercraft({name: "Backer", speed: -20, start: false});
+  const backTok = token(backer, 1000, 500, 0);
+  await command("start", backer, {});
+  backer.system.handling = 4;
+  await command("hoverRotate", backer, {angle: 90});
+  assert.equal(backer.system.turnState.hover.vectorHeading, 0);
+  const backStartY = backTok.y;
+  await command("move", backer, {tokenUuid: backTok.uuid, kind: "straight", distance: 1});
+  assert.equal(backTok.rotation, 90);
+  assert(Math.abs((backTok.y - backStartY) - 100) < 1, `expected reverse move +100 px south, got ${backTok.y - backStartY}`);
 });
 
 test("hoverCrash, phase-5 turn end deceleration, encounter restart persistence and sheet status work end-to-end", async () => {
