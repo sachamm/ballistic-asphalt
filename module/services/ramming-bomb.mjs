@@ -76,7 +76,10 @@ async function buildings(scene,source,state,plan,deps) {
   for(const target of terrainRegionSources(scene,source)) {
     if(!target.terrain?.collapseAt)continue;
     const {regions,unsupported}=sceneTerrainRegions([target],scale);
-    if(unsupported.length)throw new Error("Check the building footprint before detonation.");
+    if(unsupported.length) {
+      gmNotice(target.name+": unreadable building footprint. Check blast cover and wall damage manually.");
+      continue;
+    }
     // An impact at the endpoint is the wall being tested. Other runs of
     // this building still screen the far side. Ignore only the tested run.
     const clear=(end,run)=>{
@@ -158,7 +161,10 @@ export async function detonateBomb(actor,source,ids,side,state,person,deps) {
       const prior=person.system.lastFired??"";
       await startCrewOperation({name:"Ramming bomb",start:()=>person.update({"system.lastFired":turn}),started:()=>person.system.lastFired===turn,
         cancel:()=>person.update({"system.lastFired":prior}),idle:()=>person.system.lastFired===prior,spend,spent});
-    } else if(!(await confirmedWrite(spend,spent)).saved)throw new Error("Check the ramming bomb charge before resolving the contact.");
+    } else {
+      await spend();
+      if(!spent())throw new Error("Check the ramming bomb charge before resolving the contact.");
+    }
   } catch(error) {
     if(partial)throw Object.assign(new Error("Some charges could not be restored. Check the vehicle and crew action before continuing.",{cause:error}),{committed:true});
     throw error;

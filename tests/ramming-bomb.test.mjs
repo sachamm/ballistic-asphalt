@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {driver,vehicle,token,scene,command,resetGameplay,saved,observer,RegionDocument,mergePath,owner} from "./support/gameplay-fixture.mjs";
+import {driver,vehicle,token,scene,command,resetGameplay,saved,observer,RegionDocument,mergePath,owner,gmNotices} from "./support/gameplay-fixture.mjs";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {bombRoll,bombGroup,liveBomb} from "../module/rules/ramming-bomb.mjs";
@@ -132,6 +132,28 @@ function garage(dp,collapseAt) {
   region.update=async patch=>{for(const [path,value] of Object.entries(patch))mergePath(region.source,path,value);return region;};
   scene.regions.push(region);return region;
 }
+
+test("an unreadable building is flagged for the GM without cancelling the blast",async()=>{
+  const {fire,units}=await setup();
+  const notices=gmNotices(),region=garage(5,5);
+  region.source.shapes=[];
+  await fire();
+  assert.equal(units[0].system.bombSpent,true);
+  assert.equal(saved.pending.length,2);
+  assert.ok(notices.some(message=>message.includes("Garage: unreadable building footprint")));
+});
+
+test("a refused breach leaves the building intact and still queues the committed blast",async()=>{
+  const {a,fire,units}=await setup();
+  const notices=gmNotices(),region=garage(5,5);
+  region.update=async()=>undefined;
+  const report=await fire();
+  assert.equal(units[0].system.bombSpent,true);
+  assert.deepEqual(saved.pending.map(h=>h.actorUuid),[a.uuid]);
+  assert.equal(region.flags["ballistic-asphalt"].terrain.breaches.length,0);
+  assert.ok(notices.some(message=>message.includes("Check 4 wall sections")));
+  assert.match(report,/GM checks a building/);
+});
 
 test("quarter-inch tests use the intact building for cover, with each successful opening saved",async()=>{
   const {a,b,fire}=await setup();
