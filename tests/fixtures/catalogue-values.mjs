@@ -142,6 +142,8 @@ export const VEHICLE_ENTRIES=[
     heavyChaff:[600,50,2,2,7,"0",10,40,8],
     gunHighDensity:[1000,150,1,3,7,"1d6+1",20,50,5],
     rotaryHighDensity:[2000,350,2,3,6,"2d6+2",20,70,10],
+    gunExplosiveRounds:[1000,150,1,3,7,"1d6",20,50,5],
+    rotaryExplosiveRounds:[2000,350,2,3,6,"2d6",20,70,10],
     cannonHighDensity:[6500,500,3,4,6,"3d6+3",10,150,20],
     recoillessShapedCharge:[1500,300,2,4,7,"2d6+2",10,52.5,5],
     antiArmorShapedCharge:[2000,600,3,5,8,"3d6+3",10,75,10],

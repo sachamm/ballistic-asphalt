@@ -67,6 +67,7 @@ import {phaseStatusContext,phaseStatusSignature} from "./phase-status.mjs";
 import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
 import { BODIES, PLANTS, FACINGS,ARMOR,installedPlantType,PLASTIC_CORE_SOURCE } from "../rules/construction.mjs";
+import {LONG_FACINGS,bodyFacings,facingLabel,isLongBody} from "../rules/armor-locations.mjs";
 import {tireStripped} from "../rules/tires.mjs";
 import {tireChangeOffer,tireChangeQuote,offeredTireTypes,TIRE_TYPE_LABELS} from "../rules/tire-change.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
@@ -156,6 +157,10 @@ const resourceRows = path => [
   [`${path}.value`, "BA.Current", "number", 0, 1],
   [`${path}.max`, "BA.Maximum", "number", 0, 1]
 ];
+// One armor place's fields: plastic current and maximum, metal current and installed.
+const armorRows = side => [...resourceRows(`armor.${side}`),
+  [`armor.${side}.metal`, "Metal current", "number", 0, 1],
+  [`armor.${side}.metalMax`, "Metal installed", "number", 0, 1]];
 const equipmentGroups = [
   { label: "BA.Construction", rows: [
     ["weight", "BA.Weight", "number", 0, "any"],
@@ -170,6 +175,14 @@ const equipmentGroups = [
   ] },
   { label: "BA.Durability", rows: resourceRows("durability") }
 ];
+// A long vehicle's record lists its ten armor places in place of the six (Compendium 1990 p. 63; issue #28).
+const vehicleGroups = document => {
+  const groups = groupsByType.vehicle;
+  if (!isLongBody(document.system?.design?.body)) return groups;
+  const first = groups.findIndex(group => group.label === "BA.Armor.front");
+  return [...groups.slice(0, first), ...LONG_FACINGS.map(side => ({label: `BA.ArmorLong.${side}`, rows: armorRows(side)})), ...groups.slice(first + FACINGS.length)];
+};
+const longVehicleInWorld = () => Boolean(game.actors?.some?.(actor => actor.type === "vehicle" && isLongBody(actor.system?.design?.body)));
 const groupsByType = {
   vehicle: [
     { label: "BA.Movement", rows: [
@@ -179,11 +192,7 @@ const groupsByType = {
       ["acceleration", "Acceleration (mph)", "number", 0, 2.5],
       ["topSpeed", "Top speed (mph)", "number", 0, 2.5]
     ] },
-    ...["front", "rear", "left", "right", "top", "underbody"].map(side => ({
-      label: `BA.Armor.${side}`, rows: [...resourceRows(`armor.${side}`),
-        [`armor.${side}.metal`, "Metal current", "number", 0, 1],
-        [`armor.${side}.metalMax`, "Metal installed", "number", 0, 1]]
-    })),
+    ...["front", "rear", "left", "right", "top", "underbody"].map(side => ({label: `BA.Armor.${side}`, rows: armorRows(side)})),
     {label:"Power units",rows:resourceRows("power")},
     // Service funds change only through ledger transactions (issue #141); the GM
     // adjusts them with the Campaign service funds adjustment command.
@@ -1664,7 +1673,7 @@ function recordSheet(Base) {
     _bindDesignTotals(listenerOptions) {
       const actor=this.document;
       if(actor?.documentName!=="Actor"||actor.type!=="vehicle"||!this.isEditable||this._rulesSupported===false)return;
-      const merged=(saved,typed)=>Object.fromEntries(FACINGS.map(face=>[face,{max:0,metalMax:0,...saved?.[face],...typed[face]}]));
+      const merged=(saved,typed)=>Object.fromEntries(LONG_FACINGS.filter(face=>FACINGS.includes(face)||saved?.[face]||typed[face]).map(face=>[face,{max:0,metalMax:0,...saved?.[face],...typed[face]}]));
       bindDesignTotals(this.element,this.id,({design,armor,sidecarArmor})=>designFor(actor,undefined,{design,armor:merged(actor.system.armor,armor),sidecarArmor:merged(actor.system.sidecarArmor,sidecarArmor)}),
         {...listenerOptions,keepInvalid:input=>Boolean(input.validity?.customError)||this._recordInvalidFields?.has(input.name)===true});
     }
@@ -1877,7 +1886,7 @@ function recordSheet(Base) {
         personalFullLoad:personalItem&&document.system.fullLoad,
         bodyPriced,guardNeedsConfiguration:document.system.kind==="wheelguard"&&!document.system.guardConfigured,bodyPrice:fullPrice?{weight:fullPrice.weight-withoutPrice.weight,cost:fullPrice.cost-withoutPrice.cost}:null,
         wornArmorItem,
-        groups: (personalItem?personalItemGroups(document):groupsByType[document.type] ?? []).filter(group=>!configurationRecord||group.label!=="BA.Durability").map(group => ({
+        groups: (personalItem?personalItemGroups(document):vehicle?vehicleGroups(document):groupsByType[document.type] ?? []).filter(group=>!configurationRecord||group.label!=="BA.Durability").map(group => ({
           label: game.i18n.localize(group.label),
           fields: group.rows.filter(([path])=>!bodyPriced||!["weight","cost"].includes(path)).map(([path, label, type, min, step]) => ({
             name: `system.${path}`, label: game.i18n.localize(label), type, min, step,
@@ -2026,8 +2035,12 @@ function recordSheet(Base) {
         sidecarRemoval:vehicle&&document.system.initialized?sidecarRemovalOffer(document):null,sidecarRemovalHelpId:`${this.id}-sidecar-removal-unavailable`,
         sidecarFrame:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")&&!document.system.design.sidecar&&!(document.system.service?.salvaged??[]).some(entry=>entry?.removing)?sidecarFrameOffer(document):null,
         purchaseCorners:vehicle?[...new Set((document.system.tires??[]).map(tire=>tire.corner))]:[],
-        serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...repairableArmorTargets(document.system),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${part.name}`}))]:[],
-        facings:FACINGS.map(value=>({value,label:value})),
+        serviceTargets:vehicle?[...bodyFacings(document.system.design.body).map(side=>({value:`armor:${side}`,label:`${facingLabel(side,isLongBody(document.system.design.body))} armor`})),...repairableArmorTargets(document.system),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${part.name}`}))]:[],
+        // A long vehicle's sheet, and any sheet in a world that holds one, also lists the four back halves (issue #28).
+        facings:vehicle&&isLongBody(document.system.design.body)?LONG_FACINGS.map(value=>({value,label:facingLabel(value,true)})):FACINGS.map(value=>({value,label:value})),
+        targetFacings:vehicle&&isLongBody(document.system.design.body)?LONG_FACINGS.map(value=>({value,label:facingLabel(value,true)})):[...FACINGS.map(value=>({value,label:value})),...(longVehicleInWorld()?LONG_FACINGS.slice(FACINGS.length).map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[])],
+        // Collisions with a long counter wait for issue #22: their facings stay the six.
+        collisionFacings:FACINGS.map(value=>({value,label:value})),
         designChoices:vehicle?[
           {name:"body",label:"Body",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(Object.keys(BODIES).filter(key=>!isRacingBody(key)||racingAllowed||key===document.system.design.body),document.system.design.body).map(option=>isRacingBody(option.value)?{...option,label:RACING_BODY_NAMES[option.value]}:option)},
           {name:"chassis",label:"Chassis",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(["light","standard","heavy","extraHeavy"],document.system.design.chassis)},
@@ -2103,7 +2116,7 @@ function sidecarFrameOffer(actor) {
 function metalFinishChangeOffer(actor) {
   const design=actor.system.design,quote=finish=>{try{return armorTypeChangeRequest(actor,{section:"body",layer:"metal",armorType:finish}).plan;}catch{return null;}};
   const finishes=Object.keys(METAL_FINISHES).map(finish=>{const plan=quote(finish);return {value:finish,label:plan?`${finish}: $${plan.total} for the body ($${plan.surcharge} retrofit surcharge)`:finish};});
-  const points=FACINGS.reduce((sum,facing)=>sum+(actor.system.armor?.[facing]?.metalMax??0),0);
+  const points=bodyFacings(design.body).reduce((sum,facing)=>sum+(actor.system.armor?.[facing]?.metalMax??0),0);
   return {finishes,text:`Replaces every metal armor point of the chosen section (the body has ${points} points with a ${design.metalFinish||"plain"} finish${design.sidecar?`; the sidecar's metal is ${design.sidecarMetalFinish||"plain"}`:""}) with metal of the new finish at its per-point price (a reflective finish costs a tenth more), plus the 10% retrofit charge on points beyond the original design's. The old metal goes to the parts inventory. The vehicle can't start an encounter until every new point is installed. After the first build the finish changes only this way.`};
 }
 
@@ -2111,7 +2124,7 @@ function armorTypeChangeOffer(actor) {
   const design=actor.system.design,section=type=>{try{return armorTypeChangeRequest(actor,{section:"body",armorType:type}).plan;}catch{return null;}};
   // Every type is listed: the sidecar's type may differ from the body's; the command refuses an unchanged type.
   const types=Object.keys(ARMOR).map(type=>{const plan=section(type);return {value:type,label:plan?`${type}: $${plan.total} for the body ($${plan.surcharge} retrofit surcharge)`:type};});
-  const points=FACINGS.reduce((sum,facing)=>sum+(actor.system.armor?.[facing]?.max??0),0);
+  const points=bodyFacings(design.body).reduce((sum,facing)=>sum+(actor.system.armor?.[facing]?.max??0),0);
   return {types,text:`Replaces every plastic armor point of the chosen section (the body has ${points} ${design.armorType??"plastic"} points${design.sidecar?`; the sidecar's armor is ${design.sidecarArmorType??"plastic"}`:""}) with the new type at its per-point price, plus the 10% retrofit charge on points beyond the original design's. The old points go to the parts inventory, where they can be sold or transferred. The vehicle can't start an encounter until every new point is installed. After the first build the armor type changes only this way.`};
 }
 

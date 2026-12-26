@@ -8,6 +8,9 @@ import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
 import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE} from "../rules/construction.mjs";
+import {bodyFacings} from "../rules/armor-locations.mjs";
+// A section's armor places: a long body's ten for the body (Compendium 1990 p. 63), six otherwise.
+const sectionFacings=(design,section)=>section==="sidecar"?FACINGS:bodyFacings(design?.body);
 import {ENGINE_MODS,ENGINE_MOD_NAMES,GAS_SOURCE,beamBatteryPart,engineModSource,fuelTankPart,isGasEngine} from "../rules/gasoline.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,originalEnginePlan,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
@@ -282,7 +285,7 @@ function assertSidecarPresent(actor) {
 
 // Stock bought before the body or armor material changed cannot be fitted.
 function assertStockFits(design,stock) {
-  choice(stock?.facing,FACINGS,"armor facing");choice(stock.layer,Object.keys(ARMOR_LAYER_FIELDS),"armor layer");
+  choice(stock?.facing,sectionFacings(design,stock?.section??"body"),"armor facing");choice(stock.layer,Object.keys(ARMOR_LAYER_FIELDS),"armor layer");
   const total=finite(stock.totalPoints,"Purchased paid armor points",{min:1,integer:true});
   finite(stock.remainingPoints,"Remaining paid armor stock",{min:1,max:total,integer:true});
   if(stock.batchSize!==undefined&&stock.batchSize!==installationProcedure({category:"armor"}).batchSize)throw new Error("Paid armor stock records a different installation batch; resolve it before buying or installing armor.");
@@ -334,7 +337,7 @@ const assertCanInstall=(person,tools)=>maintenanceRequirements({skill:characterS
 // With designForArmor, the order must fit the design together with any armor still in stock (the sheet's quote checks it too).
 export function armorPurchaseRequest(actor,payload,stock=validatedStock(actor),designForArmor=null) {
   const section=choice(payload.section||"body",Object.keys(ARMOR_SECTIONS),"armor section");
-  const facing=choice(payload.facing,FACINGS,"armor facing"),layer=choice(payload.layer??"plastic",Object.keys(ARMOR_LAYER_FIELDS),"armor layer");
+  const facing=choice(payload.facing,sectionFacings(actor.system.design,section),"armor facing"),layer=choice(payload.layer??"plastic",Object.keys(ARMOR_LAYER_FIELDS),"armor layer");
   const points=finite(Number(payload.points),"Armor modification points",{min:1,max:100,integer:true});
   const [,max]=ARMOR_LAYER_FIELDS[layer];
   if(section==="sidecar")assertSidecarPresent(actor);
@@ -452,7 +455,7 @@ export async function changeArmorType(actor,payload,state,user,roll,designFor,re
   for(const {facing}of plan.facings){effects[`system.${field}.${facing}.${maxKey}`]=0;effects[`system.${field}.${facing}.${valueKey}`]=0;}
   // The old points are off, so the record holds none for those facings until the new ones are installed.
   // Every facing of the layer: the plan's facings are those with points, and each other facing has none to record.
-  effects["system.installedArmor"]=armorRecordWith(actor,FACINGS.map(facing=>[plan.section,facing,plan.layer,0]));
+  effects["system.installedArmor"]=armorRecordWith(actor,sectionFacings(actor.system.design,plan.section).map(facing=>[plan.section,facing,plan.layer,0]));
   await privately(`The ${change} was not saved, so nothing was charged`,()=>applyFundsTransaction(actor,{txId,delta:plan.total?-plan.total:0,kind:"purchase",label,insufficient},{"system.service":service,...effects}));
   const head=metal?`Changed the ${plan.section==="sidecar"?"sidecar's":"vehicle's"} metal armor finish from ${plan.from} to ${plan.to}: $${plan.total} for ${plan.points} points, including $${plan.surcharge} retrofit surcharge.${plan.facings.length?" The old metal is stored in the parts inventory; the new metal is in stock, and the vehicle can't start an encounter until it is all installed.":" It carried no metal points, so nothing was stored or stocked."}`:`Changed the ${plan.section==="sidecar"?"sidecar's":"vehicle's"} plastic armor from ${plan.from} to ${plan.to}: $${plan.total} for ${plan.points} points, including $${plan.surcharge} retrofit surcharge.${plan.facings.length?" The old points are stored in the parts inventory; the new points are in stock, and the vehicle can't start an encounter until they are all installed.":" It carried no plastic points, so nothing was stored or stocked."}`;
   if(!added.length) {

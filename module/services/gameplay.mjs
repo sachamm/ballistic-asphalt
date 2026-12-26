@@ -19,6 +19,7 @@ import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS, areaLightShell, a
 import { flameSmoke, makesFlameSmoke } from "../rules/flame-smoke.mjs";
 import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
+import {LONG_FACINGS,bodyFacings,isLongBody,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
 import { construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION,weaponSpacesByFacing } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
 import {builtTires} from "../rules/tire-change.mjs";
@@ -84,6 +85,7 @@ import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
 import {surgeProtectedAtHit} from "../rules/surge-protector.mjs";
 import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {plantShorting,plantShorted} from "../rules/plant-short.mjs";
+import {explosiveRound,halfBurstDamage,EXPLOSIVE_ROUND_RADIUS} from "../rules/explosive-rounds.mjs";
 import {paintWindshieldFitted} from "../rules/paint-proofing.mjs";
 import {thrownMine,mineThrowRefusal,mineThrowRangeModifier,THROWN_MINE_SIZE} from "../rules/mine-thrower.mjs";
 import {groundFieldOf,glowBag,FIELD_GUN_VEHICLE_PENALTY,GROUND_FIELD_SIZE,UNDER_FIELD,coatFor,underFieldKind,paintPenalty} from "../rules/field-guns.mjs";
@@ -168,7 +170,7 @@ import {createCommandGate,withCommandLock,finishedCommands,recordFinished} from 
 import {closeInterruptedCommands,interruptedNotice} from "./stranded-commands.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {moveOnGround,moveCounter,nearPose,poseText} from "./ground-move.mjs";
-import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite,levelOf} from "./evening-out.mjs";
+import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,watchCounterEdits,confirmedWrite,levelOf} from "./evening-out.mjs";
 import {fieldReachesLevel,fieldLevelData,levelsMeet} from "../rules/field-levels.mjs";
 import {ICE_DIFFICULTY,meltedIce} from "../rules/ice.mjs";
 import {isDischarger,dischargersLost,burstChargeOf,burstChargeOffset,chargeClearsOwnVehicle} from "../rules/dischargers.mjs";
@@ -235,8 +237,8 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
     passengers: crew.filter(member => member.role === "passenger").length,
-    armor: Object.fromEntries(FACINGS.map(face => [face,(armorOverride??actor.system.armor)[face].max])),
-    metal: Object.fromEntries(FACINGS.map(face => [face,(armorOverride??actor.system.armor)[face].metalMax])),
+    armor: Object.fromEntries(bodyFacings((designOverride?.body)??actor.system.design.body).map(face => [face,(armorOverride??actor.system.armor)[face]?.max??0])),
+    metal: Object.fromEntries(bodyFacings((designOverride?.body)??actor.system.design.body).map(face => [face,(armorOverride??actor.system.armor)[face]?.metalMax??0])),
     sidecarArmor: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.max ?? 0])) : {},
     sidecarMetal: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.metalMax ?? 0])) : {},
     sidecarPassenger: hasSidecar && Boolean(sc.passengerId),
@@ -576,6 +578,7 @@ function taggedDocument(document,id,overrides={}) {
   return view;
 }
 export function registerGameplay() {
+  watchCounterEdits();
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
   if(CONFIG.queries){CONFIG.queries[GM_QUERY]=resolveGmQuery;CONFIG.queries[TERRAIN_QUERY]=resolveTerrainQuery;}
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
@@ -858,8 +861,8 @@ async function burstHits(scene,point,radius,state,options={}) {
   const victims=options.victims??burstVictims(scene,point,radius,state,{...options,unchecked});
   for(const {name,reason} of unchecked){reports.push(`${name}: the burst's cover could not be checked; the GM decides whether it hits`);gmNotice(`${name}: the burst's cover could not be checked (${reason}).`);}
   for(const {actor,name} of victims) {
-    const damage=await roll("1d6");
-    hits.push({actorUuid:actor,amount:damage.total,dice:damage.dice,personalBurst:true});reports.push(`${name}: burst ${rollReport("1d6",damage)}`);
+    const damage=await roll("1d6"),amount=options.half?halfBurstDamage(damage.total):damage.total;
+    hits.push({actorUuid:actor,amount,dice:damage.dice,personalBurst:true});reports.push(`${name}: burst ${rollReport("1d6",damage)}${options.half?`, halved and rounded up: ${amount}`:""}`);
   }
   return {hits,reports};
 }
@@ -1110,7 +1113,7 @@ async function engulfVehicle(actor,effect,state,{control,heading,inherit,at,onLo
   const items=[...changed].map(id=>{const item=actor.items.get(id),left=armorLeft.get(id);return itemChange(id,{"system.guardArmor.value":left.plastic,...(item.system.kind==="wheelguard"?{"system.guardMetal.value":left.metal}:{}),"system.durability.value":left.plastic+left.metal>0?1:0});});
   reports.push(...await updateTires(actor,tires,state,heading,{control,onLoss,inherit,hit:{progress:null,items,value:{}}}));
   // Every facing is rolled first: the fire modifier goes on the weakest facing that takes damage.
-  const burns=[];for(const side of FACINGS){const result=await roll(effect.engulf);burns.push({side,result,amount:Math.max(0,result.total)});}
+  const burns=[];for(const side of bodyFacings(actor.system.design.body)){const result=await roll(effect.engulf);burns.push({side,result,amount:Math.max(0,result.total)});}
   const burned=burns.filter(burn=>burn.amount>0).map(burn=>burn.side),fireFace=burned.length?weakestFacing(actor.system.armor,burned):null;
   for(const {side,result,amount} of burns) {
     if(!amount){reports.push(`${side} ${effect.label??"flame"} ${rollReport(effect.engulf,result)}: no damage`);continue;}
@@ -1574,7 +1577,8 @@ async function controlOutcome(seen,difficulty,table,state,dice,{road=true,brakin
   return {update,summary:summary+shockNote,difficulty,crash:saved};
 }
 
-const OPPOSITE_FACE={front:"rear",rear:"front",left:"right",right:"left",top:"underbody",underbody:"top"};
+// A long body's back halves face each other too (module/rules/armor-locations.mjs).
+const OPPOSITE_FACE=Object.fromEntries(LONG_FACINGS.map(face=>[face,oppositeFacing(face)]));
 // A hit's damage is a pure function of these plain inputs, the hit and its rolls (vehicleHitPlan), so a keyed record is checked by recomputing it.
 // A crew member's protection as a hit reads it (kit, vest, armor, fire suit and their DP, health).
 // kitOn is recorded only for a back unit struck on more than a 1 (a pack battery), so older records read the same.
@@ -1620,7 +1624,9 @@ async function protectedInjury(person,amount,state,{protection,recovery=RECONCIL
 // injurePerson's call shape, for the sidecar path.
 const injureQueued=(person,amount,state,{progress=null,...options}={})=>protectedInjury(person,amount,state,options,progress);
 function hitInputs(actor,hit,state,exteriorBarrier=false) {
-  const data=actor.system,side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
+  const data=actor.system,side=choice(hit.side,bodyFacings(data.design.body),"damage facing"),opposite=OPPOSITE_FACE[side];
+  // Either half of a long body's top or underbody reaches what the top or underbody reaches: the turret and its gunner.
+  const surface=facingSurface(side);
   const installed=actor.items.contents.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar),items={};
   // Component armor counts as more DP of the part it is around (Compendium 1990 p. 85); a part without any reads as it always did.
   // Against a flame weapon an insulated part takes half damage (p. 86): the hit works through twice its DP.
@@ -1647,19 +1653,19 @@ function hitInputs(actor,hit,state,exteriorBarrier=false) {
   if(!cargo.length&&designFor(actor).usedSpaces<designFor(actor).spaces)cargo.push({id:"empty:cargo",value:0});
   // The gunner in a gunner's turret is struck before its weapons when fire breaks through the top armor (Compendium
   // 1990 p. 82): a layer of their own ahead of the turret, and not among the crew inside for that hit.
-  const seated=!hit.collision&&(side==="top"||hit.turret)?turretGunnerId(installed,actor.system.crew):"",seatedIndex=seated?crew.findIndex(entry=>entry.id===`crew:${seated}`):-1;
+  const seated=!hit.collision&&(surface==="top"||hit.turret)?turretGunnerId(installed,actor.system.crew):"",seatedIndex=seated?crew.findIndex(entry=>entry.id===`crew:${seated}`):-1;
   const cupola=seatedIndex<0?null:crew.splice(seatedIndex,1);
   const internals=[plants,crew,cargo,rearPlants].filter(group=>group.length);
   const face=f=>({plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax});
   const turret=weapons("turret");
   return {side,open:hit.amount>0&&Boolean(data.doors?.[side])&&!hit.collision,armorType:data.design.armorType,tireFireproof:Boolean(data.design.tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
-    near:side==="top"?turret:side==="underbody"?[]:weapons(side),center:side==="rear"?[...internals].reverse():internals,far:side==="underbody"?turret:side==="top"?[]:weapons(opposite),turret,
+    near:surface==="top"?turret:surface==="underbody"?[]:weapons(side),center:side==="rear"?[...internals].reverse():internals,far:surface==="underbody"?turret:surface==="top"?[]:weapons(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:exteriorBarrier,items,gear,turn:state.turn,...(pod?{pod}:{}),...(cupola?{cupola}:{})};
 }
 // The damage those inputs and rolls (door die, layer and location picks, personal interception dice) give.
 function vehicleHitPlan(inputs,hit,rolls) {
   // Facing and open-door eligibility come from the hit, never the inputs, so a record naming another facing never matches.
-  const amount=finite(hit.amount,"Damage",{min:0,integer:true}),side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
+  const amount=finite(hit.amount,"Damage",{min:0,integer:true}),side=choice(hit.side,LONG_FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
   if(inputs.side!==side||(inputs.open&&(amount===0||hit.collision)))throw new Error("The hit's inputs do not match the hit.");
   const rules={laser:hit.laser,reflective:inputs.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(inputs.metalFinish),collision:hit.collision,dice:hit.dice??[],burst:hit.burst,metalLossFrom:hit.metalLossFrom??0};
   // The pod die (p. 83): on the pod's spaces or less the pod is struck first and only what it leaves goes on.
@@ -2129,7 +2135,7 @@ async function buildVehicle(actor,state) {
   // A built engine keeps its modifications: no paid service changes them yet (#28).
   if(!fresh&&stats.engine&&plant&&Array.isArray(plant.system.gas?.mods)&&JSON.stringify([...plant.system.gas.mods].sort())!==JSON.stringify([...stats.engine.mods].sort()))throw new Error("Engine modifications are fixed once the vehicle is built; set the design's modifications back to the installed ones.");
   const armor = clone(actor.system.armor);
-  for (const face of FACINGS) {armor[face].value=fresh?armor[face].max:Math.min(armor[face].value,armor[face].max);armor[face].metal=fresh?armor[face].metalMax:Math.min(armor[face].metal,armor[face].metalMax);}
+  for (const face of bodyFacings(actor.system.design.body)) {armor[face].value=fresh?armor[face].max:Math.min(armor[face].value,armor[face].max);armor[face].metal=fresh?armor[face].metalMax:Math.min(armor[face].metal,armor[face].metalMax);}
   const corners = wheelPositions(actor.system.design,stats.wheels);
   const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
   const handlingClass=stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
@@ -2535,7 +2541,7 @@ async function advancePhase(user,payload) {
     if(newExplosion)update["system.turnState.explosion"]=stamp;
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
-      for(const face of FACINGS) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
+      for(const face of bodyFacings(actor.system.design.body)) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
       // An insulated part takes no damage from the fire (p. 86); an explosion spares nothing.
       await actor.updateEmbeddedDocuments("Item",actor.items.filter(item=>fire.exploded||(!STATUS_KINDS.includes(item.system.kind)&&!fireInsulated(item.system))).map(item=>{
         // Component armor takes the fire's point before its part does (Compendium 1990 p. 85); an explosion leaves neither.
@@ -3129,9 +3135,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const flight=airborne?(flightComplete(airborne)?`jump distance complete; the GM resolves the landing`:`in flight, ${airborne.flownInches}/${airborne.inches} inches flown`):"";
     const reports=[flight,bankNote,control,...road,...specialReports,...surfaceReports].filter(Boolean);
     // Recorded last, so a failed write cannot skip the move's road effects.
-    // Without a modification time the record could never be used (evening-out
+    // Without a count of the counter's changes the record could never be used (evening-out
     // fails closed), so it is not written and the result says so.
-    if(landed&&landed.stamp===null)reports.push("evening-out is not available after this maneuver (the counter has no modification time)");
+    if(landed&&landed.stamp===null)reports.push("evening-out is not available after this maneuver (changes to the counter are not being tracked)");
     else if(landed) {
       const record=maneuverRecord(phaseKey(state),token.uuid,landed.snapshot,landed.stamp);
       const result=await confirmedWrite(()=>actor.update(Object.fromEntries(Object.entries(record).map(([key,value])=>[`system.turnState.${key}`,value]))),()=>sameManeuverRecord(actor.system.turnState,record));
@@ -3752,7 +3758,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(pedestrian&&posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
   if(pedestrian&&!["body","pedestrian"].includes(payload.targetType??"body"))throw new Error("Select the pedestrian rather than a vehicle part.");
   if(!pedestrian&&payload.targetType==="pedestrian")throw new Error("Select an on-foot pedestrian target.");
-  const radius=burstSpecification(data).radius;
+  // Explosive rounds burst half an inch around the point struck (Compendium 1990 p. 80); the gun itself is no burst weapon.
+  const radius=explosiveRound(data)?EXPLOSIVE_ROUND_RADIUS:burstSpecification(data).radius;
   if(data.burst&&!radius&&exposedPedestrians(source.parent,state).length)throw new Error("Set this custom weapon's verified burst radius before firing around pedestrians.");
   if(groundFieldOf(data)&&!ground&&(pedestrian||(payload.targetType??"body")!=="body"))throw new Error("Aim this weapon at a ground square or at a vehicle's body.");
   if(data.kind==="projectedSpikes"&&!ground&&!pedestrian&&payload.targetType!=="tire")throw new Error("Aim projected spikes at a tire, pedestrian or ground square.");
@@ -3794,13 +3801,16 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
     if(!targetIsCycle||!target.actor.system.design.sidecar||!target.actor.system.sidecar?.attached)throw new Error("Target a cycle with an attached sidecar.");
     if(!sidecarVisible(target.actor.system.sidecar.side,targetBearing(second,first)))throw new Error("The sidecar cannot be targeted from the opposite side of the cycle.");
   }
-  const side=ground||pedestrian?"front":choice(payload.side??facing(second,first),FACINGS,"target facing");
+  // A long vehicle is aimed at by its ten places (Compendium 1990 pp. 59, 64): the firer names the half of a side, and
+  // each half's arc comes from the counter's own length and width.
+  const longTarget=!ground&&!pedestrian&&isLongBody(target.actor.system.design.body)?(geometry=>({size:{length:geometry.length,width:geometry.width},point:longCounterOffset(second,first)}))(tokenPose(target)):null;
+  const side=ground||pedestrian?"front":longTarget?choice(payload.side??longDefaultPlace(longTarget.point,longTarget.size),bodyFacings(target.actor.system.design.body),"target facing"):choice(payload.side??facing(second,first),FACINGS,"target facing");
   const firerArc=facing(second,first),targetArc=facing(first,second);
   const trikeTopShot=targetIsTrike&&side==="top"&&!partTarget;
   if(trikeTopShot&&!trikeTopTargetable({firerArc}))throw new Error("A trike's top cannot be targeted from behind.");
-  if(["top","underbody"].includes(side)&&!partTarget&&!trikeTopShot)throw new Error("Use the GM damage tool for attacks from above, mines, or overturned targets.");
+  if(["top","underbody"].includes(facingSurface(side))&&!partTarget&&!trikeTopShot)throw new Error("Use the GM damage tool for attacks from above, mines, or overturned targets.");
   const sideBearing=({front:0,right:90,rear:180,left:270})[side];
-  const visible=trikeTopShot||(sideBearing!==undefined&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)<=90);
+  const visible=trikeTopShot||(longTarget?longPlaceVisible(side,longTarget.point,longTarget.size):sideBearing!==undefined&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)<=90);
   if(!ground&&!pedestrian&&!visible&&!partTarget)throw new Error("The requested armor facing is hidden from this attacker.");
   // A side pod is aimed at from its own side (Compendium 1990 p. 83).
   if(payload.targetType==="pod") {
@@ -3821,7 +3831,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const previousTurn=`${state.id}:${state.turn-1}`;
   // A miss that carries on wasn't aimed at this target, so it earns no sustained fire.
   const sustained=passed===null&&data.lastTarget===target.uuid&&data.lastFired===previousTurn?data.sustained:0;
-  const offFacing=!ground&&!pedestrian&&!trikeTopShot&&!inArc(second,first,side)&&!partTarget?-2:0;
+  const offFacing=!ground&&!pedestrian&&!trikeTopShot&&!partTarget?(longTarget?longAimModifier(side,longTarget.point,longTarget.size):inArc(second,first,side)?0:-2):0;
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
   const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
   const computer=computerOverride??aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
@@ -3957,7 +3967,7 @@ async function strike(shot,count,state,{beam=false}={}) {
     if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||attack.pod==="pod"})==="none"){harmless++;continue;}
     damage+=amount;
     hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(stationTarget?{station:stationTarget.id}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:data.metalLossFrom??0,travelHeading});
-    if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders});hits.push(...burst.hits);burstReports.push(...burst.reports);}
+    if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders,half:explosiveRound(data)});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
   return {attacks,hits,damage,burstReports,...(harmless?{harmless}:{}),...(beaconHits.length?{beacons:beaconHits}:{})};

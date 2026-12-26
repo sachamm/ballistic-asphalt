@@ -1621,10 +1621,12 @@ The readings as put to Sacha:
   where the maneuver left it (not after it has moved, turned or changed scene
   level, or been resized). Its landing snapshot (saved position, size,
   rotation, scene level and elevation) is read as it lands, before road
-  effects, along with the token's last modification time. Every pose
+  effects, along with a stamp counting the changes the GM's client has seen to
+  the token (Foundry keeps no modification time on tokens). Every pose
   confirmation compares that whole snapshot. Any later
-  change to the token, even a move away and back, changes that time and ends
-  eligibility. A token without a modification time cannot even out, so the
+  change to the token, even a move away and back, changes that stamp and ends
+  eligibility. The count is lost if the GM's page reloads or another GM takes
+  over; evening-out is then refused with that reason, so the
   check fails closed, including after unrelated edits to the token. Braking and special-maneuver continuations don't qualify. It
   is refused while a crash or special maneuver is pending.
 - **Grid.** Grid lines are every quarter inch from the canvas's upper-left
@@ -1661,7 +1663,7 @@ The readings as put to Sacha:
   the call threw. A spend that is saved but reports an error is refunded
   (nothing has moved); if that refund cannot be confirmed, the outcome is
   reported as uncertain for the GM. A counter update that is saved but reports
-  an error counts as done. A landing whose token has no modification time
+  an error counts as done. A landing whose token's changes are not tracked
   records no eligibility, and the move result says evening-out is unavailable.
   Once the counter update has been attempted, the use
   stays spent: a refused update leaves it spent, and an update that puts the
@@ -7733,7 +7735,7 @@ weapon in `flags["ballistic-asphalt"].ammunition`. The Classic weapon's own entr
   built, so the book's notes on which variants may be mixed do not apply yet.
 - Changing a weapon's kind of round means selling it and buying the other entry. There is no reload into another kind.
 
-**Not entered: each needs a rule first.** Antipersonnel (entered later for the vehicle guns, see "Antipersonnel rounds" below), explosive (a half-die burst),
+**Not entered: each needs a rule first.** Antipersonnel (entered later for the vehicle guns, see "Antipersonnel rounds" below), explosive (entered later, see "Explosive rounds" below),
 incendiary rounds and rockets (entered later, see "Incendiary rounds and warheads" below), tracer (entered later, see "Tracer rounds" below), squash-head
 (entered later, see "Squash-head shells" below), high-temperature fuel for burning oil, explosive spikes and three mine loads (entered later, see "Loads for the spike, mine and
 igniting-oil layers" below), glowing paint (entered later, see "Glow paint" below), flare rounds (entered later, see "Flare rounds" below), smoke and tear gas rockets (entered later, see "Smoke and tear gas rockets" below), and the other mine loads and fuses.
@@ -9045,6 +9047,69 @@ Rules: `module/rules/slope.mjs`, the `slope` tag in
 `module/rules/terrain-scene.mjs`. Service: `slopeEndTurn` in
 `module/services/gameplay.mjs`, `vehicleSlope` in
 `module/services/terrain-regions.mjs`. Tests: `tests/slope.test.mjs`.
+
+## Sacha's answers for the large vehicles, December 25, 2026 (Issue #28)
+
+Sacha answered the four open questions on #28 with "all recommended":
+
+1. **Armor places.** Large vehicles add four armor places to the existing vehicle record, as new optional fields
+   that stay empty on every other vehicle. Nothing is migrated.
+2. **Long counters and collisions.** Anything that changes collision geometry for long counters waits for
+   [#22](https://github.com/sachamm/ballistic-asphalt/issues/22). The design rules can go ahead.
+3. **Races.** Race starts, laps and the finishing order stay with the GM.
+4. **Salvaged engines.** They follow the quarter-price ruling of December 23, 2026, not Dueltrack's 50% and 80%.
+
+Not settled: target sizes ([#293](https://github.com/sachamm/ballistic-asphalt/issues/293)), and readings 1 to 96
+above, which stay in use but unconfirmed.
+
+## Ten armor places for long vehicles, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 59 and 63–64, read from the page images. The arcs come from the diagram on p. 64.
+
+- A long vehicle is armored in ten places: front, back, and the left side, right side, top and underbody each as a
+  front half and a back half (p. 63). The page names the 30-foot and 40-foot buses, the big trailers and car trailers
+  of 20 feet or more.
+- Whoever attacks a side, the top or the underbody names the half (p. 59).
+- The counter has dots on its long edges. Each half of a side has its own arc, and the two overlap beyond the
+  middle, so an attacker there may choose either half (pp. 59, 64).
+- A half the attacker can see from outside its arc is aimed at with -2 (p. 59).
+
+**In the system.** `module/rules/armor-locations.mjs` holds the places and the arcs. The record's armor gains four
+fields, `leftBack`, `rightBack`, `topBack` and `underbodyBack`. On a long body the six older fields are the front,
+the back and the four front halves. On every other body the new fields stay at zero and nothing reads them. Damage,
+fire, the GM damage tool, repair, paid armor, armor removal, the armor type change, the armor record, the debris
+tally, the designer's armor total and the record sheet read ten places when the body is long. The sheet names them
+"front left", "back left" and so on. A shot at a long vehicle names its place in the sheet's target list, which
+shows the four back halves when the world holds a long vehicle.
+
+No long body is offered yet, so no vehicle in play uses any of this: the buses come with their own design rules in
+the next step. Cars, cycles and trikes are unchanged. Tests: `tests/armor-locations.test.mjs`, which uses a stand-in
+body.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+97. *The dots are at the middle of each long edge and at the middle of each half.* The diagram shows them; the text
+    only says the counter has dots.
+98. *A half's arc is bounded by the straight lines from the dot at the middle of the opposite half through the two
+    ends of the near half.* The front and back arcs are bounded by the same lines through the corners, so the arcs
+    leave no gap. This is our reading of the diagram's dotted lines.
+99. *The -2 is used for the front and the back too*, when they are seen from outside their arc. The page states it
+    for a section of the vehicle in general. Other vehicles already have this rule.
+100. *A place is in view from anywhere beyond the line of its own edge.*
+101. *Damage that crosses the vehicle leaves by the same half on the other side*: back left to back right, back top
+     to back underbody.
+102. *Inside, both halves reach the same parts.* The page says a long vehicle takes damage as a large car trailer
+     does and gives no separate list for each half. Weapons count for the half they are mounted on.
+103. *Engulfing fire and a burning vehicle wear all ten places*, as they wear all six on a car.
+104. *A shot with no place named strikes the first place whose arc holds the firer*, front and back first, then the
+     front half of a side.
+
+**Limits.**
+- Collisions with a long counter are not changed: they wait for #22, and the collision controls keep six facings.
+- Hand weapons and tripod weapons still aim at front, back, left and right only, by bearing from the centre. On a
+  long vehicle that reaches the front halves alone. This belongs with the buses.
+- The top and underbody halves are reached only through the GM damage tool, as the top and underbody are on a car.
+- Target sizes for long vehicles are #293's.
+- Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
@@ -11040,6 +11105,68 @@ edge and runs 1 inch toward the target.
 - An area sweep is one shot, so it leaves one cloud, toward the middle of the group it sweeps.
 
 Tests: `tests/flame-smoke.test.mjs`.
+
+## Rulings by Sacha, 2026-12-25 (issue #27)
+
+Sacha answered the questions passed on from this issue's first four parts with "all recommended". These readings
+are therefore ruled, not open.
+
+**To build.**
+- Explosive rounds: the half-die burst rounds up, and the rounds leave the loss of metal armor unchanged. Built;
+  see "Explosive rounds" below.
+- Flame clouds: people on foot burn, if the page's wording allows it. If it does not, they stay unharmed and the
+  notes say so.
+- Incendiary and squash-head rounds, where Catalog from Hell and the Compendium differ: the Compendium governs.
+- Mixed loads and the choice of round come last, after the other ammunition variants, as one step with one
+  migration. Sacha accepts that this changes how existing worlds store ammunition. The migration must be safe to
+  run twice, keep every saved round, be tested on data saved before the change, and never delete what it cannot
+  convert.
+
+**Kept as built.**
+- Publications: other books are off by default; a hidden book also stops the GM installing or buying from it; a
+  hidden skill can be used but not improved.
+- Ammunition: antipersonnel rounds do normal damage in a sweep, and only the plain rifle takes them; tracers make
+  the third turn +3; X-ray lasers have no fire modifier; portable launchers have no blast and no spares.
+- Gear: 1 DP where none is printed; one back unit at a time; the knife hits on 5; Science is one skill.
+- Counters: heavy-duty counters lie 2 inches along the path; a hot slick lasts two turns and its fire effect on a
+  vehicle one; glow paint lasts the encounter.
+- Design options with no refit price stay limited to new vehicles, and part 3's other listed readings stand.
+
+**Still open: no recommendation was given.** How the point-defense charge rounds and treats other armor; what
+happens to a rocket drawn to beacon mines, and whether they switch on by radio; adjustable proximity fuses; target
+sizes (#293).
+
+## Explosive rounds (Compendium, second edition, 1990, pp. 34 and 80; issue #27)
+
+Entered as `gunExplosiveRounds` and `rotaryExplosiveRounds`: the two machine guns loaded with explosive rounds at
+twice the plain shot's price and weight ($50 and 5 lb; $70 and 10 lb). Each number was read from the page images.
+
+**The rule.** Helpers are in `module/rules/explosive-rounds.mjs`.
+
+- The gun's own hit is unchanged: the same to-hit number and the same damage.
+- Each hit also bursts on every exposed person within half an inch of the point struck. One die is rolled for each
+  and halved.
+- A person hit directly takes the shot and the burst, as with any burst weapon.
+- The rounds work the same from a tripod.
+
+**Ruled by Sacha, 2026-12-25.**
+- The half die rounds up: 1 or 2 is 1 point, 3 or 4 is 2, 5 or 6 is 3.
+- The gun does not become a burst weapon for metal armor: a hit takes from metal armor what a plain round would.
+
+**Decisions, for Sacha to confirm.**
+- The burst reaches half an inch, as the text on p. 80 says. The list on p. 34 prints a quarter inch.
+- Following the ruling on metal armor, the hit is not a burst weapon's hit in any other respect either: it is
+  split through an open door as a plain round is.
+- A weapon loaded with them is no more likely to explode when hit than the plain gun.
+- Catalog from Hell's two machine guns are not given these rounds here; the Compendium names only its own two.
+
+**Not built.**
+- The single burst over the whole area of a sweep. A sweep with these rounds does its ordinary damage, and its
+  report says the burst is left to the GM.
+- Mixing them with other rounds in one magazine: see the ruling on mixed loads above.
+
+Saved worlds are unchanged: `halfBurst` is a new field, empty on every existing item. Tests:
+`tests/explosive-rounds.test.mjs`.
 
 ## Flame clouds and people on foot (Compendium, second edition, 1990, p. 79; issue #27)
 

@@ -16,7 +16,7 @@ import {ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
 import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {ARMOR_EXCEEDS_RECORD} from "./record-locks.mjs";
 
-const FACINGS=["front","rear","left","right","top","underbody"];
+import {BASE_FACINGS as FACINGS,bodyFacings,facingLabel,isLongBody} from "./armor-locations.mjs";
 export const METAL_RECORD_MISSING="This vehicle has no record yet of the armor it was built with and bought, so its metal armor can't be repaired.";
 export const METAL_RECORD_REMEDY="Rebuild it or start an encounter to take the record, then try again.";
 // A refusal with the step that clears it: the readiness explanation shows it as its remedy, and the service adds it
@@ -31,9 +31,10 @@ export function facingArmorRepair(system,target) {
   const parts=String(target).split(":");
   if(!isFacingArmorTarget(target)||parts.length<2||parts.length>3)throw new Error("Choose an armor facing.");
   const section=parts[0]==="sidecar"?"sidecar":"body";
-  const facing=choice(parts[1],FACINGS,"armor facing");
+  const design=system?.design??{},long=section==="body"&&isLongBody(design.body);
+  // A long body's ten places (Compendium 1990 p. 63); a sidecar and every other body have six.
+  const facing=choice(parts[1],section==="body"?bodyFacings(design.body):FACINGS,"armor facing");
   const layer=parts[2]===undefined?"plastic":choice(parts[2],["metal"],"armor layer");
-  const design=system?.design??{};
   if(section==="sidecar") {
     if(!design.sidecar)throw new Error("This vehicle has no sidecar.");
     if(system?.sidecar?.attached===false)throw new Error("The sidecar is detached; repair its armor once it is attached again.");
@@ -42,7 +43,7 @@ export function facingArmorRepair(system,target) {
   const armor=system?.[field]?.[facing]??{};
   const metal=layer==="metal";
   const value=Number(metal?armor.metal:armor.value)||0,max=Number(metal?armor.metalMax:armor.max)||0;
-  const where=`${section==="sidecar"?"sidecar ":""}${facing}`;
+  const where=`${section==="sidecar"?"sidecar ":""}${facingLabel(facing,long)}`;
   if(max<=0)throw new Error(`The ${where} facing has no ${layer} armor to repair.`);
   // The record bounds what a repair may restore.
   const record=system?.installedArmor;
@@ -57,7 +58,8 @@ export function facingArmorRepair(system,target) {
 // where metal is installed, and an attached sidecar's plastic and metal where each is installed. Each value is a
 // target facingArmorRepair accepts.
 export function repairableArmorTargets(system) {
-  const body=FACINGS.filter(side=>(Number(system?.armor?.[side]?.metalMax)||0)>0).map(side=>({value:`armor:${side}:metal`,label:`${side} metal armor`}));
+  const places=bodyFacings(system?.design?.body),long=isLongBody(system?.design?.body);
+  const body=places.filter(side=>(Number(system?.armor?.[side]?.metalMax)||0)>0).map(side=>({value:`armor:${side}:metal`,label:`${facingLabel(side,long)} metal armor`}));
   if(!system?.design?.sidecar||system?.sidecar?.attached===false)return body;
   const layers=[["plastic","max",""],["metal","metalMax",":metal"]];
   return [...body,...FACINGS.flatMap(side=>layers.filter(([,key])=>(Number(system.sidecarArmor?.[side]?.[key])||0)>0).map(([layer,,suffix])=>({value:`sidecar:${side}${suffix}`,label:`sidecar ${side} ${layer==="metal"?"metal ":""}armor`})))];
