@@ -26,6 +26,21 @@ test("every body that can be built has its size from the front, side and rear, w
   }
 });
 
+test("the facing picked as the target decides the size; without one, the arc the firer is in does",()=>{
+  // Sacha, 2026-12-25: a midsize's front is -1 and its side 0, wherever in view the firer stands.
+  for(const targetType of ["body","tire","sidecar","pod","carrier"]) {
+    const body=targetType==="sidecar"?"cycleHeavy":"midsize",[end,side]=EXPECTED[body];
+    assert.deepEqual([["front","right"],["right","front"],["left","rear"],["rear","left"]].map(([firerArc,picked])=>targetSizeModifier({body,firerArc,side:picked,targetType})),[side,end,end,side],targetType);
+  }
+  // Parts that have no facing.
+  for(const targetType of ["turret","searchlight","rack","station"])assert.deepEqual([["front","right"],["right","front"]].map(([firerArc,side])=>targetSizeModifier({body:"midsize",firerArc,side,targetType})),[-1,0],targetType);
+  // The top is not a front, side or rear.
+  assert.deepEqual(["front","left"].map(firerArc=>targetSizeModifier({body:"trikeLight",firerArc,side:"top"})),[-5,-4]);
+  // Either half of a long bus's side is its side.
+  for(const side of ["right","rightBack"])assert.equal(targetSizeModifier({body:"bus40",firerArc:"front",side}),2);
+  assert.equal(targetSizeModifier({body:"bus40",firerArc:"right",side:"front"}),0);
+});
+
 test("a sidecar has a cycle's size, a trike's top is -2 more, and an unknown body adds nothing",()=>{
   assert.deepEqual(["front","right","rear"].map(firerArc=>targetSizeModifier({body:"cycleHeavy",firerArc,targetType:"sidecar"})),[-3,-2,-3]);
   // The page's own example: a light trike's top from the front is -5.
@@ -91,6 +106,18 @@ for(const path of ["vehicle","hand","tripod"])test(`${path}: a shot at a tire or
     resetGameplay();
     const found=modifiersOf(await (await range(path,body,"front",{parts})).fire({targetType}));
     assert.deepEqual([found.location,found.size],[location,size],`${body} ${targetType}`);
+  }
+});
+
+// The target turned 30 degrees off the firer: the firer is in its front arc and sees its left side too.
+for(const path of ["vehicle","hand","tripod"])test(`${path}: from the front arc, a shot at the side has the side's size`,async()=>{
+  for(const [extra,size] of [[{side:"front"},-2],[{side:"left"},-1],[{},-2],[{side:"left",targetType:"tire"},-1],[{side:"left",targetType:"turret"},-2]]) {
+    resetGameplay();
+    const f=await range(path,"compact","front",{parts:extra.targetType==="turret"?["turret1"]:[]});f.target.rotation=210;
+    const found=modifiersOf(await f.fire(extra));
+    assert.equal(found.size,size,JSON.stringify(extra));
+    // The -2 for a facing seen at an angle is unchanged.
+    if(extra.targetType!=="turret")assert.equal(found.other,extra.side==="left"?-2:0,JSON.stringify(extra));
   }
 });
 

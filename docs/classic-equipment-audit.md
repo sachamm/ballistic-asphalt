@@ -55,8 +55,9 @@ Details and rule readings are in [rules-sources.md](rules-sources.md).
 
 ## Questions for Sacha
 
-Sacha answered questions 1–3 on December 25, 2026: "all recommended". Questions
-4–8 are readings the game already follows; Sacha has not confirmed them.
+All answered on December 25, 2026. Sacha took the recommendation on questions 1–3
+and confirmed the readings in 4–8, except that a brushcutter does not go with a
+ramplate (question 5).
 
 1. **Flamethrower smoke (pp. 32, 56).** Each shot leaves a 1 by 1/2 inch smoke
    cloud along the line of fire. The book does not say where on that line.
@@ -72,16 +73,18 @@ Sacha answered questions 1–3 on December 25, 2026: "all recommended". Question
    "double damage" (a) the spike die alone, doubled after the vehicle's damage
    modifier, or (b) all the collision damage, doubled? **Ruled: (a).** Built with
    those collisions (#15).
-4. **Steep shots (pp. 37, 58).** Confirm: a target exactly as far away as it is
+4. **Steep shots (pp. 37, 58).** **Confirmed:** a target exactly as far away as it is
    high is out of reach; height counts from the firer, not the street; a tripod
    weapon keeps the limit; a searchlight does not have it.
-5. **Bumper spikes and brushcutter (p. 57).** Confirm: spikes cannot share a
+5. **Bumper spikes and brushcutter (p. 57).** **Confirmed:** spikes cannot share a
    vehicle with a ramplate or brushcutter, even at the other end; both need armor
-   on their side; a brushcutter may be combined with a ramplate.
-6. **Blades (pp. 53, 57).** Confirm: cycles use cycle blades, not body blades;
+   on their side. **Changed:** we had let a brushcutter go with a ramplate. Sacha
+   ruled that it cannot unless the rules say so, and p. 57 does not. Built: the
+   pair is refused; a vehicle already built with both keeps them.
+6. **Blades (pp. 53, 57).** **Confirmed:** cycles use cycle blades, not body blades;
    trikes may use body blades; fake blades survive a roll.
-7. **Grenades and searchlights (p. 59).** Confirm: a grenade avoids the night
+7. **Grenades and searchlights (p. 59).** **Confirmed:** a grenade avoids the night
    penalty only when its aimed point is on the lit target's counter.
-8. **Remote-controlled mines (p. 32).** Confirm: mines set off by remote control
+8. **Remote-controlled mines (p. 32).** **Confirmed:** mines set off by remote control
    do their damage at the end of the phase, with weapon fire; mines that are run
    over still do it at once.

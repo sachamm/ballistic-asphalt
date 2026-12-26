@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-- The twin laser (Compendium, 1990, p. 78): two dice and six, dropping to one
-  die and two on its last point of durability. It is also sold as an infrared
-  and as a pulse laser. It needs the Compendium allowed in the world.
+- Fix the service record of a paid mixed load, which listed a load that had
+  worked as failed, with no weapon and no minutes. Loads already recorded that
+  way (magazines and grenade launchers) are now listed correctly too; saved
+  records are not changed.
 - A paid grenade load for a vehicle launcher is now listed in the service
   record with its weapon and as succeeded. It was shown as "failed", with no
   weapon name.
@@ -12,6 +13,9 @@
 - A cycle that stops with nobody able to hold it up now falls over. Someone
   beside it can pick it up and restart it in 30 seconds (Classic p. 45),
   unless it rolled or is too damaged to ride.
+- The twin laser (Compendium, 1990, p. 78): two dice and six, dropping to one
+  die and two on its last point of durability. It is also sold as an infrared
+  and as a pulse laser. It needs the Compendium allowed in the world.
 - Remove the unfinished campaign command modules behind the retired "Campaign
   record review" entry. Nothing in play used them. Records a world already
   holds are left untouched and need no migration; see
@@ -34,6 +38,11 @@
   stopped partway through drawing, Import Data and a player's copy of a
   vehicle failed on its funds ledger, and the lock on a built vehicle did not
   apply to a player's import.
+- A brushcutter can no longer be fitted with a ramplate (Classic p. 57). A
+  vehicle already built with both keeps them.
+- A vehicle's size modifier now follows the facing you pick as the target,
+  not the arc you fire from (Classic p. 27). Shots at a turret, searchlight,
+  cargo rack or satellite station still go by where you fire from.
 - New world setting, off by default: concussion from rams (Classic
   pp. 21-22, optional rule). Everyone in a vehicle that collides rolls two
   dice against its speed change, and a low roll stuns them.
