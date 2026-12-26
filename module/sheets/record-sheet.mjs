@@ -179,6 +179,7 @@ import {bindDesignTotals,bindEquipmentKeys,designStatus,goToDesignCause} from ".
 import {bindBuyListSearches} from "./buy-list-search.mjs";
 import {MAX_FALL_INCHES} from "../rules/jumping.mjs";
 import {distanceRows} from "../rules/distance-rockets.mjs";
+import {accessoryJobs,detectorRange,ejectable,disarmed} from "../rules/combat-accessories.mjs";
 import {catalogFittings} from "../rules/catalog-refits.mjs";
 import {gearRefitPlan} from "../rules/gear-refit.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorFits,componentArmorFitted,componentArmorLeft,componentArmorSet} from "../rules/component-armor.mjs";
@@ -865,6 +866,8 @@ function recordSheet(Base) {
         fillAmmoBox: function() {return this._command("service",{operation:"fillAmmoBox",target:this._input("ammoBox"),weapon:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),count:this._input("ammoBoxCount",true)});},
         fillAmmoBoxMagazines: function() {return this._command("service",{operation:"fillAmmoBoxMagazines",target:this._input("ammoBoxMagBox"),profile:this._input("ammoBoxMagProfile"),clipType:this._input("ammoBoxMagType"),count:this._input("ammoBoxMagCount",true)});},
         reloadFromBox: function() {return this._command("service",{operation:"reloadFromBox",box:this._input("ammoBox"),target:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        detectHazard: function() {return this._command("detectHazard",{hazard:this._input("detectorHazard"),distance:this._input("detectorDistance",true),linked:this.element.querySelector('[data-input="detectorLinked"]')?.checked});},
+        ejectAmmunition: function(event,target) {return this._command("ejectAmmunition",{itemId:target.dataset.itemId,person:this._input("firer")});},
         crewAir: function(event,target) {
           const operation=target.dataset.operation;
           return this._command("crewAir",operation==="exposure"
@@ -2176,7 +2179,7 @@ function recordSheet(Base) {
     async _orderFitting(job,payload) {
       const actor=this.document;
       const rangeOnly=job==="connectAtad"&&payload.connected&&atadConnected(actor.items.get(payload.itemId));
-      const catalog=["repackChute","setRocketRange","mountSide","unmountSide","protectAmmo","unprotectAmmo","cabOne","cabTwo","cabStandard","fitCamper","raiseElevation","fitSuppressor","removeSuppressor"].includes(job);
+      const catalog=[...accessoryJobs,"repackChute","setRocketRange","mountSide","unmountSide","protectAmmo","unprotectAmmo","cabOne","cabTwo","cabStandard","fitCamper","raiseElevation","fitSuppressor","removeSuppressor"].includes(job);
       if(catalog&&!actor.system.initialized)return this._command("refitGear",{...payload,job});
       if(!catalog&&(!actor.system.initialized||rangeOnly||(game.user.isGM&&this.element.querySelector("[data-gear-correction]")?.checked)))
         return this._command(job,payload);
@@ -2393,6 +2396,8 @@ function recordSheet(Base) {
           occupant:document.system.crew.map(member=>game.actors.get(member.actorId)).find(person=>person&&throughSunroof(document,person,state))?.name
         }:null,
         cargoDoors:vehicle&&active&&inspector?cargoDoorView(document.items.contents,document.system.design.body,state):[],
+        detectorRange:game.user.isGM&&["vehicle","driver"].includes(document.type)?detectorRange(document):0,
+        ejectors:vehicle&&inspector&&state.active?document.items.filter(ejectable).map(item=>({id:item.id,name:item.name,disarmed:disarmed(item.system,state)})):[],
         crewSeal:vehicle&&inspector?crewSealView(document.system,document.items.contents,encounter()):null,
         solarPanels:vehicle&&inspector?solarChargeView(solarPanelView(document.items.contents,encounter()),document.system.power):null,
         // The carrier's panel: on a vehicle that has one, or on a car in a world that allows its book.

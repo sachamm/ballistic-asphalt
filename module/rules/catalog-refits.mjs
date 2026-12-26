@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // 2035 Catalog pp. 24, 26 and 2036 Update p. 32. The purchased mount's
 // extra labor is not part of its value as installed equipment.
+import {accessoryRows} from "./combat-accessories.mjs";
 import {MOUNT_BOOK,rotatingGun,storageWeight} from "./vehicle-mounts.mjs";
 import {catalogueKey,roundWeapon} from "./mixed-loads.mjs";
 import {requireAllowedSource} from "./publications.mjs";
@@ -46,6 +47,7 @@ export function catalogFittings(system,items,publications) {
     if(item.type==="component"&&data.kind==="turret"&&data.universal&&data.location!=="cargo")
       rows.push({name,note:"Universal mount · 90° elevation"});
     if(item.type!=="weapon"||data.personal)continue;
+    rows.push(...accessoryRows(item,built,publications.has(MOUNT_BOOK)));
     if(data.sponson)rows.push({id,name,note:"In the "+data.mount+" turret (180°).",...(!built?{job:"unmountSide",action:"Return to fixed mount"}:{})});
     else if(!built&&publications.has(MOUNT_BOOK)&&rotatingGun(data))rows.push({id,name,job:"mountSide",action:"Use "+data.mount+" turret",note:"Fit a side or rear turret on the same facing."});
     if(data.protectedAmmo)rows.push({id,name,note:"Military ammunition protection (+2 DP).",...(!built?{job:"unprotectAmmo",action:"Remove protection"}:{})});

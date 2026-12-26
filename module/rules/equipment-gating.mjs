@@ -106,6 +106,7 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "ramplate",
   "decoyRamplate",
   "bumperSpikes",
+  "laserCodec","laserReceiver","hazardDetector",
   "sponson",
   "brushcutter",
   "portableShopCase",

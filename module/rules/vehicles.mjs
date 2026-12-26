@@ -51,8 +51,8 @@ export function drivingAbility(design,person) {
 }
 // Compendium p. 77. A fixed mount already enforces one arc, except for a
 // trike's side guns. Try each possible arc separately for a turret.
-export function salvoArcs(mount,body) {
-  if(mount==="turret"||mount==="turretBack") {
+export function salvoArcs(mount,body,{sponson=false}={}) {
+  if(sponson||mount==="turret"||mount==="turretBack") {
     if(isTruckCab(body))return [...LONG_AIM_PLACES,...TRUCK_EXTRA_FACINGS];
     return isLongBody(body)||isYachtBody(body)||isOversizedHover(body)?LONG_AIM_PLACES:["front","right","rear","left"];
   }

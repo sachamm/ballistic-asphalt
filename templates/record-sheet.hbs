@@ -4,6 +4,15 @@
   <p class="ba-danger" data-record-save-status role="status" aria-live="polite"></p>
   <div class="ba-save-errors" data-record-save-errors></div>
   <p class="ba-profile">{{localize profileLabel}}</p>
+  {{#if detectorRange}}
+  <section class="ba-panel"><h2>Environmental detector · {{detectorRange}} inches</h2>
+    <p>GM checks a scenario hazard. Use crew air to resolve any exposure.</p>
+    <label>Hazard<select data-input="detectorHazard"><option value="gas">Toxic gas</option><option value="chemical">Chemical contamination</option><option value="radiation">Radiation</option></select></label>
+    <label>Distance (inches)<input type="number" min="0" step="any" value="0" data-input="detectorDistance"></label>
+    {{#if crewSeal}}<label><input type="checkbox" data-input="detectorLinked"> Linked to crew protection</label>{{/if}}
+    <button type="button" data-action="detectHazard">Check detector</button>
+  </section>
+  {{/if}}
   {{#if combatActor}}<section class="ba-panel" aria-labelledby="{{actionStatusHeadingId}}">
     <h2 id="{{actionStatusHeadingId}}">Last gameplay request</h2>
     <p data-action-status data-focus-key="action-status" tabindex="0" role="status" aria-live="off" aria-atomic="true">{{actionStatusText}}</p>
@@ -584,6 +593,12 @@
         {{#if canMove}}<button type="button" data-action="moveCargoDoor" data-item-id="{{id}}" data-open="{{#if open}}false{{else}}true{{/if}}">{{#if open}}Close{{else}}Open{{/if}} {{side}} cargo door</button>{{/if}}
       </li>{{/each}}</ul>
     </section>{{/if}}
+    {{#if ejectors.length}}
+    <section class="ba-panel"><h2>Ammunition ejectors</h2>
+      <p>A continuing fire empties disarmed weapons at turn end. A driver or gunner can eject a load early as a firing action.</p>
+      {{#each ejectors}}<p>{{#if disarmed}}Disarmed this turn. {{/if}}<button type="button" data-action="ejectAmmunition" data-item-id="{{id}}">Eject all rounds from {{name}}</button></p>{{/each}}
+    </section>
+    {{/if}}
     {{#with crewSeal}}
     <section class="ba-panel" data-crew-seal>
       <h2>Sealed crew compartment</h2>
