@@ -2959,13 +2959,11 @@ physical ownership do not establish that a section has been implemented or check
 
 Sacha subsequently confirmed a starting physical collection; see
 [sourcebooks.md](sourcebooks.md). The [digital reference index](digital-editions.md)
-links the matching publisher listings and 25 free previews acquired outside Git.
+links the matching publisher listings and their 25 free previews.
 Preview coverage is partial and is not recorded as a complete rulebook reference.
 
-Sacha explicitly broadened the reference search beyond publisher-hosted copies
-to third-party scans, archives and mirrors for the owned collection. The
-[acquisition record](third-party-references.md) documents 19 downloaded PDFs,
-edition mismatches, image-only files and remaining gaps. Acquisition and OCR do
+The [reference editions list](third-party-references.md) records the exact editions,
+edition differences and titles without a full reference. Having a reference does
 not establish rules accuracy: verify page coverage and numbers against rendered
 pages before adding mechanics or data, and keep reference files outside Git.
 
@@ -2981,7 +2979,7 @@ copyright; 2041 catalogue). Its local extraction includes equipment, tournament
 restriction notes, jumping/falling, vehicle design and weapon summaries. Printed
 pages in selected content are PDF pages minus two. Joke equipment has a separate
 chunk profile and review flag; military and other vehicle-family content still
-requires edition/profile reconciliation. This acquisition adds no implemented rules.
+requires edition/profile reconciliation. It adds no implemented rules.
 
 The first additional Classic batch in module/data/equipment.mjs uses pp. 55-56
 for seven direct-fire presets, p. 58 for enhanced suppressant and the large

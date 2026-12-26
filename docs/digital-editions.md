@@ -6,16 +6,16 @@ Download Preview buttons. Sacha confirmed physical copies of the books in the
 
 ## Available now
 
-The broader search also acquired [19 third-party reference PDFs](third-party-references.md),
-with edition and OCR findings tracked separately from the publisher samples below.
+The [reference editions list](third-party-references.md) records the exact editions the
+rules follow, separately from the publisher samples below.
 
 - Full [Classic (2014) rules, free from the publisher](https://www.sjgames.com/car-wars/games/classic/img/car-wars-classic-rules.pdf).
   This is the project's existing rules profile. The commercial Classic package
   below is a distinct bundle; do not assume it matches every original Pocket Box printing.
 - 25 official commercial PDF listings were verified, and all 25 publicly offered
   previews were downloaded and opened. They contain 176 PDF pages in total.
-- No purchased ebook was acquired and no purchase was made. Publisher samples are
-  partial references: their page counts are not the full books' page counts.
+- Publisher samples are partial references: their page counts are not the full
+  books' page counts.
 
 ## Publisher links
 
@@ -23,7 +23,7 @@ The preview links below are the public targets of the publisher's own preview
 buttons. They provide samples, not the full commercial downloads. Product pages
 provide the current full-edition format, contents and price.
 
-| Publication | Digital SKU | Acquired public sample |
+| Publication | Digital SKU | Public sample |
 | --- | --- | --- |
 | [Car Wars Classic](https://warehouse23.com/products/car-wars-classic-1) | SJG30-1400 | [Free preview](https://deliverator.warehouse23.com/preview/SJG30-1400) (8 PDF pages) |
 | [Car Wars - Deluxe Edition](https://warehouse23.com/products/car-wars-deluxe-edition) | SJG30-1301 | [Free preview](https://deliverator.warehouse23.com/preview/SJG30-1301) (12 PDF pages) |
@@ -72,8 +72,8 @@ provide the current full-edition format, contents and price.
 
 ## Local reference storage and implementation order
 
-All downloaded publisher PDFs, extracted text, rendered inspection pages, checksums
-and acquisition metadata are stored outside the repository under:
+The publisher PDFs above, extracted text, rendered inspection pages and checksums
+are stored outside the repository under:
 
 `C:\Users\sacha\Projects\references\ballistic-asphalt`
 

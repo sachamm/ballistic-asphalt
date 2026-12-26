@@ -1,6 +1,6 @@
 # Truck Stop (1983)
 
-Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the owned booklet with Classic (2014)
+Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the booklet with Classic (2014)
 and with the [1990 Compendium](compendium-1990.md). The [index](README.md) explains the columns.
 
 **Coverage.** PDF pages 4–12, and the rule changes and index on PDF 1, were read from the page image. PDF 2 and 3 (skills,

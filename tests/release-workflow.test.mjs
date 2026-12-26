@@ -12,7 +12,7 @@ test("candidate preparation audits real archives, retains matching source and re
   const root=await mkdtemp(join(tmpdir(),"ba-candidate-")),project=fileURLToPath(new URL("../",import.meta.url));
   t.after(async()=>{assert(resolve(root).startsWith(resolve(tmpdir())+sep+"ba-candidate-"));await rm(root,{recursive:true,force:true});});
   for(const path of ["scripts","docs","module","templates","styles","lang","assets"])await mkdir(join(root,path));
-  for(const name of ["package.mjs","release-plan.mjs","configure-release.mjs","prepare-candidate.mjs","archive.mjs","check-release.mjs","check.mjs","release-files.mjs","release-content.mjs","release-evidence.mjs","release-notes.mjs","check-publishable.mjs","promote-channel.mjs","rehearse-release.mjs"])await copyFile(join(project,"scripts",name),join(root,"scripts",name));
+  for(const name of ["package.mjs","release-plan.mjs","configure-release.mjs","prepare-candidate.mjs","archive.mjs","check-release.mjs","check.mjs","release-files.mjs","release-content.mjs","content-rules.mjs","release-evidence.mjs","release-notes.mjs","check-publishable.mjs","promote-channel.mjs","rehearse-release.mjs"])await copyFile(join(project,"scripts",name),join(root,"scripts",name));
   await copyFile(join(project,"LICENSE"),join(root,"LICENSE"));
   for(const name of ["README.md","CHANGELOG.md","docs/licensing.md","docs/quick-start.md","docs/trip-mass.md","ballistic-asphalt.mjs"])await writeFile(join(root,name),"Original release-workflow fixture.\n");
   await writeFile(join(root,"system.json"),JSON.stringify({id:"ballistic-asphalt",version:"0.1.0"}));
@@ -54,6 +54,8 @@ test("candidate preparation audits real archives, retains matching source and re
   const link=execFileSync("git",["hash-object","-w","--stdin"],{cwd:root,input:"../secret.mjs",encoding:"utf8"}).trim();
   git("update-index","--add","--cacheinfo",`120000,${link},module/link.mjs`);commit();git("checkout","--","module/link.mjs");
   assert.throws(()=>run("package.mjs"),/symbolic link: .*module\/link\.mjs/);git("rm","-q","module/link.mjs");commit();
+  await writeFile(join(root,"assets/map.svg"),"<svg/>\n");git("add",".");commit();
+  assert.throws(()=>run("package.mjs"),/Unrecorded assets:[\s\S]*assets\/map\.svg/);git("rm","-q","assets/map.svg");commit();
   git("checkout","-b","codex/incomplete");await writeFile(join(root,"unfinished.md"),"Unfinished work.\n");git("add",".");commit();
   assert.throws(()=>run("prepare-candidate.mjs"),/Integrate.*main/);
 });

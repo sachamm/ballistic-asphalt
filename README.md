@@ -2,9 +2,14 @@
 
 Classic vehicular combat for Foundry VTT v14.
 
-An independent, unofficial implementation of classic Car Wars. Not affiliated
-with or endorsed by Steve Jackson Games. All project code, explanatory wording,
-practice designs, arena layout and SVG artwork are original.
+An independent, unofficial system compatible with the classic
+[Car Wars](https://www.sjgames.com/car-wars/) rules. Not affiliated with or endorsed by
+Steve Jackson Games. All project code, explanatory wording, practice designs, arena
+layout and SVG artwork are original.
+
+Car Wars, Autoduel, AADA and Uncle Albert's are trademarks or registered trademarks of
+Steve Jackson Games Incorporated. They are used here only to identify the
+game this system is compatible with.
 
 ## Playable alpha 0.2.0-alpha.1 (not yet released)
 

@@ -7,8 +7,7 @@ not system content or release assets.
 
 ## Prepared corpus
 
-- 21 primary references: 19 acquired scans, full publisher Classic (2014) rules,
-  and Sacha's supplied Catalog from Hell (1992).
+- 21 primary references, listed with their editions in [reference editions](third-party-references.md).
 - 25 publisher previews, separately labelled as partial samples.
 - 1,463 source PDF pages accounted for in sequential machine records.
 - 737 pages recognized locally with Windows' English OCR engine.
@@ -23,17 +22,15 @@ All reference material is centralized outside the repository and Foundry runtime
 
 Start with `LIBRARY.html` at that root. It pairs each original PDF with its
 information-only text, ingestion chunks and page records. The `ingest/` folder
-contains the AI ingestion pack described below. Original acquired scans are in
-`third-party/`; supplied files are in `user-provided/`; publisher previews are
-at the library root. `classic-2014-originals/` holds the first Classic PDF,
-raw extraction and inspection images. `research/book-search/` holds acquisition
-research. OCR intermediates and processing scripts also remain within this library.
+contains the ingestion pack described below. Publisher previews are at the library
+root. `classic-2014-originals/` holds the first Classic PDF, raw extraction and
+inspection images. OCR intermediates and processing scripts also remain within this library.
 
 The library was moved from three task runtime reference folders on December 3,
 2026. All 1,382 files matched their pre-move checksums. Active paths in metadata,
 indexes, extracted-copy headers and processing scripts were rebased to the new
 root; `migration/` retains the historical move record. Original PDF bytes remain
-unchanged. Future acquisitions and derived references belong here too.
+unchanged. New references and anything derived from them belong here too.
 
 `full-text/` holds one complete, unfiltered text per owned book for the
 [copied-prose check](release-checklist.md#copied-prose-texts). It repeats each page in

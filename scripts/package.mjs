@@ -6,6 +6,7 @@ import {createHash} from "node:crypto";
 import {execFileSync} from "node:child_process";
 import {crc32,archiveEntries} from "./archive.mjs";
 import {selectPackagedFiles} from "./release-files.mjs";
+import {assetRecordProblems} from "./content-rules.mjs";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const manifest=JSON.parse(await readFile(resolve(root,"system.json"),"utf8"));
 const destination=resolve(process.argv[2]??resolve(root,`dist/${manifest.id}-${manifest.version}.zip`));
@@ -16,6 +17,8 @@ await mkdir(dirname(destination),{recursive:true});
 execFileSync("git",["-c","core.autocrlf=false","-c","core.eol=lf","archive","--format=zip",`--prefix=${prefix}`,"--output",source,commit],{cwd:root,stdio:"pipe"});
 // The install files come out of the source archive itself, so the two always match.
 const sourceBytes=await readFile(source),committed=new Map([...archiveEntries(sourceBytes)].filter(([name])=>!name.endsWith("/")).map(([name,data])=>[name.slice(prefix.length),data]));
+const unrecorded=assetRecordProblems(committed);
+if(unrecorded.length)throw new Error(`Unrecorded assets:\n${unrecorded.join("\n")}`);
 const entries=selectPackagedFiles([...committed.keys()]);
 const local=[],central=[];let offset=0;
 for(const entry of entries){

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { execute, encounter, phaseKey, registerGameplay, designFor } from "../module/services/gameplay.mjs";
