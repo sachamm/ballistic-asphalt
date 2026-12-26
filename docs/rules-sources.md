@@ -7201,8 +7201,8 @@ attached-sidecar passenger in an active encounter. Sources and choices:
 
 ### Vehicles crossing a grenade's flight
 
-Classic p. 35 says a thrown grenade striking a solid obstacle (such as a car or
-building) mid-flight bounces `1d - 1` squares, and an impact-fused grenade
+Classic p. 35 says a thrown grenade striking a large solid obstacle (such as a
+car or building) mid-flight bounces `1d - 1` squares, and an impact-fused grenade
 goes off at the point of impact. Classic pp. 34–35 give a one-second (five-phase)
 flight with the landing roll at touchdown. Sacha confirmed on 2026-12-23
 (issue #17) that the one-second flight is five equal phase segments, as built,
