@@ -123,6 +123,8 @@ PERSONAL_PRESETS.underRifleGyroslugger.flags["ballistic-asphalt"].source={public
 // 5 shots @ $25, 50 lb empty / 75 lb loaded, 1 space cargo, 5" max range, 2 DP, fire modifier 3 / burn duration 2).
 PERSONAL_PRESETS.antiAircraftMissile=weapon("Anti-aircraft missile launcher",5,"4d6",7,1000,1,0,"full",{disposable:true,burst:true});
 PERSONAL_PRESETS.antiAircraftMissile.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:48};
+// Compendium p. 86: hang glider ($500, 60 lb as cargo, 1 GE carried, 1 space; HC 2, 20 mph average, 15 mph stall).
+PERSONAL_PRESETS.hangGlider={name:"Hang glider",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:86}}},system:{personal:true,kind:"personalHangGlider",cost:500,ge:1,weight:60,spaces:1,wearMode:"carried",durability:{value:1,max:1}}};
 PERSONAL_PRESETS.portableFlamethrower=weapon("Portable flamethrower",5,"1d6",6,750,5,25,"none",{weight:50,ammoWeight:5,spaces:1,maxRange:5,durability:{value:2,max:2},fireModifier:3,burnDuration:2});
 PERSONAL_PRESETS.portableFlamethrower.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:48};
 // 2039 Catalog Update (1989), p. 38: a two-shot pocket pistol, $30 and $1 a shot ($32 loaded). The first one carried

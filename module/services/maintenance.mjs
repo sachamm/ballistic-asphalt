@@ -37,6 +37,7 @@ import {funnyCarRepairBonus} from "../rules/drag-racing.mjs";
 import {repairEngineFault} from "./engine-repair.mjs";
 import {worldPublications} from "./publications.mjs";
 import {fillAmmoBox,fillAmmoBoxMagazines,reloadFromBox} from "./ammo-box.mjs";
+import {replaceEjectionSeat} from "./escape-gear.mjs";
 
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   // Players run refit on their own cars (Sacha, 2026-12-24); the active GM's client checks, rolls and writes.
@@ -46,6 +47,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   // Rounds and hand-weapon magazines are bought into a bulk ammunition box without a mechanic (Compendium 1990 p. 88).
   if(payload.operation==="fillAmmoBox")return fillAmmoBox(actor,payload,{designFor,recalculate});
   if(payload.operation==="fillAmmoBoxMagazines")return fillAmmoBoxMagazines(actor,payload,{designFor,recalculate});
+  // Compendium p. 85: $300 replaces a spent ejection seat rocket and breakaway roof panel.
+  if(payload.operation==="replaceEjectionSeat"){assertSupportedRecord(actor);return replaceEjectionSeat(actor,payload);}
   const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor","repairFault","disarmAntiTheft","setFuseArming","reloadFromBox","replaceAllArmor"],"service operation");
   const alarm=alarmServiceRefusal(actor.system,actor.items.contents,action,payload.target);
   if(alarm)throw new Error(alarm);
@@ -89,6 +92,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(guardTarget&&(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"))throw new Error("Choose installed wheel guard armor.");
   // A decoy shroud or hub (Compendium 1990 p. 86) is not mended, by its layer or as a part.
   if(item?.system.guardFake&&["repair","juryRig"].some(mend=>mend===action))throw new Error("A decoy has nothing to repair; take it off and fit a new one.");
+  // A fired ejection seat's blown roof panel must be replaced ($300) before salvaging the seat (Compendium p. 85).
+  if(item?.system.kind==="ejectionSeat"&&item.system.ejectionState?.spent===true&&action==="salvage")throw new Error("Replace the spent ejection seat rocket and breakaway roof panel ($300) before salvaging.");
   if(armor&&action!=="repair")throw new Error("Armor supports repair only.");
   const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";
   const resource=guardTarget?item.system[guardResource]:facingArmor?facing.resource:item.system.durability;

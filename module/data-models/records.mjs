@@ -213,6 +213,7 @@ export class DriverData extends foundry.abstract.TypeDataModel {
       personalOperation:state(),
       carriedObstacle:state(),
       personalEffects:new SchemaField(Object.fromEntries(["unconscious","stunned","blind","gasSevere","gasMild"].map(key=>[key,count()]))),personalEffectLog:new ArrayField(new ObjectField()),
+      escapeFlight:state(),parachuteLandings:count(),
       seatedVehicle:text(),sunroofSeat:state(),
       bodyArmor: resource(),
       bodyArmorType:new StringField({initial:"legacy",choices:["legacy","standard","improved","impact","blended","blendedImproved"]}),wornArmor:text(),
@@ -321,6 +322,8 @@ export class ComponentData extends foundry.abstract.TypeDataModel {
     return {...equipmentFields(),cargoDoorMove:state(),sunroofMove:state(),topMove:state(),portClass:new StringField({initial:"",blank:true,choices:["",...PORT_CLASSES]}),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false})),requiresPlant:flag(),manned:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),sensor:text(),passcode:text(),scrambled:flag(),surgeHeld:number({min:0,max:999,initial:0}),packBurning:flag(),fireChecks:number({min:0,max:99,initial:0}),fireTurn:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),guardCorner:text(),guardSlot:number({integer:true,min:0,max:1,initial:0}),guardArmor:resource(),guardMetal:resource(),guardRaised:new BooleanField({initial:true}),guardConfigured:flag(),guardFake:flag(),guardMembers:new ArrayField(new StringField({blank:false})),guardOperation:state(),popUp:flag(),universal:flag(),rocketPlatform:flag(),rocketOnly:flag(),ejector:flag(),turretRaised:new BooleanField({initial:true}),turretOperation:state(),searchlightState:state(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text(),linkBroken:flag(),
       sharedMagazine:new SchemaField({max:count(),value:count(),lost:flag(),selected:flag(),pair:new ArrayField(text())}),
       antiTheftArmed:flag(),
+      escapeMode:new StringField({initial:"",blank:true,choices:["","glider","parachute","none"]}),
+      ejectionState:state(),
       // The position each connected mechanism should take on a laser hit.
       webDeployments:new ArrayField(new SchemaField({itemId:new StringField({blank:false}),raised:flag()})),
       // A combustion engine's or fuel tank's own state (issue #28; module/rules/gasoline.mjs): engine {engine, hits},
