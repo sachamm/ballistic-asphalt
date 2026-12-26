@@ -25,6 +25,7 @@ const VEHICLE={
   earthStation:["PES"],navigationUnit:["Computer navigator"],longRangeRadio:["LD radio"],vehicleCamera:["Vehicular camera"],largeVehicleCamera:["Vehicular camera"],
   armoredCooler:["Armored beer refrigerator","ABR"],armoredSmallCooler:["Armored minifridge","AMF"],smallSafe:["Mini-safe"],largeSafe:["Mini-safe"],
   bunk:["Passenger accommodations"],cargoRack:["Pickup rack"],compactTelevision:["CTV"],
+  ejectionSeat:["Escape seat"],ejectionSeatNoGlider:["Ejection seat option 1"],ejectionSeatParachute:["Ejection seat option 2","Parachute ejection seat"],hangGlider:["Glider"],
   // Single entries sold with a load of their own.
   paintGunGlow:["Glow-in-the-dark paint","PG"],oilGunFlaming:["OG"],oilGunIce:["OG"]
 };
@@ -35,6 +36,7 @@ const PERSONAL={
   grenadeLauncher:["GL"],portableRocketLauncher:["Man-portable rocket launcher","MPRL"],portableMicroLauncher:["Portable micromissile launcher","PMML"],
   gyroslugger1:["GS1"],gyroslugger2:["GS2"],underRifleGrenadeLauncher:["URGL"],underRifleGyroslugger:["URGS"],
   portableFlamethrower:["PFT"],
+  hangGlider:["Glider"],
   medikit:["Medikit"],portableMedikit:["Portable medikit"],miniTools:["Mini-mechanic"],improvedArmor:["IBA"],blendedArmor:["Blended body armor"],blendedImprovedArmor:["Blended improved body armor","IBA"],
   nightGoggles:["LI goggles","LIG"],nightMask:["LI goggles","LIG"],fieldRadio:["Portable field radio","PFR"],
   machete:["Short sword"],spear:["Replica spear"],sword:["Replica sword"],tripodBattery:["Pedestrian laser battery"],flareLauncher:["Hand-held flare launcher"]
