@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {driver,vehicle,token,scene,command,resetGameplay,saved,observer} from "./support/gameplay-fixture.mjs";
+import {driver,vehicle,token,scene,command,resetGameplay,saved,observer,owner} from "./support/gameplay-fixture.mjs";
 import {execute,phaseKey,designFor} from "../module/services/gameplay.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {boosterErrors,frameRisk,impulse,rocketDesign,selectRockets,unevenThrust,volatileBooster} from "../module/rules/rocket-boosters.mjs";
@@ -137,9 +137,9 @@ test("an overload beyond the frame table permanently removes steering and power"
 test("after construction a player cannot rewrite the burn, refill the charge or straighten the frame",async()=>{
   const {a,unit,fire}=await rig();
   for(const field of ["rocketBurn","rocketSpent","rocketEncounter","rocketPhase","podSide"])
-    assert.ok(itemUpdateRefusal(unit,{["system."+field]:0},observer));
-  assert.ok(vehicleUpdateRefusal(a,{"system.rocketFrameBent":false},observer));
-  assert.ok(vehicleUpdateRefusal(a,{"system.turnState.boost":null},observer));
+    assert.ok(itemUpdateRefusal(unit,{["system."+field]:0},owner));
+  assert.ok(vehicleUpdateRefusal(a,{"system.rocketFrameBent":false},owner));
+  assert.ok(vehicleUpdateRefusal(a,{"system.turnState.boost":null},owner));
   await fire();
   await command("end");
   assert.equal(unit.system.rocketSpent,unit.system.weight);
@@ -155,4 +155,45 @@ test("facing space is shared with weapons and firing a charge twice is refused",
   await command("start");
   await assert.rejects(command("fireRockets",a,{ids:[unit.id,unit.id]}),/Select unused/);
   assert.equal(unit.system.rocketSpent,0);
+});
+
+test("a refused continuing burn warns the GM without replaying phase effects",async()=>{
+  const {a,unit,fire}=await rig();
+  await fire();
+  const update=a.update.bind(a);
+  a.update=patch=>patch["system.turnState.boost"]?undefined:update(patch);
+  let report;
+  for(let n=0;n<5;n++) {
+    await command("skipMovement",a);
+    report=await command("next");
+  }
+  assert.match(report,/verify this phase's rocket burn/);
+  assert.equal(unit.system.rocketSpent,50);
+  assert.equal(saved.turn,2);
+});
+
+test("a failed exhaustion write can be retried after encounter cleanup",async()=>{
+  const {a,unit,fire}=await rig();
+  await fire();
+  const update=a.updateEmbeddedDocuments.bind(a);
+  a.updateEmbeddedDocuments=()=>undefined;
+  await assert.rejects(command("end"),/remaining rocket fuel/);
+  assert.equal(saved.active,false);
+  assert.equal(unit.system.rocketSpent,50);
+  a.updateEmbeddedDocuments=update;
+  await command("end");
+  assert.equal(unit.system.rocketSpent,100);
+});
+
+test("a continuing vertical burn extends the same saved flight",async()=>{
+  const get=game.settings.get;
+  game.settings.get=(scope,key)=>["publication-catalog-from-hell-1992","catalogJumps"].includes(key)||get(scope,key);
+  const {a,fire}=await rig({mount:"underbody",weight:300,burn:150});
+  await fire();
+  const initial=readCatalogFlight(a.system.turnState.airborne);
+  for(let i=0;i<5;i++)await command("next");
+  const flight=readCatalogFlight(a.system.turnState.airborne);
+  assert.equal(flight.id,initial.id);
+  assert.equal(flight.jets.length,2);
+  assert.ok(flight.phases>initial.phases);
 });

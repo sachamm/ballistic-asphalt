@@ -38,6 +38,12 @@ export async function exhaustRockets(actors,state) {
   }
 }
 
+export function checkRocketLanding(actor,state,next,flight) {
+  if(!isCatalogFlight(flight)||!catalogFlightOver(flight,phaseStamp(next)))return;
+  if(ongoing(actor,state).some(i=>i.system.rocketPhase===next.phase))
+    throw new Error(actor.name+": resolve the landing before advancing into the next rocket burn.");
+}
+
 export async function continueRockets(actor,state,deps) {
   if(actor.system.destroyed||actor.system.turnState?.boost?.turn===fireTurnKey(state))return "";
   const active=ongoing(actor,state).filter(i=>i.system.rocketPhase===state.phase);

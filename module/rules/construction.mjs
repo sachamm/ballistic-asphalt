@@ -294,7 +294,7 @@ export function construction(options) {
   const stats=vehicleConstruction(fittings.length?{...options,items:[...options.items,...fittings]}:options);
   const body=options.body??"midsize";
   if (options.items?.some(booster)&&(isHelicopterBody(body)||isWaterBody(body)||isHoverBody(body)||isCarTrailer(body)||isSemiTrailer(body)))
-    return {...stats,valid:false,errors:[...stats.errors,"Booster controls require a powered land vehicle."]};
+    return {...stats,valid:false,errors:[...stats.errors,...errors,"Booster controls require a powered land vehicle."]};
   if(errors.length)return {...stats,valid:false,errors:[...stats.errors,...errors]};
   if (!coverFamily(vehicleFamily(options.body??"midsize")) && options.items?.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"))
     return {...stats,valid:false,errors:[...stats.errors,"Weapon concealment requires a land vehicle."]};

@@ -377,7 +377,7 @@
         <button type="button" data-action="configureRocket" data-item-id="{{id}}">Set fixed burn</button>
         {{else}}
         <label>{{#if ../active}}{{#if available}}<input type="checkbox" data-ignite value="{{id}}">{{/if}}{{/if}}
-          {{mount}} {{#if podSide}}({{podSide}} pod){{/if}} ? {{left}} of {{weight}} lb ? {{burn}} lb per turn</label>
+          {{mount}} {{#if podSide}}({{podSide}} pod){{/if}} &middot; {{left}} of {{weight}} lb &middot; {{burn}} lb per turn</label>
         {{/if}}
       </div>
       {{/each}}
