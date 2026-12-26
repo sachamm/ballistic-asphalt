@@ -7,7 +7,7 @@ import {FUNDS_LEDGER_VERSION} from "./funds-ledger.mjs";
 import {BASE_FACINGS as FACINGS,bodyFacings} from "./armor-locations.mjs";
 // A section's places: a long body's ten for the body, six otherwise (the system's design names the body).
 const placesOf=(system,section)=>section==="body"?bodyFacings(system?.design?.body):FACINGS;
-const SECTIONS={body:"armor",sidecar:"sidecarArmor"};
+const SECTIONS={body:"armor",sidecar:"sidecarArmor",bedBox:"bedBoxArmor"};
 
 // --- Armor points: a record of the points built and paid for ----------------------------------------------------
 // {recorded:true, body:{front:{plastic,metal},...}, sidecar:{...}}: each facing's installed plastic and metal points.
@@ -30,7 +30,7 @@ export function builtArmor(system,recorded) {
   return now;
 }
 // The armor a vehicle has installed: a cycle without a sidecar has no sidecar armor, whatever stale values it keeps.
-export const installedArmorView=system=>({armor:system?.armor,sidecarArmor:system?.design?.sidecar?system?.sidecarArmor:{},design:{body:system?.design?.body}});
+export const installedArmorView=system=>({armor:system?.armor,sidecarArmor:system?.design?.sidecar?system?.sidecarArmor:{},bedBoxArmor:system?.design?.bedBox?system?.bedBoxArmor:{},design:{body:system?.design?.body}});
 // Refuse to work from armor over its record: a service that moves or adds armor points must not turn typed-in points
 // into recorded or stored ones. An unbuilt or unrecorded vehicle has nothing to check.
 export function assertArmorWithinRecord(system) {
