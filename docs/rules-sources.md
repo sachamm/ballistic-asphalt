@@ -6540,7 +6540,8 @@ Keeping to half speed that turn adds 1 to the die, and quarter speed adds 2.
 
 **Our readings, awaiting Sacha.** The page says no more than the above.
 - *One look a turn, and one in each square.* Otherwise someone standing still would soon always find the best cover.
-- *The cover is where they looked.* It counts until they leave that square.
+- *The cover is where they looked.* It counts until they leave that square, and again if they come back before looking
+  anywhere else.
 - *It adds to lying prone* (-1), as rubble does. Like rubble it counts against fire and not hand-to-hand strikes. It gives
   nothing against blasts, and nothing where rubble or the GM's cover choice already counts.
 - *Half and quarter speed* are shares of the character's own running speed, for the whole turn and rounded down to whole
