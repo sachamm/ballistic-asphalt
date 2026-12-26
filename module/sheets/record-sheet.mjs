@@ -209,6 +209,7 @@ import {jammerFitted,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
 import {ATAD,ATAD_KIND,IFF_KIND,atadWeapon,atadConnected,atadCost} from "../rules/automatic-targeting.mjs";
 import {ignitionRows} from "./remote-ignition.mjs";
 import {booster,boosterMounts,remaining} from "../rules/rocket-boosters.mjs";
+import {rammingBomb,liveBomb} from "../rules/ramming-bomb.mjs";
 import {bumperTrigger,bumperSides,bumperWeapon} from "../rules/bumper-trigger.mjs";
 import {responseLink,responseTarget} from "../rules/gunner-response.mjs";
 import {isComputerGunner,gunnerWeapon,joinedWeapon,gunnerWeapons,gunnerOrder,gunnerFireRefusal,sharedSetRefusal,softwareFor,softwareModifier,softwareFitted,softwareGunner} from "../rules/computer-gunner.mjs";
@@ -772,6 +773,10 @@ function recordSheet(Base) {
           const ids=[...target.closest("[data-rockets]").querySelectorAll("[data-ignite]:checked")].map(input=>input.value);
           return this._command("fireRockets",{person:this._input("firer"),ids});
         },
+        detonateBomb: function(event,target) {
+          const ids=[...target.closest("[data-bombs]").querySelectorAll("[data-bomb]:checked")].map(input=>input.value);
+          return this._command("detonateBomb",{ids,person:this._input("firer")});
+        },
         connectBumper: function(event,target) {
           const row=target.closest("[data-bumper]");
           return this._command("connectBumper",{itemId:target.dataset.itemId,side:row.querySelector("select").value,
@@ -1299,7 +1304,7 @@ function recordSheet(Base) {
       return {...this._sceneTargetState(),actorUuid:this.document?.uuid,boundUuid:this.document?.token?.uuid,choice:this._sourceChoice,grid:globalThis.canvas?.scene?.grid,
         permitted:Boolean(this.isEditable&&supported&&this.document?.testUserPermission?.(game.user,"OWNER"))};
     }
-    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","cycleBladePass","ejectPods","obstacleCollision","ditchFall","rubbleCollision","evenOut","crash","continueSpecial","operateSearchlight","detonateMines","areaSweep","fireGrenadeLauncher"].includes(action);}
+    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","cycleBladePass","ejectPods","obstacleCollision","ditchFall","rubbleCollision","evenOut","crash","continueSpecial","operateSearchlight","detonateMines","detonateBomb","areaSweep","fireGrenadeLauncher"].includes(action);}
     // Fixed obstacles on the selected source counter's scene and level. When
     // none is listed the control is disabled with the command's own refusal;
     // the help repeats the refusals the command gives before any dice.
@@ -2266,6 +2271,9 @@ function recordSheet(Base) {
       const linkLabels=itemActionLabels(linkLabelItems,{noun:"Equipment",fallback:"Unnamed equipment"});
       // Classic p. 58: only the owner or GM can tell a decoy ram face from a real one.
       const inspector=equipmentInspector(document,game.user);
+      const bombs=vehicle&&this._rulesSupported&&inspector?document.items.contents.filter(rammingBomb).map((item,i)=>({
+        id:item.id,number:i+1,live:liveBomb(item),spent:item.system.bombSpent
+      })):[];
       // Live grenades inside the vehicle this character occupies, for Throw grenade out.
       const insideGrenades=document.type==="driver"?insideGrenadeRows({sheetId:this.id,person:document,state,actors:game.actors?.contents??[...(game.actors??[])]}):[];
       // Live timed grenades in this pedestrian's reach, for Pick up and throw.
@@ -2393,6 +2401,7 @@ function recordSheet(Base) {
             mounts:boosterMounts.map(value=>({value,selected:value===mount})),
             pods:["","left","right","top"].map(value=>({value,label:value||"Body",selected:value===podSide}))};
         }):[],
+        bombs,hasLiveBomb:bombs.some(bomb=>bomb.live),
         bumpers:vehicle&&this._rulesSupported&&inspector?bumperRows(document):[],
         responseLinks:vehicle&&inspector?responseRows(document):[],
         autopilot:vehicle&&inspector?autopilotView(document,state):null,

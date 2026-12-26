@@ -33,6 +33,31 @@ Page 71 moves one or two cargo spaces into the pickup cab. Add $1,000 and
 100 lb or $1,500 and 250 lb before frame modifiers. Only the larger change
 sets the base armor rate to $24 and 12 lb. Support covers initial construction.
 There is no combined camper-shell conversion.
+## Ramming bombs
+
+Compendium, second edition (1990), pp. 89-90. Each space is an individual $100, 100 lb unit with two
+damage points. Fire several at once for one blast point per unit. A bumper trigger sets off its connected
+units on vehicle contact before collision damage. We use the middle of that contact facing as the origin.
+For a crew firing action after movement, the blast starts at the front. The book gives examples of switches
+without fixing the position of a charge inside the counter.
+
+Use the blast-point distance bands shared with plastic explosive on p. 47. Roll four dice per point once.
+Within a quarter inch take the whole roll. Each doubling of range halves the original dice count again,
+rounding up at the end. Stop at two inches per point. The one-point example confirms one die through
+two inches. The carrying vehicle takes the closest band against the blast facing. Measure to the nearest
+part of each other counter for range and trace cover to its center. Apply full damage to the facing toward
+the blast, exposed riders and pedestrians. The carrier shields targets on its far side just like other
+intervening vehicles. Its own exposed riders still take the closest band. Use the target body layout to
+distinguish the two halves of a long side. Include powered flight altitude in range to counters and
+wall sections, using the nearest height on the target. Cover still uses the map view.
+The reduction for plastic explosive on p. 47 belongs to that material. A spent unit stays spent through
+repairs and refitting. The book gives no workshop repair procedure for the unit.
+
+Test each remaining quarter-inch section of a building wall at its midpoint against the same roll, before
+opening any gaps. Measure from each original corner so earlier breaches do not shift the intervals. Use the
+existing building threshold, roof damage and debris rules for collapse. Only tagged building footprints
+have these wall sections. Vehicle-pair contact is the existing bumper trigger path. Radio activation is a
+separate control.
 
 ## Pickup, turret and vehicle gun fittings (#27)
 
@@ -246,11 +271,12 @@ trike or oversized crew section. Cargo copies do nothing.
 
 The seal protects the interior against minor radiation and contamination from
 outside. An open door, missing escape hatch, open sunroof or lowered top interrupts protection. Penetration
-of the crew section breaks the seal even if no damage reaches the fitting.
+of the crew section on entry or exit breaks the seal even if no damage reaches the fitting.
 Using up the last armor point without excess leaves it intact. Damage through
 an opening alone and a hit in a separate truck bed do not puncture the seal.
-We group the hardware with interior cargo for damage and include it in an
-inside blast. At zero DP it cannot protect anyone.
+We group the fitting with interior cargo for damage. An inside blast reaches
+the installed seal and spares stored inside. It misses spares on a rack, in a
+roof carrier or on the road. At zero DP the fitting cannot protect anyone.
 
 The GM records elapsed whole minutes for each interval with the same occupants
 and conditions. The filter handles breathable outside air. We treat toxic gas,

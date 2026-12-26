@@ -57,7 +57,7 @@ test("open doors and roofs suspend protection, while closing does not clear a br
   assert.equal(view({doors:{left:false}}).failure,"");
 });
 
-async function setup({start=false,two=false}={}) {
+async function setup({start=false,two=false,van=false}={}) {
   const pilot=driver("Pilot"),car=vehicle("Car",pilot);
   game.actors.push(car,pilot);
   token(car,200,400,0);canvas.scene=scene;
@@ -69,6 +69,10 @@ async function setup({start=false,two=false}={}) {
     const person=driver("Passenger");game.actors.push(person);
     await command("crew",car,{person:person.id,role:"passenger"});
     await command("preset",car,{preset:"airBottle"});
+  }
+  if(van) {
+    Object.assign(car.system.design,{body:"van",plant:"car5",chassis:"extraHeavy",wheels:6});
+    for(const preset of ["cargoDoorLeft","cargoDoorRight"])await command("preset",car,{preset});
   }
   await command("build",car);
   if(start)await command("start");
@@ -119,6 +123,32 @@ test("an interior blast damages the shielding without punching through the hull"
   assert.equal(unit.system.durability.value,0);
   assert.ok(!car.system.sealBreached);
   assert.match(await air(),/Shielding destroyed/);
+});
+
+test("an inside blast reaches only fitted seals and spares stowed inside",async()=>{
+  const {car,unit,hit}=await setup({start:true});
+  const copies=[{}, {onRack:true}, {inCarrier:true}, {dropped:true}].map(place=>
+    item("crewSeal",{location:"cargo",...place}));
+  await car.createEmbeddedDocuments("Item",copies.map(copy=>structuredClone(copy)));
+  const [inside,rack,carrier,dropped]=car.items.contents.slice(-4);
+  hit(1,{interior:true});
+  await phases(1);
+  assert.deepEqual([unit,inside,rack,carrier,dropped].map(part=>part.system.durability.value),[1,1,2,2,2]);
+});
+
+for(const exitOpen of [false,true])test("a hit through an open cargo door "+(exitOpen?"leaves by another opening":"breaches the opposite armor"),async()=>{
+  const {car,hit}=await setup({start:true,van:true});
+  const doors=car.items.filter(item=>item.system.kind==="cargoDoor");
+  for(const door of doors)if(door.system.mount==="left"||exitOpen)
+    door.system.cargoDoorMove={encounter:saved.id,turn:saved.turn,open:true};
+  const {left,right}=car.system.armor;
+  hit(50,{side:"left"});
+  await phases(1);
+  assert.equal(car.system.armor.left.value,left.max);
+  assert.equal(car.system.armor.right.value,exitOpen?right.max:0);
+  for(const door of doors)door.system.cargoDoorMove={};
+  assert.equal(Boolean(car.system.sealBreached),!exitOpen);
+  if(!exitOpen)assert.equal(crewSealView(car.system,car.items.contents,saved).failure,"Armor penetrated");
 });
 
 test("a gas release inside still reaches the crew and does not consume reserve air",async()=>{

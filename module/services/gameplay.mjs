@@ -82,6 +82,8 @@ import {antiTheft,checkAlarm} from "../rules/anti-theft.mjs";
 import {bumperShots,bumperTrigger,checkBumper} from "../rules/bumper-trigger.mjs";
 import {booster,volatileBooster} from "../rules/rocket-boosters.mjs";
 import {configureRocket,fireRockets,continueRockets,exhaustRockets,checkRocketLanding} from "./rocket-boosters.mjs";
+import {rammingBomb} from "../rules/ramming-bomb.mjs";
+import {detonateBomb} from "./ramming-bomb.mjs";
 import {connectBumper,switchBumper} from "./bumper-trigger.mjs";
 import {configureAntiTheft,switchAntiTheft,triggerAntiTheft} from "./anti-theft.mjs";
 import {configureLaserWeb,settleExternalWebs,orderedLaserHits,startWebDeployments} from "./laser-web.mjs";
@@ -2412,6 +2414,7 @@ function hitInputs(actor,hit,state) {
   const facingLayer=face=>{
     const surface=facingSurface(face);
     if(surface!=="top"&&surface!=="underbody")return weapons(face);
+    if(hit.turret)return surface==="top"?turret:[];
     const jets=installed.filter(item=>booster(item)&&!podded(item)&&item.system.mount===face).map(component);
     return surface==="top"?[...turret,...jets]:jets;
   };
@@ -2434,7 +2437,7 @@ function vehicleHitPlan(inputs,hit,rolls) {
   const exposure=openDoorDamage(onward,{open:inputs.open,area:hit.burst,dice:rolls.door??6});
   const armor=penetrateArmor({amount:exposure.armor,plastic:inputs.faces[side].plastic,metal:inputs.faces[side].metal,...rules,fireproofLess:fireproofLessFor(hit,inputs.armorType)});
   // Penetration, before any damage scaling or direct hits through an opening.
-  const breached=inputs.crewSeal&&armor.remaining>0&&!inputs.bypassed?.includes(side);
+  const entryPenetrated=armor.remaining>0&&!inputs.bypassed?.includes(side);
   armor.remaining+=exposure.direct;
   // A blast that leaves only a share for the parts inside (`partScale`; the close-defense charge, Compendium 1990 p. 85).
   if(hit.partScale)armor.remaining=blastPartDamage(armor.remaining,hit.partScale);
@@ -2453,6 +2456,8 @@ function vehicleHitPlan(inputs,hit,rolls) {
   for(const event of result.events)if(event.id.startsWith("crew:")&&event.received>0&&personal[event.id.slice(5)]){const gear=inputs.gear[event.id.slice(5)],dice=personal[event.id.slice(5)];shields[event.id]=personalInterception({amount:event.received,kitDP:gear.kit??0,kitDie:dice.kit,kitOn:gear.kitOn??1,jacketDP:gear.jacket??0,jacketDie:dice.jacket??6,vestDP:gear.vest??0,vestDie:dice.vest}).total;}
   if(Object.keys(shields).length)result=interior(shields);
   const far=!hit.turret&&result.remaining?penetrateArmor({amount:result.remaining,plastic:inputs.faces[opposite].plastic,metal:inputs.faces[opposite].metal,...rules}):null;
+  // A shot entering through an opening may still pierce armor on its way out.
+  const breached=inputs.crewSeal&&(entryPenetrated||(far?.remaining>0&&!inputs.bypassed?.includes(opposite)));
   const items=[],crew=[];
   // `value` is the part's DP with its component armor; the armor is lost first.
   const record=(id,value)=>{const info=inputs.items[id],rockets=info?.pod?{rockets:info.rockets}:{},insulated=info?.insulated===true,armor=!insulated&&Number.isSafeInteger(info?.armor)&&info.armor>0?Math.min(info.armor,value):0,from={durability:insulated?value/2:value-armor,...rockets,...(armor?{armor}:{})};return {id,from,to:{...from},insulated};};
@@ -2983,7 +2988,7 @@ async function buildVehicle(actor,state) {
   // sidecar has no sidecar armor (the build clears it).
   const installedArmor=builtArmor(installedArmorView(actor.system),actor.system.initialized?actor.system.installedArmor:{});
   for(const trigger of actor.items.contents.filter(bumperTrigger))
-    checkBumper(actor.system,actor.items.contents,trigger,trigger.system.mount,trigger.system.linkMembers,{allowEmpty:!trigger.system.triggerArmed});
+    checkBumper(actor.system,actor.items.contents,trigger,trigger.system.mount,trigger.system.linkMembers,{allowEmpty:!trigger.system.triggerArmed,saved:true});
   for(const unit of actor.items.contents.filter(antiTheft))checkAlarm(actor.items.contents,unit,unit.system.linkMembers);
   const stats = designFor(actor, undefined, {sidecarAttached: Boolean(actor.system.design.sidecar)});
   if (!stats.valid) throw new Error(stats.errors.join(" "));
@@ -4154,7 +4159,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","fireEjectionSeat","takeControl","recoverSpin","openBoostBottle","switchStealth","fireRockets","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","fireEjectionSeat","takeControl","recoverSpin","openBoostBottle","switchStealth","detonateBomb","fireRockets","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -4207,6 +4212,15 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Switching overdrive is a firing action too (Compendium 1990 p. 90; #27).
   if(action==="ejectPods"){await assertMovementComplete(state);const token=await tokenFor(actor,payload.tokenUuid,user);return ejectPods(actor,payload,state,{token,tokenPose,crewActor,barredPassenger,turnKey,rejectionText,refresh:refreshInstalledPerformance});}
+  if(action==="detonateBomb") {
+    await assertMovementComplete(state);
+    const token=await tokenFor(actor,payload.tokenUuid,user);
+    const person=crewActor(actor,payload.person,"driver");
+    if(barredPassenger(actor.system,person.id))throw new Error("Passengers cannot use vehicle controls.");
+    await ensureHitStore();
+    const lines=await detonateBomb(actor,token,payload.ids,"front",state,person,bombDeps);
+    return lines.join(" ");
+  }
   if(action==="fireRockets") {
     const person=crewActor(actor,payload.person,"driver");
     if(barredPassenger(actor.system,person.id))throw new Error("Passengers cannot use vehicle controls.");
@@ -6863,10 +6877,11 @@ function movementReport(a,b,mover,type,result,over,simultaneous) {
 }
 // Both sides fire on contact, before either takes damage. Only these new hits
 // move ahead of the phase queue. Never change the key of a hit already started.
+const bombDeps={tokenPose,roll,holds:encounterHolds,queue:followUps};
 function bumperContact(actor,token,side,state) {
   const ready=()=>bumperShots(actor.system,operationalItems(actor),side,turnKey(state));
-  const weapons=ready();
-  return weapons.map(weapon=>({actor,weapon,plan:()=>{
+  const weapons=ready(),charges=weapons.filter(rammingBomb);
+  const shots=weapons.filter(item=>!rammingBomb(item)).map(weapon=>({actor,weapon,plan:()=>{
     if(foundry.utils.fromUuidSync(token.uuid)!==token||token.actor!==actor||!ready().includes(weapon))
       throw new Error("The counter, bumper trigger or its weapon changed.");
     const data=weapon.system;
@@ -6877,6 +6892,11 @@ function bumperContact(actor,token,side,state) {
     spendShot({ammunition:ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),automatic:true,durability:data.durability.value});
     return aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:token});
   }}));
+  if(charges.length)shots.push({actor,weapon:charges[0],bomb:()=>{
+    if(!charges.every(item=>ready().includes(item)))throw new Error("Check the bumper wiring and charge.");
+    return detonateBomb(actor,token,charges.map(item=>item.id),side,state,null,bombDeps);
+  }});
+  return shots;
 }
 
 async function prepareBumperFire(shots,state) {
@@ -6888,10 +6908,10 @@ async function prepareBumperFire(shots,state) {
 
 async function fireBumpers(shots,state,reports) {
   const earlier=state.pending.length;
-  for(const {actor,weapon,plan} of shots) {
+  for(const {actor,weapon,plan,bomb} of shots) {
     try {
       assertSupportedRecord(actor);
-      const lines=await fireScheduled(actor,weapon,plan,plan,state,{contact:true});
+      const lines=bomb?await bomb():await fireScheduled(actor,weapon,plan,plan,state,{contact:true});
       reports.push(...lines.map(line=>"Bumper trigger: "+line));
     } catch(error) {
       if(error?.committed||!encounterHolds(state))throw error;
