@@ -101,6 +101,9 @@ a fitted unit in an owned vehicle or a live remote or dual mine field laid by an
 That selection represents matching the frequency. Mine fields need no upgrade. The separate
 Classic p. 32 controls aboard the laying vehicle still work without a handset. Use the current
 scene counter of the person or occupied vehicle, and follow an attached charge with its target.
+Passengers can use their own handsets. Measure range in three dimensions from the
+transmitter to the actual receiver, using the counter elevation plus climbing or flight,
+the saved ground charge elevation or the mine field floor as appropriate.
 Radio range does not require sight. A radio ramming bomb fires at the front like a crew command.
 
 For guidance (p. 91), each end costs $2,000. The console occupies three spaces and weighs
@@ -108,6 +111,8 @@ For guidance (p. 91), each end costs $2,000. The console occupies three spaces a
 driver or gunner at the console, leaving the controlled vehicle empty. This models one active
 operator per link, including on a console with several crew to choose from. Use that person's
 skills and firing action on the receiving sheet. The person stays aboard the sending vehicle.
+Credit the remote driver and their shots to the receiving vehicle in the fight record,
+while counting the operator as an occupant only at the console.
 Reduce handling class by three and apply a three-point penalty to aimed fire. Both owners'
 permissions are required. Loss of either power plant disables the link and uses the existing
 plant-dependent equipment damage rules. Both vehicles participate on the encounter scene.
