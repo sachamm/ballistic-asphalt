@@ -25,8 +25,7 @@ const data=item=>item.system??item;
 const fitted=(items,kind)=>items.some(item=>data(item).kind===kind&&data(item).location!=="cargo"&&!data(item).onSidecar&&(data(item).durability?.value??0)>0);
 // The kinds of sensor that are fitted and have power: the power unit works, and a combustion engine has its battery.
 export const workingSensors=items=>beamPowerWorking(items)?SENSOR_KINDS.filter(kind=>fitted(items,kind)):[];
-// Only the vehicle's own working, powered jammer blinds its radar. Handling refreshes
-// outside the encounter dispatcher use the encounter recorded with this vehicle's turn.
+// Only the vehicle's own working, powered jammer blinds its radar.
 export function ownRadarJammed(system,items,encounterId=system.turnState?.reflexCheck?.encounterId) {
   return Boolean(encounterId&&jammerRecordOn(system.turnState?.jammer,encounterId)&&
     jammerFitted(items)&&!system.destroyed&&system.power?.value>=1&&beamPowerWorking(items));

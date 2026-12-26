@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {readEncounter} from "./encounter-store.mjs";
 import {pilotDriving,pilotPenalty} from "../rules/autopilot.mjs";
 import {atadSensors} from "../rules/automatic-targeting.mjs";
 import {lostWebs} from "../rules/laser-web.mjs";
@@ -36,6 +37,12 @@ export function handlingEquipmentFields(actor,items,options) {
   const tires=actor.system.tires,family=vehicleFamily(actor.system.design.body);
   // Like an untrained driver's penalty, keep this separate from the car's built class.
   const prior=actor.system.turnState?.driverPenalty??0;
+  // A workshop refresh may still see the last encounter's switch. A projected
+  // switch update supplies its own jamming state before the vehicle write.
+  if(!options&&actor.system.autopilot?.engaged&&actor.system.turnState?.jammer?.on) {
+    const state=readEncounter();
+    options={encounterId:state.active?state.id:null};
+  }
   const penalty=actor.system.autopilot?.engaged?(pilotDriving(actor.system,items,options)?pilotPenalty(items):0):prior;
   const change=prior-penalty+bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
   return change||prior!==penalty||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0)?{...(prior!==penalty?{"system.turnState.driverPenalty":penalty}:{}),"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.handlingClass+change,"system.handling":Math.max(-6,actor.system.handling+change)}:null;

@@ -242,6 +242,8 @@ test("an old jammer record cannot blind radar in the next encounter",async()=>{
   await command("start");
   await command("switchJammer",car,{person:person.id,on:true});
   await command("end");
+  await refreshHandlingEquipment(car);
+  assert.equal(car.system.handlingClass,base-1);
   await configure(car);
   await command("start");
   assert.equal(car.system.handlingClass,base-1);
