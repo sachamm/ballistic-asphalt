@@ -5,6 +5,10 @@
 - A falling vehicle can no longer change speed or maneuver, and its weapons
   fire at -2 (Classic p. 16), as already in a jump flight. It moves straight on
   at its speed until it lands, and goes over no edge again on the way down.
+- The "Campaign record review" entry in the system settings is gone. It was a
+  read-only view of an unfinished campaign design that is no longer planned.
+  Campaign play is unchanged, and records a world already holds are left as
+  they are.
 - Fix evening out, which Foundry worlds always refused as unavailable. If the
   GM's page reloads after the maneuver, it is refused for that phase.
 - Fix three faults found in a live world: a player's sheet of a built vehicle
@@ -14,6 +18,10 @@
 - New world setting, off by default: concussion from rams (Classic
   pp. 21-22, optional rule). Everyone in a vehicle that collides rolls two
   dice against its speed change, and a low roll stuns them.
+- Catalog from Hell weapons can be bought with incendiary rounds (both
+  kinetic guns) and squash-head shells (the seven-die recoilless launcher),
+  for worlds that allow that catalogue. The Compendium's version of each
+  rule applies, as Sacha ruled on 2026-12-25.
 - Explosive rounds for the two machine guns (Compendium, 1990, p. 80), for
   worlds that allow it: twice the price and weight of a shot, the same
   damage, and a burst of half a die, rounded up, on people within half
@@ -30,6 +38,10 @@
 - The mine thrower can be bought loaded with napalm mines (Compendium,
   1990, pp. 34 and 81): $60 and 5 lb a mine, or $150 and 10 lb for the
   reinforced kind. A thrown counter acts as any napalm mine counter does.
+- Groundwork for long vehicles (Compendium, 1990, pp. 59, 63-64): the
+  vehicle record can hold ten armor places, with a front and a back half
+  for each side, the top and the underbody. No long vehicle can be built
+  yet, and existing vehicles are unchanged.
 - Plant-shorting rocket (Compendium, 1990, p. 77), for worlds that allow
   it: a single rocket, to hit 9, 1d6-1 damage, $500, 40 lb, 1 space. If
   it does any damage to an electric power plant, the plant loses all its

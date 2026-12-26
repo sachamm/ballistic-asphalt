@@ -9095,6 +9095,120 @@ Rules: `module/rules/slope.mjs`, the `slope` tag in
 `module/services/gameplay.mjs`, `vehicleSlope` in
 `module/services/terrain-regions.mjs`. Tests: `tests/slope.test.mjs`.
 
+## Sacha's answers for the large vehicles, December 25, 2026 (Issue #28)
+
+Sacha answered the four open questions on #28 with "all recommended":
+
+1. **Armor places.** Large vehicles add four armor places to the existing vehicle record, as new optional fields
+   that stay empty on every other vehicle. Nothing is migrated.
+2. **Long counters and collisions.** Anything that changes collision geometry for long counters waits for
+   [#22](https://github.com/sachamm/ballistic-asphalt/issues/22). The design rules can go ahead.
+3. **Races.** Race starts, laps and the finishing order stay with the GM.
+4. **Salvaged engines.** They follow the quarter-price ruling of December 23, 2026, not Dueltrack's 50% and 80%.
+
+Not settled: target sizes ([#293](https://github.com/sachamm/ballistic-asphalt/issues/293)), and readings 1 to 96
+above, which stay in use but unconfirmed.
+
+## Ten armor places for long vehicles, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 59 and 63–64, read from the page images. The arcs come from the diagram on p. 64.
+
+- A long vehicle is armored in ten places: front, back, and the left side, right side, top and underbody each as a
+  front half and a back half (p. 63). The page names the 30-foot and 40-foot buses, the big trailers and car trailers
+  of 20 feet or more.
+- Whoever attacks a side, the top or the underbody names the half (p. 59).
+- The counter has dots on its long edges. Each half of a side has its own arc, and the two overlap beyond the
+  middle, so an attacker there may choose either half (pp. 59, 64).
+- A half the attacker can see from outside its arc is aimed at with -2 (p. 59).
+
+**In the system.** `module/rules/armor-locations.mjs` holds the places and the arcs. The record's armor gains four
+fields, `leftBack`, `rightBack`, `topBack` and `underbodyBack`. On a long body the six older fields are the front,
+the back and the four front halves. On every other body the new fields stay at zero and nothing reads them. Damage,
+fire, the GM damage tool, repair, paid armor, armor removal, the armor type change, the armor record, the debris
+tally, the designer's armor total and the record sheet read ten places when the body is long. The sheet names them
+"front left", "back left" and so on. A shot at a long vehicle names its place in the sheet's target list, which
+shows the four back halves when the world holds a long vehicle.
+
+No long body is offered yet, so no vehicle in play uses any of this: the buses come with their own design rules in
+the next step. Cars, cycles and trikes are unchanged. Tests: `tests/armor-locations.test.mjs`, which uses a stand-in
+body.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+97. *The dots are at the middle of each long edge and at the middle of each half.* The diagram shows them; the text
+    only says the counter has dots.
+98. *A half's arc is bounded by the straight lines from the dot at the middle of the opposite half through the two
+    ends of the near half.* The front and back arcs are bounded by the same lines through the corners, so the arcs
+    leave no gap. This is our reading of the diagram's dotted lines.
+99. *The -2 is used for the front and the back too*, when they are seen from outside their arc. The page states it
+    for a section of the vehicle in general. Other vehicles already have this rule.
+100. *A place is in view from anywhere beyond the line of its own edge.*
+101. *Damage that crosses the vehicle leaves by the same half on the other side*: back left to back right, back top
+     to back underbody.
+102. *Inside, both halves reach the same parts.* The page says a long vehicle takes damage as a large car trailer
+     does and gives no separate list for each half. Weapons count for the half they are mounted on.
+103. *Engulfing fire and a burning vehicle wear all ten places*, as they wear all six on a car.
+104. *A shot with no place named strikes the first place whose arc holds the firer*, front and back first, then the
+     front half of a side.
+
+**Limits.**
+- Collisions with a long counter are not changed: they wait for #22, and the collision controls keep six facings.
+- Hand weapons and tripod weapons still aim at front, back, left and right only, by bearing from the centre. On a
+  long vehicle that reaches the front halves alone. This belongs with the buses.
+- The top and underbody halves are reached only through the GM damage tool, as the top and underbody are on a car.
+- Target sizes for long vehicles are #293's.
+- Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
+
+## Design rules for ten-wheel trucks and buses, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 60–62 and 64. Every number was read from the page images.
+
+`module/rules/oversized.mjs` holds the tables and the sums, as pure functions: the five truck tires, the five
+electric truck plants, the four truck engines, the two cabs, the five 15-foot load beds and the three buses. It works
+out a design's price, weight, spaces, top speed and problems. Our own names are used: the cabs are `cabOverEngine`
+and `cabLongHood`, and the beds are `open`, `box`, `chilled`, `tank` and `tipper`.
+
+- Ten truck tires of one type. Steel belts and fireproofing at the usual prices, not on the plastic-core tire. No
+  radial or off-road truck tire (p. 60).
+- The body price includes the one suspension. Handling class 1 (pp. 60, 62, 64).
+- A heavy chassis adds half the body price and a tenth to the load; an extra-heavy one adds the whole price and a
+  fifth (pp. 60, 62).
+- A plant is rated by the heaviest vehicle it moves. Top speed is 200 × that load ÷ (that load + weight).
+  Acceleration is 2.5 mph a turn below 25 mph and 5 mph a turn from there (p. 61).
+- A bed has no load limit of its own: the cab's chassis carries everything. Its armor costs $30 and 14 lb a point
+  whatever the bed. An open bed is armored underneath only, a tipping bed has no top, and a tank bed needs 20 points
+  in each place (p. 61).
+- An open bed may shed its load on a maneuver or hazard of difficulty 3 or more: one chance in six for every 5
+  full spaces over 20, so 21 to 24 spaces are still safe (p. 61).
+- A bus passenger takes two spaces and 200 lb (p. 64).
+
+**Nothing in play uses these yet.** None of these bodies is in the body table, so the designer does not offer them
+and no record can name one. They become available when movement, combat, damage and crew work for them. Tests:
+`tests/oversized-design.test.mjs`.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+105. *Top speed is rounded down to a 2.5 mph step*, as every top speed in the system is. The page gives the bare
+     formula.
+106. *A vehicle heavier than its plant's rated load is refused.* The page calls the figure the most the plant can
+     pull, and gives no speed penalty for going over.
+107. *The 5 mph acceleration starts at 25 mph exactly.* The page says 2.5 "until they reach 25".
+108. *Crew take two spaces and 150 lb each in a bus and in a ten-wheeler's cab*, as the page says for a tractor's
+     cab and as cars do. The page gives no figure for these two.
+109. *The stronger chassis raises the cab's load, and the bed's weight and cargo count against it.*
+110. *Fireproof and reflective armor on a bed use the usual factors on the bed's own price.* The page says bed
+     armor "can be modified normally".
+111. *Weight is taken to the next whole pound before it is compared with a limit.* Reflective armor weighs a tenth
+     more, which gives fractions of a pound.
+
+**Not built.**
+- Putting these bodies in the record and the designer, with their tires, plants and beds as parts.
+- Truck combustion engines, their modifications and the truck turbocharger: a design with one is refused.
+- Metal armor on these bodies.
+- The armored box on an open bed, doors in the back of a cab, the tipping mechanism's turns, and shedding a load in
+  play.
+- Weapon places and turret limits on cabs, beds and buses (pp. 61–62, 64).
+- Movement, crash tables 2 and 3, hazards for oversized vehicles, and running over small vehicles (pp. 9, 18–19).
+- Target sizes are #293's, and collisions with long counters are #22's.
+
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
 Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.
@@ -9154,12 +9268,12 @@ the two books agree on these six rounds. `HELL_ROUNDS` in `module/data/equipment
 round's list and labels the entries with this book.
 
 **Not entered, because this book's rule differs from the one built.**
-- Incendiary rounds for the two guns: here the round also does 1 point less to metal armor, where the
-  Compendium's loses the point only against fireproof armor.
-- Squash-head shells for the launcher: here the metal points the shell removes go on as damage to what lies
-  behind the metal.
+- Incendiary rounds for the two guns, and squash-head shells for the launcher, were left out at first. They are
+  entered now with the Compendium's rule; see "Catalog from Hell: incendiary rounds and squash-head shells" below.
 - Incendiary warhead for the nine-die rocket: its fire numbers were not read.
-- Explosive rounds stay with Sacha, as for the Compendium's guns.
+- Explosive rounds for the two guns (p. 28). Sacha's ruling of 2026-12-25 settled them for the Compendium's guns
+  and left metal armor loss unchanged; this catalogue says the round costs metal armor a point on a 5 or 6.
+  Whether these guns get the Compendium's version too is a question for Sacha.
 
 Tests: `tests/catalogue-rounds.test.mjs`.
 
@@ -11150,3 +11264,28 @@ twice the plain shot's price and weight ($50 and 5 lb; $70 and 10 lb). Each numb
 
 Saved worlds are unchanged: `halfBurst` is a new field, empty on every existing item. Tests:
 `tests/explosive-rounds.test.mjs`.
+
+## Catalog from Hell: incendiary rounds and squash-head shells (1992, pp. 29 and 30; issue #27)
+
+The catalogue sells both for its own weapons at the Compendium's factors (half again the price, the same weight),
+but words each rule differently. Sacha ruled on 2026-12-25 that the Compendium's version governs. Each number was
+read from the page images.
+
+| Weapon | Round | Damage | A shot | Page |
+|---|---|---|---|---|
+| Light kinetic gun | Incendiary | 1 die - 1 | $30, 2.5 lb | 30 |
+| Heavy kinetic gun | Incendiary | 2 dice - 2 | $75, 5 lb | 30 |
+| Seven-die recoilless launcher | Squash-head | 7 dice, keeps its burst | $225, 15 lb | 29 |
+
+- Incendiary: fire modifier 2 for one turn, and 1 point less against fireproof armor. The catalogue's extra point
+  less against metal armor is not applied.
+- Squash-head: metal armor loses a point on each die of 4 or more. The catalogue's rule that the removed metal
+  points go on as damage to what lies behind is not applied.
+- The entries carry this catalogue's pages and need only this catalogue allowed, like its other rounds
+  (`HELL_ROUNDS` in `module/data/equipment.mjs`).
+
+**Not entered.** The incendiary warhead for the nine-die rocket (fire numbers not read); the catalogue's other
+weapons for these rounds that are not in our catalogue. The catalogue also says the two rounds can be mixed with
+plain ones; that waits for mixed loads.
+
+Saved worlds are unchanged: three new catalogue entries, nothing altered. Tests: `tests/catalogue-rounds.test.mjs`.

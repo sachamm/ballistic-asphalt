@@ -11,9 +11,9 @@ import {counterCorners} from "../rules/geometry.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {placeScatter,SCATTER_COUNT,SCATTER_MAX_DROPS} from "../rules/debris-scatter.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
+import {BASE_FACINGS as SIDES,bodyFacings} from "../rules/armor-locations.mjs";
 
 const ID="ballistic-asphalt";
-const SIDES=["front","rear","left","right","top","underbody"];
 const PLACEMENT_NAMES={front:"in front of",rear:"behind",left:"on the left of",right:"on the right of"};
 
 // A vehicle's damage points: armor per side (plastic and metal), sidecar
@@ -22,11 +22,11 @@ const PLACEMENT_NAMES={front:"in front of",rear:"behind",left:"on the left of",r
 // only a marker that stays 1 while its armor lasts, so its plastic and metal
 // are recorded instead.
 export function vehicleDamageRecord(actor) {
-  const armor=source=>Object.fromEntries(SIDES.filter(side=>source?.[side]).map(side=>[side,{plastic:source[side].value??0,metal:source[side].metal??0}]));
+  const armor=(source,places=SIDES)=>Object.fromEntries(places.filter(side=>source?.[side]).map(side=>[side,{plastic:source[side].value??0,metal:source[side].metal??0}]));
   const guards=actor.items.contents.filter(item=>item.system?.kind==="wheelguard");
   const components=actor.items.contents.filter(item=>Number.isFinite(item.system?.durability?.value)&&item.system.kind!=="wheelguard"&&item.system.personal!==true&&!String(item.system.kind??"").startsWith("personal"));
   return {
-    armor:armor(actor.system.armor),
+    armor:armor(actor.system.armor,bodyFacings(actor.system.design?.body)),
     sidecarArmor:armor(actor.system.sidecarArmor),
     components:Object.fromEntries(components.map(item=>[item.id,item.system.durability.value])),
     wheelguards:Object.fromEntries(guards.map(item=>[item.id,{corner:item.system.guardCorner??"",plastic:item.system.guardFake?0:item.system.guardArmor?.value??0,metal:item.system.guardMetal?.value??0}])),

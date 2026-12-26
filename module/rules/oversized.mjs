@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Design rules for ten-wheel trucks and buses (issue #28; Compendium 1990 pp. 60-62 and 64, in our words; every
+// number read from the page images). Pure: nothing here reads a record, and nothing in play uses it yet.
+// - A ten-wheel truck is a cab with a load bed fixed to it. A bus is one body. Both run on ten truck tires, with
+//   the one suspension their body price includes, at handling class 1 (pp. 60, 62, 64).
+// - Their power plants are rated by the heaviest vehicle they can move, not by power factors (p. 61). Top speed is
+//   200 x that weight / (that weight + the vehicle's weight). They gain 2.5 mph a turn below 25 mph and 5 mph a turn
+//   from there.
+// - A stronger chassis costs half or all of the body price again and carries a tenth or a fifth more (pp. 60, 62).
+// - A truck's cab and bed are armored apart, six places each; the bed's armor has its own price (pp. 60-62). A bus
+//   of 30 or 40 feet is armored in ten places (p. 64; module/rules/armor-locations.mjs).
+// These vehicles are not offered until their movement, combat, damage and crew rules work together.
+import {finite,choice} from "./validation.mjs";
+import {BASE_FACINGS,bodyFacings} from "./armor-locations.mjs";
+
+const rows=table=>Object.freeze(Object.fromEntries(Object.entries(table).map(([key,row])=>[key,Object.freeze(row)])));
+export const OVERSIZED_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:60});
+export const OVERSIZED_UNAVAILABLE="Buses and ten-wheel trucks cannot be built yet: their movement, combat and damage rules are not finished.";
+export const OVERSIZED_WHEELS=10;
+export const OVERSIZED_HANDLING_CLASS=1;
+// Truck tires (p. 61): [price, weight, damage points] for one tire. Our names.
+export const TRUCK_TIRES=rows({standard:[150,60,8],heavyDuty:[300,80,12],punctureResistant:[600,100,18],solid:[1500,150,24],plasticCore:[3000,300,40]});
+// Electric truck plants (p. 61): [price, weight, spaces, damage points, heaviest vehicle moved].
+export const TRUCK_PLANTS=rows({truckSmall:[8000,2500,8,16,15000],truckMedium:[10000,2800,9,18,20000],truckRegular:[15000,3000,10,20,40000],truckLarge:[20000,3500,13,26,60000],truckSuper:[25000,4000,16,32,80000]});
+// Truck combustion engines (p. 61): the same columns, then miles to the gallon. Listed for the record; a design
+// with one is refused until fuel, engine modifications and the truck turbocharger are built for them.
+export const TRUCK_ENGINES=rows({truckGasSmall:[12000,1500,6,18,18000,12],truckGasMedium:[18000,3000,8,24,25000,10],truckGasLarge:[27500,4000,12,32,60000,8],truckGasSuper:[35000,6500,14,38,90000,5]});
+// Cabs of ten-wheel trucks (p. 60): [price, weight, heaviest loaded weight, spaces, armor price, armor weight].
+export const TRUCK_CABS=rows({cabOverEngine:[10500,3000,15000,17,30,14],cabLongHood:[12500,3200,16500,20,32,15]});
+// Load beds, all 15 feet long (p. 61): [price, weight, spaces]. An open bed's spaces are a safe load, not a limit.
+export const TRUCK_BEDS=rows({open:[1100,750,20],box:[2300,1150,30],chilled:[3800,1350,25],tank:[6150,1900,25],tipper:[4000,2300,30]});
+// A bed's armor costs the same whatever the bed (p. 61): price and weight of one point.
+export const BED_ARMOR=Object.freeze({cost:30,weight:14});
+// A tank bed needs this many points in each of its places (p. 61).
+export const TANK_MINIMUM_ARMOR=20;
+// A tipping bed keeps all but this many spaces for cargo, and has no top (p. 61).
+export const TIPPER_WEAPON_SPACES=5;
+// Buses (p. 64): the same columns as cabs.
+export const BUS_BODIES=rows({minibus:[4000,3000,12000,35,32,14],bus30:[5000,4000,16000,45,35,17],bus40:[7000,5500,21000,60,40,18]});
+// Chassis (pp. 60, 62): [share of the body price added, share of the loaded weight added].
+export const OVERSIZED_CHASSIS=rows({standard:[0,0],heavy:[0.5,0.1],extraHeavy:[1,0.2]});
+// Plastic armor types and their price and weight factors, as on any vehicle.
+const ARMOR_FACTORS=rows({plastic:[1,1],fireproof:[2,1],reflective:[1.1,1.1],reflectiveFireproof:[2.5,1.1]});
+// Each person in the crew takes two spaces and 150 lb; each bus passenger, with luggage and aisle, two spaces and
+// 200 lb (pp. 62, 64).
+export const CREW_SPACES=2,CREW_WEIGHT=150,BUS_PASSENGER_SPACES=2,BUS_PASSENGER_WEIGHT=200;
+
+export const isBusBody=body=>Object.hasOwn(BUS_BODIES,body);
+export const isTruckCab=body=>Object.hasOwn(TRUCK_CABS,body);
+export const isOversizedBody=body=>isBusBody(body)||isTruckCab(body);
+
+// Top speed (p. 61), kept to the 2.5 mph steps speeds use.
+export function oversizedTopSpeed(plantLoad,weight) {
+  finite(plantLoad,"Plant load",{min:Number.EPSILON});finite(weight,"Weight",{min:Number.EPSILON});
+  return Math.floor(200*plantLoad/(plantLoad+weight)/2.5)*2.5;
+}
+// Acceleration at a speed (p. 61): 2.5 mph a turn until 25 mph is reached, 5 mph a turn from there.
+export function oversizedAcceleration(speed) {
+  finite(speed,"Speed",{min:0});
+  return speed<25?2.5:5;
+}
+// One tire with its options (p. 60): steel belting and fireproofing at the usual prices, never on a plastic-core
+// tire; no radial or off-road truck tire is made.
+export function truckTire(type,{steelbelt=false,fireproof=false}={}) {
+  let [cost,weight,dp]=TRUCK_TIRES[choice(type,Object.keys(TRUCK_TIRES),"truck tire")];
+  const errors=[];
+  if(type==="plasticCore"&&(steelbelt||fireproof))errors.push("A plastic-core truck tire cannot be steelbelted or fireproofed.");
+  if(steelbelt){cost*=1.5;weight*=1.5;dp=Math.floor(dp*1.25);}
+  if(fireproof)cost*=2;
+  return {cost,weight,dp,errors};
+}
+const points=(armor,places,name)=>places.reduce((sum,place)=>sum+finite(armor?.[place]??0,name,{min:0,integer:true}),0);
+
+// A whole design's totals and problems. `body` is a bus body or a truck cab; a cab takes a `bed` ("" for none).
+// `armor` is the body's or cab's points by place and `bedArmor` the bed's. `used` is the space its other parts
+// take in the body or cab, `bedUsed` in the bed, and `otherWeight` and `otherCost` what those parts add.
+export function oversizedDesign({body,chassis="standard",plant,tire="standard",steelbelt=false,tireFireproof=false,bed="",armor={},bedArmor={},armorType="plastic",crew=1,passengers=0,used=0,bedUsed=0,otherWeight=0,otherCost=0}={}) {
+  if(!isOversizedBody(body))throw new RangeError(`Invalid oversized body: ${body}`);
+  const bus=isBusBody(body),[bodyCost,bodyWeight,load,spaces,armorCost,armorWeight]=(bus?BUS_BODIES:TRUCK_CABS)[body];
+  const [chassisCost,chassisLoad]=OVERSIZED_CHASSIS[choice(chassis,Object.keys(OVERSIZED_CHASSIS),"chassis")];
+  const [costFactor,weightFactor]=ARMOR_FACTORS[choice(armorType,Object.keys(ARMOR_FACTORS),"armor type")];
+  for(const [value,name] of [[crew,"Crew"],[passengers,"Passengers"]])finite(value,name,{min:0,integer:true});
+  for(const [value,name] of [[used,"Used spaces"],[bedUsed,"Used bed spaces"],[otherWeight,"Other weight"],[otherCost,"Other cost"]])finite(value,name,{min:0});
+  const errors=[];
+  const engine=Object.hasOwn(TRUCK_ENGINES,plant);
+  if(engine)errors.push("Truck combustion engines are not built yet; choose an electric truck plant.");
+  const [plantCost,plantWeight,plantSpaces,plantDP,plantLoad]=engine?TRUCK_ENGINES[plant]:TRUCK_PLANTS[choice(plant,Object.keys(TRUCK_PLANTS),"truck plant")];
+  const wheel=truckTire(tire,{steelbelt,fireproof:tireFireproof});errors.push(...wheel.errors);
+  if(bus&&bed)errors.push("A bus has no load bed.");
+  const carried=!bus&&bed?TRUCK_BEDS[choice(bed,Object.keys(TRUCK_BEDS),"load bed")]:null;
+  const bodyPoints=points(armor,bodyFacings(body),"Armor");
+  // An open bed is armored underneath only; a tipping bed has no top (p. 61).
+  const bedPlaces=!carried?[]:bed==="open"?["underbody"]:bed==="tipper"?BASE_FACINGS.filter(place=>place!=="top"):BASE_FACINGS;
+  if(carried&&points(bedArmor,BASE_FACINGS.filter(place=>!bedPlaces.includes(place)),"Bed armor")>0)errors.push(bed==="open"?"An open bed is armored underneath only.":"A tipping bed has no top to armor.");
+  if(!carried&&points(bedArmor,BASE_FACINGS,"Bed armor")>0)errors.push("Bed armor needs a load bed.");
+  if(!carried&&bedUsed>0)errors.push("Bed cargo needs a load bed.");
+  const bedPoints=carried?points(bedArmor,bedPlaces,"Bed armor"):0;
+  if(bed==="tank"&&bedPlaces.some(place=>(bedArmor?.[place]??0)<TANK_MINIMUM_ARMOR))errors.push(`A tank bed needs at least ${TANK_MINIMUM_ARMOR} points of armor in each place.`);
+  if(bus&&crew<1)errors.push("A bus needs a driver.");
+  if(!bus&&crew<1)errors.push("A truck needs a driver.");
+  if(!bus&&passengers>0)errors.push("Truck passengers are not built yet; count everyone in the cab as crew.");
+  const people=crew*CREW_WEIGHT+passengers*BUS_PASSENGER_WEIGHT,seats=crew*CREW_SPACES+passengers*BUS_PASSENGER_SPACES;
+  const cost=bodyCost*(1+chassisCost)+plantCost+OVERSIZED_WHEELS*wheel.cost+bodyPoints*armorCost*costFactor+(carried?carried[0]:0)+bedPoints*BED_ARMOR.cost*costFactor+otherCost;
+  // One weight, to the next whole pound, for the report, the limits and the top speed alike.
+  const weight=Math.ceil(-1e-9+bodyWeight+plantWeight+OVERSIZED_WHEELS*wheel.weight+bodyPoints*armorWeight*weightFactor+(carried?carried[1]:0)+bedPoints*BED_ARMOR.weight*weightFactor+people+otherWeight);
+  // A bed has no load of its own: the cab's chassis carries it all (p. 61).
+  const maxLoad=Math.floor(load*(1+chassisLoad)),usedSpaces=plantSpaces+seats+used;
+  if(weight>maxLoad)errors.push("Maximum chassis load exceeded.");
+  if(weight>plantLoad)errors.push("The power plant cannot move this weight.");
+  if(usedSpaces>spaces)errors.push("Interior space exceeded.");
+  if(carried&&bed!=="open"&&bedUsed>carried[2])errors.push("Load bed space exceeded.");
+  return {cost:Math.round(cost),weight,maxLoad,plantLoad,spaces,usedSpaces,bedSpaces:carried?carried[2]:0,bedUsed:carried?bedUsed:0,handlingClass:OVERSIZED_HANDLING_CLASS,wheels:OVERSIZED_WHEELS,tireDP:wheel.dp,plantDP,
+    topSpeed:oversizedTopSpeed(plantLoad,weight),acceleration:oversizedAcceleration(0),errors,valid:errors.length===0};
+}
+// An open bed loaded past its safe spaces may shed its load (p. 61): on each maneuver or hazard of difficulty 3 or
+// more one die is rolled, and the load falls on this number or less. Two dice of spaces stay aboard.
+export const OPEN_BED_SAFE_SPACES=20;
+export function openBedSpillChance(loaded) {
+  finite(loaded,"Loaded spaces",{min:0});
+  return Math.min(6,Math.max(0,Math.floor((loaded-OPEN_BED_SAFE_SPACES)/5)));
+}
+export const openBedSpills=(loaded,die)=>finite(die,"Die",{min:1,max:6,integer:true})<=openBedSpillChance(loaded);
