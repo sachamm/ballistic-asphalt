@@ -41,6 +41,31 @@ function makeTruck({body="cabOverEngine",bed="open",bedBox=false,cabDoors=false}
   return {p,a};
 }
 
+test("vehicle sheets use craft armor places and include a semi flatbed's armored box",async()=>{
+  const {hoverBodyRow}=await import("../module/rules/hovercraft.mjs");
+  const {boatBodyRow}=await import("../module/rules/boats.mjs");
+  const {semiTrailerBodyRow}=await import("../module/rules/big-rigs.mjs");
+  for(const [body,row,plant,wheels,count,field] of [
+    ["hoverCargo",hoverBodyRow,"boatHeavyDuty",0,10,"armor.topBack"],
+    ["speedboat",boatBodyRow,"boatMedium",0,7,"armor.deck"],
+    ["semiFlatbed",semiTrailerBodyRow,"truckSuper",8,10,"bedBoxArmor.rear"]
+  ]) {
+    const previous=BODIES[body];
+    BODIES[body]=row(body);
+    try {
+      const {a}=makeTruck({body,bed:"",bedBox:body==="semiFlatbed"});
+      Object.assign(a.system.design,{plant,wheels,thrustFans:3,trailerFrontWheels:0});
+      const ctx=await sheetFor(a)._prepareContext({});
+      const fields=ctx.groups.flatMap(g=>g.fields.map(f=>f.name));
+      assert.equal(fields.filter(n=>/^system\.armor\.\w+\.value$/.test(n)).length,count);
+      assert.ok(fields.includes(`system.${field}.max`));
+      if(!wheels)assert.equal(ctx.designChoices.find(c=>c.name==="plant").options.find(o=>o.selected).value,plant);
+    } finally {
+      if(previous)BODIES[body]=previous;else delete BODIES[body];
+    }
+  }
+});
+
 test("truckDesignerChoices offers truck chassis, suspension, plants, engines, beds and flags while keeping TRUCKS_OFFERED false",()=>{
   assert.equal(TRUCKS_OFFERED,false);
   assert.deepEqual(Object.keys(TRUCK_CAB_NAMES),["cabOverEngine","cabLongHood"]);

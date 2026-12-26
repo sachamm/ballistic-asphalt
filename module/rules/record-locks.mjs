@@ -112,6 +112,15 @@ export const LOCKED_ITEM_ADD="After the vehicle's first build only the GM can ad
 // those commands (Sacha, 2026-12-24); a hand edit is a GM correction.
 export const LOCKED_SERVICE="A vehicle's service funds, ledger and parts inventory change only through refit work and the GM's corrections; only the GM edits them by hand.";
 export const LAND_WHEELS_MIN="Land vehicles require at least two wheels.";
+// A player can set these fittings on a draft. Once built, changing a fitting
+// also affects the vehicle's recorded cost, weight or combat capabilities.
+const BUILT_FITTINGS=[
+  "bed","cabDoors","bedBox",
+  "boatTop","boatDeck","propellers","jetDrive","hydrofoils","metalHydrofoils","twinHull","weightedKeel","oars",
+  "thrustFans","turbofans","skirtType","skirts","skirtFireproof","skirtGuards","fanArmor","fanArmorType","verticalStabilizer",
+  "stowaway","cacr","extraMainBlades","extraTailBlades","improvedTail","maneuverFoils","pontoons",
+  "retractableLandingGear","mainRotorArmor","tailRotorArmor","grasshopper"
+].map(key=>"design."+key);
 export function vehicleUpdateRefusal(actor,changes,user,options={}) {
   if(actor?.type!=="vehicle")return null;
   const changedBody=changes?.["system.design.body"]??changes?.system?.design?.body;
@@ -136,6 +145,7 @@ export function vehicleUpdateRefusal(actor,changes,user,options={}) {
       return LOCKED_VEHICLE_RECORD;
   }
   if(!actor.system?.initialized)return null;
+  if(touches(paths,BUILT_FITTINGS))return LOCKED_VEHICLE_RECORD;
   // Structural/towing design choices and GM-commanded windjammer state are locked against non-GM hand edits after the build.
   if(touches(paths,["design.rearTires","design.enginePosition","design.luxuryPassengers","design.trailerConversion","design.hitch","design.hitchRelease","design.hitchArmor","design.trailerFrontWheels","design.kingpin","design.fifthWheelGuard","design.sleeperAreas","design.wheelRamps","design.assaultRamp","design.emergencyPlate","design.windjammer","design.windjammerArmor","design.windjammerRetract","design.windjammerState"]))return LOCKED_VEHICLE_RECORD;
   if(embeddedChange(changes)||touches(paths,VEHICLE_RECORD_FIELDS))return LOCKED_VEHICLE_RECORD;

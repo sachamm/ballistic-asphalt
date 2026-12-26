@@ -15,6 +15,21 @@ import {PRESETS} from "../module/data/equipment.mjs";
 beforeEach(()=>{resetGameplay();ui.notifications.warn=()=>{};});
 
 const FACINGS=["front","rear","left","right","top","underbody"];
+test("truck and craft fittings are editable on drafts and protected after the first build",()=>{
+  const actor={type:"vehicle",system:{initialized:false}};
+  for(const patch of [
+    {"system.design.bed":"open"},{"system.design.cabDoors":true},{"system.design.bedBox":true},
+    {system:{design:{boatDeck:true}}},{"system.design.propellers":2},{"system.design.hydrofoils":true},
+    {"system.design.thrustFans":2},{"system.design.skirts.left":"heavy"},{"system.design.skirts.-=rear":null},
+    {"system.design.fanArmor":[2,3]},{"system.design.retractableLandingGear":true},{"system.design.grasshopper":true}
+  ]) {
+    actor.system.initialized=false;
+    assert.notEqual(checkVehicleUpdate(actor,patch,{},owner.id),false);
+    actor.system.initialized=true;
+    assert.equal(checkVehicleUpdate(actor,patch,{},owner.id),false,JSON.stringify(patch));
+    assert.notEqual(checkVehicleUpdate(actor,patch,{},gm.id),false);
+  }
+});
 const as=(user,action,actor,payload={})=>execute({action,actorUuid:actor.uuid,payload:{phase:phaseKey(encounter()),...payload}},user);
 const exceeds=error=>error.message===ARMOR_EXCEEDS_RECORD;
 // The fixture's 2d6 always rolls 6: a Mechanic+3 passes the Medium armor installation.
