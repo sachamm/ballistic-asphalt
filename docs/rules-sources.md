@@ -12237,6 +12237,22 @@ damaged such that it can't be ridden, which a roll will do".
 **Left to the GM.** Anything else that would knock a cycle over, and what a fallen cycle's weapons can bear on. The GM
 can stand a cycle up at once with **Clear edge landing, roll or fall**.
 
+**The GM marks a cycle as fallen.** *Sacha's ruling, December 25, 2026 (question 72):* the GM can mark any cycle as
+fallen, or clear the mark. The GM's **Mark cycle as fallen** control saves exactly what a fall saves, so the refusals,
+the 30-turn pick-up and the clear control treat it the same.
+
+*The coordinator's readings, not Sacha's words.*
+- Cycles only. "Any cycle" includes one with a sidecar and one with a conscious rider aboard.
+- It is refused, with the reason, for a cycle that is moving, is already fallen, or has rolled or landed upside down.
+- Marking does no damage and stops the engine, as falling does. A conscious rider stays aboard and gets off in the
+  usual way; the pick-up can't start until they have.
+
+*Our choices.*
+- A destroyed cycle and one off the ground (in a jump or fall) are refused too.
+- The control works outside an encounter, like the clear control.
+- A cycle the GM stood up can be marked again.
+- The sheet shows the control to the GM for any cycle the mark could apply to once it is stopped and on the ground.
+
 **How it is saved.** One write records the fall under its own id, and one stands the cycle up and restarts it. A repeated
 phase end finds either already done. The fall is kept across a new encounter's start. Saved worlds need no change.
 

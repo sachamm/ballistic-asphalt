@@ -3,9 +3,10 @@
 import assert from "node:assert/strict";
 import {test,beforeEach} from "node:test";
 import {saved,scene,driver,vehicle,token,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
-import {cycleBalance,cycleDown,pickUpRefusal,PICK_UP_PHASES} from "../module/rules/fallen-cycle.mjs";
+import {cycleBalance,cycleDown,pickUpRefusal,markFallenRefusal,fallenRecord,PICK_UP_PHASES} from "../module/rules/fallen-cycle.mjs";
+import {phaseKey,execute} from "../module/services/gameplay.mjs";
 import {vehicleSpeedBlocker} from "../module/rules/movement-readiness.mjs";
-import {edgeLandingSummary} from "../module/sheets/edge-status.mjs";
+import {edgeLandingSummary,cycleFallMarkOffered} from "../module/sheets/edge-status.mjs";
 
 beforeEach(resetGameplay);
 
@@ -161,4 +162,97 @@ test("a fall that isn't saved is reported and tried again",async()=>{
   f.a.update=async changes=>{if("system.turnState.fallenCycle" in changes)return f.a;return update(changes);};
   assert.match(await phases(1),/fall was not saved/);delete f.a.update;
   assert.match(await phases(1),/falls over/);assert.equal(cycleDown(f.a.system.turnState),true);
+});
+
+// ---- The GM marks a cycle as fallen (Sacha's ruling, 2026-12-25). The refusals are the coordinator's readings. ----
+test("the GM's mark is for a stopped cycle that isn't already down, rolled, upside down, destroyed or in the air",()=>{
+  const refusal=(vehicle={},rest={})=>markFallenRefusal({family:"cycle",vehicle:{speed:0,turnState:{},...vehicle},...rest});
+  assert.equal(refusal(),null);
+  assert.equal(refusal({turnState:{fallenCycle:{upright:true}}}),null,"one the GM stood up can be put down again");
+  assert.equal(refusal({turnState:{rolledTo:{side:"wheels",drivable:true}}}),null);
+  assert.equal(refusal({},{family:"car"}),"Only a cycle can be marked as fallen.");
+  assert.equal(refusal({},{family:"trike"}),"Only a cycle can be marked as fallen.");
+  assert.equal(refusal({speed:5}),"Stop this cycle before marking it as fallen.");
+  assert.equal(refusal({speed:-5}),"Stop this cycle before marking it as fallen.");
+  assert.equal(refusal({turnState:{fallenCycle:{id:"a",at:1}}}),"This cycle is already marked as fallen.");
+  assert.match(refusal({turnState:{rolledTo:{side:"left side",drivable:false}}}),/lies on its left side after a roll/);
+  assert.match(refusal({turnState:{upsideDown:true}}),/landed upside down/);
+  assert.equal(refusal({destroyed:true}),"This cycle is destroyed.");
+  assert.match(refusal({},{offGround:true}),/off the ground/);
+  // The sheet offers the control whenever only speed or flight is in the way.
+  assert.equal(cycleFallMarkOffered("cycle",{speed:30,turnState:{}}),true);
+  assert.equal(cycleFallMarkOffered("cycle",{speed:0,turnState:{fallenCycle:{id:"a",at:1}}}),false);
+  assert.equal(cycleFallMarkOffered("car",{speed:0,turnState:{}}),false);
+  assert.deepEqual(fallenRecord({active:false},"a"),{id:"a",at:0});assert.deepEqual(fallenRecord({active:true,turn:2,phase:3},"a"),{id:"a",at:7});
+});
+
+test("only the GM marks a cycle as fallen; it saves a fall's state, does no damage and stops the engine",async()=>{
+  const f=await ride({speed:0}),before=JSON.stringify([f.a.system.armor,f.a.system.tires,f.p.system.health]);
+  // An owning player is refused, as is anyone else.
+  await assert.rejects(execute({action:"cycleFallMark",actorUuid:f.a.uuid,payload:{phase:phaseKey(saved)}},{id:"owner",isGM:false}),{message:"Only the GM can perform this action."});
+  assert.equal(cycleDown(f.a.system.turnState),false);
+  assert.equal(await command("cycleFallMark",f.a),"Bike: marked as fallen by the GM; its engine is stopped, and it can be picked up and restarted.");
+  const record=f.a.system.turnState.fallenCycle;
+  assert.deepEqual(Object.keys(record).sort(),["at","id"]);assert.equal(typeof record.id,"string");
+  assert.equal(f.a.system.ignition.running,false);assert.deepEqual(f.a.system.ignition.operation,{});
+  assert.equal(JSON.stringify([f.a.system.armor,f.a.system.tires,f.p.system.health]),before,"no damage");
+  await assert.rejects(command("cycleFallMark",f.a),{message:"This cycle is already marked as fallen."});
+  assert.equal(f.a.system.turnState.fallenCycle.id,record.id);
+  // The same refusals and status as a fall.
+  await assert.rejects(command("speed",f.a,{speed:5}),/has fallen over/);
+  await assert.rejects(command("startVehicle",f.p,f.payload),/has fallen over/);
+  assert.match(edgeLandingSummary(f.a.system.turnState),/has fallen over/);
+});
+
+test("a conscious rider on a cycle the GM marks stays on it, blocks the pick-up, and can get off; then it is picked up",async()=>{
+  const f=await ride({speed:0});await command("cycleFallMark",f.a);
+  assert.doesNotMatch(await phases(2),/falls over/);assert.notEqual(f.p.system.onFoot,true);
+  await assert.rejects(f.lift(),{message:"Rider is still on the cycle and must get off it first."});
+  await command("disembark",f.p,{...f.payload,side:"right"});await phases(8);
+  assert.equal(f.p.system.onFoot,true);assert.equal(cycleDown(f.a.system.turnState),true);
+  assert.match(await f.lift(),/picking up Bike; 150 phases/);
+  await phases(149);assert.equal(cycleDown(f.a.system.turnState),true);
+  assert.match(await phases(1),/Helper: has picked up Bike and restarted it/);
+  assert.equal(cycleDown(f.a.system.turnState),false);assert.equal(f.a.system.ignition.running,true);
+});
+
+test("the GM's mark survives a save and reload and a new encounter, and the GM's clear control lifts it",async()=>{
+  const f=await ride({speed:0});await command("disembark",f.p,{...f.payload,side:"right"});await phases(8);
+  await command("cycleFallMark",f.a);const id=f.a.system.turnState.fallenCycle.id;
+  // Reloaded from what was saved.
+  f.a.system=JSON.parse(JSON.stringify(f.a.system));assert.equal(cycleDown(f.a.system.turnState),true);assert.equal(f.a.system.turnState.fallenCycle.id,id);
+  await command("end");await command("start");assert.equal(f.a.system.turnState.fallenCycle.id,id);
+  await assert.rejects(command("cycleFallMark",f.a),{message:"This cycle is already marked as fallen."});
+  await command("edgeLandingClear",f.a);assert.equal(cycleDown(f.a.system.turnState),false);
+  // Stood up by the GM, it can be marked again.
+  await command("cycleFallMark",f.a);assert.equal(cycleDown(f.a.system.turnState),true);
+});
+
+test("the GM can mark a cycle outside an encounter, and one with a sidecar; a moving, rolled or other vehicle is refused",async()=>{
+  let f=await ride({speed:0});await command("end");
+  assert.match(await command("cycleFallMark",f.a),/marked as fallen by the GM/);assert.equal(f.a.system.turnState.fallenCycle.at,0);
+  await command("start");assert.equal(cycleDown(f.a.system.turnState),true);
+  resetGameplay();f=await ride({speed:0});
+  f.a.system.design.sidecar="light";f.a.system.sidecar={...(f.a.system.sidecar??{}),attached:true};
+  f.p.system.health.value=1;assert.doesNotMatch(await phases(1),/falls over/,"a sidecar keeps it up by itself");
+  await command("cycleFallMark",f.a);assert.equal(cycleDown(f.a.system.turnState),true);
+  await phases(2);assert.equal(cycleDown(f.a.system.turnState),true,"and the mark stays");
+  resetGameplay();f=await ride({speed:10});
+  await assert.rejects(command("cycleFallMark",f.a),{message:"Stop this cycle before marking it as fallen."});
+  f.a.system.speed=0;f.a.system.turnState.rolledTo={side:"roof",drivable:false};
+  await assert.rejects(command("cycleFallMark",f.a),/lies on its roof after a roll/);
+  f.a.system.turnState.rolledTo=null;f.a.system.turnState.upsideDown=true;
+  await assert.rejects(command("cycleFallMark",f.a),/landed upside down/);
+  f.a.system.turnState.upsideDown=null;f.a.system.design.body="compact";
+  await assert.rejects(command("cycleFallMark",f.a),{message:"Only a cycle can be marked as fallen."});
+  await assert.rejects(command("cycleFallMark",f.p),{message:"This action requires a vehicle."});
+  assert.equal(cycleDown(f.a.system.turnState),false);
+});
+
+test("a GM mark that isn't saved is refused with the reason sent to the GM",async()=>{
+  const f=await ride({speed:0}),update=f.a.update.bind(f.a);
+  f.a.update=async changes=>{if("system.turnState.fallenCycle" in changes)return f.a;return update(changes);};
+  await assert.rejects(command("cycleFallMark",f.a),{message:"The fall was not saved (the GM has the reason); try again."});
+  delete f.a.update;assert.equal(cycleDown(f.a.system.turnState),false);
+  await command("cycleFallMark",f.a);assert.equal(cycleDown(f.a.system.turnState),true);
 });
