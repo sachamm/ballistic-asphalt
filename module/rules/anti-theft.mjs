@@ -24,9 +24,10 @@ export function alarmDesignErrors(items) {
 
 export function checkAlarm(items,unit,members) {
   if(!antiTheft(unit)||(unit.system.quantity??1)!==1)throw new Error("Choose one installed anti-theft system.");
-  if(!Array.isArray(members)||!members.length||new Set(members).size!==members.length||
-    members.some(id=>typeof id!=="string"||!alarmCharge(items.find(item=>item.id===id))))
+  if(!Array.isArray(members)||!members.length||new Set(members).size!==members.length)
     throw new Error("Connect at least one installed discharger to the anti-theft system. Choose each once.");
+  if(members.some(id=>typeof id!=="string"||!alarmCharge(items.find(item=>item.id===id))))
+    throw new Error("A connected discharger is missing or unavailable. Select installed dischargers and save the connections again.");
 }
 
 // The ignition setting survives a stop. A stalled engine or a dead plant

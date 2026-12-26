@@ -40,6 +40,10 @@ export async function triggerAntiTheft(actor,token,state,{fire,notice}) {
   if(!charges.length)return actor.name+": no live discharger answers the anti-theft system.";
   const reports=[];
   for(const charge of charges) {
+    if(charge.system.automatic) {
+      reports.push(charge.name+" stays on automatic.");
+      continue;
+    }
     const check=()=>{
       if(!ready()?.includes(charge)||foundry.utils.fromUuidSync(token.uuid)!==token||token.actor?.uuid!==actor.uuid)
         throw new Error("The anti-theft system, charge or vehicle counter changed.");

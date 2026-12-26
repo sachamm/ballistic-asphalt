@@ -47,7 +47,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(payload.operation==="fillAmmoBoxMagazines")return fillAmmoBoxMagazines(actor,payload,{designFor,recalculate});
   const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor","repairFault","disarmAntiTheft","setFuseArming","reloadFromBox","replaceAllArmor"],"service operation");
   // A workshop has no scene on which to resolve a forced dismantling.
-  if(["salvage","salvageTire","removeArmor","removeSidecar"].includes(action)&&alarmResponses(actor.system,actor.items.contents)?.length)
+  if(["salvage","salvageTire","removeArmor","replaceAllArmor","removeSidecar"].includes(action)&&alarmResponses(actor.system,actor.items.contents)?.length)
     throw new Error("Switch off or disarm the anti-theft system before dismantling equipment. Resolve a forced attempt in an encounter.");
   if(action==="transferStock")return transferInventory(actor,payload,user);
   // A shop replaces the whole armor for its first price and a tenth (Classic p. 52): no mechanic, no roll.

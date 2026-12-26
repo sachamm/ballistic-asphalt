@@ -12057,7 +12057,8 @@ building or arming. A refitted controller starts off with its wiring cleared.
 
 - An owner or GM represents someone with the key or combination. The sheet
   stores only the armed setting and item IDs. A running motor suspends the
-  response even at a standstill. Turning it off restores protection. A dead
+  response even at a standstill. Ignition defaults to running. Switch it
+  off to protect a parked vehicle. A dead
   power unit or stalled engine does not suppress the controller.
 - An accepted attempt to open a door from outside or board through an open
   door triggers the armed system. Normal permission, position and timing

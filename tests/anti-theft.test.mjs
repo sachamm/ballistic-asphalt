@@ -140,6 +140,7 @@ test("without the key a Very Hard attempt charges time on failure and success, w
   const work=(operation,target)=>command("service",car,{operation,target,person:person.id,tools:"basic"});
   const attempt=()=>work("disarmAntiTheft",unit.id);
   await assert.rejects(work("salvage",charge.id),/disarm the anti-theft/);
+  await assert.rejects(work("replaceAllArmor",""),/disarm the anti-theft/);
   person.system.mechanic=0;
   await assert.rejects(attempt(),/cannot be attempted/);
   person.system.mechanic=3;
@@ -207,4 +208,25 @@ test("a disabled publication hides the preset and prevents arming but still perm
   await assert.rejects(arm(true),/does not allow/);
   await assert.rejects(connect(),/does not allow/);
   await assert.rejects(add(car,"antiTheft"),/does not allow/);
+});
+
+test("an automatic discharger keeps its schedule without a false GM warning",async()=>{
+  const {weapons:[automatic,other],trigger}=await setup({charges:["oilDischarger","smokeDischarger"]});
+  automatic.system.automatic=true;
+  const report=await trigger();
+  assert.match(report,/stays on automatic/);
+  assert.doesNotMatch(report,/GM to check/);
+  assert.equal(automatic.system.ammunition.value,1);
+  assert.equal(other.system.ammunition.value,0);
+});
+
+test("a missing charge requires reconnecting the controller before a rebuild",async()=>{
+  const {car,weapons:[charge],connect}=await setup({start:false});
+  await connect();
+  await car.deleteEmbeddedDocuments("Item",[charge.id]);
+  await assert.rejects(command("build",car),/discharger is missing/);
+  const replacement=await add(car,"oilDischarger");
+  await connect([replacement.id]);
+  await command("build",car);
+  assert.equal(car.system.initialized,true);
 });
