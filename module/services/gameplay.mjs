@@ -2573,7 +2573,7 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
   if (hit.softOnly && hit.tire === undefined && (hit.sidecar === true || hit.bedBox === true || hit.turret || hit.searchlight || hit.rack || hit.station || hit.carrier || hit.pod || !isCycleBody(actor.system.design.body) || !["front", "rear", "left", "right"].includes(hit.side ?? "front"))) return `${actor.name}: ${SOFT_NOTHING}; nothing is damaged.`;
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state, progress);
   if (hit.directItemId) {
-    const report = await damageDirectWeapon(actor, hit, progress);
+    const report = await damageDirectWeapon(actor, hit, progress, state);
     await settleDependents(actor);
     await refreshHandlingEquipment(actor);
     const hazard = damageHazard(hit.controlAmount ?? hit.amount, {oversized: isOversizedBody(actor.system.design.body)});

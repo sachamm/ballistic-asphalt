@@ -17,6 +17,7 @@ import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {bodyFacings,facingSurface,mountLayout} from "../rules/armor-locations.mjs";
 import {firingPoint} from "../rules/line-of-fire.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
+import {fireTakes} from "../rules/combat.mjs";
 import {phaseStamp,zoneDistance,tirePoint} from "../rules/hazards.mjs";
 import {counterCorners,targetBearing} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
@@ -106,7 +107,7 @@ function activeDirectWeapon(vehicle,itemId) {
 }
 
 // Direct weapon-port damage (limpet mine or shaped plastique placed on a weapon port, Compendium pp. 46-47).
-export async function damageDirectWeapon(actor,hit,progress=null) {
+export async function damageDirectWeapon(actor,hit,progress=null,state=null) {
   const weapon=actor.items.get(hit.directItemId),done=stepDone(actor,progress,"directWeapon");
   if(done!==undefined) {
     const kept=stepResult(progress,"directWeapon");
@@ -126,9 +127,15 @@ export async function damageDirectWeapon(actor,hit,progress=null) {
   const patch={"system.durability.value":after.durability};
   if(beforeArmor>0)patch["system.componentArmor.value"]=after.armor;
   if(beforeRockets!==undefined)patch["system.rockets"]=Math.max(0,beforeRockets-2*dpLost);
+  const update={...(absorbed>0?{items:[itemChange(weapon.id,patch)]}:{})};
+  const design=actor.system.design??{};
+  if(fireTakes(hit,{armorType:design.armorType,tireFireproof:design.tireFireproof,breached:true})) {
+    const turn=Number.isSafeInteger(state?.turn)?state.turn:1;
+    update["system.turnState.fireEffects"]=[...(actor.system.turnState?.fireEffects??[]),{modifier:hit.fireModifier,expires:turn+(hit.burnDuration??0)}];
+  }
   await stepUpdate(
     actor,progress,"directWeapon",
-    absorbed>0?{items:[itemChange(weapon.id,patch)]}:{},
+    update,
     `${actor.name}: ${weapon.name} direct explosive damage`,
     {id:weapon.id,before:beforeDurability,durability:after.durability,armor:after.armor},
     progress?stepBase(actor,a=>{const now=a.items.get(weapon.id);return [now?.type??null,now?.system.durability?.value??null,componentArmorShield(now?.system??{})];}):null

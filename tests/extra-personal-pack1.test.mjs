@@ -128,6 +128,32 @@ test("thermite limpet mine (2036 p. 33) and heavy limpet mine (CfH p. 141) enfor
   assert.match(thermReport, /direct 1d6\+1.*= 5.*fire modifier 3, burn duration 1/i);
   assert.equal(car.system.armor.front.value, 10, "thermite limpet mine dealt 5 direct damage plus 1 burn point (16 -> 10)");
   assert.ok(car.system.fire?.value > 0 || car.system.fires?.length > 0 || car.system.armor.front.value === 10, "thermite fire ignited and burned 1 extra point");
+
+  // Codex P2 regression: thermite limpet mine on a weapon port damages the weapon AND records fireEffects / ignites the vehicle!
+  resetGameplay();
+  allowAllPublications();
+  const portSapper = driver("PortSapper");
+  portSapper.system.onFoot = true;
+  const portPilot = driver("PortPilot");
+  const portCar = vehicle("PortCar", portPilot);
+  game.actors.push(portSapper, portPilot, portCar);
+  await command("preset", portCar, {preset: "gun"});
+  const frontGun = portCar.items.find(item => item.type === "weapon");
+  await command("build", portCar);
+  await command("setupPersonal", portSapper, {preset: "thermiteLimpetMine"});
+  const portTherm = portSapper.items.find(item => item.system.personalProfile === "thermiteLimpetMine");
+  token(portSapper, 300, 230, 180);
+  token(portCar, 300, 300, 0);
+  canvas.scene = scene;
+  await command("start");
+  await command("pedestrianPace", portSapper, {pace: "stationary"});
+  await command("emplaceExplosive", portSapper, {itemId: portTherm.id, targetVehicleUuid: portCar.uuid, side: "front", targetItemId: frontGun.id, delay: 1});
+  fixedRolls({"1d6": 4, "2d6": 2, default: 4});
+  for (let i = 0; i < 5; i++) await command("next");
+  assert.equal(frontGun.system.durability.value, 0, "thermite limpet mine destroyed the front gun directly");
+  assert.ok(portCar.system.turnState.fireEffects.some(e => e.modifier === 3), "thermite limpet mine on a weapon port records fireEffects");
+  for (let i = 0; i < 5; i++) await command("next");
+  assert.equal(portCar.system.burning, true, "thermite fire effect on weapon port ignites the vehicle at turn end");
 });
 
 test("thermite limpet mine thrown as a grenade also carries fire modifier 3 and burn duration 1", async () => {
