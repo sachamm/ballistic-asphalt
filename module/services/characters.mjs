@@ -3,7 +3,7 @@ import {requireAllowedSource} from "../rules/publications.mjs";
 import {RACING_SOURCE,raceAward} from "../rules/racing.mjs";
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {choice,finite} from "../rules/validation.mjs";
-import {SKILLS,characterSkill,requireUsableSkill,startingSkills,advancementPlan,skillCheck,skillContest,CONTEST_KINDS,climbingTask,campaignTransaction} from "../rules/characters.mjs";
+import {SKILLS,characterSkill,requireUsableSkill,startingSkills,advancementPlan,skillCheck,skillContest,CONTEST_KINDS,climbingTask,climbGradeText,campaignTransaction} from "../rules/characters.mjs";
 import {resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
@@ -29,7 +29,19 @@ function checkTerms(person,skill) {
 const checkText=(result,modifier,equipmentBonus)=>`2d6 ${result.dice}, additional modifier ${modifier}${equipmentBonus?`, equipment +${equipmentBonus}`:""}, total ${result.total}`;
 
 const RACE_FINISH_NAMES=Object.freeze({first:"first place",second:"second place",third:"third place",running:"still running at the finish",out:"out of the race"});
-export async function characterAction(actor,action,payload,state,user,roll) {
+// The grade of a Climbing check (Sacha, 2026-12-25; #15): the map's where the climber is. The GM may give one for a
+// single roll instead, or "none" for a check without a grade. `gradeAt(actor)` reads the map: {task, name} or a reason.
+export function climbTask(actor,given,user,gradeAt) {
+  const chosen=given!==undefined&&given!==null&&given!=="";
+  if(chosen) {
+    if(!user.isGM)throw new Error("The climb grade comes from the map. Only the GM can give another for a roll.");
+    return given==="none"?null:{...climbingTask(given),text:climbGradeText(given)};
+  }
+  const {task,name,reason}=gradeAt(actor);
+  if(!task)throw new Error(`${reason} ${user.isGM?"Set one in the Region's terrain form, or choose a grade for this roll.":"The GM sets one on the map, or makes this roll with a grade."}`);
+  return {...climbingTask(task),text:`${climbGradeText(task)}, ${name}`};
+}
+export async function characterAction(actor,action,payload,state,user,roll,{gradeAt=()=>({reason:"There is nothing with a climb grade here."})}={}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own the character record to perform this action.");
   // Funds live in the keyed ledger (issue #141): read the derived balance and
   // change it only through applyFundsTransaction, never via this copy.
@@ -40,13 +52,13 @@ export async function characterAction(actor,action,payload,state,user,roll) {
     const skill=requireUsableSkill(actor.system,payload.skill,worldPublications());
     checkReady(actor,skill,state);
     const modifier=finite(payload.modifier??0,"Skill modifier");
-    // Classic p. 40 task difficulty; an empty choice is an ungraded check.
+    // Classic p. 40 task difficulty.
     const taskKey=payload.climbingTask,graded=taskKey!==undefined&&taskKey!==null&&taskKey!=="";
     if(graded&&skill!=="climbing")throw new Error("A climbing task applies only to Climbing checks.");
-    const task=graded?climbingTask(taskKey):null;
+    const task=skill==="climbing"?climbTask(actor,taskKey,user,gradeAt):null;
     const {level,equipmentBonus,adjustment}=checkTerms(actor,skill);
     const result=skillCheck({dice:(await roll("2d6")).total,level,modifier:modifier+(task?.modifier??0)+adjustment});
-    return `${actor.name}, ${SKILLS[skill]}${task?` (${task.label}, ${task.modifier})`:""}: ${checkText(result,modifier,equipmentBonus)}; ${result.success?"success":"failure"}.`;
+    return `${actor.name}, ${SKILLS[skill]}${task?` (${task.text})`:""}: ${checkText(result,modifier,equipmentBonus)}; ${result.success?"success":"failure"}.`;
   }
   if(action==="skillContest") {
     // Classic p. 39: the referee calls a contest between two characters and
