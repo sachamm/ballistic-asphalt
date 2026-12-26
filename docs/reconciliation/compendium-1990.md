@@ -212,7 +212,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Riot shield | New | Shield that takes hits on a roll, front only | Yes | 47 |
 | Tinted goggles | New | Protection after one turn of glare | Yes | 47 |
 | Portable camera; long-range field radio | New | Carried item only | Data | 47 |
-| Spear gun and swim fins | New | Underwater movement | Part | 47 |
+| Spear gun and swim fins | New | Underwater movement | Yes | 47 |
 | Rocket pistol-carbines, one and two barrels, with seven shell types | New | Ammunition variants per shot, burst and fire effects | No | 47–48 |
 | Under-barrel launcher and under-barrel rocket shell tube | New | A weapon attached to another weapon | No | 47–48 |
 | Two one-shot laser tubes | New | Beam weapon with no charge | Data | 48 |

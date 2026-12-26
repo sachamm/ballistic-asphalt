@@ -15316,3 +15316,23 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 Pure rules: `module/rules/personal-explosives.mjs`.
 Services: `module/services/personal-explosives.mjs`, `module/services/gameplay.mjs`.
 Tests: `tests/personal-explosives.test.mjs`.
+
+## Speargun and swim fins (Compendium, second edition, 1990, p. 47; issue #27)
+
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the scanned page image
+(`048.png`).
+
+- **Speargun (`speargun`, p. 47).** $200 unloaded ($215 loaded with one spear), 2 GE, to-hit 8, 2 damage (`vehicleEffect: "none"`),
+  1 shot, $15 per standard spare spear (`personalClip("speargun", "standard")`, `1/3` GE) or $20 for a spear with line
+  (`linedSpear`, `1/3` GE). Reloading takes 2 seconds (10 phases) via `reloadPersonal` (no helper shortening),
+  consuming the spare spear on completion.
+- **Swim fins (`swimFins`, p. 47).** $50, 1 GE when carried (`wearMode: "carried"`), 0 GE when worn (`wearMode: "worn"`).
+  Putting on takes 2 seconds (10 phases) and removing takes 1 second (5 phases, together) via `changeSwimFins`
+  (recorded immediately between encounters; checked against carrying capacity when removing). Wearing intact swim fins
+  overrides Sacha's >3-ft water no-entry house rule (`waterStepEffect`) so the wearer can enter and swim through water
+  over 3 ft deep at 7.5 mph (`SWIM_FINS_SPEED`, 3 quarter-inch squares per turn on phases 1, 3, 5). No dry-land penalty
+  is printed on p. 47, so none is applied.
+
+Pure rules: `module/rules/swim-fins.mjs`, `module/rules/pedestrian-water.mjs`, `module/rules/pedestrians.mjs`.
+Services: `module/services/personal-gear.mjs`, `module/services/personal-reload.mjs`, `module/services/pedestrians.mjs`.
+Tests: `tests/speargun-swim-fins.test.mjs`.

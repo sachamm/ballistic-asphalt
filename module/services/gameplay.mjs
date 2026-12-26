@@ -201,7 +201,7 @@ import {breakReflexTies,choosesBefore,driverReflexes,holdKey,movementHeld,moveme
 import {waiveMovement} from "../rules/movement-readiness.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {activeTripodShield} from "../rules/personal-tripods.mjs";
-import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
+import {changePortableKit,changeSwimFins,finishPersonalGear} from "./personal-gear.mjs";
 import {adoptOperations,clearCopy,heldPeople,registerPersonalOperations,resetOperations,restoreCopies,restoreCopy,runOperation} from "./personal-operations.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,dropFromHelpless,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,endTurnRecovered,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
@@ -3586,6 +3586,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="takeGrenadeFromBox")return takeGrenadeFromBox(actor,payload,encounter(),user,{assertMovementComplete,refresh:refreshCargoWeight});
   if(action==="takeMagazineFromBox")return takeMagazineFromBox(actor,payload,encounter(),user,{assertMovementComplete,refresh:refreshCargoWeight});
   if(action==="changePortableKit")return changePortableKit(actor,payload,encounter(),user,{assertMovementComplete});
+  if(action==="changeSwimFins")return changeSwimFins(actor,payload,encounter(),user,{assertMovementComplete});
   if(action==="usePortableExtinguisher")return usePortableExtinguisher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll});
   if(action==="refillPortableExtinguisher")return refillPortableExtinguisher(actor,payload,encounter(),user);
   if(["setupPersonal","buyPersonal","removePersonal","setupPersonalClip","buyPersonalClip","refillPersonal","recordPersonalCharge"].includes(action))return personalEquipment(actor,action,payload,encounter(),user);

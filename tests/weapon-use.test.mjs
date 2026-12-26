@@ -61,6 +61,8 @@ NOT_WEAPON_USE.add("setupFoldingStock");NOT_WEAPON_USE.add("buyFoldingStock");
 for(const action of ["setupLaserScope","buyLaserScope","configurePersonalGuidance","operatePortableSearchlight","rechargePortableSearchlight"])NOT_WEAPON_USE.add(action);
 // Cutting plastique bricks into halves or quarters between encounters (#27); emplacing and plunging are weapon actions.
 NOT_WEAPON_USE.add("cutPlastique");
+// Putting on or taking off swim fins (#27).
+NOT_WEAPON_USE.add("changeSwimFins");
 // The GM takes armor points off into the parts inventory (#23).
 NOT_WEAPON_USE.add("removeArmor");
 // A shop's whole-armor replacement (Classic p. 52, #575).
