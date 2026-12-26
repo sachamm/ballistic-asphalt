@@ -442,6 +442,10 @@ seats & ignition**. After 30 seconds it is upright and running, and anyone
 helpless on it is moved off. The helper can do nothing else meanwhile, but can
 select **Stop picking up the cycle**. A cycle that rolled can't be picked up.
 
+To move a stopped cycle that nobody is on, stand beside it, target it and select
+**Walk cycle forward** or **Push cycle back** in phase 1. It moves one square and
+you move with it. That is your whole move and your firing action for the turn.
+
 When a vehicle reaches a ramp's edge, the GM selects **Record jump takeoff**
 on the vehicle sheet. With the angle left blank, the takeoff uses the `ramp`
 Region under the counter's centre and names it in the result. An entered angle
