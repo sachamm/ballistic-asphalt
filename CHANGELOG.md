@@ -2,6 +2,16 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New personal weapons from the Compendium (pp. 47–48): single-barrel and
+  double-barrel gyrosluggers (GS1: $1,200, 2 GE, 1 shot; GS2: $1,500, 3 GE,
+  2 shots; to-hit 8, full damage to vehicles, eligible for folding stocks and
+  laser targeting scopes), all seven gyroslugger rocket shell types (standard,
+  AP, HESH, incendiary, flare, smoke, and paint, 1/2 GE spare shells, 1-second
+  break-open reload per shell), and under-rifle launchers (URGL: $200, 1 GE,
+  to-hit 7, 1 grenade; URGS: $1,200, 1 GE, to-hit 8, 1 shell) attaching to any
+  rifle or gyroslugger (+1 GE to host, shared turn firing except GS + URGS
+  firing both in the same turn).
+
 - New gated Compendium car trailer bodies, construction, hitches and towing
   rules (pp. 11, 16–17, 29, 58–59; gated behind `TRAILERS_OFFERED = false`
   until live Foundry v14 verification on `#186`): all thirteen car trailer

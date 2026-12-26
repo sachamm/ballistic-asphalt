@@ -5,6 +5,7 @@ import {worldPublications} from "./publications.mjs";
 import {personalLoad,personalClip,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {grenadeFuseConfig} from "../rules/grenades.mjs";
 import {personalLauncherItem,personalLauncherClip} from "../rules/personal-grenade-launcher.mjs";
+import {gyrosluggerItem} from "../rules/gyrosluggers.mjs";
 import {tripodGearItem} from "../rules/personal-tripods.mjs";
 import {choice} from "../rules/validation.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
@@ -38,6 +39,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
     const item=actor.items.get(payload.itemId),data=item?.system,preset=PERSONAL_PRESETS[data?.personalProfile];
     if(tripodGearItem(item))throw new Error("Tripod weapons are loaded from their own magazines, or grenade by grenade for a launcher.");
     if(personalLauncherItem(item)||personalLauncherClip(item))throw new Error("Use the grenade launcher loading action to buy rounds in load order.");
+    if(gyrosluggerItem(item))throw new Error("Use the gyroslugger loading action to load shells by type.");
     if(!data?.personal||!preset||preset.system.disposable||!data.ammunition?.max)throw new Error("Choose a reusable personal weapon or spare clip.");
     const missing=data.ammunition.max-data.ammunition.value,cost=missing*preset.system.ammoCost;
     if(missing<=0)throw new Error("This weapon or clip is already full.");

@@ -15560,3 +15560,33 @@ Rules & schema: `module/rules/car-trailers.mjs`,
 `module/rules/armor-type-change.mjs`, `module/rules/record-locks.mjs`,
 `module/services/record-locks.mjs`, `module/data-models/records.mjs`.
 Tests: `tests/car-trailers.test.mjs`.
+
+## Gyrosluggers and under-rifle launchers (Compendium, second edition, 1990, pp. 46–48; issue #27)
+
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the scanned page images
+(`048.png`, `049.png`).
+
+- **Gyrosluggers (`gyroslugger1`, `gyroslugger2`, p. 47).** Single-barrel ($1,200, 2 GE, 1 shot) and double-barrel
+  ($1,500, 3 GE, 2 shots), to-hit 8, full damage to vehicles (`kind: "personalGyroslugger"`). Sold unloaded; shells
+  are loaded in firing order between encounters (`loadGyroslugger`, setup replace or paid append) or carried as 1/2-GE
+  spare shells (`setupGyroShell` / `buyGyroShell`, `kind: "personalGyroShell"`) and inserted via break-open reload
+  (`reloadGyroslugger`, 1 second / 5 phases per shell inserted). Both `gyroslugger1` and `gyroslugger2` are eligible
+  for folding stocks (`FOLDING_STOCK_LONG_ARMS`, p. 46) and laser targeting scopes (`canFitLaserScope`, p. 46).
+- **Seven gyroslugger shell types (p. 48, note `c`).** Standard ($100, `2d6`, 1" burst), AP ($150, `2d6+2`, no burst),
+  HESH ($250, `2d6`, metal armor loss on 4–6 via `metalLossFrom: 4`), Incendiary ($300, `1d6`, 1" burst, fire modifier
+  2, burn duration 1), Flare ($50, `1/2d6` rounded up via `Math.ceil(d6 / 2)` matching Sacha's half-die ruling, fire
+  modifier 1, burn duration 0, or `mode: "light"` for a 20"-radius flare within 15"), Smoke ($50, 1" × 1" smoke cloud
+  at impact or preset distance within 20"), and Paint ($100, 1" × 1" paint cloud or paint-gun vehicle coating via
+  `coatFor("paint")`).
+- **Under-rifle launchers (`underRifleGrenadeLauncher`, `underRifleGyroslugger`, pp. 47–48, notes `d`–`f`).** URGL
+  ($200, 1 GE, to-hit 7, 1 grenade, reuses `personalGrenadeLauncher` loading/firing) and URGS ($1,200, 1 GE, to-hit 8,
+  1 gyroslugger shell, full damage to vehicles). `attachUnderRifle` attaches either weapon to any rifle (`rifle`,
+  `antiVehicleRifle`, `heavyAntiVehicleRifle`, `assaultRifle`, `laserRifle`, `gaussRifle`) or gyroslugger (`GS1`,
+  `GS2`), adding its 1 GE to total carried load (at most one under-rifle weapon per host; coexists with a bayonet on
+  the same rifle). Both under-rifle weapons must be attached to a host before firing. Firing either a rifle or its
+  attached under-rifle weapon consumes the turn's firing action; under note `d`'s exception, a gyroslugger and its
+  attached URGS may both fire in the same turn (`allowsPairedGyroUrgs`).
+
+Pure rules: `module/rules/gyrosluggers.mjs`, `module/rules/folding-stock.mjs`.
+Services: `module/services/gyrosluggers.mjs`, `module/services/personal-gear.mjs`.
+Tests: `tests/gyroslugger-under-rifle.test.mjs`.
