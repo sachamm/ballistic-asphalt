@@ -25,6 +25,17 @@ import {gmNotice,failureText} from "./gm-notice.mjs";
 const ID="ballistic-asphalt";
 const FIELD_COLORS=Object.freeze({mine:"#8c3b3b",spikes:"#6e757d"});
 
+function groundLevelOf(scene,fallbackLevel) {
+  const levels=scene?.levels;
+  if(!levels||typeof levels.entries!=="function"||levels.size<=1)return fallbackLevel;
+  let bestId=fallbackLevel,bestBottom=Infinity;
+  for(const [id,level] of levels.entries()) {
+    const bottom=Number(level?.elevation?.bottom??0);
+    if(bottom<bestBottom){bestBottom=bottom;bestId=id;}
+  }
+  return bestId;
+}
+
 export async function dropCarriedHazard(actor,payload={},state,user,deps) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to drop mines or spikes.");
   requireAllowedSource("Pedestrian-carried mines and spikes",CARRIED_HAZARD_SOURCE,worldPublications());
@@ -76,10 +87,14 @@ export async function dropCarriedHazard(actor,payload={},state,user,deps) {
     return `${actor.name}: ${item.name} ${why}, rolled ${deps.rollReport("1d6",rolled)} — scattered badly and rendered useless.`;
   }
 
+  const dropLevel=mode==="window"
+    ?(typeof payload.level==="string"&&payload.level&&(!scene.levels?.size||scene.levels.has(payload.level))?payload.level:groundLevelOf(scene,levelOf(tok)))
+    :levelOf(tok);
   const {length:zL,width:zW}=droppedFieldSize({kind:fieldKind});
   const scale=shape.scale||(scene.grid.size*15/scene.grid.distance);
   const heading=finite(payload.heading??shape.pose.rotation??0,"Heading");
-  const water=droppedFieldWater(tok,{tokenPose:deps.tokenPose},{x:dropPoint.x,y:dropPoint.y,rotation:heading},{length:zL,width:zW});
+  const waterToken=dropLevel===levelOf(tok)?tok:{...tok,parent:scene,toObject:()=>({...tok.toObject(true),level:dropLevel,elevation:Number(scene.levels?.get?.(dropLevel)?.elevation?.bottom??0)})};
+  const water=droppedFieldWater(waterToken,{tokenPose:deps.tokenPose},{x:dropPoint.x,y:dropPoint.y,rotation:heading},{length:zL,width:zW});
   const eff=water.touches&&WATER_DROPPED_WEAPONS.includes(fieldKind)?waterDroppedWeaponEffect(fieldKind,water):null;
   if(eff&&!eff.effective) {
     return `${actor.name}: dropped ${item.name}; the ${label} counter enters water (${water.water.map(r=>r.name).join(", ")}) and has no effect.`;
@@ -96,7 +111,7 @@ export async function dropCarriedHazard(actor,payload={},state,user,deps) {
     fillColor:FIELD_COLORS[fieldKind]??"#737b89",
     fillAlpha:0.4,
     strokeWidth:2,
-    ...fieldLevelData(levelOf(tok)),
+    ...fieldLevelData(dropLevel),
     flags:{[ID]:{placement,hazard}}
   };
   const created=await confirmedWrite(
@@ -127,6 +142,7 @@ export async function resolveStreetScenery(actor,payload={},state,user,{roll,rol
   };
 
   if(kind==="chain") {
+    if(prior.broken||prior.postSnapped)return `Street chain (${sceneryId}): already cleared and has no further effect.`;
     const speed=payload.speed!==undefined?nonnegative(Number(payload.speed),"Speed"):Math.abs(actor?.system?.speed??0);
     const target=payload.target??"chain";
     const postIsLampPost=Boolean(payload.postIsLampPost);
@@ -134,18 +150,22 @@ export async function resolveStreetScenery(actor,payload={},state,user,{roll,rol
     await persist({...prior,kind,damage:out.totalDamage,broken:out.broken,postSnapped:out.postSnapped,chainIntactOnGround:out.chainIntactOnGround});
     if(actor?.type==="vehicle") {
       if(applyHazard&&out.hazard>0)await applyHazard(actor,out.hazard);
-      const signedSpeed=(Math.sign(actor.system.speed||1)*out.finalSpeed)||0;
-      await actor.update({"system.speed":signedSpeed});
+      // Preserve any greater speed reduction already imposed by a control crash/roll.
+      if(Math.abs(actor.system.speed??0)>out.finalSpeed) {
+        const signedSpeed=(Math.sign(actor.system.speed||1)*out.finalSpeed)||0;
+        await actor.update({"system.speed":signedSpeed});
+      }
     }
     const status=out.broken
       ?`chain broken (${out.damage} single / ${out.totalDamage} cumulative); vehicle slows to ${out.finalSpeed} mph and continues`
       :out.postSnapped
         ?`post snapped (${out.damage} pts) leaving chain intact on the ground; vehicle slows to ${out.finalSpeed} mph and continues`
         :`chain holds (${out.damage} pts, ${out.totalDamage}/14 cumulative); vehicle stops`;
-    return `Street chain (${sceneryId}, ${target}): D${out.hazard} hazard, ${out.vehicleDamage} pts collision damage; ${status}.`;
+    return `Street chain (${sceneryId}, ${target}): D${out.hazard} hazard, ${out.vehicleDamage} pts collision damage (GM applies to vehicle); ${status}.`;
   }
 
   if(kind==="lampPost") {
+    if(prior.broken)return `Lamp post (${sceneryId}): already knocked down or destroyed.`;
     if(payload.weaponHit) {
       const out=lampPostWeaponHit({handWeapon:Boolean(payload.handWeapon),hit:payload.hit!==false});
       await persist({...prior,kind,broken:prior.broken||out.destroyed});
@@ -156,27 +176,33 @@ export async function resolveStreetScenery(actor,payload={},state,user,{roll,rol
     await persist({...prior,kind,broken:prior.broken||out.knockedDown});
     if(actor?.type==="vehicle") {
       if(applyHazard&&out.hazard>0)await applyHazard(actor,out.hazard);
-      const signedSpeed=(Math.sign(actor.system.speed||1)*out.finalSpeed)||0;
-      await actor.update({"system.speed":signedSpeed});
+      if(Math.abs(actor.system.speed??0)>out.finalSpeed) {
+        const signedSpeed=(Math.sign(actor.system.speed||1)*out.finalSpeed)||0;
+        await actor.update({"system.speed":signedSpeed});
+      }
     }
-    return `Lamp post (${sceneryId}): D${out.hazard} hazard, ${out.vehicleDamage} pts damage; ${out.knockedDown?`knocked down (vehicle slows to ${out.finalSpeed} mph and continues)`:"holds (vehicle stops)"}.`;
+    return `Lamp post (${sceneryId}): D${out.hazard} hazard, ${out.vehicleDamage} pts damage (GM applies to vehicle); ${out.knockedDown?`knocked down (vehicle slows to ${out.finalSpeed} mph and continues)`:"holds (vehicle stops)"}.`;
   }
 
   if(kind==="parkTree") {
+    if(prior.broken)return `Park tree (${sceneryId}): trunk is already broken.`;
     const damageGiven=nonnegative(Number(payload.damage??0),"Damage");
     const out=parkTreeCollision({damageGiven,priorDamage:prior.damage??0});
     await persist({...prior,kind,damage:out.totalDamage,broken:out.broken});
-    return `Park tree (${sceneryId}): D${out.hazard} hazard, ${damageGiven} pts to trunk (${out.remainingDp}/20 DP left); ${out.broken?"trunk broken":"tree stands (canopy acts as smoke between ground and upper floors)"}.`;
+    if(actor?.type==="vehicle"&&applyHazard&&out.hazard>0)await applyHazard(actor,out.hazard);
+    return `Park tree (${sceneryId}): D${out.hazard} hazard, ${damageGiven} pts to trunk (${out.remainingDp}/20 DP left; GM applies normal collision damage to vehicle); ${out.broken?"trunk broken":"tree stands (canopy acts as smoke between ground and upper floors)"}.`;
   }
 
   if(kind==="walkway") {
+    if(prior.broken)return `Overhead walkway (${sceneryId}): already collapsed into rubble.`;
+    const victims=Array.isArray(payload.victims)?payload.victims:[];
+    for(const v of victims)choice(v?.position,["center","side","under"],"walkway victim position");
     const damage=nonnegative(Number(payload.damage??0),"Walkway damage");
     const out=walkwayDamage({damage,priorDamage:prior.damage??0});
     await persist({...prior,kind,damage:out.totalDamage,broken:out.collapsed,leavesRubble:out.leavesRubble});
     if(!out.collapsed) {
       return `Overhead walkway (${sceneryId}): took ${damage} pts (${out.remainingDp}/10 DP left); still standing.`;
     }
-    const victims=Array.isArray(payload.victims)?payload.victims:[];
     const lines=[];
     for(const v of victims) {
       const r=await roll("1d6");
@@ -202,6 +228,7 @@ export async function resolveStreetScenery(actor,payload={},state,user,{roll,rol
   }
 
   // partition
+  if(prior.broken)return `Building partition (${sceneryId}): already breached.`;
   const out=partitionDamage({damage:Number(payload.damage??0),grenade:Boolean(payload.grenade)});
   await persist({...prior,kind,broken:prior.broken||out.breached});
   return `Building partition (${sceneryId}): ${out.breached?"breached (does not count toward building collapse)":"intact (blocks sight and pedestrian movement; needs 3 pts or a grenade)"}.`;

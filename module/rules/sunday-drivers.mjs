@@ -96,14 +96,15 @@ export function chainCollision({speed,priorDamage=0,target="chain",postIsLampPos
       continues:chainDestroyed
     };
   }
-  const postSnapped=!chainDestroyed&&damage>=CHAIN_SPEC.postSnapMin;
-  const cleared=chainDestroyed||postSnapped;
+  const postDestroyedChain=damage>=CHAIN_SPEC.singleBreak;
+  const postSnapped=!postDestroyedChain&&damage>=CHAIN_SPEC.postSnapMin;
+  const cleared=postDestroyedChain||postSnapped;
   return {
     target,
     damage,
     vehicleDamage:damage,
-    totalDamage,
-    broken:chainDestroyed,
+    totalDamage:postDestroyedChain?priorDamage+damage:priorDamage,
+    broken:postDestroyedChain,
     postSnapped,
     chainIntactOnGround:postSnapped,
     hazard,

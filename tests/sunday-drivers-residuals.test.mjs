@@ -89,13 +89,16 @@ test("dropCarriedHazard places road counters on foot, handles running/window sca
   assert.match(scatter,/scattered badly and rendered useless/);
   assert.equal(scene.drawings.contents.length,1);
 
-  // Window throw beyond 1" is refused; within 1" rolling 4 places spikes at target spot.
+  // Window throw from an elevated floor lands on the ground/street level (not the thrower's upper floor).
+  scene.levels=new Map([["ground",{elevation:{bottom:0,top:15}}],["floor2",{elevation:{bottom:15,top:30}}]]);
+  tPed3.level="floor2";
   await assert.rejects(command("dropCarriedHazard",ped3,{itemId:wbox.id,tokenUuid:tPed3.uuid,window:true,x:6.5,y:4.25}),/within 1"/);
   queueRolls([4]);
   const placed=await command("dropCarriedHazard",ped3,{itemId:wbox.id,tokenUuid:tPed3.uuid,window:true,x:4.75,y:4.25});
   assert.match(placed,/spike counter placed/);
   assert.equal(scene.drawings.contents.length,2);
   assert.equal(scene.drawings.contents[1].flags["ballistic-asphalt"].hazard.kind,"spikes");
+  assert.deepEqual(scene.drawings.contents[1].levels,["ground"]);
 });
 
 // --- p. 22: 30-ft RV & Communications Center ---
@@ -201,8 +204,23 @@ test("resolveStreetScenery GM service persists cumulative scenery damage, vehicl
   assert.match(c2,/chain broken/);
   assert.equal(car.system.speed,30);
 
-  // Overhead walkway collapse: 6 pts then 4 pts -> collapses; pedCenter's body armor absorbs 2, pedUnder ignores body armor!
+  // Already-broken chain short-circuits without altering speed or reapplying hazard.
+  const c3=await execute({action:"resolveStreetScenery",actorUuid:car.uuid,payload:{sceneryKind:"chain",sceneryId:"main-chain"}},gm);
+  assert.match(c3,/already cleared/);
+  assert.equal(car.system.speed,30);
+
+  // Lamp-post collision where the D3 hazard triggers a crash that drops speed to 0 must NOT overwrite speed back to 5 mph.
+  car.system.speed=15;
+  car.system.handling=-6;
+  queueRolls([6,6,6,6]); // control fail -> crash table severe roll/stop
+  await execute({action:"resolveStreetScenery",actorUuid:car.uuid,payload:{sceneryKind:"lampPost",sceneryId:"post-crash"}},gm);
+  assert.ok(Math.abs(car.system.speed)<=5,"crash speed loss is preserved rather than overwritten upward");
+
+  // Bad walkway victim position is rejected BEFORE persisting collapse.
   await execute({action:"resolveStreetScenery",actorUuid:null,payload:{sceneryKind:"walkway",sceneryId:"skybridge",damage:6}},gm);
+  await assert.rejects(execute({action:"resolveStreetScenery",actorUuid:null,payload:{sceneryKind:"walkway",sceneryId:"skybridge",damage:4,victims:[{actorUuid:pedCenter.uuid,position:"bogus"}]}},gm),/walkway victim position/);
+
+  // Overhead walkway collapse: 6 pts + valid 4 pts -> collapses; pedCenter's body armor absorbs 2, pedUnder ignores body armor!
   queueRolls([2,2]);
   const wText=await execute({action:"resolveStreetScenery",actorUuid:null,payload:{sceneryKind:"walkway",sceneryId:"skybridge",damage:4,victims:[{actorUuid:pedCenter.uuid,position:"center"},{actorUuid:pedUnder.uuid,position:"under"}]}},gm);
   assert.match(wText,/collapsed.*leaving rubble/);
