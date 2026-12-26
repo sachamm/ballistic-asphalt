@@ -441,6 +441,8 @@ Object.assign(AMMUNITION_VARIANTS, {
 AMMUNITION_VARIANTS.flare = {label: "flare rounds", page: 81, weapons: ["launcher"], perDie: 0, damage: "1d6-2", toHit: 10, ammoCost: 20, ammoWeight: 5, fireModifier: 2, burnDuration: 0, noBurst: true, flare: true};
 const HELL_ROUNDS = {
   antipersonnel: {page: 27, weapons: ["lightGun", "heavyGun"]},
+  // p. 28. Sacha, 2026-12-25: every explosive round takes metal armor off on a 5 or 6, so these guns get the round.
+  explosiveRounds: {page: 28, weapons: ["lightGun", "heavyGun"]},
   highDensity: {page: 29, weapons: ["lightGun", "heavyGun"]},
   shapedCharge: {page: 29, weapons: ["heavyRecoilless"]},
   squashHead: {page: 29, weapons: ["heavyRecoilless"]},
