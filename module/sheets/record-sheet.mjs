@@ -100,6 +100,7 @@ import {mechanicRefusal,refitRefusal} from "../rules/refit-access.mjs";
 import {engineModChangeRequest,armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest,suspensionUpgradeRequest} from "../services/purchases.mjs";
 import {turretFrame,sidecarName,SIDECAR_TURRET_SOURCE} from "../rules/sidecar-turrets.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS,sidecarAllowedForBody} from "../rules/cycles-trikes.mjs";
+import {fittedFeed,newSharedMagazine,SHARED_SOURCE,sharedQuote,magazinePair} from "../rules/shared-magazine.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {mixedLoadContext} from "./mixed-load-view.mjs";
 import {drownedText} from "../rules/drowning.mjs";
@@ -2318,6 +2319,18 @@ function recordSheet(Base) {
           const weapon=item.type==="weapon",energy=item.system.kind==="laser",feeds=weapon&&!energy?magazineFeeds(item.system):[];
           const aimingAid=AIMING_KINDS.includes(item.system.kind);
           const explicitLink=LINK_KINDS.includes(item.system.kind);
+          let pairFeed=null;
+          if(explicitLink&&inspector){
+            const fitted=fittedFeed(item);
+            if(fitted)pairFeed={...item.system.sharedMagazine,fitted};
+            else if(!state.active&&mayAddEquipment(document,game.user)&&worldPublications().has(SHARED_SOURCE.publication)){
+              try{
+                const {max}=newSharedMagazine(document.items.contents,item);
+                const [gun]=magazinePair(document.items.contents,item);
+                pairFeed={max,fitted,...sharedQuote(gun.system)};
+              }catch{/* Only eligible pairs offer a fitting. */}
+            }
+          }
           const deployment=explicitLink?deploymentLinkContext({sheetId:this.id,link:item,items:document.items.contents,design:document.system.design,state,labels:linkLabels}):{};
           const member=document.system.crew?.find(member=>crewPosition(member)===item.system.aimingPosition);
           return {id:item.id,name:equipmentDisplayName(item,{inspector}),concealed:concealedRamFace(item,{inspector}),weaponOrdinal:equipmentLabels.get(item.id)?.ordinal,weaponDisplayName:equipmentLabels.get(item.id)?.name,weaponActionLabel:equipmentLabels.get(item.id)?.label,weapon,energy,mount:item.system.mount,ammo:feeds.reduce((total,feed)=>total+feed.ammunition.value,0),durability:item.system.durability.value,automatic:item.system.automatic,timerStatus:inspector&&item.system.timer?.device?timerText(item.system.timer):"",magazineSwitch:item.system.magazineSwitch,magazineCompatible:weapon&&!energy&&!item.system.disposable&&!item.system.rocketMagazine,
@@ -2325,7 +2338,7 @@ function recordSheet(Base) {
             paidHardware:weapon&&!energy&&!item.system.disposable&&!item.system.rocketMagazine&&vehicle&&refitRefusal(document,game.user)===null&&document.system.initialized&&!active?paidHardwareContext(document,item):null,
             ...(weapon&&vehicle&&active?weaponAvailabilityContext({sheetId:this.id,weapon:item,items:document.items.contents,vehicle:document.system,state}):{}),
             ...(weapon&&vehicle&&active&&item.system.link?legacyLinkAvailabilityContext({sheetId:this.id,weapon:item,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state,labels:equipmentLabels}):{}),
-            ...deployment,hasLinkControls:!deployment.deploymentLink||!state.active,linkActionLabel:explicitLink?linkLabels.get(item.id)?.label:undefined,linkDisplayName:explicitLink?linkLabels.get(item.id)?.name:undefined,explicitLink,legacyLink:weapon&&Boolean(item.system.link),statusComponent:STATUS_KINDS.includes(item.system.kind),
+            ...deployment,pairFeed,hasLinkControls:!deployment.deploymentLink||!state.active,linkActionLabel:explicitLink?linkLabels.get(item.id)?.label:undefined,linkDisplayName:explicitLink?linkLabels.get(item.id)?.name:undefined,explicitLink,legacyLink:weapon&&Boolean(item.system.link),statusComponent:STATUS_KINDS.includes(item.system.kind),
             linkSummary:(item.system.linkMembers??[]).map(id=>linkLabels.get(id)?.label??"Missing installed item").join(", ")||"Choose supported equipment or other links",
             linkAimChoices:explicitLink?document.items.filter(other=>other.type==="weapon"&&other.system.location!=="cargo"&&!DROPPED_KINDS.includes(other.system.kind)).map(other=>({value:other.id,label:`${other.name} · ${other.system.mount}`,selected:other.id===item.system.linkAimedWeapon})):[],
             linkChoices:explicitLink?linkableItems.filter(other=>other.id!==item.id).map(other=>({value:other.id,label:linkLabels.get(other.id).label,checked:(item.system.linkMembers??[]).includes(other.id)})):[],

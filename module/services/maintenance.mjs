@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {fittedFeed,sharedReload} from "../rules/shared-magazine.mjs";
 import {reloadRefusal,reloadedRounds,roundSelectors,ROUND_SELECTOR} from "../rules/mixed-loads.mjs";
 import {surgeHeld} from "../rules/surge-protector.mjs";
 import {metalRepairMultiplier,sectionMetalFinish} from "../rules/metal-finish.mjs";
@@ -102,7 +103,10 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   const pending=service.replacements.find(replacement=>replacement.itemId===(facing?.item?.id??facing?.item?._id??item?.id??item?._id));
   if(pending&&action!=="replaceDisposable")throw new Error("Finish the pending launcher installation first.");
   let feed,cost=0;
-  if(action==="reload") {
+  if(action==="reload"&&fittedFeed(item)){
+    cost=sharedReload(actor.items.contents,item);
+    if(funds()<cost)throw new Error(`Reloading requires $${cost} from the vehicle's service funds.`);
+  }else if(action==="reload") {
     if(item.system.kind==="grenadeLauncher")throw new Error("Use the grenade launcher loading action to specify mixed grenade types and load order.");
     if(item.type!=="weapon"||item.system.kind==="laser"||item.system.disposable||(item.system.ammunition.max<=1&&!item.system.rocketMagazine))throw new Error("This weapon requires power or launcher replacement, not reloading.");
     if(item.system.durability.value<=0)throw new Error("The weapon is destroyed.");
@@ -169,6 +173,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
         service.replacements.push({itemId:item.id,name:item.name,costPaid:cost,item:replacement});
         patches.push(itemPatch(item,{"system.durability.value":0}));
       }
+    } else if(action==="reload"&&fittedFeed(item)){
+      patches.push(itemPatch(item,{"system.sharedMagazine.value":item.system.sharedMagazine.max}));
     } else if(action==="reload") {
       // A list of rounds (mixed loads, Compendium 1990 p. 84) is cut to the rounds that were there, so entries left
       // over from rounds already gone do not come back as the plain rounds just bought.

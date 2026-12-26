@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {sharedHardware} from "./shared-magazine.mjs";
 import {wheelSpecs,mismatchedAxle,splitAxles} from "./tire-fit.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {cornerErrors,rearCorner} from "./corner-mounts.mjs";
@@ -288,7 +289,9 @@ export function construction(options) {
     const stats = vehicleConstruction({...options,windShell:false,windShellArmor:0});
     return {...stats,valid:false,errors:[...stats.errors,"Only a cycle can carry a wind shell."]};
   }
-  const stats=vehicleConstruction(options);
+  const {fittings,errors}=sharedHardware(options.items??[]);
+  const stats=vehicleConstruction(fittings.length?{...options,items:[...options.items,...fittings]}:options);
+  if(errors.length)return {...stats,valid:false,errors:[...stats.errors,...errors]};
   if (!coverFamily(vehicleFamily(options.body??"midsize")) && options.items?.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"))
     return {...stats,valid:false,errors:[...stats.errors,"Weapon concealment requires a land vehicle."]};
   return stats;
@@ -443,7 +446,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
     // A weapon mounted on a truck's bed takes the bed's space, with its magazines and its own armor (p. 61). So does
     // the turret that stands on the bed.
     // A weapon in the bed's turret rides in the turret, but its extra magazines are in the bed.
-    const inBed = truck && data.location !== "cargo" && (item.type === "weapon" ? isBedFacing(data.mount) || rearCorner(data.mount) || data.mount === BACK_TURRET : data.kind === "turret" && data.mount === BACK_TURRET);
+    const inBed = truck && data.location !== "cargo" && (item.type === "weapon" || data.kind === "sharedMagazine" ? isBedFacing(data.mount) || rearCorner(data.mount) || data.mount === BACK_TURRET : data.kind === "turret" && data.mount === BACK_TURRET);
     const take = amount => { if (inBed) { cargoUsed += amount; bedFixed += amount; if (item.type === "weapon") bedWeaponSpaces += amount; } else { usedSpaces += amount; if (carTrailer && item.type === "weapon" && !podded(item)) trailerWeaponSpaces += amount; } };
     let launcherFeeds = null;
     if (launcher) {
