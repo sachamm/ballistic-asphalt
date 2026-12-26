@@ -37,7 +37,10 @@ test("a pedestrian blocks between the two counters, not within either",()=>{
 });
 
 test("a participating pedestrian in the way stops a vehicle's shot before anything is spent",async()=>{
-  let foot;const f=await range({setup:()=>{foot=walker("Bystander",400,1000);}});
+  let foot;const f=await range({setup:()=>{foot=walker("Bystander",400,1100);}});
+  // Halfway, or half in front of the gun, the car still shows past them (Classic p. 25: any part of the target).
+  assert.match(await f.fire(),/→ Target/);f.weapon.system.lastFired="";f.p.system.lastFired="";saved.pending=[];
+  f.weapon.system.ammunition.value=20;foot.token.x=412.5;foot.token.y=1170;
   await assert.rejects(f.fire(),/Bystander blocks the firing line/);assert.equal(f.weapon.system.ammunition.value,20);assert.equal(saved.pending.length,0);
   foot.token.x+=100;assert.match(await f.fire(),/→ Target/);
 });
@@ -52,7 +55,7 @@ for(const [name,setup,fire] of [
   ["tripod weapon",async p=>{await command("setupTripod",p,{preset:"gun"});await command("changeTripod",p,{itemId:p.items.at(-1).id,mode:"laidDown"});},"fireTripod"]
 ])test(`a pedestrian also blocks a ${name}, and rain makes it harder`,async()=>{
   const p=driver("Walker"),q=driver("Target driver"),b=vehicle("Target",q);p.system.pedestrian={pace:"stationary"};game.actors.push(p,q,b);
-  token(p,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;const foot=walker("Bystander",0,200);
+  token(p,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;const foot=walker("Bystander",0,300);
   await setup(p);const weapon=p.items.at(-1);await command("setFiringWeather",null,{weather:"rain"});await command("start");
   const shoot=()=>command(fire,p,{itemId:weapon.id,targetUuid:target.uuid,modifier:0}),rounds=weapon.system.ammunition.value;
   await assert.rejects(shoot(),/Bystander blocks the firing line/);assert.equal(weapon.system.ammunition.value,rounds);

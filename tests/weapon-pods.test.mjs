@@ -300,7 +300,7 @@ async function duel(x,y,r) {
 const aim=(f,extra={})=>command("attack",f.a,{itemId:f.shot.id,targetUuid:f.token.uuid,person:f.q.id,modifier:0,targetType:"pod",...extra});
 
 test("in play a shot aimed at a pod is at -2 and, when it hits, strikes the pod with no die",async()=>{
-  const f=await duel(-400,0,90);twoDice(8,6);
+  const f=await duel(-450,0,90);twoDice(8,6);
   const report=String(await aim(f));
   assert.match(report,/2d6 8, total 7 vs 7: the pod is hit/);assert.match(report,/"location":-2/);
   const end=String(await command("next"));
@@ -311,19 +311,19 @@ test("in play a shot aimed at a pod is at -2 and, when it hits, strikes the pod 
 
 test("in play a shot aimed at a pod that misses by one or two strikes that side as an ordinary hit",async()=>{
   for(const two of [7,6]) {
-    resetGameplay();const f=await duel(-400,0,90);twoDice(two,6);
+    resetGameplay();const f=await duel(-450,0,90);twoDice(two,6);
     assert.match(String(await aim(f)),/the pod is missed and the side is struck/);
     // The side hit rolls for the pod like any other: a 6 misses a two-space pod.
     assert.match(String(await command("next")),/pod die 6: the pod is missed/);
     assert.deepEqual([f.left().system.guardArmor.value,f.b.system.armor.left.value],[3,14]);
   }
-  resetGameplay();const f=await duel(-400,0,90);twoDice(5,6);
+  resetGameplay();const f=await duel(-450,0,90);twoDice(5,6);
   assert.match(String(await aim(f)),/total 4 vs 7: miss/);
   assert.equal(saved.pending.length,0);
 });
 
 test("in play a pod is aimed at only from its own side, and only while it is on the vehicle",async()=>{
-  const f=await duel(-400,0,90);twoDice(12,6);
+  const f=await duel(-450,0,90);twoDice(12,6);
   f.left().system.durability.value=0;
   await assert.rejects(aim(f),/no weapon pod on its left side/);
   resetGameplay();const g=await duel(0,400,0);twoDice(12,6);
@@ -484,10 +484,10 @@ test("in play a pod that is off the vehicle takes no weapon, and refitting the p
 });
 
 test("in play a shot at a pod that strikes the side does not carry on as a miss",async()=>{
-  const f=await duel(-400,0,90);await command("setBuildingScenario",null,{enabled:true});twoDice(7,6);
+  const f=await duel(-450,0,90);await command("setBuildingScenario",null,{enabled:true});twoDice(7,6);
   const struck=String(await aim(f,{carryMiss:true}));
   assert.match(struck,/the pod is missed and the side is struck/);assert.doesNotMatch(struck,/The miss/);
-  resetGameplay();const g=await duel(-400,0,90);await command("setBuildingScenario",null,{enabled:true});twoDice(5,6);
+  resetGameplay();const g=await duel(-450,0,90);await command("setBuildingScenario",null,{enabled:true});twoDice(5,6);
   assert.match(String(await aim(g,{carryMiss:true})),/The miss goes no further/);
 });
 

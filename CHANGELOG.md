@@ -2,6 +2,12 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Lines of fire follow Classic p. 25, as Sacha ruled on 2026-12-25. A weapon
+  now fires from the middle of the side it is mounted on, and a turret from the
+  middle of the counter. A target can be fired on when any part of its counter
+  is in the arc and in view, where its middle had to be. Ranges for weapons not
+  in a turret are up to half an inch shorter on a car.
+
 - Three shooting rules from Classic pp. 27-28, as Sacha ruled on 2026-12-25. A
   hazard met in a phase (debris, a curb, a collision, a hard landing) now takes
   its difficulty off every shot fired from that vehicle in the same phase, as a
