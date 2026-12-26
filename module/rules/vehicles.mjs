@@ -6,7 +6,7 @@ import {sidecarArc} from "./cycles-trikes.mjs";
 import {BUS_LENGTHS,TRUCK_LENGTH,OVERSIZED_WHEELS,isTruckCab,isOversizedBody} from "./oversized.mjs";
 import {DRAG_BODY_SPECS,DRAG_BODY_NAMES,DRAGSTER_LENGTH,isDragster} from "./drag-racing.mjs";
 import {TRAILER_LENGTHS,isCarTrailer,trailerWheels} from "./car-trailers.mjs";
-import {TRACTOR_LENGTH,SEMI_TRAILER_LENGTH,isTractorBody,isSemiTrailer,semiTrailerWheels} from "./big-rigs.mjs";
+import {RIGS_OFFERED,TRACTOR_LENGTH,SEMI_TRAILER_LENGTH,isTractorBody,isSemiTrailer,semiTrailerWheels} from "./big-rigs.mjs";
 import {isBoatHull,isWatercraftFrame,isWaterBody,boatCounterSize} from "./boats.mjs";
 import {isHoverBody,isOversizedHover,hoverCounterSize} from "./hovercraft.mjs";
 import {isHelicopterBody,helicopterCounterSize} from "./helicopters.mjs";
@@ -29,7 +29,7 @@ export function counterSize(body,gridDistance=15) {
 }
 // The skill that drives a vehicle of this design.
 export function vehicleSkill(design) {
-  if(isOversizedBody(design?.body)&&!isSemiTrailer(design?.body))return "trucker";
+  if(isTractorBody(design?.body)||(RIGS_OFFERED&&isOversizedBody(design?.body)&&!isSemiTrailer(design?.body)))return "trucker";
   const family=vehicleFamily(design.body);
   if(family==="helicopter")return "helicopterPilot";
   if(family==="hovercraft")return "hoverPilot";
@@ -41,7 +41,8 @@ export function drivingAbility(design,person) {
   const key=vehicleSkill(design);
   const level=characterSkill(person,key);
   const injury=person.health.value===2?2:0;
-  // Compendium 1990 p. 42: a non-Trucker subtracts 2 from HC on oversized vehicles, or 4 without Driver either.
+  // Compendium 1990 p. 42: Trucker gives its bonus with no penalty; without Trucker, Driving avoids the extra -2 HC
+  // (-2 HC with Driver, -4 HC without either), while Trucker skill bonuses still require Trucker itself.
   if(key==="trucker") {
     const penalty=level>=0?0:characterSkill(person,"driving")>=0?2:4;
     return {key,skill:Math.max(0,level)-injury,penalty};
@@ -81,8 +82,7 @@ export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide
 }
 export function wheelPositions(design,wheels) {
   if(isSemiTrailer(design?.body)) {
-    const total=wheels??semiTrailerWheels(design.trailerFrontWheels??0);
-    const front=Math.max(0,total-8);
+    const front=design.trailerFrontWheels!==undefined?Number(design.trailerFrontWheels):Math.max(0,(wheels??8)-8);
     const frontCorners=front===4?["front-left","front-right","front-left","front-right"]:front===2?["front-left","front-right"]:[];
     return [...frontCorners,...Array.from({length:4},()=>["rear-left","rear-right"]).flat()];
   }

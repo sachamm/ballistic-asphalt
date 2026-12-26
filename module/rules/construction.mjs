@@ -214,8 +214,12 @@ export function originalConstruction(design,record={},legacy=false) {
       if(!record.truckRecorded)next={...next,truckRecorded:true,...now};
     }
     if(hasRigOptions(design)||record.rigRecorded) {
-      if(record.rigRecorded&&rigRecordChanged(design,record))throw new Error(RIG_LOCKED);
-      if(!record.rigRecorded)next={...next,rigRecorded:true,...builtRig(design)};
+      const changed=rigRecordChanged(design,record);
+      if(record.rigRecorded&&changed)throw new Error(RIG_LOCKED);
+      if(!record.rigRecorded) {
+        if(!isTractorBody(design.body)&&!isSemiTrailer(design.body)&&changed)throw new Error(RIG_LOCKED);
+        next={...next,rigRecorded:true,...builtRig(design)};
+      }
     }
     if(isWaterBody(design.body)||record.boatRecorded) {
       const now=builtBoat(design);
@@ -593,8 +597,8 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   }
   if(tractor&&!isTractorPlant(plant))errors.push(TRACTOR_NEEDS_BIG_PLANT);
   else if(oversized&&!truckPlant&&!truckEngine)errors.push(bus?BUS_NEEDS_TRUCK_PLANT:TRUCK_NEEDS_TRUCK_PLANT);
-  if(!oversized&&!carTrailer&&truckPlant)errors.push(TRUCK_PLANT_NEEDS_BUS);
-  if(!oversized&&!carTrailer&&truckEngine)errors.push(TRUCK_ENGINE_NEEDS_BUS);
+  if(!oversized&&!semiTrailer&&truckPlant)errors.push(TRUCK_PLANT_NEEDS_BUS);
+  if(!oversized&&!semiTrailer&&truckEngine)errors.push(TRUCK_ENGINE_NEEDS_BUS);
   if(bus) {
     // Dropped weapons stay off the front half of a bus (p. 64): on a long bus they go at the rear or on a back
     // half, and on a minibus anywhere but the front.

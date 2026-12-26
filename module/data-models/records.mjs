@@ -129,7 +129,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         hitchRelease: new StringField({initial: "", blank: true, choices: ["", "explosive", "quickRelease"]}),
         hitchArmor: count(),
         // Tractor and 40-foot trailer options (Compendium 1990 pp. 62-64); unused on other bodies.
-        trailerFrontWheels: number({integer: true, min: 0, max: 4, initial: 0}),
+        trailerFrontWheels: number({integer: true, min: 0, max: 4, initial: 0, choices: [0, 2, 4]}),
         kingpin: new StringField({initial: "standard", choices: ["standard", "explosive", "quickRelease"]}),
         fifthWheelGuard: count(),
         sleeperAreas: count(),

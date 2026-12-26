@@ -15736,3 +15736,7 @@ v14 checks pass.
 - *Trike cargo space overhead (p. 63):* Compendium p. 63 adds ten spaces for automobiles, four for motorcycles and two
   per sidecar when stowed inside a trailer; trikes add six spaces (matching a three-wheeled cycle-and-sidecar
   footprint).
+- *Trucker skill scope and fallback (p. 42):* tractors always require `trucker`; already-offered buses and ten-wheel
+  trucks remain on `driving` while `RIGS_OFFERED` is `false` so live worlds do not silently change before `#186`
+  verification. Without `trucker`, having `driving` reduces the untrained HC penalty from -4 to -2 without granting
+  car Driving skill bonuses to oversized recovery or crash rolls.

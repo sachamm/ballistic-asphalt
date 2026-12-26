@@ -139,9 +139,15 @@ test("Compendium p. 64 accessories, pp. 18-19/29/42 skills/moves/loose/steamroll
   assert.deepEqual([windjammerBlocksFrontTurret(raised),windjammerBlocksFrontTurret(lowered),turretBlockedEnd([tur("turret",4)],raised,"turret"),turretBlockedEnd([tur("turret",4)],lowered,"turret")],[true,false,"front",""]);
   assert.match(turretBlockedMessage(raised),/windjammer/);
 
-  // Trucker skill, 90° jackknife, 2.5 mph ultra-slow moves, loose trailers, steamrollering & target modifiers.
-  assert.deepEqual([OPTIONAL_SKILLS.trucker.source.page,VEHICLE_SKILLS.includes("trucker"),vehicleSkill({body:"tractorCabover"}),vehicleSkill({body:"bus40"})],[42,true,"trucker","trucker"]);
-  assert.deepEqual([drivingAbility({body:"tractorCabover"},{driving:0,health:{value:3},campaign:{skills:[{key:"trucker",level:2}]}}).penalty,drivingAbility({body:"tractorCabover"},{driving:1,health:{value:3},campaign:{skills:[]}}).penalty,drivingAbility({body:"tractorCabover"},{driving:-1,health:{value:3},campaign:{skills:[]}}).penalty],[0,2,4]);
+  // Trucker skill (tractors now; buses/ten-wheelers stay on Driving until RIGS_OFFERED flips), 90° jackknife, 2.5 mph ultra-slow moves, loose trailers, steamrollering & targeting.
+  assert.deepEqual([OPTIONAL_SKILLS.trucker.source.page,VEHICLE_SKILLS.includes("trucker"),vehicleSkill({body:"tractorCabover"}),vehicleSkill({body:"bus40"}),vehicleSkill({body:"cabOverEngine"})],[42,true,"trucker","driving","driving"]);
+  assert.deepEqual(drivingAbility({body:"tractorCabover"},{driving:0,health:{value:3},campaign:{skills:[{key:"trucker",level:2}]}}),{key:"trucker",skill:2,penalty:0});
+  assert.deepEqual(drivingAbility({body:"tractorCabover"},{driving:2,health:{value:3},campaign:{skills:[]}}),{key:"trucker",skill:0,penalty:2});
+  assert.deepEqual(drivingAbility({body:"tractorCabover"},{driving:-1,health:{value:3},campaign:{skills:[]}}),{key:"trucker",skill:0,penalty:4});
+  assert.deepEqual(drivingAbility({body:"bus40"},{driving:2,health:{value:3},campaign:{skills:[]}}),{key:"driving",skill:2,penalty:0});
+  // Front corners refused on semi-trailers; rear corners allowed.
+  assert.equal(construction(sd("semiVan",{items:[gun("frontLeft",1,{kind:"mine"})]})).valid,false);
+  assert.equal(construction(sd("semiVan",{items:[gun("rearLeft",1,{kind:"mine"})]})).valid,true);
   assert.deepEqual([SEMI_JACKKNIFE_ANGLE,isJackknifed(0,89,{semi:true}),isJackknifed(0,90,{semi:true}),jackknifeCheck({jackknifed:true,semi:true,roll:3}).breaks,jackknifeCheck({jackknifed:true,semi:true,roll:4}).breaks],[90,false,true,true,false]);
   const s0=coupledTrailerPose({x:0,y:0,rotation:0},1.5,40/15,RIG_TOW_GEOMETRY),s1=followTrailerPose({trailerPose:s0,towEndPose:{x:0,y:-1,rotation:0},towLength:1.5,trailerLength:40/15,distance:1,...RIG_TOW_GEOMETRY});
   assert.ok(s0.y>0&&s0.y<2&&Math.abs(s1.y-(s0.y-1))<1e-6);
@@ -155,15 +161,19 @@ test("Compendium p. 64 accessories, pp. 18-19/29/42 skills/moves/loose/steamroll
   assert.deepEqual([runOverChance({type:"t-bone",bodyA:"semiVan",bodyB:"compact"}),runOverChance({type:"sideswipe",bodyA:"tractorCabover",bodyB:"cycleLight"})],[{over:"B",hazard:3},null]);
   assert.deepEqual([attackModifiers({range:2,target:"fifthWheel"}).location,attackModifiers({range:2,target:"landingLegs"}).location,attackModifiers({range:2,target:"emergencyPlate"}).location],[-6,-5,-5]);
 
-  // Schema round-trip (12-wheel full trailer + tractor options) & post-build record locks.
-  const savedTr=await reopened("vehicle",{design:{body:"tractorSleeperLongnose",chassis:"heavy",suspension:"heavy",plant:"truckSuper",tire:"solid",wheels:10,fifthWheelGuard:15,sleeperAreas:1,windjammer:true,windjammerArmor:8,windjammerRetract:true,windjammerState:{lowered:false}}});
+  // Schema round-trip (12-wheel full trailer + tractor options + windjammerState + invalid front wheels) & post-build record locks.
+  const savedTr=await reopened("vehicle",{design:{body:"tractorSleeperLongnose",chassis:"heavy",suspension:"heavy",plant:"truckSuper",tire:"solid",wheels:10,fifthWheelGuard:15,sleeperAreas:1,windjammer:true,windjammerArmor:8,windjammerRetract:true,windjammerState:{lowered:true}}});
   const savedFull=await reopened("vehicle",{design:{body:"semiVan",chassis:"standard",suspension:"heavy",tire:"solid",wheels:12,trailerFrontWheels:4,kingpin:"quickRelease",wheelRamps:true,assaultRamp:true,emergencyPlate:false}});
-  assert.deepEqual([savedTr.design.fifthWheelGuard,savedTr.design.windjammerArmor,savedFull.design.wheels,savedFull.design.trailerFrontWheels,savedFull.design.kingpin],[15,8,12,4,"quickRelease"]);
+  assert.deepEqual([savedTr.design.fifthWheelGuard,savedTr.design.windjammerArmor,savedTr.design.windjammerState.lowered,savedFull.design.wheels,savedFull.design.trailerFrontWheels,savedFull.design.kingpin],[15,8,true,12,4,"quickRelease"]);
+  await assert.rejects(()=>reopened("vehicle",{design:{body:"semiVan",trailerFrontWheels:3}}),/choices/);
   const rec=originalConstruction(savedTr.design);
   assert.equal(rec.rigRecorded,true);
   assert.throws(()=>originalConstruction({...savedTr.design,windjammer:false},rec),new RegExp(RIG_LOCKED.slice(0,30)));
+  // Late assault-ramp refit on an already-built bus without rigRecorded is also rejected by originalConstruction.
+  const busRec=originalConstruction({body:"bus40",chassis:"standard",suspension:"heavy",wheels:10});
+  assert.throws(()=>originalConstruction({body:"bus40",chassis:"standard",suspension:"heavy",wheels:10,assaultRamp:true},busRec),new RegExp(RIG_LOCKED.slice(0,30)));
   const built={type:"vehicle",system:{initialized:true,design:savedTr.design,service:{}}};
-  for(const f of ["design.fifthWheelGuard","design.sleeperAreas","design.windjammer","design.windjammerArmor","design.windjammerRetract","design.kingpin","design.trailerFrontWheels","design.wheelRamps","design.assaultRamp","design.emergencyPlate"]) {
+  for(const f of ["design.fifthWheelGuard","design.sleeperAreas","design.windjammer","design.windjammerArmor","design.windjammerRetract","design.windjammerState","design.kingpin","design.trailerFrontWheels","design.wheelRamps","design.assaultRamp","design.emergencyPlate"]) {
     assert.ok(vehicleUpdateRefusal(built,{[`system.${f}`]:1},{isGM:false}),`${f} locked`);
   }
 });

@@ -16,7 +16,7 @@ export const PERSON_HEIGHT_FT=5;
 // The page's classes: cycles, trikes, subcompacts and compacts; mid-size cars, sedans, luxury cars and station
 // wagons; pickups, campers and vans; ten-wheelers. Sacha's ruling: the three racing bodies with the lowest class (a
 // sidecar is as tall as its cycle), the minibus with the vans, the 30 ft and 40 ft buses with the ten-wheelers.
-// The page's 15 ft for an 18-wheeler waits for that vehicle.
+// The page's 15 ft for an 18-wheeler applies to tractors and enclosed/tanker/dumper 40-foot trailers.
 const BODY_HEIGHTS=Object.freeze({
   subcompact:LOW_HEIGHT_FT,compact:LOW_HEIGHT_FT,formulaOne:LOW_HEIGHT_FT,canAm:LOW_HEIGHT_FT,sprint:LOW_HEIGHT_FT,funnyCar:LOW_HEIGHT_FT,dragster:LOW_HEIGHT_FT,
   trailerMini:LOW_HEIGHT_FT,trailer6Flatbed:LOW_HEIGHT_FT,trailer10Flatbed:LOW_HEIGHT_FT,trailer15Flatbed:LOW_HEIGHT_FT,trailer20Flatbed:LOW_HEIGHT_FT,trailer25Flatbed:LOW_HEIGHT_FT,trailer30Flatbed:LOW_HEIGHT_FT,semiFlatbed:LOW_HEIGHT_FT,
