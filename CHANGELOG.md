@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix the service record of a paid mixed load, which listed a load that had
+  worked as failed, with no weapon and no minutes. Loads already recorded that
+  way (magazines and grenade launchers) are now listed correctly too; saved
+  records are not changed.
 - A paid grenade load for a vehicle launcher is now listed in the service
   record with its weapon and as succeeded. It was shown as "failed", with no
   weapon name.

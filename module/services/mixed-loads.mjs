@@ -42,7 +42,7 @@ export async function loadRounds(actor,payload,state,user,{designFor,recalculate
   const insufficient=`Loading these rounds requires $${plan.addedCost} from the vehicle's service funds.`;
   // Pay and record before loading, so an interruption leaves a paid load to complete rather than free rounds.
   if(paid)await applyFundsTransaction(actor,{delta:-plan.addedCost,kind:"loadRounds",label:weapon.name,insufficient},{
-    "system.service.log":[...(actor.system.service?.log??[]),{operation:"loadRounds",item:weapon.name,magazineId:plan.feedId,rounds:plan.addedRounds,cost:plan.addedCost}]
+    "system.service.log":[...(actor.system.service?.log??[]),{operation:"loadRounds",target:weapon.name,item:weapon.name,magazineId:plan.feedId,rounds:plan.addedRounds,cost:plan.addedCost,minutes:0,success:true}]
   });
   // The load is one update of the vehicle (the weapon is its Item), read back (#35). The payment above is already saved.
   const unloaded=await tryPerson(actor,{items:[itemPatch(weapon,{"system.ammunition":plan.ammunition,"system.rounds":plan.rounds,"system.magazines":plan.magazines})]},()=>same(weapon.system.ammunition,plan.ammunition)&&same(weapon.system.rounds??[],plan.rounds)&&same(weapon.system.magazines??[],plan.magazines));
