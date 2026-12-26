@@ -112,6 +112,7 @@ export const VEHICLE_ENTRIES=[
     illuminationLauncher:[500,100,1,2,7,"0",5,50,5],
     mineThrower:[2250,275,3,3,5,"2d6",5,50,5],mineThrowerImproved:[2250,275,3,3,5,"2d6+3",5,100,10],
     paintGun:[1000,250,3,3,5,"0",10,25,5],
+    variablePod:[2000,200,3,5,9,"1d6",30,35,7.5],
     radarMissile:[3000,100,1,1,7,"3d6",1,0,0],
     plantShortRocket:[500,40,1,1,9,"1d6-1",1,0,0],
     wireMissile:[2000,100,1,2,6,"3d6",1,0,0]
