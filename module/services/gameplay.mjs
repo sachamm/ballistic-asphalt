@@ -23,7 +23,7 @@ import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetra
 import {RECORD_FACINGS,TRUCK_CAB_SHARE,counterLayout,contactPlace,isBedFacing,isEndFacing,isTruckBody,mountLayout,placeLabel,sectionOpposite,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
 import { construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION,weaponSpacesByFacing } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
-import {carriedTires,wheelSpecs,wheelSpec,allTires} from "../rules/tire-fit.mjs";
+import {carriedTires,wheelSpecs,wheelSpec,allTires,tireFact} from "../rules/tire-fit.mjs";
 import {builtTires} from "../rules/tire-change.mjs";
 import {builtArmor,installedArmorView} from "../rules/record-locks.mjs";
 import {projectTokenPosition} from "../rules/token-position.mjs";
@@ -248,7 +248,7 @@ function requireWeaponPower(actor,data) {
   const refusal=drawRefusal(actor.items.contents,actor.system,data);
   if(refusal)throw new Error(refusal[0]);
 }
-const tireOptions=actor=>({family:vehicleFamily(actor.system.design.body),activeSuspension:installedWorking(actor.items.contents,"activeSuspension"),plasticCore:wheelSpecs(actor.system.design).map(spec=>spec.tire===PLASTIC_CORE)});
+const tireOptions=actor=>({family:vehicleFamily(actor.system.design.body),activeSuspension:installedWorking(actor.items.contents,"activeSuspension"),plasticCore:tireFact(actor.system.design,spec=>spec.tire===PLASTIC_CORE)});
 const driverAbility=(actor,person)=>drivingAbility(actor.system.design,person.system);
 const wheelDisabled=actor=>tireCondition(actor.system.tires,tireOptions(actor)).immobilized;
 const escape = value => foundry.utils.escapeHTML(String(value));
@@ -1867,7 +1867,7 @@ const bedSpillFact=actor=>{
 // What a jump landing reads before its write (jumping.mjs), deep-copied.
 const landingRules=(state,heading)=>({
   roll,refresh:refreshHandlingEquipment,
-  facts:actor=>{const token=flightCounter(actor);return clone({...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),...iceFact(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),...shockFact(actor),...bedSpillFact(actor),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:actor.system.design?.tire??null,handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))});},
+  facts:actor=>{const token=flightCounter(actor);return clone({...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),...iceFact(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),...shockFact(actor),...bedSpillFact(actor),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:tireFact(actor.system.design,spec=>spec.tire??null),handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))});},
   // From the facts' tires.
   tireEvents:(actor,tires,facts)=>tireLossEvents(facts.tires,tires,tireOptions(actor)),
   control:(seen,difficulty,dice)=>controlOutcome(seen,difficulty,2,state,dice),

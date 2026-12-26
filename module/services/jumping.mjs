@@ -45,7 +45,10 @@ export function planJumpTakeoff(actor,payload,local,state,ramp=null) {
 
 // The tires as the landing checks them, from the facts it read.
 // A landing does not hurt solid tires, or plastic-core ones (Compendium 1990 p. 9).
-const tireEntries=facts=>facts.tires.map((tire,index)=>({id:index,corner:tire.corner??null,value:tire.value,solid:facts.tire==="solid"||facts.tire==="plasticCore",wheelLost:Boolean(tire.wheelLost),missing:Boolean(tire.missing)}));
+const tireEntries=facts=>facts.tires.map((tire,index)=>{
+  const type=Array.isArray(facts.tire)?facts.tire[index]:facts.tire;
+  return {id:index,corner:tire.corner??null,value:tire.value,solid:type==="solid"||type==="plasticCore",wheelLost:Boolean(tire.wheelLost),missing:Boolean(tire.missing)};
+});
 
 // With a recorded flight, the landing uses the saved takeoff angle and speed
 // and waits until the full jump distance has been moved. Without one, the

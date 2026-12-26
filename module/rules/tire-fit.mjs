@@ -15,6 +15,11 @@ export function wheelSpecs(design) {
     [2,3,4,6,10].includes(design.wheels)?design.wheels:4;
   return Array.from({length},(_,index)=>wheelSpec(design,index));
 }
+// Uniform sets retain the scalar facts recorded in older pending landings.
+export function tireFact(design,read) {
+  const values=wheelSpecs(design).map(read);
+  return values.every(value=>value===values[0])?values[0]:values;
+}
 export const allTires=(design,key)=>wheelSpecs(design).every(spec=>spec[key]);
 export const sameType=(a,b)=>a.tire===b.tire&&TIRE_FLAGS.every(key=>Boolean(a[key])===Boolean(b[key]));
 export const mismatchedAxle=specs=>[specs.slice(0,2),specs.slice(2)].some(group=>group.some(spec=>!sameType(spec,group[0])));

@@ -48,6 +48,27 @@ test("solid tires roll no landing dice",async()=>{
   assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[9,9,9,9]);
 });
 
+for(const [front,rear,expected] of [
+  ["standard","solid",[8,8,9,9]],
+  ["plasticCore","standard",[9,9,8,8]]
+])test("a landing checks only the eligible pair with "+front+" fronts and "+rear+" rears",async()=>{
+  const a=await car({speed:30,tire:front});
+  a.system.design.rearTires={tire:rear};
+  const dice=scriptDice([1,1]);
+  await command("jumpLanding",a,{angle:20,slope:"level"});
+  assert.equal(dice.remaining(),0);
+  assert.deepEqual(a.system.tires.map(tire=>tire.value),expected);
+});
+
+test("a single exempt replacement skips its own landing roll",async()=>{
+  const a=await car({speed:30});
+  a.system.design.wheelTires=[{index:1,tire:"solid"}];
+  const dice=scriptDice([1,1,1]);
+  await command("jumpLanding",a,{angle:20,slope:"level"});
+  assert.equal(dice.remaining(),0);
+  assert.deepEqual(a.system.tires.map(tire=>tire.value),[8,9,8,8]);
+});
+
 test("destroyed tires roll no landing dice",async()=>{
   const second=await car({speed:30,handling:3});
   second.system.tires[2]={...second.system.tires[2],value:0,missing:true};
