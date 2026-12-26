@@ -280,3 +280,17 @@ for(const mount of ["top","underbody"])test("a penetrating "+mount+" hit reaches
   await command("next");
   assert.equal(unit.system.durability.value,0);
 });
+
+test("a direct turret hit draws its component only from turret weapons, never a roof jet",async()=>{
+  const {a,unit}=await rig({mount:"top",start:false});
+  await command("preset",a,{preset:"turret1"});
+  await command("preset",a,{preset:"gun"});
+  const gun=a.items.at(-1);
+  gun.system.mount="turret";
+  await command("build",a);
+  await command("start");
+  const before=gun.system.durability.value;
+  await command("damage",a,{side:"top",turret:true,amount:a.system.armor.top.value+1});
+  assert.equal(gun.system.durability.value,before-1);
+  assert.equal(unit.system.durability.value,1);
+});

@@ -4,6 +4,32 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Ramming bombs
+
+Compendium, second edition (1990), pp. 89-90. Each space is an individual $100, 100 lb unit with two
+damage points. Fire several at once for one blast point per unit. A bumper trigger sets off its connected
+units on vehicle contact before collision damage. We use the middle of that contact facing as the origin.
+For a crew firing action after movement, the blast starts at the front. The book gives examples of switches
+without fixing the position of a charge inside the counter.
+
+Use the blast-point distance bands shared with plastic explosive on p. 47. Roll four dice per point once.
+Within a quarter inch take the whole roll. Each doubling of range halves the original dice count again,
+rounding up at the end. Stop at two inches per point. The one-point example confirms one die through
+two inches. The carrying vehicle takes the closest band against the blast facing. Measure to the nearest
+part of each other counter for range and trace cover to its center. Apply full damage to the facing toward
+the blast, exposed riders and pedestrians. The carrier shields targets on its far side just like other
+intervening vehicles. Its own exposed riders still take the closest band. Use the target body layout to
+distinguish the two halves of a long side. Include powered flight altitude in range to counters and
+wall sections, using the nearest height on the target. Cover still uses the map view.
+The reduction for plastic explosive on p. 47 belongs to that material. A spent unit stays spent through
+repairs and refitting. The book gives no workshop repair procedure for the unit.
+
+Test each remaining quarter-inch section of a building wall at its midpoint against the same roll, before
+opening any gaps. Measure from each original corner so earlier breaches do not shift the intervals. Use the
+existing building threshold, roof damage and debris rules for collapse. Only tagged building footprints
+have these wall sections. Vehicle-pair contact is the existing bumper trigger path. Radio activation is a
+separate control.
+
 ## Pickup, turret and vehicle gun fittings (#27)
 
 The 2035 Catalog (1985), printed p. 26, prices enclosing a pickup at $500 and
