@@ -128,6 +128,7 @@ import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mj
 import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,detectorFitted,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
 import {switchJammer,jammerOn} from "./radar-jammer.mjs";
 import {CHAFF_KIND,chaffModifier} from "../rules/chaff.mjs";
+import {idleTimer,programTimer,timerDue,timerText,timerExpenditure} from "../rules/weapon-timer.mjs";
 import {atadUnit,atadConnected,atadEntered,atadSeen,atadSees,iffFriend} from "../rules/automatic-targeting.mjs";
 import {connectAtad,setAtadRange,setIffCode,targetingObjects,hitTargetingObstacle} from "./automatic-targeting.mjs";
 import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
@@ -2868,6 +2869,12 @@ async function startEncounter(user) {
     await finishGuardOperations(actor,state,{reset:true});
     await finishTurretOperations(actor,state,{reset:true});
     await finishIgnition(actor,state,{reset:true});
+    // Timers use the encounter clock. Ordinary automatic settings persist across encounters.
+    for(const weapon of actor.items.filter(item=>item.type==="weapon"&&item.system.timer?.device)) {
+      stillStarting();
+      await weapon.update({"system.automatic":false,"system.timer":idleTimer()});
+      if(weapon.system.automatic||weapon.system.timer?.device)throw new Error(weapon.name+": its timer could not be cleared. Start the encounter again.");
+    }
     await refreshHandlingEquipment(actor);
     const driver=vehicleDriver(actor,state),awake=driver?.type==="driver"&&driver.system.health.value>=2;
     const ability=awake?driverAbility(actor,driver):{skill:0,penalty:0},handlingClass=actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
@@ -3858,17 +3865,28 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // Neither has an automatic shot: a shell has no line to fire along, and thrown mines need a chosen square (Compendium 1990, p. 77).
     if(areaLightShell(weapon.system)&&!weapon.system.automatic)throw new Error("An illumination launcher is fired by hand, not on automatic.");
     if(thrownMine(weapon.system)&&!weapon.system.automatic)throw new Error("A mine thrower is fired by hand at a chosen square, not on automatic.");
+    let timer=idleTimer();
+    if(payload.timer!==undefined) {
+      const data=weapon.system;
+      if(data.automatic)throw new Error("Stop automatic fire before setting a timer.");
+      if(data.personal||data.location==="cargo"||(data.quantity??1)!==1||data.durability.value<=0||!operationalItems(actor).includes(weapon))
+        throw new Error("Choose one working, installed vehicle weapon for the timer.");
+      if(data.kind==="grenadeLauncher"||guidedMissile(data))throw new Error("This launcher cannot use timed automatic fire.");
+      if(data.kind!=="laser"&&!ammunitionSupply(data).ammunition.value)throw new Error("Load the weapon before setting a timer.");
+      timer=programTimer(operationalItems(actor),state,payload.timer);
+    }
     const groundRange=weapon.system.kind==="projectedSpikes"&&!weapon.system.automatic?finite(payload.groundRange,"Automatic ground distance",{min:0.25,max:weapon.system.maxRange??1000}):undefined;
     const person=crewActor(actor,payload.person,"driver");if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already acted this turn.");
     // The weapon (an Item of the vehicle) and the crew member's action are two documents: each is read back, the weapon first, and it is
     // switched back if the action cannot be recorded (#35), as for a turret or wheelguard operation.
-    const before={automatic:weapon.system.automatic===true,sustained:weapon.system.sustained??0,lastTarget:weapon.system.lastTarget??"",range:weapon.system.automaticGroundRange},next=!before.automatic,key=turnKey(state);
+    const before={timer:clone(weapon.system.timer??idleTimer()),automatic:weapon.system.automatic===true,sustained:weapon.system.sustained??0,lastTarget:weapon.system.lastTarget??"",range:weapon.system.automaticGroundRange},next=!before.automatic,key=turnKey(state);
     await startCrewOperation({name:`${weapon.name} (automatic fire)`,
-      start:()=>weapon.update({"system.automatic":next,"system.sustained":0,"system.lastTarget":"",...(groundRange===undefined?{}:{"system.automaticGroundRange":groundRange})}),
-      started:()=>weapon.system.automatic===next&&(groundRange===undefined||weapon.system.automaticGroundRange===groundRange),
-      cancel:()=>weapon.update({"system.automatic":before.automatic,"system.sustained":before.sustained,"system.lastTarget":before.lastTarget,...(groundRange===undefined||before.range===undefined?{}:{"system.automaticGroundRange":before.range})}),
-      idle:()=>weapon.system.automatic===before.automatic,
+      start:()=>weapon.update({"system.timer":timer,"system.automatic":next,"system.sustained":0,"system.lastTarget":"",...(groundRange===undefined?{}:{"system.automaticGroundRange":groundRange})}),
+      started:()=>weapon.system.automatic===next&&sameValue(weapon.system.timer,timer)&&(groundRange===undefined||weapon.system.automaticGroundRange===groundRange),
+      cancel:()=>weapon.update({"system.timer":before.timer,"system.automatic":before.automatic,"system.sustained":before.sustained,"system.lastTarget":before.lastTarget,...(groundRange===undefined||before.range===undefined?{}:{"system.automaticGroundRange":before.range})}),
+      idle:()=>weapon.system.automatic===before.automatic&&sameValue(weapon.system.timer,before.timer),
       spend:()=>person.update({"system.lastFired":key}),spent:()=>person.system.lastFired===key});
+    if(timer.device)return `${weapon.name}: automatic fire programmed. ${timerText(timer)}.`;
     return `${weapon.name}: automatic fire ${next?"enabled":"disabled"}.`;
   }
   if(action==="skipMovement") {requireGM(user);await actor.update({"system.turnState":replace({...local,...waiveMovement(local,state,movementSchedule(actor.system.speed)[state.phase-1])})});return `${actor.name}: remaining movement waived by GM.`;}
@@ -5408,10 +5426,15 @@ async function detonateMines(actor,payload,state,user) {
 }
 
 // One vehicle update (Foundry v14: one database write, all or none); damage and fields follow it.
-async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
+async function commitShots(actor,entries,state,{deployment=null,note="",scheduledAuto=false}={}) {
   const results=entries.map(({shot,rolled})=>resolveShot(actor,shot,rolled,state)),items=new Map();
   const merge=(id,patch)=>{const item=items.get(id)??{_id:id};for(const [path,value] of Object.entries(patch))setPatch(item,path,value);items.set(id,item);};
-  for(const result of results)merge(result.weapon.id,result.patch);
+  for(const result of results) {
+    const data=result.weapon.system;
+    if(data.automatic&&data.timer?.device&&(result.cost||result.patch["system.ammunition"]))
+      Object.assign(result.patch,timerExpenditure(data,actor.system,scheduledAuto));
+    merge(result.weapon.id,result.patch);
+  }
   for(const {_id,...patch} of deployment?.updates??[])merge(_id,Object.fromEntries(Object.entries(patch).map(([path,value])=>[path,new foundry.data.operators.ForcedReplacement(value)])));
   const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...powerDrainUpdate(actor.system,cost),items:[...items.values()]};
   // A weapon fired once its expenditure landed: only then is its damage or field given to the GM.
@@ -5625,14 +5648,14 @@ async function computerGunnerFire(actor,payload,state,user) {
   return `${gunner.name} fires${software?` (software ${software>0?"+":""}${software})`:""}. ${reports.join(" ")}`;
 }
 // After its dice a scheduled shot is planned again, with no await before its commit; a refused shot spends nothing.
-async function fireScheduled(actor,weapon,first,plan,state) {
+async function fireScheduled(actor,weapon,first,plan,state,{scheduledAuto=false}={}) {
   const fail=error=>error instanceof Error?error:new Error(rejectionText(error));let shot,again;try{shot=supportedTarget(await first());}catch(error){again=fail(error);}
   const rolled=again?null:await rollShot(shot,state);
   // Losing the encounter stops the whole phase's automatic fire.
   if(!again&&!encounterHolds(state))throw new Error(`${actor.name}, ${weapon.name}: automatic fire stopped; the encounter moved on; nothing was spent`);
   if(!again)try{assertSupportedRecord(actor);again=supportedTarget(plan());}catch(error){again=fail(error);}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
-  return commitShots(actor,[{shot,rolled}],state);
+  return commitShots(actor,[{shot,rolled}],state,{scheduledAuto});
 }
 // The end of a phase for automatic targeting (Compendium 1990 p. 87). Each connected weapon's sensor looks at the
 // counters inside its critical range and arc. One that was not there when it last looked has come in, and the weapon
@@ -5775,7 +5798,11 @@ async function automaticFire(state) {
     const token=encounterCounters(actor,state)[0];if(!token)continue;
     const dropDue=()=>movementSchedule(actor.system.speed)[state.phase-1]||(actor.system.speed===0&&state.phase===5);
     // Scheduling eligibility, also read again in each shot's commit check.
-    const eligible=weapon=>!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&!isTurretMount(weapon.system.mount)&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
+    const timerAllows=weapon=>!weapon.system.timer?.device||(
+      weapon.system.location!=="cargo"&&(weapon.system.quantity??1)===1&&!weapon.system.personal&&
+      !cloudStreamer(weapon.system)&&!areaLightShell(weapon.system)&&!thrownMine(weapon.system)&&!guidedMissile(weapon.system)&&
+      timerDue(weapon.system.timer,operationalItems(actor),state));
+    const eligible=weapon=>timerAllows(weapon)&&!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&!isTurretMount(weapon.system.mount)&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
     // Its ammunition, power or rockets, read again at the commit as well.
     const ready=weapon=>weapon.system.kind==="laser"?beamPowerWorking(actor.items.contents)&&actor.system.power.value>=shotPower(weapon.system):ammunitionSupply(weapon.system).ammunition.value>0&&!drawRefusal(actor.items.contents,actor.system,weapon.system)&&(!weapon.system.rocketPod||rocketPodSize(weapon.system.durability.value,weapon.system.rockets)>0);
     const dropped=weapon=>DROPPED_KINDS.includes(weapon.system.kind);
@@ -5785,14 +5812,14 @@ async function automaticFire(state) {
       if(!eligible(weapon))continue;
       if(dropped(weapon)) {
         if(!dropDue())continue;
-        if(ready(weapon)&&weapon.system.lastFired!==phaseKey(state)){const plan=()=>{if(!dropDue())throw new Error("the vehicle's speed no longer drops this phase");return aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:current(weapon)});};reports.push(...await fireScheduled(actor,weapon,plan,plan,state));}
+        if(ready(weapon)&&weapon.system.lastFired!==phaseKey(state)){const plan=()=>{if(!dropDue())throw new Error("the vehicle's speed no longer drops this phase");return aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:current(weapon)});};reports.push(...await fireScheduled(actor,weapon,plan,plan,state,{scheduledAuto:true}));}
         continue;
       }
       if(state.phase!==5||weapon.system.lastFired===turnKey(state))continue;
       if(weapon.system.kind==="projectedSpikes"&&(!Number.isFinite(weapon.system.automaticGroundRange)||weapon.system.automaticGroundRange<0.25||weapon.system.automaticGroundRange>(weapon.system.maxRange??1000))){reports.push(`${actor.name}, ${weapon.name}: automatic fire skipped; configure its fixed ground distance by disabling and enabling automatic mode`);continue;}
       if(weapon.system.burst&&!burstSpecification(weapon.system).radius&&exposedPedestrians(token.parent,state).length){reports.push(`${actor.name}, ${weapon.name}: automatic fire skipped; configure a verified burst radius`);continue;}
       if(!ready(weapon))continue;
-      reports.push(...await fireScheduled(actor,weapon,()=>prepareAutomaticShot(actor,weapon,state,game.user,token.uuid),()=>planAutomaticShot(actor,weapon,state,game.user,current(weapon)),state));
+      reports.push(...await fireScheduled(actor,weapon,()=>prepareAutomaticShot(actor,weapon,state,game.user,token.uuid),()=>planAutomaticShot(actor,weapon,state,game.user,current(weapon)),state,{scheduledAuto:true}));
     }
   }
   if(state.phase===5)for(const uuid of state.participants){const actor=await fromUuid(uuid);if(!encounterHolds(state))throw new Error("Automatic fire: the encounter moved on; the remaining movement traces were left as they are.");

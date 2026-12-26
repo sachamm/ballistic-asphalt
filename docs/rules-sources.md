@@ -25,6 +25,27 @@ The system does not hide tokens or change Foundry vision or audio.
 
 See `tests/stealth.test.mjs` for installation, driver control, boosts, braking and maneuver reports.
 
+## Timed firing switch
+
+Compendium, second edition (1990), p. 92, weapon timer. The switch costs $350 with zero weight and
+space. Setting it uses the chosen crew member's firing action. As with other small devices without
+a printed damage rating, the system uses one point to track whether the switch works.
+
+The sheet uses encounter time. Pick a turn and phase (including the current phase), or a delay
+in phases from now. Five phases give one full turn. A switch controls one weapon at a time. Setting
+it puts the weapon on automatic immediately, reserving it against hand fire and manual feed changes.
+Stop auto cancels the program using the normal firing action. A fresh encounter clears old programs.
+
+The time is the first eligible phase end. Direct fire still runs in phase 5. A dropper fires on
+movement phases or in phase 5 at rest. No extra shot occurs at activation. Separate targeting sensors
+and computer gunner orders keep their own triggers and share the weapon's firing limit. Only shots
+from the timed schedule count toward its program. A spent shot counts even on a miss or an empty
+line. A skipped phase or a shot refused on recheck costs nothing. A disabled switch suspends the
+schedule. A counted run ends on the specified shot or when empty, whichever happens first. An
+open-ended run uses all programmed feeds. Another trigger spending the last round also frees the
+switch. A disposable rocket pod empties in one shot. For a laser, the last shot is the one leaving too little
+power for another. See `tests/weapon-timer.test.mjs`.
+
 ## Fake weapon
 
 Compendium, second edition (1990), p. 86. The $100, 20 lb fitting takes no space. It has the installed/disabled
