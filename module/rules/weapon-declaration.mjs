@@ -110,6 +110,15 @@ export function declaredWeaponPorts(items) {
   });
 }
 
+// Weapons everyone knows exactly: those fired in this encounter (Classic p. 55), for the rest of it (Sacha,
+// 2026-12-25). Read from the encounter id that every shot stamps on its weapon, so nothing more is saved and a new
+// encounter forgets it. A weapon in a turret lowered since stays known. `items` need `name`, `type` and `system`.
+export function knownWeapons(items,state) {
+  if(!state?.active||!state.id||!Array.isArray(items))return [];
+  return items.filter(item=>record(item)&&item.type==="weapon"&&record(item.system)&&item.system.personal!==true&&item.system.location!=="cargo"&&String(item.system.lastFired??"").startsWith(`${state.id}:`))
+    .map(item=>({name:item.name??"",text:`${item.name??""}, ${portLocation(declaredLocation(item.system))}`}));
+}
+
 // Lists the public declaration of a vehicle's installed weapons, counting
 // weapons of one class at one location together.
 export function weaponDeclaration(items) {

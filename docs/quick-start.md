@@ -115,7 +115,8 @@ Install an aiming processor or neural interface, then use **Assign aiming aid**
 on its equipment row between encounters. Choose the crew member and, for a
 type-limited processor or neural interface, the weapon. Station processors follow
 that crew position; type-limited aids also require the chosen person, weapon type
-and mount. Neural interfaces aid the particular selected weapon. Bonuses do not
+and mount. Neural interfaces aid the particular selected weapon. Other weapons
+fired with it through a link do not get that bonus. Bonuses do not
 stack and automatic fire receives none. Plant loss destroys dependent processors
 and suppressants; repairing the plant does not replace them.
 
@@ -201,8 +202,10 @@ the plan is refused, the panel closes or the sheet closes.
 Region tagged `fixedObstacle` (see Terrain Regions). Position the counter
 touching the Region and choose the obstacle, then **Head-on** or **Sideswipe**:
 - A head-on uses the leading face by default (the rear for a reversing vehicle).
-  It needs the obstacle's DM, which the rules leave to the GM and which only
-  matters if the obstacle breaks.
+  It uses the obstacle's own DM, which is 1 unless you set another on the
+  Region's terrain form, and which only matters if the obstacle breaks.
+  A working front ramplate in a front head-on doubles the damage to the
+  obstacle and halves the vehicle's.
 - A sideswipe needs the side that scrapes.
 
 The vehicle rolls ram damage at its speed (a quarter of it for a sideswipe),
@@ -291,7 +294,7 @@ time, check the Region before trying again: the save may still apply.
 
 Kinds and their extra values: `debris`, `obstacle` (optional `immovable`),
 `rubble`, `water` (`depthFeet`), `ditch` (`widthFeet`, optional `hasRamp`) and
-`fixedObstacle` (`dp`), plus `ramp` (`angle`, 0–90 degrees; see jumps below). Pass `null` instead of the data to remove the tag.
+`fixedObstacle` (`dp`, and an optional `dm`: a printed damage modifier, 1 when left out), plus `ramp` (`angle`, 0–90 degrees; see jumps below). Pass `null` instead of the data to remove the tag.
 Mark a pothole or anything else that can't be lifted with `immovable: true`.
 
 A pedestrian standing in or beside an `obstacle` Region can pick it up from the

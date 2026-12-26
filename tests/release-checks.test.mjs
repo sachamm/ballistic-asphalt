@@ -7,7 +7,7 @@ import {contentProblems,runtimeProblems,manifestLinkProblems} from "../scripts/r
 import {evidenceTemplate,evidenceProblems,skippedChecks} from "../scripts/release-evidence.mjs";
 import {releaseNotesTemplate,releaseNoteProblems,noteSections} from "../scripts/release-notes.mjs";
 import {releaseLinks} from "../scripts/release-plan.mjs";
-import {compareVersions,channelTarget,checkPublicArchive} from "../scripts/promote-channel.mjs";
+import {compareVersions,foundryOffersUpdate,channelTarget,checkPublicArchive} from "../scripts/promote-channel.mjs";
 
 const text=value=>Buffer.from(value);
 const manifestFor=(version,channel,stage)=>{const plan=releaseLinks({repository:"example/project",version,channel,stage});return {id:"ballistic-asphalt",version,url:plan.url,manifest:plan.manifest,download:plan.download};};
@@ -86,6 +86,19 @@ test("a channel only moves forward to its own version",()=>{
   assert.equal(channelTarget(next,"alpha",{version:"0.2.0-alpha.1"}).path,"channels/testing/system.json");
   for(const version of ["0.2.0-alpha.2","0.2.0"])assert.throws(()=>channelTarget(next,"alpha",{version}),/already offers/);
   assert.throws(()=>channelTarget({...next,manifest:next.manifest.replace("testing","stable")},"alpha"),/policy/);
+});
+
+test("a channel refuses a version that Foundry would not offer as an update",()=>{
+  // Results observed from Foundry 14.371's own version comparison.
+  for(const [next,current,offered]of [
+    ["0.2.0-alpha.2","0.2.0-alpha.1",true],["0.2.0-alpha.10","0.2.0-alpha.9",true],["0.2.0-beta.1","0.2.0-alpha.3",true],["0.2.1","0.2.0-alpha.1",true],["0.3.0-alpha.1","0.2.0",true],
+    ["0.2.0","0.2.0-alpha.1",false],["1.0.0","1.0.0-rc.1",false],["0.2.10-alpha.1","0.2.9-alpha.1",false],["0.2.0","0.2.0",false]
+  ])assert.equal(foundryOffersUpdate(next,current),offered,`${next} after ${current}`);
+  const target=(version,current)=>channelTarget(manifestFor(version,"testing","beta"),"beta",{version:current}).path;
+  for(const [next,current]of [["0.2.0","0.2.0-alpha.1"],["0.2.10-alpha.1","0.2.9-alpha.1"]])assert.throws(()=>target(next,current),/Foundry would not offer/);
+  assert.equal(target("0.2.1","0.2.0-alpha.1"),"channels/testing/system.json");
+  // Foundry alone would accept this step back from a finished version.
+  assert(foundryOffersUpdate("0.2.0-alpha.1","0.2.0"));assert.throws(()=>target("0.2.0-alpha.1","0.2.0"),/already offers/);
 });
 
 test("a channel offers a version only when the public archive is the tested one",async()=>{

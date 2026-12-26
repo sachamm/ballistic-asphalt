@@ -1279,8 +1279,9 @@ Sourced outcomes:
 
 Interpretations for confirmation:
 - **Obstacle DM.** The TST is cross-indexed with the opposing vehicle's or
-  obstacle's DM, but p. 22 gives no DM for fixed objects. The GM enters a printed DM for
-  every Head-On, before any dice; it is used only if the obstacle is destroyed.
+  obstacle's DM, but p. 22 gives no DM for fixed objects. Settled by Sacha's
+  ruling of December 25, 2026, below: DM 1 unless the GM sets another on the
+  Region. (Before the ruling the GM entered a DM for every Head-On.)
 - **Collision speed.** A Head-On uses the vehicle's own speed, which matches the
   p. 22 examples. A Sideswipe uses a net speed equal to the vehicle's speed
   (the object is stationary), divided by 4 and rounded up to 5 mph.
@@ -1291,10 +1292,72 @@ Interpretations for confirmation:
   when reversing) unless the GM names front or rear. A Sideswipe needs the GM
   to name left or right.
 - **Not automated.** A stationary vehicle is refused, since there is no
-  collision speed. A front ramplate impact is refused, because p. 57 defines
-  ramplate damage only against another vehicle. Building and wall double breaches
+  collision speed. (A front ramplate impact was refused until the ruling of
+  December 25, 2026, below.) Building and wall double breaches
   (p. 22 note, p. 36) and the fishtail direction
   stay with the GM, as they do for vehicle collisions.
+
+### Object DM and ramplates: Sacha's ruling, December 25, 2026 (Issue #22)
+
+Classic pp. 22, 57. Sacha's ruling of December 25, 2026 (question 71):
+- A fixed object has damage modifier 1 by default. The GM can set a different
+  one for each object.
+- Ramplates work on objects: the object takes double damage and the car takes
+  half.
+
+The coordinator's readings (not Sacha's words):
+- The DM is saved on the obstacle's Region, and a crash uses it without
+  asking.
+- As on p. 57, normal damage is worked out first. The object then takes twice
+  the ram damage, up to its remaining DP. The car takes half of what it would
+  normally have taken, rounded as in vehicle collisions.
+- This also applies to arena walls, where the 80-point breach check uses the
+  doubled damage, and to crash barriers, where the car's damage is halved
+  again.
+- Only a working front ramplate in a front Head-On counts. A fake one does
+  nothing.
+
+Implementation choices:
+- The Region's terrain tag takes an optional `dm`, a printed TST value (1/3,
+  2/3 or 1 to 20), chosen on the Region's terrain form. DM 1 is saved as no
+  value, so a Region tagged before the ruling reads as DM 1 and is not
+  changed. A surviving obstacle keeps its DM when a crash lowers its DP.
+- The collision command and the record sheet no longer take a DM, and the
+  refusal for a missing one is gone. A command that still sends a DM
+  different from the Region's is refused with the reason; sending the same
+  one is accepted.
+- "What it would normally have taken" is the smaller of the normal ram damage
+  and the object's remaining DP, since an object gives back only what it
+  takes. That figure is halved and rounded down: a car giving 9 to a 6 DP
+  object destroys it and takes 3.
+- The doubling is applied before the one rounding down, as `collisionResult`
+  does for vehicles: the object is given the roll times the vehicle's DM times
+  2, rounded down. For a vehicle with DM 1/3 or 2/3 that can be one more than
+  twice the rounded normal damage (a roll of 10 at DM 2/3 gives 6 normally
+  and 13 with a ramplate). The report shows both figures.
+- The doubled damage decides whether the object is destroyed, and so whether
+  the car stops or continues at its Temporary Speed. Damage equal to the
+  remaining DP destroys it, as without a ramplate.
+- A bumper-spike die, where a vehicle has one at the contact face, joins the
+  roll before the doubling, as in `collisionResult`. (A vehicle cannot be
+  built with both spikes and a ramplate.)
+- For an arena wall, a break-through (twice its DP in one crash) is also read
+  from the doubled damage, like the breach. The car's normal share stops at
+  the wall's DP before it is halved.
+- For a crash barrier, the car takes a quarter of its crash damage, rounded
+  down once. The barrier takes none, so the doubling changes nothing.
+- "Working" and "front" are what vehicle collisions use (`ramplateAtContact`):
+  an installed, undestroyed ramplate at the front, with a contact face of
+  front. A reversing or rear Head-On and every Sideswipe have no ramplate
+  effect.
+- Not covered by the ruling, so still refused and left to the GM: a ramplate
+  impact with a ditch's far wall or with rubble.
+
+Code: `fixedObstacleCollision`, `crashBarrierCollision` and
+`selectFixedObstacleCollision` in `module/rules/fixed-obstacle-collision.mjs`;
+`terrainRegionData` in `module/rules/terrain-scene.mjs`; the
+`obstacleCollision` command. Tests: `tests/fixed-obstacle-collision.test.mjs`,
+`tests/obstacle-preview.test.mjs`.
 
 ### Ditch falls, December 21, 2026 (Issue #13, slice b)
 
@@ -2836,9 +2899,10 @@ use the largest value and do not stack. Automatic fire gets no aiming-aid bonus.
 Plant-dependent aiming hardware and suppressants are destroyed with their plant;
 repairing/replacing the plant does not restore that equipment. The utility
 processor's p. 58 comparison to an ordinary targeting computer is interpreted to
-include the same plant dependency. Neural-interface plant destruction is not
-invented. Ram faces are destroyed when front armor is depleted (p. 58). Cargo
-spares neither operate nor follow installed-equipment destruction. Aiming-aid
+include the same plant dependency. The neural interface survives the plant's
+destruction, because the page does not say otherwise. Sacha confirmed both
+readings on 2026-12-25 (#11). Ram faces are destroyed when front armor is
+depleted (p. 58). Cargo spares neither operate nor follow installed-equipment destruction. Aiming-aid
 durability is an installed/disabled status marker, not a fabricated independent
 damage-point specification. Their sheets omit a numeric durability control.
 Saved manual crew aiming modifiers remain available only on vehicles with no
@@ -2864,9 +2928,11 @@ shared power rejects the whole declaration. Each valid shot still rolls/spends
 separately with one crew action. Per p. 33's shared modifier instruction, the best
 applicable aiming-aid bonus among the aimed members applies to that aimed volley
 without stacking; the configured weapon must be part of it. A computer assigned
-only to a dropped effect cannot transfer a nonexistent hit bonus. This includes
-the neural interface when its particular weapon is in the linked volley; firing
-another member alone still receives no bonus from that interface.
+only to a dropped effect cannot transfer a nonexistent hit bonus. The neural
+interface is the exception: its +3 applies only to the weapon it is assigned to
+(p. 58), and the other linked weapons use the best targeting computer among them
+or nothing. Sacha ruled this on 2026-12-25 (#11). Before that, the whole volley
+shared the +3.
 
 Immediate unaimed shots use p. 31–32's fixed firing line and the movement traces
 already accumulated before the trigger is pressed; future movement is not used.
@@ -3031,9 +3097,9 @@ records one assigned occupant and whether its harness is engaged. The protected
 occupant's own collision/roll share is halved before health/body-armor loss and
 overflow; absorbed damage does not pass to another component. Other occupants
 take their full shares. Ordinary weapon damage receives no reduction. Odd shares
-round upward as an explicit interpretation because the page supplies an even
-example without an odd-damage rule. Roll-frame and seat reductions apply in
-sequence to their respective internal and individual shares. Seat durability is
+round upward because the page supplies an even example without an odd-damage
+rule; Sacha confirmed this reading on 2026-12-25 (#11). Roll-frame and seat
+reductions apply in sequence to their respective internal and individual shares. Seat durability is
 an installed/disabled marker. Timed boarding/exit (five/three turns harnessed,
 one turn without a harness) remains part of the pedestrian workflow; the current
 assignment control sets crew already seated before encounter start.
@@ -3416,6 +3482,15 @@ updates that end's aid using the damage reaching it. Cargo aids do not operate
 or follow these installed dependencies. Armor repair does not restore lost aids.
 Classic p. 54 permits only a rear spoiler on an ordinary trike; its front aid
 is rejected. Reversed trikes may use either end or both.
+
+Sacha ruled on 2026-12-25 (#11):
+- **Cycles.** A cycle cannot use either aid. The equipment list, the first build,
+  campaign purchases and installation from parts inventory all refuse them. A
+  cycle that was already built with one keeps it, with its effects, and needs no
+  migration. Once it is taken off, it cannot be refitted to a cycle. An item the
+  GM adds directly to a built cycle through Foundry counts as already fitted.
+- **Both ends.** A vehicle with both aids gets both benefits: the HC point above
+  60 mph and the easier maneuvers at 60 mph or more.
 
 Fixed wheel armor shrouds implement wheelguards on rendered Classic pp. 53–54
 and 59. Car-style guards cost $10 and weigh 4 lb per plastic point, capped at
@@ -3842,8 +3917,10 @@ Implementation readings, not yet confirmed by Sacha:
   since construction allows it only with an attached sidecar. A saved
   installation of one also blocks the removal.
 - **Links.** A link that stays on the cycle drops the sidecar's weapons, and
-  stops aiming at one of them. A link mounted on the sidecar is stored empty. The GM sets links up again after a
-  refit, because the parts' ids change.
+  stops aiming at one of them. Sacha confirmed on 2026-12-25 (#11) that removing
+  the sidecar in the workshop keeps the link, while a jettison breaks it (p. 53).
+  A link mounted on the sidecar is stored empty. The GM sets links up again
+  after a refit, because the parts' ids change.
 - **List price.** The entry is listed at the frame's price with its suspension
   and wheel, as the frame purchase prices it.
 - **Sale.** An empty stored frame sells as a bought one does.
@@ -4074,10 +4151,20 @@ and the GM see every weapon as before. This is presentation only: Foundry still
 sends the full Item data to any client that may view the Actor, so it doesn't
 hide weapons from someone reading document data directly. Chat reports of
 attacks, construction totals and validation messages in the vehicle designer
-aren't changed. Not implemented: revealing a weapon once it has fired. Page 55
-says the exact weapon stays unknown until it fires, but not how long it stays
-known after that, for example whether to the end of the encounter or for good,
-so no reveal is recorded.
+aren't changed.
+
+A weapon that has fired is known. Page 55 says the exact weapon stays unknown
+until it fires, but not how long it stays known after that. Sacha ruled on
+December 25, 2026 (#9, question 2, "all recommended"): for the rest of the
+encounter. The vehicle sheet lists those weapons by name and location, for every
+viewer, under "Weapons seen firing" (`knownWeapons` in
+`module/rules/weapon-declaration.mjs`). It reads the encounter id each shot already
+stamps on its weapon, so nothing more is saved, and the list empties when the
+encounter ends. A weapon in a turret lowered since stays listed. Only the name is
+given: its record and its equipment row, with its damage points and ammunition, stay
+closed to other players. A radar-guided missile that a jammer keeps on its launcher
+is listed as well, since the attempt used the weapon's shot for the turn and the chat
+report names it. Tests: `tests/known-weapons.test.mjs`.
 
 ## Bootlegger reversals and T-stops
 
@@ -5055,9 +5142,8 @@ tests. Twenty-five base rows, sixteen printed loaded/magazine pairs and four IR
 variants now pass the [bounded comparisons](vehicle-weapon-values-verification.md)
 and installed component replay; no numeric correction was found.
 
-Independent source review also confirms that flamethrower smoke emission/alignment
-is absent from current firing code, while its origin/current-shot timing remain
-contract questions. Nonweapon links, mixed launcher ammunition, portable-shop
+That review found flamethrower smoke missing from the firing code; it was added on
+December 25, 2026 (see Flamethrower smoke, below). Nonweapon links, mixed launcher ammunition, portable-shop
 cases, searchlights and universal-turret elevation retain separate implementation
 obligations. These numeric checks certify none of those workflows or a complete
 catalogue/profile. Source inventory status and denominator remain unchanged.
@@ -10821,3 +10907,27 @@ same write.
 
 Saved worlds are unchanged: `plantShort` is a new field, empty on every existing item. Tests:
 `tests/plant-shorting-rocket.test.mjs`.
+
+## Flamethrower smoke (Classic 2014 pp. 32 and 56; issue #9)
+
+Page 56: any flamethrower that is fired makes a standard 1 by 1/2 inch smoke cloud, aligned along the line of
+fire. Page 32 repeats the alignment. Neither page says where on the line it lies.
+
+**Sacha's ruling, December 25, 2026** (#9, question 1, "all recommended"): the cloud starts at the firing car's
+edge and runs 1 inch toward the target.
+
+- `flameSmoke` in `module/rules/flame-smoke.mjs` places it, using the smoke rocket's edge rule: it touches the
+  firing counter and never overlaps it.
+- Hit or miss, a shot that is spent leaves its cloud. A refused shot leaves none.
+- The cloud is an ordinary smoke field: one minute, on the firer's level, and it counts for fire as any smoke does.
+  It is laid once the shot is resolved, so it does not hamper that shot, or others fired in the same volley.
+- An automatic flamethrower with nothing on its fixed line still fires, so it smokes along that line.
+- It covers every weapon of the `flame` kind, the Compendium's heavy and light flamethrowers included. A flame
+  cloud streamer is not one.
+
+**Readings, for Sacha to confirm.**
+- A flamethrower fired from a tripod smokes from the edge of the counter that fires it: the person's on foot, or the
+  vehicle's when fired from inside one.
+- An area sweep is one shot, so it leaves one cloud, toward the middle of the group it sweeps.
+
+Tests: `tests/flame-smoke.test.mjs`.

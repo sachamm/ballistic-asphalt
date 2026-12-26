@@ -1090,10 +1090,11 @@ test("a planned collision is drawn on the canvas while the GM panel is open and 
 });
 
 test("the fixed-obstacle control maps its inputs and explains an unavailable obstacle with the command's refusal",async()=>{
-  const {NO_FIXED_OBSTACLE,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE}=await import("../module/rules/fixed-obstacle-collision.mjs");
+  const {NO_FIXED_OBSTACLE,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE}=await import("../module/rules/fixed-obstacle-collision.mjs");
   for(const [values,expected]of [
-    [{obstacleRegion:"r1",obstacleType:"head-on",obstacleSide:"auto",obstacleDm:"2/3"},{regionId:"r1",type:"head-on",side:"auto",obstacleDm:"2/3"}],
-    [{obstacleRegion:"r1",obstacleType:"sideswipe",obstacleSide:"left",obstacleDm:""},{regionId:"r1",type:"sideswipe",side:"left",obstacleDm:undefined}]
+    // The obstacle's DM is on its Region; the sheet sends none.
+    [{obstacleRegion:"r1",obstacleType:"head-on",obstacleSide:"auto"},{regionId:"r1",type:"head-on",side:"auto"}],
+    [{obstacleRegion:"r1",obstacleType:"sideswipe",obstacleSide:"left"},{regionId:"r1",type:"sideswipe",side:"left"}]
   ]) {
     const sheet=new BallisticActorSheet(),calls=[];
     sheet.element={querySelector:selector=>{const key=/data-input="([^"]+)"/.exec(selector)?.[1];return key in values?{value:values[key]}:null;}};
@@ -1111,7 +1112,7 @@ test("the fixed-obstacle control maps its inputs and explains an unavailable obs
     sheet._tokenUuid=()=>"Scene.s.Token.t";
     let view=sheet._fixedObstacleView();
     assert.deepEqual([view.available,view.options,view.status],[false,[],NO_FIXED_OBSTACLE],"the command's exact refusal");
-    assert.deepEqual(view.notes,[`Head-on: ${OBSTACLE_DM_REQUIRED}`,`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`,STATIONARY_VEHICLE]);
+    assert.deepEqual(view.notes,["Head-on: the obstacle's damage modifier (DM) is the one set on its Region, 1 unless the GM set another; it sets the vehicle's Temporary Speed if the obstacle is destroyed.",`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`,STATIONARY_VEHICLE]);
     const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
     scene.regions.contents.push(region);sheet.document.system.speed=30;
     view=sheet._fixedObstacleView();
@@ -1125,8 +1126,8 @@ test("choosing a source counter refreshes the fixed-obstacle controls without a 
   const node=(extra={})=>({ownerDocument:dom,disabled:false,value:"",textContent:"",children:[],replaceChildren(...children){this.children=children;},setAttribute(){},removeAttribute(){},focus(){},...extra});
   let listener;
   const source=node({addEventListener:(type,handler)=>{if(type==="change")listener=handler;}}),sourceStatus=node();
-  let obstacleChange;const obstacle=node({addEventListener:(type,handler)=>{if(type==="change")obstacleChange=handler;}}),button=node({disabled:true}),status=node({textContent:NO_FIXED_OBSTACLE}),help=node(),dmSelect=node();
-  const group=node({querySelector:selector=>selector==='[data-input="obstacleRegion"]'?obstacle:selector==='[data-action="obstacleCollision"]'?button:selector==="[data-obstacle-status]"?status:selector==="[data-obstacle-help]"?help:selector==='[data-input="obstacleDm"]'?dmSelect:null});
+  let obstacleChange;const obstacle=node({addEventListener:(type,handler)=>{if(type==="change")obstacleChange=handler;}}),button=node({disabled:true}),status=node({textContent:NO_FIXED_OBSTACLE}),help=node();
+  const group=node({querySelector:selector=>selector==='[data-input="obstacleRegion"]'?obstacle:selector==='[data-action="obstacleCollision"]'?button:selector==="[data-obstacle-status]"?status:selector==="[data-obstacle-help]"?help:null});
   const sheet=new BallisticActorSheet();sheet.id="sheet";sheet._sceneSourceHooks=[];
   sheet.element={querySelector:selector=>selector==="[data-scene-source]"?source:selector==="[data-scene-source-status]"?sourceStatus:selector==="[data-obstacle-group]"?group:selector==='[data-obstacle-group] [data-input="obstacleRegion"]'?obstacle:null};
   const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
@@ -1146,19 +1147,19 @@ test("choosing a source counter refreshes the fixed-obstacle controls without a 
     assert.equal(obstacle.value,"","no obstacle is chosen for the GM");
     assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");assert.equal(help.children.length,2);
     // A chosen obstacle that disappears is not replaced by another one.
-    obstacle.value="r1";obstacleChange();dmSelect.value="3";
-    obstacle.value="";obstacleChange();assert.equal(dmSelect.value,"","switching obstacles clears the obstacle DM");
-    dmSelect.value="3";obstacle.value="r1";obstacleChange();assert.equal(dmSelect.value,"");assert.equal(sheet._controlValues.get("obstacleDm"),"");
+    obstacle.value="r1";obstacleChange();
+    obstacle.value="";obstacleChange();
+    obstacle.value="r1";obstacleChange();
     assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level.","choosing an obstacle updates the status");
     const bush={...region,id:"r2",toObject:()=>({name:"Bush",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:5}}}})};
     counter.parent.regions.contents.splice(0,1,bush);sheet._refreshFixedObstacles();
     assert.equal(obstacle.value,"");assert.deepEqual(obstacle.children.map(option=>option.value),["","r2"]);
     assert.equal(status.textContent,"The chosen obstacle is no longer available. 1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");
     obstacle.value="r2";obstacleChange();assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level.","the lost-selection warning clears");
-    // The same Region id on another scene is another obstacle: the choice and DM clear.
-    dmSelect.value="3";const otherScene={id:"other",regions:{contents:[{...region,id:"r2"}]}},home=counter.parent;
+    // The same Region id on another scene is another obstacle: the choice clears.
+    const otherScene={id:"other",regions:{contents:[{...region,id:"r2"}]}},home=counter.parent;
     counter.parent=otherScene;sheet._refreshFixedObstacles();
-    assert.equal(obstacle.value,"");assert.equal(dmSelect.value,"");
+    assert.equal(obstacle.value,"");
     counter.parent=home;obstacle.value="r2";obstacleChange();
     // An emptied list resets the warning before a new obstacle appears, and
     // focus on the now-disabled select moves to the explaining status.
@@ -1218,15 +1219,14 @@ test("a full render keeps a valid obstacle choice and its DM",async()=>{
   const counter={parent:{id:"home",regions:{contents:[region]}},toObject:()=>({elevation:0})};
   const sheet=new BallisticActorSheet();sheet.id="sheet";sheet.document={uuid:"Actor.a",system:{speed:30},items:{contents:[]}};
   sheet._tokenUuid=()=>"Scene.home.Token.t";sheet._controlValues=new Map();
-  const mount=()=>{const parts={obstacle:node(),dm:node(),button:node(),status:node(),help:node()};const group=node({querySelector:selector=>({'[data-input="obstacleRegion"]':parts.obstacle,'[data-input="obstacleDm"]':parts.dm,'[data-action="obstacleCollision"]':parts.button,"[data-obstacle-status]":parts.status,"[data-obstacle-help]":parts.help})[selector]??null});sheet.element={querySelector:selector=>selector==="[data-obstacle-group]"?group:null};return parts;};
+  const mount=()=>{const parts={obstacle:node(),button:node(),status:node(),help:node()};const group=node({querySelector:selector=>({'[data-input="obstacleRegion"]':parts.obstacle,'[data-action="obstacleCollision"]':parts.button,"[data-obstacle-status]":parts.status,"[data-obstacle-help]":parts.help})[selector]??null});sheet.element={querySelector:selector=>selector==="[data-obstacle-group]"?group:null};return parts;};
   const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
   try {
     let parts=mount();sheet._refreshFixedObstacles();
     parts.obstacle.value="r1";sheet._controlValues.set("obstacleRegion","r1");sheet._refreshFixedObstacles();
-    parts.dm.value="2";sheet._controlValues.set("obstacleDm","2");
     // The sheet replaces its DOM; the new controls come up on their defaults.
-    parts=mount();parts.dm.value="2";sheet._refreshFixedObstacles();
-    assert.equal(parts.obstacle.value,"r1");assert.equal(parts.dm.value,"2");assert.equal(sheet._controlValues.get("obstacleDm"),"2");
+    parts=mount();sheet._refreshFixedObstacles();
+    assert.equal(parts.obstacle.value,"r1");
   } finally {foundry.utils.fromUuidSync=previous;}
 });
 
