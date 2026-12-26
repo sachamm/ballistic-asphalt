@@ -2,10 +2,11 @@
 import {gearWorn} from "../rules/aquatic-gear.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {isAvCrossbow,isFireBomb} from "../rules/dueltrack-weapons.mjs";
-import {requireAllowedPreset} from "../rules/publications.mjs";
+import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {personalLoad,personalClip,personalLoadedPrice} from "../rules/personal-equipment.mjs";
-import {grenadeFuseConfig} from "../rules/grenades.mjs";
+import {grenadeFuseConfig,GRENADE_RADIO_TRIGGER_SOURCE} from "../rules/grenades.mjs";
+import {RADIO_SOURCE} from "../rules/radio-control.mjs";
 import {personalLauncherItem,personalLauncherClip} from "../rules/personal-grenade-launcher.mjs";
 import {gyrosluggerItem} from "../rules/gyrosluggers.mjs";
 import {tripodGearItem} from "../rules/personal-tripods.mjs";
@@ -67,7 +68,18 @@ export async function personalEquipment(actor,action,payload,state,user) {
     await removePersonItem(actor,item);return `${actor.name}: ${item.name} removed from the loadout; no sale proceeds credited.`;
   }
   const preset=foundry.utils.deepClone(requireAllowedPreset(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")],worldPublications()));
-  if(preset.system.kind==="personalGrenade"&&!isFireBomb(preset)) {const config=grenadeFuseConfig({fuse:payload.impactFuse===true?"impact":"timer",delay:payload.grenadeDelay??1,baseCost:preset.system.cost});preset.system.grenadeDelay=config.delay;preset.system.grenadeFuse=config.fuse;preset.system.cost=config.totalCost;}
+  if(preset.system.kind==="personalGrenade"&&!isFireBomb(preset)) {
+    const wantImpact=payload.impactFuse===true||payload.grenadeFuse==="impact";
+    const wantRadio=payload.radioTrigger===true||payload.grenadeFuse==="radio";
+    if(wantImpact&&wantRadio)throw new Error("Choose either an impact fuse or a radio trigger, not both.");
+    if(wantRadio) {
+      const allowed=worldPublications();
+      requireAllowedSource("Radio trigger for grenade",GRENADE_RADIO_TRIGGER_SOURCE,allowed);
+      requireAllowedSource("Radio detonator",RADIO_SOURCE,allowed);
+    }
+    const config=grenadeFuseConfig({fuse:wantRadio?"radio":wantImpact?"impact":"timer",delay:payload.grenadeDelay??1,baseCost:preset.system.cost});
+    preset.system.grenadeDelay=config.delay;preset.system.grenadeFuse=config.fuse;preset.system.cost=config.totalCost;
+  }
   if(["personalBackpack","personalVest","personalPortableMedikit","personalFieldRadio","personalSwimFins"].includes(preset.system.kind)&&payload.initialMode==="worn") {
     if(actor.items.some(item=>item.system.kind===preset.system.kind&&item.system.wearMode==="worn"))throw new Error("This profile permits one worn item of this kind.");
     if(preset.system.vestArmored&&!armoredVestCompatible(actor.system))throw new Error("An armored vest cannot be worn over heavy or impact body armor.");

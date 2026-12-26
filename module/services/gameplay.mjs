@@ -272,7 +272,7 @@ import {changePortableKit,changeSwimFins,finishPersonalGear} from "./personal-ge
 import {adoptOperations,clearCopy,heldPeople,registerPersonalOperations,resetOperations,restoreCopies,restoreCopy,runOperation} from "./personal-operations.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,dropFromHelpless,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,endTurnRecovered,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
-import {aboardUuids,cycleRiders,throwGrenade,throwOutGrenade,pickUpGrenade,levelRecord,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher,rollDeviation} from "./grenades.mjs";
+import {aboardUuids,cycleRiders,throwGrenade,throwOutGrenade,pickUpGrenade,levelRecord,setGrenadeTimer,resolveGrenades,detonateRadioGrenade,loadGrenadeLauncher,fireGrenadeLauncher,rollDeviation} from "./grenades.mjs";
 import {guidanceModifier} from "../rules/radio-control.mjs";
 import {authorizeGuidance,guidanceOperator,linkedSender,meterGuidance,pairGuidance} from "./remote-guidance.mjs";
 import {radioSignal} from "./radio-signal.mjs";
@@ -4130,7 +4130,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(action==="cutPlastique")return cutPlastique(actor,payload,encounter(),user);
   if(action==="emplaceExplosive")return emplaceExplosive(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,roll,saveEncounter});
-  if(action==="radioSignal")return radioSignal(actor,payload,encounter(),user,{...bombDeps,tokenFor,assertMovementComplete,roadZones,saveEncounter,requireEncounter,bomb:detonateBomb,mines:detonateMines});
+  if(action==="radioSignal")return radioSignal(actor,payload,encounter(),user,{...bombDeps,tokenFor,assertMovementComplete,roadZones,saveEncounter,requireEncounter,bomb:detonateBomb,mines:detonateMines,grenade:(grenade,scene,st)=>detonateRadioGrenade(grenade,scene,st,{tokenPose,roll,roadZones})});
   if(action==="triggerPlunger")return triggerPlunger(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,roll,saveEncounter});
   if(action==="emplaceLimpetBeacon")return emplaceLimpetBeacon(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,saveEncounter});
   if(action==="toggleLimpetBeacon")return toggleLimpetBeacon(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,saveEncounter});

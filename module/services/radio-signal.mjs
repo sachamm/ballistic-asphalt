@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {carriedRadio,operatorCounter,radioAttempts,radioRoll,RADIO_SOURCE} from "../rules/radio-control.mjs";
+import {GRENADE_RADIO_TRIGGER_SOURCE} from "../rules/grenades.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -67,6 +68,25 @@ export async function radioSignal(person,payload,state,user,deps) {
       return report+result;
     } catch(error) {
       throw Object.assign(new Error("Radio charge triggered. Check its result with the GM before continuing.",{cause:error}),{committed:true});
+    }
+  }
+  if(payload.grenadeId) {
+    requireAllowedSource("Radio trigger for grenade",GRENADE_RADIO_TRIGGER_SOURCE,worldPublications());
+    const grenade=(state.grenades??[]).find(g=>g.id===payload.grenadeId&&g.fuse==="radio"&&(g.radioOwner??g.actor)===person.uuid&&g.scene===scene.id);
+    if(!grenade)throw new Error("Select one of your radio-triggered grenades on this scene.");
+    if(grenade.status!=="landed")throw new Error("Wait for the radio-triggered grenade to land before triggering it.");
+    const carrier=grenade.insideVehicle&&scene.tokens.contents.find(t=>t.actor?.uuid===grenade.insideVehicle);
+    const point=carrier?deps.tokenPose(carrier).pose:grenade.position;
+    const feet=carrier?lowestPoint(carrier):grenade.elevation??0;
+    const {hit,report}=await signal(grenade.id,point,feet);
+    if(!hit)return report;
+    await savePerson(person,{"system.lastFired":turn},()=>person.system.lastFired===turn,"triggering a radio grenade");
+    try {
+      const result=await deps.grenade(grenade,scene,state);
+      await deps.saveEncounter(state);
+      return report+result;
+    } catch(error) {
+      throw Object.assign(new Error("Radio grenade triggered. Check its result with the GM before continuing.",{cause:error}),{committed:true});
     }
   }
   // The owner chooses the tuned field or installed unit explicitly. Never
