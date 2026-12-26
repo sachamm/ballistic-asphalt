@@ -127,7 +127,7 @@ import {startCrewOperation} from "./crew-operation.mjs";
 import {componentFireDue,componentFireMark,componentIgnites} from "../rules/component-fire.mjs";
 import {EXPLOSION_DAMAGE,inExplosion,sideToward} from "../rules/explosion-blast.mjs";
 import {FIRING_WEATHER,firingWeather} from "../rules/shot-conditions.mjs";
-import {firingPoint,counterParts,chooseLine,lineHeading,outOfArc,reachesCounter} from "../rules/line-of-fire.mjs";
+import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,outOfArc,reachesCounter} from "../rules/line-of-fire.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepDice,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,legacyStepCutoff,holdLegacyHit,noteForGM,legacyHeld,holdAcknowledged,stepBase,sameFacts,RECONCILE} from "./component-hits.mjs";
@@ -4144,11 +4144,13 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const firerHeight=lowestPoint(source)+firingHeight({mount:data.mount,vehicle:source.actor});
   const aimedHeight=(ground?counterElevation(source):lowestPoint(target))+targetHeight({pedestrian,part:payload.targetType??"body",ground,vehicle:ground?null:target.actor});
   const scale=tokenPose(source).scale,poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,obstructionPose(token,shared));return poses.get(token);};
-  const line=chooseLine(ground||missile||automaticSolution?[automaticSolution?.point??second]:counterParts(tokenPose(target)),impact=>{
+  const line=chooseLine(ground||missile||automaticSolution?[automaticSolution?.point??second]:counterParts(tokenPose(target)),part=>{
+    // Arc and range go by the part itself; the line ends a hair inside it.
+    const impact=automaticSolution?part:justInside(part,second);
     // The range to someone up a climb is straight to their lowest point (#15); `range` stays the distance on the map.
-    const range=automaticSolution?.range??Math.hypot(impact.x-muzzle.x,impact.y-muzzle.y),distance=ground?range:climbRange(source,target,range);
+    const range=automaticSolution?.range??lineLength(muzzle,part),distance=ground?range:climbRange(source,target,range);
     // A miss that carries on was already fired inside the arc. The arc comes first: only its refusal gives way to another part's.
-    if(!missile&&passed===null&&!vehicleArc(first,impact,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"}))throw outOfArc("The target is outside the weapon's firing arc.");
+    if(!missile&&passed===null&&!vehicleArc(first,part,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"}))throw outOfArc("The target is outside the weapon's firing arc.");
     // A mine thrower reaches 2 inches (Compendium 1990 p. 77): a farther square is refused before any roll.
     if(thrownMine(data)){const refusal=mineThrowRefusal(range);if(refusal)throw new Error(refusal);}
     const obscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},clouds);
@@ -4161,7 +4163,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
     const ray=automaticSolution?.ray??{...first,...muzzle,rotation:lineHeading(muzzle,impact,outward)};
     // A turret weapon may fire over a shorter vehicle at a taller target, at -2 (Catalog From Hell p. 154). A miss that
     // carries on does not, and neither does a guided missile already in flight.
-    const {over}=requireOpenLine({source,target:ground?null:target,ray,range,state,poseOf,except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source),turret:!missile&&passed===null&&data.mount==="turret"});
+    const {over}=requireOpenLine({source,target:ground?null:target,ray,range:automaticSolution?.range??lineLength(muzzle,impact),state,poseOf,except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source),turret:!missile&&passed===null&&data.mount==="turret"});
     // Firing over a vehicle costs 2; a part beyond the weapon's range can't be hit at all.
     return {impact:{...second,...impact},obscured,range,distance,ray,over,worse:distance>(data.maxRange??Infinity)?2:over?1:0};
   });

@@ -13,7 +13,7 @@ import {climbRange,lowestPoint} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {inArc,targetBearing} from "../rules/geometry.mjs";
-import {firingPoint,counterParts,chooseLine,lineHeading,outOfArc} from "../rules/line-of-fire.mjs";
+import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,outOfArc} from "../rules/line-of-fire.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {targetRider} from "./cycles-trikes.mjs";
 import {isLongBody,longAim} from "../rules/armor-locations.mjs";
@@ -93,9 +93,10 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const second=tokenPose(target).pose,scale=tokenPose(source).scale,clouds=sceneCloudVolumes(source.parent,scale,roadZones);
       const poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,tokenPose(token));return poses.get(token);};
       // Any part of the target's counter will do: its middle first.
-      const {range,distance,ray,crossed}=chooseLine(carried?[carried.point]:counterParts(tokenPose(target)),impact=>{
-        const range=carried?.range??Math.hypot(impact.x-muzzle.x,impact.y-muzzle.y),distance=climbRange(source,target,range);
-        if(firingSide&&!carried&&!inArc(first,impact,firingSide))throw outOfArc("Fire through the selected vehicle side arc.");
+      const {range,distance,ray,crossed}=chooseLine(carried?[carried.point]:counterParts(tokenPose(target)),spot=>{
+        // Arc and range go by the spot itself; the line ends a hair inside the counter.
+        const impact=carried?spot:justInside(spot,second),range=carried?.range??lineLength(muzzle,spot),distance=climbRange(source,target,range);
+        if(firingSide&&!carried&&!inArc(first,spot,firingSide))throw outOfArc("Fire through the selected vehicle side arc.");
         if(distance>Math.min(20,data.maxRange??20))throw new Error("Hand weapons have a maximum range of twenty inches.");
         const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
         // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at, and someone lying down can neither be hit nor fire unless peeking.
@@ -103,7 +104,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
         if(wallRefusal)throw new Error(wallRefusal);
         if(wallBlocksSight(wallsAt(source),origin,destination))throw new Error("A wall blocks the line of fire.");
         const ray=carried?.ray??{...first,...muzzle,rotation:lineHeading(muzzle,impact,lineHeading(first,muzzle,first.rotation))};
-        requireOpenLine({source,target,ray,range,state,poseOf,except:new Set(carried?[carried.passed]:[]),only:carried?levelWith(source):undefined});
+        requireOpenLine({source,target,ray,range:carried?.range??lineLength(muzzle,impact),state,poseOf,except:new Set(carried?[carried.passed]:[]),only:carried?levelWith(source):undefined});
         // Issue #225: traced in 3D, from a pedestrian's 5 ft (a firer inside a vehicle shoots from half its height, #37) to the target point.
         const crossed=cloudLineDistance({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier})},{...second,...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},clouds);
         if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal beam.");

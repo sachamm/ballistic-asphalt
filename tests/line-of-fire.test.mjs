@@ -3,7 +3,7 @@
 // (Sacha's ruling of 2026-12-25, issue #34).
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {firingPoint,counterParts,chooseLine,outOfArc,reachesCounter} from "../module/rules/line-of-fire.mjs";
+import {firingPoint,counterParts,justInside,lineLength,chooseLine,outOfArc,reachesCounter} from "../module/rules/line-of-fire.mjs";
 import {firstBlocking} from "../module/rules/shot-conditions.mjs";
 import {flameSmoke} from "../module/rules/flame-smoke.mjs";
 import {counterCorners} from "../module/rules/geometry.mjs";
@@ -138,4 +138,26 @@ test("a target wholly on the wrong side is refused for its arc, even when part o
   const fire=firingSide=>command("personalAttack",r,{itemId:rifle.id,carrierTokenUuid:source.uuid,targetUuid:target.uuid,firingSide});
   await assert.rejects(fire("left"),/selected vehicle side arc/);
   assert.match(await fire("right"),/→ Target/);
+});
+
+test("an edge exactly at maximum range, or a corner exactly on the arc's edge, can be hit",async()=>{
+  // The near edge is three inches from the front of the car.
+  let f=await duel();f.weapon.system.maxRange=3;assert.match(await f.fire({modifier:20}),/: hit/);
+  resetGameplay();f=await duel();f.weapon.system.maxRange=2.99;assert.match(await f.fire({modifier:20}),/: miss/);
+  // Its far left corner is 4.5 inches ahead and 4.5 to the right, then a hundredth further round.
+  resetGameplay();f=await duel({x:875});assert.match(await f.fire(),/→ Target/);
+  resetGameplay();f=await duel({x:876});await assert.rejects(f.fire(),/outside the weapon's firing arc/);
+});
+
+test("range goes by the edge itself at any heading, and the line ends inside the counter",()=>{
+  for(const rotation of [0,30,90,217]) {
+    const pose={x:3,y:4,rotation},parts=counterParts({pose,length:1,width:0.5});
+    assert.equal(lineLength(pose,parts.reduce((far,part)=>lineLength(pose,part)>lineLength(pose,far)?part:far)),lineLength({x:0,y:0},{x:0.5,y:0.25}));
+    assert.ok(parts.every(part=>pointInPolygon(justInside(part,pose),counterCorners(pose,0.9995,0.49975))));
+  }
+  assert.deepEqual(justInside({x:3,y:4},{x:3,y:4}),{x:3,y:4});
+});
+
+test("a fault in the program is not taken for a refused line",()=>{
+  assert.throws(()=>chooseLine([1,2],point=>{if(point===1)throw new TypeError("fault");return {};}),/fault/);
 });
