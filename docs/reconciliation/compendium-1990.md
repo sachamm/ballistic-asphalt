@@ -164,7 +164,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | One-shot dischargers: flame, burning oil, fragments, ice, oil, paint, point defense, smoke, tear gas | New | One per 1/2" of a side; lost on a roll when that side is hit | Part (all nine are entered; none on a sidecar or a corner mount) | 85 |
 | Ejection seat; hang glider; parachute option | New | Airborne people | No | 85–86 |
 | Heavy-duty shock absorbers | New | One less difficulty for road hazards when on every tire | Yes | 86 |
-| Laser-triggered web | New | Reaction fire before guided rockets arrive | Part: armor and external locations, fixed fire, drops, cloud lines, illumination and split-salvo sweeps. Direction choices and nonweapon connections remain | 86 |
+| Laser-triggered web | New | Reaction fire before guided rockets arrive | Part: armor and external locations, fixed fire, drops, cloud lines, illumination, split-salvo sweeps, pop-up turrets and retractable guard pairs. Responses needing a direction or target remain | 86 |
 | Cargo safe, two small safes, two armored coolers | New | Armored container for cargo | Part: the two coolers and the two small safes, as fireproof boxes; contents are not recorded; the cargo safe waits for large vehicles (#28) | 85–86 |
 | Active suspension, anti-lock brakes, portable shop, spoiler, airdam, both searchlights | Same | – | Yes | 87, 90–92 |
 | One-hit radar-hiding coat | New | Radar rules; one extra DP over a side | No | 87 |

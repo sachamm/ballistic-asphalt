@@ -69,8 +69,8 @@ import {aimingBonus,volleyAimingBonuses,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts
 import {assignTurretGunner,assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,configureWheelHub,configureLaserGuidance,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
 import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
-import {attachedWebIds,beamContacts,cycleSideBeam,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact,screenedHits} from "../rules/laser-web.mjs";
-import {configureLaserWeb,settleExternalWebs,orderedLaserHits} from "./laser-web.mjs";
+import {attachedWebIds,beamContacts,cycleSideBeam,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact,screenedHits,hasWebResponse} from "../rules/laser-web.mjs";
+import {configureLaserWeb,settleExternalWebs,orderedLaserHits,startWebDeployments} from "./laser-web.mjs";
 import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
 import {throughWheelArmor,weakestFacing,FLAME_CLOUD,FLAME_CLOUD_DAMAGE,footBurnDue} from "../rules/flame-clouds.mjs";
 import {isNapalmField,underFire,iceInBlast} from "../rules/napalm-mines.mjs";
@@ -5203,7 +5203,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false}
         let i=0;
         while(checks[i]&&!checks[i]((await roll("1d6")).total))i++;
         const webLocation=contacts[i];
-        if(webLocation&&webWeapons(vehicle.system,items,webLocation).length)
+        if(webLocation&&hasWebResponse(vehicle.system,items,webLocation))
           hits.push({actorUuid:targetActor,side,laser:true,webLight:true,webLocation,amount:0});
       }
     }
@@ -5837,11 +5837,17 @@ async function fireScheduled(actor,weapon,first,plan,state,{scheduledAuto=false}
 }
 async function answerLaser(actor,location,hit,state) {
   const responses=()=>webWeapons(actor.system,actor.items.contents,location);
+  const reports=[];
+  try{reports.push(...await startWebDeployments(actor,location,state));}
+  catch(error){
+    gmNotice(actor.name+": laser response mechanisms: "+failureText(error)+".");
+    reports.push(actor.name+": GM to check the laser response mechanisms");
+  }
   const ids=responses();
-  if(!ids.length)return [];
+  if(!ids.length)return reports;
   const tokens=encounterCounters(actor,state);
-  if(tokens.length!==1)return [actor.name+": GM to resolve the laser response with the correct counter"];
-  const token=tokens[0],reports=[],beam=hit.webBeam;
+  if(tokens.length!==1)return [...reports,actor.name+": GM to resolve the laser response with the correct counter"];
+  const token=tokens[0],beam=hit.webBeam;
   const clouds=()=>sceneClouds(token.parent,tokenPose(token).scale);
   const following=beam?state.pending.filter(entry=>entry.followBeam===beam.id):[];
   const before=following.length?clouds():[];

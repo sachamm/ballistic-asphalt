@@ -12103,8 +12103,17 @@ the response before rockets can follow the beam. Direct fire has no aim.
   line loses its pending signal, impact and burst, including on a return
   to the same car. A clear line can still trigger a different sensor.
   Repeated contact cannot fire a spent weapon again.
-- Responses needing a chosen direction or target and nonweapon
-  connections remain separate.
+- Page 86 allows equipment to receive the firing action. For a pop-up
+  turret or a retractable wheelguard pair, choose the destination on
+  the sensor before play. The signal starts the usual five-phase move
+  without spending a crew action. The position at the time of the hit
+  still applies to incoming rockets. A later signal cannot restart or
+  reverse an unfinished move.
+- Several sensors at one location may request the same movement once.
+  We reject opposing settings there. A disabled mechanism or a broken
+  guard pair does not prevent another response. Removing and refitting
+  a sensor clears these choices along with its weapon connections.
+- Responses needing a chosen firing direction or target remain separate.
   The GM resolves ambiguous counters or interrupted responses.
 
 See tests/laser-web.test.mjs and tests/catalogue-round-trip.test.mjs.
