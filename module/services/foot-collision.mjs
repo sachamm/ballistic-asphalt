@@ -15,14 +15,14 @@ const facts=value=>JSON.parse(JSON.stringify(value??null)),same=(a,b)=>sameFacts
 /** Whether a runner's step into this counter's square is a collision; otherwise the step is refused, as for a walker. */
 export const canBeRunInto=(token,state)=>token.actor.type==="driver"&&state.participants.includes(token.actor.uuid)&&token.actor.system.medical?.dead!==true&&!COVERED.includes(token.actor.system.pedestrian?.cover);
 
-/** `speeds`: the runner's speed and the other person's, after any halving in deep water. */
-export async function runInto(runner,token,other,{dx,dy,speeds},state,{tokenPose,saveRunner,roll,rollReport,ensureHitStore,headStarted,saveEncounter,encounter,resolveQueueHead,clearHitRecords}) {
+/** `speed`: the runner's, after any halving in deep water; `otherSpeed` applies the same to the other person's. */
+export async function runInto(runner,token,other,{dx,dy,speed,otherSpeed},state,{tokenPose,saveRunner,roll,rollReport,ensureHitStore,headStarted,saveEncounter,encounter,resolveQueueHead,clearHitRecords}) {
   const person=other.actor,who=nameOf(other),prior=findContact(state.collisionContacts,runner.uuid,person.uuid);
   if(prior)throw new Error(`${runner.name} and ${who} have been in contact since their collision in turn ${prior.turn}, phase ${prior.phase}, so this is not a new one. Step apart or go around.`);
   assertContactCapacity(state.collisionContacts,runner.uuid,person.uuid);
-  const moving=movingPerson(person.system,state),impact=footImpact({dx,dy,speed:speeds.runner},moving?{...moving,speed:speeds.other}:null);
+  const moving=movingPerson(person.system,state),impact=footImpact({dx,dy,speed},moving?{...moving,speed:otherSpeed(moving.speed)}:null);
   if(!impact.speed)throw new Error(`${who} is moving the same way at least as fast, so there is no collision; let them move first or go around.`);
-  const read=()=>facts([runner.system.pedestrian,runner.system.lastFired,person.system.pedestrian,person.system.lastFired,person.system.onFoot,person.system.health,tokenPose(token).pose,tokenPose(other).pose]);
+  const read=()=>facts([...[runner,person].map(({system})=>[system.pedestrian,system.lastFired,system.onFoot,system.health,system.medical?.dead,system.carriedObstacle]),tokenPose(token).pose,tokenPose(other).pose]);
   const seen=read(),formula=ramFormula(footCollisionDice(impact.speed)),rolled=await roll(formula),damage=footCollisionDamage(rolled.total);
   if(!same(read(),seen))throw new Error("Someone in this collision changed while it was rolled; nothing was applied. Take the step again.");
   const facing=impact.type==="standing"?"":` ${impact.type}`;
@@ -44,8 +44,9 @@ export async function runInto(runner,token,other,{dx,dy,speeds},state,{tokenPose
     if(waits)state.pending.push(...hits);else state.pending.unshift(...hits);
     state.movementStarted=true;
     saving=true;await saveEncounter(state);saved=true;
-    if(waits&&hits.length)reports.push("another hit is unfinished, so these apply at phase end");
-    else for(const _ of hits)await resolveQueueHead(state,reports);
+    // The unfinished hit still needs its record, so nothing is cleared.
+    if(waits&&hits.length)return `${reports.join("; ")}; another hit is unfinished, so these apply at phase end.`;
+    for(const _ of hits)await resolveQueueHead(state,reports);
   } catch(error) {
     const hit=`${runner.name}'s collision with ${who}`,rolls=`${rollReport(formula,rolled)}, ${damage} damage to each`;
     let outcome=saved?"landed":saving?"unknown":"absent";

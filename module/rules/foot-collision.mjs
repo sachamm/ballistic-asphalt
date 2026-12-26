@@ -6,9 +6,11 @@ import {ramDice} from "./collision.mjs";
 import {PEDESTRIAN_DM} from "./pedestrian-collision.mjs";
 import {pedestrianSpeed} from "./pedestrians.mjs";
 import {carryingObstacle} from "./obstacle-carrying.mjs";
+import {climbing} from "./pedestrian-water.mjs";
 import {phaseStamp} from "./hazards.mjs";
-import {nonnegative} from "./validation.mjs";
+import {finite,nonnegative} from "./validation.mjs";
 
+const RUBBLE_SPEED=2.5;
 /** Whether this person's step is a runner's: only a run or a sprint, without an obstacle in both hands, can collide. */
 export const runningStep=system=>["run","sprint"].includes(system.pedestrian?.pace)&&!carryingObstacle(system);
 
@@ -17,9 +19,13 @@ export const runningStep=system=>["run","sprint"].includes(system.pedestrian?.pa
  * until five phases have passed without another, unless they have stopped, fired, or been stopped by a collision.
  */
 export function movingPerson(system,state) {
-  const data=system.pedestrian??{},step=data.lastStep,turn=`${state.id}:${state.turn}`;
-  if(!step||step.encounter!==state.id||phaseStamp(state)-step.at>=5||system.lastFired===turn||data.stoppedTurn===turn||data.declinedTurn===turn)return null;
-  const speed=pedestrianSpeed(system);
+  const data=system.pedestrian??{},step=data.lastStep,now=phaseStamp(state);
+  if(!step||step.encounter!==state.id||now-step.at>=5||climbing(data.ditchClimb,{encounter:state.id,now}))return null;
+  // A stop in the turn of the step or in this one ends it.
+  const turns=[step.turn,state.turn].map(turn=>`${state.id}:${turn}`);
+  if([system.lastFired,data.stoppedTurn,data.declinedTurn].some(stop=>turns.includes(stop)))return null;
+  // A step through rubble is one square a turn, whatever the pace (p. 37).
+  const speed=step.rubble?Math.min(RUBBLE_SPEED,pedestrianSpeed(system)):pedestrianSpeed(system);
   return speed>0?{speed,dx:step.dx,dy:step.dy}:null;
 }
 
@@ -34,4 +40,4 @@ export function footImpact({dx,dy,speed},other=null) {
 }
 export const footCollisionDice=speed=>ramDice(speed);
 /** What each of them takes from the one roll, before any impact armor. */
-export const footCollisionDamage=roll=>Math.floor(nonnegative(roll,"Collision roll")*PEDESTRIAN_DM+1e-9);
+export const footCollisionDamage=roll=>Math.floor(Math.max(0,finite(roll,"Collision roll"))*PEDESTRIAN_DM+1e-9);

@@ -16,13 +16,15 @@ test("head-on adds the speeds, from behind subtracts them, anything else is the 
   assert.deepEqual(speed(1,0),{type:"from the side",speed:12.5});assert.deepEqual(footImpact(north),{type:"standing",speed:12.5});
 });
 test("each takes a fifth of the one roll, rounded down",()=>{
-  assert.deepEqual([4,5,6].map(footCollisionDamage),[0,1,1]);assert.deepEqual([7,10,12].map(footCollisionDamage),[1,2,2]);
+  assert.deepEqual([-3,0].map(footCollisionDamage),[0,0]);assert.deepEqual([4,5,6].map(footCollisionDamage),[0,1,1]);assert.deepEqual([7,10,12].map(footCollisionDamage),[1,2,2]);
   assert.deepEqual(footCollisionDice(25),{count:1,modifier:0});assert.deepEqual(footCollisionDice(35),{count:2,modifier:0});
 });
 test("a person is on the move for five phases after a step, unless they stopped or fired",()=>{
-  const state={id:"duel",turn:2,phase:3},now=phaseStampOf(state),system={health:{value:3,max:3},onFoot:true,skills:{},pedestrian:{pace:"run",speed:10,lastStep:{encounter:"duel",at:now-4,dx:1,dy:0}}};
+  const state={id:"duel",turn:2,phase:3},now=phaseStampOf(state),system={health:{value:3,max:3},onFoot:true,skills:{},pedestrian:{pace:"run",speed:10,lastStep:{encounter:"duel",turn:1,at:now-4,dx:1,dy:0}}};
   assert.deepEqual(movingPerson(system,state),{speed:10,dx:1,dy:0});
-  for(const change of [s=>{s.pedestrian.lastStep.at=now-5;},s=>{s.pedestrian.lastStep.encounter="old";},s=>{s.pedestrian.pace="stationary";},s=>{s.lastFired="duel:2";},s=>{s.pedestrian.stoppedTurn="duel:2";},s=>{s.pedestrian.declinedTurn="duel:2";},s=>{delete s.pedestrian.lastStep;}]) {
+  const slow=structuredClone(system);slow.pedestrian.lastStep.rubble=true;assert.equal(movingPerson(slow,state).speed,2.5);
+  // Stopped in the turn of that step, the one before this.
+  for(const change of [s=>{s.lastFired="duel:1";},s=>{s.pedestrian.stoppedTurn="duel:1";},s=>{s.pedestrian.declinedTurn="duel:1";},s=>{s.pedestrian.ditchClimb={encounter:"duel",until:now+2};},s=>{s.pedestrian.lastStep.at=now-5;},s=>{s.pedestrian.lastStep.encounter="old";},s=>{s.pedestrian.pace="stationary";},s=>{s.lastFired="duel:2";},s=>{s.pedestrian.stoppedTurn="duel:2";},s=>{s.pedestrian.declinedTurn="duel:2";},s=>{delete s.pedestrian.lastStep;}]) {
     const other=structuredClone(system);change(other);assert.equal(movingPerson(other,state),null);
   }
 });
@@ -106,4 +108,17 @@ test("if the stop or the collision can't be saved, nobody is hurt",async()=>{
 test("someone who changed while the dice were out stops it",async()=>{
   const f=await pair();rolls(6);const Base=globalThis.Roll;globalThis.Roll=class extends Base{async evaluate(){f.to.x+=50;return super.evaluate();}};
   await assert.rejects(f.step(),/changed while it was rolled/);assert.equal(f.a.system.health.value,3);
+});
+
+test("while another hit is unfinished the injuries wait behind it and its record is kept",async()=>{
+  const f=await pair();rolls(6);
+  const state=encounter();state.pending=[{actorUuid:f.b.uuid,amount:0,dice:[]}];state.hitStarted="started";await game.settings.set("ballistic-asphalt","encounter",state);
+  const kept=JSON.stringify(encounter().pending[0]);
+  assert.match(await f.step(),/another hit is unfinished, so these apply at phase end/);
+  assert.equal(encounter().pending.length,3);assert.equal(JSON.stringify(encounter().pending[0]),kept);assert.equal(encounter().hitStarted,"started");
+  assert.deepEqual([f.a.system.health.value,f.b.system.health.value],[3,3]);
+});
+
+test("someone on another scene level is neither hit nor in the way",async()=>{
+  const f=await pair();f.to.level="upperLevel000000";rolls(6);await f.step();assert.deepEqual(at(f.from),[400,375]);assert.equal(f.b.system.health.value,3);
 });

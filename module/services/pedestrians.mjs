@@ -14,6 +14,7 @@ import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
 import {resizePedestrianCounters} from "./counters.mjs";
 import {movementSchedule} from "../rules/movement.mjs";
 import {choice} from "../rules/validation.mjs";
+import {levelOf} from "./evening-out.mjs";
 import {moveOnGround} from "./ground-move.mjs";
 import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
 import {amendError} from "./gm-notice.mjs";
@@ -118,28 +119,28 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   }
   const left=preview.x-0.125,top=preview.y-0.125;
   if(left<0||top<0||(token.parent.width&&left+0.25>token.parent.width/geometry.scale)||(token.parent.height&&top+0.25>token.parent.height/geometry.scale))throw new Error("The step leaves the scene.");
-  const met=[],runs=runningStep(actor.system)&&!rubble.length;
-  for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor&&["vehicle","driver"].includes(other.actor.type)&&other.actor.system.onFoot!==false) {
+  const met=[],barred=[],runs=runningStep(actor.system)&&!rubble.length;
+  for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor&&["vehicle","driver"].includes(other.actor.type)&&other.actor.system.onFoot!==false&&levelOf(other)===levelOf(token)) {
     const shape=tokenPose(other);
     const reached=path.findIndex(pose=>overlaps(counterCorners(pose,0.25-1e-8,0.25-1e-8),counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8)));
     if(reached<0)continue;
-    if(runs&&canBeRunInto(other,state)){met.push({other,reached,shape});continue;}
-    throw new Error(`The step enters ${other.name??other.actor.name}; use boarding or resolve contact instead.`);
+    (runs&&canBeRunInto(other,state)?met:barred).push({other,reached,shape});
   }
+  const first=list=>list.reduce((best,next)=>!best||next.reached<best.reached?next:best,null),struck=first(met),bar=first(barred);
+  if(bar&&!(struck?.reached<bar.reached))throw new Error(`The step enters ${bar.other.name??bar.other.actor.name}; use boarding or resolve contact instead.`);
   // A runner's step into someone's square is a collision with the first person it reaches (p. 45; Sacha, 2026-12-25).
-  if(met.length) {
-    const {other,shape}=met.reduce((first,next)=>next.reached<first.reached?next:first);
-    const there=pedestrianTerrainAt(regions,shape.pose),otherSpeed=pedestrianSpeed(other.actor.system);
-    const speeds={runner:halved?halvedPedestrianSpeed(pedestrianSpeed(actor.system)):pedestrianSpeed(actor.system),other:waterStepEffect(there,there).halved?halvedPedestrianSpeed(otherSpeed):otherSpeed};
+  if(struck) {
+    const {other,shape}=struck,there=pedestrianTerrainAt(regions,shape.pose),slowed=deep=>speed=>deep?halvedPedestrianSpeed(speed):speed;
+    const speed=slowed(halved)(pedestrianSpeed(actor.system)),otherSpeed=slowed(waterStepEffect(there,there).halved);
     const saveRunner=record=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(record))});
-    return runInto(actor,token,other,{dx:payload.dx,dy:payload.dy,speeds},state,{...collisionDeps(),tokenPose,saveRunner,saveEncounter});
+    return runInto(actor,token,other,{dx:payload.dx,dy:payload.dy,speed,otherSpeed},state,{...collisionDeps(),tokenPose,saveRunner,saveEncounter});
   }
   // A rubble step is the whole turn's movement (p. 37): the turn's budget is
   // recorded as used up, so turn-wide limits such as melee's see a full move.
   const turnMoved=(sameTurn?data.turnMoved??0:0)+0.25;
   // The record and the counter are two documents. Each write is confirmed by reading it back, as for a vehicle's ordinary move (#98, #35): a counter
   // that does not move puts the record back, so nothing is spent and nothing below runs. The counter is compared within the Token's pixel rounding.
-  const priorRecord=foundry.utils.deepClone(data),nextRecord={...data,...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),lastStep:{encounter:state.id,at:phaseStamp(state),dx:payload.dx,dy:payload.dy},phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]};
+  const priorRecord=foundry.utils.deepClone(data),nextRecord={...data,...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),lastStep:{encounter:state.id,turn:state.turn,at:phaseStamp(state),dx:payload.dx,dy:payload.dy,...(rubble.length?{rubble:true}:{})},phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]};
   const inches=at=>`${Math.round(at.x*1000)/1000} in, ${Math.round(at.y*1000)/1000} in`,near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<=savedPositionTolerance(geometry.scale);
   try{await moveOnGround({name:actor.name,subject:"pedestrian",readTurn:()=>actor.system.pedestrian??{},turnState:nextRecord,saveTurn:()=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(nextRecord))}),restoreTurn:()=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(priorRecord))}),moveToken:()=>updatePose(token,preview,geometry.scale),readToken:()=>tokenPose(token).pose,original:geometry.pose,intended:preview,samePosition:near,where:inches});}
   catch(error) {
