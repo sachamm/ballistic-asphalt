@@ -2,6 +2,13 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New personal equipment from the Compendium (p. 46): hollow-point ammunition
+  for light pistols, heavy pistols, SMGs, rifles and assault rifles (twice shot
+  cost, +1 damage to pedestrians and tires), and folding stocks ($10) for
+  pistols, rifles, shotguns and SMGs (+1 GE and +1 to hit unfolded on pistols;
+  -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
+  action during an encounter).
+
 - A timed firing switch starts automatic fire at a chosen turn and phase or
   after a delay. Choose a shot count or let the weapon run until empty.
   Skipped shots leave the count unchanged.

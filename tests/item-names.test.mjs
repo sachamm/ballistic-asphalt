@@ -18,7 +18,7 @@ const findPersonal=query=>buyListSearch(Object.entries(PERSONAL_PRESETS),query,p
 const findSkill=query=>buyListSearch(SKILL_ROWS,query,skillTerms).map(([key])=>key);
 
 test("every other term belongs to an entry or load that is still in its catalogue",()=>{
-  const loads=new Set(Object.values(PRESETS).map(preset=>preset.flags["ballistic-asphalt"].ammunition?.variant).filter(Boolean));
+  const loads=new Set([...Object.values(PRESETS),...Object.values(PERSONAL_PRESETS)].map(preset=>preset.flags["ballistic-asphalt"].ammunition?.variant).filter(Boolean));
   assert.deepEqual(TERM_KEYS.vehicle.filter(key=>!INSTALLABLE_PRESETS[key]),[]);
   assert.deepEqual(TERM_KEYS.personal.filter(key=>!PERSONAL_PRESETS[key]),[]);
   assert.deepEqual(TERM_KEYS.loads.filter(key=>!loads.has(key)),[]);assert.ok(Object.keys(AMMUNITION_VARIANTS).length);

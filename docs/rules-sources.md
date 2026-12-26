@@ -14924,3 +14924,32 @@ library on 2026-12-26; all names, civilian vehicle presets, and SVG road tiles a
 
 Pure rules: `module/rules/atlas-scenarios.mjs`. Service: `module/services/atlas-scenarios.mjs`.
 Tests: `tests/atlas-scenarios.test.mjs`.
+
+## Hollow-point ammunition and folding stock (Compendium, second edition, 1990, p. 46; issue #27)
+
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the scanned page image
+(`047.png`).
+
+- **Hollow-point ammunition (`hollowPoint`).** Available for the five hand weapons listed on p. 46: light pistol,
+  heavy pistol, submachine gun, rifle and assault rifle (`lightPistolHollowPoint`, `heavyPistolHollowPoint`,
+  `smgHollowPoint`, `rifleHollowPoint`, `assaultRifleHollowPoint`). Each costs twice the regular shot price ($2, $2,
+  $24, $2 and $30 per round) and adds +1 damage against pedestrians and tires (`personalDamage` in
+  `module/rules/personal-equipment.mjs`). Clips, refills, holsters, bayonets, folding stocks and bulk ammunition box
+  weights follow `baseProfile` (`module/rules/personal-rounds.mjs`).
+  - *Decided* under Sacha's standing instruction: like antipersonnel rounds, the pedestrian +1 bonus does not apply to
+    an exposed cycle rider (tires and on-foot pedestrians get +1; vehicle body armor is unchanged).
+- **Folding stock (`foldingStock`, `stockFolded`).** Costs $10, fitted between encounters (`setupFoldingStock`,
+  `buyFoldingStock`) on pistols (`lightPistol`, `heavyPistol`, `machinePistol`, `gaussPistol`) and long arms
+  (`rifle`, `antiVehicleRifle`, `heavyAntiVehicleRifle`, `assaultRifle`, `laserRifle`, `gaussRifle`, `shotgun`,
+  `doubleShotgun`, `smg`, plus their ammunition variants via `baseProfile`). Refused for other hand weapons (such as
+  derringers, grenade launchers, single-shot launchers and melee blades).
+  - *Decided* under Sacha's standing instruction:
+    - Pistols start unfolded when fitted (+1 GE, +1 to hit when unfolded; folding drops back to base GE and 0 to hit).
+      A pistol with an unfolded stock cannot be holstered in a battle vest until folded.
+    - Long arms start folded when fitted (-1 GE, -1 to hit when folded; unfolding returns to base GE and 0 to hit).
+    - Folding or unfolding (`toggleFoldingStock`) is free between encounters and spends the character's firing action
+      during an encounter (and is gated by `WEAPON_ACTIONS` so carrying an obstacle or taking cover in a bunker blocks
+      it). Unfolding is refused if the +1 GE would exceed the character's carrying limit.
+
+Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/folding-stock.mjs`. Service:
+`module/services/folding-stock.mjs`. Tests: `tests/hollow-point-folding-stock.test.mjs`.
