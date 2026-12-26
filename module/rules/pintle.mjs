@@ -12,7 +12,7 @@ export function pintleCandidate(item,items=[]) {
   const gun=data(item),id=item.id??item._id;
   if(gun.link||id&&items.some(link=>LINK_KINDS.includes(data(link).kind)&&data(link).location!=="cargo"&&data(link).linkMembers?.includes(id)))return false;
   return item.type==="weapon"&&!gun.personal&&!gun.onSidecar&&!gun.podSide&&!gun.discharger&&
-    !gun.weaponCover&&!gun.automatic&&!(gun.componentArmor?.max>0)&&gun.location!=="cargo"&&
+    !gun.fireInsulated&&!gun.weaponCover&&!gun.automatic&&!(gun.componentArmor?.max>0)&&gun.location!=="cargo"&&
     (gun.quantity??1)===1&&[1,2].includes(gun.spaces)&&["front","rear","left","right"].includes(gun.mount);
 }
 

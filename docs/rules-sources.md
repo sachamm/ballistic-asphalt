@@ -96,7 +96,8 @@ rules apply. Stand in the open sunroof or lowered convertible before shooting.
 We use the sunroof firing action for a change of stance in either vehicle.
 The gun fires separately by hand. A fixed dropper keeps its installed drop direction.
 
-The weapon is exposed even with the roof closed. We use the same −2 as for other
+The weapon is exposed even with the roof closed. It cannot take the fire insulation
+reserved for internal parts on p. 86. We use the same −2 as for other
 small roof fittings since p. 84 gives no hit modifier. A hit bypasses body armor,
 stops at the gun and cannot reach the crew. Aim separately at the exposed occupant.
 For either target a shield takes the hit first on 1–4, passing any excess to the

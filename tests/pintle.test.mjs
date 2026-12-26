@@ -105,6 +105,17 @@ for(const linkedFirst of [false,true])test("standing weapons and links exclude e
   }
 });
 
+test("fire insulation is only for internal parts, regardless of which fitting goes on first",async()=>{
+  const {car,w,fit}=await setup({start:false});
+  const jacket=insulated=>command("configureFireInsulation",car,{itemId:w.id,insulated});
+  await jacket(true);
+  await assert.rejects(fit(),/exposed/);
+  await jacket(false);
+  await fit();
+  await assert.rejects(jacket(true),/installed weapon/);
+  assert.equal(w.system.fireInsulated,false);
+});
+
 test("a standing dropper needs the gunner and cannot be triggered remotely",async()=>{
   const {w,car,fire,stance}=await setup();
   Object.assign(w.system,{kind:"smoke",mount:"rear"});

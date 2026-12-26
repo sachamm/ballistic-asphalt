@@ -19,7 +19,7 @@ export const fireInsulated=data=>data?.fireInsulated===true;
 export const fireproofCase=data=>data?.fireproofCase===true;
 // The parts that can be insulated here: an installed weapon, an electric power plant or a fuel tank. A combustion
 // engine cannot be; a discharger is outside the vehicle and a hand weapon is not part of it.
-export const fireInsulationFits=item=>{const data=item.system??item;return (item.type==="weapon"&&data.discharger!==true&&data.personal!==true)||(data.kind==="plant"&&!gasEngineItem(item))||fuelTankItem(item);};
+export const fireInsulationFits=item=>{const data=item.system??item;return (item.type==="weapon"&&!data.pintle&&data.discharger!==true&&data.personal!==true)||(data.kind==="plant"&&!gasEngineItem(item))||fuelTankItem(item);};
 // The space of the part the insulation is priced by: a weapon with its extra magazines, the plant, or a tank's own share.
 export function fireInsulationCovered(item,{plantSpaces=0}={}) {
   const data=item.system??item;
