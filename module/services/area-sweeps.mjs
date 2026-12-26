@@ -27,7 +27,7 @@ import {airborneFireModifier} from "../rules/airborne.mjs";
 import {areaEffectWeapon,areaSweepDamage,validateSweepCluster,validateCasualtySelection} from "../rules/area-sweeps.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
-import {firingPoint,counterParts,chooseLine,lineHeading,outOfArc} from "../rules/line-of-fire.mjs";
+import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,outOfArc} from "../rules/line-of-fire.mjs";
 import {isLongBody} from "../rules/armor-locations.mjs";
 import {operationalItems} from "./equipment.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
@@ -161,9 +161,10 @@ export async function areaSweep(actor, payload, state, user, {
     const second = tokenPose(target).pose;
     const height3d = lowestPoint(target) + targetHeight({pedestrian: true});
     // Any part of the target's counter will do: its middle first.
-    const {range, distance, over, obscured} = chooseLine(counterParts(tokenPose(target)), impact => {
-      const range = Math.hypot(impact.x - muzzle.x, impact.y - muzzle.y), distance = climbRange(source, target, range);
-      if (!vehicleArc(first, impact, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right"})) throw outOfArc(`${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
+    const {range, distance, over, obscured} = chooseLine(counterParts(tokenPose(target)), spot => {
+      // Arc and range go by the spot itself; the line ends a hair inside the counter.
+      const impact = justInside(spot, second), range = lineLength(muzzle, spot), distance = climbRange(source, target, range);
+      if (!vehicleArc(first, spot, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right"})) throw outOfArc(`${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
       if (distance > (data.maxRange ?? 1000)) throw new Error(`${target.name ?? target.actor.name} is beyond maximum range.`);
       const origin = {x: muzzle.x * sourceShape.scale, y: muzzle.y * sourceShape.scale};
       const destination = {x: impact.x * sourceShape.scale, y: impact.y * sourceShape.scale};
@@ -176,7 +177,7 @@ export async function areaSweep(actor, payload, state, user, {
       const ray = {...first, ...muzzle, rotation: lineHeading(muzzle, impact)};
       // The sweep's own targets stand together and don't shield one another.
       // A turret weapon may fire over a vehicle shorter than itself and its target, at -2 (Catalog From Hell p. 154).
-      const {over} = requireOpenLine({source, target, ray, range, state, poseOf: tokenPose, except: sweepIds, turret: data.mount === "turret"});
+      const {over} = requireOpenLine({source, target, ray, range: lineLength(muzzle, impact), state, poseOf: tokenPose, except: sweepIds, turret: data.mount === "turret"});
       const obscured = cloudLineDistance({...first, ...muzzle, z: firerHeight}, {...second, ...impact, z: height3d}, clouds);
       if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared}).blocked) {
         throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");

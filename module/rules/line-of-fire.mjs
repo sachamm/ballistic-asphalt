@@ -19,14 +19,20 @@ export function firingPoint({pose,length,width},mount="",{long=false}={}) {
 }
 
 // The parts of a counter a line is tried to: its middle first, then points at most a quarter inch apart over the whole
-// counter out to its corners, the nearest to the middle first. They lie a hair inside the edge, so each is a part of it.
+// counter out to its very edges and corners, the nearest to the middle first. Arc and range are judged to these.
 export const PART_SPACING=0.25;
 export function counterParts({pose,length,width}) {
-  const steps=size=>{const count=Math.max(2,2*Math.ceil(size/PART_SPACING/2-1e-9));return Array.from({length:count+1},(_,index)=>(index/count-0.5)*size*0.999);};
+  const steps=size=>{const count=Math.max(2,2*Math.ceil(size/PART_SPACING/2-1e-9));return Array.from({length:count+1},(_,index)=>(index/count-0.5)*size);};
   const offsets=steps(length).flatMap(forward=>steps(width).map(right=>({forward,right,reach:Math.hypot(forward,right)})));
   offsets.sort((a,b)=>a.reach-b.reach||b.forward-a.forward||a.right-b.right);
   return offsets.map(({forward,right},index)=>index?counterPoint(pose,forward,right):{x:pose.x,y:pose.y});
 }
+
+// Where the line to a part ends: a hair inside the counter, so that a wall or another counter flush with its edge is
+// still in the way, and the line surely meets the counter.
+export const justInside=(part,middle)=>({x:middle.x+(part.x-middle.x)*0.999,y:middle.y+(part.y-middle.y)*0.999});
+// The length of a line in inches, without the last digits' rounding: an edge exactly at maximum range is in range.
+export const lineLength=(from,to)=>Math.round(Math.hypot(to.x-from.x,to.y-from.y)*1e9)/1e9;
 
 export function outOfArc(message) {const error=new Error(message);error.outOfArc=true;return error;}
 
@@ -41,7 +47,8 @@ export function chooseLine(points,attempt) {
       if(!line.worse)return line;
       if(!costly||line.worse<costly.worse)costly=line;
     } catch(error) {
-      if(error?.wallsUnreadable)throw error;
+      // A fault in the program is no refusal, and neither are walls that can't be read.
+      if(error?.wallsUnreadable||error instanceof TypeError||error instanceof ReferenceError)throw error;
       if(!refusal||(refusal.outOfArc&&!error?.outOfArc))refusal=error;
     }
   }
