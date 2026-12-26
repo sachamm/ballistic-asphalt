@@ -951,7 +951,7 @@ and the service `module/services/debris-production.mjs`:
   reports (a counter placed by hand then would have no source record, and the
   retry would place another); the GM advances again, and the retry runs the
   debris step again as below. At the end of phase 5, the end-of-turn
-  effects (handling recovery, fire, speed losses, deceleration and the rest)
+  effects (fire, speed losses, deceleration and the rest)
   are marked begun in the same record before any is applied, and saved as
   done (with their reports) before the debris step, so a retry repeats their
   reports instead of applying them again. An attempt that stopped after
@@ -1279,8 +1279,9 @@ Sourced outcomes:
 
 Interpretations for confirmation:
 - **Obstacle DM.** The TST is cross-indexed with the opposing vehicle's or
-  obstacle's DM, but p. 22 gives no DM for fixed objects. The GM enters a printed DM for
-  every Head-On, before any dice; it is used only if the obstacle is destroyed.
+  obstacle's DM, but p. 22 gives no DM for fixed objects. Settled by Sacha's
+  ruling of December 25, 2026, below: DM 1 unless the GM sets another on the
+  Region. (Before the ruling the GM entered a DM for every Head-On.)
 - **Collision speed.** A Head-On uses the vehicle's own speed, which matches the
   p. 22 examples. A Sideswipe uses a net speed equal to the vehicle's speed
   (the object is stationary), divided by 4 and rounded up to 5 mph.
@@ -1291,10 +1292,72 @@ Interpretations for confirmation:
   when reversing) unless the GM names front or rear. A Sideswipe needs the GM
   to name left or right.
 - **Not automated.** A stationary vehicle is refused, since there is no
-  collision speed. A front ramplate impact is refused, because p. 57 defines
-  ramplate damage only against another vehicle. Building and wall double breaches
-  (p. 22 note, p. 36), the optional concussion rule and the fishtail direction
+  collision speed. (A front ramplate impact was refused until the ruling of
+  December 25, 2026, below.) Building and wall double breaches
+  (p. 22 note, p. 36) and the fishtail direction
   stay with the GM, as they do for vehicle collisions.
+
+### Object DM and ramplates: Sacha's ruling, December 25, 2026 (Issue #22)
+
+Classic pp. 22, 57. Sacha's ruling of December 25, 2026 (question 71):
+- A fixed object has damage modifier 1 by default. The GM can set a different
+  one for each object.
+- Ramplates work on objects: the object takes double damage and the car takes
+  half.
+
+The coordinator's readings (not Sacha's words):
+- The DM is saved on the obstacle's Region, and a crash uses it without
+  asking.
+- As on p. 57, normal damage is worked out first. The object then takes twice
+  the ram damage, up to its remaining DP. The car takes half of what it would
+  normally have taken, rounded as in vehicle collisions.
+- This also applies to arena walls, where the 80-point breach check uses the
+  doubled damage, and to crash barriers, where the car's damage is halved
+  again.
+- Only a working front ramplate in a front Head-On counts. A fake one does
+  nothing.
+
+Implementation choices:
+- The Region's terrain tag takes an optional `dm`, a printed TST value (1/3,
+  2/3 or 1 to 20), chosen on the Region's terrain form. DM 1 is saved as no
+  value, so a Region tagged before the ruling reads as DM 1 and is not
+  changed. A surviving obstacle keeps its DM when a crash lowers its DP.
+- The collision command and the record sheet no longer take a DM, and the
+  refusal for a missing one is gone. A command that still sends a DM
+  different from the Region's is refused with the reason; sending the same
+  one is accepted.
+- "What it would normally have taken" is the smaller of the normal ram damage
+  and the object's remaining DP, since an object gives back only what it
+  takes. That figure is halved and rounded down: a car giving 9 to a 6 DP
+  object destroys it and takes 3.
+- The doubling is applied before the one rounding down, as `collisionResult`
+  does for vehicles: the object is given the roll times the vehicle's DM times
+  2, rounded down. For a vehicle with DM 1/3 or 2/3 that can be one more than
+  twice the rounded normal damage (a roll of 10 at DM 2/3 gives 6 normally
+  and 13 with a ramplate). The report shows both figures.
+- The doubled damage decides whether the object is destroyed, and so whether
+  the car stops or continues at its Temporary Speed. Damage equal to the
+  remaining DP destroys it, as without a ramplate.
+- A bumper-spike die, where a vehicle has one at the contact face, joins the
+  roll before the doubling, as in `collisionResult`. (A vehicle cannot be
+  built with both spikes and a ramplate.)
+- For an arena wall, a break-through (twice its DP in one crash) is also read
+  from the doubled damage, like the breach. The car's normal share stops at
+  the wall's DP before it is halved.
+- For a crash barrier, the car takes a quarter of its crash damage, rounded
+  down once. The barrier takes none, so the doubling changes nothing.
+- "Working" and "front" are what vehicle collisions use (`ramplateAtContact`):
+  an installed, undestroyed ramplate at the front, with a contact face of
+  front. A reversing or rear Head-On and every Sideswipe have no ramplate
+  effect.
+- Not covered by the ruling, so still refused and left to the GM: a ramplate
+  impact with a ditch's far wall or with rubble.
+
+Code: `fixedObstacleCollision`, `crashBarrierCollision` and
+`selectFixedObstacleCollision` in `module/rules/fixed-obstacle-collision.mjs`;
+`terrainRegionData` in `module/rules/terrain-scene.mjs`; the
+`obstacleCollision` command. Tests: `tests/fixed-obstacle-collision.test.mjs`,
+`tests/obstacle-preview.test.mjs`.
 
 ### Ditch falls, December 21, 2026 (Issue #13, slice b)
 
@@ -1813,7 +1876,7 @@ Implementation policies (not settled source contracts):
 - A corner whose tires are already gone goes over with the HC penalty only: no
   handling loss and no hazard. This is `edgeDropOutcome`'s
   `previouslySupported`.
-- At the end of the turn, handling recovers as usual but no higher than -6
+- As each turn begins, handling recovers as usual but no higher than -6
   while a corner is over.
 - The hazard uses Crash Table 2, like a tire-loss hazard, at the vehicle's
   direction of travel.
@@ -2395,7 +2458,7 @@ publisher explanations, crash narratives, worked examples, or equipment prose.
 | Phase timing, distances, speed changes | 7-8, 14 | module/rules/movement.mjs | tests/movement.test.mjs |
 | Printed braking amounts and rapid-braking phase bookkeeping | 8-9, 14-15, 27, 59 | module/rules/movement.mjs, module/services/gameplay.mjs | tests/classic-braking-oracle.test.mjs, tests/braking-workflow.test.mjs |
 | Bends, drifts, swerves, pivot geometry | 11-14 | module/rules/geometry.mjs | tests/movement.test.mjs |
-| Handling, reflexes, recovery, control | 9-10, 15 | module/rules/handling.mjs | tests/movement.test.mjs |
+| Handling, reflexes, recovery, control | 9-10, 15, 40 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/movement.test.mjs, tests/handling-recovery.test.mjs |
 | Printed control thresholds and conditional control die | 10 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/classic-control-oracle.test.mjs, tests/control-workflow.test.mjs |
 | Crash effects | 17-18 | module/rules/handling.mjs | tests/movement.test.mjs |
 | Selected crash classification and named follow-ups | 17-18 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/classic-crash-oracle.test.mjs, tests/crash-workflow.test.mjs |
@@ -3051,7 +3114,7 @@ command is refused and no recorded light has any effect.
 
 During an encounter a crew member other than a passenger operates the light
 against a vehicle or on-foot participant token. It is a to-hit roll: 2d6 plus
-range, stationary, speed, target-size (cycle/trike and pedestrian), the
+range, stationary, speed, target-size (every vehicle body, and pedestrian), the
 operator's gunnery skill, maneuver and crash penalties, smoke/paint distance,
 a paint coating on the operator's vehicle, the operator's own impairment and
 paint, any searchlight blinding the operator's own vehicle, posture and an
@@ -4088,10 +4151,20 @@ and the GM see every weapon as before. This is presentation only: Foundry still
 sends the full Item data to any client that may view the Actor, so it doesn't
 hide weapons from someone reading document data directly. Chat reports of
 attacks, construction totals and validation messages in the vehicle designer
-aren't changed. Not implemented: revealing a weapon once it has fired. Page 55
-says the exact weapon stays unknown until it fires, but not how long it stays
-known after that, for example whether to the end of the encounter or for good,
-so no reveal is recorded.
+aren't changed.
+
+A weapon that has fired is known. Page 55 says the exact weapon stays unknown
+until it fires, but not how long it stays known after that. Sacha ruled on
+December 25, 2026 (#9, question 2, "all recommended"): for the rest of the
+encounter. The vehicle sheet lists those weapons by name and location, for every
+viewer, under "Weapons seen firing" (`knownWeapons` in
+`module/rules/weapon-declaration.mjs`). It reads the encounter id each shot already
+stamps on its weapon, so nothing more is saved, and the list empties when the
+encounter ends. A weapon in a turret lowered since stays listed. Only the name is
+given: its record and its equipment row, with its damage points and ammunition, stay
+closed to other players. A radar-guided missile that a jammer keeps on its launcher
+is listed as well, since the attempt used the weapon's shot for the turn and the chat
+report names it. Tests: `tests/known-weapons.test.mjs`.
 
 ## Bootlegger reversals and T-stops
 
@@ -5428,9 +5501,9 @@ in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
 `module/rules/construction.mjs`, `module/rules/vehicles.mjs`,
 `module/rules/equipment.mjs` and `module/services/gameplay.mjs`:
 
-- **Targeting modifiers and trike top/wheel hits:** `cycleTrikeSizeModifier`
-  applies Classic p. 27 size modifiers for cycles, sidecars and trikes (including
-  the additional `-2` slope penalty for trike top shots). Trike top shots are
+- **Targeting modifiers and trike top/wheel hits:** `targetSizeModifier`
+  (`module/rules/target-size.mjs`, see Target size below) applies the Classic p. 27
+  size modifiers, with the additional `-2` slope penalty for trike top shots. Trike top shots are
   permitted from the front or either side (never from behind) and automatically
   strike an exposed turret with no extra turret penalty. Weapon hits on a
   regular trike's front or a reversed trike's rear roll 2d6; 11–12 strikes the
@@ -5663,6 +5736,40 @@ opponent is a world character, as for first-aid helpers; an unlinked counter's
 own copy isn't offered. Whether an inconclusive contest continues is left to
 the GM, who rolls it again.
 `tests/skill-contests.test.mjs` drives the command path.
+
+## Cargo box of twelve grenades
+
+Source: Classic (2014) p. 34, checked on the rendered page. A box of 12 grenades
+carried as cargo is 50 lb and one space, and getting a grenade out of cargo takes
+one turn. The page says nothing else about the box. Sacha ruled on 2026-12-25
+(#16, 3B) on the rest:
+
+- The box keeps its full weight and space until it is empty, then has neither.
+- Anyone aboard can take one grenade out per turn. In an encounter this is a
+  five-phase operation that uses the character's firing action, like a reload, so
+  a driver doing it is away from the controls. Between encounters it is immediate.
+- When the box's cargo space is hit, or the vehicle burns, the report tells the GM
+  to decide what happens. Nothing is applied to the box automatically.
+
+`module/rules/grenade-box.mjs` holds the helpers and
+`module/services/grenade-box.mjs` the two actions. The box is a cargo Item listing
+its grenades (`grenadeRounds`), with the vehicle launcher's payload names, prices
+and `:impact` surcharge. The grenade taken out is the ordinary hand grenade, its
+timer at one second until it is set.
+
+*Choices made here, not from the page:*
+
+- No price is given for the box, so it costs what its grenades cost, bought from
+  the vehicle's service funds.
+- It is packed full, between encounters, with any mix of supported grenades.
+- No damage points are given, so it has none: damage that reaches the cargo space
+  and picks the box passes on, as through an empty cargo space. The GM is told
+  after a hit that reaches it, a blast inside the vehicle, damage past the armor of
+  a car-top carrier holding it, and each end of turn at which the vehicle takes
+  fire damage. The chat report is public, so which box it was and what is left in
+  it go to the GM's own notice. A destroyed cargo rack already asks the GM to place what fell off.
+- A box on a cargo rack or in a car-top carrier is outside the body. It has to be
+  brought inside, between encounters, before anyone can take a grenade from it.
 
 ## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
 
@@ -7841,6 +7948,52 @@ character sheet with the doors and seats.
 
 Tests: `tests/change-driver.test.mjs`.
 
+## Concussion from rams (optional, Classic pp. 21-22)
+
+*Sacha's ruling, 2026-12-25:* a world setting, "Concussion from rams (optional
+rule)", off by default.
+
+When it is on, everyone in a vehicle that collides rolls two dice against a tenth
+of its speed change, rounded up. A lower roll stuns them for as many phases as they
+missed by, and at least to the end of the turn. A harnessed safety seat, impact
+armor and a roll cage each add 1. If the driver is stunned, the collision's
+control hazard is D2 harder.
+- *T-bone:* both vehicles use the ramming vehicle's speed change.
+- *Sideswipe:* speeds don't change, so nobody rolls.
+- *Fixed objects, ditch falls, rubble and crash barriers* count too (p. 22).
+
+*Our readings:* the phase of the collision counts as the first one stunned. A
+harness must be fastened, as for the seat's damage protection. A cycle's roll cage
+doesn't cover the sidecar. The D2 applies only if the driver could act before the
+collision, and it covers whoever is at the controls. A target of 2 or less can't be
+missed, so it isn't rolled.
+
+*Not covered:* hitting a pedestrian, falls and vaults, and collisions the GM
+resolves by hand. The collision preview shows the hazard before any D2.
+
+The dice are rolled with the collision's damage, before anything is saved. The stuns
+are part of the recorded collision, so a repeat can't apply them twice.
+
+Pure rules: `module/rules/ram-concussion.mjs`. Service:
+`module/services/ram-concussion.mjs`. Tests: `tests/ram-concussion.test.mjs`.
+
+## Rulings on #37's Classic questions, 2026-12-25
+
+Sacha accepted every recommendation, so these stay as built:
+- *Missed shots (p. 37):* a second miss goes no further, and automatic fire
+  doesn't carry on.
+- *Weather at night (p. 27):* only the worse penalty counts.
+- *"Bad road" (p. 28):* only oil and gravel give the -1 to hit.
+- *Component fires (p. 30):* one fire roll a turn; mines and grenades don't count
+  as enemy fire.
+- *Explosions (p. 31):* one die for each victim; walls protect, other vehicles don't.
+- *Lost drivers (p. 30):* no extra difficulty on the crash, no roll to take over, and
+  no +D2 for a sidecar passenger who steers.
+- *Spin recovery (p. 18):* one try in each phase the vehicle moves. Breaking off the
+  T-stop that can follow is left to the GM.
+- *Power drain above top speed (p. 50):* not built until something can take a vehicle
+  past its top speed.
+
 ## Charge for trips and recharges (Classic p. 50)
 
 - *Trips.* Each mile uses full charge x speed / (top speed x 100). A full charge
@@ -7888,6 +8041,36 @@ The vehicle's own weight still sets the damage modifier, as before (see "Vault
 audit boundary").
 
 Pure rules: `module/rules/crash-endings.mjs`. Tests: `tests/vault-landing.test.mjs`.
+
+## When handling recovers: Sacha's ruling, December 26, 2026 (Issue #34)
+
+Classic 2014 disagrees with itself: p. 9 restores handling at the end of each
+turn, p. 40 at the beginning. Sacha ruled for p. 40. The amount and its limit
+are unchanged.
+
+- **Order.** When the GM advances from phase 5, everything that ends the turn
+  comes first: the phase's hits, fire and what it burns, engine faults, speed
+  losses (a spin or roll included), nearby explosions, and an edge drop's slide.
+  Handling recovers next. Off-road wear, road hazards and contacts of the new
+  turn follow.
+- **What changes in play.** Handling lost as a turn ends is recovered from at
+  once. A tire that burns away at the end of the turn leaves -6, then the next
+  turn's recovery is added. Before, that recovery had already been used.
+- **Whose skill counts.** The driver as the turn begins: one put out of action
+  by the turn's fire gives nothing, and one who has just taken the controls
+  gives their own skill.
+- **Spinouts.** A spinning or rolling vehicle recovers like any other. A try to
+  end a spinout is still rolled at -6 (p. 18), whatever the handling.
+- **Encounter start.** Vehicles start at full handling, so the first recovery
+  comes with turn 2. A vehicle cannot join an encounter under way. A person who
+  gets out of one can, and has no handling.
+- **Encounters under way at the update.** The next recovery comes with the next
+  turn, once. If an earlier version had applied the end of a turn but not
+  finished the advance, its saved record shows the recovery was made, so it is
+  not made again. The vehicle's `turnState.recovered` names the turn it last
+  recovered in, so an advance tried again does not repeat it either.
+
+Tests: `tests/handling-recovery.test.mjs`. Not run in live Foundry.
 
 ## How spinouts and rolls end (Classic p. 18)
 
@@ -8418,7 +8601,7 @@ Each has the printed price, weight, load, spaces and armor figures.
 own first: acceleration of 20 mph, limits on the maneuvers they may attempt, a
 longer and narrower counter for one of them, a lift-off body shell, different
 tires front and rear, a limit on front weapons, turret arcs that depend on
-where the engine sits, and a to-hit change by facing that belongs with #293.
+where the engine sits, and a to-hit change by facing (a row for the table under Target size).
 Race starts, laps, pit stops and crews (Dueltrack pp. 28–30) and slopes that
 change speed (#29 audit) are not built either.
 
@@ -8679,7 +8862,7 @@ optional fields; existing worlds need no migration.
     seizes the engine on a 5 or 6.
 
 **Limits.**
-- The dragster version of the combined unit is not offered (#293).
+- The dragster version of the combined unit is not offered: that body is not built.
 - The rule that a vehicle may be driven past its top speed at the risk of
   engine damage (p. 53) is not built; only a bottle lifts the limit.
 - Fitting a modification to an installed engine one part at a time is still
@@ -10789,6 +10972,50 @@ same write.
 
 Saved worlds are unchanged: `plantShort` is a new field, empty on every existing item. Tests:
 `tests/plant-shorting-rocket.test.mjs`.
+
+## Target size (Issue #293)
+
+**Source.** Classic (2014) p. 27, the list of vehicle targets and the worked example, with p. 26 for the trike's top;
+read from the page image. The racing bodies are cars (Compendium, second edition, 1990, p. 75).
+
+**The rule.** One table, `TARGET_SIZES` in `module/rules/target-size.mjs`, says what each body adds to a roll to hit
+it, by the arc the firer is in:
+
+| Target | Front | Side | Rear |
+| --- | --- | --- | --- |
+| Compact, subcompact | −2 | −1 | −2 |
+| Every other car, with pickups, campers, vans and the racing bodies | −1 | 0 | −1 |
+| Cycle, sidecar | −3 | −2 | −3 |
+| Light trike | −3 | −2 | −3 |
+| Medium trike | −2 | −1 | −2 |
+| Heavy trike | −1 | −1 | −1 |
+| Extra-heavy trike | −1 | 0 | −1 |
+
+A trike's top armor is −2 more. The size is its own entry, `size`, in the roll's modifiers. The attack's modifier field
+is added on top, as before; a modifier typed in to make up for the missing size is no longer needed.
+
+**Sacha's rulings, December 26, 2026** ("yes" to all three as proposed):
+1. The compact line and the front-or-rear line add up, so a compact from the front is −2.
+2. Pickups, campers and vans count as cars.
+3. Size also counts when a turret or searchlight is aimed at, as the page's example does for a tire.
+
+**Where it applies.** Vehicle weapons (with linked, automatic and carried-on shots, and guided missiles when they
+arrive), hand weapons, tripods and searchlights. A guided rocket still rolls with no modifiers at all. An area sweep is
+aimed at people only, so it has none.
+
+**Our readings, for Sacha to confirm or change.**
+- *The parts later books add are treated as the searchlight is.* A weapon pod (−2), a cargo rack (−4), a satellite
+  station (−2) and a car-top carrier (no modifier of its own) take the vehicle's size as well. Their pages word the
+  penalty as the searchlight's page does, and none includes the vehicle's size.
+- *A blade that rolls to hit a vehicle counts its size too.* That roll already used the page's −3 for a tire. An
+  improvised strike has no roll, so nothing changes there.
+- *The arc the firer is in decides front, side or rear*, not the facing chosen as the target. The −2 for a side seen at
+  an angle is separate, as before.
+
+**For a new body.** Add one row to the table: front, rear, side, and the extra for its top. A test fails when a body
+that can be built has no row. Large vehicles and the dragster are not in the table; they come with #28.
+
+Saved worlds are unchanged: nothing about size is stored. Tests: `tests/target-size.test.mjs`.
 
 ## Flamethrower smoke (Classic 2014 pp. 32 and 56; issue #9)
 

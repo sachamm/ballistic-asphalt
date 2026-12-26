@@ -87,7 +87,7 @@ async function field(preset,inches,{targetParts=[],ownParts=[]}={}) {
 
 test("in play a radar-guided missile is not rolled for at firing; it flies 4 inches a phase and is rolled for on arrival",async()=>{
   const f=await field("radarMissile",25);
-  f.p.system.gunnery=3;
+  f.p.system.gunnery=3;f.weapon.system.toHit=6;
   const away=String(await f.fire());
   assert.match(away,/the missile is away/);assert.doesNotMatch(away,/2d6/);
   assert.equal(f.weapon.system.ammunition.value,0);
@@ -102,9 +102,9 @@ test("in play a radar-guided missile is not rolled for at firing; it flies 4 inc
   assert.equal(Number(encounter().missiles[0].pose.y.toFixed(3)),6.5);
   report=String(await phases(1));
   assert.match(report,/reaches Target/);
-  // Dice 6, a stationary target +1, no range, no skill, no computer: 7 against 7.
-  assert.deepEqual(modifiers(report),{stationaryTarget:1,speed:0,location:0,size:0,visibility:0,other:0,closeRange:0});
-  assert.match(report,/total 7 vs 7: hit/);
+  // Dice 6, a stationary target +1, a car from the rear -1, no range, no skill, no computer: 6 against the 6 set above.
+  assert.deepEqual(modifiers(report),{stationaryTarget:1,speed:0,location:0,size:-1,visibility:0,other:0,closeRange:0});
+  assert.match(report,/total 6 vs 6: hit/);
   assert.equal(encounter().missiles.length,0);
   assert.equal(f.weapon.system.ammunition.value,0,"nothing more is spent on arrival");
 });
@@ -116,7 +116,7 @@ test("in play a near target costs the roll one for each full 4 inches short of 2
   assert.match(String(await phases(1)),/flies on: 2 inches/);
   const report=String(await phases(1));
   assert.equal(modifiers(report).closeRange,-3);
-  assert.match(report,/total 4 vs 7: miss/);assert.match(report,/hits the ground and bursts/);
+  assert.match(report,/total 3 vs 7: miss/);assert.match(report,/hits the ground and bursts/);
   assert.equal(encounter().missiles.length,0);
 });
 

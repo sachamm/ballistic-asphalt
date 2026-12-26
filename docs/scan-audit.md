@@ -145,8 +145,8 @@ reference for armored hubs (p. 85). Both are right.
 | Page | Difference | Result |
 | --- | --- | --- |
 | Classic p. 30 | The list of weapons that can make a burning vehicle explode is flamethrowers, flaming oil jets, rockets and missiles, and the anti-tank gun. Our mine layers and vehicle grenade launcher were also marked explosive. | Fixed here. See [rules-sources.md](rules-sources.md#weapons-that-make-a-burning-vehicle-explode). |
-| Classic p. 27 | Compacts, subcompacts, and cars fired at from the front or rear are harder to hit. The code applies a size modifier only to cycles, sidecars and trikes. | Needs a ruling: [#293](https://github.com/sachamm/ballistic-asphalt/issues/293). |
-| Classic p. 27 | The worked example adds a cycle's size modifier to a tire shot. The code drops it for shots at a part. | Same issue, #293. |
+| Classic p. 27 | Compacts, subcompacts, and cars fired at from the front or rear are harder to hit. The code applies a size modifier only to cycles, sidecars and trikes. | Ruled on 2026-12-26 and fixed. See [rules-sources.md](rules-sources.md#target-size-issue-293). |
+| Classic p. 27 | The worked example adds a cycle's size modifier to a tire shot. The code drops it for shots at a part. | Fixed with it: size counts for shots at a part. |
 | Sunday Drivers p. 11 | [rules-sources.md](rules-sources.md) cited it for injuries from falls. The page has none; the collapsing crosswalk is on p. 4. | Citation fixed. |
 
 ## Which weapons explode, by edition

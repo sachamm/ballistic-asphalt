@@ -3,7 +3,7 @@
 // point (DP) rating. Pure rules; callers pass counters in tabletop inches and
 // the obstacle polygon from terrain-scene's Region conversion.
 import { counterCorners } from "./geometry.mjs";
-import { polygonsOverlapInterior, fixedObstacleImpact, ditchCrossingResult } from "./terrain.mjs";
+import { polygonsOverlapInterior, fixedObstacleImpact, ditchCrossingResult, OBSTACLE_DMS, DEFAULT_OBSTACLE_DM, obstacleDmLabel } from "./terrain.mjs";
 import { ramDice, temporarySpeed, damageModifier } from "./collision.mjs";
 import { choice, finite, nonnegative } from "./validation.mjs";
 import { sceneTerrainRegions } from "./terrain-scene.mjs";
@@ -11,8 +11,7 @@ import { arenaWallCrash, ARENA_WALL_LABELS } from "./arena-walls.mjs";
 
 export const FIXED_OBSTACLE_TYPES = ["head-on", "sideswipe"];
 export const AUTOMATIC = "auto";
-// Printed Temporary Speed Table damage modifiers (Classic p. 21).
-export const OBSTACLE_DMS = ["1/3", "2/3", ...Array.from({ length: 20 }, (_, index) => String(index + 1))];
+export { OBSTACLE_DMS, DEFAULT_OBSTACLE_DM };
 // Counters stopped by movement rest at the boundary found by bisection; a gap
 // this small (tabletop inches) still counts as touching.
 export const TOUCH_TOLERANCE = 1e-6;
@@ -37,12 +36,16 @@ export function savedPositionTolerance(pixelsPerInch) {
 // Shared refusal texts: the record sheet explains its disabled control with
 // exactly the message the command would give.
 export const NO_FIXED_OBSTACLE = "No fixed-obstacle Region is on this counter's scene and level. Tag a Region as a fixed obstacle with its DP first.";
-export const OBSTACLE_DM_REQUIRED = "A head-on collision with a fixed obstacle needs the obstacle's damage modifier (DM). The rules give no DM for fixed objects, so the GM enters it; it sets the vehicle's Temporary Speed if the obstacle is destroyed.";
+// Sacha's ruling of 2026-12-25: the DM is the obstacle's own, saved on its Region (1 when none is set), so a
+// collision no longer takes one. A command that still sends a different DM is told where it now lives.
+export const obstacleDmMismatch = (sent, saved) => `This collision was sent obstacle DM ${sent}, but the obstacle's DM is ${saved}, set on its Region (1 when none is set). A collision no longer takes a DM: change it on the Region's terrain form, or leave it out.`;
 export const SIDESWIPE_SIDE_REQUIRED = "Select the side (left or right) that scrapes the obstacle.";
 export const UNSUPPORTED_OBSTACLES = "The fixed-obstacle Regions on this counter's scene and level cannot be used as drawn. Redraw each as one rectangle or polygon (see the listed reasons).";
 export const CHOOSE_OBSTACLE = "Choose a fixed-obstacle Region on this counter's scene and level.";
 export const STATIONARY_VEHICLE = "A stationary vehicle does not collide with a fixed obstacle; there is no collision speed.";
-export const RAMPLATE_NOT_AUTOMATED = "A ramplate is defined against another vehicle only (Classic p. 57), so a ramplate impact with a fixed obstacle is not automated. The GM adjudicates it with the damage tools.";
+// Sacha's ruling of 2026-12-25 makes a ramplate work against fixed objects; it names no ditch wall or rubble,
+// so a ramplate impact with those stays with the GM.
+export const RAMPLATE_NOT_AUTOMATED = "A ramplate works against vehicles (Classic p. 57) and, by Sacha's ruling of 2026-12-25, fixed objects. A ramplate impact with a ditch wall or rubble is not covered, so it is not automated. The GM adjudicates it with the damage tools.";
 
 // The Region kinds the fixed-obstacle collision resolves: a DP-rated fixed obstacle, and a crash barrier (#12).
 export const FIXED_OBSTACLE_KINDS = Object.freeze(["fixedObstacle", "crashBarrier"]);
@@ -60,7 +63,7 @@ export function fixedObstacleChoices(sources) {
   for (const source of tagged) {
     const [problem] = sceneTerrainRegions([source], 1).unsupported;
     if (problem) unsupported.push(`${problem.name}: ${problem.reason}`);
-    else options.push({ value: source.id, label: `${source.name || source.id} (${source.terrain.kind === "crashBarrier" ? "crash barrier, does not break" : `${source.terrain.wall ? `${ARENA_WALL_LABELS[source.terrain.wall]}, ` : ""}${source.terrain.dp} DP`})`, ...(source.terrain.kind === "crashBarrier" ? { unbreakable: true } : {}) });
+    else options.push({ value: source.id, label: `${source.name || source.id} (${source.terrain.kind === "crashBarrier" ? "crash barrier, does not break" : `${source.terrain.wall ? `${ARENA_WALL_LABELS[source.terrain.wall]}, ` : ""}${source.terrain.dp} DP${source.terrain.dm && !source.terrain.wall ? `, DM ${source.terrain.dm}` : ""}`})`, ...(source.terrain.kind === "crashBarrier" ? { unbreakable: true } : {}) });
   }
   if (!options.length && unsupported.length) return { options, unsupported, tagged: true, available: false, status: UNSUPPORTED_OBSTACLES };
   // Same name and DP would be indistinguishable: add the Region id to those labels.
@@ -71,8 +74,7 @@ export function fixedObstacleChoices(sources) {
 
 /** Parse a printed DM label ("1/3", "2/3", "1"–"20") or the matching number. */
 export function obstacleDm(value) {
-  const label = typeof value === "number" ? (value === 1 / 3 ? "1/3" : value === 2 / 3 ? "2/3" : String(value)) : value;
-  if (!OBSTACLE_DMS.includes(label)) throw new RangeError("Obstacle damage modifier must be a printed value: 1/3, 2/3 or 1–20.");
+  const label = obstacleDmLabel(value);
   return label === "1/3" ? 1 / 3 : label === "2/3" ? 2 / 3 : Number(label);
 }
 
@@ -106,9 +108,11 @@ export function counterTouchesPolygon(counter, polygon, { tolerance = TOUCH_TOLE
 /**
  * Validate the GM's selection before any dice. A Head-On strikes with the
  * leading face (front, or rear while reversing; "auto" picks it); a Sideswipe
- * scrapes a side the GM names.
+ * scrapes a side the GM names. `dm` is the obstacle's own DM from its Region
+ * (1 when it saves none); the selection carries none.
  */
-export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleDm: dm } = {}, { speed, wall = null, unbreakable = false }) {
+export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleDm: sent } = {}, { speed, wall = null, unbreakable = false, dm: saved = null }) {
+  const dm = obstacleDmLabel(saved === undefined || saved === null || saved === "" ? DEFAULT_OBSTACLE_DM : saved);
   finite(speed, "Vehicle speed");
   const selected = choice(type, FIXED_OBSTACLE_TYPES, "fixed-obstacle collision type");
   if (speed === 0) throw new Error(STATIONARY_VEHICLE);
@@ -116,13 +120,14 @@ export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleD
   let facing;
   if (selected === "head-on") {
     facing = side === AUTOMATIC ? leading : choice(side, ["front", "rear"], "head-on facing");
-    // An arena wall is never broken through by this command, and a crash barrier never breaks, so neither needs a DM.
-    if (!wall && !unbreakable && (dm === undefined || dm === null || dm === "")) throw new Error(OBSTACLE_DM_REQUIRED);
   } else {
     if (side === AUTOMATIC || side === undefined) throw new Error(SIDESWIPE_SIDE_REQUIRED);
     facing = choice(side, ["left", "right"], "sideswipe side");
   }
-  const value = selected === "head-on" && !unbreakable && !(wall && (dm === undefined || dm === null || dm === "")) ? obstacleDm(dm) : null;
+  // An arena wall is never broken through by this command, and a crash barrier never breaks, so neither uses a DM.
+  const used = selected === "head-on" && !unbreakable && !wall;
+  if (used && sent !== undefined && sent !== null && sent !== "" && obstacleDmLabel(sent) !== dm) throw new Error(obstacleDmMismatch(obstacleDmLabel(sent), dm));
+  const value = used ? obstacleDm(dm) : null;
   return { type: selected, side: facing, derived: side === AUTOMATIC ? ["side"] : [], obstacleDm: value, obstacleDmLabel: value === null ? null : value === 1 / 3 ? "1/3" : value === 2 / 3 ? "2/3" : String(value) };
 }
 
@@ -135,8 +140,15 @@ export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleD
  * damage it takes, which stops at its remaining DP. An unbroken Head-On stops
  * the vehicle; a destroyed obstacle leaves it at its Temporary Speed. A
  * Sideswipe never changes speed; an unbroken obstacle is slid along.
+ *
+ * `ramplate` (Classic p. 57; Sacha's ruling of 2026-12-25): a working front
+ * ramplate in a front Head-On. Normal damage is worked out first. The object
+ * then takes twice the ram damage, up to its remaining DP, and that doubled
+ * figure decides whether it breaks (or, for an arena wall, is breached). The
+ * vehicle takes half of what it would have taken with no ramplate, rounded
+ * down as in a vehicle collision. A Sideswipe has no ramplate effect.
  */
-export function fixedObstacleCollision({ type, speed, weight, dp, obstacleDm: dm = null, damageRoll = 0, spike = 0, wall = null }) {
+export function fixedObstacleCollision({ type, speed, weight, dp, obstacleDm: dm = null, damageRoll = 0, spike = 0, wall = null, ramplate = false }) {
   choice(type, FIXED_OBSTACLE_TYPES, "fixed-obstacle collision type");
   nonnegative(speed, "Vehicle speed");
   if (speed === 0) throw new Error(STATIONARY_VEHICLE);
@@ -147,26 +159,32 @@ export function fixedObstacleCollision({ type, speed, weight, dp, obstacleDm: dm
   const collisionSpeed = type === "head-on" ? speed : Math.ceil(speed / 20) * 5;
   const combinedRoll = Math.max(0, damageRoll + spike);
   const given = Math.floor(combinedRoll * dmVehicle);
+  const ram = ramplate === true && type === "head-on";
+  // One rounding of the whole product, as collisionResult rounds a ramplate's factor.
+  const objectGiven = ram ? Math.floor(combinedRoll * dmVehicle * 2) : given;
+  const share = taken => ram ? Math.floor(taken / 2) : taken;
   // An arena wall (Classic pp. 5, 22, 36; #12): its DP is not lowered. The
   // vehicle takes what it gives, up to the wall's DP, and stops or slides. A
   // breach (the DP or more) or break-through (twice the DP) is the GM's.
   if (wall) {
-    const crash = arenaWallCrash({ damageGiven: given, dp }), headOn = type === "head-on";
+    // The doubled damage decides the breach; the vehicle halves its normal share.
+    const crash = arenaWallCrash({ damageGiven: objectGiven, dp }), headOn = type === "head-on";
     return {
-      type, collisionSpeed, dice: ramDice(collisionSpeed), dm: dmVehicle, combinedRoll, damageGiven: given,
-      vehicleDamage: crash.vehicleDamage, objectDamage: 0, remainingDp: dp, destroyed: false,
+      type, collisionSpeed, dice: ramDice(collisionSpeed), dm: dmVehicle, combinedRoll, damageGiven: objectGiven, ...(ram ? { ramplate: true, normalDamage: given } : {}),
+      vehicleDamage: share(arenaWallCrash({ damageGiven: given, dp }).vehicleDamage), objectDamage: 0, remainingDp: dp, destroyed: false,
       stopped: headOn, slides: !headOn, finalSpeed: headOn ? 0 : speed,
       hazard: Math.max(1, Math.ceil((headOn ? speed : collisionSpeed) / 10)),
       wall, breach: crash.breach, breakThrough: crash.breakThrough
     };
   }
-  if (type === "head-on" && dm === null) throw new Error(OBSTACLE_DM_REQUIRED);
-  const impact = fixedObstacleImpact({ collisionType: type, incomingDamage: given, objectDp: dp, postBreachSpeed: type === "head-on" ? temporarySpeed(speed, dmVehicle, dm) : null });
+  // No DM given means the default, DM 1 (Sacha's ruling, 2026-12-25).
+  const impact = fixedObstacleImpact({ collisionType: type, incomingDamage: objectGiven, objectDp: dp, postBreachSpeed: type === "head-on" ? temporarySpeed(speed, dmVehicle, dm ?? obstacleDm(DEFAULT_OBSTACLE_DM)) : null });
   const { objectDamage, destroyed } = impact, finalSpeed = type === "head-on" ? impact.newSpeed : speed;
   const hazard = Math.max(1, Math.ceil((type === "head-on" ? speed - finalSpeed : collisionSpeed) / 10));
   return {
-    type, collisionSpeed, dice: ramDice(collisionSpeed), dm: dmVehicle, combinedRoll, damageGiven: given,
-    vehicleDamage: objectDamage, objectDamage, remainingDp: dp - objectDamage, destroyed,
+    type, collisionSpeed, dice: ramDice(collisionSpeed), dm: dmVehicle, combinedRoll, damageGiven: objectGiven, ...(ram ? { ramplate: true, normalDamage: given } : {}),
+    // With no ramplate the vehicle takes what the object takes; with one, half of what it would have taken.
+    vehicleDamage: ram ? share(Math.min(given, dp)) : objectDamage, objectDamage, remainingDp: dp - objectDamage, destroyed,
     stopped: type === "head-on" && !destroyed, slides: type === "sideswipe" && !destroyed,
     finalSpeed, hazard
   };
@@ -179,16 +197,19 @@ export function fixedObstacleCollision({ type, speed, weight, dp, obstacleDm: dm
  * coordinator's reading: the damage is halved after the vehicle's damage modifier and before armor. The barrier
  * takes none.
  */
-export function crashBarrierCollision({ type, speed, weight, damageRoll = 0 }) {
+export function crashBarrierCollision({ type, speed, weight, damageRoll = 0, ramplate = false }) {
   choice(type, FIXED_OBSTACLE_TYPES, "fixed-obstacle collision type");
   nonnegative(speed, "Vehicle speed");
   if (speed === 0) throw new Error(STATIONARY_VEHICLE);
   finite(damageRoll, "Modified ram roll", { integer: true });
   const dm = damageModifier(weight), headOn = type === "head-on", collisionSpeed = headOn ? speed : Math.ceil(speed / 20) * 5;
   const combinedRoll = Math.max(0, damageRoll), full = Math.floor(combinedRoll * dm);
+  // A working front ramplate in a front Head-On (Sacha's ruling, 2026-12-25) halves the vehicle's damage again.
+  // The barrier takes none either way, so doubling changes nothing.
+  const ram = ramplate === true && headOn;
   return {
-    type, collisionSpeed, dice: ramDice(collisionSpeed), dm, combinedRoll, damageGiven: full,
-    vehicleDamage: Math.floor(full / 2), objectDamage: 0, remainingDp: null, destroyed: false, stopped: headOn, slides: !headOn,
+    type, collisionSpeed, dice: ramDice(collisionSpeed), dm, combinedRoll, damageGiven: full, ...(ram ? { ramplate: true } : {}),
+    vehicleDamage: Math.floor(full / (ram ? 4 : 2)), objectDamage: 0, remainingDp: null, destroyed: false, stopped: headOn, slides: !headOn,
     finalSpeed: headOn ? 0 : speed, hazard: Math.max(1, Math.ceil(collisionSpeed / 10))
   };
 }

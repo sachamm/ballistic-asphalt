@@ -19,7 +19,7 @@ Details and rule readings are in [rules-sources.md](rules-sources.md).
 | Paint spray and smokescreen, tear gas load included (p. 33) | Done | |
 | Oil jet and flaming oil jet | Done | |
 | Minedroppers, remote mines (p. 32), spikedropper | Done | |
-| Declaring weapons by firing port (p. 55) | Done | Revealing a weapon once it fires (question 2) |
+| Declaring weapons by firing port (p. 55) | Done, and a weapon that has fired stays known for the encounter | |
 
 ## Accessories, pp. 57–59
 
@@ -66,7 +66,7 @@ Sacha answered questions 1–3 on December 25, 2026: "all recommended". Question
 2. **A weapon that has fired (p. 55).** The exact weapon is unknown until it
    fires. How long does it stay known? Options: (a) for the rest of the
    encounter; (b) for good; (c) keep it hidden on the sheet and let the table
-   remember. **Ruled: (a).** Not built yet.
+   remember. **Ruled: (a).** Built.
 3. **Bumper spikes against a pedestrian (p. 57).** This needs collisions between
    vehicles and pedestrians first (p. 45), which #15 and #22 do not have yet. Is
    "double damage" (a) the spike die alone, doubled after the vehicle's damage

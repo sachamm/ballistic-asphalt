@@ -2,12 +2,25 @@
 
 ## Unreleased
 
-- A burning flame cloud now burns people on foot in it (Compendium, 1990,
-  p. 79; Sacha's ruling of 2026-12-25): 1d6-1 on walking in or when the
-  cloud lights, and again once a turn while they stay.
+- Fix three faults found in a live world: a player's sheet of a built vehicle
+  stopped partway through drawing, Import Data and a player's copy of a
+  vehicle failed on its funds ledger, and the lock on a built vehicle did not
+  apply to a player's import.
+- New world setting, off by default: concussion from rams (Classic
+  pp. 21-22, optional rule). Everyone in a vehicle that collides rolls two
+  dice against its speed change, and a low roll stuns them.
+- Fixed-object collisions no longer ask for the obstacle's damage modifier.
+  An obstacle has DM 1 unless the GM sets another on its Region's terrain
+  form; Regions already tagged count as DM 1. A working front ramplate now
+  works in a front head-on with an object: the object takes double damage
+  and the car takes half. Against a crash barrier the car's damage is halved
+  again, and an arena wall's breach is judged on the doubled damage.
 - A vault caused by a tight bend or hard swerve (D4 or more) now flips the
   vehicle end over end, so its front tires take the takeoff damage (Classic
   p. 18).
+- A burning flame cloud now burns people on foot in it (Compendium, 1990,
+  p. 79; Sacha's ruling of 2026-12-25): 1d6-1 on walking in or when the
+  cloud lights, and again once a turn while they stay.
 - The mine thrower can be bought loaded with napalm mines (Compendium,
   1990, pp. 34 and 81): $60 and 5 lb a mine, or $150 and 10 lb for the
   reinforced kind. A thrown counter acts as any napalm mine counter does.
@@ -24,6 +37,11 @@
 - In a linked shot, the neural interface's +3 now applies only to the weapon
   it is assigned to. The other linked weapons still share the best targeting
   computer among them.
+- A vehicle's size now counts in every roll to hit it (Classic p. 27). A
+  car is -1 from the front or rear, and a compact or subcompact is -1 more
+  from any side. Size also counts for a shot at a tire, turret or other
+  part, cycles and trikes included. If you typed this in as a modifier
+  before, leave it out now.
 - Illumination launcher (Compendium, 1990, p. 77), for worlds that allow
   it: $500, 100 lb, 1 space, 2 damage points, 5 shells, mounted on top.
   A shell needs no target. It removes the night penalty over the whole
@@ -42,6 +60,9 @@
 - Every flamethrower shot now leaves its smoke cloud: 1 by 1/2 inch, from
   the firer's edge toward the target, for a minute. This goes for vehicle
   weapons, automatic fire, area sweeps and tripods.
+- Once a vehicle weapon has fired, its sheet names it to every player for the
+  rest of the encounter. Until then, other players see only each firing
+  port's class and location, as before.
 - Satellite station (Compendium, 1990, p. 90), for worlds that allow it:
   $700, 150 lb, 2 spaces, 1 damage point. A crew member sets it up in two
   turns. Set up, it is a target of its own at -2, outside the top armor.
@@ -78,6 +99,10 @@
   p. 86), for worlds that allow them: $2 and 1 lb each. The first shot or
   flame that meets one destroys it and loses no damage. A decoy need not be
   of the vehicle's armor type and does not change handling.
+- A cargo box of 12 grenades: 50 lb and one space until it is empty, at the
+  price of its grenades. Anyone aboard can take one out; in an encounter it takes
+  their turn. When the box is hit or the vehicle burns, the report asks the GM to
+  decide what happens to it.
 - Hand-held grenade launchers can use extended clips: ten grenades in the order
   you choose, $80 plus the grenades, 2 GE. A fitted one makes the launcher 1 GE
   heavier.
@@ -353,6 +378,10 @@
   (Classic p. 18), at the speed it began at. Only the tires on the side it goes
   over are damaged when it takes off, and its driver can't change speed in the
   air.
+- Handling now recovers as a turn begins (Classic, p. 40) instead of as it
+  ends. Handling lost to fire or a nearby explosion at the end of a turn is
+  recovered from straight away. Encounters in progress carry on without a
+  missed or repeated recovery.
 - Spinouts and rolls now end (Classic p. 18). Both are over when the vehicle
   stops, and the driver can try to recover from a spinout before that. A
   vehicle that stops on its side or roof, or without tires on three corners,

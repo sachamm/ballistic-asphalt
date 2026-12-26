@@ -24,7 +24,7 @@ async function duel({frontArmor=20}={}) {
   b.system.armor.front={value:frontArmor,max:frontArmor,metal:0,metalMax:0};
   const ta=token(a,0,400,0),tb=token(b,0,0,180),weapon=await gun(a);canvas.scene=scene;
   await command("start");
-  const fire=async damage=>{await weapon.update({"system.damage":damage});return command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front"});};
+  const fire=async damage=>{await weapon.update({"system.damage":damage});return command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front",modifier:1});};
   return {a,b,weapon,fire,ta,tb};
 }
 const produced=()=>[...scene.regions].filter(region=>region.toObject().flags?.[ID]?.producedBy);
@@ -630,7 +630,7 @@ test("an explosion whose vehicle update fails leaves a check-this-vehicle note, 
   finally{b.update=update;globalThis.Roll=Fixed;}
   assert.deepEqual({...saved.explosionPending},{[b.uuid]:"B"});
   assert.deepEqual({...(saved.explosionReminders??{})},{});
-  await assert.rejects(command("next"),/An earlier attempt at this phase end began the end-of-turn effects \(handling recovery, fire, speed losses, deceleration and the rest\) but did not confirm them/);
+  await assert.rejects(command("next"),/An earlier attempt at this phase end began the end-of-turn effects \(fire, speed losses, deceleration and the rest\) but did not confirm them/);
   // Confirming would keep the note for the GM: the explosion was rolled.
   // Here the GM finds the effects not applied and re-runs them; the
   // pending-only explosion is part of what is discarded.
@@ -669,7 +669,7 @@ test("a lost save after the explosion destroyed the vehicle is completed by the 
   finally{globalThis.Roll=Fixed;game.settings.set=set;}
   assert.equal(b.system.destroyed,true);
   assert.deepEqual({...saved.explosionPending},{[b.uuid]:"B"});
-  await assert.rejects(command("next"),/An earlier attempt at this phase end began the end-of-turn effects \(handling recovery, fire, speed losses, deceleration and the rest\) but did not confirm them/);
+  await assert.rejects(command("next"),/An earlier attempt at this phase end began the end-of-turn effects \(fire, speed losses, deceleration and the rest\) but did not confirm them/);
   // The GM confirms the effects were applied; the vehicle's mark completes
   // the explosion record without rolling anything again.
   assert.match(await command("confirmPhaseEnd"),/Phase end confirmed applied/);
@@ -749,8 +749,8 @@ test("discarding a damaged phase-5 record warns that the fire will be applied ag
   const {b}=await duel();
   for(let phase=1;phase<5;phase++)await command("next");
   await game.settings.set(ID,"phaseDebris",{stamp:`${saved.id}:1:5`,fire:{summaries:[]},digest:"forged"});
-  await assert.rejects(command("next"),/At the end of phase 5, the end-of-turn effects \(handling recovery, fire, speed losses, deceleration and the rest\) are then applied again too/);
-  assert.match(await command("discardPhaseDebris"),/the end-of-turn effects \(handling recovery, fire, speed losses, deceleration and the rest\) are then applied again too: undo by hand any that were already applied/);
+  await assert.rejects(command("next"),/At the end of phase 5, the end-of-turn effects \(fire, speed losses, deceleration and the rest, and handling recovery if an earlier system version began them\) are then applied again too/);
+  assert.match(await command("discardPhaseDebris"),/the end-of-turn effects \(fire, speed losses, deceleration and the rest, and handling recovery if an earlier system version began them\) are then applied again too: undo by hand any that were already applied/);
   assert.equal(b.system.destroyed,false);
 });
 
@@ -1113,7 +1113,7 @@ test("an explosion interrupted before it destroys the vehicle does not hide a la
   finally{b.update=update;}
   assert.equal(b.system.destroyed,false);
   assert.equal(saved.exploded?.[b.uuid],undefined,"not recorded as exploded");
-  await assert.rejects(command("next"),/An earlier attempt at this phase end began the end-of-turn effects \(handling recovery, fire, speed losses, deceleration and the rest\) but did not confirm them/);
+  await assert.rejects(command("next"),/An earlier attempt at this phase end began the end-of-turn effects \(fire, speed losses, deceleration and the rest\) but did not confirm them/);
   await command("discardPhaseDebris");
   // The re-run explodes again: one reminder, and now the wreck is recorded.
   try{assert.equal((await command("next")).match(/B exploded: its five debris counters were scattered/g).length,1);}
