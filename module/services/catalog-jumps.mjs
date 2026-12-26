@@ -105,7 +105,7 @@ function wheelPositions(tires) {
 // goes on to the underbody.
 async function wheelHits(actor,total,deps,hit,lines) {
   const tires=actor.system.tires,positions=wheelPositions(tires);
-  if(!positions.length){lines.push(`no wheels: ${total} to the underbody`);return total>0?[{...hit,side:"underbody",amount:total}]:[];}
+  if(!positions.length){lines.push(`no wheels: ${total} to the underbody`);return total>0?[{...hit,side:"underbody",amount:total,collision:true}]:[];}
   const share=Math.floor(total/positions.length),taken=positions.map(()=>share),picked=[];
   for(let point=total-share*positions.length;point>0;point--){const index=await deps.pick(positions.length);picked.push(index+1);taken[index]++;}
   const hits=[],parts=[];let underbody=0;
@@ -120,7 +120,7 @@ async function wheelHits(actor,total,deps,hit,lines) {
   });
   lines.push(`divided among the wheel positions: ${parts.join(", ")}`);
   if(picked.length)lines.push(`odd points to positions picked at random (1d${positions.length}) ${picked.join(", ")}`);
-  if(underbody>0){lines.push(`underbody ${underbody}`);hits.push({...hit,side:"underbody",amount:underbody});}
+  if(underbody>0){lines.push(`underbody ${underbody}`);hits.push({...hit,side:"underbody",amount:underbody,collision:true});}
   return hits;
 }
 
@@ -136,7 +136,7 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
     await deps.refresh(actor);
     const design=actor.system.design,reverse=actor.system.speed<0,askew=deps.askew();
     const plan=catalogLanding(record,{slope,cycle:vehicleFamily(design.body)==="cycle",heavyShocks:heavyShocksFitted(actor.items.contents),water:deps.water(),askew});
-    const modifier=damageModifier(deps.weight()),leading=reverse?"back":"front";
+    const modifier=damageModifier(deps.weight()),leading=reverse?"rear":"front";
     const pitched=plan.pitch===0?"level":`${Math.abs(plan.pitch)} degrees ${plan.pitch>0?"up":"down"}`,ground=slope===0?"level ground":`ground sloping ${Math.abs(slope)} degrees ${slope>0?"up":"down"}`;
     lines.push(`${actor.name}: lands its ${BOOK} jump from a ${record.angle} degree ramp, falling ${inches(record.downward)} a phase, pitched ${pitched} onto ${ground} (${plan.difference} degrees apart): ${plan.on==="wheels"?"on its wheels":plan.on==="top"?`on its ${leading}, then over onto its top`:`on its ${leading}, then down onto its wheels`}`);
     // The collision's dice, changed by the vehicle's weight as in a collision with something fixed.
@@ -152,12 +152,12 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
     if(plan.on==="wheels")hits.push(...await wheelHits(actor,landed.total,deps,hit,lines));
     else {
       const amount=frameDamage(landed.total,design);
-      lines.push(`${leading} ${amount}`);if(amount>0)hits.push({...hit,side:leading,amount});
+      lines.push(`${leading} ${amount}`);if(amount>0)hits.push({...hit,side:leading,amount,collision:true});
     }
     if(plan.on==="top") {
       // Onto its top: a sideswipe's damage at its speed, and control is lost on crash table 1 (p. 152).
       const speed=Math.abs(actor.system.speed),glance=await damage(ramDice(Math.ceil(speed/20)*5),`sideswipe onto its top at ${speed} mph`),amount=frameDamage(glance.total,design);
-      if(amount>0)hits.push({...hit,dice:glance.dice,side:"top",amount});
+      if(amount>0)hits.push({...hit,dice:glance.dice,side:"top",amount,collision:true});
       after["system.turnState.upsideDown"]=true;lines.push(`top ${amount}`,"upside down");
     }
     const control=await deps.control(deps.facts(actor),plan.difficulty,deps.roll,plan.on==="top"?{table:1,lost:true}:{table:2});

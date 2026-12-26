@@ -10,6 +10,8 @@ import {jumpTravel} from "../module/rules/fall-contact.mjs";
 import {registerCatalogJumps,jumpRules} from "../module/services/catalog-jumps.mjs";
 import {airborneSummary} from "../module/sheets/airborne-status.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved} from "./support/gameplay-fixture.mjs";
+import {catalogApex} from "../module/rules/catalog-airborne.mjs";
+import {collisionRegionSources} from "../module/services/terrain-regions.mjs";
 beforeEach(resetGameplay);
 
 const CATALOG="catalog-from-hell-1992",corners=["front-left","front-right","rear-left","rear-right"],at={turn:1,phase:1};
@@ -23,7 +25,7 @@ async function car({speed=60,handling=3,others=()=>{}}={}) {
 }
 function scriptDice(values) {
   const formulas=[],queue=[...values];
-  globalThis.Roll=class{constructor(formula){this.formula=formula;formulas.push(formula);}async evaluate(){if(!queue.length)throw Error(`Unscripted roll ${this.formula}`);const value=queue.shift();this.total=value;this.dice=[{results:[{result:value,active:true}]}];return this;}};
+  globalThis.Roll=class{constructor(formula){this.formula=formula;formulas.push(formula);}async evaluate(){if(!queue.length)throw Error(`Unscripted roll ${this.formula}`);const value=queue.shift();this.total=value;const count=Number(/^(\d+)d6/.exec(this.formula)?.[1]??1),each=Math.floor(value/count);this.dice=[{results:Array.from({length:count},(_,index)=>({result:each+(index<value-each*count?1:0),active:true}))}];return this;}};
   return {formulas,remaining:()=>queue.length};
 }
 const straight=(counter,distance=1)=>({tokenUuid:counter.uuid,kind:"straight",distance});
@@ -237,11 +239,38 @@ test("a long drop turns the nose down: it lands on its front, then its wheels, a
   // Falling an inch a phase (40 mph, with no wheels under it to take 10 off), pitched 60 degrees down onto level ground.
   const dice=scriptDice([9,3,7,3,3]);
   const landing=await command("jumpLanding",vehicleRecord,{});
-  assert.match(landing,/falling 1" a phase, pitched 60 degrees down onto level ground \(60 degrees apart\): on its front, then down onto its wheels; landing collision at 40 mph: 3d6 \[9\] = 9, x0\.67 for its weight = 6; front 6; landing hazard D8: handling -5; 1d6 3, control target 4, lost/);
+  assert.match(landing,/falling 1" a phase, pitched 60 degrees down onto level ground \(60 degrees apart\): on its front, then down onto its wheels; landing collision at 40 mph: 3d6 \[3, 3, 3\] = 9, x0\.67 for its weight = 6; front 6; landing hazard D8: handling -5; 1d6 3, control target 4, lost/);
   assert.match(landing,/its counter is lowered from 60 ft to 0 ft elevation/);
-  assert.deepEqual(saved.pending.map(({side,amount})=>({side,amount})),[{side:"front",amount:6}]);
+  assert.deepEqual(saved.pending.map(({side,amount,collision})=>({side,amount,collision})),[{side:"front",amount:6,collision:true}]);
   assert.equal(counter.elevation,0);assert.deepEqual(dice.formulas.slice(0,2),["3d6","1d6"]);
   assert.equal(vehicleRecord.system.turnState.crash.kind,"spin");assert.equal(vehicleRecord.system.turnState.upsideDown,undefined);
+});
+
+test("reversing, a landing on the leading end is on the rear, and its damage is applied at phase end as a collision",async()=>{
+  rules();
+  const {vehicleRecord,counter}=await car({speed:-60});
+  await command("jumpTakeoff",vehicleRecord,{angle:30,drop:"4"});
+  assert.equal(vehicleRecord.system.speed,-50);
+  await fly(vehicleRecord,counter,vehicleRecord.system.turnState.airborne.phases);
+  scriptDice([9,6]);vehicleRecord.system.handling=7;
+  const landing=await command("jumpLanding",vehicleRecord,{});
+  assert.match(landing,/on its rear, then down onto its wheels; .*rear 6;/);
+  assert.deepEqual(saved.pending.map(({side,amount,collision})=>({side,amount,collision})),[{side:"rear",amount:6,collision:true}]);
+  const before=vehicleRecord.system.armor.rear.value;
+  scriptDice(Array(12).fill(3));await command("next");
+  assert.equal(saved.pending.length,0);assert.equal(vehicleRecord.system.armor.rear.value,before-6);
+});
+
+test("the collision controls offer what a Catalog jump can reach: up to its highest phase and down to its landing ground",async()=>{
+  rules();
+  const {vehicleRecord,counter}=await car();
+  const seen=[];scene.regions.push(...[["Low",0,10],["High",25,30],["Above",40,50],["Below",-20,-5],["Deep",-45,-35]].map(([name,bottom,top])=>({id:name,name,elevation:{bottom,top},shapes:[],flags:{},toObject(){return {_id:name,name,shapes:[],elevation:{bottom,top},flags:{}};}})));
+  await command("jumpTakeoff",vehicleRecord,{angle:30,drop:"2"});
+  assert.equal(catalogApex(vehicleRecord.system.turnState.airborne),2.25);
+  const names=collisionRegionSources(scene,counter).map(source=>source.name);
+  for(const name of ["High","Below"])assert.ok(names.includes(name),`${name} in ${names}`);
+  for(const name of ["Above","Deep"])assert.ok(!names.includes(name),`${name} not in ${names}`);
+  assert.ok(seen);
 });
 
 test("past 60 degrees it goes over onto its top: sideswipe damage, upside down, and control lost on crash table 1",async()=>{
@@ -252,7 +281,7 @@ test("past 60 degrees it goes over onto its top: sideswipe damage, upside down, 
   await fly(vehicleRecord,counter,phases);
   const dice=scriptDice([9,3,7,3,3]);
   const landing=await command("jumpLanding",vehicleRecord,{});
-  assert.match(landing,/falling 1\.25" a phase, pitched 75 degrees down onto level ground \(75 degrees apart\): on its front, then over onto its top; landing collision at 50 mph: 5d6 \[9\] = 9, x0\.67 for its weight = 6; front 6; sideswipe onto its top at 50 mph: 1d6-1 \[3\] = 3, x0\.67 for its weight = 2; top 2; upside down; landing hazard D10: control lost; no control die; crash table 1 at D10, 50 mph/);
+  assert.match(landing,/falling 1\.25" a phase, pitched 75 degrees down onto level ground \(75 degrees apart\): on its front, then over onto its top; landing collision at 50 mph: 5d6 \[2, 2, 2, 2, 1\] = 9, x0\.67 for its weight = 6; front 6; sideswipe onto its top at 50 mph: 1d6-1 \[3\] = 3, x0\.67 for its weight = 2; top 2; upside down; landing hazard D10: control lost; no control die; crash table 1 at D10, 50 mph/);
   assert.match(landing,/the crash goes on from its top; the GM clears the upside-down mark if the crash rights it/);
   assert.deepEqual(saved.pending.map(({side,amount})=>({side,amount})),[{side:"front",amount:6},{side:"top",amount:2}]);
   assert.equal(vehicleRecord.system.turnState.upsideDown,true);assert.ok(vehicleRecord.system.turnState.crash);assert.equal(dice.remaining(),0);

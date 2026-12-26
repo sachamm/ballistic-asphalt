@@ -2631,8 +2631,8 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     share its part. A part goes to the tires there in order; what they cannot
     take goes on to the underbody, as in Sacha's ruling for Classic falls.
     Solid tires are not exempt: the later book does not say so.
-12. A landing on the leading end puts the damage on the front, or on the back
-    when reversing. A lightweight frame's extra damage applies there and on
+12. A landing on the leading end puts the damage on the front, or on the rear
+    when reversing. Damage to armor from a landing is collision damage. A lightweight frame's extra damage applies there and on
     the top, not to damage placed on tires.
 13. Onto its top: the sideswipe is at a quarter of its speed, rounded up to
     5 mph, as a sideswipe with something fixed; "roll on Crash Table 1" is a

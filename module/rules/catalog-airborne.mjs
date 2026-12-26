@@ -72,6 +72,12 @@ export function catalogAltitude(record,stamp,moved=false) {
   const done=Math.max(0,Math.min(record.phases,stamp-phaseStamp(record.takeoff)+(moved?1:0)));
   return done>=record.phases?Math.max(0,-record.drop):Math.max(0,altitudeAfter(record.climb,done)+catalogBase(record));
 }
+/** The highest the flight rises above its takeoff, in inches. */
+export function catalogApex(record) {
+  let top=0;
+  for(let done=1;done<record.phases;done++)top=Math.max(top,altitudeAfter(record.climb,done));
+  return top;
+}
 /** One move in flight: straight only, and none once the landing phase is over. Returns the record unchanged. */
 export function catalogMove(record,{kind},stamp) {
   if(kind!=="straight")throw new Error("An airborne vehicle cannot maneuver; it continues straight until it lands.");
