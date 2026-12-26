@@ -201,11 +201,11 @@
     {{#if laserWebs.length}}
     <section class="ba-panel" data-laser-webs>
       <h2>Laser response sensors</h2>
-      <p>A direct beam hit triggers the selected weapons after damage. Guns fire straight ahead from their mounts. A screen across the beam can break rocket guidance.</p>
+      <p>A beam triggers only the sensor on the first part it strikes. Both the sensor and its response weapons must survive the hit. Guns fire straight ahead from their mounts. A screen across the beam can break rocket guidance.</p>
       {{#each laserWebs}}
-      <fieldset data-web><legend>{{location}} armor{{#unless working}} (inactive){{/unless}}</legend>
+      <fieldset data-web><legend>{{location}}{{#unless working}} (inactive){{/unless}}</legend>
         {{#if edit}}
-        <label>Armor location<select data-web-side data-input="webSide_{{id}}">{{#each faces}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+        <label>Armor or external part<select data-web-side data-input="webSide_{{id}}">{{#each faces}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
         {{#each choices}}<label><input type="checkbox" data-web-member data-input="web_{{../id}}_{{id}}" value="{{id}}" {{#if selected}}checked{{/if}}> {{name}}</label>{{/each}}
         <button type="button" data-action="configureLaserWeb" data-item-id="{{id}}">Save laser response</button>
         {{else}}<p>{{#if names}}{{names}}{{else}}No response selected{{/if}}</p>{{/if}}
