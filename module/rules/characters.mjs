@@ -5,13 +5,13 @@ import {requireAllowedSource} from "./publications.mjs";
 const CLASSIC_SKILLS={driving:"Driving",gunnery:"Gunnery",cyclist:"Cyclist",handgunner:"Personal weapons",mechanic:"Mechanic",running:"Running",climbing:"Climbing",areaKnowledge:"Area knowledge",computerTech:"Computer tech",fastTalk:"Fast-talk",luck:"Luck",martialArts:"Martial arts",paramedic:"Paramedic",security:"Security",streetwise:"Streetwise"};
 // Compendium, second edition (1990), pp. 40-42: skills whose use is the
 // referee's to judge. Each is learned, improved and rolled like any other
-// skill and has no numbers of its own. `requires` names a skill the character
+// skill. Swimming also determines life jacket checks. `requires` names a skill the character
 // must already have at base level (p. 40). A world offers them only when its GM
 // allows the publication; a character who already has one keeps using it.
 export const OPTIONAL_SKILLS=Object.freeze(Object.fromEntries(Object.entries({
   animalHandling:["Animal handling",40],boatPilot:["Boat pilot",40],communications:["Communications",40],engineering:["Engineering",40,"mechanic"],
   espionage:["Espionage",40],helicopterPilot:["Helicopter pilot",41],hobbies:["Hobbies and arts",41],hoverPilot:["Hover pilot",41],journalism:["Journalism",41],law:["Law",41],leadership:["Leadership",41],
-  navigation:["Navigation",42],politics:["Politics",42],science:["Science",42],survival:["Survival",42],teaching:["Teaching",42],theft:["Theft",42],trucker:["Trucker",42]
+  navigation:["Navigation",42],politics:["Politics",42],science:["Science",42],survival:["Survival",42],swimming:["Swimming",42],teaching:["Teaching",42],theft:["Theft",42],trucker:["Trucker",42]
 }).map(([key,[label,page,requires]])=>[key,Object.freeze({label,source:Object.freeze({publication:"compendium-2e-1990",page}),...(requires?{requires}:{})})])));
 export const SKILLS={...CLASSIC_SKILLS,...Object.fromEntries(Object.entries(OPTIONAL_SKILLS).map(([key,{label}])=>[key,label]))};
 // A skill's source label; null for the base publication's skills.

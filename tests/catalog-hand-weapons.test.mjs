@@ -206,7 +206,7 @@ test("the derringer carries its entry: $30, to hit 8, 2 points, two $1 shots, $3
   assert.equal(personalLoadedPrice(preset),32);
   assert.equal(personalDamage(2,{target:"vehicle",vehicleEffect:data.vehicleEffect}),0,"no effect on vehicle armor");
   assert.equal(vestSlot(preset),"pistol");
-  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>sourceOf(PERSONAL_PRESETS[key]).publication===UPDATE),["derringer"]);
+  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>sourceOf(PERSONAL_PRESETS[key]).publication===UPDATE),["lifeJacket","divingGear","armoredDivingGear","derringer"]);
 });
 
 test("one derringer has no bulk and each further one is a quarter GE",async()=>{

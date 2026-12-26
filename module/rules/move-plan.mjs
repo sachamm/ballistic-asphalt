@@ -13,6 +13,7 @@ import {FEET_PER_INCH} from "./jumping.mjs";
 import {isOversizedBody} from "./oversized.mjs";
 import {towingManeuverRefusal} from "./trailer-movement.mjs";
 import {ICE_DIFFICULTY} from "./ice.mjs";
+import {foilDifficulty} from "./oversized-foils.mjs";
 import {aerodynamicDifficulty} from "./equipment.mjs";
 import {zoneContact,LAID_FLUSH_INSET} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
@@ -32,7 +33,7 @@ import {bankAtPoint,BANKED_MANEUVERS} from "./banking.mjs";
 export class MovePlanRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
-export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,atlasAllowed=false,support=null,elevation=0,height,reversed=false,slick=false,towing=false,hitchArmor=0,fifthWheelGuard=0,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false,reflexes},payload) {
+export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,atlasAllowed=false,support=null,elevation=0,height,reversed=false,slick=false,towing=false,trailerReady=false,hitchArmor=0,fifthWheelGuard=0,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false,reflexes},payload) {
   finite(phase,"Phase",{min:1,max:5,integer:true});
   // Breaking off a forced sideways stop is planned as the bend it is priced as; only its path differs.
   const skid=payload.kind===TURN_INTO_SKID?turnIntoSkid(local.special,geometry.pose.rotation,stamp):null;
@@ -55,7 +56,9 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
     if(!heliSpecial.allowed)throw new MovePlanRejection("helicopter-maneuver",heliSpecial.reason);
   }
   const special=SPECIAL_MANEUVERS.includes(payload.kind)?specialManeuver({...payload,speed,turnStartSpeed:local.turnStartSpeed,body}):null;
-  const maneuverBase=(special?.difficulty??skid?.difficulty??maneuverDifficulty({...payload,reverse:speed<0}))+(payload.kind==="straight"?0:aerodynamicDifficulty(items,speed));
+  // Both systems provide the same one-step reduction.
+  const air=Math.min(aerodynamicDifficulty(items,speed),foilDifficulty(body,items,speed,{towing,trailerReady}));
+  const maneuverBase=(special?.difficulty??skid?.difficulty??maneuverDifficulty({...payload,reverse:speed<0}))+(payload.kind==="straight"?0:air);
   // Classic p. 59: a driver blinded by a searchlight makes every maneuver at +D3.
   const blinded=blindedManeuverDifficulty({blinded:driverBlinded,maneuver:payload.kind!=="straight"});
   const climbTurnKey=typeof local.phase==="string"?local.phase.split(":").slice(0,2).join(":"):"";

@@ -9,11 +9,11 @@ import {resetGameplay,driver,command} from "./support/gameplay-fixture.mjs";
 const BOOK="compendium-2e-1990",ON=allowedPublications({[BOOK]:true}),OFF=allowedPublications();
 const allow=on=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?on:get(scope,key);};
 const CLASSIC=["driving","gunnery","cyclist","handgunner","mechanic","running","climbing","areaKnowledge","computerTech","fastTalk","luck","martialArts","paramedic","security","streetwise"];
-const PAGES={animalHandling:40,boatPilot:40,communications:40,engineering:40,espionage:40,helicopterPilot:41,hobbies:41,hoverPilot:41,journalism:41,law:41,leadership:41,navigation:42,politics:42,science:42,survival:42,teaching:42,theft:42,trucker:42};
+const PAGES={animalHandling:40,boatPilot:40,communications:40,engineering:40,espionage:40,helicopterPilot:41,hobbies:41,hoverPilot:41,journalism:41,law:41,leadership:41,navigation:42,politics:42,science:42,survival:42,swimming:42,teaching:42,theft:42,trucker:42};
 const HIDDEN=/comes from Compendium, second edition \(1990\), which this world does not allow/;
 beforeEach(resetGameplay);
 
-test("fourteen skills carry their Compendium page; the Classic fifteen are unchanged and unlabelled",()=>{
+test("optional skills carry their Compendium page; the Classic fifteen are unchanged and unlabelled",()=>{
   assert.deepEqual(Object.keys(OPTIONAL_SKILLS).sort(),Object.keys(PAGES).sort());
   for(const [key,page] of Object.entries(PAGES))assert.deepEqual(skillSource(key),{publication:BOOK,page},key);
   for(const key of CLASSIC)assert.equal(skillSource(key),null,key);

@@ -69,10 +69,10 @@ The Compendium page lists what each of these needs.
 
 | Entry | Needs | Support | Page |
 | --- | --- | --- | --- |
-| Floating torpedo decoy | Boats and homing torpedoes (#28) | No | 9 |
-| Foils for trucks, buses and trailers | Large vehicles (#28); the easier maneuvers at 60 mph that Classic's spoiler and airdam give together | No | 28 |
-| Life jacket | Drowning rolls (#28). The Compendium gives only its weight (p. 49) | No | 30 |
-| Diving gear, plain or armored | Breathing under water (#28); a tank that may burst. The Compendium gives only its weight (p. 49) | No | 31 |
+| Floating torpedo decoy | Stern drop and guidance rules exist. Live boat and torpedo play remains gated by #28 | Part | 9 |
+| Foils for trucks, buses and trailers | Fitting, armor, aimed hits and maneuver benefit on buses. Other bodies retain their #28 gates | Part | 28 |
+| Life jacket | Swimmer checks and hourly reminders. The GM resolves nonswimmers using Boat Wars p. 20 | Part | 30 |
+| Diving gear, plain or armored | Fins, armor, tank time and leaks. Record immersion on the character sheet | Yes | 31 |
 | Radio trigger for a grenade | The radio detonator | No | 32 |
 | Derringer | Nothing new. The Compendium gives only its weight (p. 49) | Data | 38 |
 
