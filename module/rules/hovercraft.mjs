@@ -8,6 +8,7 @@ import {crashModifier} from "./handling.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {GAS_ENGINES, gasEngine, isCarEngine} from "./gasoline.mjs";
 import {BOAT_PLANTS, isBoatPlant} from "./boats.mjs";
+import {HELICOPTER_PLANTS, HELI_BATTERY_UNITS, isHelicopterPlant} from "./helicopters.mjs";
 import {SLOPE_ARMOR_COST, STREAMLINE_COST, shapedSpaces, streamlinedTopSpeed} from "./body-options.mjs";
 
 const rows = table => Object.freeze(Object.fromEntries(Object.entries(table).map(([key, row]) => [key, Object.freeze(row)])));
@@ -252,6 +253,7 @@ export function hoverDesign({
   cargoUsed = 0,
   otherWeight = 0,
   otherCost = 0,
+  grasshopper = false,
   equipmentKinds = []
 } = {}) {
   choice(body, Object.keys(HOVER_BODIES), "hovercraft body");
@@ -268,7 +270,8 @@ export function hoverDesign({
   const errors = [];
   const gas = isCarEngine(plant);
   const electric = isBoatPlant(plant);
-  if (!gas && !electric) errors.push(`A hovercraft requires a boat electric plant or a car combustion engine, not ${plant}.`);
+  const heli = grasshopper && isHelicopterPlant(plant);
+  if (!gas && !electric && !heli) errors.push(`A hovercraft requires a boat electric plant or a car combustion engine, not ${plant}.`);
   const engine = gas ? gasEngine(plant, engineMods) : null;
   if (engine) errors.push(...engine.errors);
 
@@ -281,7 +284,7 @@ export function hoverDesign({
 
   const [plantCost, plantWeight, plantSpaces, plantDP, power] = engine
     ? [engine.cost, engine.weight, engine.spaces, engine.dp, engine.power]
-    : electric ? BOAT_PLANTS[plant] : [0, 0, 0, 0, 0];
+    : electric ? BOAT_PLANTS[plant] : heli ? HELICOPTER_PLANTS[plant] : [0, 0, 0, 0, 0];
 
   const [costFactor, weightFactor] = ARMOR_FACTORS[armorType];
   const [fanCostFactor, fanWeightFactor] = ARMOR_FACTORS[fanArmorType];
@@ -407,7 +410,7 @@ export function hoverDesign({
     rearTurretBlocked: hoverTurretRearBlocked(thrustFans),
     acceleration: perf.acceleration,
     topSpeed: perf.topSpeed,
-    ...(engine ? {mpg: engine.mpg} : {powerUnits: HOVER_BATTERY_UNITS}),
+    ...(engine ? {mpg: engine.mpg} : electric ? {powerUnits: HOVER_BATTERY_UNITS} : heli ? {powerUnits: HELI_BATTERY_UNITS} : {powerUnits: 0}),
     validPlaces,
     errors,
     valid: errors.length === 0

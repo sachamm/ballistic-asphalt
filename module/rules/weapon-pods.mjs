@@ -74,10 +74,10 @@ export const podWeapons=(items,side)=>items.filter(item=>podded(item)&&data(item
 // one-space pod, which is not supported yet; racing bodies are not in it.
 export function bodyPodCapacity(body) {
   if(typeof body!=="string"||vehicleFamily(body)==="cycle"||isRacingBody(body))return 0;
-  if(["subcompact","compact","trikeLight","trikeMedium","trikeHeavy","hoverOneMan","hoverSmall"].includes(body))return 1;
-  if(["van","camper","minibus","cabOverEngine","cabLongHood","hoverLarge"].includes(body))return 3;
-  if(["bus30","bus40","hoverSmallCargo","hoverCargo"].includes(body))return 4;
-  return ["midsize","sedan","luxury","wagon","pickup","trikeXL","hoverStandard"].includes(body)?2:0;
+  if(["subcompact","compact","trikeLight","trikeMedium","trikeHeavy","hoverOneMan","hoverSmall","heliOneMan"].includes(body))return 1;
+  if(["van","camper","minibus","cabOverEngine","cabLongHood","hoverLarge","heliStandard"].includes(body))return 3;
+  if(["bus30","bus40","hoverSmallCargo","hoverCargo","heliTransport"].includes(body))return 4;
+  return ["midsize","sedan","luxury","wagon","pickup","trikeXL","hoverStandard","heliSmall"].includes(body)?2:0;
 }
 // The price and weight of one pod with its armor. A rocket pod is half the price and weight and has no armor.
 export function podConstruction(item) {
