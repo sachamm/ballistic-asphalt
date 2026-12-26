@@ -216,6 +216,15 @@ test("in play an order ends when its target leaves the map: off the scene's edge
   assert.equal(f.a.system.turnState.gunnerOrders[f.gunner.id],undefined);
 });
 
+test("in play someone who has got into a vehicle is out of the gunner's sight: no order is taken for them (#597)",async()=>{
+  const f=await range();
+  await command("linkComputerGunner",f.a,{itemId:f.gunner.id,weaponId:f.weapon.id});
+  const walker=driver("Walker");walker.system.pedestrian={pace:"stationary"};game.actors.push(walker);const counter=token(walker,400,700,0);
+  await command("start");
+  walker.system.onFoot=false;
+  await assert.rejects(command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,targetUuid:counter.uuid}),/Walker is out of its line of sight/);
+});
+
 test("in play an order whose end cannot be saved stays, and the phase end goes on and says so (#597)",async()=>{
   const f=await range();
   await command("linkComputerGunner",f.a,{itemId:f.gunner.id,weaponId:f.weapon.id});

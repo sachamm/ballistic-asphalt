@@ -11830,6 +11830,7 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
     end at once.
   - When the gunner has no working weapon, or its own vehicle has no counter on the scene, nothing is checked: the
     shot itself is refused then. An order whose end cannot be saved stays; the GM is told, and the phase end goes on.
+  - Every check is made from the same counter of the vehicle that its shots are fired from.
 - A target can also be given by firing the gunner's weapon at it. Only the spoken order is built.
 - Its shot is worked as an automatic weapon's is: skill 0, no sustained-fire bonus, and a searchlight that
   blinds the crew does not blind it. The page says only "a gunner with skill 0".
@@ -13875,6 +13876,12 @@ to walls or vehicles.
   burst the system can work out.)
 - A gun firing explosive rounds is not a burst weapon (Compendium 1990 p. 80: the round bursts, the gun does not),
   so it is not aimed at the ground. Neither is a custom burst weapon with no burst radius set.
+- A guided missile is fired at a vehicle only, as decided in its own section. A laser-guided rocket is not aimed at
+  the ground either: it needs its guiding beam on a target, and a bare square cannot be lit.
+- Incendiary warheads burst on the ground as any other warhead: their fire modifier counts only on a vehicle they
+  hit. Nothing is left burning on the square.
+- Who the burst reaches is judged at the firer's own level and ground height, as for any ground shot. A square on
+  another level, such as the road under a bridge, is not told apart.
 - The page also lets a burst be aimed in front of a vehicle with both vehicles' speed modifiers. The target vehicle's
   speed is not counted for a ground square: the free modifier can carry it, as the rules check (#34) noted.
 

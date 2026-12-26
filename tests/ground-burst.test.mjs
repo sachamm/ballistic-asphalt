@@ -80,3 +80,25 @@ test("a weapon with no burst, or a gun's explosive rounds, still cannot be aimed
   resetGameplay();const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey("compendium-2e-1990")?true:get(scope,key);const f=await rocketCar({preset:"gunExplosiveRounds"});
   await assert.rejects(f.fire(),/no supported ground effect/);
 });
+
+test("a guided missile or a laser-guided rocket is not aimed at the ground",async()=>{
+  const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey("compendium-2e-1990")?true:get(scope,key);};
+  allow();let f=await rocketCar({preset:"wireMissile"});
+  await assert.rejects(f.fire({modifier:10}),/A guided missile is fired at a vehicle, not at a part of it, a pedestrian or the ground/);
+  resetGameplay();allow();f=await rocketCar({setup:async()=>{}});f.weapon.system.laserGuided=true;
+  await assert.rejects(f.fire({modifier:10}),/no supported ground effect/);
+});
+
+test("in play a square past the weapon's range is missed and the shot reaches nothing",async()=>{
+  const f=await rocketCar();f.weapon.system.maxRange=2;const rounds=f.weapon.system.ammunition.value;
+  const report=String(await f.fire({modifier:10}));
+  assert.match(report,/: miss; .*it is out of range and reaches nothing\./);
+  assert.deepEqual(bursts(),[]);assert.equal(f.weapon.system.ammunition.value,rounds-1);
+});
+
+test("in play each rocket of a pod aimed at the ground bursts by itself",async()=>{
+  const f=await rocketCar({preset:"rocketPod"}),report=String(await f.fire({modifier:10}));
+  const shots=(report.match(/2d6 \d+, total \d+ vs \d+: hit/g)??[]).length;
+  assert.ok(shots>1,report);
+  assert.equal(bursts().length,shots,"one burst on the walker for each rocket");
+});

@@ -4315,7 +4315,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const lightShot=ground&&data.flare===true;
   if(thrownMine(data)&&!ground)throw new Error("Aim the mine thrower at a ground square. Mines thrown at a vehicle are not supported yet.");
   // A burst weapon may be aimed at a ground square, to reach the people near it with its burst (Classic p. 27; #574).
-  const groundBurst=ground&&Boolean(data.burst)&&data.kind!=="projectedSpikes"&&!groundFieldOf(data)&&!thrownMine(data)&&!lineCounters&&!lightShot&&!explosiveRound(data);
+  const groundBurst=ground&&Boolean(data.burst)&&data.kind!=="projectedSpikes"&&!groundFieldOf(data)&&!thrownMine(data)&&!lineCounters&&!lightShot&&!explosiveRound(data)&&!guidedRocket(data);
   if(groundBurst&&!burstSpecification(data).radius)throw new Error("Set this custom weapon's verified burst radius before aiming it at the ground.");
   if(ground&&data.kind!=="projectedSpikes"&&!groundFieldOf(data)&&!thrownMine(data)&&!lineCounters&&!lightShot&&!groundBurst)throw new Error("This weapon has no supported ground effect.");
   if(lineCounters&&!ground)throw new Error(`Choose a ground point: a ${cloudStreamer(data)?"gas streamer":"smoke rocket"} lays its line from the vehicle's side toward that point.`);
@@ -4329,7 +4329,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(lineCounters) {
     // No target and no to-hit roll: the direction must lie in the weapon's arc (Catalog from Hell 1992, p. 33).
     const counter=tokenPose(source),laid=smokeLine(counter,point,lineCounters);
-    if(!vehicleArc(counter.pose,point,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)}))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The chosen direction is outside the weapon's firing arc.");
+    if(!vehicleArc(counter.pose,point,data.mount,actor.system.design.body,weaponArcOptions(actor,data)))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The chosen direction is outside the weapon's firing arc.");
     return keyed({round,type:"line",weapon,payload,automatic,source,scale:counter.scale,laid,fieldKind:smokeLineKind(data)});
   }
   const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))})`,actor:{system:{speed:0}}}:docs.target;
@@ -4360,7 +4360,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
     // The range to someone up a climb is straight to their lowest point (#15); `range` stays the distance on the map.
     const range=automaticSolution?.range??lineLength(muzzle,part),distance=ground?range:climbRange(source,target,range);
     // A miss that carries on was already fired inside the arc. The arc comes first: only its refusal gives way to another part's.
-    if(!missile&&passed===null&&!vehicleArc(first,part,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)}))throw outOfArc(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The target is outside the weapon's firing arc.");
+    if(!missile&&passed===null&&!vehicleArc(first,part,data.mount,actor.system.design.body,weaponArcOptions(actor,data)))throw outOfArc(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The target is outside the weapon's firing arc.");
     // A mine thrower reaches 2 inches (Compendium 1990 p. 77): a farther square is refused before any roll.
     if(thrownMine(data)){const refusal=mineThrowRefusal(range);if(refusal)throw new Error(refusal);}
     const obscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},clouds);
@@ -4509,6 +4509,9 @@ function sceneClouds(scene,scale,shared) {
   return volumes;
 }
 
+// How a vehicle weapon's arc is judged: its sidecar, and a turret end its vehicle blocks. One helper, so an order's
+// arc check (#597) and the shot's are the same.
+const weaponArcOptions=(actor,data)=>({onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)});
 // Where a vehicle weapon's line of fire starts (Classic p. 25).
 export const weaponPoint=(vehicle,source,data)=>firingPoint(tokenPose(source),data.mount,mountLayout(vehicle.system.design.body));
 
@@ -4697,7 +4700,7 @@ function strayStop({source,muzzle},to,state) {
     const actor=other.actor,person=actor?.type==="driver"&&actor.system.onFoot!==false&&(state.participants??[]).includes(actor.uuid);
     if(actor?.type!=="vehicle"&&!person)continue;
     const distance=reachesCounter(ray,tokenPose(other));
-    if(distance<range&&(!nearest||distance<nearest.distance))nearest={distance,what:other.name||actor.name};
+    if(Number.isFinite(distance)&&distance<range&&(!nearest||distance<nearest.distance))nearest={distance,what:other.name||actor.name};
   }
   // The first wall along the line, found by halving: past it, every point is behind it too.
   const walls=wallsAt(source),at=distance=>({x:muzzle.x+(to.x-muzzle.x)*distance/range,y:muzzle.y+(to.y-muzzle.y)*distance/range}),px=point=>({x:point.x*scale,y:point.y*scale});
@@ -5089,9 +5092,8 @@ function gunnerTargetEnd(actor,source,gunner,targetUuid) {
   let inArc=false;
   for(const weapon of weapons) {
     const data=weapon.system,muzzle=weaponPoint(actor,source,data),from={x:muzzle.x*scale,y:muzzle.y*scale};
-    const options={onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)};
     for(const part of parts) {
-      if(!vehicleArc(first,part,data.mount,actor.system.design.body,options))continue;
+      if(!vehicleArc(first,part,data.mount,actor.system.design.body,weaponArcOptions(actor,data)))continue;
       inArc=true;
       const end=justInside(part,counter.pose);
       if(!wallBlocksSight(walls,from,{x:end.x*scale,y:end.y*scale}))return "";
@@ -5108,7 +5110,8 @@ async function gunnerOrderWatch(state) {
     const actor=await fromUuid(uuid);if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
     const orders=actor.system.turnState?.gunnerOrders??{},held=Object.keys(orders).filter(id=>gunnerOrder(orders,id,state.id));
     if(!held.length)continue;
-    const source=encounterCounters(actor,state)[0];
+    // The same counter the order and the fire buttons judge from.
+    let source=null;try{source=sceneDocs(actor,{}).source;}catch(error){gmNotice(`${actor.name}: its counter could not be found to check its computer gunners' orders (${rejectionText(error)}).`);continue;}
     for(const id of held) {
       const gunner=actor.items.get(id);if(!gunner)continue;
       try {
