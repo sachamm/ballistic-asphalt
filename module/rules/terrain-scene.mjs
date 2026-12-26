@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pure conversion from saved scene Region source data to terrain rule regions.
 // No Foundry globals: callers pass plain source objects and the scene scale.
-import {TERRAIN_REGION_KINDS,ditchCrossingResult,waterTravelResult,pointInPolygon,polygonsOverlapInterior} from "./terrain.mjs";
+import {TERRAIN_REGION_KINDS,obstacleDmLabel,DEFAULT_OBSTACLE_DM,ditchCrossingResult,waterTravelResult,pointInPolygon,polygonsOverlapInterior} from "./terrain.mjs";
 import {choice,finite} from "./validation.mjs";
 import {launchAngleProblem} from "./jumping.mjs";
 import {slopeMph} from "./slope.mjs";
@@ -27,8 +27,12 @@ export function terrainRegionData(raw) {
   // An arena wall (Classic p. 5; #12) is a fixed obstacle with the wall option.
   if(kind==="fixedObstacle") {
     const dp=finite(raw.dp,"Fixed obstacle DP",{min:1,integer:true});
-    if(raw.wall===undefined||raw.wall===null||raw.wall==="")return {kind,dp};
-    return {kind,dp,wall:choice(raw.wall,["low","heavy"],"arena wall type")};
+    // The object's damage modifier (Sacha's ruling, 2026-12-25): a printed
+    // value the GM sets. None saved, as on every Region tagged before the
+    // ruling, means DM 1; DM 1 is saved as no value, so both read the same.
+    const label=raw.dm===undefined||raw.dm===null||raw.dm===""?DEFAULT_OBSTACLE_DM:obstacleDmLabel(raw.dm),dm=label===DEFAULT_OBSTACLE_DM?{}:{dm:label};
+    if(raw.wall===undefined||raw.wall===null||raw.wall==="")return {kind,dp,...dm};
+    return {kind,dp,wall:choice(raw.wall,["low","heavy"],"arena wall type"),...dm};
   }
   // Classic p. 23: some obstacles, such as potholes, cannot be carried.
   if(kind==="obstacle") {

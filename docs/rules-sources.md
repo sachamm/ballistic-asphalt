@@ -1279,8 +1279,9 @@ Sourced outcomes:
 
 Interpretations for confirmation:
 - **Obstacle DM.** The TST is cross-indexed with the opposing vehicle's or
-  obstacle's DM, but p. 22 gives no DM for fixed objects. The GM enters a printed DM for
-  every Head-On, before any dice; it is used only if the obstacle is destroyed.
+  obstacle's DM, but p. 22 gives no DM for fixed objects. Settled by Sacha's
+  ruling of December 25, 2026, below: DM 1 unless the GM sets another on the
+  Region. (Before the ruling the GM entered a DM for every Head-On.)
 - **Collision speed.** A Head-On uses the vehicle's own speed, which matches the
   p. 22 examples. A Sideswipe uses a net speed equal to the vehicle's speed
   (the object is stationary), divided by 4 and rounded up to 5 mph.
@@ -1291,10 +1292,72 @@ Interpretations for confirmation:
   when reversing) unless the GM names front or rear. A Sideswipe needs the GM
   to name left or right.
 - **Not automated.** A stationary vehicle is refused, since there is no
-  collision speed. A front ramplate impact is refused, because p. 57 defines
-  ramplate damage only against another vehicle. Building and wall double breaches
+  collision speed. (A front ramplate impact was refused until the ruling of
+  December 25, 2026, below.) Building and wall double breaches
   (p. 22 note, p. 36), the optional concussion rule and the fishtail direction
   stay with the GM, as they do for vehicle collisions.
+
+### Object DM and ramplates: Sacha's ruling, December 25, 2026 (Issue #22)
+
+Classic pp. 22, 57. Sacha's ruling of December 25, 2026 (question 71):
+- A fixed object has damage modifier 1 by default. The GM can set a different
+  one for each object.
+- Ramplates work on objects: the object takes double damage and the car takes
+  half.
+
+The coordinator's readings (not Sacha's words):
+- The DM is saved on the obstacle's Region, and a crash uses it without
+  asking.
+- As on p. 57, normal damage is worked out first. The object then takes twice
+  the ram damage, up to its remaining DP. The car takes half of what it would
+  normally have taken, rounded as in vehicle collisions.
+- This also applies to arena walls, where the 80-point breach check uses the
+  doubled damage, and to crash barriers, where the car's damage is halved
+  again.
+- Only a working front ramplate in a front Head-On counts. A fake one does
+  nothing.
+
+Implementation choices:
+- The Region's terrain tag takes an optional `dm`, a printed TST value (1/3,
+  2/3 or 1 to 20), chosen on the Region's terrain form. DM 1 is saved as no
+  value, so a Region tagged before the ruling reads as DM 1 and is not
+  changed. A surviving obstacle keeps its DM when a crash lowers its DP.
+- The collision command and the record sheet no longer take a DM, and the
+  refusal for a missing one is gone. A command that still sends a DM
+  different from the Region's is refused with the reason; sending the same
+  one is accepted.
+- "What it would normally have taken" is the smaller of the normal ram damage
+  and the object's remaining DP, since an object gives back only what it
+  takes. That figure is halved and rounded down: a car giving 9 to a 6 DP
+  object destroys it and takes 3.
+- The doubling is applied before the one rounding down, as `collisionResult`
+  does for vehicles: the object is given the roll times the vehicle's DM times
+  2, rounded down. For a vehicle with DM 1/3 or 2/3 that can be one more than
+  twice the rounded normal damage (a roll of 10 at DM 2/3 gives 6 normally
+  and 13 with a ramplate). The report shows both figures.
+- The doubled damage decides whether the object is destroyed, and so whether
+  the car stops or continues at its Temporary Speed. Damage equal to the
+  remaining DP destroys it, as without a ramplate.
+- A bumper-spike die, where a vehicle has one at the contact face, joins the
+  roll before the doubling, as in `collisionResult`. (A vehicle cannot be
+  built with both spikes and a ramplate.)
+- For an arena wall, a break-through (twice its DP in one crash) is also read
+  from the doubled damage, like the breach. The car's normal share stops at
+  the wall's DP before it is halved.
+- For a crash barrier, the car takes a quarter of its crash damage, rounded
+  down once. The barrier takes none, so the doubling changes nothing.
+- "Working" and "front" are what vehicle collisions use (`ramplateAtContact`):
+  an installed, undestroyed ramplate at the front, with a contact face of
+  front. A reversing or rear Head-On and every Sideswipe have no ramplate
+  effect.
+- Not covered by the ruling, so still refused and left to the GM: a ramplate
+  impact with a ditch's far wall or with rubble.
+
+Code: `fixedObstacleCollision`, `crashBarrierCollision` and
+`selectFixedObstacleCollision` in `module/rules/fixed-obstacle-collision.mjs`;
+`terrainRegionData` in `module/rules/terrain-scene.mjs`; the
+`obstacleCollision` command. Tests: `tests/fixed-obstacle-collision.test.mjs`,
+`tests/obstacle-preview.test.mjs`.
 
 ### Ditch falls, December 21, 2026 (Issue #13, slice b)
 
@@ -4088,10 +4151,20 @@ and the GM see every weapon as before. This is presentation only: Foundry still
 sends the full Item data to any client that may view the Actor, so it doesn't
 hide weapons from someone reading document data directly. Chat reports of
 attacks, construction totals and validation messages in the vehicle designer
-aren't changed. Not implemented: revealing a weapon once it has fired. Page 55
-says the exact weapon stays unknown until it fires, but not how long it stays
-known after that, for example whether to the end of the encounter or for good,
-so no reveal is recorded.
+aren't changed.
+
+A weapon that has fired is known. Page 55 says the exact weapon stays unknown
+until it fires, but not how long it stays known after that. Sacha ruled on
+December 25, 2026 (#9, question 2, "all recommended"): for the rest of the
+encounter. The vehicle sheet lists those weapons by name and location, for every
+viewer, under "Weapons seen firing" (`knownWeapons` in
+`module/rules/weapon-declaration.mjs`). It reads the encounter id each shot already
+stamps on its weapon, so nothing more is saved, and the list empties when the
+encounter ends. A weapon in a turret lowered since stays listed. Only the name is
+given: its record and its equipment row, with its damage points and ammunition, stay
+closed to other players. A radar-guided missile that a jammer keeps on its launcher
+is listed as well, since the attempt used the weapon's shot for the turn and the chat
+report names it. Tests: `tests/known-weapons.test.mjs`.
 
 ## Bootlegger reversals and T-stops
 
@@ -5663,6 +5736,40 @@ opponent is a world character, as for first-aid helpers; an unlinked counter's
 own copy isn't offered. Whether an inconclusive contest continues is left to
 the GM, who rolls it again.
 `tests/skill-contests.test.mjs` drives the command path.
+
+## Cargo box of twelve grenades
+
+Source: Classic (2014) p. 34, checked on the rendered page. A box of 12 grenades
+carried as cargo is 50 lb and one space, and getting a grenade out of cargo takes
+one turn. The page says nothing else about the box. Sacha ruled on 2026-12-25
+(#16, 3B) on the rest:
+
+- The box keeps its full weight and space until it is empty, then has neither.
+- Anyone aboard can take one grenade out per turn. In an encounter this is a
+  five-phase operation that uses the character's firing action, like a reload, so
+  a driver doing it is away from the controls. Between encounters it is immediate.
+- When the box's cargo space is hit, or the vehicle burns, the report tells the GM
+  to decide what happens. Nothing is applied to the box automatically.
+
+`module/rules/grenade-box.mjs` holds the helpers and
+`module/services/grenade-box.mjs` the two actions. The box is a cargo Item listing
+its grenades (`grenadeRounds`), with the vehicle launcher's payload names, prices
+and `:impact` surcharge. The grenade taken out is the ordinary hand grenade, its
+timer at one second until it is set.
+
+*Choices made here, not from the page:*
+
+- No price is given for the box, so it costs what its grenades cost, bought from
+  the vehicle's service funds.
+- It is packed full, between encounters, with any mix of supported grenades.
+- No damage points are given, so it has none: damage that reaches the cargo space
+  and picks the box passes on, as through an empty cargo space. The GM is told
+  after a hit that reaches it, a blast inside the vehicle, damage past the armor of
+  a car-top carrier holding it, and each end of turn at which the vehicle takes
+  fire damage. The chat report is public, so which box it was and what is left in
+  it go to the GM's own notice. A destroyed cargo rack already asks the GM to place what fell off.
+- A box on a cargo rack or in a car-top carrier is outside the body. It has to be
+  brought inside, between encounters, before anyone can take a grenade from it.
 
 ## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
 

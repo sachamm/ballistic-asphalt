@@ -6,6 +6,12 @@
   worlds that allow it: twice the price and weight of a shot, the same
   damage, and a burst of half a die, rounded up, on people within half
   an inch of the point struck.
+- Fixed-object collisions no longer ask for the obstacle's damage modifier.
+  An obstacle has DM 1 unless the GM sets another on its Region's terrain
+  form; Regions already tagged count as DM 1. A working front ramplate now
+  works in a front head-on with an object: the object takes double damage
+  and the car takes half. Against a crash barrier the car's damage is halved
+  again, and an arena wall's breach is judged on the doubled damage.
 - A vault caused by a tight bend or hard swerve (D4 or more) now flips the
   vehicle end over end, so its front tires take the takeoff damage (Classic
   p. 18).
@@ -43,6 +49,9 @@
 - Every flamethrower shot now leaves its smoke cloud: 1 by 1/2 inch, from
   the firer's edge toward the target, for a minute. This goes for vehicle
   weapons, automatic fire, area sweeps and tripods.
+- Once a vehicle weapon has fired, its sheet names it to every player for the
+  rest of the encounter. Until then, other players see only each firing
+  port's class and location, as before.
 - Satellite station (Compendium, 1990, p. 90), for worlds that allow it:
   $700, 150 lb, 2 spaces, 1 damage point. A crew member sets it up in two
   turns. Set up, it is a target of its own at -2, outside the top armor.
@@ -79,6 +88,10 @@
   p. 86), for worlds that allow them: $2 and 1 lb each. The first shot or
   flame that meets one destroys it and loses no damage. A decoy need not be
   of the vehicle's armor type and does not change handling.
+- A cargo box of 12 grenades: 50 lb and one space until it is empty, at the
+  price of its grenades. Anyone aboard can take one out; in an encounter it takes
+  their turn. When the box is hit or the vehicle burns, the report asks the GM to
+  decide what happens to it.
 - Hand-held grenade launchers can use extended clips: ten grenades in the order
   you choose, $80 plus the grenades, 2 GE. A fitted one makes the launcher 1 GE
   heavier.

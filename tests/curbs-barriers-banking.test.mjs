@@ -296,8 +296,7 @@ test("a fixed obstacle, an arena wall and a crash barrier each go through the co
     const full=Math.floor(9*damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])));
     return {report,full,taken:front-car.system.armor.front.value,tag:target.source.flags["ballistic-asphalt"]?.terrain,speed:car.system.speed};
   };
-  // A plain fixed obstacle needs its DM, takes the damage and loses that much DP.
-  await assert.rejects(hit({kind:"fixedObstacle",dp:20}),/needs the obstacle's damage modifier/);
+  // A plain fixed obstacle takes the damage and loses that much DP.
   const tree=await hit({kind:"fixedObstacle",dp:20},{obstacleDm:"1"});
   assert.match(tree.report,/^Car, head-on with Thing: 40 mph impact/);
   assert.equal(tree.taken,tree.full);assert.deepEqual(tree.tag,{kind:"fixedObstacle",dp:20-tree.full});assert.equal(tree.speed,0);

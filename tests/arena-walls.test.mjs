@@ -108,7 +108,7 @@ test("a crash doesn't lower an arena wall's DP: one hit of its DP is a breach, t
   assert.deepEqual(arenaWallHit({damage:79,dp:80}),{breach:false});assert.deepEqual(arenaWallHit({damage:80,dp:80}),{breach:true});
   // No obstacle DM is needed: this command never breaks through a wall.
   assert.equal(selectFixedObstacleCollision({type:"head-on"},{speed:40,wall:"heavy"}).obstacleDm,null);
-  assert.throws(()=>selectFixedObstacleCollision({type:"head-on"},{speed:40}),/damage modifier/);
+  assert.equal(selectFixedObstacleCollision({type:"head-on"},{speed:40}).obstacleDm,1,"a plain obstacle uses its own DM, 1 by default");
   const headOn=fixedObstacleCollision({type:"head-on",speed:40,weight:6000,dp:80,wall:"heavy",damageRoll:10});
   assert.deepEqual([headOn.vehicleDamage,headOn.objectDamage,headOn.remainingDp,headOn.destroyed,headOn.stopped,headOn.finalSpeed,headOn.breach],[10,0,80,false,true,0,false]);
   const hard=fixedObstacleCollision({type:"head-on",speed:40,weight:6000,dp:80,wall:"low",damageRoll:170});

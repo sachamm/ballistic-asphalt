@@ -17,6 +17,8 @@ NOT_WEAPON_USE.add("triggerCapacitors");NOT_WEAPON_USE.add("assignTurretGunner")
 // Overdrive is switched with a dashboard button: a firing action, not a weapon (#27).
 NOT_WEAPON_USE.add("switchOverdrive");
 NOT_WEAPON_USE.add("switchJammer");
+// Packing a cargo box of grenades and taking one out (#16).
+NOT_WEAPON_USE.add("addGrenadeBox");NOT_WEAPON_USE.add("takeGrenadeFromBox");
 for(const action of ["connectAtad","setAtadRange","setIffCode","restoreSoftware","douseBattery"])NOT_WEAPON_USE.add(action);
 NOT_WEAPON_USE.add("ejectPods");
 // A computer gunner fires for itself: no person uses a weapon (#27).
