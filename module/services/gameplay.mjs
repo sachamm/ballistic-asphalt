@@ -4020,7 +4020,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // The gunner in a gunner's turret fires its weapons only (Compendium 1990 p. 82).
   if(gunner){const refusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,gunner.id,weapon);if(refusal)throw new Error(refusal);}
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
-  if(!missile&&data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
+  if(!missile&&data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
   if(!missile){requireWeaponPower(actor,data);requireWeaponMount(actor.items.contents,data);}
@@ -4394,7 +4394,7 @@ function planAutomaticShot(actor,weapon,state,user,token) {
   assertMovementSettled(state);ownedToken(actor,token,user);
   const data=weapon.system;
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
-  if(data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
+  if(data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   const mount={front:0,right:90,rear:180,left:270}[data.mount];
   if(mount===undefined)throw new Error("A rotating mount cannot fire an unaimed fixed-line shot.");
   requireWeaponPower(actor,data);
@@ -5350,7 +5350,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
     // writes is held to the fields it names.
     await commit("vehicle damage was applied",["vehicle","handling"],vehicle=>damageVehicle(vehicle,hit,state,{...prepared,actor:vehicle}));
     if(stun.entries.some(entry=>entry.phases)){await applyRamConcussion(stun);completed="the concussion was applied";}
-    // The control roll is made at the original speed (p. 20); the guard keeps it.
+    // The control roll uses the speed before the collision (p. 20); the guard keeps it.
     // A crash travels the way the vehicle was moving: backwards when reversing.
     const travelHeading=travelHeadingOf(shape.pose,initialSpeed);
     await commit("the control roll",["handling"],vehicle=>applyControl(vehicle,result.hazard,2,state,travelHeading,{token:source}));
@@ -5427,7 +5427,7 @@ async function settleContacts(state,contactTokens) {
 function aimDrop(actor,weapon,payload,state,user,docs) {
   // What it drops is its next round's (mixed loads, Compendium 1990 p. 84).
   const {data:fired,round}=firingRound(weapon.system,!weapon.system.automatic&&payload?.roundFor===weapon.id?String(payload.round??""):"",()=>weapon.system);
-  if(fired.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
+  if(fired.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   const token=ownedToken(actor,docs.source,user),{scale,pose,length,width}=tokenPose(token),kind=fired.kind;
   // A discharger that bursts where it sits lays no field (Compendium 1990 p. 85): only its burst point is planned.
   const charge=burstChargeOf(fired);

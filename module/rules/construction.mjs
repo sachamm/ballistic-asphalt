@@ -175,7 +175,7 @@ export function weaponSpacesByFacing(items) {
   return result;
 }
 
-// Classic p. 51: a single passenger can ride behind a cycle's driver, adding weight but taking no space.
+// Classic p. 51: a cycle seats one passenger behind its driver, who adds weight but takes no space.
 export const CYCLE_PILLION = 1;
 
 export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
@@ -401,10 +401,10 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(bus&&!truckPlant)errors.push(BUS_NEEDS_TRUCK_PLANT);
   if(!bus&&truckPlant)errors.push(TRUCK_PLANT_NEEDS_BUS);
   if(bus) {
-    // A dropped weapon cannot go on the front half of a bus (p. 64): on a long bus it goes at the rear or on a back
+    // Dropped weapons stay off the front half of a bus (p. 64): on a long bus they go at the rear or on a back
     // half, and on a minibus anywhere but the front.
     const frontHalf = isLongBody(body) ? ["front","left","right","top","underbody"] : ["front"];
-    if(fitted.some(data => DROPPED_KINDS.includes(data.kind) && frontHalf.includes(data.mount ?? "front")))errors.push("A dropped weapon cannot be mounted on the front half of a bus.");
+    if(fitted.some(data => DROPPED_KINDS.includes(data.kind) && frontHalf.includes(data.mount ?? "front")))errors.push("Mount a dropped weapon behind the front half of a bus.");
     // What a bus cannot have (pp. 60-61), and what is not built for one yet.
     if(radial||offroad||slick||snowTire)errors.push("Truck tires are not made as radial, off-road, racing or snow tires.");
     if(tire===PLASTIC_CORE&&tireFireproof)errors.push("A plastic-core truck tire cannot be fireproofed.");

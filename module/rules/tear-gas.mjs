@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Tear gas clouds (Classic p. 36). An unprotected pedestrian or cyclist in a
 // cloud rolls 1d6 once a turn: 1 unconscious for 5 minutes; 2-4 at -6 to hit
-// and crawling only for 1 minute; 5-6 at -2 to hit for this turn and 3 more.
+// and crawling only for 1 minute; 5-6 at -2 to hit for four turns, counting this one.
 // Sacha (2026-12-24, Q4): the roll is made at the end of the first phase of
 // the turn spent in a cloud; an equal or worse roll starts its time again; a
 // milder roll changes nothing while the worse effect lasts; people inside

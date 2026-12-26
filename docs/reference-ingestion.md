@@ -32,9 +32,10 @@ indexes, extracted-copy headers and processing scripts were rebased to the new
 root; `migration/` retains the historical move record. Original PDF bytes remain
 unchanged. New references and anything derived from them belong here too.
 
-`full-text/` holds one complete, unfiltered text per owned book for the
+`full-text/` holds one complete, unfiltered text per book for the
 [copied-prose check](release-checklist.md#copied-prose-texts). It repeats each page in
-several column orders, so it is for matching and not for reading.
+several column orders, so it is for matching and not for reading. `originality-lists/` holds the
+names and phrases that check uses.
 
 Inside `ingest/`, start with `INDEX.html` or `INDEX.txt`. `books/` contains the plain-text primary
 copies; `previews/` contains the sample copies. Use `chunks.jsonl` for primary

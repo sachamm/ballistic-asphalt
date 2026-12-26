@@ -83,8 +83,8 @@ test("a crash barrier tag has no DP; the collision gives half the crash damage, 
   const headOn=crashBarrierCollision({type:"head-on",speed:40,weight:5000,damageRoll:9});
   assert.deepEqual([headOn.collisionSpeed,headOn.dice.count,headOn.damageGiven,headOn.vehicleDamage,headOn.objectDamage,headOn.remainingDp,headOn.destroyed,headOn.stopped,headOn.slides,headOn.finalSpeed,headOn.hazard],[40,3,9,4,0,null,false,true,false,0,4]);
   // The halving comes after the vehicle's damage modifier: 14 x 2/3 = 9, then 4.
-  const kart=crashBarrierCollision({type:"head-on",speed:40,weight:3000,damageRoll:14});
-  assert.equal(kart.dm,2/3);assert.equal(kart.damageGiven,9);assert.equal(kart.vehicleDamage,4);
+  const small=crashBarrierCollision({type:"head-on",speed:40,weight:3000,damageRoll:14});
+  assert.equal(small.dm,2/3);assert.equal(small.damageGiven,9);assert.equal(small.vehicleDamage,4);
   const truck=crashBarrierCollision({type:"head-on",speed:40,weight:12000,damageRoll:7});
   assert.equal(truck.vehicleDamage,Math.floor(Math.floor(7*damageModifier(12000))/2));
   // A sideswipe is at Swipe-Speed, keeps the vehicle's speed and slides along the barrier.

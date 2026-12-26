@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Evening-out (Classic p. 14): the owner's D0 alignment of a counter that has
-// come out of a maneuver parallel to the grid lines.
+// Evening-out (Classic p. 14): the owner's D0 alignment of a counter that a
+// maneuver has left square with the grid.
 import {evenOutPose,parallelToGrid,convexHull} from "../rules/evening-out.mjs";
 import {counterCorners,overlaps} from "../rules/geometry.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
