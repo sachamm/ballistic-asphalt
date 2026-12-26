@@ -2172,9 +2172,34 @@ async function injuryProtection(person,amount,options,dice=roll) {
 // protection: one already kept with an earlier step (the sidecar's damage).
 // recovery: what the GM applies by hand on a stop (a sidecar's names its hazard).
 // aboard: whether a sidecar passenger is still in the seat (checked with the protection).
+async function placePftExplosionSmoke(person,kept,state,progress) {
+  const smokeStep=`pftSmoke-${person.id}`;
+  if(progress&&stepResult(progress,smokeStep))return "";
+  const exploded=Boolean(kept?.dice?.pftExplode===1&&person.items.get(kept.gear?.pft?.id)?.system?.durability?.value===0&&person.system.medical?.log?.at(-1)?.pftExploded===true);
+  if(!exploded)return "";
+  const token=encounterCounters(person,state)[0]??game.scenes?.contents?.flatMap(s=>s.tokens?.contents??[]).find(t=>t.actor?.uuid===person.uuid);
+  if(!token?.parent)return "";
+  const marker=`${progress?.id??`${state.id}:${state.turn}:${state.phase}`}:${person.id}`;
+  const exists=[...(token.parent.drawings?.contents??token.parent.drawings??[])].some(d=>d.flags?.[ID]?.hazard?.pftExplosion===marker);
+  if(exists) {
+    if(progress)await keepResult(progress,smokeStep,true);
+    return "";
+  }
+  const heading=kept.dice.pftHeading??0;
+  const field=flameSmokeField(token,{bearing:heading,center:tokenPose(token).pose},state);
+  field.data.flags[ID].hazard.pftExplosion=marker;
+  const {placed}=await placeField(field,state);
+  if(placed&&progress)await keepResult(progress,smokeStep,true);
+  return placed?` Random smoke cloud placed at ${heading}°.`:` Explosion smoke cloud could not be placed.`;
+}
 async function protectedInjury(person,amount,state,{protection,recovery=RECONCILE,aboard=null,...options},progress) {
   const step=`injury-${person.id}`;
-  if(!progress||stepDone(person,progress,step)!==undefined)return injurePerson(person,amount,state,{...options,progress});
+  if(!progress||stepDone(person,progress,step)!==undefined) {
+    const report=await injurePerson(person,amount,state,{...options,progress});
+    const prior=progress?(protection??stepResult(progress,step)):null;
+    const smoke=prior?await placePftExplosionSmoke(person,prior,state,progress):"";
+    return `${report}${smoke}`;
+  }
   let kept=protection??stepResult(progress,step);
   if(kept!==undefined) {
     const die=value=>value===null||(Number.isSafeInteger(value)&&value>=1&&value<=6);
@@ -2198,15 +2223,8 @@ async function protectedInjury(person,amount,state,{protection,recovery=RECONCIL
   // A change during the roll keeps the snapshot first (first plan wins), so a retry stops instead of rolling again.
   if(stop){if(progress.staged){delete progress.staged;await keepResult(progress,step,kept);}throw new Error(`${stop}; nothing more was applied. ${recovery}`);}
   const report=await injurePerson(person,amount,state,{...options,progress,inputs:facts,tripodShieldInterceptionDie:kept.dice.shield??undefined,riotShieldInterceptionDie:kept.dice.riotShield??undefined,kitInterceptionDie:kept.dice.kit??undefined,pftInterceptionDie:kept.dice.pft??undefined,pftExplodeDie:kept.dice.pftExplode??undefined,jacketInterceptionDie:kept.dice.jacket??undefined,vestInterceptionDie:kept.dice.vest??undefined});
-  if(kept.dice.pftExplode===1) {
-    const token=encounterCounters(person,state)[0]??game.scenes?.contents?.flatMap(s=>s.tokens?.contents??[]).find(t=>t.actor?.uuid===person.uuid);
-    if(token?.parent) {
-      const heading=kept.dice.pftHeading??0;
-      const {placed}=await placeField(flameSmokeField(token,{bearing:heading,center:tokenPose(token).pose},state),state);
-      return `${report}${placed?` Random smoke cloud placed at ${heading}°.`:" Explosion smoke cloud could not be placed."}`;
-    }
-  }
-  return report;
+  const smoke=await placePftExplosionSmoke(person,kept,state,progress);
+  return `${report}${smoke}`;
 }
 // injurePerson's call shape, for the sidecar path.
 const injureQueued=(person,amount,state,{progress=null,...options}={})=>protectedInjury(person,amount,state,options,progress);

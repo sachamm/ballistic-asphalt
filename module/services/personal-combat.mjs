@@ -2,6 +2,7 @@
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,cloudSteps,headingsApproaching} from "../rules/combat.mjs";
 import {airborneFireModifier,readAirborne} from "../rules/airborne.mjs";
+import {isHelicopterBody} from "../rules/helicopters.mjs";
 import {blastLevels} from "../rules/field-levels.mjs";
 import {antiAircraftMissileItem,antiAircraftTargetToHit,ANTI_AIRCRAFT_BURST_RADIUS,portableFlamethrowerItem} from "../rules/anti-aircraft-pft.mjs";
 import {levelOf} from "./evening-out.mjs";
@@ -187,8 +188,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       if(shieldMod)modifiers.riotShield=shieldMod;
       if(carried)modifiers.missedShot=MISSED_SHOT_MODIFIER;
       const hitSide=!person&&isCycleBody(target.actor.system.design.body)&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&!rider&&!component&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
-      const targetLocal=!person&&localState?localState(target.actor,state):null;
-      const aerial=antiAircraftMissileItem(weapon)?Boolean((!person&&readAirborne(targetLocal?.airborne))||target.actor.system.escapeFlight?.active):false;
+      const aerial=antiAircraftMissileItem(weapon)?Boolean((!person&&(readAirborne(localState?.(target.actor,state)?.airborne)||((isHelicopterBody(target.actor.system.design?.body)||target.actor.system.design?.grasshopper)&&(target.elevation??0)>0)))||target.actor.system.escapeFlight?.active):false;
       const toHit=antiAircraftMissileItem(weapon)?antiAircraftTargetToHit({aerial}):data.toHit;
       return {target,person,part,roofTarget,...(rider?{rider:rider.id}:{}),side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,range,distance,ray,crossed,fromFront:person&&hitFromFront(second,first),sustained,modifiers,sidecarSplit:Boolean(hitSide),automaticHit:!carried&&!person&&!rider&&!roofTarget&&!data.laserGuided&&distance<1&&targetSpeed===0,travelHeading:travelHeadingOf(target,target.actor.system.speed),toHit,first,second,muzzle};
     };
@@ -235,7 +235,11 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   if(energy&&pack)await pack.update({"system.power.value":pack.system.power.value-data.powerPerShot});
   await actor.update({"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{})});
   if(hits.length){state.pending.push(...hits);await saveEncounter(state);}
-  const smokeNote=portableFlamethrowerItem(weapon)&&layFlameSmoke?await layFlameSmoke(source,shot.second,state,shot.muzzle,lineHeading(shot.muzzle,shot.second,shot.first.rotation)):"";
+  let smokeNote="";
+  if(portableFlamethrowerItem(weapon)&&layFlameSmoke) {
+    try { smokeNote=await layFlameSmoke(source,shot.second,state,shot.muzzle,lineHeading(shot.muzzle,shot.second,shot.first.rotation)); }
+    catch { smokeNote=" Its smoke cloud could not be placed."; }
+  }
   const carriedReport=!rolled.missed||!carry?"":carry.none?` The miss goes no further: ${carry.none}.`:` The miss carries on to ${carry.target.name??carry.target.actor.name}: ${carriedOn.report}`;
   return `${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${rolled.report}${smokeNote}${carriedReport}`;
 }

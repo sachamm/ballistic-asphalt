@@ -29,7 +29,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   const step=`injury-${person.id}`;
   if(stepDone(person,progress,step)!==undefined)return `${person.name}: the injury from this hit was already applied.`;
   const gear=new Map(),change=(item,paths)=>gear.set(item.id,{...gear.get(item.id),...paths});
-  const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null;let shieldReport="",riotShieldReport="",suitReport="",kitReport="",pftReport="",jacketReport="",vestReport="";
+  const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null;let shieldReport="",riotShieldReport="",suitReport="",kitReport="",pftReport="",pftExploded=false,jacketReport="",vestReport="";
   const shield=!bypassArmor&&weaponHit&&amount>0?activeTripodShield(person,pose,state):null;
   if(shield) {
     const die=finite(tripodShieldInterceptionDie??(await new Roll("1d6").evaluate()).total,"Tripod gunshield interception die",{min:1,max:6,integer:true});
@@ -69,7 +69,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
     const struck=pftInterception({amount,pftDP:pft.system.durability.value,strikeDie,explodeDie,hasFuel});
     if(struck.exploded) {
       change(pft,{"system.durability.value":0,"system.ammunition.value":0});
-      fatal=true;amount=0;
+      fatal=true;amount=0;pftExploded=true;
       pftReport=`portable flamethrower 1d6 ${strikeDie} (hit), explosion 1d6 ${explodeDie}: explodes fatally`;
     } else if(struck.hit) {
       if(struck.pftDamage)change(pft,{"system.durability.value":struck.remainingPftDP});
@@ -112,7 +112,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
     if(person.system.health.value>0&&result.health<=0)Object.assign(medical,{injury:state.active?{encounter:state.id,at:phaseStamp(state)}:null,attempted:false,stable:false});
     if(result.health<0||fatal)medical.dead=true;
   }
-  if(result.loss>0||result.absorbed>0||fatal||protectionRoll!==null||shieldReport||riotShieldReport||suitReport||kitReport||pftReport||jacketReport||vestReport)medical.log=[...(medical.log??[]),{action:"injury",cause,amount:incoming,applied:protectedHit.amount,protectionRoll,shieldReport,...(riotShieldReport?{riotShieldReport}:{}),suitReport,kitReport,...(pftReport?{pftReport}:{}),...(jacketReport?{jacketReport}:{}),vestReport,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state),...(driving?{driving}:{})}];
+  if(result.loss>0||result.absorbed>0||fatal||protectionRoll!==null||shieldReport||riotShieldReport||suitReport||kitReport||pftReport||jacketReport||vestReport)medical.log=[...(medical.log??[]),{action:"injury",cause,amount:incoming,applied:protectedHit.amount,protectionRoll,shieldReport,...(riotShieldReport?{riotShieldReport}:{}),suitReport,kitReport,...(pftReport?{pftReport}:{}),...(pftExploded?{pftExploded:true}:{}),...(jacketReport?{jacketReport}:{}),vestReport,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state),...(driving?{driving}:{})}];
   const down=result.health<2&&person.system.onFoot!==false&&person.system.pedestrian?.encounter;
   const worn=person.items.get(person.system.wornArmor);
   if(worn?.system.kind==="personalArmor")change(worn,{"system.durability.value":result.armor});

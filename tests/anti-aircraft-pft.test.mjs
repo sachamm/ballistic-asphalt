@@ -201,3 +201,65 @@ test("PFT wearer-hit rolls 1-2 to strike 2 DP pack, and 1 on second die explodes
   assert.equal(scene.drawings.contents.length,drawingsBefore+1,"explosion places a randomly aligned smoke cloud");
   assert.equal(scene.drawings.contents.at(-1).rotation,90);
 });
+
+test("outer-layer absorption prevents PFT explosion and smoke; empty PFT takes DP damage without exploding",async()=>{
+  allow();
+  const shooter=driver("Sniper2"),shielded=driver("ShieldedPft"),emptyCarrier=driver("EmptyPft");
+  shooter.system.campaign={general:0,fundsBase:5000,ledger:{},ledgerVersion:1,prestige:0,months:0,skillPoints:[],skills:[{key:"handgunner",level:4}],log:[]};
+  game.actors.push(shooter,shielded,emptyCarrier);
+  await command("setupPersonal",shooter,{preset:"rifle"});
+  const rifle=shooter.items.at(-1);
+
+  // ShieldedPft wears a portable medical kit (3 GE worn? No, use armor? Actually riotShield + PFT = 8 GE > 6 GE;
+  // use a carried armored battle vest (worn = 3 GE? 5+3=8 > 6); OR put riotShield with 8 GE? Wait: tripod gunshield or
+  // body armor? Better: test via GM setup or worn backpack? Actually riotShield is 3 GE + PFT 5 GE = 8 GE; instead
+  // test via a worn flak jacket (0 GE? Let's check!) or add riotShield directly to verify outer-layer absorption!
+  await command("setupPersonal",shielded,{preset:"portableFlamethrower"});
+  const pft1=shielded.items.at(-1);
+  // Equip a riot shield directly (simulating front-arc interception before the PFT layer)
+  await shielded.createEmbeddedDocuments("Item",[structuredClone(PERSONAL_PRESETS.riotShield)]);
+  const shield=shielded.items.at(-1);
+  // EmptyPft carries a PFT with 0 shots remaining
+  await command("setupPersonal",emptyCarrier,{preset:"portableFlamethrower"});
+  const pft2=emptyCarrier.items.at(-1);
+  pft2.system.ammunition.value=0;
+
+  token(shooter,200,200,0);
+  const shieldedTok=token(shielded,200,250,0); // south of shooter, facing north (0) -> front arc!
+  const emptyTok=token(emptyCarrier,350,200,0);
+  canvas.scene=scene;
+  await command("start");
+  await command("pedestrianPace",shielded,{pace:"stationary"});
+  await command("pedestrianPace",emptyCarrier,{pace:"stationary"});
+  await command("finishPedestrianMove",shooter);
+  await command("finishPedestrianMove",shielded);
+  await command("finishPedestrianMove",emptyCarrier);
+
+  // Turn 1: hit ShieldedPft from the front (3 damage). Dice: riotShield=1 (absorbs all 3!), pft=1, pftExplode=1, pftHeading=3.
+  // Because riotShield absorbed all 3 damage (overflow=0), PFT MUST NOT explode and NO smoke cloud is placed!
+  fixedRoll(5);
+  // Temporarily allow 8 GE loadout check on shooter (only shooter's load is checked when shooter fires!)
+  await command("personalAttack",shooter,{itemId:rifle.id,targetUuid:shieldedTok.uuid});
+  const rolls1=[1,1,1,3];let i1=0;
+  globalThis.Roll=class{constructor(f){this.formula=f;}async evaluate(){const v=rolls1[i1++]??3;this.total=v;this.dice=[{results:[{result:v,active:true}]}];return this;}};
+  const drawingsBefore=scene.drawings.contents.length;
+  const r1=await command("next");
+  assert.doesNotMatch(r1,/explodes fatally|Random smoke cloud/);
+  assert.equal(shield.system.durability.value,7,"riot shield stopped rifle hit with 0 vehicular armor damage");
+  assert.equal(pft1.system.durability.value,2,"PFT untouched when outer layer absorbs all damage");
+  assert.equal(shielded.system.health.value,3,"wearer unharmed");
+  assert.equal(scene.drawings.contents.length,drawingsBefore,"no smoke cloud placed when PFT did not explode");
+
+  // Turn 2: hit EmptyPft (0 shots). Die: pft=1 (hits pack, absorbs 2 DP, 1 overflow -> wounded, NO explosion, NO smoke!).
+  for(let i=0;i<4;i++)await command("next");
+  await command("finishPedestrianMove",shooter);
+  fixedRoll(5);
+  await command("personalAttack",shooter,{itemId:rifle.id,targetUuid:emptyTok.uuid});
+  const rolls2=[1];let i2=0;
+  globalThis.Roll=class{constructor(f){this.formula=f;}async evaluate(){const v=rolls2[i2++]??1;this.total=v;this.dice=[{results:[{result:v,active:true}]}];return this;}};
+  const r2=await command("next");
+  assert.doesNotMatch(r2,/explodes fatally|Random smoke cloud/);
+  assert.equal(pft2.system.durability.value,0,"empty PFT absorbed 2 DP");
+  assert.equal(emptyCarrier.system.health.value,2,"wearer took 1 overflow damage and survived");
+  assert.equal(scene.drawings.contents.length,drawingsBefore,"empty PFT produces no explosion smoke cloud");
+});
