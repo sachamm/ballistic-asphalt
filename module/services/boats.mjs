@@ -5,7 +5,7 @@ import {
   BOAT_EQUIPMENT, HYDROFOIL_LIFT_SPEED, SEA_STATES, SEA_STATE_ORDER, WEIGHTED_KEEL_SPEC,
   isBoatHull, isWaterBody, isWatercraftFrame,
   anchorStep, bilgePumpRoll, boatCrashResult, boatFloodingIntake, boatFloodingState,
-  boatGroundingCheck, boatUngroundRoll, seaStateCrashModifier, validSeaStateStep
+  boatGroundingCheck, boatUngroundRoll, validSeaStateStep
 } from "../rules/boats.mjs";
 import {conscious, controlsAvailable} from "../rules/personal-effects.mjs";
 import {choice, finite, nonnegative} from "../rules/validation.mjs";
@@ -31,6 +31,42 @@ function requireWaterVehicle(actor) {
 function boatStateOf(actor) {
   const saved = actor.system.turnState?.boat;
   return saved && typeof saved === "object" ? structuredClone(saved) : {};
+}
+
+// Preserves persistent naval state across encounter restarts while resetting per-turn movement counters.
+export function preserveBoatState(boat) {
+  if (!boat || typeof boat !== "object") return {};
+  const copy = structuredClone(boat);
+  copy.turnForwardInches = 0;
+  copy.turnReverseInches = 0;
+  copy.turnLeftManeuvers = 0;
+  copy.turnRightManeuvers = 0;
+  return copy;
+}
+
+// Sea-state modifiers applied to water-body weapon fire and maneuvers/hazards (Compendium p. 26).
+export function seaStateFireModifier(actor, state) {
+  if (!isWaterBody(actor?.system?.design?.body)) return 0;
+  const sea = SEA_STATES[state?.seaState ?? "calm"];
+  return sea?.fireModifier ?? 0;
+}
+
+export function seaStateManeuverModifier(actor, state) {
+  if (!isWaterBody(actor?.system?.design?.body)) return 0;
+  const sea = SEA_STATES[state?.seaState ?? "calm"];
+  return sea?.maneuverModifier ?? 0;
+}
+
+// Refusal reason when naval state blocks powered acceleration (swamping, grounding, capsizing; pp. 12, 25).
+export function boatAccelerationRefusal(system) {
+  if (!isWaterBody(system?.design?.body)) return "";
+  const boat = system?.turnState?.boat;
+  if (!boat || typeof boat !== "object") return "";
+  if (boat.aground) return "This craft is aground; neither propellers nor jets affect its speed.";
+  if (boat.capsized) return "A capsized boat cannot accelerate.";
+  if ((boat.engineRestartTurns ?? 0) > 0) return `The swamped engine is restarting (${boat.engineRestartTurns} turn${boat.engineRestartTurns === 1 ? "" : "s"} left) and cannot accelerate.`;
+  if (boat.engineStoppedSwamped) return "The engine is stopped from major swamping and cannot accelerate until it restarts.";
+  return "";
 }
 
 // Records a water body's forward/reverse distance and left/right maneuvers during a turn for breach flooding (p. 66).
@@ -69,8 +105,10 @@ function activeBilgePumpCount(actor) {
     .reduce((sum, item) => sum + (item.system.quantity ?? 1), 0);
 }
 
-function hasWorkingSeaAnchor(actor) {
-  return actor.items.contents.some(item => item.system.kind === "seaAnchor" && item.system.location !== "cargo" && (item.system.durability?.value ?? 0) > 0);
+function workingSeaAnchorCount(actor) {
+  return actor.items.contents
+    .filter(item => item.system.kind === "seaAnchor" && item.system.location !== "cargo" && (item.system.durability?.value ?? 0) > 0)
+    .reduce((sum, item) => sum + (item.system.quantity ?? 1), 0);
 }
 
 function hasWorkingSpoiler(actor) {
@@ -127,6 +165,7 @@ export async function boatAction(actor, action, payload, state, user, deps) {
       if (!saved.saved) throw new Error(`${actor.name}: could not save bilge pump state.`);
       return `${actor.name}: bilge pump switched off.`;
     }
+    if (boat.bilgePumpOn) throw new Error("The bilge pump is already switched on.");
     const pumps = activeBilgePumpCount(actor);
     if (pumps < 1) throw new Error("This boat has no working bilge pump installed.");
     const person = deps.crewActor(actor, payload.person, "driver");
@@ -146,7 +185,7 @@ export async function boatAction(actor, action, payload, state, user, deps) {
       if (boat.anchorLost) throw new Error("This boat's anchor chain broke; replace the anchor before dropping it again.");
       if (boat.anchor?.deployed) throw new Error("The anchor is already deployed.");
       const depth = nonnegative(payload.waterDepth ?? 1, "Water depth");
-      const next = {...boat, anchor: {deployed: true, depth, descended: 0, bottomed: false}};
+      const next = {...boat, anchor: {deployed: true, depth, descended: 0, bottomed: false, deployedTurn: state.turn, deployedPhase: state.phase ?? 1}};
       const saved = await confirmedWrite(() => actor.update({"system.turnState.boat": replace(next)}), () => sameFacts(actor.system.turnState?.boat ?? null, next));
       if (!saved.saved) throw new Error(`${actor.name}: anchor deployment was not saved.`);
       return `${actor.name}: anchor dropped (water depth ${depth}\"; descends 1/4\" per phase up to 10\").`;
@@ -166,17 +205,17 @@ export async function boatAction(actor, action, payload, state, user, deps) {
     if (deps.barredPassenger(actor.system, person.id)) throw new Error("Passengers cannot operate the sea anchor.");
     const key = deps.turnKey(state);
     if (mode === "deploy") {
-      if (!hasWorkingSeaAnchor(actor)) throw new Error("This boat has no working sea anchor installed.");
+      if (workingSeaAnchorCount(actor) <= (boat.seaAnchorsLost ?? 0)) throw new Error("No remaining working sea anchor is available to deploy.");
       if (boat.seaAnchor?.deployed) throw new Error("The sea anchor is already deployed.");
       if (person.system.lastFired === key) throw new Error("This character has already used this turn's firing action.");
-      const next = {...boat, seaAnchor: {deployed: true, deployedTurn: state.turn, retrievingTurns: 0}};
+      const next = {...boat, seaAnchor: {deployed: true, deployedEncounter: state.id, deployedTurn: state.turn, retrievingTurns: 0}};
       await spendFiringActionAndSaveBoat(actor, person, key, next, {}, deps);
       return `${actor.name}: ${person.name} deploys the sea anchor (firing action; -10 mph/turn starting next turn).`;
     }
     if (!boat.seaAnchor?.deployed) throw new Error("No sea anchor is deployed.");
     if (mode === "cut") {
       if (person.system.lastFired === key) throw new Error("This character has already used this turn's firing action.");
-      const next = {...boat, seaAnchor: null};
+      const next = {...boat, seaAnchor: null, seaAnchorsLost: (boat.seaAnchorsLost ?? 0) + 1};
       await spendFiringActionAndSaveBoat(actor, person, key, next, {}, deps);
       return `${actor.name}: ${person.name} cuts the sea anchor loose (firing action).`;
     }
@@ -206,7 +245,9 @@ export async function boatAction(actor, action, payload, state, user, deps) {
       const twoPropellers = (actor.system.design.propellers ?? 0) === 2 && !actor.system.design.jetDrive;
       const res = boatUngroundRoll({body, roll: roll2d.total, twoPropellers, propsDamaged: Boolean(boat.propsDamaged)});
       const attempt = {encounter: state.id, turn: state.turn, worldTime: nowTime};
-      const next = {...boat, aground: !res.freed, permanentlyStuck: res.permanentlyStuck, ungroundAttemptAt: attempt};
+      const next = {...boat, aground: !res.freed, permanentlyStuck: res.permanentlyStuck};
+      if (res.freed) delete next.ungroundAttemptAt;
+      else next.ungroundAttemptAt = attempt;
       const saved = await confirmedWrite(() => actor.update({"system.turnState.boat": replace(next)}), () => sameFacts(actor.system.turnState?.boat ?? null, next));
       if (!saved.saved) throw new Error(`${actor.name}: ungrounding result was not saved.`);
       if (res.permanentlyStuck) return `${actor.name}: ungrounding roll natural 2 — permanently stuck; requires outside salvage help.`;
@@ -231,10 +272,14 @@ export async function boatAction(actor, action, payload, state, user, deps) {
       jetDrive: Boolean(actor.system.design.jetDrive)
     });
     const next = {...boat, aground: res.status === "aground", ...(res.propDamaged ? {propsDamaged: true} : {})};
-    const nextSpeed = res.status === "aground" ? Math.sign(actor.system.speed || 1) * res.speedAfter : actor.system.speed;
+    if (!boat.aground && res.status === "aground") {
+      delete next.ungroundAttemptAt;
+      next.permanentlyStuck = false;
+    }
+    const nextSpeed = res.status === "aground" ? (res.speedAfter === 0 ? 0 : Math.sign(actor.system.speed || 1) * res.speedAfter) : (actor.system.speed ?? 0);
     const saved = await confirmedWrite(
       () => actor.update({"system.turnState.boat": replace(next), "system.speed": nextSpeed}),
-      () => sameFacts(actor.system.turnState?.boat ?? null, next)
+      () => sameFacts(actor.system.turnState?.boat ?? null, next) && (actor.system.speed ?? 0) === nextSpeed
     );
     if (!saved.saved) throw new Error(`${actor.name}: grounding state was not saved.`);
     if (res.status === "clear") return `${actor.name}: clears ${depth}\" water (draft ${res.draft}\").`;
@@ -251,7 +296,7 @@ export async function boatAction(actor, action, payload, state, user, deps) {
     const seaState = state.seaState ?? "calm";
     const result = boatCrashResult({
       dice,
-      speed: actor.system.speed ?? 0,
+      speed: Math.abs(actor.system.speed ?? 0),
       difficulty,
       skill,
       seaState,
@@ -263,6 +308,7 @@ export async function boatAction(actor, action, payload, state, user, deps) {
     const next = {...boat};
     let speed = Math.abs(actor.system.speed ?? 0);
     let addedWater = 0;
+    let destroyed = Boolean(actor.system.destroyed);
     if (result.kind === "minorSwamping" || result.kind === "minorSwampingFishtail") {
       addedWater = isWatercraftFrame(body) || boat.foilsRaised ? 0 : 1;
       speed = Math.max(0, speed - result.speedLoss);
@@ -278,13 +324,27 @@ export async function boatAction(actor, action, payload, state, user, deps) {
     } else if (result.kind === "disaster") {
       next.sunk = true;
       next.disaster = true;
+      destroyed = true;
     }
     next.waterSpaces = (next.waterSpaces ?? 0) + addedWater;
-    const signedSpeed = Math.sign(actor.system.speed || 1) * speed;
-    const patch = {"system.turnState.boat": replace(next), "system.speed": signedSpeed, ...(result.kind === "disaster" ? {"system.destroyed": true} : {})};
-    const saved = await confirmedWrite(() => actor.update(patch), () => sameFacts(actor.system.turnState?.boat ?? null, next));
+    if (isBoatHull(body) && addedWater > 0) {
+      const stats = deps.designFor ? deps.designFor(actor) : null;
+      const totalSpaces = Math.max(1, (stats?.spaces ?? 1) + (stats?.cargoSpaces ?? 0));
+      const flood = boatFloodingState({waterSpaces: next.waterSpaces, totalSpaces});
+      next.floodStage = flood.stage;
+      if (flood.sunk) {
+        next.sunk = true;
+        destroyed = true;
+      }
+    }
+    const signedSpeed = speed === 0 ? 0 : Math.sign(actor.system.speed || 1) * speed;
+    const patch = {"system.turnState.boat": replace(next), "system.speed": signedSpeed, ...(destroyed ? {"system.destroyed": true} : {})};
+    const saved = await confirmedWrite(
+      () => actor.update(patch),
+      () => sameFacts(actor.system.turnState?.boat ?? null, next) && (actor.system.speed ?? 0) === signedSpeed && Boolean(actor.system.destroyed) === destroyed
+    );
     if (!saved.saved) throw new Error(`${actor.name}: Crash Table 5 outcome was not saved.`);
-    return `${actor.name}: Crash Table 5 roll 2d6=${dice} (total ${result.total}, ${SEA_STATES[seaState].label}) -> ${result.kind}${addedWater ? ` (+${addedWater} water space${addedWater === 1 ? "" : "s"})` : ""}, speed ${speed} mph.`;
+    return `${actor.name}: Crash Table 5 roll 2d6=${dice} (total ${result.total}, ${SEA_STATES[seaState].label}) -> ${result.kind}${addedWater ? ` (+${addedWater} water space${addedWater === 1 ? "" : "s"}, stage: ${next.floodStage ?? "dry"})` : ""}${next.sunk ? "; boat sinks!" : ""}, speed ${speed} mph.`;
   }
 
   throw new Error(`Unsupported naval action: ${action}`);
@@ -309,8 +369,9 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
     let bottomed = Boolean(boat.anchor.bottomed);
     let descended = boat.anchor.descended ?? 0;
     let chainBroken = false;
-    // 5 phases elapsed over the full turn if not already bottomed.
-    for (let p = 0; p < 5 && !bottomed && !chainBroken; p++) {
+    // Simulate remaining phases of the drop turn (or 5 phases on subsequent turns) if not already bottomed.
+    const phases = boat.anchor.deployedTurn === state.turn ? Math.max(1, 6 - (boat.anchor.deployedPhase ?? 1)) : 5;
+    for (let p = 0; p < phases && !bottomed && !chainBroken; p++) {
       const step = anchorStep({depth: boat.anchor.depth, descended, speed});
       descended = step.descended;
       bottomed = step.bottomed;
@@ -338,7 +399,8 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
 
   // Sea anchor deceleration and retrieval countdown (p. 68).
   if (boat.seaAnchor?.deployed) {
-    if ((boat.seaAnchor.deployedTurn ?? 0) < state.turn && speed > 0) {
+    const seaAnchorActive = (boat.seaAnchor.deployedEncounter && boat.seaAnchor.deployedEncounter !== state.id) || (boat.seaAnchor.deployedTurn ?? 0) < state.turn;
+    if (seaAnchorActive && speed > 0) {
       speed = Math.max(0, speed - BOAT_EQUIPMENT.seaAnchor.deceleration);
       changed = true;
       reports.push(`${actor.name}: sea anchor decelerates craft by ${BOAT_EQUIPMENT.seaAnchor.deceleration} mph to ${speed} mph.`);
@@ -350,6 +412,30 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
         boat.seaAnchor = null;
         reports.push(`${actor.name}: sea anchor retrieved.`);
       }
+    }
+  }
+
+  // Continuing grounding deceleration (p. 25): -30 mph/turn while continuing moving aground.
+  if (boat.aground && speed > 0) {
+    speed = Math.max(0, speed - 30);
+    changed = true;
+    reports.push(`${actor.name}: continuing aground decelerates craft by 30 mph to ${speed} mph.`);
+  }
+
+  // Swamping engine restart countdown (minor swamping: 3 turns) and major-swamping restart roll (1 on 1d6; p. 12).
+  if ((boat.engineRestartTurns ?? 0) > 0) {
+    boat.engineRestartTurns -= 1;
+    changed = true;
+    if (boat.engineRestartTurns <= 0) {
+      delete boat.engineRestartTurns;
+      reports.push(`${actor.name}: swamped engine finishes restarting.`);
+    }
+  } else if (boat.engineStoppedSwamped) {
+    const restartRoll = (await roll("1d6")).total;
+    if (restartRoll === 1) {
+      boat.engineStoppedSwamped = false;
+      changed = true;
+      reports.push(`${actor.name}: swamped engine restarts (1d6=1).`);
     }
   }
 
@@ -371,13 +457,18 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
   }
 
   // Hydrofoils automatically rise at 35+ mph and settle below 35 mph (p. 68), evaluated AFTER turn-end speed reductions
-  // and BEFORE flooding checks so draft and breach intake reflect the final turn-end state.
+  // and BEFORE flooding checks so draft, performance bonuses, and breach intake reflect the final turn-end state.
+  const stats = designFor(actor);
   if (design.hydrofoils) {
     const shouldRaise = speed >= HYDROFOIL_LIFT_SPEED && !boat.capsized;
     if (Boolean(boat.foilsRaised) !== shouldRaise) {
       boat.foilsRaised = shouldRaise;
       changed = true;
-      reports.push(`${actor.name}: hydrofoils ${shouldRaise ? "lift the hull out of the water (draft 0\", +20 mph top speed, +1 HC)" : "settle back into the water"}.`);
+      const targetTop = shouldRaise ? (stats.topSpeedFoils ?? stats.topSpeed) : stats.topSpeed;
+      const targetHC = shouldRaise ? (stats.foilHandlingClass ?? stats.handlingClass) : stats.handlingClass;
+      update["system.topSpeed"] = targetTop;
+      update["system.handlingClass"] = targetHC;
+      reports.push(`${actor.name}: hydrofoils ${shouldRaise ? `lift the hull out of the water (draft 0", top speed ${targetTop} mph, HC ${targetHC})` : `settle back into the water (top speed ${targetTop} mph, HC ${targetHC})`}.`);
     }
   }
 
@@ -406,16 +497,16 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
         waterSpaces = Math.max(0, waterSpaces - res.pumpedSpaces);
       }
     }
-    if (intake.spacesAdded > 0 || pumped > 0 || boat.turnLeftManeuvers || boat.turnRightManeuvers || boat.turnForwardInches || boat.turnReverseInches) {
+    const totalSpaces = Math.max(1, (stats.spaces ?? 1) + (stats.cargoSpaces ?? 0));
+    const flood = boatFloodingState({waterSpaces, totalSpaces});
+    const staleFlood = waterSpaces > 0 && (boat.floodStage !== flood.stage || (flood.sunk && !boat.sunk));
+    if (intake.spacesAdded > 0 || pumped > 0 || staleFlood || boat.turnLeftManeuvers || boat.turnRightManeuvers || boat.turnForwardInches || boat.turnReverseInches) {
       boat.waterSpaces = waterSpaces;
       boat.turnLeftManeuvers = 0;
       boat.turnRightManeuvers = 0;
       boat.turnForwardInches = 0;
       boat.turnReverseInches = 0;
       changed = true;
-      const stats = designFor(actor);
-      const totalSpaces = Math.max(1, (stats.spaces ?? 1) + (stats.cargoSpaces ?? 0));
-      const flood = boatFloodingState({waterSpaces, totalSpaces});
       boat.floodStage = flood.stage;
       if (flood.sunk) {
         boat.sunk = true;
@@ -429,7 +520,7 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
 
   if (changed) {
     update["system.turnState.boat"] = replace(boat);
-    update["system.speed"] = sign * speed;
+    update["system.speed"] = speed === 0 ? 0 : sign * speed;
   }
   return reports;
 }

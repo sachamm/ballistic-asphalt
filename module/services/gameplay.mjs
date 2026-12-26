@@ -113,7 +113,7 @@ import {tireChainsFitted} from "../rules/tire-chains.mjs";
 import {SNOW_TIRE_SOURCE,snowPatchHazard} from "../rules/snow-tires.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {tipBed,tipperEndTurn,placeTipperObstacle} from "./tipping-bed.mjs";
-import {BOAT_ACTIONS,boatAction,boatEndTurn,recordBoatMove} from "./boats.mjs";
+import {BOAT_ACTIONS,boatAction,boatEndTurn,recordBoatMove,preserveBoatState,boatAccelerationRefusal,seaStateFireModifier,seaStateManeuverModifier} from "./boats.mjs";
 import {isWaterBody} from "../rules/boats.mjs";
 import {ejectPods,placeLostPod} from "./pod-ejection.mjs";
 import {targetRack,damageRack,loadRack} from "./cargo-racks.mjs";
@@ -430,6 +430,7 @@ function prepareSpeedChange(actor,payload,state) {
   if(substitute)throw new Error(substitute);
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&(!installedWorking(actor.items.contents,"plant")||motiveSupply(actor.system,actor.items.contents)<=0||actor.system.ignition?.running===false))throw new Error("Acceleration requires a running operational power unit with fuel remaining.");
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&engineAccelerationRefusal(actor.items.contents))throw new Error(engineAccelerationRefusal(actor.items.contents));
+  if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&boatAccelerationRefusal(actor.system))throw new Error(boatAccelerationRefusal(actor.system));
   // A push is limited by the 2.5 mph rule, not by the engine: reverse travel is
   // capped at one fifth of the top speed passed here.
   // A vehicle in the pit stays put until its crew has finished (Dueltrack p. 29; #28).
@@ -2905,7 +2906,7 @@ async function startEncounter(user) {
     // The reflex roll and the resets above wait on other work, so authority and
     // the saved encounter are checked again before this encounter's phase key is written.
     stillStarting();
-    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...Object.fromEntries(["edgeCorner","edgeWheels","upsideDown","edgeSlide","rolledTo","fallenCycle"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
+    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...(actor.system.turnState?.boat?{boat:preserveBoatState(actor.system.turnState.boat)}:{}),...Object.fromEntries(["edgeCorner","edgeWheels","upsideDown","edgeSlide","rolledTo","fallenCycle"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
     // Read back (#35): an encounter never starts with a participant still carrying an earlier encounter's turn state.
     if(actor.system.turnState?.phase!==phaseKey(state))throw new Error(`${actor.name}: its record could not be reset for the new encounter (a hook or the server refused the update); the encounter was not started. Start it again.`);
   }
@@ -3565,7 +3566,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
   if(["door","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
   if(action==="tipBed")return tipBed(actor,payload,encounter(),user,{owned,requireEncounter,phaseKey,turnKey,assertMovementComplete,crewActor,barredPassenger,tokenFor,tokenPose,linkedFoot,encounterCounters,rejectionText});
-  if(BOAT_ACTIONS.includes(action))return boatAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,barredPassenger,roll,saveEncounter,rejectionText});
+  if(BOAT_ACTIONS.includes(action))return boatAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,barredPassenger,roll,saveEncounter,rejectionText,designFor});
   if(action==="fallPerson")return gmFall(actor,payload,encounter(),user,pedestrianDeps());
   if(action==="climb")return climb(actor,payload,encounter(),user,{tokenPose,updatePose,footFor:person=>linkedFoot(person,encounterScene(encounter())),climbables:person=>climbablesAt(person,encounterScene(encounter()),{tokenPose}),blocker:(person,from,to)=>{const token=linkedFoot(person,encounterScene(encounter()));return token?inWayOfClimb(token,from,to,{tokenPose}):null;},...pedestrianDeps()});
   if(action==="walkCycle")return walkCycle(actor,payload,encounter(),user,{tokenFor,tokenPose,occupants,offGround,phaseKey,localState,saveEncounter,processZones,afterMove:processPedestrianZones,refresh:refreshHandlingEquipment,fallDeps:pedestrianDeps()});
@@ -3944,7 +3945,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     verifyNativeTokenMovement(token,tokenPatch);
     // A flight is flown by the counter it took off with.
     requireFlightCounter(actor,token);
-    const nextTurnState={...moveLocal,...spent,heading:skid?skid.travelHeading:geometry.pose.rotation,...(skid?{special:null,specialAimBlocked:false,lastDirection:1}:{}),maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{}),...(isWaterBody(actor.system.design?.body)?{boat:recordBoatMove(moveLocal.boat,{kind:payload.kind,distance:Number(payload.distance??1),reverse:actor.system.speed<0,angle:Number(payload.angle??0),drift:Number(payload.drift??0)})}:{}),...(substituteOf(actor.system)&&payload.kind!=="straight"?{controlsUsed:controlsUsedMark(actor.system,state)}:{})};
+    const seaDifficulty=difficulty>0?seaStateManeuverModifier(actor,state):0,effectiveDifficulty=difficulty+seaDifficulty;
+    const nextTurnState={...moveLocal,...spent,heading:skid?skid.travelHeading:geometry.pose.rotation,...(skid?{special:null,specialAimBlocked:false,lastDirection:1}:{}),maneuver:Math.max(moveLocal.maneuver??0,effectiveDifficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{}),...(isWaterBody(actor.system.design?.body)?{boat:recordBoatMove(moveLocal.boat,{kind:payload.kind,distance:payload.kind==="pivot"?0:Number(payload.distance??1),reverse:actor.system.speed<0,angle:Number(payload.angle??0),drift:Number(payload.drift??0)})}:{}),...(substituteOf(actor.system)&&payload.kind!=="straight"?{controlsUsed:controlsUsedMark(actor.system,state)}:{})};
     if(airborne) {
       // Flight progress and the counter must agree: each write is confirmed,
       // and a counter that does not move restores the previous progress.
@@ -4009,7 +4011,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     catch(error){clearPreview();throw amendError(error,text=>`${actor.name}: the move is saved (movement spent and counter moved), but the encounter's record of it was not: ${text.replace(/\.$/,"")}. Do not repeat the move: the GM checks this phase and the road effects along the move first.`,"the encounter save failed (the GM has the reason)");}
     clearPreview();
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
-    const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,travelling,{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(skid?{kind:"bend",angle:Math.min(90,Math.abs(skid.angle))}:payload)})}`:"";
+    const control=effectiveDifficulty?`${blindNote}${await applyControl(actor,effectiveDifficulty,1,state,travelling,{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(skid?{kind:"bend",angle:Math.min(90,Math.abs(skid.angle))}:payload)})}`:"";
     // A move that reached a fixed obstacle on the ground: the game resolves the crash (issue #22). The maneuver's own
     // control roll comes first, at the speed and heading of the maneuver. A vehicle that lost control in it, or on
     // the way, still has the crash resolved; it is only not turned along the face.
@@ -4922,7 +4924,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const slopeFace=ground||pedestrian||targetingSidecar||targetingBedBox||cargoSideOpen(target.actor.items.contents,target.actor.system.design.body,slopeSide,state)?null:target.actor.system.armor?.[slopeSide];
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian||targetingBedBox?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
-  const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope});
+  const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope+seaStateFireModifier(actor,state)});
   if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
   // Point-blank range gives a mine thrower no bonus (Compendium 1990 p. 77).
   if(thrownMine(data))modifiers.range=mineThrowRangeModifier(modifiers.range);

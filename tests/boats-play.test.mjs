@@ -99,9 +99,23 @@ test("boat bilge pump, anchor, sea anchor, sea state, grounding/cooldown and Cra
   await assert.rejects(command("boatAnchor", craft, {mode: "drop", waterDepth: 1}), /already deployed/);
   const retrieved = await command("boatAnchor", craft, {mode: "retrieve"});
   assert.match(retrieved, /anchor retrieved/);
-  assert.equal(craft.system.turnState.boat, Object.assign(craft.system.turnState.boat, {anchor: null}));
+  assert.equal(craft.system.turnState.boat.anchor, null);
 
-  // Grounding check requires explicit waterDepth, grounds hull, and ungrounding enforces 1-hour cooldown (P2-1).
+  // Sea anchor deploy, cut loose consumes it, and redeploy is refused (P2-2).
+  pilot.system.lastFired = "";
+  const seaDeployed = await command("boatSeaAnchor", craft, {mode: "deploy", person: pilot.id});
+  assert.match(seaDeployed, /deploys the sea anchor/);
+  assert.equal(craft.system.turnState.boat.seaAnchor.deployed, true);
+  pilot.system.lastFired = "";
+  const seaCut = await command("boatSeaAnchor", craft, {mode: "cut", person: pilot.id});
+  assert.match(seaCut, /cuts the sea anchor loose/);
+  assert.equal(craft.system.turnState.boat.seaAnchor, null);
+  assert.equal(craft.system.turnState.boat.seaAnchorsLost, 1);
+  pilot.system.lastFired = "";
+  await assert.rejects(command("boatSeaAnchor", craft, {mode: "deploy", person: pilot.id}), /No remaining working sea anchor/);
+
+  // Grounding check requires explicit waterDepth, grounds hull, enforces 1-hour cooldown on failure,
+  // and clears cooldown when freed so a future grounding can be attempted (P2-3).
   await assert.rejects(command("boatGrounding", craft, {operation: "check", bottom: "soft"}), /Provide a water depth/);
   const grounded = await command("boatGrounding", craft, {operation: "check", waterDepth: 0.25, bottom: "soft"});
   assert.match(grounded, /runs aground/);
@@ -112,11 +126,30 @@ test("boat bilge pump, anchor, sea anchor, sea state, grounding/cooldown and Cra
   assert.match(unground1, /remains aground/);
   await assert.rejects(command("boatGrounding", craft, {operation: "unground"}), /once per hour/);
 
-  // Crash Table 5 resolution (majorStorm speedboat +4, fixture 2d6=6, speed 25 -> mod -1, diff 4 -> +1, keel -1 -> total 9 majorSwamping).
+  // Simulate freed roll (2d6=10) on a fresh grounding after clearing cooldown -> clears ungroundAttemptAt.
+  craft.system.turnState.boat.aground = false;
+  await command("boatGrounding", craft, {operation: "check", waterDepth: 0.25, bottom: "soft"});
+  assert.equal(craft.system.turnState.boat.ungroundAttemptAt, undefined);
+  const prevRoll = globalThis.Roll;
+  globalThis.Roll = class { constructor(f) { this.formula = f; } async evaluate() { this.total = 12; this.dice = [{results: [{result: 6, active: true}, {result: 6, active: true}]}]; return this; } };
+  try {
+    const freed = await command("boatGrounding", craft, {operation: "unground"});
+    assert.match(freed, /freed from the bottom/);
+    assert.equal(craft.system.turnState.boat.aground, false);
+    assert.equal(craft.system.turnState.boat.ungroundAttemptAt, undefined);
+  } finally { globalThis.Roll = prevRoll; }
+
+  // Crash Table 5 swamping updates floodStage and sinks the boat when reaching total spaces (P2-1).
+  craft.system.speed = 25;
+  craft.system.turnState.boat.waterSpaces = 18; // speedboat has 17+3=20 total spaces
   const crashMsg = await command("boatCrash", craft, {difficulty: 4});
   assert.match(crashMsg, /majorSwamping/);
+  assert.match(crashMsg, /boat sinks!/);
   assert.equal(craft.system.turnState.boat.engineStoppedSwamped, true);
-  assert.equal(craft.system.turnState.boat.waterSpaces, 3);
+  assert.equal(craft.system.turnState.boat.waterSpaces, 21);
+  assert.equal(craft.system.turnState.boat.floodStage, "sunk");
+  assert.equal(craft.system.turnState.boat.sunk, true);
+  assert.equal(craft.system.destroyed, true);
 });
 
 test("phase-5 turn end evaluates hydrofoils after deceleration (P2-2) and floods front-breached moving boats (P2-3)", async () => {
@@ -172,4 +205,59 @@ test("phase-5 turn end evaluates hydrofoils after deceleration (P2-2) and floods
   assert.equal(moved.turnReverseInches, 1);
   assert.equal(moved.turnLeftManeuvers, 1);
   assert.equal(moved.turnRightManeuvers, 1);
+});
+
+test("Codex P2 coverage: hydrofoil bonuses, continuing grounding decel, swamped engine block, sea-state modifiers & encounter restart preservation", async () => {
+  const {craft} = await makeBoat("Hydro Foil", {
+    speed: 50,
+    extraDesign: {hydrofoils: true}
+  });
+  await command("build", craft);
+  const baseTop = craft.system.topSpeed;
+  const baseHC = craft.system.handlingClass;
+  const boatToken = token(craft, 500, 500, 0);
+  craft.system.speed = 50;
+  await command("start", craft);
+
+  // Turn 1 at 50 mph: hydrofoils lift and apply +20 mph topSpeed and +1 HC on the actor!
+  for (let p = 1; p <= 5; p++) {
+    await command("skipMovement", craft);
+    await command("next", craft);
+  }
+  assert.equal(craft.system.turnState.boat.foilsRaised, true);
+  assert.equal(craft.system.topSpeed, baseTop + 20);
+  assert.equal(craft.system.handlingClass, baseHC + 1);
+
+  // Sea state rough adds +D1 to maneuvers (D1 bend becomes D2) and -1 to firing.
+  await command("boatSeaState", craft, {seaState: "rough", force: true});
+  await command("move", craft, {kind: "bend", angle: 15, distance: 1, tokenUuid: boatToken.uuid});
+  assert.equal(craft.system.turnState.maneuver, 2); // D1 bend + D1 rough seas
+
+  // Advance to phase 2 so speed change runs before movement starts, and verify swamped engine blocks acceleration.
+  await command("skipMovement", craft);
+  await command("next", craft);
+  craft.system.turnState.boat.engineStoppedSwamped = true;
+  craft.system.speed = 10;
+  await assert.rejects(command("speed", craft, {speed: 20}), /stopped from major swamping/);
+
+  // Continuing aground decelerates -30 mph/turn at phase 5.
+  craft.system.turnState.boat.engineStoppedSwamped = false;
+  craft.system.turnState.boat.aground = true;
+  craft.system.speed = 40;
+  for (let p = 2; p <= 5; p++) {
+    await command("skipMovement", craft);
+    await command("next", craft);
+  }
+  assert.equal(craft.system.speed, 10); // 40 - 30 mph continuing aground
+  assert.equal(craft.system.turnState.boat.foilsRaised, false);
+  assert.equal(craft.system.topSpeed, baseTop);
+
+  // Ending and restarting an encounter preserves persistent naval state (aground, waterSpaces) while resetting per-turn counters.
+  craft.system.turnState.boat.waterSpaces = 4;
+  craft.system.turnState.boat.turnForwardInches = 2;
+  await command("end", craft);
+  await command("start", craft);
+  assert.equal(craft.system.turnState.boat.aground, true);
+  assert.equal(craft.system.turnState.boat.waterSpaces, 4);
+  assert.equal(craft.system.turnState.boat.turnForwardInches, 0);
 });
