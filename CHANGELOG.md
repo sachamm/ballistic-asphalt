@@ -2,6 +2,20 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New gated Compendium tractor and 40-foot trailer gameplay services, campaign
+  refit parity and designer sheet controls (pp. 18–19, 62–64; gated behind
+  `RIGS_OFFERED = false` until `#186` live Foundry v14 verification): tractor
+  fifth-wheel / kingpin coupling and GM repair (`coupleTrailer`), in-play
+  explosive and quick-release kingpin cab release (`releaseTrailer`), linked
+  counter following with 90° jackknife break checks, GM fifth-wheel / landing
+  leg / emergency plate damage (`damageFifthWheel`), 5-phase retractable
+  windjammer control (`toggleWindjammer`) unblocking tractor turret front arcs,
+  instant-drop / 5-phase-close assault ramp (`toggleAssaultRamp`),
+  vehicle-as-cargo ramp loading (`rampCargo`), 40-foot flatbed 3d6 overload
+  spill checks, loose semi vs emergency-plate vs full-trailer deceleration and
+  weapon-firing rules, campaign armor/plant refit parity, and gated sheet
+  designer controls.
+
 - New gated Compendium tractor and 40-foot trailer rules, construction and
   schema (pp. 18–19, 29, 42, 62–64, 82; gated behind `RIGS_OFFERED = false`
   until live Foundry v14 verification on `#186`): all four tractor bodies

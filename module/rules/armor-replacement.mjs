@@ -17,6 +17,7 @@ import {bodyFacings} from "./armor-locations.mjs";
 import {armorPurchaseQuote,bedBoxArmorPurchaseQuote,sidecarArmorPurchaseQuote} from "./purchases.mjs";
 import {isTruckCab} from "./oversized.mjs";
 import {isFlatbedTrailer} from "./car-trailers.mjs";
+import {isSemiFlatbed} from "./big-rigs.mjs";
 import {metalUnit,plasticUnit,sectionArmorType,storedArmorEntry} from "./armor-type-change.mjs";
 import {sectionMetalFinish} from "./metal-finish.mjs";
 import {assertBuiltArmor} from "./armor-removal.mjs";
@@ -35,7 +36,7 @@ export function armorReplacementPlan(system,{idFor=index=>`replaced-armor-${inde
   if((system.service?.armorStock??[]).length)throw new Error("Install or resolve the paid armor waiting in stock before replacing the whole armor.");
   const design=system.design??{},sections=[["body","armor"]];
   if(design.sidecar&&system.sidecar?.attached!==false)sections.push(["sidecar","sidecarArmor"]);
-  if(((isTruckCab(design.body)&&design.bed==="open")||isFlatbedTrailer(design.body))&&design.bedBox)sections.push(["bedBox","bedBoxArmor"]);
+  if(((isTruckCab(design.body)&&design.bed==="open")||isFlatbedTrailer(design.body)||isSemiFlatbed(design.body))&&design.bedBox)sections.push(["bedBox","bedBoxArmor"]);
   const rows=[];
   for(const [section,field] of sections)for(const facing of facingsOf(design,section))for(const [layer,valueKey,maxKey] of LAYERS) {
     const cell=system[field]?.[facing]??{},max=Math.max(0,Math.floor(Number(cell[maxKey])||0));

@@ -405,7 +405,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   }
   const specs=wheelSpecs(layout),wheelProfiles=specs.map((spec,index)=>wheelProfile(spec,isSmallWheel(body,index),truckTires));
   const {cost:tireCost,weight:tireWeight,dp:tireDP}=wheelProfiles[0];
-  const tireMismatch=smallTrailer?trailerTireMismatch(specs):splitAxles(layout)&&mismatchedAxle(specs);
+  const tireMismatch=carTrailer?trailerTireMismatch(specs):splitAxles(layout)&&mismatchedAxle(specs);
   if(!carTrailer) {
     if(specs.every(spec=>spec.radial))handlingClass++;
     handlingClass+=slickHandlingBonus(specs);
@@ -810,7 +810,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   // Installed or in cargo space, a bunk needs the larger body (Compendium 1990 p. 90).
   if(!BUNK_BODIES.includes(body)&&!tractor&&!(semiTrailer&&!isSemiFlatbed(body))&&items.some(item=>(item.system??item).kind==="bunk"))errors.push("Passenger bunks fit only a van or a larger vehicle.");
   if (!carTrailer && !gas && !oversized && !truckPlant && !truckEngine && !(grasshopper && heliPlant) && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
-  if(!splitAxles(layout)&&(rearTires?.tire||(!smallTrailer&&wheelTires.length)))errors.push("Separate axle choices require a four- or six-wheel car.");
+  if(!splitAxles(layout)&&(rearTires?.tire||(!smallTrailer&&!semiTrailer&&wheelTires.length)))errors.push("Separate axle choices require a four- or six-wheel car.");
   for(const spec of [...(rearTires?.tire?[rearTires]:[]),...wheelTires]) {
     const refusal=tireOptionRefusal(spec);
     if(refusal)errors.push(refusal);
@@ -908,7 +908,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   if (!carTrailer && tireChainsFitted(items)) stats.topSpeed = chainedTopSpeed(stats.topSpeed);
   const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);
   const fullTrailer = semiTrailer && Number(trailerFrontWheels ?? 0) > 0;
-  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), fittedGearCost, maxLoad: semiTrailer ? 0 : Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, wheelProfiles, tireMismatch, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, ...(smallTrailer?{tongueDP:trailerTongueDP(body,chassis),trailerTireMismatch:tireMismatch}:{}), ...(!carTrailer&&!tractor&&hitch?{hitch:hitchSums}:{}), ...(oversized?{plantLoad}:{}), ...(tractor?{fifthWheelDP:FIFTH_WHEEL_DP,fifthWheelGuard:guardSums.points,windjammer:Boolean(windjammer),windjammerArmor:windjammer?windjammerArmor:0}:{}), ...(semiTrailer?{kingpin:kingpinSums.kingpin,fullTrailer,trailerFrontWheels:Number(trailerFrontWheels??0),landingLegDP:fullTrailer?0:LANDING_LEG_DP,emergencyPlate:Boolean(emergencyPlate),...(isSemiFlatbed(body)?{flatbedOverload:Math.max(0,usedSpaces+cargoUsed-usableSpaces)}:{})}:{}), ...(truck?{bedSpaces:cargoSpaces,bedFixed,bedOverload:bed==="open"?Math.max(0,cargoUsed-cargoSpaces):0}:{}), ...(grasshopperResult?{grasshopper:grasshopperResult}:{}), powerCapacity: carTrailer || gas ? batteries * LASER_BATTERY.powerUnits : grasshopper && heliPlant ? HELI_BATTERY_UNITS : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
+  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), fittedGearCost, maxLoad: semiTrailer ? 0 : Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, wheelProfiles, tireMismatch, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, ...(smallTrailer?{tongueDP:trailerTongueDP(body,chassis)}:{}) , ...(carTrailer?{trailerTireMismatch:tireMismatch}:{}), ...(!carTrailer&&!tractor&&hitch?{hitch:hitchSums}:{}), ...(oversized?{plantLoad}:{}), ...(tractor?{fifthWheelDP:FIFTH_WHEEL_DP,fifthWheelGuard:guardSums.points,windjammer:Boolean(windjammer),windjammerArmor:windjammer?windjammerArmor:0}:{}), ...(semiTrailer?{kingpin:kingpinSums.kingpin,fullTrailer,trailerFrontWheels:Number(trailerFrontWheels??0),landingLegDP:fullTrailer?0:LANDING_LEG_DP,emergencyPlate:Boolean(emergencyPlate),...(isSemiFlatbed(body)?{flatbedOverload:Math.max(0,usedSpaces+cargoUsed-usableSpaces)}:{})}:{}), ...(truck?{bedSpaces:cargoSpaces,bedFixed,bedOverload:bed==="open"?Math.max(0,cargoUsed-cargoSpaces):0}:{}), ...(grasshopperResult?{grasshopper:grasshopperResult}:{}), powerCapacity: carTrailer || gas ? batteries * LASER_BATTERY.powerUnits : grasshopper && heliPlant ? HELI_BATTERY_UNITS : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
 }
 
 // Boats and personal watercraft construction integration (Compendium 1990 pp. 65-68; gated behind BOATS_OFFERED).

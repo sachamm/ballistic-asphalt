@@ -18,6 +18,7 @@ import {ARMOR_EXCEEDS_RECORD} from "./record-locks.mjs";
 
 import {BASE_FACINGS as FACINGS,bodyFacings,facingLabel,isLongBody,isTruckBody} from "./armor-locations.mjs";
 import {isFlatbedTrailer} from "./car-trailers.mjs";
+import {isSemiFlatbed} from "./big-rigs.mjs";
 export const METAL_RECORD_MISSING="This vehicle has no record yet of the armor it was built with and bought, so its metal armor can't be repaired.";
 export const METAL_RECORD_REMEDY="Rebuild it or start an encounter to take the record, then try again.";
 // A refusal with the step that clears it: the readiness explanation shows it as its remedy, and the service adds it
@@ -40,8 +41,8 @@ export function facingArmorRepair(system,target) {
     if(!design.sidecar)throw new Error("This vehicle has no sidecar.");
     if(system?.sidecar?.attached===false)throw new Error("The sidecar is detached; repair its armor once it is attached again.");
   }
-  const hasBox=Boolean(design.bedBox)&&((isTruckBody(design.body)&&design.bed==="open")||isFlatbedTrailer(design.body));
-  if(section==="bedBox"&&!hasBox)throw new Error(isFlatbedTrailer(design.body)?"This flatbed trailer has no armored box.":"This vehicle has no open-bed armored box.");
+  const hasBox=Boolean(design.bedBox)&&((isTruckBody(design.body)&&design.bed==="open")||isFlatbedTrailer(design.body)||isSemiFlatbed(design.body));
+  if(section==="bedBox"&&!hasBox)throw new Error(isFlatbedTrailer(design.body)||isSemiFlatbed(design.body)?"This flatbed trailer has no armored box.":"This vehicle has no open-bed armored box.");
   const field=section==="sidecar"?"sidecarArmor":section==="bedBox"?"bedBoxArmor":"armor";
   const armor=system?.[field]?.[facing]??{};
   const metal=layer==="metal";
@@ -65,7 +66,7 @@ export function repairableArmorTargets(system) {
   const design=system?.design??{},places=bodyFacings(design.body),long=isTruckBody(design.body)?"truck":isLongBody(design.body);
   const body=places.filter(side=>(Number(system?.armor?.[side]?.metalMax)||0)>0).map(side=>({value:`armor:${side}:metal`,label:`${facingLabel(side,long)} metal armor`}));
   const layers=[["plastic","max",""],["metal","metalMax",":metal"]];
-  const bedBox=((isTruckBody(design.body)&&design.bed==="open")||isFlatbedTrailer(design.body))&&design.bedBox
+  const bedBox=((isTruckBody(design.body)&&design.bed==="open")||isFlatbedTrailer(design.body)||isSemiFlatbed(design.body))&&design.bedBox
     ?FACINGS.flatMap(side=>layers.filter(([,key])=>(Number(system.bedBoxArmor?.[side]?.[key])||0)>0).map(([layer,,suffix])=>({value:`bedBox:${side}${suffix}`,label:`armored box ${side} ${layer==="metal"?"metal ":""}armor`})))
     :[];
   if(!design.sidecar||system?.sidecar?.attached===false)return [...body,...bedBox];

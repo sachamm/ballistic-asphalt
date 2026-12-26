@@ -15833,3 +15833,19 @@ v14 checks pass.
   trucks remain on `driving` while `RIGS_OFFERED` is `false` so live worlds do not silently change before `#186`
   verification. Without `trucker`, having `driving` reduces the untrained HC penalty from -4 to -2 without granting
   car Driving skill bonuses to oversized recovery or crash rolls.
+- *Gameplay services, campaign refit parity and sheet designer (Track B slice 3b):*
+  - `module/services/trailers.mjs` extends `coupleTrailer`, `releaseTrailer`, `detachTrailerInPlay`,
+    `followCoupledTrailer`, and `looseTrailerEndTurn` to tractor + 40-foot trailer rigs (fifth wheel / kingpin coupling
+    against tractor `plantLoad`, `RIG_TOW_GEOMETRY` counter alignment, solo HC 0 vs coupled HC 1 refresh, 90° immediate
+    jackknife roll with fifth-wheel guard destruction, explosive/quick-release kingpin cab release, and separate loose
+    resolution for unprotected semis, emergency-plate semis, and 10-/12-wheel full trailers).
+  - `module/services/rigs.mjs` provides `damageFifthWheel` (GM damage to fifth wheel/guard, semi landing legs, or
+    emergency plate with live failure fallback), `toggleWindjammer` (5-phase retract unlocking tractor front turret
+    arc), `toggleAssaultRamp` (instant drop and 5-phase close), `rampCargo` (vehicle-as-cargo loading/unloading using
+    `vehicleCargoSpaces`, feeding carried weight and spaces into `designFor`), and 40-foot flatbed 3d6 overload spill
+    checks (`semiFlatbedSpillCheck` / `coupledFlatbedSpillCheck`).
+  - Moving loose semi-trailers cannot fire weapons in `gameplay.mjs`; campaign armor repair, removal, replacement,
+    purchase quotes, and armor-type change guards cover 40-foot flatbed 6-space rear boxes ($11 / 5 lb), tractor plant
+    restrictions, and fifth-wheel guard / windjammer armor locks.
+  - `module/sheets/record-sheet.mjs` and `templates/record-sheet.hbs` wire tractor and 40-foot trailer designer
+    controls while keeping all big-rig bodies gated behind `RIGS_OFFERED = false` until live `#186` verification passes.

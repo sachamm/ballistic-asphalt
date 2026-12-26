@@ -29,6 +29,9 @@ export const RIG_TOW_GEOMETRY=Object.freeze({hitchOffset:-0.5,tongueLength:-0.25
 export const TRACTOR_SOLO_HC=0;
 export const TRACTOR_COUPLED_HC=1;
 export const TRACTOR_WHEELS=10;
+export const TRACTOR_CHASSIS=Object.freeze(["standard","heavy","extraHeavy"]);
+export const TRACTOR_DESIGN_FLAGS=Object.freeze(["steelbelt","tireFireproof","streamlined","sloped","lightFrame","windjammer","windjammerRetract"]);
+export const SEMI_DESIGN_FLAGS=Object.freeze(["steelbelt","tireFireproof","streamlined","sloped","lightFrame","bedBox","wheelRamps","assaultRamp","emergencyPlate"]);
 export const TRACTOR_PLANTS=Object.freeze(["truckRegular","truckLarge","truckSuper"]);
 export const TRACTOR_GAS_ENGINES=Object.freeze(["truckGasLarge","truckGasSuper"]);
 export const TRACTOR_NEEDS_BIG_PLANT="A tractor requires a Regular, Large or Super truck power plant or a Large or Super truck engine.";
@@ -249,7 +252,42 @@ export function rigRecordChanged(design,record={}) {
     ||now.windjammerArmor!==Number(record.windjammerArmor??0)||now.windjammerRetract!==Boolean(record.windjammerRetract)
     ||(isSemiFlatbed(design?.body)&&now.bedBox!==Boolean(record.bedBox));
 }
-export function semiTrailerErrors({body,chassis,suspension,tire,radial,offroad,slick,snowTire,tireFireproof,platinumCatalysts,superconductors,extraCells,highOutputCells,sidecar,reversed,trailerConversion,hitch,hitchRelease,hitchArmor,armor={},metal={},bedBox=false,items=[],fitted=[],totalWeaponSpaces=0,tankerOk,droppedKinds=[]}) {
+export function semiTankerLocationMeetsMinimum(plastic=0,metal=0) {
+  finite(plastic,"Plastic armor",{min:0,integer:true});
+  finite(metal,"Metal armor",{min:0,integer:true});
+  return plastic>=SEMI_TANKER_MIN_PLASTIC||metal>=SEMI_TANKER_MIN_METAL||(plastic+metal*5)>=SEMI_TANKER_MIN_PLASTIC;
+}
+const kept=(offered,current)=>current===undefined||current===""||offered.includes(current)?[...offered]:[...offered,current];
+export function tractorDesignerChoices(design={}) {
+  if(!isTractorBody(design.body))throw new RangeError(`Not a tractor body: ${design.body}`);
+  return {
+    chassis:kept(TRACTOR_CHASSIS,design.chassis),
+    suspension:kept(["heavy"],design.suspension),
+    plant:kept([...TRACTOR_PLANTS,...TRACTOR_GAS_ENGINES],design.plant),
+    flag:name=>TRACTOR_DESIGN_FLAGS.includes(name)||Boolean(design[name]),
+    wheels:TRACTOR_WHEELS
+  };
+}
+export function semiTrailerDesignerChoices(design={}) {
+  if(!isSemiTrailer(design.body))throw new RangeError(`Not a 40-foot trailer body: ${design.body}`);
+  const front=Number(design.trailerFrontWheels??0);
+  const flagAllowed=name=>{
+    if(name==="bedBox")return isSemiFlatbed(design.body);
+    if(name==="wheelRamps")return isSemiFlatbed(design.body)||isSemiVanLike(design.body);
+    if(name==="assaultRamp")return isSemiVanLike(design.body);
+    if(name==="emergencyPlate")return front===0;
+    return SEMI_DESIGN_FLAGS.includes(name);
+  };
+  return {
+    chassis:kept(["standard"],design.chassis),
+    suspension:kept(["heavy"],design.suspension),
+    kingpin:kept(Object.keys(KINGPINS),design.kingpin||"standard"),
+    frontWheels:kept(FULL_TRAILER_FRONT_OPTIONS,front),
+    flag:name=>flagAllowed(name)||Boolean(design[name]),
+    wheels:semiTrailerWheels(front)
+  };
+}
+export function semiTrailerErrors({body,chassis,suspension,tire,radial,offroad,slick,snowTire,tireFireproof,platinumCatalysts,superconductors,extraCells,highOutputCells,sidecar,reversed,trailerConversion,hitch,hitchRelease,hitchArmor,armor={},metal={},bedBox=false,items=[],fitted=[],totalWeaponSpaces=0,tankerOk=semiTankerLocationMeetsMinimum,droppedKinds=[]}) {
   const errors=[];
   if(radial||offroad||slick||snowTire)errors.push("Truck tires are not made as radial, off-road, racing or snow tires.");
   if(tire==="plasticCore"&&tireFireproof)errors.push("A plastic-core truck tire cannot be fireproofed.");
