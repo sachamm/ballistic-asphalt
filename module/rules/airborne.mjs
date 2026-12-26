@@ -66,6 +66,10 @@ export function readAirborne(value) {
     // After a hit in the air: the distance the jump now ends at, and the speed that was worked out for.
     if((value.reach===undefined)!==(value.reachSpeed===undefined))throw new TypeError("Flight reach");
     if(value.reach!==undefined){finite(value.reach,"Flight reach",{min:0});finite(value.reachSpeed,"Flight speed",{min:0,max:300});}
+    // Where that hit came, in inches flown, and how far along the first arc the jump then was (optional: records
+    // saved before the arc was kept have neither, and their height is not known).
+    if((value.reachFrom===undefined)!==(value.reachArc===undefined)||(value.reachFrom!==undefined&&value.reach===undefined))throw new TypeError("Flight arc");
+    if(value.reachFrom!==undefined){finite(value.reachFrom,"Flight arc",{min:0,max:value.reach+EPSILON});finite(value.reachArc,"Flight arc",{min:0,max:value.inches+EPSILON});}
     finite(value.flownInches,"Distance flown",{min:0,max:flightEnd(value)+EPSILON});
     phaseStamp(value.takeoff??{});
     // A flight's unique id (optional for records saved before ids existed).
@@ -95,7 +99,23 @@ export function flightAtSpeed(record,speed) {
   const now=Math.abs(speed),was=record.reachSpeed??record.speed;
   if(now===was)return record;
   const left=Math.max(0,flightEnd(record)-record.flownInches);
-  return {...record,reach:round(record.flownInches+(was>0?left*now/was:left)),reachSpeed:now};
+  // The arc goes on from the point of the hit (arcPosition). A record whose arc was never kept still has none.
+  const arc=arcPosition(record,record.flownInches);
+  return {...record,reach:round(record.flownInches+(was>0?left*now/was:left)),reachSpeed:now,...(arc===null?{}:{reachFrom:record.flownInches,reachArc:round(arc)})};
+}
+/**
+ * How far along its first arc a jump is after `flown` inches (Sacha's ruling of 2026-12-25: a jump a hit in the air
+ * has shortened follows the same arc shape over its new length, from the point of the hit). An untouched jump is
+ * simply where it has flown to. After a hit, what was left of the first arc is fitted to the distance now left, so
+ * the height is unbroken at the hit and the jump still comes down at its end. Null for a record saved after a hit
+ * but before the arc was kept.
+ */
+export function arcPosition(record,flown) {
+  if(record.reach===undefined)return Math.min(record.inches,Math.max(0,flown));
+  if(record.reachFrom===undefined)return null;
+  const span=record.reach-record.reachFrom;
+  if(flown>=record.reach-EPSILON||span<=EPSILON)return record.inches;
+  return record.reachArc+Math.max(0,flown-record.reachFrom)*(record.inches-record.reachArc)/span;
 }
 export const airborneRemaining=record=>round(Math.max(0,flightEnd(record)-record.flownInches));
 export const flightComplete=record=>airborneRemaining(record)<=EPSILON;

@@ -105,7 +105,9 @@ export function collisionRegionSources(scene,token) {
   const vault=turnState.crash?.kind==="vault"&&turnState.crash.started?turnState.crash:null;
   const rise=Math.max(flight?flight.inches/4*Math.tan(flight.angle*Math.PI/180)*15:0,vault?(vault.inches??0)/4*15:0);
   if(!fall&&!(rise>0))return terrainRegionSources(scene,token);
-  const from=token.toObject(true).elevation??0,high=from+rise+vehicleHeightFeet(token.actor),low=from-(fall?fall.heightInches*15:0);
+  // A vault can stand the vehicle on its side or on end, so its reach upward allows for the counter's longer side.
+  const data=token.toObject(true),feet=Number(scene?.grid?.distance)>0?Number(scene.grid.distance):15,onEnd=vault?Math.max(Number(data.width)||0,Number(data.height)||0)*feet:0;
+  const from=data.elevation??0,high=from+rise+Math.max(onEnd,vehicleHeightFeet(token.actor)),low=from-(fall?fall.heightInches*15:0);
   return terrainRegionSources(scene,token,range=>(range?.bottom??-Infinity)<high&&(range?.top??Infinity)>low);
 }
 

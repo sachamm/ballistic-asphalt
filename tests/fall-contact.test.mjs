@@ -331,7 +331,7 @@ test("the collision controls reach a raised wall a jump or a vault can rise to, 
   assert.deepEqual(names(),[]);
   const person=walker(5.6,"Walker");
   await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"});
-  // A 3" jump from 30 degrees peaks 6.5 ft up, and the vehicle is 3 ft high.
+  // A 3" jump from 30 degrees peaks 6.5 ft up, and the vehicle is 5.6 ft high.
   assert.deepEqual(names(),["Raised"]);
   car.system.turnState.airborne=null;car.system.turnState.crash={kind:"vault",started:true,inches:2,remaining:1};
   assert.deepEqual(names(),["Raised"]);car.system.turnState.crash=null;assert.deepEqual(names(),[]);

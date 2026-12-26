@@ -8,6 +8,7 @@ import {personHeightFeet,vehicleHeightFeet} from "./cloud-lines.mjs";
 import {counterCorners,normalizeAngle,overlaps} from "./geometry.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {traceEdgeSupport} from "./edges.mjs";
+import {arcPosition,flightEnd} from "./airborne.mjs";
 
 const EPSILON=1e-6;
 // A counter's own height, in feet: the one given with it, or the lowest class's when none is.
@@ -39,14 +40,16 @@ export const vaultHeightFeet=(inches,flown)=>inches>0?Math.max(0,flown*(1-flown/
 /**
  * Feet above the ground a jump left, after `flown` inches of it: Classic's distance (p. 15) with the arc of its ramp
  * angle, rising at that angle and down again at the jump's end (Sacha's ruling of 2026-12-25 as read by the
- * coordinator). Null after a hit in the air has changed how far the jump goes: no rule gives that path a height.
+ * coordinator). After a hit in the air has changed how far the jump goes, the same arc is fitted to the new length
+ * from the point of the hit (arcPosition). Null only for a record saved after a hit but before the arc was kept.
  */
 export function jumpHeightFeet(record,flown) {
-  if(record.reach!==undefined||!(record.inches>0))return null;
-  return Math.max(0,flown*(1-flown/record.inches))*Math.tan(record.angle*Math.PI/180)*FEET_PER_INCH;
+  const along=record.inches>0?arcPosition(record,flown):null;
+  if(along===null)return null;
+  return Math.max(0,along*(1-along/record.inches))*Math.tan(record.angle*Math.PI/180)*FEET_PER_INCH;
 }
 /** A jump's move as travel in the air, from the flight record before it; null where its height is not known. */
-export const jumpTravel=(path,record,distance)=>jumpHeightFeet(record,record.flownInches)===null?null:{ground:null,air:path,fall:{dropFeet:0,feetAt:fraction=>jumpHeightFeet(record,Math.min(record.inches,record.flownInches+distance*fraction))}};
+export const jumpTravel=(path,record,distance)=>jumpHeightFeet(record,record.flownInches)===null?null:{ground:null,air:path,fall:{dropFeet:0,feetAt:fraction=>jumpHeightFeet(record,Math.min(flightEnd(record),record.flownInches+distance*fraction))}};
 /** A vault's step as travel in the air: `before` inches already flown, `distance` on this step. */
 export const vaultTravel=(path,{inches,before,distance})=>({ground:null,air:path,fall:{dropFeet:0,feetAt:fraction=>vaultHeightFeet(inches,before+distance*fraction)}});
 
