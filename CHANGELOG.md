@@ -49,6 +49,12 @@
   vaulting vehicle hits or clears others by these heights. A weapon fires from
   half its vehicle's height, or from the roof in a turret, and a shot is aimed
   at the same heights on its target; this matters for smoke between levels.
+- A jump that a hit in the air has shortened now keeps its arc over the shorter
+  distance, so what it then crosses is hit or cleared by height like the rest.
+  Before, each crossing was left to the GM.
+- A vaulting or rolling vehicle's height now depends on which side is up: its
+  body's height on its wheels or roof, its counter's width on its side, and
+  its counter's length when it stands on end.
 - A turret weapon can fire over a vehicle that is shorter than both the firing
   vehicle and the target, at -2 (Catalog from Hell, p. 154). Any other shot is
   still blocked by a vehicle in the line.

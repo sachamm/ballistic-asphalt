@@ -1961,9 +1961,15 @@ replaces the earlier rule that a vehicle in the air passes over everything.
 - What the path clears is not hit.
 - Driving over an edge Wall divides that move: up to the drop it is on the
   ground, and from there it is falling from the edge's height.
-- A jump whose length a hit in the air has changed has no known height. Each
-  vehicle, person and solid Region its path then crosses is named once for
-  the GM, who decides what is hit.
+- **Sacha's ruling, December 25, 2026:** a jump whose length a hit in the air
+  has changed follows the same arc shape over its new length, from the point
+  of the hit, so what it then crosses is resolved like the rest. What was left
+  of the first arc is fitted to the distance now left (`arcPosition` in
+  `module/rules/airborne.mjs`): the height is unbroken at the hit and the jump
+  comes down at its new end. The flight record keeps where the hit came
+  (`reachFrom`) and how far along the first arc it was (`reachArc`). A record
+  saved after a hit but before these were kept has no known height: what its
+  path crosses is still named once for the GM.
 
 **After a hit in the air. Sacha's ruling, December 25, 2026:**
 - The vehicle goes on at the speed the collision leaves it and lands in the
@@ -1999,13 +2005,25 @@ while the vehicle falls. The drop's report and the refusal both tell the GM
 to waive the movement it cannot make and to decide how the maneuver ends
 after the landing.
 
-Our readings, for Sacha to confirm or change:
+Readings Sacha confirmed on December 25, 2026, except the second, which Sacha
+changed:
 1. A vehicle that comes down on a person has no face that met them first. It
    rams them with the face that leads, a T-bone at its own speed. A falling
    vehicle that lost control still makes the D3 hazard check; a rolling or
    vaulting one does not.
-2. A vaulting vehicle is treated as being as high as its body however it is
-   turned.
+2. **Changed by Sacha:** "a vaulting vehicle changes height depending on which
+   side is up". On its wheels or roof a vaulting or rolling vehicle is as high
+   as its body; on its side, as high as its counter is wide; on its nose or
+   tail in an end-over-end vault, as high as its counter is long
+   (`turnedHeightFeet`, `tumbleOf` in `module/rules/vehicle-heights.mjs`).
+   *Our reading of when, for Sacha:* page 18 turns a vault half over for each
+   inch it flies, so it is on its wheels for its first half inch and makes a
+   quarter turn every half inch after that. A roll uses its own count of
+   quarter turns, and a vehicle a roll left on its side stays that high. A
+   vault's own move reads the height at each point along it; anything else
+   reads the vehicle as it is at that moment. The height is used for what it
+   hits in the air and what hits it; lines of fire still use the body's
+   height.
 3. The landing after a jump cut short still uses the takeoff speed and the
    full jump's hazard, as the landing rule already reads them from the record.
 4. A vault that hits something goes on at the speed it was left with. Whether
@@ -2014,8 +2032,8 @@ Our readings, for Sacha to confirm or change:
 5. If a hit speeds a jumping vehicle up, the distance left grows in the same
    proportion.
 
-Left to the GM, with a message: every crossing on the path of a jump that a
-hit in the air has changed; a solid
+Left to the GM, with a message: every crossing on the path of a jump whose
+record was saved after a hit but before its arc was kept; a solid
 Region with no saved bottom or top elevation, whose height is unknown; a person in
 cover; a drop the edge rules already leave to the GM (corners the rules do
 not name together, or edges of different heights); a vault saved before its
