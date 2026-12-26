@@ -141,7 +141,7 @@ import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,re
 import {cycleBalance,cycleDown,fallenRecord,markFallenRefusal,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
 import {walkCycle} from "./walk-cycle.mjs";
 import {climb,dropKnockedOut,noteKnockedOut} from "./climbing.mjs";
-import {climbedFeet,climbRange,fieldGround,fieldReachesClimber,inWayOfClimb,lowestPoint,reachTo} from "./climb-height.mjs";
+import {bodyHeight,vehicleBodyHeight,climbedFeet,climbRange,fieldGround,fieldReachesClimber,inWayOfClimb,lowestPoint,reachTo} from "./climb-height.mjs";
 import {boardingAction,stopPickUp,finishBoarding,finishIgnition,jumpFromVehicle,linkedFoot} from "./boarding.mjs";
 import {openDoorDamage} from "../rules/boarding.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
@@ -191,8 +191,8 @@ import {ICE_DIFFICULTY,meltedIce} from "../rules/ice.mjs";
 import {isDischarger,dischargersLost,burstChargeOf,burstChargeOffset,chargeClearsOwnVehicle} from "../rules/dischargers.mjs";
 import {blastPartDamage} from "../rules/grenade-payloads.mjs";
 import {fallHeightFeet,firstMeeting,heightMeetsRange,heightsMeet,splitTravel,jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet,PERSON_HEIGHT_FT} from "../rules/fall-contact.mjs";
-import {CLOUD_DEPTH_FT,vehicleHeightFeet} from "../rules/cloud-lines.mjs";
-import {SHOOT_OVER_MODIFIER,tumbleOf,turnedHeightFeet,vaultQuartersFlown} from "../rules/vehicle-heights.mjs";
+import {CLOUD_DEPTH_FT} from "../rules/cloud-lines.mjs";
+import {SHOOT_OVER_MODIFIER,vaultQuartersFlown} from "../rules/vehicle-heights.mjs";
 import {edgeSupport,edgesBehind,landingEdges,settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {dropLanding,readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
@@ -904,7 +904,7 @@ async function explosionHits(actor,state) {
     const person=feet.has(token),target=token.actor;
     if(!target||!(person||target.type==="vehicle"&&!target.system.destroyed)||seen.has(target.uuid)||levelOf(token)!==level)continue;
     let counter;try{counter=tokenPose(token);}catch(error){leave(target,error);continue;}
-    if(!inExplosion(shape,counter,gap=>reachTo(token,gap,{height:vehicleHeightFeet(actor),ground:counterElevation(wreck)}))||person&&target.system.pedestrian?.cover==="safe")continue;
+    if(!inExplosion(shape,counter,gap=>reachTo(token,gap,{height:bodyHeight(wreck),ground:counterElevation(wreck)}))||person&&target.system.pedestrian?.cover==="safe")continue;
     let shielded;
     try{shielded=wallBlocksSight(wallsAt(wreck),{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},{x:counter.pose.x*shape.scale,y:counter.pose.y*shape.scale});}
     catch(error){leave(target,error);continue;}
@@ -1158,12 +1158,8 @@ async function strikePedestrian(actor,token,{pedestrian,pose},state,{speed,headi
 }
 // Hitting things while falling or jumping (#37; Sacha's ruling of 2026-12-25). What a counter is above, in feet:
 // `fall` is splitTravel's, `fraction` how far along its move.
-// How high a vehicle's counter stands: its body's height, or its width or length while a vault or roll has it on
-// its side or on end (Sacha's ruling of 2026-12-25). A vault's own move reads it along the move (`fall.heightAt`);
-// anything else reads it as the vehicle is now.
-const turnedHeight=(token,turn)=>{const {length,width}=tokenPose(token);return turnedHeightFeet({body:token.actor?.system?.design?.body,lengthFeet:length*15,widthFeet:width*15,...turn});};
-const counterHeightFeet=token=>turnedHeight(token,tumbleOf(token.actor?.system?.turnState));
-const fallBody=(token,fall,fraction)=>({elevation:counterElevation(token),height:fall.heightAt?.(fraction)??counterHeightFeet(token),dropFeet:fall.dropFeet,feet:fall.feetAt(fraction)});
+// A vault's own move reads its height along the move (`fall.heightAt`); anything else reads it as the vehicle is now.
+const fallBody=(token,fall,fraction)=>({elevation:counterElevation(token),height:fall.heightAt?.(fraction)??vehicleBodyHeight(token),dropFeet:fall.dropFeet,feet:fall.feetAt(fraction)});
 // Where a move leaves the ground, if it does. `kind`: the crash that moves it; one tumbling records no drop.
 function travelOf(actor,token,path,state,{spent,distance,kind=null}) {
   const {scale,length,width}=tokenPose(token);
@@ -1245,7 +1241,7 @@ function crossingNotes(actor,token,path,state,what) {
   } catch(error) {return [`${actor.name}: what the ${what} crosses was not checked (${rejectionText(error)}); the GM checks it`];}
 }
 // Vehicles under a counter that has just come down (saved position). The GM resolves those, as on the ground.
-function vehiclesUnder(actor,token,state,mover={elevation:counterElevation(token),height:counterHeightFeet(token)}) {
+function vehiclesUnder(actor,token,state,mover={elevation:counterElevation(token),height:vehicleBodyHeight(token)}) {
   const shape=tokenPose(token),corners=counterCorners(shape.pose,shape.length,shape.width);
   return vehiclesNear(token,state).filter(other=>!other.airborne&&!findContact(state.collisionContacts,actor.uuid,other.document.actor.uuid)&&overlaps(corners,counterCorners(other.pose,other.length,other.width))&&heightsMeet(mover,{elevation:other.elevation??0,...other.fall},other.height))
     .map(other=>`${actor.name} comes down on ${other.name}; the GM resolves it with the collision control, with that counter targeted`);
@@ -1546,19 +1542,19 @@ function vehiclesNear(token,state) {
     const allowance=falling?movementSchedule(speed)[state.phase-1]:0,moved=falling&&allowance>0&&turnState.phase===phaseKey(state)?Math.min(1,(turnState.spent??0)/allowance):0;
     // One in a jump is as high as its arc puts it; where the arc is not known it is passed under, as before.
     let aloft=null;if(counterInFlight(other)){try{const flight=readAirborne(turnState.airborne);aloft=flight?jumpHeightFeet(flight,flight.flownInches):null;}catch{aloft=null;}}
-    return {document:other,...tokenPose(other),name:other.name??other.actor.name,height:counterHeightFeet(other),...(elevation?{elevation}:{}),...(counterInFlight(other)?(aloft===null?{airborne:true}:{fall:{dropFeet:0,feet:aloft}}):{}),
+    return {document:other,...tokenPose(other),name:other.name??other.actor.name,height:vehicleBodyHeight(other),...(elevation?{elevation}:{}),...(counterInFlight(other)?(aloft===null?{airborne:true}:{fall:{dropFeet:0,feet:aloft}}):{}),
       ...(falling?{fall:{dropFeet:falling.heightInches*15,feet:fallHeightFeet(falling.heightInches,phaseStamp(state)-phaseStamp(falling.departure)+moved)}}:{})};
   });
 }
 // The first of them a divided move runs into, or null.
-const vehicleInWay=(token,travel,state)=>{const {length,width}=tokenPose(token);return vehicleMet(travel,{length,width,elevation:counterElevation(token),height:counterHeightFeet(token)},vehiclesNear(token,state));};
+const vehicleInWay=(token,travel,state)=>{const {length,width}=tokenPose(token);return vehicleMet(travel,{length,width,elevation:counterElevation(token),height:vehicleBodyHeight(token)},vehiclesNear(token,state));};
 function movementSceneInputs(token,geometry,state) {
   // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
   // so a Region edited during preparation refuses the move like a Drawing edit.
   // The scene's unmarked-ground setting (#245) is admitted the same way.
   return copyMovementData({unmarkedGround:sceneUnmarkedGround(token.parent),zones:roadZones(token.parent,geometry.scale,state,{token}).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind,...(zone.data.dry?{dry:zone.data.dry}:{})})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null),obstacles:vehiclesNear(token,state).map(({document:_,...other})=>other),
     // The scene's edges (#37): from where this move goes over one, the vehicle is falling.
-    ...(support=>support?{support}:{})(token.actor?.type==="vehicle"?edgeSupport(token.actor,token,geometry.scale):null),...(counterElevation(token)?{elevation:counterElevation(token)}:{}),...(token.actor?.type==="vehicle"?{height:counterHeightFeet(token)}:{})});
+    ...(support=>support?{support}:{})(token.actor?.type==="vehicle"?edgeSupport(token.actor,token,geometry.scale):null),...(counterElevation(token)?{elevation:counterElevation(token)}:{}),...(token.actor?.type==="vehicle"?{height:vehicleBodyHeight(token)}:{})});
 }
 function verifyMovementScene(token,geometry,readSet) {
   if(!sameMovementData(movementSceneInputs(token,geometry,readSet.state),readSet.expected))throw new Error("Scene movement inputs changed during preparation; preview again.");
@@ -3982,7 +3978,7 @@ async function resolveCrash(actor,payload,state,user) {
   // collision. A vault passes over ground counters and is left to the GM.
   const flown=crash.kind==="fishtail"?0:distance,vaulting=crash.kind==="vault";
   // A vault's height along its inches (Sacha's ruling of 2026-12-25); one saved before the inches were kept has none.
-  const arc=flying?(flown>0?jumpTravel(path,flight,flown):null):vaulting&&!falling&&flownInches!=null?vaultTravel(path,{inches:flownInches,before:flownInches-crash.remaining,distance,heightAt:flownTo=>turnedHeight(token,{quarters:vaultQuartersFlown(flownTo),endOverEnd:Boolean(crash.flip)})}):null;
+  const arc=flying?(flown>0?jumpTravel(path,flight,flown):null):vaulting&&!falling&&flownInches!=null?vaultTravel(path,{inches:flownInches,before:flownInches-crash.remaining,distance,heightAt:flownTo=>vehicleBodyHeight(token,{quarters:vaultQuartersFlown(flownTo),endOverEnd:Boolean(crash.flip)})}):null;
   let parts=flying||(vaulting&&!falling)?arc:travelOf(actor,token,path,state,{spent:local.spent,distance:flown,kind:crash.kind});
   const rubbleHalt=parts?.ground?forcedRubbleStop(token,parts.ground,{tokenPose}):null;
   if(rubbleHalt){path=rubbleHalt.path;result={...rubbleHalt.pose};parts={ground:path};}

@@ -255,3 +255,21 @@ test("a grenade held up a climb spares tires out of its reach, and flashes over 
     await phases(1);assert.equal((r.p.system.personalEffects?.blind??0)>0,seen,`${elevation} ft`);
   }
 });
+
+test("a vehicle rolling or on its side meets a climber by the side that is up",async()=>{
+  // The car is 5.625 ft tall on its wheels or roof and 7.5 ft on its side. A roll makes its next quarter turn as it moves.
+  const HIGH=6;
+  for(const [rollSide,hit] of [[0,true],[1,false],[2,true],[3,false]]) {
+    resetGameplay();const f=await climber(),q=driver("Pilot"),car=vehicle("Car",q);game.actors.push(q,car);const counter=token(car,385,500,0);
+    await save(state=>state.participants.push(car.uuid));car.system.speed=60;f.aloft(HIGH);scene.regions.length=0;rolls(6);
+    Object.assign(car.system.turnState??={},{rollSide,crash:{kind:"roll",total:12,damage:"1d6",travelHeading:0,direction:1,started:true,firePenalty:null}});
+    const report=await command("crash",car,{tokenUuid:counter.uuid});
+    if(hit)assert.match(report,/Car hits Climber/,`${rollSide}`);else assert.match(report,/Car passes under Climber/,`${rollSide}`);
+  }
+  resetGameplay();const f=await climber(),car=vehicle("Car",driver("Pilot"));game.actors.push(car);const counter=token(car,385,350,0);f.aloft(HIGH);
+  assert.equal(heightsTouch(counter,f.foot),false);car.system.turnState={rolledTo:{side:"left side",drivable:false}};assert.equal(heightsTouch(counter,f.foot),true);
+  car.system.turnState={rolledTo:{side:"roof",drivable:false}};assert.equal(heightsTouch(counter,f.foot),false);
+  // One on its side is in the way of the last step down to 6 ft.
+  const poses={tokenPose:token=>({pose:{x:token.x/100+token.width/2,y:token.y/100+token.height/2,rotation:0},length:token.height,width:token.width})};
+  assert.equal(inWayOfClimb(f.foot,9.75,HIGH,poses),null);car.system.turnState={rolledTo:{side:"left side",drivable:false}};assert.equal(inWayOfClimb(f.foot,9.75,HIGH,poses),counter);
+});
