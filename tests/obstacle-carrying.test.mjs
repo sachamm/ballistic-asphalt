@@ -277,6 +277,19 @@ test("an encounter left unfinished doesn't block handling between encounters",as
   assert.equal(carryingObstacle(p.system),false);assert.equal(scene.regions.length,1);
 });
 
+for(const config of [{hidden:false,visibility:4,ownership:{default:0}},{hidden:true,visibility:3,ownership:{default:2,abcDEF1234567890:0,DEFabc1234567890:3}}])
+  test(`a plain 50 px v14 obstacle keeps visibility ${config.visibility}, hidden and ownership when carried and put down`,async()=>{
+    const {p}=walker(),obstacle=crate();
+    Object.assign(obstacle.source,structuredClone(config));
+    const settings=({hidden,visibility,ownership})=>({hidden,visibility,ownership});
+    await pickingUp(p,obstacle);
+    assert.deepEqual(settings(carriedEntry(p).region),config);
+    regionCount(0);
+    await puttingDown(p);
+    regionCount(1);carryingIs(p,false);
+    assert.deepEqual(settings(scene.regions[0].toObject()),config);
+  });
+
 test("a tampered carried record can't create a Region, and nothing on a Region is silently lost",async()=>{
   const {p}=walker(),obstacle=crate(),original=structuredClone(obstacle.source);
   obstacle.source.behaviors=[{type:"executeScript",system:{source:"evil()"}}];

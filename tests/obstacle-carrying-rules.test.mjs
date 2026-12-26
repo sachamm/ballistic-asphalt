@@ -202,6 +202,27 @@ test("polygons scaled under a pixel, drop points on an edge and inherited key na
   assert.match(carriedRegionLoss(Object.assign(parsed,{shapes:[rect(125,100,50,50)],flags:{"ballistic-asphalt":{terrain:{kind:"obstacle"}}}})),/"__proto__"/);
 });
 
+test("v14 Region visibility and ownership are verified on placement and recovery",()=>{
+  const user="abcDEF1234567890",other="DEFabc1234567890";
+  const source=obstacle({hidden:true,visibility:3,ownership:{default:2,[user]:0,[other]:3}});
+  const expected=obstacleRegionData(source);
+  assert.notEqual(expected.ownership,source.ownership);
+  for(const placed of [true,false]) {
+    const matches=patch=>placedConfigMatches({...source,...patch},expected,{placed});
+    assert.ok(matches({ownership:{[other]:3,[user]:0,default:2}}));
+    for(const patch of [{hidden:false},{visibility:4},{ownership:{default:2,[other]:3}},{ownership:{default:2,[user]:3,[other]:3}}])
+      assert.equal(matches(patch),false);
+    const old=obstacleRegionData(obstacle()),defaults={...old,visibility:4,hidden:false,ownership:{default:0}};
+    assert.ok(placedConfigMatches(defaults,old,{placed}));
+    assert.equal(placedConfigMatches({...defaults,ownership:{default:0,[user]:3}},old,{placed}),false);
+  }
+  for(const ownership of [null,[],{default:4},{default:1.5},{default:"2"},{constructor:1},{"x.y":2},JSON.parse('{"__proto__":3}')]) {
+    assert.match(carriedRegionLoss(obstacle({ownership})),/ownership/);
+    assert.throws(()=>obstacleRegionData(obstacle({ownership})),/ownership/);
+  }
+  assert.match(carriedRegionLoss(obstacle({hidden:"false"})),/hidden/);
+});
+
 test("polygon size, omitted display settings, nested inherited names and exact one-pixel edges",()=>{
   // A polygon may not grow or shrink beyond a pixel, whatever each point's tolerance.
   const want=[{type:"polygon",points:[10,0,13,0,13,10,10,10],gridBased:false,hole:false}];

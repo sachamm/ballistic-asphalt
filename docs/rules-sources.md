@@ -6551,7 +6551,7 @@ commands, tested through the real command path in
   quarter inch once a turn. The one-square limit also applies when the pace is
   set to crawling by gas or a fall rather than by choice. Stairs are also
   limited to one square per turn. Choosing to sprint or crawl is refused.
-- A carried copy of the Region keeps only the name, display settings,
+- A carried copy of the Region keeps only the name, display settings, ownership,
   movement restriction settings (copied whole), one supported shape,
   elevation, levels and the movable-obstacle terrain flag. Admission is a
   positive allowlist: every key of the Region must either be kept unchanged
@@ -6561,6 +6561,12 @@ commands, tested through the real command path in
   bounds, more than 64 levels, shape settings beyond the supported fields,
   invalid obstacle data, or a setting the copy can't keep, refuses the
   pick-up rather than being stripped.
+- Foundry 14.371 supplies a hidden flag and an ownership map on plain Regions
+  (#186 part 7, December 26, 2026). Keep these and all five visibility modes
+  through a carry. For older copies with no such settings accept an unhidden
+  Region with no user overrides, default access of zero and layer visibility
+  (0 or 4). An explicit zero for one user must survive even if other users
+  have access. Check these settings again when recovering a put-down.
 - A placed Region is compared with the copy field by field, point for point
   in the same type, count and order: to a pixel for coordinates and sizes (a polygon's bounding box included), exactly for
   anchors and rotation, ignoring field order and inert native defaults. A

@@ -216,21 +216,36 @@ function placedFloorsMatch(persisted,expected) {
 // checks share them, so a placed obstacle can always be picked up again.
 const TERRAIN_FIELDS=["kind","immovable"];
 const terrainKept=(have,want)=>Boolean(have)&&typeof have==="object"&&Object.keys(have).every(key=>TERRAIN_FIELDS.includes(key))&&sameSettings(have,want);
+// Foundry v14 Region ownership uses the default and individual User ids. A zero
+// for one user can override a wider default, so never treat it as a missing key.
+function regionOwnership(value) {
+  if(!value||typeof value!=="object"||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value))||
+    Object.entries(value).some(([id,level])=>(id!=="default"&&!/^[A-Za-z0-9]{16}$/.test(id))||!Number.isInteger(level)||level< -1||level>3))
+    throw new RangeError("Invalid Region ownership settings.");
+  return {...value};
+}
+function sameOwnership(have={},want={}) {
+  const a={default:0,...have},b={default:0,...want};
+  return Object.keys(a).length===Object.keys(b).length&&Object.entries(a).every(([id,level])=>Object.hasOwn(b,id)&&b[id]===level);
+}
+
 // Whether a placed Region keeps the carried copy's configuration: display
 // and restriction settings and the terrain flag, plus elevation and levels
 // when `placed` is the exact placement asked for (recovery checks a Region
 // that may have been placed from another floor).
 export function placedConfigMatches(persisted,expected,{placed=true}={}) {
-  const keys=["name","color","visibility","highlightMode","displayMeasurements","locked","restriction"];
+  const keys=["name","color","highlightMode","displayMeasurements","locked","restriction"];
   // Nothing a pick-up would refuse (behaviors, attachments, other flags,
   // unsupported settings) may appear on a placement.
   if(carriedRegionLoss(persisted))return false;
   // Exact placement: the same bounds (zero is not an open bound) and levels.
   if(placed&&!(sameElevation(persisted?.elevation,expected.elevation)&&sameLevels(persisted?.levels,expected.levels)))return false;
-  // Settings the copy omits must stay at their native defaults: not locked,
-  // and visible as the Region layer shows it (0).
+  // Older copies can omit these settings. Allow layer visibility from
+  // earlier versions (0) and the v14 unlocked layer default (4).
   if(expected.locked===undefined&&persisted?.locked===true)return false;
-  if(expected.visibility===undefined&&(persisted?.visibility??0)!==0)return false;
+  if((persisted.hidden??false)!==(expected.hidden??false)||!sameOwnership(persisted.ownership,expected.ownership))return false;
+  if(expected.visibility===undefined&&![0,4].includes(persisted?.visibility??0))return false;
+  if(expected.visibility!==undefined&&persisted.visibility!==expected.visibility)return false;
   // A copy without restriction settings must not gain an active restriction.
   if(expected.restriction===undefined&&persisted?.restriction?.enabled===true)return false;
   if(!placed&&!placedFloorsMatch(persisted,expected))return false;
@@ -294,7 +309,7 @@ export const placedOutline=(shapes,scale)=>shapeOutline(shapes[0]).map(point=>({
 const plainSettings=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value)&&Object.values(value).every(item=>item===null||["boolean","number","string"].includes(typeof item));
 const bound=value=>value===null||value===undefined?null:finite(value,"Region elevation");
 // The only Region data a carried obstacle keeps and a put-down recreates:
-// name, display settings, movement restriction settings, one supported
+// name, display settings, ownership, movement restriction settings, one supported
 // terrain shape, elevation, levels and the movable-obstacle terrain flag. Anything else is dropped, so a put-down
 // never recreates more than a plain obstacle; carriedRegionLoss refuses a
 // pick-up that would drop behaviors or other flags.
@@ -317,7 +332,12 @@ export function obstacleRegionData(source) {
   interiorPoint(shapeOutline(clean));
   const data={name:typeof source.name==="string"&&source.name.trim()?source.name:"Obstacle",shapes:[clean],flags:{"ballistic-asphalt":{terrain:terrainRegionData(terrain)}}};
   if(typeof source.color==="string"&&/^#[0-9a-f]{6}$/i.test(source.color))data.color=source.color;
-  if(Number.isInteger(source.visibility)&&source.visibility>=0&&source.visibility<=2)data.visibility=source.visibility;
+  if(Number.isInteger(source.visibility)&&source.visibility>=0&&source.visibility<=4)data.visibility=source.visibility;
+  if(source.hidden!==undefined) {
+    if(typeof source.hidden!=="boolean")throw new RangeError("Region hidden must be true or false.");
+    data.hidden=source.hidden;
+  }
+  if(source.ownership!==undefined)data.ownership=regionOwnership(source.ownership);
   if(["coverage","shapes"].includes(source.highlightMode))data.highlightMode=source.highlightMode;
   for(const key of ["displayMeasurements","locked"])if(typeof source[key]==="boolean")data[key]=source[key];
   if(source.elevation?.topInclusive!==undefined&&source.elevation.topInclusive!==null&&typeof source.elevation.topInclusive!=="boolean")throw new RangeError("Region elevation topInclusive must be true or false.");
@@ -329,7 +349,7 @@ export function obstacleRegionData(source) {
 
 // Region source keys a carried copy round-trips: obstacleRegionData keeps
 // them (shapes, elevation and levels are re-placed under the carrier).
-const KEPT_KEYS=new Set(["name","color","visibility","highlightMode","displayMeasurements","locked","shapes","elevation","levels","flags","restriction"]);
+const KEPT_KEYS=new Set(["name","color","visibility","highlightMode","displayMeasurements","hidden","ownership","locked","shapes","elevation","levels","flags","restriction"]);
 // Keys accepted only at their inert value, which a recreated Region also has.
 // Document identity and bookkeeping (_id, _stats, sort) are not configuration.
 const INERT_KEYS={
