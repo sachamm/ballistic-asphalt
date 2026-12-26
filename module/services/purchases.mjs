@@ -40,7 +40,7 @@ const SEPARATE_SERVICE_KINDS=["tire","ammunition","magazine"];
 
 // Players run refit on their own cars (Sacha, 2026-12-24): the vehicle's owner or the GM asks, and the active GM's
 // client prices, rolls and writes (module/rules/refit-access.mjs).
-function purchaseContext(actor,payload,state,user) {
+export function purchaseContext(actor,payload,state,user) {
   assertRefitRequester(actor,user);
   if(state.active)throw new Error("Purchase and install campaign equipment between encounters.");
   if(!actor.system.initialized)throw new Error("Complete the original design before purchasing campaign modifications.");

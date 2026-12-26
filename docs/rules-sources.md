@@ -4915,9 +4915,37 @@ Implementation readings. *Decided December 25, 2026, under Sacha's standing inst
   is not on it; refit them instead. A repaired hub with armor counts as working
   again.
 
-Paid fitting, changing or removal of this gear after the first build (the rest
-of #592) is not in this slice: after the build it is still the GM's change, and
-the GM settles its price by hand. Tests are in `tests/part-armor-repair.test.mjs`.
+Repair tests are in `tests/part-armor-repair.test.mjs`.
+
+### Paid fittings on installed parts (#592, Q174)
+
+Classic 2014 pp. 41 and 52 provide the installation roll and ordinary retrofit
+charge for changes after the original build. Compendium 1990 pp. 85–88 set
+the construction prices and restrictions for component armor, insulation and
+automatic targeting. Q174 adopts the ordinary retrofit procedure for those
+fittings. The GM can still correct the record without ordering work.
+
+Implementation readings under the December 25, 2026 standing decision
+
+- Charge the increase in construction price for the affected fittings. Take
+  nothing off the bill for old wear and give no refund for removal. A working
+  link needs only one targeting sensor. Disconnect weapons before changing
+  a link if the new arrangement would add a sensor. The attached parts of a plant count
+  toward its armor as in construction. Its own price and weight count once.
+- Add 10% to a new fitting. Restoring armor within its original points on
+  the same item, its original insulation or the original number of sensors
+  avoids that charge. A replacement item has a new identity. For vehicles
+  without this history, record the existing fittings on the first rebuild or
+  successful refit. Later rebuilds retain that record.
+- One fitting or linked set takes one installation roll, including removal.
+  Component armor uses the Medium armor job. Insulation and sensors use the
+  ordinary Easy accessory job. A failed attempt records time alone. On a
+  success the GM saves the fitting, log and debit together. Changing a sensor
+  range alone costs nothing.
+- The existing GM-only correction commands are separate from orders. Hub,
+  pod and carrier refits still await their paid service route.
+
+See `module/rules/gear-refit.mjs` and `tests/gear-refit.test.mjs`.
 
 Successful stored-part installation and campaign component removal now refresh
 saved acceleration, powered speed limit and derived handling from current equipment
@@ -11368,7 +11396,7 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
 - A design may armor the plant and one weapon on each mount (front, rear, left, right, top, underbody, turret).
 - It is fitted between encounters with the vehicle sheet's "Component armor" panel, shown when the world allows
   the Compendium. Construction counts its price and weight, and its space: in the turret for a turret weapon,
-  otherwise in the body. After the vehicle's first build only the GM fits, changes or removes it.
+  otherwise in the body. Owners may order changes after the first build (#592).
 
 **Decisions.** *Confirmed by Sacha, December 25, 2026: part 3's listed readings stand (see "Rulings by Sacha, 2026-12-25 (issue #27)"), except where a point says it is open.*
 
@@ -11377,18 +11405,12 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
 - The plant's armor protects the plant. The parts fixed to it add to the price but are not hit separately in this
   system, so they have no armor of their own.
 - A destroyed part's armor protects nothing more.
-- Refitting armor to fewer points keeps no more than it had left; removing it and fitting new armor gives whole
-  armor. No money moves when it is fitted: its price is part of the vehicle's total at the first build, and after
-  that the GM, who alone can change it, settles the price by hand.
-  **Open:** we recommend that the game charges it; see [#592](https://github.com/sachamm/ballistic-asphalt/issues/592).
+- Reducing armor caps its remaining points at the new maximum. A paid increase adds only the new
+  points. Existing damage remains until repaired through Campaign service (#592).
 
 **Not built.**
 - Armor shared by a linked set of identical weapons was added later: see "Component armor for a linked set" below.
 - Component armor on cycles (half a space there) and on a sidecar's parts: refused with a clear message.
-- Repair of component armor. The GM sets the points left by hand.
-  **Open:** we recommend a repair job; see [#592](https://github.com/sachamm/ballistic-asphalt/issues/592).
-- The rule that it cannot be combined with fire insulation waits for fire insulation; corner mounts and outside
-  weapon pods are not in the system yet.
 
 Saved worlds are unchanged: `componentArmor` is a new field, zero on every existing part, and a hit on a part
 without armor is worked out and recorded exactly as before.
@@ -11408,7 +11430,7 @@ Source: Compendium, second edition (1990), p. 86. Each number was read from the 
   a burning vehicle is checked for an explosion.
 - A part has insulation or component armor, never both.
 - It is fitted between encounters with the vehicle sheet's "Fire insulation" panel, shown when the world allows
-  the Compendium. After the vehicle's first build only the GM fits or removes it.
+  the Compendium. Owners may order changes after the first build (#592).
 
 **Decisions.** *Confirmed by Sacha, December 25, 2026: part 3's listed readings stand (see "Rulings by Sacha, 2026-12-25 (issue #27)"), except where a point says it is open.*
 
@@ -11425,9 +11447,7 @@ Source: Compendium, second edition (1990), p. 86. Each number was read from the 
 - An explosion of the vehicle destroys insulated parts with the rest: the page protects them from the fire's
   damage, not from the vehicle blowing up.
 - An insulated power plant can still start a fire when damaged; the page names weapons only.
-- No money moves when it is fitted: its price is part of the vehicle's total at the first build, and after that
-  the GM settles the price by hand.
-  **Open:** we recommend that the game charges it; see [#592](https://github.com/sachamm/ballistic-asphalt/issues/592).
+- The first build includes the jacket in the design price. Subsequent changes use paid refits (#592).
 
 **Not built.**
 - Insulation on cycles and sidecars, and around parts other than weapons, the plant and fuel tanks.
@@ -12174,9 +12194,8 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
 - Each connected weapon fires by itself. Connected weapons in one link share a $1,000 sensor but are not fired
   together by the unit.
 - The $1,000 for each sensor is worked out with the vehicle's price from the weapons connected and the links
-  between them as they are, so it follows a link made or broken later. After the first build only the GM connects
-  or removes a weapon; the owner may change the range between encounters.
-  The price of such a change is not charged. **Open:** we recommend that the game charges it; see [#592](https://github.com/sachamm/ballistic-asphalt/issues/592).
+  between them as they are, so it follows a link made or broken later. The owner may order a
+  connection or removal through paid refits (#592). Changing only the range remains free between encounters.
 - A computer gunner cannot use automatic targeting (p. 88). A weapon a computer gunner fires cannot be connected,
   a connected weapon cannot be joined to a computer gunner, and if a link made later puts a connected weapon in a
   gunner's set, the unit leaves that weapon to the gunner.
