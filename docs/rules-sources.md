@@ -1330,6 +1330,11 @@ Implementation choices:
   and the object's remaining DP, since an object gives back only what it
   takes. That figure is halved and rounded down: a car giving 9 to a 6 DP
   object destroys it and takes 3.
+- The doubling is applied before the one rounding down, as `collisionResult`
+  does for vehicles: the object is given the roll times the vehicle's DM times
+  2, rounded down. For a vehicle with DM 1/3 or 2/3 that can be one more than
+  twice the rounded normal damage (a roll of 10 at DM 2/3 gives 6 normally
+  and 13 with a ramplate). The report shows both figures.
 - The doubled damage decides whether the object is destroyed, and so whether
   the car stops or continues at its Temporary Speed. Damage equal to the
   remaining DP destroys it, as without a ramplate.

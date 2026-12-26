@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {fixedObstacleChoices,fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,obstacleDm,NO_FIXED_OBSTACLE,UNSUPPORTED_OBSTACLES,obstacleDmMismatch,crashBarrierCollision,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE} from "../module/rules/fixed-obstacle-collision.mjs";
 import {terrainRegionData} from "../module/rules/terrain-scene.mjs";
 import {terrainFormData,terrainFormValues,describeTerrain} from "../module/sheets/terrain-region-form.mjs";
-import {temporarySpeed,damageModifier} from "../module/rules/collision.mjs";
+import {temporarySpeed,damageModifier,collisionResult} from "../module/rules/collision.mjs";
 import {readContacts,recordContact,regionReference,FIXED_OBSTACLE_CONTACT} from "../module/rules/collision-contact.mjs";
 import {phaseKey,execute,registerGameplay} from "../module/services/gameplay.mjs";
 import {mutateEncounter} from "../module/services/encounter-store.mjs";
@@ -168,6 +168,14 @@ test("the rule: a front ramplate doubles the object's damage and halves the vehi
   // The vehicle's normal share stops at the object's DP before it is halved.
   assert.deepEqual(pick(at(6,9)),[18,6,0,true,3,false]);
   assert.deepEqual(pick(at(40,7)),[14,14,26,false,3,true],"7 halves to 3");
+  // A light vehicle's DM of 2/3 or 1/3: the doubling comes before the one rounding down, as in a vehicle collision.
+  for(const [weight,roll] of [[3000,10],[3000,7],[3000,1],[1000,5],[1000,2]]) {
+    const dm=damageModifier(weight),light=fixedObstacleCollision({type:"head-on",speed:40,weight,dp:40,damageRoll:roll,ramplate:true});
+    assert.ok(dm<1,`${weight} lb has a fractional DM`);
+    assert.deepEqual([light.normalDamage,light.damageGiven,light.vehicleDamage],[Math.floor(roll*dm),Math.floor(roll*dm*2),Math.floor(Math.floor(roll*dm)/2)],`${weight} lb, roll ${roll}`);
+    assert.equal(light.damageGiven,collisionResult({type:"head-on",speedA:40,speedB:0,weightA:weight,weightB:weight,damageRoll:roll,ramplateA:true}).damageB,"the same rounding as a vehicle collision");
+  }
+  assert.deepEqual((r=>[r.normalDamage,r.damageGiven])(fixedObstacleCollision({type:"head-on",speed:40,weight:3000,dp:40,damageRoll:10,ramplate:true})),[6,13]);
   // A sideswipe has no ramplate effect.
   const swipe={type:"sideswipe",speed:50,weight:5000,dp:30,damageRoll:3};
   assert.deepEqual(fixedObstacleCollision({...swipe,ramplate:true}),fixedObstacleCollision(swipe));
@@ -221,7 +229,7 @@ test("a front ramplate in a head-on: the obstacle takes double and the car half"
   const {car,tree,collide}=await setup({dp:40});await ramplate(car);
   const front=car.system.armor.front.value,report=await collide({type:"head-on"}),given=givenBy(report);
   assert.match(report,/impact 3d6 \[3, 3, 3\] = 9; front ramplate;/);
-  assert.match(report,new RegExp(`${given*2} damage given \\(the front ramplate doubles the ${given}\\), ${given*2} taken by Tree and ${Math.floor(given/2)} by the vehicle \\(half its share without the ramplate, rounded down\\)\\. Tree has ${40-given*2} DP left; the vehicle stops\\.`));
+  assert.match(report,new RegExp(`${given*2} damage given \\(doubled by the front ramplate before rounding down; ${given} without it\\), ${given*2} taken by Tree and ${Math.floor(given/2)} by the vehicle \\(half its share without the ramplate, rounded down\\)\\. Tree has ${40-given*2} DP left; the vehicle stops\\.`));
   assert.equal(dpOf(tree),40-given*2);assert.equal(front-car.system.armor.front.value,Math.floor(given/2));assert.equal(car.system.speed,0);
 });
 
@@ -277,7 +285,7 @@ test("a front ramplate against an arena wall and a crash barrier",async()=>{
   resetGameplay();
   f=await setup({terrain:{kind:"fixedObstacle",dp:given+1,wall:"heavy"}});await ramplate(f.car);
   let front=f.car.system.armor.front.value,report=await f.collide({type:"head-on"});
-  assert.match(report,new RegExp(`${given*2} damage given \\(the front ramplate doubles the ${given}\\), ${Math.floor(given/2)} taken by the vehicle \\(half its share without the ramplate, rounded down\\)\\.`));
+  assert.match(report,new RegExp(`${given*2} damage given \\(doubled by the front ramplate before rounding down; ${given} without it\\), ${Math.floor(given/2)} taken by the vehicle \\(half its share without the ramplate, rounded down\\)\\.`));
   assert.match(report,/a breach at that spot/);
   assert.equal(front-f.car.system.armor.front.value,Math.floor(given/2));
   assert.deepEqual(f.tree.source.flags["ballistic-asphalt"].terrain,{kind:"fixedObstacle",dp:given+1,wall:"heavy"},"the wall's Region is unchanged");
