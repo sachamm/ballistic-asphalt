@@ -45,6 +45,9 @@
 - Every flamethrower shot now leaves its smoke cloud: 1 by 1/2 inch, from
   the firer's edge toward the target, for a minute. This goes for vehicle
   weapons, automatic fire, area sweeps and tripods.
+- Once a vehicle weapon has fired, its sheet names it to every player for the
+  rest of the encounter. Until then, other players see only each firing
+  port's class and location, as before.
 - Satellite station (Compendium, 1990, p. 90), for worlds that allow it:
   $700, 150 lb, 2 spaces, 1 damage point. A crew member sets it up in two
   turns. Set up, it is a target of its own at -2, outside the top armor.
