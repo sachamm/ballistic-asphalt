@@ -187,3 +187,42 @@ test("wearing swim fins enables entering and swimming in deep water (>3 ft) at 7
   const step3=await command("movePedestrian",diver,{dx:1,dy:0});
   assert.match(step3,/swimming at 7\.5 mph with swim fins/);
 });
+
+test("swim fins respect carrying cap on removal, destroyed fins block deep water, slow pace caps swim speed, and collisions read target actor fins & stationary 0 mph",async()=>{
+  allow();
+  const swimmer=driver("Swimmer"),treader=driver("Treader");
+  game.actors.push(swimmer,treader);
+  await command("setupPersonal",swimmer,{preset:"swimFins",initialMode:"worn"});
+  const fins=swimmer.items.at(-1);
+  assert.equal(fins.system.wearMode,"worn");
+  assert.equal(personalLoad(swimmer.items.contents),0);
+
+  // Fill carrying load to 6 GE: removing swim fins (which adds 1 GE) is refused
+  await command("setupPersonal",swimmer,{preset:"tools"}); // 6 GE
+  assert.equal(personalLoad(swimmer.items.contents),6);
+  await assert.rejects(command("changeSwimFins",swimmer,{itemId:fins.id,mode:"carried"}),/Make room in the carried load/);
+  await command("removePersonal",swimmer,{itemId:swimmer.items.at(-1).id});
+
+  // Slow pace (2.5 mph) caps swimming speed at 2.5 mph (only phase 1, matching land schedule)
+  const slowPhases=[1,2,3,4,5].map(phase=>pedestrianAllowance({onFoot:true,health:{value:3,max:3},pedestrian:{pace:"run",speed:2.5}},{id:"e",turn:1,phase},{swimSpeed:SWIM_FINS_SPEED}));
+  assert.deepEqual(slowPhases,[0.25,0,0,0,0]);
+
+  // Destroyed fins do not grant deep-water entry
+  fins.system.durability.value=0;
+  assert.equal(wearsSwimFins(swimmer.items.contents),false);
+  fins.system.durability.value=1;
+
+  // Collision in deep water with a stationary finned target: target speed is 0 mph (not phantom 7.5 mph)
+  await command("setupPersonal",treader,{preset:"swimFins",initialMode:"worn"});
+  waterRegion("Pool",6,100,100,400,400);
+  token(swimmer,200,200,0);
+  token(treader,225,200,0);
+  canvas.scene=scene;
+  fixedRoll(3);
+  await command("start");
+  await command("pedestrianPace",treader,{pace:"stationary"});
+  await command("finishPedestrianMove",treader);
+  const bump=await command("movePedestrian",swimmer,{dx:1,dy:0});
+  assert.match(bump,/collision|ran into|Treader/i);
+  assert.doesNotMatch(bump,/15 mph/,"stationary finned pedestrian does not contribute phantom 7.5 mph");
+});

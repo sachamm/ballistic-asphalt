@@ -15362,8 +15362,9 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
   Putting on takes 2 seconds (10 phases) and removing takes 1 second (5 phases, together) via `changeSwimFins`
   (recorded immediately between encounters; checked against carrying capacity when removing). Wearing intact swim fins
   overrides Sacha's >3-ft water no-entry house rule (`waterStepEffect`) so the wearer can enter and swim through water
-  over 3 ft deep at 7.5 mph (`SWIM_FINS_SPEED`, 3 quarter-inch squares per turn on phases 1, 3, 5). No dry-land penalty
-  is printed on p. 47, so none is applied.
+  over 3 ft deep at up to 7.5 mph (`Math.min(SWIM_FINS_SPEED, pedestrianSpeed(system))`, 3 quarter-inch squares per turn
+  on phases 1, 3, 5 at full pace; capped at the pedestrian's declared pace so movement-completion checks stay aligned).
+  No dry-land penalty is printed on p. 47, so none is applied.
 
 Pure rules: `module/rules/swim-fins.mjs`, `module/rules/pedestrian-water.mjs`, `module/rules/pedestrians.mjs`.
 Services: `module/services/personal-gear.mjs`, `module/services/personal-reload.mjs`, `module/services/pedestrians.mjs`.

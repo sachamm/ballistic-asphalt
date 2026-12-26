@@ -166,8 +166,12 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   if(bar&&!(struck?.reached<bar.reached))throw new Error(`The step enters ${bar.other.name??bar.other.actor.name}; use boarding or resolve contact instead.`);
   // A runner's step into someone's square is a collision with the first person it reaches (p. 45; Sacha, 2026-12-25).
   if(struck) {
-    const {other,shape}=struck,there=pedestrianTerrainAt(regions,shape.pose),slowed=deep=>speed=>deep?halvedPedestrianSpeed(speed):speed;
-    const speed=swimming?SWIM_FINS_SPEED:slowed(halved)(pedestrianSpeed(actor.system)),otherWater=waterStepEffect(there,there,{swimFins:wearsSwimFins(other.items?.contents??[])}),otherSpeed=otherWater.swimming?()=>SWIM_FINS_SPEED:slowed(otherWater.halved);
+    const {other,shape}=struck,there=pedestrianTerrainAt(regions,shape.pose),slowed=deep=>speed=>deep?halvedPedestrianSpeed(speed):speed,swum=base=>base>0?Math.min(SWIM_FINS_SPEED,base):0;
+    const crawling=actor.system.pedestrian?.pace==="crawl",runnerBase=pedestrianSpeed(actor.system);
+    const speed=swimming&&!crawling?swum(runnerBase):slowed(halved)(runnerBase);
+    const otherActor=other.actor??other,otherCrawling=otherActor?.system?.pedestrian?.pace==="crawl";
+    const otherWater=waterStepEffect(there,there,{swimFins:wearsSwimFins(otherActor?.items?.contents??[])});
+    const otherSpeed=otherWater.swimming&&!otherCrawling?swum:slowed(otherWater.halved);
     const saveRunner=record=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(record))});
     return runInto(actor,token,other,{dx:payload.dx,dy:payload.dy,speed,otherSpeed},state,{...collisionDeps(),tokenPose,saveRunner,saveEncounter});
   }

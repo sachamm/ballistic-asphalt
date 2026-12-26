@@ -77,13 +77,13 @@ export function pedestrianCanMove(system,state) {
   return pedestrianSpeed(system)>0;
 }
 // Halved: a crawler's two squares (phases 2 and 4) become one, in phase 2; an irritant crawl at 7.5 mph becomes 2.5 mph.
-// Swimming with swim fins (Compendium p. 47): fixed 7.5 mph schedule when conscious and moving.
+// Swimming with swim fins (Compendium p. 47): up to 7.5 mph, capped at the character's declared land pace.
 function uncappedAllowance(system,state,halved=false,swimSpeed=null) {
   const data=system.pedestrian??{};
   if(movementStopped(system,state))return 0;
   const speed=mph=>halved?halvedPedestrianSpeed(mph):mph;
   if(data.pace==="crawl"){if(!pedestrianSpeed(system)||!data.prone)return 0;return personalImpairment(system).crawlOnly?movementSchedule(speed(7.5)*4)[state.phase-1]/4:(halved?[2]:[2,4]).includes(state.phase)?0.25:0;}
-  if(swimSpeed>0)return pedestrianSpeed(system)>0?movementSchedule(swimSpeed*4)[state.phase-1]/4:0;
+  if(swimSpeed>0){const effective=Math.min(swimSpeed,pedestrianSpeed(system));return effective>0?movementSchedule(effective*4)[state.phase-1]/4:0;}
   return movementSchedule(speed(pedestrianSpeed(system))*4)[state.phase-1]/4;
 }
 export const pedestrianSpent=(system,state)=>system.pedestrian?.phase===pedestrianPhase(state)?system.pedestrian.spent??0:0;

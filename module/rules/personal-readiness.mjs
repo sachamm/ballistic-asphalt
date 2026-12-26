@@ -113,7 +113,7 @@ export function personalReloadBlocker({person,weapon,spares=[],state,actors=[]})
   if(weapon.type!=="weapon"||!data.personal||data.durability.value<=0)return blocker("The weapon or loaded spare is unavailable.",data.durability.value<=0?"This weapon is destroyed. Repair or replace it between encounters.":"");
   // A launcher whose load order does not match its count cannot give up its clip.
   if(personalLauncherItem(weapon)){try{personalLauncherRounds(data);}catch(error){return blocker(error.message,"Set its load again between encounters.");}}
-  if(["bazooka","speargun"].includes(data.personalProfile)&&data.ammunition.value>0&&spares.some(clip=>compatibleSpare(data,clip)))return blocker(`The ${data.personalProfile==="bazooka"?"bazooka":"speargun"} is already loaded.`,"Fire it before loading another round.");
+  if(["bazooka","speargun"].includes(data.personalProfile)&&data.ammunition.value>0&&spares.some(clip=>compatibleSpare(data,clip)))return blocker(`The ${data.personalProfile==="bazooka"?"bazooka":"speargun"} is already loaded.`,`Fire it before loading another ${data.personalProfile==="bazooka"?"shell":"spear"}.`);
   return null;
 }
 
