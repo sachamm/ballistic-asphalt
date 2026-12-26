@@ -68,17 +68,23 @@ export function maneuverDifficulty({ kind, angle = 0, drift = 0.25, skid = 0.25,
   return kind === "straight" ? 0 : Math.max(0, difficulty + (reverse ? 1 : 0) + road);
 }
 
-export function consumeMovement({ allowance, spent = 0, maneuvered = false }, { distance, kind = "straight", speed }) {
+export function consumeMovement({ allowance, spent = 0, maneuvered = false }, { distance, kind = "straight", speed, ultraSlow = false }) {
   nonnegative(allowance, "Allowance"); nonnegative(spent, "Spent movement");
-  finite(distance, "Distance", { min: 0.25 });
+  const ultraPivot = ultraSlow && kind === "pivot" && Math.abs(speed) === 2.5;
+  finite(distance, "Distance", { min: ultraPivot ? 0 : 0.25 });
   if (spent + distance > allowance + 1e-8) throw new Error("This phase has insufficient movement remaining.");
   if (kind !== "straight") {
     if (maneuvered) throw new Error("Only one maneuver is allowed per phase.");
-    if (kind === "pivot" ? Math.abs(speed) !== 5 || distance !== 0.25 : distance !== 1) {
-      throw new Error("This maneuver requires an ordinary one-inch move; pivots require 5 mph and a quarter-inch move.");
+    if (ultraPivot) {
+      if (distance !== 0 && distance !== 0.25) throw new Error("At 2.5 mph, a pivot uses either a quarter-inch forward move or zero forward movement.");
+      if (spent !== 0 || allowance !== 0.25) throw new Error("An ultra-slow pivot replaces the complete quarter-inch move in Phase 1.");
+    } else {
+      if (kind === "pivot" ? Math.abs(speed) !== 5 || distance !== 0.25 : distance !== 1) {
+        throw new Error("This maneuver requires an ordinary one-inch move; pivots require 5 mph and a quarter-inch move.");
+      }
+      if (kind !== "pivot" && Math.floor(allowance) - spent < 1) throw new Error("The fractional move must remain straight.");
+      if(kind==="pivot"&&(spent!==0||allowance!==0.5))throw new Error("A pivot replaces the complete half-move.");
     }
-    if (kind !== "pivot" && Math.floor(allowance) - spent < 1) throw new Error("The fractional move must remain straight.");
-    if(kind==="pivot"&&(spent!==0||allowance!==0.5))throw new Error("A pivot replaces the complete half-move.");
   }
   return { allowance, spent: kind==="pivot"?allowance:clamp(spent + distance, 0, allowance), maneuvered: maneuvered || kind !== "straight" };
 }

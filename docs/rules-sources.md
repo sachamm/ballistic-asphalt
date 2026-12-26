@@ -15781,3 +15781,55 @@ images (`032.png`, `049.png`, `050.png`).
 Pure rules: `module/rules/anti-aircraft-pft.mjs`, `module/rules/personal-equipment.mjs`, `module/rules/personal-storage.mjs`.
 Services: `module/services/personal-combat.mjs`, `module/services/medical.mjs`, `module/services/pedestrians.mjs`, `module/services/gameplay.mjs`.
 Tests: `tests/anti-aircraft-pft.test.mjs`.
+
+## Tractors and 40-foot trailers pure rules and schema (Compendium, second edition, 1990, pp. 18–19, 29, 42, 62–64, 82; issue #28, Track B slice 3a)
+
+Pure rules in `module/rules/big-rigs.mjs`, integrated with `construction.mjs`, `oversized.mjs`, `characters.mjs`
+(`trucker`), `vehicles.mjs`, `armor-locations.mjs`, `target-size.mjs`, `vehicle-heights.mjs`, `run-over.mjs`,
+`combat.mjs`, `turrets.mjs`, `weapon-pods.mjs`, `corner-mounts.mjs`, `tire-fit.mjs`, `movement.mjs`,
+`trailer-movement.mjs`, `move-plan.mjs`, `roof-landing.mjs`, `record-locks.mjs`, and
+`module/data-models/records.mjs`. Tested in `tests/big-rigs.test.mjs`. All four tractor bodies and six 40-foot trailer
+bodies remain gated behind `RIGS_OFFERED = false` until Slice 3b gameplay services/sheet UI and `#186` live Foundry
+v14 checks pass.
+
+- **Tractors (p. 62).** Four bodies (`tractorCabover`, `tractorLongnose`, `tractorSleeperCabover`,
+  `tractorSleeperLongnose`) with Heavy suspension included, solo HC 0 and coupled rig HC 1, Standard/Heavy/Extra-Heavy
+  chassis only, Regular/Large/Super truck electric plants and Large/Super truck combustion engines only (Small and
+  Medium truck units barred), 10 matching truck tires, 2 spaces / 150 lb per crew member or cab passenger, optional
+  3-space sleeping areas on sleeper cabs, built-in exposed 8-DP fifth wheel (-6 to hit, $150/DP repair), and optional
+  plastic fifth wheel guard ($15 and 10 lb per point up to 200 lb, capping towed maneuvers at unmodified D3).
+- **40-foot semitrailers and full trailers (pp. 63–64).** Six bodies (`semiFlatbed`, `semiDualFlatbed`, `semiVan`,
+  `semiReefer`, `semiTanker`, `semiDumper`) with no chassis weight limit (governed by tractor power unit), $40 and
+  18 lb per armor point across 10 locations, 8 rear truck tires on semis (+2 or +4 front truck tires for 10- or
+  12-wheel full trailers), 5-DP semi landing legs (-5 to hit when deployed), standard ($100) / explosive ($500) /
+  quick-release ($1,000) kingpins, wheel ramps ($300, 200 lb) and rear assault ramp ($1,000, 100 lb, 1 space, 5-phase
+  close on van/reefer trailers and buses) with vehicle-as-cargo space calculation, dual 4-space turrets on enclosed and
+  tanker trailers, no fixed front weapons and no front-half dropped weapons, 6-space rear armored weapon box ($11 and
+  5 lb/pt) and 1-in-6-per-10-spaces overload spill (3d6 spaces kept) on flatbeds, 20-plastic/4-metal per-facing
+  minimum on tankers, and 10-space weapon cap with no top or turret on dumpers.
+- **Oversized accessories (p. 64).** Semi-trailer emergency plate ($1,500, 800 lb, 2 spaces, 8 DP, loose HC -6,
+  30 mph/turn deceleration without skid damage, -5 to hit in use, semi-trailers only) and tractor windjammer ($500,
+  70 lb, optional armor at $18 and 9 lb/pt up to 10 points, electric mileage table from 40 to 110 mph, blocks tractor
+  turret front arc while raised, $200 / 30 lb / 1-space 1-turn retract mechanism, incompatible with spoilers).
+- **Movement, skills, loose trailers and steamrollering (pp. 18–19, 29, 42).** `trucker` skill for all oversized
+  vehicles (-2 HC with Driver only, -4 without either), 90° jackknife angle with immediate break roll (`1–3` breaks
+  kingpin), ultra-slow 2.5 mph Phase 1 moves (1/4" straight, 1/4" forward + pivot, or in-place pivot), loose full
+  trailer (HC 1, -5 mph/turn, non-laser fire allowed) vs unprotected loose semi (immediate Crash Table 2, HC -1,
+  -15 mph/turn, 1d6/10 mph underbody front damage, kingpin breaks) vs emergency-plate loose semi, and big-rig
+  steamrollering of cycles (D1) plus subcompacts, compacts and light/medium trikes (D3).
+
+**Readings, decided 2026-12-26 under Sacha's standing instruction:**
+- *Tractor counter length and overlap geometry (pp. 18, 29, 64):* tractors use a 1.5" × 0.5" (22.5 ft) counter with
+  standard 6 armor locations and front-inch maneuvering, fifth wheel at -0.5" from tractor center, and 40-foot trailer
+  kingpin 0.25" inside its front edge so the trailer overlaps the tractor's rear 0.5" (total coupled length ~55 ft).
+- *Dual-level flatbed armor and heights (p. 63; Catalog From Hell p. 154):* `semiDualFlatbed` maps its bottom and top
+  deck armoring to `underbody`/`underbodyBack` and `top`/`topBack` with `TALL_HEIGHT_FT` (7.5 ft); single-level
+  `semiFlatbed` uses `LOW_HEIGHT_FT` (3.75 ft); tractors and enclosed/tanker/dumper 40-foot trailers use
+  `RIG_HEIGHT_FT` (15 ft).
+- *Trike cargo space overhead (p. 63):* Compendium p. 63 adds ten spaces for automobiles, four for motorcycles and two
+  per sidecar when stowed inside a trailer; trikes add six spaces (matching a three-wheeled cycle-and-sidecar
+  footprint).
+- *Trucker skill scope and fallback (p. 42):* tractors always require `trucker`; already-offered buses and ten-wheel
+  trucks remain on `driving` while `RIGS_OFFERED` is `false` so live worlds do not silently change before `#186`
+  verification. Without `trucker`, having `driving` reduces the untrained HC penalty from -4 to -2 without granting
+  car Driving skill bonuses to oversized recovery or crash rolls.

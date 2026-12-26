@@ -11,6 +11,7 @@
 // shared.
 import {finite,choice} from "./validation.mjs";
 import {isBusBody,isTruckCab} from "./oversized.mjs";
+import {isBigRigBody} from "./big-rigs.mjs";
 import {isCycleBody} from "./cycles-trikes.mjs";
 
 export const RUN_OVER_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:19});
@@ -26,10 +27,10 @@ const SMALL_BODIES=Object.freeze(["subcompact","compact","trikeLight","trikeMedi
  * runs over cycles only, a bus also the small cars and trikes.
  */
 export function runOverHazard(big,small) {
-  const truck=isTruckCab(big),bus=isBusBody(big);
-  if(!truck&&!bus)return 0;
+  const truck=isTruckCab(big),busOrRig=isBusBody(big)||isBigRigBody(big);
+  if(!truck&&!busOrRig)return 0;
   if(isCycleBody(small))return RUN_OVER_HAZARD.cycle;
-  return bus&&SMALL_BODIES.includes(small)?RUN_OVER_HAZARD.other:0;
+  return busOrRig&&SMALL_BODIES.includes(small)?RUN_OVER_HAZARD.other:0;
 }
 
 /**
