@@ -12094,8 +12094,17 @@ the response before rockets can follow the beam. Direct fire has no aim.
   it on the roof or in a working, raised turret. Its shell lights the
   scene and leaves guidance intact. These reactions give a single firing
   action. They do not put a weapon on a repeating schedule.
-- Responses needing a chosen direction or target, additional beam sweeps
-  of a split salvo and nonweapon connections remain separate.
+- For a variable pod (pp. 34, 77, 83), apply the p. 86 contact rule to
+  each new aim of the guiding beam. Only the original shot can damage
+  the target and draw power. A later sweep checks the part it lights
+  even if the rocket misses its own roll. A missed beam gives no lock.
+- Resolve the first beam and its rockets before subsequent sweeps in
+  firing order. Check each remaining line against the new screen. A cut
+  line loses its pending signal, impact and burst, including on a return
+  to the same car. A clear line can still trigger a different sensor.
+  Repeated contact cannot fire a spent weapon again.
+- Responses needing a chosen direction or target and nonweapon
+  connections remain separate.
   The GM resolves ambiguous counters or interrupted responses.
 
 See tests/laser-web.test.mjs and tests/catalogue-round-trip.test.mjs.

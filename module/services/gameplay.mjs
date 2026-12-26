@@ -68,8 +68,8 @@ import {aimingBonus,volleyAimingBonuses,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts
 import {assignTurretGunner,assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,configureWheelHub,configureLaserGuidance,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
 import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
-import {attachedWebIds,beamContacts,cycleSideBeam,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact} from "../rules/laser-web.mjs";
-import {configureLaserWeb,settleExternalWebs} from "./laser-web.mjs";
+import {attachedWebIds,beamContacts,cycleSideBeam,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact,screenedHits} from "../rules/laser-web.mjs";
+import {configureLaserWeb,settleExternalWebs,orderedLaserHits} from "./laser-web.mjs";
 import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
 import {throughWheelArmor,weakestFacing,FLAME_CLOUD,FLAME_CLOUD_DAMAGE,footBurnDue} from "../rules/flame-clouds.mjs";
 import {isNapalmField,underFire,iceInBlast} from "../rules/napalm-mines.mjs";
@@ -5039,7 +5039,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
     ...(makesFlameSmoke(data)?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{})});
   const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
   const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
-  const beamPath=energy&&!ground&&!pedestrian&&guidingLaser(data)?{
+  const beamPath=energy&&!ground&&guidingLaser(data)?{
     from:{x:muzzle.x,y:muzzle.y,z:firerHeight},to:{x:impact.x,y:impact.y,z:aimedHeight},infrared:!!data.infrared
   }:null;
   return keyed({round,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
@@ -5089,9 +5089,10 @@ async function rollShot(shot,state,{beam=false,offset=0}={}) {
       // rockets test aim again, without more laser damage or power expenditure.
       for(let i=0;i<part.shotCount;i++) {
         const index=start+i;
-        const aim=index?attackResult({dice:(await roll("2d6")).total,toHit:guide.key.weapon.system.toHit,inArc:guide.arc,
-          modifiers:{...guide.modifiers,salvo:-index},range:guide.range,maxRange:guide.key.weapon.system.maxRange}):null;
-        groups.push({shot:part,aim,rolled:await strike(part,1,state,{beam:aim?.hit??beam})});
+        const sweep=index?await strike(guide,1,state,{sweep:true,offset:index}):null;
+        const aim=sweep?.attacks[0];
+        const rolled=await strike(part,1,state,{beam:aim?.hit??beam});
+        groups.push({shot:part,aim,rolled,signal:sweep?.hits[0],sweepPath:index?guide.beamPath:null});
       }
     }
     return {groups};
@@ -5117,7 +5118,7 @@ async function rollShot(shot,state,{beam=false,offset=0}={}) {
 }
 
 // `count` attacks on one target, with their damage.
-async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
+async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false}={}) {
   // The weapon as planned: its key's record, not the live item.
   const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,turretPlace:aimedPlace,aimedFace,lightTarget,rackTarget,stationTarget,carrierTarget,rider,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
   const attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
@@ -5125,7 +5126,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
   const guided=guidedRocket(data);
   for(let i=0;i<count;i++) {
     const index=indices?.[i]??offset+i;
-    const adjusted=data.variablePod&&index?{...modifiers,salvo:-index}:modifiers;
+    const adjusted=(sweep||data.variablePod)&&index?{...modifiers,salvo:-index}:modifiers;
     attacks.push(guided?guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,inArc:arc,range,maxRange:data.maxRange}):attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers:adjusted,inArc:arc,range,maxRange:data.maxRange}));
   }
   // Beacon mines a guided rocket passes may draw it off (Compendium 1990 p. 80): one die for each field it passes, in
@@ -5174,8 +5175,8 @@ async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
   // A shot aimed at a pod: a hit strikes the pod, a miss by one or two strikes that side (Compendium 1990 p. 83).
   const podAim=payload.targetType==="pod"&&!ground;
   if(podAim)for(const attack of attacks)attack.pod=guided?(attack.hit?"pod":"miss"):podAimOutcome(attack,arc&&range<=(data.maxRange??Infinity));
-  // A targeting beam does no damage: its hit only lights the target.
-  if(data.targetingLaser===true&&!ground) {
+  // Designators and later sweeps of a guiding laser only light the target.
+  if((sweep||data.targetingLaser===true)&&!ground) {
     // A near miss can signal the side without granting a lock on the aimed pod.
     const direct=attacks.find(attack=>attack.hit);
     const lit=Boolean(direct)||attacks.some(attack=>attack.pod==="side"),vehicle=shot.target?.actor;
@@ -5239,7 +5240,14 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     const parts=rolled.groups.map(({shot:part,rolled:roll},i)=>resolveShot(actor,part,roll,state,i?0:rounds));
     const first=parts[0];
     if(shot.salvoShots.length>1)Object.assign(first.patch,{"system.lastTarget":"","system.sustained":0});
-    return {...first,hits:parts.flatMap(part=>part.hits),beacons:parts.flatMap(part=>part.beacons??[]),
+    // Keep the light separate from the damage report, including when the rocket misses.
+    const hits=parts.flatMap((part,i)=>{
+      const {signal,sweepPath}=rolled.groups[i];
+      const group=signal?[signal,...part.hits]:part.hits;
+      if(sweepPath)for(const hit of group)hit.sweepPath=sweepPath;
+      return group;
+    });
+    return {...first,hits,beacons:parts.flatMap(part=>part.beacons??[]),
       report:status=>parts.map((part,i)=>{
         const {aim}=rolled.groups[i];
         return (aim?`Guiding laser: ${attackText([aim])}. `:"")+part.report(status);
@@ -5591,21 +5599,7 @@ async function detonateMines(actor,payload,state,user) {
 // One vehicle update (Foundry v14: one database write, all or none); damage and fields follow it.
 async function commitShots(actor,entries,state,{deployment=null,note="",scheduledAuto=false}={}) {
   const results=entries.map(({shot,rolled})=>resolveShot(actor,shot,rolled,state)),items=new Map();
-  // Scope interruption to this volley and this target. The link may list
-  // rockets before its designator. Other attacks retain their order.
-  for(const [index,{shot}] of entries.entries()) {
-    if(!shot.beamPath||shot.automatic||shot.target?.actor?.type!=="vehicle")continue;
-    const target=shot.target.actor;
-    const items=target.items.contents;
-    const signal=results[index].hits.find(hit=>hit.actorUuid===target.uuid&&hit.laser&&items.some(laserWeb)&&
-      wiredContact(target.system,items,hit));
-    if(!signal)continue;
-    const following=results.flatMap(result=>result.hits).filter(hit=>hit.guidedTarget===target.uuid);
-    if(!following.length)continue;
-    const id=foundry.utils.randomID();
-    signal.webBeam={id,...shot.beamPath};
-    for(const hit of following)hit.followBeam=id;
-  }
+  const hits=orderedLaserHits(entries,results);
   const merge=(id,patch)=>{const item=items.get(id)??{_id:id};for(const [path,value] of Object.entries(patch))setPatch(item,path,value);items.set(id,item);};
   for(const result of results) {
     const data=result.weapon.system;
@@ -5627,17 +5621,10 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
     if(results[index].flight)results[index].flight.gunner=by.person;
     for(const field of results[index].fields)if(field.data.flags?.[ID]?.hazard)field.data.flags[ID].hazard.by=by;
   });
-  try{return await followUps(actor,results,state,note);}catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.publicMessage=`${actor.name}: the vehicle update saved, but its follow-ups failed (the GM has the reason); check the damage queue and the scene.`;failure.committed=true;throw failure;}
+  try{return await followUps(actor,results,state,note,hits);}catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.publicMessage=`${actor.name}: the vehicle update saved, but its follow-ups failed (the GM has the reason); check the damage queue and the scene.`;failure.committed=true;throw failure;}
 }
-async function followUps(actor,results,state,note) {
-  const hits=results.flatMap(result=>result.hits),missed=[],unplaced=new Set(),unqueued=new Set();
-  for(const signal of hits.filter(hit=>hit.webBeam)) {
-    const first=hits.findIndex(hit=>hit.followBeam===signal.webBeam.id);
-    if(first>=0&&first<hits.indexOf(signal)){
-      hits.splice(hits.indexOf(signal),1);
-      hits.splice(first,0,signal);
-    }
-  }
+async function followUps(actor,results,state,note,hits) {
+  const missed=[],unplaced=new Set(),unqueued=new Set();
   // Queued only while the encounter holds. After any save, resolved or rejected, each hit's id found in the queue confirms it.
   if(hits.length&&!encounterHolds(state)){hits.forEach(hit=>unqueued.add(hit));missed.push(`the damage was not queued (the encounter moved on); apply it by hand: ${hits.map(damageNote).join(", ")}`);}
   else if(hits.length) {
@@ -5850,10 +5837,13 @@ async function answerLaser(actor,location,hit,state) {
   const tokens=encounterCounters(actor,state);
   if(tokens.length!==1)return [actor.name+": GM to resolve the laser response with the correct counter"];
   const token=tokens[0],reports=[],beam=hit.webBeam;
-  const blocked=()=>beam&&!beam.infrared&&cloudLineDistance(beam.from,beam.to,sceneClouds(token.parent,tokenPose(token).scale))>1e-9;
-  const clear=beam&&!blocked();
+  const clouds=()=>sceneClouds(token.parent,tokenPose(token).scale);
+  const following=beam?state.pending.filter(entry=>entry.followBeam===beam.id):[];
+  const before=following.length?clouds():[];
   for(const id of ids) {
     const weapon=actor.items.get(id);
+    // Repeated contact on a clear line is normal. A spent response stays spent.
+    if(hit.sweepPath&&weapon?.system.lastFired===turnKey(state))continue;
     const plan=()=>{
       if(actor.system.destroyed||!responses().includes(id)||actor.items.get(id)!==weapon||foundry.utils.fromUuidSync(token.uuid)!==token)
         throw new Error("the sensor, counter or response weapon is unavailable");
@@ -5871,14 +5861,15 @@ async function answerLaser(actor,location,hit,state) {
       reports.push(actor.name+": GM to check the laser response for "+weapon.name);
     }
   }
-  if(clear&&blocked()&&state.pending.some(entry=>entry.followBeam===beam.id)) {
-    state.pending=state.pending.filter(entry=>entry.followBeam!==beam.id);
+  const lost=following.length?screenedHits(following,beam,before,clouds()):new Set();
+  if(lost.size) {
+    state.pending=state.pending.filter(entry=>!lost.has(entry.queueId));
     const saved=await confirmedWrite(()=>saveEncounter(state),()=>{
       const current=encounter();
-      return current.id===state.id&&!current.pending.some(entry=>entry.followBeam===beam.id);
+      return current.id===state.id&&!current.pending.some(entry=>lost.has(entry.queueId));
     });
     if(!saved.saved)throw new Error(actor.name+": a laser screen broke guidance but cancelling the following rocket hits was not confirmed. The GM must check the queue before continuing.");
-    reports.push(actor.name+": the screen breaks guidance. The following rockets miss.");
+    reports.push(actor.name+": the screen breaks guidance. Rockets on the screened lines miss.");
   }
   return reports;
 }

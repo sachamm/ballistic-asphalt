@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Compendium 1990 p. 86. A detector covers one armor location or external item.
 // A response cannot choose a target or a direction at the time of the hit.
+import {cloudLineDistance} from "./cloud-lines.mjs";
 import {gunnerWeapons,isComputerGunner} from "./computer-gunner.mjs";
 import {bodyFacings,counterFace,facingSurface,BASE_FACINGS} from "./armor-locations.mjs";
 import {isCycleBody,isTrikeBody,cycleFrontRearLocation,trikeExposedWheelHit} from "./cycles-trikes.mjs";
@@ -178,3 +179,15 @@ export function webWeapons(vehicle,items,side) {
 
 export const bodyLaserHit=hit=>hit.laser===true&&!hit.sidecar&&!hit.wheelDamage&&!hit.turret&&!hit.pod&&
   !hit.searchlight&&!hit.rack&&!hit.station&&!hit.carrier&&!hit.rider&&!hit.bedBox&&!hit.interior&&!hit.personalBurst;
+
+// A new screen can cut one line of a split salvo while another stays clear.
+// All hits of a rocket, including its burst, use its own guiding line.
+export function screenedHits(following,beam,before,after) {
+  const lost=new Set();
+  for(const hit of following) {
+    const {from,to,infrared}=hit.sweepPath??beam;
+    if(!infrared&&cloudLineDistance(from,to,before)<=1e-9&&cloudLineDistance(from,to,after)>1e-9)
+      lost.add(hit.queueId);
+  }
+  return lost;
+}
