@@ -359,6 +359,7 @@ function recordSheet(Base) {
         skillContest: function() {return this._command("skillContest",{kind:this._input("contestKind"),skill:this._input("characterSkill"),modifier:this._input("skillModifier",true),opponent:this._input("contestOpponent"),opponentSkill:this._input("contestOpponentSkill"),opponentModifier:this._input("contestOpponentModifier",true)});},
         injurePerson: function() {return this._command("injurePerson",{bypassArmor:this.element.querySelector('[data-input="bypassBodyArmor"]').checked,kind:this._input("personalInjuryKind")});},
         firstAid: function() {return this._command("firstAid",{person:this._input("medicalHelper"),inContact:this.element.querySelector('[data-input="medicalContact"]').checked});},
+        fallPerson: function() {return this._command("fallPerson",{feet:this._input("fallFeet",true)});},
         recoverPerson: function() {return this._command("recoverPerson",{days:this._input("recoveryDays",true)});},
         adjudicateMedical: function() {return this._command("adjudicateMedical",{outcome:this._input("medicalOutcome"),note:this._input("medicalReason")});},
         endResponsiveness: function() {return this._command("endResponsiveness");},

@@ -57,6 +57,9 @@
   from the ground either.
 - A vehicle that is rolling or lies on its side meets a climber by the height
   of the side that is up, as it already did in a fall or a vault.
+- People now take falling damage by height. Someone on foot who steps over a
+  scene edge falls and lands prone, someone up a climb can jump down, and the
+  GM can apply a fall from any height on the character sheet.
 - Someone knocked out part of the way up a climb falls from there, hurt as by a
   failed climb. In a saved world, one already unconscious up there falls after
   the next command.

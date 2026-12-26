@@ -5754,6 +5754,9 @@ The central external library retains the bounded source audit and printing hashe
 Those contextual procedures are not silently adopted into Classic 2014, extrapolated
 beyond their stated ranges or promoted to a certified inventory mapping here.
 
+A fall from a known height is now rolled; see "Falling damage to people". This
+control remains for an amount the GM has already decided.
+
 ## Portable-kit advance explanation and bounded equipment audit
 
 The [advance-help contract](portable-medical-kit-help-contract.md) records a bounded
@@ -6404,8 +6407,7 @@ counts 10 mph less.
 **Example.** A climber with Climbing +2 goes up a 15 ft building graded −3, so needs 8 or more on the dice. A 9, an 8 and
 a 10 take them 11.25 ft up in three turns. A 3 then misses by 5: they fall 11.25 ft and roll 1d-4.
 
-This covers climbing falls only. Falling damage to people in general is still open (see "Explicit GM personal-fall
-amount").
+Other falls use the same damage; see "Falling damage to people" below.
 
 **Sacha's rulings on the first version, December 25, 2026.**
 1. Someone knocked out part of the way up falls from the height reached, hurt as by a failed climb.
@@ -6486,6 +6488,41 @@ A thrown grenade still lands on the ground, not on top of what was climbed.
 Pure rules: `module/rules/climbing.mjs`. Services: `module/services/climbing.mjs` and
 `module/services/climb-height.mjs`. Tests: `tests/climbing.test.mjs`, `tests/climber-height.test.mjs` and
 `tests/climber-fire.test.mjs`.
+
+### Falling damage to people (issue #15)
+
+**The question.** Classic 2014 gives no damage for a person's fall. The climbing falls above follow Sacha's house rule.
+Older books do give numbers, for jumping from windows and roofs or missing a drop onto a vehicle (Sunday Drivers, second
+edition, p. 7; Truck Stop, the section on boarding vehicles). In both, body armor doesn't help. The numbers were read from
+the page images.
+
+| Height fallen | Sacha's climbing rule | The older books |
+|---|---|---|
+| up to 3.75 ft | none | 1d-4 |
+| 7.5 ft | 1d-4 | 1d-4 |
+| 15 ft | 1d-2 | 1d |
+| 30 ft | 1d | 1d+1 |
+
+**Our reading, awaiting Sacha:** every fall by a person uses the climbing rule, so one height always does the same
+damage. The older numbers are not used.
+
+**Where it applies. These choices are ours too, and await Sacha.**
+- *Over a scene edge.* Someone on foot who steps over an edge onto its drop side falls its height, lands prone and has no
+  further movement that turn. The middle of their square decides. Their counter goes down to the ground below, as a
+  vehicle's does. Someone up a climb is above the ground's edges.
+- *Jumping down from a climb*, from any height reached. There is no check. The damage is that of a fall, but they land
+  standing, as someone jumping from a vehicle may move the next turn (p. 45). It is the whole turn's movement and firing
+  action, and it is refused if someone is in the way below.
+- *The GM's* **Fall from a height**, for anything the map doesn't show. The GM gives the feet. In an encounter the person
+  lands prone and comes off any climb; between encounters only the injury is applied.
+- *Left to the GM:* walking a cycle over an edge, climbing up an edge from below, and dropping onto a vehicle.
+
+**How it is saved.** The dice are rolled first and the facts are read again. The person's record is then written once, and
+the injury is queued in one save of the encounter, so it can't apply twice. If that save fails, the report tells the GM
+what to record.
+
+Code: `module/services/personal-falls.mjs`, used by `climbing.mjs` and `pedestrians.mjs`. Tests:
+`tests/personal-falls.test.mjs`.
 
 ## Contests of skill
 
