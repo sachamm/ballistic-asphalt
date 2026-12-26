@@ -5,7 +5,9 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const target = process.argv[2];
 if (!target || !isAbsolute(target)) throw new Error("Supply an absolute isolated Data/systems/ballistic-asphalt destination.");
 const destination = resolve(target);
-if (!/[/\\]development[/\\]ballistic-asphalt[/\\].+[/\\]Data[/\\]systems[/\\]ballistic-asphalt$/i.test(destination) || !relative(root,destination).startsWith("..")) throw new Error("Destination must be an isolated Ballistic Asphalt development runtime.");
+// On another drive, relative() returns the absolute destination.
+const inside = (parent, child) => { const path = relative(parent, child); return !path.startsWith("..") && !isAbsolute(path); };
+if (!/[/\\]development[/\\]ballistic-asphalt[/\\].+[/\\]Data[/\\]systems[/\\]ballistic-asphalt$/i.test(destination) || inside(root,destination)) throw new Error("Destination must be an isolated Ballistic Asphalt development runtime.");
 await mkdir(destination, { recursive: true });
 if ((await lstat(destination)).isSymbolicLink()) throw new Error("Refusing to overwrite a runtime link.");
 for (const entry of ["system.json", "ballistic-asphalt.mjs", "LICENSE", "module", "templates", "styles", "lang", "assets"]) {

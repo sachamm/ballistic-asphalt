@@ -93,7 +93,8 @@ for(const Model of [VehicleData,DriverData,WeaponData,ComponentData]) {
 const legacy=new VehicleData({speed:30,handling:-2,armor:{front:{value:12,max:20}},notes:"Original local test record"});
 assert.equal(legacy.speed,30);assert.equal(legacy.handling,-2);assert.equal(legacy.armor.front.value,12);assert.equal(legacy.armor.front.metal,0);
 assert.deepEqual(legacy.toObject().conditions,{surface:"paved",weather:"dry",bank:"flat"});
-assert.deepEqual(legacy.toObject().originalConstruction,{chassis:"",suspension:"",origin:"",sidecarRecorded:false,sidecar:"",sidecarSuspension:"",sidecarSideRecorded:false,sidecarSide:"",bodyRecorded:false,body:"",wheels:0,reversed:false});
+// Unrecorded construction is all blank, whatever fields it has grown.
+assert.deepEqual(Object.entries(legacy.toObject().originalConstruction).filter(([,value])=>value),[],"Unrecorded construction must have no recorded field");
 const originalFrame=new VehicleData({originalConstruction:{chassis:"heavy",suspension:"offroad",origin:"first-build"}});
 assert.deepEqual(new VehicleData({}).toObject().tripMass,{});
 const tripRecord={version:1,id:"departure-one",mass:4001,rules:legacyRules()};

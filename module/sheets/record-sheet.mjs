@@ -1646,7 +1646,8 @@ function recordSheet(Base) {
         const choices=searchEquipment(search.value,type.value,{allowed:worldPublications()}),selected=select.value;
         select.replaceChildren(...choices.map(({value,label})=>new Option(label,value,false,value===selected)));
         this.element.querySelector('[data-equipment-count]').textContent=`${choices.length} equipment choices`;
-        this.element.querySelector('[data-action="install"]').disabled=!choices.length||!this.isEditable;
+        // Players get no Add to design button once the vehicle has been built.
+        const install=this.element.querySelector('[data-action="install"]');if(install)install.disabled=!choices.length||!this.isEditable;
         quote();
       };
       select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);this.element.querySelector('[data-input="purchaseSidecar"]')?.addEventListener("change",quote,listenerOptions);purchaseCorner?.addEventListener("change",quote,listenerOptions);
