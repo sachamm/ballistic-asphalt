@@ -52,13 +52,13 @@ Start from the Compendium for everything it covers.
 | Entry | Needs | Support | Page |
 | --- | --- | --- | --- |
 | Engine upkeep each month; engine salvage | Campaign costs | Part (#28): upkeep is built; salvage follows the inventory sale (Classic p. 52's half of salvage value since December 25, 2026; first the quarter-price ruling of December 23) | 9 |
-| Reusing metal armor from a wreck, and patching it | Repair rules by armor weight | No | 12 |
-| Low-tech campaign: rare and very rare weapons, no modern equipment, weak bodywork, shots that pass through | A campaign setting; a pass-through roll; burst damage to the whole crew | No | 14–17 |
-| Two gun mounts for that campaign, one swinging 90° a turn | An exposed gunner; a limited swing each turn | No | 14 |
+| Reusing metal armor from a wreck, and patching it | Repair rules by armor weight | Yes: Easy salvage losing 1 point, Easy same-body/facing fit, Very Hard cross-body/facing conversion with 10% weight loss and leftover scrap, and Hard 1-point patching at 1.5× cost and 1.5× scrap weight | 12 |
+| Low-tech campaign: rare and very rare weapons, no modern equipment, weak bodywork, shots that pass through | A campaign setting; a pass-through roll; burst damage to the whole crew | Yes: opt-in world setting (`lowTechCampaign`), weapon rarity multipliers, construction limits, bare-skin 2/1 metal armor, 1–2 pass-through roll, and whole-crew interior burst damage | 14–17 |
+| Two gun mounts for that campaign, one swinging 90° a turn | An exposed gunner; a limited swing each turn | Yes: articulated mount ($500, 50 lb, 1 space, 0 gunner / −2 driver) and ring mount ($1,000, 200 lb, 4 spaces, no top armor, max 1, 90°/turn swing) | 14 |
 | Bows, crossbows, pike, chains, bat, bricks, fire bomb | Hand-weapon data; the pike's charge and the fire bomb's burning squares need rules | Yes: all nine weapons entered with bow/crossbow turn reloads, tripod AV crossbow shifted ranges and 2-person reload, pike 2-square reach/set/charge/break, thrown bricks, and fire bomb 3/4" burning square with +4 engine/fuel-tank fire modifier | 16 |
 | Race starts, laps, pit stops, crew skill and hire | Race scenario tools | Part (#28): pit stops, crews and a lap count over a line the GM draws; the start itself stays with the GM | 28–30 |
 | Prestige and skill points for racing | Referee awards | Yes (#28): the GM records a race result | 30 |
-| Control table columns for handling classes 8 and 9. The Compendium stops at 7 (p. 6) | Racing cars (#28) | No | Back cover |
+| Control table columns for handling classes 8 and 9. The Compendium stops at 7 (p. 6) | Racing cars (#28) | Yes: handling columns 8 and 9 are safe across all speeds up to 300 mph without clamping | Back cover |
 
 ## Text to be careful with
 

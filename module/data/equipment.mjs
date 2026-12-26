@@ -658,6 +658,20 @@ for (const key of ["mineThrowerImproved", "mineThrowerImprovedNapalmMines"]) {
   PRESETS[key].flags["ballistic-asphalt"].withdrawn = "a mine thrower cannot throw the improved mine layer's mines (Compendium 1990 p. 77).";
 }
 
+// Dueltrack (1986) p. 14: low-tech gun mounts (Articulated Mount and Ring Mount).
+PRESETS.articulatedMount = {
+  name: "Articulated mount",
+  type: "component",
+  flags: {"ballistic-asphalt": {source: {publication: "dueltrack-1986", page: 14}}},
+  system: {kind: "articulatedMount", cost: 500, weight: 50, spaces: 1, durability: {value: 1, max: 1}}
+};
+PRESETS.ringMount = {
+  name: "Ring mount",
+  type: "component",
+  flags: {"ballistic-asphalt": {source: {publication: "dueltrack-1986", page: 14}}},
+  system: {kind: "ringMount", mount: "front", cost: 1000, weight: 200, spaces: 4, durability: {value: 1, max: 1}}
+};
+
 export const INSTALLABLE_PRESETS = {...PRESETS, ...CYCLE_ACCESSORIES};
 
 // `allowed` is the world's set of publications (module/rules/publications.mjs);
