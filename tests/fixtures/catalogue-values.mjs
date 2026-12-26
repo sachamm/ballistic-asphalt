@@ -503,7 +503,9 @@ export const PERSONAL_ENTRIES=[
     portableRocketLauncher:[800,6,1,9,"2d6",4,50],
     portableMicroLauncher:[900,5,1,8,"1d6",8,30],
     beamTube:[2000,3,1,6,"3d6",0,0],
-    lightBeamTube:[1500,2,1,6,"2d6",0,0]
+    lightBeamTube:[1500,2,1,6,"2d6",0,0],
+    antiAircraftMissile:[1000,5,1,7,"4d6",1,0],
+    portableFlamethrower:[750,5,2,6,"1d6",5,25]
   }},
   {publication:"compendium-2e-1990",page:90,rows:{
     gasMaskPaintProof:[130,1,1],nightMaskPaintProof:[500,1,1],improvedArmorPaintProof:[1600,0,6]

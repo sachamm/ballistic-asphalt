@@ -2,10 +2,14 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
-- Road autopilots can follow a plotted route using the usual speed and steering
-  controls, even without an able driver. The sheet tracks navigation equipment,
-  handling, software damage and manual takeover (Compendium pp. 87–88).
-  Players choose the maneuvers and confirm map coverage and positioning.
+- New personal weapons from the Compendium (pp. 31, 48–49): one-shot
+  anti-aircraft missile launcher ($1,000, 5 GE, 4d6, to-hit 7 vs aerial
+  targets / 11 vs grounded targets, 1 shot disposable, 2" burst, full damage
+  to vehicles) and portable flamethrower (PFT: $750 empty / $875 loaded, 5 GE,
+  1d6, to-hit 6, 5 shots at $25 each, 50 lb empty / 75 lb loaded, 1 space
+  cargo, 5" max range, fire modifier 3 / burn duration 2, standard smoke cloud
+  toward target, halves pedestrian speed while carried, 2 DP hit on 1–2 with
+  fatal explosion + random smoke cloud on a 1 on a second die).
 
 - New personal weapons from the Compendium (pp. 47–48): single-barrel and
   double-barrel gyrosluggers (GS1: $1,200, 2 GE, 1 shot; GS2: $1,500, 3 GE,
@@ -91,6 +95,11 @@
   pistols, rifles, shotguns and SMGs (+1 GE and +1 to hit unfolded on pistols;
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
+
+- Road autopilots can follow a plotted route using the usual speed and steering
+  controls, even without an able driver. The sheet tracks navigation equipment,
+  handling, software damage and manual takeover (Compendium pp. 87–88).
+  Players choose the maneuvers and confirm map coverage and positioning.
 
 - A live anti-theft system now stops a mechanic from removing a spent
   launcher. If removal is already complete, the mechanic can still fit
