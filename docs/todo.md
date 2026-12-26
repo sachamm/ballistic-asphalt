@@ -43,7 +43,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   ([#9 live checks, part 6](https://github.com/sachamm/ballistic-asphalt/issues/9#issuecomment-8087170066),
   #186). Independent rules verification continues under #34.
   The [selected component values](vehicle-component-values-contract.md) have an
-  independent source-approved numeric oracle.
+  independent source-approved numeric oracle; broader catalogue and source
+  verification continues under #34.
 - [x] Add remote-only and dual-trigger mine layers (p. 32), with remote detonation
   as a firing action by the laying vehicle's crew; dual mines cost double.
 - [x] Implement extra magazines, feed selection, paid reloads and staged disposable

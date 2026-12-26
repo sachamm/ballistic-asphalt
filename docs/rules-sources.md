@@ -6067,8 +6067,9 @@ the GM, as for the hand-weapon power pack.
   - The battery takes what its DP allow and the rest of the hit goes on to the
     wearer, as with the worn medical kit and field radio. The page says the
     battery is hit "instead"; read strictly, the wearer would take nothing.
-    **Decided (2026-12-25, PM under Sacha's authorization; flagged in final summary to Sacha):** keep as built, so that every worn
-    item works the same way (Q167).
+    **Decided (2026-12-25, PM under Sacha's authorization; flagged in final
+    summary to Sacha):** keep as built, so that every worn item works the same
+    way (Q167).
   - The fire die is rolled when the turn that saw the battery struck
     ends, once for each hit that struck it. The burn damage starts at the
     end of the next turn, so the wearer has a turn to take it off.
@@ -8312,8 +8313,10 @@ confirmed as built:
 - landing on the front tips onto the top and landing on the back tips onto the
   wheels, whichever end went over first.
 
-**The coordinator's reading of "scale in a similar way".** **Decided (2026-12-25, PM under Sacha's authorization; flagged in final summary to Sacha):** keep as built (Q169),
-because one formula gives every printed damage row too. The printed fall
+**The coordinator's reading of "scale in a similar way".** **Decided
+(2026-12-25, PM under Sacha's authorization; flagged in final summary to
+Sacha):** keep as built (Q169), because one formula gives every printed damage
+row too. The printed fall
 table (Classic p. 16) is the ram damage (p. 21) at the speed of the falling car.
 A landing speed of 22 × √(height in inches) mph, rounded down to 5 mph and
 looked up as a ram, reproduces all 16 printed damage rows. The printed times fit
@@ -9090,7 +9093,9 @@ A trip's use is rounded up to a whole unit, because charge is
 kept in whole units. Driving during an encounter uses none: a one-second turn
 at top speed is a few hundredths of a percent of the charge.
 
-*Decided (2026-12-25, PM under Sacha's authorization; flagged in final summary to Sacha — Q168: keep the printed formula):* the page also says a vehicle goes about 200 miles at 60% of top
+**Decided (2026-12-25, PM under Sacha's authorization; flagged in final summary
+to Sacha):** keep the printed formula as built (Q168). The page also says a
+vehicle goes about 200 miles at 60% of top
 speed. Its formula gives 167, and the formula is what we use. The extra drain above
 a power unit's top speed waits until something can take a vehicle past it. Where a
 recharge is for sale is left to the GM.
@@ -10723,7 +10728,9 @@ possible; the sheet lists are on #186.
      share*: 15% less for the single carburetor, 10% less for the multi-barrel one, 5% more for the tuned exhaust,
      10% more for the hand-balanced build. The page names the modifications and nothing else; a truck engine has no
      power factors. Price and mileage change as on a car engine.
-     **Decided (2026-12-25, PM under Sacha's authorization; flagged in final summary to Sacha):** keep as built (Q170), since the page allows the parts but prints no figure for them.
+     **Decided (2026-12-25, PM under Sacha's authorization; flagged in final
+     summary to Sacha):** keep as built (Q170), since the page allows the parts
+     but prints no figure for them.
 156. *Either carburetor may be fitted.* The page says "carburetors".
 157. *A truck engine takes no other turbocharger and no supercharger.* The page names three modifications and calls
      the truck turbocharger the one part that improves a truck engine's performance.
@@ -11629,7 +11636,9 @@ was read from the page image.
   replaced with a fresh one. A stripped tire that is later destroyed, or whose wheel is shot off, still counts,
   and the bare corner's own loss is added. The other reading, a loss the vehicle keeps for good even on new
   tires, was not taken.
-  **Decided (2026-12-25, PM under Sacha's authorization; flagged in final summary to Sacha):** keep as built (Q171), since the loss comes from the stripped tire.
+  **Decided (2026-12-25, PM under Sacha's authorization; flagged in final
+  summary to Sacha):** keep as built (Q171), since the loss comes from the
+  stripped tire.
 - The handling class drops when the fourth point lands. The handling status is not reset and there is no hazard.
 - Fireproofing is allowed at double the price, as for any tire. The page forbids only the three other options. It
   may also be a racing slick, which the page does not forbid.
@@ -11660,7 +11669,8 @@ was read from the page image.
   The rule was taken, because it is stated as the rule and gives every row: 15 mph safe, 20 D1, 25 D2, 30 D3,
   35 D5, 40 D7 and 2 to each tire, 45 D9 and a die, 50 D11 and a die plus 3. Taking the list instead would make
   the brakes help only at 15, 20 and 50 mph.
-  **Decided (2026-12-25, PM under Sacha's authorization; flagged in final summary to Sacha):** keep the rule as built (Q172).
+  **Decided (2026-12-25, PM under Sacha's authorization; flagged in final
+  summary to Sacha):** keep the rule as built (Q172).
 - The 2036 catalogue's earlier version (p. 27: 20 mph free, 40 mph or more straight to the crash table) is not
   used; the Compendium's replaces it.
 - The price counts the wheels the vehicle was built with. A sidecar's wheel is not counted, because this system
