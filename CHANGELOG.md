@@ -2,6 +2,9 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Projected spikes that miss their square now land astray by the grenade tables
+  (Classic p. 27), as Sacha ruled on 2026-12-25. A miss used to leave nothing.
+
 - Lines of fire follow Classic p. 25, as Sacha ruled on 2026-12-25. A weapon
   now fires from the middle of the side it is mounted on, and a turret from the
   middle of the counter. A target can be fired on when any part of its counter
