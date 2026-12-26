@@ -274,6 +274,9 @@ export const VEHICLE_ENTRIES=[
     articulatedMount:[500,50,1,1],
     ringMount:[1000,200,4,1]
   }},
+  {publication:"sunday-drivers-1982",page:22,rows:{
+    communicationsCenter:[2000,0,0,1]
+  }},
   {publication:"compendium-2e-1990",page:85,rows:{
     oilDischarger:[50,5,0,1,7,"0",1,0,0],
     burningOilDischarger:[100,5,0,1,7,"1d6-2",1,0,0],
@@ -681,5 +684,9 @@ export const PERSONAL_ENTRIES=[
     avCrossbow:[100,6,1,7,"2d6",1,5],
     bricks:[5,1,1,8,"1d6-4",1,0],
     fireBomb:[25,1,1]
+  }},
+  {publication:"sunday-drivers-1982",page:11,rows:{
+    carriedMines:[50,2,1],
+    carriedSpikes:[20,2,1]
   }}
 ];

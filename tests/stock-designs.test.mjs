@@ -45,7 +45,8 @@ const EXPECTED={
   gantryVault:{cost:33550,weight:6915,maxLoad:7200,usedSpaces:18,spaces:24,cargoSpaces:6,acceleration:5,topSpeed:107.5,handlingClass:2},
   depotShuttle:{cost:23258,weight:9241,maxLoad:12000,usedSpaces:16,spaces:35,cargoSpaces:0,acceleration:2.5,topSpeed:122.5,handlingClass:1},
   causewayCoach:{cost:47770,weight:13229,maxLoad:17600,usedSpaces:19,spaces:45,cargoSpaces:0,acceleration:2.5,topSpeed:150,handlingClass:1},
-  viaductLiner:{cost:59648,weight:16767,maxLoad:23100,usedSpaces:24,spaces:60,cargoSpaces:0,acceleration:2.5,topSpeed:155,handlingClass:1}
+  viaductLiner:{cost:59648,weight:16767,maxLoad:23100,usedSpaces:24,spaces:60,cargoSpaces:0,acceleration:2.5,topSpeed:155,handlingClass:1},
+  overlandTourer:{cost:40100,weight:12615,maxLoad:17600,usedSpaces:26,spaces:45,cargoSpaces:0,acceleration:2.5,topSpeed:150,handlingClass:1}
 };
 
 test("original stock designs cover every supported body type with distinct names and multiple price points",()=>{
@@ -115,7 +116,10 @@ test("publication filtering hides Compendium racing and bus designs until allowe
     assert.throws(()=>requireAllowedStockDesign(STOCK_DESIGNS[key],allowedPublications()),/Compendium/);
   }
   const withCompendium=stockDesignChoices({allowed:allowedPublications({"compendium-2e-1990":true})});
-  assert.equal(withCompendium.length,Object.keys(STOCK_DESIGNS).length);
+  assert.equal(withCompendium.length,Object.keys(STOCK_DESIGNS).length-1);
+  assert.equal(stockDesignAllowed(STOCK_DESIGNS.overlandTourer,allowedPublications({"compendium-2e-1990":true})),false);
+  const withSundayDrivers=stockDesignChoices({allowed:allowedPublications({"compendium-2e-1990":true,"sunday-drivers-1982":true})});
+  assert.equal(withSundayDrivers.length,Object.keys(STOCK_DESIGNS).length);
   for(let i=1;i<withCompendium.length;i++) {
     assert(withCompendium[i-1].cost<=withCompendium[i].cost,"choices are sorted ascending by price");
   }

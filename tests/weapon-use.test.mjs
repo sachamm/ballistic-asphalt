@@ -50,7 +50,7 @@ NOT_WEAPON_USE.add("refitGear");
 // Someone takes over from a driver who is out (Classic p. 30).
 NOT_WEAPON_USE.add("takeControl");NOT_WEAPON_USE.add("changeDriver");
 NOT_WEAPON_USE.add("configurePintle");
-for(const name of ["configureLowTechMount","rotateRingMount","salvageMetalPlate","installMetalPlate","patchMetalArmor","fireArtillery"])NOT_WEAPON_USE.add(name);
+for(const name of ["configureLowTechMount","rotateRingMount","salvageMetalPlate","installMetalPlate","patchMetalArmor","fireArtillery","resolveStreetScenery"])NOT_WEAPON_USE.add(name);
 NOT_WEAPON_USE.add("configureWeaponCover");NOT_WEAPON_USE.add("setWeaponCover");
 NOT_WEAPON_USE.add("jettisonWindShell");
 // A fallen cycle is picked up, or the work stopped (Classic p. 45; #15).

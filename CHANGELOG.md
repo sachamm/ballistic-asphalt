@@ -2,6 +2,18 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Sunday Drivers residuals (2nd ed. 1982, pp. 3–5, 11, 22; `#27` Pack V4):
+  optional `sunday-drivers-1982` world publication setting; pedestrian-carried
+  mines ($50, 2 GE, 5 lb) and spikes ($20, 2 GE, 5 lb) with on-foot
+  `dropCarriedHazard` placement (standing, running 1-on-1d6 scatter, window
+  1–3-on-1d6 scatter within 1", spotted within 6"); Communications Center
+  scrambling radio ($2,000, 0 lb, 0 spaces, 1 DP, 25-mile range) and 30-ft RV
+  stock design (`overlandTourer`, built on the `bus30` hull gated with
+  `BUSES_OFFERED`); and street scenery rules & GM `resolveStreetScenery`
+  service for chains across a street, lamp posts, park trees/grass, overhead
+  walkways (10 DP, rubble, collapse injury ignoring body armor underneath),
+  and building partitions (3 pts or grenade, never counting toward collapse).
+
 - New foam rockets and one-shot dischargers from Catalog from Hell (pp. 31–32,
   54, 204; `#27` Pack V2): foam warheads for all 11 vehicle rocket weapons at
   1/2× cost with dice-scaled persistent foam counters (1/2" × 1/2", 1" × 1",

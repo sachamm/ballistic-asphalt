@@ -324,6 +324,18 @@ export const STOCK_DESIGNS=Object.freeze({
       {preset:"turret2",mount:"turretBack"},{preset:"gun",mount:"turretBack"},
       {preset:"oil",mount:"rear"},{preset:"improvedExtinguisher"}
     ]
+  }),
+  overlandTourer:Object.freeze({
+    name:"Overland Tourer",
+    role:"Thirty-foot recreational vehicle built on the long bus hull with a scrambling communications center, roof turret and passenger quarters.",
+    design:{body:"bus30",chassis:"heavy",suspension:"heavy",plant:"truckRegular",tire:"resistant",wheels:10},
+    crew:2,gunners:1,passengers:4,
+    armor:longArmorMap(32,26,20,20,10,8,20,20,8,6),
+    items:[
+      {preset:"turret2"},{preset:"gun",mount:"turret"},
+      {preset:"communicationsCenter"},{preset:"smoke",mount:"rear"},
+      {preset:"extinguisher"}
+    ]
   })
 });
 
