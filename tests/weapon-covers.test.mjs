@@ -95,6 +95,17 @@ test("source gate, setup and removal, invalid fittings and encounter lock",async
   await assert.rejects(command("moveWeaponCover",a,{itemId:w.id,closed:true}),/with concealment/);
 });
 
+test("an invalid draft fitting can be removed without restoring the original weapon first",async()=>{
+  const {w,fit}=await setup({start:false});
+  enable();
+  await fit(true);
+  w.system.quantity=2;
+  await fit(false);
+  assert.equal(w.system.weaponCover,false);
+  assert.equal(w.system.coverClosed,false);
+  await assert.rejects(fit(true),/installed/);
+});
+
 test("reveal uses both actions without naming the gun as fired, and a later shot stays known",async()=>{
   const {a,p,q,w,shoot,change}=await setup();
   const blocker=()=>vehicleWeaponFireBlocker({weapon:w,items:a.items.contents,vehicle:a.system,state:saved});

@@ -377,7 +377,7 @@
           {{#if ../active}}
             <button type="button" data-action="moveWeaponCover" data-item-id="{{id}}" data-closed="{{#if closed}}false{{else}}true{{/if}}">{{#if closed}}Reveal{{else}}Conceal{{/if}} {{name}}</button>
           {{else}}{{#unless ../encounterActive}}
-            {{#if fitted}}<button type="button" data-action="setWeaponCover" data-item-id="{{id}}" data-closed="{{#if closed}}false{{else}}true{{/if}}">Start with {{name}} {{#if closed}}revealed{{else}}concealed{{/if}}</button>{{/if}}
+            {{#if canSet}}<button type="button" data-action="setWeaponCover" data-item-id="{{id}}" data-closed="{{#if closed}}false{{else}}true{{/if}}">Start with {{name}} {{#if closed}}revealed{{else}}concealed{{/if}}</button>{{/if}}
             {{#if ../addAllowed}}
             <button type="button" data-action="configureWeaponCover" data-item-id="{{id}}" data-fitted="{{#if fitted}}false{{else}}true{{/if}}">{{#if fitted}}Remove cover from{{else}}Fit cover to{{/if}} {{name}}</button>
           {{/if}}{{/unless}}{{/if}}

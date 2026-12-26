@@ -9,7 +9,7 @@ export async function configureWeaponCover(actor,payload,state,{allowed,designFo
   if(state.active)throw new Error("Fit weapon concealment between encounters.");
   if(!allowed)throw new Error("Only the GM can correct concealment after the first build.");
   const item=actor.items.get(payload.itemId),fitted=payload.fitted;
-  if(!coverCandidate(item)||(fitted&&!coverFamily(vehicleFamily(actor.system.design.body))))
+  if(item?.type!=="weapon"||(fitted&&(!coverCandidate(item)||!coverFamily(vehicleFamily(actor.system.design.body)))))
     throw new Error("Choose one installed land vehicle weapon that takes space.");
   if(typeof fitted!=="boolean"||Boolean(item.system.weaponCover)===fitted)throw new Error("Choose a different concealment fitting.");
   if(fitted)requireAllowedSource("Weapon concealment",COVER_SOURCE,worldPublications());
