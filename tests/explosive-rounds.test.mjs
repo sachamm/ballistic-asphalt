@@ -58,6 +58,7 @@ async function range(preset,{metal=0}={}) {
 
 test("in play a hit bursts on the person beside it for half a die, rounded up, and not on one farther off",async()=>{
   const f=await range("gunExplosiveRounds"),report=String(await f.fire());
+  assert.match(report,/Damage dice: \[3\]\. Near pedestrian: burst/);
   assert.match(report,/Near pedestrian: burst 1d6 \[3\] = 3, halved and rounded up: 2/);assert.doesNotMatch(report,/Far pedestrian/);
   assert.deepEqual(saved.pending.filter(hit=>hit.personalBurst).map(hit=>[hit.actorUuid,hit.amount]),[[f.near.uuid,2]]);
   await command("next");
@@ -66,6 +67,7 @@ test("in play a hit bursts on the person beside it for half a die, rounded up, a
 
 test("in play the same gun with plain rounds bursts on nobody",async()=>{
   const f=await range("gun"),report=String(await f.fire());
+  assert.match(report,/Damage dice: \[3\]\./);
   assert.doesNotMatch(report,/burst/);assert.equal(saved.pending.filter(hit=>hit.personalBurst).length,0);
 });
 
@@ -94,8 +96,10 @@ function dice(value) {
 // What one hit takes from 4 points of metal over plastic when its dice show `value`: [metal lost, plastic lost].
 async function metalHit(preset,value,prepare=()=>{}) {
   resetGameplay();
-  const f=await range(preset,{metal:4}),before={...f.b.system.armor.front};prepare(f);dice(value);await f.fire();
+  const f=await range(preset,{metal:4}),before={...f.b.system.armor.front};prepare(f);dice(value);
+  const report=String(await f.fire());
   const direct=saved.pending.find(hit=>hit.weapon);assert.ok(!direct.burst,`${preset}: not a burst weapon's hit`);
+  assert.ok(report.includes(`Damage dice: [${direct.dice.join(", ")}].`));
   await phases(5);
   return [before.metal-f.b.system.armor.front.metal,before.value-f.b.system.armor.front.value];
 }
