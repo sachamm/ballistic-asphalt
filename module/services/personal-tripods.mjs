@@ -31,6 +31,7 @@ import {targetRider} from "./cycles-trikes.mjs";
 import {inArc,targetBearing,movementPreview} from "../rules/geometry.mjs";
 import {counterLayout,isLongBody,longAim} from "../rules/armor-locations.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
+import {SIDECAR_TURRET,sidecarAim} from "../rules/sidecar-turrets.mjs";
 import {BACK_TURRET,TURRET_MOUNTS,aimedTurretPlace,turretFace} from "../rules/turrets.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {
@@ -418,7 +419,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       const tire = part === "tire" ? finite(payload.tire ?? 0, "Tire", {min: 0, max: target.actor.system.tires.length - 1, integer: true}) : undefined;
       const waterTire = tire === undefined ? 0 : tireWaterTargeting(target, {tokenPose},tire).modifier;
       // Which of a bus's two turrets: the one named, or the first that can be seen.
-      const turretAimed = part === "turret" ? aimedTurretPlace(target.actor.items.contents, payload.turretPlace === undefined ? undefined : choice(payload.turretPlace, TURRET_MOUNTS, "turret")) : null;
+      const turretAimed = part === "turret" ? sidecarAim(target.actor.system,second,first,payload.turretPlace)??aimedTurretPlace(target.actor.items.contents, payload.turretPlace === undefined ? undefined : choice(payload.turretPlace, TURRET_MOUNTS, "turret")) : null;
       if (part === "turret" && !turretAimed) throw new Error(payload.turretPlace === BACK_TURRET ? "The target has no exposed turret toward the back of its top." : "The target has no exposed installed turret.");
       const speed = carrier ? Math.abs(carrier.system.speed) : pedestrianSpeed(actor.system);
       const targetSpeed = person ? pedestrianSpeed(target.actor.system) : Math.abs(target.actor.system.speed);
@@ -453,6 +454,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint - cloudMeasures,
         other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && !roofPerson(part) && part !== "turret" ? (long ? long.modifier : inArc(second, first, side) ? 0 : -2) : 0) + (projectedSpikes ? -4 : 0)
       });
+      if(turretAimed===SIDECAR_TURRET)modifiers.location=-3;
       if (vegetation?.rangeModifier !== null && vegetation?.rangeModifier !== undefined) modifiers.range = vegetation.rangeModifier;
       if (vegetation?.brushModifier) modifiers.brush = vegetation.brushModifier;
       if (waterTire) modifiers.water = waterTire;
@@ -520,7 +522,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       const rolledAmount = energy ? beamThroughCloud({distance: crossedCloud, infrared: data.infrared, damage: damage.total, dice: damage.dice.length, bonusLoss: cloudBonusLoss(data)}).damage : damage.total;
       const amount = person || roofTarget ? onFootDamage(Math.max(1, rolledAmount), data) : rolledAmount;
       // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
-      const hitSidecar = amount > 0 && sidecarSplit && wholeCycleSidecarSplit((await roll("1d6")).total) === "sidecar";
+      const hitSidecar = turretAimed===SIDECAR_TURRET||amount > 0 && sidecarSplit && wholeCycleSidecarSplit((await roll("1d6")).total) === "sidecar";
       const reach = softOnly(data) ? softReach({pedestrian: Boolean(person || roofTarget), tire: tire !== undefined, cycle: !person && isCycleBody(target.actor.system.design?.body ?? ""), sidecar: hitSidecar, part: part === "turret"}) : "all";
       if (reach === "none") {damageRolls.push(`${formula} [${damage.dice.join(", ")}] = ${damage.total}: ${SOFT_NOTHING}`); continue;}
       totalDamage += amount;

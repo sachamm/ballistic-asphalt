@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {attachedTurret,sidecarGun} from "./sidecar-turrets.mjs";
 import {cornerMounts} from "./corner-mounts.mjs";
 import {isBusBody,isTruckCab,TRUCKS_OFFERED} from "./oversized.mjs";
 import {isLongBody,purchaseMounts,tallBed} from "./armor-locations.mjs";
@@ -67,7 +68,11 @@ export function aimedTurretPlace(items,place) {
   if(place!==undefined&&place!==null&&place!=="")return exposedTurret(items,place)?place:null;
   return TURRET_MOUNTS.find(mount=>exposedTurret(items,mount))??null;
 }
-export function requireWeaponMount(items,data) {
+export function requireWeaponMount(items,data,system) {
+  if(sidecarGun(data)) {
+    if(!attachedTurret(system))throw new Error("Turret fire requires an attached turret sidecar.");
+    return;
+  }
   if(!isTurretMount(data.mount))return;
   const turret=installedTurret(items,data.mount);
   if(!turret||turret.system.durability.value<=0)throw new Error("Turret fire requires an operational installed mount.");

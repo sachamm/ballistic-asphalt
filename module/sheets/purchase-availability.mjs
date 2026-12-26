@@ -50,7 +50,7 @@ export function purchaseAvailabilityText({vehicle,user,state,selection,actors,re
     // The dispatcher then requires an owned vehicle before the service runs.
     const owned=vehicle.testUserPermission?.(user,"OWNER")?null:{reason:"You must own this vehicle.",remedy:""};
     const result=mechanicAdmission(mechanic)??owned??purchaseBlocker({
-      kind,vehicle,user,active:state.active,preset:selection.preset,mount:selection.mount,corner:selection.corner,tools:selection.tools,
+      kind,vehicle,user,active:state.active,preset:selection.preset,mount:selection.mount,sidecar:selection.sidecar,corner:selection.corner,tools:selection.tools,
       items:vehicle.items.contents,system:vehicle.system,mechanic,designFor,accessoryPart,accessoryQuote,allowed:worldPublications()
     });
     return {...EMPTY,[kind]:result?`${PREFIX[kind]}${sentence(result)}`:""};

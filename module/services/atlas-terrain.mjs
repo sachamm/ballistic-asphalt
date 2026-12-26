@@ -176,7 +176,7 @@ export async function shootCeiling(actor,payload,state,user,{
   if(data.automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
   requireWeaponPower(actor,data);
-  requireWeaponMount(actor.items.contents,data);
+  requireWeaponMount(actor.items.contents,data,actor.system);
   const gunner=crewActor(actor,payload.person||controllerId(actor.system)||null,"gunner",{firing:true});
   if(barredPassenger(actor.system,gunner.id))throw new Error("Passengers cannot fire vehicle weapons.");
   if(barredSidecarRider(actor.system,gunner.id)&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");

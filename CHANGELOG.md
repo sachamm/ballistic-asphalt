@@ -37,6 +37,10 @@
   pedestrians, −1 to hand-weapon fire), and portable searchlight ($100, 2 GE,
   4 seconds full intensity at to-hit 7, $5 recharge).
 
+- Medium and heavy cycles can take a sidecar with a one- or two-space turret.
+  Each sweeps the outer half of the cycle, with an optional universal mount
+  for high targets. A shot aimed at it hits the sidecar's top armor first.
+
 - Cars can mount dropped weapons and gas streamers at any corner. Buses
   can use the back two. Damage through either adjoining plate reaches the
   weapon. Corner streamers can fire on a diagonal automatically, starting
@@ -64,6 +68,10 @@
   pistols, rifles, shotguns and SMGs (+1 GE and +1 to hit unfolded on pistols;
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
+
+- Each successful laser sweep in a guided rocket salvo can now trigger
+  a sensor, even if the rocket misses. Smoke that cuts one guiding line
+  leaves rockets on other clear lines in flight.
 
 - Laser sensors can fire fixed cloud streamers, smoke and tear gas rockets
   or illumination shells. A mixed launcher fires the next round in its feed.

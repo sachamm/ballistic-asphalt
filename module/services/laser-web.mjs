@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {WEB_SOURCE,laserWeb,webChoice,webCovered,externalWebLocations,lostWebs} from "../rules/laser-web.mjs";
+import {WEB_SOURCE,laserWeb,webChoice,webCovered,externalWebLocations,lostWebs,wiredContact} from "../rules/laser-web.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
@@ -29,4 +29,36 @@ export async function settleExternalWebs(actor) {
   const result=await confirmedWrite(()=>actor.updateEmbeddedDocuments("Item",ids.map(_id=>({_id,"system.durability.value":0}))),
     ()=>ids.every(id=>actor.items.get(id)?.system.durability.value===0));
   if(!result.saved)throw new Error("The loss of an external laser sensor was not confirmed saved.");
+}
+
+// Keep the opening beam ahead of its rockets even if the link lists them
+// first. The subsequent sweeps follow all weapons using that initial lock.
+export function orderedLaserHits(entries,results) {
+  const hits=results.flatMap(result=>result.hits);
+  const sweeps=hits.filter(hit=>hit.sweepPath);
+  const opening=hits.filter(hit=>!hit.sweepPath);
+  for(const [index,{shot}] of entries.entries()) {
+    if(!shot.beamPath||shot.automatic)continue;
+    const target=shot.target?.actor,items=target?.items?.contents;
+    const signal=target?.type==="vehicle"&&items.some(laserWeb)&&results[index].hits.find(hit=>
+      hit.actorUuid===target.uuid&&hit.laser&&wiredContact(target.system,items,hit));
+    if(!signal&&!sweeps.some(hit=>hit.webLight))continue;
+    const id=foundry.utils.randomID(16);
+    if(signal) {
+      signal.webBeam={id,...shot.beamPath};
+      const first=opening.findIndex(hit=>hit.guidedTarget===target.uuid);
+      if(first>=0&&first<opening.indexOf(signal)) {
+        opening.splice(opening.indexOf(signal),1);
+        opening.splice(first,0,signal);
+      }
+      for(const hit of opening)if(hit.guidedTarget===target.uuid)hit.followBeam=id;
+    }
+    // A guided salvo has one guiding laser. A later contact can itself
+    // be screened by an earlier response, even on a return to this target.
+    for(const hit of sweeps) {
+      hit.followBeam=id;
+      if(hit.webLight)hit.webBeam={id,...hit.sweepPath};
+    }
+  }
+  return opening.some(hit=>hit.webBeam)||sweeps.some(hit=>hit.webBeam)?[...opening,...sweeps]:hits;
 }

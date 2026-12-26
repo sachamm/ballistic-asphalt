@@ -13,6 +13,7 @@ import {BUS_NEEDS_TRUCK_PLANT,TRUCK_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVE
 import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
+import {sidecarName,elevationCost,SIDECAR_PLATES} from "./sidecar-turrets.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS,sidecarAllowedForBody} from "./cycles-trikes.mjs";
 import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
@@ -833,7 +834,7 @@ export function resolvePaidModificationInstall({stock,skill=-1,tools="basic",wou
 // (p. 52), waived when it refills the cycle's original sidecar fitting (the
 // frame recorded with the original sidecar armor), and fitting it is an Easy
 // job. The price is the frame with its suspension factor and its wheel, as
-// construction prices a sidecar; it arrives with no armor or mounted parts.
+// construction prices a sidecar. Turret frames include the five required plates.
 export function sidecarFrameQuote({design,frame,suspension="light",side="right",armorType="plastic",originalSidecarArmor=null}) {
   const body=choice(design?.body,Object.keys(BODIES),"body");
   if(!body.startsWith("cycle"))throw new Error("Only a cycle can pull a sidecar.");
@@ -844,16 +845,19 @@ export function sidecarFrameQuote({design,frame,suspension="light",side="right",
   choice(side,["left","right"],"sidecar side");
   choice(armorType,Object.keys(ARMOR),"sidecar armor type");
   const wheel=tireUnitProfile(design,{}),spec=SIDECAR_FRAMES[frame];
-  const base=roundCurrency(spec.cost*(1+SIDECAR_SUSPENSIONS[suspension].costFactor)+wheel.cost);
+  const plates=spec.capacity?SIDECAR_PLATES.length:0;
+  const framePrice=roundCurrency(spec.cost*(1+SIDECAR_SUSPENSIONS[suspension].costFactor)+wheel.cost+elevationCost(spec));
+  const base=roundCurrency(framePrice+plates*spec.armorCost*ARMOR[armorType][0]);
   const plan=activePlan(originalSidecarArmor),originalMatch=Boolean(plan&&plan.frame===frame);
   const surcharge=originalMatch?0:roundCurrency(base*0.1);
-  return {category:"sidecarFrame",frame,suspension,side,armorType,base,ammunition:0,surcharge,total:roundCurrency(base+surcharge),originalMatch,weight:spec.weight+wheel.weight,installDifficulty:"easy",batchSize:1,installSupported:true};
+  return {category:"sidecarFrame",frame,suspension,side,armorType,base,ammunition:0,surcharge,total:roundCurrency(base+surcharge),originalMatch,...(plates?{framePrice}:{}),weight:spec.weight+wheel.weight+plates*spec.armorWeight*ARMOR[armorType][1],installDifficulty:"easy",batchSize:1,installSupported:true};
 }
 
-const SIDECAR_FRAME_NAMES={lightSidecar:"light",heavySidecar:"heavy"};
+
 // The inventory entry a sidecar frame purchase stocks. It has no DP rating.
 export function sidecarFramePart(quote) {
-  return {name:`Sidecar frame (${SIDECAR_FRAME_NAMES[quote.frame]}, ${quote.suspension} suspension, ${quote.side} side)`,type:"component",system:{kind:"sidecarFrame",location:"equipment",sidecarFrame:quote.frame,sidecarSuspension:quote.suspension,sidecarSide:quote.side,sidecarArmorType:quote.armorType,weight:quote.weight,cost:quote.base,spaces:0,durability:{value:0,max:0}}};
+  return {name:`Sidecar frame (${sidecarName(quote.frame)}, ${quote.suspension} suspension, ${quote.side} side)`,type:"component",system:{kind:"sidecarFrame",location:"equipment",sidecarFrame:quote.frame,sidecarSuspension:quote.suspension,sidecarSide:quote.side,sidecarArmorType:quote.armorType,weight:quote.weight,cost:quote.framePrice??quote.base,
+    ...(quote.framePrice?{sidecarArmor:Object.fromEntries(SIDECAR_PLATES.map(face=>[face,{value:1,max:1,metal:0,metalMax:0}]))}:{}),spaces:0,durability:{value:0,max:0}}};
 }
 
 // The design fields a stored sidecar frame sets when it is fitted.
