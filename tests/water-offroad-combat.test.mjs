@@ -181,6 +181,30 @@ async function dropper(preset) {
 }
 const AT_DROPPER=rect(0,300,100,300);
 
+test("a flooded port destroys its shared magazine in the same save as the volley",async()=>{
+  const get=game.settings.get;
+  game.settings.get=(s,k)=>k==="publication-compendium-2e-1990"?true:get(s,k);
+  const p=driver("Pilot"),a=vehicle("A",p);
+  game.actors.push(p,a);
+  const t=token(a,0,400,0);
+  canvas.scene=scene;
+  for(const preset of ["mine","mine","weaponLink"])await command("preset",a,{preset});
+  const [first,second,link]=a.items.contents;
+  await command("configureLink",a,{itemId:link.id,members:[first.id,second.id]});
+  await command("magazine",a,{itemId:link.id,operation:"fitShared"});
+  first.system.ammunition.value=second.system.ammunition.value=0;
+  first.system.durability.value=1;
+  await command("start");
+  water("Creek",1,AT_DROPPER);
+  dice(2,6,3);
+  const report=await command("attack",a,{tokenUuid:t.uuid,itemId:link.id,person:p.id});
+  assert.match(report,/Shared magazine destroyed/);
+  assert.equal(first.system.durability.value,0);
+  assert.equal(link.system.sharedMagazine.lost,true);
+  assert.equal(link.system.sharedMagazine.value,0);
+  assert.equal(scene.drawings.length,2);
+});
+
 test("oil dropped from a vehicle in water has no effect but is used up; the port roll is reported",async()=>{
   const {weapon,drop}=await dropper("oil");
   water("Creek",1,AT_DROPPER);

@@ -91,6 +91,11 @@
   pedestrians, −1 to hand-weapon fire), and portable searchlight ($100, 2 GE,
   4 seconds full intensity at to-hit 7, $5 recharge).
 
+- A pair of identical weapons on the same facing can draw two rounds
+  at a time from a shared magazine. Fit it on their link, choose the
+  supply there and refill it through service. Losing either weapon
+  destroys the shared magazine.
+
 - Conceal an installed weapon on a land vehicle. Its port disappears
   from the declaration until a crew member reveals it, and the weapon
   must wait until the following turn to fire. Paid upgrades include the
@@ -135,6 +140,10 @@
   pistols, rifles, shotguns and SMGs (+1 GE and +1 to hit unfolded on pistols;
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
+
+- A $500 autopilot link lets a computer gunner answer an incoming vehicle shot
+  immediately, even on a miss. The gunner keeps its standing order and still
+  checks for friendly targets and weapons already fired (Compendium p. 87).
 
 - Road autopilots can follow a plotted route using the usual speed and steering
   controls, even without an able driver. The sheet tracks navigation equipment,

@@ -12882,7 +12882,25 @@ and either a radar set or infrared sight. A motorcycle needs its sidecar attache
 - Missing equipment suspends control. A person takes over only after disengagement. No new
   reflex roll is granted. The hit report flags damage. The table judges lane changes, clearance,
   communications, loss of positioning, detours needing a control roll and arrival. Disengage
-  when navigation fails. Route finding and the optional $500 gunner response are not automated.
+  when navigation fails. Route finding remains with the table.
+
+### Autopilot response link (p. 87)
+
+- A $500 link connects the driving computer to one armed computer gunner. We model it
+  as separate zero-space, zero-weight equipment with the usual single damage point.
+  Reassign it between encounters. A gunner's $50 weapon connection remains separate.
+- Treat a vehicle shot directed at the connected vehicle as hostile fire, including a miss.
+  Each targeted counter gets one opportunity per volley. The firing counter is the target
+  of the reply. A matching friend identifier suppresses it. A functioning autopilot must
+  be steering when the response is made.
+- Answer immediately after the attack is saved and before damage takes effect. Use the
+  ordinary computer gunner's arc, sight, skill, software and weapon limits. The reply
+  neither consumes a crew action nor replaces an order. A reply does not invite another
+  response. A weapon already used this turn cannot answer again.
+- This applies to vehicle fire through the shot resolver, including a missile launch.
+  A later missile impact, collateral damage, an attack on a ground point or an unspent
+  shot gives no response. Separate attack paths such as personal fire and area sweeps
+  still need table adjudication. See `tests/gunner-response.test.mjs`.
 
 Tests in `tests/autopilot.test.mjs` cover controller loss, steering, recovery and software failure.
 
@@ -15278,6 +15296,31 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 
 Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/folding-stock.mjs`. Service:
 `module/services/folding-stock.mjs`. Tests: `tests/hollow-point-folding-stock.test.mjs`.
+
+## Shared magazine (Compendium, second edition, 1990, pp. 83–84, issue #27)
+
+Fit one shared magazine on a direct link between two identical weapons
+on the same facing. It uses one space, costs $150 and weighs 50 lb
+empty. Add the price and weight of a single full load. Use the capacity
+of one weapon. Neither weapon gains a damage point. If either weapon
+is destroyed, discard the shared supply. Repairing the weapon leaves
+the magazine destroyed.
+
+We store a single count on the pair's link. Fire that link to spend
+two rounds in the same update, one shot from each weapon. A lone round
+cannot supply the pair. Firing either weapon independently or through
+another link uses only its own feeds. Normal extra magazines still work.
+By default the pair switches to shared ammunition once both private
+supplies run out. To draw from the common supply sooner, each weapon
+with rounds left needs a magazine switch. Selecting the supply costs
+no firing action. Use Reload on the link between encounters to pay for
+the rounds missing from the common magazine.
+
+This implementation covers standard rounds used by linked direct fire
+and dropped weapons. A round choice on a private magazine stays there.
+Rocket magazines cannot be shared. Mixed shared loads, grenade launchers
+with their separate firing procedure and paid installation after the
+first build are outside this implementation.
 
 ## Weapon concealment (Compendium, second edition, 1990, pp. 55 and 85, issue #27)
 

@@ -10,6 +10,7 @@
 // movement are checked when the command is sent. The services stay
 // authoritative; this never permits or blocks a command.
 import {spendShot,rocketPodSize} from "./combat.mjs";
+import {sharedVolley} from "./shared-magazine.mjs";
 import {ammunitionSupply} from "./ammunition.mjs";
 import {requireWeaponMount} from "./turrets.mjs";
 import {brokenLink,BROKEN_LINK_MESSAGE,installedWorking,beamPowerWorking,beamPowerRefusal,linkedWeapons} from "./equipment.mjs";
@@ -83,6 +84,14 @@ export function fireLinkBlocker({link,items=[],vehicle,state,trike=false,mixed=f
     try{linkedWeapons(items,identity(link),{trike,withMechanisms:mixed});}catch{return null;}
     return blocker(error.message,"Repair the nested link between encounters.");
   }
+  try {
+    if(sharedVolley(items,link)){
+      // Each weapon will receive one standard round from the common pool.
+      const weapons=group.weapons.map(weapon=>({id:identity(weapon),type:weapon.type,system:{...weapon.system,
+        magazines:[],magazineOrder:[],selectedMagazine:"",rounds:[],ammunition:{value:1,max:weapon.system.ammunition.max}}}));
+      group={...group,weapons};
+    }
+  }catch(error){return blocker(error.message,"Check the shared feed and its two weapons.");}
   return volleyBlocker({group,items,vehicle,state});
 }
 

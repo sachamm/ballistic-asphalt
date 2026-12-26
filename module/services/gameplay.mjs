@@ -48,7 +48,8 @@ import {pedestrianTerrainAt} from "../rules/pedestrian-water.mjs";
 import {adjustServiceFunds,withFundsScope,assertCommandFresh} from "./funds.mjs";
 import {recordingFight,noteAttack,noteStruck,noteQueued,noteDiscarded,vehicleSource,noteCrewDie,fightToReport} from "./fight-record.mjs";
 import {recordFightAwards,dropFightReport,fightReports} from "./fight-awards.mjs";
-import {configureMagazines} from "./ammunition.mjs";
+import {sharedVolley,sharedExpenditure,fittedFeed,SHARED_SOURCE} from "../rules/shared-magazine.mjs";
+import {configureShared,configureMagazines} from "./ammunition.mjs";
 import {loadRounds} from "./mixed-loads.mjs";
 import {ammunitionSupply,consumeAmmunition,declaredRounds,firingRound,podSalvo} from "../rules/ammunition.mjs";
 import {firedData,firedRecord} from "../rules/mixed-loads.mjs";
@@ -146,7 +147,8 @@ import {scatteredVolatile} from "../rules/ammo-box.mjs";
 import {takeMagazineFromBox} from "./ammo-box.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
-import {endGunnerOrder,linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
+import {incomingFire,respondingGunners} from "../rules/gunner-response.mjs";
+import {connectGunnerResponse,endGunnerOrder,linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
 import {autopilotRefusal,checkProgramSpeed,pilotDriving,pilotPenalty,routeProgram,PILOT_SOFTWARE,PILOT_SOURCE} from "../rules/autopilot.mjs";
 import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,orderEnd,sharedSetRefusal,softwareModifier,softwarePackages,softwareScrambles,softwareSurgeDue,SOFTWARE_KIND} from "../rules/computer-gunner.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
@@ -2897,6 +2899,7 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.slick))requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.snowTire))requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,worldPublications());
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.tire===PLASTIC_CORE))requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,worldPublications());
+  if(!actor.system.initialized&&actor.items.some(fittedFeed))requireAllowedSource("A shared magazine",SHARED_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.items.some(item=>item.type==="weapon"&&item.system.weaponCover&&item.system.location!=="cargo"))requireAllowedSource("Weapon concealment",COVER_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.windShell)requireAllowedSource("Cycle wind shell",WIND_SHELL_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.streamlined)requireAllowedSource("Streamlining",BODY_OPTIONS_SOURCE,worldPublications());
@@ -3839,6 +3842,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="assignAiming")return assignAiming(actor,payload,state);
   if(action==="configureSeat")return configureSeat(actor,payload,state);
   if(action==="assignTurretGunner")return assignTurretGunner(actor,payload,state);
+  if(action==="connectGunnerResponse")return connectGunnerResponse(actor,payload,state);
   if(action==="linkComputerGunner")return linkComputerGunner(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   // Automatic targeting and the friend-or-foe identifier are set up between encounters (Compendium 1990 pp. 87, 89; #27).
   if(action==="programAutopilot")return programAutopilot(actor,payload,state);
@@ -3938,6 +3942,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="installArmor")return installArmor(actor,payload,state,user,roll,(armor,sidecarArmor,bedBoxArmor)=>designFor(actor,undefined,{armor,sidecarArmor,bedBoxArmor}),()=>refreshInstalledPerformance(actor));
   if(action==="magazine") {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
+    if(["fitShared","removeShared","useShared","usePrivate"].includes(payload.operation))
+      return configureShared(actor,payload,state,{allowed:mayAddEquipment(actor,user),designFor,refresh:refreshCargoWeight});
     return configureMagazines(actor,payload,state);
   }
   if(action==="loadRounds")return loadRounds(actor,payload,state,user,{designFor:items=>designFor(actor,items),recalculate:()=>refreshInstalledPerformance(actor)});
@@ -4372,7 +4378,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     for(const weapon of [...plan.linked].sort((a,b)=>Number(guidingLaser(b.system))-Number(guidingLaser(a.system)))) {
       const planned=plan.shots.get(weapon.id);
       // Split lines must be chosen together. check() rebuilds the whole set synchronously.
-      const shot=planned.salvoShots?planned:plan.unaimedIds.has(weapon.id)?await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:plan.computers.get(weapon.id)},await resolveDocs(actor,payload));
+      const shot=planned.salvoShots?planned:plan.unaimedIds.has(weapon.id)?await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,feed:plan.feed,computerOverride:plan.computers.get(weapon.id)},await resolveDocs(actor,payload));
       check();if(!sameValue(shot.key,plan.shots.get(weapon.id).key))throw new Error(VOLLEY_CHANGED);
       const rolled=await rollShot(shot,state,{beam});
       if(guidingLaser(weapon.system)&&!plan.unaimedIds.has(weapon.id)&&!shot.ground&&rolled.attacks?.some(attack=>attack.hit))beam=true;
@@ -4385,7 +4391,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     stamped=true;expected={...expected,gunner:{...expected.gunner,lastFired:turnKey(state)}};
     const moving=plan.deployment?`${plan.deployment.updates.length} linked mechanism${plan.deployment.updates.length===1?"":"s"} started ${payload.raised?"raising":"lowering"}`:"";
     // No await from this check to the vehicle update.
-    try{check();return (await commitShots(actor,entries,state,{deployment:plan.deployment,note:moving&&`${actor.name}: ${moving} with this firing action; completes in five phases.`})).join(" ");}
+    try{check();return (await commitShots(actor,entries,state,{feed:plan.feed,deployment:plan.deployment,note:moving&&`${actor.name}: ${moving} with this firing action; completes in five phases.`})).join(" ");}
     catch(error){if(!error?.committed)throw amendError(error,text=>`${text.replace(/\.$/,"")}. Nothing was fired${moving?" and no mechanism was started":""}; this firing action is used.`);throw error;}
   }
   throw new Error(`Unknown action: ${action}`);
@@ -4415,6 +4421,7 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   let deployment=null,deploymentRefusal=null;
   if(mixed)try{deployment=prepareLinkedDeployment(actor,{itemId:selected.id,raised:payload.raised},state,crewActor(actor,payload.person,"driver"),{withWeapons:true});}catch(error){deploymentRefusal=error;}
   const linked=group?.weapons??[selected],aimed=group?.aimed??linked.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind)),unaimedIds=new Set(group?.unaimed.map(weapon=>weapon.id)??[]);
+  const feed=explicitLink?sharedVolley(actor.items.contents,selected):null;
   let salvo=null;
   if(payload.salvo!==undefined||payload.salvoTargets!==undefined) {
     const pods=linked.filter(weapon=>weapon.system.variablePod),lasers=aimed.filter(weapon=>guidingLaser(weapon.system));
@@ -4438,7 +4445,7 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
     const data=weapon.system;
     requireWeaponPower(actor,data);
     requireWeaponMount(actor.items.contents,data,actor.system,state);
-    spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:stamped?undefined:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
+    spendShot({ammunition:feed?1:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:stamped?undefined:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
   }
   const energy=linked.reduce((sum,weapon)=>sum+weaponPower(weapon.system),0);
   if(powerShort(actor.system,energy))throw new Error("Insufficient power for the linked volley.");
@@ -4448,12 +4455,12 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   const shots=new Map(),shared={gunner};
   for(const weapon of linked) {
     if(salvo?.pod===weapon)continue;
-    shots.set(weapon.id,supportedTarget(unaimedIds.has(weapon.id)?planAutomaticShot(actor,weapon,state,user,docs.source):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computers.get(weapon.id),shared},docs)));
+    shots.set(weapon.id,supportedTarget(unaimedIds.has(weapon.id)?planAutomaticShot(actor,weapon,state,user,docs.source):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,feed,computerOverride:computers.get(weapon.id),shared},docs)));
   }
   if(salvo)shots.set(salvo.pod.id,planPodSalvo(actor,payload,state,user,docs,shared,computers,salvo));
   // A mechanism that can't move refuses the whole action.
   if(deploymentRefusal)throw deploymentRefusal;
-  return {linked,unaimedIds,gunner,computers,deployment,shots};
+  return {linked,unaimedIds,gunner,computers,deployment,shots,feed};
 }
 
 // Compendium pp. 77, 83. Try complete sets of legal lines, including corners
@@ -5134,7 +5141,7 @@ function requireLegalCorner(actor,data) {
   const [error]=cornerErrors(actor.items.contents.filter(item=>item.system.mount===data.mount),body,bed);
   if(error)throw new Error(error);
 }
-function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,computerOverride,automaticSolution,shared,passed=null,missile=null,radarDirected=false,object=null,salvoArc=null}={},docs=sceneDocs(actor,payload)) {
+function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed=null,computerOverride,automaticSolution,shared,passed=null,missile=null,radarDirected=false,object=null,salvoArc=null}={},docs=sceneDocs(actor,payload)) {
   // `radarDirected`: the shot is aimed by radar (a radar sensor's automatic targeting), so chaff on its line counts.
   // `missile`: a guided missile in flight, planned from where it is now; its launcher's own state no longer counts.
   const weapon=actor.items.get(payload.itemId);if(!weapon||weapon.type!=="weapon")throw new Error("Choose an installed weapon.");
@@ -5145,7 +5152,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // The round this shot fires decides its numbers (mixed loads, Compendium 1990 p. 84). The firer's choice of
   // round is for the one weapon it names (`roundFor`); every other shot takes its magazine's top round. A
   // missile in flight has already left its launcher.
-  const {data,round}=missile?{data:weapon.system,round:""}:firingRound(weapon.system,!automatic&&payload.roundFor===weapon.id?String(payload.round??""):"",()=>weapon.system);
+  const {data,round}=missile||feed?{data:weapon.system,round:""}:firingRound(weapon.system,!automatic&&payload.roundFor===weapon.id?String(payload.round??""):"",()=>weapon.system);
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before firing them.");
   validateRollFormula(data.damage);
   finite(data.toHit,"To hit",{min:2,integer:true});finite(data.maxRange??1000,"Maximum range",{min:0});
@@ -5165,8 +5172,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const rounds=declaredRounds(data,automatic?1:payload.salvo);
   const shotCount=data.rocketPod?rocketPodSize(data.durability.value,data.rockets):rounds;
   if(!shotCount)throw new Error("This pod has no live rockets; replace it.");
-  if(!missile)spendShot({count:rounds,ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
-  if(DROPPED_KINDS.includes(data.kind))return aimDrop(actor,weapon,payload,state,user,docs);
+  if(!missile)spendShot({count:rounds,ammunition:feed?1:energy?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
+  if(DROPPED_KINDS.includes(data.kind))return aimDrop(actor,weapon,payload,state,user,docs,feed);
   if(local.specialAimBlocked&&actor.system.speed!==0&&!automatic)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
   // A sensor's object uses a ground point for geometry only. The dispatcher supplies it, never the client.
@@ -5589,7 +5596,7 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
   const weapon=shot.weapon,data=firedData(weapon.system,shot.round,()=>weapon.system);
   if(shot.type==="drop")return resolveDrop(actor,shot,rolled,state);
   // A missile in flight left its launcher when it was fired: nothing is taken from the weapon when it arrives.
-  const energy=data.kind==="laser",spent=shot.missile?{}:{...(energy||rounds===0?{}:ammoUpdate(weapon.system,shot.round,data.variablePod?rounds:1)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=shot.missile?0:weaponPower(data);
+  const energy=data.kind==="laser",spent=shot.missile?{}:{...(energy||shot.sharedFeed||rounds===0?{}:ammoUpdate(weapon.system,shot.round,data.variablePod?rounds:1)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=shot.missile?0:weaponPower(data);
   if(shot.launch) {
     const {target,launch}=shot,name=target.name??target.actor.name,blocked=rolled.jam!==null&&jammerBlocks(rolled.jam);
     const jam=rolled.jam===null?"":` ${name}'s radar jammer: 1d6 ${rolled.jam}, ${blocked?"the missile's radar finds nothing":"the radar holds"}.`;
@@ -5931,8 +5938,9 @@ async function detonateMines(actor,payload,state,user) {
 }
 
 // One vehicle update (Foundry v14: one database write, all or none); damage and fields follow it.
-async function commitShots(actor,entries,state,{deployment=null,note="",scheduledAuto=false}={}) {
-  const results=entries.map(({shot,rolled})=>resolveShot(actor,shot,rolled,state)),items=new Map();
+async function commitShots(actor,entries,state,{deployment=null,note="",scheduledAuto=false,response=false,feed=null}={}) {
+  const contacts=response?[]:incomingFire(entries).map(({defender,attacker})=>({defender,attacker,actor:defender.actor}));
+  const results=entries.map(({shot,rolled})=>resolveShot(actor,feed?{...shot,sharedFeed:feed}:shot,rolled,state)),items=new Map();
   const hits=orderedLaserHits(entries,results);
   const merge=(id,patch)=>{const item=items.get(id)??{_id:id};for(const [path,value] of Object.entries(patch))setPatch(item,path,value);items.set(id,item);};
   for(const result of results) {
@@ -5941,10 +5949,21 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
       Object.assign(result.patch,timerExpenditure(data,actor.system,scheduledAuto));
     merge(result.weapon.id,result.patch);
   }
+  const feeds=sharedExpenditure(actor.items.contents,feed,results);
+  for(const {_id,...patch} of feeds)merge(_id,patch);
+  if(feed)note=items.get(feed.id).system.sharedMagazine.lost?"Shared magazine destroyed.":`Shared magazine: ${feed.left} rounds left.`;
   for(const {_id,...patch} of deployment?.updates??[])merge(_id,Object.fromEntries(Object.entries(patch).map(([path,value])=>[path,new foundry.data.operators.ForcedReplacement(value)])));
   const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...powerDrainUpdate(actor.system,cost),items:[...items.values()]};
   // A weapon fired once its expenditure landed: only then is its damage or field given to the GM.
   const units=[...results.map(result=>({id:result.weapon.id,rows:[...(result.cost?[[null,"system.power.value",update["system.power.value"]],[null,"system.powerCredit",update["system.powerCredit"]]]:[]),...Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])],key:([id,path])=>id===null||/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),done:"fired",undone:"did not fire; do not deduct its ammunition",notes:[...(result.hits.length?[`apply its damage by hand: ${result.hits.map(damageNote).join(", ")}`]:[]),...result.fields.map(placeNote)]})),...mechanismUnits(actor,deployment?.updates??[])];
+  // The common ammunition write determines whether both shots landed.
+  for(const {_id,...patch} of feeds){
+    const pair=actor.items.get(_id).system.sharedMagazine.pair;
+    for(const unit of units.filter(unit=>pair.includes(unit.id))){
+      unit.rows.push(...Object.entries(patch).map(([path,value])=>[_id,path,value]));
+      if(feed?.id===_id)unit.key=([id,path])=>id===_id&&path==="system.sharedMagazine.value";
+    }
+  }
   await saveVehicle(actor,update,units);
   // From here the vehicle update has landed: every failure keeps that status.
   // What this vehicle's shots were aimed at and hit is its own work, or its gunner's (issue #590).
@@ -5955,7 +5974,12 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
     if(results[index].flight)results[index].flight.gunner=by.person;
     for(const field of results[index].fields)if(field.data.flags?.[ID]?.hazard)field.data.flags[ID].hazard.by=by;
   });
-  try{return await followUps(actor,results,state,note,hits);}catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.publicMessage=`${actor.name}: the vehicle update saved, but its follow-ups failed (the GM has the reason); check the damage queue and the scene.`;failure.committed=true;throw failure;}
+  try{
+    const reports=await followUps(actor,results,state,note,hits);
+    // Only after the attack has landed. A reply cannot start a return-fire chain.
+    if(contacts.length)await answerIncomingFire(actor,contacts,state,reports);
+    return reports;
+  }catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.publicMessage=`${actor.name}: the vehicle update saved, but its follow-ups failed (the GM has the reason); check the damage queue and the scene.`;failure.committed=true;throw failure;}
 }
 async function followUps(actor,results,state,note,hits) {
   const missed=[],unplaced=new Set(),unqueued=new Set();
@@ -6121,15 +6145,48 @@ async function gunnerOrderWatch(state) {
   }
   return reports;
 }
+// Compendium 1990 p. 87. An installed connection authorizes a single immediate
+// response through the resolving GM. No client-provided order or target is used.
+async function answerIncomingFire(shooter,contacts,state,reports) {
+  for(const {defender,attacker,actor} of contacts) {
+    if(!actor?.system.autopilot?.engaged||actor.system.destroyed||!state.participants.includes(actor.uuid))continue;
+    const items=operationalItems(actor);
+    if(!drivingByComputer(actor,state)||iffFriend(items,shooter.items.contents))continue;
+    for(const gunner of respondingGunners(items)) {
+      const eligible=()=>{
+        const live=operationalItems(actor);
+        return encounterHolds(state)&&!actor.system.destroyed&&drivingByComputer(actor,state)&&
+          foundry.utils.fromUuidSync(defender.uuid)===defender&&defender.actor===actor&&
+          foundry.utils.fromUuidSync(attacker.uuid)===attacker&&attacker.actor===shooter&&
+          respondingGunners(live).includes(gunner)&&!sharedSetRefusal(live,gunner)&&
+          !iffFriend(live,shooter.items.contents);
+      };
+      try {
+        if(!eligible()||gunnerTargetEnd(actor,defender,gunner,attacker.uuid))continue;
+        if(!gunnerWeapons(items,gunner).some(weapon=>weapon.system.durability.value>0&&weapon.system.lastFired!==turnKey(state)))continue;
+        assertSupportedRecord(actor);
+        const report=await computerGunnerFire(actor,{itemId:gunner.id,tokenUuid:defender.uuid},state,game.user,
+          {target:attacker.uuid,eligible});
+        if(report)reports.push(actor.name+" return fire. "+report);
+      } catch(error) {
+        // A missing arc, empty gun or second shot cannot undo the incoming fire.
+        // Preserve the committed status of an incomplete response for the GM.
+        if(error?.committed)throw amendError(error,text=>reports.join(" ")+" Return fire: "+text,"Check the response with the GM.");
+        gmNotice(actor.name+": check return fire from "+gunner.name+" ("+failureText(error)+").");
+      }
+    }
+  }
+}
+
 // A computer gunner's shot at the target it was given (Compendium 1990 p. 88): a gunner of skill 0 with no targeting
 // computer. No crew member's firing action is used; each weapon still fires once a turn. Its weapons fire one after
 // another, each planned, rolled and saved as an automatic weapon's shot is.
-async function computerGunnerFire(actor,payload,state,user) {
+async function computerGunnerFire(actor,payload,state,user,response=null) {
   if(actor.type!=="vehicle")throw new Error("A computer gunner fires from its vehicle.");
   if(actor.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
   const gunner=computerGunners(actor.items.contents).find(item=>item.id===payload.itemId);
   if(!gunner)throw new Error("Choose a working computer gunner.");
-  const order=gunnerOrder(actor.system.turnState?.gunnerOrders,gunner.id,state.id),refusal=gunnerFireRefusal({order,turn:state.turn,phase:state.phase});
+  const order=response??gunnerOrder(actor.system.turnState?.gunnerOrders,gunner.id,state.id),refusal=response?"":gunnerFireRefusal({order,turn:state.turn,phase:state.phase});
   if(refusal)throw new Error(refusal);
   const shared=sharedSetRefusal(actor.items.contents,gunner);if(shared)throw new Error(shared);
   // The order ends when its target leaves the map, the weapon's arc or the gunner's sight (p. 88): it is struck out
@@ -6137,6 +6194,7 @@ async function computerGunnerFire(actor,payload,state,user) {
   const source=ownedToken(actor,sceneDocs(actor,payload).source,user);
   if(order.source&&order.source!==source.uuid)throw new Error("Select the vehicle counter that received this order or give a new order.");
   const end=gunnerTargetEnd(actor,source,gunner,order.target);
+  if(end&&response)throw new Error("The attacker is no longer in sight and in arc.");
   if(end)return `${await endGunnerOrder(actor,gunner,end,{rejectionText})} Nothing is fired.`;
   // A friend-or-foe identifier holds its fire on a vehicle that answers with the right password (Compendium 1990 p. 89).
   const ordered=foundry.utils.fromUuidSync(order.target);
@@ -6145,24 +6203,36 @@ async function computerGunnerFire(actor,payload,state,user) {
   if(!weapons.length)throw new Error(`${gunner.name}: its ${gunnerWeapons(actor.items.contents,gunner).length?"weapons have fired this turn or are destroyed":"weapon is gone"}.`);
   // Its software, if it has a package: +1 to hit, or -2 once scrambled (Compendium 1990 p. 88).
   const software=softwareModifier(actor.items.contents,gunner);
-  const aim=weapon=>aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:order.target,targetType:"body",modifier:software},state,user,{automatic:true,computerOverride:0});
+  const aim=weapon=>{
+    if(response&&(!response.eligible()||!gunnerWeapons(actor.items.contents,gunner).includes(weapon)||
+      softwareModifier(actor.items.contents,gunner)!==software))throw new Error("The response connection or its firing conditions changed.");
+    return aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:order.target,targetType:"body",modifier:software},state,user,{automatic:true,computerOverride:0});
+  };
   // A weapon of the set that cannot fire at the target (empty, out of arc) is left out and the rest fire. When
   // none can, the first one's reason is the refusal and nothing is fired.
   let refusal0=null;const ready=weapons.filter(weapon=>{try{supportedTarget(aim(weapon));return true;}catch(error){refusal0??=error instanceof Error?error:new Error(rejectionText(error));return false;}});
   if(!ready.length)throw refusal0;
   const reports=[];
-  for(const weapon of ready)reports.push(...(await fireScheduled(actor,weapon,async()=>aim(weapon),()=>aim(weapon),state)).map(text=>text.replace("automatic fire not resolved","the computer gunner's shot was not resolved").replace("automatic fire stopped","the computer gunner's fire stopped")));
+  for(const weapon of ready)reports.push(...(await fireScheduled(actor,weapon,async()=>aim(weapon),()=>aim(weapon),state,{response:Boolean(response)})).map(text=>text.replace("automatic fire not resolved","the computer gunner's shot was not resolved").replace("automatic fire stopped","the computer gunner's fire stopped")));
+  if(response)return reports.join(" ");
   return `${gunner.name} fires${software?` (software ${software>0?"+":""}${software})`:""}. ${reports.join(" ")}`;
 }
 // After its dice a scheduled shot is planned again, with no await before its commit; a refused shot spends nothing.
-async function fireScheduled(actor,weapon,first,plan,state,{scheduledAuto=false}={}) {
+async function fireScheduled(actor,weapon,first,plan,state,{scheduledAuto=false,response=false}={}) {
   const fail=error=>error instanceof Error?error:new Error(rejectionText(error));let shot,again;try{shot=supportedTarget(await first());}catch(error){again=fail(error);}
   const rolled=again?null:await rollShot(shot,state);
   // Losing the encounter stops the whole phase's automatic fire.
   if(!again&&!encounterHolds(state))throw new Error(`${actor.name}, ${weapon.name}: automatic fire stopped; the encounter moved on; nothing was spent`);
   if(!again)try{assertSupportedRecord(actor);again=supportedTarget(plan());}catch(error){again=fail(error);}
-  if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
-  return commitShots(actor,[{shot,rolled}],state,{scheduledAuto});
+  if(again instanceof Error||!sameValue(again.key,shot.key)) {
+    const reason=again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled";
+    if(response) {
+      gmNotice(actor.name+", "+weapon.name+": return fire cancelled ("+reason+"). Nothing was spent.");
+      return [];
+    }
+    return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${reason}; nothing was spent`];
+  }
+  return commitShots(actor,[{shot,rolled}],state,{scheduledAuto,response});
 }
 // Anti-theft charges use the same field, burst and expenditure paths as
 // crew-fired dischargers. The system supplies the firing action.
@@ -7203,11 +7273,11 @@ async function settleContacts(state,contactTokens) {
 }
 
 // A dropped weapon's placement, read synchronously from its resolved Token.
-function aimDrop(actor,weapon,payload,state,user,docs) {
+function aimDrop(actor,weapon,payload,state,user,docs,feed=null) {
   requireOpenCover(weapon.system,state);
   requireLegalCorner(actor,weapon.system);
   // What it drops is its next round's (mixed loads, Compendium 1990 p. 84).
-  const {data:fired,round}=firingRound(weapon.system,!weapon.system.automatic&&payload?.roundFor===weapon.id?String(payload.round??""):"",()=>weapon.system);
+  const {data:fired,round}=feed?{data:weapon.system,round:""}:firingRound(weapon.system,!weapon.system.automatic&&payload?.roundFor===weapon.id?String(payload.round??""):"",()=>weapon.system);
   if(fired.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   const token=ownedToken(actor,docs.source,user),{scale,pose,length,width}=tokenPose(token),kind=fired.kind;
   // A discharger that bursts where it sits lays no field (Compendium 1990 p. 85): only its burst point is planned.
@@ -7278,17 +7348,18 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   const fired=firedData(shot.weapon.system,shot.round,()=>shot.weapon.system);
   const live=mix!==null&&cloudBombMixes(mix),mixText=mix===null?"":`; 2d6 ${mix} vs ${CLOUD_BOMB_TO_HIT}: ${live?`the charge mixes and the cloud bursts at the end of the ${CLOUD_BOMB_FUSE===2?"second":`${CLOUD_BOMB_FUSE}th`} phase from now`:"the charge does not mix; the cloud is plain smoke"}`;
   const {weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,effect,inWater,covered,waterNames,dry}=shot,fieldKind=droppedFieldKind(fired),fieldName=spikePlate(fieldKind,fired.fieldLoad)?SPIKE_PLATE_NAME:roadNames[fieldKind];
-  const patch={...ammoUpdate(shot.weapon.system,shot.round),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
+  const ammoReport=()=>shot.sharedFeed?"shared feed":`ammunition ${weapon.system.ammunition.value}`;
+  const patch={...(shot.sharedFeed?{}:ammoUpdate(shot.weapon.system,shot.round)),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
   // A bursting charge becomes a grenade of its payload lying at its burst point, due at the end of this phase, so
   // its blast is rolled and queued once with the other grenades. Its id holds no random part: a retry adds nothing.
   if(shot.charge) {
     const stamp=phaseStamp(state);
     const grenade={id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:charge`,actor:actor.uuid,scene:token.parent.id,...levelRecord(token),type:shot.charge,fuse:"timer",status:"landed",placed:true,activatedAt:stamp,landsAt:stamp,detonatesAt:stamp,position:{x:center.x,y:center.y},charge:weapon.id,mount:shot.mount,own:token.uuid,...(chargeClearsOwnVehicle(shot.mount)?{clearOf:token.uuid}:{})};
-    return {weapon,patch,cost:0,hits:[],fields:[],grenade,report:()=>`${actor.name}, ${weapon.name}: the charge on the ${shot.mount} goes off; its burst resolves at the end of this phase; ammunition ${weapon.system.ammunition.value}.`};
+    return {weapon,patch,cost:0,hits:[],fields:[],grenade,report:()=>`${actor.name}, ${weapon.name}: the charge on the ${shot.mount} goes off; its burst resolves at the end of this phase; ${ammoReport()}.`};
   }
-  if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};
-  if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...laidClearRecord(fieldKind,isCorner(shot.mount)?"rear":shot.mount,actor.uuid),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ammunition ${weapon.system.ammunition.value}.`};
+  if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped from the airborne vehicle has no effect; no field placed, shot used; ${ammoReport()}.`};
+  if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ${ammoReport()}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...laidClearRecord(fieldKind,isCorner(shot.mount)?"rear":shot.mount,actor.uuid),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ${ammoReport()}.`};
 }
 
 // The ice a napalm mine's blast melts (Compendium 1990 p. 79): patches within the mine burst's radius of the counter's centre, on a level it reaches.

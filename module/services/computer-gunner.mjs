@@ -3,9 +3,24 @@
 // encounters. Giving it a target, or telling it to stop, is a spoken order: no firing action, one update of the
 // vehicle, read back. Its shots are fired by the dispatcher, which holds the aiming and commit code.
 import {COMPUTER_GUNNER,COMPUTER_GUNNER_SOURCE,ORDER_ENDS,computerGunners,gunnerOrder,gunnerWeapons,isComputerGunner,joinRefusal,joinedWeapon,orderEndText,sharedSetRefusal} from "../rules/computer-gunner.mjs";
+import {PILOT_SOURCE} from "../rules/autopilot.mjs";
+import {responseConnection} from "../rules/gunner-response.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
+
+// The separate link pays for this connection. Changing its endpoint does not
+// change either computer's price or the gunner's existing weapon assignment.
+export async function connectGunnerResponse(actor,{itemId,gunnerId},state) {
+  if(state.active)throw new Error("Connect the autopilot between encounters.");
+  if(actor.type!=="vehicle")throw new Error("Choose a vehicle.");
+  if(gunnerId!=="")requireAllowedSource("Autopilot response link",PILOT_SOURCE,worldPublications());
+  const link=actor.items.get(itemId),members=responseConnection(actor.items.contents,link,gunnerId);
+  const result=await confirmedWrite(()=>link.update({"system.linkMembers":members}),
+    ()=>JSON.stringify(link.system.linkMembers)===JSON.stringify(members));
+  if(!result.saved)throw new Error("The response connection was not confirmed saved.");
+  return actor.name+(gunnerId?": autopilot connected to "+actor.items.get(gunnerId).name+".":": response link disconnected.");
+}
 
 export const GUNNER_AFTER_BUILD="After the vehicle's first build only the GM can join a computer gunner to a weapon or free it.";
 // Joins a computer gunner to one weapon for $50, or frees it (weapon ""), between encounters. The $50 goes on the
