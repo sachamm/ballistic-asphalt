@@ -76,7 +76,7 @@ import {guardsAtPosition,guardPair} from "../rules/wheelguards.mjs";
 import {BUS_BODY_NAMES,OVERSIZED_SOURCE,TRUCK_PLANT_NAMES,busDesignerChoices,isBusBody,isTruckPlant} from "../rules/oversized.mjs";
 import {tireStripped} from "../rules/tires.mjs";
 import {splitAxles,wheelSpec} from "../rules/tire-fit.mjs";
-import {tireChangeOffer,tireChangeQuote,offeredTireTypes} from "../rules/tire-change.mjs";
+import {rearTireOffer,tireChangeOffer,tireChangeQuote,offeredTireTypes} from "../rules/tire-change.mjs";
 import {plantLabel,plantChoiceLabel,tireLabel,partLabel} from "../services/design-labels.mjs";
 import {buyListOrder} from "../rules/buy-list.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
@@ -2121,7 +2121,7 @@ function recordSheet(Base) {
         armorTypeChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?armorTypeChangeOffer(document):null,
         armorReplacement:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?armorReplacementOffer(document):null,
         metalFinishChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?metalFinishChangeOffer(document):null,
-        rearChoice:vehicle&&splitAxles(document.system.design)?tireChangeOffer(document.system.design.rearTires??{},[],{slickAllowed,plasticCoreAllowed,snowAllowed,labelOf:tireLabel}):null,
+        rearChoice:vehicle?rearTireOffer(document.system.design,{slickAllowed,plasticCoreAllowed,snowAllowed,labelOf:tireLabel}):null,
         tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[],{slickAllowed,plasticCoreAllowed,snowAllowed,labelOf:tireLabel}):null,
         suspensionUpgrade:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")?suspensionUpgradeOffer(document):null,
         fusedLayers:vehicle&&document.system.initialized?fusedLayerChoices(document):[],fuseArmingLimits:FUSE_ARMING_LIMITS,

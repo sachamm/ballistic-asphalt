@@ -97,11 +97,18 @@ export function tireChangeQuote(design,tires,request) {
 // `slickAllowed`, `plasticCoreAllowed`: whether this world allows that tire's publication. A hidden one is offered
 // only to a vehicle already on it, so it can be taken off. `labelOf` names a tire type for the player.
 export const offeredTireTypes=(current,{plasticCoreAllowed=true}={})=>Object.keys(TIRES).filter(value=>value!==PLASTIC_CORE||plasticCoreAllowed||current===PLASTIC_CORE);
-export function tireChangeOffer(design,tires,{slickAllowed=true,plasticCoreAllowed=true,snowAllowed=true,labelOf=key=>key}={}) {
+function tireChoices(design,{slickAllowed=true,plasticCoreAllowed=true,snowAllowed=true,labelOf=key=>key}={}) {
   const current=currentTireSpec(design);
   return {
     types:offeredTireTypes(current.tire,{plasticCoreAllowed}).map(value=>({value,label:labelOf(value),selected:value===current.tire})),
     options:FLAGS.filter(key=>(key!=="slick"||slickAllowed||current.slick)&&(key!=="snowTire"||snowAllowed||current.snowTire)).map(key=>({key,label:TIRE_OPTION_LABELS[key],checked:current[key]})),
-    quote:tireChangeQuote(design,tires,current)
   };
+}
+// Keep the reset option reachable after changing an unfinished design to a
+// body without axle choices. Its stale rear type still blocks construction.
+export function rearTireOffer(design,options) {
+  return splitAxles(design)||design.rearTires?.tire?tireChoices(design.rearTires??{},options):null;
+}
+export function tireChangeOffer(design,tires,options) {
+  return {...tireChoices(design,options),quote:tireChangeQuote(design,tires,currentTireSpec(design))};
 }

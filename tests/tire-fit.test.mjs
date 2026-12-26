@@ -7,7 +7,7 @@ import {designFor,resolveGmQuery} from "../module/services/gameplay.mjs";
 import {wheelSpec} from "../module/rules/tire-fit.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {fallTireSplit} from "../module/rules/falls.mjs";
-import {fitStoredTire,removedTireEntry} from "../module/rules/tire-change.mjs";
+import {fitStoredTire,removedTireEntry,rearTireOffer} from "../module/rules/tire-change.mjs";
 import {tireCondition} from "../module/rules/tires.mjs";
 
 beforeEach(resetGameplay);
@@ -108,4 +108,16 @@ test("odd installations respect family and source restrictions",()=>{
   const cycle={body:"cycleHeavy",wheels:2,tire:"standard"};
   const spare=removedTireEntry({label:"Spare",value:5,max:6},{...cycle,tire:"reinforced"},"spare");
   assert.throws(()=>fitStoredTire(cycle,spare,0),/must match/);
+});
+
+test("switching to a trike keeps a stale rear choice reachable until it is cleared",()=>{
+  const design={body:"midsize",wheels:4,tire:"standard",rearTires:{tire:"reinforced"}};
+  assert.equal(wheelSpec(design,2).tire,"reinforced");
+  Object.assign(design,{body:"trikeMedium",wheels:3});
+  assert.ok(rearTireOffer(design).types.some(option=>option.selected&&option.value==="reinforced"));
+  assert.equal(wheelSpec(design,2).tire,"standard");
+  assert.ok(construction(design).errors.some(error=>error.includes("Separate axle")));
+  design.rearTires.tire="";
+  assert.equal(rearTireOffer(design),null);
+  assert.ok(!construction(design).errors.some(error=>error.includes("Separate axle")));
 });

@@ -6,8 +6,15 @@ export const TIRE_FLAGS=["steelbelt","radial","offroad","tireFireproof","slick",
 export const tireType=spec=>({tire:spec?.tire??"",...Object.fromEntries(TIRE_FLAGS.map(key=>[key,Boolean(spec?.[key])]))});
 export const tireSize=body=>["luxury","wagon"].includes(body)?"luxury":["pickup","camper","van"].includes(body)?"pickup":body;
 export const splitAxles=design=>[4,6].includes(design.wheels??4)&&!isOversizedBody(design.body)&&!/^(cycle|trike)/.test(design.body);
-export const wheelSpec=(design,index)=>design.wheelTires?.find(entry=>entry.index===index)??(index>=2&&design.rearTires?.tire?design.rearTires:design);
-export const wheelSpecs=design=>Array.from({length:[2,3,4,6,10].includes(design.wheels)?design.wheels:4},(_,index)=>wheelSpec(design,index));
+export function wheelSpec(design,index) {
+  if(!splitAxles(design))return design;
+  return design.wheelTires?.find(entry=>entry.index===index)??(index>=2&&design.rearTires?.tire?design.rearTires:design);
+}
+export function wheelSpecs(design) {
+  const length=isOversizedBody(design.body)?10:/^cycle/.test(design.body)?2:/^trike/.test(design.body)?3:
+    [2,3,4,6,10].includes(design.wheels)?design.wheels:4;
+  return Array.from({length},(_,index)=>wheelSpec(design,index));
+}
 export const allTires=(design,key)=>wheelSpecs(design).every(spec=>spec[key]);
 export const sameType=(a,b)=>a.tire===b.tire&&TIRE_FLAGS.every(key=>Boolean(a[key])===Boolean(b[key]));
 export const mismatchedAxle=specs=>[specs.slice(0,2),specs.slice(2)].some(group=>group.some(spec=>!sameType(spec,group[0])));
