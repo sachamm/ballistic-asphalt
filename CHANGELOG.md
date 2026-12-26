@@ -77,6 +77,11 @@
   kinetic guns) and squash-head shells (the seven-die recoilless launcher),
   for worlds that allow that catalogue. The Compendium's version of each
   rule applies, as Sacha ruled on 2026-12-25.
+- Explosive rounds now take a point of metal armor on each damage die of 5
+  or 6, as Sacha ruled on 2026-12-25; before, only a 6 did. Guns already
+  bought follow the rule from their next shot, and nothing saved is changed.
+  The two Catalog from Hell kinetic guns can now be bought with explosive
+  rounds (p. 28), for worlds that allow that catalogue.
 - Explosive rounds for the two machine guns (Compendium, 1990, p. 80), for
   worlds that allow it: twice the price and weight of a shot, the same
   damage, and a burst of half a die, rounded up, on people within half

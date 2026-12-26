@@ -52,7 +52,7 @@ test("effects follow the entries: area effect for the guns, a 2-inch burst for t
   assert.deepEqual(["lightGun","heavyGun","heavyRecoilless","superRocket"].map(key=>weaponDeclarationClass(PRESETS[key].system)),["smallBore","smallBore","largeBore","rocket"]);
   // The rounds this book's own pages sell for them are entered; the Compendium's other rounds are not.
   const rounds=key=>Object.entries(AMMUNITION_VARIANTS).filter(([,variant])=>variant.weapons.includes(key)).map(([name])=>name).sort();
-  assert.deepEqual(Object.keys(WEAPONS).map(rounds),[["antipersonnel","highDensity","incendiary","tracer","training"],["antipersonnel","highDensity","incendiary","tracer","training"],["shapedCharge","squashHead","training"],["armorPiercing","training"]]);
+  assert.deepEqual(Object.keys(WEAPONS).map(rounds),[["antipersonnel","explosiveRounds","highDensity","incendiary","tracer","training"],["antipersonnel","explosiveRounds","highDensity","incendiary","tracer","training"],["shapedCharge","squashHead","training"],["armorPiercing","training"]]);
 });
 
 test("the two gear items are carried parts with a price, weight and size and no effect",()=>{

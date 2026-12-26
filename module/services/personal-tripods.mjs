@@ -8,7 +8,7 @@ import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
-import {explosiveRound,EXPLOSIVE_ROUND_RADIUS} from "../rules/explosive-rounds.mjs";
+import {explosiveRound,metalLossThreshold,EXPLOSIVE_ROUND_RADIUS} from "../rules/explosive-rounds.mjs";
 import {beamPowerWorking} from "../rules/equipment.mjs";
 import {personalLoad,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
@@ -426,7 +426,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
           fireModifier: data.fireModifier ?? 0,
           burnDuration: data.burnDuration ?? 0,
           fireproofLess: data.fireproofLess ?? 0,
-          metalLossFrom: data.metalLossFrom ?? 0,
+          metalLossFrom: metalLossThreshold(data),
           vehicleEffect: "full",
           travelHeading
         });
