@@ -57,7 +57,7 @@ export const chargedTripodBatteries = (items, energyCost) => items
 
 export function eligibleTripodPresets() {
   return Object.entries(PRESETS)
-    .filter(([, preset]) => preset.type === "weapon" && !EXCLUDED_KINDS.includes(preset.system.kind) && !preset.system.smokeLine && (preset.system.spaces ?? 0) <= TRIPOD_MAX_SPACES + 1e-9)
+    .filter(([, preset]) => preset.type === "weapon" && !EXCLUDED_KINDS.includes(preset.system.kind) && !preset.system.smokeLine && !preset.system.autoGrenadeLauncher && (preset.system.spaces ?? 0) <= TRIPOD_MAX_SPACES + 1e-9)
     .map(([key]) => key);
 }
 

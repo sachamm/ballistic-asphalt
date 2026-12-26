@@ -33,9 +33,10 @@ export function grenadeTimerSetting(state,{fuse="timer",delay=1,currentDelay=1}=
   const startedAt=phaseStamp(state);
   return {startedAt,completesAt:startedAt+GRENADE_TIMER_SETTING_PHASES,delay,previous:currentDelay,unchanged:delay===currentDelay};
 }
-export function grenadeSchedule(state,{delay=1,fuse="timer",placed=false}={}) {
+export function grenadeSchedule(state,{delay=1,fuse="timer",placed=false,flightPhases=GRENADE_FLIGHT_PHASES}={}) {
   choice(fuse,["timer","impact"],"grenade fuse");finite(delay,"Grenade delay",{min:1,max:5,integer:true});
-  const activatedAt=phaseStamp(state),landsAt=activatedAt+(placed?0:GRENADE_FLIGHT_PHASES),stopsAt=activatedAt+delay*5;
+  finite(flightPhases,"Grenade flight phases",{min:0,integer:true});
+  const activatedAt=phaseStamp(state),landsAt=activatedAt+(placed?0:flightPhases),stopsAt=activatedAt+delay*5;
   return {activatedAt,landsAt,detonatesAt:fuse==="impact"?landsAt:Math.floor(stopsAt/5)*5+4};
 }
 export function grenadePhaseStatus(grenade,state,{endPhase=false}={}) {

@@ -59,10 +59,10 @@ These need no missing book.
 
 | Entry | Needs | Support | Page |
 | --- | --- | --- | --- |
-| Light and heavy machine guns | – | Data | 19 |
-| Heavy rotary machine gun | A handling hazard when a small vehicle fires it; turret only on large vehicles | Part | 20 |
-| Heavy recoilless rifle, super rocket (both military) | – | Data | 22, 23 |
-| Automatic grenade launcher and its fast grenades (military) | One to three grenades in one action, scattered separately | No | 17–18, 29 |
+| Light and heavy machine guns | – | Yes | 19 |
+| Heavy rotary machine gun | A handling hazard when a small vehicle fires it; turret only on large vehicles | Yes | 20 |
+| Heavy recoilless rifle, super rocket (both military) | – | Yes | 22, 23 |
+| Automatic grenade launcher and its fast grenades (military) | One to three grenades in one action, scattered separately | Yes | 17–18, 29 |
 | Reinforced minedropper of the largest size | A wider burst | Part | 15 |
 | Mines for people, and mines that release smoke, gas or paint | A trigger by weight; a mine that leaves a cloud | No | 34, 35 |
 | Incendiary spikes | One-use counter that starts a tire fire | No | 35 |

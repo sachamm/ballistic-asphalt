@@ -57,7 +57,7 @@ const ON_THE_VAN={
 };
 // A launcher is sold empty: its grenades are chosen and paid for one by one.
 const loaded=(key,[cost,weight,spaces,,,,shots=0,shotCost=0,shotWeight=0])=>ON_THE_VAN[key]?[...ON_THE_VAN[key],spaces]
-  :key==="grenadeLauncher"?[cost,weight,spaces]:[cost+shots*shotCost,weight+shots*shotWeight,spaces];
+  :key==="grenadeLauncher"||key==="autoGrenadeLauncher"?[cost,weight,spaces]:[cost+shots*shotCost,weight+shots*shotWeight,spaces];
 const totals=car=>{const stats=designFor(car);return {cost:stats.cost,weight:stats.weight,usedSpaces:stats.usedSpaces,errors:stats.errors};};
 // Construction rounds price and weight to whole numbers, but not spaces.
 const near=(actual,expected,label)=>actual.forEach((value,i)=>assert.ok(Math.abs(value-expected[i])<=(i<2?0.5:0)+1e-9,`${label}: ${actual} is not ${expected}`));
@@ -216,7 +216,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[173,326]);
+  assert.deepEqual([repaired,refitted],[181,334]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

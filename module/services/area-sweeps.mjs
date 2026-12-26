@@ -37,6 +37,7 @@ import {wallStance} from "../rules/arena-walls.mjs";
 import {recordCrewAction,saveVehicle} from "./linked-deployments.mjs";
 import {amendError,failureText} from "./gm-notice.mjs";
 import {makesFlameSmoke} from "../rules/flame-smoke.mjs";
+import {isHeavyRotary,heavyRotaryFireHazard} from "../rules/heavy-rotary.mjs";
 
 // The sweep's expenditure as ordinary fire saves it (#35): the weapon's ammunition and stamp and the vehicle's power in one vehicle update,
 // read back. A refused update fires nothing; one saved in part is reported for the GM and marked `committed`.
@@ -85,7 +86,7 @@ function ownerKey(actor) {
 export async function areaSweep(actor, payload, state, user, {
   tokenFor, tokenPose, assertMovementComplete, roadZones, localState,
   crewActor, vehicleArc, requireWeaponMount, requireWeaponPower,
-  aimingBonus, ammoUpdate, validateRollFormula, roll, saveEncounter, layFlameSmoke
+  aimingBonus, ammoUpdate, validateRollFormula, roll, saveEncounter, layFlameSmoke, recoilHazard
 }) {
   if (actor?.type !== "vehicle" || !actor.testUserPermission(user, "OWNER")) {
     throw new Error("Own this vehicle to perform an area-effect sweep.");
@@ -276,12 +277,15 @@ export async function areaSweep(actor, payload, state, user, {
   // One shot, one cloud (Classic p. 56), toward the middle of the group it sweeps.
   const middle = axis => targetRecords.reduce((sum, entry) => sum + entry[axis], 0) / targetRecords.length;
   const smoke = makesFlameSmoke(data) ? await layFlameSmoke(source, {x: middle("x"), y: middle("y")}, state, muzzle) : "";
+  // Heavy rotary machine gun recoil (Catalog from Hell p. 20): cumulative D1 hazard for non-oversized vehicles.
+  const recoilD = recoilHazard ? heavyRotaryFireHazard(actor.system.design?.body, isHeavyRotary(data) ? 1 : 0) : 0;
+  const recoil = recoilD > 0 ? ` Heavy rotary machine gun recoil (D${recoilD} hazard): ${await recoilHazard(recoilD)}.` : "";
 
   if (!hits) {
-    return `${actor.name}, ${weapon.name} area sweep (${cluster.length} targets): 0 hits.${smoke}`;
+    return `${actor.name}, ${weapon.name} area sweep (${cluster.length} targets): 0 hits.${smoke}${recoil}`;
   }
   if (training) {
-    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; training rounds: the hits are marked and do nothing.${smoke}`;
+    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; training rounds: the hits are marked and do nothing.${smoke}${recoil}`;
   }
 
   const damageFor = entry => {
@@ -311,7 +315,7 @@ export async function areaSweep(actor, payload, state, user, {
     }
     if (queued) await queueSweep(actor, state, saveEncounter, targetRecords.filter(entry => victimDamage[entry.id] > 0).map(entry => `${victimDamage[entry.id]} to ${entry.name}`).join(", "));
     const damageSummary = uniformDamage !== null ? `${uniformDamage} damage queued to all ${cluster.length} targets` : `per-target damage [${amounts.join(", ")}] queued to ${cluster.length} targets`;
-    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${formula} [${damage.dice.join(", ")}] = ${damage.total}; ${damageSummary} for phase end.${smoke}${sweepBurstNote(data)}`;
+    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${formula} [${damage.dice.join(", ")}] = ${damage.total}; ${damageSummary} for phase end.${smoke}${sweepBurstNote(data)}${recoil}`;
   }
 
   const sweepId = foundry.utils.randomID();
@@ -335,7 +339,7 @@ export async function areaSweep(actor, payload, state, user, {
   state.pendingSweeps = [...(state.pendingSweeps ?? []), pendingSweep];
   await queueSweep(actor, state, saveEncounter, `${hits} adjacent ${hits === 1 ? "victim" : "victims"} of the defender's choice among ${targetRecords.map(entry => `${entry.name} (${victimDamage[entry.id]})`).join(", ")}`);
   const pendingSummary = uniformDamage !== null ? `${uniformDamage} damage each` : `per-target damage [${amounts.join(", ")}]`;
-  return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${formula} [${damage.dice.join(", ")}] = ${damage.total} (${pendingSummary}); awaiting defender casualty selection (sweep ${sweepId}).${smoke}${sweepBurstNote(data)}`;
+  return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${formula} [${damage.dice.join(", ")}] = ${damage.total} (${pendingSummary}); awaiting defender casualty selection (sweep ${sweepId}).${smoke}${sweepBurstNote(data)}${recoil}`;
 }
 
 export async function selectSweepCasualties(actor, payload, state, user, {saveEncounter}) {
