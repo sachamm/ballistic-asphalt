@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {guidanceModifier} from "../rules/radio-control.mjs";
+import {firingManeuver} from "../rules/combat-accessories.mjs";
 import {requirePintleGunner} from "../rules/pintle.mjs";
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {paintPenalty} from "../rules/field-guns.mjs";
@@ -241,7 +242,7 @@ export async function areaSweep(actor, payload, state, user, {
       effectiveSpeed: relative,
       skill: vehicleGunnery(gunner.system),
       computer,
-      maneuver: local.maneuver ?? 0,
+      maneuver:firingManeuver(data,local.maneuver),
       hazard: hazardInPhase(local),
       sustained: 0,
       target: "pedestrian",

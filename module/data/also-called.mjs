@@ -17,6 +17,7 @@ const VEHICLE={
   oilDischarger:["OD"],burningOilDischarger:["FOD"],iceDischarger:["IcD"],paintDischarger:["PD"],glowPaintDischarger:["Glow-in-the-dark paint","PD"],
   smokeDischarger:["SkD"],tearGasDischarger:["TGD"],dartDischarger:["FD"],closeDefenseDischarger:["Point-defense grenade","PDG"],flameCloudDischarger:["FCD"],
   brakeControl:["Antilock","ABS"],airdam:["Airdam"],wheelguard:["Wheelguard"],decoyWheelguard:["Fake wheelguard"],guardActuator:["Retractable wheelguards"],
+  hazardDetector:["Hazard detector"],laserReceiver:["Communications target"],laserCodec:["LCA computer"],
   retractableBlade:["Retractable brushcutter"],
   ...Object.fromEntries([1,2,3,4].map(n=>["sponson"+n,["Sponson turret mounts"]])),
   ramplate:["Ramplate"],decoyRamplate:["Fake ramplate"],precisionAimComputer:["Hi-res targeting computer"],singleComputer:["SWC"],precisionSingleComputer:["Hi-res","SWC"],
@@ -32,6 +33,7 @@ const VEHICLE={
   paintGunGlow:["Glow-in-the-dark paint","PG"],oilGunFlaming:["OG"],oilGunIce:["OG"]
 };
 const PERSONAL={
+  personalDetector:["Hazard detector"],
   smg:["SMG"],antiVehicleRifle:["Anti-vehicular rifle","AVR"],heavyAntiVehicleRifle:["Heavy anti-vehicular rifle","HAVR"],assaultRifle:["AR"],laserRifle:["LR"],
   gaussRifle:["GR"],gaussPistol:["GP"],shotgun:["StG"],doubleShotgun:["DStG"],heavyPistol:["HP"],lightPistol:["LP"],machinePistol:["MP"],
   lightAntiTank:["LAW"],compactAntiTank:["VLAW"],beamTube:["Laser LAW","LLAW"],lightBeamTube:["Laser VLAW","LVLAW"],

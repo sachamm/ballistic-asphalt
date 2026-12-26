@@ -4,6 +4,15 @@
   <p class="ba-danger" data-record-save-status role="status" aria-live="polite"></p>
   <div class="ba-save-errors" data-record-save-errors></div>
   <p class="ba-profile">{{localize profileLabel}}</p>
+  {{#if detectorRange}}
+  <section class="ba-panel"><h2>Environmental detector · {{detectorRange}} inches</h2>
+    <p>GM checks a scenario hazard. Use crew air to resolve any exposure.</p>
+    <label>Hazard<select data-input="detectorHazard"><option value="gas">Toxic gas</option><option value="chemical">Chemical contamination</option><option value="radiation">Radiation</option></select></label>
+    <label>Distance (inches)<input type="number" min="0" step="any" value="0" data-input="detectorDistance"></label>
+    {{#if crewSeal}}<label><input type="checkbox" data-input="detectorLinked"> Linked to crew protection</label>{{/if}}
+    <button type="button" data-action="detectHazard">Check detector</button>
+  </section>
+  {{/if}}
   {{#if combatActor}}<section class="ba-panel" aria-labelledby="{{actionStatusHeadingId}}">
     <h2 id="{{actionStatusHeadingId}}">Last gameplay request</h2>
     <p data-action-status data-focus-key="action-status" tabindex="0" role="status" aria-live="off" aria-atomic="true">{{actionStatusText}}</p>
@@ -426,6 +435,33 @@
       {{else}}<p>The rear adds speed and the front brakes. Underbody jets lift the vehicle and top jets push down. The burn rate locks at construction.</p>{{/if}}
     </section>
     {{/if}}
+    {{#each chutes}}<section class="ba-panel" data-chute>
+      <h2>{{name}} · {{status}}</h2>
+      {{#if ../active}}
+        {{#if packed}}<p>Allow 2 inches behind the vehicle. Turning with the chute open forces a crash roll.</p>
+          <label><input type="checkbox"> Check for packing failure (only by agreement)</label>
+          <button type="button" data-action="operateChute" data-item-id="{{id}}">Deploy · firing action</button>
+        {{/if}}
+        {{#if open}}<button type="button" data-action="operateChute" data-item-id="{{id}}" data-release="true">Detach · firing action</button>{{/if}}
+      {{else}}
+        {{#unless packed}}<button type="button" data-action="catalogFitting" data-job="repackChute" data-item-id="{{id}}">Recover and repack · Easy, 5 minutes</button>{{/unless}}
+      {{/if}}
+    </section>{{/each}}
+    {{#if lossTriggers.length}}
+    <section class="ba-panel"><h2>Damage and crew triggers</h2>
+      <p>Connected weapons fire along their mounts when a watched component loses DP or a crew member falls unconscious or dies. To disconnect, clear the target and all weapons.</p>
+      {{#each lossTriggers}}<div data-sensor>
+        <strong>{{name}}</strong> · {{watched}} · {{connected}}
+        {{#unless ../encounterActive}}
+          <label>Watch<select><option value="">Disconnected</option>
+            {{#each targets}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+          </select></label>
+          {{#each guns}}<label><input type="checkbox" value="{{id}}" {{#if checked}}checked{{/if}}>{{name}}</label>{{/each}}
+          <button type="button" data-action="wireTrigger" data-item-id="{{id}}">Save trigger connections</button>
+        {{/unless}}
+      </div>{{/each}}
+    </section>
+    {{/if}}
     {{#if bombs.length}}
     <section class="ba-panel" data-bombs>
       <h2>Ramming bombs</h2>
@@ -557,6 +593,12 @@
         {{#if canMove}}<button type="button" data-action="moveCargoDoor" data-item-id="{{id}}" data-open="{{#if open}}false{{else}}true{{/if}}">{{#if open}}Close{{else}}Open{{/if}} {{side}} cargo door</button>{{/if}}
       </li>{{/each}}</ul>
     </section>{{/if}}
+    {{#if ejectors.length}}
+    <section class="ba-panel"><h2>Ammunition ejectors</h2>
+      <p>A continuing fire empties disarmed weapons at turn end. A driver or gunner can eject a load early as a firing action.</p>
+      {{#each ejectors}}<p>{{#if disarmed}}Disarmed this turn. {{/if}}<button type="button" data-action="ejectAmmunition" data-item-id="{{id}}">Eject all rounds from {{name}}</button></p>{{/each}}
+    </section>
+    {{/if}}
     {{#with crewSeal}}
     <section class="ba-panel" data-crew-seal>
       <h2>Sealed crew compartment</h2>
@@ -601,6 +643,18 @@
             {{#if ../addAllowed}}
             <button type="button" data-action="configureWeaponCover" data-item-id="{{id}}" data-fitted="{{#if fitted}}false{{else}}true{{/if}}">{{#if fitted}}Remove cover from{{else}}Fit cover to{{/if}} {{name}}</button>
           {{/if}}{{/unless}}{{/if}}
+        </li>
+      {{/each}}</ul>
+    </section>
+    {{/if}}
+    {{#if distanceRockets.length}}
+    <section class="ba-panel"><h2>Rocket burst distances</h2>
+      <p>Aim at a ground point for direction. Rounds leave each feed in order. A mechanic can reset a round between encounters.</p>
+      <ul class="ba-list">{{#each distanceRockets}}
+        <li><strong>{{name}} · {{feedName}} #{{position}} · {{kind}}</strong>
+          {{#if ../rangeOrders}}<label>Distance (inches)<input type="number" min="1" max="10" step="any" value="{{range}}"></label>
+            <button type="button" data-action="setRocketRange" data-item-id="{{id}}" data-feed="{{feed}}" data-index="{{index}}">Set distance</button>
+          {{else}}<span>{{range}} inches</span>{{/if}}
         </li>
       {{/each}}</ul>
     </section>

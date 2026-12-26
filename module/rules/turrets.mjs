@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {disarmed} from "./combat-accessories.mjs";
 import {requireOpenCover} from "./weapon-covers.mjs";
 import {attachedTurret,sidecarGun} from "./sidecar-turrets.mjs";
 import {cornerMounts} from "./corner-mounts.mjs";
@@ -98,6 +99,7 @@ export function aimedTurretPlace(items,place) {
 }
 export function requireWeaponMount(items,data,system,state) {
   // The fight record asks about eventual capability without a firing turn.
+  if(disarmed(data,state))throw new Error("The ammunition ejector has disarmed this weapon for the turn.");
   if(state)requireOpenCover(data,state);
   if(sidecarGun(data)) {
     if(!attachedTurret(system))throw new Error("Turret fire requires an attached turret sidecar.");

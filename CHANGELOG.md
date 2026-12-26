@@ -45,6 +45,11 @@
   ammunition protection vents through the roof, with overhead damage for
   the GM to apply. Five-space pod data respects existing body limits.
 
+- Catalog from Hell (#27, pp. 61, 73, 76–77, 140). Fit an ammunition
+  ejector or a stabilizer before building. Check environmental hazards
+  with a vehicle or portable detector. A communications laser can open
+  a channel through a working receiver on the facing it hits.
+
 - New sourcebook personal tactical hardware from the 2036 Catalog Update
   (p. 33), 2038 Catalog Update (p. 37), and Catalog from Hell (p. 141):
   homing beacon ($250, 1 GE, hand-placed on vehicle exterior with active
@@ -65,6 +70,10 @@
   end-of-turn drug DP progression and 2d6 action checks, and stun gun ($750,
   2 GE, to-hit 7, unlimited ammo, 5" max range, −2 vs riot shields, blocked
   by vehicular armor, and armor-modified 1d6 stun/unconsciousness table).
+
+- Set each smoke or chaff rocket's distance before a fight, deploy or cut
+  loose a rear drag chute, and connect automatic weapons to damage sensors
+  or crew deadman switches (2036 Update pp. 14–15, 38 and 2038 Update p. 14).
 
 - The 2035 Catalog (pp. 24, 26) adds paid pickup conversions and universal
   turret refits. The 2036 Update (p. 32) adds suppressors for vehicle machine

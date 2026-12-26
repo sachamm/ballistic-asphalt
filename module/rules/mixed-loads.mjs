@@ -16,7 +16,7 @@ export const MIXED_LOAD_SOURCE=Object.freeze({publication:"compendium-2e-1990",p
 // The round selector: price and weight for each feed it is fitted to; no space.
 export const ROUND_SELECTOR=Object.freeze({cost:500,weight:10});
 // What a round may change about its weapon. Everything else belongs to the weapon.
-export const ROUND_FIELDS=Object.freeze(["damage","toHit","ammoCost","ammoWeight","burst","burstRadius","fireModifier","burnDuration","fireproofLess","metalLossFrom","antipersonnel","tracer","training","smokeLine","gasLoad","flare","halfBurst","fieldLoad","groundField","explosive","proximityFuse"]);
+export const ROUND_FIELDS=Object.freeze(["damage","toHit","ammoCost","ammoWeight","burst","burstRadius","fireModifier","burnDuration","fireproofLess","metalLossFrom","antipersonnel","tracer","training","burstCloud","smokeLine","gasLoad","flare","halfBurst","fieldLoad","groundField","explosive","proximityFuse"]);
 // Entries sold as a weapon with its round that are not in the variant table: [weapon, name of the round].
 const OTHER_ROUNDS=Object.freeze({
   oilGunFlaming:["oilGun","flaming oil bags"],
@@ -98,6 +98,7 @@ export function nextRound(data,feed,wanted="") {
   if(!wanted||wanted===rounds[0]||wanted===roundName(rounds[0]))return {key:rounds[0],index:0};
   const index=rounds.findIndex(key=>key===wanted||roundName(key)===wanted);
   if(index<0)throw new Error("This magazine holds no such round.");
+  if(rounds.some(key=>PRESETS[key]?.system.burstCloud))throw new Error("A feed with preset-distance rockets fires in loaded order.");
   if(!feed.roundSelector)throw new Error("Rounds are fired from the top of the magazine down; fit a round selector to choose one.");
   return {key:rounds[index],index};
 }

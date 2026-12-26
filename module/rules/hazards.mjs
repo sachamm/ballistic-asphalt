@@ -64,7 +64,7 @@ export const LAYER_CLEAR_MOUNTS=Object.freeze(["rear","left","right"]);
 export const LAID_FLUSH_INSET=0.02;
 export const laidClearRecord=(kind,mount,uuid)=>LAYER_CLEAR_MOUNTS.includes(mount)&&![...MINE_KINDS,"spikes"].includes(kind)&&typeof uuid==="string"&&uuid?{laidBy:uuid}:{};
 export const layerSpared=(data,uuid)=>typeof uuid==="string"&&uuid!==""&&data?.laidBy===uuid;
-export const ZONE_KINDS=["mine","improvedMine","heavyMine","spikes","oil","burningOil","smoke","paint","irritant","ice","chaff",FLAME_CLOUD,FLAME_MIST];
+export const ZONE_KINDS=["mine","improvedMine","heavyMine","spikes","oil","burningOil","smoke","paint","irritant","ice","chaff","chute",FLAME_CLOUD,FLAME_MIST];
 export function tirePoint(pose,corner,length,width) {
   choice(corner,["front","rear","front-left","front-right","rear-left","rear-right"],"wheel position");
   const forward=(corner.startsWith("front")?1:-1)*length/2;
@@ -143,7 +143,7 @@ export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,plasticCore=f
     road:["oil","burningOil"].includes(kind)?2:0,
     // Driving onto an ice patch is a D2 hazard (Compendium 1990, p. 79).
     // Driving through a chaff cloud is a D1 hazard (Compendium 1990, p. 79).
-    hazard:kind==="burningOil"?1:kind==="ice"?2:kind==="chaff"?1:0,
+    hazard:kind==="burningOil"?1:kind==="ice"?2:["chaff","chute"].includes(kind)?1:0,
     tireDamage:kind==="improvedMine"&&triggered?"1d6-3":kind==="mine"&&triggered?"1d6":kind==="spikes"&&triggered?"1d6":kind==="burningOil"?"1d6-2":"0",
     // Spikes do half damage to solid tires, and to plastic-core tires too (Compendium 1990 p. 33).
     tireHalf:kind==="spikes"&&(solid||plasticCore),
@@ -151,7 +151,7 @@ export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,plasticCore=f
     consumed:["mine","improvedMine"].includes(kind)&&triggered,
     burst:["mine","improvedMine"].includes(kind),
     fireModifier:kind==="burningOil"?3:0,burnDuration:kind==="burningOil"?2:0,
-    painted:kind==="paint",
+    painted:kind==="paint"||kind==="chute",
     // Glow paint also marks the vehicle for the rest of the encounter (p. 80).
     glowing:loaded==="glow"
   };
