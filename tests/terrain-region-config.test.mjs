@@ -5,6 +5,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {configureTerrainRegion,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED,TERRAIN_UNCONFIRMED,TERRAIN_OVERLAPPED} from "../module/services/terrain-regions.mjs";
+import {obstacleRange} from "../module/rules/terrain-scene.mjs";
 import {terrainFormData,terrainRegionFormView,applyTerrainFormView,readTerrainForm,describeTerrain} from "../module/sheets/terrain-region-form.mjs";
 import {resetGameplay,scene,gm,owner,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
@@ -392,4 +393,34 @@ test("an overlapping write that wins is reported as an overlap, and the next sav
   creek.update=update;type(app,{kind:"debris"});
   await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
   assert.equal(app.terrainError,"");assert.deepEqual(tag(creek),{kind:"debris"});
+});
+
+test("tagging an obstacle without a complete elevation range requires a positive height",async()=>{
+  for(const data of [{kind:"fixedObstacle",dp:20},{kind:"fixedObstacle",wall:"low",dp:80},{kind:"crashBarrier"}]) {
+    const doc=region("Wall"),view=values=>terrainRegionFormView({source:doc.source,isGM:true,values:{...data,...values}});
+    assert.equal(view({}).needsHeight,true);
+    assert.match(view({}).problem,/obstacle height/);
+    await assert.rejects(configureTerrainRegion(doc,data,gm),/obstacle height/);
+    assert.match(view({heightFeet:"0"}).problem,/positive/);
+    const draft=view({heightFeet:"8.5"});
+    assert.equal(draft.problem,"");
+    await configureTerrainRegion(doc,terrainFormData({kind:data.kind,...draft.values}),gm);
+    assert.deepEqual(tag(doc),{...data,heightFeet:8.5});
+    const snapshot=terrainTagRecord(doc);
+    doc.source.elevation={bottom:2,top:12};
+    await assert.rejects(configureTerrainRegion(doc,data,gm,{snapshot}),{message:TERRAIN_CHANGED});
+    assert.equal(view({}).needsHeight,false);
+    assert.equal(view({heightFeet:0}).problem,"");
+    assert.equal(view({heightFeet:0}).values.heightFeet,"");
+    await configureTerrainRegion(doc,data,gm);
+    assert.deepEqual(tag(doc),data);
+  }
+});
+
+test("tag heights complete a lone bottom or top, with full Region ranges taking precedence",()=>{
+  assert.deepEqual(obstacleRange({bottom:3},5),{bottom:3,top:8});
+  assert.deepEqual(obstacleRange({top:2},5),{bottom:-3,top:2});
+  assert.deepEqual(obstacleRange({bottom:3,top:18},5),{bottom:3,top:18});
+  assert.deepEqual(obstacleRange({bottom:3,top:3},5),{bottom:3,top:8});
+  assert.equal(obstacleRange({top:2}),null);
 });
