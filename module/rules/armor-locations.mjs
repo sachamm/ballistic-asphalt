@@ -57,6 +57,12 @@ const FRONT_OF=Object.freeze(Object.fromEntries(Object.entries(BACK_OF).map(([fr
 export const isBackHalf=facing=>Object.hasOwn(FRONT_OF,facing);
 // The side, top or underbody a place belongs to: "leftBack" is part of the left side.
 export const facingSurface=facing=>FRONT_OF[facing]??facing;
+// The face of the whole counter a place lies on: a truck's cab back counts with the rear and its bed front with
+// the front, wherever a rule asks about the counter's four faces.
+export const counterFace=facing=>facing==="cabBack"?"rear":facing==="bedFront"?"front":facingSurface(facing);
+// The places a contact on a counter may be given by name. `long` is false, true (or a plain size) for a long body
+// divided at its middle, or a truck's counter layout; a bare cab has no bed places and is met from behind on its back.
+export const contactPlaces=long=>!long?BASE_FACINGS:long.cab!==undefined&&!long.bed?[...BASE_FACINGS.filter(face=>face!=="rear"),"cabBack"]:[...BASE_FACINGS,"leftBack","rightBack"];
 // A surface's half on a long body ("left","back" gives "leftBack"); the front and rear have no halves.
 export const facingHalf=(surface,half)=>half==="back"&&Object.hasOwn(BACK_OF,surface)?BACK_OF[surface]:surface;
 // A truck's cab back and bed front face each other across the join: what crosses the cab from its back leaves by

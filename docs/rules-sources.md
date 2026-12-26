@@ -10759,7 +10759,9 @@ Sacha's standing instruction of 2026-12-25 on edge cases.
      the counter (reading 176); a contact exactly at the join counts as the cab. Collisions with vehicles, walls
      and pedestrians use this, and reports name the place as the cab's or the bed's.
 195. *A bare cab has no bed to strike.* Behind the cab there is only its frame: a contact on that length of a side
-     counts on the cab's side, and one from behind counts on the cab's back.
+     counts on the cab's side, and one from behind counts on the cab's back. A bed place cannot be named for a
+     bare cab, in a collision or as the place damage is applied to; the cab's back is judged and drawn as the
+     counter's rear face.
 196. *A weapon fires from the middle of its own section's side.* A cab side weapon's firing point is the middle of
      the cab's side and a bed side weapon's the middle of the bed's side; the cab's back and the bed's front fire
      from the join.

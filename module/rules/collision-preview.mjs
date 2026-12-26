@@ -9,7 +9,7 @@
 import {counterCorners} from "./geometry.mjs";
 import {obbContact} from "./collision-geometry.mjs";
 import {RUN_OVER_FROM} from "./run-over.mjs";
-import {facingLabel} from "./armor-locations.mjs";
+import {facingLabel,counterFace} from "./armor-locations.mjs";
 
 /** The ram dice as a roll formula, as the collision commands roll them. */
 export const ramFormula=dice=>dice.count?`${dice.count}d6${dice.modifier?dice.modifier>0?`+${dice.modifier}`:dice.modifier:""}`:"0";
@@ -56,7 +56,7 @@ const FACE_CORNERS={front:[0,1],left:[1,2],rear:[2,3],right:[3,0]};
 const HALF_SIDES={leftBack:"left",rightBack:"right"};
 const middle=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
 export function facePoints(shape,side,long=false) {
-  const corners=counterCorners(shape.pose,shape.length,shape.width),whole=HALF_SIDES[side]??side,pair=FACE_CORNERS[whole];
+  const corners=counterCorners(shape.pose,shape.length,shape.width),whole=HALF_SIDES[side]??counterFace(side),pair=FACE_CORNERS[whole];
   if(!pair)return corners;
   const [first,second]=pair.map(index=>corners[index]);
   if(whole!=="left"&&whole!=="right"||!long&&!HALF_SIDES[side])return [first,second];

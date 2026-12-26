@@ -3,9 +3,8 @@
 // collision is one of four types, the defender settles border cases, and later
 // phases in which the same vehicles remain in contact are not new collisions.
 import { obbContact, classifyCollision } from "./collision-geometry.mjs";
-import { FACINGS } from "./construction.mjs";
 import { choice } from "./validation.mjs";
-import { longCounterOffset, contactPlace } from "./armor-locations.mjs";
+import { longCounterOffset, contactPlace, contactPlaces } from "./armor-locations.mjs";
 
 export const AUTOMATIC = "auto";
 export const COLLISION_TYPES = ["head-on", "rear-end", "t-bone", "sideswipe"];
@@ -32,7 +31,7 @@ export function longCollisionPlace(face, counter, point, layout = null) {
   return contactPlace(face, longCounterOffset(counter.pose, point).forward, layout ?? { length: counter.length, width: counter.width });
 }
 // The places a collision on a long vehicle may be given by name, besides the four faces.
-const namedPlaces = long => !long ? FACINGS : [...FACINGS, ...LONG_SIDE_BACKS, ...(long.cab !== undefined && !long.bed ? ["cabBack"] : [])];
+const namedPlaces = long => contactPlaces(long);
 
 /**
  * Classify two counters ({pose,length,width}, tabletop inches) from their

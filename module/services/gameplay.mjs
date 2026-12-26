@@ -1983,6 +1983,7 @@ function hitInputs(actor,hit,state,exteriorBarrier=false) {
   // A truck's cab and bed are crossed apart (Compendium 1990 pp. 60-62): a hit on a place of one reaches only what
   // that section holds and leaves by that section's far place.
   const data=actor.system,side=choice(hit.side,bodyFacings(data.design.body),"damage facing"),truck=isTruckBody(data.design.body),bedHit=truck&&isBedFacing(side),opposite=truck?sectionOpposite(side,data.design.body):OPPOSITE_FACE[side];
+  if(bedHit&&!data.design.bed)throw new Error("A bare cab has no bed to hit.");
   // Either half of a long body's top or underbody reaches what the top or underbody reaches: the turret and its gunner.
   const surface=facingSurface(side);
   const installed=actor.items.contents.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar),items={};

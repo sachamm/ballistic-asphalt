@@ -6,7 +6,7 @@ import test,{after} from "node:test";
 import assert from "node:assert/strict";
 import {BODIES} from "../module/rules/construction.mjs";
 import {truckCabRow,TRUCK_BRAKING_CRASH_TABLE} from "../module/rules/oversized.mjs";
-import {TRUCK_FACINGS,CAB_FACINGS,BED_FACINGS,TRUCK_CAB_SHARE,counterLayout,contactPlace,backSectionStart,sectionOpposite,isEndFacing,mountLayout,facingLabel,placeLabel} from "../module/rules/armor-locations.mjs";
+import {TRUCK_FACINGS,CAB_FACINGS,BED_FACINGS,TRUCK_CAB_SHARE,counterLayout,contactPlace,backSectionStart,sectionOpposite,isEndFacing,mountLayout,facingLabel,placeLabel,contactPlaces,counterFace} from "../module/rules/armor-locations.mjs";
 import {longCollisionPlace,counterCollisionGeometry,selectCollision} from "../module/rules/collision-contact.mjs";
 import {longSideHalf} from "../module/rules/fixed-obstacle-collision.mjs";
 import {facePoints} from "../module/rules/collision-preview.mjs";
@@ -89,7 +89,30 @@ test("a weapon fires from the middle of its own section's side",()=>{
   assert.deepEqual(at("front"),[0,-0.75]);assert.deepEqual(at("rear"),[0,0.75]);
   assert.deepEqual(at("left"),[-0.25,-0.5]);assert.deepEqual(at("right"),[0.25,-0.5]);
   assert.deepEqual(at("leftBack"),[-0.25,0.25]);assert.deepEqual(at("rightBack"),[0.25,0.25]);
-  assert.deepEqual(at("cabBack"),[0,-0.25]);assert.deepEqual(at("turret"),[0,0]);
+  assert.deepEqual(at("cabBack"),[0,-0.25]);assert.deepEqual(at("bedFront"),[0,-0.25]);assert.deepEqual(at("turret"),[0,0]);
+});
+
+test("a bare cab is met on its own places only, and its back is drawn and judged as the counter's rear",()=>{
+  const bare=counterLayout("cabOverEngine",22.5,7.5,""),full=counterLayout("cabOverEngine",22.5,7.5,"box");
+  assert.deepEqual(contactPlaces(bare),["front","left","right","top","underbody","cabBack"]);
+  assert.deepEqual(contactPlaces(full),["front","rear","left","right","top","underbody","leftBack","rightBack"]);
+  assert.deepEqual(contactPlaces(false),["front","rear","left","right","top","underbody"]);
+  assert.equal(counterFace("cabBack"),"rear");assert.equal(counterFace("bedFront"),"front");assert.equal(counterFace("leftBack"),"left");
+  const shape={pose:{x:0,y:0,rotation:0},length:22.5,width:7.5};
+  assert.deepEqual(facePoints(shape,"cabBack",bare),facePoints(shape,"rear",bare));
+  assert.equal(facePoints(shape,"cabBack",bare).length,2);
+});
+
+test("a bare cab cannot be named as struck on a bed it does not have, in a collision or by damage",async()=>{
+  const named=sideB=>selectCollision({type:"rear-end",sideA:"front",sideB,rammerConfirmed:true},null,{longB:layout("")});
+  assert.equal(named("cabBack").sideB,"cabBack");
+  for(const place of ["rear","leftBack","rightBack"])assert.throws(()=>named(place),/Second collision facing/);
+  resetGameplay();
+  const {record}=rig("");
+  await assert.rejects(command("damage",record,{side:"rear",amount:5}),/A bare cab has no bed to hit/);
+  await assert.rejects(command("damage",record,{side:"leftBack",amount:5}),/A bare cab has no bed to hit/);
+  assert.match(await command("damage",record,{side:"cabBack",amount:3}),/./);
+  assert.equal(armor(record).cabBack,7);
 });
 
 test("a truck record is built with ten tires, a truck plant's figures and handling class 1",async()=>{
