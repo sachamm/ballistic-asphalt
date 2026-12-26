@@ -155,6 +155,7 @@ test("excluded fields and a grenade marker never enter the sensor history (#594)
   dropped("spikes",3).levels=["anotherLevel"];
   dropped("mine",4).hidden=true;
   solid("obstacle",3).hidden=true;
+  solid("debris",3).includedInLevel=()=>false;
   roadDrawing({x:400,y:2800,shape:{width:50,height:50},flags:{[ID]:{grenade:{}}}});
   assert.doesNotMatch(String(await phases(1)),/Automatic targeting/);
   assert.deepEqual(f.seen(),[]);assert.equal(f.weapon.system.ammunition.value,f.rounds);
@@ -173,6 +174,30 @@ test("an obstacle hidden behind smoke cannot draw laser-directed fire (#594)",as
   const f=await watchObjects();dropped("smoke",2);solid("debris",4);
   assert.match(String(await phases(1)),/laser sensor does not see through the cloud/);
   assert.equal(f.weapon.system.ammunition.value,f.rounds);
+});
+
+test("automatic flare rounds target the object directly and the laser sensor still needs a clear line (#594)",async()=>{
+  const f=await watchObjects({weapon:"launcherFlare"});
+  dropped("smoke",2);solid("crashBarrier",4);
+  assert.match(String(await phases(1)),/laser sensor does not see through the cloud/);
+  assert.equal(f.weapon.system.ammunition.value,f.rounds);
+  solid("bunker",1);
+  assert.match(String(await phases(1)),/Road bunker: 2d6/);
+  assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
+  assert.ok(!scene.drawings.some(drawing=>drawing.flags?.[ID]?.flare));
+});
+
+test("a spike projector lays its field at the entering solid counter (#594)",async()=>{
+  const f=await watchObjects({weapon:"spikeProjector"});
+  f.weapon.system.toHit=6;
+  solid("crashBarrier",3);
+  const report=String(await phases(1));
+  assert.match(report,/Automatic targeting: .*spike counter placed/);
+  assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
+  assert.equal(scene.drawings.length,1);
+  const field=scene.drawings[0];
+  assert.equal(field.flags[ID].hazard.kind,"spikes");
+  assert.deepEqual([field.x,field.y],[400,2725]);
 });
 
 test("a direct shot saves a fixed obstacle's DP without queuing an actor hit (#594)",async()=>{
