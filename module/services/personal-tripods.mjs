@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {takingOffBattery,batteryBackSwap} from "../rules/personal-gear.mjs";
+import {personalTurnKey} from "../rules/personal-readiness.mjs";
+import {LASER_SCOPE_GUIDE_TO_HIT,hasLaserScope,laserScopeModifier,hasPersonalGuidanceBeam} from "../rules/laser-scope.mjs";
+import {guidedAttack} from "../rules/laser-guidance.mjs";
+import {hitFromFront} from "../rules/riot-shield.mjs";
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
 import {damageFormula,cloudBonusLoss} from "../rules/twin-laser.mjs";
@@ -459,6 +463,9 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       // Classic p. 37: a pedestrian firing from rubble is braced.
       const braced = foot ? rubbleBraced(actor.system, {inRubble: pedestrianInRubble(source, {tokenPose})}) : 0;
       if (braced) modifiers.braced = braced;
+      // Compendium p. 46: laser targeting scope gives +1 to hit on a tripod weapon (not stacked when self-guiding).
+      const scopeMod = aimed && !data.laserGuided ? laserScopeModifier(data) : 0;
+      if (scopeMod) modifiers.laserScope = scopeMod;
       if (carried) modifiers.missedShot = MISSED_SHOT_MODIFIER;
       // Where a hit bursts: the counter's edge on the line, or the pedestrian.
       let burstPoint = impact;
@@ -467,7 +474,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         if (Number.isFinite(distance)) burstPoint = movementPreview(ray, {distance});
       }
       const sidecarSplit = !person && isCycleBody(target.actor.system.design.body) && Boolean(target.actor.system.design.sidecar && target.actor.system.sidecar?.attached) && tire === undefined && !rider && part !== "turret" && onSidecarSideStrictly(target.actor.system.sidecar.side, targetBearing(second, first));
-      return {target, person, part, ...(rider ? {rider: rider.id} : {}), side, tire, second, muzzle, impact, range, distance, ray, crossedCloud, sustained, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
+      return {target, person, part, ...(rider ? {rider: rider.id} : {}), side, tire, second, muzzle, impact, range, distance, ray, crossedCloud, fromFront: person && hitFromFront(second, first), sustained, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
     };
     const shot = aim(target);
     // Projected spikes don't carry on, as for a vehicle's.
@@ -479,10 +486,24 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
   const planKey = ({shot, carry}) => JSON.stringify([shot, carry].map(entry => entry && {...entry, target: entry.target?.uuid}));
   // Every die for `count` attacks on one target, rolled before anything is written.
   const training = trainingRound(data);
-  const strike = async ({target, person, part, rider, side, tire, second, distance, crossedCloud, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading}, count) => {
+  const strike = async ({target, person, part, rider, side, tire, second, distance, crossedCloud, fromFront, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading}, count) => {
     const attacks = [];
-    for (let i = 0; i < count; i++) {
-      attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range: distance, maxRange}));
+    let guideNote = "";
+    if (data.laserGuided) {
+      const spotterBeam = hasPersonalGuidanceBeam(state, target.uuid, personalTurnKey(state));
+      let beam = spotterBeam;
+      if (!beam && hasLaserScope(data) && data.guidanceLink && !(crossedCloud > 1e-9)) {
+        const beamCheck = attackResult({dice: (await roll("2d6")).total, toHit: LASER_SCOPE_GUIDE_TO_HIT, modifiers, range: distance, maxRange});
+        beam = beamCheck.hit;
+        guideNote = `laser scope guidance 2d6 ${beamCheck.dice}, total ${beamCheck.total} vs ${beamCheck.required}: ${beam ? "painted" : "missed"}; `;
+      }
+      for (let i = 0; i < count; i++) {
+        attacks.push(guidedAttack({beam, dice: beam ? (await roll("2d6")).total : null, range: distance, maxRange}));
+      }
+    } else {
+      for (let i = 0; i < count; i++) {
+        attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range: distance, maxRange}));
+      }
     }
     let totalDamage = 0;
     const hits = [];
@@ -508,6 +529,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
           weapon: true,
           ...(softOnly(data) ? {softOnly: true} : {}),
           side: part === "turret" ? turretFace(target.actor.system.design.body, turretAimed) : side,
+          ...(fromFront ? {fromFront: true} : {}),
           sidecar: hitSidecar,
           ...(rider ? {rider: true} : {}),
           tire,
@@ -539,8 +561,8 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       const direct = hits.filter(hit => !hit.personalBurst);
       direct.forEach((hit, index) => {hit.controlAmount = index === direct.length - 1 ? totalDamage : 0;});
     }
-    const summary = attacks.map(a => `2d6 ${a.dice}, total ${a.total} vs ${a.required}: ${a.hit ? "hit" : "miss"}`).join("; ");
-    return {hits, missed: attacks.filter(attack => !attack.hit).length, report: `${summary}; modifiers ${JSON.stringify(modifiers)}; ${training && attacks.some(a => a.hit) ? "training round: the hit is marked and does nothing" : `${damageRolls.length ? `${damageRolls.join("; ")}; ` : ""}${totalDamage} damage queued for phase end${burstReports.length ? `; ${burstReports.join("; ")}` : ""}`}.`};
+    const summary = attacks.map(a => a.guided ? (a.beam ? `guided 2d6 ${a.dice} vs ${a.required}: ${a.hit ? "hit" : "miss"}` : "no guidance beam: miss") : `2d6 ${a.dice}, total ${a.total} vs ${a.required}: ${a.hit ? "hit" : "miss"}`).join("; ");
+    return {hits, missed: attacks.filter(attack => !attack.hit).length, report: `${guideNote}${summary}; modifiers ${JSON.stringify(modifiers)}; ${training && attacks.some(a => a.hit) ? "training round: the hit is marked and does nothing" : `${damageRolls.length ? `${damageRolls.join("; ")}; ` : ""}${totalDamage} damage queued for phase end${burstReports.length ? `; ${burstReports.join("; ")}` : ""}`}.`};
   };
   const resolve = async () => {
     const {shot, carry} = planned;

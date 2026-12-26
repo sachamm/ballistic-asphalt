@@ -232,6 +232,11 @@ const carriedGear = (page, name, cost, weight, spaces, dp = 1, extras = {}) => (
 // (module/rules/earth-station.mjs).
 // Solar panel (p. 91): stowed under the roof, out or in again in one turn, a target of its own at -2 while out, and
 // 20 power units an hour in daylight (module/rules/solar-panel.mjs).
+for(const mount of ["left","right"]) {
+  const key=mount==="left"?"cargoDoorLeft":"cargoDoorRight";
+  PRESETS[key]={name:"Side cargo door, "+mount,type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:91}}},
+    system:{kind:"cargoDoor",mount,cost:1000,weight:500,spaces:0,durability:{value:1,max:1}}};
+}
 PRESETS.solarPanel={name:"Solar panel",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:91}}},system:{kind:"solarPanel",cost:1000,weight:100,spaces:2,durability:{value:1,max:1}}};
 PRESETS.earthStation={name:"Portable earth station",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"earthStation",cost:700,weight:150,spaces:2,durability:{value:1,max:1}}};
 // Rocket platforms (p. 84; body limits p. 82): a top mount that takes no space and holds one, two or three spaces

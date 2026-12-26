@@ -98,6 +98,33 @@ test("the catalogue holds exactly the checked entries, with the checked numbers 
   }
 });
 
+test("a built vehicle keeps its overspeed run and scheduled plant explosion when reopened",async()=>{
+  const {car}=host("gun");
+  await install(car,"gun");
+  await command("build",car);
+  const plant=car.items.contents.find(item=>item.system.kind==="plant");
+  const overwork={encounter:"track",speed:125,checked:3,slowed:0};
+  const plantBlast={encounter:"track",turn:4,plant:plant.id};
+  car.system.turnState={overwork:{...overwork},plantBlast:{...plantBlast}};
+  plant.system.durability.value=0;
+  await reopen(car);
+  assert.deepEqual(car.system.turnState.overwork,overwork);
+  assert.deepEqual(car.system.turnState.plantBlast,plantBlast);
+  assert.equal(car.items.get(plantBlast.plant).system.durability.value,0);
+});
+
+test("the jammer keeps its unfinished minute across a vehicle save and reopen",async()=>{
+  const {car}=host("radarJammer");
+  await install(car,"radarJammer");
+  await command("build",car);
+  const meter={encounter:"arena",through:413,phases:299};
+  car.system.turnState={jammer:{encounter:"arena",on:true},jammerUse:{...meter}};
+  await reopen(car);
+  assert.deepEqual(car.system.turnState.jammerUse,meter);
+  assert.equal(car.system.turnState.jammer.on,true);
+  assert.ok(car.items.contents.some(item=>item.system.kind==="radarJammer"&&item.system.requiresPlant));
+});
+
 test("every vehicle entry keeps its cost, weight and spaces through design, crew, build, saving, reopening and service",async()=>{
   let repaired=0,refitted=0;
   for(const {key,values} of rows(VEHICLE_ENTRIES)) {
@@ -133,7 +160,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[173,305]);
+  assert.deepEqual([repaired,refitted],[173,307]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

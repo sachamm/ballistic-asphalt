@@ -68,7 +68,7 @@ weapons.
 | Targeting laser | New | Laser guidance link | Yes | 78 |
 | Twin laser | New | Damage falls when one tube is lost | Yes: plain, infrared, pulse and pulse infrared | 78 |
 | Light and heavy-duty flamethrowers | New | Own maximum ranges | Data | 78 |
-| Delayed-blast cloud | New | Smoke cloud that explodes two phases later | No | 79 |
+| Delayed-blast cloud | New | Smoke cloud that explodes two phases later | Yes | 79 |
 | Flame cloud ejector, two sizes | New | Cloud that ignites, damages every exposed part and leaves smoke | Yes | 79 |
 | Gas streamers: flame, smoke, paint, tear gas | New | Long narrow cloud from an aimed dropped weapon | Yes | 79 |
 | Heavy-duty smoke, paint, oil and flaming oil | New | Larger counters | Part | 79 |
@@ -119,7 +119,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Two plant power boosters, alone or together | New | Power and cost factors on the plant | Yes | 51 |
 | Extra power cells | New | Plant cost, weight, DP, space and stored power units | Yes; fitting to a built vehicle is not | 51 |
 | One-use acceleration capacitor | New | Timed boost, self-damage to the plant, recharge | Yes | 51–52 |
-| Pushing a plant past its top speed | New: Classic p. 50 has only the power drain | Overspeed damage rolls, plant explosion | No | 53–54 |
+| Pushing a plant past its top speed | New: Classic p. 50 has only the power drain | Overspeed damage rolls, plant explosion | Yes, deliberate forward acceleration in encounters | 53–54 |
 | Gasoline engines, fuel, four tank types | New | Second power family, fuel use, tank leaks, gas fire modifiers (p. 32) | Yes (#28) | 52 |
 | Seven gasoline engine modifications | New | Power, economy and acceleration factors; one timed boost | Yes (#28) | 52–53 |
 | Engine critical damage table | New | Repeating timed rolls on a damaged engine | Yes (#28) | 53 |
@@ -152,7 +152,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Standing weapon mount | New | Exposed gunner, half-circle arc, sunroof or open top | No | 84 |
 | Laser guidance link | New | Laser hit first, then a separate roll per rocket | Yes | 83 |
 | Radar-seeking rockets | New | Radar rules | No | 83 |
-| Laser battery | New | Second power store beside the plant | No | 83 |
+| Laser battery | New | Power supply for beams and electronics | Part: combustion vehicles, including recharging. No separate electric vehicle reserve | 83 |
 | Bomb rack | New | Aircraft (#28) | No | 82 |
 | Component armor | New | Armor around one internal component | Part: weapons, linked sets of identical weapons and the plant; not on cycles or sidecars, no repair | 85 |
 | Fire insulation for components | New | Fire and flame damage by component | Part | 86 |
@@ -187,12 +187,12 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Infrared sight | New | Removes night penalties; draws power | Yes; power is drawn on trips | 89 |
 | Rocket boosters; jump jets | New | One-use acceleration by weight; climb rate in the air | No | 89, 91 |
 | Ramming bomb | New | Explosion sized by spaces, damage by distance | No | 89–90 |
-| Radar, long-range radar, detector, jammer | New | Radar rules; power drain over time | Part: the two radar sets, and the detector and jammer against radar-guided missiles; no spotting at a distance | 90 |
+| Radar, long-range radar, detector, jammer | New | Radar rules; power drain over time | Part: both sets, jammer power in encounters, detection and jamming of homing and automatic targeting radar. No long-distance spotting or detector-linked fire | 90 |
 | Paint-proof windshield | New | Exemption from paint clouds | Yes | 90 |
 | Sealed crew compartment | New | Air supply; gas protection until armor is breached | No | 90 |
 | Training paint ammunition | New | Rounds that do no damage | Yes | 90 |
 | Radio detonator; remote control | New | Remote actions on a to-hit roll | No | 90–91 |
-| Side door, solar panel, stealth equipment, tinted windows, weapon timer | New | One small rule each | Part: solar panel, land vehicle stealth, tinted windows and weapon timer | 91–92 |
+| Side door, solar panel, stealth equipment, tinted windows, weapon timer | New | One small rule each | Land vehicles: side doors, solar panel, stealth, tinted windows and weapon timer | 91–92 |
 | Surge protector | New | Saves the parts lost with the power plant; no software roll | Yes | 88, 92 |
 
 ## Personal equipment
@@ -203,12 +203,12 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Every grenade in Classic's list, dummy grenade, impact fuse | Same prices. Classic adds two details: paint also blocks a flash, and foam inside a car puts out every fire in it (p. 36) | – | Yes, except that throwing foam is still blocked in play (#19) | 48 |
 | Expanding ammunition for five hand weapons | New | Ammunition variants: extra damage to people and tires | Yes | 46 |
 | Folding stock | New | Changes size and accuracy, one firing action to switch | Yes | 46 |
-| Laser scope for hand weapons | New | Attachment with a to-hit bonus; sustained fire without shooting | No | 46 |
+| Laser scope for hand weapons | New | Attachment with a to-hit bonus; sustained fire without shooting | Yes (includes personal laser guidance for MPRL, PMML and rocket tripods) | 46 |
 | Infrared goggles | New | Infrared sight rules | Yes | 46 |
 | Adhesive timed mine | New | Long delay, attaches to one facing, direct damage to it | No | 46–47 |
 | Plastic explosive, whole or divided; shaped form; detonators; wired trigger | New | Blast-point explosions (shared with ramming bombs, p. 89) | No | 47 |
-| Portable searchlight | New | Searchlight rules exist; needs a hand-held mount with its own charge | Part | 47 |
-| Riot shield | New | Shield that takes hits on a roll, front only | No | 47 |
+| Portable searchlight | New | Searchlight rules exist; needs a hand-held mount with its own charge | Yes | 47 |
+| Riot shield | New | Shield that takes hits on a roll, front only | Yes | 47 |
 | Tinted goggles | New | Protection after one turn of glare | Yes | 47 |
 | Portable camera; long-range field radio | New | Carried item only | Data | 47 |
 | Spear gun and swim fins | New | Underwater movement | Part | 47 |

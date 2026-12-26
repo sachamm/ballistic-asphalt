@@ -14,6 +14,14 @@
   towing braking/reversing limits, and loose-trailer impact and turn-end
   deceleration.
 
+- New personal combat gear from the Compendium (pp. 46–47): laser targeting
+  scope ($500, 0 GE, +1 to hit on personal ranged and tripod weapons, aim
+  without rolling to build sustained fire, and laser guidance at to-hit 6 for
+  MPRL, PMML and rocket tripod weapons), riot shield ($750, 3 GE, 7 DP
+  vehicular plastic armor intercepting front hits on 1–4 for on-foot
+  pedestrians, −1 to hand-weapon fire), and portable searchlight ($100, 2 GE,
+  4 seconds full intensity at to-hit 7, $5 recharge).
+
 - Racing slicks fitted to one end only (front pair or rear wheels) on a four-
   or six-wheel vehicle now grant +1 handling class (Compendium, p. 54), with
   off-road terrain taking back that +1.
@@ -37,9 +45,21 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- Drivers can choose to push past forward top speed with the Compendium
+  enabled. Holding that speed risks damage to an electric plant or a
+  combustion engine fault. Slowing down avoids that turn's roll.
+
+- Radar detectors report range and bearing for missile and automatic targeting
+  locks. The jammer now uses one power unit per minute of active play and
+  switches off when its supply runs out. The vehicle sheet shows elapsed use.
+
 - A timed firing switch starts automatic fire at a chosen turn and phase or
   after a delay. Choose a shot count or let the weapon run until empty.
   Skipped shots leave the count unchanged.
+
+- Vans and oversized vehicles can fit a cargo door on either side. Opening
+  or closing one spends a firing action and finishes at the end of the next
+  turn. While open, that side's armor offers no protection.
 
 - Bulk ammunition boxes (Compendium, p. 88) can now also hold up to 12
   grenade-equivalents of extra hand-weapon magazines. Buy magazines into a box
