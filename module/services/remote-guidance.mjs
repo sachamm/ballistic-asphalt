@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {electronicsPower,electronicsDrain,drainPatch,reserveSaved} from "../rules/laser-reserve.mjs";
 import {guidanceSet,GUIDANCE_SOURCE,guidanceTick} from "../rules/radio-control.mjs";
 import {beamPowerWorking} from "../rules/equipment.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
@@ -7,7 +8,7 @@ import {confirmedWrite} from "./evening-out.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 
 const endpoint=(car,kind)=>car?.type==="vehicle"&&car.system.initialized&&!car.system.destroyed&&
-  car.system.power?.value>0&&beamPowerWorking(car.items.contents)&&guidanceSet(car.items.contents,kind);
+  electronicsPower(car.system,car.items.contents)>0&&beamPowerWorking(car.items.contents)&&guidanceSet(car.items.contents,kind);
 const vacant=car=>!car.system.crew.length&&!car.system.sidecar?.passengerId&&!car.system.autopilot?.engaged;
 const member=(car,id)=>car.system.crew.some(m=>m.actorId===id&&["driver","gunner"].includes(m.role));
 export const linkedSender=car=>car?.system.guidance?.senderId?game.actors.get(car.system.guidance.senderId):null;
@@ -63,10 +64,10 @@ export async function meterGuidance(car,state) {
     const meter=vehicle.system.guidanceMeter;
     if(meter?.phase===stamp)continue;
     const {units,remainder}=guidanceTick(meter?.remainder??0,rate);
-    const left=vehicle.system.power.value-units;
-    const patch={"system.guidanceMeter":{phase:stamp,remainder},...(units?{"system.power.value":left}:{})};
+    const plan=electronicsDrain(vehicle.system,vehicle.items.contents,units);
+    const patch={"system.guidanceMeter":{phase:stamp,remainder},...drainPatch(plan)};
     const saved=await confirmedWrite(()=>vehicle.update(patch),()=>vehicle.system.guidanceMeter?.phase===stamp&&
-      vehicle.system.guidanceMeter.remainder===remainder&&vehicle.system.power.value===left);
+      vehicle.system.guidanceMeter.remainder===remainder&&reserveSaved(vehicle.system,vehicle.items.contents,plan));
     if(!saved.saved)throw new Error(vehicle.name+" remote equipment meter was not confirmed.");
   }
 }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {electronicsPower} from "../rules/laser-reserve.mjs";
 // Keeps the encounter's record of the fight (issue #590; module/rules/fight-record.mjs has the rules). The record is
 // part of the encounter and is worked out again inside each of its saves, from the saved queue, the documents and the
 // attacks noted since the last save (encounter-store.mjs, setFightRecorder). A command never edits it, so it can neither
@@ -123,7 +124,7 @@ function weaponLoaded(system,items,item,mobile) {
   if(data.personal||data.location==="cargo"||data.durability.value<=0||data.targetingLaser||(DROPPED_KINDS.includes(data.kind)&&!mobile))return false;
   if(data.onSidecar&&!(system.design?.sidecar&&system.sidecar?.attached))return false;
   try{requireWeaponMount(items,data,system);}catch(error){if(!/^Raise/.test(error.message))return false;}
-  try{return data.kind==="laser"?beamPowerWorking(items)&&system.power.value>=shotPower(data):ammunitionSupply(data).ammunition.value>0&&!drawRefusal(items,system,data);}catch{return false;}
+  try{return data.kind==="laser"?beamPowerWorking(items)&&electronicsPower(system,items)>=shotPower(data):ammunitionSupply(data).ammunition.value>0&&!drawRefusal(items,system,data);}catch{return false;}
 }
 // Sides come from the counters' dispositions, once some counters differ. When all are alike, everyone is on their own.
 function sideReader(state) {

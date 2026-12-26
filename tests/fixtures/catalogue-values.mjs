@@ -360,6 +360,7 @@ export const VEHICLE_ENTRIES=[
     armoredSmallCooler:[100,30,1,10]
   }},
   {publication:"compendium-2e-1990",page:83,rows:{
+    electricLaserBattery:[500,100,1,1],
     fakeTurret:[250,50,0,1]
   }},
   {publication:"compendium-2e-1990",page:86,rows:{

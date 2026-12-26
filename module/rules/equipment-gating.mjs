@@ -50,6 +50,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   automatic: "Program a timed firing switch",
   switchStealth: "Switch vehicle stealth on or off",
   switchOverdrive: "Overdrive engaged or disengaged by a crew member as a firing action",
+  rechargeReserve: "Recharge a separate electric vehicle laser battery",
   triggerCapacitors: "Acceleration capacitors triggered by a crew member as a firing action",
   deployStation: "Earth station set up in two turns, or stowed, by a crew member",
   moveConvertible: "Raise or lower the convertible top",
@@ -219,6 +220,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["switchStealth"];
     } else if (kind === "overdrive") {
       readyActions = ["switchOverdrive"];
+    } else if (kind === "electricLaserBattery") {
+      readyActions = ["passive","rechargeReserve"];
     } else if (kind === "capacitor") {
       readyActions = ["triggerCapacitors"];
     } else if (kind === "ringMount") {
