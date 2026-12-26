@@ -2,6 +2,18 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New escape gear from the Compendium (pp. 85–86): vehicle ejection seats
+  ($500 standard with hang glider, $400 Option 1 without glider or parachute,
+  $500 Option 2 with parachute; 100 lb, 0 spaces, single-seat crew assignment,
+  unabortable 3-phase firing delay, lost top armor except turret until $300
+  rocket/roof panel replacement between encounters, 10-phase 1"/phase climb at
+  −6 to hit, Option 1 `3d6+3` impact-armor-only fall with cloning-scan limit
+  note, Option 2 1"/turn parachute descent at −2 to hit and `1d6-4` minus 1
+  per prior landing) and hang glider ($500, 60 lb cargo / 1 space, 1 GE
+  carried; >=50 ft launch, 20 mph average, HC 2, 15 mph stall requiring
+  immediate dive, Veer/Drift only with Rotate refused, GM-updraft climbing,
+  and D6 overhead helicopter rotor-wash turbulence hazard).
+
 - New personal weapons from the Compendium (pp. 31, 48–49): one-shot
   anti-aircraft missile launcher ($1,000, 5 GE, 4d6, to-hit 7 vs aerial
   targets / 11 vs grounded targets, 1 shot disposable, 2" burst, full damage

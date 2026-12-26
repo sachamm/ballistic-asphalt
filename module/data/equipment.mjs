@@ -242,6 +242,16 @@ PRESETS.convertibleTop={name:"Convertible top",type:"component",flags:{"ballisti
   system:{kind:"convertibleTop",mount:"top",cost:1500,weight:50,spaces:2,durability:{value:1,max:1}}};
 PRESETS.sunroof={name:"Sunroof",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:92}}},
   system:{kind:"sunroof",mount:"top",cost:500,weight:25,spaces:0,durability:{value:1,max:1}}};
+// Escape gear (Compendium pp. 85-86): ejection seat ($500 standard with hang glider, $400 Option 1 without glider,
+// $500 Option 2 with parachute; 100 lb, 0 spaces) and vehicle-carried hang glider ($500, 60 lb, 1 space).
+PRESETS.ejectionSeat={name:"Ejection seat",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:85}}},
+  system:{kind:"ejectionSeat",escapeMode:"glider",cost:500,weight:100,spaces:0,durability:{value:1,max:1}}};
+PRESETS.ejectionSeatNoGlider={name:"Ejection seat (no hang glider)",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:86}}},
+  system:{kind:"ejectionSeat",escapeMode:"none",cost:400,weight:100,spaces:0,durability:{value:1,max:1}}};
+PRESETS.ejectionSeatParachute={name:"Ejection seat (parachute)",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:86}}},
+  system:{kind:"ejectionSeat",escapeMode:"parachute",cost:500,weight:100,spaces:0,durability:{value:1,max:1}}};
+PRESETS.hangGlider={name:"Hang glider",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:86}}},
+  system:{kind:"hangGlider",cost:500,weight:60,spaces:1,durability:{value:1,max:1}}};
 PRESETS.solarPanel={name:"Solar panel",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:91}}},system:{kind:"solarPanel",cost:1000,weight:100,spaces:2,durability:{value:1,max:1}}};
 PRESETS.earthStation={name:"Portable earth station",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"earthStation",cost:700,weight:150,spaces:2,durability:{value:1,max:1}}};
 // Rocket platforms (p. 84; body limits p. 82): a top mount that takes no space and holds one, two or three spaces

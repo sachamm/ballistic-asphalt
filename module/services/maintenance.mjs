@@ -36,6 +36,7 @@ import {funnyCarRepairBonus} from "../rules/drag-racing.mjs";
 import {repairEngineFault} from "./engine-repair.mjs";
 import {worldPublications} from "./publications.mjs";
 import {fillAmmoBox,fillAmmoBoxMagazines,reloadFromBox} from "./ammo-box.mjs";
+import {replaceEjectionSeat} from "./escape-gear.mjs";
 
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   // Players run refit on their own cars (Sacha, 2026-12-24); the active GM's client checks, rolls and writes.
@@ -45,6 +46,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   // Rounds and hand-weapon magazines are bought into a bulk ammunition box without a mechanic (Compendium 1990 p. 88).
   if(payload.operation==="fillAmmoBox")return fillAmmoBox(actor,payload,{designFor,recalculate});
   if(payload.operation==="fillAmmoBoxMagazines")return fillAmmoBoxMagazines(actor,payload,{designFor,recalculate});
+  // Compendium p. 85: $300 replaces a spent ejection seat rocket and breakaway roof panel.
+  if(payload.operation==="replaceEjectionSeat"){assertSupportedRecord(actor);return replaceEjectionSeat(actor,payload);}
   const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor","repairFault","disarmAntiTheft","setFuseArming","reloadFromBox","replaceAllArmor"],"service operation");
   const alarm=alarmServiceRefusal(actor.system,actor.items.contents,action,payload.target);
   if(alarm)throw new Error(alarm);

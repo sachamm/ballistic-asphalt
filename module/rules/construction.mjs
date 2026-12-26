@@ -20,6 +20,7 @@ import {convertibleErrors,convertibleSpaces} from "./convertible-top.mjs";
 import {sunroofErrors} from "./sunroof.mjs";
 import {turretCapacity as bodyTurretCapacity} from "./turrets.mjs";
 import {cargoDoorErrors} from "./cargo-door.mjs";
+import {ejectionSeatErrors} from "./escape-gear.mjs";
 import {panelErrors} from "./solar-panel.mjs";
 import {areaLightMountError} from "./flares.mjs";
 import {CARRIER_KIND,carrierConstruction,carrierErrors,carrierTopSpeed,fittedCarrier,inCarrier} from "./car-top-carrier.mjs";
@@ -815,6 +816,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   errors.push(...convertibleErrors(items,{body,top:armor.top,metal:metal.top}));
   // A solar panel goes on any vehicle that can carry a turret (Compendium 1990 p. 91).
   errors.push(...cargoDoorErrors(items,body));
+  errors.push(...ejectionSeatErrors(items,body));
   errors.push(...panelErrors(items,{turret:turretCapacity>0}));
   const turrets=items.filter(item=>(item.system??item).kind==="turret"&&(item.system??item).location!=="cargo");
   for(const item of items) {

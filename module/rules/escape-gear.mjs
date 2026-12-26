@@ -1,0 +1,412 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Compendium, second edition (1990), pp. 85-86 (with helicopter climb/dive &
+// maneuvers on pp. 26-27 and rotor wash cloud dispersal on p. 73): ejection
+// seat, parachute option, and hang glider. Pure rules only; no Foundry globals.
+import {choice, finite, nonnegative} from "./validation.mjs";
+import {phaseStamp} from "./hazards.mjs";
+import {vehicleFamily} from "./vehicles.mjs";
+import {isHelicopterBody, HELICOPTER_CLOUD_DISPERSAL} from "./helicopters.mjs";
+import {controlRequirement} from "./handling.mjs";
+
+export const ESCAPE_GEAR_SOURCE = Object.freeze({publication: "compendium-2e-1990", page: 85});
+export const HANG_GLIDER_SOURCE = Object.freeze({publication: "compendium-2e-1990", page: 86});
+
+export const EJECTION_SEAT_KIND = "ejectionSeat";
+export const VEHICLE_HANG_GLIDER_KIND = "hangGlider";
+export const PERSONAL_HANG_GLIDER_KIND = "personalHangGlider";
+export const PERSONAL_HANG_GLIDER_PROFILE = "hangGlider";
+
+export const EJECTION_SEAT_MODES = Object.freeze(["glider", "none", "parachute"]);
+export const EJECTION_SEAT_COST = Object.freeze({glider: 500, none: 400, parachute: 500});
+export const EJECTION_SEAT_WEIGHT = 100;
+export const EJECTION_SEAT_SPACES = 0;
+export const EJECTION_DELAY_PHASES = 3;
+export const EJECTION_CLIMB_PHASES = 10;
+export const EJECTION_CLIMB_RATE_INCHES = 1;
+export const EJECTION_CLIMB_TO_HIT_MOD = -6;
+export const EJECTION_REPLACEMENT_COST = 300;
+export const EJECTION_FALL_DAMAGE_FORMULA = "3d6+3";
+export const MEMORY_SCAN_EXTRA_DAMAGE_LIMIT = 10;
+
+export const PARACHUTE_DESCENT_PER_TURN = 1;
+export const PARACHUTE_DESCENT_PER_PHASE = 0.2;
+export const PARACHUTE_TO_HIT_MOD = -2;
+export const PARACHUTE_LANDING_BASE_MOD = -4;
+
+export const HANG_GLIDER_COST = 500;
+export const HANG_GLIDER_WEIGHT = 60;
+export const HANG_GLIDER_GE = 1;
+export const HANG_GLIDER_SPACES = 1;
+export const HANG_GLIDER_MIN_LAUNCH_FEET = 50;
+export const HANG_GLIDER_BASE_SPEED = 20;
+export const HANG_GLIDER_HC = 2;
+export const HANG_GLIDER_STALL_SPEED = 15;
+export const HANG_GLIDER_TURBULENCE_HAZARD = 6;
+export const HANG_GLIDER_MANEUVERS = Object.freeze(["straight", "dive", "veer", "drift"]);
+
+const itemId = item => item?.id ?? item?._id ?? "";
+const itemData = item => item?.system ?? item;
+const roundQuarter = value => Math.round(value * 1000) / 1000;
+
+export const ejectionSeatItem = item => Boolean(item && itemData(item).kind === EJECTION_SEAT_KIND && itemData(item).location !== "cargo");
+export const personalHangGliderItem = item => Boolean(item && itemData(item).personal && itemData(item).kind === PERSONAL_HANG_GLIDER_KIND);
+
+export function ejectionSeatMode(item) {
+  const mode = itemData(item)?.escapeMode || "glider";
+  return EJECTION_SEAT_MODES.includes(mode) ? mode : "glider";
+}
+
+export function ejectionSeatBodyRefusal(body, onSidecar = false) {
+  if (onSidecar) return "Sidecars cannot mount an ejection seat.";
+  if (vehicleFamily(body ?? "midsize") === "cycle") return "Cycles cannot mount an ejection seat.";
+  if (isHelicopterBody(body ?? "")) return "Helicopters cannot mount an ejection seat beneath their main rotor.";
+  return "";
+}
+
+export function ejectionSeatErrors(items, body) {
+  const seats = (items ?? []).filter(ejectionSeatItem);
+  if (!seats.length) return [];
+  const errors = [];
+  const seenCrew = new Set();
+  for (const seat of seats) {
+    const data = itemData(seat);
+    const refusal = ejectionSeatBodyRefusal(body, Boolean(data.onSidecar));
+    if (refusal && !errors.includes(refusal)) errors.push(refusal);
+    if ((data.quantity ?? 1) !== 1 && !errors.includes("Track each ejection seat as an individual equipment item.")) {
+      errors.push("Track each ejection seat as an individual equipment item.");
+    }
+    const person = data.assignedCrew || "";
+    if (person) {
+      if (seenCrew.has(person) && !errors.includes("Assign at most one ejection seat per occupant.")) {
+        errors.push("Assign at most one ejection seat per occupant.");
+      }
+      seenCrew.add(person);
+    }
+  }
+  return errors;
+}
+
+export function planEjectionSeatAssignment(items, crew, design, {itemId: seatId, person = ""} = {}) {
+  const seat = (items ?? []).find(item => itemId(item) === seatId);
+  if (!seat || seat.type !== "component" || !ejectionSeatItem(seat)) {
+    throw new Error("Choose an installed ejection seat.");
+  }
+  const refusal = ejectionSeatBodyRefusal(design?.body ?? "midsize", Boolean(seat.system.onSidecar));
+  if (refusal) throw new Error(refusal);
+  if (person !== "") {
+    if (!(crew ?? []).some(member => member.actorId === person)) {
+      throw new Error("Choose a crew member assigned to this vehicle.");
+    }
+    if ((items ?? []).some(item => itemId(item) !== itemId(seat) && ejectionSeatItem(item) && item.system.assignedCrew === person)) {
+      throw new Error("This occupant already has an assigned ejection seat.");
+    }
+  }
+  return {seat, update: {"system.assignedCrew": person}};
+}
+
+// Compendium pp. 85-86: once an ejection seat fires and blows out its roof
+// hatch, overhead attacks and vehicle rolls bypass top armor while turrets keep
+// their armor protection.
+export function topArmorLostToEjection(items) {
+  return (items ?? []).some(item => ejectionSeatItem(item) && itemData(item).ejectionState?.spent === true);
+}
+
+export function ejectionSeatPending(seat, state) {
+  const pending = itemData(seat)?.ejectionState?.pending;
+  return Boolean(pending && state?.active && pending.encounter === state.id && Number.isSafeInteger(pending.due));
+}
+
+export function ejectionDue(seat, state) {
+  if (!ejectionSeatPending(seat, state)) return false;
+  return phaseStamp(state) >= itemData(seat).ejectionState.pending.due;
+}
+
+export function ejectionSeatTriggerPlan(seat, {encounter, now, personId, heading = 0, speed = 0, altitude = 0}) {
+  if (!seat || !ejectionSeatItem(seat)) throw new Error("Choose an installed ejection seat.");
+  const data = itemData(seat);
+  if ((data.durability?.value ?? 0) <= 0) throw new Error("This ejection seat is destroyed.");
+  if (data.ejectionState?.spent === true) throw new Error("This ejection seat has already fired; replace its rocket and roof panel between encounters.");
+  if (data.ejectionState?.pending?.encounter === encounter) throw new Error("This ejection seat is already armed and cannot be aborted.");
+  if (!data.assignedCrew) throw new Error("Assign this ejection seat to a crew position between encounters.");
+  if (data.assignedCrew !== personId) throw new Error("Only the occupant assigned to this ejection seat can trigger it.");
+  finite(now, "Current phase stamp", {min: 0, integer: true});
+  finite(heading, "Travel heading");
+  finite(speed, "Vehicle speed");
+  nonnegative(altitude, "Starting altitude");
+  return {
+    pending: {
+      encounter,
+      due: now + EJECTION_DELAY_PHASES,
+      personId,
+      heading: ((heading % 360) + 360) % 360,
+      speed,
+      altitude
+    },
+    spent: false
+  };
+}
+
+export function ejectionReplacementCost(seat) {
+  if (!seat || !ejectionSeatItem(seat)) throw new Error("Choose an installed ejection seat.");
+  if (itemData(seat).ejectionState?.spent !== true) throw new Error("This ejection seat has not been fired.");
+  return EJECTION_REPLACEMENT_COST;
+}
+
+export function startEscapeClimb({encounter, now, escapeMode = "glider", heading = 0, baseAltitude = 0, vehicleUuid = "", seatId = ""}) {
+  choice(escapeMode, EJECTION_SEAT_MODES, "ejection seat escape mode");
+  finite(now, "Phase stamp", {min: 0, integer: true});
+  finite(heading, "Travel heading");
+  nonnegative(baseAltitude, "Starting altitude");
+  return {
+    active: true,
+    encounter,
+    mode: "climb",
+    escapeMode,
+    altitude: roundQuarter(baseAltitude),
+    heading: ((heading % 360) + 360) % 360,
+    speed: 0,
+    handling: HANG_GLIDER_HC,
+    diveRate: 0,
+    stalled: false,
+    climbPhasesLeft: EJECTION_CLIMB_PHASES,
+    startedAt: now,
+    lastPhase: now,
+    vehicleUuid,
+    seatId
+  };
+}
+
+export function hangGliderLaunch({altitudeFeet, heading = 0, encounter, now}) {
+  finite(altitudeFeet, "Launch height in feet", {min: 0});
+  if (altitudeFeet < HANG_GLIDER_MIN_LAUNCH_FEET) {
+    throw new Error(`A hang glider must launch from at least ${HANG_GLIDER_MIN_LAUNCH_FEET} feet (about 3.5 inches) high.`);
+  }
+  finite(heading, "Launch heading");
+  finite(now, "Phase stamp", {min: 0, integer: true});
+  return {
+    active: true,
+    encounter,
+    mode: "glider",
+    escapeMode: "glider",
+    altitude: roundQuarter(altitudeFeet / 15),
+    heading: ((heading % 360) + 360) % 360,
+    speed: HANG_GLIDER_BASE_SPEED,
+    handling: HANG_GLIDER_HC,
+    diveRate: 0,
+    stalled: false,
+    climbPhasesLeft: 0,
+    startedAt: now,
+    lastPhase: now,
+    vehicleUuid: "",
+    seatId: ""
+  };
+}
+
+// Target to-hit modifier for an occupant in active escape flight (Compendium p. 86).
+export function escapeTargetModifier(actorOrSystem) {
+  const flight = actorOrSystem?.system?.escapeFlight ?? actorOrSystem?.escapeFlight;
+  if (!flight?.active) return 0;
+  if (flight.mode === "climb") return EJECTION_CLIMB_TO_HIT_MOD;
+  if (flight.mode === "parachute") return PARACHUTE_TO_HIT_MOD;
+  return 0;
+}
+
+export function parachuteLandingDamage({die, priorLandings = 0}) {
+  finite(die, "Parachute landing die", {min: 1, max: 6, integer: true});
+  finite(priorLandings, "Prior successful parachute landings", {min: 0, integer: true});
+  return Math.max(0, die + PARACHUTE_LANDING_BASE_MOD - priorLandings);
+}
+
+// A body suffering over 10 points of extra damage past 0 DP is unreadable by cloning services (p. 86).
+export function memoryScanUnreadable(resultingHealth) {
+  finite(resultingHealth, "Resulting health", {integer: true});
+  return resultingHealth < -MEMORY_SCAN_EXTRA_DAMAGE_LIMIT;
+}
+
+export function advanceEscapeFlight(flight, {now, newTurn = false}) {
+  if (!flight?.active) return {flight: flight ?? {}, event: null};
+  finite(now, "Phase stamp", {min: 0, integer: true});
+  const elapsed = Math.max(0, now - (flight.lastPhase ?? now));
+  const next = {...flight, lastPhase: now};
+  if (next.mode === "climb") {
+    const steps = Math.min(elapsed, next.climbPhasesLeft ?? 0);
+    next.altitude = roundQuarter((next.altitude ?? 0) + steps * EJECTION_CLIMB_RATE_INCHES);
+    next.climbPhasesLeft = Math.max(0, (next.climbPhasesLeft ?? 0) - steps);
+    if (next.climbPhasesLeft === 0) {
+      if (next.escapeMode === "glider") {
+        Object.assign(next, {mode: "glider", speed: HANG_GLIDER_BASE_SPEED, handling: HANG_GLIDER_HC, diveRate: 0, stalled: false});
+        return {flight: next, event: "transitionGlider"};
+      }
+      if (next.escapeMode === "parachute") {
+        Object.assign(next, {mode: "parachute", speed: 0});
+        return {flight: next, event: "transitionParachute"};
+      }
+      Object.assign(next, {active: false, mode: "landed", altitude: 0, speed: 0});
+      return {flight: next, event: "freefallImpact"};
+    }
+    return {flight: next, event: null};
+  }
+  if (next.mode === "parachute") {
+    next.altitude = roundQuarter(Math.max(0, (next.altitude ?? 0) - elapsed * PARACHUTE_DESCENT_PER_PHASE));
+    if (next.altitude <= 0) {
+      Object.assign(next, {active: false, mode: "landed", altitude: 0, speed: 0});
+      return {flight: next, event: "parachuteLanding"};
+    }
+    return {flight: next, event: null};
+  }
+  if (next.mode === "glider" && newTurn) {
+    next.handling = Math.min(HANG_GLIDER_HC, (next.handling ?? HANG_GLIDER_HC) + HANG_GLIDER_HC);
+  }
+  return {flight: next, event: null};
+}
+
+// Hang glider movement & maneuvers (Compendium p. 86, referencing helicopter
+// climb/dive & maneuvers on pp. 26-27):
+// - Straight, Dive (D1 when moving >= 2" forward), Veer (D1-D3), Drift (D1 or D3).
+// - Rotate and other helicopter/car maneuvers are refused.
+// - Stalls at 15 mph or less; a stalled glider must immediately dive to regain safe speed.
+// - Climbing requires a GM-declared updraft (max 0.5"/turn; sacrifices 0.5" forward per 0.25" climb).
+export function planHangGliderMove(flight, {
+  maneuver = "straight",
+  difficulty = 0,
+  altitudeChange = 0,
+  updraft = 0,
+  forwardDistance = 0,
+  headingChange = 0,
+  dive = false
+} = {}) {
+  if (!flight?.active || flight.mode !== "glider") throw new Error("Character is not flying a hang glider.");
+  if (maneuver === "rotate") throw new Error("Hang gliders cannot perform the Rotate maneuver.");
+  if (!HANG_GLIDER_MANEUVERS.includes(maneuver)) {
+    throw new Error("Hang gliders can perform straight flight, dives, Veer and Drift maneuvers only.");
+  }
+  finite(difficulty, "Maneuver difficulty", {min: 0, max: 3, integer: true});
+  finite(altitudeChange, "Altitude change in inches", {min: -20, max: 2});
+  nonnegative(updraft, "Updraft climb allowance");
+  nonnegative(forwardDistance, "Forward distance");
+  finite(headingChange, "Heading change");
+
+  const currentSpeed = flight.speed ?? HANG_GLIDER_BASE_SPEED;
+  const isDive = dive === true || maneuver === "dive" || (altitudeChange < 0 && altitudeChange < -0.5);
+  const currentlyStalled = Boolean(flight.stalled) || currentSpeed <= HANG_GLIDER_STALL_SPEED;
+  if (currentlyStalled && !(isDive && altitudeChange < 0)) {
+    throw new Error(`The hang glider has stalled at ${currentSpeed} mph and must immediately dive to regain safe speed.`);
+  }
+
+  let maneuverDifficulty = difficulty;
+  if (maneuver === "straight") {
+    maneuverDifficulty = 0;
+  } else if (maneuver === "dive") {
+    if (altitudeChange >= 0) throw new Error("A dive must lose altitude.");
+    maneuverDifficulty = forwardDistance >= 2 ? 1 : 0;
+  } else if (maneuver === "veer") {
+    if (difficulty < 1 || difficulty > 3) throw new Error("A Veer maneuver has difficulty D1 to D3.");
+  } else if (maneuver === "drift") {
+    if (![1, 3].includes(difficulty)) throw new Error("A Drift maneuver has difficulty D1 (shift) or D3 (steep drift).");
+  }
+
+  let nextSpeed = currentSpeed;
+  let nextDiveRate = flight.diveRate ?? 0;
+  let sacrificedForward = 0;
+
+  if (altitudeChange > 0) {
+    if (updraft <= 0) throw new Error("A hang glider needs a referee-declared updraft to climb.");
+    if (altitudeChange > Math.min(0.5, updraft) + 1e-9) {
+      throw new Error(`A hang glider can climb at most ${Math.min(0.5, updraft)} inches this turn in this updraft.`);
+    }
+    // Helicopter p. 26: 1/2" forward movement sacrificed per 1/4" climb; must offset existing dive rate first.
+    if (nextDiveRate > 0) {
+      const pullOutSteps = Math.min(2, Math.ceil(altitudeChange / 0.25));
+      const offset = Math.min(nextDiveRate, pullOutSteps * 5);
+      nextDiveRate -= offset;
+      nextSpeed = Math.max(0, nextSpeed - offset);
+      sacrificedForward = pullOutSteps * 0.5;
+    } else {
+      sacrificedForward = altitudeChange * 2;
+    }
+  } else if (altitudeChange < 0) {
+    const drop = Math.abs(altitudeChange);
+    if (isDive) {
+      // Helicopter p. 26: every 1/2" altitude lost in a dive adds +5 mph immediately, up to +10 mph/turn acceleration.
+      const diveGain = Math.min(10, Math.floor((drop + 1e-9) / 0.5) * 5);
+      nextSpeed += diveGain;
+      nextDiveRate += diveGain;
+    }
+    // Regular gentle descent (up to 0.5"/turn without diving) does not change speed and causes no hazard.
+  }
+
+  const nextAltitude = roundQuarter(Math.max(0, (flight.altitude ?? 0) + altitudeChange));
+  const nextHeading = (((flight.heading ?? 0) + headingChange) % 360 + 360) % 360;
+  const currentHandling = Math.max(-6, flight.handling ?? HANG_GLIDER_HC);
+  const rawControl = controlRequirement({handling: currentHandling, speed: nextSpeed, difficulty: maneuverDifficulty});
+  const nextHandling = rawControl.handling;
+  const stalled = nextAltitude > 0 && nextSpeed <= HANG_GLIDER_STALL_SPEED;
+  const control = {
+    rollRequired: rawControl.target > 0,
+    unavoidable: rawControl.target >= 7,
+    target: rawControl.target,
+    crashModifier: rawControl.crashModifier
+  };
+  const landed = nextAltitude <= 0;
+  const crashLanding = landed && (currentlyStalled || nextDiveRate > 10);
+
+  return {
+    flight: {
+      ...flight,
+      active: !landed,
+      mode: landed ? "landed" : "glider",
+      altitude: nextAltitude,
+      heading: nextHeading,
+      speed: landed ? 0 : nextSpeed,
+      handling: nextHandling,
+      diveRate: landed ? 0 : nextDiveRate,
+      stalled
+    },
+    maneuverDifficulty,
+    sacrificedForward,
+    control,
+    landed,
+    crashLanding
+  };
+}
+
+// Compendium p. 86 & p. 73: a helicopter flying over a hang glider within the
+// distance that would dispel a smoke cloud causes a D6 turbulence hazard.
+// Directly below the helicopter, cloud dispersal distance is doubled (p. 73).
+export function helicopterTurbulenceHazard({helicopterBody, heliPos, heliAltitude, gliderPos, gliderAltitude}) {
+  finite(heliAltitude, "Helicopter altitude", {min: 0});
+  finite(gliderAltitude, "Hang glider altitude", {min: 0});
+  const base = HELICOPTER_CLOUD_DISPERSAL[helicopterBody] ?? 0;
+  if (base <= 0 || heliAltitude <= gliderAltitude) {
+    return {triggered: false, difficulty: 0, verticalSeparation: heliAltitude - gliderAltitude, horizontalDistance: 0};
+  }
+  const dx = (heliPos?.x ?? 0) - (gliderPos?.x ?? 0);
+  const dy = (heliPos?.y ?? 0) - (gliderPos?.y ?? 0);
+  const horizontalDistance = Math.hypot(dx, dy);
+  const verticalSeparation = heliAltitude - gliderAltitude;
+  const belowLimit = base * 2;
+  const triggered = horizontalDistance <= base + 1e-9 && verticalSeparation <= belowLimit + 1e-9;
+  return {
+    triggered,
+    difficulty: triggered ? HANG_GLIDER_TURBULENCE_HAZARD : 0,
+    horizontalDistance,
+    verticalSeparation,
+    dispersalRange: belowLimit
+  };
+}
+
+export function applyGliderHazard(flight, {difficulty}) {
+  if (!flight?.active || flight.mode !== "glider") throw new Error("Character is not flying a hang glider.");
+  finite(difficulty, "Hazard difficulty", {min: 1, max: 12, integer: true});
+  const currentHandling = Math.max(-6, flight.handling ?? HANG_GLIDER_HC);
+  const rawControl = controlRequirement({handling: currentHandling, speed: flight.speed ?? HANG_GLIDER_BASE_SPEED, difficulty});
+  return {
+    flight: {...flight, handling: rawControl.handling},
+    control: {
+      rollRequired: rawControl.target > 0,
+      unavoidable: rawControl.target >= 7,
+      target: rawControl.target,
+      crashModifier: rawControl.crashModifier
+    }
+  };
+}

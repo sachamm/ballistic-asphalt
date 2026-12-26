@@ -264,12 +264,16 @@ export const VEHICLE_ENTRIES=[
     tearGasDischarger:[75,5,0,1,7,"0",1,0,0],
     dartDischarger:[50,5,0,1,7,"1d6",1,0,0],
     closeDefenseDischarger:[100,5,0,1,7,"1d6",1,0,0],
-    flameCloudDischarger:[150,5,0,1,7,"0",1,0,0]
+    flameCloudDischarger:[150,5,0,1,7,"0",1,0,0],
+    ejectionSeat:[500,100,0,1]
   }},
   {publication:"compendium-2e-1990",page:86,rows:{
     laserWeb:[100,0,0,1],
     decoyWheelguard:[0,0,0,1],
-    heavyShocks:[0,0,0,1]
+    heavyShocks:[0,0,0,1],
+    ejectionSeatNoGlider:[400,100,0,1],
+    ejectionSeatParachute:[500,100,0,1],
+    hangGlider:[500,60,1,1]
   }},
   {publication:"compendium-2e-1990",page:87,rows:{
     autopilot:[9000,50,0,1],
@@ -516,6 +520,9 @@ export const PERSONAL_ENTRIES=[
     machinePistolAntipersonnel:[250,1,1,7,"1d6-2",6,60],
     smgAntipersonnel:[250,2,1,6,"1d6",10,60],
     rifleAntipersonnel:[120,2,1,7,"3",20,5]
+  }},
+  {publication:"compendium-2e-1990",page:86,rows:{
+    hangGlider:[500,1,1]
   }},
   {publication:"catalog-from-hell-1992",page:133,rows:{
     axe:[50,3,1,9,"1d6",0,0],
