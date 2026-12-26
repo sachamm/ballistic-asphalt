@@ -233,21 +233,20 @@ export async function releaseTrailer(actor,payload,state,user,deps) {
   if(!["explosive","quickRelease"].includes(releaseType))throw new Error(tractor?"In-play cab release requires an explosive or quick-release kingpin.":"In-play release requires an explosive or quick-release hitch.");
   const person=deps.crewActor(actor,payload.person,"driver");
   if(!conscious(person.system)||!controlsAvailable(person.system))throw new Error("This crew member cannot act.");
-  if(deps.barredPassenger(actor.system,person.id))throw new Error("Passengers cannot release the trailer coupling.");
+  if(deps.barredPassenger(actor.system,person.id))throw new Error("Passengers cannot release the trailer hitch.");
   const key=deps.turnKey(state),priorFired=person.system.lastFired??"";
   if(priorFired===key)throw new Error("This crew member has already used this turn's firing action.");
   const fired=await confirmedWrite(()=>person.update({"system.lastFired":key}),()=>person.system.lastFired===key);
   if(!fired.saved)throw new Error("The firing action was not recorded; the trailer was not released.");
-  const label=`${releaseType==="explosive"?"explosive":"quick-release"} ${tractor?"kingpin":"hitch"}`;
   let notes;
   try {
-    notes=await detachTrailerInPlay(actor,trailer,state,{reason:label,explosive:releaseType==="explosive",travelHeading:deps.travelHeading?.(actor)??0,roll:deps.roll,damageVehicle:deps.damageVehicle});
+    notes=await detachTrailerInPlay(actor,trailer,state,{reason:`${releaseType==="explosive"?"explosive":"quick-release"} ${tractor?"kingpin":"hitch"}`,explosive:releaseType==="explosive",travelHeading:deps.travelHeading?.(actor)??0,roll:deps.roll,damageVehicle:deps.damageVehicle});
   } catch(error) {
     await person.update({"system.lastFired":priorFired}).catch(()=>{});
     throw error;
   }
   await deps.refreshPerformance(actor);
-  return `${actor.name}: ${person.name} triggers ${label}. ${notes.join("; ")}.`;
+  return `${actor.name}: ${person.name} triggers ${releaseType==="explosive"?"explosive":"quick-release"} ${tractor?"kingpin":"hitch"}. ${notes.join("; ")}.`;
 }
 
 /** Apply damage targeted at a vehicle's hitch or attached trailer tongue (Compendium 1990 pp. 58-59). */
@@ -369,21 +368,17 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
   } else if(finalCheck.rollDue) {
     notes.push(`${towActor.name}: ${semi?"rig jackknifed (90°)":"trailer jackknifed ("+(cause==="fishtail"?"fishtail":"2 consecutive phases")+")"} — break check 1d6 ${finalCheck.roll}: ${finalCheck.breaks?"coupling snaps":"coupling holds"}`);
     if(finalCheck.breaks) {
-      if(semi) {
-        await trailer.update({"system.tow.kingpinBroken":true});
-        notes.push(`${trailer.name}'s kingpin snaps`);
-      } else {
-        // Compendium 1990 p. 17: whichever has fewer DP (hitch or tongue) breaks; tie breaks tongue.
-        const hitchDP=towActor.system.tow?.hitchDP??TRAILER_HITCHES[towActor.system.design?.hitch]?.[3]??0;
-        const tongueDP=trailer.system.tow?.tongueDP??trailerTongueDP(trailer.system.design.body,trailer.system.design.chassis);
-        const breakHitch=hitchDP<tongueDP;
-        if(breakHitch) {
-          await towActor.update({"system.tow.hitchDP":0,"system.tow.hitchBroken":true});
-          notes.push(`${towActor.name}'s hitch breaks (fewer DP than tongue)`);
-        } else {
-          await trailer.update({"system.tow.tongueDP":0,"system.tow.tongueBroken":true});
-          notes.push(`${trailer.name}'s tongue breaks`);
-        }
+      if(semi){await trailer.update({"system.tow.kingpinBroken":true});notes.push(`${trailer.name}'s kingpin snaps`);}
+      // Compendium 1990 p. 17: whichever has fewer DP (hitch or tongue) breaks; tie breaks tongue.
+      const hitchDP=semi?0:(towActor.system.tow?.hitchDP??TRAILER_HITCHES[towActor.system.design?.hitch]?.[3]??0);
+      const tongueDP=semi?0:(trailer.system.tow?.tongueDP??trailerTongueDP(trailer.system.design.body,trailer.system.design.chassis));
+      const breakHitch=!semi&&hitchDP<tongueDP;
+      if(breakHitch) {
+        await towActor.update({"system.tow.hitchDP":0,"system.tow.hitchBroken":true});
+        notes.push(`${towActor.name}'s hitch breaks (fewer DP than tongue)`);
+      } else if(!semi) {
+        await trailer.update({"system.tow.tongueDP":0,"system.tow.tongueBroken":true});
+        notes.push(`${trailer.name}'s tongue breaks`);
       }
       notes.push(...await detachTrailerInPlay(towActor,trailer,state,{reason:semi?"90-degree jackknife break":"jackknife break",travelHeading:(towShape.pose.rotation+(reverse?180:0))%360,roll:deps.roll,damageVehicle:deps.damageVehicle}));
       await deps.refreshPerformance(towActor);
