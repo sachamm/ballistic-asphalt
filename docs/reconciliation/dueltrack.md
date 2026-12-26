@@ -51,13 +51,13 @@ Start from the Compendium for everything it covers.
 
 | Entry | Needs | Support | Page |
 | --- | --- | --- | --- |
-| Engine upkeep each month; engine salvage | Campaign costs | No | 9 |
+| Engine upkeep each month; engine salvage | Campaign costs | Part (#28): upkeep is built; salvage follows the quarter-price ruling of December 23, 2026 | 9 |
 | Reusing metal armor from a wreck, and patching it | Repair rules by armor weight | No | 12 |
 | Low-tech campaign: rare and very rare weapons, no modern equipment, weak bodywork, shots that pass through | A campaign setting; a pass-through roll; burst damage to the whole crew | No | 14–17 |
 | Two gun mounts for that campaign, one swinging 90° a turn | An exposed gunner; a limited swing each turn | No | 14 |
 | Bows, crossbows, pike, chains, bat, bricks, fire bomb | Hand-weapon data; the pike's charge and the fire bomb's burning squares need rules | Part: the bat and the two chains are entered; bows and crossbows need a reload count in turns, bricks a throw, the tripod crossbow its range shift and crew | 16 |
-| Race starts, laps, pit stops, crew skill and hire | Race scenario tools | No | 28–30 |
-| Prestige and skill points for racing | Referee awards | Data | 30 |
+| Race starts, laps, pit stops, crew skill and hire | Race scenario tools | Part (#28): pit stops, crews and a lap count over a line the GM draws; the start itself stays with the GM | 28–30 |
+| Prestige and skill points for racing | Referee awards | Yes (#28): the GM records a race result | 30 |
 | Control table columns for handling classes 8 and 9. The Compendium stops at 7 (p. 6) | Racing cars (#28) | No | Back cover |
 
 ## Text to be careful with

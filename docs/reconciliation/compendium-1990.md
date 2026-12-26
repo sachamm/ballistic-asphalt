@@ -120,12 +120,12 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Extra power cells | New | Plant cost, weight, DP, space and stored power units | Yes; fitting to a built vehicle is not | 51 |
 | One-use acceleration capacitor | New | Timed boost, self-damage to the plant, recharge | Yes | 51–52 |
 | Pushing a plant past its top speed | New: Classic p. 50 has only the power drain | Overspeed damage rolls, plant explosion | No | 53–54 |
-| Gasoline engines, fuel, four tank types | New | Second power family, fuel use, tank leaks, gas fire modifiers (p. 32) | No | 52 |
-| Seven gasoline engine modifications | New | Power, economy and acceleration factors; one timed boost | No | 52–53 |
-| Engine critical damage table | New | Repeating timed rolls on a damaged engine | No | 53 |
+| Gasoline engines, fuel, four tank types | New | Second power family, fuel use, tank leaks, gas fire modifiers (p. 32) | Yes (#28) | 52 |
+| Seven gasoline engine modifications | New | Power, economy and acceleration factors; one timed boost | Yes (#28) | 52–53 |
+| Engine critical damage table | New | Repeating timed rolls on a damaged engine | Yes (#28) | 53 |
 | Four tire types; steelbelted, radial, off-road, fireproof | Same | – | Yes | 54 |
 | Plastic-core tire | New type. Classic p. 32 names it only for spike damage | Tire state that changes after 4 DP; permanent handling loss | Yes | 54 |
-| Racing slick tires | New | Handling by axle; double hazard-surface penalties and spike damage | No | 54 |
+| Racing slick tires | New | Handling by axle; double hazard-surface penalties and spike damage | Yes (#28) | 54 |
 | Corner mounts for dropped weapons | New: Classic has six facings only | Four more mounts, and damage from both adjoining sides | No | 32, 54, 55 |
 | Three cycles, two sidecars, five cycle plants, four trikes, reversed trikes | Same | – | Yes | 56–57 |
 | Cycle wheelguards, jettison joining, cycle blades | Same | – | Yes | 56–57 |
