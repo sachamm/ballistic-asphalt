@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Someone carrying an obstacle who falls unconscious or dies now drops it at
+  once in their own square. Before, they kept it until the GM set it down.
 - A paid grenade load for a vehicle launcher is now listed in the service
   record with its weapon and as succeeded. It was shown as "failed", with no
   weapon name.
