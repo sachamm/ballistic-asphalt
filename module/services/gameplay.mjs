@@ -41,7 +41,7 @@ import {configureMagazines} from "./ammunition.mjs";
 import {loadRounds} from "./mixed-loads.mjs";
 import {ammunitionSupply,consumeAmmunition,firingRound} from "../rules/ammunition.mjs";
 import {firedData,firedRecord} from "../rules/mixed-loads.mjs";
-import {damageFormula,cloudBonusLoss} from "../rules/twin-laser.mjs";
+import {damageFormula,cloudBonusLoss,shotPower} from "../rules/twin-laser.mjs";
 import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs";
@@ -2377,7 +2377,7 @@ async function buildVehicle(actor,state) {
   // The sidecar's original armor is recorded the same way, once a sidecar is part of the build.
   const originalSidecar=actor.system.design.sidecar&&!(actor.system.initialized&&actor.system.originalSidecarArmor?.recorded)?{"system.originalSidecarArmor":sidecarArmorPlan(actor.system.design,builtSidecarArmor,{legacy:!fresh})}:{};
   const wasInitialized=Boolean(actor.system.initialized);
-  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.installedPlant":installedPlant,"system.armorTypes":armorTypes,"system.installedTires":installedTires,"system.installedArmor":installedArmor,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar});
+  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,...(original.driverSide?{}:{"system.design.driverSide":""}),"system.installedPlant":installedPlant,"system.armorTypes":armorTypes,"system.installedTires":installedTires,"system.installedArmor":installedArmor,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar});
   // A combustion engine's item names its engine and modifications, which is how play recognises it (#28).
   const gasRecord=stats.engine?{engine:installedPlant,mods:[...stats.engine.mods]}:null;
   const plantData = {name:gasRecord?"Engine":"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP},...(gasRecord?{gas:gasRecord}:{capacitor:{fitted:stats.capacitors}})}};
@@ -3490,9 +3490,9 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
     const data=weapon.system;
     requireWeaponPower(actor,data);
     requireWeaponMount(actor.items.contents,data);
-    spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:stamped?undefined:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
+    spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:stamped?undefined:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
   }
-  const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
+  const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+shotPower(weapon.system),0);
   if(energy>actor.system.power.value)throw new Error("Insufficient power for the linked volley.");
   const computers=volleyAimingBonuses({weapons:linked.filter(weapon=>!unaimedIds.has(weapon.id)),aimed,items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,legacy:gunner.system.computer??0});
   // Each shot's aim, with a supported target record. The loop is synchronous, so the
@@ -4025,7 +4025,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(guidance===RADAR_GUIDED&&jammerOn(actor,state))throw new Error("A radar-guided missile cannot be fired while this vehicle's radar jammer is on.");
   const shotCount=data.rocketPod?rocketPodSize(data.durability.value,data.rockets):1;
   if(!shotCount)throw new Error("This pod has no live rockets; replace it.");
-  if(!missile)spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
+  if(!missile)spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
   if(DROPPED_KINDS.includes(data.kind))return aimDrop(actor,weapon,payload,state,user,docs);
   if(local.specialAimBlocked&&actor.system.speed!==0&&!automatic)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
@@ -4284,7 +4284,7 @@ function resolveShot(actor,shot,rolled,state) {
   const weapon=shot.weapon,data=firedData(weapon.system,shot.round,()=>weapon.system);
   if(shot.type==="drop")return resolveDrop(actor,shot,rolled,state);
   // A missile in flight left its launcher when it was fired: nothing is taken from the weapon when it arrives.
-  const energy=data.kind==="laser",spent=shot.missile?{}:{...(energy?{}:ammoUpdate(weapon.system,shot.round)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=energy?data.energyCost:0;
+  const energy=data.kind==="laser",spent=shot.missile?{}:{...(energy?{}:ammoUpdate(weapon.system,shot.round)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=energy?shotPower(data):0;
   if(shot.launch) {
     const {target,launch}=shot,name=target.name??target.actor.name,blocked=rolled.jam!==null&&jammerBlocks(rolled.jam);
     const jam=rolled.jam===null?"":` ${name}'s radar jammer: 1d6 ${rolled.jam}, ${blocked?"the missile's radar finds nothing":"the radar holds"}.`;
@@ -4398,7 +4398,7 @@ function planAutomaticShot(actor,weapon,state,user,token) {
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before firing them.");
   validateRollFormula(data.damage);finite(data.toHit,"To hit",{min:2,integer:true});
   if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))throw new Error("This pod has no live rockets; replace it.");
-  spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),automatic:true,durability:data.durability.value});
+  spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),automatic:true,durability:data.durability.value});
   const source=tokenPose(token).pose,ray={...source,rotation:source.rotation+mount},candidates=[];
   // Projected spikes land at their set distance; a smoke rocket's line runs straight out from its mount.
   if(data.kind==="projectedSpikes"||smokeLineLength(data)) {
@@ -4848,7 +4848,7 @@ async function automaticFire(state) {
     // Scheduling eligibility, also read again in each shot's commit check.
     const eligible=weapon=>!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&weapon.system.mount!=="turret"&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
     // Its ammunition, power or rockets, read again at the commit as well.
-    const ready=weapon=>weapon.system.kind==="laser"?beamPowerWorking(actor.items.contents)&&actor.system.power.value>=weapon.system.energyCost:ammunitionSupply(weapon.system).ammunition.value>0&&(!weapon.system.rocketPod||rocketPodSize(weapon.system.durability.value,weapon.system.rockets)>0);
+    const ready=weapon=>weapon.system.kind==="laser"?beamPowerWorking(actor.items.contents)&&actor.system.power.value>=shotPower(weapon.system):ammunitionSupply(weapon.system).ammunition.value>0&&(!weapon.system.rocketPod||rocketPodSize(weapon.system.durability.value,weapon.system.rockets)>0);
     const dropped=weapon=>DROPPED_KINDS.includes(weapon.system.kind);
     // The phase (drop) or turn stamp, also read again at the commit.
     const current=weapon=>{if(!eligible(weapon)||!ready(weapon))throw new Error("it or its vehicle can no longer fire automatically");if(weapon.system.lastFired===(dropped(weapon)?phaseKey(state):turnKey(state)))throw new Error("it has already fired");if(foundry.utils.fromUuidSync(token.uuid)!==token||!token.parent?.tokens?.contents?.includes(token))throw new Error("its firing Token is no longer on the scene");return token;};

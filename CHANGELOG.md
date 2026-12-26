@@ -8,6 +8,9 @@
   equipment, personal equipment and tripod weapon lists are sorted by kind and
   price. Saved designs, items and every number are unchanged.
 
+- A sheet no longer creeps down the page when its record changes. With a
+  section opened above the reader's place, every update from another player
+  or the GM moved the page down by that section's height.
 - Beacon mines (Compendium, 1990, p. 80), as Sacha ruled on 2026-12-25: a
   guided rocket drawn off to the mines now bursts there, on people on foot
   within its burst. The mine layer with remote control can be bought holding
@@ -43,8 +46,7 @@
   2, is a fall.
 - The vehicle designer now asks whether the driver sits on the left or the
   right (Classic p. 51). It is fixed at the first build and has no effect in
-  play. Vehicles already built count as left-seated, and can name a side until
-  their next rebuild or encounter.
+  play. Vehicles already built are left-seated. Cycles have no seat side.
 - A Climbing check now takes its grade from the map. The GM sets a climb grade
   in a Region's terrain form, on a fixed obstacle or as "Something to climb".
   Where the map has no grade, only the GM can roll, choosing one for that check.
@@ -83,7 +85,9 @@
   options, at two and a half times the laser's basic price.
 - The twin laser (Compendium, 1990, p. 78): two dice and six, dropping to one
   die and two on its last point of durability. It is also sold as an infrared
-  and as a pulse laser. It needs the Compendium allowed in the world.
+  and as a pulse laser. It needs the Compendium allowed in the world. With one
+  tube left a shot draws 2 power units instead of 3, in every version, as
+  Sacha ruled on 2026-12-25.
 - Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
   boxes with their own damage points, which a vehicle fire does not burn.
 - Remove the unfinished campaign command modules behind the retired "Campaign

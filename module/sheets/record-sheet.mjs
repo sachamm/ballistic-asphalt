@@ -68,7 +68,7 @@ import {phaseEndRecoveryControls,phaseEndInProgress} from "../services/debris-pr
 import {phaseStatusContext,phaseStatusSignature} from "./phase-status.mjs";
 import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
-import { BODIES, PLANTS, FACINGS,ARMOR,installedPlantType,PLASTIC_CORE_SOURCE } from "../rules/construction.mjs";
+import { BODIES, PLANTS, FACINGS,ARMOR,installedPlantType,PLASTIC_CORE_SOURCE,builtDriverSide,fixedDriverSide } from "../rules/construction.mjs";
 import {LONG_FACINGS,bodyFacings,facingLabel,isLongBody,purchaseMounts} from "../rules/armor-locations.mjs";
 import {guardsAtPosition,guardPair} from "../rules/wheelguards.mjs";
 import {BUS_BODY_NAMES,OVERSIZED_SOURCE,TRUCK_PLANT_NAMES,busDesignerChoices,isBusBody,isTruckPlant} from "../rules/oversized.mjs";
@@ -686,8 +686,7 @@ function recordSheet(Base) {
         }
         if(value!==undefined){if(input.type==="checkbox"){if(input.checked!==Boolean(value))input.checked=value;}else if((input.tagName!=="SELECT"||[...input.options].some(option=>option.value===value))&&input.value!==String(value))input.value=value;}
       }
-      this._detailsState??=new Map();
-      for(const details of this.element.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;if(this._detailsState.has(key))details.open=this._detailsState.get(key);}
+      this._restoreDetails(this.element);
       this._refreshPersonalInjuryKind();
     }
     _refreshPersonalInjuryKind() {
@@ -876,7 +875,16 @@ function recordSheet(Base) {
       if(priorElement.contains(focus)&&Number.isInteger(focus.selectionStart))state.recordSelection={start:focus.selectionStart,end:focus.selectionEnd,direction:focus.selectionDirection,scrollTop:focus.scrollTop,scrollLeft:focus.scrollLeft};
     }
 
+    _restoreDetails(root) {
+      this._detailsState??=new Map();
+      for(const details of root.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;if(this._detailsState.has(key))details.open=this._detailsState.get(key);}
+    }
+
     _syncPartState(partId,newElement,priorElement,state) {
+      // Sections reopen before Foundry puts the scroll position back. Opened
+      // afterwards, each one above the reader's place moves the page down by
+      // its own height on every re-render.
+      this._restoreDetails(newElement);
       super._syncPartState(partId,newElement,priorElement,state);
       this._recordSelection=state.recordSelection?{selector:state.focus,...state.recordSelection}:null;
       this._recordFocus=state.focus?{selector:state.focus,field:state.recordFocusField,expected:newElement.ownerDocument.activeElement}:null;
@@ -2074,7 +2082,8 @@ function recordSheet(Base) {
           {name:"body",label:"Body",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(Object.keys(BODIES).filter(key=>key===document.system.design.body||(isBusBody(key)?oversizedAllowed:!isRacingBody(key)||racingAllowed)),document.system.design.body).map(option=>isRacingBody(option.value)?{...option,label:RACING_BODY_NAMES[option.value]}:isBusBody(option.value)?{...option,label:BUS_BODY_NAMES[option.value]}:option)},
           {name:"chassis",label:"Chassis",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(busChoices?busChoices.chassis:["light","standard","heavy","extraHeavy"],document.system.design.chassis)},
           {name:"suspension",label:"Suspension",locked:Boolean(document.system.originalConstruction?.suspension),options:choiceOptions(busChoices?busChoices.suspension:["light","improved","heavy","offroad"],document.system.design.suspension).map(option=>busChoices&&option.value==="heavy"?{...option,label:"included with the body"}:option)},
-          ...(vehicleFamily(document.system.design.body)==="cycle"?[]:[{name:"driverSide",label:"Driver's seat",locked:Boolean(document.system.originalConstruction?.driverSideRecorded),options:choiceOptions(["left","right"],document.system.design.driverSide||"left")}]),
+          // Fixed once built; a design whose side differs from the built one can only be set back.
+          ...(vehicleFamily(document.system.design.body)==="cycle"?[]:[{name:"driverSide",label:"Driver's seat",locked:Boolean(document.system.initialized||document.system.originalConstruction?.chassis)&&builtDriverSide(document.system.design)===fixedDriverSide(document.system.design,document.system.originalConstruction),options:choiceOptions(["left","right"],document.system.design.driverSide||"left")}]),
           {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:(busChoices?choiceOptions(busChoices.plant,document.system.design.plant):[...choiceOptions([...Object.keys(PLANTS),...(isTruckPlant(document.system.design.plant)?[document.system.design.plant]:[])],document.system.design.plant),...Object.keys(GAS_ENGINES).filter(key=>gasAllowed||key===document.system.design.plant).map(key=>({value:key,label:`combustion engine, ${gasEngineSize(key)} cu in`,selected:key===document.system.design.plant}))]).map(option=>isTruckPlant(option.value)?{...option,label:`${TRUCK_PLANT_NAMES[option.value]}${busChoices?"":" (for a bus)"}`}:{...option,label:`${Object.hasOwn(PLANTS,option.value)?plantChoiceLabel(option.value):option.label}${busChoices?" (not for a bus)":""}`})},
           {name:"tire",label:busChoices?"Truck tire":"Tire",locked:Boolean(document.system.initialized),options:offeredTireTypes(document.system.design.tire,{plasticCoreAllowed}).map(value=>({value,label:tireLabel(value),selected:value===document.system.design.tire}))},
           {name:"armorType",label:"Armor material",locked:Boolean(document.system.initialized),options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)},
