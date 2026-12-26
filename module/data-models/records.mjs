@@ -174,7 +174,7 @@ function equipmentFields() {
     // Component armor fitted around this part (module/rules/component-armor.mjs): points installed and points left.
     componentArmor: resource(),
     // A fire-resistant jacket around this part (module/rules/fire-insulation.mjs).
-    fireInsulated: flag(),
+    fireInsulated: flag(), fireproofCase: flag(),
     repairClass: new StringField({initial:"standard"}),
     juryRigged: flag(),
     notes: text()
@@ -199,7 +199,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       maxRange: number({min: 0,initial: 1000}),
       energyCost: count(), fireModifier: number({min: 0, step: 0.5}), burnDuration: count(), fireproofLess: count(), metalLossFrom: number({min: 0, max: 6, integer: true}), rockets: count(),
       rocketMagazine: flag(), podSide: text(),
-      automatic: flag(), pulse: flag(), explosive: flag(), burst: flag(), antipersonnel: flag(), softOnly: flag(), tracer: flag(), training: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(),
+      automatic: flag(), pulse: flag(), twin: flag(), explosive: flag(), burst: flag(), antipersonnel: flag(), softOnly: flag(), tracer: flag(), training: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(),
       automaticGroundRange:number({min:0}),
       mineTrigger:new StringField({initial:"contact",choices:["contact","remote","dual"]}),
       // A smoke dispenser loaded with tear gas (Classic p. 33), or a rocket that lays tear gas (smokeLine).

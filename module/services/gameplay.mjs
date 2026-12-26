@@ -41,6 +41,7 @@ import {configureMagazines} from "./ammunition.mjs";
 import {loadRounds} from "./mixed-loads.mjs";
 import {ammunitionSupply,consumeAmmunition,firingRound} from "../rules/ammunition.mjs";
 import {firedData,firedRecord} from "../rules/mixed-loads.mjs";
+import {damageFormula,cloudBonusLoss} from "../rules/twin-laser.mjs";
 import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs";
@@ -65,7 +66,7 @@ import {BODY_OPTIONS_SOURCE,slopeModifier,LIGHT_FRAME_SOURCE,frameDamage} from "
 import {PLANT_BOOSTER_SOURCE,BOOSTER_NAMES,EXTRA_CELLS_NAME,HIGH_OUTPUT_NAME,HIGH_OUTPUT_SOURCE,HIGH_OUTPUT_FAMILY} from "../rules/plant-boosters.mjs";
 import {POD_MOUNTS,POD_TOP,workingPodOn,podWeapons,podded,podIntercept,podDamage,podAimOutcome,podAimRefusal,podsTornOff} from "../rules/weapon-pods.mjs";
 import {configureWeaponPods,podWeapon} from "./equipment.mjs";
-import {fireInsulated,flameHit,insulatedValue,insulatedDurability} from "../rules/fire-insulation.mjs";
+import {fireInsulated,fireproofCase,flameHit,insulatedValue,insulatedDurability} from "../rules/fire-insulation.mjs";
 import {workingWheelguards,wheelguardIntercept} from "../rules/wheelguards.mjs";
 import {interceptWheelguard,interceptHub,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment,mayRemoveEquipment,REMOVE_AFTER_BUILD,mayAddEquipment,ADD_AFTER_BUILD} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehicle,mechanismUnits} from "./linked-deployments.mjs";
@@ -134,6 +135,7 @@ import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
 import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {cycleBalance,cycleDown,fallenRecord,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
+import {walkCycle} from "./walk-cycle.mjs";
 import {boardingAction,stopPickUp,finishBoarding,finishIgnition,jumpFromVehicle,linkedFoot} from "./boarding.mjs";
 import {openDoorDamage} from "../rules/boarding.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
@@ -979,7 +981,7 @@ async function standOnOil(actor,state) {
 // movement; ordinary movement leaves it null and uses facing and speed.
 // `speedAt(pose)` gives the speed a pedestrian is hit at, when it is not the vehicle's saved speed.
 // waterLoss {difficulty, crashModifier}: a bootlegger or T-stop stage over D3 loses control on reaching water.
-async function processZones(actor,token,path,state,outcome=null,{headingAt=null,arrival=false,waterLoss=null,speedAt=null}={}) {
+async function processZones(actor,token,path,state,outcome=null,{headingAt=null,arrival=false,waterLoss=null,speedAt=null,walkedBy=null}={}) {
   // One chronological pass over every zone event of this move: terrain Region
   // entries (re-entries included) and road-field contacts, each at its exact
   // entry position (a fractional index into sampleMovementPath(path)), resolved
@@ -1021,7 +1023,7 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
     // proximity contact reached before it is the field's event, in path order.
     if(field.near&&terrain.stop&&field.near.index<terrain.stop.index-ZONE_TIE&&field.contact.index>=terrain.stop.index-ZONE_TIE){field.contact=field.near;field.adjacent=true;field.near=null;}
   });
-  const people=pedestriansMet(actor,token,samples,state,arrival);
+  const people=pedestriansMet(actor,token,samples,state,arrival,walkedBy);
   summaries.push(...people.notes);
   const events=orderByPosition([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index,order:candidate.order})),...fields.filter(field=>field.contact&&!field.noop).map(field=>({field,index:field.contact.index,order:field.order})),...people.events.map(event=>({...event,order:fields.length+event.order}))]);
   let halted=null,haltedBy=null,stopPose=null,lostControl=false;
@@ -1122,10 +1124,11 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
 // People on foot (Classic p. 45; #15): who a path hits, and one hit resolved at its place on the path.
 const pedestrianDeps=()=>({roll,rollReport,prepareVehicleDamage,ensureHitStore,saveEncounter,encounter,resolveQueueHead,clearHitRecords,headStarted:(state,keyOf)=>Boolean(state.hitStarted||(state.pending.length&&hasHitRecord(keyOf(state))))});
 // Never stops a move: what cannot be read is reported for the GM.
-function pedestriansMet(actor,token,samples,state,arrival=false) {
+// `walkedBy`: the person walking a cycle beside them is not in its way.
+function pedestriansMet(actor,token,samples,state,arrival=false,walkedBy=null) {
   // A vehicle in flight or falling passes over people; whoever it comes down on is the GM's.
   if(!arrival&&offGround(actor.system.turnState))return {events:[],notes:[]};
-  try{return pedestriansOnPath(actor,token,samples,exposedPedestrians(token.parent,state),state,{tokenPose,arrival});}
+  try{return pedestriansOnPath(actor,token,samples,exposedPedestrians(token.parent,state).filter(person=>person.actor!==walkedBy),state,{tokenPose,arrival});}
   catch(error){return {events:[],notes:[`${actor.name}: people on the path were not checked (${rejectionText(error)}); the GM resolves any that were hit`]};}
 }
 async function strikePedestrian(actor,token,{pedestrian,pose},state,{speed,heading,surface=null,inherit=true,hazard=true,onLoss=null,before=null}) {
@@ -2592,8 +2595,8 @@ async function advancePhase(user,payload) {
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
       for(const face of bodyFacings(actor.system.design.body)) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
-      // An insulated part takes no damage from the fire (p. 86); an explosion spares nothing.
-      await actor.updateEmbeddedDocuments("Item",actor.items.filter(item=>fire.exploded||(!STATUS_KINDS.includes(item.system.kind)&&!fireInsulated(item.system))).map(item=>{
+      // An insulated part or a fireproof box takes no damage from the fire (pp. 85-86); an explosion spares nothing.
+      await actor.updateEmbeddedDocuments("Item",actor.items.filter(item=>fire.exploded||(!STATUS_KINDS.includes(item.system.kind)&&!fireInsulated(item.system)&&!fireproofCase(item.system))).map(item=>{
         // Component armor takes the fire's point before its part does (Compendium 1990 p. 85); an explosion leaves neither.
         const shell=fire.exploded?0:componentArmorShield(item.system);
         if(shell)return {_id:item.id,"system.componentArmor.value":shell-1};
@@ -2839,6 +2842,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="personalFlare")return personalFlare(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,rejectionText});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
   if(["door","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
+  if(action==="walkCycle")return walkCycle(actor,payload,encounter(),user,{tokenFor,tokenPose,occupants,offGround,phaseKey,localState,saveEncounter,processZones,afterMove:processPedestrianZones,refresh:refreshHandlingEquipment});
   if(action==="stopPickUp")return stopPickUp(actor,payload,encounter(),user);
   if(OBSTACLE_ACTIONS.includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
@@ -4036,7 +4040,7 @@ async function strike(shot,count,state,{beam=false}={}) {
   const beaconHits=[];
   if(guided&&beam&&!ground)for(const attack of attacks)for(const beacon of shot.beacons??[]) {
     const drawn=(await roll("1d6")).total;if(!beaconDiverts(drawn))continue;
-    const result=await roll(data.damage);attack.hit=false;attack.diverted=true;beaconHits.push({...beacon,die:drawn,amount:Math.max(0,result.total),dice:result.dice});break;
+    const result=await roll(damageFormula(data));attack.hit=false;attack.diverted=true;beaconHits.push({...beacon,die:drawn,amount:Math.max(0,result.total),dice:result.dice});break;
   }
   // A targeting beam does no damage: its hit only lights the target.
   if(data.targetingLaser===true&&!ground)return {attacks,hits,damage,burstReports,lit:attacks.some(attack=>attack.hit)};
@@ -4052,8 +4056,8 @@ async function strike(shot,count,state,{beam=false}={}) {
   const podAim=payload.targetType==="pod"&&!ground;
   if(podAim)for(const attack of attacks)attack.pod=guided?(attack.hit?"pod":"miss"):podAimOutcome(attack,arc&&range<=(data.maxRange??Infinity));
   for(const attack of attacks)if((attack.hit||attack.pod==="side")&&!ground) {
-    const result=await roll(data.damage);
-    const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total,amount=pedestrian?onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;
+    const result=await roll(damageFormula(data));
+    const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:result.total,amount=pedestrian?onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;
     let hitSidecar=targetingSidecar;
     if(sidecarSplit) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";

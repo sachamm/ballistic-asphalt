@@ -8,6 +8,10 @@
   worked as failed, with no weapon and no minutes. Loads already recorded that
   way (magazines and grenade launchers) are now listed correctly too; saved
   records are not changed.
+- Someone on foot beside a stopped cycle that nobody is on can walk it forward
+  or push it back, one square a turn (2.5 mph). It takes their whole move and
+  their firing action. A rider can still push their own cycle back as before.
+
 - A paid grenade load for a vehicle launcher is now listed in the service
   record with its weapon and as succeeded. It was shown as "failed", with no
   weapon name.
@@ -15,9 +19,14 @@
 - A cycle that stops with nobody able to hold it up now falls over. Someone
   beside it can pick it up and restart it in 30 seconds (Classic p. 45),
   unless it rolled or is too damaged to ride.
-- Pulse infrared lasers (Compendium, 1990, p. 78): the four lasers with an
-  infrared version can be bought with both options, at two and a half times
-  the laser's basic price.
+- Pulse infrared lasers (Compendium, 1990, p. 78): the five lasers with an
+  infrared version, the twin laser among them, can be bought with both
+  options, at two and a half times the laser's basic price.
+- The twin laser (Compendium, 1990, p. 78): two dice and six, dropping to one
+  die and two on its last point of durability. It is also sold as an infrared
+  and as a pulse laser. It needs the Compendium allowed in the world.
+- Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
+  boxes with their own damage points, which a vehicle fire does not burn.
 - Remove the unfinished campaign command modules behind the retired "Campaign
   record review" entry. Nothing in play used them. Records a world already
   holds are left untouched and need no migration; see

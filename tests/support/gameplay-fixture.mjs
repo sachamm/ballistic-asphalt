@@ -164,6 +164,7 @@ export function resetGameplay(){
   globalThis.JournalEntry={create:async data=>{const entry=new JournalDocument(data);game.journal.push(entry);return entry;}};
   scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection(),regions:new Collection(),levels:new Map([["defaultLevel0000",{}]]),testUserPermission:(user,level)=>Boolean(user)&&level==="LIMITED"};
   scene.createEmbeddedDocuments=async(type,records,options={})=>type==="Region"?records.map(record=>{const region=new RegionDocument();if(record._id&&options.keepId)region.id=record._id;region.documentName="Region";region.name=record.name;region.source=structuredClone(record);scene.regions.push(region);return region;}):type==="Token"?records.map(({fixtureActor,x,y,width,height,hidden,actorLink,rotation=0})=>Object.assign(token(fixtureActor,x,y,rotation),{width,height,hidden,actorLink})):records.map(roadDrawing);
+  scene.updateEmbeddedDocuments=async(type,updates)=>{for(const {_id,...change} of updates)await scene.tokens.get(_id).update(change);};
   scene.deleteEmbeddedDocuments=async(type,ids)=>{
     if(type==="Region"){for(const id of ids){const found=scene.regions.find(region=>region.id===id);if(found)scene.regions.splice(scene.regions.indexOf(found),1);}return;}
     if(type==="Token"){for(const id of ids){const found=scene.tokens.find(token=>token.id===id);if(found){documents.delete(found.uuid);scene.tokens.splice(scene.tokens.indexOf(found),1);}}return;}

@@ -129,6 +129,10 @@ export const VEHICLE_ENTRIES=[
     pulseInfraredMediumLaser:[13750,350,2,2,6,"2d6+2",0,0,0],
     pulseInfraredLaser:[20000,500,2,2,6,"3d6+3",0,0,0],
     pulseInfraredHeavyLaser:[30000,1000,3,2,6,"4d6+4",0,0,0],
+    twinLaser:[10000,750,2,3,6,"2d6+6",0,0,0],
+    infraredTwinLaser:[20000,750,2,3,6,"2d6+6",0,0,0],
+    pulseTwinLaser:[15000,750,2,3,6,"2d6+8",0,0,0],
+    pulseInfraredTwinLaser:[25000,750,2,3,6,"2d6+8",0,0,0],
     heavyFlame:[1250,650,3,3,6,"2d6",10,50,10],
     lightFlame:[350,250,1,1,6,"1d6-2",10,15,3]
   }},
@@ -303,6 +307,14 @@ export const VEHICLE_ENTRIES=[
     mediumRocketTraining:[70,50,1,2,9,"0",1,0,0],
     rocketTraining:[100,100,1,2,9,"0",1,0,0],
     rocketPodTraining:[225,150,2,3,9,"0",1,0,0]
+  }},
+  {publication:"compendium-2e-1990",page:85,rows:{
+    armoredCooler:[250,50,2,20],
+    armoredSmallCooler:[100,30,1,10]
+  }},
+  {publication:"compendium-2e-1990",page:86,rows:{
+    smallSafe:[150,20,1,30],
+    largeSafe:[700,150,4,30]
   }},
   {publication:"compendium-2e-1990",page:91,rows:{
     soundSystem:[1000,100,1,2]
