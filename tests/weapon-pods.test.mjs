@@ -36,10 +36,12 @@ test("the four pod sizes, pod armor and the rocket pod's half price",()=>{
 
 test("each body takes the largest pod the table gives it",()=>{
   const expected={subcompact:1,compact:1,trikeLight:1,trikeMedium:1,trikeHeavy:1,midsize:2,sedan:2,luxury:2,wagon:2,pickup:2,trikeXL:2,camper:3,van:3,
-    minibus:0,bus30:0,bus40:0,
+    minibus:3,bus30:4,bus40:4,
     cycleLight:0,cycleMedium:0,cycleHeavy:0,formulaOne:0,canAm:0,sprint:0};
   assert.deepEqual(Object.keys(BODIES).sort(),Object.keys(expected).sort());
   for(const [body,limit] of Object.entries(expected))assert.equal(bodyPodCapacity(body),limit,body);
+  assert.equal(bodyPodCapacity("cabOverEngine"),3);
+  assert.equal(bodyPodCapacity("cabLongHood"),3);
   assert.equal(bodyPodCapacity(undefined),0);
 });
 
@@ -530,4 +532,41 @@ test("an ejected top pod is named in the refusal",()=>{
   assert.equal(podEjectionGroup(top),"top");
   assert.match(podEjectionRefusal(top,podEjectionGroup(top)),/top weapon pod is already off/);
   assert.equal(podEjectionGroup([]),"sides");
+});
+
+test("in play a 40-foot bus carries 4-space weapon pods and side hits on leftBack check the left pod",async()=>{
+  allow();
+  const busDriver=driver("Bus driver"),bus=vehicle("Coach",busDriver);
+  Object.assign(bus.system.design,{body:"bus40",plant:"truckRegular",tire:"standard",wheels:10});
+  bus.system.armor=Object.fromEntries(["front","rear","left","right","top","underbody","leftBack","rightBack","topBack","underbodyBack"].map(side=>[side,{value:10,max:10,metal:0,metalMax:0}]));
+  const foeDriver=driver("Foe"),foe=vehicle("Foe car",foeDriver);
+  game.actors.push(busDriver,bus,foeDriver,foe);
+  await gun(bus);
+  const busGun=bus.items.find(item=>item.type==="weapon");
+  await command("configureWeaponPods",bus,{size:4,armor:4,ejection:true});
+  await command("podWeapon",bus,{itemId:busGun.id,side:"left"});
+  await command("build",bus);
+  const foeGun=await gun(foe);
+  await command("build",foe);
+  const busToken=token(bus,1000,1000,0);busToken.height=8/3;
+  // Foe stands on the left side opposite the back half of the bus, facing east toward the bus.
+  token(foe,600,1150,90);
+  canvas.scene=scene;
+  await command("start");
+  // Aiming at the bus's pod from the back half of its left side succeeds (leftBack normalizes to left).
+  twoDice(10,5);
+  const shot=String(await command("attack",foe,{itemId:foeGun.id,targetUuid:busToken.uuid,person:foeDriver.id,modifier:0,targetType:"pod",side:"leftBack"}));
+  assert.match(shot,/hit/);
+  const end=String(await command("next"));
+  assert.match(end,/the left pod is struck, its armor takes 4/);
+  // 5 damage: 4 absorbed by pod armor, 1 damages the pod gun (3 -> 2), 0 on leftBack armor.
+  assert.equal(bus.items.find(item=>item.system.kind===POD_KIND&&item.system.mount==="left").system.guardArmor.value,0);
+  assert.equal(busGun.system.durability.value,2);
+  assert.equal(bus.system.armor.leftBack.value,10);
+  // An ordinary side hit on leftBack rolls the pod die (4 <= 4 hits the 4-space pod) and overflows to leftBack armor.
+  dice(4);
+  const dmg=String(await command("damage",bus,{side:"leftBack",amount:5}));
+  assert.match(dmg,/pod die 4: the left pod is struck, its armor takes 0, 3 goes on to the side/);
+  assert.equal(busGun.system.durability.value,0);
+  assert.equal(bus.system.armor.leftBack.value,7);
 });

@@ -37,6 +37,7 @@ test("building form defaults to one breach per DP and admits a separate collapse
   const view=terrainRegionFormView({source,isGM:true});
   assert.ok(view.show.building);assert.equal(view.values.wall,"building");assert.equal(view.values.collapseAt,3);
   assert.match(terrainTagAdmission(source,{...data,collapseAt:0}).problem,/collapse/);
+  assert.match(terrainTagAdmission(source,{...data,dp:2.5,collapseAt:2}).problem,/integer/);
   const triangle={shapes:[{type:"polygon",points:[0,0,200,0,0,200]}]};
   assert.match(terrainTagAdmission(triangle,data).problem,/rectangle/);
 });
@@ -119,4 +120,35 @@ test("the far side of a shared wall stays intact when the struck side vetoes the
   garage.update=async()=>null;
   await resolveGrenades(encounter(grenade("shared",5.3,4)),deps);
   assert.deepEqual(terrain(neighbor).breaches,[]);
+});
+
+test("a rejected collapse roll leaves that building alone and still checks other targets",async()=>{
+  const garage=building(2,1),other=building(3,3,300,70);
+  const state=encounter(grenade("g",4,2.85));
+  const report=await resolveGrenades(state,{...deps,roll:async formula=>{
+    if(formula==="2d6")throw new Error("private rejection");
+    return deps.roll(formula);
+  }});
+  assert.match(report.join(" "),/final breach not applied/);
+  assert.doesNotMatch(report.join(" "),/private rejection/);
+  assert.deepEqual(terrain(garage).breaches,[]);
+  assert.equal(terrain(other).breaches.length,1);
+});
+
+test("matching walls on different scene levels do not share grenade damage",async()=>{
+  const here=building(),above=building(3,3,550);
+  above.levels=new Set(["upper"]);above.includedInLevel=level=>level==="upper";
+  await resolveGrenades(encounter(grenade("g",5.3,4)),deps);
+  assert.equal(terrain(here).breaches.length,1);
+  assert.deepEqual(terrain(above).breaches,[]);
+});
+
+test("an exposed cycle rider inside takes one collapse hit despite a stray linked foot token",async()=>{
+  building(2,1);
+  const rider=driver("Rider"),bike=vehicle("Bike",rider);
+  bike.system.design.body="cycleMedium";rider.system.seatedVehicle=bike.uuid;rider.system.onFoot=false;
+  game.actors.push(rider,bike);token(bike,400,400,0);token(rider,425,425,0);
+  const state=encounter(grenade());
+  await resolveGrenades(state,deps);
+  assert.deepEqual(state.pending.map(hit=>[hit.actorUuid,hit.amount]),[[bike.uuid,6],[rider.uuid,6]]);
 });

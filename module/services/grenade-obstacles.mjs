@@ -156,9 +156,16 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
     const region=scene.regions?.get?.(target.id),snapshot=snapshots.get(target.id);if(!region||!snapshot||applied.has(target.id))continue;
     let outcome=null,result="",skip="",collapse=null;
     const building=target.building;
-    if(building&&breachCount(building)+1>=building.collapseAt&&
-      (target.shared||buildingGrenadeInteraction({wallDp:building.dp,payload:grenade.type,distance:target.distance,roll}).breached)){
-      collapse=await planCollapse(scene,target,grenade,{...collapseDeps,scale},planned);
+    const opens=building&&(target.shared||buildingGrenadeInteraction({
+      wallDp:building.dp,payload:grenade.type,distance:target.distance,roll
+    }).breached);
+    if(opens&&breachCount(building)+1>=building.collapseAt){
+      try{collapse=await planCollapse(scene,target,grenade,{...collapseDeps,scale},planned);}
+      catch(error){
+        gmNotice(`${target.name}: could not plan the collapse: ${failureText(error)}.`);
+        reports.push(`${target.name}: final breach not applied, the GM resolves the collapse`);
+        continue;
+      }
     }
     // Decided in the terrain write queue, against the obstacle as it then stands.
     const revise=current=>{
@@ -169,7 +176,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
       if(outcome.status!=="resolved"||!outcome.damage){skip="unharmed";return undefined;}
       // Save the opening and the blast record in the same Region update (#595).
       if(current.wall){
-        if(!target.shared&&!arenaWallHit({damage:outcome.damage,dp:current.dp}).breach){skip="wall";return undefined;}
+        if(building?!opens:!arenaWallHit({damage:outcome.damage,dp:current.dp}).breach){skip="wall";return undefined;}
         // Another queued blast can renumber the pieces. Keep the point
         // reached before the write, even if another piece was nearer but shielded.
         const source=terrainRegionSources(scene).find(entry=>entry.id===target.id);
@@ -181,6 +188,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
         const cut=wallOpening(nearest.section.points,impact,scale,{outline:nearest.section.wallOutline});
         if(building){
           const next=breachedBuilding({...current,breaches:current.breaches??[]},{...cut,run:target.run});
+          if((next.kind==="rubble")!==Boolean(collapse))throw new Error("The collapse plan no longer matches the wall.");
           result=collapse?`collapsed into rubble, ${building.dp}d6 [${collapse.dice.join(", ")}]`:
             `${target.shared?"shared wall":"building"}, quarter-inch breach, ${breachCount(next)} of ${building.collapseAt} to collapse`;
           return next;

@@ -68,7 +68,7 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
     return {...await super._prepareContext(options),
       terrainStage,regionName:this.region.name,view:this.terrainView(),
       status:this.terrainStatus,error:this.terrainError,pending:this.terrainPending,
-      ids:Object.fromEntries(["heading","saved","ignored","problem","kind","heightFeet","depthFeet","widthFeet","hasRamp","immovable","dp","wall","collapseAt","dm","angle","direction","steep","bankHint","downhill","slopeMph","slopeHint","climb","climbGrade","climbFeet","climbHeight","status","error"].map(key=>[key,`${base}-${key}`]))};
+      ids:Object.fromEntries(["heading","saved","ignored","problem","kind","heightFeet","depthFeet","widthFeet","hasRamp","immovable","dp","wall","collapseAt","dm","angle","direction","steep","bankHint","downhill","slopeMph","steepSideways","slopeHint","climb","climbGrade","climbFeet","climbHeight","ceilingDp","status","error"].map(key=>[key,`${base}-${key}`]))};
   }
 
   async _onFirstRender(context,options) {

@@ -20,7 +20,8 @@ import {counterLayout,isLongBody,longAim} from "../rules/armor-locations.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {BACK_TURRET,TURRET_MOUNTS,aimedTurretPlace,turretFace} from "../rules/turrets.mjs";
-import {personalVision} from "../rules/personal-vision.mjs";
+import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
+import {vegetationShotEffect} from "./atlas-terrain.mjs";
 import {searchlightConditions,targetSearchlight} from "./searchlights.mjs";
 import {targetRack} from "./cargo-racks.mjs";
 import {targetStation} from "./earth-station.mjs";
@@ -97,7 +98,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const second=tokenPose(target).pose,scale=tokenPose(source).scale,clouds=sceneCloudVolumes(source.parent,scale,roadZones);
       const poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,tokenPose(token));return poses.get(token);};
       // Any part of the target's counter will do: its middle first.
-      const {range,distance,ray,crossed}=chooseLine(carried?[carried.point]:counterParts(tokenPose(target)),spot=>{
+      const {range,distance,ray,crossed,vegetation}=chooseLine(carried?[carried.point]:counterParts(tokenPose(target)),spot=>{
         // Arc and range go by the spot itself; the line ends a hair inside the counter.
         const impact=carried?spot:justInside(spot,second),range=carried?.range??lineLength(muzzle,spot),distance=climbRange(source,target,range);
         if(firingSide&&!carried&&!inArc(first,spot,firingSide))throw outOfArc("Fire through the selected vehicle side arc.");
@@ -112,7 +113,10 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
         // Issue #225: traced in 3D, from a pedestrian's 5 ft (a firer inside a vehicle shoots from half its height, #37) to the target point.
         const crossed=cloudLineDistance({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier})},{...second,...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},clouds);
         if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal laser.");
-        return {range,distance,ray,crossed};
+        const irGoggles=wornVision(actor).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted);
+        const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:Boolean(data.personalBeam),radarOrIr:irGoggles,tokenPose});
+        if(vegetation.blocked)throw new Error(vegetation.blocked);
+        return {range,distance,ray,crossed,vegetation};
       });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
       const long=!person&&isLongBody(target.actor.system.design.body)?longAim(second,first,counterLayout(target.actor.system.design.body,tokenPose(target).length,tokenPose(target).width,target.actor.system.design.bed),carried?undefined:payload.side):null;
@@ -143,6 +147,8 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??"",targetToken:target,firer:actor});
       const sizeMod=person?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:part});
       const modifiers=attackModifiers({range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained,target:person?"pedestrian":part,size:sizeMod,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&!component?(long?long.modifier:inArc(second,first,side)?0:-2):0)});
+      if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
+      if(vegetation?.brushModifier)modifiers.brush=vegetation.brushModifier;
       if(waterTire)modifiers.water=waterTire;
       // Classic p. 37: a higher target is harder to hit; hand weapons have no elevation limit.
       const height=shotHeightModifier(source,target,{range,handWeapon:true});

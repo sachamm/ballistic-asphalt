@@ -5710,7 +5710,7 @@ counters) in `module/rules/field-levels.mjs`. Tests:
 
 ## Building footprints and collapse (#18)
 
-Classic 2014 pp. 22 and 36?37. The following readings use Sacha's
+Classic 2014 pp. 22 and 36-37. The following readings use Sacha's
 standing instruction of 2026-12-25 to implement the recommended resolution.
 
 - On a fixed obstacle choose **Building footprint**. Use one axis-aligned
@@ -6339,6 +6339,11 @@ position. Its first weapon sets the aimed type. Each member has its own load
 and firing history. Even identical weapons are numbered for reloading. Six
 one-third-space rockets fit. A zero-space targeting aid supplies no shot and
 cannot be a firing member.
+
+Vehicle and sidecar designs count the cost and weight of a full load for
+every linked weapon, following the same convention as a single gun. The
+character sheet shows the mount's current weight with its shield and the
+rounds still in each weapon. External magazines are separate items.
 
 The tripod swivels as a unit, so the common firing line goes through the
 selected counter. Matching weapons aim at the chosen part. Other types fire
@@ -11259,7 +11264,6 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
 - The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
 
 ## Ten-wheel trucks under fire and in a crash, December 25, 2026 (Issue #28)
@@ -11365,6 +11369,33 @@ Tests: `tests/truck-construction.test.mjs`, `tests/truck-hits.test.mjs`.
      the hit face, cross only the box's weapons, and exit through the opposite box face. Vehicle fire burns 1 point
      from each box face at phase 5, `bedBoxArmor` is locked after build in `installedArmor`, and lost box armor
      counts in phase debris baselines.
+
+## Weapon pods on buses and ten-wheel trucks, and truck accessory audit, December 26, 2026 (Issue #28)
+
+Compendium 1990 pp. 82–83 and 90. Trucks stay unoffered (`TRUCKS_OFFERED`); buses are offered (`BUSES_OFFERED`) and
+now support weapon pods. The readings below were decided under Sacha's standing instruction of 2026-12-25 on edge
+cases.
+
+Rules: `module/rules/weapon-pods.mjs`, `module/rules/oversized.mjs`, `module/rules/construction.mjs`.
+Service: `module/services/gameplay.mjs`.
+Tests: `tests/bus-construction.test.mjs`, `tests/truck-construction.test.mjs`, `tests/weapon-pods.test.mjs`,
+`tests/compendium-bunks-field-radio.test.mjs`.
+
+211. *Correction to reading 143: weapon pod sizes on buses and trucks (p. 82 table).* The EWP row of page 82's
+     table lists **Minibus** under "Up To 3 Spaces", **Buses** (30-foot and 40-foot buses) under "4 Spaces", and
+     **Tractors & 10-wheel Cabs** and **10-wheel Carriers** under "Up To 3 Spaces". `weaponPod` is removed from
+     `BUS_REFUSED_KINDS` and `TRUCK_REFUSED_KINDS`, and `bodyPodCapacity` returns 3 for `minibus`, `cabOverEngine`
+     and `cabLongHood`, and 4 for `bus30` and `bus40`.
+212. *Side pods on long bodies.* On a 30-foot or 40-foot bus or a ten-wheel truck, side hits on either half of a
+     side (`left`/`leftBack`, `right`/`rightBack`) check the pod mounted on that side (`facingSurface(side)`) and
+     pass overflow damage on to the struck half; aiming at a side pod (`targetType: "pod"`) accepts either half of
+     that side. A top pod replaces turrets on top (as on any vehicle) and is checked on aimed/collision top hits.
+213. *Truck accessory check.* Ten-wheel trucks (`cabOverEngine`, `cabLongHood`) are added to `BUNK_BODIES` (p. 90:
+     a van or larger vehicle). Dischargers already scale by the 22.5-foot counter (1 front/rear, 3 per side/top/
+     underbody), wheelguards allow pairs on each rear side, brakes/shocks/tire chains scale to 10 wheels, ramplates
+     mount on the cab front, roll cages count the cab's six faces, and car-top carriers, cargo racks, active
+     suspension, braking computer, overdrive, heavy-duty transmission, cycle blades and truck-engine boost bottles
+     remain refused.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
@@ -14693,3 +14724,47 @@ as any other.
 **Saved worlds.** Fields already on a scene carry no name and behave as before.
 
 Tests: `tests/own-field.test.mjs`.
+
+## Optional road-atlas terrain Regions (issue #311)
+
+None of the rules below is in Classic (2014). They sit behind a single optional publication setting,
+`Road Atlases (1987–1989)` (`publication-road-atlases`, off by default). While it is off, the terrain form refuses
+saving new road-atlas tags and any already-saved tags have no gameplay effect. Every figure below was rechecked
+against the scanned source pages in the external library on 2026-12-26.
+
+- **Dense wet woods (`woods`, Road Atlas 3, p. 46).** Vehicles are held to 20 mph (entering at over 20 mph is refused
+  in movement planning, and powered top speed inside woods is capped at 20 mph). Pedestrians stepping into woods move
+  at half speed (except through rubble, which already keeps its own 1-square/turn pace). Direct-fire lines of fire
+  (vehicular, tripod, and personal) inside woods use -1 per full inch instead of -1 per 4 inches (point-blank +4
+  applies only if wholly inside at under 1 inch with no perimeter crossing); firing across a tree-line perimeter applies
+  an immediate -1 per crossing and restarts range measurement from the line (-1 per 4 inches outside, -1 per inch
+  inside). Area sweeps, grenades, and flares do not use vegetation range splits.
+- **Light brush (`brush`, Road Atlas 6, p. 46).** No effect on movement. Every full inch of brush along a direct-fire
+  line of fire gives -1 to hit, ignored when the firer has working radar, infrared sight, or worn infrared goggles.
+  Lasers (vehicular, tripod, or personal) cannot fire through light brush.
+- **Road hole (`hole`, Road Atlas 1, p. 25).** Checked chronologically in path order after every full inch of grounded
+  vehicle movement (or at the end of a shorter move) over a hole Region. The counter's quarter-inch squares overlapping
+  the hole's interior are counted (`holeOverlapSquares`), and 1d6 is rolled: a roll strictly lower than the count drops
+  the vehicle in (over 6 squares covered falls in automatically). Falling halts movement at that pose so later hazards
+  beyond it do not trigger, and the GM resolves the drop.
+- **Pool or pit edge (`pit`, Road Atlas 4, p. 50).** Exact counter-to-polygon area overlap is sampled continuously along
+  grounded vehicle movement (`pitOverlapFraction`, Sutherland-Hodgman clipping against the counter rectangle) and
+  resolved in path order. An immediate D1 Control Roll fires at the first sample after the start with positive overlap
+  at or below 50% (plunging in and halting on failure), and an automatic fall fires at the first sample exceeding 50%
+  overlap (if the vehicle started overlapping and remains overlapping on the move, it is checked again until clear).
+  When Road Atlases is allowed, both `hole` and `pit` are refused when walking a cycle.
+- **Shootable ceiling (`ceiling`, Road Atlas 3, p. 48).** Overhead Regions are passive to ground movement. The
+  `shootCeiling` command lets a direct-fire vehicle weapon shoot a 1-inch square inside a ceiling Region at +5 to hit,
+  enforcing walls, smoke/paint/gas clouds, vegetation (brush laser block and woods/brush penalties), and night/vision
+  modifiers (overhead shots clear ground counters below). A single attack dealing at least the Region's DP threshold
+  (default 5 DP) collapses debris for 1d6 damage queued onto every non-destroyed vehicle's top armor and every non-safe
+  exposed pedestrian overlapping that 1-inch square; the Region itself stays until the GM edits or removes it.
+- **Steep slope sideways check (`slope.steepSideways`, Road Atlas 4, p. 48).** An optional checkbox (off by default)
+  on the existing `slope` Region. When enabled and both Dueltrack and Road Atlases are allowed, a grounded vehicle that
+  reaches its end pose on that slope (without halting earlier) while turned more than 15 degrees away from straight up
+  or down makes an immediate Crash Table 1 roll.
+- **Declined from the road-atlas terrain list (`docs/guide-atlas-audit.md`).** Atlas 4 p. 48's arena-specific downhill
+  rolling damage table is declined because it replaces Classic roll damage for a single arena.
+
+Pure rules: `module/rules/atlas-terrain.mjs`, `module/rules/slope.mjs`. Service: `module/services/atlas-terrain.mjs`.
+Tests: `tests/atlas-terrain.test.mjs`.

@@ -9,6 +9,8 @@ import {tripodFireBlocker,tripodChangeBlocker,tripodReloadBlocker,tripodReloadMa
 import {tripodRowContext,tripodPurchaseContext,tripodPurchase,tripodSelection} from "../module/sheets/tripod-controls.mjs";
 import {eligibleTripodPresets,TRIPOD_GUNSHIELD_MAX_POINTS} from "../module/rules/personal-tripods.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
+import {construction} from "../module/rules/construction.mjs";
+import {sidecarConstruction} from "../module/rules/cycles-trikes.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {attackNumberKeys} from "../module/sheets/attack-inputs.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
@@ -89,6 +91,48 @@ test("the whole linked set must be ready before rolling, then both guns fire for
     await assert.rejects(f.shoot(),/already/);
     assert.equal(rolls,4);
   } finally {globalThis.Roll=Base;}
+});
+
+for(const {second,weight,cost,remaining} of [
+  {second:"gun",weight:400,cost:3250,remaining:395},
+  // 20 rounds at $25 and 2.5 lb, plus 10 at $5 and 1 lb. One round leaves each gun.
+  {second:"scatterGun",weight:300,cost:2745,remaining:296.5}
+])test(`linked gun + ${second} cargo counts full loads in designs and remaining loads on the sheet`,async()=>{
+  if(second==="scatterGun") {
+    const get=game.settings.get;
+    game.settings.get=(scope,key)=>key==="publication-compendium-2e-1990"?true:get(scope,key);
+  }
+  const f=await fixture({preset:["gun",second],magazine:false});
+  const resource=()=>tripodRowContext({sheetId:"s",person:f.p,item:f.weapon,items:f.p.items,state:saved,actors:game.actors}).resource;
+  const checkDesign=()=>{
+    const cargo={type:"weapon",system:{...f.weapon.system,location:"cargo"}};
+    for(const design of [items=>construction({body:"van",items}),items=>sidecarConstruction({body:"cycleHeavy",frame:"heavySidecar",items})]) {
+      const base=design([]),loaded=design([cargo]);
+      assert.equal(loaded.weight-base.weight,weight);
+      assert.equal(loaded.cost-base.cost,cost);
+    }
+  };
+  checkDesign();
+  assert.ok(resource().endsWith(` ${weight} lb`));
+  await f.shoot();
+  assert.ok(resource().endsWith(` ${remaining} lb`));
+  checkDesign();
+});
+
+test("a mixed volley applies the called tire and manual modifier only to the aimed weapon",async()=>{
+  const p=driver("Operator"),drv=driver("Driver"),targetVehicle=vehicle("Target",drv);
+  p.system.pedestrian={pace:"stationary"};
+  game.actors.push(p,drv,targetVehicle);
+  token(p,0,400,0);
+  const target=token(targetVehicle,0,0,0);
+  canvas.scene=scene;
+  await command("setupTripod",p,{preset:["gun","microLauncher"],initialMode:"laidDown"});
+  const weapon=p.items.at(-1);
+  await command("start");
+  const report=await command("fireTripod",p,{itemId:weapon.id,targetUuid:target.uuid,targetType:"tire",tire:0,modifier:10});
+  const modifiers=[...report.matchAll(/modifiers (\{[^}]*\})/g)].map(match=>JSON.parse(match[1]));
+  assert.deepEqual(modifiers.map(({location,other})=>[location,other]),[[-3,10],[0,0]]);
+  assert.equal(saved.pending.filter(hit=>hit.wheelDamage).length,1);
 });
 
 test("a magazine addresses one numbered member, including two of the same type",async()=>{

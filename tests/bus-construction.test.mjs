@@ -88,9 +88,14 @@ test("a plant asked to move more than its rated load moves nothing",()=>{
 
 const part=(kind,extra={})=>({type:"component",kind,location:"equipment",spaces:0,weight:0,cost:0,durability:{value:1,max:1},...extra});
 test("parts a bus cannot take are refused with the reason",()=>{
-  const errors=bus({platinumCatalysts:true,suspension:"light",items:["heavyTransmission","overdrive","carTopCarrier","activeSuspension","brakeControl","weaponPod"].map(kind=>part(kind))}).errors.join(" ");
-  for(const text of [/heavy-duty transmission gives a car/,/Overdrive is worked out from power factors/,/car-top carrier fits only a car/,/Active suspension is made for cars/,/braking computer cannot be fitted to a bus/,/weapon pod table has no size for a bus/,/Truck plants take no plant options/,/own suspension/])assert.match(errors,text);
-  assert.deepEqual(Object.keys(BUS_REFUSED_KINDS).sort(),["activeSuspension","brakeControl","carTopCarrier","heavyTransmission","overdrive","weaponPod"]);
+  const errors=bus({platinumCatalysts:true,suspension:"light",items:["heavyTransmission","overdrive","carTopCarrier","activeSuspension","brakeControl"].map(kind=>part(kind))}).errors.join(" ");
+  for(const text of [/heavy-duty transmission gives a car/,/Overdrive is worked out from power factors/,/car-top carrier fits only a car/,/Active suspension is made for cars/,/braking computer cannot be fitted to a bus/,/Truck plants take no plant options/,/own suspension/])assert.match(errors,text);
+  assert.deepEqual(Object.keys(BUS_REFUSED_KINDS).sort(),["activeSuspension","brakeControl","carTopCarrier","heavyTransmission","overdrive"]);
+  // Buses take weapon pods per Compendium p. 82: minibus up to 3 spaces, 30- and 40-foot buses up to 4 spaces.
+  const pod=(mount,capacity)=>({type:"component",system:{kind:"weaponPod",location:"equipment",mount,capacity,guardArmor:{value:0,max:0},quantity:1,durability:{value:1,max:1}}});
+  assert.deepEqual(bus({items:[pod("left",4),pod("right",4)]}).errors,[]);
+  assert.deepEqual(bus({body:"minibus",armor:{front:5,rear:5,left:5,right:5,top:5,underbody:5},items:[pod("left",3),pod("right",3)]}).errors,[]);
+  assert.ok(bus({body:"minibus",armor:{front:5,rear:5,left:5,right:5,top:5,underbody:5},items:[pod("left",4),pod("right",4)]}).errors.includes("Weapon pod size exceeded for this body."));
 });
 
 test("a bus may be streamlined, have sloped armor and a lightweight frame, as any body may",()=>{
