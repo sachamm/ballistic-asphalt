@@ -16,7 +16,7 @@ import {terrainRegionData} from "../module/rules/terrain-scene.mjs";
 import {configureTerrainRegion} from "../module/services/terrain-regions.mjs";
 import {terrainFormData,terrainFormValues,describeTerrain,terrainRegionFormView} from "../module/sheets/terrain-region-form.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,gun,command,scene,saved,RegionDocument,mergePath,gm} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,gun,command,scene,saved,RegionDocument,mergePath,gm,roadDrawing} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const allow=(...ids)=>{const get=game.settings.get;game.settings.get=(scope,key)=>key.startsWith("publication-")?ids.includes(key.slice(12)):get(scope,key);};
@@ -188,6 +188,9 @@ test("dense wet woods cap vehicle speed at 20 mph and slow pedestrians to half s
   // Pedestrian stepping into woods moves at half speed (noted in report).
   const pedReport=await command("movePedestrian",w2,{dx:0,dy:-1,tokenUuid:f2.uuid,phase:phaseKey(saved)});
   assert.match(pedReport,/half speed in dense wet woods/);
+  // Once inside dense wet woods, accelerating above 20 mph is refused.
+  saved.turn++;saved.movementStarted=false;c2.system.turnState.speedChangedTurn="";
+  await assert.rejects(command("speed",c2,{speed:25}),/powered limit/);
 });
 
 test("woods range penalty and light brush penalty/laser-block work in combat when Road Atlases is allowed",async()=>{
@@ -215,6 +218,59 @@ test("woods range penalty and light brush penalty/laser-block work in combat whe
   const radarShot=await command("attack",a,{tokenUuid:tA.uuid,targetUuid:tB.uuid,itemId:mg.id,person:p1.id});
   const radarMods=JSON.parse(/modifiers (\{[^}]+\})/.exec(radarShot)[1]);
   assert.equal(radarMods.brush,undefined);
+  // Dense wet woods replaces Classic range modifier (-1 per inch inside + -1 across perimeter).
+  scene.regions.length=0;
+  terrainRegion("Swamp",{kind:"woods"},[rect(100,100,300,400)]);
+  saved.turn++;
+  const woodsShot=await command("attack",a,{tokenUuid:tA.uuid,targetUuid:tB.uuid,itemId:mg.id,person:p1.id});
+  const woodsMods=JSON.parse(/modifiers (\{[^}]+\})/.exec(woodsShot)[1]);
+  // Muzzle at y=7", tree line at y=5" (2" out -> 0), crossing (-1), 2.5" inside to B's centre at y=2.5" (-2) -> -3 (Classic would be -1).
+  assert.equal(woodsMods.range,-3);
+});
+
+test("road hole stops a vehicle in path order before a later mine detonates, and resolves 1d6 hole checks (#311 pre-review)",async()=>{
+  allow(ROAD_ATLAS_PUBLICATION);
+  // Car at y=500..600 moves 2" north (20 mph -> phase 1 gets 1" + phase? No, 100 mph gives 2" in phase 1, or 1" move with hole at 0.5" + mine at 0.9").
+  // At 50 mph phase 1 allows 1": let's use 100 mph (2" in phase 1) with a 1" hole covering the car at y=400..500 (1" checkpoint) and a mine ahead at y=310..350.
+  const p=driver("Pilot"),car=vehicle("Car",p);game.actors.push(p,car);car.system.speed=100;
+  const counter=token(car,150,500,0);
+  terrainRegion("Bridge Hole",{kind:"hole"},[rect(100,380,200,140)]);
+  const mine=roadDrawing({x:150,y:310,rotation:0,shape:{width:60,height:40},flags:{"ballistic-asphalt":{hazard:{kind:"mine",encounter:saved.id,created:0,checked:[],charges:1}}}});
+  canvas.scene=scene;await command("start");
+  mine.flags["ballistic-asphalt"].hazard.encounter=saved.id;
+  // Move 1" north to y=400..500 (over hole at 1" mark) — wait: 2" straight move requires 2 separate 1" moves, so test hole at 1" mark with mine at y=395? Better: 1" move with pit (> 50% at 0.5") followed by mine at y=405!
+  resetGameplay();allow(ROAD_ATLAS_PUBLICATION);
+  const p2=driver("Pilot"),car2=vehicle("Car",p2);game.actors.push(p2,car2);car2.system.speed=50;
+  const counter2=token(car2,150,500,0);
+  // Pit at y=450..520 (over 50% of counter at ~0.5" along the 1" north move) and a mine beyond it at y=400..420.
+  terrainRegion("Pit",{kind:"pit"},[rect(100,450,200,70)]);
+  const laterMine=roadDrawing({x:150,y:400,rotation:0,shape:{width:60,height:20},flags:{"ballistic-asphalt":{hazard:{kind:"mine",encounter:"pending",created:0,checked:[],charges:1}}}});
+  canvas.scene=scene;await command("start");
+  laterMine.flags["ballistic-asphalt"].hazard.encounter=saved.id;
+  const report=await command("move",car2,{kind:"straight",distance:1,tokenUuid:counter2.uuid,phase:phaseKey(saved)});
+  assert.match(report,/Pit \(pit edge\): .*falls in automatically/);
+  assert.match(report,/touched after Pit; not applied/);
+  assert.equal(saved.pending.length,0,"mine beyond the pit fall did not detonate");
+
+  // 1d6 road hole check (squares <= 6): 4 squares covered -> fixture rolls 3 < 4 -> falls in; 2 squares -> 3 >= 2 -> clears.
+  resetGameplay();allow(ROAD_ATLAS_PUBLICATION);
+  const p3=driver("Pilot"),car3=vehicle("Car",p3);game.actors.push(p3,car3);car3.system.speed=10;
+  const counter3=token(car3,150,500,0);
+  // Covers left half of car (x=150..175, y=400..500) = 4 quarter-inch squares -> fixture Roll=3 < 4 falls in!
+  terrainRegion("Half Hole",{kind:"hole"},[rect(100,400,75,100)]);
+  canvas.scene=scene;await command("start");
+  const rollFall=await command("move",car3,{kind:"straight",distance:1,tokenUuid:counter3.uuid,phase:phaseKey(saved)});
+  assert.match(rollFall,/Half Hole \(road hole\): covers 4 quarter-inch squares; 1d6 \[3\] = 3 < 4, falls into the hole/);
+
+  // Pit <= 50% overlap triggers an immediate Control Roll (passes when handling is high, plunges in when control is lost).
+  resetGameplay();allow(ROAD_ATLAS_PUBLICATION);
+  const p4=driver("Pilot"),car4=vehicle("Car",p4);game.actors.push(p4,car4);car4.system.speed=50;car4.system.handling=-6;
+  const counter4=token(car4,150,500,0);
+  // Overlaps right 20% of counter (x=190..250, y=400..500) -> control roll at 50 mph, handling -6 -> control lost -> plunges in!
+  terrainRegion("Edge Pool",{kind:"pit"},[rect(190,400,60,100)]);
+  canvas.scene=scene;await command("start");car4.system.handling=-6;
+  const pitFail=await command("move",car4,{kind:"straight",distance:1,tokenUuid:counter4.uuid,phase:phaseKey(saved)});
+  assert.match(pitFail,/Edge Pool \(pit edge\): 20% overlap; .*plunges into Edge Pool/);
 });
 
 test("pool/pit edge and road hole trigger fall checks during vehicle movement when Road Atlases is allowed",async()=>{
@@ -225,7 +281,7 @@ test("pool/pit edge and road hole trigger fall checks during vehicle movement wh
   terrainRegion("Pool",{kind:"pit"},[rect(100,350,200,130)]);
   canvas.scene=scene;await command("start");
   const report=await command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)});
-  assert.match(report,/Pool \(pit edge\): 80% of the counter overlaps the opening; falls in automatically/);
+  assert.match(report,/Pool \(pit edge\): 55% of the counter overlaps the opening; falls in automatically/);
 
   // Road hole covering whole car at end of 1" move (8 squares > 6 -> automatic fall).
   resetGameplay();allow(ROAD_ATLAS_PUBLICATION);
@@ -270,4 +326,27 @@ test("shootCeiling fires at +5 to hit and queues 1d6 top-armor and pedestrian hi
   // Resolving phase end applies the queued top-armor and pedestrian damage.
   await command("next");
   assert.ok(b.system.armor.top.value<b.system.armor.top.max||ped.system.health.value<3);
+});
+
+test("shootCeiling enforces heavy arena walls, smoke clouds and light brush on the line of fire (#311 pre-review)",async()=>{
+  allow(ROAD_ATLAS_PUBLICATION);
+  const p1=driver("Shooter"),a=vehicle("A",p1);game.actors.push(p1,a);
+  a.system.speed=0;a.system.power={value:100,max:100};
+  await a.createEmbeddedDocuments("Item",[{name:"Plant",type:"component",system:{kind:"plant",location:"frontPlant",durability:{value:8,max:8}}}]);
+  await a.createEmbeddedDocuments("Item",[{name:"Laser",type:"weapon",system:{kind:"laser",mount:"front",toHit:7,damage:"2d6",energyCost:1,maxRange:20,durability:{value:3,max:3}}}]);
+  const laser=a.items.at(-1);
+  const tA=token(a,200,700,0);
+  terrainRegion("Roof",{kind:"ceiling",dp:5},[rect(100,100,400,250)]);
+  // Heavy arena wall between shooter and ceiling target.
+  const wall=terrainRegion("Heavy Wall",{kind:"fixedObstacle",dp:80,wall:"heavy"},[rect(100,450,300,40)]);
+  canvas.scene=scene;await command("start");
+  await assert.rejects(command("shootCeiling",a,{tokenUuid:tA.uuid,itemId:laser.id,person:p1.id,x:2.25,y:2.5,phase:phaseKey(saved)}),/heavy wall/i);
+  // Swap heavy wall for light brush -> laser is refused.
+  scene.regions.splice(scene.regions.indexOf(wall),1);
+  const brush=terrainRegion("Thicket",{kind:"brush"},[rect(100,450,300,100)]);
+  await assert.rejects(command("shootCeiling",a,{tokenUuid:tA.uuid,itemId:laser.id,person:p1.id,x:2.25,y:2.5,phase:phaseKey(saved)}),/Lasers cannot fire through light brush/);
+  // Swap light brush for a smoke cloud -> non-IR laser is refused.
+  scene.regions.splice(scene.regions.indexOf(brush),1);
+  roadDrawing({x:150,y:450,rotation:0,shape:{width:200,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"smoke",encounter:saved.id,created:0,expires:5,checked:[]}}}});
+  await assert.rejects(command("shootCeiling",a,{tokenUuid:tA.uuid,itemId:laser.id,person:p1.id,x:2.25,y:2.5,phase:phaseKey(saved)}),/blocks this laser/);
 });

@@ -299,7 +299,7 @@ function entryEvents(contact) {
 // are the same position. Ties chain into one group, ordered by `rank` (terrain
 // 0 before road fields 1), then scene `order`. `zoneRank` gives that rank.
 export const ZONE_TIE=0.004;
-export const zoneRank=item=>item.terrain||item.contact?0:1;
+export const zoneRank=item=>item.terrain||item.contact||item.atlas?0:1;
 export function orderByPosition(items,rank=zoneRank) {
   const sorted=[...items].sort((first,second)=>first.index-second.index),ordered=[];
   for(let start=0;start<sorted.length;) {

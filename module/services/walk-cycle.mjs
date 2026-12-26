@@ -15,6 +15,7 @@ import {phaseStamp} from "../rules/hazards.mjs";
 import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
 import {choice} from "../rules/validation.mjs";
 import {terrainRegionSources,settleSurfaceRegion} from "./terrain-regions.mjs";
+import {atlasTerrainAllowed} from "./atlas-terrain.mjs";
 import {levelEdges} from "./edges.mjs";
 import {levelOf} from "./evening-out.mjs";
 import {linkedFoot} from "./boarding.mjs";
@@ -41,7 +42,7 @@ function clearPath(scene,counters,person,state) {
     }
     const {regions}=sceneTerrainRegions(terrainRegionSources(scene,token),shape.scale);
     if(index===0) {
-      const blocked=walkedCycleTerrainRefusal(regions,path,shape);
+      const blocked=walkedCycleTerrainRefusal(regions,path,shape,{atlasAllowed:atlasTerrainAllowed()});
       if(blocked)throw new Error(blocked);
     } else {
       walkerTerrain=walkerTerrainCheck(regions,path,{ditchClimb:person.system.pedestrian?.ditchClimb??null,encounter:state.id,now:phaseStamp(state)});

@@ -14115,28 +14115,34 @@ against the scanned source pages in the external library on 2026-12-26.
 
 - **Dense wet woods (`woods`, Road Atlas 3, p. 46).** Vehicles are held to 20 mph (entering at over 20 mph is refused
   in movement planning, and powered top speed inside woods is capped at 20 mph). Pedestrians stepping into woods move
-  at half speed (except through rubble, which already keeps its own 1-square/turn pace). Lines of fire inside woods
-  use -1 per full inch instead of -1 per 4 inches (point-blank +4 applies only if wholly inside at under 1 inch with
-  no perimeter crossing); firing across a tree-line perimeter applies an immediate -1 per crossing and restarts range
-  measurement from the line (-1 per 4 inches outside, -1 per inch inside).
-- **Light brush (`brush`, Road Atlas 6, p. 46).** No effect on movement. Every full inch of brush along a line of fire
-  gives -1 to hit, ignored when the firer has working radar, infrared sight, or worn infrared goggles. Lasers
-  (vehicular, tripod, or personal) cannot fire through light brush.
-- **Road hole (`hole`, Road Atlas 1, p. 25).** Checked after every full inch of grounded vehicle movement (or at the
-  end of a shorter move) over a hole Region. The counter's quarter-inch squares overlapping the hole's interior are
-  counted (`holeOverlapSquares`), and 1d6 is rolled: a roll strictly lower than the count drops the vehicle in (over 6
-  squares covered falls in automatically). Falling halts movement for the GM to resolve the drop.
-- **Pool or pit edge (`pit`, Road Atlas 4, p. 50).** Exact counter-to-polygon area overlap is computed along grounded
-  vehicle movement (`pitOverlapFraction`, Sutherland-Hodgman clipping against the counter rectangle). More than 50%
-  overlap drops the vehicle in automatically; any smaller positive overlap requires an immediate D1 Control Roll,
-  dropping the vehicle in on failure. (Both `hole` and `pit` are refused when walking a cycle.)
+  at half speed (except through rubble, which already keeps its own 1-square/turn pace). Direct-fire lines of fire
+  (vehicular, tripod, and personal) inside woods use -1 per full inch instead of -1 per 4 inches (point-blank +4
+  applies only if wholly inside at under 1 inch with no perimeter crossing); firing across a tree-line perimeter applies
+  an immediate -1 per crossing and restarts range measurement from the line (-1 per 4 inches outside, -1 per inch
+  inside). Area sweeps, grenades, and flares do not use vegetation range splits.
+- **Light brush (`brush`, Road Atlas 6, p. 46).** No effect on movement. Every full inch of brush along a direct-fire
+  line of fire gives -1 to hit, ignored when the firer has working radar, infrared sight, or worn infrared goggles.
+  Lasers (vehicular, tripod, or personal) cannot fire through light brush.
+- **Road hole (`hole`, Road Atlas 1, p. 25).** Checked chronologically in path order after every full inch of grounded
+  vehicle movement (or at the end of a shorter move) over a hole Region. The counter's quarter-inch squares overlapping
+  the hole's interior are counted (`holeOverlapSquares`), and 1d6 is rolled: a roll strictly lower than the count drops
+  the vehicle in (over 6 squares covered falls in automatically). Falling halts movement at that pose so later hazards
+  beyond it do not trigger, and the GM resolves the drop.
+- **Pool or pit edge (`pit`, Road Atlas 4, p. 50).** Exact counter-to-polygon area overlap is sampled continuously along
+  grounded vehicle movement (`pitOverlapFraction`, Sutherland-Hodgman clipping against the counter rectangle) and
+  resolved in path order. More than 50% overlap drops the vehicle in automatically at the earliest such sample; any
+  smaller positive overlap requires an immediate D1 Control Roll, dropping the vehicle in on failure. When Road Atlases
+  is allowed, both `hole` and `pit` are refused when walking a cycle.
 - **Shootable ceiling (`ceiling`, Road Atlas 3, p. 48).** Overhead Regions are passive to ground movement. The
-  `shootCeiling` command lets a vehicle weapon fire at a 1-inch square inside a ceiling Region at +5 to hit; a single
-  attack dealing at least the Region's DP threshold (default 5 DP) collapses debris for 1d6 damage queued onto every
-  non-destroyed vehicle's top armor and every non-safe exposed pedestrian overlapping that 1-inch square.
+  `shootCeiling` command lets a direct-fire vehicle weapon shoot a 1-inch square inside a ceiling Region at +5 to hit,
+  enforcing walls, smoke/paint/gas clouds, vegetation (brush laser block and woods/brush penalties), and night/vision
+  modifiers (overhead shots clear ground counters below). A single attack dealing at least the Region's DP threshold
+  (default 5 DP) collapses debris for 1d6 damage queued onto every non-destroyed vehicle's top armor and every non-safe
+  exposed pedestrian overlapping that 1-inch square; the Region itself stays until the GM edits or removes it.
 - **Steep slope sideways check (`slope.steepSideways`, Road Atlas 4, p. 48).** An optional checkbox (off by default)
-  on the existing `slope` Region. When enabled and Road Atlases is allowed, a grounded vehicle moving on that slope
-  while turned more than 15 degrees away from straight up or down makes an immediate Crash Table 1 roll.
+  on the existing `slope` Region. When enabled and both Dueltrack and Road Atlases are allowed, a grounded vehicle that
+  reaches its end pose on that slope (without halting earlier) while turned more than 15 degrees away from straight up
+  or down makes an immediate Crash Table 1 roll.
 - **Declined from the road-atlas terrain list (`docs/guide-atlas-audit.md`).** Atlas 4 p. 48's arena-specific downhill
   rolling damage table is declined because it replaces Classic roll damage for a single arena.
 

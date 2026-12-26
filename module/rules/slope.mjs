@@ -47,9 +47,9 @@ export function slopeAtPoint(regions,pose) {
   if(!matches.length)return null;
   // A Region listed twice is named once.
   const named=[...new Map(matches.map(({id,name})=>[id,{id,name}])).values()];
-  const settings=new Set(matches.map(region=>`${normalizeAngle(region.direction)}|${slopeMph(region.mph)}|${region.steepSideways===true}`));
+  const settings=new Set(matches.map(region=>`${normalizeAngle(region.direction)}|${slopeMph(region.mph)}`));
   if(settings.size>1)return {conflict:true,regions:named};
-  return {conflict:false,regions:named,direction:normalizeAngle(matches[0].direction),mph:slopeMph(matches[0].mph),...(matches[0].steepSideways===true?{steepSideways:true}:{})};
+  return {conflict:false,regions:named,direction:normalizeAngle(matches[0].direction),mph:slopeMph(matches[0].mph),...(matches.some(region=>region.steepSideways===true)?{steepSideways:true}:{})};
 }
 
 // Smallest angle [0, 90] between a vehicle's long axis and the slope's straight up/down axis (Atlas 4, p. 48).

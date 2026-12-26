@@ -49,11 +49,11 @@ export function walkShift(rotation,direction,scale) {
 // Why terrain stops the cycle from being walked along `path`, or null (#598).
 // Surfaces, passive markers, debris, loose obstacles, curbs, ditches under 2 ft and water up to 3 ft resolve
 // automatically; rubble, walls/fixed obstacles, crash barriers, bunkers, wide ditches and deeper water are refused.
-export function walkedCycleTerrainRefusal(regions,path,shape) {
+export function walkedCycleTerrainRefusal(regions,path,shape,{atlasAllowed=false}={}) {
   if(!Array.isArray(regions)||!regions.length)return null;
   const rubble=rubbleEntered(path,shape,regions);
   if(rubble.length)return `${rubble.map(entry=>entry.name).join(", ")} is rubble; vehicles cannot enter rubble (Classic p. 37).`;
-  const check=regions.filter(region=>!WALK_CYCLE_PASSABLE.includes(region.kind)&&region.kind!=="rubble");
+  const check=regions.filter(region=>!WALK_CYCLE_PASSABLE.includes(region.kind)&&region.kind!=="rubble"&&(atlasAllowed||!["hole","pit"].includes(region.kind)));
   if(!check.length)return null;
   const footprint={length:Math.max(shape.length-EDGE,shape.length/2),width:Math.max(shape.width-EDGE,shape.width/2)};
   for(const contact of detectTerrainRegions(path,footprint,check)) {

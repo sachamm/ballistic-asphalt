@@ -209,7 +209,7 @@ import {recordedEncounterScene,encounterScene,encounterSceneId,encounterCounters
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal,lowWallShields} from "./scene-walls.mjs";
 import {wallStance,arenaWallCrashNote,ARENA_WALL_LABELS} from "../rules/arena-walls.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
-import {atlasTerrainAllowed,woodsCapAt,vegetationShotEffect,settleAtlasMoveTerrain,shootCeiling} from "./atlas-terrain.mjs";
+import {atlasTerrainAllowed,woodsCapAt,vegetationShotEffect,planAtlasMoveEvents,resolveAtlasMoveEvent,settleSteepSlopeSideways,shootCeiling} from "./atlas-terrain.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,wornFlakJacket,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,batteryIgnites,batteryFireChecks,PACK_BATTERY} from "../rules/personal-gear.mjs";
@@ -1080,7 +1080,8 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   });
   const people=pedestriansMet(actor,token,samples,state,arrival,meets,walkedBy);
   summaries.push(...people.notes);
-  const events=orderByPosition([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index,order:candidate.order})),...fields.filter(field=>field.contact&&!field.noop).map(field=>({field,index:field.contact.index,order:field.order})),...people.events.map(event=>({...event,order:fields.length+event.order}))]);
+  const atlasEvents=planAtlasMoveEvents(actor,token,samples,{tokenPose,arrival});
+  const events=orderByPosition([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index,order:candidate.order})),...atlasEvents,...fields.filter(field=>field.contact&&!field.noop).map(field=>({field,index:field.contact.index,order:field.order})),...people.events.map(event=>({...event,order:fields.length+event.order}))]);
   let halted=null,haltedBy=null,stopPose=null,lostControl=false,struck=null;
   const onLoss=()=>{lostControl=true;};
   // Control is resolved where each event happened: oil at that pose and its heading.
@@ -1144,6 +1145,19 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
       else if(lostControl||crashKey()!==before){halted=`loss of control at ${resolved.name}`;haltedBy=resolved.id;stopPose=resolved.pose;await resolvePending(event);}
       continue;
     }
+    if(event.atlas) {
+      const result=await resolveAtlasMoveEvent(actor,event.atlas,halted,{
+        roll,rollReport,
+        hazardAt:async(difficulty,pose)=>{
+          let lost=false;const before=crashKey();
+          const summary=await applyControl(actor,difficulty,2,state,headingOf(pose),{at:pose,onLoss:()=>{lost=true;},inherit:inheritAt(pose),surface:surfaceAt(pose)});
+          return {lost:lost||crashKey()!==before,summary};
+        }
+      });
+      summaries.push(...result.reports);
+      if(result.halted&&!halted){halted=result.name;haltedBy=null;stopPose=result.pose;await resolvePending(event);}
+      continue;
+    }
     if(event.pedestrian) {
       const name=event.pedestrian.name??event.pedestrian.actor.name,pose=event.pose;
       if(halted){summaries.push(`${actor.name}, ${name}: hit after ${halted}; not applied. If the vehicle got this far, the GM resolves it with the collision control, with that counter targeted`);continue;}
@@ -1161,21 +1175,14 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   }catch(error){await reportCountedTerrain(actor,terrain);throw error;}
   // What the move began on and reached counts as met for the rest of the phase.
   summaries.push(...await settleCountedTerrain(actor,terrain));
-  // Optional road-atlas terrain checks (steep slope sideways, road holes, pool/pit edges; #311).
-  const atlasOutcome={end:stopPose??path.at(-1),halted};
-  summaries.push(...await settleAtlasMoveTerrain(actor,token,path,state,atlasOutcome,{
-    tokenPose,roll,rollReport,
-    controlCrash:pose=>applyControl(actor,3,1,state,headingOf(pose),{road:false,lost:true,at:pose,inherit:inheritAt(pose),surface:surfaceAt(pose)}),
-    hazardAt:async(difficulty,pose)=>{
-      let lost=false;const before=crashKey();
-      const summary=await applyControl(actor,difficulty,2,state,headingOf(pose),{at:pose,onLoss:()=>{lost=true;},inherit:inheritAt(pose),surface:surfaceAt(pose)});
-      return {lost:lost||crashKey()!==before,summary};
-    }
-  }));
-  if(atlasOutcome.halted&&!halted){halted=atlasOutcome.halted;stopPose=atlasOutcome.end;}
   // Occupancy bookkeeping for fields not consumed or skipped: where the vehicle
   // ends, which is the stop or loss-of-control position when there is one.
   const end=stopPose??path.at(-1);
+  // Optional steep-slope sideways check (Atlas 4, p. 48) at the actual ending pose, only when not halted earlier.
+  summaries.push(...await settleSteepSlopeSideways(actor,token,end,halted,{
+    tokenPose,
+    controlCrash:pose=>applyControl(actor,3,1,state,headingOf(pose),{road:false,lost:true,at:pose,inherit:inheritAt(pose),surface:surfaceAt(pose)})
+  }));
   // `obstacle`: the fixed obstacle or crash barrier the move stopped at, for the caller to resolve the crash.
   if(outcome)Object.assign(outcome,{end,halted,obstacle:struck});
   for(const field of fields) {
@@ -3716,7 +3723,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return `${actor.name}: ${skid?`turned ${Math.abs(skid.angle)} degrees into its skid (D${skid.difficulty}) and ended the sideways stop; `:""}moved ${skid?1:payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${reports.length?` ${reports.join("; ")}.`:""}`;
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
-  if(action==="shootCeiling")return shootCeiling(actor,payload,encounter(),user,{owned,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,localState,crewActor,controllerId,requireWeaponPower,requireWeaponMount,operationalItems,exposedPedestrians,travelHeadingOf,roll,rollReport,saveEncounter,turnKey,recordCrewAction});
+  if(action==="shootCeiling")return shootCeiling(actor,payload,state,user,{owned,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,localState,crewActor,controllerId,requireWeaponPower,requireWeaponMount,operationalItems,exposedPedestrians,travelHeadingOf,roll,rollReport,saveEncounter,turnKey,recordCrewAction,wallsAt,arenaWallFireRefusal,wallBlocksSight,sceneClouds,lowestPoint,counterElevation,jammerOn,searchlightConditions});
   if(action==="attack") {
     const plan=await prepareAttackVolley(actor,payload,state,user);
     readmit();
