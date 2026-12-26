@@ -6725,7 +6725,7 @@ timer at one second until it is set.
   after a hit that reaches it, a blast inside the vehicle, damage past the armor of
   a car-top carrier holding it, and each end of turn at which the vehicle takes
   fire damage. The chat report is public, so which box it was and what is left in
-  it go to the GM's own notice. A destroyed cargo rack already asks the GM to place what fell off.
+  it go to the GM's own notice. A destroyed cargo rack leaves a cargo obstacle (#593).
 - A box on a cargo rack or in a car-top carrier is outside the body. It has to be
   brought inside, between encounters, before anyone can take a grenade from it.
 
@@ -11391,9 +11391,11 @@ The points on pods in rolls, collisions, aimed shots, on top and ejected came la
 - The page gives ejection no cost in actions. Here it is a firing action, as triggering any other device is.
 - Both pods of a side pair carry the ejection system, or neither. A rocket pod's ejection system is $250 too;
   only the pod itself is half price.
-- The obstacle an ejected pod leaves is not placed by the system. The report tells the GM to place one counter
-  for each pod as for a dropped weapon, beside the vehicle (behind it for a top pod) and to mark it as an obstacle.
-  **Open:** we recommend that the game places it; see [#593](https://github.com/sachamm/ballistic-asphalt/issues/593).
+- Each ejected or torn-off pod leaves one obstacle Region (#593). A side pod lands against the middle of
+  its side and a top pod against the rear. A roll uses the counter after its movement and turn. As for other
+  road obstacles, each half-inch square uses the vehicle's level and elevation and triggers tire checks and a
+  D3 hazard on entry. The encounter, vehicle and part identify the drop. If the scene write fails after the
+  loss, the report names the side to check. The firing action or crash is never repeated to place a counter.
 - Ejecting the last pod gives back the tenth of top speed. Ejecting one side pod's survivor after a roll ends the
   lone-pod handling loss.
 - A pod that is off the vehicle takes no weapon and cannot be put back during an encounter. Saving the pods again
@@ -11404,7 +11406,6 @@ The points on pods in rolls, collisions, aimed shots, on top and ejected came la
 
 **Not built.**
 - The four-space pod's bodies (none of the bodies here take one).
-- Automatic placing of the obstacle an ejected pod leaves.
 - Pods on a cycle (the table gives a cycle a one-space pod).
 - Aiming a hand weapon or a tripod weapon at a pod: only vehicle weapons can pick it.
 
@@ -12432,7 +12433,7 @@ component `cargoRack`: $150, 25 lb, no space, 3 DP.
 - The rack is a target of its own at -4, for vehicle weapons and hand weapons. Its 3 DP take the damage.
 - The hit that destroys it drops everything on it behind the vehicle, in the same write. Dropped cargo stays on
   the record marked `dropped`: it has no weight, takes no space and cannot be damaged, and its owner loads it
-  back inside, or onto a working rack, between encounters if it is picked up. The GM places it on the road.
+  back inside, or onto a working rack, between encounters if it is picked up. The cargo leaves a road obstacle.
 - A packed spare weapon takes one more space for each extra magazine packed with it, on the rack as in the bed.
 - A move is refused only for a fault it would add to the design. Cargo left on a rack that has been taken off can
   always be brought inside.
@@ -12447,12 +12448,12 @@ component `cargoRack`: $150, 25 lb, no space, 3 DP.
   the loss of the rack harms it.
 - The weight on the rack still counts toward the vehicle's load.
 - The rack itself cannot be put on a sidecar. Packed as cargo it is only a spare part.
-- Dropped cargo is an obstacle the GM places; no counter is made for it. The page says only that it is left
-  behind the vehicle.
-  **Open:** we recommend that the game places it; see [#593](https://github.com/sachamm/ballistic-asphalt/issues/593).
+- The whole load makes one half-inch square obstacle behind the targeted pickup (#593). An empty rack
+  leaves none. The queued hit saves the placement with its damage plan, so a retry can finish a missed
+  placement or recognize the saved Region even if the pickup has moved. If the target counter is gone or
+  an old hit has no unique counter, the report asks the GM to check the road.
 
 **Not built.**
-- An automatic counter or debris Region for the dropped cargo.
 - Repairing a damaged rack. No repair chart row covers it, so it is taken off and replaced.
 - The car-top carrier (Compendium p. 88) has its own section below.
 

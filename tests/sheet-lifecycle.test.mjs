@@ -618,6 +618,7 @@ test("a chosen source UUID is captured before save and sent unchanged when it re
 test("searchlight operation requires and sends the chosen source counter like other map actions",()=>withSourceEnvironment(async({requests,errors})=>{
   const {sheet,a,b,select}=sourceFixture();await sheet._onRender({},{});
   assert.equal(sheet._usesSceneSource("operateSearchlight"),true);
+  assert.equal(sheet._usesSceneSource("ejectPods"),true);
   a.controlled=true;b.controlled=true;await sheet._command("operateSearchlight",{itemId:"lamp",mode:"track"});
   assert.equal(requests.length,0);assert.match(sheet._sourceError,/counter/i);
   a.controlled=false;b.controlled=false;select.value=b.document.uuid;select.dispatchEvent(new Event("change"));
