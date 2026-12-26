@@ -38,6 +38,12 @@ test("the four pod sizes, pod armor and the rocket pod's half price",()=>{
 test("each body takes the largest pod the table gives it",()=>{
   const expected={subcompact:1,compact:1,trikeLight:1,trikeMedium:1,trikeHeavy:1,midsize:2,sedan:2,luxury:2,wagon:2,pickup:2,trikeXL:2,camper:3,van:3,
     minibus:3,bus30:4,bus40:4,
+    cabOverEngine:3,cabLongHood:3,tractorCabover:3,tractorLongnose:3,tractorSleeperCabover:3,tractorSleeperLongnose:3,funnyCar:0,
+    trailer6Van:0,trailer6Flatbed:0,trailer10Van:0,trailer10Flatbed:0,trailer15Van:0,trailer15Flatbed:0,dragster:0,trailerMini:0,
+    trailer20Van:0,trailer20Flatbed:0,trailer25Van:0,trailer25Flatbed:0,trailer30Van:0,trailer30Flatbed:0,semiFlatbed:0,
+    semiDualFlatbed:0,semiVan:4,semiReefer:4,semiTanker:4,semiDumper:4,rowboat:0,dinghy:0,speedboat:0,cruiser:0,yacht:0,
+    watercraftLight:0,watercraftMedium:0,watercraftHeavy:0,hoverOneMan:1,hoverSmall:1,hoverStandard:2,hoverLarge:3,
+    hoverSmallCargo:4,hoverCargo:4,heliOneMan:1,heliSmall:2,heliStandard:3,heliTransport:4,
     cycleLight:0,cycleMedium:0,cycleHeavy:0,formulaOne:0,canAm:0,sprint:0};
   assert.deepEqual(Object.keys(BODIES).sort(),Object.keys(expected).sort());
   for(const [body,limit] of Object.entries(expected))assert.equal(bodyPodCapacity(body),limit,body);

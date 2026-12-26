@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Lift-body drag racer (funny car) and rail dragster rules (issue #28; Compendium, second edition, 1990, pp. 54, 75;
 // Dueltrack 1986 p. 23). Pure deterministic rules with no Foundry globals.
-// Both bodies stay gated behind DRAG_RACERS_OFFERED until live Foundry v14 verification passes on #186.
 import {choice,finite,nonnegative} from "./validation.mjs";
 import {isMiniTrailer} from "./car-trailers.mjs";
 
-// Whether the designer offers the lift-body drag racer and rail dragster bodies (matches BUSES_OFFERED / TRUCKS_OFFERED).
-export const DRAG_RACERS_OFFERED=false;
+// Whether the designer offers the lift-body drag racer and rail dragster bodies.
+export const DRAG_RACERS_OFFERED=true;
 
 const rows=table=>Object.freeze(Object.fromEntries(Object.entries(table).map(([key,row])=>[key,Object.freeze(row)])));
 

@@ -3,7 +3,7 @@
 // ramps, vehicle-as-cargo spaces, emergency plate, windjammer, trucker skill,
 // 90-degree jackknife, ultra-slow 2.5 mph moves, loose semi vs full trailer,
 // steamrollering, schema round-trip and record locks (#28, Track B slice 3a).
-import test,{after} from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import {BODIES,BUNK_BODIES,construction,originalConstruction} from "../module/rules/construction.mjs";
 import {
@@ -18,7 +18,7 @@ import {
   isFullTrailer,isSemiTrailer,isSleeperTractor,isTractorBody,isTractorPlant,kingpinConstruction,
   looseBigTrailerControl,looseBigTrailerImpactFormula,looseBigTrailerProfile,looseBigTrailerStep,
   rampsConstruction,semiArmorPlaces,semiFlatbedBoxSums,semiFlatbedSpill,semiFlatbedSpillChance,
-  semiMaxTurrets,semiTrailerBodyRow,semiTrailerWheels,tractorBodyRow,ultraSlowMove,
+  semiMaxTurrets,semiTrailerWheels,ultraSlowMove,
   vehicleCargoSpaces,windjammerBlocksFrontTurret,windjammerConstruction,windjammerPowerUsage
 } from "../module/rules/big-rigs.mjs";
 import {SEMI_JACKKNIFE_ANGLE,coupledTrailerPose,followTrailerPose,isJackknifed,jackknifeCheck,towingManeuverRefusal} from "../module/rules/trailer-movement.mjs";
@@ -40,11 +40,8 @@ import {vehicleUpdateRefusal} from "../module/rules/record-locks.mjs";
 import {fuelTankPart} from "../module/rules/gasoline.mjs";
 import {reopened} from "./support/data-model.mjs";
 
-assert.equal(RIGS_OFFERED,false);
-for(const key of [...Object.keys(TRACTOR_BODIES),...Object.keys(SEMI_TRAILERS)])assert.equal(Object.hasOwn(BODIES,key),false);
-for(const key of Object.keys(TRACTOR_BODIES))BODIES[key]=tractorBodyRow(key);
-for(const key of Object.keys(SEMI_TRAILERS))BODIES[key]=semiTrailerBodyRow(key);
-after(()=>{for(const key of [...Object.keys(TRACTOR_BODIES),...Object.keys(SEMI_TRAILERS)])delete BODIES[key];});
+assert.equal(RIGS_OFFERED,true);
+for(const key of [...Object.keys(TRACTOR_BODIES),...Object.keys(SEMI_TRAILERS)])assert.equal(Object.hasOwn(BODIES,key),true);
 
 const td=(body="tractorCabover",extra={})=>({body,chassis:"standard",suspension:"heavy",plant:"truckRegular",tire:"standard",wheels:10,crew:1,gunners:0,passengers:0,armor:Object.fromEntries(BASE_FACINGS.map(f=>[f,10])),...extra});
 const sd=(body="semiVan",extra={})=>({body,chassis:"standard",suspension:"heavy",tire:"standard",trailerFrontWheels:extra.trailerFrontWheels??0,wheels:semiTrailerWheels(extra.trailerFrontWheels??0),kingpin:"standard",crew:0,gunners:0,passengers:0,armor:Object.fromEntries(semiArmorPlaces(body).map(f=>[f,body==="semiTanker"?20:10])),...extra});
@@ -124,7 +121,7 @@ test("Compendium p. 63 40-foot trailers, tires, kingpins, ramps, cargo spaces, w
   assert.deepEqual([construction(sd("semiTanker")).valid,construction(sd("semiTanker",{armor:{},metal:Object.fromEntries(LONG_FACINGS.map(f=>[f,4]))})).valid,construction(sd("semiTanker",{armor:Object.fromEntries(LONG_FACINGS.map(f=>[f,f==="rear"?19:20]))})).valid],[true,true,false]);
   assert.deepEqual([SEMI_DUMPER_WEAPON_SPACES,construction(sd("semiDumper",{items:[gun("rear",10)]})).valid,construction(sd("semiDumper",{items:[gun("rear",11)]})).valid,construction(sd("semiDumper",{items:[tur("turret",2)]})).valid,construction(sd("semiDumper",{armor:{...Object.fromEntries(semiArmorPlaces("semiDumper").map(f=>[f,10])),top:5}})).valid],[10,true,false,false,false]);
   const bunk={id:"b1",name:"Bunk",type:"component",system:{kind:"bunk",location:"equipment",weight:100,cost:500,spaces:2,quantity:1}};
-  assert.deepEqual([construction(td("tractorSleeperCabover",{items:[bunk]})).valid,construction(sd("semiVan",{items:[bunk]})).valid,construction(sd("semiFlatbed",{items:[bunk]})).valid,BUNK_BODIES.includes("tractorSleeperCabover")],[true,true,false,false]);
+  assert.deepEqual([construction(td("tractorSleeperCabover",{items:[bunk]})).valid,construction(sd("semiVan",{items:[bunk]})).valid,construction(sd("semiFlatbed",{items:[bunk]})).valid,BUNK_BODIES.includes("tractorSleeperCabover")],[true,true,false,true]);
 });
 
 test("Compendium p. 64 accessories, pp. 18-19/29/42 skills/moves/loose/steamrollering, schema and record locks",async()=>{
@@ -139,12 +136,12 @@ test("Compendium p. 64 accessories, pp. 18-19/29/42 skills/moves/loose/steamroll
   assert.deepEqual([windjammerBlocksFrontTurret(raised),windjammerBlocksFrontTurret(lowered),turretBlockedEnd([tur("turret",4)],raised,"turret"),turretBlockedEnd([tur("turret",4)],lowered,"turret")],[true,false,"front",""]);
   assert.match(turretBlockedMessage(raised),/windjammer/);
 
-  // Trucker skill (tractors now; buses/ten-wheelers stay on Driving until RIGS_OFFERED flips), 90° jackknife, 2.5 mph ultra-slow moves, loose trailers, steamrollering & targeting.
-  assert.deepEqual([OPTIONAL_SKILLS.trucker.source.page,VEHICLE_SKILLS.includes("trucker"),vehicleSkill({body:"tractorCabover"}),vehicleSkill({body:"bus40"}),vehicleSkill({body:"cabOverEngine"})],[42,true,"trucker","driving","driving"]);
+  // Trucker skill, 90° jackknife, 2.5 mph ultra-slow moves, loose trailers, steamrollering & targeting.
+  assert.deepEqual([OPTIONAL_SKILLS.trucker.source.page,VEHICLE_SKILLS.includes("trucker"),vehicleSkill({body:"tractorCabover"}),vehicleSkill({body:"bus40"}),vehicleSkill({body:"cabOverEngine"})],[42,true,"trucker","trucker","trucker"]);
   assert.deepEqual(drivingAbility({body:"tractorCabover"},{driving:0,health:{value:3},campaign:{skills:[{key:"trucker",level:2}]}}),{key:"trucker",skill:2,penalty:0});
   assert.deepEqual(drivingAbility({body:"tractorCabover"},{driving:2,health:{value:3},campaign:{skills:[]}}),{key:"trucker",skill:0,penalty:2});
   assert.deepEqual(drivingAbility({body:"tractorCabover"},{driving:-1,health:{value:3},campaign:{skills:[]}}),{key:"trucker",skill:0,penalty:4});
-  assert.deepEqual(drivingAbility({body:"bus40"},{driving:2,health:{value:3},campaign:{skills:[]}}),{key:"driving",skill:2,penalty:0});
+  assert.deepEqual(drivingAbility({body:"bus40"},{driving:2,health:{value:3},campaign:{skills:[]}}),{key:"trucker",skill:0,penalty:2});
   // Front corners refused on semi-trailers; rear corners allowed.
   assert.equal(construction(sd("semiVan",{items:[gun("frontLeft",1,{kind:"mine"})]})).valid,false);
   assert.equal(construction(sd("semiVan",{items:[gun("rearLeft",1,{kind:"mine"})]})).valid,true);

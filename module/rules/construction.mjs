@@ -144,7 +144,7 @@ export function wheelProfile({tire,steelbelt,radial,offroad,slick,snowTire,tireF
   return {cost:Math.round(cost*100)/100,weight:Math.round(weight*100)/100,dp};
 }
 export const FACINGS = BASE_FACINGS;
-// Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle (van, buses and ten-wheel trucks).
+// Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle (including tractors and enclosed or dump trailers).
 export const BUNK_BODIES = Object.freeze(["van", ...(BUSES_OFFERED ? Object.keys(BUS_BODIES) : []), ...Object.keys(TRUCK_CABS), ...(RIGS_OFFERED ? [...Object.keys(TRACTOR_BODIES), ...Object.keys(SEMI_TRAILERS).filter(body => !isSemiFlatbed(body))] : [])]);
 export const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], reflectiveFireproof: [2.5,1.1] };
 
@@ -357,6 +357,9 @@ export function construction(options) {
   errors.push(...crewSealErrors(options.items??[],body));
   errors.push(...validateLowTechMounts({body,armor:options.armor,metal:options.metal,items:options.items??[]}));
   if(options.lowTech===true)errors.push(...lowTechVehicleErrors(options,options.items??[]));
+  // Check installed and stowed bunks before dispatching to the separate vehicle families.
+  if(!BUNK_BODIES.includes(body)&&(options.items??[]).some(item=>(item.system??item).kind==="bunk"))
+    errors.push("Passenger bunks fit only a van or a larger vehicle.");
   const items=reserveFakeTurrets(options.items??[],body,options.trailerConversion,errors);
   const stats=vehicleConstruction({...options,items:fittings.length?[...items,...fittings]:items});
   if (options.items?.some(booster)&&(isHelicopterBody(body)||isWaterBody(body)||isHoverBody(body)||isCarTrailer(body)||isSemiTrailer(body)))
@@ -949,8 +952,6 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
   const shopCases=items.filter(item=>(item.system??item).kind==="portableShopCase").map(item=>item.system??item);
   if(shopCases.some(data=>(data.quantity??1)!==1))errors.push("Record each portable shop case as a separate item.");
   if(shopCases.reduce((total,data)=>total+(data.quantity??1),0)>4)errors.push("A portable shop has only four cases.");
-  // Installed or in cargo space, a bunk needs the larger body (Compendium 1990 p. 90).
-  if(!BUNK_BODIES.includes(body)&&!tractor&&!(semiTrailer&&!isSemiFlatbed(body))&&items.some(item=>(item.system??item).kind==="bunk"))errors.push("Passenger bunks fit only a van or a larger vehicle.");
   if (!carTrailer && !gas && !oversized && !truckPlant && !truckEngine && !(grasshopper && heliPlant) && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if(!splitAxles(layout)&&(rearTires?.tire||(!smallTrailer&&!semiTrailer&&wheelTires.length)))errors.push("Separate axle choices require a four- or six-wheel car.");
   for(const spec of [...(rearTires?.tire?[rearTires]:[]),...wheelTires]) {

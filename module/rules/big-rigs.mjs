@@ -2,13 +2,12 @@
 // Tractors, 40-foot semitrailers & full trailers, fifth wheels, kingpins, ramps,
 // emergency plates, windjammers, ultra-slow moves and loose big trailers
 // (issue #28, Track B slice 3; Compendium 1990 pp. 18-19, 29, 42, 62-64, 82).
-// Pure deterministic rules; gated behind RIGS_OFFERED = false until #186 live checks pass.
 import {choice,die,finite,nonnegative} from "./validation.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {BASE_FACINGS,LONG_FACINGS} from "./armor-locations.mjs";
 import {controlTarget} from "./handling.mjs";
 
-export const RIGS_OFFERED=false;
+export const RIGS_OFFERED=true;
 export const BIG_RIG_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:62});
 export const BIG_RIG_TRAILER_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:63});
 export const BIG_RIG_ACCESSORIES_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:64});

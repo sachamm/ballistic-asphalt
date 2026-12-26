@@ -2,7 +2,7 @@
 // Car trailers, van conversions, flatbed armored boxes, hitches, Crash Table 3,
 // movement geometry/helpers, schema round-trip and record locks
 // (issue #28, Track B slice 2a; Compendium 1990 pp. 11, 16-17, 29, 58-59).
-import test,{after} from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import {BODIES,construction} from "../module/rules/construction.mjs";
 import {
@@ -11,7 +11,7 @@ import {
   TANKER_MIN_PLASTIC,TRAILERS_OFFERED,TRAILER_BODY_NAMES,TRAILER_HITCHES,
   dumperWeaponLimit,flatbedBoxSums,hitchConstruction,isCarTrailer,isFlatbedTrailer,
   isLongCarTrailer,isMiniTrailer,isVanTrailer,tankerLeakRate,
-  tankerLocationMeetsMinimum,trailerArmorPlaces,trailerBodyRow,trailerConversionStats,
+  tankerLocationMeetsMinimum,trailerArmorPlaces,trailerConversionStats,
   trailerMaxTurrets,trailerTireMismatch,trailerTongueDP,trailerTurretCapacity,trailerWheels
 } from "../module/rules/car-trailers.mjs";
 import {
@@ -44,13 +44,9 @@ import {crashResolutionBlocker} from "../module/rules/maneuver-readiness.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {reopened} from "./support/data-model.mjs";
 
-// Confirm all 13 car trailer bodies stay gated out of BODIES until live verification on #186.
-assert.equal(TRAILERS_OFFERED,false);
-for(const key of Object.keys(CAR_TRAILERS))assert.equal(Object.hasOwn(BODIES,key),false);
+assert.equal(TRAILERS_OFFERED,true);
+for(const key of Object.keys(CAR_TRAILERS))assert.equal(Object.hasOwn(BODIES,key),true);
 
-// Register car trailer bodies for this test process only (matching tests/truck-*.test.mjs & tests/drag-racing.test.mjs).
-for(const key of Object.keys(CAR_TRAILERS))BODIES[key]=trailerBodyRow(key);
-after(()=>{for(const key of Object.keys(CAR_TRAILERS))delete BODIES[key];});
 
 const vanTrailerDesign=(body,extra={})=>({
   body,chassis:"standard",suspension:"heavy",tire:"standard",wheels:trailerWheels(body),

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pure rules for Compendium helicopters and grasshoppers (issue #28 Track C; Compendium 1990 pp. 11-12, 26-27, 29, 38, 41, 72-74, 76-77).
 // Every numeric value is verified from the scanned page images. No Foundry globals.
-// Remains gated behind HELICOPTERS_OFFERED = false until live Foundry v14 checks pass on #186.
 import {choice, die, finite, nonnegative} from "./validation.mjs";
 import {crashModifier} from "./handling.mjs";
 import {metalFactors} from "./metal-finish.mjs";
@@ -9,8 +8,7 @@ import {metalFactors} from "./metal-finish.mjs";
 const rows = table => Object.freeze(Object.fromEntries(Object.entries(table).map(([key, row]) => [key, Object.freeze(row)])));
 const freezeMap = table => Object.freeze(Object.fromEntries(Object.entries(table).map(([key, value]) => [key, Object.freeze(value)])));
 
-// Explicit feature gate (matching BUSES_OFFERED / TRUCKS_OFFERED / BOATS_OFFERED / HOVERCRAFT_OFFERED).
-export const HELICOPTERS_OFFERED = false;
+export const HELICOPTERS_OFFERED = true;
 
 export const HELICOPTER_SOURCE = Object.freeze({publication: "compendium-2e-1990", page: 72});
 export const HELICOPTER_SKILL = Object.freeze({key: "helicopterPilot", label: "Helicopter pilot", page: 41, publication: "compendium-2e-1990"});

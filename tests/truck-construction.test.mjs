@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Ten-wheel trucks in the designer's sums (issue #28; Compendium 1990 pp. 29, 60-62 and 82). The designer does not
-// offer a truck yet, so these tests put the two cabs in the body table for this process only.
-import test,{after} from "node:test";
+// Ten-wheel trucks in the designer's sums (issue #28; Compendium 1990 pp. 29, 60-62 and 82).
+import test from "node:test";
 import assert from "node:assert/strict";
 import {BODIES,construction} from "../module/rules/construction.mjs";
-import {TRUCK_CABS,TRUCK_BEDS,TRUCKS_OFFERED,TRUCK_LENGTH,TRUCK_REFUSED_KINDS,TRUCK_CAB_NAMES,TRUCK_BED_NAMES,OPEN_BED_BOX_SPACES,OPEN_BED_BOX_ARMOR,bedArmorPlaces,truckBedSums,openBedBoxSums,truckCabRow,isTruckCab} from "../module/rules/oversized.mjs";
+import {TRUCK_CABS,TRUCK_BEDS,TRUCKS_OFFERED,TRUCK_LENGTH,TRUCK_REFUSED_KINDS,TRUCK_CAB_NAMES,TRUCK_BED_NAMES,OPEN_BED_BOX_SPACES,OPEN_BED_BOX_ARMOR,bedArmorPlaces,truckBedSums,openBedBoxSums,isTruckCab} from "../module/rules/oversized.mjs";
 import {TRUCK_BODIES,TRUCK_FACINGS,CAB_FACINGS,BED_FACINGS,RECORD_FACINGS,LONG_FACINGS,bodyFacings,isLongBody,isTruckBody,isBedFacing,tallBed,counterLayout,longCounterArcs,longPlaceVisible,longDefaultPlace,longAim,longAimModifier,oppositeFacing,placeLabel,OUT_OF_ARC} from "../module/rules/armor-locations.mjs";
 import {counterSize,vehicleArc,wheelPositions} from "../module/rules/vehicles.mjs";
 import {TARGET_SIZES,TRUCK_TARGET_SIZES,targetSizeModifier} from "../module/rules/target-size.mjs";
@@ -13,16 +12,14 @@ import {bodyHeightFeet} from "../module/rules/vehicle-heights.mjs";
 import {metalFactors} from "../module/rules/metal-finish.mjs";
 
 const offered=Object.keys(BODIES);
-for(const body of Object.keys(TRUCK_CABS))BODIES[body]=truckCabRow(body);
-after(()=>{for(const body of Object.keys(TRUCK_CABS))delete BODIES[body];});
 const places=(list,points)=>Object.fromEntries(list.map(place=>[place,points]));
 const truck=(extra={})=>construction({body:"cabOverEngine",bed:"box",plant:"truckRegular",tire:"standard",armor:{...places(CAB_FACINGS,10),...places(BED_FACINGS,5)},crew:1,...extra});
 const weapon=(mount,extra={})=>({type:"weapon",system:{mount,spaces:2,weight:100,cost:500,quantity:1,...extra}});
 const turret=(mount,capacity=2,extra={})=>({type:"equipment",system:{kind:"turret",mount,capacity,spaces:capacity,weight:0,cost:0,quantity:1,...extra}});
 
-test("no truck is offered by the designer yet",()=>{
-  assert.equal(TRUCKS_OFFERED,false);
-  for(const body of Object.keys(TRUCK_CABS)){assert.equal(offered.includes(body),false);assert.equal(Object.hasOwn(TARGET_SIZES,body),false);}
+test("the designer and target sizes include both truck cabs",()=>{
+  assert.equal(TRUCKS_OFFERED,true);
+  for(const body of Object.keys(TRUCK_CABS)){assert.equal(offered.includes(body),true);assert.equal(Object.hasOwn(TARGET_SIZES,body),true);}
   assert.deepEqual(Object.keys(TRUCK_CAB_NAMES),Object.keys(TRUCK_CABS));assert.deepEqual(Object.keys(TRUCK_BED_NAMES),Object.keys(TRUCK_BEDS));
 });
 
@@ -277,8 +274,8 @@ test("a truck takes one turret on its cab and one on its bed, of up to four spac
   assert.deepEqual(truck({...open,items:[turret(BACK_TURRET)]}).errors,["An open bed cannot carry a turret."]);
   assert.deepEqual(truck({bed:"",armor:places(CAB_FACINGS,10),items:[turret(BACK_TURRET)]}).errors,["A turret on the bed needs a load bed."]);
   // A weapon may be bought for the cab's back with an open bed or none (the list's default is no bed).
-  for(const body of TRUCK_BODIES){assert.equal(bodyPlatformCapacity(body),3);assert.deepEqual(vehiclePurchaseMounts(body,"box"),["front","rear","left","leftBack","right","rightBack","turret",BACK_TURRET]);
-    for(const bed of ["","open"])assert.deepEqual(vehiclePurchaseMounts(body,bed),["front","rear","left","leftBack","right","rightBack","cabBack","turret",BACK_TURRET]);}
+  for(const body of TRUCK_BODIES){assert.equal(bodyPlatformCapacity(body),3);assert.deepEqual(vehiclePurchaseMounts(body,"box"),["front","rear","left","leftBack","right","rightBack","turret",BACK_TURRET,"frontLeft","frontRight","rearLeft","rearRight"]);
+    for(const bed of ["","open"])assert.deepEqual(vehiclePurchaseMounts(body,bed),["front","rear","left","leftBack","right","rightBack","cabBack","turret",BACK_TURRET,"frontLeft","frontRight",...(bed?["rearLeft","rearRight"]:[])]);}
   assert.equal(vehiclePurchaseMounts("bus40").includes("cabBack"),false);assert.equal(vehiclePurchaseMounts("van").includes("cabBack"),false);
 });
 

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pure rules for Compendium hovercraft (issue #28 Track C; Compendium 1990 pp. 12, 19-23, 29, 41, 69-71).
 // Every numeric value is verified from the scanned page images. No Foundry globals.
-// Remains gated behind HOVERCRAFT_OFFERED = false until live Foundry v14 checks pass on #186.
 import {choice, die, finite, nonnegative} from "./validation.mjs";
 import {normalizeAngle} from "./geometry.mjs";
 import {crashModifier} from "./handling.mjs";
@@ -14,8 +13,7 @@ import {SLOPE_ARMOR_COST, STREAMLINE_COST, shapedSpaces, streamlinedTopSpeed} fr
 const rows = table => Object.freeze(Object.fromEntries(Object.entries(table).map(([key, row]) => [key, Object.freeze(row)])));
 const freezeMap = table => Object.freeze(Object.fromEntries(Object.entries(table).map(([key, value]) => [key, Object.freeze(value)])));
 
-// Explicit feature gate (matching BUSES_OFFERED / TRUCKS_OFFERED / BOATS_OFFERED).
-export const HOVERCRAFT_OFFERED = false;
+export const HOVERCRAFT_OFFERED = true;
 
 export const HOVERCRAFT_SOURCE = Object.freeze({publication: "compendium-2e-1990", page: 69});
 export const HOVER_SKILL = Object.freeze({key: "hoverPilot", label: "Hover pilot", page: 41, publication: "compendium-2e-1990"});

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Integration tests for boats and personal watercraft in construction, schema, armor, arcs, skills, heights & target sizes (#28 Track C).
-import test, {after} from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import {BODIES, construction, originalConstruction, builtBody, isPlantKey, plantPrice} from "../module/rules/construction.mjs";
 import {
-  BOATS_OFFERED, BOAT_HULLS, WATERCRAFT_FRAMES, BOAT_PLANTS, BOAT_LOCKED, BOAT_PRESETS,
-  boatBodyRow, watercraftBodyRow, boatDesignerChoices, watercraftDesignerChoices
+  BOATS_OFFERED, BOAT_HULLS, WATERCRAFT_FRAMES, BOAT_PLANTS, BOAT_LOCKED, BOAT_PRESETS, boatDesignerChoices, watercraftDesignerChoices
 } from "../module/rules/boats.mjs";
 import {ARMOR_RECORD_FACINGS, BOAT_DECK_FACINGS, RECORD_FACINGS, bodyFacings, isYachtBody, oppositeFacing, placeLabel} from "../module/rules/armor-locations.mjs";
 import {vehicleFamily, counterSize, vehicleSkill, drivingAbility, salvoArcs, vehicleArc, wheelPositions} from "../module/rules/vehicles.mjs";
@@ -15,17 +14,12 @@ import {SKILLS, VEHICLE_SKILLS, skillSource, characterSkill} from "../module/rul
 import {reopened} from "./support/data-model.mjs";
 
 const initialBodies = Object.keys(BODIES);
-for (const body of Object.keys(BOAT_HULLS)) BODIES[body] = boatBodyRow(body);
-for (const body of Object.keys(WATERCRAFT_FRAMES)) BODIES[body] = watercraftBodyRow(body);
-after(() => {
-  for (const body of [...Object.keys(BOAT_HULLS), ...Object.keys(WATERCRAFT_FRAMES)]) delete BODIES[body];
-});
 
-test("boats and personal watercraft stay gated behind BOATS_OFFERED", () => {
-  assert.equal(BOATS_OFFERED, false);
+test("boats and personal watercraft are offered with target sizes", () => {
+  assert.equal(BOATS_OFFERED, true);
   for (const body of [...Object.keys(BOAT_HULLS), ...Object.keys(WATERCRAFT_FRAMES)]) {
-    assert.equal(initialBodies.includes(body), false);
-    assert.equal(Object.hasOwn(TARGET_SIZES, body), false);
+    assert.equal(initialBodies.includes(body), true);
+    assert.equal(Object.hasOwn(TARGET_SIZES, body), true);
   }
   assert.equal(isPlantKey("boatMedium"), true);
   assert.equal(plantPrice("boatMedium"), 2000);
@@ -54,7 +48,6 @@ test("armor locations, counter sizes, arcs, heights, skills and target sizes int
   assert.equal(bodyHeightFeet("cruiser"), 7.5);
   assert.equal(bodyHeightFeet("yacht"), 11.25);
 
-  // Target sizes work even while gated.
   assert.equal(targetSizeModifier({body: "rowboat", firerArc: "front", side: "front"}), -4);
   assert.equal(targetSizeModifier({body: "yacht", firerArc: "rightBack", side: "rightBack"}), 3);
   assert.equal(targetSizeModifier({body: "watercraftMedium", firerArc: "front", side: "front"}), -3);

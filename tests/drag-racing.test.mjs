@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Lift-body drag racer (funny car) and rail dragster rules and workflows
 // (issue #28, Track B slice 1; Compendium 1990 pp. 54, 75; Dueltrack 1986 p. 23).
-import test,{after,beforeEach} from "node:test";
+import test,{beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {BODIES,construction,wheelProfile} from "../module/rules/construction.mjs";
 import {
   DRAG_ACCELERATION,DRAG_BODIES,DRAG_BODY_NAMES,DRAG_RACERS_OFFERED,DRAGSTER_FRONT_WEAPON_REFUSAL,
-  DRAGSTER_LENGTH,FRONT_SLICK_REFUSAL,FUNNY_CAR_REPAIR_BONUS,SHELL_PHASES,
-  dragBodyRow,dragManeuverLimit,dragManeuverRefusal,dragRacerAcceleration,
+  DRAGSTER_LENGTH,FRONT_SLICK_REFUSAL,FUNNY_CAR_REPAIR_BONUS,SHELL_PHASES,dragManeuverLimit,dragManeuverRefusal,dragRacerAcceleration,
   dragsterEnginePosition,dragsterTurretBlockedEnd,funnyCarRepairBonus,
   isDragRacer,isDragster,isFunnyCar,isSmallWheel,shellArmorExposed,shellExposed,shellOpen,shellState
 } from "../module/rules/drag-racing.mjs";
@@ -29,15 +28,10 @@ import {PRESETS} from "../module/data/equipment.mjs";
 import {fuelTankPart} from "../module/rules/gasoline.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
 
-// Confirm both bodies stay gated out of BODIES until live verification on #186.
-assert.equal(DRAG_RACERS_OFFERED,false);
-assert.equal(Object.hasOwn(BODIES,"funnyCar"),false);
-assert.equal(Object.hasOwn(BODIES,"dragster"),false);
+assert.equal(DRAG_RACERS_OFFERED,true);
+assert.equal(Object.hasOwn(BODIES,"funnyCar"),true);
+assert.equal(Object.hasOwn(BODIES,"dragster"),true);
 
-// Register both bodies for this test process only (matching tests/truck-*.test.mjs).
-BODIES.funnyCar=dragBodyRow("funnyCar");
-BODIES.dragster=dragBodyRow("dragster");
-after(()=>{delete BODIES.funnyCar;delete BODIES.dragster;});
 
 const allowAll=()=>{
   const get=game.settings.get;

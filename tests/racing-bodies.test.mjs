@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Racing bodies (Compendium 1990 p. 75; issue #28). The funny car and the dragster are not offered yet.
+// Racing bodies (Compendium 1990 p. 75; issue #28).
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command} from "./support/gameplay-fixture.mjs";
@@ -19,9 +19,8 @@ test("the three racing bodies carry the printed price, weight, load, spaces and 
   assert.deepEqual(BODIES.sprint,[5600,300,3200,10,0,15,7]);
   assert.deepEqual(Object.keys(RACING_BODIES),["formulaOne","canAm","sprint","funnyCar","dragster"]);
   assert.deepEqual(Object.keys(RACING_BODY_NAMES),Object.keys(RACING_BODIES));
-  // The two drag-racing bodies stay gated out of BODIES until live Foundry v14 verification on #186.
-  assert.equal(DRAG_RACERS_OFFERED,false);
-  for(const key of ["funnyCar","dragster"]){assert.equal(Object.hasOwn(BODIES,key),false);assert.equal(isRacingBody(key),true);}
+  assert.equal(DRAG_RACERS_OFFERED,true);
+  for(const key of ["funnyCar","dragster"]){assert.equal(Object.hasOwn(BODIES,key),true);assert.equal(isRacingBody(key),true);}
   assert.equal(validSource(RACING_SOURCE),true);assert.equal(RACING_SOURCE.page,75);
   // The three circuit racers use a standard car's counter; the rail dragster uses a 1.5" x 0.5" counter.
   for(const key of ["formulaOne","canAm","sprint"]){assert.equal(vehicleFamily(key),"car");assert.deepEqual(counterSize(key),counterSize("midsize"));}

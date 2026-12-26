@@ -11,7 +11,6 @@
 // - A shot at a half the firer can see from outside its arc is at -2 (p. 59).
 // Sacha, 2026-12-25: the four extra places are new optional fields on the vehicle record that stay empty on every
 // other vehicle. On a long vehicle the six older fields hold the front, the back and the four front halves.
-// No long body is offered yet: the bodies named in LONG_BODIES arrive with their own design rules.
 //
 // A ten-wheel truck (pp. 60-62; the truck record sheet on p. 103) is a cab with a load bed behind it, each armored
 // in six places. Its record uses the same ten fields, read as the cab's front, sides, top and underbody, the bed's

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pure rules for boats and personal watercraft (issue #28, Track C; Compendium 1990 pp. 12, 23-26, 29, 40, 65-68,
 // 78 and 87, written in our own words with every numeric value verified against the page images).
-// Nothing here reads Foundry globals. New bodies stay gated behind BOATS_OFFERED until live Foundry checks pass (#186).
 import {DECOY_PRESET} from "./torpedo-decoy.mjs";
 import {choice, clamp, die, finite, nonnegative} from "./validation.mjs";
 import {normalizeAngle} from "./geometry.mjs";
@@ -14,8 +13,7 @@ import {SLOPE_ARMOR_COST, STREAMLINE_COST, shapedSpaces, streamlinedTopSpeed} fr
 const rows = table => Object.freeze(Object.fromEntries(Object.entries(table).map(([key, row]) => [key, Object.freeze(row)])));
 const freezeMap = table => Object.freeze(Object.fromEntries(Object.entries(table).map(([key, value]) => [key, Object.freeze(value)])));
 
-// Explicit feature gate (matching BUSES_OFFERED / TRUCKS_OFFERED). Stays false until live Foundry verification on #186.
-export const BOATS_OFFERED = false;
+export const BOATS_OFFERED = true;
 
 export const BOAT_SOURCE = Object.freeze({publication: "compendium-2e-1990", page: 65});
 export const WATERCRAFT_SOURCE = Object.freeze({publication: "compendium-2e-1990", page: 68});

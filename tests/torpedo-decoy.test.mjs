@@ -10,8 +10,8 @@ import {driver,vehicle,token,command,scene,resetGameplay} from "./support/gamepl
 const item=BOAT_PRESETS.torpedoDecoy;
 const decoy=launchDecoy({pose:{x:0,y:0,rotation:0},length:1},item,"d1");
 const torpedo={...torpedoSpec("miniTorpedo",{homing:true}),pose:{x:20,y:0.75},target:"ship"};
-test("a naval dropped weapon only, with no land or live boat offering",()=>{
-  assert.equal(BOATS_OFFERED,false);assert.equal(INSTALLABLE_PRESETS.torpedoDecoy,undefined);
+test("a naval dropped weapon only, and cannot be fitted on a land vehicle",()=>{
+  assert.equal(BOATS_OFFERED,true);assert.equal(INSTALLABLE_PRESETS.torpedoDecoy,undefined);
   const {weight,spaces,cost,durability}=item.system;
   assert.deepEqual([weight,spaces,cost,durability.value],[50,0.5,500,2]);
   assert.equal(construction({body:"luxury",items:[item]}).valid,false);

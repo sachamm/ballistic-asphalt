@@ -2,11 +2,11 @@
 // Tractor & 40' trailer gameplay services, fifth wheel/kingpin coupling, linked follow,
 // 90° jackknife, windjammer retract, assault ramp, rampCargo, loose semi/plate/full trailers,
 // 40' flatbed spill & campaign refit parity (issue #28, Track B slice 3b; Compendium pp. 18-19, 62-64).
-import test,{after,beforeEach} from "node:test";
+import test,{beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {BODIES,construction} from "../module/rules/construction.mjs";
 import {
-  RIGS_OFFERED,TRACTOR_BODIES,SEMI_TRAILERS,tractorBodyRow,semiTrailerBodyRow,
+  RIGS_OFFERED,
   FIFTH_WHEEL_DP,LANDING_LEG_DP,EMERGENCY_PLATE,SEMI_FLATBED_BOX_ARMOR,
   semiArmorPlaces,semiTrailerWheels,semiTankerLocationMeetsMinimum,
   tractorDesignerChoices,semiTrailerDesignerChoices,windjammerBlocksFrontTurret
@@ -23,10 +23,7 @@ import {coupledTrailerActor,towingActorOf} from "../module/services/trailers.mjs
 import {designFor} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
 
-assert.equal(RIGS_OFFERED,false);
-for(const k of Object.keys(TRACTOR_BODIES))BODIES[k]=tractorBodyRow(k);
-for(const k of Object.keys(SEMI_TRAILERS))BODIES[k]=semiTrailerBodyRow(k);
-after(()=>{for(const k of Object.keys(TRACTOR_BODIES))delete BODIES[k];for(const k of Object.keys(SEMI_TRAILERS))delete BODIES[k];});
+assert.equal(RIGS_OFFERED,true);
 
 function queueRolls(...values) {
   const q=[...values],Base=globalThis.Roll;
