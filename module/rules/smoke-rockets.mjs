@@ -46,16 +46,17 @@ function reachAlongLine(length,width,relative) {
 
 // The line from a counter toward a point. `counter`: {pose:{x,y,rotation},length,width} in inches, rotation in
 // degrees clockwise from up. Returns the line's bearing (0 to 360) and each counter's center. The first counter
-// touches the vehicle's counter without overlapping it.
-export function smokeLine(counter,toward,count) {
-  const {pose,length,width}=counter;
+// touches the vehicle's counter without overlapping it. A corner stream starts
+// at its actual port and has already been checked against its outward quadrant.
+export function smokeLine(counter,toward,count,corner=null) {
+  const {length,width}=counter,pose=corner?{...counter.pose,...corner}:counter.pose;
   for(const value of [pose.x,pose.y,pose.rotation,toward.x,toward.y])finite(value,"Smoke line geometry");
   finite(length,"Counter length",{min:Number.EPSILON});finite(width,"Counter width",{min:Number.EPSILON});
   finite(count,"Smoke counters",{min:1,integer:true});
   const dx=toward.x-pose.x,dy=toward.y-pose.y,distance=Math.hypot(dx,dy);
   if(distance<1e-6)throw new Error("Choose a ground point away from the vehicle's center to give the smoke line a direction.");
   const bearing=((Math.atan2(dx,-dy)*180/Math.PI)%360+360)%360,relative=(bearing-pose.rotation)*Math.PI/180;
-  const edge=reachAlongLine(length,width,relative);
+  const edge=corner?0:reachAlongLine(length,width,relative);
   const ux=dx/distance,uy=dy/distance;
   const counters=Array.from({length:count},(_,index)=>{const reach=edge+SMOKE_COUNTER_LENGTH*(index+0.5);return {x:pose.x+ux*reach,y:pose.y+uy*reach};});
   return {bearing,edge,counters};
