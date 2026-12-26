@@ -167,12 +167,12 @@ import {activeTripodShield} from "../rules/personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,dropFromHelpless,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,endTurnRecovered,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
-import {throwGrenade,throwOutGrenade,pickUpGrenade,levelRecord,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
+import {throwGrenade,throwOutGrenade,pickUpGrenade,levelRecord,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher,rollDeviation} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons,weaponUser,WEAPON_ACTIONS} from "../rules/weapon-use.mjs";
 import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit,rolledSide,vaultQuarters,vaultTire,flipTire,flipsEndOverEnd} from "../rules/crash-endings.mjs";
 import {controllerId,substituteOf,barredPassenger,barredSidecarRider,substituteManeuverRefusal,substituteSpeedRefusal,substituteWeaponRefusal,substituteDifficulty,substituteCoasts,controlsUsedMark,substituteSeat} from "../rules/substitute-driver.mjs";
-import {grenadeFlightCounters,grenadePhaseStatus} from "../rules/grenades.mjs";
+import {grenadeFlightCounters,grenadePhaseStatus,grenadeLanding,groundShotDeviation} from "../rules/grenades.mjs";
 import {interiorComponents,interiorComponentDamage} from "../rules/grenade-interior.mjs";
 import {grenadePickupRefusal} from "../rules/grenade-pickup.mjs";
 import {operationBlocksDriving} from "../rules/grenade-readiness.mjs";
@@ -1836,7 +1836,7 @@ const personGear=person=>({...(wornFlakJacket(person)?{jacket:wornFlakJacket(per
 // A queued injury outside crew layers (a pedestrian, a sidecar passenger): its protection and interception dice are kept in the GM-only record before it applies, so a retry uses the same dice and stops if the protection changed.
 // The protection worn (tripod shield by item and DP) and its interception dice, in injurePerson's order.
 // With the on-foot state and encounter injurePerson reads, taken before the protection roll.
-const protectionGear=(person,pose)=>{const shield=activeTripodShield(person,pose??null);return {...personGear(person),shield:shield?{id:shield.id,value:shield.system.tripodShield.value}:null,onFoot:person.system.onFoot??null,encounter:person.system.pedestrian?.encounter??null};};
+const protectionGear=(person,pose)=>{const shield=activeTripodShield(person,pose??null,encounter());return {...personGear(person),shield:shield?{id:shield.id,value:shield.system.tripodShield.value}:null,onFoot:person.system.onFoot??null,encounter:person.system.pedestrian?.encounter??null};};
 async function injuryProtection(person,amount,options,dice=roll) {
   const gear=protectionGear(person,options.pose),rolls=options.weaponHit&&amount>0,kept={shield:null,kit:null,vest:null};
   if(rolls&&gear.shield!==null)kept.shield=(await dice("1d6")).total;
@@ -4366,6 +4366,12 @@ async function strike(shot,count,state,{beam=false}={}) {
     if(radius){const burst=await burstHits(source.parent,{x:beacon.x,y:beacon.y},radius,state,{levels:beacon.levels});hits.push(...burst.hits);burstReports.push(...burst.reports.map(text=>`at the beacon mines, ${text}`));}
     break;
   }
+  // Projected spikes that miss their square land astray, as a grenade does (Classic p. 27). Bags of oil or paint and
+  // thrown mines have their own rule for a miss: nothing is laid. A shot past the weapon's range reaches nothing.
+  if(ground&&data.kind==="projectedSpikes"&&range<=(data.maxRange??Infinity)&&attacks.length&&attacks.every(attack=>!attack.hit)) {
+    const [{total,required}]=attacks,strayed=await rollDeviation(roll,groundShotDeviation({total,required}));
+    return {attacks,hits,damage,burstReports,strayed:{...grenadeLanding(shot.muzzle,shot.point,strayed.offset),text:strayed.text}};
+  }
   // A targeting beam does no damage: its hit only lights the target.
   if(data.targetingLaser===true&&!ground)return {attacks,hits,damage,burstReports,lit:attacks.some(attack=>attack.hit)};
   // A training round's hit rolls and queues nothing.
@@ -4441,10 +4447,21 @@ function resolveShot(actor,shot,rolled,state) {
   }
   // A thrown mine counter (Compendium 1990 p. 77) is laid like a projected spike counter: centred on the square, on a hit only.
   const thrown=thrownMine(data),counterSize=thrown?THROWN_MINE_SIZE:0.5,counterName=thrown==="improvedMine"?"reinforced mine counter":thrown?"mine counter":"spike counter";
-  const fields=ground&&!bagField&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:counterName,at:point,data:{x:(point.x-counterSize/2)*scale,y:(point.y-counterSize/2)*scale,rotation:0,shape:{type:"r",width:scale*counterSize,height:scale*counterSize},fillType:1,fillColor:thrown?"#c34843":"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:thrown||"spikes",...(thrown&&fieldLoad(thrown,data.fieldLoad)?{load:fieldLoad(thrown,data.fieldLoad)}:{}),created:state.turn,checked:[]}}}}}]:[];
+  const strayed=rolled.strayed,stopped=strayed?strayRefusal(shot,strayed,state):"",at=strayed??point;
+  const fields=ground&&!bagField&&!stopped&&(strayed||attacks.some(attack=>attack.hit))?[{scene:source.parent,name:counterName,at,data:{x:(at.x-counterSize/2)*scale,y:(at.y-counterSize/2)*scale,rotation:0,shape:{type:"r",width:scale*counterSize,height:scale*counterSize},fillType:1,fillColor:thrown?"#c34843":"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:thrown||"spikes",...(thrown&&fieldLoad(thrown,data.fieldLoad)?{load:fieldLoad(thrown,data.fieldLoad)}:{}),created:state.turn,checked:[]}}}}}]:[];
   if(shot.smoke)fields.push(flameSmokeField(source,shot.smoke,state));
   // A missile reaching its target was paid for when it left: nothing more is spent and its launcher's turn is not used.
-  return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,beacons:rolled.beacons??[],report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${ground?(attacks.some(attack=>attack.hit)?(placed?`${counterName} placed`:`${counterName} not placed`):bagField?"the bag bursts on the way; nothing is laid":thrown?"the mines scatter too thinly to do anything; no counter placed":"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):bagField?"the bag bursts on the way; nothing is laid.":damageText({damage,hits:own,burstReports,training,harmless:rolled.harmless??0},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}${beaconText(rolled.beacons)}${shot.smoke?flameSmokeText(placed):""}`};
+  return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,beacons:rolled.beacons??[],report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${strayed?`${strayed.text} quarter-inch squares; ${stopped?`no counter placed: ${stopped}`:`${counterName} ${placed?"placed":"not placed"} at (${Number(strayed.x.toFixed(3))}, ${Number(strayed.y.toFixed(3))})`}`:ground?(attacks.some(attack=>attack.hit)?(placed?`${counterName} placed`:`${counterName} not placed`):bagField?"the bag bursts on the way; nothing is laid":thrown?"the mines scatter too thinly to do anything; no counter placed":"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):bagField?"the bag bursts on the way; nothing is laid.":damageText({damage,hits:own,burstReports,training,harmless:rolled.harmless??0},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}${beaconText(rolled.beacons)}${shot.smoke?flameSmokeText(placed):""}`};
+}
+// Why spikes that went astray leave no counter where they came down, or "": off the scene, or something solid is in the way.
+function strayRefusal({source,muzzle},to,state) {
+  const {scale,pose}=tokenPose(source),scene=source.parent,half=0.25,off=(value,size)=>value<half-1e-9||(size&&value>size/scale-half+1e-9);
+  if(off(to.x,scene.width)||off(to.y,scene.height))return "it would lie off the scene";
+  const range=Math.hypot(to.x-muzzle.x,to.y-muzzle.y);if(range<1e-6)return "";
+  const from={x:muzzle.x*scale,y:muzzle.y*scale},end={x:to.x*scale,y:to.y*scale};
+  if(arenaWallFireRefusal(wallsAt(source),from,end)||wallBlocksSight(wallsAt(source),from,end))return "a wall is in the way";
+  try{requireOpenLine({source,ray:{...pose,...muzzle,rotation:lineHeading(muzzle,to)},range,state,poseOf:tokenPose});return "";}
+  catch(error){if(!/blocks the firing line/.test(error.message))throw error;return "someone or something is in the way";}
 }
 const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`guided, 2d6 ${attack.dice} vs ${attack.required} with no modifiers: ${attack.diverted?"drawn off":attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.pod==="pod"?"the pod is hit":attack.pod==="side"?"the pod is missed and the side is struck":attack.hit?"hit":"miss"}`).join("; ");
 const damageText=({damage,hits,burstReports,training,harmless=0},queued)=>training?"training round: the hit is marked and does nothing.":harmless&&!hits.length?`no damage: ${SOFT_NOTHING}.`:`${damage} damage ${queueStatus(hits.filter(hit=>!hit.personalBurst),queued)}.${burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:""}`;

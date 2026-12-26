@@ -3140,7 +3140,8 @@ expiry, blast range, wheel triggers and loaded construction values.
 Projected spikes use Classic (2014), p. 55. Aimed ground fire uses p. 26's ground
 target modifier and creates a half-inch spike field on a hit, with ordinary p. 32
 spike contact behavior. Coordinates are tabletop inches from the scene origin;
-the complete counter must fit inside the scene. A missed shot places no field.
+the complete counter must fit inside the scene. A missed shot lands astray: see
+"A missed shot at the ground".
 Direct tire shots receive both the ordinary tire targeting modifier and the
 weapon's additional -4 penalty, and queue one-die tire damage without damaging
 armor. Armor targets are rejected before ammunition is spent. Pedestrian targets
@@ -4958,7 +4959,8 @@ that distance on the fixed mount center line from the current vehicle pose,
 rather than tracking an aimed world point or choosing a tire. This is a declared
 implementation profile, not an additional published automatic-fire instruction.
 The normal ground modifier and actual hit roll determine whether a half-inch
-field is placed. A miss, wall/vehicle obstruction or off-scene destination spends
+field is placed on its square; a miss strays ("A missed shot at the ground").
+A wall/vehicle obstruction or off-scene destination spends
 the scheduled shot without placing a field. Unconfigured legacy automatic
 projectors skip with a report and can be switched off/reconfigured; they cannot
 block the phase or silently invent a firing distance. Turrets retain the ordinary
@@ -6267,6 +6269,10 @@ as it was.
   a grenade still in their hands, is at their lowest point, so people below may be out of its reach. An exploding vehicle and a bursting cloud are as tall as they are.
 - *What lies on the ground* (oil, spikes, mines, ice) does nothing to someone up a climb. A mine's burst still can.
 - *Hand to hand.* A blow, or a vehicle's blades in passing, needs the two heights to meet.
+- *Equipment laid down* (a tripod weapon, its battery or magazine, or a backpack) is worked and picked up only at the
+  height it was laid down at, and a tripod's gunshield covers only someone at that height. It can be laid down at the top
+  of a climb but not part of the way up. A live grenade on the ground is out of a climber's reach. As with a climber, no
+  height is kept after the encounter.
 - *Hit but awake*, a climber holds on.
 - *In the way.* A climb is refused, before any roll, if it would bring the climber into someone's space. After a fall
   onto a person or a vehicle, anyone in the same space may step clear, or head away from its middle if one step
@@ -6277,7 +6283,8 @@ except that a turret fires over shorter vehicles (#37), and a climber counts as 
 A thrown grenade still lands on the ground, not on top of what was climbed.
 
 Pure rules: `module/rules/climbing.mjs`. Services: `module/services/climbing.mjs` and
-`module/services/climb-height.mjs`. Tests: `tests/climbing.test.mjs` and `tests/climber-height.test.mjs`.
+`module/services/climb-height.mjs`. Tests: `tests/climbing.test.mjs`, `tests/climber-height.test.mjs` and
+`tests/climber-fire.test.mjs`.
 
 ## Contests of skill
 
@@ -12914,6 +12921,25 @@ weapon's range) is used only when no other is free. A target is refused only whe
 
 Nothing saved changes. Rules: `module/rules/line-of-fire.mjs` and `module/rules/shot-conditions.mjs`.
 Tests: `tests/line-of-fire.test.mjs`.
+
+## A missed shot at the ground (Classic 2014 pp. 27, 34-35; issue #34)
+
+Read from the page images. **Sacha's ruling, December 25, 2026:** it strays as a grenade does. Until then it landed
+nowhere.
+
+Projected spikes that miss their square, aimed or automatic, roll on the grenade direction and distance tables, with a
+separate distance roll for each way they are off. The spike counter goes where they land. How far depends on how much
+the roll missed by. The grenade limits hold: never behind the weapon, and two squares at most for a square under an
+inch away.
+
+- A natural 2 always misses. It strays by the table's row for a miss by one when its total would have been enough.
+- The oil and paint bag launchers and the mine thrower keep their own printed rule for a miss (Compendium 1990 p. 77):
+  nothing is laid.
+- *Our readings, open for Sacha:* the page speaks of ground near an enemy; the system strays every missed ground shot.
+  Spikes that would come down off the scene, or with a wall, a vehicle or a person in the way, leave no counter.
+- Burst weapons can't be aimed at the ground yet, so there is nothing of theirs to stray.
+
+Rules: `module/rules/grenades.mjs`. Tests: `tests/ground-scatter.test.mjs`.
 
 ## A sidecar's top armor (Classic 2014 p. 52; issue #34)
 

@@ -2,10 +2,8 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
-- A bus can carry a second turret toward the back of its top, with its own
-  weapons, damage and aimed shots. Turrets already saved are front turrets and
-  work as before. The limited firing arcs for the two turrets come next, and
-  buses are still not offered in the designer.
+- Projected spikes that miss their square now land astray by the grenade tables
+  (Classic p. 27), as Sacha ruled on 2026-12-25. A miss used to leave nothing.
 
 - Lines of fire follow Classic p. 25, as Sacha ruled on 2026-12-25. A weapon
   now fires from the middle of the side it is mounted on, and a turret from the
@@ -36,6 +34,10 @@
 - A climber's height now counts, as Sacha ruled on 2026-12-25. A vehicle or a
   runner hits a climber only if the climber's feet are below its top, and passes
   under otherwise. The height also counts for range, blasts, fire, smoke and gas.
+- A tripod weapon, its battery or magazine, or a backpack laid down on the
+  ground can no longer be used by someone up a climb, and one laid down at the
+  top stays out of reach from below. A climber can't pick up a live grenade
+  from the ground either.
 - Someone knocked out part of the way up a climb falls from there, hurt as by a
   failed climb. In a saved world, one already unconscious up there falls after
   the next command.
@@ -65,6 +67,11 @@
 
 - In a race the GM can correct a vehicle's lap count by hand: not yet over the
   line, a number of laps completed, or finished.
+- A bus can carry a second turret toward the back of its top, with its own
+  weapons, damage and aimed shots. Turrets already saved are front turrets and
+  work as before. The limited firing arcs for the two turrets come next, and
+  buses are still not offered in the designer.
+
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.

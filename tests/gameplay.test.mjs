@@ -1995,11 +1995,12 @@ test("legacy automatic projectors without a ground solution skip without spendin
   await command("automatic",a,{itemId:weapon.id,person:p.id});assert.equal(weapon.system.automatic,false);
 });
 
-test("a missed ground shot consumes one round without placing a spike field",async()=>{
+test("a missed ground shot consumes one round and its spikes land astray",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const ta=token(a,0,400,0);
   await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];await command("start");
   await command("attack",a,{tokenUuid:ta.uuid,itemId:weapon.id,person:p.id,targetType:"ground",groundX:0.25,groundY:2,modifier:-20});
-  assert.equal(weapon.system.ammunition.value,9);assert.equal(scene.drawings.length,0);
+  // Every die is a 3: short, by nine quarter-inch squares over a 2-inch shot, so at the car's own front.
+  assert.equal(weapon.system.ammunition.value,9);assert.deepEqual([...scene.drawings].map(drawing=>[drawing.x,drawing.y]),[[0,375]]);
 });
 
 test("projected spike hits damage tires at phase end without damaging body armor",async()=>{

@@ -2,6 +2,7 @@
 import {PRESETS} from "../data/equipment.mjs";
 import {characterSkill} from "./characters.mjs";
 import {choice,finite} from "./validation.mjs";
+import {climbHeight} from "./climbing.mjs";
 
 export const TRIPOD_MAX_SPACES = 2;
 export const TRIPOD_CARRY_GE = 5;
@@ -182,7 +183,8 @@ export function tripodShieldInterception({amount, shieldDP = 0, die = 6, vehicle
   };
 }
 
-export function activeTripodShield(person, pose = null) {
+// `state`: the encounter, for a tripod or an operator up a climb. The shield covers only someone at its own height.
+export function activeTripodShield(person, pose = null, state = null) {
   if (!person || person.system?.onFoot === false || !pose?.scene) return null;
   return person.items.find(item => {
     if (!tripodItem(item) || item.system.wearMode !== "laidDown") return false;
@@ -190,6 +192,6 @@ export function activeTripodShield(person, pose = null) {
     const where = item.system.storagePose;
     if (!where?.scene || where.scene !== pose.scene) return false;
     if (Math.max(Math.abs(where.x - pose.x), Math.abs(where.y - pose.y)) > 0.25 + 1e-8) return false;
-    return true;
+    return climbHeight(where, state) === climbHeight(person.system.pedestrian, state);
   }) ?? null;
 }
