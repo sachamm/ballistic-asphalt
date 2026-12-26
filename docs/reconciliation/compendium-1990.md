@@ -126,7 +126,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Four tire types; steelbelted, radial, off-road, fireproof | Same | – | Yes | 54 |
 | Plastic-core tire | New type. Classic p. 32 names it only for spike damage | Tire state that changes after 4 DP; permanent handling loss | Yes | 54 |
 | Racing slick tires | New | Handling by axle; double hazard-surface penalties and spike damage | Yes (#28) | 54 |
-| Corner mounts for dropped weapons | New: Classic has six facings only | Four more mounts, and damage from both adjoining sides | No | 32, 54, 55 |
+| Corner mounts for dropped weapons | New: Classic has six facings only | Space per corner, both adjoining damage faces and placement by direction of travel | Yes for supported cars and buses, including streamers | 31?33, 54?55, 64, 79 |
 | Three cycles, two sidecars, five cycle plants, four trikes, reversed trikes | Same | – | Yes | 56–57 |
 | Cycle wheelguards, jettison joining, cycle blades | Same | – | Yes | 56–57 |
 | Sidecar turrets, two sizes | New | Turret with a half-circle arc on a sidecar | No | 56 |
