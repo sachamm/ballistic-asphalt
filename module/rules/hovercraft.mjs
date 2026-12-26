@@ -246,6 +246,7 @@ export function hoverDesign({
   armorType = "plastic",
   metalFinish = "plain",
   crew = 1,
+  turretGunner = false,
   passengers = 0,
   used = 0,
   cargoUsed = 0,
@@ -368,7 +369,7 @@ export function hoverDesign({
   if (crew < 1) errors.push("A hovercraft requires at least one pilot.");
   const crewWeight = (crew + passengers) * 150;
   const cargoOverflow = Math.max(0, cargoUsed + passengers - cargoSpaces);
-  const usedSpaces = plantSpaces + crew * 2 + used + cargoOverflow;
+  const usedSpaces = plantSpaces + crew * 2 - (turretGunner ? 2 : 0) + used + cargoOverflow;
 
   const weight = Math.ceil(-1e-9 + hullWeight + plantWeight + skirtWeight + guardWeight + fanArmorWeight + hullArmorWeight + stabilizerWeight + crewWeight + otherWeight);
   const cost = Math.round(hullCost + turbofanCost + streamlineCost + plantCost + skirtCost + guardCost + fanArmorCost + hullArmorCost + stabilizerCost + otherCost);

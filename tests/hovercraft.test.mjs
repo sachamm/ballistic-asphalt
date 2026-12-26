@@ -437,6 +437,30 @@ test("construction() handles all 6 hovercraft bodies, turrets, stabilizer, locks
   assert.equal(badHub.valid, false);
   assert(badHub.errors.some(e => /Armored wheel hubs cannot be fitted/i.test(e)));
 
+  // Uninstalled podSide weapon is refused by podErrors.
+  const orphanPodGun = construction({body: "hoverStandard", items: [{type: "weapon", system: {kind: "mg", mount: "front", podSide: "left", spaces: 10, weight: 100, cost: 500, ammunition: {max: 0}, ammoCost: 0, ammoWeight: 0}}]});
+  assert.equal(orphanPodGun.valid, false);
+  assert(orphanPodGun.errors.some(e => /pod the vehicle does not have/i.test(e)));
+
+  // Manned turret gunner rides inside the turret and is not charged interior hull space twice.
+  const mannedTurret = {type: "component", system: {kind: "turret", mount: "turret", manned: true, capacity: 3, spaces: 2, weight: 200, cost: 2000}};
+  const mannedBuild = construction({body: "hoverLarge", plant: "boatLarge", crew: 2, gunners: 1, items: [mannedTurret]});
+  assert.equal(mannedBuild.valid, true, mannedBuild.errors.join("; "));
+  assert.equal(mannedBuild.usedSpaces, 12); // 8 plant + 2 pilot (gunner in turret) + 2 turret
+
+  // Component armor is priced, weighed, spaced and validated on hovercraft.
+  const bareGun = {id: "g1", type: "weapon", system: {kind: "mg", mount: "front", spaces: 1, weight: 150, cost: 1000, ammunition: {max: 0}, ammoCost: 0, ammoWeight: 0}};
+  const armoredGun = {id: "g1", type: "weapon", system: {kind: "mg", mount: "front", spaces: 1, weight: 150, cost: 1000, ammunition: {max: 0}, ammoCost: 0, ammoWeight: 0, componentArmor: {value: 5, max: 5}}};
+  const bareHover = construction({body: "hoverStandard", items: [bareGun]});
+  const armoredHover = construction({body: "hoverStandard", items: [armoredGun]});
+  assert.equal(armoredHover.valid, true, armoredHover.errors.join("; "));
+  assert.equal(armoredHover.cost - bareHover.cost, 25);
+  assert.equal(armoredHover.weight - bareHover.weight, 10);
+  assert.equal(armoredHover.usedSpaces - bareHover.usedSpaces, 1);
+  const overArmored = construction({body: "hoverStandard", items: [{...armoredGun, system: {...armoredGun.system, componentArmor: {value: 100, max: 100}}}]});
+  assert.equal(overArmored.valid, false);
+  assert(overArmored.errors.some(e => /component armor/i.test(e)));
+
   // Gas engine needs a fuel tank, and 1/3 facing space limit applies.
   const bigGun = {type: "weapon", system: {kind: "cannon", mount: "front", spaces: 4, weight: 200, cost: 1000, ammunition: {max: 0}, ammoCost: 0, ammoWeight: 0, quantity: 1}};
   const gasNoTank = construction({body: "hoverOneMan", plant: "gas150", items: [bigGun], budget: 1000});

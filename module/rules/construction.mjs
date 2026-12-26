@@ -954,12 +954,15 @@ function hoverConstruction({
   const errors = [];
   if (crew - gunners !== 1) errors.push("Allocate one pilot and count each gunner among the crew.");
 
-  let itemCost = 0, itemWeight = 0, itemSpaces = 0, cargoUsed = 0;
+  let itemCost = 0, itemWeight = 0, itemSpaces = 0, cargoUsed = 0, fittedGearCost = 0;
   let tankGallons = 0, tanks = 0, batteries = 0;
   let hasStabilizer = Boolean(verticalStabilizer);
   const equipmentKinds = [];
   const mountSpaces = {};
   const turrets = [];
+  const gas = isGasEngine(plant) && !isTruckEngine(plant);
+  const plantSpaces = gas ? gasEngine(plant, engineMods).spaces : isBoatPlant(plant) ? BOAT_PLANTS[plant][2] : 0;
+  const plantAttached = items.map(item => item.system ?? item).filter(data => data.location !== "cargo" && (data.kind === "laserBattery" || data.requiresPlant)).reduce((total, data) => total + (Number(data.spaces) || 0) * (data.quantity ?? 1), 0);
 
   for (const item of items) {
     const data = item.system ?? item;
@@ -984,6 +987,10 @@ function hoverConstruction({
       continue;
     }
     if (data.kind === "laserBattery" && data.location !== "cargo") batteries += count;
+    let podExtra = {weight: 0, cost: 0};
+    if (data.kind === POD_KIND && data.location !== "cargo") {
+      try { podExtra = podConstruction(data); } catch { /* reported by podErrors below */ }
+    }
     const ammo = finite(data.ammunition?.max ?? 0, "Loaded ammunition", {min: 0, integer: true});
     nonnegative(data.ammoWeight ?? 0, "Ammunition weight");
     nonnegative(data.ammoCost ?? 0, "Ammunition cost");
@@ -997,8 +1004,8 @@ function hoverConstruction({
       extraMagSpaces += count;
     }
     if (data.magazineSwitch) extraMagCost += 250 * count;
-    itemWeight += (nonnegative(data.weight ?? 0, "Equipment weight") + primaryLoad.weight) * count + extraMagWeight;
-    itemCost += (nonnegative(data.cost ?? 0, "Equipment cost") + primaryLoad.cost) * count + extraMagCost;
+    itemWeight += (nonnegative(data.weight ?? 0, "Equipment weight") + podExtra.weight + primaryLoad.weight) * count + extraMagWeight;
+    itemCost += (nonnegative(data.cost ?? 0, "Equipment cost") + podExtra.cost + primaryLoad.cost) * count + extraMagCost;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") {
       cargoUsed += space + extraMagSpaces;
@@ -1013,13 +1020,30 @@ function hoverConstruction({
         const mountErr = hoverWeaponMountError(body, data.kind, mount);
         if (mountErr) errors.push(mountErr);
       }
+      if (componentArmorFitted(data)) {
+        const set = componentArmorShared(items, item), own = entry => nonnegative((entry.system ?? entry).spaces ?? 0, "Equipment space") + ((entry.system ?? entry).magazines ?? []).length;
+        if (!set || (set[0].id ?? set[0]._id) === (item.id ?? item._id)) {
+          const shell = componentArmorBuild(componentArmorFitted(data), data.kind === "plant" ? plantSpaces + plantAttached : set ? set.reduce((total, entry) => total + own(entry), 0) : own(item));
+          itemWeight += shell.weight; itemCost += shell.cost; fittedGearCost += shell.cost;
+          if (item.type === "weapon" && isTurretMount(data.mount)) mountSpaces[data.mount] = (mountSpaces[data.mount] ?? 0) + shell.space;
+          else itemSpaces += shell.space;
+        }
+      }
+      if (fireInsulated(data)) {
+        const jacket = fireInsulationBuild(fireInsulationCovered(item, {plantSpaces}));
+        itemWeight += jacket.weight; itemCost += jacket.cost; fittedGearCost += jacket.cost;
+        if (item.type === "weapon" && isTurretMount(data.mount)) mountSpaces[data.mount] = (mountSpaces[data.mount] ?? 0) + jacket.space;
+        else itemSpaces += jacket.space;
+      }
     }
   }
   itemSpaces += tankSpaces(tankGallons);
   itemCost += new Set(items.filter(item => item.type === "weapon" && (item.system ?? item).link).map(item => (item.system ?? item).link)).size * 50;
 
-  const gas = isGasEngine(plant) && !isTruckEngine(plant);
   if (gas && !tanks) errors.push("A combustion engine needs an installed fuel tank.");
+  errors.push(...podErrors(items, body));
+  errors.push(...componentArmorErrors(items, {plantSpaces}));
+  errors.push(...fireInsulationErrors(items, {plantSpaces}));
 
   // Turret, rocket platform and vertical stabilizer compatibility checks (p. 71).
   const turretCapacity = HOVER_TURRET_CAPACITY[body] ?? 0;
@@ -1029,6 +1053,12 @@ function hoverConstruction({
     errors.push(hasStabilizer && !oversized
       ? "A non-oversized hovercraft with a vertical stabilizer cannot mount a turret or rocket platform."
       : `This hovercraft supports at most ${maxTurrets} top mount(s).`);
+  }
+  if (turrets.filter(item => (item.system ?? item).manned === true).length > 1) {
+    errors.push("Only one of a vehicle's turrets can be a gunner's turret.");
+  }
+  if (!oversized && hasStabilizer && items.some(item => (item.system ?? item).kind === POD_KIND && (item.system ?? item).mount === "top" && (item.system ?? item).location !== "cargo")) {
+    errors.push("A non-oversized hovercraft with a vertical stabilizer cannot mount a top weapon pod.");
   }
   if (!oversized && turrets.some(item => turretPlace(item) === BACK_TURRET)) {
     errors.push("Only an oversized hovercraft can mount a back turret.");
@@ -1063,10 +1093,11 @@ function hoverConstruction({
     if (manned && manned.universal === true) say("A gunner's turret cannot be built as a universal turret.");
   }
 
+  const mannedTurret = turrets.some(item => (item.system ?? item).manned === true);
   const result = hoverDesign({
     body, plant, engineMods, thrustFans, turbofans, skirtType, skirts, skirtFireproof, skirtGuards, fanArmor, fanArmorType,
     verticalStabilizer: hasStabilizer, streamlined, sloped, armor, metal, armorType, metalFinish,
-    crew, passengers, used: itemSpaces, cargoUsed, otherWeight: itemWeight, otherCost: itemCost, equipmentKinds
+    crew, turretGunner: mannedTurret && gunners > 0, passengers, used: itemSpaces, cargoUsed, otherWeight: itemWeight, otherCost: itemCost, equipmentKinds
   });
 
   // 1/3 hull spaces per side limitation (p. 71).
@@ -1081,18 +1112,20 @@ function hoverConstruction({
 
   const allErrors = [...errors, ...result.errors];
   const power = gas ? gasEngine(plant, engineMods).power : isBoatPlant(plant) ? BOAT_PLANTS[plant][4] : 0;
+  const topSpeed = workingPods(items).length ? podTopSpeed(result.topSpeed) : result.topSpeed;
+  const handlingClass = result.handlingClass - podHandlingLoss(items);
   return {
     weight: result.weight,
     cycleWeight: result.weight,
     sidecar: null,
     cost: result.cost,
-    fittedGearCost: 0,
+    fittedGearCost,
     maxLoad: result.maxLoad,
     spaces: result.spaces,
     usedSpaces: result.usedSpaces,
     cargoSpaces: result.cargoSpaces,
     cargoUsed: result.cargoUsed,
-    handlingClass: result.handlingClass,
+    handlingClass,
     wheelProfiles: [],
     tireMismatch: false,
     tireDP: 0,
@@ -1111,7 +1144,7 @@ function hoverConstruction({
     power,
     powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : result.powerUnits ?? 0,
     acceleration: result.acceleration,
-    topSpeed: result.topSpeed,
+    topSpeed,
     ...(gas ? {engine: {mods: engineMods, mpg: result.mpg, laggedAcceleration: gasEngine(plant, engineMods).laggedAcceleration, tankGallons}} : {}),
     errors: allErrors,
     valid: allErrors.length === 0
