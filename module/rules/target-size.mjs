@@ -37,9 +37,9 @@ const PARTS_WITHOUT_FACING=Object.freeze(["turret","searchlight","rack","station
 export function targetSizeModifier({body="",firerArc="front",side=firerArc,targetType="body"}={}) {
   const size=targetType==="sidecar"?SIDECAR_SIZE:Object.hasOwn(TARGET_SIZES,body)?TARGET_SIZES[body]:Object.hasOwn(BUS_TARGET_SIZES,body)?BUS_TARGET_SIZES[body]:Object.hasOwn(TRUCK_TARGET_SIZES,body)?TRUCK_TARGET_SIZES[body]:null;
   if(!size)return 0;
-  // A truck's bed front is seen from ahead and its cab back from behind: neither is a side.
+  // Only a shot at the armor of a truck's bed front takes that place's own figure.
   if(side==="bedFront"&&targetType==="body")return size.bedFront;
-  if(side==="cabBack"&&targetType==="body")return size.rear;
   const seen=PARTS_WITHOUT_FACING.includes(targetType)||["top","underbody"].includes(facingSurface(side))?firerArc:side;
-  return (seen==="front"?size.front:seen==="rear"?size.rear:size.side)+(side==="top"&&targetType==="body"?size.top:0);
+  // A truck's bed front is seen from ahead and its cab back from behind: neither is a side.
+  return (seen==="front"||seen==="bedFront"?size.front:seen==="rear"||seen==="cabBack"?size.rear:size.side)+(side==="top"&&targetType==="body"?size.top:0);
 }

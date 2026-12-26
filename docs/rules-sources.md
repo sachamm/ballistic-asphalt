@@ -10608,8 +10608,9 @@ recommendation on edge cases.*
 180. *Streamlining, sloped armor and a lightweight frame are the cab's.* They change the cab's price and spaces and
      the price of the cab's armor, not the bed.
 181. *A weapon on the bed takes the bed's spaces*, with its extra magazines and its own armor, and so does the
-     turret on the bed. A place on the bed takes up to a third of the bed's spaces, as a place on the cab takes a
-     third of the cab's (reading 122).
+     turret on the bed. A weapon in the bed's turret rides in the turret, and its extra magazines are in the bed.
+     What is fixed to the bed must fit in the bed. A place on the bed takes up to a third of the bed's spaces, as a
+     place on the cab takes a third of the cab's (reading 122).
 182. *A bed may mount weapons on its top and underbody too*, as any body may. The page names the sides and the
      back, and rules out only the front.
 183. *The cab turret's blind area is the cab's own back arc*: the quarter behind the cab's middle.
@@ -10621,7 +10622,8 @@ recommendation on edge cases.*
 187. *Cargo that a closed bed cannot hold goes in the cab*, as in any vehicle. An open bed has no limit but the
      truck's weight; what is stacked past its 20 safe spaces is reported as `bedOverload` for the spill rule.
 188. *A roll cage on a truck counts the cab's six places.*
-189. *A bare cab is a legal truck.* Page 61 allows for a cab that carries no bed.
+189. *A bare cab is a legal truck.* Page 61 allows for a cab that carries no bed. It has no bed places to hit: a
+     shot from behind strikes the cab's back.
 190. *A truck is refused what a bus is*: a car-top carrier, active suspension, the braking computer, overdrive and
      a heavy-duty transmission. Weapon pods are refused as not built yet: page 82 gives a cab and a bed a pod of
      up to three spaces.
@@ -10633,7 +10635,7 @@ recommendation on edge cases.*
 - An open bed shedding its load, the tipping bed's raising and lowering, and the armored box on an open bed
   (weapons on an open bed are refused until then).
 - Doors in the back of a cab (p. 61), and the braking crash on Crash Table 2 (p. 18).
-- Weapon pods on a cab or a bed.
+- Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
 - The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)

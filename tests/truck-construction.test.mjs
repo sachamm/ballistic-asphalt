@@ -37,7 +37,7 @@ test("a truck has twelve armor places: six on its cab and six on its bed",()=>{
   assert.equal(oppositeFacing("cabBack"),"front");assert.equal(oppositeFacing("bedFront"),"rear");
   assert.equal(placeLabel("left","cabOverEngine"),"cab left");assert.equal(placeLabel("rear","cabLongHood"),"bed back");assert.equal(placeLabel("bedFront","cabLongHood"),"bed front");
   assert.equal(placeLabel("leftBack","bus40"),"back left");assert.equal(placeLabel("rear","van"),"rear");
-  assert.equal(tallBed("box"),true);assert.equal(tallBed("tipper"),true);assert.equal(tallBed("open"),false);assert.equal(tallBed(""),false);assert.equal(tallBed(undefined),false);
+  assert.equal(tallBed("box"),true);assert.equal(tallBed("tipper"),true);assert.equal(tallBed("open"),false);assert.equal(tallBed(""),false);assert.equal(tallBed(undefined),false);assert.equal(tallBed("barge"),false);
 });
 
 test("a bed's armor places follow its kind",()=>{
@@ -45,6 +45,8 @@ test("a bed's armor places follow its kind",()=>{
   assert.equal(bedArmorPlaces("tipper").includes("topBack"),false);assert.equal(bedArmorPlaces("tipper").length,5);
   assert.deepEqual(bedArmorPlaces(""),[]);assert.deepEqual(bedArmorPlaces("barge"),[]);
   assert.deepEqual(truckBedSums({bed:"barge"}).errors,["Unknown load bed: barge"]);
+  // A place this bed cannot armor is still checked as a count.
+  assert.throws(()=>truckBedSums({bed:"open",armor:{topBack:-3}}),/Bed armor/);assert.throws(()=>truckBedSums({bed:"",metal:{rear:0.5}}),/Bed metal armor/);
   // Metal on a bed weighs five times as much and is priced by the metal's own factor.
   const steel=truckBedSums({bed:"box",metal:{rear:2}},{factors:[1,1],metalCost:2.5});
   assert.equal(steel.armorWeight,140);assert.equal(steel.armorCost,150);
@@ -89,6 +91,9 @@ test("the bed's front shows over the cab, and a tall bed hides the cab's back",(
   assert.equal(longPlaceVisible("front",ahead,layout("box")),true);assert.equal(longPlaceVisible("rightBack",beside,layout("box")),true);
   // With no place named a shot strikes the cab's front from ahead and the bed's back from behind.
   assert.equal(longDefaultPlace(ahead,layout("box")),"front");assert.equal(longDefaultPlace(behind,layout("box")),"rear");assert.equal(longDefaultPlace(behind,layout("open")),"rear");
+  // A bare cab has no bed to strike: from behind, or from beside the frame, the shot goes to the cab's back.
+  assert.equal(longPlaceVisible("rear",behind,layout("")),false);assert.equal(longPlaceVisible("rightBack",beside,layout("")),false);assert.equal(longPlaceVisible("right",beside,layout("")),true);
+  assert.equal(longDefaultPlace(behind,layout("")),"cabBack");assert.equal(longDefaultPlace({forward:-0.25,right:0.4},layout("")),"cabBack");assert.equal(longDefaultPlace(beside,layout("")),"right");
   // The bed's front can be named from ahead, inside its arc; the hidden cab back is refused.
   assert.equal(longAimModifier("bedFront",ahead,layout("box")),0);
   assert.throws(()=>longAimModifier("cabBack",behind,layout("box")),/hidden/);
@@ -109,6 +114,9 @@ test("a truck is +1 to hit from the side and its bed -2 from the front",()=>{
   // The top is judged by where the firer stands, and a part with no facing too.
   assert.equal(size("topBack",{firerArc:"left"}),1);assert.equal(size("top",{firerArc:"front"}),0);
   assert.equal(size("bedFront",{firerArc:"front",targetType:"turret"}),0);
+  // A weapon on the cab's back, and a part seen from the arc of the cab's back or the bed's front, take no side bonus.
+  assert.equal(size("cabBack",{firerArc:"rear",targetType:"weapon"}),0);assert.equal(size("top",{firerArc:"cabBack"}),0);assert.equal(size("topBack",{firerArc:"bedFront"}),0);
+  assert.equal(size("left",{firerArc:"cabBack",targetType:"turret"}),0);assert.equal(size("left",{firerArc:"bedFront",targetType:"turret"}),0);
   assert.equal(targetSizeModifier({body:"bus40",firerArc:"left",side:"left"}),2);
 });
 
@@ -205,6 +213,18 @@ test("weapons go on the cab's front and sides and on the bed's sides and back",(
   assert.deepEqual(truck({plant:"truckSmall",items:[weapon("left",{spaces:6})]}).errors,["Weapon space on a facing exceeds one third of body space."]);
   assert.deepEqual(truck({items:[weapon("rear",{spaces:10})]}).errors,[]);
   assert.deepEqual(truck({items:[weapon("rear",{spaces:11})]}).errors,["Weapon space on a facing exceeds one third of body space."]);
+  // What a built truck already carries on a bed place does not raise that place's third.
+  assert.deepEqual(truck({mountedSpaces:{rear:11},items:[weapon("rear",{spaces:11})]}).errors,["Weapon space on a facing exceeds one third of body space."]);
+  // What is fixed to the bed must fit in it, whatever room the cab has: 30 on three places and a 4-space turret.
+  const crammed=truck({items:[weapon("leftBack",{spaces:10}),weapon("rightBack",{spaces:10}),weapon("rear",{spaces:10}),turret(BACK_TURRET,4)]});
+  assert.deepEqual(crammed.errors,["Load bed space exceeded by what is mounted on the bed."]);
+  // Loose cargo beside them may still ride in the cab: 30 fixed fill the bed, 5 loose go in the cab's 5 free spaces.
+  const cargo=spaces=>({type:"equipment",system:{location:"cargo",spaces,weight:10,cost:0,quantity:1}});
+  assert.deepEqual(truck({items:[weapon("leftBack",{spaces:10}),weapon("rightBack",{spaces:10}),weapon("rear",{spaces:10}),cargo(5)]}).errors,[]);
+  assert.deepEqual(truck({items:[weapon("leftBack",{spaces:10}),weapon("rightBack",{spaces:10}),weapon("rear",{spaces:10}),cargo(6)]}).errors,["Interior space exceeded."]);
+  // A weapon in the bed's turret rides in the turret; its extra magazine is in the bed.
+  const fed=truck({items:[turret(BACK_TURRET,2),weapon(BACK_TURRET,{ammunition:{max:10},magazines:[{id:"m1",ammunition:{max:10},rounds:[]}]})]});
+  assert.deepEqual(fed.errors,[]);assert.equal(fed.usedSpaces,12);assert.equal(fed.cargoUsed,3);
 });
 
 test("a tipping bed keeps all but five spaces for its load",()=>{
@@ -212,6 +232,8 @@ test("a tipping bed keeps all but five spaces for its load",()=>{
   assert.deepEqual(truck({...tipper,items:[weapon("rear",{spaces:3}),weapon("leftBack")]}).errors,[]);
   assert.deepEqual(truck({...tipper,items:[weapon("rear",{spaces:3}),weapon("leftBack",{spaces:3})]}).errors,["A tipping bed gives at most 5 spaces to weapons."]);
   assert.deepEqual(truck({...tipper,items:[weapon("topBack")]}).errors,["A tipping bed has no top to mount a weapon on."]);
+  // Extra magazines count toward the five: a 4-space weapon with two of them takes six.
+  assert.deepEqual(truck({...tipper,items:[weapon("rear",{spaces:4,ammunition:{max:10},magazines:[{id:"m1",ammunition:{max:10},rounds:[]},{id:"m2",ammunition:{max:10},rounds:[]}]})]}).errors,["A tipping bed gives at most 5 spaces to weapons."]);
   assert.deepEqual(truck({...tipper,items:[turret(BACK_TURRET)]}).errors,["A tipping bed has no top to carry a turret."]);
 });
 

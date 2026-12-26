@@ -261,6 +261,8 @@ export function construction({ bed = "", body = "midsize", chassis = "standard",
   let usedSpaces = plantSpaces + crew * 2 + tripodOperators - (mannedTurret && gunners > 0 ? GUNNER_TURRET.gunnerSpaces : 0);
   const mountSpaces = Object.fromEntries([...bodyFacings(body), ...TURRET_MOUNTS].map(mount => [mount,0]));
   let cargoUsed = 0;
+  // Of that, what the weapons and the turret fixed to a truck's bed take, and the weapons' share of it.
+  let bedFixed = 0, bedWeaponSpaces = 0;
   // Cargo that fell off with a destroyed cargo rack is no longer on the vehicle (Catalog from Hell p. 79).
   items = items.filter(item => !droppedCargo(item));
   const guardErrors=[],guardCorners=[];
@@ -276,8 +278,9 @@ export function construction({ bed = "", body = "midsize", chassis = "standard",
     const launcher = data.kind === "grenadeLauncher";
     // A weapon mounted on a truck's bed takes the bed's space, with its magazines and its own armor (p. 61). So does
     // the turret that stands on the bed.
-    const inBed = truck && data.location !== "cargo" && (item.type === "weapon" ? isBedFacing(data.mount) : data.kind === "turret" && data.mount === BACK_TURRET);
-    const take = amount => { if (inBed) cargoUsed += amount; else usedSpaces += amount; };
+    // A weapon in the bed's turret rides in the turret, but its extra magazines are in the bed.
+    const inBed = truck && data.location !== "cargo" && (item.type === "weapon" ? isBedFacing(data.mount) || data.mount === BACK_TURRET : data.kind === "turret" && data.mount === BACK_TURRET);
+    const take = amount => { if (inBed) { cargoUsed += amount; bedFixed += amount; if (item.type === "weapon") bedWeaponSpaces += amount; } else usedSpaces += amount; };
     let launcherFeeds = null;
     if (launcher) {
       try { launcherFeeds = grenadeLauncherFeeds(data); } catch (error) { guardErrors.push(error.message); }
@@ -451,7 +454,7 @@ export function construction({ bed = "", body = "midsize", chassis = "standard",
     if(bed === "tipper") {
       // All but five of a tipping bed's spaces are kept for its load, and it has no top (p. 61).
       if(weapons.some(data => data.mount === "topBack"))errors.push("A tipping bed has no top to mount a weapon on.");
-      if(weapons.filter(data => isBedFacing(data.mount)).reduce((total, data) => total + (Number(data.spaces) || 0) * (data.quantity ?? 1), 0) > TIPPER_WEAPON_SPACES)errors.push(`A tipping bed gives at most ${TIPPER_WEAPON_SPACES} spaces to weapons.`);
+      if(bedWeaponSpaces > TIPPER_WEAPON_SPACES)errors.push(`A tipping bed gives at most ${TIPPER_WEAPON_SPACES} spaces to weapons.`);
     }
   }
   if(mainItems.some(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location==="cargo"))errors.push("Install a laser battery in the vehicle, not in cargo.");
@@ -584,13 +587,15 @@ export function construction({ bed = "", body = "midsize", chassis = "standard",
   if (weight > load * loadMultiplier) errors.push("Maximum chassis load exceeded.");
   // An open bed's spaces are a safe load and not a limit (p. 61): what is stacked past them risks falling off in
   // play and takes no room in the cab.
-  const cargoOverflow = truck && bed === "open" ? 0 : Math.max(0,cargoUsed - cargoSpaces);
+  // What is fixed to a bed must fit in the bed: only loose cargo can ride in the cab.
+  const cargoOverflow = truck && bed === "open" ? 0 : Math.max(0,cargoUsed - Math.max(cargoSpaces, bedFixed));
+  if (truck && bedSums.spaces && bedFixed > cargoSpaces) errors.push("Load bed space exceeded by what is mounted on the bed.");
   if (usedSpaces + cargoOverflow > usableSpaces) errors.push("Interior space exceeded.");
   if (budget && cost > budget) errors.push("Budget exceeded.");
   // The third is of the space the body really has. `mountedSpaces` is what a built vehicle already carries on each
   // facing: one built before a reversed trike's lost space was counted keeps those weapons, and gets no more.
   // A place on a truck's bed takes up to a third of the bed's spaces.
-  const facingLimit = face => truck && isBedFacing(face) ? Math.max(Math.floor(cargoSpaces/3), mountedSpaces[face] ?? 0) : Math.max(Math.floor(usableSpaces/3), Math.min(Math.floor(spaces/3), mountedSpaces[face] ?? 0));
+  const facingLimit = face => truck && isBedFacing(face) ? Math.floor(cargoSpaces/3) : Math.max(Math.floor(usableSpaces/3), Math.min(Math.floor(spaces/3), mountedSpaces[face] ?? 0));
   if (!cycle && bodyFacings(body).some(face => mountSpaces[face] > facingLimit(face))) errors.push("Weapon space on a facing exceeds one third of body space.");
   if (cycle && FACINGS.slice(2).some(face => (armor[face] ?? 0) || (metal[face] ?? 0) || mountSpaces[face])) errors.push("Cycles use front and rear armor and weapon mounts only.");
   if ((body === "pickup" || body === "van") && chassis === "extraHeavy" && wheels !== 6) errors.push("This chassis requires six wheels.");

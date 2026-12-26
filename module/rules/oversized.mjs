@@ -116,6 +116,8 @@ export function bedArmorPlaces(bed) {
 export const BED_WEAPONS_NOT_BUILT="Weapons on an open bed go in an armored box, which is not built yet.";
 export function truckBedSums({bed="",armor={},metal={}},{factors=[1,1],metalCost=0}={}) {
   const errors=[],none={cost:0,weight:0,spaces:0,armorCost:0,armorWeight:0,errors};
+  // Every place is checked as a count first, the ones this bed cannot armor included.
+  points(armor,BED_FACINGS,"Bed armor");points(metal,BED_FACINGS,"Bed metal armor");
   const on=place=>(armor?.[place]??0)+(metal?.[place]??0);
   if(bed===""){if(BED_FACINGS.some(place=>on(place)>0))errors.push("Bed armor needs a load bed.");return none;}
   if(!isTruckBed(bed)){errors.push(`Unknown load bed: ${bed}`);return none;}

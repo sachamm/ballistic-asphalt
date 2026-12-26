@@ -39,7 +39,8 @@ export const CAB_FACINGS=Object.freeze(["front","left","right","top","underbody"
 export const BED_FACINGS=Object.freeze(["bedFront","leftBack","rightBack","topBack","underbodyBack","rear"]);
 export const isBedFacing=facing=>BED_FACINGS.includes(facing);
 // A bed that stands above the cab: every bed but the open one (p. 61). No bed at all hides nothing either.
-export const tallBed=bed=>typeof bed==="string"&&bed!==""&&bed!=="open";
+export const TALL_BEDS=Object.freeze(["box","chilled","tank","tipper"]);
+export const tallBed=bed=>TALL_BEDS.includes(bed);
 // The front share of a truck's counter that is its cab: 7.5 feet of 22.5 (p. 61's diagram; every bed is 15 feet).
 export const TRUCK_CAB_SHARE=1/3;
 // The body armor places a body has: six, ten for a long bus, or twelve for a truck.
@@ -114,6 +115,8 @@ export function longPlaceVisible(place,{forward,right},size) {
   // shows to anyone behind the join, when no tall bed stands in the way.
   if(place==="bedFront")return isTruckLayout(size)&&tallBed(size.bed)&&forward>=h-EPSILON;
   if(place==="cabBack")return isTruckLayout(size)&&!tallBed(size.bed)&&forward<=h-size.cab+EPSILON;
+  // A bare cab has no bed to hit: behind it there is only the frame.
+  if(isTruckLayout(size)&&!size.bed&&["rear","leftBack","rightBack"].includes(place))return false;
   return place==="front"?forward>=h-EPSILON:place==="rear"?forward<=-h+EPSILON:["right","rightBack"].includes(place)?right>=w-EPSILON:["left","leftBack"].includes(place)?right<=-w+EPSILON:false;
 }
 // A point's offsets from a counter's centre, along its heading and to its right. Poses use north at zero and
