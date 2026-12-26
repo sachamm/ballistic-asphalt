@@ -12068,3 +12068,29 @@ water is not modelled.
 
 Saved worlds are unchanged: four new catalogue entries and one new optional flag. Tests:
 `tests/compendium-carried-gear.test.mjs`.
+
+## The driver's seat side (Classic 2014 pp. 25 and 50-51; issue #34)
+
+Read from the page images. Page 51: each vehicle has one driver, who sits on the right or the left, and the player
+says which when the car is built. **Sacha's ruling, December 25, 2026:** add the left or right choice to the design.
+
+- The vehicle designer has a "Driver's seat" choice, left or right. The first build records it, and it is then fixed:
+  a rebuild, an encounter start and a campaign purchase refuse a changed side, as they do a changed chassis.
+- **The side has no effect in play.** Page 51 gives it none, and no other rule in Classic reads it. Page 25 gives a
+  hand weapon fired from a car, truck or sidecar the left or right arc by the side it is fired from; it does not tie
+  that side to the seat. So the side is still chosen at each shot.
+- Cost, weight, space and handling do not depend on it.
+
+**Our readings, for Sacha to confirm or change.**
+- A vehicle that has no side recorded is left-seated. The page gives no default.
+- A vehicle built before this choice may still name its side. The side it has at its next rebuild or encounter start is
+  the one recorded.
+- A cycle has no seat side, because its driver sits astride. The page says "each vehicle" and then speaks of a car.
+
+Saved worlds load as before: one new design field, left by default, and two new fields in the build record. Nothing is
+migrated. Tests: `tests/driver-side.test.mjs` and `tests/refit-followups.test.mjs`.
+
+## A sidecar's top armor (Classic 2014 p. 52; issue #34)
+
+Page 52 likens a sidecar to a small car without a top, and its next sentence gives it armor in all six of the normal
+places. **Sacha's ruling, December 25, 2026:** six places, top included, as built. No code change.
