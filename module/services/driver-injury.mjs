@@ -34,9 +34,8 @@ function owed(state) {
 
 // Rolls each hazard owed. `control(vehicle, difficulty, also)` is the ordinary control check; `also()` gives what its
 // write must save with it. A moving cycle without a sidecar whose driver was put out goes straight to Crash Table 1
-// instead (p. 30, lostCycleDrivers), so its injury is only marked as answered.
-export async function driverInjuryHazards(state,{control,sidecarAttached}) {
-  const reports=[];
+// instead (p. 30, lostCycleDrivers), so its injury is only marked as answered. `reports` keeps what was rolled if a later one fails.
+export async function driverInjuryHazards(state,{control,sidecarAttached},reports=[]) {
   if(!state?.active)return reports;
   for(const {person,vehicle,id,out} of owed(state)) {
     const mark=()=>({"system.turnState.driverInjuries":[...(vehicle.system.turnState?.driverInjuries??[]),id]});

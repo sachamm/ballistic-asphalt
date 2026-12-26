@@ -78,6 +78,8 @@ test("a hit queued for the phase end that wounds the driver rolls after the hit,
 test("the end-of-turn fire that wounds the driver is a hazard at that phase end",async()=>{
   const {p,a}=await ride();await phases(3);assert.equal(saved.phase,5);a.system.burning=true;
   assert.match(await phases(1),report);assert.equal(p.system.health.value,2);assert.equal(marks(a).length,1);
+  // Before the next turn begins: it costs that turn's shots nothing.
+  assert.equal(a.system.turnState.hazard??null,null);
 });
 
 test("a hazard that could not be saved is reported and still owed",async()=>{

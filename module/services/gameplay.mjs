@@ -2985,12 +2985,14 @@ export async function execute(command,user) {
 }
 // The D2 hazard of an injured driver (Classic pp. 15 and 30). `queued`: at a phase end, after the phase's shots.
 // A queued hit stopped part-way finds the vehicle as it left it: the hazard waits until that hit is settled or discarded.
-const injuredDrivers=async(state,queued=false)=>state.hitStarted&&state.pending?.length?[]:driverInjuryHazards(state,{sidecarAttached,control:(vehicle,difficulty,also)=>applyControl(vehicle,difficulty,2,state,undefined,{also,queued})});
+const injuredDrivers=async(state,queued=false,reports=[])=>state.hitStarted&&state.pending?.length?reports:driverInjuryHazards(state,{sidecarAttached,control:(vehicle,difficulty,also)=>applyControl(vehicle,difficulty,2,state,undefined,{also,queued})},reports);
 // Whatever a command did to a driver, the hazard follows before the next command. The command itself is done, so a
 // hazard that could not be saved is only reported, and rolled after the next command.
 async function injuryHazards() {
-  try{return (await injuredDrivers(encounter())).join(" ");}
-  catch(error){gmNotice(`A driver's injury hazard was not applied: ${failureText(error)}.`);return "A driver's injury hazard was not applied (the GM has the reason).";}
+  const reports=[];
+  try{await injuredDrivers(encounter(),false,reports);}
+  catch(error){gmNotice(`A driver's injury hazard was not applied: ${failureText(error)}.`);reports.push("A driver's injury hazard was not applied (the GM has the reason).");}
+  return reports.join(" ");
 }
 // Whatever a command did to a climber, one it left knocked out part of the way up falls before the next command.
 async function climberFalls() {
