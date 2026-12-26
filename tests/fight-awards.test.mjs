@@ -136,3 +136,26 @@ test("the fifth and tenth confirmed kills each pay once",()=>{
   assert.deepEqual(aceMilestones(4,6).map(entry=>entry.amount),[5,10]);
   assert.equal(totals(fightAwards(duel({people:[person("ann",{kills:9}),person("bob")]})),"ann").prestige,15);
 });
+
+test("someone who got out of a vehicle with no named side stays on its side",()=>{
+  const ann=person("ann",{footAttack:true}),bob=person("bob"),cal=person("cal");
+  const beaten=car("B",["bob"],{out:{reason:"destroyed",by:foot("ann")}}),attacks=[{from:"B",to:"A"},{from:"ann",to:"B"}];
+  // Her car still stands: car and driver are one side, and it won.
+  const both=fightAwards({kind:"road",counts:true,vehicles:[car("A",["ann"]),beaten],people:[ann,bob],attacks});
+  assert.equal(both.winner,"A");assert.ok(keys(both,"ann").includes("roadWin"));
+  // Her car is beaten and she wins on foot, against two.
+  const lost=car("A",["ann"],{out:{reason:"destroyed",by:by("B",["bob"])}}),second=car("C",["cal"],{out:{reason:"destroyed",by:foot("ann")}});
+  const alone=fightAwards({kind:"road",counts:true,vehicles:[lost,beaten,second],people:[ann,bob,cal],attacks:[...attacks,{from:"ann",to:"C"}]});
+  assert.equal(alone.winner,"A");assert.equal(alone.outnumbered,true);
+  assert.ok(keys(alone,"ann").includes("roadWinOutnumbered"));assert.ok(keys(alone,"ann").includes("win"));
+  // Fire between a car and its own driver is no combat.
+  assert.deepEqual(fightAwards({kind:"road",counts:true,vehicles:[car("A",["ann"])],people:[ann],attacks:[{from:"ann",to:"A"}]}).people,[]);
+});
+
+test("someone fighting on foot counts as an opponent when their vehicle took no part",()=>{
+  const result=fightAwards({kind:"road",counts:true,vehicles:[car("A",["ann"]),car("B",["bob"],{out:{reason:"destroyed",by:foot("ann")}})],people:[person("ann",{footAttack:true}),person("bob")],attacks:[{from:"ann",to:"B"}]});
+  assert.equal(result.winner,"A");assert.equal(result.outnumbered,false);
+  assert.ok(keys(result,"ann").includes("roadWin"));
+});
+
+test("a skill award without its skill is refused",()=>assert.throws(()=>awardTotals([{type:"specific",amount:1}]),/needs its skill/));

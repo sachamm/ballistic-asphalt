@@ -20,7 +20,7 @@ const VEHICLE_KILL_ON_FOOT=5;
 
 // Why a vehicle counts as beaten, or null while it does not (p. 38). One that can still move, or still fire, is not
 // beaten until it gives up. One that got away is not beaten, whatever its damage, unless it gave up first.
-export function vehicleOut({destroyed=false,surrendered=false,escaped=false,crewed=true,aboard=1,canMove=true,canFire=true}) {
+export function vehicleOut({destroyed=false,surrendered=false,escaped=false,crewed=true,aboard=1,canMove=true,canFire=true}={}) {
   if(surrendered)return "surrendered";
   if(escaped)return null;
   if(destroyed)return "destroyed";
@@ -65,7 +65,10 @@ export function fightAwards({kind,counts,vehicles=[],people=[],attacks=[]}) {
   choice(kind,Object.keys(FIGHT_KINDS),"kind of fight");
   const vehicle=new Map(vehicles.map(entry=>[entry.id,entry])),person=new Map(people.map(entry=>[entry.id,entry]));
   const unit=id=>vehicle.get(id)??person.get(id);
-  const sideOf=entry=>entry?.side||entry?.id;
+  // Someone with no side of their own is on the side of the vehicle they came in, also after getting out.
+  const rides=new Map();
+  for(const entry of vehicles)for(const id of entry.crew)if(!rides.has(id))rides.set(id,entry);
+  const sideOf=entry=>{if(!entry)return undefined;const ride=vehicle.has(entry.id)?null:rides.get(entry.id);return entry.side||ride?.side||ride?.id||entry.id;};
   const foes=(a,b)=>Boolean(a&&b)&&sideOf(a)!==sideOf(b);
   // Combat is an exchange of fire with foes: whoever attacked one or was attacked by one was in it.
   const fought=new Set();
@@ -91,8 +94,8 @@ export function fightAwards({kind,counts,vehicles=[],people=[],attacks=[]}) {
   const standing=new Set(),units=new Map();
   for(const entry of [...vehicles,...people]) {
     if(!inCombat(entry.id))continue;
-    // Someone who got out of a vehicle of this fight is not another opponent when the odds are counted.
-    const own=person.has(entry.id)&&[...vehicle.values()].some(other=>other.crew.includes(entry.id));
+    // Someone who got out of a vehicle that was in combat is not another opponent when the odds are counted.
+    const own=person.has(entry.id)&&Boolean(taking.get(entry.id));
     if(!own)units.set(sideOf(entry),(units.get(sideOf(entry))??0)+1);
     if(!entry.out&&!entry.left&&!entry.dead)standing.add(sideOf(entry));
   }
@@ -147,6 +150,7 @@ export function awardTotals(lines) {
   const totals={prestige:0,general:0,specific:{}};
   for(const {type,amount,skill} of lines) {
     finite(amount,"Award",{integer:true});
+    if(type==="specific"&&!(typeof skill==="string"&&skill))throw new Error("A skill award needs its skill.");
     if(type==="specific")totals.specific[skill]=(totals.specific[skill]??0)+amount;
     else totals[choice(type,["prestige","general"],"award type")]+=amount;
   }
