@@ -32,7 +32,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   else if(local.special)throw new Error("Continue the pending special maneuver instead of choosing another move.");
   // Classic pp. 15-16: a vehicle in flight only continues straight, and only
   // as far as the jump distance before the GM resolves its landing.
-  const airborne=readAirborne(local.airborne),flight=airborne?airborneMove(flightAtSpeed(airborne,speed),payload):null;
+  const airborne=readAirborne(local.airborne),flight=airborne?airborneMove(flightAtSpeed(airborne,speed),payload,stamp):null;
   // A falling vehicle goes straight on too, until its impact is due (p. 16).
   const falling=readFalling(local.falling);if(falling)requireFallMovement(falling,{kind:payload.kind,stamp});
   if(wheelDisabled&&payload.kind!=="straight")throw new Error("Missing wheels prevent steering.");
@@ -53,7 +53,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   if(projected){path[0]={...geometry.pose};path[path.length-1]={...preview};}
   // From where the vehicle leaves the ground (a fall under way, or a drop on this move), nothing on the ground
   // touches it and only what its height meets is hit (#37; Sacha's ruling of 2026-12-25).
-  const travel=flight?jumpTravel(path,flightAtSpeed(airborne,speed),payload.distance):splitTravel({path,falling,support,stamp,spent:local.spent??0,allowance:spent.allowance,distance:payload.distance,length:geometry.length,width:geometry.width});
+  const travel=flight?jumpTravel(path,flightAtSpeed(airborne,speed),payload.distance,stamp):splitTravel({path,falling,support,stamp,spent:local.spent??0,allowance:spent.allowance,distance:payload.distance,length:geometry.length,width:geometry.width});
   const groundPath=travel?.ground??null;
   // Sacha, 2026-12-23 (#245): the move already uses the surface it crosses onto: the worst surface any part of the
   // counter touches along the path, and +D1 for a maneuver whose wheels are on different surfaces anywhere along
