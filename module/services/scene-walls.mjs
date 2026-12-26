@@ -21,7 +21,7 @@ export const wallsAt=token=>({scene:token?.parent??null,level:levelId(token),ele
 // Arena-wall Regions (#12: fixed obstacles with the low or heavy wall option) on a scene, in scene pixels, for a
 // level and elevation as terrain is read (terrainRegionSources). A Region whose shape can't be read is left out,
 // as movement leaves it out; the Region form tells the GM.
-export function arenaWallRegions({scene,level=null,elevation=null,levels=[]}) {
+export function arenaWallRegions({scene,level=null,elevation=null,levels=[],breachLimits=null}) {
   const where=typeof scene==="string"?sceneById(scene):scene;
   // Most scenes have no arena wall: stop before any Region is copied or outlined.
   const tagged=(where?.regions?.contents??[]).filter(region=>isArenaWall((region.flags??region.toObject(true).flags)?.[ID]?.terrain));
@@ -33,8 +33,9 @@ export function arenaWallRegions({scene,level=null,elevation=null,levels=[]}) {
     // `levels` (a blast's levels): a Region on none of them is left out, as walls on other levels are.
     if(levels?.length&&typeof region.includedInLevel==="function"&&!levels.some(entry=>region.includedInLevel(entry)))return [];
     if(elevation!=null&&!regionElevationIncludes(source.elevation,elevation))return [];
-    const outline=regionOutline(region);
-    return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain,...(outline?{outline}:{})}];
+    const outline=regionOutline(region),limit=breachLimits?.get(region.id);
+    const atBlast=limit!==undefined&&Array.isArray(terrain.breaches)?{...terrain,breaches:terrain.breaches.slice(0,limit)}:terrain;
+    return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:atBlast,...(outline?{outline}:{})}];
   });
   return sceneTerrainRegions(sources,1).regions;
 }
@@ -65,7 +66,7 @@ export function lowWallShields(scene,levels,origin,pose,system,{where={scene,lev
 export function arenaWallSegments(where,scale,{wall="heavy"}={}) {
   return arenaWallRegions(where).filter(region=>region.wall===wall).flatMap(region=>region.points.map((point,index,points)=>{
     const next=points[(index+1)%points.length];
-    return {id:`${region.id}:${index}`,region:region.id,name:region.name,a:{x:point.x/scale,y:point.y/scale},b:{x:next.x/scale,y:next.y/scale}};
+    return {id:`${region.id}:${region.section===undefined?"":region.section+":"}${index}`,region:region.id,name:region.name,a:{x:point.x/scale,y:point.y/scale},b:{x:next.x/scale,y:next.y/scale}};
   }));
 }
 

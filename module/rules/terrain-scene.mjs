@@ -2,6 +2,7 @@
 // Pure conversion from saved scene Region source data to terrain rule regions.
 // No Foundry globals: callers pass plain source objects and the scene scale.
 import {TERRAIN_REGION_KINDS,obstacleDmLabel,DEFAULT_OBSTACLE_DM,ditchCrossingResult,waterTravelResult,pointInPolygon,polygonsOverlapInterior} from "./terrain.mjs";
+import {readBreaches,wallSections} from "./wall-breaches.mjs";
 import {choice,finite} from "./validation.mjs";
 import {launchAngleProblem,MAX_FALL_INCHES} from "./jumping.mjs";
 import {slopeMph} from "./slope.mjs";
@@ -43,7 +44,7 @@ export function terrainRegionData(raw) {
     if(!climb.climb&&given(raw.climbFeet))throw new RangeError("A height to climb needs a climb grade.");
     if(raw.wall===undefined||raw.wall===null||raw.wall==="")return {kind,dp,...dm,...climb,...height};
     if(climb.climb)throw new RangeError("An arena wall takes no climb grade: a low wall is crossed without climbing, and a heavy wall can't be climbed.");
-    return {kind,dp,wall:choice(raw.wall,["low","heavy"],"arena wall type"),...dm,...height};
+    return {kind,dp,wall:choice(raw.wall,["low","heavy"],"arena wall type"),...dm,...height,...(raw.breaches===undefined?{}:{breaches:readBreaches(raw.breaches)})};
   }
   if(kind==="climb")return {kind,climb:climbGrade(raw.climb),...climbHeight(raw)};
   // Classic p. 23: some obstacles, such as potholes, cannot be carried.
@@ -273,9 +274,22 @@ export function sceneTerrainRegions(sources,scale) {
     const id=String(source.id??""),name=String(source.name||id||"Region");
     try {
       const data=terrainRegionData(source.terrain);
-      regions.push({id,name,...data,points:regionPoints(source,scale)});
+      if(data.breaches?.length) {
+        const outline=regionPoints(source,1),scaled=points=>points.map(({x,y})=>({x:x/scale,y:y/scale}));
+        const {solid}=wallSections(outline,data.breaches),wallOutline=scaled(outline);
+        for(const [section,points] of solid.entries())regions.push({id,name,...data,section,wallOutline,points:scaled(points)});
+      } else regions.push({id,name,...data,points:regionPoints(source,scale)});
     } catch(error) {
       if(!(error instanceof RangeError))throw error;
+      // Broken opening data must not turn a readable wall transparent.
+      // Keep the original outline for line and movement checks, and still
+      // report the error to the GM and refuse further damage to this tag.
+      if(source.terrain.wall&&source.terrain.breaches!==undefined) {
+        try {
+          const data=terrainRegionData({...source.terrain,breaches:undefined});
+          regions.push({id,name,...data,points:regionPoints(source,scale)});
+        } catch(fallback){if(!(fallback instanceof RangeError))throw fallback;}
+      }
       unsupported.push({id,name,reason:error.message});
     }
   }

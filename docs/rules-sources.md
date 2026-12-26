@@ -1392,9 +1392,8 @@ Interpretations for confirmation:
   to name left or right.
 - **Not automated.** A stationary vehicle is refused, since there is no
   collision speed. (A front ramplate impact was refused until the ruling of
-  December 25, 2026, below.) Building and wall double breaches
-  (p. 22 note, p. 36) and the fishtail direction
-  stay with the GM, as they do for vehicle collisions.
+  December 25, 2026, below.) The wall breakthrough update below (#595) supersedes the original stop
+  at a double breach (pp. 22, 36).
 
 ### Object DM and ramplates: Sacha's ruling, December 25, 2026 (Issue #22)
 
@@ -1797,7 +1796,7 @@ out the collision, and the fixed-obstacle collision command resolves it:
   (see "A move that drives into a fixed object"). Continued contact is not a new collision.
 - Grenade blasts leave a crash barrier alone (it has no DP).
 - The same collision command resolves a plain fixed obstacle (needs its DM,
-  loses DP), an arena wall (#290: keeps its DP, reports a breach) and a crash
+  loses DP), an arena wall (#290: keeps its DP, saves a breach) and a crash
   barrier (no DP, half damage). A test runs all three through it.
 
 ### Banked turns
@@ -8724,12 +8723,9 @@ check that the formula reproduces the 16 printed damage rows),
 - Peeking is the GM's existing cover choice. Someone lying behind a low wall
   can fire, and be hit at -2, only while the GM has it set.
 - Pedestrians can't climb a heavy wall.
-- Wall damage follows pp. 22 and 36. A crash doesn't lower a wall's DP: the
-  car takes the damage it gives, up to the wall's DP, and stops or slides as
-  with any fixed obstacle. A hit of the wall's DP or more is reported to the GM
-  as a breach at that spot, and the Region stays. A crash doing twice the DP
-  would break through, and is reported to the GM too. Fixed obstacles without
-  the wall option keep lowering their DP.
+- Wall damage follows pp. 22 and 36. Each hit is compared with the original
+  DP. The wall retains its rating and the car's share is capped at that DP
+  before any ramplate reduction. Ordinary fixed obstacles still lose DP.
 - A heavy wall blocks every line a Foundry wall blocks, grenade bounces,
   blasts, the concussion +5 and flash included.
 - For someone lying down with a low wall between them and a grenade, the wall
@@ -8763,15 +8759,34 @@ check that the formula reproduces the 16 printed damage rows),
   that person has peeking cover. A hand or tripod weapon fired from a vehicle
   isn't fired lying down. A vehicle burst and a grenade blast don't reach
   someone lying down behind a low wall.
-- **Crashes.** The fixed-obstacle collision command needs no obstacle DM for
-  an arena wall, since the command never breaks through one. The vehicle stops
-  even on a break-through, and the GM adjudicates the rest.
-  **Open:** we recommend that the game carries the vehicle through; see
-  [#595](https://github.com/sachamm/ballistic-asphalt/issues/595).
-- **Grenade damage** to a wall isn't tracked. A blast doing the wall's DP or
-  more in one hit is reported to the GM as a breach. The blast is recorded on
-  the Region like any applied blast, with the wall's tag unchanged, so a
-  replayed grenade doesn't report the breach again.
+- **Arena wall openings (#595, Classic pp. 22, 36).** A qualifying hit
+  opens a quarter inch at the struck face. A head-on ram giving twice the
+  rating cuts half an inch. Lesser hits never add up. A structural grenade
+  uses the closest reachable section and makes one opening even if several
+  pieces of the same wall are in range. Saving the cut with the blast record
+  prevents a retry from cutting the wall again. The same blast keeps the
+  cover that was in place before its first attempt, even if saving the
+  encounter fails after the wall opens.
+- **Placement and travel.** Following Sacha's December 25, 2026 direction
+  to automate the recommended reading, measure a single opening along the
+  struck face and a double across the vehicle's direction of travel. At an
+  end or the side of a gap, measure along the local wall run and clip the
+  opening at the edge. An end-on ram opens only that end. A car straddling
+  an existing gap widens both lips along its centreline. Measure thickness
+  on the original wall, even between nearby holes. At a bend, stop the cut
+  at the back of the struck run so a return behind it still blocks fire.
+  A scrape that opens a gap still slides along the surviving wall. A breakthrough
+  uses the fixed object's temporary speed rule with the saved DM (default
+  1) and checks the hazard for speed lost. A moving car still under control
+  finishes the unused part of its declared move, including any drop beyond
+  the wall, checking contacts again at its new speed. On the ground or in
+  flight, remaining material stops the counter without a second charge for
+  the same collision. The separate collision command has no path left to spend.
+- **On the map.** Openings use scene pixels on the original Region and
+  follow its visibility. Choose Always to show them outside the Regions
+  layer. Treat these as stationary walls. Clearing the terrain tag and
+  tagging the Region afresh repairs it. A separate Foundry Wall document
+  across the same line would still block the gap.
 - **Stepping out.** Only a step that newly enters a heavy wall is refused. A
   pedestrian whose square already overlaps one can step out or move on.
 - **Aboard a vehicle.** Lying down and peeking count only for people on
@@ -8782,10 +8797,6 @@ check that the formula reproduces the 16 printed damage rows),
   so does the next encounter's start.
 
 **Limits.**
-- A breach isn't drawn or stored. The system has no building-breach record, so
-  the GM marks it and decides what passes through.
-  **Open:** we recommend that the game saves and draws it; see
-  [#595](https://github.com/sachamm/ballistic-asphalt/issues/595).
 - A bunker stops the pedestrian's movement, stance and weapon commands. Other
   commands, such as boarding or medical aid, aren't refused.
 - A wall Region whose shape can't be read is ignored for lines, as movement
